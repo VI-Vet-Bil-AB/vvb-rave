@@ -1366,8 +1366,7 @@ drop_tika_orphan() {
   [[ -n $ids ]] || return 0
   # Not restarted for its files: it goes.
   TIKA_LEAVES=1
-  say "Tika is no longer part of the stack: Rave reads PDF, Office, OpenDocument and RTF attachments itself since 0.18."
-  say "to keep Tika for the rare formats Rave does not read, add compose.tika.yml to COMPOSE_FILE in .env (README, \"Optional: older formats (Tika)\") and run ./rave-stack update again."
+  say "Tika is no longer part of the stack: Rave reads every attachment type itself (Tika is not used since 0.22)."
   if ((DRY_RUN)); then
     say "the old tika container would be removed"
     return 0
@@ -1375,6 +1374,23 @@ drop_tika_orphan() {
   # shellcheck disable=SC2086 # one id per word
   docker rm -f $ids </dev/null >/dev/null || warn "could not remove the old tika container ($ids): docker rm -f $ids"
   say "the old tika container was removed"
+}
+
+# Rave 0.22 no longer uses Tika (it ignores TIKA_URL), but the update leaves
+# a Tika added with compose.tika.yml running and .env as it is: say that it
+# can go, and how. Changes nothing.
+tika_unused_note() {
+  local item
+  local -a items
+  IFS=: read -ra items <<<"${COMPOSE_FILE:-docker-compose.yml}"
+  for item in "${items[@]}"; do
+    [[ $(basename -- "$item") == compose.tika.yml ]] || continue
+    echo
+    say "Tika is no longer used by Rave 0.22 (it reads every attachment type itself); you can remove it to free memory (up to 1.5 GB):"
+    say "  1. take compose.tika.yml out of COMPOSE_FILE in .env (and any TIKA_* lines)"
+    say "  2. docker compose up -d --remove-orphans   (or: docker rm -f the tika container)"
+    return 0
+  done
 }
 
 # Whether a compose file of COMPOSE_FILE (compose.ocr.yml left out, as
@@ -1630,6 +1646,7 @@ cmd_update() {
       then+=", restart $r"
       say "would restart $r ($(restart_reason "$r"))$( ((RUNNING_KNOWN)) || echo "; if it is running: docker could not say")"
     done < <(planned_restarts)
+    tika_unused_note
     echo
     say "dry run: nothing changed. Without --dry-run, then: $then"
     return 0
@@ -1641,6 +1658,7 @@ cmd_update() {
   echo
   ((flags_ok)) || die "the stack is at $tag, but dovecot/dovecot.conf lacks the rave_flags block (above)"
   say "done: the stack is at $tag. Read the changelog: https://github.com/$REPO/blob/main/CHANGELOG.md"
+  tika_unused_note
 }
 
 cmd=${1:-}

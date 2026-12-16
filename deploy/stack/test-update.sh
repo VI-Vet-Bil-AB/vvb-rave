@@ -156,6 +156,7 @@ check "update: up -d" grep -q 'up -d --build | COMPOSE_FILE=docker-compose.yml:c
 check "update: dovecot restarted" grep -q 'restart dovecot' "$FAKE_LOG"
 check "update: tika not restarted (only its OCR image changed)" bash -c "! grep -q 'restart tika' '$FAKE_LOG'"
 check "update: status shown" grep -q 'ps --format' "$FAKE_LOG"
+check "update: no Tika note without compose.tika.yml" bash -c "! grep -q 'you can remove it to free memory' '$TMP/out'"
 check "update: no stray files" bash -c "! find '$S' -name '*.rave-stack-tmp' -o -name '.env.example.before*' | grep -q ."
 
 # Again: nothing to replace; the edited file is still the admin's.
@@ -334,11 +335,12 @@ check "tika orphan: dry run removes nothing" bash -c "! grep -q 'docker rm' '$FA
 check "tika orphan: update runs" bash -c "FAKE_TIKA_ID=abc123 bash '$T1/rave-stack' update 0.9.0 >'$TMP/out' 2>&1"
 check "tika orphan: only that container removed" grep -q '^docker rm -f abc123 ' "$FAKE_LOG"
 check "tika orphan: looked up by project and service" grep -q 'label=com.docker.compose.project=rave --filter label=com.docker.compose.service=tika' "$FAKE_LOG"
-check "tika orphan: says how to keep Tika" grep -q 'add compose.tika.yml to COMPOSE_FILE' "$TMP/out"
+check "tika orphan: says Tika is not used" grep -q 'Tika is not used since 0.20' "$TMP/out"
+check "tika orphan, no compose.tika.yml: no note about removing it" bash -c "! grep -q 'you can remove it to free memory' '$TMP/out'"
 check "tika orphan: no --remove-orphans" bash -c "! grep -q 'remove-orphans' '$FAKE_LOG'"
 : >"$FAKE_LOG"
 check "tika kept with compose.tika.yml: update runs" bash -c "FAKE_TIKA_ID=abc123 FAKE_SERVICES='rave\\ndovecot\\ntika\\n' bash '$T1/rave-stack' update 0.9.0 >'$TMP/out' 2>&1"
-check "tika kept with compose.tika.yml: not removed, nothing said" bash -c "! grep -q 'docker rm' '$FAKE_LOG' && ! grep -q 'no longer part of the stack' '$TMP/out'"
+check "tika kept with compose.tika.yml: not removed" bash -c "! grep -q 'docker rm' '$FAKE_LOG' && ! grep -q 'no longer part of the stack' '$TMP/out'"
 : >"$FAKE_LOG"
 # The dry run of a 0.17 stack: compose still sees the old files (tika in
 # docker-compose.yml, compose.ocr.yml in COMPOSE_FILE), no record of what
@@ -352,6 +354,18 @@ check "tika orphan, old files: not also restarted" bash -c "! grep -q 'restart t
 check "tika orphan, old files: dry run removes nothing" bash -c "! grep -q 'docker rm' '$FAKE_LOG'"
 T3=$TMP/tika3
 ocr_stack "$T3" 'COMPOSE_FILE=docker-compose.yml:compose.ocr.yml:compose.tika.yml'
+T4=$TMP/tika4
+ocr_stack "$T4" 'COMPOSE_FILE=docker-compose.yml:compose.tika.yml:compose.office.yml'
+echo 'TIKA_MEMORY=1536m' >>"$T4/.env"
+env_before=$(sha256sum <"$T4/.env")
+: >"$FAKE_LOG"
+check "tika on (0.19), dry run: the note" bash -c "FAKE_TIKA_ID=abc123 FAKE_SERVICES='rave\\ndovecot\\ntika\\n' FAKE_RUNNING='rave dovecot tika' bash '$T4/rave-stack' update 0.9.0 --dry-run >'$TMP/out' 2>&1 && grep -q 'Tika is no longer used by Rave 0.20 (it reads every attachment type itself); you can remove it to free memory' '$TMP/out'"
+: >"$FAKE_LOG"
+check "tika on (0.19): update runs" bash -c "FAKE_TIKA_ID=abc123 FAKE_SERVICES='rave\\ndovecot\\ntika\\n' FAKE_RUNNING='rave dovecot tika' bash '$T4/rave-stack' update 0.9.0 >'$TMP/out' 2>&1"
+check "tika on (0.19): .env untouched (COMPOSE_FILE, TIKA_*)" test "$env_before" = "$(sha256sum <"$T4/.env")"
+check "tika on (0.19): tika kept, compose still has compose.tika.yml" bash -c "! grep -qE 'docker (rm|image rm) |rm --stop' '$FAKE_LOG' && grep -q 'up -d --build | COMPOSE_FILE=docker-compose.yml:compose.tika.yml:compose.office.yml\$' '$FAKE_LOG'"
+check "tika on (0.19): the note with the steps, after the update" bash -c "grep -q 'take compose.tika.yml out of COMPOSE_FILE in .env' '$TMP/out' && grep -q 'docker compose up -d --remove-orphans' '$TMP/out' && test \$(grep -n 'you can remove it to free memory' '$TMP/out' | cut -d: -f1) -gt \$(grep -n 'done: the stack is at' '$TMP/out' | cut -d: -f1)"
+check "tika on (0.19): compose.tika.yml still shipped, marked unused" bash -c "grep -q '^# Rave 0.20 no longer uses Tika' '$HERE/compose.tika.yml' && grep -q '^  tika:' '$HERE/compose.tika.yml'"
 check "tika kept with compose.tika.yml: dry run says nothing of it going" bash -c "FAKE_TIKA_ID=abc123 FAKE_SERVICES='rave\\ndovecot\\ntika\\n' bash '$T3/rave-stack' update 0.9.0 --dry-run >'$TMP/out' 2>&1 && ! grep -q 'no longer part of the stack' '$TMP/out' && grep -q 'would restart tika' '$TMP/out'"
 : >"$FAKE_LOG"
 check "no tika container: nothing said" bash -c "bash '$T1/rave-stack' update 0.9.0 >'$TMP/out' 2>&1 && ! grep -q 'Tika is no longer' '$TMP/out' && ! grep -q 'docker rm' '$FAKE_LOG'"

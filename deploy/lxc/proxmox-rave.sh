@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rave on Proxmox VE: creates a Debian 13 LXC container and installs Rave in
-# it with deploy/lxc/install.sh (webmail + Dovecot, optional Tika, no Docker).
+# it with deploy/lxc/install.sh (webmail + Dovecot, no Docker).
 #
 # On the Proxmox VE 8 or 9 host, as root:
 #
@@ -18,8 +18,6 @@
 #   RAVE_DOMAIN RAVE_HTTPS(caddy|proxy|none) RAVE_VERSION RAVE_OCR(0|1)
 #   RAVE_OCR_LANGS RAVE_IMAPS(0|1) RAVE_ADMIN_USER RAVE_ADMIN_PASSWORD
 #   RAVE_ADMIN_REQUIRE_2FA(true|false)
-#   RAVE_TIKA        1: Apache Tika as well (xlsb, Word 95 files);
-#                    default 0, not asked (later: rave-admin tika install)
 #   RAVE_OFFICE      0: no Office previews (Word, Excel, ...; default 1, not
 #                    asked; later: rave-admin office install|remove)
 #   RAVE_CHAT        chat with the internal homeserver and bridges: 1, or
@@ -277,7 +275,7 @@ msg_ok "Template $TEMPLATE"
 
 # --- Container --------------------------------------------------------------------
 # nesting=1: Debian 13's systemd sandboxes services in mount namespaces
-# (Rave's, Tika's and Dovecot's units use ProtectSystem, PrivateTmp, ...),
+# (Rave's and Dovecot's units use ProtectSystem, PrivateTmp, ...),
 # which an unprivileged container can only set up with nesting. It gives no
 # extra privileges to the host; Proxmox sets it by default for new
 # unprivileged containers too. keyctl is not needed (no Docker).
@@ -333,7 +331,7 @@ chmod 0600 "$envfile"
 trap 'rm -f "$envfile"' EXIT
 {
   for v in RAVE_DOMAIN RAVE_HTTPS RAVE_VERSION RAVE_OCR RAVE_OCR_LANGS RAVE_IMAPS RAVE_ADMIN_USER \
-    RAVE_ADMIN_PASSWORD RAVE_ADMIN_REQUIRE_2FA RAVE_TIKA RAVE_OFFICE RAVE_CHAT; do
+    RAVE_ADMIN_PASSWORD RAVE_ADMIN_REQUIRE_2FA RAVE_OFFICE RAVE_CHAT; do
     [[ -n ${!v:-} ]] && printf '%s=%q\n' "$v" "${!v}"
   done
   printf 'RAVE_SOURCE=%q\n' "$RAW/$RAVE_INSTALL_REF/deploy/lxc"

@@ -835,30 +835,28 @@ echo junk >"$TMP/junk.tar.gz"
 check "update --file: not a package refused" fails ufile --file "$TMP/junk.tar.gz"
 check "update --file: still on the package's version" test "$(readlink "$O/current")" = "$O/1.0.1-local"
 check "update --file: only for update" bash -c "! RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' status --file '$PKG' >/dev/null 2>&1"
-# With Tika here: from 0.18 on, a hint that it is optional, once per version.
+# With Tika here: from 0.22 on, a note that it is no longer used, once per
+# version; the update leaves it as it is.
 mkdir -p "$ROOT/etc/systemd/system"
 printf '[Service]\nPrivateNetwork=yes\n' >"$ROOT/etc/systemd/system/tika.service"
 touch "$ROOT/etc/systemd/system/tika-proxy.socket" "$ROOT/etc/systemd/system/tika-proxy.service"
 make_package rave-1.0.4 "$TMP/rave_1.0.4_linux_$ARCH.tar.gz"
 check "update, Tika here: runs" ufile --file "$TMP/rave_1.0.4_linux_$ARCH.tar.gz"
-check "update, Tika here: says it is optional" grep -q 'To free Java and ~0.5–1 GB RAM: rave-admin tika remove' "$TMP/out"
+check "update, Tika here: says it is no longer used" bash -c "grep -q 'Tika is no longer used by Rave 1.0.4' '$TMP/out' && grep -q 'You can remove it to free memory (Java, ~0.5–1 GB): rave-admin tika remove' '$TMP/out'"
+check "update, Tika here: left as it is" bash -c "test -f '$ROOT/etc/systemd/system/tika.service' -a -f '$ROOT/etc/systemd/system/tika-proxy.socket' && ! grep -qE 'systemctl (disable|stop).*tika' '$LOG'"
 check "update, Tika here: noted for this version" grep -qx '1.0.4' "$ROOT/etc/rave/tika-hint-shown"
 echo 1.0.5 >>"$ROOT/etc/rave/tika-hint-shown"
 make_package rave-1.0.5 "$TMP/rave_1.0.5_linux_$ARCH.tar.gz"
 check "update, Tika here, hint shown before: runs" ufile --file "$TMP/rave_1.0.5_linux_$ARCH.tar.gz"
 check "update, Tika here, hint shown before: not again" bash -c "! grep -q 'tika remove' '$TMP/out'"
 
-# --- Tika: optional since 0.18; rave-admin tika remove|status, install.sh's default -------
-check "install.sh: Tika off by default on a new install" grep -qx 'RAVE_TIKA=${RAVE_TIKA:-$(tika_default)}' "$HERE/install.sh"
-check "install.sh: a Tika set up here is kept" bash -c "sed -n '/^tika_default() {/,/^}/p' '$HERE/install.sh' | grep -q 'tika.service'"
+# --- Tika: no longer used (0.22); rave-admin tika remove|status, install.sh --------------
+check "install.sh: no RAVE_TIKA, no Java, no Tika set up" bash -c "! grep -qE 'RAVE_TIKA|default-jre|rave-admin tika setup' '$HERE/install.sh' '$HERE/proxmox-rave.sh'"
 check "install.sh: OCR no longer needs Tika" bash -c "! grep -q 'needs Tika' '$HERE/install.sh'"
-check "install.sh: Tika set up by rave-admin" grep -q 'rave-admin tika setup' "$HERE/install.sh"
-check "install.sh: no Tika of its own" bash -c "! grep -qE '^TIKA_(VERSION|SHA512)=' '$HERE/install.sh'"
-check "install.sh: TIKA_OCR only with Tika" bash -c "grep -q 'RAVE_TIKA == 1 && \$RAVE_OCR == 1 ]] && TIKA_LINES+=' '$HERE/install.sh'"
-check "install.sh and rave-admin: the same line without Tika" bash -c \
-  "grep -qF '\"# TIKA_URL: Tika is not installed (rave-admin tika install adds it)\"' '$HERE/install.sh' &&
-   grep -qF '\"# TIKA_URL: Tika is not installed (rave-admin tika install adds it)\"' '$ADMIN'"
-check "rave-admin: the Tika download is pinned" bash -c "grep -qE '^TIKA_SHA512=[0-9a-f]{128}\$' '$ADMIN'"
+check "install.sh: a re-run keeps the block's Tika lines" grep -q "grep -E '^(TIKA_URL|TIKA_OCR|TIKA_TIMEOUT_SECS)='" "$HERE/install.sh"
+check "install.sh: does not stop an existing Tika" bash -c "! grep -qE 'systemctl (disable|stop|restart).*tika' '$HERE/install.sh'"
+check "install.sh: Rave still starts after a Tika there" grep -q 'After=.* tika.service tika-proxy.socket ' "$HERE/install.sh"
+check "rave-admin: no Tika setup, install or download any more" bash -c "! grep -qE '^TIKA_(VERSION|SHA512)=|tika_setup|cmd_tika_install|tika-private-network' '$ADMIN'"
 cat >"$BIN/getent" <<'EOF'
 #!/usr/bin/env bash
 # The tika user and group while $FAKE_DIR/tika.user exists; the rest as it is.
@@ -947,7 +945,7 @@ check "tika remove --yes: runs" tika_admin remove --yes
 check "tika remove: the unit stopped and disabled" grep -q '^systemctl disable -q --now tika' "$LOG"
 check "tika remove: its unit and files gone" test ! -e "$ROOT/etc/systemd/system/tika.service" -a ! -e "$ROOT/opt/tika" -a ! -e "$ROOT/etc/tika"
 check "tika remove: the user removed" grep -qx 'userdel tika' "$LOG"
-check "tika remove: Rave's TIKA_URL replaced by the note" bash -c "sed -n '/BEGIN managed/,/END managed/p' '$ENVF' | grep -qx '# TIKA_URL: Tika is not installed (rave-admin tika install adds it)'"
+check "tika remove: Tika's lines out of install.sh's block" bash -c "! sed -n '/BEGIN managed/,/END managed/p' '$ENVF' | grep -q 'TIKA'"
 check "tika remove: TIKA_OCR lines gone" bash -c "! grep -qE '^(TIKA_OCR|TIKA_TIMEOUT_SECS)=' '$ENVF'"
 check "tika remove: the rest of the block kept, in order" bash -c "sed -n '/BEGIN managed/,/END managed/p' '$ENVF' | grep -vE '^#' | paste -sd' ' | grep -qx 'LMTP_RECIPIENT={login} OCR_TESSDATA=/usr/share/tesseract-ocr/5/tessdata SERVER_SEARCH=off'"
 check "tika remove: your TIKA_URL for this Tika commented out" grep -qx '# Tika removed (rave-admin tika remove): TIKA_URL=http://127.0.0.1:9998' "$ENVF"
@@ -974,105 +972,48 @@ ENVF=$ROOT/etc/rave/rave.env
 sed -i 's|^TIKA_URL=http://127.0.0.1:9998$|TIKA_URL=http://tika.example.com:9998|; 1,/^TIKA_URL=/ s|^TIKA_URL=http://tika.example.com:9998$|TIKA_URL=http://127.0.0.1:9998|' "$ENVF"
 check "tika remove, a Tika elsewhere: runs" tika_admin remove --yes
 check "tika remove, a Tika elsewhere: your TIKA_URL kept" grep -qx 'TIKA_URL=http://tika.example.com:9998' "$ENVF"
-check "tika remove, a Tika elsewhere: says Rave still uses it" grep -q 'tika.example.com:9998 (a Tika elsewhere)' "$TMP/out"
 
 tika_root status
 check "tika status: installed" bash -c "PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika status 2>&1 | grep -q '^Tika: *installed (3.4.0)'"
 check "tika status: says it is optional" bash -c "PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika status 2>&1 | grep -q 'rave-admin tika remove'"
 check "tika: unknown subcommand refused" fails tika_admin frobnicate
 
-# Tika in a network namespace of its own: tika install writes it so, and the
-# configuration change rewrites the units of a Tika set up before (its
-# IPAddressDeny= does nothing in an unprivileged container).
-mkdir -p "$TMP/tikabin"
-printf '#!/bin/sh\nexit 0\n' >"$TMP/tikabin/java"
-printf '#!/bin/sh\nexit 0\n' >"$TMP/tikabin/sha512sum"
-chmod +x "$TMP/tikabin"/*
+# The configuration changes leave a Tika alone (tika-private-network of 0.19
+# is gone: Rave sends it nothing any more).
 tika_root migrate
 printf '[Service]\nExecStart=/usr/bin/java -jar /opt/tika/tika-server-standard-3.4.0.jar --host 127.0.0.1 --port 9998\nIPAddressDeny=any\n' >"$ROOT/etc/systemd/system/tika.service"
-: >"$LOG"
-check "tika migrate: runs" bash -c "PATH='$TMP/tikabin:$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1"
 U=$ROOT/etc/systemd/system
-check "tika migrate: no network of its own, on its inner port" bash -c "grep -qx 'PrivateNetwork=yes' '$U/tika.service' && grep -q -- '--host 127.0.0.1 --port 9997 ' '$U/tika.service'"
-check "tika migrate: Tika checks its network before it starts" bash -c "grep -q \"^ExecStart=/bin/sh -c '\\[ .*grep -c : /proc/self/net/dev.* -le 1 \\] || { echo .*exit 79; }; exec /usr/bin/java \" '$U/tika.service'"
-check "tika migrate: ... and is not restarted when it fails" grep -qx 'RestartPreventExitStatus=79' "$U/tika.service"
-check "tika migrate: no ExecStartPost= check (it restarted every 5 s)" bash -c "! grep -q '^ExecStartPost=' '$U/tika.service'"
-# The check itself, as the unit's shell runs it: only a loopback passes.
-netcheck() { # netcheck <net/dev file>: the unit's test, on that file
-  local cmd
-  cmd=$(sed -n "s/^ExecStart=\/bin\/sh -c '\(.*\); exec .*/\1/p" "$U/tika.service" | sed 's/\$\$/$/g; s|/proc/self/net/dev|'"$1"'|')
-  sh -c "$cmd" 2>/dev/null
-}
-printf 'Inter-|   Receive\n face |bytes\n    lo: 1 2 3\n' >"$TMP/netdev.lo"
-printf 'Inter-|   Receive\n face |bytes\n    lo: 1 2 3\n  eth0: 4 5 6\n' >"$TMP/netdev.eth"
-check "tika migrate: the check passes with only a loopback" netcheck "$TMP/netdev.lo"
-check "tika migrate: ... and exits 79 with the container's interfaces" bash -c "$(declare -f netcheck); U='$U'; netcheck '$TMP/netdev.eth'; test \$? = 79"
-check "tika migrate: Rave's address is the socket's" grep -qx 'ListenStream=127.0.0.1:9998' "$U/tika-proxy.socket"
-check "tika migrate: the proxy in Tika's namespace" bash -c "grep -qx 'JoinsNamespaceOf=tika.service' '$U/tika-proxy.service' && grep -qx 'PrivateNetwork=yes' '$U/tika-proxy.service' && grep -q '^ExecStart=.*systemd-socket-proxyd .*127.0.0.1:9997\$' '$U/tika-proxy.service'"
-check "tika migrate: the old Tika stopped before the socket takes its port" bash -c "grep -n 'systemctl stop tika-proxy.service tika.service\|systemctl restart tika-proxy.socket' '$LOG' | cut -d: -f2- | head -n 2 | tr '\n' '|' | grep -qx 'systemctl stop tika-proxy.service tika.service|systemctl restart tika-proxy.socket|'"
-check "tika migrate: socket enabled, Tika started again" bash -c "grep -q '^systemctl enable -q tika.service tika-proxy.socket' '$LOG' && grep -q '^systemctl restart tika.service' '$LOG'"
-check "tika migrate: recorded" grep -q '^tika-private-network ' "$ROOT/etc/rave/config-migrations"
-check "tika migrate: says so" grep -q 'Tika: in a network namespace of its own' "$TMP/out"
-check "tika remove: takes the socket and proxy too" bash -c "PATH='$TMP/tikabin:$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika remove --yes >'$TMP/out' 2>&1 </dev/null && test ! -e '$U/tika-proxy.socket' -a ! -e '$U/tika-proxy.service' && grep -q '^systemctl disable -q --now tika-proxy.socket tika-proxy.service tika' '$LOG'"
-# The network namespace systemd gave Tika, checked after the start: where the
-# container may not create one, systemd runs it with the container's network
-# ("proceeding without"); then it is stopped and disabled, with why.
+s_unit=$(sum "$U/tika.service")
+# Other configuration changes (dovecot-sso) add lines of their own to rave.env.
+tika_env_lines() { grep TIKA "$ROOT/etc/rave/rave.env"; }
+s_env=$(tika_env_lines)
+: >"$LOG"
+check "migrate with Tika: runs" bash -c "PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1"
+check "migrate with Tika: unit and files untouched" bash -c "test '$s_unit' = \"\$(sha256sum '$U/tika.service' | cut -d' ' -f1)\" && test -f '$ROOT/opt/tika/tika-server-standard-3.4.0.jar'"
+check "  ... Tika's lines in rave.env" test "$s_env" = "$(tika_env_lines)"
+check "migrate with Tika: Tika and Java not touched" bash -c "! grep -qE 'systemctl .*tika|apt-|userdel' '$LOG'"
+check "tika install: gone" fails tika_admin install
+check "tika install: says why" grep -q 'Rave 0.22 no longer uses Tika' "$TMP/out"
+touch "$U/tika-proxy.socket" "$U/tika-proxy.service"
+check "tika remove: takes the socket and proxy of 0.19 to 0.21 too" bash -c "PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika remove --yes >'$TMP/out' 2>&1 </dev/null && test ! -e '$U/tika-proxy.socket' -a ! -e '$U/tika-proxy.service' && grep -q '^systemctl disable -q --now tika-proxy.socket tika-proxy.service tika' '$LOG'"
+
+# The network namespace a Tika left from 0.19 to 0.21 runs in, as status
+# shows it (rave-admin no longer starts or checks it).
 netns() { # netns <pid 1's> <the unit's>: fake /proc links
   rm -rf "$ROOT/proc"
   mkdir -p "$ROOT/proc/1/ns" "$ROOT/proc/4242/ns"
   ln -s "net:[$1]" "$ROOT/proc/1/ns/net"
   ln -s "net:[$2]" "$ROOT/proc/4242/ns/net"
 }
-admin_t() { FAKE_MAINPID=4242 PATH="$TMP/tikabin:$TMP/healthy:$PATH" RAVE_ADMIN_ROOT=$ROOT bash "$ADMIN" "$@" >"$TMP/out" 2>&1 </dev/null; }
-tika_root netns-shared
-printf '[Service]\nExecStart=/usr/bin/java -jar /opt/tika/tika-server-standard-3.4.0.jar --host 127.0.0.1 --port 9998\nIPAddressDeny=any\n' >"$ROOT/etc/systemd/system/tika.service"
+tika_root netns
 netns 4026531840 4026531840
-: >"$LOG"
-check "tika netns shared: the configuration change still completes" admin_t migrate
-check "tika netns shared: Tika stopped and disabled with its socket" grep -q '^systemctl disable -q --now tika-proxy.socket tika-proxy.service tika.service' "$LOG"
-check "tika netns shared: says why and what to do" bash -c "grep -q 'ran with the container.s network' '$TMP/out' && grep -q 'rave-admin tika install' '$TMP/out'"
-check "tika netns shared: recorded (not retried at each update)" grep -q '^tika-private-network ' "$ROOT/etc/rave/config-migrations"
-check "tika netns shared: no claim that it is isolated" bash -c "! grep -q 'Tika: in a network namespace of its own' '$TMP/out'"
-check "tika netns shared: tika netns refuses (status 4)" bash -c "FAKE_MAINPID=4242 RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika netns >/dev/null 2>&1; test \$? = 4"
-check "tika netns shared: status says so" bash -c "FAKE_MAINPID=4242 PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika status 2>&1 | grep -q '^Network: *THE CONTAINER.S NETWORK'"
-check "tika netns shared: rave-admin status too" bash -c "FAKE_MAINPID=4242 PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' status 2>&1 | grep -q '^tika: .*network: THE CONTAINER.S NETWORK'"
+check "tika status: a Tika with the container's network says so" bash -c "FAKE_MAINPID=4242 PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika status 2>&1 | grep -q '^Network: *THE CONTAINER.S NETWORK'"
+check "tika status: rave-admin status too" bash -c "FAKE_MAINPID=4242 PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' status 2>&1 | grep -q '^tika: .*network: THE CONTAINER.S NETWORK'"
 netns 4026531840 4026532999
-: >"$LOG"
-check "tika netns own: tika netns passes" bash -c "FAKE_MAINPID=4242 RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika netns"
-check "tika netns own: nothing stopped" bash -c "! grep -q '^systemctl disable' '$LOG'"
-check "tika netns own: status says so" bash -c "FAKE_MAINPID=4242 PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika status 2>&1 | grep -q '^Network: *a network namespace of its own'"
-check "tika netns: not running is not a refusal" bash -c "FAKE_MAINPID=0 RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika netns"
-tika_root netns-migrate-own
-printf '[Service]\nExecStart=/usr/bin/java -jar x\nIPAddressDeny=any\n' >"$ROOT/etc/systemd/system/tika.service"
-netns 4026531840 4026532999
-: >"$LOG"
-check "tika netns own: migrate restarts it and keeps it" bash -c "FAKE_MAINPID=4242 PATH='$TMP/tikabin:$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1 && grep -q 'Tika: in a network namespace of its own' '$TMP/out' && ! grep -q '^systemctl disable' '$LOG'"
-check "install.sh: checks Tika's namespace after starting it, and the converter's setup refusal" bash -c "grep -q 'rave-admin tika netns ||' '$HERE/install.sh' && grep -q '4) OFFICE_NOTE=' '$HERE/install.sh'"
+check "tika status: a Tika in its own namespace says so" bash -c "FAKE_MAINPID=4242 PATH='$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' tika status 2>&1 | grep -q '^Network: *a network namespace of its own'"
+check "tika: no netns subcommand any more" fails tika_admin netns
+check "install.sh: the converter's setup refusal" grep -q '4) OFFICE_NOTE=' "$HERE/install.sh"
 check "office: the start and the update check the converter's namespace" bash -c "test \$(grep -c 'netns_guard rave-office.service' '$ADMIN') = 2"
-
-# The memory cap of the old unit is kept (one set at install time with RAVE_TIKA_MEMORY).
-tika_root migrate-memory
-printf '[Service]\nExecStart=/usr/bin/java -jar x\nMemoryMax=900M\nIPAddressDeny=any\n' >"$ROOT/etc/systemd/system/tika.service"
-check "tika migrate: runs with an install-time memory cap" bash -c "PATH='$TMP/tikabin:$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1"
-check "tika migrate: the memory cap carried over" grep -qx 'MemoryMax=900M' "$ROOT/etc/systemd/system/tika.service"
-# A run that rewrote the units but could not start Tika: the next run starts
-# it instead of recording the change as done.
-tika_root migrate-retry
-printf '[Service]\nExecStart=/usr/bin/java -jar x\nIPAddressDeny=any\n' >"$ROOT/etc/systemd/system/tika.service"
-check "tika migrate retry: the first run fails to start Tika" bash -c "FAKE_INACTIVE=tika.service PATH='$TMP/tikabin:$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1; ! grep -q '^tika-private-network ' '$ROOT/etc/rave/config-migrations' 2>/dev/null"
-check "tika migrate retry: the units are the new ones already" grep -qx 'PrivateNetwork=yes' "$ROOT/etc/systemd/system/tika.service"
-: >"$LOG"
-check "tika migrate retry: the next run starts it" bash -c "FAKE_INACTIVE=tika-proxy.socket PATH='$TMP/tikabin:$TMP/healthy:$PATH' RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1 && grep -q '^systemctl restart tika-proxy.socket' '$LOG' && grep -q '^systemctl restart tika.service' '$LOG' && grep -q '^tika-private-network ' '$ROOT/etc/rave/config-migrations'"
-check "tika migrate retry: units not written again" bash -c "! grep -q 'daemon-reload' '$LOG'"
-tika_root migrate-stopped
-printf '[Service]\nPrivateNetwork=yes\n' >"$ROOT/etc/systemd/system/tika.service"
-touch "$ROOT/etc/systemd/system/tika-proxy.socket" "$ROOT/etc/systemd/system/tika-proxy.service"
-: >"$LOG"
-check "tika migrate: a stopped Tika with the new units stays stopped" bash -c "FAKE_DISABLED=tika FAKE_INACTIVE=tika-proxy.socket RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1 && ! grep -q '^systemctl restart' '$LOG' && grep -q '^tika-private-network ' '$ROOT/etc/rave/config-migrations'"
-
-new_root tika-none
-check "tika migrate: nothing without Tika" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1 && ! grep -q '^tika-private-network ' '$ROOT/etc/rave/config-migrations' 2>/dev/null"
-check "install.sh: Tika's socket before Tika, the old Tika stopped first" bash -c "sed -n '/^if \[\[ \$RAVE_TIKA == 1 \]\]; then\$/,/^fi\$/p' '$HERE/install.sh' | grep -q 'systemctl stop tika-proxy.service tika.service' && grep -q 'After=.* tika-proxy.socket ' '$HERE/install.sh'"
 
 # --- Office previews: rave-admin office, install.sh's default, the update --------------
 DOCKERFILE=$HERE/../office/Dockerfile

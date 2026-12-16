@@ -3,8 +3,6 @@
 #   rave     the webmail (http://127.0.0.1:3001 by default; put HTTPS in front)
 #   dovecot  the mailbox store: IMAP, LMTP and ManageSieve for Rave only
 #   caddy    optional automatic HTTPS (`--profile caddy`)
-#   tika     optional second reader of attachment text (compose.tika.yml);
-#            Rave reads PDF, Office and OpenDocument attachments itself
 #   matrix, mautrix-whatsapp, mautrix-signal, chat-init
 #            optional chat (`--profile chat`): an internal
 #            Matrix homeserver and bridges; see README, "Chat"
@@ -65,8 +63,7 @@ services:
       # needs the password there.
       MAIL_PROXY_PASSWORD: ""
       # --- Attachment search -----------------------------------------------
-      # Rave reads attachment text itself; compose.tika.yml adds Tika and
-      # sets TIKA_URL.
+      # Rave reads attachment text itself (docs/search.md).
       # Dovecot has no full-text index here; asking it for body matches would
       # make it read every message. Rave's own index answers searches.
       SERVER_SEARCH: ${SERVER_SEARCH:-off}
@@ -467,7 +464,7 @@ services:
       - twitter-data:/data
 
 networks:
-  # Rave, Dovecot (and Tika, with compose.tika.yml). No way out to the
+  # Rave and Dovecot. No way out to the
   # internet, no published ports.
   internal:
     internal: true
