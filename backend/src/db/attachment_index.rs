@@ -79,7 +79,7 @@ pub fn reset_all(conn: &Connection) -> Result<usize, String> {
 // Reading attachments again after the extractor changed (V073)
 // ---------------------------------------------------------------------------
 
-/// Messages checked per step of the re-check (cheap: no IMAP, no Tika).
+/// Messages checked per step of the re-check (cheap: no IMAP, no reading).
 pub const RECHECK_BATCH: u32 = 2000;
 
 /// A message read before, as the re-check sees it.
@@ -94,7 +94,7 @@ pub struct RecheckRow {
     pub attachments_json: Option<String>,
 }
 
-/// Note the extractor setup (`Tika::extractor_key`) and start a re-check
+/// Note the extractor setup (`Extractor::extractor_key`) and start a re-check
 /// when it changed. A database that never recorded one counts as read with
 /// `legacy_key` (Rave before OCR support). True while a re-check is to do.
 #[cfg(test)]
@@ -232,7 +232,7 @@ pub fn recheck_record(conn: &Connection, checked: &[RecheckRow], requeue: &[i64]
 
 /// One re-check step with the decision `again` (true: read it again). True
 /// when the re-check is through. (The sync does the same in two database
-/// calls, deciding in between with the Tika settings.)
+/// calls, deciding in between with the readers.)
 #[cfg(test)]
 pub fn recheck_step(conn: &Connection, limit: u32, again: impl Fn(&RecheckRow) -> bool) -> Result<bool, String> {
     let rows = recheck_batch(conn, limit)?;

@@ -1008,9 +1008,9 @@ pub async fn rave_index_complete(db_pool_manager: &db::pool::DbPoolManager, user
 }
 
 /// The text of documents (Office files, PDFs' text layers) is read: by
-/// Rave itself, or by Tika. The built-in OCR alone does not count.
+/// Rave itself. The built-in OCR alone does not count.
 fn reads_documents() -> bool {
-    crate::search::extract::global().is_some_and(|x| x.builtin.is_some() || x.tika.is_some())
+    crate::search::extract::global().is_some_and(|x| x.builtin.is_some())
 }
 
 async fn index_complete_with(db_pool_manager: &db::pool::DbPoolManager, user_hash: &str, documents: bool) -> bool {
@@ -1198,7 +1198,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn index_coverage_needs_bodies_attachments_and_tika() {
+    async fn index_coverage_needs_bodies_attachments_and_readers() {
         let tmp = tempfile::TempDir::new().unwrap();
         let data = tmp.path().to_str().unwrap();
         let user = crate::auth::user_data::hash_email("alice@example.com");

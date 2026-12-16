@@ -350,7 +350,7 @@ pub fn xlsx(data: &[u8], out: &mut Out) -> Result<(), Fail> {
     } else {
         Vec::new()
     };
-    // The sheet names, as Tika gives them (a heading per sheet).
+    // The sheet names, a heading per sheet.
     zip.with_part("xl/workbook.xml", |r| sheet_names(r, out))??;
     let mut sheets = numbered(&names, "xl/worksheets/", "sheet");
     // Not numbered the usual way (written by other programs): all of them.

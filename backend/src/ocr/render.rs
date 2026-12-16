@@ -157,7 +157,7 @@ pub fn converts(data: &[u8]) -> bool {
 /// Whether a file of this type and name is a HEIC/HEIF picture by its
 /// label (what the browser cannot show).
 pub fn named_heif(content_type: &str, filename: Option<&str>) -> bool {
-    let ct = crate::search::tika::effective_type(content_type, filename);
+    let ct = crate::search::mime::effective_type(content_type, filename);
     matches!(ct.as_str(), "image/heic" | "image/heif" | "image/heic-sequence" | "image/heif-sequence")
 }
 

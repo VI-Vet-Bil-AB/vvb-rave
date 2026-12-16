@@ -5259,7 +5259,7 @@
         assert_eq!(results[0]["attachment_match"]["name"], "offert.pdf");
         assert!(results[0]["attachment_match"]["snippet"].as_str().unwrap().contains("xylophone"));
         assert_eq!(results[0]["attachment_match"]["snippet_highlights"], serde_json::json!([[4, 13]]));
-        // Without Tika, Rave does not cover attachments: the server is still asked.
+        // Without Rave's readers, attachments are not covered: the server is still asked.
         assert_eq!(json["server_search"], true);
 
         // filename: finds it by the attachment's name only.
@@ -6287,7 +6287,7 @@
         assert_eq!(json["storage"]["bodies_cached"], 2);
         assert!(json["storage"]["database_bytes"].as_u64().unwrap() > 0);
         assert_eq!(json["storage"]["indexed"], 0);
-        assert_eq!(json["search"]["tika"], "off");
+        assert!(json["search"].get("tika").is_none(), "Tika is gone");
         assert_eq!(json["search"]["attachments"], serde_json::Value::Null);
         assert_eq!(json["search"]["server_search"], "auto");
         assert_eq!(json["search"]["index_complete"], false);
@@ -8659,7 +8659,12 @@ exit 0
                 assert_eq!(env.cached_files(), 0);
             }
             // Nothing listening.
-            let dead = crate::search::tika::tests::dead_url().await;
+            let dead = {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let addr = listener.local_addr().unwrap();
+                drop(listener);
+                format!("http://{addr}")
+            };
             let env = Env::new(Some(&dead), vec![attachment("a.doc", "application/msword", OLE_DOC)], MB, Duration::from_secs(1));
             let (status, _, body) = env.get(42, 0, true).await;
             assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);

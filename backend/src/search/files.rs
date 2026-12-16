@@ -500,7 +500,7 @@ impl FilesIndex {
                     d.state = NONE;
                 }
                 Outcome::Text(t) => {
-                    d.text = crate::search::tika::truncate_text(t, MAX_TEXT);
+                    d.text = crate::search::mime::truncate_text(t, MAX_TEXT);
                     d.state = DONE;
                 }
                 Outcome::Nothing => d.state = NONE,

@@ -46,7 +46,7 @@ pub struct IndexableMessage {
     pub has_attachments: bool,
     /// Attachment names and text. `None`: keep what the index has for the
     /// message (a re-index for another reason, such as the message being
-    /// opened, must not drop the text Tika extracted).
+    /// opened, must not drop the attachment text read before).
     pub attachments: Option<AttachmentFields>,
 }
 

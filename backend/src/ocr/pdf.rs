@@ -583,7 +583,7 @@ pub(crate) mod tests {
         assert_eq!(pages.iter().map(|p| p.number).collect::<Vec<_>>(), [1, 2, 3]);
         assert_eq!(scanned_pages(&doc, 2).len(), 2, "max pages");
         // A real text layer (an OCR'd scan, a born-digital page).
-        let doc = load(&pdf_with_images(vec![img()], Some("This page already has a text layer that Tika reads for us."))).unwrap();
+        let doc = load(&pdf_with_images(vec![img()], Some("This page already has a text layer that Rave reads itself."))).unwrap();
         assert!(scanned_pages(&doc, 10).is_empty());
         // A logo is not a scan.
         let logo = image(120, 40, dictionary! { "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8 }, vec![0; 4800]);

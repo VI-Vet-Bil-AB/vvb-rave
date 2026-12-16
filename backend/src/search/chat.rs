@@ -73,7 +73,7 @@ pub struct ChatDoc {
     /// Plain text (of the formatted body when there is one).
     pub body: String,
     pub filename: String,
-    /// Text Tika extracted from the file; `None`: keep what is indexed.
+    /// Text read from the file; `None`: keep what is indexed.
     /// Read back from the index: its stored first part only.
     pub file_text: Option<String>,
     /// The file's text is longer than what is stored

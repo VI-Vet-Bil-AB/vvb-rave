@@ -1,7 +1,7 @@
 //! Built-in OCR for the search index (cargo feature `ocr`): Tesseract reads
 //! images (JPEG, PNG, WebP, TIFF, JPEG 2000, and HEIC/HEIF with the feature `heic`) and the scanned pages of PDFs (pages
-//! without a text layer: JPEG, CCITT G3/G4, JBIG2, JPEG 2000 and raw images), without a
-//! Tika server. See docs/search.md.
+//! without a text layer: JPEG, CCITT G3/G4, JBIG2, JPEG 2000 and raw images).
+//! See docs/search.md.
 //!
 //! Each file is read by a separate `rav-email-server ocr-worker` process
 //! (`worker`) with limits on memory, CPU time, wall time and open files, at
@@ -284,7 +284,7 @@ impl Ocr {
         size > 0 && size <= self.max_bytes && (kind == Kind::Pdf || tiff || size >= self.min_image_bytes)
     }
 
-    /// What decides which attachments give text (see `Tika::extractor_key`).
+    /// What decides which attachments give text (see `Extractor::extractor_key`).
     pub fn key(&self) -> String {
         let key = format!("builtin_ocr={PIPELINE_VERSION};langs={};max={};min_image={};pages={}", self.langs(), self.max_bytes, self.min_image_bytes, self.max_pages);
         if heif::available() { format!("{key}{HEIC_KEY}") } else { key }
@@ -309,7 +309,7 @@ impl Ocr {
         }
         .map_err(|e| OcrError::Failed(e.to_string()))?;
         let text = self.run_worker(data, kind, limit).await?;
-        Ok(crate::search::tika::truncate_text(&text, limit))
+        Ok(crate::search::mime::truncate_text(&text, limit))
     }
 
     async fn run_worker(&self, data: &[u8], kind: Kind, limit: usize) -> Result<String, OcrError> {

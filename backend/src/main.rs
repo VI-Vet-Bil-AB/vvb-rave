@@ -94,6 +94,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.get(1).map(String::as_str) == Some("ocr-worker") {
         std::process::exit(ocr::worker::run(&args[2..]));
     }
+    // `rav-email-server text-probe ...`: the readers on a corpus of files
+    // (hidden; see docs/development.md).
+    if args.get(1).map(String::as_str) == Some("text-probe") {
+        std::process::exit(search::builtin::probe(&args[2..]));
+    }
     server_main()
 }
 
@@ -285,8 +290,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
             .expect("HTTP client should build"),
     );
 
-    // Attachment text for the search index: Rave's own readers, the
-    // built-in OCR and, optionally, Tika (TIKA_URL).
+    // Attachment text for the search index: Rave's own readers and the
+    // built-in OCR.
     search::extract::init(&config);
     // HEIC/HEIF thumbnails and previews, decoded by the OCR worker.
     ocr::render::init(&config);

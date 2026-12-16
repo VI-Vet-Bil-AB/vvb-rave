@@ -109,12 +109,76 @@ fn spreadsheets() {
     let all = "Budget 2026 Suppliers Item Amount Lawn mower 4711 Smörgåsbord 12.5 Example Garden Supplies Lawn mower";
     assert_eq!(words(&text_of(Kind::Xlsx, &fixture("sample.xlsx"))), all);
     assert_eq!(words(&text_of(Kind::Xls, &fixture("sample.xls"))), all);
+    // Made by make-binary-fixtures.py; each sheet's name before its cells.
+    assert_eq!(words(&text_of(Kind::Xlsb, &fixture("sample.xlsb"))), "Budget 2026 Item Amount Lawn mower 4711 Smörgåsbord 12.5 Suppliers Example Garden Supplies Lawn mower");
     // OpenDocument gives the cells as shown (the suite's locale wrote 12,5),
     // without the sheet names.
     assert_eq!(words(&text_of(Kind::Odf, &fixture("sample.ods"))), "Item Amount Lawn mower 4711 Smörgåsbord 12,5 Example Garden Supplies Lawn mower");
     // A row per line, cells apart.
     let xlsx = text_of(Kind::Xlsx, &fixture("sample.xlsx"));
     assert!(xlsx.lines().any(|l| l == "Lawn mower 4711"), "{xlsx}");
+    let xlsb = text_of(Kind::Xlsb, &fixture("sample.xlsb"));
+    assert!(xlsb.lines().any(|l| l == "Lawn mower 4711"), "{xlsb}");
+}
+
+#[test]
+fn xlsb_limits() {
+    let xlsb = fixture("sample.xlsb");
+    // Out of time: nothing read, no text.
+    assert_eq!(read(Kind::Xlsb, &xlsb, 1000, Instant::now() - Duration::from_secs(1), 0), Err(Fail::Timeout));
+    // Enough text: stops at the cap.
+    assert!(read(Kind::Xlsb, &xlsb, 10, later(), 0).unwrap().len() <= 10);
+    // Not a binary workbook, a damaged one, an xlsx under the xlsb type.
+    assert!(matches!(read(Kind::Xlsb, b"PK\x03\x04 junk", 100, later(), 0), Err(Fail::Unreadable(_))));
+    assert!(matches!(read(Kind::Xlsb, &xlsb[..xlsb.len() / 2], 100, later(), 0), Err(Fail::Unreadable(_))));
+    assert!(matches!(read(Kind::Xlsb, &fixture("sample.xlsx"), 100, later(), 0), Err(Fail::Unreadable(_))));
+    // A worksheet part over the zip limits is refused before it is inflated.
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&xlsb[..])).unwrap();
+    let mut parts: Vec<(String, Vec<u8>)> = Vec::new();
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).unwrap();
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut f, &mut data).unwrap();
+        parts.push((f.name().unwrap().to_string(), data));
+    }
+    for (name, data) in &mut parts {
+        if name == "xl/worksheets/sheet1.bin" {
+            *data = vec![0u8; 80 << 20];
+        }
+    }
+    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(n, d)| (n.as_str(), &d[..])).collect();
+    let bomb = make_zip(&entries);
+    assert!(bomb.len() < 1 << 20);
+    let started = Instant::now();
+    let text = read(Kind::Xlsb, &bomb, 1000, later(), 0);
+    // The other sheet still reads; the oversized one is skipped.
+    assert!(text.as_deref().is_ok_and(|t| t.contains("Example Garden Supplies") && !t.contains("4711")), "{text:?}");
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+/// Word 6/95: Rave's doc reader gives up, craft-libs reads it in the
+/// worker (`worker_text`), and `Builtin::extract` takes that second try.
+#[tokio::test]
+async fn word_95_in_the_worker() {
+    let doc = fixture("word95.doc");
+    assert_eq!(read(Kind::Doc, &doc, 1 << 20, later(), 0), Err(Fail::bad("Word 6/95 document")));
+    let text = worker_text(WorkerKind::Doc, &doc, 1 << 20, later()).unwrap();
+    for part in &DOCUMENT[..5] {
+        assert!(words(&text).contains(part), "{part:?} missing in {text:?}");
+    }
+    // Through the real worker process.
+    let b = Builtin::new(1 << 20, Duration::from_secs(20)).with_worker(Some(require_pdf_worker(1024 << 20)));
+    let read = b.extract(&doc, "application/msword", 1 << 20, None).await.unwrap();
+    assert_eq!(words(&read), words(&text));
+    // Without the worker: no second try.
+    let alone = Builtin::new(1 << 20, Duration::from_secs(20));
+    assert_eq!(alone.extract(&doc, "application/msword", 1 << 20, None).await, Err(BuiltinError::Unreadable("Word 6/95 document".into())));
+    // A file craft-libs cannot read either: Rave's reason stays.
+    assert!(matches!(b.extract(b"not a document", "application/msword", 100, None).await, Err(BuiltinError::Unreadable(_))));
+    // The ppt reader as well: a PowerPoint file Rave reads needs no second try.
+    let ppt = fixture("slides.ppt.gz");
+    let craft = worker_text(WorkerKind::Ppt, &ppt, 1 << 20, later()).unwrap();
+    assert!(words(&craft).contains("Roadmap for the garden project"), "{craft}");
 }
 
 #[test]
@@ -302,7 +366,7 @@ async fn builtin_limits() {
     assert!(b.allows("application/vnd.openxmlformats-officedocument.wordprocessingml.document", docx.len() as u64));
     assert!(!b.allows("application/vnd.openxmlformats-officedocument.wordprocessingml.document", 100_001), "over EXTRACT_MAX_BYTES");
     assert!(!b.allows("application/zip", 10) && !b.allows("image/png", 10) && !b.allows("application/pdf", 0));
-    assert!(!b.allows("application/vnd.ms-excel.sheet.binary.macroenabled.12", 10), "xlsb is Tika's");
+    assert!(b.allows("application/vnd.ms-excel.sheet.binary.macroenabled.12", 10));
     assert_eq!(b.extract(&docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 100, None).await.unwrap(), "hello");
     assert!(matches!(b.extract(b"junk", "application/msword", 100, None).await, Err(BuiltinError::Unreadable(_))));
     // The deadline passed while waiting for a slot.
@@ -321,7 +385,8 @@ fn kinds() {
     assert_eq!(kind_of("application/vnd.oasis.opendocument.text-flat-xml"), None);
     assert_eq!(kind_of("text/csv"), Some(Kind::Text));
     assert_eq!(kind_of("message/rfc822"), Some(Kind::Message));
-    for none in ["image/jpeg", "application/zip", "application/octet-stream", "", "application/vnd.ms-excel.sheet.binary.macroenabled.12"] {
+    assert_eq!(kind_of("application/vnd.ms-excel.sheet.binary.macroEnabled.12"), Some(Kind::Xlsb));
+    for none in ["image/jpeg", "application/zip", "application/octet-stream", ""] {
         assert_eq!(kind_of(none), None, "{none}");
     }
 }
@@ -400,14 +465,14 @@ fn find_server_bin() -> Result<std::path::PathBuf, String> {
 
 /// The real PDF worker with `memory_bytes` of address space; `None`
 /// without the server binary (see [`server_bin`]).
-pub(crate) fn pdf_worker(memory_bytes: u64) -> Option<PdfWorker> {
-    server_bin().ok().map(|bin| PdfWorker::new(bin, Vec::new(), memory_bytes))
+pub(crate) fn pdf_worker(memory_bytes: u64) -> Option<Worker> {
+    server_bin().ok().map(|bin| Worker::new(bin, Vec::new(), memory_bytes))
 }
 
 /// The real PDF worker, for tests that need PDF text: they fail, saying
 /// why, without the server binary.
-pub(crate) fn require_pdf_worker(memory_bytes: u64) -> PdfWorker {
-    PdfWorker::new(server_bin().unwrap_or_else(|why| panic!("this test reads PDF text in the worker, the server binary: {why}")), Vec::new(), memory_bytes)
+pub(crate) fn require_pdf_worker(memory_bytes: u64) -> Worker {
+    Worker::new(server_bin().unwrap_or_else(|why| panic!("this test reads PDF text in the worker, the server binary: {why}")), Vec::new(), memory_bytes)
 }
 
 /// Peak resident memory of this process, bytes.
@@ -518,7 +583,7 @@ fn a_page_that_never_ends_is_stopped_at_the_deadline() {
 
 #[tokio::test]
 async fn pdfs_are_read_in_the_worker_and_give_the_same_text() {
-    let b = Builtin::new(1 << 20, Duration::from_secs(20)).with_pdf_worker(Some(require_pdf_worker(1024 << 20)));
+    let b = Builtin::new(1 << 20, Duration::from_secs(20)).with_worker(Some(require_pdf_worker(1024 << 20)));
     assert!(b.allows(PDF, 10));
     for name in ["sample.pdf", "standard-font.pdf"] {
         let pdf = fixture(name);
@@ -541,7 +606,7 @@ async fn pdfs_are_read_in_the_worker_and_give_the_same_text() {
 async fn a_flate_bomb_stops_at_the_workers_memory_limit() {
     // The default OCR_MEMORY_MB (a debug build of the worker needs a few
     // hundred MB just to load).
-    let b = Builtin::new(20 << 20, Duration::from_secs(60)).with_pdf_worker(Some(require_pdf_worker(1024 << 20)));
+    let b = Builtin::new(20 << 20, Duration::from_secs(60)).with_worker(Some(require_pdf_worker(1024 << 20)));
     let bomb = flate_bomb(4096);
     let before = peak_rss();
     let started = Instant::now();
@@ -556,7 +621,7 @@ async fn a_flate_bomb_stops_at_the_workers_memory_limit() {
     assert_eq!(b.slots.available_permits(), SLOTS);
     // Through the extractor: a failure worth a few tries (then given up on),
     // not unreadable at once, nor a wait.
-    let x = crate::search::extract::Extractor::new(Some(std::sync::Arc::new(b)), None, None);
+    let x = crate::search::extract::Extractor::new(Some(std::sync::Arc::new(b)), None);
     assert!(matches!(x.extract(&bomb, PDF, 1 << 20).await, Err(crate::search::extract::ExtractError::Failed(_))));
 }
 
@@ -564,7 +629,7 @@ async fn a_flate_bomb_stops_at_the_workers_memory_limit() {
 /// slots for ever; two stopped all built-in reading on the server.
 #[tokio::test]
 async fn a_pdf_that_never_ends_is_stopped_and_its_slot_freed() {
-    let b = Builtin::new(1 << 20, Duration::from_secs(2)).with_pdf_worker(Some(require_pdf_worker(1024 << 20)));
+    let b = Builtin::new(1 << 20, Duration::from_secs(2)).with_worker(Some(require_pdf_worker(1024 << 20)));
     let pdf = nested_forms(12);
     let started = Instant::now();
     let (r1, r2) = tokio::join!(b.extract(&pdf, PDF, 1 << 20, None), b.extract(&pdf, PDF, 1 << 20, None));
@@ -582,12 +647,21 @@ async fn a_pdf_that_never_ends_is_stopped_and_its_slot_freed() {
 /// The server's side of the protocol, with a shell script as the worker.
 #[tokio::test]
 async fn the_pdf_worker_protocol() {
-    let sh = |script: &str| PdfWorker::new("/bin/sh".into(), vec!["-c".into(), script.into(), "sh".into()], 256 << 20);
-    let with = |script: &str, secs: u64| Builtin::new(1 << 20, Duration::from_secs(secs)).with_pdf_worker(Some(sh(script)));
+    let sh = |script: &str| Worker::new("/bin/sh".into(), vec!["-c".into(), script.into(), "sh".into()], 256 << 20);
+    let with = |script: &str, secs: u64| Builtin::new(1 << 20, Duration::from_secs(secs)).with_worker(Some(sh(script)));
     // Its arguments, and the text it writes.
     let b = with("cat > /dev/null; echo \"$*\"", 5);
     let args = b.extract(b"%PDF", PDF, 1000, None).await.unwrap();
     assert!(args.starts_with("ocr-worker --kind pdf-text --limit 1000 --budget-ms "), "{args}");
+    // A Word file Rave's reader gives up on goes to it as doc-text, one it
+    // reads does not.
+    assert!(b.extract(b"junk", "application/msword", 1000, None).await.unwrap().starts_with("ocr-worker --kind doc-text --limit 1000 "));
+    assert!(b.extract(b"junk", "application/vnd.ms-powerpoint", 1000, None).await.unwrap().starts_with("ocr-worker --kind ppt-text "));
+    // Its failures leave Rave's reason.
+    let own = Builtin::new(1 << 20, Duration::from_secs(5)).extract(b"junk", "application/msword", 100, None).await;
+    assert!(matches!(own, Err(BuiltinError::Unreadable(_))));
+    assert_eq!(with("exit 65", 5).extract(b"junk", "application/msword", 100, None).await, own);
+    assert_eq!(with("exit 9", 5).extract(b"junk", "application/msword", 100, None).await, own);
     // A worker that never ends is killed at the timeout and its slot freed.
     let b = with("sleep 30", 1);
     let started = Instant::now();
@@ -598,13 +672,13 @@ async fn the_pdf_worker_protocol() {
     assert_eq!(with("echo encrypted >&2; exit 65", 5).extract(b"%PDF", PDF, 100, None).await, Err(BuiltinError::Unreadable("encrypted".into())));
     assert_eq!(with("exit 75", 5).extract(b"%PDF", PDF, 100, None).await, Err(BuiltinError::Timeout));
     assert!(matches!(with("kill -ABRT $$", 5).extract(b"%PDF", PDF, 100, None).await, Err(BuiltinError::Failed(_))));
-    // Without a worker PDFs are not read here (Tika's, when there is one).
+    // Without a worker PDFs are not read here.
     let none = Builtin::new(1 << 20, Duration::from_secs(5));
     assert!(!none.allows(PDF, 10) && none.allows(DOCX, 10));
     assert_ne!(none.key(), b.key());
 }
 
-/// Measuring against Tika (issue #98): `RAVE_PARITY_DIR=<dir> cargo test
+/// Measuring against a reference extractor (issue #98): `RAVE_PARITY_DIR=<dir> cargo test
 /// parity_dump -- --ignored --nocapture` writes `<file>.rave.txt` next to
 /// each file there, and prints the time each took. Not run by default.
 #[test]
@@ -618,7 +692,7 @@ fn parity_dump() {
         if name.ends_with(".txt") {
             continue;
         }
-        let ct = crate::search::tika::effective_type("application/octet-stream", Some(&name));
+        let ct = crate::search::mime::effective_type("application/octet-stream", Some(&name));
         let Some(kind) = kind_of(&ct) else { continue };
         let data = std::fs::read(&path).unwrap();
         let started = Instant::now();
