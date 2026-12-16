@@ -56,10 +56,8 @@ export interface ServerStatus {
     not_delivered: number;
     last_not_delivered: string | null;
   }[] | null;
-  /** Attachment text (Rave's own readers, built-in OCR, optional Tika) and whether search still asks the mail server. */
+  /** Attachment text (Rave's own readers, built-in OCR) and whether search still asks the mail server. */
   search?: {
-    /** The optional Tika server: "off" (not set up, nothing missing), "connected" or "unreachable". */
-    tika: "off" | "connected" | "unreachable";
     /** Rave reads PDF, Office, OpenDocument, RTF and text attachments itself. */
     builtin_text?: boolean;
     /** null when nothing reads attachments. */
@@ -72,13 +70,13 @@ export interface ServerStatus {
     } | null;
     /** Files: the user's files and those whose text is still to be read for search; null without Files or before the first file. */
     files_text?: { files: number; pending: number; with_text: number } | null;
-    /** Scanned pages and images are read (built-in OCR, or TIKA_OCR). */
+    /** Scanned pages and images are read (built-in OCR). */
     ocr?: boolean;
-    /** By Rave itself (built-in OCR), not Tika. */
+    /** Always equal to `ocr` (kept for older clients). */
     builtin_ocr?: boolean;
     /** The built-in OCR's languages (Tesseract codes, "eng+swe"). */
     ocr_langs?: string | null;
-    /** After the Tika setup changed: the look for attachments to read again, while it runs. */
+    /** After the way attachments are read changed: the look for attachments to read again, while it runs. */
     recheck?: { checked: number; requeued: number } | null;
     server_search: "auto" | "always" | "off";
     index_complete: boolean;
