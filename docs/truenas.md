@@ -7,15 +7,15 @@ It answers over plain http on your LAN, on port
 **30657**.
 
 You need TrueNAS SCALE or Community Edition (24.10 or later; tested on 25.10 and 27.0) with apps
-set up on a pool, and about 500 MB of free memory (2 GB with the catalog's Tika, below). Rave's built-in OCR can take up to 1 GB more for a moment while it reads a scanned PDF or a photo (`OCR_MEMORY_MB`, one file at a time).
+set up on a pool, and about 500 MB of free memory. Rave's built-in OCR can take up to 1 GB more for a moment while it reads a scanned PDF or a photo (`OCR_MEMORY_MB`, one file at a time).
 
 ## Installing from the catalog
 
 1. *Apps* → *Discover Apps*, search for **Rave**, *Install*.
 2. The form has sensible defaults; you can install it as it is. What you may want to look at:
-   - **Enable Attachment Search (Apache Tika)**: on by default in the catalog form, but not
-     needed: Rave reads the text of PDF, Office and OpenDocument attachments itself. Turn it off
-     to save up to 1.5 GB ([Optional: older formats](#optional-older-formats)).
+   - **Enable Attachment Search (Apache Tika)**, if the form still has it: turn it off. Rave
+     0.22 and later no longer use Tika and read attachment text themselves
+     ([attachment search](search.md)); the Tika container would only take up to 1.5 GB.
    - **WebUI Port**: 30657. Rave listens on the same port inside the container, so it cannot be
      24, 143, 993, 4190 or 8080 (the built-in mail server uses those inside).
    - **IMAPS Port**: off. Publish it to read the mailboxes with other mail apps ([below](#other-mail-apps-imaps)).
@@ -52,7 +52,7 @@ stays.
 
 | Field | |
 |---|---|
-| Enable Attachment Search | Runs Tika next to Rave; not needed ([below](#optional-older-formats)) |
+| Enable Attachment Search | If the form still has it: off. It runs Apache Tika next to Rave, which 0.22 and later no longer use |
 | Administrators | Empty: the login made on the first-run page is the administrator |
 | Administrators Require Two-Step Verification | On: administrators set up two-step verification before Administration opens |
 | Trusted Proxies | Empty, unless an HTTPS reverse proxy is in front ([below](#https-and-use-from-outside)) |
@@ -80,8 +80,7 @@ line.
 <a id="optional-older-formats"></a>
 
 **Optional: older formats.** Gotenberg beside the app (`OFFICE_CONVERTER_URL`) is the only way
-to preview xls and odp files. Tika (the catalog's toggle; the [YAML](#without-the-catalog-install-via-yaml)
-no longer runs it) reads xlsb and Word 95 files in 0.19; Rave stops using it in 0.20
+to preview xls and odp files
 ([deploy/aio/README.md](../deploy/aio/README.md#optional-older-formats),
 [configuration](configuration.md)).
 
@@ -90,6 +89,12 @@ no longer runs it) reads xlsb and Word 95 files in 0.19; Rave stops using it in 
 The catalog app follows Rave's releases: when a new version reaches the catalog, *Apps* shows
 *Update available* on the app, and *Update* pulls it and recreates the containers. Database
 migrations run at start. Read the [changelog](../CHANGELOG.md) first.
+
+Rave 0.22 no longer uses Apache Tika, but the update does not remove a Tika container. If
+*Enable Attachment Search* is on, turn it off (*Edit*,
+*Save*) to drop the Tika container. An app installed from the YAML of
+0.18 or older ([below](#without-the-catalog-install-via-yaml)): delete its `tika` service, the `depends_on` on it and
+`TIKA_URL`.
 
 ## Files
 

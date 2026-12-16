@@ -94,8 +94,9 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   and Settings → Security → Password works there; the command may carry arguments now.
 
 - **Attachment contents in Rave's own index** ([search.md](search.md)):
-  Rave sends PDF/Office/OpenDocument/text attachments to an Apache Tika server (`TIKA_URL`, only
-  that URL, no redirects, size and type limits) and indexes the text, with per-message state,
+  Rave reads the text of PDF, Office (including xlsb and Word/Excel 95), OpenDocument, RTF, text
+  and HTML attachments itself, within size, time and memory limits, and scans and photos with its
+  built-in OCR, and indexes the text, with per-message state,
   retries with backoff and a resumable backfill for mail indexed before. Results name the
   attachment that matched; `filename:` searches names. `SERVER_SEARCH=auto` stops asking the IMAP
   server once Rave's index covers the mailbox, so Dovecot can run without FTS.
@@ -269,8 +270,8 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   the shortcut set in use and has keywords in every language plus English.
 - **Text inside files** ([search.md](search.md#files)): a Tantivy index per
   user for Files (`DATA_DIR/<user>/tantivy-files/`, `search::files`) with each live file's name
-  and the text of its current version, read by `search::extract::Extractor` (Rave's readers, the
-  built-in OCR, Tika) under the attachment rules. `files::text` reconciles it with the database
+  and the text of its current version, read by `search::extract::Extractor` (Rave's readers and the
+  built-in OCR) under the attachment rules. `files::text` reconciles it with the database
   after every change (the routes' and imports' `FilesChanged`, the hourly maintenance) from the
   file rows and the index's fast fields, so the reading queue lives in the index (no migration)
   and a restart resumes it; at start every user with files is reconciled once (the backfill), and
