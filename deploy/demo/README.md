@@ -29,9 +29,6 @@ abuse it.
   `deploy/stack`'s chat profile, with the made-up chats. Not federated, no bridges, no port,
   reached by Rave only. **chat-init** (the stack's `chat/init.sh`, `CHAT_BRIDGES=none`) writes
   its config and secrets into the state before it starts.
-- **tika** (optional, `--profile tika` and `TIKA_URL=http://tika:9998`): a second reader of
-  attachment text. Off by default and rarely useful: Rave reads PDF, Office and OpenDocument
-  attachments itself, and Tika needs ~1 GB.
 - **office** (optional, `compose.editors.yml`): rave-office's editors (static nginx) on a host
   name of their own, so *Edit* opens the example files read-only; see [Editors](#editors).
 - No Gotenberg at runtime, no SMTP server, no image proxy. Office attachments are still previewed:
@@ -107,7 +104,6 @@ Measured locally (x86-64, seed of 2000 messages, one signed-in browser plus 23 s
 | matrix (Continuwuity) | 256 MB (no swap), 0.5 CPU, 128 pids, no capabilities | ~80 MB | ~120 MB |
 | office (optional, [Editors](#editors)) | 64 MB (no swap), 0.5 CPU, 32 pids, no capabilities | ~19 MB | ~22 MB |
 | chat-init | 32 MB, no network; runs for a second before the homeserver | | |
-| tika (optional) | 1 GB, 1 CPU | ~300 MB | |
 
 The chat figures were measured on x86-64 (8 cores) with 25 visitors at once, each opening all 15
 chats three times, fetching their pictures, searching and sending three messages (4.5 s in all;
@@ -717,5 +713,4 @@ Assume visitors are hostile and automated.
 
 Open points for the review: per-visitor mailboxes (instead of one shared one) would remove the
 "visitors see each other" risk at the cost of provisioning; the hourly reset drops everyone's
-session at once; Tika, when enabled, parses only the seed's own attachments (uploads are
-refused), but it is still a large Java service on the same network.
+session at once.

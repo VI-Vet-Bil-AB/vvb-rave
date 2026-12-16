@@ -109,7 +109,7 @@ Requirements
   the built-in OCR) and CA certificates:
     apt install ca-certificates libssl3 libstdc++6   # Debian 13: libssl3t64
   An IMAP server (and an SMTP server for sending). Rave reads attachment
-  text itself; optional helpers such as Tika or Gotenberg are configured as
+  text itself; optional helpers such as Gotenberg are configured as
   in the Docker setup.
 
 Install (example layout)

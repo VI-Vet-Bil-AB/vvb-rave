@@ -35,7 +35,7 @@
 #   (Rave as root) left it is handed to Rave's user, the export reads mail
 #   Dovecot had made private, a user added with rave-aio changes their
 #   password in the web; recreating the container
-#   with TIKA_URL and TIKA_TIMEOUT_SECS still set from 0.19 (as a form
+#   with TIKA_URL and TIKA_TIMEOUT_SECS still set from 0.21 (as a form
 #   field left in place does) keeps everything, names them once in the log
 #   and passes neither to Rave, and the old PDF's text stays searchable.
 # Phase 2b, chat: off by default (no homeserver, no /data/chat); recreated
@@ -553,7 +553,7 @@ check "recreate: the converter's documents in memory (/run/rave-aio is a tmpfs)"
 check "recreate: ... its directory on that tmpfs" bash -c "$(declare -f convert_dir x); AIO='$AIO'; d=\$(convert_dir); [[ \$d == /run/rave-aio/* && \$(docker exec '$AIO' stat -f -c %T \"\$d/tmp\") == tmpfs ]]"
 check "recreate: no setup page, no code" bash -c "$(declare -f setup_closed); $(declare -p API); setup_closed && ! docker logs '$AIO' 2>&1 | grep -q 'first-run setup'"
 check "recreate: anna signs in" login anna anna@example.com "$PW_ANNA"
-check "recreate: the Tika settings named once in the log" bash -c "[[ \$(docker logs '$AIO' 2>&1 | grep -c 'rave-aio: Tika is no longer used by Rave 0.20') == 1 ]] && docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used' | grep -q 'TIKA_TIMEOUT_SECS' && docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used' | grep -q 'TIKA_URL'"
+check "recreate: the Tika settings named once in the log" bash -c "[[ \$(docker logs '$AIO' 2>&1 | grep -c 'rave-aio: Tika is no longer used by Rave 0.22') == 1 ]] && docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used' | grep -q 'TIKA_TIMEOUT_SECS' && docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used' | grep -q 'TIKA_URL'"
 check "recreate: Rave has no TIKA_* setting" bash -c "$(declare -f rave_env x); AIO='$AIO'; e=\$(rave_env); [[ -n \$e ]] && ! grep -q '^TIKA_' <<<\"\$e\""
 check "recreate: the old PDF is still found" wait_for 300 finds anna xylofon text.pdf
 check "recreate: mail, users and admin kept" bash -c "$(declare -f api); $(declare -p ACCOUNT TMP API); api anna '$API/auth/accounts' | jq -e '.accounts[0].isAdmin == true' >/dev/null && [[ \$(docker exec '$AIO' rave-aio users | jq '.users | length') == 4 ]]"
@@ -718,7 +718,7 @@ check "FILES_ENABLED=false: Files off (log and capabilities)" bash -c "$(declare
 check "IMAP_HOST set: signs in at the external server" login ext anna-ext@provider.test provider-pass
 check "IMAP_HOST set: its folders" bash -c "$(declare -f api); $(declare -p ACCOUNT TMP API); api ext '$API/folders' | jq -e '[.folders[].name] | index(\"INBOX\") != null' >/dev/null"
 # This container has the full image's settings from 0.18 (run_aio below).
-check "0.18 settings: TIKA_URL and RAVE_BUILTIN_TIKA dropped with a note" bash -c "docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used by Rave 0.20' | grep -q 'RAVE_BUILTIN_TIKA TIKA_URL ignored'"
+check "0.18 settings: TIKA_URL and RAVE_BUILTIN_TIKA dropped with a note" bash -c "docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used by Rave 0.22' | grep -q 'RAVE_BUILTIN_TIKA TIKA_URL ignored'"
 check "0.18 settings: OFFICE_CONVERTER_URL of the built-in Gotenberg dropped with a note" bash -c "docker logs '$AIO' 2>&1 | grep -q 'rave-aio: OFFICE_CONVERTER_URL=http://localhost:3000/ was the full image.s built-in Gotenberg'"
 check "0.18 settings: RAVE_BUILTIN_OFFICE=off turns the Office previews off" bash -c "docker logs '$AIO' 2>&1 | grep -q 'RAVE_BUILTIN_OFFICE=off read as RAVE_OFFICE_PREVIEWS=off' && docker logs '$AIO' 2>&1 | grep -q 'rave-aio: Office previews: off' && [[ -z \$($(declare -f convert_pid x); AIO='$AIO'; convert_pid) ]]"
 check "0.18 settings: Rave has no TIKA_URL, OFFICE_CONVERTER_URL or OFFICE_CLI_URL" bash -c "$(declare -f rave_env x); AIO='$AIO'; e=\$(rave_env); [[ -n \$e ]] && ! grep -qE '^(TIKA_URL|OFFICE_CONVERTER_URL|OFFICE_CLI_URL)=' <<<\"\$e\""

@@ -39,7 +39,7 @@
 # Up to 0.18 the full variant also had Tika and Gotenberg with LibreOffice
 # (about 1.1 GB of the image). The converter here previews Word, PowerPoint,
 # OpenDocument text and RTF without them; Rave reads every attachment type
-# itself and no longer uses Tika (0.20). Gotenberg can still be run beside
+# itself and no longer uses Tika (0.22). Gotenberg can still be run beside
 # the container (OFFICE_CONVERTER_URL; README.md).
 # =============================================================================
 

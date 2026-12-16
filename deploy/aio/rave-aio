@@ -54,7 +54,7 @@
 # not in the image: OFFICE_CONVERTER_URL can name one beside it. Up to 0.18
 # the full image had it and Tika inside; their settings from then are read
 # as described at legacy_converters. Rave reads every attachment type itself
-# and no longer uses Tika (0.20).
+# and no longer uses Tika (0.22).
 #
 # Rave runs as the user rave (uid 61000), without capabilities, with
 # MAIL_GID as an extra group so that it can read the mail for an export.
@@ -664,7 +664,7 @@ office_mode() {
 }
 
 # Settings for the Tika and Gotenberg the full image had up to 0.18, and
-# Tika's beside it up to 0.19. Rave no longer uses Tika (0.20): TIKA_URL,
+# Tika's beside it up to 0.21. Rave no longer uses Tika (0.22): TIKA_URL,
 # the other TIKA_* and RAVE_BUILTIN_TIKA are named once and not passed on.
 # An OFFICE_CONVERTER_URL naming the built-in Gotenberg (127.0.0.1:3000) is
 # dropped, as nothing answers there now; one beside the container still
@@ -679,7 +679,7 @@ legacy_converters() {
     unset "$v"
   done
   if ((${#tika[@]})); then
-    say "Tika is no longer used by Rave 0.20 (it reads every attachment type itself): ${tika[*]} ignored; you can remove them from the container's settings, and a Tika container beside it, to free memory"
+    say "Tika is no longer used by Rave 0.22 (it reads every attachment type itself): ${tika[*]} ignored; you can remove them from the container's settings, and a Tika container beside it, to free memory"
   fi
   if [[ ${OFFICE_CONVERTER_URL:-} =~ ${local_url}:3000(/.*)?$ ]]; then
     say "OFFICE_CONVERTER_URL=$OFFICE_CONVERTER_URL was the full image's built-in Gotenberg, which is gone since 0.19: ignored (the built-in converter previews Word, Excel, PowerPoint, OpenDocument text and spreadsheets, and RTF)"
