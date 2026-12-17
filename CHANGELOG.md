@@ -6,6 +6,8 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+- **Single sign-on provider configuration and account linking.** Administrators can configure Google, Microsoft and other OpenID Connect providers under Settings → Security → SSO administration, and users can link an existing account from Settings → Security → Sign-in. The SSO administration section includes providers first; the user linking option sits with the existing Sign-in controls. Linking requires re-authentication, never creates an account, and existing Google environment settings are imported once as the Google provider. The login-page SSO flow and bundled Dovecot mailbox token support will follow separately.
+
 ## [0.19.0] – 2026-12-16
 
 **Highlights.** Notifications show who wrote: the sender's picture, and a thumbnail for a photo or video in a chat, in browsers and in the Android app. The app (0.19.0, now called just *Rave*) gives chat notifications of their own, one conversation per room on a *Chat* channel, gone when the room is read on another device. Files can be shared with other users of the server and, when the administrator allows it, by public link; mounted on a computer or phone over WebDAV; and browsed next to your Immich photos. Pictures can be drawn on (pen, arrows, shapes, text and a blur that really removes what it covers), and pasted or picked from Files and Immich in mail and chat. Files also gets drag-out to the desktop (Chromium browsers), MCP tools that let AI agents read and organise your files (new permissions, off until you tick them on a token), `FILES_DIR` to keep file contents on another disk or a NAS share, and JPEG 2000 files and scanned PDF pages are read and previewed.
