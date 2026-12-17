@@ -91,7 +91,7 @@ storing the link.
 ## Security notes
 
 - Provider client secrets and refresh tokens are stored encrypted with
-  AES-256-GCM using the server key `data_dir/google_signin.key`. The key never
+  AES-256-GCM using the server key `data_dir/oidc_signin.key`. The key never
   leaves the server's data directory.
 - The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
   in an HttpOnly cookie path-scoped to `/api/auth`.
