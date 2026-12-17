@@ -96,11 +96,11 @@ storing the link.
 - Provider client secrets and refresh tokens are stored encrypted with
   AES-256-GCM using the server key `data_dir/google_signin.key`. The key never
   leaves the server's data directory.
-- The OIDC state and nonce cookies are sealed, expiring and path-scoped to
-  `/api/auth`.
-- The identity provider is the identity and MFA authority for SSO sign-in; an
-  SSO-linked user does not use Rave's password or local second factor for that
-  sign-in path.
+- The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
+  in an HttpOnly cookie path-scoped to `/api/auth`.
+- When SSO sign-in is enabled, the identity provider is the identity and MFA
+  authority for that sign-in path; an SSO-linked user does not use Rave's
+  password or local second factor there.
 - Only providers enabled by an administrator are offered to users.
 - SSO sign-in is for Rave itself. Users whose primary mailbox is an external
   IMAP server keep that server's own credentials; the bundled Dovecot XOAUTH2
