@@ -871,8 +871,6 @@
         "description": "Anna salasanasi uudelleen, ja toinen vaiheesi jos sinulla on sellainen, muuttaaksesi tapaa, jolla kirjaudut. Sitä ei kysytä uudelleen kymmeneen minuuttiin."
       },
       "sso": {
-        "title": "Kertakirjautuminen (SSO)",
-        "description": "Yhdistä tilisi järjestelmänvalvojan määrittämään identiteettipalveluun. Yhdistäminen onnistuu vain, kun olet jo kirjautunut sisään, eikä se koskaan luo tiliä.",
         "adminSectionTitle": "SSO-hallinta",
         "adminSectionDescription": "Määritä OpenID Connect -palvelut kertakirjautumista varten.",
         "linkedToast": "SSO-tili yhdistetty.",

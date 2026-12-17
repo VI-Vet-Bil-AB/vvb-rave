@@ -92,7 +92,7 @@ struct Global {
 static GLOBAL: OnceLock<Global> = OnceLock::new();
 
 pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
-    let key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "google_signin.key")?;
+    let key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "oidc_signin.key")?;
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()

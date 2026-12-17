@@ -12,7 +12,7 @@ use serde::Serialize;
 mod embedded {
     use refinery::embed_migrations;
     // Read at compile time; this file is edited when one is added so the
-    // build picks it up (latest: V019).
+    // build picks it up (latest: V017).
     embed_migrations!("migrations_server");
 }
 
@@ -843,9 +843,9 @@ mod tests {
     async fn oidc_link_is_one_account_per_subject_and_never_created_by_lookup() {
         let db = ServerDb::open_in_memory();
         let link = OidcLink {
-            provider_id: "google".into(),
-            issuer: "https://accounts.google.com".into(),
-            subject: "google-sub-alice".into(),
+            provider_id: "example".into(),
+            issuer: "https://idp.example".into(),
+            subject: "example-sub-alice".into(),
             user_hash: "alice-hash".into(),
             login: "alice@example.com".into(),
             email: "alice@example.com".into(),
@@ -857,16 +857,16 @@ mod tests {
             smtp_tls: true,
             refresh_sealed: vec![1, 2, 3],
         };
-        let missing = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "google")).await.unwrap();
+        let missing = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap();
         assert!(missing.is_none(), "an unknown subject has no account");
         with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 1) }).await.unwrap();
-        let found = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "google")).await.unwrap().unwrap();
+        let found = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
         assert_eq!(found.login, "alice@example.com");
         let mut other = link.clone();
         other.user_hash = "bob-hash".into();
         other.login = "bob@example.com".into();
         assert!(with_server_db(&db, move |c| save_oidc_link(c, &other, 2)).await.is_err(), "one identity cannot open two Rave accounts");
-        assert!(with_server_db(&db, |c| delete_oidc_link(c, "alice-hash", "google")).await.unwrap());
-        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "google")).await.unwrap().is_none());
+        assert!(with_server_db(&db, |c| delete_oidc_link(c, "alice-hash", "example")).await.unwrap());
+        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_none());
     }
 }

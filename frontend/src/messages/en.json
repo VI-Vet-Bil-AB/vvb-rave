@@ -871,8 +871,6 @@
         "description": "Enter your password again, and your second step if you have one, to change how you sign in. You will not be asked again for ten minutes."
       },
       "sso": {
-        "title": "Single sign-on (SSO)",
-        "description": "Link your account to an identity provider configured by your administrator. Linking works only while you are already signed in and never creates an account.",
         "adminSectionTitle": "SSO administration",
         "adminSectionDescription": "Configure OpenID Connect providers for single sign-on.",
         "linkedToast": "SSO account connected.",

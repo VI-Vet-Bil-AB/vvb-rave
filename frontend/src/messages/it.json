@@ -871,8 +871,6 @@
         "description": "Inserisci di nuovo la password, e il secondo passaggio se ne hai uno, per cambiare il modo in cui accedi. Non ti verrà richiesta di nuovo per dieci minuti."
       },
       "sso": {
-        "title": "Accesso singolo (SSO)",
-        "description": "Collega il tuo account a un provider di identità configurato dal tuo amministratore. Il collegamento funziona solo se hai già effettuato l’accesso e non crea mai un account.",
         "adminSectionTitle": "Amministrazione SSO",
         "adminSectionDescription": "Configura i provider OpenID Connect per l’accesso singolo.",
         "linkedToast": "Account SSO collegato.",

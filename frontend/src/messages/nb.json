@@ -871,8 +871,6 @@
         "description": "Skriv inn passordet ditt på nytt, og det andre trinnet ditt hvis du har et, for å endre hvordan du logger på. Du blir ikke spurt igjen på ti minutter."
       },
       "sso": {
-        "title": "Single sign-on (SSO)",
-        "description": "Koble kontoen din til en identitetsleverandør som administratoren din har konfigurert. Kobling fungerer bare mens du allerede er innlogget og oppretter aldri en konto.",
         "adminSectionTitle": "SSO-administrasjon",
         "adminSectionDescription": "Konfigurer OpenID Connect-leverandører for enkeltinnlogging.",
         "linkedToast": "SSO-kontoen er koblet til.",

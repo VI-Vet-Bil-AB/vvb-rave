@@ -871,8 +871,6 @@
         "description": "Digite sua senha novamente, e sua segunda etapa se tiver uma, para mudar como você faz login. Você não será solicitado de novo por dez minutos."
       },
       "sso": {
-        "title": "Início de sessão único (SSO)",
-        "description": "Associe a sua conta a um fornecedor de identidade configurado pelo seu administrador. A associação só funciona enquanto já tem sessão iniciada e nunca cria uma conta.",
         "adminSectionTitle": "Administração de SSO",
         "adminSectionDescription": "Configure fornecedores OpenID Connect para início de sessão único.",
         "linkedToast": "Conta SSO associada.",

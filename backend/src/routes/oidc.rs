@@ -39,9 +39,7 @@ fn nonce_cookie(headers: &HeaderMap) -> Option<String> {
         .flat_map(|v| v.split(';'))
         .find_map(|kv| {
             let kv = kv.trim();
-            kv.strip_prefix(&format!("{COOKIE}="))
-                .or_else(|| kv.strip_prefix("rav_google_signin="))
-                .map(str::to_string)
+            kv.strip_prefix(&format!("{COOKIE}=")).map(str::to_string)
         })
 }
 

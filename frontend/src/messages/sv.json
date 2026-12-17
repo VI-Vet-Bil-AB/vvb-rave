@@ -871,8 +871,6 @@
         "description": "Ange ditt lösenord igen, och ditt andra steg om du har ett, för att ändra hur du loggar in. Du blir inte tillfrågad igen på tio minuter."
       },
       "sso": {
-        "title": "Single sign-on (SSO)",
-        "description": "Länka ditt konto till en identitetsleverantör som din administratör har konfigurerat. Länkning fungerar bara när du redan är inloggad och skapar aldrig ett konto.",
         "adminSectionTitle": "SSO-administration",
         "adminSectionDescription": "Konfigurera OpenID Connect-leverantörer för enkel inloggning.",
         "linkedToast": "SSO-kontot är anslutet.",

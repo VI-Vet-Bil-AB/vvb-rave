@@ -871,8 +871,6 @@
         "description": "Gib dein Passwort erneut ein, und deinen zweiten Schritt, falls du einen hast, um zu ändern, wie du dich anmeldest. Für zehn Minuten wirst du nicht erneut gefragt."
       },
       "sso": {
-        "title": "Single Sign-on (SSO)",
-        "description": "Verknüpfe dein Konto mit einem von deinem Administrator konfigurierten Identitätsanbieter. Verknüpfen ist nur im angemeldeten Zustand möglich und legt nie ein Konto an.",
         "adminSectionTitle": "SSO-Verwaltung",
         "adminSectionDescription": "Konfiguriere OpenID-Connect-Anbieter für Single Sign-on.",
         "linkedToast": "SSO-Konto verbunden.",
