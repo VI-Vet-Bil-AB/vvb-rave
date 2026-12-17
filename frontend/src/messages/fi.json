@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Poistetaanko {provider}? Sen tililiitokset poistetaan.",
         "save": "Tallenna",
         "unlinkedToast": "SSO-tilin yhteys poistettu.",
-        "unlinkFailed": "SSO-tilin yhdistämisen poistaminen epäonnistui. Yritä uudelleen."
+        "unlinkFailed": "SSO-tilin yhdistämisen poistaminen epäonnistui. Yritä uudelleen.",
+        "reauthFailed": "Henkilöllisyytesi vahvistaminen SSO-tarjoajan kanssa ei onnistunut. Yritä uudelleen."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Salasanasi",
         "code": "Todennussovelluksen koodi",
         "usePasskey": "Vahvista pääsyavaimella",
-        "passkeyNotCompleted": "Pääsyavainta ei käytetty. Yritä uudelleen."
+        "passkeyNotCompleted": "Pääsyavainta ei käytetty. Yritä uudelleen.",
+        "ssoDescription": "Tai vahvista henkilöllisyytesi identiteetintarjoajan kanssa. Sivu latautuu uudelleen, kun palaat.",
+        "ssoButton": "Vahvista kertakirjautumisella"
       },
       "resetTwoStep": "Nollaa kaksivaiheinen",
       "confirmResetTwoStep": "Poistetaanko käyttäjän {login} kaksivaiheinen vahvistus (todennussovellus ja pääsyavaimet)? Käyttäjä kirjataan ulos kaikkialta ja hänen sovellustunnuksensa perutaan; hän voi sitten kirjautua pelkällä salasanalla ja ottaa sen uudelleen käyttöön. Tee tämä vain, kun olet varma, että pyyntö tulee todella häneltä.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "Muistiinpano ei ole roskakorissa",
       "notebookConflict": "Muistiinpanoa on muutettu muualla",
       "notebookTooLarge": "Se on liian suuri",
-      "notebookImportBusy": "Tuonti on jo käynnissä"
+      "notebookImportBusy": "Tuonti on jo käynnissä",
+      "ssoSession": "Tämä ei ole käytettävissä, kun olet kirjautunut kertakirjautumisella. Vaihda se kirjautumalla salasanallasi."
     }
   },
   "compose": {

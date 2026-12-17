@@ -93,6 +93,7 @@ export function SsoAccountLinkingCard() {
     const outcome = params.get("sso");
     if (outcome === "connected") toast.success(t("linkedToast"));
     if (outcome === "link_failed") toast.error(t("linkFailed"));
+    if (outcome === "reauth_failed") toast.error(t("reauthFailed"));
     if (outcome) {
       params.delete("sso");
       params.delete("provider");

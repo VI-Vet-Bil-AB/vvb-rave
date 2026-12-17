@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Slette {provider}? Kontolinkene fjernes.",
         "save": "Lagre",
         "unlinkedToast": "SSO-kontoen er koblet fra.",
-        "unlinkFailed": "Kunne ikke koble fra SSO-kontoen. Prøv igjen."
+        "unlinkFailed": "Kunne ikke koble fra SSO-kontoen. Prøv igjen.",
+        "reauthFailed": "Kunne ikke bekrefte identiteten din hos SSO-leverandøren. Prøv igjen."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Passordet ditt",
         "code": "Kode fra autentiseringsappen",
         "usePasskey": "Bekreft med tilgangsnøkkel",
-        "passkeyNotCompleted": "Tilgangsnøkkelen ble ikke brukt. Prøv igjen."
+        "passkeyNotCompleted": "Tilgangsnøkkelen ble ikke brukt. Prøv igjen.",
+        "ssoDescription": "Eller bekreft med identitetsleverandøren din. Siden lastes på nytt når du kommer tilbake.",
+        "ssoButton": "Bekreft med enkeltpålogging"
       },
       "resetTwoStep": "Tilbakestill totrinns",
       "confirmResetTwoStep": "Fjerne totrinnsbekreftelsen til {login} (autentiseringsapp og tilgangsnøkler)? Brukeren logges ut overalt og app-tokenene tilbakekalles; brukeren kan da logge på med bare passordet og sette den opp på nytt. Gjør dette bare når du er sikker på at det virkelig er brukeren som spør.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "Notatet ligger ikke i papirkurven",
       "notebookConflict": "Notatet er endret et annet sted",
       "notebookTooLarge": "Det er for stort",
-      "notebookImportBusy": "En import pågår allerede"
+      "notebookImportBusy": "En import pågår allerede",
+      "ssoSession": "Dette er ikke tilgjengelig mens du er pålogget med enkeltpålogging. Logg på med passordet ditt for å endre det."
     }
   },
   "compose": {

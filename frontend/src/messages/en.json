@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Delete {provider}? Its account links are removed.",
         "save": "Save",
         "unlinkedToast": "SSO account disconnected.",
-        "unlinkFailed": "Could not disconnect the SSO account. Try again."
+        "unlinkFailed": "Could not disconnect the SSO account. Try again.",
+        "reauthFailed": "Could not confirm your identity with the SSO provider. Try again."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Your password",
         "code": "Code from your authenticator app",
         "usePasskey": "Confirm with passkey",
-        "passkeyNotCompleted": "The passkey was not used. Try again."
+        "passkeyNotCompleted": "The passkey was not used. Try again.",
+        "ssoDescription": "Or confirm with your identity provider. This page will reload when you return.",
+        "ssoButton": "Confirm with single sign-on"
       },
       "resetTwoStep": "Reset two-step",
       "confirmResetTwoStep": "Remove the two-step verification of {login} (authenticator app and passkeys)? They are signed out everywhere and their app tokens are revoked; they can then sign in with their password alone and set it up again. Do this only when you are sure it is them asking.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "The note is not in the trash",
       "notebookConflict": "The note was changed somewhere else",
       "notebookTooLarge": "That is too large",
-      "notebookImportBusy": "An import is already running"
+      "notebookImportBusy": "An import is already running",
+      "ssoSession": "This is not available while signed in with single sign-on. Sign in with your password to change it."
     }
   },
   "compose": {

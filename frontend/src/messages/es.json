@@ -923,7 +923,8 @@
         "deleteProviderDescription": "¿Eliminar {provider}? Se quitarán sus vínculos de cuenta.",
         "save": "Guardar",
         "unlinkedToast": "Cuenta SSO desconectada.",
-        "unlinkFailed": "No se pudo desconectar la cuenta SSO. Inténtalo de nuevo."
+        "unlinkFailed": "No se pudo desconectar la cuenta SSO. Inténtalo de nuevo.",
+        "reauthFailed": "No se pudo confirmar su identidad con el proveedor de SSO. Inténtelo de nuevo."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Tu contraseña",
         "code": "Código de tu aplicación de autenticación",
         "usePasskey": "Confirmar con llave de acceso",
-        "passkeyNotCompleted": "No se usó la llave de acceso. Inténtalo de nuevo."
+        "passkeyNotCompleted": "No se usó la llave de acceso. Inténtalo de nuevo.",
+        "ssoDescription": "O confirme con su proveedor de identidad. Esta página se recargará al volver.",
+        "ssoButton": "Confirmar con inicio de sesión único"
       },
       "resetTwoStep": "Restablecer dos pasos",
       "confirmResetTwoStep": "¿Quitar la verificación en dos pasos de {login} (aplicación de autenticación y llaves de acceso)? Se cerrará su sesión en todas partes y se revocarán sus tokens de aplicación; luego podrá iniciar sesión solo con su contraseña y volver a configurarla. Hazlo solo cuando estés seguro de que es esa persona quien lo pide.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "La nota no está en la papelera",
       "notebookConflict": "La nota se cambió en otro sitio",
       "notebookTooLarge": "Es demasiado grande",
-      "notebookImportBusy": "Ya hay una importación en curso"
+      "notebookImportBusy": "Ya hay una importación en curso",
+      "ssoSession": "No está disponible mientras ha iniciado sesión con inicio de sesión único. Inicie sesión con su contraseña para cambiarlo."
     }
   },
   "compose": {

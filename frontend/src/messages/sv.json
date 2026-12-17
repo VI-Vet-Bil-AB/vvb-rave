@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Ta bort {provider}? Dess kontolänkar tas bort.",
         "save": "Spara",
         "unlinkedToast": "SSO-kontot är frånkopplat.",
-        "unlinkFailed": "Det gick inte att koppla från SSO-kontot. Försök igen."
+        "unlinkFailed": "Det gick inte att koppla från SSO-kontot. Försök igen.",
+        "reauthFailed": "Kunde inte bekräfta din identitet hos SSO-leverantören. Försök igen."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Ditt lösenord",
         "code": "Kod från autentiseringsappen",
         "usePasskey": "Bekräfta med nyckel",
-        "passkeyNotCompleted": "Nyckeln användes inte. Försök igen."
+        "passkeyNotCompleted": "Nyckeln användes inte. Försök igen.",
+        "ssoDescription": "Eller bekräfta med din identitetsleverantör. Sidan laddas om när du kommer tillbaka.",
+        "ssoButton": "Bekräfta med enkel inloggning"
       },
       "resetTwoStep": "Återställ tvåstegs",
       "confirmResetTwoStep": "Ta bort tvåstegsverifieringen för {login} (autentiseringsapp och nycklar)? Hen loggas ut överallt och hens apptoken återkallas; hen kan sedan logga in med enbart lösenordet och ställa in den igen. Gör det bara när du är säker på att det verkligen är hen som frågar.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "Anteckningen ligger inte i papperskorgen",
       "notebookConflict": "Anteckningen har ändrats någon annanstans",
       "notebookTooLarge": "Det är för stort",
-      "notebookImportBusy": "En import pågår redan"
+      "notebookImportBusy": "En import pågår redan",
+      "ssoSession": "Detta är inte tillgängligt när du är inloggad med enkel inloggning. Logga in med ditt lösenord för att ändra det."
     }
   },
   "compose": {

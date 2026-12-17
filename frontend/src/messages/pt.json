@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Excluir {provider}? Os vínculos da conta serão removidos.",
         "save": "Guardar",
         "unlinkedToast": "Conta SSO desassociada.",
-        "unlinkFailed": "Não foi possível desassociar a conta SSO. Tente novamente."
+        "unlinkFailed": "Não foi possível desassociar a conta SSO. Tente novamente.",
+        "reauthFailed": "Não foi possível confirmar sua identidade com o provedor de SSO. Tente novamente."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Sua senha",
         "code": "Código do seu app autenticador",
         "usePasskey": "Confirmar com chave de acesso",
-        "passkeyNotCompleted": "A chave de acesso não foi usada. Tente novamente."
+        "passkeyNotCompleted": "A chave de acesso não foi usada. Tente novamente.",
+        "ssoDescription": "Ou confirme com seu provedor de identidade. Esta página será recarregada quando você voltar.",
+        "ssoButton": "Confirmar com login único"
       },
       "resetTwoStep": "Redefinir duas etapas",
       "confirmResetTwoStep": "Remover a verificação em duas etapas de {login} (app autenticador e chaves de acesso)? O usuário é desconectado em todos os lugares e os tokens de app dele são revogados; depois poderá fazer login só com a senha e configurá-la de novo. Faça isso apenas quando tiver certeza de que é ele mesmo quem está pedindo.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "A nota não está no lixo",
       "notebookConflict": "A nota foi alterada noutro lado",
       "notebookTooLarge": "É demasiado grande",
-      "notebookImportBusy": "Já há uma importação em curso"
+      "notebookImportBusy": "Já há uma importação em curso",
+      "ssoSession": "Isso não está disponível enquanto você estiver conectado com login único. Entre com sua senha para alterá-lo."
     }
   },
   "compose": {

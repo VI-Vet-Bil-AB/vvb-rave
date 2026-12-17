@@ -923,7 +923,8 @@
         "deleteProviderDescription": "{provider} löschen? Die Kontoverknüpfungen werden entfernt.",
         "save": "Speichern",
         "unlinkedToast": "SSO-Konto getrennt.",
-        "unlinkFailed": "Das SSO-Konto konnte nicht getrennt werden. Versuche es erneut."
+        "unlinkFailed": "Das SSO-Konto konnte nicht getrennt werden. Versuche es erneut.",
+        "reauthFailed": "Ihre Identität konnte beim SSO-Anbieter nicht bestätigt werden. Versuchen Sie es erneut."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Dein Passwort",
         "code": "Code aus deiner Authenticator-App",
         "usePasskey": "Mit Passkey bestätigen",
-        "passkeyNotCompleted": "Der Passkey wurde nicht verwendet. Versuche es erneut."
+        "passkeyNotCompleted": "Der Passkey wurde nicht verwendet. Versuche es erneut.",
+        "ssoDescription": "Oder bestätigen Sie sich bei Ihrem Identitätsanbieter. Diese Seite wird neu geladen, wenn Sie zurückkehren.",
+        "ssoButton": "Mit Single Sign-on bestätigen"
       },
       "resetTwoStep": "Zwei Schritte zurücksetzen",
       "confirmResetTwoStep": "Die Bestätigung in zwei Schritten von {login} entfernen (Authenticator-App und Passkeys)? Der Benutzer wird überall abgemeldet und seine App-Tokens werden widerrufen; er kann sich dann nur mit dem Passwort anmelden und sie neu einrichten. Tu das nur, wenn du sicher bist, dass die Anfrage wirklich von ihm kommt.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "Die Notiz liegt nicht im Papierkorb",
       "notebookConflict": "Die Notiz wurde anderswo geändert",
       "notebookTooLarge": "Das ist zu groß",
-      "notebookImportBusy": "Es läuft bereits ein Import"
+      "notebookImportBusy": "Es läuft bereits ein Import",
+      "ssoSession": "Dies ist nicht verfügbar, während Sie mit Single Sign-on angemeldet sind. Melden Sie sich mit Ihrem Passwort an, um es zu ändern."
     }
   },
   "compose": {

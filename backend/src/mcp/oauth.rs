@@ -684,7 +684,7 @@ pub async fn consent(
     // they signed in again (as when a token is made with or gets more
     // permissions), so a stolen session cannot.
     if body.scopes.iter().any(|s| SEND_SCOPES.contains(&s.as_str()) || s == app_tokens::SCOPE_FILES_WRITE)
-        && !admin.recently_authenticated(&session.account_id)
+        && !admin.session_recently_authenticated(&session)
     {
         return Ok(crate::routes::auth::json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }

@@ -26,7 +26,7 @@ pub(crate) async fn connect(
     // An SSO session holds a linked identity, never a mailbox password or a
     // provider token. Refresh the provider token and mint a short-lived Rave
     // mailbox token for Dovecot on every new connection.
-    let oauth = match crate::auth::oidc::mail_oauth_token(&creds.password).await {
+    let oauth = match crate::auth::oidc::mail_oauth_token(&creds.password, &creds.email).await {
         Ok(token) => token,
         Err(e) => {
             warn!(error = %e, "SSO mailbox token request failed");

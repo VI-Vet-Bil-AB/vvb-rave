@@ -6,8 +6,9 @@
 //! session is on the configured mail server, and, with
 //! RAVE_ADMIN_REQUIRE_2FA (the default), that the administrator has
 //! two-step verification: TOTP or a second-factor passkey, or passwordless
-//! passkeys with passkey-only sign-in (`db::mfa::has_two_step`). That
-//! includes `reauth`: it is only a step towards the other routes, which
+//! passkeys with passkey-only sign-in (`db::mfa::has_two_step`); a session
+//! signed in through a configured OIDC provider is trusted without a local
+//! factor. That includes `reauth`: it is only a step towards the other routes, which
 //! would refuse anyway, and answering it would let a taken-over session test
 //! the administrator's password for nothing in return. All but `reauth` also
 //! need a session that went through two-step verification (signed in with a
@@ -108,6 +109,13 @@ impl AdminState {
         self.reauth.lock().unwrap_or_else(|e| e.into_inner()).get(account_id).is_some_and(|t| t.elapsed() < REAUTH_TTL)
     }
 
+    /// The one freshness check used by middleware and routes that check
+    /// directly: a timestamp stamped at sign-in (including OIDC sign-in) or by
+    /// a completed re-authentication, valid for [`REAUTH_TTL`].
+    pub(crate) fn session_recently_authenticated(&self, session: &SessionState) -> bool {
+        self.recently_authenticated(&session.account_id)
+    }
+
     /// Count one addition, reset or deletion for `admin`; false when over the limit.
     fn take(&self, admin: &str) -> bool {
         self.take_kind(admin, "change", RATE_LIMIT)
@@ -150,7 +158,8 @@ impl AdminState {
 /// is named in RAVE_ADMINS (checked now) and signed in to the configured mail
 /// server (a login on another server is somebody else's account with the
 /// same address), and with RAVE_ADMIN_REQUIRE_2FA has two-step verification
-/// enrolled. Any error reading that refuses (fail closed).
+/// enrolled. OIDC sessions are trusted through their configured provider and
+/// do not need a local factor. Any error reading that refuses (fail closed).
 pub async fn admin_guard(req: Request, next: Next) -> Response {
     let config = req.extensions().get::<Arc<AppConfig>>().cloned();
     let session = req.extensions().get::<SessionState>().cloned();
@@ -163,9 +172,9 @@ pub async fn admin_guard(req: Request, next: Next) -> Response {
     if !config.is_admin(&session.email) || !config.is_configured_server(&session.imap_host, session.imap_port, session.imap_tls) {
         return json_error(StatusCode::FORBIDDEN, codes::NOT_ADMIN, "Only administrators can do this");
     }
-    // An OIDC session was verified by the identity provider, which is the
-    // MFA authority for SSO sign-in; it does not also need a local factor the
-    // SSO user may not have.
+    // A session signed in through a configured OIDC provider satisfies the
+    // administrator two-step requirement through that provider; it does not
+    // need a local factor.
     if config.rave_admin_require_2fa && session.auth_method != AuthMethod::Oidc {
         let Some(db_pool_manager) = req.extensions().get::<Arc<db::pool::DbPoolManager>>().cloned() else {
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
@@ -200,8 +209,9 @@ async fn two_step_state(db_pool_manager: &Arc<db::pool::DbPoolManager>, user_has
 
 /// After `admin_guard`, on every admin route but `reauth`: with
 /// RAVE_ADMIN_REQUIRE_2FA the session itself went through two-step
-/// verification (signed in with the password and a factor, or stepped up by
-/// a re-authentication with one), not only the account having it enrolled.
+/// verification (signed in with the password and a factor, stepped up by
+/// a re-authentication with one, or signed in through a trusted OIDC
+/// provider), not only the account having it enrolled.
 pub async fn require_two_step_session(req: Request, next: Next) -> Response {
     let config = req.extensions().get::<Arc<AppConfig>>().cloned();
     let session = req.extensions().get::<SessionState>().cloned();
@@ -217,7 +227,7 @@ pub async fn require_two_step_session(req: Request, next: Next) -> Response {
                 return json_error(StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Try again later");
             }
         };
-        if session.auth_method != AuthMethod::Oidc && !session.auth_method.is_two_step(passkey_only) {
+        if !session.auth_method.is_two_step(passkey_only) {
             return json_error(
                 StatusCode::UNAUTHORIZED,
                 codes::REAUTH_REQUIRED,
@@ -233,13 +243,7 @@ pub async fn require_two_step_session(req: Request, next: Next) -> Response {
 /// every change to sign-in (enrolling or removing a factor, passkey-only).
 pub async fn require_recent_auth(req: Request, next: Next) -> Response {
     let fresh = match (req.extensions().get::<Arc<AdminState>>(), req.extensions().get::<SessionState>()) {
-        // An OIDC session is a fresh sign-in with the identity provider;
-        // password re-authentication is not available to an SSO-only admin.
-        (Some(state), Some(session)) if session.auth_method == AuthMethod::Oidc => {
-            let _ = state;
-            true
-        }
-        (Some(state), Some(session)) => state.recently_authenticated(&session.account_id),
+        (Some(state), Some(session)) => state.session_recently_authenticated(session),
         _ => false,
     };
     if !fresh {

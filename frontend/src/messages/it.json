@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Eliminare {provider}? I suoi collegamenti account verranno rimossi.",
         "save": "Salva",
         "unlinkedToast": "Account SSO scollegato.",
-        "unlinkFailed": "Impossibile scollegare l’account SSO. Riprova."
+        "unlinkFailed": "Impossibile scollegare l’account SSO. Riprova.",
+        "reauthFailed": "Impossibile confermare la tua identità con il provider SSO. Riprova."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "La tua password",
         "code": "Codice della tua app di autenticazione",
         "usePasskey": "Conferma con passkey",
-        "passkeyNotCompleted": "La passkey non è stata usata. Riprova."
+        "passkeyNotCompleted": "La passkey non è stata usata. Riprova.",
+        "ssoDescription": "Oppure conferma con il tuo provider di identità. La pagina si ricaricherà al tuo ritorno.",
+        "ssoButton": "Conferma con l'accesso singolo"
       },
       "resetTwoStep": "Reimposta due passaggi",
       "confirmResetTwoStep": "Rimuovere la verifica in due passaggi di {login} (app di autenticazione e passkey)? Verrà disconnesso ovunque e i suoi token delle app verranno revocati; potrà quindi accedere con la sola password e configurarla di nuovo. Fallo solo se sei sicuro che sia davvero lui a chiederlo.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "La nota non è nel cestino",
       "notebookConflict": "La nota è stata modificata altrove",
       "notebookTooLarge": "È troppo grande",
-      "notebookImportBusy": "C'è già un'importazione in corso"
+      "notebookImportBusy": "C'è già un'importazione in corso",
+      "ssoSession": "Non è disponibile mentre sei connesso con l'accesso singolo. Accedi con la password per cambiarlo."
     }
   },
   "compose": {

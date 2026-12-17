@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { reauthenticateSecurity, reauthPasskeyAnswer, useSecurityReauthStore, type Reauthenticate, type ReauthStore } from "@/hooks/useReauth";
+import { apiPost } from "@/lib/api";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useMfaStatus } from "@/hooks/useMfa";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -42,6 +44,8 @@ export function ReauthPrompt({
   const [busy, setBusy] = useState(false);
   const needCode = askCode || (mfa?.totp_enabled ?? false);
   const [askPasskey, setAskPasskey] = useState(false);
+  const [ssoBusy, setSsoBusy] = useState(false);
+  const ssoProvider = useAuthStore((s) => s.accounts.find((a) => a.id === s.activeAccountId)?.ssoProvider ?? null);
   const canPasskey =
     askPasskey ||
     (mfa?.second_factor_count ?? 0) > 0 ||
@@ -73,6 +77,21 @@ export function ReauthPrompt({
     }
   }
 
+  async function confirmWithProvider() {
+    if (!ssoProvider || ssoBusy) return;
+    setSsoBusy(true);
+    setError(null);
+    try {
+      const { url } = await apiPost<{ url: string }>(`/auth/oidc/${encodeURIComponent(ssoProvider)}/reauth`, {
+        return_to: window.location.pathname + window.location.search + window.location.hash,
+      });
+      window.location.assign(url);
+    } catch (err) {
+      setError(errorMessage(err));
+      setSsoBusy(false);
+    }
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     void confirm(passkeyOnly);
@@ -87,9 +106,15 @@ export function ReauthPrompt({
       size="sm"
       footer={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={() => close(false)} disabled={busy}>
+          <Button type="button" variant="outline" size="sm" onClick={() => close(false)} disabled={busy || ssoBusy}>
             {tc("cancel")}
           </Button>
+          {ssoProvider && (
+            <Button type="button" variant="outline" size="sm" disabled={busy || ssoBusy} onClick={() => void confirmWithProvider()}>
+              {ssoBusy && <Loader2 className="size-3.5 animate-spin" />}
+              {t("ssoButton")}
+            </Button>
+          )}
           {canPasskey && !passkeyOnly && (
             <Button type="button" variant="outline" size="sm" disabled={!password || busy} onClick={() => void confirm(true)}>
               {t("usePasskey")}
@@ -103,6 +128,7 @@ export function ReauthPrompt({
       }
     >
       <form id={`${idPrefix}-form`} onSubmit={submit} className="space-y-4">
+        {ssoProvider && <p className="text-xs text-muted-foreground">{t("ssoDescription")}</p>}
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-password`}>{t("password")}</Label>
           <Input

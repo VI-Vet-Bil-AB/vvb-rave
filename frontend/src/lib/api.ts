@@ -21,6 +21,7 @@ interface AccountsResponse {
     smtpHost: string;
     isAdmin?: boolean;
     mustChangePassword?: boolean;
+    ssoProvider?: string | null;
   }>;
   browserSessionExpired?: boolean;
 }

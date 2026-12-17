@@ -137,24 +137,39 @@ callback accepts the identity only when:
   configured;
 - the server has the bundled-Dovecot mailbox path configured.
 
-Sign-in never creates a Rave account or a link. The identity provider is the
-identity and MFA authority for this sign-in path: an SSO-linked user does not
-get an additional Rave TOTP/passkey prompt, and an administrator signed in
-through SSO satisfies Rave's administrator two-step requirement.
+Sign-in never creates a Rave account or a link. An SSO-linked user does not get
+an additional Rave TOTP/passkey prompt. An administrator signed in through SSO
+satisfies Rave's administrator two-step requirement through the configured
+identity provider; no local factor or local re-authentication step-up is
+required.
+
+Every OIDC session starts Rave's ten-minute recent-authentication timer. When
+it expires, Settings offers **Confirm with single sign-on**; the provider flow
+confirms the same session and refreshes the timer without replacing the mailbox
+session. Password changes and local TOTP/passkey enrollment or removal are not
+available from an OIDC session, because those flows need the mailbox password:
+manage local sign-in methods after signing in with the password, and manage the
+SSO factors at the identity provider.
 
 The provider's refresh token is refreshed and rotated on sign-in when the
-provider issues a new one; the encrypted link record on the server is updated.
+provider issues a new one; the encrypted link record on the server is updated
+under the link's serialisation lock.
 
 ## Mailbox access (bundled Dovecot)
 
-The primary mailbox on the bundled Dovecot uses IMAP/SMTP XOAUTH2. Rave does
-not forward the identity provider's access token to Dovecot. For every new
-IMAP or SMTP connection of an SSO session, Rave:
+The primary mailbox on the bundled Dovecot uses IMAP, SMTP and ManageSieve
+XOAUTH2. Rave does not forward the identity provider's access token to
+Dovecot. For a new IMAP, SMTP or ManageSieve connection of an SSO session,
+Rave:
 
-1. checks that the link and account are still active;
-2. refreshes the provider token with the encrypted refresh token, which also
-   checks at the identity provider that the account may still sign in, and
-   stores a rotated refresh token on the link;
+1. checks that the sealed session marker is genuine, that the requesting
+   mailbox login matches the link, and that the link and account are still
+   active;
+2. uses the link's cached provider access token until shortly before it
+   expires, refreshing with the encrypted refresh token and storing a rotated
+   refresh token under the link's lock when needed (the same lock and a
+   compare-and-swap update prevent concurrent sign-ins and connections from
+   overwriting each other's rotation);
 3. mints a short-lived signed mailbox token (five minutes) for that login.
 
 Dovecot's OAuth2 passdb sends that mailbox token to Rave's internal
@@ -181,9 +196,11 @@ and is rate-limited per source address.
 - Provider access tokens never reach Dovecot. External IMAP clients (native
   mail apps) keep using their mailbox password or app password; they do not
   log in with SSO.
-- Server-side Sieve filters on the mail server keep running, but reading or
-  editing the server-side Sieve script needs the mailbox password; the filter
-  editor says so in an SSO session.
+- ManageSieve uses the same XOAUTH2 mailbox token, so filters can be pushed
+  and the server-side Sieve script can be read and edited in an SSO session.
+  Updating filters replaces any previously pushed `rav-filters` script instead
+  of leaving a stale script to filter mail a second time alongside Rave's own
+  rules.
 - On a server whose primary mailbox is an external IMAP server (not the
   bundled Dovecot), users keep that server's own mailbox credentials for
   sign-in; linking is not used to sign in there.
@@ -192,8 +209,11 @@ and is rate-limited per source address.
 
 - Provider client secrets and refresh tokens are stored encrypted with
   AES-256-GCM using the server key `data_dir/oidc_signin.key`. The key never
-  leaves the server's data directory. The mailbox-token signing key is
-  `data_dir/oidc_mailbox.key`.
+  leaves the server's data directory. An SSO session stores only an AEAD-sealed
+  identity marker, bound to its mailbox login on use; a user-chosen password
+  that happens to start with the marker prefix is never treated as SSO. The
+  mailbox-token signing key is `data_dir/oidc_mailbox.key`. Provider access
+  tokens are cached in memory only, per link, until near expiry.
 - The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
   in an HttpOnly cookie path-scoped to the auth API under the configured base
   path (`/api/auth`, or e.g. `/webmail/api/auth` with `BASE_PATH=/webmail`).

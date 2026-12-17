@@ -609,6 +609,20 @@ pub fn create_router(svc: AppServices) -> Router {
         .finish()
         .expect("valid governor config");
 
+    // Public OIDC start/callback perform provider discovery and token exchange
+    // over HTTP, so they share the login limit per source address.
+    let oidc_governor = GovernorConfigBuilder::default()
+        .key_extractor(key_extractor.clone())
+        .period(Duration::from_secs(12))
+        .burst_size(5)
+        .finish()
+        .expect("valid governor config");
+    let public_oidc = Router::new()
+        .route("/auth/providers", get(oidc::providers))
+        .route("/auth/oidc/{provider}/start", get(oidc::start))
+        .route("/auth/oidc/{provider}/callback", get(oidc::callback))
+        .layer(GovernorLayer::new(oidc_governor));
+
     // Password change verifies the current password over IMAP, so it gets
     // the same per-IP limit as login against guessing with a stolen session.
     let password_governor = GovernorConfigBuilder::default()
@@ -686,6 +700,7 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/sso/status", get(oidc::status))
         .route("/oidc/{provider}/link", post(oidc::link).layer(middleware::from_fn(admin::require_recent_auth)))
         .route("/oidc/{provider}/unlink", post(oidc::unlink).layer(middleware::from_fn(admin::require_recent_auth)))
+        .route("/oidc/{provider}/reauth", post(oidc::reauth_start))
         .route("/sessions", get(sessions::list_sessions))
         .route("/sessions/sign-out-others", post(sessions::revoke_other_sessions))
         .route("/sessions/{id}", delete(sessions::revoke_session))
@@ -1371,9 +1386,7 @@ pub fn create_router(svc: AppServices) -> Router {
         // Signed the same way; 404 unless LINK_PROXY_ENABLED.
         .route("/link/{user}", get(link_proxy::redirect))
         // Generic OIDC SSO sign-in and linking (the callback serves both).
-        .route("/auth/providers", get(oidc::providers))
-        .route("/auth/oidc/{provider}/start", get(oidc::start))
-        .route("/auth/oidc/{provider}/callback", get(oidc::callback))
+        .merge(public_oidc)
         // Google returns the browser here after login; the user comes from the signed state.
         .route("/calendar/google/callback", get(google_calendar::callback))
         // Microsoft returns the browser here after "Sign in with Microsoft" (Other accounts).

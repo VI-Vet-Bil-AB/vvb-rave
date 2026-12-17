@@ -203,9 +203,10 @@ The session itself must also have gone through two-step verification:
 signed in with the password and a factor (or a passwordless passkey with
 passkey-only on), or stepped up by the re-authentication with one;
 otherwise the admin calls answer `REAUTH_REQUIRED`. A session created through
-OpenID Connect SSO counts as having gone through the identity provider's MFA
-and as recent authentication; the identity provider is its MFA authority
-(see [Single sign-on](sso.md)).
+OpenID Connect SSO satisfies the administrator two-step requirement through its
+configured provider; no local factor or local step-up is required. Every SSO
+session starts the same ten-minute recent-authentication timer and can refresh
+it by confirming with the identity provider (see [Single sign-on](sso.md)).
 
 ### First-run setup
 

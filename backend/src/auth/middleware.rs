@@ -103,9 +103,12 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
                 _ => false,
             };
             // Never bring back a session of a user disabled since (the server
-            // database says so, also across a restart).
+            // database says so, also across a restart), nor an OIDC session
+            // whose sealed mailbox marker is missing or from the old format.
             let disabled = db.as_ref().is_some_and(|db| db.flags().is_disabled(&saved.email));
-            store.restore_unless(&browser_id, &account_id, &token, |_| disabled || !keep);
+            let marker_ok = saved.auth_method != crate::auth::session::AuthMethod::Oidc
+                || crate::auth::oidc::parse_mail_secret(&saved.password).is_some();
+            store.restore_unless(&browser_id, &account_id, &token, |_| disabled || !keep || !marker_ok);
         }
     }
     next.run(req).await
@@ -272,6 +275,16 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
         None => return account_expired(&account_id),
     };
 
+    // An OIDC session must hold Rave's sealed session marker. Drop one that
+    // does not (for example a persisted session from before the marker was
+    // sealed) instead of trying the marker as an ordinary mailbox password.
+    if session.auth_method == crate::auth::session::AuthMethod::Oidc
+        && crate::auth::oidc::parse_mail_secret(&session.password).is_none()
+    {
+        store.remove_account(&account_id);
+        return account_expired(&account_id);
+    }
+
     // Shut down (see `crate::users::shutdown`): a session restored from disk
     // or created just before is signed out too.
     // Disabled (the flag also covers another spelling of the login, whose
@@ -281,7 +294,10 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
             store.remove_account(&account_id);
             return account_expired(&account_id);
         }
-        if !allow_password_change && db.flags().must_change(&session.email) {
+        if !allow_password_change
+            && session.auth_method != crate::auth::session::AuthMethod::Oidc
+            && db.flags().must_change(&session.email)
+        {
             return password_change_required();
         }
     }

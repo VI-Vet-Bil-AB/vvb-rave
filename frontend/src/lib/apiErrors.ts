@@ -92,6 +92,7 @@ export const SERVER_ERROR_KEYS = {
   IDENTITY_SMTP_PASSWORD_REQUIRED: "identitySmtpPasswordRequired",
   ACCOUNT_DISABLED: "accountDisabled",
   PASSWORD_CHANGE_REQUIRED: "passwordChangeRequired",
+  SSO_SESSION: "ssoSession",
   NOT_ADMIN: "notAdmin",
   ADMIN_DISABLED: "adminDisabled",
   REAUTH_REQUIRED: "reauthRequired",

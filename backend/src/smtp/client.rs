@@ -37,7 +37,7 @@ pub trait SmtpClient: Send + Sync {
 /// mailbox token, using SASL XOAUTH2 for the configured Dovecot. Ordinary
 /// password credentials are returned unchanged.
 async fn resolved_credentials(creds: &SmtpCredentials) -> Result<SmtpCredentials, SmtpError> {
-    match crate::auth::oidc::mail_oauth_token(&creds.password).await {
+    match crate::auth::oidc::mail_oauth_token(&creds.password, &creds.email).await {
         Ok(Some(token)) => {
             let mut c = creds.clone();
             c.password = token;

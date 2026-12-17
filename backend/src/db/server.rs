@@ -741,8 +741,9 @@ pub fn find_oidc_link_by_user(c: &Connection, user_hash: &str, provider_id: &str
     .map_err(|e| format!("DB error: {e}"))
 }
 
-/// The provider rotated a refresh token: keep the new one on the link.
-/// Returns false when the link was removed meanwhile.
+/// A sign-in returned a refresh token: keep the new one on the link.
+/// Callers serialise writers through the per-link lock; returns false when
+/// the link was removed meanwhile.
 pub fn update_oidc_link_refresh(c: &Connection, issuer: &str, subject: &str, sealed: &[u8]) -> Result<bool, String> {
     let n = c
         .execute(

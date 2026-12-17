@@ -29,8 +29,9 @@ pub enum AuthMethod {
     PasswordPasskey,
     /// A passwordless (PRF) passkey.
     Passkey,
-    /// Sign in with an OIDC provider; the identity provider is the MFA
-    /// authority, and the mailbox credential is the linked identity.
+    /// Sign in with an OIDC provider; the mailbox credential is the linked
+    /// identity. The configured provider is trusted for administrator
+    /// two-step verification.
     Oidc,
 }
 
@@ -43,7 +44,7 @@ impl AuthMethod {
             AuthMethod::Password => false,
             AuthMethod::PasswordTotp | AuthMethod::PasswordPasskey => true,
             AuthMethod::Passkey => passkey_only,
-            AuthMethod::Oidc => false,
+            AuthMethod::Oidc => true,
         }
     }
 }
@@ -373,6 +374,18 @@ impl SessionStore {
     pub fn auth_method_of(&self, account_id: &str) -> Option<AuthMethod> {
         let session_id = self.account_to_session.get(account_id).map(|s| s.value().clone())?;
         self.sessions.get(&session_id).map(|s| s.auth_method)
+    }
+
+    /// Whether an existing signed-in session belongs to `account_id` and
+    /// `user_hash` (used to confirm an OIDC re-authentication still has its
+    /// mailbox session before stamping the admin TTL).
+    pub fn has_session_for(&self, account_id: &str, user_hash: &str) -> bool {
+        let Some(session_id) = self.account_to_session.get(account_id).map(|s| s.value().clone()) else {
+            return false;
+        };
+        self.sessions
+            .get(&session_id)
+            .is_some_and(|s| s.account_id == account_id && s.user_hash == user_hash)
     }
 
     /// Sign out the OIDC sessions of a user that use `provider_id` (after

@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Supprimer {provider} ? Ses liens de compte sont supprimés.",
         "save": "Enregistrer",
         "unlinkedToast": "Compte SSO dissocié.",
-        "unlinkFailed": "Impossible de dissocier le compte SSO. Réessayez."
+        "unlinkFailed": "Impossible de dissocier le compte SSO. Réessayez.",
+        "reauthFailed": "Impossible de confirmer votre identité auprès du fournisseur SSO. Réessayez."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Votre mot de passe",
         "code": "Code de votre application d’authentification",
         "usePasskey": "Confirmer avec une clé d’accès",
-        "passkeyNotCompleted": "La clé d’accès n’a pas été utilisée. Réessayez."
+        "passkeyNotCompleted": "La clé d’accès n’a pas été utilisée. Réessayez.",
+        "ssoDescription": "Ou confirmez auprès de votre fournisseur d’identité. Cette page se rechargera à votre retour.",
+        "ssoButton": "Confirmer avec l’authentification unique"
       },
       "resetTwoStep": "Réinitialiser les deux étapes",
       "confirmResetTwoStep": "Supprimer la validation en deux étapes de {login} (application d’authentification et clés d’accès) ? L’utilisateur est déconnecté partout et ses jetons d’application sont révoqués ; il pourra alors se connecter avec son seul mot de passe et la configurer à nouveau. Ne le faites que si vous êtes sûr que c’est bien lui qui le demande.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "La note n'est pas dans la corbeille",
       "notebookConflict": "La note a été modifiée ailleurs",
       "notebookTooLarge": "C'est trop volumineux",
-      "notebookImportBusy": "Une importation est déjà en cours"
+      "notebookImportBusy": "Une importation est déjà en cours",
+      "ssoSession": "Indisponible lorsque vous êtes connecté avec l’authentification unique. Connectez-vous avec votre mot de passe pour le modifier."
     }
   },
   "compose": {

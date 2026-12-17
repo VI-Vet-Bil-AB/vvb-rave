@@ -118,6 +118,26 @@ fn admin_error(status: StatusCode, message: &str) -> Response {
     error_json(status, message)
 }
 
+/// Percent-encode a value for a query parameter or safe redirect Location.
+fn query_value(value: &str) -> String {
+    url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
+}
+
+/// Only same-site frontend paths may be used as the return target after a
+/// provider confirmation step.
+fn safe_return_to(raw: &str, base: &str) -> Option<String> {
+    if raw.is_empty()
+        || raw.len() > 2048
+        || raw.contains('\\')
+        || raw.chars().any(|c| c.is_control())
+        || raw.starts_with("//")
+    {
+        return None;
+    }
+    let root = format!("{base}/");
+    raw.starts_with(&root).then(|| raw.to_string())
+}
+
 /// Public list for the sign-in page: only enabled providers, and only when
 /// this server has the bundled-Dovecot SSO mailbox path. Without it a linked
 /// identity could sign into Rave but not its mailbox; external primary IMAP
@@ -143,7 +163,8 @@ pub async fn start(
     crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
 ) -> Response {
     let base = frontend_base(&services.config);
-    let unavailable = || redirect(&format!("{base}/?sso_login=unavailable&provider={provider_id}"), vec![]);
+    let encoded_provider = query_value(&provider_id);
+    let unavailable = || redirect(&format!("{base}/?sso_login=unavailable&provider={encoded_provider}"), vec![]);
     if !services.config.sso_mailbox_enabled() || services.config.demo.mode {
         return unavailable();
     }
@@ -171,6 +192,13 @@ pub struct CallbackQuery {
     error: Option<String>,
 }
 
+#[derive(Serialize, Deserialize)]
+struct ReauthState {
+    account_id: String,
+    user_hash: String,
+    return_to: String,
+}
+
 pub async fn callback(
     Path(provider_id): Path<String>,
     services: AppServices,
@@ -193,30 +221,51 @@ async fn callback_for(
     let config = services.config.clone();
     let base = frontend_base(&config);
     let clear = clear_cookie(secure);
+    let encoded_provider = query_value(provider_id);
+    // Decode the sealed state before any provider lookup or token exchange so
+    // failures can return to the page that started the flow (Settings for
+    // linking/re-confirmation, the sign-in page for sign-in).
+    let opened = q.state.as_deref().and_then(oidc::open_state);
+    let purpose = opened
+        .as_ref()
+        .filter(|o| o.provider == provider_id)
+        .map(|o| o.purpose.clone())
+        .unwrap_or_default();
     let link_failed = |reason: &str| {
         tracing::warn!(provider = provider_id, reason, "OIDC link did not complete");
-        redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear.clone()])
+        redirect(&format!("{base}/mail?sso=link_failed&provider={encoded_provider}#/settings/security"), vec![clear.clone()])
+    };
+    let reauth_failed = |reason: &str| {
+        tracing::warn!(provider = provider_id, reason, "OIDC re-confirmation did not complete");
+        redirect(&format!("{base}/mail?sso=reauth_failed&provider={encoded_provider}#/settings/security"), vec![clear.clone()])
     };
     let login_failed = |reason: &str| {
         tracing::warn!(provider = provider_id, reason, "OIDC sign-in did not complete");
-        redirect(&format!("{base}/?sso_login={reason}&provider={provider_id}"), vec![clear.clone()])
+        redirect(&format!("{base}/?sso_login={reason}&provider={encoded_provider}"), vec![clear.clone()])
+    };
+    let fail = |reason: &str| match purpose.as_str() {
+        "link" => link_failed(reason),
+        "reauth" => reauth_failed(reason),
+        _ => login_failed(reason),
     };
     let provider = match oidc::provider_from_db(&services.server_db, provider_id).await {
         Ok(Some(p)) if p.enabled => p,
-        _ => return login_failed("unavailable"),
+        _ => return fail("unavailable"),
     };
     if q.error.is_some() {
-        return login_failed("cancelled");
+        return fail("cancelled");
     }
-    let (Some(code), Some(state)) = (q.code.as_deref(), q.state.as_deref()) else { return login_failed("failed") };
-    let Some(opened) = oidc::open_state(state) else { return login_failed("expired") };
-    if opened.provider != provider.id || (opened.purpose != "link" && opened.purpose != "login") {
-        return login_failed("expired");
+    let Some(code) = q.code.as_deref() else { return fail("failed") };
+    let Some(opened) = opened else { return fail("expired") };
+    if opened.provider != provider.id
+        || !matches!(opened.purpose.as_str(), "link" | "login" | "reauth")
+    {
+        return fail("expired");
     }
     let cookie = nonce_cookie(&headers, secure);
-    let Some((nonce, verifier)) = cookie.as_deref().and_then(|c| c.split_once('.')) else { return login_failed("expired") };
+    let Some((nonce, verifier)) = cookie.as_deref().and_then(|c| c.split_once('.')) else { return fail("expired") };
     if opened.nonce != nonce {
-        return login_failed("expired");
+        return fail("expired");
     }
     let mut link_session = None;
     if opened.purpose == "link" {
@@ -251,21 +300,21 @@ async fn callback_for(
         Ok(d) => d,
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC provider discovery failed");
-            return login_failed("unavailable");
+            return fail("unavailable");
         }
     };
     let tokens = match oidc::exchange_code(&provider, &discovery, code, verifier).await {
         Ok(t) => t,
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC token exchange failed");
-            return login_failed("failed");
+            return fail("failed");
         }
     };
     let user = match oidc::authenticate(&provider, &discovery, &tokens, &opened.nonce).await {
         Ok(u) => u,
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC identity validation failed");
-            return login_failed("failed");
+            return fail("failed");
         }
     };
 
@@ -285,15 +334,62 @@ async fn callback_for(
             email: user.email.filter(|e| !e.is_empty()),
             refresh_sealed: Some(sealed),
         };
-        match db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_link(c, &link, oidc::now())).await {
-            Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={provider_id}#/settings/security"), vec![clear]),
+        match oidc::save_oidc_link_locked(&services.server_db, link, oidc::now()).await {
+            Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={encoded_provider}#/settings/security"), vec![clear]),
             Err(e) => {
                 tracing::warn!(provider = %provider.id, error = %e, "OIDC link refused");
                 // The newly issued token is not stored: do not leave it valid.
                 oidc::revoke(&provider, &refresh).await;
-                redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear])
+                redirect(&format!("{base}/mail?sso=link_failed&provider={encoded_provider}#/settings/security"), vec![clear])
             }
         }
+    } else if opened.purpose == "reauth" {
+        let extra: ReauthState = match serde_json::from_str(&opened.extra) {
+            Ok(v) => v,
+            Err(_) => return reauth_failed("failed"),
+        };
+        if !services.store.has_session_for(&extra.account_id, &extra.user_hash) {
+            return reauth_failed("expired");
+        }
+        let found = db::server::with_server_db(&services.server_db, {
+            let issuer = user.issuer.clone();
+            let subject = user.subject.clone();
+            move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        })
+        .await;
+        let link = match found {
+            Ok(Some(l))
+                if l.provider_id == provider.id
+                    && l.user_hash == extra.user_hash
+                    && services.store.has_session_for(&extra.account_id, &extra.user_hash) =>
+            {
+                l
+            }
+            Ok(_) => return reauth_failed("unlinked"),
+            Err(e) => {
+                tracing::warn!(provider = %provider.id, error = %e, "Could not read the OIDC link");
+                return reauth_failed("failed");
+            }
+        };
+        if let Err(e) = oidc::check_link_account_active(&config, &services.server_db, services.db_pool_manager.flags(), &link).await {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC re-confirmation account is not active");
+            return reauth_failed("unavailable");
+        }
+        if let Some(refresh) = tokens.refresh_token.as_deref() {
+            let Some(sealed) = oidc::seal_refresh(refresh) else { return reauth_failed("failed") };
+            match oidc::store_link_refresh_token(&services.server_db, &link.issuer, &link.subject, sealed).await {
+                Ok(true) => {}
+                Ok(false) => return reauth_failed("unlinked"),
+                Err(e) => {
+                    tracing::warn!(provider = %provider.id, error = %e, "Could not store the rotated OIDC refresh token");
+                    return reauth_failed("failed");
+                }
+            }
+        }
+        services.admin.stamp(&extra.account_id, std::time::Instant::now());
+        let target = safe_return_to(&extra.return_to, &base)
+            .unwrap_or_else(|| format!("{base}/mail#/settings/security"));
+        redirect(&target, vec![clear])
     } else {
         // Sign-in: only a subject already linked to an existing Rave account
         // can enter. No account or link is created here.
@@ -320,13 +416,7 @@ async fn callback_for(
         }
         if let Some(refresh) = tokens.refresh_token.as_deref() {
             let Some(sealed) = oidc::seal_refresh(refresh) else { return login_failed("failed") };
-            let updated = db::server::with_server_db(&services.server_db, {
-                let issuer = link.issuer.clone();
-                let subject = link.subject.clone();
-                move |c| db::server::update_oidc_link_refresh(c, &issuer, &subject, &sealed)
-            })
-            .await;
-            match updated {
+            match oidc::store_link_refresh_token(&services.server_db, &link.issuer, &link.subject, sealed).await {
                 Ok(true) => {}
                 Ok(false) => return login_failed("unlinked"),
                 Err(e) => {
@@ -367,7 +457,9 @@ async fn callback_for(
             totp_code: None,
             passkey_assertion: None,
         };
-        let mail_secret = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject);
+        let Some(mail_secret) = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject) else {
+            return login_failed("failed");
+        };
         let created = super::auth::create_login_session(
             body,
             server,
@@ -449,6 +541,67 @@ async fn link_for(provider_id: &str, session: SessionState, services: AppService
     let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, Some(&session.email));
     let mut res = Json(serde_json::json!({ "url": url })).into_response();
     if let Ok(v) = axum::http::HeaderValue::from_str(&set_cookie(&nonce, &verifier, secure, STATE_TTL_SECS)) {
+        res.headers_mut().insert(header::SET_COOKIE, v);
+    }
+    res
+}
+
+#[derive(Deserialize)]
+pub struct ReauthStartRequest {
+    #[serde(default)]
+    pub return_to: Option<String>,
+}
+
+/// `POST /api/auth/oidc/{provider}/reauth`: start a fresh identity-provider
+/// confirmation for the current OIDC session. The callback stamps the admin
+/// re-authentication TTL without replacing the mailbox session.
+pub async fn reauth_start(
+    Path(provider_id): Path<String>,
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
+    Json(body): Json<ReauthStartRequest>,
+) -> Response {
+    if session.auth_method != AuthMethod::Oidc {
+        return admin_error(StatusCode::BAD_REQUEST, "Only an SSO session can confirm with its identity provider");
+    }
+    let Some(linked_provider) = oidc::mail_provider(&session.password) else {
+        return admin_error(StatusCode::BAD_REQUEST, "This SSO session has no linked provider");
+    };
+    if linked_provider != provider_id {
+        return admin_error(StatusCode::BAD_REQUEST, "That SSO provider is not the one this session signed in with");
+    }
+    let provider = match oidc::provider_from_db(&services.server_db, &provider_id).await {
+        Ok(Some(p)) if p.enabled => p,
+        _ => return admin_error(StatusCode::NOT_FOUND, "SSO provider is not enabled"),
+    };
+    let discovery = match oidc::discovery(&provider).await {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC provider discovery failed");
+            return admin_error(StatusCode::SERVICE_UNAVAILABLE, "Could not reach the SSO provider");
+        }
+    };
+    let base = frontend_base(&services.config);
+    let return_to = body
+        .return_to
+        .filter(|r| safe_return_to(r, &base).is_some())
+        .unwrap_or_else(|| format!("{base}/mail#/settings/security"));
+    let extra = match serde_json::to_string(&ReauthState {
+        account_id: session.account_id.clone(),
+        user_hash: session.user_hash.clone(),
+        return_to,
+    }) {
+        Ok(v) => v,
+        Err(_) => return admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not start SSO confirmation"),
+    };
+    let (nonce, verifier, challenge) = oidc::new_flow();
+    let Some(state) = oidc::seal_state(&nonce, "reauth", &provider.id, &extra) else {
+        return admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not start SSO confirmation");
+    };
+    let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, Some(&session.email));
+    let mut res = Json(serde_json::json!({ "url": url })).into_response();
+    if let Ok(v) = axum::http::HeaderValue::from_str(&set_cookie(&base, &nonce, &verifier, secure, STATE_TTL_SECS)) {
         res.headers_mut().insert(header::SET_COOKIE, v);
     }
     res

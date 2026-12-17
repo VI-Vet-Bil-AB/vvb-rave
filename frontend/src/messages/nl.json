@@ -923,7 +923,8 @@
         "deleteProviderDescription": "{provider} verwijderen? De accountkoppelingen worden verwijderd.",
         "save": "Opslaan",
         "unlinkedToast": "SSO-account ontkoppeld.",
-        "unlinkFailed": "Het SSO-account kon niet worden ontkoppeld. Probeer het opnieuw."
+        "unlinkFailed": "Het SSO-account kon niet worden ontkoppeld. Probeer het opnieuw.",
+        "reauthFailed": "Kon je identiteit niet bevestigen bij de SSO-provider. Probeer het opnieuw."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Je wachtwoord",
         "code": "Code uit je authenticator-app",
         "usePasskey": "Bevestigen met toegangssleutel",
-        "passkeyNotCompleted": "De toegangssleutel is niet gebruikt. Probeer het opnieuw."
+        "passkeyNotCompleted": "De toegangssleutel is niet gebruikt. Probeer het opnieuw.",
+        "ssoDescription": "Of bevestig bij je identiteitsprovider. Deze pagina wordt opnieuw geladen wanneer je terugkeert.",
+        "ssoButton": "Bevestig met single sign-on"
       },
       "resetTwoStep": "Tweestaps resetten",
       "confirmResetTwoStep": "De tweestapsverificatie van {login} verwijderen (authenticator-app en toegangssleutels)? De gebruiker wordt overal uitgelogd en zijn app-tokens worden ingetrokken; daarna kan hij inloggen met alleen het wachtwoord en het opnieuw instellen. Doe dit alleen als je zeker weet dat de gebruiker het zelf vraagt.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "De notitie staat niet in de prullenbak",
       "notebookConflict": "De notitie is ergens anders gewijzigd",
       "notebookTooLarge": "Dat is te groot",
-      "notebookImportBusy": "Er loopt al een import"
+      "notebookImportBusy": "Er loopt al een import",
+      "ssoSession": "Dit is niet beschikbaar terwijl je bent ingelogd met single sign-on. Log in met je wachtwoord om het te wijzigen."
     }
   },
   "compose": {

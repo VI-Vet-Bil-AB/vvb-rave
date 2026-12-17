@@ -923,7 +923,8 @@
         "deleteProviderDescription": "Slet {provider}? Dets kontotilknytninger fjernes.",
         "save": "Gem",
         "unlinkedToast": "SSO-kontoen er afkoblet.",
-        "unlinkFailed": "Kunne ikke afkoble SSO-kontoen. Prøv igen."
+        "unlinkFailed": "Kunne ikke afkoble SSO-kontoen. Prøv igen.",
+        "reauthFailed": "Kunne ikke bekræfte din identitet hos SSO-udbyderen. Prøv igen."
       }
     },
     "pgp": {
@@ -2108,7 +2109,9 @@
         "password": "Din adgangskode",
         "code": "Kode fra din godkendelsesapp",
         "usePasskey": "Bekræft med adgangsnøgle",
-        "passkeyNotCompleted": "Adgangsnøglen blev ikke brugt. Prøv igen."
+        "passkeyNotCompleted": "Adgangsnøglen blev ikke brugt. Prøv igen.",
+        "ssoDescription": "Eller bekræft med din identitetsudbyder. Siden genindlæses, når du vender tilbage.",
+        "ssoButton": "Bekræft med enkelt login"
       },
       "resetTwoStep": "Nulstil totrins",
       "confirmResetTwoStep": "Fjern totrinsbekræftelsen for {login} (godkendelsesapp og adgangsnøgler)? Brugeren logges ud overalt, og brugerens app-tokens tilbagekaldes; brugeren kan så logge ind med adgangskoden alene og sætte den op igen. Gør det kun, når du er sikker på, at det virkelig er brugeren, der spørger.",
@@ -3738,7 +3741,8 @@
       "notebookNotInTrash": "Noten ligger ikke i papirkurven",
       "notebookConflict": "Noten er ændret et andet sted",
       "notebookTooLarge": "Det er for stort",
-      "notebookImportBusy": "En import kører allerede"
+      "notebookImportBusy": "En import kører allerede",
+      "ssoSession": "Dette er ikke tilgængeligt, når du er logget ind med enkelt login. Log ind med din adgangskode for at ændre det."
     }
   },
   "compose": {
