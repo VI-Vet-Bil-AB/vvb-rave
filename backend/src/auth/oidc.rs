@@ -178,40 +178,6 @@ fn form_body(pairs: &[(&str, &str)]) -> String {
     pairs.iter().map(|(k, v)| form_value(k, v)).collect::<Vec<_>>().join("&")
 }
 
-/// Import the legacy Google environment configuration when no provider has
-/// been configured in the web UI yet. This keeps existing installs working
-/// and makes the Google provider editable under Settings → Security.
-pub async fn bootstrap(
-    config: &crate::config::AppConfig,
-    db: &crate::db::server::ServerDb,
-) -> Result<(), String> {
-    let Some(g) = global() else { return Ok(()) };
-    let existing = crate::db::server::with_server_db(db, crate::db::server::list_oidc_providers).await?;
-    if existing.is_empty()
-        && let (Some(id), Some(secret), Some(redirect)) = (
-            config.google_client_id.clone().filter(|s| !s.trim().is_empty()),
-            config.google_client_secret.clone().filter(|s| !s.trim().is_empty()),
-            config.google_login_redirect_uri.clone().filter(|s| !s.trim().is_empty()),
-        )
-    {
-        let now = now();
-        let record = OidcProviderRecord {
-            id: "google".into(),
-            display_name: "Google".into(),
-            issuer: GOOGLE_ISSUER.into(),
-            client_id: id,
-            client_secret_sealed: Some(seal_sealed(g, secret.as_bytes())),
-            redirect_uri: redirect,
-            scopes: "openid email profile".into(),
-            enabled: true,
-            created_at: now,
-            updated_at: now,
-        };
-        crate::db::server::with_server_db(db, move |c| crate::db::server::save_oidc_provider(c, &record)).await?;
-    }
-    Ok(())
-}
-
 /// A configured provider for the web flow, read from the server database.
 pub async fn provider_from_db(
     db: &crate::db::server::ServerDb,

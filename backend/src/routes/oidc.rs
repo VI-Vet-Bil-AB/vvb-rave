@@ -2,8 +2,6 @@
 //!
 //! Public:
 //! - `GET  /api/auth/oidc/{provider}/callback`  provider returns from linking
-//!   (the legacy `/api/auth/google/callback` path stays as an alias for an
-//!   imported Google provider)
 //!
 //! Signed-in:
 //! - `GET  /api/auth/sso/status`                which enabled providers are linked
@@ -112,15 +110,6 @@ pub async fn callback(
     headers: HeaderMap,
 ) -> Response {
     callback_for(&provider_id, services, secure, q, headers).await
-}
-
-pub async fn google_callback(
-    services: AppServices,
-    crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
-    Query(q): Query<CallbackQuery>,
-    headers: HeaderMap,
-) -> Response {
-    callback_for("google", services, secure, q, headers).await
 }
 
 async fn callback_for(
@@ -248,14 +237,6 @@ pub async fn link(
     link_for(&provider_id, session, services, secure).await
 }
 
-pub async fn google_link(
-    Extension(session): Extension<SessionState>,
-    services: AppServices,
-    crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
-) -> Response {
-    link_for("google", session, services, secure).await
-}
-
 async fn link_for(provider_id: &str, session: SessionState, services: AppServices, secure: bool) -> Response {
     let provider = match oidc::provider_from_db(&services.server_db, provider_id).await {
         Ok(Some(p)) if p.enabled => p,
@@ -297,13 +278,6 @@ pub async fn unlink(
     services: AppServices,
 ) -> Response {
     unlink_for(&provider_id, session, services).await
-}
-
-pub async fn google_unlink(
-    Extension(session): Extension<SessionState>,
-    services: AppServices,
-) -> Response {
-    unlink_for("google", session, services).await
 }
 
 async fn unlink_for(

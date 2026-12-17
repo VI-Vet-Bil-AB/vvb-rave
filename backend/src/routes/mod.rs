@@ -684,8 +684,6 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/sso/status", get(oidc::status))
         .route("/oidc/{provider}/link", post(oidc::link).layer(middleware::from_fn(admin::require_recent_auth)))
         .route("/oidc/{provider}/unlink", post(oidc::unlink).layer(middleware::from_fn(admin::require_recent_auth)))
-        .route("/google/link", post(oidc::google_link).layer(middleware::from_fn(admin::require_recent_auth)))
-        .route("/google/unlink", post(oidc::google_unlink).layer(middleware::from_fn(admin::require_recent_auth)))
         .route("/sessions", get(sessions::list_sessions))
         .route("/sessions/sign-out-others", post(sessions::revoke_other_sessions))
         .route("/sessions/{id}", delete(sessions::revoke_session))
@@ -1327,8 +1325,6 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/link/{user}", get(link_proxy::redirect))
         // Generic OIDC SSO account linking callback (sign-in is added with mailbox XOAUTH2).
         .route("/auth/oidc/{provider}/callback", get(oidc::callback))
-        // Old Google-only path stays as an alias for an imported legacy redirect URI.
-        .route("/auth/google/callback", get(oidc::google_callback))
         // Google returns the browser here after login; the user comes from the signed state.
         .route("/calendar/google/callback", get(google_calendar::callback))
         // Microsoft returns the browser here after "Sign in with Microsoft" (Other accounts).

@@ -379,8 +379,6 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     // Generic OIDC SSO provider configuration and account linking.
     if let Err(e) = auth::oidc::init(&config) {
         tracing::warn!(error = %e, "OIDC SSO disabled");
-    } else if let Err(e) = auth::oidc::bootstrap(&config, server_db.as_ref()).await {
-        tracing::warn!(error = %e, "OIDC SSO provider setup failed");
     }
 
     // Google calendars, when an OAuth client is configured.

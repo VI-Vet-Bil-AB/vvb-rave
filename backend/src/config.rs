@@ -145,10 +145,6 @@ pub struct AppConfig {
     /// listed as an authorized redirect URI of the OAuth client.
     #[serde(default)]
     pub google_redirect_uri: Option<String>,
-    /// Legacy Google sign-in redirect URI, imported once as the `google` SSO
-    /// provider when no provider has been configured in the web UI yet.
-    #[serde(default)]
-    pub google_login_redirect_uri: Option<String>,
 
     /// Contact for Web Push services (VAPID `sub`): a `mailto:` or `https:` URL.
     #[serde(default = "default_push_subject")]
@@ -880,7 +876,6 @@ impl AppConfig {
         self.google_client_id = None;
         self.google_client_secret = None;
         self.google_redirect_uri = None;
-        self.google_login_redirect_uri = None;
         self.microsoft_client_id = None;
         self.microsoft_client_secret = None;
         self.microsoft_redirect_uri = None;
