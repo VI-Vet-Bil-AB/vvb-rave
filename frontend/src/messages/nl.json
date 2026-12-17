@@ -871,8 +871,6 @@
         "description": "Voer je wachtwoord opnieuw in, en je tweede stap als je die hebt, om te wijzigen hoe je inlogt. Je wordt tien minuten lang niet opnieuw gevraagd."
       },
       "sso": {
-        "adminSectionTitle": "SSO-beheer",
-        "adminSectionDescription": "Configureer OpenID Connect-providers voor single sign-on.",
         "linkedToast": "SSO-account gekoppeld.",
         "linkFailed": "Het SSO-account kon niet worden gekoppeld. Probeer het opnieuw.",
         "linkedDescription": "Gekoppeld aan {provider} ({email}).",

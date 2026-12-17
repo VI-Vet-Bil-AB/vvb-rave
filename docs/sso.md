@@ -27,7 +27,7 @@ the provider.
 1. In your identity provider, create an application/client for Rave.
 2. Add the callback URL Rave shows in the provider form:
    `https://<your host>/api/auth/oidc/<provider-id>/callback`.
-3. In Rave, open **Settings → Security → SSO administration** and choose **Add
+3. In Rave, open **Settings → Security → SSO providers** and choose **Add
    provider**.
 4. Enter:
    - **Provider ID**: lower-case letters, digits, `-` or `_` (for example

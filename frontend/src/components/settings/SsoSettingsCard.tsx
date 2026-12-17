@@ -188,7 +188,7 @@ export function SsoAccountLinkingCard() {
 }
 
 /**
- * Settings → Security → SSO administration: configure OpenID Connect providers.
+ * Settings → Security → SSO providers: configure OpenID Connect providers.
  */
 export function SsoAdminSettings() {
   const t = useTranslations("settings.security.sso");
@@ -302,12 +302,7 @@ export function SsoAdminSettings() {
   const adminProviders = admin.data?.providers ?? [];
 
   return (
-    <SettingsSection
-      id="setting-sso-admin"
-      title={t("adminSectionTitle")}
-      description={t("adminSectionDescription")}
-      card={false}
-    >
+    <SettingsSection id="setting-sso-admin" card={false}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

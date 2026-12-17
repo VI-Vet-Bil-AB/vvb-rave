@@ -871,8 +871,6 @@
         "description": "Vuelve a introducir tu contraseña, y tu segundo paso si tienes uno, para cambiar cómo inicias sesión. No se te volverá a pedir durante diez minutos."
       },
       "sso": {
-        "adminSectionTitle": "Administración de SSO",
-        "adminSectionDescription": "Configura proveedores OpenID Connect para el inicio de sesión único.",
         "linkedToast": "Cuenta SSO conectada.",
         "linkFailed": "No se pudo conectar la cuenta SSO. Inténtalo de nuevo.",
         "linkedDescription": "Vinculado a {provider} ({email}).",

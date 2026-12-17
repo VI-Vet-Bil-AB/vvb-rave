@@ -871,8 +871,6 @@
         "description": "Indtast din adgangskode igen, og dit andet trin, hvis du har et, for at ændre, hvordan du logger ind. Du bliver ikke spurgt igen de næste ti minutter."
       },
       "sso": {
-        "adminSectionTitle": "SSO-administration",
-        "adminSectionDescription": "Konfigurer OpenID Connect-udbydere til enkelt login.",
         "linkedToast": "SSO-kontoen er tilknyttet.",
         "linkFailed": "Kunne ikke tilknytte SSO-kontoen. Prøv igen.",
         "linkedDescription": "Forbundet med {provider} ({email}).",

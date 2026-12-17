@@ -871,8 +871,6 @@
         "description": "Ange ditt lösenord igen, och ditt andra steg om du har ett, för att ändra hur du loggar in. Du blir inte tillfrågad igen på tio minuter."
       },
       "sso": {
-        "adminSectionTitle": "SSO-administration",
-        "adminSectionDescription": "Konfigurera OpenID Connect-leverantörer för enkel inloggning.",
         "linkedToast": "SSO-kontot är anslutet.",
         "linkFailed": "Det gick inte att ansluta SSO-kontot. Försök igen.",
         "linkedDescription": "Länkad till {provider} ({email}).",

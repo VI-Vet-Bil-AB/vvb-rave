@@ -871,8 +871,6 @@
         "description": "Gib dein Passwort erneut ein, und deinen zweiten Schritt, falls du einen hast, um zu ändern, wie du dich anmeldest. Für zehn Minuten wirst du nicht erneut gefragt."
       },
       "sso": {
-        "adminSectionTitle": "SSO-Verwaltung",
-        "adminSectionDescription": "Konfiguriere OpenID-Connect-Anbieter für Single Sign-on.",
         "linkedToast": "SSO-Konto verbunden.",
         "linkFailed": "Das SSO-Konto konnte nicht verbunden werden. Versuche es erneut.",
         "linkedDescription": "Mit {provider} ({email}) verknüpft.",

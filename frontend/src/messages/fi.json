@@ -871,8 +871,6 @@
         "description": "Anna salasanasi uudelleen, ja toinen vaiheesi jos sinulla on sellainen, muuttaaksesi tapaa, jolla kirjaudut. Sitä ei kysytä uudelleen kymmeneen minuuttiin."
       },
       "sso": {
-        "adminSectionTitle": "SSO-hallinta",
-        "adminSectionDescription": "Määritä OpenID Connect -palvelut kertakirjautumista varten.",
         "linkedToast": "SSO-tili yhdistetty.",
         "linkFailed": "SSO-tilin yhdistäminen epäonnistui. Yritä uudelleen.",
         "linkedDescription": "Yhdistetty palveluun {provider} ({email}).",

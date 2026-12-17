@@ -871,8 +871,6 @@
         "description": "Saisissez à nouveau votre mot de passe, et votre deuxième étape si vous en avez une, pour changer votre façon de vous connecter. Il ne vous sera plus demandé pendant dix minutes."
       },
       "sso": {
-        "adminSectionTitle": "Administration SSO",
-        "adminSectionDescription": "Configurez les fournisseurs OpenID Connect pour l’authentification unique.",
         "linkedToast": "Compte SSO connecté.",
         "linkFailed": "Impossible de connecter le compte SSO. Réessayez.",
         "linkedDescription": "Associé à {provider} ({email}).",
