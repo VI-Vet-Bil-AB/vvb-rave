@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { SELECTED_BG_INTERACTIVE } from "@/lib/selectionTint";
 import {
   Inbox,
   Send,
@@ -11,7 +12,6 @@ import {
   Folder,
   Loader2,
   FolderPlus,
-  Pin,
   Check,
   X,
   ChevronRight,
@@ -36,6 +36,7 @@ import { formatFileSize, formatNumber } from "@/lib/i18n/format";
 import { decodeImapUtf7, encodeImapUtf7 } from "@/lib/imapUtf7";
 import { TagSection } from "@/components/mail/TagSection";
 import { UnreadBadge } from "@/components/mail/UnreadBadge";
+import { FolderPinIcon } from "@/components/mail/FolderPinIcon";
 import { ArchiveAsTagsDialog } from "@/components/mail/ArchiveAsTagsDialog";
 import { SavedSearchSection } from "@/components/mail/SavedSearchSection";
 import { OutboxFolderRow } from "@/components/shared/OutboxFolderRow";
@@ -50,6 +51,9 @@ import { useFolderYears } from "@/hooks/useFolderYears";
 import { useFolderSources } from "@/hooks/useFolderSources";
 import { ProviderIcon } from "@/components/settings/accounts/ProviderIcon";
 import { accountLabels, providerOf, withAddress } from "@/components/settings/accounts/model";
+import { useMailSourcesState } from "@/hooks/useMailSources";
+import { fetchedFromValue } from "@/lib/replyIdentity";
+import { ACCOUNT_DOT_CLASS, type AccountColour } from "@/lib/accountColours";
 import { SearchEverythingItem } from "@/components/shared/TabDrawer";
 
 // ---------------------------------------------------------------------------
@@ -129,9 +133,31 @@ type TreeNode = {
 
 const SidebarContext = createContext<{
   filtered: boolean;
+  /** Folders pinned by hand. */
   pins: ReadonlySet<string>;
+  /** Inbox, Sent and Trash: always pinned, never unpinned. */
+  alwaysPinned: ReadonlySet<string>;
   togglePin: (name: string) => void;
 } | null>(null);
+
+const SENT_NAMES = ["sent", "sent mail", "[gmail]/sent mail", "sent items", "sent messages"];
+
+/**
+ * Inbox, Sent and Trash, which the Unread & pinned view always shows: they
+ * count as pinned and cannot be unpinned. Drafts and Spam stay optional.
+ */
+export function alwaysPinnedFolders(folders: FolderType[]): Set<string> {
+  const names = new Set<string>();
+  const inbox = folders.find((f) => f.name.toLowerCase() === "inbox");
+  if (inbox) names.add(inbox.name);
+  const sent = folders.find((f) => f.name === "Sent")
+    ?? folders.find((f) => f.attributes.some((a) => a.toLowerCase() === "\\sent"))
+    ?? folders.find((f) => SENT_NAMES.includes(f.name.toLowerCase()));
+  if (sent) names.add(sent.name);
+  const trash = findSpecialFolder(folders, "trash");
+  if (trash) names.add(trash);
+  return names;
+}
 
 function filterFolderTree(nodes: TreeNode[], pins: ReadonlySet<string>, active: string): TreeNode[] {
   return nodes.flatMap((node) => {
@@ -214,17 +240,25 @@ export function folderIndentPx(depth: number): number {
   return 8 + depth * 8;
 }
 
-function getFolderIcon(name: string) {
+/**
+ * The folder's icon. A folder pinned by hand says so to screen readers; an
+ * ordinary folder also shows it, as a pin in its folder icon. The special
+ * folders' own icons never change.
+ */
+function getFolderIcon(name: string, pinnedLabel?: string) {
+  const props = pinnedLabel
+    ? { className: "size-4 shrink-0", role: "img", "aria-label": pinnedLabel }
+    : { className: "size-4 shrink-0", "aria-hidden": true };
   const lower = name.toLowerCase();
-  if (lower === "inbox") return <Inbox className="size-4 shrink-0" />;
-  if (lower === "sent" || lower.includes("sent")) return <Send className="size-4 shrink-0" />;
-  if (lower === "drafts" || lower.includes("draft")) return <FileText className="size-4 shrink-0" />;
-  if (lower === "trash" || lower.includes("trash")) return <Trash2 className="size-4 shrink-0" />;
+  if (lower === "inbox") return <Inbox {...props} />;
+  if (lower === "sent" || lower.includes("sent")) return <Send {...props} />;
+  if (lower === "drafts" || lower.includes("draft")) return <FileText {...props} />;
+  if (lower === "trash" || lower.includes("trash")) return <Trash2 {...props} />;
   if (lower === "junk" || lower === "spam" || lower.includes("junk") || lower.includes("spam"))
-    return <AlertCircle className="size-4 shrink-0" />;
-  if (lower === "starred" || lower === "flagged") return <Star className="size-4 shrink-0" />;
-  if (lower === "snoozed" || /[/.]snoozed$/.test(lower)) return <AlarmClock className="size-4 shrink-0" />;
-  return <Folder className="size-4 shrink-0" />;
+    return <AlertCircle {...props} />;
+  if (lower === "starred" || lower === "flagged") return <Star {...props} />;
+  if (lower === "snoozed" || /[/.]snoozed$/.test(lower)) return <AlarmClock {...props} />;
+  return pinnedLabel ? <FolderPinIcon {...props} /> : <Folder {...props} />;
 }
 
 function SkeletonList() {
@@ -378,7 +412,9 @@ function FolderItem({
 }) {
   const t = useTranslations("folderTree");
   const sidebar = useContext(SidebarContext);
-  const pinned = sidebar?.pins.has(folder.name);
+  // Inbox, Sent and Trash are always pinned: no Unpin, and nothing marks them.
+  const alwaysPinned = !!sidebar?.alwaysPinned.has(folder.name);
+  const pinned = !alwaysPinned && !!sidebar?.pins.has(folder.name);
   // Re-render once the server has said which folder is the Snoozed one (its label).
   useSnoozedFolder();
   const openMenuRef = useRef<((pos: { x: number; y: number }) => void) | null>(null);
@@ -470,7 +506,7 @@ function FolderItem({
       >
         {/* Same-width spacer as the chevron so the icon aligns with the normal state. */}
         <span className="size-6 shrink-0" aria-hidden />
-        {getFolderIcon(folder.name)}
+        {getFolderIcon(folder.name, pinned ? t("pinned") : undefined)}
         <InlineRenameInput
           currentName={folder.name}
           displayName={displayName}
@@ -489,7 +525,7 @@ function FolderItem({
       className={cn(
         "flex items-center rounded-md transition-colors",
         isDragOver || isActive
-          ? "bg-primary/10 active:bg-primary/15"
+          ? SELECTED_BG_INTERACTIVE
           : "hover:bg-sidebar-foreground/10 active:bg-sidebar-foreground/15",
       )}
       style={{ paddingLeft: `${indentPx}px` }}
@@ -535,7 +571,7 @@ function FolderItem({
               : "font-medium text-sidebar-foreground",
         )}
       >
-        {getFolderIcon(folder.name)}
+        {getFolderIcon(folder.name, pinned ? t("pinned") : undefined)}
         <span className="flex-1 truncate text-left">
           {/*
            * Use formatFolderName on the full IMAP name first — this handles nested
@@ -545,7 +581,6 @@ function FolderItem({
            */}
           {specialFolderKey(folder.name) ? formatFolderName(folder.name) : displayName}
         </span>
-        {pinned && <Pin className="size-3 shrink-0" role="img" aria-label={t("pinned")} />}
         {!isNoSelect && badgeCount > 0 ? (
           <UnreadBadge count={badgeCount} muted={isDrafts} />
         ) : isFetching > 0 && !isNoSelect ? (
@@ -570,7 +605,7 @@ function FolderItem({
       folderLabel={formatFolderName(folder.name)}
       folderTotal={folder.total_count}
       pinned={pinned}
-      onTogglePin={sidebar ? () => sidebar.togglePin(folder.name) : undefined}
+      onTogglePin={sidebar && !alwaysPinned ? () => sidebar.togglePin(folder.name) : undefined}
       onRename={onStartRename}
       subfolderParent={
         canHaveSubfolders && folder.delimiter
@@ -751,7 +786,7 @@ function ArchiveYears({ folder, depth }: { folder: string; depth: number }) {
             className={cn(
               "flex items-center gap-2 rounded-md py-1.5 pr-3 text-sm transition-colors",
               isActive
-                ? "bg-primary/10 font-semibold text-primary active:bg-primary/15"
+                ? cn(SELECTED_BG_INTERACTIVE, "font-semibold text-primary")
                 : "text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 active:bg-sidebar-foreground/15",
             )}
             style={{ paddingLeft: `${indentPx + 24}px` }}
@@ -821,15 +856,22 @@ function InboxSources({ folder, depth }: { folder: string; depth: number }) {
   const clearSearch = useUiStore((s) => s.clearSearch);
   const mailbox = useAuthStore((s) => s.activeAccount()?.email);
   const { data } = useFolderSources(folder, true);
+  const sources = useMailSourcesState();
   const indentPx = folderIndentPx(depth);
   if (!data) return null;
   const labelOf = accountLabels(data.accounts);
+  // The same colour dots as the merged inbox's rows (Settings → Reading →
+  // Account colours), so each entry shows which colour is its mail.
+  const dots = sources.dots;
+  const dotOf = (a: { name: string }): AccountColour | null =>
+    dots ? (sources.accounts.get(fetchedFromValue(a.name))?.colour ?? null) : null;
 
   // Each connected account, then "Other": the mailbox's own mail that came
   // through no connected account (its address in the tooltip).
-  const rows: { key: string; label: string; title: string; unread: number; icon: React.ReactNode }[] = [
+  const rows: { key: string; label: string; title: string; unread: number; icon: React.ReactNode; colour: AccountColour | null }[] = [
     ...data.accounts.map((a) => ({
       key: String(a.id),
+      colour: dotOf(a),
       label: labelOf(a),
       // The address in the tooltip when the label is a name.
       title: withAddress(labelOf(a), a.username),
@@ -838,6 +880,7 @@ function InboxSources({ folder, depth }: { folder: string; depth: number }) {
     })),
     {
       key: "direct",
+      colour: dots?.mailbox.colour ?? null,
       label: t("otherMail"),
       title: t("otherMailTitle", { address: mailbox ?? t("thisMailbox") }),
       unread: data.direct_unread,
@@ -847,7 +890,7 @@ function InboxSources({ folder, depth }: { folder: string; depth: number }) {
 
   return (
     <div role="group" aria-label={t("inboxAccounts", { folder: formatFolderName(folder) })} className="flex flex-col gap-0.5">
-      {rows.map(({ key, label, title, unread, icon }) => {
+      {rows.map(({ key, label, title, unread, icon, colour }) => {
         const isActive = activeFolder === folder && activeSource === key;
         return (
           <button
@@ -862,13 +905,22 @@ function InboxSources({ folder, depth }: { folder: string; depth: number }) {
               setActiveSource(folder, key);
             }}
             className={cn(
-              "flex items-center gap-2 rounded-md py-1.5 pr-3 text-sm transition-colors",
+              "relative flex items-center gap-2 rounded-md py-1.5 pr-3 text-sm transition-colors",
               isActive
-                ? "bg-primary/10 font-semibold text-primary active:bg-primary/15"
+                ? cn(SELECTED_BG_INTERACTIVE, "font-semibold text-primary")
                 : "text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 active:bg-sidebar-foreground/15",
             )}
             style={{ paddingLeft: `${indentPx + 24}px` }}
           >
+            {colour && (
+              <span
+                data-testid="account-dot"
+                data-colour={colour}
+                aria-hidden
+                className={cn("absolute top-1/2 size-2 -translate-y-1/2 rounded-full", ACCOUNT_DOT_CLASS[colour])}
+                style={{ left: `${indentPx + 10}px` }}
+              />
+            )}
             {icon}
             <span className="flex-1 truncate text-left">{label}</span>
             {unread > 0 && (
@@ -1058,9 +1110,11 @@ export function FolderTree() {
   const save = useSavePrefs();
   const filtered = prefs?.folder_view === "unread_pinned";
   const pins = useMemo(() => new Set(prefs?.pinned_folders), [prefs?.pinned_folders]);
-  const visible = useMemo(() => filtered ? filterFolderTree(tree, pins, active) : tree,
-    [tree, filtered, pins, active]);
-  const sidebar = { filtered, pins, togglePin: (name: string) =>
+  const alwaysPinned = useMemo(() => alwaysPinnedFolders(data?.folders ?? []), [data]);
+  const visible = useMemo(
+    () => filtered ? filterFolderTree(tree, new Set([...pins, ...alwaysPinned]), active) : tree,
+    [tree, filtered, pins, alwaysPinned, active]);
+  const sidebar = { filtered, pins, alwaysPinned, togglePin: (name: string) =>
     save({ folder_pin: { name, pinned: !pins.has(name) } }) };
 
   return (

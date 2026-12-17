@@ -41,6 +41,7 @@ import { SelectAllCheckbox } from "./SelectAllCheckbox";
 import { SelectAllMatchingBanner } from "./SelectAllMatchingBanner";
 import { EmptyFolderButton, EmptyFolderDialog } from "./EmptyFolderDialog";
 import { useFolders } from "@/hooks/useFolders";
+import { mixesAccounts, useMailSourcesState } from "@/hooks/useMailSources";
 import { emptiableKind } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -119,7 +120,16 @@ function ToggleReadingPaneButton() {
     <button
       type="button"
       aria-label={visible ? t("hideReadingPane") : t("showReadingPane")}
-      onClick={() => setReadingPane(visible ? "off" : last)}
+      onClick={() => {
+        if (!visible) {
+          setReadingPane(last);
+          return;
+        }
+        // Hiding the pane closes the open message, so the list takes the width
+        // (with the pane off, an open message would fill the view instead).
+        useUiStore.getState().closeMessage();
+        setReadingPane("off");
+      }}
       className={cn(
         "hidden md:flex size-6 items-center justify-center rounded transition-colors hover:bg-accent active:bg-accent/70",
         !visible && "text-primary",
@@ -202,6 +212,9 @@ export function MessageList() {
     () => (isTagView ? (tagData?.messages ?? []) : folderMessages),
     [isTagView, tagData, folderMessages],
   );
+  // Account colour dots only where the rows come from more than one account.
+  const mailSources = useMailSourcesState();
+  const accountDots = useMemo(() => mixesAccounts(messages, mailSources), [messages, mailSources]);
   const totalCount = isTagView
     ? (tagQuery.data?.total_count ?? 0)
     : (data?.pages[0]?.total_count ?? 0);
@@ -477,10 +490,10 @@ export function MessageList() {
   const sizeOf = useCallback(
     (row: DisplayRow | undefined) => row && row.kind !== "message"
       ? subRowHeight
-      : messageRowHeight(density, isMobile, row?.message.tags),
+      : messageRowHeight(density, isMobile),
     [density, isMobile, subRowHeight],
   );
-  // Where each line starts, including the extra height for tagged messages.
+  // Where each line starts (conversation sub-rows are shorter than message rows).
   const rowStarts = useMemo(() => {
     const starts: number[] = [];
     let top = 0;
@@ -1083,6 +1096,7 @@ export function MessageList() {
                       showAvatar={showAvatars}
                       expanded={row.expanded}
                       onToggleExpand={canExpand ? toggleConversation : undefined}
+                      accountDots={accountDots}
                     />
                   </AnimatedDiv>
                 );

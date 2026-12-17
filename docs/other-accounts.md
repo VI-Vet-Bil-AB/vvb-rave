@@ -31,6 +31,19 @@ Thunderbird do: one account, several services.
   that account's even when no address matches. Mail of your own address, and mail in other
   folders, shows none; only a connected account is ever named (an `X-Rave-Fetched-From` header in
   mail delivered directly is ignored unless it names one).
+- A colour per account: where a list mixes mail of several accounts (the inbox showing more than
+  one account's mail, or a folder accounts deliver into), each row has a small coloured dot in
+  its left margin, so you see at a glance which account the mail came to; the account is named in
+  the dot's tooltip and to screen readers. The dot takes no width of its own and is the same in
+  the compact, comfortable and phone layouts. A list of one account's mail (its entry under
+  Inbox, or a mailbox without connected accounts) shows none. Each account's card has *Colour in
+  the inbox* (under *Receive*): *Automatic* (the default: a colour no other account has, the
+  same each time), one of eight colours, or no dot; the *Mailbox* card has the same for mail to
+  the mailbox's own addresses. *Settings → Reading → Account colours* switches all dots off and
+  keeps the colours. The colour is `colour` in `GET /api/fetch-accounts` (`auto`, `none`, or
+  `blue`, `green`, `purple`, `teal`, `pink`, `yellow`, `red`, `orange`) and is set with
+  `PUT /api/fetch-accounts/{id}/colour` (`{"colour": "teal"}`); the mailbox's is the display
+  setting `mailbox_colour`, the switch `account_dots` (`PUT /api/settings/display`).
 - Each address sends through its own account's SMTP server, or one you choose.
 - Import a whole account once: Gmail's All Mail with labels as tags, or every folder of any
   other IMAP account (you pick the folders; Trash and Junk only when ticked), in the background
@@ -108,6 +121,12 @@ connection (`google_accounts.fetch_account_id`); *Send* is the identities' `iden
 its address, and Google calendar connections with an account's address. A Google calendar
 connection without a mail account is a card of its own; turning *Receive* on there signs in to
 Google for the mail too.
+
+The dot colours are in `user_meta`, no column of their own: `display.account_colours` is a JSON
+map from account id to its colour or `none` (an account left out is automatic, worked out in the
+browser so it stays clear of the colours picked for the others; removing an account drops its
+entry), `display.mailbox_colour` the mailbox's own, and `display.account_dots` the *Account
+colours* switch.
 
 ## Other accounts
 
@@ -892,6 +911,14 @@ own (then the oldest).
 
 A reply is sent from the same identity everywhere (toolbar Reply and Reply all, the R key, the
 phone's reply button; `lib/replyIdentity.ts`): the address the mail was sent to (To or Cc), else
-that address without a sub-address (`anna+news@` → `anna@`), else the identity of the connected
-account that fetched it (the `X-Rave-Fetched-From` header, matched to the account's name: the
-identity with the account's own address, else its first), else the default identity.
+that address compared loosely (without a sub-address, `anna+news@` → `anna@`, and Gmail
+addresses without dots), else one of the mailbox's own identities on the domain it was sent to,
+else the identity of the connected account the message belongs to (the account the inbox shows
+it under, worked out from To, Cc, `Delivered-To`, `X-Original-To` and the account that fetched
+it, so also mail forwarded in rather than fetched; then the `X-Rave-Fetched-From` header): its
+identity the mail was delivered to, else the one with the account's own address, else its first.
+Else an identity in `Delivered-To` / `X-Original-To` (Bcc, lists, aliases), else the account
+whose mail you are reading (one account's inbox, or the folder it delivers into; the mailbox's
+own mail takes the mailbox's identity), else an identity on the same domain, else the default
+identity. The domain guesses leave out public providers (gmail.com, outlook.com and the like),
+where another address on the same domain says nothing about which of yours it was for.

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, Calendar, Users, Search, PenSquare, ListTodo, MessageCircle, FolderClosed, MoreHorizontal, Settings } from "lucide-react";
+import { Mail, Calendar, Users, Search, PenSquare, ListTodo, MessageCircle, FolderClosed, NotebookPen, MoreHorizontal, Settings } from "lucide-react";
 import { useFilesEnabled } from "@/hooks/useFiles";
+import { useNotebookEnabled } from "@/hooks/useNotebook";
 import { useUiStore } from "@/stores/useUiStore";
 import { useMobileNav } from "@/hooks/useMobileNav";
 import { useOpenOldestUnread } from "@/hooks/useNavBadges";
-import { useDisplayPreferences, orderedMobileTabs, MAX_BAR_TABS } from "@/hooks/useDisplayPreferences";
+import { useDisplayPreferences, orderedMobileTabs, useMaxBarTabs } from "@/hooks/useDisplayPreferences";
 import { useComposeStore } from "@/stores/useComposeStore";
 import { useIsCompactDesktop } from "@/hooks/useMediaQuery";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -36,6 +37,7 @@ function tabIcon(tab: string) {
     case "contacts": return <Users className="size-5" />;
     case "tasks": return <ListTodo className="size-5" />;
     case "files": return <FolderClosed className="size-5" />;
+    case "notes": return <NotebookPen className="size-5" />;
     case "chat": return <MessageCircle className="size-5" />;
     case "search": return <Search className="size-5" />;
     case "compose": return <PenSquare className="size-5" />;
@@ -49,6 +51,7 @@ const TAB_LABELS = {
   contacts: "contacts",
   tasks: "tasks",
   files: "files",
+  notes: "notes",
   chat: "chat",
   search: "search",
   compose: "compose",
@@ -63,9 +66,10 @@ function useFixedTabs(): string[] {
 function useChosenTabs(): string[] {
   const { data: prefs } = useDisplayPreferences();
   const files = useFilesEnabled();
+  const notes = useNotebookEnabled();
   const fixed = useFixedTabs();
   const compose = (prefs?.mobile_compose ?? "fab") === "tab";
-  return [...fixed, ...orderedMobileTabs(prefs?.mobile_nav_tabs, { compose, files })];
+  return [...fixed, ...orderedMobileTabs(prefs?.mobile_nav_tabs, { compose, files, notes })];
 }
 
 function insertComposeMiddle(tabs: string[]): string[] {
@@ -91,17 +95,18 @@ export function useBottomTabs(): string[] {
 }
 
 /**
- * The bar's layout: up to MAX_BAR_TABS tabs as they are; with more, the first
- * four (three and the compact layout's Compose) and More, whose sheet has
- * the rest.
+ * The bar's layout: up to the screen's number of tabs (useMaxBarTabs: 5 on a
+ * phone, more when wider) as they are; with more, all but the last place
+ * (and the compact layout's Compose) and More, whose sheet has the rest.
  */
 export function useBottomBar(): { tabs: string[]; bar: string[]; more: string[] } {
   const compact = useIsCompactDesktop();
   const chosen = useChosenTabs();
   const pinCompose = compact && !chosen.includes("compose");
   const tabs = pinCompose ? insertComposeMiddle(chosen) : chosen;
-  if (tabs.length <= MAX_BAR_TABS) return { tabs, bar: tabs, more: [] };
-  const room = MAX_BAR_TABS - 1 - (pinCompose ? 1 : 0);
+  const max = useMaxBarTabs();
+  if (tabs.length <= max) return { tabs, bar: tabs, more: [] };
+  const room = max - 1 - (pinCompose ? 1 : 0);
   const bar = chosen.slice(0, room);
   return { tabs, bar: pinCompose ? insertComposeMiddle(bar) : bar, more: chosen.slice(room) };
 }
@@ -233,7 +238,8 @@ export function BottomTabBar() {
   const handleTab = (tab: string) => {
     switch (tab) {
       case "mail":
-        // Unread mail: the oldest unread opens (repeated taps work through it).
+        // From elsewhere: the mail list. In Mail, unread mail: the oldest unread opens
+        // (repeated taps work through it).
         void ((mail.unread ?? 0) > 0 ? openOldestUnread() : Promise.resolve(false)).then((opened) => {
           if (opened) return;
           setViewMode("mail");
@@ -248,6 +254,9 @@ export function BottomTabBar() {
         break;
       case "files":
         setViewMode("files");
+        break;
+      case "notes":
+        setViewMode("notes");
         break;
       case "tasks":
         // Changed cards on shared boards: in Tasks, the next board with changes opens (repeated taps go through them).

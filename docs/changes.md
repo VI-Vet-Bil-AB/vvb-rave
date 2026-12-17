@@ -344,6 +344,18 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   once. The bottom tab bar only appears when it has more than one tab. The reading header has a
   trash button (with *Undo*); the floating button writes mail in the mail view, creates an event in
   the calendar and is hidden in contacts and settings. The logo goes to the inbox.
+- **Mail list rows** (`MessageListItem`, `ConversationSubRow`): compact rows read
+  `Subject [tags] — snippet` after the sender, the sender column takes a share of the row
+  (`clamp(6rem,22%,12rem)`); in compact and comfortable rows the snippet hides below a 24rem
+  subject area (container query), so on a narrow list the subject gets the whole line.
+  Unread rows have sender, subject and date in bold in the full text colour; read rows sit on
+  `bg-muted` with softer text, in compact and comfortable rows alike. The date column uses
+  `formatCompactListDate` (time today, day and month this year, the short date before; it follows
+  the date format setting; the full date and time are its tooltip), right-aligned with tabular figures, so it no longer jumps between
+  "11:52 PM" and "Dec 16 3:25 AM"; reminder and snooze notes keep their own text. Comfortable rows
+  put the star and the unread dot in the left column with the checkbox. Tags sit inline everywhere
+  (on phones after the preview, truncated), so `messageRowHeight` no longer takes the tags and a
+  tagged row is no taller.
 - **Swipe actions** (phones): swipe a message row right or left to act on it. The row follows the
   finger over a coloured strip with the action; past about 40% of the width letting go performs it
   (with a short vibration where the phone supports it), less springs back. Settings → Mobile →
@@ -492,12 +504,18 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   draggable or swipeable.
 - **Selected conversation rows act on the whole conversation**: `useBulkActions` resolves the
   selected rows with `POST /api/messages/{folder}/conversations` (`uids`, the list's `list` query
-  string) before delete, archive, move, junk, read/unread, snooze and mbox export. The server
+  string) before delete, archive, move, junk, read/unread and snooze. The server
   groups as the list does (`db::messages::conversation_uids_in`, `thread_id` within the folder and
   the list's filters) and returns the rows' UIDs gone from the cache as `missing`, which the web
   app counts as skipped and answers by loading the list again. Star, tags and mute keep the row's
   message. `POST /api/messages/move/bulk` also reports as `failed_uids` the UIDs the cache still
   had but the server's `COPYUID` left out (gone on the server), dropping their rows.
+  The mbox export of selected conversation rows sends them as `{"kind":"threads","messages":[…]}`:
+  the server takes each row's conversation across folders (`thread_members`, as the reading
+  pane's `thread` export), each message once, so a conversation's replies in Sent come along.
+- **mbox export links in the Android app**: the download link (`GET /api/export/mbox/{token}`)
+  can be followed up to three times within its minute: the app's WebView requests it, drops the
+  response on seeing a download, and the app fetches the link again to save it in Downloads.
 - **Conversations in search results**: when the open message is not a hit (a jump in the thread
   view), `SearchResults` lists its conversation under the hit last open (`cameFrom`; else the
   conversation's newest hit, by thread membership: the open message's `thread` matched against

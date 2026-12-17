@@ -276,7 +276,8 @@ export function ComposeDialog() {
   const shouldAnimate = effectiveAnimationMode !== "off";
   const motionTokens = useMemo(() => getMotionTokens(effectiveAnimationMode), [effectiveAnimationMode]);
   // The quoted original is mail HTML shown in the app's own document: sanitize it.
-  const sanitizedQuote = useMemo(() => (quotedHtml ? sanitizeHtml(quotedHtml) : ""), [quotedHtml]);
+  // One object per quote: React 19 writes the HTML again for a new object, dropping a selection in it.
+  const quoteInner = useMemo(() => ({ __html: quotedHtml ? sanitizeHtml(quotedHtml) : "" }), [quotedHtml]);
   const overlayMotionProps = useMemo(() => createFadeSlideVariants(effectiveAnimationMode, "y"), [effectiveAnimationMode]);
   const contentMotionProps = useMemo(() => createScaleFadeVariants(effectiveAnimationMode), [effectiveAnimationMode]);
   const sendFeedbackMotionProps = useMemo(() => createFadeSlideVariants(effectiveAnimationMode, "y"), [effectiveAnimationMode]);
@@ -308,10 +309,23 @@ export function ComposeDialog() {
       // Inject signature from the default identity
       if (defaultIdentity.signature_html && signatureEnabled) {
         setSignatureHtml(defaultIdentity.signature_html);
-        setField("body", injectSignature(body, defaultIdentity.signature_html));
+        setField("body", injectSignature(body, defaultIdentity.signature_html, isHtml));
       }
     }
   }, [isOpen, fromIdentityId, identities, setFromIdentityId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A reply opens with the identity it is answered from (the address the mail
+  // came to), so the effect above does not run: that identity's signature goes in once.
+  const replySignaturePending = useComposeStore((s) => s.replySignaturePending);
+  useEffect(() => {
+    if (!isOpen || !replySignaturePending || fromIdentityId === null || !identities) return;
+    useComposeStore.setState({ replySignaturePending: false });
+    const identity = identities.find((i) => i.id === fromIdentityId);
+    if (identity?.signature_html && signatureEnabled) {
+      setSignatureHtml(identity.signature_html);
+      setField("body", injectSignature(body, identity.signature_html, isHtml));
+    }
+  }, [isOpen, replySignaturePending, fromIdentityId, identities]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-focus: body editor for replies/forwards (To is pre-filled), To field for new messages
   useEffect(() => {
@@ -1081,16 +1095,21 @@ export function ComposeDialog() {
   );
 
   const handleToggleHtml = useCallback(() => {
+    // The signature goes along as a signature (a block in HTML, "-- " text in
+    // plain text), so switching identity or the signature button still find it.
+    const withoutSignature = removeSignatureFromBody(body, isHtml);
+    const signature = signatureEnabled && signatureHtml && withoutSignature !== body ? signatureHtml : "";
     if (isHtml) {
       // HTML → plain text: strip tags
-      setField("body", stripHtml(body));
+      const text = stripHtml(signature ? withoutSignature : body);
+      setField("body", signature ? injectSignature(text, signature, false) : text);
     } else {
       // Plain text → HTML: wrap lines in <p> tags
-      const html = plainToHtml(body);
-      setField("body", html);
+      const html = plainToHtml(signature ? withoutSignature : body);
+      setField("body", signature ? injectSignature(html, signature) : html);
     }
     setIsHtml(!isHtml);
-  }, [isHtml, body, setField, setIsHtml]);
+  }, [isHtml, body, setField, setIsHtml, signatureEnabled, signatureHtml]);
 
   const previewAttachment = previewAttId
     ? attachments.find((a) => a.id === previewAttId)
@@ -1260,7 +1279,7 @@ export function ComposeDialog() {
                         const newIdentity = identities.find((i) => i.id === newId);
                         const newSig = newIdentity?.signature_html || "";
                         setSignatureHtml(newSig);
-                        setField("body", replaceSignatureInBody(body, newSig));
+                        setField("body", replaceSignatureInBody(body, newSig, isHtml));
                       }
                     }}
                     className="flex-1 bg-transparent py-2 text-sm outline-none"
@@ -1454,7 +1473,7 @@ export function ComposeDialog() {
                     {isHtml && quotedHtml ? (
                       <div
                         className="mail-rich prose prose-sm max-w-none dark:prose-invert"
-                        dangerouslySetInnerHTML={{ __html: sanitizedQuote }}
+                        dangerouslySetInnerHTML={quoteInner}
                       />
                     ) : (
                       <pre className="whitespace-pre-wrap font-sans text-xs">{quotedText}</pre>
@@ -1611,11 +1630,11 @@ export function ComposeDialog() {
                     if (newEnabled) {
                       // Re-inject signature
                       if (signatureHtml) {
-                        setField("body", injectSignature(removeSignatureFromBody(body), signatureHtml));
+                        setField("body", injectSignature(removeSignatureFromBody(body, isHtml), signatureHtml, isHtml));
                       }
                     } else {
                       // Remove signature from body
-                      setField("body", removeSignatureFromBody(body));
+                      setField("body", removeSignatureFromBody(body, isHtml));
                     }
                   }}
                   className={cn(

@@ -15,12 +15,15 @@ vi.mock("@/hooks/useDisplayPreferences", async (importOriginal) => ({
 const chat = vi.hoisted(() => ({ connected: true }));
 vi.mock("@/hooks/useChat", () => ({ useChatConnected: () => chat.connected }));
 vi.mock("@/hooks/useFiles", () => ({ useFilesEnabled: () => true }));
+vi.mock("@/hooks/useNotebook", () => ({ useNotebookEnabled: () => false }));
 
 const tabsList = () => screen.getByRole("list", { name: "Tabs" });
 const rowNames = () => within(tabsList()).getAllByRole("checkbox").map((c) => c.textContent);
 const saved = () => updatePrefs.mock.calls.at(-1)?.[0];
 
 beforeEach(() => {
+  // A phone: five places on the bar.
+  window.innerWidth = 390;
   updatePrefs.mockClear();
   prefs.mobile_nav_tabs = null;
   prefs.mobile_compose = "fab";

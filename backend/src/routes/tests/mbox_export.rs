@@ -270,11 +270,41 @@ async fn a_conversation_exports_as_mboxrd_with_every_message_unchanged() {
         assert_eq!(found[2]["attachments"][0]["filename"], "notes.txt");
     }
 
-    // The ticket is used up.
+    // The link can be followed again (the Android app fetches it after its
+    // WebView did), a few times in all, then the ticket is used up.
     let again = t.download(&token).await;
-    assert_eq!(again.status(), StatusCode::NOT_FOUND);
-    let body = again.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(again.status(), StatusCode::OK);
+    assert_eq!(read_mboxrd(&again.into_body().collect().await.unwrap().to_bytes()).len(), 3);
+    assert_eq!(t.download(&token).await.status(), StatusCode::OK);
+    let used_up = t.download(&token).await;
+    assert_eq!(used_up.status(), StatusCode::NOT_FOUND);
+    let body = used_up.into_body().collect().await.unwrap().to_bytes();
     assert!(String::from_utf8_lossy(&body).contains("EXPORT_EXPIRED"));
+}
+
+/// The Android app: its WebView requests the link, sees a download (the
+/// Content-Disposition) and drops the response; the app then fetches the
+/// same link with the WebView's cookies and saves the whole file.
+#[tokio::test]
+async fn a_dropped_first_request_leaves_the_link_for_the_app_to_fetch() {
+    let t = TagTestApp::mbox_app();
+    let (_, ticket) = t.prepare(serde_json::json!({ "kind": "thread", "folder": t.fid("INBOX"), "uid": 11 })).await;
+    let token = ticket["token"].as_str().unwrap().to_string();
+
+    let probe = t.download(&token).await;
+    assert_eq!(probe.status(), StatusCode::OK);
+    assert!(probe.headers()["content-disposition"].to_str().unwrap().starts_with("attachment;"));
+    drop(probe);
+    assert!(t.mock.raw_fetches.lock().unwrap().is_empty(), "nothing fetched for a response never read");
+
+    let saved = t.download(&token).await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    let entries = read_mboxrd(&saved.into_body().collect().await.unwrap().to_bytes());
+    assert_eq!(entries.len(), 3);
+
+    // Only for the account that prepared it, also the second time.
+    let other = TagTestApp::mbox_app();
+    assert_eq!(other.download(&token).await.status(), StatusCode::NOT_FOUND);
 }
 
 /// The file read by testdata/check_mbox.py; `None` without python3.
@@ -325,6 +355,47 @@ async fn a_selection_exports_oldest_first_and_leaves_out_what_is_gone() {
     // A kind not known (yet): refused.
     let (status, _) = t.prepare(serde_json::json!({ "kind": "everything" })).await;
     assert!(status.is_client_error(), "{status}");
+}
+
+/// Conversation rows (a folder's list with conversations on): each row's
+/// whole conversation, also the reply in Sent, not only the row's message.
+#[tokio::test]
+async fn conversation_rows_export_their_whole_conversations() {
+    let t = TagTestApp::mbox_app();
+    let inbox = t.fid("INBOX");
+    let (status, ticket) = t.prepare(serde_json::json!({ "kind": "threads", "messages": [{ "folder": inbox, "uid": 11 }] })).await;
+    assert_eq!(status, StatusCode::OK, "{ticket}");
+    assert_eq!(ticket["count"], 3, "the row's message, the one it answers and the reply in Sent: {ticket}");
+    assert_eq!(ticket["fileName"], "Project plan.mbox");
+    let body = t.download(ticket["token"].as_str().unwrap()).await.into_body().collect().await.unwrap().to_bytes();
+    let entries = read_mboxrd(&body);
+    assert_eq!(entries.iter().map(|e| e.1.clone()).collect::<Vec<_>>(), vec![with_attachment(), reply_with_from_lines(), sent_reply()]);
+
+    // Two rows: both conversations, oldest first, each message once (the
+    // archived copy too, and a second row of the same conversation adds
+    // nothing); a row gone is left out.
+    let (status, ticket) = t
+        .prepare(serde_json::json!({ "kind": "threads", "messages": [
+            { "folder": inbox, "uid": 11 },
+            { "folder": inbox, "uid": 12 },
+            { "folder": t.fid("Archive"), "uid": 7 },
+            { "folder": inbox, "uid": 99 },
+        ]}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{ticket}");
+    assert_eq!(ticket["count"], 4, "{ticket}");
+    assert!(ticket["fileName"].as_str().unwrap().starts_with("conversations "), "{ticket}");
+    let body = t.download(ticket["token"].as_str().unwrap()).await.into_body().collect().await.unwrap().to_bytes();
+    let entries = read_mboxrd(&body);
+    assert_eq!(entries.len(), 4);
+    assert_eq!(entries[0].1, unrelated());
+    assert_eq!(entries[3].1, sent_reply());
+
+    // Nothing selected, or every row gone: refused.
+    let (status, _) = t.prepare(serde_json::json!({ "kind": "threads", "messages": [] })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = t.prepare(serde_json::json!({ "kind": "threads", "messages": [{ "folder": inbox, "uid": 99 }] })).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

@@ -9,7 +9,10 @@
 //!   account) sends the file. The browser follows a plain link, so the file
 //!   goes to disk as it arrives and the browser's own download can cancel it;
 //!   a link carries no CSRF header, and the ticket from the POST stands in for
-//!   it (as for the administrators' export).
+//!   it (as for the administrators' export). The ticket can be followed a
+//!   few times within its minute ([`TICKET_USES`]): the Android app's WebView
+//!   asks for the link itself, sees a download and drops it, then the app
+//!   fetches the same link again to save the file in Downloads.
 //!
 //! The file is made while it is sent: one message is fetched from IMAP at a
 //! time, when the browser has taken the one before (the body is a pull
@@ -41,6 +44,12 @@ use crate::imap::client::{ImapClient, ImapError};
 
 /// How long a ticket waits for its download.
 const TICKET_TTL: Duration = Duration::from_secs(60);
+/// How often a ticket's link can be followed within [`TICKET_TTL`]. More
+/// than once: a WebView (the Android app) requests the link, finds a
+/// download and cancels it, and the app's own download manager then fetches
+/// it again; a dropped request stops its stream, so the first costs at most
+/// one message fetched.
+const TICKET_USES: u8 = 3;
 /// Most messages named one by one in a selection.
 pub(crate) const MAX_SELECTED: usize = 50_000;
 
@@ -56,6 +65,11 @@ pub enum MboxSelection {
     /// Messages picked in the list (one folder, a tag's list or search
     /// results across folders).
     Messages { messages: Vec<MessageRef> },
+    /// Conversation rows picked in a folder's list (conversations on): each
+    /// row's whole conversation across folders, as [`MboxSelection::Thread`]
+    /// gives it, so a row with your reply in Sent exports both. Rows already
+    /// gone are left out; all of them gone is 404.
+    Threads { messages: Vec<MessageRef> },
     /// Every message in a folder, as the IMAP server lists it now.
     Folder { folder: FolderId },
     /// "Select all N matching": every message of a folder's list (with its
@@ -84,6 +98,8 @@ struct Plan {
     messages: Vec<(String, u32)>,
     file_name: String,
     created: Instant,
+    /// How often the link was followed.
+    uses: u8,
 }
 
 /// Prepared exports waiting for their download. In memory: a restart only
@@ -101,14 +117,17 @@ fn add_ticket(plan: Plan) -> String {
     token
 }
 
-/// The prepared export, once, for the account that prepared it.
-fn take_ticket(token: &str, account_id: &str) -> Option<Plan> {
+/// The prepared export's messages and file name, for the account that
+/// prepared it, at most [`TICKET_USES`] times.
+fn take_ticket(token: &str, account_id: &str) -> Option<(Vec<(String, u32)>, String)> {
     let mut map = TICKETS.lock().unwrap_or_else(|e| e.into_inner());
     map.retain(|_, p| p.created.elapsed() < TICKET_TTL);
-    if map.get(token).is_some_and(|p| p.account_id == account_id) {
-        return map.remove(token);
+    let plan = map.get_mut(token).filter(|p| p.account_id == account_id)?;
+    plan.uses += 1;
+    if plan.uses < TICKET_USES {
+        return Some((plan.messages.clone(), plan.file_name.clone()));
     }
-    None
+    map.remove(token).map(|p| (p.messages, p.file_name))
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +247,56 @@ async fn resolve(
             let stem = members.iter().map(|m| thread_stem(&m.subject)).find(|s| !s.is_empty()).unwrap_or_default();
             Ok((members.into_iter().map(|m| (m.folder, m.uid)).collect(), mbox_filename(&stem, "conversation")))
         }
+        MboxSelection::Threads { messages } => {
+            if messages.is_empty() {
+                return Err(AppError::BadRequest("No messages selected".to_string()));
+            }
+            if messages.len() > MAX_SELECTED {
+                return Err(AppError::BadRequest(format!("At most {MAX_SELECTED} messages at a time")));
+            }
+            let rows = messages.iter().map(|m| Ok((cipher.decrypt(&m.folder)?, m.uid))).collect::<Result<Vec<_>, AppError>>()?;
+            let (members, conversations) = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
+                let mut members = Vec::new();
+                let mut conversations = 0usize;
+                let mut seen_rows = HashSet::new();
+                for (folder, uid) in rows {
+                    if seen_rows.contains(&(folder.clone(), uid)) {
+                        continue;
+                    }
+                    let Some(thread) = super::thread_members(conn, &folder, uid)? else { continue };
+                    // A second row of the same conversation (another folder's) adds nothing.
+                    seen_rows.extend(thread.iter().map(|m| (m.folder.clone(), m.uid)));
+                    conversations += 1;
+                    members.extend(thread);
+                }
+                Ok((members, conversations))
+            })
+            .await
+            .map_err(AppError::InternalError)?;
+            if members.is_empty() {
+                let first = &messages[0];
+                return Err(not_found(&cipher.decrypt(&first.folder)?, first.uid));
+            }
+            // Each message once, and the same message in two folders (a copy
+            // in the archive, say) once, as for one conversation.
+            let (mut seen_refs, mut seen_ids) = (HashSet::new(), HashSet::new());
+            let mut members: Vec<_> = members
+                .into_iter()
+                .filter(|m| seen_refs.insert((m.folder.clone(), m.uid)))
+                .filter(|m| m.message_id.as_deref().filter(|id| !id.is_empty()).is_none_or(|id| seen_ids.insert(id.to_string())))
+                .collect();
+            if members.len() > MAX_SELECTED {
+                return Err(AppError::BadRequest(format!("At most {MAX_SELECTED} messages at a time")));
+            }
+            members.sort_by_key(|m| m.date_epoch);
+            let name = if conversations == 1 {
+                let stem = members.iter().map(|m| thread_stem(&m.subject)).find(|s| !s.is_empty()).unwrap_or_default();
+                mbox_filename(&stem, "conversation")
+            } else {
+                mbox_filename(&format!("conversations {}", chrono::Utc::now().format("%Y-%m-%d")), "conversations")
+            };
+            Ok((members.into_iter().map(|m| (m.folder, m.uid)).collect(), name))
+        }
         MboxSelection::Messages { messages } => {
             if messages.is_empty() {
                 return Err(AppError::BadRequest("No messages selected".to_string()));
@@ -317,7 +386,7 @@ pub async fn start_mbox_export(
 ) -> Result<Json<MboxTicket>, AppError> {
     let (messages, file_name) = resolve(&session, &imap_client, &db_pool_manager, &search_engine, selection).await?;
     let count = messages.len();
-    let token = add_ticket(Plan { account_id: session.account_id.clone(), messages, file_name: file_name.clone(), created: Instant::now() });
+    let token = add_ticket(Plan { account_id: session.account_id.clone(), messages, file_name: file_name.clone(), created: Instant::now(), uses: 0 });
     Ok(Json(MboxTicket { token, file_name, count }))
 }
 
@@ -328,7 +397,7 @@ pub async fn download_mbox_export(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(token): Path<String>,
 ) -> Result<Response, AppError> {
-    let Some(plan) = take_ticket(&token, &session.account_id) else {
+    let Some((messages, file_name)) = take_ticket(&token, &session.account_id) else {
         return Err(AppError::Status {
             status: StatusCode::NOT_FOUND,
             code: codes::EXPORT_EXPIRED,
@@ -337,8 +406,8 @@ pub async fn download_mbox_export(
     };
     let creds = build_creds(&session);
     let user_hash = session.user_hash.clone();
-    let total = plan.messages.len();
-    let stream = futures::stream::iter(plan.messages).then(move |(folder, uid)| {
+    let total = messages.len();
+    let stream = futures::stream::iter(messages).then(move |(folder, uid)| {
         let (imap_client, db_pool_manager, creds, user_hash) = (imap_client.clone(), db_pool_manager.clone(), creds.clone(), user_hash.clone());
         async move {
             let raw = match imap_client.fetch_raw_bytes(&creds, &folder, uid).await {
@@ -367,7 +436,7 @@ pub async fn download_mbox_export(
     let mut res = Body::from_stream(stream).into_response();
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/mbox"));
-    if let Ok(v) = HeaderValue::from_str(&super::inline_image::disposition("attachment", &plan.file_name)) {
+    if let Ok(v) = HeaderValue::from_str(&super::inline_image::disposition("attachment", &file_name)) {
         h.insert(header::CONTENT_DISPOSITION, v);
     }
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
@@ -423,16 +492,19 @@ mod tests {
     }
 
     #[test]
-    fn tickets_are_one_time_and_per_account() {
-        let token = add_ticket(Plan { account_id: "a1".into(), messages: vec![], file_name: "x.mbox".into(), created: Instant::now() });
+    fn tickets_are_used_a_few_times_and_per_account() {
+        let token = add_ticket(Plan { account_id: "a1".into(), messages: vec![("INBOX".into(), 1)], file_name: "x.mbox".into(), created: Instant::now(), uses: 0 });
         assert!(take_ticket(&token, "a2").is_none());
-        assert!(take_ticket(&token, "a1").is_some());
+        for _ in 0..TICKET_USES {
+            assert_eq!(take_ticket(&token, "a1"), Some((vec![("INBOX".to_string(), 1)], "x.mbox".to_string())));
+        }
         assert!(take_ticket(&token, "a1").is_none());
         let old = add_ticket(Plan {
             account_id: "a1".into(),
             messages: vec![],
             file_name: "x.mbox".into(),
             created: Instant::now().checked_sub(TICKET_TTL + Duration::from_secs(1)).unwrap(),
+            uses: 0,
         });
         assert!(take_ticket(&old, "a1").is_none());
     }

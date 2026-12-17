@@ -6,7 +6,9 @@ reminders, tags and the archive, and the filters and vacation reply that run on 
 ## Folder sidebar
 
 Choose **Unread & pinned** above the folder list to show folders with unread mail and folders you pin, plus Drafts while it holds a draft and the folder you have open.
+Inbox, Sent and Trash are always pinned, so they always show.
 Right-click a folder or tap its **⋯** menu and choose **Always show**. Choose **Unpin** to remove the pin.
+A pinned folder shows a small pin in its folder icon; Inbox, Drafts, Sent, Spam and Trash keep their own icons.
 The open folder stays visible until you leave it. Nested folders appear with their parents.
 Choose **All folders** to restore your full tree. Search, move and copy always use the full folder list.
 The view and pins follow your mailbox across browsers and the Android app.
@@ -48,7 +50,8 @@ The view and pins follow your mailbox across browsers and the Android app.
 - Save mail as files: *Download (.eml)* in the *⋯* menu saves one message; *Export conversation
   (mbox)* next to it saves the whole conversation, across folders and oldest first, as one `.mbox`
   file named after its subject. *Export as mbox* in the selection's actions (on phones in its
-  *More* menu) does the same for the selected messages, also search results from several folders,
+  *More* menu) does the same for the selected messages, also search results from several folders
+  (with conversations on, each selected row's whole conversation, as *Export conversation* has it),
   and *Export folder (mbox)* in a folder's menu (right-click or press and hold) for every message
   in it. The file is mboxrd, the format Thunderbird, Apple Mail, mutt and Python's `mailbox`
   read: each message exactly as the mail server holds it, attachments included, with LF line ends
@@ -69,8 +72,9 @@ The view and pins follow your mailbox across browsers and the Android app.
   subscribed folder except Junk, Trash, Drafts and Sent, as the tab title does. Right-click it,
   long-press it or press Shift+F10 on it for *Mark all as read*, which asks first and leaves those
   folders as they are.
-  With unread mail, a tap on it opens the oldest unread message in those folders, so tapping
-  again and again works through them oldest first.
+  From another view a tap on it shows Mail as you left it; with Mail shown and unread mail, a
+  tap opens the oldest unread message in those folders, so tapping again and again works
+  through them oldest first (as the Chat and Tasks icons do with their unread chats and boards).
 - Stars, snooze, undo, and several accounts side by side.
 - [Mute a conversation, and follow-up reminders](#mute-and-follow-up-reminders).
 - Selecting messages: a checkbox at each row's left edge (or a click on the sender's circle),
@@ -181,8 +185,9 @@ The view and pins follow your mailbox across browsers and the Android app.
 - Tags are IMAP keywords, so other mail programs see them. They sit as a tree in the folder list
   ("/" in a name makes a branch), with a colour and, like a folder, a count of its unread
   messages. A tag can show messages from several folders. Open messages or select them and use bulk actions directly from the tag list.
-- Comfortable lists and search results show up to six tag names below the subject.
-  Compact lists show tags beside the subject and use coloured dots in narrow lists.
+- Tags sit beside the subject in every list, so a tagged row is no taller: up to six names in
+  comfortable lists and search results, and coloured dots in narrow compact lists. On a phone they
+  follow the preview, cut short.
   A count such as `+2` shows how many names are hidden when chips are shown. Hover over the chips
   or dots to see every tag name.
 - Settings → Tags lists every tag with its total message count, and renames, recolours, merges and

@@ -99,7 +99,7 @@ describe("FolderTree: new subfolder", () => {
     await closeMenu();
 
     openMenu("Flat");
-    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Mark all as read" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "New subfolder…" })).toBeNull();
   });
 
@@ -172,7 +172,8 @@ describe("Unread and pinned sidebar", () => {
     act(() => { queryClient.setQueryData(["display-preferences"], { folder_view: "unread_pinned", pinned_folders: [] }); });
     await waitFor(() => expect(screen.queryByLabelText("Pinned")).toBeNull());
     expect(screen.getByText("Customers")).toBeTruthy();
-    expect(screen.queryByText("Inbox")).toBeNull();
+    // Inbox is always shown (#131), with nothing unread too.
+    expect(screen.getByText("Inbox")).toBeTruthy();
     act(() => useUiStore.getState().setActiveFolder("INBOX"));
     expect(screen.queryByText("Work")).toBeNull();
     mockApiPut.mockResolvedValue({ folder_view: "all", pinned_folders: [] });
@@ -215,17 +216,126 @@ describe("Unread and pinned sidebar", () => {
     expect(move).toHaveBeenCalledWith("Quiet");
   });
 
-  it("pins a system folder from its touch menu and unpins it from the context menu", async () => {
-    renderTree([folder("Sent", "/")]);
-    mockApiPut.mockResolvedValue({ folder_view: "unread_pinned", pinned_folders: ["Sent"] });
+  it("pins an optional system folder from its touch menu and unpins it from the context menu", async () => {
+    renderTree([folder("Spam", "/")]);
+    mockApiPut.mockResolvedValue({ folder_view: "unread_pinned", pinned_folders: ["Spam"] });
     fireEvent.click(screen.getByRole("button", { name: "Folder options" }));
     fireEvent.click(screen.getByRole("button", { name: "Always show" }));
-    await waitFor(() => expect(mockApiPut).toHaveBeenCalledWith("/settings/display", { folder_pin: { name: "Sent", pinned: true } }));
+    await waitFor(() => expect(mockApiPut).toHaveBeenCalledWith("/settings/display", { folder_pin: { name: "Spam", pinned: true } }));
     await screen.findByLabelText("Pinned");
-    fireEvent.contextMenu(screen.getByText("Sent"));
+    fireEvent.contextMenu(screen.getByText("Spam"));
     mockApiPut.mockResolvedValue({ folder_view: "unread_pinned", pinned_folders: [] });
     fireEvent.click(screen.getByRole("button", { name: "Unpin" }));
     await screen.findByText("No unread or pinned folders.");
     expect(screen.getByRole("option", { name: "All folders" })).toBeTruthy();
+  });
+
+  it("always shows Inbox, Sent and Trash, and offers no Unpin for them (#131)", async () => {
+    useUiStore.setState({ activeFolder: "Work" });
+    const list = [folder("INBOX", "/"), folder("Drafts", "/", ["\\Drafts"]), folder("Sent Items", "/", ["\\Sent"]),
+      folder("Junk", "/", ["\\Junk"]), folder("Deleted Items", "/", ["\\Trash"]), folder("Work", "/"), folder("Quiet", "/")];
+    const queryClient = renderTree(list);
+    // As after a reload: only the server's saved view, no pins at all.
+    act(() => { queryClient.setQueryData(["display-preferences"], { folder_view: "unread_pinned", pinned_folders: [] }); });
+    await waitFor(() => expect(screen.queryByText("Quiet")).toBeNull());
+    for (const name of ["Inbox", "Sent Items", "Deleted Items", "Work"]) expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.queryByText("Drafts")).toBeNull();
+    expect(screen.queryByText("Junk")).toBeNull();
+    expect(screen.queryByLabelText("Pinned")).toBeNull();
+    for (const name of ["Inbox", "Sent Items", "Deleted Items"]) {
+      fireEvent.contextMenu(screen.getByText(name));
+      expect(screen.getAllByRole("button", { name: "Mark all as read" }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: "Unpin" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Always show" })).toBeNull();
+      fireEvent.mouseDown(document.body);
+      fireEvent.keyDown(document, { key: "Escape" });
+    }
+    const row = screen.getByText("Sent Items").closest("div")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Folder options" }));
+    expect(screen.queryByRole("button", { name: "Unpin" })).toBeNull();
+  });
+
+  it("puts the pin in an ordinary folder's icon, never beside the row or on a special folder (#132)", async () => {
+    useUiStore.setState({ activeFolder: "INBOX" });
+    const list = [folder("INBOX", "/"), folder("Drafts", "/", ["\\Drafts"]), folder("Projects", "/"),
+      folder("Projects/Receipts", "/"), folder("Work", "/")];
+    const queryClient = renderTree(list);
+    const rowOf = (name: string) => screen.getByText(name).closest("button")!;
+    const prefs = (pins: string[]) => act(() => {
+      queryClient.setQueryData(["display-preferences"], { folder_view: "unread_pinned", pinned_folders: pins });
+    });
+    prefs(["Work", "Drafts", "Projects/Receipts"]);
+    await screen.findByText("Receipts");
+    // No separate pin beside any row.
+    expect(document.querySelector(".lucide-pin")).toBeNull();
+    // An ordinary folder: the pinned folder icon, named for screen readers.
+    const work = within(rowOf("Work")).getByLabelText("Pinned");
+    expect(work.getAttribute("data-icon")).toBe("folder-pin");
+    expect(within(rowOf("Receipts")).getByLabelText("Pinned").getAttribute("data-icon")).toBe("folder-pin");
+    // Drafts keeps its own icon; it is pinned all the same.
+    const drafts = within(rowOf("Drafts")).getByLabelText("Pinned");
+    expect(drafts.getAttribute("data-icon")).toBeNull();
+    expect(drafts.classList.contains("lucide-file-text")).toBe(true);
+    // Inbox is always pinned, and nothing marks it.
+    expect(within(rowOf("Inbox")).queryByLabelText("Pinned")).toBeNull();
+    // Projects shows only as the path to Receipts: not pinned itself.
+    expect(within(rowOf("Projects")).queryByLabelText("Pinned")).toBeNull();
+    expect(rowOf("Projects").querySelector("[data-icon=folder-pin]")).toBeNull();
+    // Unpinned again: the plain folder icon.
+    prefs(["Work"]);
+    await waitFor(() => expect(screen.queryByText("Receipts")).toBeNull());
+    mockApiPut.mockResolvedValue({ folder_view: "all", pinned_folders: [] });
+    fireEvent.change(screen.getByRole("combobox", { name: "Folder view" }), { target: { value: "all" } });
+    await screen.findByText("Projects");
+    await waitFor(() => expect(within(rowOf("Work")).queryByLabelText("Pinned")).toBeNull());
+    expect(rowOf("Work").querySelector(".lucide-folder")).toBeTruthy();
+    expect(rowOf("Work").querySelector("[data-icon=folder-pin]")).toBeNull();
+  });
+
+  it("drops ancestors with no reason left to show as soon as a nested folder is unpinned (#133)", async () => {
+    useUiStore.setState({ activeFolder: "INBOX" });
+    const list = [folder("INBOX", "/"), folder("Projects", "/"), folder("Projects/Receipts", "/"),
+      folder("Projects/Receipts/2026", "/"), folder("Projects/Plans", "/")];
+    const queryClient = renderTree(list);
+    act(() => {
+      queryClient.setQueryData(["display-preferences"], { folder_view: "unread_pinned", pinned_folders: ["Projects/Receipts/2026"] });
+    });
+    expect(await screen.findByText("2026")).toBeTruthy();
+    expect(screen.getByText("Projects")).toBeTruthy();
+    expect(screen.getByText("Receipts")).toBeTruthy();
+    mockApiPut.mockResolvedValue({ folder_view: "unread_pinned", pinned_folders: [] });
+    fireEvent.contextMenu(screen.getByText("2026"));
+    fireEvent.click(screen.getByRole("button", { name: "Unpin" }));
+    await waitFor(() => expect(screen.queryByText("2026")).toBeNull());
+    expect(screen.queryByText("Receipts")).toBeNull();
+    expect(screen.queryByText("Projects")).toBeNull();
+    expect(screen.getByText("Inbox")).toBeTruthy();
+  });
+
+  it("keeps an ancestor that still has a reason of its own or another child to show (#133)", async () => {
+    const list = [folder("INBOX", "/"), folder("Projects", "/"), folder("Projects/Receipts", "/"),
+      folder("Projects/Plans", "/"), folder("Clients", "/"), folder("Clients/Acme", "/"),
+      { ...folder("Home", "/"), unread_count: 2 }, folder("Home/Bills", "/"), folder("Open", "/"), folder("Open/Child", "/")];
+    useUiStore.setState({ activeFolder: "Open" });
+    const queryClient = renderTree(list);
+    const prefs = (pins: string[]) => act(() => {
+      queryClient.setQueryData(["display-preferences"], { folder_view: "unread_pinned", pinned_folders: pins });
+    });
+    prefs(["Projects/Receipts", "Projects/Plans", "Clients", "Clients/Acme", "Home/Bills", "Open/Child"]);
+    expect(await screen.findByText("Receipts")).toBeTruthy();
+    prefs(["Projects/Plans", "Clients"]);
+    await waitFor(() => expect(screen.queryByText("Receipts")).toBeNull());
+    // Another pinned child, its own pin, its own unread mail, the open folder.
+    expect(screen.getByText("Projects")).toBeTruthy();
+    expect(screen.getByText("Plans")).toBeTruthy();
+    expect(screen.getByText("Clients")).toBeTruthy();
+    expect(screen.queryByText("Acme")).toBeNull();
+    expect(screen.getByText("Home")).toBeTruthy();
+    expect(screen.queryByText("Bills")).toBeNull();
+    expect(screen.getByText("Open")).toBeTruthy();
+    expect(screen.queryByText("Child")).toBeNull();
+    prefs([]);
+    await waitFor(() => expect(screen.queryByText("Projects")).toBeNull());
+    expect(screen.queryByText("Clients")).toBeNull();
   });
 });

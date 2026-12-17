@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPut } from "@/lib/api";
 import { useServerCapability } from "@/hooks/usePgp";
@@ -50,6 +51,10 @@ export interface DisplayPreferences {
   archive_by_year?: boolean;
   /** The inbox's mail per connected account under it in the folder tree (on unless switched off). */
   inbox_by_account?: boolean;
+  /** Account colour dots on message rows where the inbox mixes accounts (on unless switched off). */
+  account_dots?: boolean;
+  /** The dot colour of the mailbox's own mail (lib/accountColours.ts): "auto" (default), "none" or a colour. */
+  mailbox_colour?: string;
   /** Automatic email theme, light-designed mail in the dark app theme: dim (default), invert or show. */
   light_emails_dark?: "dim" | "invert" | "show";
   /** Keyboard shortcut set: gmail (default), outlook, thunderbird or off. */
@@ -103,6 +108,10 @@ interface UpdateDisplayPreferences {
   archive_by_year?: boolean;
   /** The inbox's mail per connected account under it in the folder tree (on unless switched off). */
   inbox_by_account?: boolean;
+  /** Account colour dots on message rows where the inbox mixes accounts (on unless switched off). */
+  account_dots?: boolean;
+  /** The dot colour of the mailbox's own mail (lib/accountColours.ts): "auto" (default), "none" or a colour. */
+  mailbox_colour?: string;
   /** Automatic email theme, light-designed mail in the dark app theme: dim (default), invert or show. */
   light_emails_dark?: "dim" | "invert" | "show";
   keyboard_shortcuts?: ShortcutPresetId;
@@ -136,22 +145,46 @@ export function parseMobileNavTabs(raw: string | null | undefined): string[] {
  * order they come when the user has not ordered them. A new product added
  * here shows up in Settings → Mobile, the bar and its More sheet.
  */
-export const MOBILE_TAB_PRODUCTS = ["calendar", "contacts", "tasks", "files", "search", "compose"] as const;
+export const MOBILE_TAB_PRODUCTS = ["calendar", "contacts", "tasks", "files", "notes", "search", "compose"] as const;
 export type MobileTabProduct = (typeof MOBILE_TAB_PRODUCTS)[number];
 
-/** The most tabs the bar holds; with more, its 5th place is More and the rest go in More's sheet. */
+/** The most tabs a phone's bar holds; with more, its last place is More and the rest go in More's sheet. */
 export const MAX_BAR_TABS = 5;
+
+/**
+ * The most tabs the bar holds at a width: a phone's 5, more on a wide screen
+ * that still has the bar (an unfolded phone, a small tablet), where five
+ * tabs would leave most of the bar empty.
+ */
+export function barTabsFor(width: number): number {
+  return width >= 840 ? 8 : width >= 600 ? 7 : MAX_BAR_TABS;
+}
+
+const subscribeWidth = (callback: () => void) => {
+  window.addEventListener("resize", callback);
+  return () => window.removeEventListener("resize", callback);
+};
+
+/** The most tabs the bar holds on this screen, kept up to date on resize and rotation. */
+export function useMaxBarTabs(): number {
+  return useSyncExternalStore(
+    subscribeWidth,
+    () => barTabsFor(window.innerWidth),
+    () => MAX_BAR_TABS,
+  );
+}
 
 /**
  * The optional tabs the user chose, in the bar's order. Choices saved before
  * tabs could be ordered (no "mail" at the start) keep the products' order;
  * once ordered, the array starts with "mail" and lists the rest in order.
  * Compose is a tab when `compose` is on (Settings → Mobile, mobile_compose),
- * at its place in an ordered list, otherwise last. Files only with `files`.
+ * at its place in an ordered list, otherwise last. Files only with `files`,
+ * Notes only with `notes`.
  */
 export function orderedMobileTabs(
   raw: string | null | undefined,
-  { compose, files }: { compose: boolean; files: boolean },
+  { compose, files, notes = false }: { compose: boolean; files: boolean; notes?: boolean },
 ): MobileTabProduct[] {
   const parsed: unknown = parseMobileNavTabs(raw);
   const list = Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === "string") : [];
@@ -161,9 +194,9 @@ export function orderedMobileTabs(
     ? [...new Set(list.slice(1).filter(known))]
     : MOBILE_TAB_PRODUCTS.filter((t) => list.includes(t));
   const at = chosen.indexOf("compose");
-  const out = chosen.filter((t) => t !== "compose" && (t !== "files" || files));
+  const out = chosen.filter((t) => t !== "compose" && (t !== "files" || files) && (t !== "notes" || notes));
   if (compose) {
-    // At its place among the tabs kept (Files may have dropped out before it).
+    // At its place among the tabs kept (Files or Notes may have dropped out before it).
     const before = at < 0 ? out.length : chosen.slice(0, at).filter((t) => out.includes(t)).length;
     out.splice(before, 0, "compose");
   }

@@ -13,9 +13,9 @@ Many people use Gmail as the one place for all their mail: it fetches the work a
 ISP account, and *Send mail as* answers from the right address. According to
 [Gmail Help](https://support.google.com/mail/answer/17101213) (as of December 2026), Gmail on the
 web removes POP fetching from other accounts, Gmailify and *Send mail as* through other providers
-in January 2027. Google suggests the Gmail mobile app, each provider's own app, or a mail client
-that connects to every account over IMAP and SMTP. Rave is the third, in the browser and on your
-own server:
+in January 2027. Google's suggested replacements are the Gmail mobile app, each provider's own
+app, or a mail client that connects to every account over IMAP and SMTP. Rave is such a mail
+client, in the browser and on your own server:
 
 - **One inbox for every address.** Rave fetches your Gmail, Outlook.com and work accounts into a
   mailbox you own and replies through the account each message belongs to.
@@ -76,6 +76,15 @@ Your own files next to the mail, when the administrator turns Files on: folders,
 trash, the same tags as mail, search inside documents, every mail attachment and chat file in one
 place, an import from Google Drive, and editors for Word, Excel, PowerPoint, PDF and pictures
 (beta). More in [Files](files.md), and [editing](files.md#editing-beta).
+
+### Notes
+
+A notebook next to the mail (beta), inspired by Trilium: a tree of Markdown notes at any depth
+where one note can be in several places, tabs, a jump box (Ctrl+J), a slash menu, tables, code
+blocks and Mermaid diagrams, links between notes with backlinks, the same tags as mail, templates,
+a journal of day notes with the day's agenda beside them, revisions, a trash, attachments (also
+from Files and Immich), search, mail saved as a note, an import of your Trilium export and AI
+agents that read and write notes you have not hidden from them. More in [Notes](notes.md).
 
 ### Chat
 
