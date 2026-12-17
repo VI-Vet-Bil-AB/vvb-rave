@@ -46,10 +46,12 @@ the provider.
      `profile` for identity details; include `offline_access` if the provider
      needs it for refresh tokens (Google uses `access_type=offline` instead).
    - **Enabled**: whether the provider is offered to users for linking.
-5. **Save**. Rave checks the issuer, client ID, redirect URI and that `openid`
-   is requested. The provider list shows the configured providers and lets an
-   administrator edit or delete them. Deleting a provider also removes its
-   account links.
+5. **Save**. Rave checks the issuer URL, client ID, redirect URI and that
+   `openid` is requested. The provider list shows the configured providers and
+   lets an administrator edit or delete them. Changing a provider's issuer
+   removes its account links; deleting a provider removes its links. Both
+   revoke the links' stored refresh tokens when the provider has a revocation
+   endpoint.
 
 ### Google
 
@@ -70,7 +72,7 @@ the app registration. Request the scopes you need for the provider
 
 Configure the issuer URL, client ID/secret and redirect URI from the provider's
 OIDC application settings. The issuer's discovery document must advertise
-HTTPS endpoints (plain HTTP is accepted only for `localhost`/`127.0.0.1` during
+HTTPS endpoints (plain HTTP is accepted only for `127.0.0.1` during
 development).
 
 ## Link your account
@@ -84,7 +86,9 @@ storing the link.
 - A provider identity (issuer + subject) can be linked to only one Rave account,
   and a Rave account can have one link per provider issuer.
 - Linking never creates a new Rave account or changes the account's login.
-- The provider's verified email is recorded with the link.
+- The provider's verified email is recorded with the link; an ID token or
+  userinfo response that does not explicitly say `email_verified: true` is
+  refused.
 - **Disconnect** removes the link and revokes the stored refresh token with the
   provider when it has a revocation endpoint.
 
@@ -94,7 +98,8 @@ storing the link.
   AES-256-GCM using the server key `data_dir/oidc_signin.key`. The key never
   leaves the server's data directory.
 - The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
-  in an HttpOnly cookie path-scoped to `/api/auth`.
+  in an HttpOnly cookie path-scoped to the auth API under the configured base
+  path (`/api/auth`, or e.g. `/webmail/api/auth` with `BASE_PATH=/webmail`).
 - When SSO sign-in is enabled, the identity provider is the identity and MFA
   authority for that sign-in path; an SSO-linked user does not use Rave's
   password or local second factor there.

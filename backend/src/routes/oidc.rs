@@ -43,18 +43,18 @@ fn nonce_cookie(headers: &HeaderMap) -> Option<String> {
         })
 }
 
-fn set_cookie(nonce: &str, verifier: &str, secure: bool, max_age: i64) -> String {
+fn set_cookie(base: &str, nonce: &str, verifier: &str, secure: bool, max_age: i64) -> String {
     let secure = if secure { " Secure;" } else { "" };
     format!(
-        "{COOKIE}={}; HttpOnly;{secure} SameSite=Lax; Path=/api/auth; Max-Age={max_age}",
+        "{COOKIE}={}; HttpOnly;{secure} SameSite=Lax; Path={base}/api/auth; Max-Age={max_age}",
         cookie_value(nonce, verifier)
     )
 }
 
-fn clear_cookie(secure: bool) -> String {
+fn clear_cookie(base: &str, secure: bool) -> String {
     let secure = if secure { " Secure;" } else { "" };
     format!(
-        "{COOKIE}=; HttpOnly;{secure} SameSite=Lax; Path=/api/auth; Max-Age=0"
+        "{COOKIE}=; HttpOnly;{secure} SameSite=Lax; Path={base}/api/auth; Max-Age=0"
     )
 }
 
@@ -119,7 +119,7 @@ async fn callback_for(
 ) -> Response {
     let config = services.config.clone();
     let base = frontend_base(&config);
-    let clear = clear_cookie(secure);
+    let clear = clear_cookie(&base, secure);
     let failed = |reason: &str| {
         tracing::warn!(provider = provider_id, reason, "OIDC link did not complete");
         redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear.clone()])
@@ -194,6 +194,8 @@ async fn callback_for(
         Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={provider_id}#/settings/security"), vec![clear]),
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC link refused");
+            // The newly issued token is not stored: do not leave it valid.
+            oidc::revoke(&provider, &refresh).await;
             redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear])
         }
     }
@@ -264,7 +266,8 @@ async fn link_for(provider_id: &str, session: SessionState, services: AppService
     };
     let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, Some(&session.email));
     let mut res = Json(serde_json::json!({ "url": url })).into_response();
-    if let Ok(v) = axum::http::HeaderValue::from_str(&set_cookie(&nonce, &verifier, secure, STATE_TTL_SECS)) {
+    let base = frontend_base(&services.config);
+    if let Ok(v) = axum::http::HeaderValue::from_str(&set_cookie(&base, &nonce, &verifier, secure, STATE_TTL_SECS)) {
         res.headers_mut().insert(header::SET_COOKIE, v);
     }
     res
@@ -396,20 +399,7 @@ fn valid_provider_id(id: &str) -> bool {
 }
 
 fn valid_public_url(value: &str) -> bool {
-    let Ok(url) = url::Url::parse(value.trim()) else { return false };
-    if url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
-        return false;
-    }
-    match url.scheme() {
-        "https" => true,
-        "http" => url.host_str().is_some_and(|h| h == "localhost" || h == "127.0.0.1"),
-        _ => false,
-    }
+    oidc::valid_endpoint_url(value)
 }
 
 fn validate_payload(payload: &AdminProviderPayload) -> Result<(), &'static str> {
@@ -417,13 +407,13 @@ fn validate_payload(payload: &AdminProviderPayload) -> Result<(), &'static str> 
         return Err("Display name is required");
     }
     if !valid_public_url(&payload.issuer) {
-        return Err("Issuer must be an https URL (http is only allowed for localhost)");
+        return Err("Issuer must be an https URL (http is only allowed for 127.0.0.1)");
     }
     if payload.client_id.trim().is_empty() {
         return Err("Client ID is required");
     }
     if !valid_public_url(&payload.redirect_uri) {
-        return Err("Redirect URI must be an https URL (http is only allowed for localhost)");
+        return Err("Redirect URI must be an https URL (http is only allowed for 127.0.0.1)");
     }
     if !payload.scopes.split_whitespace().any(|s| s == "openid") {
         return Err("Scopes must include openid");
@@ -486,10 +476,18 @@ async fn save_admin_provider(
     } else {
         old_seal
     };
+    let issuer = payload.issuer.trim().trim_end_matches('/').to_string();
+    if let Some(old) = &existing
+        && old.issuer.trim_end_matches('/') != issuer
+    {
+        // Links belong to the old issuer's identity; revoke their tokens
+        // while the old provider configuration is still in place.
+        revoke_provider_links(services, id).await;
+    }
     let record = OidcProviderRecord {
         id: id.to_string(),
         display_name: payload.display_name.trim().to_string(),
-        issuer: payload.issuer.trim().trim_end_matches('/').to_string(),
+        issuer,
         client_id: payload.client_id.trim().to_string(),
         client_secret_sealed: sealed,
         redirect_uri: payload.redirect_uri.trim().to_string(),
@@ -498,12 +496,24 @@ async fn save_admin_provider(
         created_at,
         updated_at: now,
     };
-    db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_provider(c, &record))
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, provider = %id, "Could not save OIDC provider");
-            admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not save SSO provider")
-        })?;
+    if existing.is_some() {
+        db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_provider(c, &record))
+            .await
+            .map_err(|e| {
+                tracing::error!(error = %e, provider = %id, "Could not save OIDC provider");
+                admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not save SSO provider")
+            })?;
+    } else {
+        let created = db::server::with_server_db(&services.server_db, move |c| db::server::create_oidc_provider(c, &record))
+            .await
+            .map_err(|e| {
+                tracing::error!(error = %e, provider = %id, "Could not save OIDC provider");
+                admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not save SSO provider")
+            })?;
+        if !created {
+            return Err(admin_error(StatusCode::CONFLICT, "An SSO provider with this ID already exists"));
+        }
+    }
     let saved = db::server::with_server_db(&services.server_db, {
         let id = id.to_string();
         move |c| db::server::get_oidc_provider(c, &id)
@@ -515,10 +525,33 @@ async fn save_admin_provider(
     Ok(Json(serde_json::json!({ "provider": provider })))
 }
 
+/// Best-effort revocation of every stored refresh token of a provider.
+async fn revoke_provider_links(services: &AppServices, provider_id: &str) {
+    let Ok(Some(provider)) = oidc::provider_from_db(&services.server_db, provider_id).await else { return };
+    let links = match db::server::with_server_db(&services.server_db, {
+        let id = provider_id.to_string();
+        move |c| db::server::list_oidc_links_by_provider(c, &id)
+    })
+    .await
+    {
+        Ok(links) => links,
+        Err(e) => {
+            tracing::warn!(provider = provider_id, error = %e, "Could not read OIDC links for revocation");
+            return;
+        }
+    };
+    for link in links {
+        if let Some(refresh) = oidc::open_refresh(&link.refresh_sealed) {
+            oidc::revoke(&provider, &refresh).await;
+        }
+    }
+}
+
 pub async fn admin_delete(
     Path(id): Path<String>,
     services: AppServices,
 ) -> Result<Json<serde_json::Value>, Response> {
+    revoke_provider_links(&services, &id).await;
     let removed = db::server::with_server_db(&services.server_db, {
         let id = id.clone();
         move |c| db::server::delete_oidc_provider(c, &id)
@@ -529,4 +562,22 @@ pub async fn admin_delete(
         admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not delete SSO provider")
     })?;
     Ok(Json(serde_json::json!({ "removed": removed })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signin_cookie_is_scoped_to_the_base_path() {
+        let cookie = set_cookie("/webmail", "nonce", "verifier", true, 600);
+        assert!(cookie.starts_with("rav_oidc_signin=nonce.verifier;"), "{cookie}");
+        assert!(cookie.contains("Path=/webmail/api/auth;"), "{cookie}");
+        assert!(cookie.contains(" Max-Age=600"), "{cookie}");
+        let cookie = set_cookie("", "nonce", "verifier", false, 600);
+        assert!(cookie.contains("Path=/api/auth;"), "{cookie}");
+        let cleared = clear_cookie("/webmail", false);
+        assert!(cleared.contains("Path=/webmail/api/auth;"), "{cleared}");
+        assert!(cleared.contains("Max-Age=0"), "{cleared}");
+    }
 }

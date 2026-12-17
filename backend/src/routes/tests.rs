@@ -9705,6 +9705,8 @@ exit 0
 
 mod asset_links;
 
+mod oidc;
+
 mod mcp;
 mod mcp_oauth;
 

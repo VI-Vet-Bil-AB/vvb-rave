@@ -93,7 +93,11 @@ static GLOBAL: OnceLock<Global> = OnceLock::new();
 
 pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
     let key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "oidc_signin.key")?;
-    let http = reqwest::Client::builder()
+    // Provider URLs are entered by an administrator but the endpoints still
+    // come from remote discovery: resolve through the SSRF guard and do not
+    // follow redirects around the endpoint checks.
+    let http = crate::net_guard::guarded_client()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|e| format!("OIDC sign-in HTTP client: {e}"))?;
@@ -284,20 +288,47 @@ async fn fetch_discovery(http: &reqwest::Client, provider: &Provider) -> Result<
     }
     let d: Discovery = resp.json().await.map_err(|e| format!("OIDC discovery returned invalid JSON: {e}"))?;
     validate_discovery_issuer(&provider.issuer, &d.issuer)?;
-    let safe_endpoint = |u: &str| {
-        u.starts_with("https://")
-            || u.starts_with("http://localhost")
-            || u.starts_with("http://127.0.0.1")
-    };
-    if !safe_endpoint(&d.authorization_endpoint) || !safe_endpoint(&d.token_endpoint) || !safe_endpoint(&d.jwks_uri) {
+    if !valid_endpoint_url(&d.authorization_endpoint)
+        || !valid_endpoint_url(&d.token_endpoint)
+        || !valid_endpoint_url(&d.jwks_uri)
+    {
         return Err("OIDC provider endpoints are not https".to_string());
     }
     for endpoint in [&d.userinfo_endpoint, &d.revocation_endpoint].into_iter().flatten() {
-        if !safe_endpoint(endpoint) {
+        if !valid_endpoint_url(endpoint) {
             return Err("OIDC provider endpoint is not https".to_string());
         }
     }
     Ok(d)
+}
+
+/// Whether `value` is an acceptable provider or endpoint URL: https, or
+/// plain http only for the literal 127.0.0.1 during development (the guarded
+/// HTTP client refuses `localhost` by name). No credentials, query or
+/// fragment; non-public literal IPs are refused.
+pub fn valid_endpoint_url(value: &str) -> bool {
+    let Ok(url) = url::Url::parse(value.trim()) else { return false };
+    let Some(host) = url.host_str() else { return false };
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return false;
+    }
+    match url.scheme() {
+        "https" => {
+            if let Ok(ip) = host.parse::<std::net::IpAddr>()
+                && crate::net_guard::is_non_public_ip(ip)
+                && !ip.is_loopback()
+            {
+                return false;
+            }
+            true
+        }
+        "http" => host == "127.0.0.1",
+        _ => false,
+    }
 }
 
 fn trim_slash(s: &str) -> &str {
@@ -427,7 +458,9 @@ fn validate_claims(claims: &Value, rules: &ClaimRules<'_>) -> Result<(String, St
         }
     }
     let email = email_from_claims(claims);
-    let email_verified = claim_bool(claims.get("email_verified")).unwrap_or(true);
+    // Only an explicit true claim counts as verified; a provider that omits
+    // the claim has not proven the address.
+    let email_verified = claim_bool(claims.get("email_verified")).unwrap_or(false);
     Ok((subject, token_iss.to_string(), email, email_verified))
 }
 
@@ -548,7 +581,7 @@ async fn userinfo(http: &reqwest::Client, discovery: &Discovery, access_token: &
     let u: UserInfo = resp.json().await.map_err(|e| format!("OIDC userinfo returned invalid JSON: {e}"))?;
     let sub = u.sub.filter(|s| !s.is_empty()).ok_or_else(|| "OIDC userinfo had no subject".to_string())?;
     let email = u.email.or(u.preferred_username.filter(|s| s.contains('@')));
-    Ok((sub, email, claim_bool(u.email_verified.as_ref()).unwrap_or(true)))
+    Ok((sub, email, claim_bool(u.email_verified.as_ref()).unwrap_or(false)))
 }
 
 /// Fetch discovery metadata for a provider.
@@ -650,9 +683,12 @@ pub async fn revoke(provider: &Provider, refresh_token: &str) {
     let Some(g) = global() else { return };
     let Ok(discovery) = fetch_discovery(&g.http, provider).await else { return };
     let Some(url) = discovery.revocation_endpoint.as_deref() else { return };
-    let mut pairs: Vec<(&str, &str)> = vec![("token", refresh_token), ("token_type_hint", "refresh_token")];
+    let mut pairs: Vec<(&str, &str)> = vec![
+        ("token", refresh_token),
+        ("token_type_hint", "refresh_token"),
+        ("client_id", &provider.client_id),
+    ];
     if let Some(secret) = provider.client_secret.as_deref() {
-        pairs.push(("client_id", &provider.client_id));
         pairs.push(("client_secret", secret));
     }
     let _ = json_post(&g.http, url, form_body(&pairs), None).await;
@@ -723,6 +759,27 @@ mod tests {
         let expired: Value = serde_json::from_str(r#"{"iss":"https://id.example.com","sub":"s","aud":"id","exp":1,"nonce":"n"}"#).unwrap();
         assert!(validate_claims(&expired, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).is_err());
 
+        let missing_verified: Value = serde_json::from_str(r#"{
+            "iss":"https://id.example.com", "sub":"alice-sub", "aud":"id", "exp": 20000,
+            "nonce":"n", "email":"alice@example.com"
+        }"#).unwrap();
+        let (_, _, _, verified) = validate_claims(&missing_verified, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
+        assert!(!verified, "a missing email_verified claim is not verified");
+    }
+
+    #[test]
+    fn endpoint_url_validation_checks_scheme_and_host_exactly() {
+        assert!(valid_endpoint_url("https://id.example.com"));
+        assert!(valid_endpoint_url("http://127.0.0.1:8080"));
+        assert!(!valid_endpoint_url("http://localhost:8080"));
+        assert!(!valid_endpoint_url("http://localhost.evil.example"));
+        assert!(!valid_endpoint_url("http://127.0.0.1.evil.example"));
+        assert!(!valid_endpoint_url("https://10.0.0.1"));
+        assert!(!valid_endpoint_url("https://169.254.169.254"));
+        assert!(!valid_endpoint_url("ftp://id.example.com"));
+        assert!(!valid_endpoint_url("https://user:pass@id.example.com"));
+        assert!(!valid_endpoint_url("https://id.example.com/?x=1"));
+        assert!(!valid_endpoint_url("https://id.example.com/#x"));
     }
 
     #[test]
