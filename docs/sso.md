@@ -55,10 +55,7 @@ the provider.
 
 Use issuer `https://accounts.google.com`. In Google Cloud Console add
 `https://<your host>/api/auth/oidc/google/callback` as an authorized redirect
-URI for the OAuth client. If an older installation still has
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_LOGIN_REDIRECT_URI` set
-and no provider has been configured in the web UI yet, Rave imports them once
-as the `google` provider on startup; the provider can then be edited under
+URI for the OAuth client, then configure the client ID and secret under
 Settings → Security.
 
 ### Microsoft Entra ID

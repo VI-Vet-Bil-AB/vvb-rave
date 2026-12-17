@@ -6,7 +6,7 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
-- **Single sign-on provider configuration and account linking.** Administrators can configure Google, Microsoft and other OpenID Connect providers under Settings → Security → SSO administration, and users can link an existing account from Settings → Security → Sign-in. The SSO administration section includes providers first; the user linking option sits with the existing Sign-in controls. Linking requires re-authentication, never creates an account, and existing Google environment settings are imported once as the Google provider. The login-page SSO flow and bundled Dovecot mailbox token support will follow separately.
+- **Single sign-on provider configuration and account linking.** Administrators can configure Google, Microsoft and other OpenID Connect providers under Settings → Security → SSO administration, and users can link an existing account from Settings → Security → Sign-in. The SSO administration section includes providers first; the user linking option sits with the existing Sign-in controls. Linking requires re-authentication and never creates an account. The login-page SSO flow and bundled Dovecot mailbox token support will follow separately.
 
 ## [0.19.0] – 2026-12-16
 
