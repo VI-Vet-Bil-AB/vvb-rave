@@ -61,6 +61,7 @@ DATA_DIR=$ROOT/var/lib/rave
 MAIL_ROOT=$ROOT/srv/vmail
 DOVECOT_DIR=$ROOT/etc/dovecot
 PASSWD=$DOVECOT_DIR/auth/passwd
+SSO_KEY_FILE=$DOVECOT_DIR/auth/sso-introspect.key
 OPT=$ROOT/opt/rave
 BACKUPS=$ROOT/var/backups/rave
 BIN=$OPT/current/bin/rav-email-server
@@ -869,7 +870,7 @@ prune() {
 #     not apply here (nothing recorded; it is looked at again next time), and
 #     anything else when it failed.
 MIGRATIONS_STATE=$CONF_DIR/config-migrations
-MIGRATIONS=(dovecot-rave-flags caddy-real-ip dovecot-rave-proxy rave-service-proxy-password tika-private-network)
+MIGRATIONS=(dovecot-rave-flags caddy-real-ip dovecot-rave-proxy rave-service-proxy-password tika-private-network dovecot-sso)
 CADDYFILE=$ROOT/etc/caddy/Caddyfile
 
 # The text install.sh writes too (in its dovecot.conf and rave-flags.sieve
@@ -1838,6 +1839,118 @@ migrate_tika_private_network() {
     mlog "Tika: in a network namespace of its own, on $TIKA_LOCAL_URL as before (restarted)"
   else
     mlog "Tika: units rewritten for a network namespace of its own (it stays stopped)"
+  fi
+  return 0
+}
+
+# The OIDC SSO block in rave-secrets.conf (same text as install.sh writes,
+# with this install's shared secret). The marker lets the migration recognise
+# an install that already has it.
+rave_sso_secrets() {
+  local key=$1
+  cat <<EOF
+# OIDC SSO mailbox sign-in (managed by Rave)
+# Rave issues short-lived signed mailbox tokens and validates them at its
+# loopback internal listener; ordinary passwords keep using passwd-file.
+auth_mechanisms = plain xoauth2 oauthbearer
+oauth2 {
+  introspection_mode = post
+  introspection_url = http://dovecot:${key}@127.0.0.1:3002/internal/sso/introspect
+  force_introspection = yes
+  username_attribute = username
+  active_attribute = active
+  active_value = true
+}
+EOF
+}
+
+# Add the shared secret, Dovecot's SSO OAuth2 settings and Rave's loopback
+# listener settings on installs made before SSO login.
+migrate_dovecot_sso() {
+  local conf=$DOVECOT_DIR/dovecot.conf secrets=$DOVECOT_DIR/rave-secrets.conf
+  local secrets_backup="" secrets_new=0 secrets_changed=0 env_changed=0
+  [[ -f $conf ]] || return 3
+  if ! grep -q 'Written by Rave' "$conf"; then
+    note "config: $conf is not the one install.sh wrote; add the SSO OAuth2 settings to rave-secrets.conf yourself (rerun install.sh)"
+    return 3
+  fi
+  if ! grep -Eq '^[[:space:]]*!include[[:space:]]+/etc/dovecot/rave-secrets\.conf[[:space:]]*$' "$conf"; then
+    note "config: $conf does not include rave-secrets.conf; SSO mailbox sign-in is not set up (rerun install.sh)"
+    return 3
+  fi
+  # The shared secret (root-only on the auth folder, readable by Rave).
+  if [[ ! -s $SSO_KEY_FILE ]]; then
+    mkdir -p "$(dirname "$SSO_KEY_FILE")"
+    (umask 077 && od -An -tx1 -N32 /dev/urandom | tr -d ' \n' >"$SSO_KEY_FILE.new" && mv "$SSO_KEY_FILE.new" "$SSO_KEY_FILE")
+    chmod 0600 "$SSO_KEY_FILE"
+  fi
+  if [[ -z $ROOT ]] && id rave >/dev/null 2>&1; then
+    chown rave:rave "$SSO_KEY_FILE" 2>/dev/null || true
+  fi
+  local key
+  key=$(cat "$SSO_KEY_FILE")
+  if [[ ! $key =~ ^[0-9a-f]+$ ]]; then
+    note "config: $SSO_KEY_FILE must hold the key as hex (delete it to make a new one)"
+    return 1
+  fi
+  # The Dovecot block in rave-secrets.conf.
+  if [[ -f $secrets ]]; then
+    secrets_backup=$(mktemp "$DOVECOT_DIR/.rave-secrets.conf.XXXXXX")
+    cp -p "$secrets" "$secrets_backup"
+  else
+    secrets_new=1
+    mkdir -p "$DOVECOT_DIR"
+  fi
+  if [[ ! -f $secrets ]] || ! grep -qxF '# OIDC SSO mailbox sign-in (managed by Rave)' "$secrets"; then
+    {
+      [[ ! -s $secrets ]] || tail -c 1 "$secrets" | od -An -t u1 | grep -q '^ *10$' || echo
+      [[ ! -s $secrets ]] || echo
+      rave_sso_secrets "$key"
+    } >> "$secrets"
+    chmod 0600 "$secrets"
+    secrets_changed=1
+  fi
+  if ((secrets_changed)) && ! doveconf -c "$conf" -n >/dev/null; then
+    note "config: Dovecot does not accept $conf with the SSO OAuth2 settings; putting the previous file back"
+    if ((secrets_new)); then rm -f "$secrets"; else cp -p "$secrets_backup" "$secrets"; fi
+    [[ -n $secrets_backup ]] && rm -f "$secrets_backup"
+    return 1
+  fi
+  [[ -n $secrets_backup ]] && rm -f "$secrets_backup"
+  # Rave's settings for the loopback listener.
+  if [[ -f $RAVE_ENV ]]; then
+    if ! grep -q '^SSO_INTROSPECT_BIND=' "$RAVE_ENV" || ! grep -q '^SSO_INTROSPECT_SECRET_FILE=' "$RAVE_ENV"; then
+      local env_tmp sso_env_file
+      sso_env_file=${SSO_KEY_FILE#"$ROOT"}
+      env_tmp=$(mktemp "$CONF_DIR/.rave.env.XXXXXX")
+      BIND_LINE='SSO_INTROSPECT_BIND=127.0.0.1:3002' \
+      SECRET_LINE="SSO_INTROSPECT_SECRET_FILE=$sso_env_file" awk '
+        BEGIN { b = ENVIRON["BIND_LINE"]; s = ENVIRON["SECRET_LINE"] }
+        /^# ---- BEGIN managed by install.sh/ { block = 1 }
+        block && /^DOVEADM_API_KEY_FILE=/ {
+          print
+          if (!done) { print b; print s; done = 1 }
+          next
+        }
+        block && /^# ---- END managed by install.sh/ && !done {
+          print b; print s; done = 1
+        }
+        /^SSO_INTROSPECT_BIND=/ || /^SSO_INTROSPECT_SECRET_FILE=/ { next }
+        { print }
+        END { if (!done) { print b; print s } }
+      ' "$RAVE_ENV" >"$env_tmp"
+      chmod 0600 "$env_tmp"
+      mv -f "$env_tmp" "$RAVE_ENV"
+      env_changed=1
+    fi
+  fi
+  if ((secrets_changed)); then
+    reload_dovecot || return 1
+    mlog "Dovecot now validates SSO mailbox tokens at Rave's loopback listener"
+  fi
+  if ((env_changed)); then
+    systemctl try-restart rave || return 1
+    mlog "Rave's SSO introspection listener settings are in $RAVE_ENV (restarted if Rave ran)"
   fi
   return 0
 }

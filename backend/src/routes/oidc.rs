@@ -1,29 +1,43 @@
-//! Generic OIDC SSO provider configuration and account-linking routes.
+//! Generic OIDC SSO routes: provider setup, account linking, sign-in and the
+//! internal mailbox-token introspection listener for the bundled Dovecot.
 //!
 //! Public:
-//! - `GET  /api/auth/oidc/{provider}/callback`  provider returns from linking
+//! - `GET  /api/auth/providers`                 enabled providers for the sign-in page
+//! - `GET  /api/auth/oidc/{provider}/start`     start sign-in
+//! - `GET  /api/auth/oidc/{provider}/callback`  provider returns from linking or sign-in
 //!
 //! Signed-in:
 //! - `GET  /api/auth/sso/status`                which enabled providers are linked
 //! - `POST /api/auth/oidc/{provider}/link`      start linking (re-auth + CSRF)
 //! - `POST /api/auth/oidc/{provider}/unlink`    remove the link (re-auth + CSRF)
 //!
+//! Internal (separate listener, shared secret):
+//! - `POST /internal/sso/introspect`            Dovecot XOAUTH2 introspection
+//!
 //! Administration:
 //! - `GET/POST /api/admin/sso/providers`
 //! - `PUT/DELETE /api/admin/sso/providers/{id}`
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use axum::extract::{Path, Query};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::{Extension, Json};
+use axum::routing::post;
+use axum::{Extension, Json, Router};
+use base64::Engine;
 use serde::{Deserialize, Serialize};
+use tower_governor::GovernorLayer;
+use tower_governor::governor::GovernorConfigBuilder;
 
 use crate::auth::oidc::{self, STATE_TTL_SECS};
-use crate::auth::session::SessionState;
+use crate::auth::session::{AuthMethod, SessionState};
 use crate::calendar::http::PrivateHosts;
 use crate::config::AppConfig;
 use crate::db;
 use crate::db::server::OidcProviderRecord;
+use crate::db::pool::DbPoolManager;
 use crate::routes::AppServices;
 
 const COOKIE_SECURE: &str = "__Host-rav_oidc_signin";
@@ -104,6 +118,52 @@ fn admin_error(status: StatusCode, message: &str) -> Response {
     error_json(status, message)
 }
 
+/// Public list for the sign-in page: only enabled providers, and only when
+/// this server has the bundled-Dovecot SSO mailbox path. Without it a linked
+/// identity could sign into Rave but not its mailbox; external primary IMAP
+/// servers keep their own mailbox password (docs/sso.md).
+pub async fn providers(services: AppServices) -> Json<serde_json::Value> {
+    let list: Vec<serde_json::Value> = if services.config.sso_mailbox_enabled() && !services.config.demo.mode {
+        oidc::providers_from_db(&services.server_db, true)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| serde_json::json!({ "id": p.id, "display_name": p.display_name }))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Json(serde_json::json!({ "providers": list }))
+}
+
+/// Start a sign-in with an enabled provider.
+pub async fn start(
+    Path(provider_id): Path<String>,
+    services: AppServices,
+    crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
+) -> Response {
+    let base = frontend_base(&services.config);
+    let unavailable = || redirect(&format!("{base}/?sso_login=unavailable&provider={provider_id}"), vec![]);
+    if !services.config.sso_mailbox_enabled() || services.config.demo.mode {
+        return unavailable();
+    }
+    let provider = match oidc::provider_from_db(&services.server_db, &provider_id).await {
+        Ok(Some(p)) if p.enabled => p,
+        _ => return unavailable(),
+    };
+    let discovery = match oidc::discovery(&provider).await {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC provider discovery failed");
+            return unavailable();
+        }
+    };
+    let (nonce, verifier, challenge) = oidc::new_flow();
+    let Some(state) = oidc::seal_state(&nonce, "login", &provider.id, "") else { return unavailable() };
+    let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, None);
+    redirect(&url, vec![set_cookie(&base, &nonce, &verifier, secure, STATE_TTL_SECS)])
+}
+
 #[derive(Deserialize)]
 pub struct CallbackQuery {
     code: Option<String>,
@@ -114,16 +174,18 @@ pub struct CallbackQuery {
 pub async fn callback(
     Path(provider_id): Path<String>,
     services: AppServices,
+    client: super::sessions::Client,
     crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
     Query(q): Query<CallbackQuery>,
     headers: HeaderMap,
 ) -> Response {
-    callback_for(&provider_id, services, secure, q, headers).await
+    callback_for(&provider_id, services, client, secure, q, headers).await
 }
 
 async fn callback_for(
     provider_id: &str,
     services: AppServices,
+    client: super::sessions::Client,
     secure: bool,
     q: CallbackQuery,
     headers: HeaderMap,
@@ -131,93 +193,203 @@ async fn callback_for(
     let config = services.config.clone();
     let base = frontend_base(&config);
     let clear = clear_cookie(secure);
-    let failed = |reason: &str| {
+    let link_failed = |reason: &str| {
         tracing::warn!(provider = provider_id, reason, "OIDC link did not complete");
         redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear.clone()])
     };
+    let login_failed = |reason: &str| {
+        tracing::warn!(provider = provider_id, reason, "OIDC sign-in did not complete");
+        redirect(&format!("{base}/?sso_login={reason}&provider={provider_id}"), vec![clear.clone()])
+    };
     let provider = match oidc::provider_from_db(&services.server_db, provider_id).await {
         Ok(Some(p)) if p.enabled => p,
-        _ => return failed("unavailable"),
+        _ => return login_failed("unavailable"),
     };
     if q.error.is_some() {
-        return failed("cancelled");
+        return login_failed("cancelled");
     }
-    let (Some(code), Some(state)) = (q.code.as_deref(), q.state.as_deref()) else { return failed("failed") };
-    let Some(opened) = oidc::open_state(state) else { return failed("expired") };
-    if opened.provider != provider.id || opened.purpose != "link" {
-        return failed("expired");
+    let (Some(code), Some(state)) = (q.code.as_deref(), q.state.as_deref()) else { return login_failed("failed") };
+    let Some(opened) = oidc::open_state(state) else { return login_failed("expired") };
+    if opened.provider != provider.id || (opened.purpose != "link" && opened.purpose != "login") {
+        return login_failed("expired");
     }
     let cookie = nonce_cookie(&headers, secure);
-    let Some((nonce, verifier)) = cookie.as_deref().and_then(|c| c.split_once('.')) else { return failed("expired") };
+    let Some((nonce, verifier)) = cookie.as_deref().and_then(|c| c.split_once('.')) else { return login_failed("expired") };
     if opened.nonce != nonce {
-        return failed("expired");
+        return login_failed("expired");
     }
-    let parts: Vec<&str> = opened.extra.split('\t').collect();
-    if parts.len() != 2 {
-        return failed("failed");
-    }
-    let (expected_user, account_id) = (parts[0], parts[1]);
-    // The provider redirect has no active-account header. Resolve the session
-    // from the browser/session cookies when they are present, and bind it to
-    // the sealed state. In a real cross-site provider redirect the
-    // SameSite=Strict session cookies are not sent; then the live session of
-    // the account named in the sealed state is checked instead (the __Host-
-    // flow cookie already binds the browser to this flow).
-    let has_session_cookies = crate::auth::middleware::cookie_value_from_headers(&headers, crate::auth::middleware::BROWSER_COOKIE).is_some()
-        || headers
-            .get_all(header::COOKIE)
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .any(|v| v.split(';').any(|c| c.trim().starts_with("rav_session_")));
-    let session = match crate::auth::middleware::session_from_headers(&services.store, &headers, account_id) {
-        Some(s) => Some(s),
-        None if !has_session_cookies => services.store.get_session_for_account(account_id),
-        None => None,
-    };
-    let Some(session) = session else {
-        return failed("session");
-    };
-    if session.user_hash != expected_user {
-        return failed("session");
-    }
-    if services.db_pool_manager.flags().is_disabled(&session.email) {
-        return failed("session");
+    let mut link_session = None;
+    if opened.purpose == "link" {
+        let parts: Vec<&str> = opened.extra.split('\t').collect();
+        if parts.len() != 2 {
+            return link_failed("failed");
+        }
+        let (expected_user, account_id) = (parts[0], parts[1]);
+        let has_session_cookies = crate::auth::middleware::cookie_value_from_headers(&headers, crate::auth::middleware::BROWSER_COOKIE).is_some()
+            || headers
+                .get_all(header::COOKIE)
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .any(|v| v.split(';').any(|c| c.trim().starts_with("rav_session_")));
+        let session = match crate::auth::middleware::session_from_headers(&services.store, &headers, account_id) {
+            Some(s) => Some(s),
+            None if !has_session_cookies => services.store.get_session_for_account(account_id),
+            None => None,
+        };
+        let Some(session) = session else {
+            return link_failed("session");
+        };
+        if session.user_hash != expected_user {
+            return link_failed("session");
+        }
+        if services.db_pool_manager.flags().is_disabled(&session.email) {
+            return link_failed("session");
+        }
+        link_session = Some(session);
     }
     let discovery = match oidc::discovery(&provider).await {
         Ok(d) => d,
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC provider discovery failed");
-            return failed("unavailable");
+            return login_failed("unavailable");
         }
     };
     let tokens = match oidc::exchange_code(&provider, &discovery, code, verifier).await {
         Ok(t) => t,
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC token exchange failed");
-            return failed("failed");
+            return login_failed("failed");
         }
     };
     let user = match oidc::authenticate(&provider, &discovery, &tokens, &opened.nonce).await {
         Ok(u) => u,
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC identity validation failed");
-            return failed("failed");
+            return login_failed("failed");
         }
     };
-    let link = db::server::OidcLink {
-        provider_id: provider.id.clone(),
-        issuer: user.issuer,
-        subject: user.subject,
-        user_hash: session.user_hash.clone(),
-        login: session.email.clone(),
-        email: user.email.filter(|e| !e.is_empty()),
-    };
-    match db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_link(c, &link, oidc::now())).await {
-        Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={provider_id}#/settings/security"), vec![clear]),
-        Err(e) => {
-            tracing::warn!(provider = %provider.id, error = %e, "OIDC link refused");
-            redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear])
+
+    if opened.purpose == "link" {
+        let Some(refresh) = tokens.refresh_token else {
+            tracing::warn!(provider = %provider.id, "OIDC provider returned no refresh token; ask for offline_access");
+            return link_failed("failed");
+        };
+        let Some(session) = link_session else { return link_failed("session") };
+        let Some(sealed) = oidc::seal_refresh(&refresh) else { return link_failed("failed") };
+        let link = db::server::OidcLink {
+            provider_id: provider.id.clone(),
+            issuer: user.issuer,
+            subject: user.subject,
+            user_hash: session.user_hash.clone(),
+            login: session.email.clone(),
+            email: user.email.filter(|e| !e.is_empty()),
+            refresh_sealed: Some(sealed),
+        };
+        match db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_link(c, &link, oidc::now())).await {
+            Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={provider_id}#/settings/security"), vec![clear]),
+            Err(e) => {
+                tracing::warn!(provider = %provider.id, error = %e, "OIDC link refused");
+                // The newly issued token is not stored: do not leave it valid.
+                oidc::revoke(&provider, &refresh).await;
+                redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear])
+            }
         }
+    } else {
+        // Sign-in: only a subject already linked to an existing Rave account
+        // can enter. No account or link is created here.
+        if !config.sso_mailbox_enabled() || config.demo.mode {
+            return login_failed("unavailable");
+        }
+        let found = db::server::with_server_db(&services.server_db, {
+            let issuer = user.issuer.clone();
+            let subject = user.subject.clone();
+            move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        })
+        .await;
+        let link = match found {
+            Ok(Some(l)) if l.provider_id == provider.id => l,
+            Ok(_) => return login_failed("unlinked"),
+            Err(e) => {
+                tracing::warn!(provider = %provider.id, error = %e, "Could not read the OIDC link");
+                return login_failed("failed");
+            }
+        };
+        if let Err(e) = oidc::check_link_account_active(&config, &services.server_db, services.db_pool_manager.flags(), &link).await {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC sign-in account is not active");
+            return login_failed("unavailable");
+        }
+        if let Some(refresh) = tokens.refresh_token.as_deref() {
+            let Some(sealed) = oidc::seal_refresh(refresh) else { return login_failed("failed") };
+            let updated = db::server::with_server_db(&services.server_db, {
+                let issuer = link.issuer.clone();
+                let subject = link.subject.clone();
+                move |c| db::server::update_oidc_link_refresh(c, &issuer, &subject, &sealed)
+            })
+            .await;
+            match updated {
+                Ok(true) => {}
+                Ok(false) => return login_failed("unlinked"),
+                Err(e) => {
+                    tracing::warn!(provider = %provider.id, error = %e, "Could not store the rotated OIDC refresh token");
+                    return login_failed("failed");
+                }
+            }
+        } else if oidc::open_refresh(&link.refresh_sealed).is_none() {
+            return login_failed("failed");
+        }
+        let scope = crate::users::login_case::Scope::for_server(&config, &link.imap_host, link.imap_port, link.imap_tls);
+        let resolved = match crate::users::login_case::resolve(&config, &services.server_db, &link.login, scope).await {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(provider = %provider.id, error = %e, "OIDC sign-in account resolution failed");
+                return login_failed("unavailable");
+            }
+        };
+        let server = super::auth::EffectiveServerConfig::from_stored(
+            link.imap_host.clone(),
+            link.imap_port,
+            link.imap_tls,
+            link.smtp_host.clone(),
+            link.smtp_port,
+            link.smtp_tls,
+        );
+        let body = super::auth::LoginRequest {
+            email: link.login.clone(),
+            password: String::new(),
+            remember: false,
+            imap_host: None,
+            imap_port: None,
+            imap_tls: None,
+            smtp_host: None,
+            smtp_port: None,
+            smtp_tls: None,
+            browser_id: super::auth::extract_browser_id(&headers),
+            totp_code: None,
+            passkey_assertion: None,
+        };
+        let mail_secret = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject);
+        let created = super::auth::create_login_session(
+            body,
+            server,
+            &services,
+            &client.info,
+            &resolved,
+            (AuthMethod::Oidc, Some(mail_secret)),
+            secure,
+        )
+        .await;
+        if created.status() != StatusCode::CREATED {
+            tracing::warn!(provider = %provider.id, status = %created.status(), "OIDC sign-in session was not created");
+            return login_failed("failed");
+        }
+        let mut cookies: Vec<String> = created
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok().map(str::to_string))
+            .collect();
+        cookies.push(clear);
+        redirect(&format!("{base}/mail"), cookies)
     }
 }
 
@@ -295,6 +467,14 @@ async fn unlink_for(
     session: SessionState,
     services: AppServices,
 ) -> Response {
+    let existing = db::server::with_server_db(&services.server_db, {
+        let user_hash = session.user_hash.clone();
+        let id = provider_id.to_string();
+        move |c| db::server::find_oidc_link_by_user(c, &user_hash, &id)
+    })
+    .await
+    .ok()
+    .flatten();
     let removed = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();
@@ -302,12 +482,160 @@ async fn unlink_for(
     })
     .await;
     match removed {
-        Ok(removed) => Json(serde_json::json!({ "removed": removed })).into_response(),
+        Ok(removed) => {
+            services.store.revoke_oidc_sessions_for_provider(&session.user_hash, provider_id);
+            if let Some(link) = existing
+                && let Some(sealed) = link.refresh_sealed.as_deref()
+                && let Some(refresh) = oidc::open_refresh(sealed)
+                && let Ok(Some(provider)) = oidc::provider_from_db(&services.server_db, &link.provider_id).await
+            {
+                oidc::revoke(&provider, &refresh).await;
+            }
+            Json(serde_json::json!({ "removed": removed })).into_response()
+        }
         Err(e) => {
             tracing::error!(error = %e, "Could not delete the OIDC link");
             error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred")
         }
     }
+}
+
+// ---- Internal: Dovecot mailbox-token introspection -------------------------
+
+/// State of Rave's internal SSO introspection listener (not on the public API
+/// router). Dovecot sends Rave's short-lived signed mailbox tokens here.
+pub struct InternalSso {
+    pub config: Arc<AppConfig>,
+    pub server_db: Arc<db::server::ServerDb>,
+    pub db_pool_manager: Arc<DbPoolManager>,
+}
+
+/// The internal introspection router: POST with a small body cap, rate
+/// limited per source address, and its own shared secret.
+pub fn internal_router(state: Arc<InternalSso>) -> Router {
+    let governor = GovernorConfigBuilder::default()
+        .period(Duration::from_millis(20))
+        .burst_size(300)
+        .finish()
+        .expect("valid governor config");
+    Router::new()
+        .route("/internal/sso/introspect", post(introspect))
+        .layer(axum::extract::DefaultBodyLimit::max(8 * 1024))
+        .layer(GovernorLayer::new(governor))
+        .layer(Extension(state))
+}
+
+#[derive(Deserialize)]
+pub struct IntrospectForm {
+    token: Option<String>,
+}
+
+fn basic_credentials(headers: &HeaderMap) -> Option<(String, String)> {
+    let raw = headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Basic ")?
+        .trim();
+    let decoded = base64::engine::general_purpose::STANDARD.decode(raw).ok()?;
+    let text = String::from_utf8(decoded).ok()?;
+    let (user, pass) = text.split_once(':')?;
+    Some((user.to_string(), pass.to_string()))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+/// Whether the request's HTTP Basic password is the shared secret from
+/// `SSO_INTROSPECT_SECRET_FILE`. The file is read on every request.
+fn introspect_secret_matches(config: &AppConfig, headers: &HeaderMap) -> bool {
+    let Some(path) = config.sso_introspect_secret_file.as_deref().map(str::trim).filter(|p| !p.is_empty()) else {
+        return false;
+    };
+    let Ok(secret) = std::fs::read_to_string(path) else { return false };
+    let secret = secret.trim();
+    if secret.is_empty() {
+        return false;
+    }
+    let Some((user, pass)) = basic_credentials(headers) else { return false };
+    user == "dovecot" && constant_time_eq(pass.as_bytes(), secret.as_bytes())
+}
+
+/// `POST /internal/sso/introspect`: Dovecot's OAuth2 passdb asks whether a
+/// Rave mailbox token is active and which mailbox it opens. Only an enrolled,
+/// non-disabled, non-deleted directory account linked to the identity gets a
+/// username back. The response never carries provider tokens or secrets.
+pub async fn introspect(
+    Extension(state): Extension<Arc<InternalSso>>,
+    headers: HeaderMap,
+    axum::Form(form): axum::Form<IntrospectForm>,
+) -> Response {
+    if !introspect_secret_matches(&state.config, &headers) {
+        tracing::warn!(reason = "unauthorized", "SSO mailbox introspection refused");
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "active": false }))).into_response();
+    }
+    let Some(token) = form.token.filter(|t| !t.is_empty()) else {
+        tracing::warn!(reason = "missing_token", "SSO mailbox introspection inactive");
+        return Json(serde_json::json!({ "active": false })).into_response();
+    };
+    let token = match oidc::verify_mailbox_token(&token) {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::warn!(reason = %e, "SSO mailbox introspection inactive");
+            return Json(serde_json::json!({ "active": false })).into_response();
+        }
+    };
+    let link = match db::server::with_server_db(&state.server_db, {
+        let issuer = token.issuer.clone();
+        let subject = token.subject.clone();
+        move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+    })
+    .await
+    {
+        Ok(Some(link)) => link,
+        Ok(None) => {
+            tracing::warn!(reason = "not_linked", "SSO mailbox introspection inactive");
+            return Json(serde_json::json!({ "active": false })).into_response();
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "Could not read the SSO link for mailbox introspection");
+            return Json(serde_json::json!({ "active": false })).into_response();
+        }
+    };
+    if link.provider_id != token.provider
+        || link.user_hash != token.user_hash
+        || link.login != token.login
+    {
+        tracing::warn!(reason = "token_mismatch", "SSO mailbox introspection inactive");
+        return Json(serde_json::json!({ "active": false })).into_response();
+    }
+    match oidc::provider_from_db(&state.server_db, &token.provider).await {
+        Ok(Some(provider)) if provider.enabled => {}
+        _ => {
+            tracing::warn!(reason = "provider_disabled", "SSO mailbox introspection inactive");
+            return Json(serde_json::json!({ "active": false })).into_response();
+        }
+    }
+    if let Err(e) = oidc::check_link_account_active(
+        &state.config,
+        &state.server_db,
+        state.db_pool_manager.flags(),
+        &link,
+    )
+    .await
+    {
+        tracing::warn!(reason = %e, "SSO mailbox introspection inactive");
+        return Json(serde_json::json!({ "active": false })).into_response();
+    }
+    Json(serde_json::json!({ "active": true, "username": link.login })).into_response()
 }
 
 // ---- Administration: configured providers ---------------------------------
@@ -477,8 +805,14 @@ async fn save_admin_provider(
         old_seal
     };
     let issuer = payload.issuer.trim().trim_end_matches('/').to_string();
-    // Links belong to the old issuer's identity; save_oidc_provider removes
-    // them when the issuer changes.
+    let issuer_changed = existing
+        .as_ref()
+        .is_some_and(|old| old.issuer.trim_end_matches('/') != issuer);
+    if issuer_changed {
+        // Links belong to the old issuer's identity; revoke their tokens
+        // while the old provider configuration is still in place.
+        revoke_provider_links(services, id).await;
+    }
     let record = OidcProviderRecord {
         id: id.to_string(),
         display_name: payload.display_name.trim().to_string(),
@@ -509,6 +843,9 @@ async fn save_admin_provider(
             return Err(admin_error(StatusCode::CONFLICT, "An SSO provider with this ID already exists"));
         }
     }
+    if issuer_changed {
+        services.store.revoke_all_oidc_sessions_for_provider(id);
+    }
     let saved = db::server::with_server_db(&services.server_db, {
         let id = id.to_string();
         move |c| db::server::get_oidc_provider(c, &id)
@@ -537,6 +874,7 @@ pub async fn admin_delete(
     if removed {
         crate::routes::admin::log_action(&services, &session.email, "delete_sso_provider", &id).await;
     }
+    services.store.revoke_all_oidc_sessions_for_provider(&id);
     Ok(Json(serde_json::json!({ "removed": removed })))
 }
 

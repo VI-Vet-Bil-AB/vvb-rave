@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "På",
     "open": "Åpne",
+    "or": "eller",
     "optional": "Valgfritt",
     "previous": "Forrige",
     "refresh": "Oppdater",
@@ -4280,7 +4281,13 @@
       "loginNotAddress": "Brukernavnet må være en fullstendig e-postadresse.",
       "invalidLogin": "Ugyldig brukernavn: bruk små bokstaver, sifre og . _ % + - (en e-postadresse eller et kort navn).",
       "recordFailed": "{login} ble opprettet, men Rave kunne ikke lagre at det er administratoren. Sett RAVE_ADMINS={login} i Raves innstillinger så det forblir administrator etter en omstart, og logg deretter inn."
-    }
+    },
+    "continueWithProvider": "Fortsett med {provider}",
+    "ssoNotLinked": "Den SSO-kontoen er ikke koblet til en Rave-konto. Logg inn med passordet og koble den under Innstillinger → Sikkerhet.",
+    "ssoCancelled": "SSO-innloggingen ble avbrutt.",
+    "ssoSignInFailed": "SSO-innloggingen ble ikke fullført. Prøv igjen.",
+    "ssoExpired": "SSO-innloggingsforespørselen utløp. Prøv igjen.",
+    "ssoUnavailable": "Den SSO-leverandøren er ikke tilgjengelig på denne serveren."
   },
   "calendar": {
     "title": "Kalender",

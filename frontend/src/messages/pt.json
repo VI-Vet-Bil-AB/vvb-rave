@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "Ativado",
     "open": "Abrir",
+    "or": "ou",
     "optional": "Opcional",
     "previous": "Anterior",
     "refresh": "Atualizar",
@@ -4280,7 +4281,13 @@
       "loginNotAddress": "O usuário precisa ser um endereço de e-mail completo.",
       "invalidLogin": "Usuário inválido: use letras minúsculas, números e . _ % + - (um endereço de e-mail ou um nome curto).",
       "recordFailed": "{login} foi criado, mas o Rave não conseguiu registrá-lo como administrador. Defina RAVE_ADMINS={login} nas configurações do Rave para que continue sendo após reiniciar e depois entre."
-    }
+    },
+    "continueWithProvider": "Continuar com {provider}",
+    "ssoNotLinked": "Essa conta SSO não está associada a uma conta Rave. Inicie sessão com a palavra-passe e associe-a em Definições → Segurança.",
+    "ssoCancelled": "Início de sessão SSO cancelado.",
+    "ssoSignInFailed": "O início de sessão SSO não foi concluído. Tente novamente.",
+    "ssoExpired": "O pedido de início de sessão SSO expirou. Tente novamente.",
+    "ssoUnavailable": "Esse fornecedor SSO não está disponível neste servidor."
   },
   "calendar": {
     "title": "Agenda",

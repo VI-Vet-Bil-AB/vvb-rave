@@ -29,6 +29,9 @@ pub enum AuthMethod {
     PasswordPasskey,
     /// A passwordless (PRF) passkey.
     Passkey,
+    /// Sign in with an OIDC provider; the identity provider is the MFA
+    /// authority, and the mailbox credential is the linked identity.
+    Oidc,
 }
 
 impl AuthMethod {
@@ -40,6 +43,7 @@ impl AuthMethod {
             AuthMethod::Password => false,
             AuthMethod::PasswordTotp | AuthMethod::PasswordPasskey => true,
             AuthMethod::Passkey => passkey_only,
+            AuthMethod::Oidc => false,
         }
     }
 }
@@ -369,6 +373,34 @@ impl SessionStore {
     pub fn auth_method_of(&self, account_id: &str) -> Option<AuthMethod> {
         let session_id = self.account_to_session.get(account_id).map(|s| s.value().clone())?;
         self.sessions.get(&session_id).map(|s| s.auth_method)
+    }
+
+    /// Sign out the OIDC sessions of a user that use `provider_id` (after
+    /// unlinking that provider). Sessions linked through another provider stay.
+    pub fn revoke_oidc_sessions_for_provider(&self, user_hash: &str, provider_id: &str) -> usize {
+        self.revoke_oidc_sessions_matching(user_hash, provider_id)
+    }
+
+    /// Sign out every session of every user created through `provider_id`
+    /// (after an administrator deletes it or changes its issuer).
+    pub fn revoke_all_oidc_sessions_for_provider(&self, provider_id: &str) -> usize {
+        self.revoke_oidc_sessions_matching("", provider_id)
+    }
+
+    fn revoke_oidc_sessions_matching(&self, user_hash: &str, provider_id: &str) -> usize {
+        let accounts: Vec<String> = self
+            .sessions
+            .iter()
+            .filter(|e| {
+                let s = e.value();
+                (user_hash.is_empty() || s.user_hash == user_hash)
+                    && s.auth_method == AuthMethod::Oidc
+                    && crate::auth::oidc::parse_mail_secret(&s.password)
+                        .is_some_and(|identity| identity.provider == provider_id)
+            })
+            .map(|e| e.value().account_id.clone())
+            .collect();
+        accounts.iter().filter(|id| self.remove_account(id)).count()
     }
 
     pub fn get_browser_accounts(&self, browser_id: &str) -> Vec<AccountSession> {

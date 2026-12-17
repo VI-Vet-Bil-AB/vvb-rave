@@ -71,7 +71,21 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("sso_login");
+    if (!outcome) return null;
+    return outcome === "unlinked"
+      ? t("ssoNotLinked")
+      : outcome === "cancelled"
+        ? t("ssoCancelled")
+        : outcome === "expired"
+          ? t("ssoExpired")
+          : outcome === "unavailable"
+            ? t("ssoUnavailable")
+            : t("ssoSignInFailed");
+  });
   const [loading, setLoading] = useState(false);
   const [totpCode, setTotpCode] = useState("");
   const [supportsPasskey] = useState(webauthnAvailable);
@@ -79,6 +93,9 @@ export default function Home() {
   const [methods, setMethods] = useState<SecondFactorMethod[]>([]);
   // No users on the server yet: "Create the first administrator" first.
   const [setup, setSetup] = useState<SetupStatus | null>(null);
+  // Enabled OIDC providers for the login page (only offered when the server
+  // can use the bundled Dovecot mailbox path).
+  const [ssoProviders, setSsoProviders] = useState<Array<{ id: string; display_name: string }>>([]);
   // The first administrator was just made: said above the sign-in.
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -118,6 +135,22 @@ export default function Home() {
     // demoSignIn only uses setters and the router: once, on the first check.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiGet<{ providers?: Array<{ id: string; display_name: string }> }>("/auth/providers")
+      .then((data) => {
+        if (!cancelled) setSsoProviders(data?.providers ?? []);
+      })
+      .catch(() => {});
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("sso_login")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (step === "totp" && totpInputRef.current) {
@@ -465,6 +498,33 @@ export default function Home() {
                 </Button>
 
               </form>
+            )}
+
+            {step === "email" && ssoProviders.length > 0 && (
+              <div className="mt-4 flex flex-col gap-3">
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />
+                  {tc("or")}
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+                {ssoProviders.map((provider) => (
+                  <Button
+                    key={provider.id}
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    size="lg"
+                    disabled={loading}
+                    onClick={() =>
+                      window.location.assign(
+                        `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/auth/oidc/${encodeURIComponent(provider.id)}/start`,
+                      )
+                    }
+                  >
+                    {t("continueWithProvider", { provider: provider.display_name })}
+                  </Button>
+                ))}
+              </div>
             )}
 
             {/* ---- Password step ---- */}

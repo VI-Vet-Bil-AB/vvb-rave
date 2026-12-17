@@ -232,6 +232,11 @@ check "adduser: an existing login is refused" bash -c "! echo '$PW_ANNA' | ./rav
 check "adduser: an upper-case login is refused" bash -c "! echo '$PW_ANNA' | ./rave-stack adduser Carl@example.test --password-stdin 2>/dev/null"
 check "password hashes are ARGON2ID" bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot grep -c '{ARGON2ID}' /etc/dovecot/auth/passwd | grep -q '^2'"
 
+check "SSO introspection secret: on the shared volume, root-only" bash -c "[[ \$(docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot stat -c '%a %u %s' /etc/dovecot/auth/sso-introspect.key | tr -d '\r') == '600 0 64' ]]"
+check "Dovecot accepts the SSO OAuth2 settings and keeps its auth cache off" bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf -n | grep -q 'auth_mechanisms = plain xoauth2 oauthbearer' && docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf -n | grep -q 'introspection_url' && docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf auth_cache_size | grep -q '= 0'"
+check "SSO introspection port is not published on the host" bash -c "! docker port \$(docker compose --progress quiet --project-directory '$STACK_DIR' ps -q rave) | grep -q '^3002/'"
+check "login page: no SSO providers configured yet" bash -c "curl -sf '$API/auth/providers' | jq -e '.providers == []' >/dev/null"
+
 check "login as anna" login anna anna@example.test "$PW_ANNA"
 check "login as bob" login bob bob@example.test "$PW_BOB"
 check "login with a wrong password is refused" bash -c "! curl -s -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' -d '{\"email\":\"anna@example.test\",\"password\":\"wrong-password\"}' '$API/auth/login' | jq -e '.account.id' >/dev/null"

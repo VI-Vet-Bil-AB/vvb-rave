@@ -11,9 +11,11 @@ use tower::ServiceExt;
 
 struct Env {
     app: Router,
+    config: Arc<AppConfig>,
     server_db: Arc<crate::db::server::ServerDb>,
     store: Arc<SessionStore>,
     account_id: String,
+    db_pool_manager: Arc<crate::db::pool::DbPoolManager>,
     session: Vec<(&'static str, String)>,
     _data: TempDir,
     _static: TempDir,
@@ -38,21 +40,22 @@ async fn env_full(config: fn(&mut AppConfig), reauth: bool, admin: bool) -> Env 
     let store = test_store();
     let (browser_id, account_id, token) = setup_test_account(&store, "alice@example.com");
     let server_db = Arc::new(crate::db::server::ServerDb::open_in_memory());
+    let db_pool_manager = test_db_pool_manager(&data);
     let admin = Arc::new(crate::routes::admin::AdminState::default());
     if reauth {
         admin.stamp_ago(&account_id, std::time::Duration::from_secs(1));
     }
     let app = create_router(AppServices {
-        config,
+        config: config.clone(),
         store: store.clone(),
         search_engine: test_search_engine(&data),
-        db_pool_manager: test_db_pool_manager(&data),
+        db_pool_manager: db_pool_manager.clone(),
         server_db: server_db.clone(),
         admin,
         ..test_services("/tmp")
     });
     let session = auth_headers(&browser_id, &account_id, &token);
-    Env { app, server_db, store, account_id, session, _data: data_dir, _static: static_dir }
+    Env { app, config, server_db, store, account_id, db_pool_manager, session, _data: data_dir, _static: static_dir }
 }
 
 async fn env_with(config: fn(&mut AppConfig)) -> Env {
@@ -638,5 +641,243 @@ async fn signin_cookie_uses_host_prefix_and_root_path() {
     assert!(cookie.contains("Path=/;"), "{cookie}");
     assert!(cookie.contains(" Secure;"), "{cookie}");
     let location = a.headers.get("location").unwrap().to_str().unwrap();
-    assert!(location.starts_with("/webmail/mail?sso=link_failed"), "{location}");
+    assert!(location.starts_with("/webmail/?sso_login=unavailable"), "{location}");
+}
+
+async fn seed_provider_and_link(e: &Env) -> String {
+    let provider = crate::db::server::OidcProviderRecord {
+        id: "example".into(),
+        display_name: "Example".into(),
+        issuer: "https://idp.example".into(),
+        client_id: "client-id".into(),
+        client_secret_sealed: crate::auth::oidc::seal_secret("secret"),
+        redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
+        scopes: "openid email profile".into(),
+        enabled: true,
+        created_at: 1,
+        updated_at: 1,
+    };
+    let link = crate::db::server::OidcLink {
+        provider_id: "example".into(),
+        issuer: "https://idp.example".into(),
+        subject: "alice-sub".into(),
+        user_hash: crate::auth::user_data::hash_email("alice@example.com"),
+        login: "alice@example.com".into(),
+        email: "alice@example.com".into(),
+        imap_host: "imap.example.com".into(),
+        imap_port: 993,
+        imap_tls: true,
+        smtp_host: "imap.example.com".into(),
+        smtp_port: 587,
+        smtp_tls: true,
+        refresh_sealed: vec![1, 2, 3],
+    };
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_provider(c, &provider))
+        .await
+        .unwrap();
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_link(c, &link, 1))
+        .await
+        .unwrap();
+    crate::auth::oidc::mint_mailbox_token(
+        "alice@example.com",
+        &crate::auth::user_data::hash_email("alice@example.com"),
+        "example",
+        "https://idp.example",
+        "alice-sub",
+    )
+    .unwrap()
+}
+
+async fn call_internal(
+    app: &Router,
+    token: Option<&str>,
+    secret: Option<&str>,
+) -> (StatusCode, Value) {
+    use axum::extract::ConnectInfo;
+    use std::net::SocketAddr;
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/internal/sso/introspect")
+        .header("content-type", "application/x-www-form-urlencoded");
+    if let Some(secret) = secret {
+        let cred = base64::Engine::encode(
+            &base64::engine::general_purpose::STANDARD,
+            format!("dovecot:{secret}"),
+        );
+        req = req.header("authorization", format!("Basic {cred}"));
+    }
+    let body = token.map(|t| format!("token={t}")).unwrap_or_default();
+    let mut req = req.body(Body::from(body)).unwrap();
+    req.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40000))));
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn public_providers_only_offer_enabled_providers_when_mailbox_sso_is_configured() {
+    let e = env().await;
+    let provider = crate::db::server::OidcProviderRecord {
+        id: "example".into(),
+        display_name: "Example".into(),
+        issuer: "https://idp.example".into(),
+        client_id: "client-id".into(),
+        client_secret_sealed: None,
+        redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
+        scopes: "openid email profile".into(),
+        enabled: true,
+        created_at: 1,
+        updated_at: 1,
+    };
+    crate::db::server::with_server_db(&e.server_db, {
+        let provider = provider.clone();
+        move |c| crate::db::server::save_oidc_provider(c, &provider)
+    })
+    .await
+    .unwrap();
+    let off = call(&e.app, "GET", "/api/auth/providers", &[], None).await;
+    assert_eq!(off.status, StatusCode::OK);
+    assert_eq!(off.json["providers"], json!([]), "without the mailbox path SSO sign-in is not offered");
+
+    let e = env_with(|c| {
+        c.user_directory_command = None;
+        c.sso_introspect_bind = Some("127.0.0.1:0".into());
+        c.sso_introspect_secret_file = Some(format!("{}/sso-introspect.key", c.data_dir));
+    })
+    .await;
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_provider(c, &provider))
+        .await
+        .unwrap();
+    let on = call(&e.app, "GET", "/api/auth/providers", &[], None).await;
+    assert_eq!(on.status, StatusCode::OK);
+    assert_eq!(on.json["providers"][0]["id"], "example");
+    assert_eq!(on.json["providers"][0]["display_name"], "Example");
+}
+
+#[tokio::test]
+async fn callback_signs_in_a_linked_identity_without_creating_an_account() {
+    let issuer = crate::auth::oidc::tests::test_mock_oidc("http://LOCAL".into()).await;
+    let e = env_with(|c| {
+        c.user_directory_command = None;
+        c.sso_introspect_bind = Some("127.0.0.1:0".into());
+        c.sso_introspect_secret_file = Some(format!("{}/sso-introspect.key", c.data_dir));
+    })
+    .await;
+    let provider = crate::db::server::OidcProviderRecord {
+        id: "example".into(),
+        display_name: "Example".into(),
+        issuer: issuer.clone(),
+        client_id: "client-id".into(),
+        client_secret_sealed: crate::auth::oidc::seal_secret("client-secret"),
+        redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
+        scopes: "openid email profile offline_access".into(),
+        enabled: true,
+        created_at: 1,
+        updated_at: 1,
+    };
+    let link = crate::db::server::OidcLink {
+        provider_id: "example".into(),
+        issuer: issuer.clone(),
+        subject: "alice-subject".into(),
+        user_hash: crate::auth::user_data::hash_email("alice@example.com"),
+        login: "alice@example.com".into(),
+        email: "alice@example.com".into(),
+        imap_host: "imap.example.com".into(),
+        imap_port: 993,
+        imap_tls: true,
+        smtp_host: "imap.example.com".into(),
+        smtp_port: 587,
+        smtp_tls: true,
+        refresh_sealed: crate::auth::oidc::seal_refresh("refresh-0").unwrap(),
+    };
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_provider(c, &provider))
+        .await
+        .unwrap();
+    let link_saved = link.clone();
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_link(c, &link_saved, 1))
+        .await
+        .unwrap();
+    let state = crate::auth::oidc::seal_state("nonce-test", "login", "example", "").unwrap();
+    let resp = call(
+        &e.app,
+        "GET",
+        &format!("/api/auth/oidc/example/callback?code=code&state={state}"),
+        &[("cookie", "rav_oidc_signin=nonce-test.verifier".to_string())],
+        None,
+    )
+    .await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER, "{}", resp.json);
+    assert_eq!(resp.headers.get("location").unwrap(), "/mail");
+    let cookies = resp
+        .headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .collect::<Vec<_>>();
+    assert!(cookies.iter().any(|c| c.starts_with("rav_session_")), "{cookies:?}");
+    assert!(cookies.iter().any(|c| c.starts_with("rav_browser=")), "{cookies:?}");
+    assert!(cookies.iter().any(|c| c.starts_with("rav_oidc_signin=;") && c.contains("Max-Age=0")), "{cookies:?}");
+    let session = e
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/auth/session")
+                .header("cookie", cookies.join("; "))
+                .header("x-active-account", cookies.iter().find_map(|c| c.strip_prefix("rav_session_").and_then(|c| c.split('=').next())).unwrap_or(""))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(session.status(), StatusCode::OK, "the SSO session works");
+    let updated = crate::db::server::with_server_db(&e.server_db, {
+        let issuer = issuer.clone();
+        move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, "alice-subject")
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(crate::auth::oidc::open_refresh(&updated.refresh_sealed).as_deref(), Some("refresh-1"));
+}
+
+#[tokio::test]
+async fn internal_introspection_checks_the_secret_token_and_account_state() {
+    let e = env_with(|c| {
+        c.user_directory_command = None;
+        c.sso_introspect_bind = Some("127.0.0.1:0".into());
+        c.sso_introspect_secret_file = Some(format!("{}/sso-introspect.key", c.data_dir));
+    })
+    .await;
+    let secret = "ab".repeat(32);
+    std::fs::write(e._data.path().join("sso-introspect.key"), &secret).unwrap();
+    let token = seed_provider_and_link(&e).await;
+    let router = crate::routes::oidc::internal_router(Arc::new(crate::routes::oidc::InternalSso {
+        config: e.config.clone(),
+        server_db: e.server_db.clone(),
+        db_pool_manager: e.db_pool_manager.clone(),
+    }));
+
+    let (status, body) = call_internal(&router, Some(&token), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["active"], false);
+
+    let (status, body) = call_internal(&router, Some(&token), Some("wrong-secret")).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["active"], false);
+
+    let (status, body) = call_internal(&router, Some("not-a-token"), Some(&secret)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["active"], false);
+
+    let (status, body) = call_internal(&router, Some(&token), Some(&secret)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["active"], true);
+    assert_eq!(body["username"], "alice@example.com");
+
+    e.db_pool_manager.flags().set_disabled("alice@example.com", true);
+    let (status, body) = call_internal(&router, Some(&token), Some(&secret)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["active"], false, "a disabled account gets no mailbox login");
 }

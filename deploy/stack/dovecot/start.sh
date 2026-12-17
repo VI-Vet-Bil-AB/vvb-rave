@@ -180,6 +180,35 @@ chmod 0600 "$KEY_FILE"
 KEY=$(cat "$KEY_FILE")
 case $KEY in '' | *[!0-9a-f]*) fail "$KEY_FILE must hold the key as hex (delete it to make a new one)" ;; esac
 echo "doveadm_api_key = $KEY" >> /etc/dovecot/stack.conf
+# The shared secret Dovecot sends to Rave's internal SSO mailbox-token
+# introspection listener (HTTP Basic auth as dovecot:<secret>). Rave reads the
+# same file from the dovecot-auth volume.
+SSO_KEY_FILE=/etc/dovecot/auth/sso-introspect.key
+if [ ! -s "$SSO_KEY_FILE" ]; then
+  od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$SSO_KEY_FILE.new"
+  mv "$SSO_KEY_FILE.new" "$SSO_KEY_FILE"
+fi
+chmod 0600 "$SSO_KEY_FILE"
+SSO_KEY=$(cat "$SSO_KEY_FILE")
+case $SSO_KEY in '' | *[!0-9a-f]*) fail "$SSO_KEY_FILE must hold the key as hex (delete it to make a new one)" ;; esac
+SSO_HOST=${SSO_INTROSPECT_HOST:-rave}
+case $SSO_HOST in '' | *[!A-Za-z0-9.:-]*) fail "SSO_INTROSPECT_HOST is a host name or address, not '$SSO_HOST'" ;; esac
+SSO_PORT=${SSO_INTROSPECT_PORT:-3002}
+case $SSO_PORT in '' | *[!0-9]*) fail "SSO_INTROSPECT_PORT must be a number, not '$SSO_PORT'" ;; esac
+cat >> /etc/dovecot/stack.conf <<EOF
+# OIDC SSO mailbox sign-in: Rave issues short-lived signed mailbox tokens and
+# validates them at its internal listener; ordinary passwords keep using
+# passwd-file.
+auth_mechanisms = plain xoauth2 oauthbearer
+oauth2 {
+  introspection_mode = post
+  introspection_url = http://dovecot:${SSO_KEY}@${SSO_HOST}:${SSO_PORT}/internal/sso/introspect
+  force_introspection = yes
+  username_attribute = username
+  active_attribute = active
+  active_value = true
+}
+EOF
 chmod 0600 /etc/dovecot/stack.conf
 umask 022
 

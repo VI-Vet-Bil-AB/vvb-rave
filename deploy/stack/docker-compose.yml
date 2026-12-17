@@ -110,6 +110,13 @@ services:
       # the dovecot-auth volume. (USER_DELETE_GRACE_DAYS, default 30, from .env.)
       DOVEADM_API_URL: http://dovecot:8080/doveadm/v1
       DOVEADM_API_KEY_FILE: /etc/dovecot/auth/doveadm-api.key
+      # Generic OIDC SSO sign-in and mailbox XOAUTH2: Rave's internal
+      # introspection listener (only on the internal network; not published),
+      # with the shared secret Dovecot generates on the same auth volume.
+      # Without these, SSO sign-in is not offered (external IMAP servers keep
+      # their own mailbox credentials; docs/sso.md).
+      SSO_INTROSPECT_BIND: 0.0.0.0:3002
+      SSO_INTROSPECT_SECRET_FILE: /etc/dovecot/auth/sso-introspect.key
       # Dovecot lower-cases logins (auth_username_format), so "Anna@" and
       # "anna@" are one mailbox; Rave keeps one data directory for them too.
       LOGIN_CASE: lower
@@ -133,7 +140,8 @@ services:
       - rave-data:/data
       # Dovecot's user list, for password changes in the web. Rave runs as
       # root in its container, as Dovecot's auth process does, so the 0600
-      # file it writes stays readable to Dovecot. Also the doveadm API key.
+      # file it writes stays readable to Dovecot. Also the doveadm API key and
+      # the SSO introspection secret.
       - dovecot-auth:/etc/dovecot/auth
       # The mailboxes, read-only and only for Administration → Users →
       # Export: the doveadm API cannot hand messages over byte for byte
@@ -177,6 +185,11 @@ services:
       MAIL_PROXY_TLS: ${MAIL_PROXY_TLS:-}
       MAIL_PROXY_USER: ${MAIL_PROXY_USER:-}
       MAIL_PROXY_PASSWORD: ${MAIL_PROXY_PASSWORD:-}
+      # OIDC SSO: Dovecot asks Rave's internal listener about short-lived
+      # mailbox tokens (host and port of the listener; the shared secret is
+      # read from dovecot-auth).
+      SSO_INTROSPECT_HOST: rave
+      SSO_INTROSPECT_PORT: "3002"
     volumes:
       - ./dovecot/dovecot.conf:/etc/dovecot/dovecot.conf:ro
       - ./dovecot/start.sh:/stack/start.sh:ro

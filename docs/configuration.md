@@ -52,6 +52,8 @@ The essentials:
 | `DOVEADM_API_URL`            | none          | Dovecot's doveadm HTTP API (e.g. `http://dovecot:8080/doveadm/v1`), with a key from `DOVEADM_API_KEY_FILE` (read on every use) or `DOVEADM_API_KEY`. Enables Export and Delete under Administration → Users: folders, Sieve scripts and purging go through the API; the export reads the Maildir files read-only at the paths it gives (the API cannot return 8-bit mail intact). See deploy/stack/README.md |
 | `DOVEADM_API_KEY_FILE`       | none          | File with the doveadm API key (the stack generates `/etc/dovecot/auth/doveadm-api.key`) |
 | `DOVEADM_API_KEY`            | none          | The doveadm API key itself, instead of a file |
+| `SSO_INTROSPECT_BIND`        | none          | Bind address for Rave's internal SSO mailbox-token introspection listener (for the bundled Dovecot). The stack sets `0.0.0.0:3002` (internal network only, not published); the all-in-one image and the LXC install set `127.0.0.1:3002`. Unset: SSO sign-in and mailbox XOAUTH2 are off (provider setup and linking still work). See [docs/sso.md](sso.md) |
+| `SSO_INTROSPECT_SECRET_FILE` | none          | File with the shared secret Dovecot sends as HTTP Basic auth to the internal SSO listener (the stack, all-in-one image and LXC install generate `/etc/dovecot/auth/sso-introspect.key` or `/data/auth/sso-introspect.key` and set this). Read on every request |
 | `USER_DELETE_GRACE_DAYS`     | `30`          | Days a user deleted under Administration → Users keeps their mail (and can be restored) before the daily job removes it with their login. `0`: at the next run |
 | `RUST_LOG`                   | `info`        | Log level filter                                                               |
 | `SIEVE_SCRIPT` | none | Edit this server-side script as the filter rules (a name, or `active`). Needs `SIEVE_HOST`. Without it, rules stay in SQLite as upstream. |
@@ -200,7 +202,10 @@ re-authentication included, and the Users tab points them to Settings → My acc
 The session itself must also have gone through two-step verification:
 signed in with the password and a factor (or a passwordless passkey with
 passkey-only on), or stepped up by the re-authentication with one;
-otherwise the admin calls answer `REAUTH_REQUIRED`.
+otherwise the admin calls answer `REAUTH_REQUIRED`. A session created through
+OpenID Connect SSO counts as having gone through the identity provider's MFA
+and as recent authentication; the identity provider is its MFA authority
+(see [Single sign-on](sso.md)).
 
 ### First-run setup
 

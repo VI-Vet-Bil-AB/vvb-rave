@@ -169,7 +169,7 @@ their own (a second host name or port behind your proxy). Run the
 | `/data/rave` | Rave's `DATA_DIR`: settings, caches, search indexes, each user's [Files](#files) (unless `/data/files` is mapped), `server.sqlite`, and the keys that decrypt connected accounts | `rave` (61000), mode 0700 |
 | `/data/files` | Optional, mapped on its own (a share): each user's [Files](#files) contents, `<user>/blobs/...`; the rest of Files stays in `/data/rave` | `rave` (61000), mode 0700 |
 | `/data/mail` | The mailboxes, Maildir++ per user (`mail/<domain>/<name>/Maildir`) | `MAIL_UID:MAIL_GID`, group-readable (Rave reads the mail for an export as a member of `MAIL_GID`) |
-| `/data/auth` | Dovecot's user list (`passwd`, ARGON2ID hashes) and the doveadm API key | `rave` (61000), mode 0700 |
+| `/data/auth` | Dovecot's user list (`passwd`, ARGON2ID hashes), the doveadm API key and the SSO introspection secret (`sso-introspect.key`) | `rave` (61000), mode 0700 |
 | `/data/ssl` | The IMAPS certificate, `tls.crt` and `tls.key`, made per install on the first start | root |
 | `/data/chat` | The chat, once it has been on: `config/` (the homeserver's configuration, the bridges' registrations, and in `config/secrets/` every token and the homeserver's admin password), `secrets/` (what Rave reads), `matrix/` (the homeserver's database), `bridges/<bridge>/` (each bridge's `config.yaml` and its database with the network sign-ins) | root; `secrets/` group `rave`; `matrix/` the `continuwuity` user, each `bridges/<bridge>/` its `mautrix-<bridge>` user (ids 61100–61110) |
 
@@ -302,10 +302,10 @@ container's log with `[whatsapp]`, `[matrix]`, ... in front.
 
 Everything else listens on `127.0.0.1` inside the container only, so it stays private with host or
 macvlan networking (TrueNAS host, an Unraid `br0` address) and from other containers on the same
-Docker network too: plain IMAP (143), LMTP (24), ManageSieve (4190) and the doveadm API (8080),
-which are for Rave, the Office converter (3010), the homeserver (8008) and the bridges
-(29317–29341). IMAPS (993) listens on every address, so with host networking it is reachable without
-being published.
+Docker network too: plain IMAP (143), LMTP (24), ManageSieve (4190), the doveadm API (8080) and
+Rave's SSO mailbox introspection listener (3002), which are for Rave, the Office converter (3010),
+the homeserver (8008) and the bridges (29317–29341). IMAPS (993) listens on every address, so with
+host networking it is reachable without being published.
 
 ## Users without a shell
 
@@ -335,6 +335,12 @@ together (6 s at most), then Dovecot (2 s), and exits with status 0: within Dock
 and well within the 20 s the templates give (`--stop-timeout 20`, `stop_grace_period: 20s`). The healthcheck asks Rave's
 `/api/health` and, with the built-in mail server, Dovecot's IMAP port. `rave-aio versions` lists
 what is in the image.
+
+With the built-in mail server, SSO sign-in and mailbox XOAUTH2 are wired to Rave's loopback
+introspection listener on `127.0.0.1:3002` with the shared secret in
+`/data/auth/sso-introspect.key` (configure providers under Settings → Security; see
+[docs/sso.md](../../docs/sso.md)). With `RAVE_BUILTIN_IMAP=off` (your own IMAP server), SSO
+sign-in is off and users keep that server's mailbox password.
 
 ## Versions
 

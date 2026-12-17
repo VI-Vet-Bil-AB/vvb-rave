@@ -280,6 +280,29 @@ echo '# mine' >"$SCRIPT"
 check "own script: migrate" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1"
 check "own script: kept" test "$(cat "$SCRIPT")" = '# mine'
 
+# --- OIDC SSO mailbox introspection migration ---------------------------------------
+new_root sso
+cat >"$ROOT/etc/rave/rave.env" <<'EOF'
+# ---- BEGIN managed by install.sh: rerun it to change these (see install.conf) ----
+DOVEADM_API_KEY_FILE=/etc/dovecot/auth/doveadm-api.key
+LOGIN_CASE=lower
+# ---- END managed by install.sh ----
+EOF
+: >"$LOG"
+check "sso: migrate runs" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1"
+SSO_SECRET=$ROOT/etc/dovecot/auth/sso-introspect.key
+check "sso: secret key generated, mode 600" bash -c "[[ \$(stat -c %a '$SSO_SECRET') == 600 && \$(wc -c <'$SSO_SECRET') == 64 ]]"
+SSO_KEY=$(cat "$SSO_SECRET")
+check "sso: Dovecot's OAuth2 block written to rave-secrets.conf" bash -c "grep -qxF '# OIDC SSO mailbox sign-in (managed by Rave)' '$ROOT/etc/dovecot/rave-secrets.conf' && grep -qx 'auth_mechanisms = plain xoauth2 oauthbearer' '$ROOT/etc/dovecot/rave-secrets.conf' && grep -qF 'introspection_url = http://dovecot:${SSO_KEY}@127.0.0.1:3002/internal/sso/introspect' '$ROOT/etc/dovecot/rave-secrets.conf'"
+check "sso: secrets file root-only (600)" test "$(stat -c %a "$ROOT/etc/dovecot/rave-secrets.conf")" = 600
+check "sso: Rave gets the loopback listener settings" bash -c "grep -qx 'SSO_INTROSPECT_BIND=127.0.0.1:3002' '$ROOT/etc/rave/rave.env' && grep -qxF 'SSO_INTROSPECT_SECRET_FILE=/etc/dovecot/auth/sso-introspect.key' '$ROOT/etc/rave/rave.env'"
+check "sso: migrated once" bash -c "grep -q '^dovecot-sso ' '$ROOT/etc/rave/config-migrations'"
+check "sso: Dovecot validated and reloaded, Rave restarted" bash -c "grep -q '^doveconf -c $ROOT/etc/dovecot/dovecot.conf -n' '$LOG' && grep -q '^systemctl reload dovecot' '$LOG' && grep -q '^systemctl try-restart rave' '$LOG'"
+s_sso=$(sum "$ROOT/etc/dovecot/rave-secrets.conf")
+: >"$LOG"
+check "sso again: runs with nothing to do" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1"
+check "sso again: secrets unchanged, no reload" bash -c "test '$s_sso' = \$(sha256sum '$ROOT/etc/dovecot/rave-secrets.conf' | cut -d' ' -f1) && ! grep -q reload '$LOG'"
+
 # --- Caddy sets X-Real-IP -------------------------------------------------------------
 install_caddy_lines() {
   awk '/^\$RAVE_DOMAIN \{$/ { on = 1 } on && /header_up X-Real-IP|# Replaces any X-Real-IP|# Rave reads X-Forwarded-For/ { print } on && /^EOF$/ { exit }' "$HERE/install.sh"

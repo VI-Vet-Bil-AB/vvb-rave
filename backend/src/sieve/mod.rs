@@ -84,6 +84,9 @@ pub async fn push_filters(
     if server_mode(config) {
         return Ok(());
     }
+    if crate::auth::oidc::is_mail_oauth(password) {
+        return Err("Filters on the mail server need the mail password; sign in with it to change them".into());
+    }
     let Some(target) = target_for(config, imap) else { return Ok(()) };
     let key = email.to_lowercase();
     let order = PUSH_ORDER.entry(key.clone()).or_default().clone();
@@ -143,6 +146,9 @@ impl ServerScript {
     /// Read the configured script. SIEVE_SCRIPT is a script name, or "active" for
     /// whichever script is active (falling back to "rav-filters" when none is).
     pub async fn open(config: &AppConfig, imap: &ServerEndpoint, email: &str, password: &str) -> Result<Self, String> {
+        if crate::auth::oidc::is_mail_oauth(password) {
+            return Err("Server-side Sieve rules need the mail password; sign in with it to change them".into());
+        }
         target(config).ok_or("ManageSieve is not configured")?;
         let target = target_for(config, imap).ok_or("ManageSieve is only available for the configured mail server")?;
         let wanted = config.sieve_script.clone().ok_or("SIEVE_SCRIPT is not set")?;

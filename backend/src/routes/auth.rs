@@ -61,7 +61,7 @@ impl LoginRequest {
 /// Either sourced entirely from app config (locked mode) or merged from
 /// request overrides and app config defaults (custom mode).
 #[derive(Debug)]
-struct EffectiveServerConfig {
+pub(super) struct EffectiveServerConfig {
     imap_host: String,
     imap_port: u16,
     imap_tls: bool,
@@ -71,6 +71,10 @@ struct EffectiveServerConfig {
 }
 
 impl EffectiveServerConfig {
+    pub(super) fn from_stored(imap_host: String, imap_port: u16, imap_tls: bool, smtp_host: String, smtp_port: u16, smtp_tls: bool) -> Self {
+        Self { imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls }
+    }
+
     fn build(request: &LoginRequest, config: &AppConfig) -> Result<Self, (StatusCode, String)> {
         if !config.allow_custom_mail_servers {
             if request.has_server_config() {
@@ -164,7 +168,7 @@ fn clearing_account_cookie(account_id: &str, secure: bool) -> String {
     )
 }
 
-fn extract_browser_id(headers: &axum::http::HeaderMap) -> Option<String> {
+pub(super) fn extract_browser_id(headers: &axum::http::HeaderMap) -> Option<String> {
     headers
         .get_all("cookie")
         .iter()
@@ -487,7 +491,7 @@ pub async fn login(
 
             match verify_result {
                 Ok(totp::CodeCheck::Accepted) => {
-                    return create_login_session(body, server, &services, &client, &resolved, AuthMethod::PasswordTotp, secure).await;
+                    return create_login_session(body, server, &services, &client, &resolved, (AuthMethod::PasswordTotp, None), secure).await;
                 }
                 Ok(totp::CodeCheck::Rejected) => {
                     log_failed_login(client_ip, &body.email, "invalid_totp");
@@ -545,7 +549,7 @@ pub async fn login(
                 }
             }
             return match crate::routes::mfa::settle_second_factor(&db_pool_manager, &user_hash, verified, &source).await {
-                Ok(true) => create_login_session(body, server, &services, &client, &resolved, AuthMethod::PasswordPasskey, secure).await,
+                Ok(true) => create_login_session(body, server, &services, &client, &resolved, (AuthMethod::PasswordPasskey, None), secure).await,
                 Ok(false) => {
                     log_failed_login(client_ip, &body.email, "invalid_passkey");
                     unauthorized_response()
@@ -571,7 +575,7 @@ pub async fn login(
     .await;
 
     match result {
-        AuthResult::Success => create_login_session(body, server, &services, &client, &resolved, AuthMethod::Password, secure).await,
+        AuthResult::Success => create_login_session(body, server, &services, &client, &resolved, (AuthMethod::Password, None), secure).await,
         AuthResult::InvalidCredentials => {
             log_failed_login(client_ip, &body.email, "invalid_credentials");
             unauthorized_response()
@@ -656,15 +660,16 @@ fn server_config_error(status: StatusCode, msg: String) -> Response {
 /// Creates a session and returns the login response with cookies.
 /// Called after all auth factors have been verified. Provisions the user data
 /// directory here (not before auth) to avoid pre-auth disk writes.
-async fn create_login_session(
+pub(super) async fn create_login_session(
     body: LoginRequest,
     server: EffectiveServerConfig,
     services: &AppServices,
     client: &super::sessions::ClientInfo,
     resolved: &Resolution,
-    method: AuthMethod,
+    auth: (AuthMethod, Option<String>),
     secure: bool,
 ) -> Response {
+    let (method, oauth_session_secret) = auth;
     let AppServices { store, config, db_pool_manager, server_db, .. } = services;
     // Disabled by an administrator (the server database decides, also when
     // the mail server would let them in). Checked only after the password,
@@ -774,6 +779,10 @@ async fn create_login_session(
         config.session_timeout_hours
     };
 
+    let session_secret = match oauth_session_secret {
+        Some(secret) => secret,
+        None => body.password.clone(),
+    };
     let provided_browser_id = body.browser_id.clone();
     let browser_id = body
         .browser_id
@@ -794,12 +803,12 @@ async fn create_login_session(
             port: server.imap_port,
             tls: server.imap_tls,
             email: body.email.clone(),
-            password: body.password.clone(),
+            password: session_secret.clone(),
         };
         services.sync_worker_manager.ensure_worker(user_hash.clone(), creds).notify_one();
     }
 
-    let (token, account_id) = store.add_account_to_browser(&browser_id, body.email.clone(), body.password, user_hash.clone(), ServerEndpoint { host: server.imap_host.clone(), port: server.imap_port, tls: server.imap_tls }, ServerEndpoint { host: server.smtp_host.clone(), port: server.smtp_port, tls: server.smtp_tls });
+    let (token, account_id) = store.add_account_to_browser(&browser_id, body.email.clone(), session_secret, user_hash.clone(), ServerEndpoint { host: server.imap_host.clone(), port: server.imap_port, tls: server.imap_tls }, ServerEndpoint { host: server.smtp_host.clone(), port: server.smtp_port, tls: server.smtp_tls });
     store.set_auth_method(&account_id, method);
     super::sessions::record_sign_in(store, db_pool_manager, &user_hash, &token, client).await;
     login_case::record(server_db, config, &body.email, &resolved.scope, &user_hash).await;

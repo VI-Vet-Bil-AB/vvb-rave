@@ -285,6 +285,8 @@ mod tests {
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
+            sso_introspect_bind: None,
+            sso_introspect_secret_file: None,
             webauthn_rp_id: None,
             webauthn_rp_origin: None,
             passkey_android_apps: None,

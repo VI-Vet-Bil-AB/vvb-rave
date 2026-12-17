@@ -1370,7 +1370,9 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/push/img/{token}", get(crate::push_images::serve))
         // Signed the same way; 404 unless LINK_PROXY_ENABLED.
         .route("/link/{user}", get(link_proxy::redirect))
-        // Generic OIDC SSO account linking callback (sign-in is added with mailbox XOAUTH2).
+        // Generic OIDC SSO sign-in and linking (the callback serves both).
+        .route("/auth/providers", get(oidc::providers))
+        .route("/auth/oidc/{provider}/start", get(oidc::start))
         .route("/auth/oidc/{provider}/callback", get(oidc::callback))
         // Google returns the browser here after login; the user comes from the signed state.
         .route("/calendar/google/callback", get(google_calendar::callback))

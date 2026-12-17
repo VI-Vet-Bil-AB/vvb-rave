@@ -378,9 +378,15 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     // Sign in with Google / Microsoft: say so when it is only half set up.
     fetch::oauth::warn_incomplete(&config);
 
-    // Generic OIDC SSO provider configuration and account linking.
+    // Generic OIDC SSO sign-in, linking and the bundled-Dovecot mailbox path.
     if let Err(e) = auth::oidc::init(&config) {
         tracing::warn!(error = %e, "OIDC SSO disabled");
+    } else {
+        auth::oidc::init_runtime(
+            Arc::clone(&config),
+            Arc::clone(&server_db),
+            Arc::clone(db_pool_manager.flags()),
+        );
     }
 
     // Google calendars, when an OAuth client is configured.
@@ -588,8 +594,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         passkey_service,
         link_proxy_secret,
         draft_locks: Arc::new(routes::drafts::DraftLocks::new()),
-        db_pool_manager,
-        server_db,
+        db_pool_manager: Arc::clone(&db_pool_manager),
+        server_db: Arc::clone(&server_db),
         fetch: fetch_service,
         admin,
         office_preview,
@@ -599,6 +605,34 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     // Bind to the configured host and port.
     let bind_addr = format!("{}:{}", config.host, config.port);
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
+
+    // The internal SSO introspection listener is separate from the public API
+    // router: only Dovecot reaches it (internal Docker network in the stack,
+    // loopback in the AIO and LXC installs), with a shared secret.
+    let _internal_ss = if config.sso_mailbox_enabled() {
+        let bind = config.sso_introspect_bind.as_deref().unwrap_or("").trim();
+        let internal_state = Arc::new(routes::oidc::InternalSso {
+            config: Arc::clone(&config),
+            server_db: Arc::clone(&server_db),
+            db_pool_manager: Arc::clone(&db_pool_manager),
+        });
+        let internal_app = routes::oidc::internal_router(internal_state);
+        let internal_listener = tokio::net::TcpListener::bind(bind).await?;
+        tracing::info!(bind = %bind, "SSO mailbox introspection listening (internal only)");
+        Some(tokio::spawn(async move {
+            if let Err(e) = axum::serve(
+                internal_listener,
+                internal_app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .with_graceful_shutdown(shutdown::global().requested())
+            .await
+            {
+                tracing::warn!(error = %e, "SSO mailbox introspection listener stopped");
+            }
+        }))
+    } else {
+        None
+    };
 
     tracing::info!(
         host = %config.host,

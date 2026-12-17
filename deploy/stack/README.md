@@ -207,6 +207,13 @@ network (never published). Its key is made by Dovecot's start script on the firs
 root only; Rave reads it from the same volume (`DOVEADM_API_URL`, `DOVEADM_API_KEY_FILE`). To
 change it, delete the file and `docker compose restart dovecot`.
 
+The same volume holds `/etc/dovecot/auth/sso-introspect.key` (also generated on first start,
+64 hex characters, mode 0600): Dovecot's shared secret for Rave's internal SSO mailbox-token
+introspection listener on port 3002 of the internal network (not published). Rave reads it too
+(`SSO_INTROSPECT_SECRET_FILE`); the stack sets `SSO_INTROSPECT_BIND=0.0.0.0:3002` and Dovecot
+points its OAuth2 passdb at `http://dovecot:<secret>@rave:3002/internal/sso/introspect`. SSO
+is configured in Settings → Security; see [docs/sso.md](../../docs/sso.md).
+
 The API lists a user's folders and where they are on disk, reads their Sieve scripts, and
 removes mail, folders and scripts. It cannot hand the messages themselves over intact: every
 field comes as JSON text, and bytes that are not UTF-8 (8-bit Latin-1 mail, binary parts)
@@ -579,7 +586,7 @@ What to back up:
 | Volume | Holds |
 |---|---|
 | `mail` (or `MAIL_DATA`) | Everyone's mail and Sieve filters. |
-| `dovecot-auth` | The user list (password hashes). |
+| `dovecot-auth` | The user list (password hashes), the doveadm API key and the SSO introspection secret. |
 | `rave-data` | Rave's per-user databases, search indexes and settings, connected accounts, sessions, each user's Files (`<user>/files/`, kept nowhere else unless `FILES_DIR` is set, below), and the **server keys** that decrypt the stored account logins. |
 | `chat-config` | Chat profile: the homeserver config, the bridges' registrations and every token (appservice tokens, the registration token, the homeserver admin's password). |
 | `chat-secrets` | Chat profile: what Rave reads of those (registration token, bridge list and secrets). |

@@ -147,7 +147,7 @@ pub(crate) async fn push_sieve_async(
     db_pool_manager: &db::pool::DbPoolManager,
     rules: Vec<db::filters::FilterRule>,
 ) {
-    if config.sieve_host.is_none() {
+    if config.sieve_host.is_none() || crate::auth::oidc::is_mail_oauth(&session.password) {
         return;
     }
     let ticket = crate::sieve::push_ticket(&session.email);

@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "Päällä",
     "open": "Avaa",
+    "or": "tai",
     "optional": "Valinnainen",
     "previous": "Edellinen",
     "refresh": "Päivitä",
@@ -4280,7 +4281,13 @@
       "loginNotAddress": "Käyttäjätunnuksen on oltava täydellinen sähköpostiosoite.",
       "invalidLogin": "Virheellinen tunnus: käytä pieniä kirjaimia, numeroita ja merkkejä . _ % + - (sähköpostiosoite tai lyhyt nimi).",
       "recordFailed": "{login} luotiin, mutta Rave ei voinut tallentaa sitä ylläpitäjäksi. Aseta RAVE_ADMINS={login} Raven asetuksiin, jotta se pysyy ylläpitäjänä uudelleenkäynnistyksen jälkeen, ja kirjaudu sitten sisään."
-    }
+    },
+    "continueWithProvider": "Jatka palvelulla {provider}",
+    "ssoNotLinked": "Tätä SSO-tiliä ei ole yhdistetty Rave-tiliin. Kirjaudu salasanalla ja yhdistä se kohdassa Asetukset → Turvallisuus.",
+    "ssoCancelled": "SSO-kirjautuminen peruutettiin.",
+    "ssoSignInFailed": "SSO-kirjautuminen ei valmistunut. Yritä uudelleen.",
+    "ssoExpired": "SSO-kirjautumispyyntö vanheni. Yritä uudelleen.",
+    "ssoUnavailable": "Tämä SSO-palvelu ei ole käytettävissä tällä palvelimella."
   },
   "calendar": {
     "title": "Kalenteri",

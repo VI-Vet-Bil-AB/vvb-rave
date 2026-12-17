@@ -1,10 +1,16 @@
-//! Generic OpenID Connect SSO provider configuration and account linking.
+//! Generic OpenID Connect SSO provider configuration, account linking and
+//! sign-in.
 //!
 //! Rave is an OIDC client: discovery, authorization code + PKCE, nonce and
 //! signed ID-token validation via the provider's JWKS. Administrators configure
 //! providers in Settings → Security; signed-in users link an existing subject
-//! to their Rave account. Linking never creates an account. The login-page
-//! sign-in flow and mailbox token support are added separately.
+//! to their Rave account, and only a linked subject can sign in. Sign-in never
+//! creates an account.
+//!
+//! For a linked mailbox, Rave refreshes the provider token on every new
+//! IMAP/SMTP connection and mints its own short-lived signed mailbox token for
+//! the bundled Dovecot, which introspects it at the internal listener. Provider
+//! access tokens never reach Dovecot.
 
 use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
@@ -14,15 +20,22 @@ use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use hmac::{KeyInit as HmacKeyInit, Mac, SimpleHmac};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use rand::RngCore;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::Sha256;
 
 use crate::calendar::http::{PolicyResolver, PrivateHosts};
-use crate::db::server::OidcProviderRecord;
+use crate::config::AppConfig;
+use crate::db::server::{OidcLink, OidcProviderRecord, ServerDb};
+use crate::users::flags::UserFlags;
 
 pub const STATE_TTL_SECS: i64 = 600;
+pub const MAILBOX_TOKEN_TTL_SECS: i64 = 300;
+const MAIL_OAUTH_PREFIX: &str = "oidc:";
+const MAILBOX_TOKEN_PREFIX: &str = "v1.";
 const GOOGLE_ISSUER: &str = "https://accounts.google.com";
 
 /// Runtime provider configuration, with the client secret opened from the
@@ -87,11 +100,13 @@ pub struct OpenedState {
     pub extra: String,
 }
 
-/// Global OIDC state: the token-sealing key, HTTP client and private-host policy.
+/// Global OIDC state: the token-sealing key, mailbox-token signing key, HTTP
+/// client and private-host policy.
 struct Global {
     cipher: Aes256Gcm,
     http: reqwest::Client,
     policy: Arc<PrivateHosts>,
+    mailbox_key: [u8; 32],
 }
 
 static GLOBAL: OnceLock<Global> = OnceLock::new();
@@ -100,8 +115,21 @@ pub fn private_hosts(config: &crate::config::AppConfig) -> Result<PrivateHosts, 
     PrivateHosts::parse_for(&config.oidc_allowed_private_hosts, "OIDC_ALLOWED_PRIVATE_HOSTS")
 }
 
+/// What the mailbox path and the login callback need outside an HTTP request:
+/// the configured mail server, the server database and the disabled flags.
+struct Runtime {
+    config: Arc<AppConfig>,
+    server_db: Arc<ServerDb>,
+    flags: Arc<UserFlags>,
+}
+
+static RUNTIME: OnceLock<Runtime> = OnceLock::new();
+
 pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
     let key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "oidc_signin.key")?;
+    let mailbox_key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "oidc_mailbox.key")?;
+    let mut mailbox_key_bytes = [0u8; 32];
+    mailbox_key_bytes.copy_from_slice(&mailbox_key);
     let policy = Arc::new(private_hosts(config)?);
     if !policy.is_empty() {
         tracing::info!("SSO providers may be on the private hosts in OIDC_ALLOWED_PRIVATE_HOSTS");
@@ -120,8 +148,14 @@ pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
         cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key)),
         http,
         policy,
+        mailbox_key: mailbox_key_bytes,
     });
     Ok(())
+}
+
+/// Wire the runtime state used by IMAP/SMTP mailbox connections.
+pub fn init_runtime(config: Arc<AppConfig>, server_db: Arc<ServerDb>, flags: Arc<UserFlags>) {
+    let _ = RUNTIME.set(Runtime { config, server_db, flags });
 }
 
 fn global() -> Option<&'static Global> {
@@ -169,6 +203,151 @@ fn open_sealed(g: &Global, sealed: &[u8]) -> Option<Vec<u8>> {
 
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp()
+}
+
+/// The identity a linked SSO session stands for. The session keeps only this
+/// reference (encoded in its password slot), never a copy of the refresh
+/// token: the link in the server database is authoritative and rotated
+/// refresh tokens stay in one place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailboxIdentity {
+    pub provider: String,
+    pub issuer: String,
+    pub subject: String,
+}
+
+/// Encode a linked identity as a session mailbox credential.
+pub fn encode_mail_secret(provider_id: &str, issuer: &str, subject: &str) -> String {
+    let identity = MailboxIdentity {
+        provider: provider_id.to_string(),
+        issuer: issuer.to_string(),
+        subject: subject.to_string(),
+    };
+    let json = serde_json::to_vec(&identity).expect("serialize mailbox identity");
+    format!("{MAIL_OAUTH_PREFIX}{}", URL_SAFE_NO_PAD.encode(json))
+}
+
+/// Split a session mailbox credential into the linked identity. Ordinary
+/// passwords return `None`.
+pub fn parse_mail_secret(secret: &str) -> Option<MailboxIdentity> {
+    let rest = secret.strip_prefix(MAIL_OAUTH_PREFIX)?;
+    let bytes = URL_SAFE_NO_PAD.decode(rest).ok()?;
+    let identity: MailboxIdentity = serde_json::from_slice(&bytes).ok()?;
+    if identity.provider.is_empty() || identity.issuer.is_empty() || identity.subject.is_empty() {
+        return None;
+    }
+    Some(identity)
+}
+
+pub fn is_mail_oauth(secret: &str) -> bool {
+    parse_mail_secret(secret).is_some()
+}
+
+/// The claims inside Rave's short-lived mailbox token. Dovecot only needs the
+/// username; the identity fields let introspection verify that the link and
+/// account are still active.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailboxToken {
+    pub login: String,
+    pub user_hash: String,
+    pub provider: String,
+    pub issuer: String,
+    pub subject: String,
+    pub exp: i64,
+}
+
+fn mailbox_mac(g: &Global, signed: &str) -> Result<Vec<u8>, String> {
+    let mut mac = <SimpleHmac<Sha256> as HmacKeyInit>::new_from_slice(&g.mailbox_key)
+        .map_err(|_| "mailbox token signing is not configured".to_string())?;
+    mac.update(signed.as_bytes());
+    Ok(mac.finalize().into_bytes().to_vec())
+}
+
+fn constant_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+/// Mint a short-lived signed mailbox token for the bundled Dovecot.
+pub fn mint_mailbox_token(
+    login: &str,
+    user_hash: &str,
+    provider: &str,
+    issuer: &str,
+    subject: &str,
+) -> Result<String, String> {
+    let g = global().ok_or_else(|| "OIDC SSO is not initialized".to_string())?;
+    let token = MailboxToken {
+        login: login.to_string(),
+        user_hash: user_hash.to_string(),
+        provider: provider.to_string(),
+        issuer: issuer.to_string(),
+        subject: subject.to_string(),
+        exp: now() + MAILBOX_TOKEN_TTL_SECS,
+    };
+    let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&token).map_err(|e| format!("mailbox token: {e}"))?);
+    let signed = format!("{MAILBOX_TOKEN_PREFIX}{payload}");
+    let sig = mailbox_mac(g, &signed)?;
+    Ok(format!("{signed}.{}", URL_SAFE_NO_PAD.encode(sig)))
+}
+
+/// Verify a Rave mailbox token from Dovecot's introspection request.
+pub fn verify_mailbox_token(token: &str) -> Result<MailboxToken, String> {
+    let g = global().ok_or_else(|| "OIDC SSO is not initialized".to_string())?;
+    let rest = token.strip_prefix(MAILBOX_TOKEN_PREFIX).ok_or_else(|| "unknown mailbox token format".to_string())?;
+    let (payload, sig) = rest.split_once('.').ok_or_else(|| "malformed mailbox token".to_string())?;
+    let provided = URL_SAFE_NO_PAD.decode(sig).map_err(|_| "malformed mailbox token signature".to_string())?;
+    let expected = mailbox_mac(g, &format!("{MAILBOX_TOKEN_PREFIX}{payload}"))?;
+    if !constant_eq(&provided, &expected) {
+        return Err("mailbox token signature does not match".to_string());
+    }
+    let bytes = URL_SAFE_NO_PAD.decode(payload).map_err(|_| "malformed mailbox token payload".to_string())?;
+    let token: MailboxToken =
+        serde_json::from_slice(&bytes).map_err(|_| "malformed mailbox token payload".to_string())?;
+    let now = now();
+    if token.exp < now {
+        return Err("mailbox token has expired".to_string());
+    }
+    if token.exp > now + MAILBOX_TOKEN_TTL_SECS + 60 {
+        return Err("mailbox token expiry is out of range".to_string());
+    }
+    if token.login.is_empty() || token.user_hash.is_empty() || token.provider.is_empty() || token.issuer.is_empty() || token.subject.is_empty() {
+        return Err("mailbox token is missing claims".to_string());
+    }
+    Ok(token)
+}
+
+/// Check that a linked account may still sign in and use its mailbox: active
+/// in the server database and user directory, not disabled or being deleted,
+/// and on the configured bundled mail server.
+pub async fn check_link_account_active(config: &AppConfig, server_db: &ServerDb, flags: &UserFlags, link: &OidcLink) -> Result<(), String> {
+    if !config.sso_mailbox_enabled() {
+        return Err("SSO mailbox sign-in is not configured on this server".to_string());
+    }
+    if !config.is_configured_server(&link.imap_host, link.imap_port, link.imap_tls) {
+        return Err("SSO mailbox sign-in is only available on the configured mail server".to_string());
+    }
+    if flags.is_disabled(&link.login) {
+        return Err("the linked account is disabled".to_string());
+    }
+    let login = link.login.clone();
+    let user = crate::db::server::with_server_db(server_db, move |c| crate::db::server::get_user_ci(c, &login)).await?;
+    if let Some(user) = user
+        && (user.disabled_at.is_some() || user.deletion_pending_at.is_some())
+    {
+        return Err("the linked account is disabled or being deleted".to_string());
+    }
+    let listed = crate::users::listing::listed_active_login(config, &link.login).await?;
+    match listed {
+        Some(listed) if listed.eq_ignore_ascii_case(&link.login) => Ok(()),
+        _ => Err("the linked account is not active in the user directory".to_string()),
+    }
 }
 
 fn form_value(k: &str, v: &str) -> String {
@@ -655,6 +834,84 @@ pub async fn exchange_code(provider: &Provider, discovery: &Discovery, code: &st
     Ok(Tokens { access_token, id_token: parsed.id_token })
 }
 
+/// Refresh a provider access token with a stored refresh token. Returns the
+/// access token and the rotated refresh token, when the provider issued one.
+pub async fn refresh_access_token(provider: &Provider, refresh_token: &str) -> Result<(String, Option<String>), String> {
+    let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
+    let discovery = fetch_discovery(&g.http, provider).await?;
+    let mut pairs: Vec<(&str, &str)> = vec![
+        ("refresh_token", refresh_token),
+        ("client_id", &provider.client_id),
+        ("grant_type", "refresh_token"),
+    ];
+    if let Some(secret) = provider.client_secret.as_deref() {
+        pairs.push(("client_secret", secret));
+    }
+    let (status, v) = json_post(&g.http, &discovery.token_endpoint, form_body(&pairs), None).await?;
+    let parsed: TokenResponse =
+        serde_json::from_value(v).map_err(|_| format!("OIDC token refresh returned HTTP {status}"))?;
+    if !status.is_success() {
+        return Err(format!("OIDC token refresh refused: {}", parsed.error.unwrap_or_else(|| "no error".into())));
+    }
+    let access_token = parsed.access_token.ok_or_else(|| "OIDC token refresh had no access token".to_string())?;
+    Ok((access_token, parsed.refresh_token))
+}
+
+/// One refresh at a time, so two connections for the same link do not race
+/// each other with a rotating refresh token. The link is re-read under the
+/// lock to pick up a token another refresh just stored.
+static REFRESH_LOCK: std::sync::LazyLock<tokio::sync::Mutex<()>> = std::sync::LazyLock::new(|| tokio::sync::Mutex::new(()));
+
+async fn resolve_mail_oauth_with(runtime: &Runtime, identity: &MailboxIdentity) -> Result<String, String> {
+    if !runtime.config.sso_mailbox_enabled() {
+        return Err("SSO mailbox sign-in is not configured on this server".to_string());
+    }
+    let _guard = REFRESH_LOCK.lock().await;
+    let link = crate::db::server::with_server_db(&runtime.server_db, {
+        let issuer = identity.issuer.clone();
+        let subject = identity.subject.clone();
+        move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+    })
+    .await?
+    .ok_or_else(|| "the SSO account is not linked".to_string())?;
+    if link.provider_id != identity.provider || link.issuer != identity.issuer || link.subject != identity.subject {
+        return Err("the SSO link does not match this session".to_string());
+    }
+    let provider = provider_from_db(&runtime.server_db, &identity.provider)
+        .await?
+        .ok_or_else(|| "the SSO provider is not configured".to_string())?;
+    if !provider.enabled {
+        return Err("the SSO provider is disabled".to_string());
+    }
+    check_link_account_active(&runtime.config, &runtime.server_db, &runtime.flags, &link).await?;
+    let refresh = open_refresh(&link.refresh_sealed).ok_or_else(|| "could not decrypt the SSO refresh token".to_string())?;
+    let (_access, rotated) = refresh_access_token(&provider, &refresh).await?;
+    if let Some(rotated) = rotated {
+        let sealed = seal_refresh(&rotated).ok_or_else(|| "could not seal the rotated SSO refresh token".to_string())?;
+        let updated = crate::db::server::with_server_db(&runtime.server_db, {
+            let issuer = link.issuer.clone();
+            let subject = link.subject.clone();
+            move |c| crate::db::server::update_oidc_link_refresh(c, &issuer, &subject, &sealed)
+        })
+        .await?;
+        if !updated {
+            return Err("the SSO link was removed".to_string());
+        }
+    }
+    mint_mailbox_token(&link.login, &link.user_hash, &link.provider_id, &link.issuer, &link.subject)
+}
+
+/// Resolve an SSO session's mailbox credential to a fresh short-lived Rave
+/// mailbox token for the bundled Dovecot. `Ok(None)` means an ordinary
+/// password (connect with LOGIN as usual).
+pub async fn mail_oauth_token(secret: &str) -> Result<Option<String>, String> {
+    let Some(identity) = parse_mail_secret(secret) else { return Ok(None) };
+    let Some(runtime) = RUNTIME.get() else {
+        return Err("SSO mailbox sign-in is not configured on this server".to_string());
+    };
+    resolve_mail_oauth_with(runtime, &identity).await.map(Some)
+}
+
 /// Validate an ID token and return the identity, using userinfo when the ID
 /// token does not carry an email address.
 pub async fn authenticate(
@@ -704,7 +961,49 @@ pub(crate) mod tests {
             cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&[7u8; 32])),
             http: reqwest::Client::new(),
             policy: Arc::new(PrivateHosts::default()),
+            mailbox_key: [9u8; 32],
         }
+    }
+
+    #[test]
+    fn mail_secret_roundtrips_as_an_identity_reference() {
+        let encoded = encode_mail_secret("example", "https://idp.example", "alice-sub");
+        assert!(is_mail_oauth(&encoded));
+        let parsed = parse_mail_secret(&encoded).unwrap();
+        assert_eq!(parsed.provider, "example");
+        assert_eq!(parsed.issuer, "https://idp.example");
+        assert_eq!(parsed.subject, "alice-sub");
+        assert!(parse_mail_secret("ordinary-password").is_none());
+        assert!(parse_mail_secret("oidc:not-base64!").is_none());
+    }
+
+    #[test]
+    fn mailbox_tokens_are_signed_expiring_and_tamper_evident() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        config.data_dir = dir.path().to_string_lossy().to_string();
+        init(&config).unwrap();
+        let token = mint_mailbox_token("alice@example.com", "alice-hash", "example", "https://idp.example", "alice-sub").unwrap();
+        let claims = verify_mailbox_token(&token).unwrap();
+        assert_eq!((claims.login.as_str(), claims.provider.as_str(), claims.subject.as_str()), ("alice@example.com", "example", "alice-sub"));
+        let mut tampered = token.clone().into_bytes();
+        let at = tampered.len() - 2;
+        tampered[at] = if tampered[at] == b'A' { b'B' } else { b'A' };
+        assert!(verify_mailbox_token(std::str::from_utf8(&tampered).unwrap()).is_err());
+        let g = global().unwrap();
+        let expired = MailboxToken {
+            login: "alice@example.com".into(),
+            user_hash: "alice-hash".into(),
+            provider: "example".into(),
+            issuer: "https://idp.example".into(),
+            subject: "alice-sub".into(),
+            exp: now() - 1,
+        };
+        let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&expired).unwrap());
+        let signed = format!("{MAILBOX_TOKEN_PREFIX}{payload}");
+        let sig = mailbox_mac(g, &signed).unwrap();
+        let expired = format!("{signed}.{}", URL_SAFE_NO_PAD.encode(sig));
+        assert!(verify_mailbox_token(&expired).is_err(), "expired mailbox tokens are refused");
     }
 
     #[test]
@@ -888,7 +1187,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
     pub(crate) const TEST_N: &str = "uO2bXfaf0vm690APsfsDgITPAdIkQxr6w3-ju0Vewd2NYSIDeMHaPg3xp5vRAiIDg6z2ytZ20cySGaqP5nmYNDog5XlE0JTFxTvheU-wYZPCAesD0kfOW9G4NQ2m43giAzSzi8ertuuJx2M5jPNtIYik-9sQwt9k2MHaLlb6-onMnk-st9_mXW7IF8YHjW331A78DEjaKgzcrx2v236wzBz4NCg98nudrHfpjUQXz61_PklmRpm6CRviXmaOj0qsNwjPE5YGe0aOLx6SlVWS5eVDoxNJX_bQnUmQENX4kTbe-xRCz8Og_er_VOyVjKYmCWMgKR-l9capN9IHUpCMqw";
     pub(crate) const TEST_E: &str = "AQAB";
 
-    async fn test_mock_oidc(issuer: String) -> String {
+    pub(crate) async fn test_mock_oidc(issuer: String) -> String {
         use axum::extract::State;
         use axum::routing::{get, post};
         use axum::{Json, Router};
@@ -969,6 +1268,81 @@ s9SBvrOqKtCVW3d3hzwMA44=
     }
 
     #[tokio::test]
+    async fn mailbox_token_resolution_refreshes_and_persists_the_rotated_provider_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let config: crate::config::AppConfig = figment::Figment::new()
+            .merge(("data_dir", dir.path().to_string_lossy().to_string()))
+            .merge(("imap_host", "imap.example.com"))
+            .merge(("imap_port", 993))
+            .merge(("tls_enabled", true))
+            .merge(("sso_introspect_bind", "127.0.0.1:0"))
+            .merge(("sso_introspect_secret_file", "/tmp/secret"))
+            .extract()
+            .unwrap();
+        init(&config).unwrap();
+        let issuer = test_mock_oidc("http://LOCAL".into()).await;
+        let db = ServerDb::open_in_memory();
+        let provider = OidcProviderRecord {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: issuer.clone(),
+            client_id: "client-id".into(),
+            client_secret_sealed: seal_secret("client-secret"),
+            redirect_uri: "http://localhost/api/auth/oidc/example/callback".into(),
+            scopes: "openid email profile offline_access".into(),
+            enabled: true,
+            created_at: 1,
+            updated_at: 1,
+        };
+        let login = "alice@example.com";
+        let hash = crate::auth::user_data::hash_email(login);
+        let link = OidcLink {
+            provider_id: "example".into(),
+            issuer: issuer.clone(),
+            subject: "alice-subject".into(),
+            user_hash: hash.clone(),
+            login: login.into(),
+            email: login.into(),
+            imap_host: "imap.example.com".into(),
+            imap_port: 993,
+            imap_tls: true,
+            smtp_host: "imap.example.com".into(),
+            smtp_port: 587,
+            smtp_tls: true,
+            refresh_sealed: seal_refresh("refresh-1").unwrap(),
+        };
+        crate::db::server::with_server_db(&db, move |c| crate::db::server::save_oidc_provider(c, &provider))
+            .await
+            .unwrap();
+        crate::db::server::with_server_db(&db, move |c| crate::db::server::save_oidc_link(c, &link, 1))
+            .await
+            .unwrap();
+        let runtime = Runtime {
+            config: Arc::new(config),
+            server_db: Arc::new(db),
+            flags: Arc::new(UserFlags::default()),
+        };
+        let identity = MailboxIdentity {
+            provider: "example".into(),
+            issuer: issuer.clone(),
+            subject: "alice-subject".into(),
+        };
+        let minted = resolve_mail_oauth_with(&runtime, &identity).await.unwrap();
+        let claims = verify_mailbox_token(&minted).unwrap();
+        assert_eq!((claims.login.as_str(), claims.user_hash.as_str()), (login, hash.as_str()));
+        let stored = crate::db::server::with_server_db(&runtime.server_db, {
+            let issuer = issuer.clone();
+            move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, "alice-subject")
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(open_refresh(&stored.refresh_sealed).as_deref(), Some("refresh-2"));
+        runtime.flags.set_disabled(login, true);
+        assert!(resolve_mail_oauth_with(&runtime, &identity).await.is_err(), "disabled accounts get no mailbox token");
+    }
+
+    #[tokio::test]
     async fn generic_oidc_flow_validates_tokens_and_providers() {
         let dir = tempfile::tempdir().unwrap();
         let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
@@ -992,6 +1366,9 @@ s9SBvrOqKtCVW3d3hzwMA44=
         let identity = authenticate(&provider, &discovery, &tokens, "nonce-test").await.unwrap();
         assert_eq!((identity.subject.as_str(), identity.email.as_deref(), identity.email_verified), ("alice-subject", Some("alice@example.com"), true));
         assert!(authenticate(&provider, &discovery, &tokens, "wrong-nonce").await.is_err());
+        let (access, rotated) = refresh_access_token(&provider, "refresh-1").await.unwrap();
+        assert_eq!(access.split('.').count(), 3);
+        assert_eq!(rotated.as_deref(), Some("refresh-2"));
 
         // Providers are loaded from the server database and disabled ones are not offered.
         let db = crate::db::server::ServerDb::open_in_memory();

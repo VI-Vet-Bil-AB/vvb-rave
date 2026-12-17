@@ -7,11 +7,10 @@ authenticated session under **Settings → Security → Sign-in**. Sign-in never
 creates a new Rave account: only an identity that is already linked to an
 existing account can use it.
 
-This first part of SSO covers provider configuration and account linking.
-The login-page sign-in flow and mailbox access through the bundled Dovecot
-(XOAUTH2) are added separately; until that lands, linking prepares an account
-for SSO but does not add a button to the sign-in page or change how anyone
-signs in today. Refresh tokens are not requested or stored yet.
+SSO sign-in and mailbox access work with the bundled Dovecot (the Docker stack,
+the all-in-one image and the Debian/Proxmox LXC install). On a server whose
+primary mailbox is an external IMAP server, users keep signing in with that
+server's mailbox password; SSO is not offered on the sign-in page there.
 
 ## Prerequisites
 
@@ -58,7 +57,7 @@ therefore use its own callback URL without listing itself.
    - **Provider ID**: lower-case letters, digits, `-` or `_` (for example
      `google` or `microsoft`). It is part of the callback URL and cannot be
      changed after the provider is created.
-   - **Display name**: shown in Settings and in the administrator's log.
+   - **Display name**: shown in Settings and on the sign-in page.
    - **Issuer URL**: the provider's OpenID Connect issuer, for example
      `https://accounts.google.com` or
      `https://login.microsoftonline.com/common/v2.0`.
@@ -67,14 +66,15 @@ therefore use its own callback URL without listing itself.
      server.
    - **Redirect URI**: the callback URL registered with the provider.
    - **Scopes**: space-separated, must include `openid`. Include `email` and
-     `profile` for identity details. `offline_access` is not requested yet and
-     is left out even if configured.
-   - **Enabled**: whether the provider is offered to users for linking.
-5. **Save**. Rave checks the issuer URL, client ID, the redirect URI's shape
-   and that `openid` is requested. Provider changes are recorded in the administrators'
-   log. The provider list lets an administrator edit or delete providers.
-   Changing a provider's issuer removes its account links; deleting a provider
-   removes its links too.
+     `profile` for identity details; include `offline_access` if the provider
+     needs it for refresh tokens (Google uses `access_type=offline` instead).
+   - **Enabled**: whether the provider is offered for linking and sign-in.
+5. **Save**. Rave checks the issuer URL, client ID, redirect URI and that
+   `openid` is requested. The provider list shows the configured providers and
+   lets an administrator edit or delete them. Changing a provider's issuer
+   removes its account links and signs out its SSO sessions; deleting a
+   provider removes its links and signs out its SSO sessions. Both revoke the
+   links' stored refresh tokens when the provider has a revocation endpoint.
 
 ### Google
 
@@ -116,25 +116,88 @@ require verification.
   Rave account, and a Rave account can have only one link per provider (even
   when a multi-tenant provider's token issuer varies).
 - Linking never creates a new Rave account or changes the account's login.
-- Linking prepares the account for SSO sign-in, which is not available yet: it
-  does not change how the user signs in today, does not bypass password or
-  second-factor sign-in, and does not grant mailbox access.
-- **Disconnect** removes the link.
+- The provider's verified email is recorded with the link; an ID token or
+  userinfo response that does not explicitly say `email_verified: true` is
+  refused.
+- **Disconnect** removes the link, signs out sessions created with that
+  provider, and revokes the stored refresh token with the provider when it has
+  a revocation endpoint.
+
+## Sign in
+
+Every enabled provider appears on the sign-in page as **Continue with
+<display name>**. Starting it redirects the browser to the provider; the
+callback accepts the identity only when:
+
+- the provider is enabled and the returned ID token passes the same checks as
+  linking (issuer, audience, expiry, nonce, signature and a verified email);
+- the provider subject is linked to an existing Rave account;
+- the link's account is still active: not disabled or being deleted in Rave's
+  database, and present and enabled in the user directory when one is
+  configured;
+- the server has the bundled-Dovecot mailbox path configured.
+
+Sign-in never creates a Rave account or a link. The identity provider is the
+identity and MFA authority for this sign-in path: an SSO-linked user does not
+get an additional Rave TOTP/passkey prompt, and an administrator signed in
+through SSO satisfies Rave's administrator two-step requirement.
+
+The provider's refresh token is refreshed and rotated on sign-in when the
+provider issues a new one; the encrypted link record on the server is updated.
+
+## Mailbox access (bundled Dovecot)
+
+The primary mailbox on the bundled Dovecot uses IMAP/SMTP XOAUTH2. Rave does
+not forward the identity provider's access token to Dovecot. For every new
+IMAP or SMTP connection of an SSO session, Rave:
+
+1. checks that the link and account are still active;
+2. refreshes the provider token with the encrypted refresh token, which also
+   checks at the identity provider that the account may still sign in, and
+   stores a rotated refresh token on the link;
+3. mints a short-lived signed mailbox token (five minutes) for that login.
+
+Dovecot's OAuth2 passdb sends that mailbox token to Rave's internal
+introspection listener (`POST /internal/sso/introspect`), which verifies the
+signature and expiry, the link, the enabled provider and the active account,
+then answers with the mailbox login. Dovecot's `auth_cache_size` remains 0, so
+a disabled account is rejected on the next connection or introspection.
+
+The introspection listener is not on the public API router. In the Docker stack
+it listens on Rave's port 3002 on the internal Docker network only (not
+published); in the all-in-one image and the LXC install it listens on
+`127.0.0.1:3002` only. Dovecot authenticates with a dedicated shared secret
+generated on the `dovecot-auth` volume (`/etc/dovecot/auth/sso-introspect.key`),
+not with a provider client secret. The listener accepts small form posts only
+and is rate-limited per source address.
+
+- Unlinking a provider signs out its SSO sessions and stops new mailbox
+  connections at once. Disabling an account in Rave stops new connections and
+  sessions immediately.
+- An already-open IMAP connection (for example an IDLE connection) stays
+  usable until it disconnects; the next connection has to pass the checks
+  above, so disabling the account at the identity provider takes effect when
+  the provider refresh fails.
+- Provider access tokens never reach Dovecot. External IMAP clients (native
+  mail apps) keep using their mailbox password or app password; they do not
+  log in with SSO.
+- Server-side Sieve filters on the mail server keep running, but reading or
+  editing the server-side Sieve script needs the mailbox password; the filter
+  editor says so in an SSO session.
+- On a server whose primary mailbox is an external IMAP server (not the
+  bundled Dovecot), users keep that server's own mailbox credentials for
+  sign-in; linking is not used to sign in there.
 
 ## Security notes
 
-- Provider client secrets are stored encrypted with AES-256-GCM using the
-  server key `data_dir/oidc_signin.key`. The key never leaves the server's data
-  directory. Refresh tokens are not requested or stored in this part.
+- Provider client secrets and refresh tokens are stored encrypted with
+  AES-256-GCM using the server key `data_dir/oidc_signin.key`. The key never
+  leaves the server's data directory. The mailbox-token signing key is
+  `data_dir/oidc_mailbox.key`.
 - The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
-  in an HttpOnly `__Host-rav_oidc_signin` cookie (Path `/`, Secure) in HTTPS
-  deployments (plain HTTP development uses an unprefixed cookie because
-  browsers reject `__Host-` without Secure). The state names the signed-in
-  account, and the callback verifies the live session before writing a link.
-- When SSO sign-in is added, the identity provider will be the identity and MFA
-  authority for that sign-in path; an SSO-linked user will not use Rave's
-  password or local second factor there.
+  in an HttpOnly cookie path-scoped to the auth API under the configured base
+  path (`/api/auth`, or e.g. `/webmail/api/auth` with `BASE_PATH=/webmail`).
 - Only providers enabled by an administrator are offered to users.
-- SSO sign-in is for Rave itself. Users whose primary mailbox is an external
-  IMAP server keep that server's own credentials; the bundled Dovecot XOAUTH2
-  path is handled by the mailbox/Dovecot SSO change.
+- The internal introspection listener reads its shared secret file on every
+  request and compares the Basic auth password in constant time. Its response
+  carries only `active` and the mailbox `username` (never tokens or secrets).

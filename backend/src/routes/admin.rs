@@ -163,7 +163,10 @@ pub async fn admin_guard(req: Request, next: Next) -> Response {
     if !config.is_admin(&session.email) || !config.is_configured_server(&session.imap_host, session.imap_port, session.imap_tls) {
         return json_error(StatusCode::FORBIDDEN, codes::NOT_ADMIN, "Only administrators can do this");
     }
-    if config.rave_admin_require_2fa {
+    // An OIDC session was verified by the identity provider, which is the
+    // MFA authority for SSO sign-in; it does not also need a local factor the
+    // SSO user may not have.
+    if config.rave_admin_require_2fa && session.auth_method != AuthMethod::Oidc {
         let Some(db_pool_manager) = req.extensions().get::<Arc<db::pool::DbPoolManager>>().cloned() else {
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
         };
@@ -214,7 +217,7 @@ pub async fn require_two_step_session(req: Request, next: Next) -> Response {
                 return json_error(StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Try again later");
             }
         };
-        if !session.auth_method.is_two_step(passkey_only) {
+        if session.auth_method != AuthMethod::Oidc && !session.auth_method.is_two_step(passkey_only) {
             return json_error(
                 StatusCode::UNAUTHORIZED,
                 codes::REAUTH_REQUIRED,
@@ -230,6 +233,12 @@ pub async fn require_two_step_session(req: Request, next: Next) -> Response {
 /// every change to sign-in (enrolling or removing a factor, passkey-only).
 pub async fn require_recent_auth(req: Request, next: Next) -> Response {
     let fresh = match (req.extensions().get::<Arc<AdminState>>(), req.extensions().get::<SessionState>()) {
+        // An OIDC session is a fresh sign-in with the identity provider;
+        // password re-authentication is not available to an SSO-only admin.
+        (Some(state), Some(session)) if session.auth_method == AuthMethod::Oidc => {
+            let _ = state;
+            true
+        }
         (Some(state), Some(session)) => state.recently_authenticated(&session.account_id),
         _ => false,
     };

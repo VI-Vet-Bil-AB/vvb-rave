@@ -174,6 +174,22 @@ pub fn get_user(conn: &Connection, login: &str) -> Result<Option<ServerUser>, St
         .map_err(sql)
 }
 
+/// As [`get_user`], ignoring case and returning the spelling recorded in the
+/// server database first (the same person may have rows from before
+/// LOGIN_CASE=lower). Used by SSO sign-in and mailbox-token checks.
+pub fn get_user_ci(conn: &Connection, login: &str) -> Result<Option<ServerUser>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {USER_COLUMNS} FROM users WHERE rave_lower(login) = rave_lower(?1)
+             ORDER BY CASE WHEN login = ?1 THEN 0 ELSE 1 END LIMIT 1"
+        ),
+        [login],
+        user_row,
+    )
+    .optional()
+    .map_err(sql)
+}
+
 /// The logins Rave has seen with this data directory (normally one).
 pub fn logins_for_hash(conn: &Connection, user_hash: &str) -> Result<Vec<String>, String> {
     let mut stmt = conn.prepare("SELECT login FROM users WHERE user_hash = ?1").map_err(sql)?;
@@ -633,7 +649,9 @@ pub fn delete_oidc_provider(c: &Connection, id: &str) -> Result<bool, String> {
 
 /// An OIDC subject linked to a Rave account. Keyed on the configured provider,
 /// issuer and subject, so one account has at most one link per provider (even
-/// when a multi-tenant provider's token issuer varies).
+/// when a multi-tenant provider's token issuer varies). `refresh_sealed` is
+/// the provider refresh token sealed for mailbox sign-in; a link made before
+/// that column existed has `None` until it is linked again.
 #[derive(Debug, Clone)]
 pub struct OidcLink {
     pub provider_id: String,
@@ -642,10 +660,11 @@ pub struct OidcLink {
     pub user_hash: String,
     pub login: String,
     pub email: Option<String>,
+    pub refresh_sealed: Option<Vec<u8>>,
 }
 
 const OIDC_LINK_COLUMNS: &str =
-    "provider_id, issuer, subject, user_hash, login, email";
+    "provider_id, issuer, subject, user_hash, login, email, refresh_sealed";
 
 fn save_oidc_link_tx(tx: &rusqlite::Transaction<'_>, link: &OidcLink, now: i64) -> Result<(), String> {
     // One link per Rave account and provider: replace an older link (even
@@ -669,12 +688,14 @@ fn save_oidc_link_tx(tx: &rusqlite::Transaction<'_>, link: &OidcLink, now: i64) 
         return Err("that account is linked to another Rave account".into());
     }
     tx.execute(
-        "INSERT INTO oidc_links (provider_id, issuer, subject, user_hash, login, email, created_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7)
+        "INSERT INTO oidc_links (provider_id, issuer, subject, user_hash, login, email, refresh_sealed, created_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
          ON CONFLICT(provider_id, issuer, subject) DO UPDATE SET user_hash=excluded.user_hash,
-           login=excluded.login, email=excluded.email, created_at=excluded.created_at",
+           login=excluded.login, email=excluded.email, refresh_sealed=excluded.refresh_sealed,
+           created_at=excluded.created_at",
         params![
-            link.provider_id, link.issuer, link.subject, link.user_hash, link.login, link.email, now
+            link.provider_id, link.issuer, link.subject, link.user_hash, link.login, link.email,
+            link.refresh_sealed, now
         ],
     )
     .map_err(|e| format!("DB error: {e}"))?;
@@ -696,7 +717,18 @@ fn row_oidc_link(r: &rusqlite::Row<'_>) -> rusqlite::Result<OidcLink> {
         user_hash: r.get(3)?,
         login: r.get(4)?,
         email: r.get(5)?,
+        refresh_sealed: r.get(6)?,
     })
+}
+
+pub fn find_oidc_link_by_subject(c: &Connection, issuer: &str, subject: &str) -> Result<Option<OidcLink>, String> {
+    c.query_row(
+        &format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE issuer = ?1 AND subject = ?2"),
+        params![issuer, subject],
+        row_oidc_link,
+    )
+    .optional()
+    .map_err(|e| format!("DB error: {e}"))
 }
 
 pub fn find_oidc_link_by_user(c: &Connection, user_hash: &str, provider_id: &str) -> Result<Option<OidcLink>, String> {
@@ -709,8 +741,39 @@ pub fn find_oidc_link_by_user(c: &Connection, user_hash: &str, provider_id: &str
     .map_err(|e| format!("DB error: {e}"))
 }
 
-/// Every link made through a provider.
-#[cfg_attr(not(test), allow(dead_code))]
+/// The provider rotated a refresh token: keep the new one on the link.
+/// Returns false when the link was removed meanwhile.
+pub fn update_oidc_link_refresh(c: &Connection, issuer: &str, subject: &str, sealed: &[u8]) -> Result<bool, String> {
+    let n = c
+        .execute(
+            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE issuer = ?2 AND subject = ?3",
+            params![sealed, issuer, subject],
+        )
+        .map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
+/// A refresh rotated the token: replace only if the stored token is still
+/// the one that was refreshed. Never overwrites a newer token written by a
+/// concurrent sign-in or another process.
+pub fn update_oidc_link_refresh_if_current(
+    c: &Connection,
+    issuer: &str,
+    subject: &str,
+    expected: &[u8],
+    sealed: &[u8],
+) -> Result<bool, String> {
+    let n = c
+        .execute(
+            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE issuer = ?2 AND subject = ?3 AND refresh_sealed = ?4",
+            params![sealed, issuer, subject, expected],
+        )
+        .map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
+/// Every link made through a provider (used to revoke their tokens before
+/// deleting the provider or changing its issuer).
 pub fn list_oidc_links_by_provider(c: &Connection, provider_id: &str) -> Result<Vec<OidcLink>, String> {
     let mut stmt = c
         .prepare(&format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE provider_id = ?1"))

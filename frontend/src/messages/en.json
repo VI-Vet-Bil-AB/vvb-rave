@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "On",
     "open": "Open",
+    "or": "or",
     "optional": "Optional",
     "previous": "Previous",
     "refresh": "Refresh",
@@ -4280,7 +4281,13 @@
       "loginNotAddress": "The login must be a full email address.",
       "invalidLogin": "Not a valid login: use lower-case letters, digits and . _ % + - (an email address, or a short name).",
       "recordFailed": "{login} was created, but Rave could not record it as the administrator. Set RAVE_ADMINS={login} in Rave's settings so it stays one after a restart, then sign in."
-    }
+    },
+    "continueWithProvider": "Continue with {provider}",
+    "ssoNotLinked": "That SSO account is not linked to a Rave account. Sign in with your password and connect it under Settings → Security.",
+    "ssoCancelled": "SSO sign-in was cancelled.",
+    "ssoSignInFailed": "SSO sign-in did not complete. Try again.",
+    "ssoExpired": "The SSO sign-in request expired. Try again.",
+    "ssoUnavailable": "That SSO provider is not available on this server."
   },
   "calendar": {
     "title": "Calendar",

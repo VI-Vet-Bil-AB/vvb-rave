@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "An",
     "open": "Öffnen",
+    "or": "oder",
     "optional": "Optional",
     "previous": "Zurück",
     "refresh": "Aktualisieren",
@@ -4280,7 +4281,13 @@
       "loginNotAddress": "Der Anmeldename muss eine vollständige E-Mail-Adresse sein.",
       "invalidLogin": "Ungültiger Anmeldename: Kleinbuchstaben, Ziffern und . _ % + - verwenden (eine E-Mail-Adresse oder ein kurzer Name).",
       "recordFailed": "{login} wurde angelegt, aber Rave konnte nicht speichern, dass es der Administrator ist. Setzen Sie RAVE_ADMINS={login} in den Einstellungen von Rave, damit es nach einem Neustart Administrator bleibt, und melden Sie sich dann an."
-    }
+    },
+    "continueWithProvider": "Weiter mit {provider}",
+    "ssoNotLinked": "Dieses SSO-Konto ist mit keinem Rave-Konto verknüpft. Melde dich mit deinem Passwort an und verbinde es unter Einstellungen → Sicherheit.",
+    "ssoCancelled": "SSO-Anmeldung abgebrochen.",
+    "ssoSignInFailed": "SSO-Anmeldung nicht abgeschlossen. Versuche es erneut.",
+    "ssoExpired": "Die SSO-Anmeldeanfrage ist abgelaufen. Versuche es erneut.",
+    "ssoUnavailable": "Dieser SSO-Anbieter ist auf diesem Server nicht verfügbar."
   },
   "calendar": {
     "title": "Kalender",

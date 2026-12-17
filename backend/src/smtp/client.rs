@@ -33,6 +33,25 @@ pub trait SmtpClient: Send + Sync {
     async fn test_login(&self, creds: &SmtpCredentials) -> Result<(), SmtpError>;
 }
 
+/// Resolve an SSO session's linked identity to a fresh short-lived Rave
+/// mailbox token, using SASL XOAUTH2 for the configured Dovecot. Ordinary
+/// password credentials are returned unchanged.
+async fn resolved_credentials(creds: &SmtpCredentials) -> Result<SmtpCredentials, SmtpError> {
+    match crate::auth::oidc::mail_oauth_token(&creds.password).await {
+        Ok(Some(token)) => {
+            let mut c = creds.clone();
+            c.password = token;
+            c.xoauth2 = true;
+            Ok(c)
+        }
+        Ok(None) => Ok(creds.clone()),
+        Err(e) => {
+            warn!(error = %e, host = creds.host, "SSO mailbox token request failed");
+            Err(SmtpError::AuthenticationFailed)
+        }
+    }
+}
+
 /// The SMTP transport for these credentials. The configured server uses the
 /// pre-built TLS parameters (custom CA, connect address); other servers
 /// (identities sending through another account) use the system roots.
@@ -408,6 +427,7 @@ pub struct RealSmtpClient;
 #[async_trait]
 impl SmtpClient for RealSmtpClient {
     async fn test_login(&self, creds: &SmtpCredentials) -> Result<(), SmtpError> {
+        let creds = &resolved_credentials(creds).await?;
         let transport = build_transport(creds)?;
         match transport.test_connection().await {
             Ok(true) => Ok(()),
@@ -421,6 +441,7 @@ impl SmtpClient for RealSmtpClient {
         creds: &SmtpCredentials,
         message: &SendableMessage,
     ) -> Result<String, SmtpError> {
+        let creds = &resolved_credentials(creds).await?;
         use lettre::message::{
             header::ContentType, Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart,
         };
