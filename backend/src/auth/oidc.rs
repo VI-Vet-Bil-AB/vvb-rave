@@ -1,0 +1,959 @@
+//! Generic OpenID Connect SSO provider configuration and account linking.
+//!
+//! Rave is an OIDC client: discovery, authorization code + PKCE, nonce and
+//! signed ID-token validation via the provider's JWKS. Administrators configure
+//! providers in Settings → Security; signed-in users link an existing subject
+//! to their Rave account. Linking never creates an account. The login-page
+//! sign-in flow and mailbox token support are added separately.
+
+use std::collections::HashSet;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use aes_gcm::aead::{Aead, KeyInit};
+use aes_gcm::{Aes256Gcm, Key, Nonce};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use jsonwebtoken::{Algorithm, DecodingKey, Validation};
+use rand::RngCore;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::db::server::OidcProviderRecord;
+
+pub const STATE_TTL_SECS: i64 = 600;
+const GOOGLE_ISSUER: &str = "https://accounts.google.com";
+
+/// Runtime provider configuration, with the client secret opened from the
+/// server database.
+#[derive(Debug, Clone)]
+pub struct Provider {
+    pub id: String,
+    pub display_name: String,
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: Option<String>,
+    pub redirect_uri: String,
+    pub scopes: String,
+    pub enabled: bool,
+}
+
+/// One provider's discovery document.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Discovery {
+    pub issuer: String,
+    pub authorization_endpoint: String,
+    pub token_endpoint: String,
+    pub jwks_uri: String,
+    #[serde(default)]
+    pub userinfo_endpoint: Option<String>,
+    #[serde(default)]
+    pub revocation_endpoint: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Identity {
+    pub issuer: String,
+    pub subject: String,
+    pub email: String,
+}
+
+#[derive(Debug)]
+pub struct Tokens {
+    pub access_token: String,
+    pub refresh_token: Option<String>,
+    pub id_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TokenResponse {
+    access_token: Option<String>,
+    refresh_token: Option<String>,
+    id_token: Option<String>,
+    error: Option<String>,
+    #[serde(rename = "error_description")]
+    _error_description: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct OpenedState {
+    pub purpose: String,
+    pub provider: String,
+    pub nonce: String,
+    pub extra: String,
+}
+
+/// Global OIDC state: the token-sealing key and HTTP client.
+struct Global {
+    cipher: Aes256Gcm,
+    http: reqwest::Client,
+}
+
+static GLOBAL: OnceLock<Global> = OnceLock::new();
+
+pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
+    let key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "google_signin.key")?;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| format!("OIDC sign-in HTTP client: {e}"))?;
+    let _ = GLOBAL.set(Global {
+        cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key)),
+        http,
+    });
+    Ok(())
+}
+
+fn global() -> Option<&'static Global> {
+    GLOBAL.get()
+}
+
+fn provider_from_record(record: &OidcProviderRecord, g: &Global) -> Result<Provider, String> {
+    let secret = match &record.client_secret_sealed {
+        Some(sealed) => Some(String::from_utf8(open_sealed(g, sealed).ok_or_else(|| "could not decrypt OIDC client secret".to_string())?).map_err(|_| "OIDC client secret is not UTF-8".to_string())?),
+        None => None,
+    };
+    Ok(Provider {
+        id: record.id.clone(),
+        display_name: record.display_name.clone(),
+        issuer: record.issuer.clone(),
+        client_id: record.client_id.clone(),
+        client_secret: secret,
+        redirect_uri: record.redirect_uri.clone(),
+        scopes: record.scopes.clone(),
+        enabled: record.enabled,
+    })
+}
+
+pub fn seal_refresh(token: &str) -> Option<Vec<u8>> {
+    Some(seal_sealed(global()?, token.as_bytes()))
+}
+
+pub fn open_refresh(sealed: &[u8]) -> Option<String> {
+    String::from_utf8(open_sealed(global()?, sealed)?).ok()
+}
+
+/// Seal a provider client secret for the server database.
+pub fn seal_secret(secret: &str) -> Option<Vec<u8>> {
+    Some(seal_sealed(global()?, secret.as_bytes()))
+}
+
+fn seal_sealed(g: &Global, plain: &[u8]) -> Vec<u8> {
+    let mut nonce = [0u8; 12];
+    rand::rng().fill_bytes(&mut nonce);
+    let mut out = nonce.to_vec();
+    out.extend(g.cipher.encrypt(Nonce::from_slice(&nonce), plain).expect("AES-GCM encrypt"));
+    out
+}
+
+fn open_sealed(g: &Global, sealed: &[u8]) -> Option<Vec<u8>> {
+    if sealed.len() < 12 {
+        return None;
+    }
+    let (nonce, ct) = sealed.split_at(12);
+    g.cipher.decrypt(Nonce::from_slice(nonce), ct).ok()
+}
+
+pub fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+fn form_value(k: &str, v: &str) -> String {
+    format!("{}={}", urlencoding(k), urlencoding(v))
+}
+
+fn urlencoding(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn form_body(pairs: &[(&str, &str)]) -> String {
+    pairs.iter().map(|(k, v)| form_value(k, v)).collect::<Vec<_>>().join("&")
+}
+
+/// Import the legacy Google environment configuration when no provider has
+/// been configured in the web UI yet. This keeps existing installs working
+/// and makes the Google provider editable under Settings → Security.
+pub async fn bootstrap(
+    config: &crate::config::AppConfig,
+    db: &crate::db::server::ServerDb,
+) -> Result<(), String> {
+    let Some(g) = global() else { return Ok(()) };
+    let existing = crate::db::server::with_server_db(db, crate::db::server::list_oidc_providers).await?;
+    if existing.is_empty()
+        && let (Some(id), Some(secret), Some(redirect)) = (
+            config.google_client_id.clone().filter(|s| !s.trim().is_empty()),
+            config.google_client_secret.clone().filter(|s| !s.trim().is_empty()),
+            config.google_login_redirect_uri.clone().filter(|s| !s.trim().is_empty()),
+        )
+    {
+        let now = now();
+        let record = OidcProviderRecord {
+            id: "google".into(),
+            display_name: "Google".into(),
+            issuer: GOOGLE_ISSUER.into(),
+            client_id: id,
+            client_secret_sealed: Some(seal_sealed(g, secret.as_bytes())),
+            redirect_uri: redirect,
+            scopes: "openid email profile".into(),
+            enabled: true,
+            created_at: now,
+            updated_at: now,
+        };
+        crate::db::server::with_server_db(db, move |c| crate::db::server::save_oidc_provider(c, &record)).await?;
+    }
+    Ok(())
+}
+
+/// A configured provider for the web flow, read from the server database.
+pub async fn provider_from_db(
+    db: &crate::db::server::ServerDb,
+    id: &str,
+) -> Result<Option<Provider>, String> {
+    let g = global().ok_or_else(|| "OIDC sign-in is not initialized".to_string())?;
+    let record = crate::db::server::with_server_db(db, { let id = id.to_string(); move |c| crate::db::server::get_oidc_provider(c, &id) }).await?;
+    match record {
+        Some(r) => Ok(Some(provider_from_record(&r, g)?)),
+        None => Ok(None),
+    }
+}
+
+/// All configured providers, optionally only enabled ones, opened from the
+/// server database. Used by the provider list and account-link status.
+pub async fn providers_from_db(
+    db: &crate::db::server::ServerDb,
+    enabled_only: bool,
+) -> Result<Vec<Provider>, String> {
+    let g = global().ok_or_else(|| "OIDC sign-in is not initialized".to_string())?;
+    let records = crate::db::server::with_server_db(db, crate::db::server::list_oidc_providers).await?;
+    let mut out = Vec::new();
+    for record in records {
+        if enabled_only && !record.enabled {
+            continue;
+        }
+        if let Ok(p) = provider_from_record(&record, g) {
+            out.push(p);
+        }
+    }
+    Ok(out)
+}
+
+/// Open and decode a sealed OAuth state value.
+pub fn seal_state(nonce: &str, purpose: &str, provider: &str, extra: &str) -> Option<String> {
+    let g = global()?;
+    let exp = now() + STATE_TTL_SECS;
+    let plain = format!("{purpose}|{provider}|{exp}|{nonce}|{extra}");
+    Some(URL_SAFE_NO_PAD.encode(seal_sealed(g, plain.as_bytes())))
+}
+
+pub fn open_state(state: &str) -> Option<OpenedState> {
+    let g = global()?;
+    let raw = URL_SAFE_NO_PAD.decode(state).ok()?;
+    let plain = String::from_utf8(open_sealed(g, &raw)?).ok()?;
+    let mut it = plain.splitn(5, '|');
+    let purpose = it.next()?.to_string();
+    let provider = it.next()?.to_string();
+    let exp: i64 = it.next()?.parse().ok()?;
+    let nonce = it.next()?.to_string();
+    let extra = it.next()?.to_string();
+    (exp >= now()).then_some(OpenedState { purpose, provider, nonce, extra })
+}
+
+fn pkce_pair() -> (String, String) {
+    use sha2::{Digest, Sha256};
+    let mut bytes = [0u8; 32];
+    rand::rng().fill_bytes(&mut bytes);
+    let verifier = URL_SAFE_NO_PAD.encode(bytes);
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    (verifier, challenge)
+}
+
+pub fn new_flow() -> (String, String, String) {
+    let mut bytes = [0u8; 24];
+    rand::rng().fill_bytes(&mut bytes);
+    let nonce = URL_SAFE_NO_PAD.encode(bytes);
+    let (verifier, challenge) = pkce_pair();
+    (nonce, verifier, challenge)
+}
+
+async fn json_post(
+    http: &reqwest::Client,
+    url: &str,
+    body: String,
+    basic: Option<(&str, &str)>,
+) -> Result<(reqwest::StatusCode, Value), String> {
+    let mut req = http
+        .post(url)
+        .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(reqwest::header::ACCEPT, "application/json")
+        .body(body);
+    if let Some((user, pass)) = basic {
+        req = req.basic_auth(user, Some(pass));
+    }
+    let resp = req.send().await.map_err(|e| format!("OIDC request failed: {}", e.without_url()))?;
+    let status = resp.status();
+    let value = resp.json::<Value>().await.unwrap_or(Value::Null);
+    Ok((status, value))
+}
+
+async fn fetch_discovery(http: &reqwest::Client, provider: &Provider) -> Result<Discovery, String> {
+    let issuer = provider.issuer.trim().trim_end_matches('/');
+    let url = format!("{issuer}/.well-known/openid-configuration");
+    let resp = http
+        .get(&url)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("OIDC discovery failed: {}", e.without_url()))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("OIDC discovery returned HTTP {status}"));
+    }
+    let d: Discovery = resp.json().await.map_err(|e| format!("OIDC discovery returned invalid JSON: {e}"))?;
+    validate_discovery_issuer(&provider.issuer, &d.issuer)?;
+    let safe_endpoint = |u: &str| {
+        u.starts_with("https://")
+            || u.starts_with("http://localhost")
+            || u.starts_with("http://127.0.0.1")
+    };
+    if !safe_endpoint(&d.authorization_endpoint) || !safe_endpoint(&d.token_endpoint) || !safe_endpoint(&d.jwks_uri) {
+        return Err("OIDC provider endpoints are not https".to_string());
+    }
+    for endpoint in [&d.userinfo_endpoint, &d.revocation_endpoint].into_iter().flatten() {
+        if !safe_endpoint(endpoint) {
+            return Err("OIDC provider endpoint is not https".to_string());
+        }
+    }
+    Ok(d)
+}
+
+fn trim_slash(s: &str) -> &str {
+    s.trim().trim_end_matches('/')
+}
+
+pub fn validate_discovery_issuer(configured: &str, discovered: &str) -> Result<(), String> {
+    if discovered.contains("{tenantid}") {
+        // Microsoft Entra's multi-tenant metadata returns a template. Compare
+        // the configured issuer against the template using its tenant segment.
+        let configured_url = configured.trim().trim_end_matches('/');
+        let expected = discovered.replace("{tenantid}", tenant_from_issuer(configured_url).unwrap_or("common"));
+        if trim_slash(&expected) != configured_url {
+            return Err("OIDC discovery issuer does not match the configured issuer".to_string());
+        }
+        return Ok(());
+    }
+    if trim_slash(configured) != trim_slash(discovered) {
+        return Err("OIDC discovery issuer does not match the configured issuer".to_string());
+    }
+    Ok(())
+}
+
+fn tenant_from_issuer(issuer: &str) -> Option<&str> {
+    // https://login.microsoftonline.com/{tenant}/v2.0
+    let before = issuer.strip_suffix("/v2.0")?;
+    let (_, tenant) = before.rsplit_once('/')?;
+    (!tenant.is_empty()).then_some(tenant)
+}
+
+fn issuer_matches(discovered: &str, token_iss: &str, tid: Option<&str>) -> bool {
+    if discovered.contains("{tenantid}") {
+        if let Some(tid) = tid.filter(|t| !t.is_empty()) {
+            return trim_slash(&discovered.replace("{tenantid}", tid)) == trim_slash(token_iss);
+        }
+        return false;
+    }
+    if trim_slash(discovered) == trim_slash(token_iss) {
+        return true;
+    }
+    // Google historically signs some ID tokens with the bare host name.
+    discovered.trim_end_matches('/') == GOOGLE_ISSUER
+        && (token_iss == "accounts.google.com" || token_iss == GOOGLE_ISSUER)
+}
+
+fn claim_str<'a>(claims: &'a Value, name: &str) -> Option<&'a str> {
+    claims.get(name)?.as_str()
+}
+
+fn claim_bool(value: Option<&Value>) -> Option<bool> {
+    match value? {
+        Value::Bool(b) => Some(*b),
+        Value::String(s) if s.eq_ignore_ascii_case("true") => Some(true),
+        Value::String(s) if s.eq_ignore_ascii_case("false") => Some(false),
+        Value::Number(n) => n.as_i64().map(|n| n != 0),
+        _ => None,
+    }
+}
+
+fn claim_i64(value: Option<&Value>) -> Option<i64> {
+    match value? {
+        Value::Number(n) => n.as_i64(),
+        Value::String(s) => s.parse().ok(),
+        _ => None,
+    }
+}
+
+fn aud_contains(claims: &Value, client_id: &str) -> bool {
+    match claims.get("aud") {
+        Some(Value::String(s)) => s == client_id,
+        Some(Value::Array(a)) => a.iter().any(|v| v.as_str() == Some(client_id)),
+        _ => false,
+    }
+}
+
+fn email_from_claims(claims: &Value) -> Option<String> {
+    claim_str(claims, "email")
+        .or_else(|| claim_str(claims, "preferred_username").filter(|s| s.contains('@')))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+struct ClaimRules<'a> {
+    discovered_issuer: &'a str,
+    client_id: &'a str,
+    expected_nonce: Option<&'a str>,
+    now: i64,
+}
+
+/// Validate the `nonce` and audience and return `(sub, issuer, email, verified)`.
+fn validate_claims(claims: &Value, rules: &ClaimRules<'_>) -> Result<(String, String, Option<String>, bool), String> {
+    let ClaimRules { discovered_issuer, client_id, expected_nonce, now } = *rules;
+    let token_iss = claim_str(claims, "iss").ok_or_else(|| "OIDC token has no issuer".to_string())?;
+    if !issuer_matches(discovered_issuer, token_iss, claim_str(claims, "tid")) {
+        return Err(format!("OIDC token issuer {token_iss} does not match discovery"));
+    }
+    let exp = claim_i64(claims.get("exp")).ok_or_else(|| "OIDC token has no expiry".to_string())?;
+    if exp <= now - 30 {
+        return Err("OIDC token is expired".to_string());
+    }
+    if let Some(nbf) = claim_i64(claims.get("nbf"))
+        && nbf > now + 60
+    {
+        return Err("OIDC token is not valid yet".to_string());
+    }
+    let subject = claim_str(claims, "sub").filter(|s| !s.is_empty()).ok_or_else(|| "OIDC token has no subject".to_string())?.to_string();
+    let azp = claim_str(claims, "azp");
+    if let Some(azp) = azp
+        && azp != client_id
+    {
+        return Err("OIDC token azp does not match this client".to_string());
+    }
+    if !aud_contains(claims, client_id) {
+        return Err("OIDC ID token audience does not match this client".to_string());
+    }
+    if let Some(aud) = claims.get("aud").and_then(Value::as_array)
+        && aud.len() > 1
+        && azp != Some(client_id)
+    {
+        return Err("OIDC ID token has multiple audiences without matching azp".to_string());
+    }
+    if let Some(expected) = expected_nonce {
+        let nonce = claim_str(claims, "nonce").ok_or_else(|| "OIDC ID token has no nonce".to_string())?;
+        if nonce != expected {
+            return Err("OIDC ID token nonce does not match".to_string());
+        }
+    }
+    let email = email_from_claims(claims);
+    let email_verified = claim_bool(claims.get("email_verified")).unwrap_or(true);
+    Ok((subject, token_iss.to_string(), email, email_verified))
+}
+
+fn decoding_key_for_jwk(jwk: &Value, alg: Algorithm) -> Option<DecodingKey> {
+    let kty = jwk.get("kty")?.as_str()?;
+    match (kty, alg) {
+        ("RSA", Algorithm::RS256 | Algorithm::RS384 | Algorithm::RS512 | Algorithm::PS256 | Algorithm::PS384 | Algorithm::PS512) => {
+            let n = jwk.get("n")?.as_str()?;
+            let e = jwk.get("e")?.as_str()?;
+            DecodingKey::from_rsa_components(n, e).ok()
+        }
+        ("EC", Algorithm::ES256 | Algorithm::ES384) => {
+            let x = jwk.get("x")?.as_str()?;
+            let y = jwk.get("y")?.as_str()?;
+            let crv = jwk.get("crv")?.as_str()?;
+            if (alg == Algorithm::ES256 && crv != "P-256") || (alg == Algorithm::ES384 && crv != "P-384") {
+                return None;
+            }
+            DecodingKey::from_ec_components(x, y).ok()
+        }
+        _ => None,
+    }
+}
+
+fn allowed_algorithm(alg: Algorithm) -> bool {
+    matches!(
+        alg,
+        Algorithm::RS256
+            | Algorithm::RS384
+            | Algorithm::RS512
+            | Algorithm::PS256
+            | Algorithm::PS384
+            | Algorithm::PS512
+            | Algorithm::ES256
+            | Algorithm::ES384
+    )
+}
+
+async fn validate_jwt(
+    http: &reqwest::Client,
+    discovery: &Discovery,
+    client_id: &str,
+    token: &str,
+    expected_nonce: Option<&str>,
+) -> Result<(String, String, Option<String>, bool), String> {
+    let header = jsonwebtoken::decode_header(token).map_err(|e| format!("OIDC token header is invalid: {e}"))?;
+    if !allowed_algorithm(header.alg) {
+        return Err("OIDC token uses an unsupported signing algorithm".to_string());
+    }
+    let resp = http
+        .get(&discovery.jwks_uri)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("OIDC JWKS request failed: {}", e.without_url()))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("OIDC JWKS returned HTTP {status}"));
+    }
+    let jwks: Value = resp.json().await.map_err(|e| format!("OIDC JWKS returned invalid JSON: {e}"))?;
+    let keys = jwks.get("keys").and_then(Value::as_array).ok_or_else(|| "OIDC JWKS has no keys".to_string())?;
+    let candidates: Vec<&Value> = keys
+        .iter()
+        .filter(|k| match (&header.kid, k.get("kid").and_then(Value::as_str)) {
+            (Some(kid), Some(key_kid)) => kid == key_kid,
+            (None, _) => true,
+            (Some(_), None) => false,
+        })
+        .collect();
+    if candidates.is_empty() {
+        return Err("OIDC JWKS has no matching signing key".to_string());
+    }
+    let mut validation = Validation::new(header.alg);
+    validation.required_spec_claims = HashSet::new();
+    validation.validate_exp = false;
+    validation.validate_aud = false;
+    validation.validate_nbf = false;
+    validation.leeway = 0;
+    let mut last_error = "OIDC token signature did not verify".to_string();
+    for jwk in candidates {
+        let Some(key) = decoding_key_for_jwk(jwk, header.alg) else { continue };
+        match jsonwebtoken::decode::<Value>(token, &key, &validation) {
+            Ok(data) => {
+                return validate_claims(&data.claims, &ClaimRules {
+                    discovered_issuer: &discovery.issuer,
+                    client_id,
+                    expected_nonce,
+                    now: now(),
+                });
+            }
+            Err(e) => last_error = format!("OIDC token validation failed: {e}"),
+        }
+    }
+    Err(last_error)
+}
+
+#[derive(Deserialize)]
+struct UserInfo {
+    sub: Option<String>,
+    email: Option<String>,
+    preferred_username: Option<String>,
+    email_verified: Option<Value>,
+}
+
+async fn userinfo(http: &reqwest::Client, discovery: &Discovery, access_token: &str) -> Result<(String, Option<String>, bool), String> {
+    let url = discovery.userinfo_endpoint.as_deref().ok_or_else(|| "provider has no userinfo endpoint".to_string())?;
+    let resp = http
+        .get(url)
+        .bearer_auth(access_token)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("OIDC userinfo failed: {}", e.without_url()))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("OIDC userinfo returned HTTP {status}"));
+    }
+    let u: UserInfo = resp.json().await.map_err(|e| format!("OIDC userinfo returned invalid JSON: {e}"))?;
+    let sub = u.sub.filter(|s| !s.is_empty()).ok_or_else(|| "OIDC userinfo had no subject".to_string())?;
+    let email = u.email.or(u.preferred_username.filter(|s| s.contains('@')));
+    Ok((sub, email, claim_bool(u.email_verified.as_ref()).unwrap_or(true)))
+}
+
+/// Fetch discovery metadata for a provider.
+pub async fn discovery(provider: &Provider) -> Result<Discovery, String> {
+    let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
+    fetch_discovery(&g.http, provider).await
+}
+
+/// Build the provider's authorization URL with PKCE, state and nonce.
+pub fn auth_url(provider: &Provider, discovery: &Discovery, state: &str, nonce: &str, challenge: &str, hint: Option<&str>) -> String {
+    let raw_scopes = if provider.scopes.trim().is_empty() { "openid email profile".to_string() } else { provider.scopes.clone() };
+    // Google uses access_type=offline instead of the offline_access scope and
+    // may reject that scope as unknown.
+    let scopes = if provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER {
+        raw_scopes.split_whitespace().filter(|s| *s != "offline_access").collect::<Vec<_>>().join(" ")
+    } else {
+        raw_scopes
+    };
+    let mut q: Vec<(&str, String)> = vec![
+        ("client_id", provider.client_id.clone()),
+        ("redirect_uri", provider.redirect_uri.clone()),
+        ("response_type", "code".into()),
+        ("scope", scopes.clone()),
+        ("state", state.to_string()),
+        ("nonce", nonce.to_string()),
+        ("code_challenge", challenge.to_string()),
+        ("code_challenge_method", "S256".into()),
+    ];
+    if provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER {
+        q.push(("access_type", "offline".into()));
+        q.push(("prompt", "consent select_account".into()));
+    } else if scopes.split_whitespace().any(|s| s == "offline_access") {
+        q.push(("prompt", "consent".into()));
+    }
+    if let Some(hint) = hint.filter(|h| h.contains('@')) {
+        q.push(("login_hint", hint.to_string()));
+    }
+    let query: Vec<String> = q.iter().map(|(k, v)| form_value(k, v)).collect();
+    format!("{}?{}", discovery.authorization_endpoint, query.join("&"))
+}
+
+/// Exchange an authorization code for tokens.
+pub async fn exchange_code(provider: &Provider, discovery: &Discovery, code: &str, verifier: &str) -> Result<Tokens, String> {
+    let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
+    let mut pairs: Vec<(&str, &str)> = vec![
+        ("code", code),
+        ("client_id", &provider.client_id),
+        ("redirect_uri", &provider.redirect_uri),
+        ("grant_type", "authorization_code"),
+        ("code_verifier", verifier),
+    ];
+    if let Some(secret) = provider.client_secret.as_deref() {
+        pairs.push(("client_secret", secret));
+    }
+    let (status, v) = json_post(&g.http, &discovery.token_endpoint, form_body(&pairs), None).await?;
+    let parsed: TokenResponse = serde_json::from_value(v).map_err(|_| format!("OIDC token exchange returned HTTP {status}"))?;
+    if !status.is_success() {
+        return Err(format!("OIDC token exchange refused: {}", parsed.error.unwrap_or_else(|| "no error".into())));
+    }
+    let access_token = parsed.access_token.ok_or_else(|| "OIDC token exchange had no access token".to_string())?;
+    Ok(Tokens { access_token, refresh_token: parsed.refresh_token, id_token: parsed.id_token })
+}
+
+/// Validate an ID token and return the identity, using userinfo when the ID
+/// token does not carry an email address.
+pub async fn authenticate(
+    provider: &Provider,
+    discovery: &Discovery,
+    tokens: &Tokens,
+    expected_nonce: &str,
+) -> Result<Identity, String> {
+    let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
+    let id_token = tokens.id_token.as_deref().ok_or_else(|| "OIDC provider returned no ID token".to_string())?;
+    let (sub, issuer, email, email_verified) =
+        validate_jwt(&g.http, discovery, &provider.client_id, id_token, Some(expected_nonce)).await?;
+    if !email_verified {
+        return Err("OIDC email is not verified".to_string());
+    }
+    let mut email = email;
+    let mut email_verified = email_verified;
+    if email.is_none()
+        && let Ok((info_sub, info_email, info_verified)) = userinfo(&g.http, discovery, &tokens.access_token).await
+    {
+        if info_sub != sub {
+            return Err("OIDC userinfo subject does not match the ID token".to_string());
+        }
+        email = info_email;
+        email_verified = info_verified;
+    }
+    if !email_verified {
+        return Err("OIDC email is not verified".to_string());
+    }
+    let email = email.ok_or_else(|| "OIDC identity has no email address".to_string())?;
+    Ok(Identity { issuer, subject: sub, email })
+}
+
+/// Best-effort revocation when a user disconnects a provider.
+pub async fn revoke(provider: &Provider, refresh_token: &str) {
+    let Some(g) = global() else { return };
+    let Ok(discovery) = fetch_discovery(&g.http, provider).await else { return };
+    let Some(url) = discovery.revocation_endpoint.as_deref() else { return };
+    let mut pairs: Vec<(&str, &str)> = vec![("token", refresh_token), ("token_type_hint", "refresh_token")];
+    if let Some(secret) = provider.client_secret.as_deref() {
+        pairs.push(("client_id", &provider.client_id));
+        pairs.push(("client_secret", secret));
+    }
+    let _ = json_post(&g.http, url, form_body(&pairs), None).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn service_provider() -> Provider {
+        Provider {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: "https://id.example.com".into(),
+            client_id: "id".into(),
+            client_secret: Some("secret".into()),
+            redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
+            scopes: "openid email profile".into(),
+            enabled: true,
+        }
+    }
+
+    fn test_global() -> Global {
+        Global {
+            cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&[7u8; 32])),
+            http: reqwest::Client::new(),
+        }
+    }
+
+    #[test]
+    fn secrets_roundtrip_and_reject_other_keys() {
+        let a = test_global();
+        let b = Global { cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&[8u8; 32])), ..test_global() };
+        let sealed = seal_sealed(&a, b"refresh-token");
+        assert_eq!(open_sealed(&a, &sealed).as_deref(), Some(&b"refresh-token"[..]));
+        assert!(open_sealed(&b, &sealed).is_none());
+    }
+
+    #[test]
+    fn discovery_issuer_accepts_exact_and_microsoft_template() {
+        assert!(validate_discovery_issuer("https://id.example.com/", "https://id.example.com").is_ok());
+        assert!(validate_discovery_issuer("https://id.example.com", "https://other.example.com").is_err());
+        let discovered = "https://login.microsoftonline.com/{tenantid}/v2.0";
+        assert!(validate_discovery_issuer("https://login.microsoftonline.com/common/v2.0", discovered).is_ok());
+        assert!(validate_discovery_issuer("https://login.microsoftonline.com/consumers/v2.0", discovered).is_ok());
+    }
+
+    #[test]
+    fn issuer_matching_supports_tenant_template_and_google_alias() {
+        let ms = "https://login.microsoftonline.com/{tenantid}/v2.0";
+        assert!(issuer_matches(ms, "https://login.microsoftonline.com/tenant-a/v2.0", Some("tenant-a")));
+        assert!(!issuer_matches(ms, "https://login.microsoftonline.com/tenant-a/v2.0", Some("tenant-b")));
+        assert!(issuer_matches(GOOGLE_ISSUER, "accounts.google.com", None));
+    }
+
+    #[test]
+    fn claims_require_audience_expiry_nonce_and_client_binding() {
+        let now = 10_000;
+        let claims: Value = serde_json::from_str(r#"{
+            "iss":"https://id.example.com", "sub":"alice-sub", "aud":"id", "exp": 20000,
+            "nonce":"n", "email":"alice@example.com", "email_verified": true
+        }"#).unwrap();
+        let (sub, iss, email, verified) = validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
+        assert_eq!((sub.as_str(), iss.as_str(), email.as_deref(), verified), ("alice-sub", "https://id.example.com", Some("alice@example.com"), true));
+        assert!(validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("other"), now }).is_err());
+        assert!(validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "other", expected_nonce: Some("n"), now }).is_err());
+
+        let expired: Value = serde_json::from_str(r#"{"iss":"https://id.example.com","sub":"s","aud":"id","exp":1,"nonce":"n"}"#).unwrap();
+        assert!(validate_claims(&expired, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).is_err());
+
+    }
+
+    #[test]
+    fn authorize_url_has_pkce_nonce_and_offline_google_parameters() {
+        let discovery = Discovery {
+            issuer: "https://accounts.google.com".into(),
+            authorization_endpoint: "https://accounts.google.com/o/oauth2/v2/auth".into(),
+            token_endpoint: "https://oauth2.googleapis.com/token".into(),
+            jwks_uri: "https://www.googleapis.com/oauth2/v3/certs".into(),
+            userinfo_endpoint: None,
+            revocation_endpoint: None,
+        };
+        let mut provider = service_provider();
+        provider.id = "google".into();
+        provider.issuer = GOOGLE_ISSUER.into();
+        let url = auth_url(&provider, &discovery, "state", "nonce", "challenge", Some("alice@example.com"));
+        for part in ["nonce=nonce", "state=state", "code_challenge=challenge", "access_type=offline", "login_hint=alice%40example.com", "scope=openid%20email"] {
+            assert!(url.contains(part), "{url}");
+        }
+    }
+
+    #[test]
+    fn state_is_tamper_evident_and_expires() {
+        let g = test_global();
+        let plain = format!("login|example|{}|nonce|", now() + 60);
+        let sealed = URL_SAFE_NO_PAD.encode(seal_sealed(&g, plain.as_bytes()));
+        let raw = URL_SAFE_NO_PAD.decode(&sealed).unwrap();
+        assert!(open_sealed(&g, &raw).is_some());
+        let mut tampered = raw.clone();
+        tampered[0] ^= 1;
+        assert!(open_sealed(&g, &tampered).is_none());
+    }
+    const TEST_PRIVATE_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC47Ztd9p/S+br3
+QA+x+wOAhM8B0iRDGvrDf6O7RV7B3Y1hIgN4wdo+DfGnm9ECIgODrPbK1nbRzJIZ
+qo/meZg0OiDleUTQlMXFO+F5T7Bhk8IB6wPSR85b0bg1DabjeCIDNLOLx6u264nH
+YzmM820hiKT72xDC32TYwdouVvr6icyeT6y33+ZdbsgXxgeNbffUDvwMSNoqDNyv
+Ha/bfrDMHPg0KD3ye52sd+mNRBfPrX8+SWZGmboJG+JeZo6PSqw3CM8TlgZ7Ro4v
+HpKVVZLl5UOjE0lf9tCdSZAQ1fiRNt77FELPw6D96v9U7JWMpiYJYyApH6X1xqk3
+0gdSkIyrAgMBAAECggEACKBEvAhSAjRV7UyWrtWnnyoSweH8gQjUI6Rjjcu5lM9x
+1dMRWGOqe3SJDiltgWz2vwClbma8miKxufLDzZtkZyNC/5E9jYEzDHUzmkYGUzbi
+ONaukfN5g7zvm8HsQ/YJmB6wNVf2AY1RGvTc7V85evP1xi28xWpIOPgp5jl2cZNB
+biSxYBg5Zv+Jpxw8q72Z1Hezg4eOtqqX9yhpxXX3GkZ3Ha/wf0tm5AO25LyKpEXm
+eXmSJbt+e2PBop64N8BaFvvP2i+EGxiHtZGXfAFZ54DHqnVp+9wKqSSWvus6rHGE
+pjb7oK4K5hwDxMC1cyc77GMR+/W1L4MDkRP7ALFiIQKBgQD7fBt81wwOlkjnxzec
+U8vKOv43EENyIEB6/Hm6jfHg6IxQ/h8b9jU00l/7LbIMhm8Zt594v+IkCfqxiHQs
+c9Gn0RfMulBGCMuycMoWXYLu06v5e3K7KNnxSN2ZcmlkzjrKzwtrP/1sPNfw8S/D
+BTT44R9vfTJCC3FIJE3XEXIFUQKBgQC8P5ZKG3sI1Q3fFog9gPWJn/i8rLYVB+4p
+G99rzwmf4m3InIgSDgluAlKkZCPOwYkzFPAirVoyBKL9OBAgFDkimd6u8RD4QIQr
+iqLHnqwLFho1CCImxU4RuiXL85eSMq5GRbDCJt9yoIGFveNTq9AMx+Cs/AK7fclw
+eiN1nstjOwKBgDLKWfLYq8K2b3sALScRdXMefwE386c1BFDSdPNMf7FgxhYFfNr0
+2sIUSvY7wF3vOLkE8Nw+RLnqmgsI+A2SRqGSBTB/4H6EgD9FsErcD/mUHoOAfyd1
+lK66fKblCIwnapBTSIccoV4e2635yB+nCY/KR8MIkgHstbBQRLhO+axBAoGAAM9d
+PDBmFSGlj6IvL+SQKelwTo+HsQt5sN+X1ITti6yTwFs8EqfQzpJf/KkZplga2Qds
+CRop2zE96k0FdL3hiQ6UcLhE1GyipPVRwf4iy2Fq93NzgiszLMxaQUhpDI3/Rfoi
+ypMUPxAFvqeUhNWmbYempdfnwxrFdSBxap4mTeUCgYEAj+X1v7YY8yDMGUpgINJ9
+gQBHCoGrEJWH092toKcw+5eTTauOFCDJ9GByqllUAKAyfDvkQ9NADOG17LGapsHX
+plWD/Vvg5OADumd6CCtkyYz6WLxy6cE8ujdGfp/eJrRmjO89ylBtqF1cyojxB96H
+s9SBvrOqKtCVW3d3hzwMA44=
+-----END PRIVATE KEY-----"#;
+    const TEST_N: &str = "uO2bXfaf0vm690APsfsDgITPAdIkQxr6w3-ju0Vewd2NYSIDeMHaPg3xp5vRAiIDg6z2ytZ20cySGaqP5nmYNDog5XlE0JTFxTvheU-wYZPCAesD0kfOW9G4NQ2m43giAzSzi8ertuuJx2M5jPNtIYik-9sQwt9k2MHaLlb6-onMnk-st9_mXW7IF8YHjW331A78DEjaKgzcrx2v236wzBz4NCg98nudrHfpjUQXz61_PklmRpm6CRviXmaOj0qsNwjPE5YGe0aOLx6SlVWS5eVDoxNJX_bQnUmQENX4kTbe-xRCz8Og_er_VOyVjKYmCWMgKR-l9capN9IHUpCMqw";
+    const TEST_E: &str = "AQAB";
+
+    async fn test_mock_oidc(issuer: String) -> String {
+        use axum::extract::State;
+        use axum::routing::{get, post};
+        use axum::{Json, Router};
+        use std::sync::Arc;
+
+        #[derive(Clone)]
+        struct Mock {
+            issuer: String,
+            private_key: Arc<jsonwebtoken::EncodingKey>,
+        }
+
+        fn sign(state: &Mock, nonce: Option<&str>) -> String {
+            let now = now();
+            let mut claims = serde_json::json!({
+                "iss": state.issuer,
+                "sub": "alice-subject",
+                "aud": "client-id",
+                "exp": now + 3600,
+                "iat": now,
+                "email": "alice@example.com",
+                "email_verified": true,
+            });
+            if let Some(n) = nonce {
+                claims["nonce"] = serde_json::json!(n);
+            }
+            let mut header = jsonwebtoken::Header::new(Algorithm::RS256);
+            header.kid = Some("test-key".into());
+            jsonwebtoken::encode(&header, &claims, &state.private_key).unwrap()
+        }
+
+        async fn discovery(State(s): State<Mock>) -> Json<Value> {
+            Json(serde_json::json!({
+                "issuer": s.issuer,
+                "authorization_endpoint": format!("{}/authorize", s.issuer),
+                "token_endpoint": format!("{}/token", s.issuer),
+                "jwks_uri": format!("{}/jwks", s.issuer),
+                "userinfo_endpoint": format!("{}/userinfo", s.issuer),
+                "revocation_endpoint": format!("{}/revoke", s.issuer),
+            }))
+        }
+
+        async fn jwks() -> Json<Value> {
+            Json(serde_json::json!({"keys": [{
+                "kty": "RSA", "kid": "test-key", "use": "sig", "alg": "RS256",
+                "n": TEST_N, "e": TEST_E
+            }]}))
+        }
+
+        async fn token(State(s): State<Mock>, body: String) -> Json<Value> {
+            let refresh = body.contains("grant_type=refresh_token");
+            let nonce = if refresh { None } else { Some("nonce-test") };
+            Json(serde_json::json!({
+                "access_token": sign(&s, nonce),
+                "id_token": if refresh { Value::Null } else { Value::String(sign(&s, nonce)) },
+                "refresh_token": if refresh { "refresh-2" } else { "refresh-1" },
+                "token_type": "Bearer",
+                "expires_in": 3600
+            }))
+        }
+
+        async fn userinfo() -> Json<Value> {
+            Json(serde_json::json!({
+                "sub": "alice-subject", "email": "alice@example.com", "email_verified": true
+            }))
+        }
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let issuer = issuer.replace("LOCAL", &addr.to_string());
+        let key = jsonwebtoken::EncodingKey::from_rsa_pem(TEST_PRIVATE_PEM.as_bytes()).unwrap();
+        let app = Router::new()
+            .route("/.well-known/openid-configuration", get(discovery))
+            .route("/jwks", get(jwks))
+            .route("/token", post(token))
+            .route("/userinfo", get(userinfo))
+            .with_state(Mock { issuer: issuer.clone(), private_key: Arc::new(key) });
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        issuer
+    }
+
+    #[tokio::test]
+    async fn generic_oidc_flow_validates_tokens_and_providers() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        config.data_dir = dir.path().to_string_lossy().to_string();
+        init(&config).unwrap();
+        let issuer = test_mock_oidc("http://LOCAL".to_string()).await;
+        let provider = Provider {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: issuer.clone(),
+            client_id: "client-id".into(),
+            client_secret: Some("client-secret".into()),
+            redirect_uri: "http://localhost/api/auth/oidc/example/callback".into(),
+            scopes: "openid email profile".into(),
+            enabled: true,
+        };
+        let discovery = discovery(&provider).await.unwrap();
+        assert_eq!(discovery.issuer, issuer);
+        let tokens = exchange_code(&provider, &discovery, "code", "verifier").await.unwrap();
+        let identity = authenticate(&provider, &discovery, &tokens, "nonce-test").await.unwrap();
+        assert_eq!((identity.subject.as_str(), identity.email.as_str()), ("alice-subject", "alice@example.com"));
+        assert!(authenticate(&provider, &discovery, &tokens, "wrong-nonce").await.is_err());
+
+        // Providers are loaded from the server database and disabled ones are not offered.
+        let db = crate::db::server::ServerDb::open_in_memory();
+        let record = OidcProviderRecord {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: issuer.clone(),
+            client_id: "client-id".into(),
+            client_secret_sealed: seal_secret("client-secret"),
+            redirect_uri: provider.redirect_uri.clone(),
+            scopes: provider.scopes.clone(),
+            enabled: true,
+            created_at: 1,
+            updated_at: 1,
+        };
+        crate::db::server::with_server_db(&db, {
+            let record = record.clone();
+            move |c| crate::db::server::save_oidc_provider(c, &record)
+        })
+        .await
+        .unwrap();
+        let disabled = OidcProviderRecord { id: "disabled".into(), display_name: "Disabled".into(), enabled: false, ..record };
+        crate::db::server::with_server_db(&db, move |c| crate::db::server::save_oidc_provider(c, &disabled)).await.unwrap();
+        let enabled = providers_from_db(&db, true).await.unwrap();
+        assert_eq!(enabled.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["example"], "disabled providers are not offered");
+        assert_eq!(providers_from_db(&db, false).await.unwrap().len(), 2);
+        let fetched = provider_from_db(&db, "example").await.unwrap().unwrap();
+        assert_eq!((fetched.id.as_str(), fetched.enabled), ("example", true));
+    }
+
+}

@@ -26,6 +26,7 @@ import {
 import { useServerCapability } from "@/hooks/usePgp";
 import { apiPost } from "@/lib/api";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
+import { SsoAccountLinkingCard, SsoAdminSettings } from "./SsoSettingsCard";
 import { SessionsSettings } from "./SessionsSettings";
 import { AppTokensSettings } from "./AppTokensSettings";
 import { WebdavSettings } from "./WebdavSettings";
@@ -239,6 +240,8 @@ export function SecuritySettings() {
       {canChangePassword && (
         <ChangePasswordCard passkeyCount={passkeyCount} passkeyOnly={status?.passkey_only ?? false} />
       )}
+
+      <SsoAccountLinkingCard />
 
       {/* TOTP status card */}
       <div id="setting-authenticator" className="scroll-mt-6 p-4">
@@ -539,6 +542,8 @@ export function SecuritySettings() {
       <SecondFactorPasskeysCard naming={sfNaming} onNamingChange={setSfNaming} totpEnabled={totpEnabled} />
 
       </SettingsSection>
+
+      <SsoAdminSettings />
 
       <SessionsSettings />
 
