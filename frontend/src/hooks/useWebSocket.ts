@@ -127,8 +127,10 @@ export function useWebSocket(onEvent?: (event: MailEvent) => void) {
     // be stale, not only mail and chat (boards, files, notes, tags, calendar
     // and contacts get their changes as events too). Everything is marked
     // stale; only what is shown refetches now, the rest when it is next used.
+    // Not the board visit: its query posts the visit, and a refetch would
+    // move "since your last visit" to now.
     const refreshAll = () => {
-      queryClient.invalidateQueries();
+      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "board-visit" });
     };
 
     const connect = () => {

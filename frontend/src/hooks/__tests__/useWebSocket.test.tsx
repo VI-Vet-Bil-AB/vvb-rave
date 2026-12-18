@@ -73,7 +73,7 @@ describe("useWebSocket recovery", () => {
   });
 
   it("refetches mail after reconnecting from a dropped connection", () => {
-    const { invalidatedKeys } = setup();
+    const { invalidate, invalidatedKeys } = setup();
     act(() => latestSocket().open());
     act(() => latestSocket().drop());
     expect(invalidatedKeys()).toEqual([]);
@@ -83,6 +83,10 @@ describe("useWebSocket recovery", () => {
     act(() => latestSocket().open());
 
     expect(invalidatedKeys()).toEqual(ALL);
+    // The board visit is left alone: refetching it would post a new visit.
+    const { predicate } = invalidate.mock.calls[0][0] as unknown as { predicate: (q: { queryKey: unknown[] }) => boolean };
+    expect(predicate({ queryKey: ["board-visit", 4] })).toBe(false);
+    expect(predicate({ queryKey: ["messages"] })).toBe(true);
   });
 
   it("reconnects immediately when coming back online instead of waiting out the backoff", () => {
