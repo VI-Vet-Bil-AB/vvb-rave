@@ -206,7 +206,7 @@ async fn fixture(mock: Mock, scopes: Option<&str>, change: impl FnOnce(&mut AppC
     })
     .await
     .unwrap();
-    let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+    let mut config = crate::config::AppConfig::test_defaults();
     config.data_dir = dir.clone();
     config.files_enabled = true;
     config.files_max_upload_mb = 1;

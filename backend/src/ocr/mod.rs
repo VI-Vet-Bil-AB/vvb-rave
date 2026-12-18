@@ -505,7 +505,7 @@ mod tests {
     use super::*;
 
     fn config() -> AppConfig {
-        figment::Figment::new().extract().unwrap()
+        AppConfig::test_defaults()
     }
 
     /// An `Ocr` whose "worker" is a shell script (`$0`... are ignored).

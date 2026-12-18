@@ -378,7 +378,7 @@ mod tests {
     async fn server_db_forget_takes_every_spelling_in_both_modes() {
         assert_eq!(forget_in("lower").await, ["bob@example.com"]);
         assert_eq!(forget_in("exact").await, ["bob@example.com"], "unchanged");
-        let config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         assert_eq!(server_db_cli(&config, &["forget".into()]).await, 2);
     }
 

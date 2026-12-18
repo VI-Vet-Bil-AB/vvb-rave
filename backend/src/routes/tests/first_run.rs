@@ -85,7 +85,7 @@ async fn sign_in_secure(env: &Env, ip: &str, headers: &[(&str, &str)]) -> bool {
 /// The decision itself, per mode and header.
 #[test]
 fn secure_cookies_per_mode_and_header() {
-    let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+    let mut config = crate::config::AppConfig::test_defaults();
     let h = |pairs: &[(&str, &str)]| {
         let mut m = axum::http::HeaderMap::new();
         for (k, v) in pairs {

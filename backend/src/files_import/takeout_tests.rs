@@ -138,7 +138,7 @@ fn fixture() -> Fx {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_string_lossy().to_string();
     crate::auth::user_data::provision_user_data(&dir, USER).unwrap();
-    let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+    let mut config = crate::config::AppConfig::test_defaults();
     config.data_dir = dir.clone();
     config.files_enabled = true;
     config.files_max_upload_mb = 1;
