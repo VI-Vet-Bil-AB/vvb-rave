@@ -2054,6 +2054,7 @@
       "data": "Rave-data",
       "twoStep": "Tvåstegs",
       "actionsHeading": "Åtgärder",
+      "actionsFor": "Åtgärder för {login}",
       "admin": "Administratör",
       "disabled": "Inaktiverad",
       "mustChange": "Måste byta lösenord",

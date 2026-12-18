@@ -2054,6 +2054,7 @@
       "data": "Dados do Rave",
       "twoStep": "Duas etapas",
       "actionsHeading": "Ações",
+      "actionsFor": "Ações para {login}",
       "admin": "Administrador",
       "disabled": "Desativado",
       "mustChange": "Precisa alterar a senha",

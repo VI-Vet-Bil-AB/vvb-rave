@@ -2054,6 +2054,7 @@
       "data": "Данные Rave",
       "twoStep": "Двухэтапная проверка",
       "actionsHeading": "Действия",
+      "actionsFor": "Действия для {login}",
       "admin": "Администратор",
       "disabled": "Отключено",
       "mustChange": "Требуется смена пароля",

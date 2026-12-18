@@ -2054,6 +2054,7 @@
       "data": "Raven tiedot",
       "twoStep": "Kaksivaiheinen",
       "actionsHeading": "Toiminnot",
+      "actionsFor": "Toiminnot: {login}",
       "admin": "Ylläpitäjä",
       "disabled": "Poistettu käytöstä",
       "mustChange": "Salasana on vaihdettava",

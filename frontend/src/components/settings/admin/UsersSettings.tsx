@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, ShieldAlert, ShieldX, Trash2, UserPlus } from "lucide-react";
+import { Download, HardDrive, KeyRound, Loader2, MoreHorizontal, ShieldAlert, ShieldOff, ShieldX, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import {
@@ -27,6 +27,7 @@ import { formatAgo, formatDate, formatDateTime, formatSize } from "../format";
 import { SettingsCard, SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "../SettingsUi";
 import { AddUserDialog, DeleteUserDialog, FilesQuotaDialog, OneTimePasswordDialog, ReauthDialog } from "./AdminDialogs";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
+import { PointMenu, type PointMenuItem } from "@/components/shared/PointMenu";
 
 /** Log actions (as the server writes them) with a text of their own; others are shown as they come. */
 const ACTIONS = {
@@ -53,6 +54,11 @@ const ACTIONS = {
  * the administrators' log. Administrators cannot act on themselves or each
  * other here (the command line can), except to export.
  */
+/** "5 min ago" within the last week, then only the date (the time is in the title). */
+function shortAgo(unix: number): string {
+  return Date.now() / 1000 - unix < 7 * 86400 ? formatAgo(unix) : formatDate(unix);
+}
+
 export function UsersSettings() {
   const t = useTranslations("settings.admin");
   const tc = useTranslations("common");
@@ -73,6 +79,7 @@ export function UsersSettings() {
   const [adding, setAdding] = useState(false);
   const [oneTime, setOneTime] = useState<OneTimePassword | null>(null);
   const [busyLogin, setBusyLogin] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ user: AdminUser; at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const setFilesQuota = useSetFilesQuota();
   const [quotaFor, setQuotaFor] = useState<AdminUser | null>(null);
 
@@ -183,6 +190,26 @@ export function UsersSettings() {
   const twoStepRequired = [users.error, log.error].some(
     (e) => e instanceof ApiRequestError && e.code === "ADMIN_2FA_REQUIRED",
   );
+  // The row's actions, in one menu so a row stays one line.
+  const rowActions = (u: AdminUser): PointMenuItem[] => {
+    const protectedUser = u.isAdmin || u.login === me;
+    const items: PointMenuItem[] = [];
+    if (filesEnabled) items.push({ key: "quota", label: t("filesQuota"), icon: <HardDrive className="size-4" />, onSelect: () => setQuotaFor(u) });
+    if (mailAccess) items.push({ key: "export", label: t("export"), icon: <Download className="size-4" />, onSelect: () => void exportMailbox(u) });
+    if (protectedUser) return items;
+    items.push({ key: "reset", label: t("resetPassword"), icon: <KeyRound className="size-4" />, onSelect: () => void resetPassword(u) });
+    if (u.twoStep) items.push({ key: "two-step", label: t("resetTwoStep"), icon: <ShieldOff className="size-4" />, onSelect: () => void removeTwoStep(u) });
+    items.push(
+      u.disabled
+        ? { key: "enable", label: t("enable"), icon: <UserCheck className="size-4" />, onSelect: () => void toggleDisabled(u) }
+        : { key: "disable", label: t("disable"), icon: <UserX className="size-4" />, onSelect: () => void toggleDisabled(u), destructive: true },
+    );
+    if (mailAccess) {
+      items.push({ key: "delete", label: t("delete"), icon: <Trash2 className="size-4" />, onSelect: () => setDeleting({ login: u.login, now: false }), destructive: true });
+    }
+    return items;
+  };
+
   if (twoStepRequired) {
     return (
       <SettingsPage title={t("title")} description={t("description")}>
@@ -241,10 +268,10 @@ export function UsersSettings() {
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="p-3 font-medium">{t("login")}</th>
-                  <th className="p-3 font-medium">{t("created")}</th>
-                  <th className="p-3 font-medium">{t("lastSignIn")}</th>
-                  <th className="p-3 font-medium">{t("data")}</th>
-                  <th className="p-3 font-medium">{t("twoStep")}</th>
+                  <th className="whitespace-nowrap p-3 font-medium">{t("created")}</th>
+                  <th className="whitespace-nowrap p-3 font-medium">{t("lastSignIn")}</th>
+                  <th className="whitespace-nowrap p-3 font-medium">{t("data")}</th>
+                  <th className="whitespace-nowrap p-3 font-medium">{t("twoStep")}</th>
                   <th className="p-3 font-medium">
                     <span className="sr-only">{t("actionsHeading")}</span>
                   </th>
@@ -252,24 +279,27 @@ export function UsersSettings() {
               </thead>
               <tbody className="divide-y divide-border">
                 {active.map((u) => {
-                  const protectedUser = u.isAdmin || u.login === me;
                   const busy = busyLogin === u.login;
                   return (
                     <tr key={u.login} className="align-top">
                       <td className="p-3">
-                        <div className="font-medium break-all">{u.login}</div>
+                        <div className="max-w-[18rem] truncate font-medium" title={u.login}>
+                          {u.login}
+                        </div>
                         <div className="mt-1 flex flex-wrap gap-1">
                           {u.isAdmin && <StatusBadge tone="ok">{t("admin")}</StatusBadge>}
                           {u.disabled && <StatusBadge tone="error">{t("disabled")}</StatusBadge>}
                           {u.mustChangePassword && <StatusBadge tone="warn">{t("mustChange")}</StatusBadge>}
                         </div>
                       </td>
-                      <td className="p-3 text-xs text-muted-foreground">
-                        {u.createdAt ? formatDateTime(u.createdAt) : "—"}
+                      <td className="whitespace-nowrap p-3 text-xs text-muted-foreground">
+                        {u.createdAt ? <span title={formatDateTime(u.createdAt)}>{formatDate(u.createdAt)}</span> : "—"}
                         {u.createdBy && <div>{t("createdBy", { admin: u.createdBy })}</div>}
                       </td>
-                      <td className="p-3 text-xs text-muted-foreground">{u.lastLoginAt ? formatAgo(u.lastLoginAt) : t("never")}</td>
-                      <td className="p-3 text-xs text-muted-foreground">
+                      <td className="whitespace-nowrap p-3 text-xs text-muted-foreground">
+                        {u.lastLoginAt ? <span title={formatDateTime(u.lastLoginAt)}>{shortAgo(u.lastLoginAt)}</span> : t("never")}
+                      </td>
+                      <td className="whitespace-nowrap p-3 text-xs text-muted-foreground">
                         {u.dataBytes != null ? formatSize(u.dataBytes) : "—"}
                         {filesEnabled && (
                           <div data-testid="user-files">
@@ -286,50 +316,24 @@ export function UsersSettings() {
                         {u.twoStep == null ? "—" : u.twoStep ? <StatusBadge tone="ok">{tc("on")}</StatusBadge> : <StatusBadge tone="muted">{tc("off")}</StatusBadge>}
                       </td>
                       <td className="p-3">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1.5">
                           {busy && <Loader2 className="size-4 animate-spin self-center text-muted-foreground" />}
-                          {protectedUser && <span className="text-xs text-muted-foreground">{u.login === me ? t("you") : ""}</span>}
-                          {filesEnabled && (
-                            <Button variant="outline" size="sm" disabled={busy} onClick={() => setQuotaFor(u)}>
-                              {t("filesQuota")}
+                          {u.login === me && <span className="text-xs text-muted-foreground">{t("you")}</span>}
+                          {rowActions(u).length > 0 && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              disabled={busy}
+                              aria-label={t("actionsFor", { login: u.login })}
+                              aria-haspopup="menu"
+                              data-testid="user-actions"
+                              onClick={(e) => {
+                                const r = e.currentTarget.getBoundingClientRect();
+                                setMenu({ user: u, at: { x: r.right - 220, y: r.bottom + 4 }, from: e.currentTarget });
+                              }}
+                            >
+                              <MoreHorizontal className="size-4" />
                             </Button>
-                          )}
-                          {mailAccess && (
-                            <Button variant="outline" size="sm" disabled={busy} onClick={() => exportMailbox(u)}>
-                              <Download className="size-3.5" />
-                              {t("export")}
-                            </Button>
-                          )}
-                          {!protectedUser && (
-                            <>
-                              <Button variant="outline" size="sm" disabled={busy} onClick={() => resetPassword(u)}>
-                                {t("resetPassword")}
-                              </Button>
-                              {u.twoStep && (
-                                <Button variant="outline" size="sm" disabled={busy} onClick={() => removeTwoStep(u)}>
-                                  {t("resetTwoStep")}
-                                </Button>
-                              )}
-                              <Button
-                                variant={u.disabled ? "outline" : "destructive"}
-                                size="sm"
-                                disabled={busy}
-                                onClick={() => toggleDisabled(u)}
-                              >
-                                {u.disabled ? t("enable") : t("disable")}
-                              </Button>
-                              {mailAccess && (
-                                <Button
-                                  variant="destructive"
-                                  size="sm"
-                                  disabled={busy}
-                                  onClick={() => setDeleting({ login: u.login, now: false })}
-                                >
-                                  <Trash2 className="size-3.5" />
-                                  {t("delete")}
-                                </Button>
-                              )}
-                            </>
                           )}
                         </div>
                       </td>
@@ -414,6 +418,16 @@ export function UsersSettings() {
         />
       )}
       <ReauthDialog />
+      {menu && (
+        <PointMenu
+          at={menu.at}
+          items={rowActions(menu.user)}
+          label={t("actionsFor", { login: menu.user.login })}
+          onClose={() => setMenu(null)}
+          returnFocus={menu.from}
+          testId="user-actions-menu"
+        />
+      )}
     </SettingsPage>
   );
 }

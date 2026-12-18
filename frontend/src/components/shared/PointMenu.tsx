@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
+import { cn } from "@/lib/utils";
 
 export interface PointMenuItem {
   key: string;
@@ -10,6 +11,8 @@ export interface PointMenuItem {
   icon?: ReactNode;
   onSelect: () => void;
   testId?: string;
+  /** Deletes or turns something off: shown in the destructive colour. */
+  destructive?: boolean;
 }
 
 const WIDTH = 220;
@@ -82,7 +85,10 @@ export function PointMenu({
             close();
             item.onSelect();
           }}
-          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:bg-accent/70"
+          className={cn(
+            "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:bg-accent/70",
+            item.destructive && "text-destructive",
+          )}
         >
           {item.icon}
           <span className="min-w-0 truncate">{item.label}</span>

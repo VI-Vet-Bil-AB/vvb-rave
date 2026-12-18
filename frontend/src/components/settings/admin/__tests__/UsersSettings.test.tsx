@@ -11,6 +11,19 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const ANNA = { id: "acc-1", email: "anna@example.com", imapHost: "imap", smtpHost: "smtp", isAdmin: true };
 const OTP = "abcd-efgh-jkmn-pqrs-tuvw-xyz2";
 
+/** The row's actions are in its ⋯ menu: open it and return the menu. */
+function openActions(row: HTMLElement): HTMLElement {
+  fireEvent.click(within(row).getByTestId("user-actions"));
+  return screen.getByTestId("user-actions-menu");
+}
+const rowOf = (login: string) => screen.getAllByRole("row").find((r) => within(r).queryByText(login, { selector: "div" }))!;
+const actionNames = (row: HTMLElement) => {
+  if (!within(row).queryByTestId("user-actions")) return [];
+  const names = within(openActions(row)).getAllByRole("menuitem").map((i) => i.textContent);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  return names;
+};
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const reauthRequired = () =>
@@ -105,7 +118,7 @@ describe("UsersSettings", () => {
     renderUsers();
     const uses = await screen.findAllByTestId("user-files");
     expect(uses.map((u) => u.textContent)).toEqual(["Files: 3.0 MB of 5.00 GB", "Files: 0 B of 100.0 MB (own quota) *"]);
-    fireEvent.click(screen.getAllByRole("button", { name: "Files quota" })[0]);
+    fireEvent.click(within(openActions(rowOf("anna@example.com"))).getByRole("menuitem", { name: "Files quota" }));
     const dialog = await screen.findByRole("dialog", { name: "Files quota of anna@example.com" });
     expect(within(dialog).getByRole("radio", { name: "The server's (5.00 GB)" })).toHaveProperty("checked", true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "Their own" }));
@@ -125,8 +138,8 @@ describe("UsersSettings", () => {
 
     // No actions on oneself (or another administrator), they are on carol's row.
     const rows = screen.getAllByRole("row");
-    expect(within(rows[1]).queryByRole("button", { name: "Reset password" })).toBeNull();
-    expect(within(rows[2]).getByRole("button", { name: "Reset password" })).toBeDefined();
+    expect(actionNames(rows[1])).not.toContain("Reset password");
+    expect(actionNames(rows[2])).toContain("Reset password");
     // Two-step verification is recommended to an administrator without it.
     expect(screen.getByText("Turn on two-step verification")).toBeDefined();
 
@@ -211,7 +224,7 @@ describe("UsersSettings", () => {
       renderUsers();
       await screen.findByText("carol@example.com", { selector: "div" });
       const carolRow = screen.getAllByRole("row").find((r) => within(r).queryByText("carol@example.com", { selector: "div" }))!;
-      fireEvent.click(within(carolRow).getByRole("button", { name: "Export" }));
+      fireEvent.click(within(openActions(carolRow)).getByRole("menuitem", { name: "Export" }));
 
       const dialog = await screen.findByRole("dialog", { name: "Confirm it is you" });
       fireEvent.change(within(dialog).getByLabelText("Your password"), { target: { value: "anna-secret" } });
@@ -229,9 +242,9 @@ describe("UsersSettings", () => {
       renderUsers();
       await screen.findByText("carol@example.com", { selector: "div" });
       // Not on oneself.
-      expect(within(screen.getAllByRole("row")[1]).queryByRole("button", { name: "Delete" })).toBeNull();
+      expect(actionNames(screen.getAllByRole("row")[1])).not.toContain("Delete");
       const carolRow = screen.getAllByRole("row").find((r) => within(r).queryByText("carol@example.com", { selector: "div" }))!;
-      fireEvent.click(within(carolRow).getByRole("button", { name: "Delete" }));
+      fireEvent.click(within(openActions(carolRow)).getByRole("menuitem", { name: "Delete" }));
 
       const dialog = screen.getByRole("dialog", { name: "Delete carol@example.com" });
       expect(within(dialog).getByText(/kept for 30 days/)).toBeDefined();
@@ -312,13 +325,13 @@ describe("UsersSettings: resetting two-step verification", () => {
     // Logged with its own text; no banner: a second-factor passkey counts.
     expect(await screen.findByText("Two-step verification reset")).toBeTruthy();
     expect(screen.queryByText("Turn on two-step verification")).toBeNull();
-    const buttons = await screen.findAllByRole("button", { name: "Reset two-step" });
-    expect(buttons).toHaveLength(1);
+    await screen.findByText("carol@example.com", { selector: "div" });
+    expect(screen.getAllByRole("row").filter((r) => r.querySelector('[data-testid="user-actions"]') && actionNames(r).includes("Reset two-step"))).toHaveLength(1);
 
-    fireEvent.click(buttons[0]);
+    fireEvent.click(within(openActions(rowOf("carol@example.com"))).getByRole("menuitem", { name: "Reset two-step" }));
     expect(await answerConfirm("Cancel")).toContain("carol@example.com");
     expect(calls(fetchMock, "/admin/users/carol%40example.com/reset-two-step")).toBe(0);
-    fireEvent.click(buttons[0]);
+    fireEvent.click(within(openActions(rowOf("carol@example.com"))).getByRole("menuitem", { name: "Reset two-step" }));
     await answerConfirm("Reset two-step");
     await waitFor(() => expect(calls(fetchMock, "/admin/users/carol%40example.com/reset-two-step")).toBe(1));
   });

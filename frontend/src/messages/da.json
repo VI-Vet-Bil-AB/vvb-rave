@@ -2054,6 +2054,7 @@
       "data": "Rave-data",
       "twoStep": "Totrins",
       "actionsHeading": "Handlinger",
+      "actionsFor": "Handlinger for {login}",
       "admin": "Administrator",
       "disabled": "Deaktiveret",
       "mustChange": "Skal skifte adgangskode",

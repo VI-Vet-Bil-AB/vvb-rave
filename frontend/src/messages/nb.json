@@ -2054,6 +2054,7 @@
       "data": "Rave-data",
       "twoStep": "Totrinns",
       "actionsHeading": "Handlinger",
+      "actionsFor": "Handlinger for {login}",
       "admin": "Administrator",
       "disabled": "Deaktivert",
       "mustChange": "Må endre passord",
