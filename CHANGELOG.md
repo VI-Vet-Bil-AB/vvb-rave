@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- **Dependencies with published advisories updated** (reported by Michael Wiarda): lettre 0.11.26 (SMTP command and STARTTLS response injection, RUSTSEC-2026-0560, -0665 to -0669), rustls 0.23.49, rustls-webpki 0.103.17 and webpki-roots 1.0.12 (RUSTSEC-2026-0346, -0349, -0381, -0382), h2 0.4.21 (RUSTSEC-2026-0258), zstd-sys 2.2.0 (RUSTSEC-2026-0410), Next.js 16.5.3 and Tiptap 3.35.2 (GHSA-cp6q-959q-f8rh, GHSA-j95f-988m-3j2f).
+
 ## [0.21.0] – 2026-12-18
 
 ### Added
