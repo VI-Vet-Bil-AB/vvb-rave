@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * Where a new compose opens on the desktop: a floating window, the full
@@ -58,7 +58,9 @@ export interface PaneRect {
 /** The element's box in the viewport, kept up to date while it resizes or moves. */
 export function useElementRect(el: HTMLElement | null): PaneRect | null {
   const [rect, setRect] = useState<PaneRect | null>(null);
-  useEffect(() => {
+  // Measured before paint, so a compose docked in the pane does not show a
+  // frame as a window first.
+  useLayoutEffect(() => {
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
