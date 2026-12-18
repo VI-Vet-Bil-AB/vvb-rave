@@ -47,6 +47,7 @@ changed=0
 edit() {
   local file=$1; shift
   "$@" < "$file" > "$work/new"
+  cp "$work/new" "$work/$(tr / _ <<<"$file")"
   if cmp -s "$file" "$work/new"; then
     echo "  $file: as it should be"
     return
@@ -54,6 +55,32 @@ edit() {
   changed=1
   diff -u --label "a/$file" --label "b/$file" "$file" "$work/new" || true
   [[ -n $dry ]] || cat "$work/new" > "$file"
+}
+
+# A file as it is after the edits (also with --dry-run).
+content() { # <file>
+  local c
+  c="$work/$(tr / _ <<<"$1")"
+  if [[ -f $c ]]; then cat "$c"; else cat "$1"; fi
+}
+
+# expect <file> <description> <command...>: the command reads the file as
+# edited on stdin and must succeed; else the release is not ready (a pattern
+# above that no longer matches the file's shape changed nothing).
+failed=0
+expect() {
+  local file=$1 what=$2; shift 2
+  if ! content "$file" | "$@" >/dev/null; then
+    echo "release.sh: $file: $what" >&2
+    failed=1
+  fi
+}
+
+# Every line with <pattern> (an ERE) also has <fixed text>; true when none has it.
+all_lines() { # <pattern> <fixed text>
+  local lines
+  lines=$(grep -E "$1" || true)
+  [[ -z $lines ]] || ! grep -vqF "$2" <<<"$lines"
 }
 
 bump() {
@@ -79,6 +106,19 @@ bump() {
       { print }
       !done && /^## \[Unreleased\]/ { print ""; print h; done = 1 }'
   fi
+
+  expect backend/Cargo.toml "version is not $v" grep -qx "version = \"$v\""
+  expect backend/Cargo.lock "rav-email-server is not $v" \
+    awk -v v="version = \"$v\"" 'prev == "name = \"rav-email-server\"" && $0 == v { ok = 1 } { prev = $0 } END { exit !ok }'
+  expect frontend/package.json "version is not $v" grep -qx "  \"version\": \"$v\","
+  for f in deploy/stack/compose.editors.yml deploy/stack/compose.convert.yml; do
+    expect "$f" "rave-office is not pinned to $v" all_lines "ghcr\.io/$owner/rave-office:" "rave-office:$v"
+    expect "$f" "no rave-office:$v" grep -qF "ghcr.io/$owner/rave-office:$v}"
+  done
+  expect deploy/casaos/docker-compose.yml "an image is not $v" all_lines "image: ghcr\.io/$owner/rave(-office)?:" ":$v"
+  expect deploy/casaos/docker-compose.yml "no image of $v" grep -qE "image: ghcr\.io/$owner/rave:$v\$"
+  expect deploy/casaos/docker-compose.yml "version is not $v" grep -qx "  version: \"$v\""
+  expect CHANGELOG.md "no heading for $v" grep -q "^## \[$v\]"
 }
 
 # The digest of a public ghcr image tag (the multi-arch index).
@@ -102,6 +142,9 @@ after() {
     -e "s#(image: ghcr\.io/$owner/rave:)[^ ]+#\1$v@$rave#" \
     -e "s#(image: ghcr\.io/$owner/rave-office:)[^ ]+#\1$v@$office#"
   edit deploy/umbrel/rave/umbrel-app.yml sed -E "s#^version: \"[^\"]*\"#version: \"$v\"#"
+  expect deploy/umbrel/rave/docker-compose.yml "rave is not $v@$rave" grep -qF "rave:$v@$rave"
+  expect deploy/umbrel/rave/docker-compose.yml "rave-office is not $v@$office" grep -qF "rave-office:$v@$office"
+  expect deploy/umbrel/rave/umbrel-app.yml "version is not $v" grep -qx "version: \"$v\""
   # CasaOS pins the tags (set by `bump`); check they are this release's.
   local images
   images=$(grep -E "image: ghcr\.io/$owner/rave(-office)?:" deploy/casaos/docker-compose.yml)
@@ -112,6 +155,11 @@ after() {
 }
 
 "$cmd"
+if [[ $failed != 0 ]]; then
+  echo "release.sh: some files do not have $version after the edits (see above); fix the patterns or the files." >&2
+  [[ -n $dry ]] || echo "release.sh: the edits that did apply are written; check git diff." >&2
+  exit 1
+fi
 if [[ $changed == 0 ]]; then
   echo "Nothing to change for $version."
 elif [[ -n $dry ]]; then

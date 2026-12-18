@@ -4,9 +4,11 @@
 //!
 //! The sync worker used to compare the INBOX before and after one sync cycle
 //! only, so mail that a cycle brought in just before Rave stopped (or whose
-//! processing a restart cut short) was never handled. The mark only moves
-//! forward once processing has finished: a crash means handling some mail
-//! twice (vacation replies are deduplicated) rather than not at all.
+//! processing a restart cut short) was never handled. The mark moves forward
+//! after each chunk of mail handled (`idle::NEW_MAIL_CHUNK`): a crash or the
+//! worker's time limit means handling at most that chunk again (vacation
+//! replies are deduplicated) rather than skipping mail or repeating the
+//! whole batch.
 
 use dashmap::DashMap;
 use rusqlite::{params, Connection, OptionalExtension};

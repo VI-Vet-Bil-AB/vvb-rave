@@ -101,6 +101,8 @@ pub struct MockImapClient {
     uidplus: Mutex<bool>,
     /// Every `expire_before`: (folder, day, remove).
     pub expire_calls: Mutex<Vec<(String, chrono::NaiveDate, bool)>>,
+    /// `fetch_body` of these UIDs never answers (a server that hangs).
+    hanging_bodies: Mutex<Vec<u32>>,
 }
 
 /// A message's INTERNALDATE and the day it was saved in its folder (None:
@@ -156,6 +158,7 @@ impl MockImapClient {
             savedate: Mutex::new(false),
             uidplus: Mutex::new(true),
             expire_calls: Mutex::new(Vec::new()),
+            hanging_bodies: Mutex::new(Vec::new()),
         }
     }
 
@@ -325,6 +328,12 @@ impl MockImapClient {
     /// Pre-load message bodies that `fetch_body` will match against by UID.
     pub fn with_bodies(self, bodies: Vec<ImapMessageBody>) -> Self {
         *self.bodies.lock().unwrap() = bodies;
+        self
+    }
+
+    /// `fetch_body` of these UIDs hangs (never answers).
+    pub fn with_hanging_bodies(self, uids: Vec<u32>) -> Self {
+        *self.hanging_bodies.lock().unwrap() = uids;
         self
     }
 
@@ -512,6 +521,10 @@ impl ImapClient for MockImapClient {
     ) -> Result<ImapMessageBody, ImapError> {
         self.note_login(creds);
         self.body_fetches.lock().unwrap().push((_folder.to_string(), uid));
+        let hangs = self.hanging_bodies.lock().unwrap().contains(&uid);
+        if hangs {
+            std::future::pending::<()>().await;
+        }
         if let Some(ref err) = *self.should_fail.lock().unwrap() {
             return Err(clone_error(err));
         }
