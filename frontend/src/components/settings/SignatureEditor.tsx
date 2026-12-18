@@ -39,9 +39,11 @@ export function SignatureEditor({ value, onChange }: { value: string; onChange: 
   const [source, setSource] = useState(false);
   const htmlOnly = !source && signatureNeedsHtml(value);
 
+  // Only a pasted layout (a table, a logo) is taken as HTML; styled text
+  // from a web page (a phone number, a name) goes into the editor as text.
   const pasteHtml = (html: string): boolean => {
     const clean = sanitizeSignatureHtml(html);
-    if (!signatureNeedsHtml(clean)) return false;
+    if (!/<(table|img)\b/i.test(clean) || !signatureNeedsHtml(clean)) return false;
     onChange(isBlank(value) ? clean : value + clean);
     return true;
   };

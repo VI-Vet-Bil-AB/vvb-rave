@@ -69,6 +69,11 @@ describe("SignatureEditor", () => {
     expect(paste("<p><b>Alex</b></p>")).toBe(false);
   });
 
+  it("leaves styled text from a web page to the visual editor", () => {
+    renderEditor("");
+    expect(paste('<span style="color: #333; font-family: Arial">+46 8 123 45 67</span>')).toBe(false);
+  });
+
   it("appends pasted HTML to a signature already written", () => {
     const state = renderEditor("<p>Best,</p>");
     expect(paste(TABLE)).toBe(true);
