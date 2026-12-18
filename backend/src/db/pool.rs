@@ -200,11 +200,17 @@ impl DbPoolManager {
         for (user_hash, entry) in pools {
             match entry.pool.get_timeout(Duration::from_millis(500)) {
                 // `optimize` first: SQLite's advice for closing a connection
-                // (statistics for what the run's queries used).
-                Ok(conn) => match conn.execute_batch("PRAGMA optimize; PRAGMA wal_checkpoint(TRUNCATE);") {
-                    Ok(()) => done += 1,
-                    Err(e) => tracing::warn!(user_hash = %user_hash, error = %e, "WAL checkpoint at shutdown failed"),
-                },
+                // (statistics for what the run's queries used). On its own,
+                // so a failure there (busy) does not skip the checkpoint.
+                Ok(conn) => {
+                    if let Err(e) = conn.execute_batch("PRAGMA optimize;") {
+                        tracing::debug!(user_hash = %user_hash, error = %e, "PRAGMA optimize at shutdown failed");
+                    }
+                    match conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);") {
+                        Ok(()) => done += 1,
+                        Err(e) => tracing::warn!(user_hash = %user_hash, error = %e, "WAL checkpoint at shutdown failed"),
+                    }
+                }
                 Err(e) => tracing::warn!(user_hash = %user_hash, error = %e, "Database busy at shutdown, not checkpointed"),
             }
         }
