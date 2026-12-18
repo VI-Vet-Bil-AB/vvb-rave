@@ -170,6 +170,9 @@ http-body-util = "0.1"
 # CCITT Group 4 encoder for the OCR tests' fax fixtures (the decoder is in the tree via tiff).
 fax = "0.2"
 tempfile = "3"
+# The tests copy a database migrated once instead of migrating each one
+# (auth::user_data::test_template).
+rusqlite = { version = "0.41", features = ["backup"] }
 
 # async-imap 0.11.2 with one patch: a per-command limit on how large a single
 # response may make its read buffer (see vendor/async-imap/RAVE-PATCH.md).
