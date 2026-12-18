@@ -18,6 +18,8 @@ use super::AppServices;
 use super::notebook::{NoteDetail, detail, notebook_error, publish, run};
 use crate::auth::session::SessionState;
 use crate::error::AppError;
+use crate::files::ingest::{Ingest, IngestError};
+use crate::files::store::StageError;
 use crate::folder_cipher::{FolderCipher, FolderId};
 use crate::notebook::capture::{self, MailAttachment, MailLabels, MailOptions};
 use crate::notebook::db::{self as ndb, NotebookError};
@@ -121,6 +123,18 @@ fn labels(l: &NoteMailLabels) -> MailLabels {
     }
 }
 
+/// A part of a mail that could not be kept, as the API says it.
+fn part_error(e: IngestError<NotebookError>) -> AppError {
+    match e {
+        IngestError::Stage(StageError::TooLarge) => notebook_error(NotebookError::TooLarge),
+        IngestError::Stage(StageError::OverQuota) => notebook_error(NotebookError::OverQuota),
+        IngestError::Stage(StageError::Body(e) | StageError::Io(e)) => AppError::InternalError(format!("Notes: could not store a part of the mail: {e}")),
+        IngestError::Place(e) => AppError::InternalError(format!("Notes: {e}")),
+        IngestError::Internal(e) => AppError::InternalError(e),
+        IngestError::Refused(e) => notebook_error(e),
+    }
+}
+
 /// A mail as a new note in the Inbox, or added to `note_id`; answers the
 /// note and whether it is new.
 pub(crate) async fn note_from_mail(services: &AppServices, session: &SessionState, body: NoteFromMailBody, by: String) -> Result<(NoteDetail, bool), AppError> {
@@ -156,78 +170,52 @@ pub(crate) async fn note_from_mail(services: &AppServices, session: &SessionStat
 
     // The parts' bytes are staged first, placed under the user's lock, and
     // their rows written in the same transaction as the text.
+    let mut ingest = None;
     let mut staged = Vec::new();
-    let mut slot = None;
     let mut quota = None;
-    let store = if note.parts.is_empty() {
-        None
-    } else {
+    if !note.parts.is_empty() {
         let store = crate::routes::files::store_for(services, session).await?;
         store.ensure_root().await.map_err(|_| crate::routes::files::storage_unavailable())?;
         quota = crate::routes::files::quota(services, session).await?;
-        let used = run(services, session, |c| Ok(crate::files::db::usage(c).map(|u| u.used).unwrap_or(0))).await?;
-        let room = quota.map_or(u64::MAX, |q| q.saturating_sub(used));
         let max = crate::files::max_upload_bytes(&services.config);
-        let s = slot.insert(
-            crate::files::store::begin_upload(&store)
-                .ok_or_else(|| {
-                    AppError::Status { status: StatusCode::TOO_MANY_REQUESTS, code: "FILES_TOO_MANY_UPLOADS", message: "Too many uploads at once".into() }.with_code("FILES_TOO_MANY_UPLOADS")
-                })?,
-        );
+        let ing = ingest.insert(Ingest::begin(services.db_pool_manager.clone(), &session.user_hash, store, quota, max).ok_or_else(|| {
+            AppError::Status { status: StatusCode::TOO_MANY_REQUESTS, code: "FILES_TOO_MANY_UPLOADS", message: "Too many uploads at once".into() }.with_code("FILES_TOO_MANY_UPLOADS")
+        })?);
+        // What the quota leaves before the first part.
+        let room = ing.room().await.map_err(part_error)?;
         for p in &note.parts {
-            let st = crate::files::store::stage_bytes(&store, p.data.clone(), max, room, s).await.map_err(|e| match e {
-                crate::files::store::StageError::TooLarge => notebook_error(NotebookError::TooLarge),
-                crate::files::store::StageError::OverQuota => notebook_error(NotebookError::OverQuota),
-                crate::files::store::StageError::Body(e) | crate::files::store::StageError::Io(e) => AppError::InternalError(format!("Notes: could not store a part of the mail: {e}")),
-            })?;
-            staged.push(st);
-        }
-        Some(store)
-    };
-    let lock = crate::files::store::lock(&session.user_hash);
-    let held = lock.lock().await;
-    let mut shas = Vec::new();
-    if let Some(store) = &store {
-        for st in staged {
-            shas.push((st.sha256.clone(), st.size));
-            let s = store.clone();
-            tokio::task::spawn_blocking(move || st.place(&s))
-                .await
-                .map_err(|e| AppError::InternalError(e.to_string()))?
-                .map_err(|e| AppError::InternalError(format!("Notes: {e}")))?;
+            staged.push(ing.stage_bytes_in(p.data.clone(), room).await.map_err(part_error)?);
         }
     }
+    let shas: Vec<(String, u64)> = staged.iter().map(|st| (st.sha256.clone(), st.size)).collect();
     let inbox_title = name_or(given.inbox.as_deref(), capture::INBOX);
     let title = note.title.clone();
     let parts: Vec<(String, String, String)> = note.parts.iter().map(|p| (p.id.clone(), p.name.clone(), p.mime.clone())).collect();
     let who = by.clone();
     let target2 = target.clone();
-    let written = run(services, session, move |c| {
-        ndb::tx(c, |c| {
-            let now = crate::notebook::now();
-            let mut made_inbox = None;
-            let n = match &target2 {
-                Some(id) => ndb::append(c, id, &text, &who, None, now)?,
-                None => {
-                    let (inbox, made) = capture::inbox(c, &inbox_title, &who, now)?;
-                    if made {
-                        made_inbox = Some(inbox.clone());
-                    }
-                    ndb::create(c, &ndb::NewNote { parent: Some(inbox), title, body: text, by: who.clone(), ..Default::default() }, now)?
+    let write = move |c: &rusqlite::Connection| -> ndb::R<_> {
+        let now = crate::notebook::now();
+        let mut made_inbox = None;
+        let n = match &target2 {
+            Some(id) => ndb::append(c, id, &text, &who, None, now)?,
+            None => {
+                let (inbox, made) = capture::inbox(c, &inbox_title, &who, now)?;
+                if made {
+                    made_inbox = Some(inbox.clone());
                 }
-            };
-            for ((id, name, mime), (sha, size)) in parts.iter().zip(&shas) {
-                ndb::add_attachment(c, ndb::NewAttachment { note: &n.id, id: Some(id), name, mime, sha256: sha, size: *size, by: &who }, quota, now)?;
+                ndb::create(c, &ndb::NewNote { parent: Some(inbox), title, body: text, by: who.clone(), ..Default::default() }, now)?
             }
-            Ok((detail(c, n)?, made_inbox))
-        })
-    })
-    .await;
-    drop(held);
-    if let Some(s) = slot.as_mut() {
-        s.settle();
-    }
-    // A failed write leaves the placed blobs to the Files orphan sweep.
+        };
+        for ((id, name, mime), (sha, size)) in parts.iter().zip(&shas) {
+            ndb::add_attachment(c, ndb::NewAttachment { note: &n.id, id: Some(id), name, mime, sha256: sha, size: *size, by: &who }, quota, now)?;
+        }
+        Ok((detail(c, n)?, made_inbox))
+    };
+    let written = match ingest.as_mut() {
+        // A failed write takes the placed blobs no row uses with it.
+        Some(ing) => ing.commit_many(staged, write).await.map_err(part_error),
+        None => run(services, session, move |c| ndb::tx(c, write)).await,
+    };
     let (d, made_inbox) = written?;
     let mut ids = vec![d.id.clone()];
     ids.extend(made_inbox);

@@ -26,6 +26,8 @@ use crate::auth::session::SessionState;
 use crate::config::AppConfig;
 use crate::db::tags::MessageTag;
 use crate::error::AppError;
+use crate::files::ingest::{Ingest, IngestError};
+use crate::files::store::StageError;
 use crate::notebook::db::{self as ndb, NoteRow, NotebookError};
 use crate::realtime::events::MailEvent;
 use crate::search::highlight::{Highlighter, Target};
@@ -1213,6 +1215,19 @@ fn entry_of(a: ndb::AttachmentRow) -> NoteAttachmentEntry {
     NoteAttachmentEntry { id: a.id, name: a.name, mime: a.mime, size: a.size, created_at: a.created_at, created_by: a.created_by }
 }
 
+/// An attachment's bytes that could not be kept, as the API says it.
+fn attachment_error(e: IngestError<NotebookError>) -> AppError {
+    match e {
+        IngestError::Stage(StageError::TooLarge) => notebook_error(NotebookError::TooLarge),
+        IngestError::Stage(StageError::OverQuota) => notebook_error(NotebookError::OverQuota),
+        IngestError::Stage(StageError::Body(e)) => AppError::BadRequest(format!("The upload broke off: {e}")),
+        IngestError::Stage(StageError::Io(e)) => AppError::InternalError(format!("Notes: could not store the upload: {e}")),
+        IngestError::Place(e) => AppError::InternalError(format!("Notes: {e}")),
+        IngestError::Internal(e) => AppError::InternalError(e),
+        IngestError::Refused(e) => notebook_error(e),
+    }
+}
+
 /// Stream `body` into the Files store (within the upload limit and what
 /// the quota leaves) and record it as an attachment of the note `id`.
 async fn store_attachment<S, E>(services: &AppServices, session: &SessionState, id: String, name: String, mime: String, body: S, by: String) -> Result<ndb::AttachmentRow, AppError>
@@ -1225,26 +1240,15 @@ where
     let store = crate::routes::files::store_for(services, session).await?;
     store.ensure_root().await.map_err(|_| crate::routes::files::storage_unavailable())?;
     let quota = crate::routes::files::quota(services, session).await?;
-    let used = run(services, session, |c| Ok(crate::files::db::usage(c).map(|u| u.used).unwrap_or(0))).await?;
-    let room = quota.map_or(u64::MAX, |q| q.saturating_sub(used));
     let max = crate::files::max_upload_bytes(&services.config);
-    let mut slot = crate::files::store::begin_upload(&store)
+    let mut ingest = Ingest::begin(services.db_pool_manager.clone(), &session.user_hash, store, quota, max)
         .ok_or_else(|| status(StatusCode::TOO_MANY_REQUESTS, "FILES_TOO_MANY_UPLOADS", "Too many uploads at once"))?;
-    let staged = crate::files::store::stage(&store, body, max, room, &mut slot).await.map_err(|e| match e {
-        crate::files::store::StageError::TooLarge => notebook_error(NotebookError::TooLarge),
-        crate::files::store::StageError::OverQuota => notebook_error(NotebookError::OverQuota),
-        crate::files::store::StageError::Body(e) => AppError::BadRequest(format!("The upload broke off: {e}")),
-        crate::files::store::StageError::Io(e) => AppError::InternalError(format!("Notes: could not store the upload: {e}")),
-    })?;
-    let lock = crate::files::store::lock(&session.user_hash);
-    let held = lock.lock().await;
+    let staged = ingest.stage(body).await.map_err(attachment_error)?;
     let (sha, size) = (staged.sha256.clone(), staged.size);
-    let st = store.clone();
-    tokio::task::spawn_blocking(move || staged.place(&st)).await.map_err(|e| AppError::InternalError(e.to_string()))?.map_err(|e| AppError::InternalError(format!("Notes: {e}")))?;
-    let a = run(services, session, move |c| ndb::add_attachment(c, ndb::NewAttachment { note: &id, id: None, name: &name, mime: &mime, sha256: &sha, size, by: &by }, quota, crate::notebook::now())).await;
-    drop(held);
-    slot.settle();
-    let a = a?;
+    let a = ingest
+        .commit(staged, move |c| ndb::add_attachment(c, ndb::NewAttachment { note: &id, id: None, name: &name, mime: &mime, sha256: &sha, size, by: &by }, quota, crate::notebook::now()))
+        .await
+        .map_err(attachment_error)?;
     publish(services, session, vec![a.note_id.clone()]).await;
     Ok(a)
 }

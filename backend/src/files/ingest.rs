@@ -97,8 +97,13 @@ impl Ingest {
 
     /// [`Self::stage`] for bytes already in memory.
     pub async fn stage_bytes<E>(&mut self, data: Vec<u8>) -> Result<Staged, IngestError<E>> {
-        let once = futures::stream::once(async move { Ok::<_, std::convert::Infallible>(Bytes::from(data)) });
-        self.stage(Box::pin(once)).await
+        let room = self.room().await?;
+        self.stage_bytes_in(data, room).await
+    }
+
+    /// [`Self::stage_in`] for bytes already in memory.
+    pub async fn stage_bytes_in<E>(&mut self, data: Vec<u8>, room: u64) -> Result<Staged, IngestError<E>> {
+        store::stage_bytes(&self.store, data, self.max, room, &mut self.slot).await.map_err(IngestError::Stage)
     }
 
     /// Place `staged` and write its rows with `f`, in one transaction under
@@ -125,6 +130,16 @@ impl Ingest {
         E: From<rusqlite::Error> + Send + 'static,
     {
         self.commit_all(vec![staged], f).await
+    }
+
+    /// [`Self::commit`] for several staged files written by one transaction
+    /// (a mail's parts): all placed first, all forgotten when it fails.
+    pub async fn commit_many<T, E>(&mut self, staged: Vec<Staged>, f: impl FnOnce(&Connection) -> Result<T, E> + Send + 'static) -> Result<T, IngestError<E>>
+    where
+        T: Send + 'static,
+        E: From<rusqlite::Error> + Send + 'static,
+    {
+        self.commit_all(staged, move |c| f(c).map(|t| (t, Vec::new()))).await
     }
 
     async fn commit_all<T, E>(
@@ -275,6 +290,18 @@ mod tests {
         let r = ing.commit(again, |_| Err::<(), _>(FilesError::OverQuota)).await;
         assert!(matches!(r, Err(IngestError::Refused(FilesError::OverQuota))));
         assert!(e.store.blob_path(&sha).is_file());
+    }
+
+    #[tokio::test]
+    async fn commit_many_forgets_every_part() {
+        let e = env();
+        let mut ing = begin(&e, None).unwrap();
+        let a = ing.stage_bytes::<FilesError>(b"part a".to_vec()).await.unwrap();
+        let b = ing.stage_bytes::<FilesError>(b"part b".to_vec()).await.unwrap();
+        let shas = [a.sha256.clone(), b.sha256.clone()];
+        let r = ing.commit_many(vec![a, b], |_| Err::<(), _>(FilesError::NotFound)).await;
+        assert!(r.is_err());
+        assert!(shas.iter().all(|s| !e.store.blob_path(s).exists()));
     }
 
     #[tokio::test]
