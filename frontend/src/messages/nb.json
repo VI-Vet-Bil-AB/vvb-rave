@@ -883,6 +883,7 @@
         "linkedToast": "SSO-kontoen er koblet til.",
         "linkFailed": "Kunne ikke koble til SSO-kontoen. Prøv igjen.",
         "linkedDescription": "Koblet til {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Koblet til {provider}.",
         "notLinkedDescription": "Koble til {provider} for å forberede denne kontoen for enkeltpålogging.",
         "linked": "Tilkoblet",
         "unlink": "Koble fra",

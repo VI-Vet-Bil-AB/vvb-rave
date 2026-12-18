@@ -883,6 +883,7 @@
         "linkedToast": "SSO account connected.",
         "linkFailed": "Could not connect the SSO account. Try again.",
         "linkedDescription": "Linked to {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Linked to {provider}.",
         "notLinkedDescription": "Link {provider} to prepare this account for single sign-on.",
         "linked": "Connected",
         "unlink": "Disconnect",

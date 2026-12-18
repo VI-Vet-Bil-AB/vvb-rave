@@ -152,6 +152,7 @@ struct MockIdp {
     key: Arc<jsonwebtoken::EncodingKey>,
     nonce: Arc<Mutex<Option<String>>>,
     extra: Arc<Mutex<Value>>,
+    userinfo: Arc<Mutex<Value>>,
     token_override: Arc<Mutex<Option<String>>>,
 }
 
@@ -164,6 +165,9 @@ impl MockIdp {
     }
     fn set_token_override(&self, token: Option<String>) {
         *self.token_override.lock().unwrap() = token;
+    }
+    fn set_userinfo(&self, userinfo: Value) {
+        *self.userinfo.lock().unwrap() = userinfo;
     }
 }
 
@@ -227,10 +231,8 @@ async fn mock_idp() -> MockIdp {
         }))
     }
 
-    async fn userinfo() -> Json<Value> {
-        Json(json!({
-            "sub": "alice-subject", "email": "alice@example.com", "email_verified": true
-        }))
+    async fn userinfo(State(s): State<StateIdp>) -> Json<Value> {
+        Json(s.idp.userinfo.lock().unwrap().clone())
     }
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -242,6 +244,9 @@ async fn mock_idp() -> MockIdp {
         key: Arc::new(key),
         nonce: Arc::new(Mutex::new(None)),
         extra: Arc::new(Mutex::new(json!({"email": "alice@example.com", "email_verified": true}))),
+        userinfo: Arc::new(Mutex::new(json!({
+            "sub": "alice-subject", "email": "alice@example.com", "email_verified": true
+        }))),
         token_override: Arc::new(Mutex::new(None)),
     };
     let app = Router::new()
@@ -348,7 +353,7 @@ async fn admin_provider_issuer_change_clears_links_and_delete_removes_provider()
         subject: "alice-sub".into(),
         user_hash: "alice-hash".into(),
         login: "alice@example.com".into(),
-        email: "alice@example.com".into(),
+        email: Some("alice@example.com".into()),
     };
     crate::db::server::with_server_db(&e.server_db, { let link = link.clone(); move |c| crate::db::server::save_oidc_link(c, &link, 1) })
         .await
@@ -449,6 +454,27 @@ async fn private_provider_needs_oidc_allowed_private_hosts() {
 }
 
 #[tokio::test]
+async fn redirect_uri_validation_does_not_require_private_hosts_allowlist() {
+    let e = env_with(|c| c.oidc_allowed_private_hosts = String::new()).await;
+    let mut payload = provider_payload("example", "Example", "https://idp.example", "secret");
+    payload["redirectUri"] = json!("http://192.168.1.10:3000/api/auth/oidc/example/callback");
+    let created = call(&e.app, "POST", "/api/admin/sso/providers", &e.session, Some(payload)).await;
+    assert_eq!(created.status, StatusCode::OK, "{}", created.json);
+
+    for bad in [
+        "ftp://mail.example.com/api/auth/oidc/bad/callback",
+        "https://user:pass@mail.example.com/api/auth/oidc/bad/callback",
+        "https://mail.example.com/api/auth/oidc/bad/callback#fragment",
+        "/api/auth/oidc/bad/callback",
+    ] {
+        let mut payload = provider_payload("bad", "Bad", "https://idp.example", "secret");
+        payload["redirectUri"] = json!(bad);
+        let refused = call(&e.app, "POST", "/api/admin/sso/providers", &e.session, Some(payload)).await;
+        assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{bad}: {}", refused.json);
+    }
+}
+
+#[tokio::test]
 async fn successful_link_without_email_verified_and_unlink() {
     let e = env().await;
     let idp = mock_idp().await;
@@ -501,6 +527,29 @@ async fn link_falls_back_to_userinfo_without_email_claim() {
     let status = call(&e.app, "GET", "/api/auth/sso/status", &e.session, None).await;
     assert_eq!(status.json["providers"][0]["linked"], true);
     assert_eq!(status.json["providers"][0]["email"], "alice@example.com");
+}
+
+#[tokio::test]
+async fn link_without_provider_email_stores_none() {
+    let e = env().await;
+    let idp = mock_idp().await;
+    idp.set_extra(json!({})); // no email in ID token
+    idp.set_userinfo(json!({"sub": "alice-subject"})); // or in userinfo
+    create_provider(&e, "example", &idp.issuer).await;
+    let flow = start_link(&e, "example", &idp).await;
+    let done = callback(&e, "example", &flow, &e.session).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER);
+    assert!(done.headers.get("location").unwrap().to_str().unwrap().contains("sso=connected"));
+    let status = call(&e.app, "GET", "/api/auth/sso/status", &e.session, None).await;
+    assert_eq!(status.json["providers"][0]["linked"], true);
+    assert!(status.json["providers"][0]["email"].is_null());
+    let link = crate::db::server::with_server_db(&e.server_db, |c| {
+        crate::db::server::find_oidc_link_by_user(c, &crate::auth::user_data::hash_email("alice@example.com"), "example")
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(link.email.is_none());
 }
 
 #[tokio::test]

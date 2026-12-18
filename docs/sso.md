@@ -32,15 +32,20 @@ provider's JWKS. The authorization code flow uses PKCE (S256), a nonce and a
 signed, expiring state value; the redirect URI must be registered exactly with
 the provider.
 
-Public providers and endpoints must use HTTPS. A provider on a private address
-or local host name (Keycloak, Authentik and similar on your own network) must
-be listed in `OIDC_ALLOWED_PRIVATE_HOSTS`, in the same format as
+Public provider issuers and endpoints must use HTTPS. A provider on a private
+address or local host name (Keycloak, Authentik and similar on your own network)
+must be listed in `OIDC_ALLOWED_PRIVATE_HOSTS`, in the same format as
 `CALENDAR_ALLOWED_PRIVATE_HOSTS`: host names (optionally with a port) and
 address ranges, separated by commas or spaces, for example
 `keycloak.internal:8443, 192.168.1.0/24`. Listed hosts may also use plain HTTP.
 Link-local and cloud metadata addresses stay refused even when listed; loopback
 is allowed only through a listed loopback range or name. Without the setting,
 only public hosts over HTTPS are accepted.
+
+The redirect URI is not fetched by Rave, so it is not covered by
+`OIDC_ALLOWED_PRIVATE_HOSTS`: it only needs to be an absolute `http` or `https`
+URL with a host and path. A Rave reached at a LAN address or over plain HTTP can
+therefore use its own callback URL without listing itself.
 
 ## Configure a provider
 
@@ -65,8 +70,8 @@ only public hosts over HTTPS are accepted.
      `profile` for identity details. `offline_access` is not requested yet and
      is left out even if configured.
    - **Enabled**: whether the provider is offered to users for linking.
-5. **Save**. Rave checks the issuer URL, client ID, redirect URI and that
-   `openid` is requested. Provider changes are recorded in the administrators'
+5. **Save**. Rave checks the issuer URL, client ID, the redirect URI's shape
+   and that `openid` is requested. Provider changes are recorded in the administrators'
    log. The provider list lets an administrator edit or delete providers.
    Changing a provider's issuer removes its account links; deleting a provider
    removes its links too.
@@ -102,13 +107,14 @@ CSRF-protected request before starting the provider flow, then verifies the
 returned ID token (issuer, audience, expiry, nonce, signature and subject)
 before storing the link. The callback also checks that the signed-in session
 belongs to the user named in the sealed state. Linking does not require an
-email address or an `email_verified` claim; the provider's email is recorded
-when present for display, and a later sign-in flow that uses the email for
-mailbox access can require verification.
+email address or an `email_verified` claim; the provider's email is stored
+when present for display, and when the provider sends none only the provider
+name is shown. A later sign-in flow that uses the email for mailbox access can
+require verification.
 
-- A provider identity (provider + subject) can be linked to only one Rave
-  account, and a Rave account can have only one link per provider (even when a
-  multi-tenant provider's token issuer varies).
+- A provider identity (provider + issuer + subject) can be linked to only one
+  Rave account, and a Rave account can have only one link per provider (even
+  when a multi-tenant provider's token issuer varies).
 - Linking never creates a new Rave account or changes the account's login.
 - Linking prepares the account for SSO sign-in, which is not available yet: it
   does not change how the user signs in today, does not bypass password or

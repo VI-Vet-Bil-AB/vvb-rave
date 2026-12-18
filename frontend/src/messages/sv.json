@@ -883,6 +883,7 @@
         "linkedToast": "SSO-kontot är anslutet.",
         "linkFailed": "Det gick inte att ansluta SSO-kontot. Försök igen.",
         "linkedDescription": "Länkad till {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Länkad till {provider}.",
         "notLinkedDescription": "Anslut {provider} för att förbereda kontot för single sign-on.",
         "linked": "Anslutet",
         "unlink": "Koppla från",

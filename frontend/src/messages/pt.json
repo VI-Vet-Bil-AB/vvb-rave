@@ -883,6 +883,7 @@
         "linkedToast": "Conta SSO associada.",
         "linkFailed": "Não foi possível associar a conta SSO. Tente novamente.",
         "linkedDescription": "Associado a {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Associado a {provider}.",
         "notLinkedDescription": "Vincule {provider} para preparar esta conta para o início de sessão único.",
         "linked": "Associado",
         "unlink": "Desassociar",

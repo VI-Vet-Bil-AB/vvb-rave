@@ -210,7 +210,7 @@ async fn callback_for(
         subject: user.subject,
         user_hash: session.user_hash.clone(),
         login: session.email.clone(),
-        email: user.email.filter(|e| !e.is_empty()).unwrap_or_else(|| session.email.clone()),
+        email: user.email.filter(|e| !e.is_empty()),
     };
     match db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_link(c, &link, oidc::now())).await {
         Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={provider_id}#/settings/security"), vec![clear]),
@@ -397,8 +397,8 @@ fn validate_payload(payload: &AdminProviderPayload, policy: &PrivateHosts) -> Re
     if payload.client_id.trim().is_empty() {
         return Err("Client ID is required");
     }
-    if !oidc::valid_endpoint_url(policy, &payload.redirect_uri) {
-        return Err("Redirect URI must be an https URL (private hosts need OIDC_ALLOWED_PRIVATE_HOSTS)");
+    if !oidc::valid_redirect_uri(&payload.redirect_uri) {
+        return Err("Redirect URI must be an absolute http(s) URL with a host and path");
     }
     if !payload.scopes.split_whitespace().any(|s| s == "openid") {
         return Err("Scopes must include openid");

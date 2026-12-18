@@ -310,6 +310,21 @@ async fn fetch_discovery(http: &reqwest::Client, policy: &PrivateHosts, provider
     Ok(d)
 }
 
+/// Whether `value` is an acceptable OAuth redirect URI for a provider
+/// configuration: an absolute http(s) URL with a host and path. Rave never
+/// fetches this URL, so it is not subject to the outbound private-host policy;
+/// a LAN address or plain-http callback is allowed without an allowlist.
+pub fn valid_redirect_uri(value: &str) -> bool {
+    let Ok(url) = url::Url::parse(value.trim()) else { return false };
+    if !matches!(url.scheme(), "https" | "http") {
+        return false;
+    }
+    if url.host_str().is_none() || url.path().is_empty() {
+        return false;
+    }
+    url.username().is_empty() && url.password().is_none() && url.fragment().is_none()
+}
+
 /// Whether `value` is an acceptable provider or endpoint URL under `policy`:
 /// public hosts over https, or hosts/ranges in OIDC_ALLOWED_PRIVATE_HOSTS
 /// (which may also use plain http). No credentials, query or fragment; IP
@@ -661,9 +676,9 @@ pub async fn authenticate(
         email = info_email;
         email_verified = info_verified;
     }
-    // Linking is keyed on (issuer, subject); an email address and its
-    // verification are recorded but not required here. The sign-in flow that
-    // uses the email for mailbox access checks `email_verified` itself.
+    // Linking is keyed on (provider, issuer, subject); an email address and
+    // its verification are recorded but not required here. The sign-in flow
+    // that uses the email for mailbox access checks `email_verified` itself.
     Ok(Identity { issuer, subject: sub, email, email_verified })
 }
 
@@ -739,6 +754,21 @@ pub(crate) mod tests {
         }"#).unwrap();
         let (_, _, _, verified) = validate_claims(&missing_verified, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
         assert!(!verified, "a missing email_verified claim is not verified");
+    }
+
+    #[test]
+    fn redirect_uri_validation_checks_shape_not_private_hosts() {
+        assert!(valid_redirect_uri("https://mail.example.com/api/auth/oidc/example/callback"));
+        assert!(valid_redirect_uri("http://192.168.1.10:3000/api/auth/oidc/example/callback"));
+        assert!(valid_redirect_uri("http://[::1]:3000/api/auth/oidc/example/callback"));
+        assert!(valid_redirect_uri("http://localhost:3000/api/auth/oidc/example/callback?x=1"));
+        assert!(!valid_redirect_uri("ftp://mail.example.com/callback"));
+        assert!(!valid_redirect_uri("javascript:alert(1)"));
+        assert!(!valid_redirect_uri("/api/auth/oidc/example/callback"));
+        assert!(!valid_redirect_uri("https://user:pass@mail.example.com/callback"));
+        assert!(!valid_redirect_uri("https://mail.example.com/callback#fragment"));
+        assert!(!valid_redirect_uri("https://"));
+        assert!(!valid_redirect_uri("not a url"));
     }
 
     #[test]

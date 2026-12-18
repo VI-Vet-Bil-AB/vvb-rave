@@ -631,8 +631,8 @@ pub fn delete_oidc_provider(c: &Connection, id: &str) -> Result<bool, String> {
     Ok(n > 0)
 }
 
-/// An OIDC subject linked to a Rave account. Keyed on the configured provider
-/// and its subject, so one account has at most one link per provider (even
+/// An OIDC subject linked to a Rave account. Keyed on the configured provider,
+/// issuer and subject, so one account has at most one link per provider (even
 /// when a multi-tenant provider's token issuer varies).
 #[derive(Debug, Clone)]
 pub struct OidcLink {
@@ -641,7 +641,7 @@ pub struct OidcLink {
     pub subject: String,
     pub user_hash: String,
     pub login: String,
-    pub email: String,
+    pub email: Option<String>,
 }
 
 const OIDC_LINK_COLUMNS: &str =
@@ -655,11 +655,12 @@ fn save_oidc_link_tx(tx: &rusqlite::Transaction<'_>, link: &OidcLink, now: i64) 
         params![link.user_hash, link.provider_id],
     )
     .map_err(|e| format!("DB error: {e}"))?;
-    // One Rave account per provider subject: refuse if another account has it.
+    // One Rave account per provider identity: refuse if another account has
+    // this issuer and subject.
     let owner: Option<String> = tx
         .query_row(
-            "SELECT user_hash FROM oidc_links WHERE provider_id = ?1 AND subject = ?2",
-            params![link.provider_id, link.subject],
+            "SELECT user_hash FROM oidc_links WHERE provider_id = ?1 AND issuer = ?2 AND subject = ?3",
+            params![link.provider_id, link.issuer, link.subject],
             |r| r.get(0),
         )
         .optional()
@@ -670,7 +671,7 @@ fn save_oidc_link_tx(tx: &rusqlite::Transaction<'_>, link: &OidcLink, now: i64) 
     tx.execute(
         "INSERT INTO oidc_links (provider_id, issuer, subject, user_hash, login, email, created_at)
          VALUES (?1,?2,?3,?4,?5,?6,?7)
-         ON CONFLICT(provider_id, subject) DO UPDATE SET issuer=excluded.issuer, user_hash=excluded.user_hash,
+         ON CONFLICT(provider_id, issuer, subject) DO UPDATE SET user_hash=excluded.user_hash,
            login=excluded.login, email=excluded.email, created_at=excluded.created_at",
         params![
             link.provider_id, link.issuer, link.subject, link.user_hash, link.login, link.email, now
@@ -870,34 +871,51 @@ mod tests {
         assert_eq!(log[0].admin, "anna@example.com");
     }
     #[tokio::test]
-    async fn oidc_link_is_one_account_per_subject_and_never_created_by_lookup() {
+    async fn oidc_links_are_keyed_by_provider_issuer_and_subject() {
         let db = ServerDb::open_in_memory();
         let link = OidcLink {
             provider_id: "example".into(),
-            issuer: "https://idp.example".into(),
-            subject: "example-sub-alice".into(),
+            issuer: "https://idp-tenant-a.example".into(),
+            subject: "shared-subject".into(),
             user_hash: "alice-hash".into(),
             login: "alice@example.com".into(),
-            email: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
         };
         let missing = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap();
         assert!(missing.is_none(), "an unknown subject has no account");
         with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 1) }).await.unwrap();
         let found = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
         assert_eq!(found.login, "alice@example.com");
-        let mut other = link.clone();
-        other.user_hash = "bob-hash".into();
-        other.login = "bob@example.com".into();
-        assert!(with_server_db(&db, move |c| save_oidc_link(c, &other, 2)).await.is_err(), "one identity cannot open two Rave accounts");
+
+        // The same subject from another issuer is a different identity.
+        let mut bob = link.clone();
+        bob.issuer = "https://idp-tenant-b.example".into();
+        bob.user_hash = "bob-hash".into();
+        bob.login = "bob@example.com".into();
+        with_server_db(&db, { let bob = bob.clone(); move |c| save_oidc_link(c, &bob, 2) }).await.unwrap();
+        assert_eq!(with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap().len(), 2);
+        let alice_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
+        let bob_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "bob-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(alice_link.issuer, "https://idp-tenant-a.example");
+        assert_eq!(bob_link.issuer, "https://idp-tenant-b.example");
+
+        // A second account cannot claim the same provider, issuer and subject.
+        let mut impostor = link.clone();
+        impostor.user_hash = "carol-hash".into();
+        impostor.login = "carol@example.com".into();
+        assert!(with_server_db(&db, move |c| save_oidc_link(c, &impostor, 3)).await.is_err(), "one identity cannot open two Rave accounts");
 
         // A multi-tenant provider can return another issuer for the same
         // account: it still replaces the old link, leaving one per provider.
         let mut changed_issuer = link.clone();
-        changed_issuer.issuer = "https://idp-tenant.example".into();
-        with_server_db(&db, move |c| save_oidc_link(c, &changed_issuer, 3)).await.unwrap();
+        changed_issuer.issuer = "https://idp-tenant-c.example".into();
+        with_server_db(&db, { let changed_issuer = changed_issuer.clone(); move |c| save_oidc_link(c, &changed_issuer, 4) }).await.unwrap();
         let links = with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap();
-        assert_eq!(links.len(), 1, "one link per account and provider");
-        assert_eq!(links[0].issuer, "https://idp-tenant.example");
+        assert_eq!(links.len(), 2, "one link per account and provider");
+        let alice_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(alice_link.issuer, "https://idp-tenant-c.example");
+        let bob_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "bob-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(bob_link.issuer, "https://idp-tenant-b.example");
 
         assert!(with_server_db(&db, |c| delete_oidc_link(c, "alice-hash", "example")).await.unwrap());
         assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_none());
@@ -932,7 +950,7 @@ mod tests {
             subject: "alice-sub".into(),
             user_hash: "alice-hash".into(),
             login: "alice@example.com".into(),
-            email: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
         };
         with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 2) }).await.unwrap();
         assert_eq!(with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap().len(), 1);
@@ -959,7 +977,7 @@ mod tests {
             subject: "alice-sub".into(),
             user_hash: "old-hash".into(),
             login: "alice@example.com".into(),
-            email: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
         };
         with_server_db(&db, move |c| save_oidc_link(c, &link, 2)).await.unwrap();
         assert_eq!(with_server_db(&db, |c| move_user_hash(c, "old-hash", "new-hash")).await.unwrap(), 1);

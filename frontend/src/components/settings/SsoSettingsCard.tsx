@@ -148,7 +148,9 @@ export function SsoAccountLinkingCard() {
                 <div className="text-sm font-medium">{p.display_name}</div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {p.linked
-                    ? t("linkedDescription", { email: p.email ?? "", provider: p.display_name })
+                    ? p.email
+                      ? t("linkedDescription", { email: p.email, provider: p.display_name })
+                      : t("linkedDescriptionNoEmail", { provider: p.display_name })
                     : t("notLinkedDescription", { provider: p.display_name })}
                 </p>
               </div>

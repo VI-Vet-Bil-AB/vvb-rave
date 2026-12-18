@@ -883,6 +883,7 @@
         "linkedToast": "SSO-account gekoppeld.",
         "linkFailed": "Het SSO-account kon niet worden gekoppeld. Probeer het opnieuw.",
         "linkedDescription": "Gekoppeld aan {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Gekoppeld aan {provider}.",
         "notLinkedDescription": "Verbind {provider} om dit account voor te bereiden op single sign-on.",
         "linked": "Gekoppeld",
         "unlink": "Ontkoppelen",

@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS oidc_links (
     subject          TEXT NOT NULL,
     user_hash        TEXT NOT NULL,
     login            TEXT NOT NULL,
-    email            TEXT NOT NULL,
+    email            TEXT,
     created_at       INTEGER NOT NULL,
-    PRIMARY KEY (provider_id, subject),
+    PRIMARY KEY (provider_id, issuer, subject),
     UNIQUE (user_hash, provider_id)
 );

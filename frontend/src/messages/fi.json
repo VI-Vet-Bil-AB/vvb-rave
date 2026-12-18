@@ -883,6 +883,7 @@
         "linkedToast": "SSO-tili yhdistetty.",
         "linkFailed": "SSO-tilin yhdistäminen epäonnistui. Yritä uudelleen.",
         "linkedDescription": "Yhdistetty palveluun {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Yhdistetty palveluun {provider}.",
         "notLinkedDescription": "Yhdistä {provider} valmistellaksesi tämän tilin kertakirjautumista varten.",
         "linked": "Yhdistetty",
         "unlink": "Poista yhteys",

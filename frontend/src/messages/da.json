@@ -883,6 +883,7 @@
         "linkedToast": "SSO-kontoen er tilknyttet.",
         "linkFailed": "Kunne ikke tilknytte SSO-kontoen. Prøv igen.",
         "linkedDescription": "Forbundet med {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Forbundet med {provider}.",
         "notLinkedDescription": "Tilknyt {provider} for at forberede denne konto til enkeltlogon.",
         "linked": "Tilknyttet",
         "unlink": "Fjern tilknytning",
