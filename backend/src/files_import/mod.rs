@@ -16,7 +16,7 @@
 //!   is unchanged here since the import (else it is skipped with a note). A
 //!   file and its ledger row are written in one transaction.
 //! - **Files' own rules** throughout: every file is streamed into the blob
-//!   store ([`crate::files::store::stage`]) against `FILES_MAX_UPLOAD_MB`
+//!   store ([`crate::files::ingest`]) against `FILES_MAX_UPLOAD_MB`
 //!   (larger files are skipped and listed) and the quota (a full quota stops
 //!   the job with an error; Resume when there is room), names go through
 //!   Files' name rules, and one upload slot of the user's is held while the
@@ -43,7 +43,8 @@ use tokio::sync::Notify;
 
 use crate::config::AppConfig;
 use crate::files::db::{self as fdb, FilesError, NewContent};
-use crate::files::store::{self, StageError, Staged, Store};
+use crate::files::ingest::{Ingest, IngestError};
+use crate::files::store::{StageError, Store};
 use crate::realtime::events::{EventBus, MailEvent};
 use db::state;
 
@@ -369,17 +370,12 @@ pub(crate) async fn publish(env: &Env, user: &str, mut folders: Vec<i64>, ids: V
     crate::files::text::changed(user);
 }
 
-/// Bytes of all blobs (what the quota counts).
-fn used(conn: &Connection) -> rusqlite::Result<u64> {
-    conn.query_row("SELECT COALESCE(SUM(size), 0) FROM file_blobs", [], |r| r.get::<_, i64>(0)).map(|n| n.max(0) as u64)
-}
-
-/// Where a job writes: the user's blob store, one upload slot, the quota.
+/// Where a job writes: the user's blob store through one upload slot
+/// ([`Ingest`]), within the quota.
 pub(crate) struct Sink<'a> {
     env: &'a Env,
     user: &'a str,
-    store: Store,
-    slot: store::Slot,
+    ingest: Ingest,
     pub quota: Option<u64>,
     pub max: u64,
     /// Folders and items changed since the last realtime event.
@@ -403,73 +399,25 @@ impl<'a> Sink<'a> {
         if crate::files::check_placement(&env.config, &env.pools, user).await.is_err() {
             return Err(Fail::transient("the user's files are not where FILES_DIR says"));
         }
-        let Some(slot) = store::begin_upload(&store) else {
-            // The user's uploads take every slot: wait for one.
-            return Err(Fail { code: codes::FAILED, message: "the user's uploads are busy".into(), kind: FailKind::RateLimited { retry_after: Some(30), daily: false } });
-        };
         let hash = user.to_string();
         let mb = crate::db::server::with_server_db(&env.server_db, move |c| crate::db::server::files_quota_for_hash(c, &hash))
             .await
             .map_err(Fail::transient)?;
-        Ok(Sink {
-            env,
-            user,
-            store,
-            slot,
-            quota: crate::files::quota_bytes(&env.config, mb),
-            max: crate::files::max_upload_bytes(&env.config),
-            touched: (Vec::new(), Vec::new()),
-            last_event: std::time::Instant::now(),
-        })
-    }
-
-    /// Stream `body` into the store's `tmp/`, within the size limit and
-    /// what the quota leaves now.
-    pub async fn stage<S, E>(&mut self, body: S) -> Result<Result<Staged, StageError>, Fail>
-    where
-        S: Stream<Item = Result<Bytes, E>> + Unpin,
-        E: std::fmt::Display,
-    {
-        let used = dbq(self.env, self.user, |c| used(c).map_err(|e| e.to_string())).await?;
-        let room = self.quota.map(|q| q.saturating_sub(used)).unwrap_or(u64::MAX);
-        Ok(store::stage(&self.store, body, self.max, room, &mut self.slot).await)
-    }
-
-    /// Place a staged file and write its rows with `f` (given the content
-    /// to record: what was staged, `mime`, `source`, created by `import`),
-    /// in one transaction under the user's lock; a blob no row came to use
-    /// goes again. The closure's refusal comes back as the inner error
-    /// (a full quota and a database failure as a [`Fail`]).
-    pub async fn commit<T: Send + 'static>(
-        &mut self,
-        staged: Staged,
-        mime: String,
-        source: String,
-        f: impl FnOnce(&Connection, &NewContent) -> Result<T, FilesError> + Send + 'static,
-    ) -> Result<Result<T, FilesError>, Fail> {
-        let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by: "import".into(), note: None, source };
-        let lock = store::lock(self.user);
-        let _held = lock.lock().await;
-        let store = self.store.clone();
-        let placed = tokio::task::spawn_blocking(move || staged.place(&store)).await;
-        if !matches!(placed, Ok(Ok(()))) {
-            self.slot.settle();
-            return Err(Fail::transient("could not store a file"));
-        }
-        let c2 = content.clone();
-        let written = crate::db::pool::with_user_db(&self.env.pools, self.user, move |c| Ok(fdb::tx(c, |c| f(c, &c2)))).await;
-        self.slot.settle();
-        let result = match written {
-            Ok(Ok(t)) => return Ok(Ok(t)),
-            Ok(Err(FilesError::OverQuota)) => Err(quota_full()),
-            Ok(Err(FilesError::Db(e))) | Err(e) => Err(Fail::transient(e)),
-            Ok(Err(e)) => Ok(Err(e)),
+        let quota = crate::files::quota_bytes(&env.config, mb);
+        let max = crate::files::max_upload_bytes(&env.config);
+        let Some(ingest) = Ingest::begin(env.pools.clone(), user, store, quota, max) else {
+            // The user's uploads take every slot: wait for one.
+            return Err(Fail { code: codes::FAILED, message: "the user's uploads are busy".into(), kind: FailKind::RateLimited { retry_after: Some(30), daily: false } });
         };
-        self.forget_unused_blob(&content.sha256).await;
-        result
+        Ok(Sink { env, user, ingest, quota, max, touched: (Vec::new(), Vec::new()), last_event: std::time::Instant::now() })
     }
 
-    /// [`Self::stage`] and [`Self::commit`] with what both may refuse.
+    /// Stream `body` into the store within the size limit and what the
+    /// quota leaves now, then write its rows with `f` (given the content to
+    /// record: what was staged, `mime`, `source`, created by `import`) in
+    /// one transaction under the user's lock; a blob no row came to use
+    /// goes again. A full quota and a failure of the store or the database
+    /// are a [`Fail`]; the closure's other refusals are [`Wrote::Refused`].
     pub async fn write<S, E, T: Send + 'static>(
         &mut self,
         body: S,
@@ -481,32 +429,22 @@ impl<'a> Sink<'a> {
         S: Stream<Item = Result<Bytes, E>> + Unpin,
         E: std::fmt::Display,
     {
-        let staged = match self.stage(body).await? {
+        let staged = match self.ingest.stage(body).await {
             Ok(s) => s,
-            Err(StageError::TooLarge) => return Ok(Wrote::TooLarge),
-            Err(StageError::OverQuota) => return Err(quota_full()),
-            Err(StageError::Body(e)) => return Err(Fail::transient(format!("the download broke off: {e}"))),
-            Err(StageError::Io(e)) => return Err(Fail::transient(format!("could not store a file: {e}"))),
+            Err(IngestError::Stage(StageError::TooLarge)) => return Ok(Wrote::TooLarge),
+            Err(IngestError::Stage(StageError::OverQuota)) => return Err(quota_full()),
+            Err(IngestError::Stage(StageError::Body(e))) => return Err(Fail::transient(format!("the download broke off: {e}"))),
+            Err(IngestError::Stage(StageError::Io(e))) => return Err(Fail::transient(format!("could not store a file: {e}"))),
+            Err(e) => return commit_fail(e).map(Wrote::Refused),
         };
         let size = staged.size;
-        Ok(match self.commit(staged, mime, source, f).await? {
+        let content = NewContent { sha256: staged.sha256.clone(), size, mime, created_by: "import".into(), note: None, source };
+        match self.ingest.commit(staged, move |c| f(c, &content)).await {
             Ok(t) => {
                 self.env.pools.stats().messages(self.user, crate::internal_stats::Key::FilesImported, crate::internal_stats::Key::FilesImportedBytes, 1, size);
-                Wrote::Ok(t)
+                Ok(Wrote::Ok(t))
             }
-            Err(e) => Wrote::Refused(e),
-        })
-    }
-
-    async fn forget_unused_blob(&self, sha: &str) {
-        let s = sha.to_string();
-        let used = crate::db::pool::with_user_db(&self.env.pools, self.user, move |c| {
-            c.query_row("SELECT EXISTS (SELECT 1 FROM file_blobs WHERE sha256 = ?1)", [s], |r| r.get::<_, bool>(0)).map_err(|e| e.to_string())
-        })
-        .await
-        .unwrap_or(true);
-        if !used {
-            store::remove_blobs(&self.store, &[sha.to_string()]);
+            Err(e) => commit_fail(e).map(Wrote::Refused),
         }
     }
 
@@ -526,6 +464,18 @@ impl<'a> Sink<'a> {
         let (folders, ids) = std::mem::take(&mut self.touched);
         publish(self.env, self.user, folders, ids).await;
         self.last_event = std::time::Instant::now();
+    }
+}
+
+/// A write that did not come to be: the closure's refusal (`Ok`), or
+/// what stops the job a while or for good.
+fn commit_fail(e: IngestError<FilesError>) -> Result<FilesError, Fail> {
+    match e {
+        IngestError::Refused(FilesError::OverQuota) | IngestError::Stage(StageError::OverQuota) => Err(quota_full()),
+        IngestError::Refused(FilesError::Db(e)) | IngestError::Internal(e) => Err(Fail::transient(e)),
+        IngestError::Refused(e) => Ok(e),
+        IngestError::Place(_) => Err(Fail::transient("could not store a file")),
+        IngestError::Stage(e) => Err(Fail::transient(format!("could not store a file: {e:?}"))),
     }
 }
 

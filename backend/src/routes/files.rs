@@ -25,6 +25,7 @@ use crate::config::AppConfig;
 use crate::db::tags::MessageTag;
 use crate::error::AppError;
 use crate::files::db::{self as fdb, FileRow, FilesError, NewContent, OnExisting, VersionRow};
+use crate::files::ingest::{Ingest, IngestError};
 use crate::files::store::{self, StageError, Store};
 use crate::files::blank::Blank;
 use crate::files::{image_edit, kinds, names, query};
@@ -94,11 +95,19 @@ pub(crate) fn files_error(e: FilesError) -> AppError {
     }
 }
 
-/// One of the user's few upload slots (`store::MAX_UPLOADS`), or 429.
-fn upload_slot(store: &Store) -> Result<store::Slot, AppError> {
-    store::begin_upload(store).ok_or_else(|| {
+/// One of the user's few upload slots (`store::MAX_UPLOADS`) in `store`
+/// with `quota`, or 429.
+fn begin_ingest(services: &AppServices, session: &SessionState, store: Store, quota: Option<u64>) -> Result<Ingest, AppError> {
+    Ingest::begin(services.db_pool_manager.clone(), &session.user_hash, store, quota, crate::files::max_upload_bytes(&services.config)).ok_or_else(|| {
         status(StatusCode::TOO_MANY_REQUESTS, codes::TOO_MANY_UPLOADS, format!("At most {} uploads at once", store::MAX_UPLOADS))
     })
+}
+
+/// [`begin_ingest`] with the user's store and quota.
+async fn ingest(services: &AppServices, session: &SessionState) -> Result<Ingest, AppError> {
+    let store = store_for(services, session).await?;
+    let quota = quota(services, session).await?;
+    begin_ingest(services, session, store, quota)
 }
 
 fn stage_error(e: StageError) -> AppError {
@@ -107,6 +116,15 @@ fn stage_error(e: StageError) -> AppError {
         StageError::OverQuota => files_error(FilesError::OverQuota),
         StageError::Body(e) => status(StatusCode::BAD_REQUEST, codes::UPLOAD_FAILED, format!("The upload broke off: {e}")),
         StageError::Io(e) => AppError::InternalError(format!("Files: could not store the upload: {e}")),
+    }
+}
+
+fn ingest_error(e: IngestError<FilesError>) -> AppError {
+    match e {
+        IngestError::Stage(e) => stage_error(e),
+        IngestError::Place(e) => AppError::InternalError(format!("Files: could not store the upload: {e}")),
+        IngestError::Internal(e) => AppError::InternalError(e),
+        IngestError::Refused(e) => files_error(e),
     }
 }
 
@@ -1309,18 +1327,15 @@ pub async fn put_content(
     if current.is_folder() {
         return Err(files_error(FilesError::NotAFolder));
     }
-    let quota = quota(&services, &session).await?;
-    let used = run(&services, &session, |c| fdb::usage(c).map(|u| u.used)).await?;
-    let store = store_for(&services, &session).await?;
+    let mut ingest = ingest(&services, &session).await?;
     let replace = q.replace == Some(true) && created_by == "editor";
     // A save that may replace the current version may use its room too (the
     // transaction checks the quota exactly).
-    let room = quota.map(|q| q.saturating_sub(used).saturating_add(if replace { current.size.max(0) as u64 } else { 0 })).unwrap_or(u64::MAX);
-    let mut slot = upload_slot(&store)?;
-    let staged = store::stage(&store, body.into_data_stream(), crate::files::max_upload_bytes(&services.config), room, &mut slot).await.map_err(stage_error)?;
+    let room = ingest.room().await.map_err(ingest_error)?.saturating_add(if replace { current.size.max(0) as u64 } else { 0 });
+    let staged = ingest.stage_in(body.into_data_stream(), room).await.map_err(ingest_error)?;
 
     let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime: current.mime.clone(), created_by, note, source: String::new() };
-    save_version(&services, &session, VersionSave { id, staged, content, expected, quota, replace }).await
+    save_version(&services, &session, &mut ingest, VersionSave { id, staged, content, expected, replace }).await
 }
 
 /// A staged blob as a new version of `id`, based on the version with etag
@@ -1333,21 +1348,16 @@ struct VersionSave {
     staged: store::Staged,
     content: NewContent,
     expected: String,
-    quota: Option<u64>,
     /// An editor autosave that may take the place of the previous one (S2).
     replace: bool,
 }
 
-async fn save_version(services: &AppServices, session: &SessionState, save: VersionSave) -> Result<Response, AppError> {
-    let VersionSave { id, staged, content, expected, quota, replace } = save;
-    let store = &store_for(services, session).await?;
-    let lock = store::lock(&session.user_hash);
-    let _held = lock.lock().await;
-    place(store, staged).await?;
+async fn save_version(services: &AppServices, session: &SessionState, ingest: &mut Ingest, save: VersionSave) -> Result<Response, AppError> {
+    let VersionSave { id, staged, content, expected, replace } = save;
+    let quota = ingest.quota();
     let cipher = cipher(session);
-    let sha = content.sha256.clone();
-    let result = run(services, session, move |c| {
-        fdb::tx(c, |c| {
+    let (f, v, conflict) = ingest
+        .commit_replacing(staged, move |c| {
             let f = fdb::get_live(c, id)?;
             // The etag is checked in the same transaction as the write.
             let conflict = expected != "*" && expected != f.etag;
@@ -1356,30 +1366,18 @@ async fn save_version(services: &AppServices, session: &SessionState, save: Vers
                 && let Some(base) = f.current_version_id
                 && let Some((f, v, gone)) = fdb::replace_autosave(c, id, base, &content, quota, now)?
             {
-                return Ok((one(c, f, &cipher)?, v, false, gone));
+                // The replaced autosave's bytes, when no other version uses them.
+                return Ok(((one(c, f, &cipher)?, v, false), gone));
             }
             let (f, v) = fdb::add_version(c, id, &content, if conflict { None } else { f.current_version_id }, conflict, quota, now)?;
             let base = if conflict { version_by_etag(c, id, &expected)? } else { None };
             if conflict && base.is_some() {
                 c.execute("UPDATE file_versions SET base_version_id = ?2 WHERE id = ?1", rusqlite::params![v, base])?;
             }
-            Ok((one(c, f, &cipher)?, v, conflict, Vec::new()))
+            Ok(((one(c, f, &cipher)?, v, conflict), Vec::new()))
         })
-    })
-    .await;
-    let (f, v, conflict, gone) = match result {
-        Ok(r) => r,
-        Err(e) => {
-            forget_unused_blob(services, session, store, &sha).await;
-            return Err(e);
-        }
-    };
-    if !gone.is_empty() {
-        // The replaced autosave's bytes, when no other version uses them.
-        let store = store.clone();
-        let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&store, &gone)).await;
-    }
-    drop(_held);
+        .await
+        .map_err(ingest_error)?;
     services.db_pool_manager.stats().file_changed(&session.user_hash, false);
     publish(services, session, vec![f.parent_id.unwrap_or(0)], vec![id]).await;
     if conflict {
@@ -1494,42 +1492,26 @@ pub async fn image_edit(
     let edited = edit_picture(&services, data, body.ops).await?;
 
     let quota = quota(&services, &session).await?;
-    let used = run(&services, &session, |c| fdb::usage(c).map(|u| u.used)).await?;
-    let room = quota.map(|q| q.saturating_sub(used)).unwrap_or(u64::MAX);
-    let mut slot = upload_slot(&store)?;
+    let mut ingest = begin_ingest(&services, &session, store, quota)?;
     let (converted, mime, ext) = (edited.converted, edited.mime().to_string(), edited.extension());
-    let staged = store::stage_bytes(&store, edited.bytes, crate::files::max_upload_bytes(&services.config), room, &mut slot).await.map_err(stage_error)?;
+    let staged = ingest.stage_bytes(edited.bytes).await.map_err(ingest_error)?;
     if !converted {
         let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by: "web".into(), note: None, source: String::new() };
-        return save_version(&services, &session, VersionSave { id, staged, content, expected, quota, replace: false }).await;
+        return save_version(&services, &session, &mut ingest, VersionSave { id, staged, content, expected, replace: false }).await;
     }
 
     // Next to the original, as the editors save a format they cannot write back.
     let name = image_edit::converted_name(&current.name, ext);
     let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by: "web".into(), note: None, source: "editor".into() };
-    let lock = store::lock(&session.user_hash);
-    let held = lock.lock().await;
-    place(&store, staged).await?;
     let cipher = cipher(&session);
     let parent = current.parent_id;
-    let written = run(&services, &session, {
-        let content = content.clone();
-        move |c| {
-            fdb::tx(c, |c| {
-                let (f, _) = fdb::add_file(c, parent, &name, &content, OnExisting::Rename, quota, crate::files::now())?;
-                one(c, f, &cipher)
-            })
-        }
-    })
-    .await;
-    let f = match written {
-        Ok(f) => f,
-        Err(e) => {
-            forget_unused_blob(&services, &session, &store, &content.sha256).await;
-            return Err(e);
-        }
-    };
-    drop(held);
+    let f = ingest
+        .commit(staged, move |c| {
+            let (f, _) = fdb::add_file(c, parent, &name, &content, OnExisting::Rename, quota, crate::files::now())?;
+            one(c, f, &cipher)
+        })
+        .await
+        .map_err(ingest_error)?;
     publish(&services, &session, vec![parent.unwrap_or(0)], vec![f.id]).await;
     Ok((StatusCode::CREATED, Json(f)).into_response())
 }
@@ -1541,29 +1523,6 @@ fn version_by_etag(c: &Connection, file_id: i64, etag: &str) -> fdb::R<Option<i6
         Ok(v) if fdb::etag_for(v.id, &v.sha256) == etag => Ok(Some(v.id)),
         Ok(_) | Err(FilesError::NotFound) => Ok(None),
         Err(e) => Err(e),
-    }
-}
-
-/// Move a staged upload into the blob store (under the user's lock).
-pub(crate) async fn place(store: &Store, staged: store::Staged) -> Result<(), AppError> {
-    let store = store.clone();
-    tokio::task::spawn_blocking(move || staged.place(&store))
-        .await
-        .map_err(|e| AppError::InternalError(e.to_string()))?
-        .map_err(|e| AppError::InternalError(format!("Files: could not store the upload: {e}")))
-}
-
-/// The rows were not written: a blob placed for them that no row uses goes
-/// now (under the user's lock), not at the next sweep.
-pub(crate) async fn forget_unused_blob(services: &AppServices, session: &SessionState, store: &Store, sha: &str) {
-    let s = sha.to_string();
-    let used = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| {
-        c.query_row("SELECT EXISTS (SELECT 1 FROM file_blobs WHERE sha256 = ?1)", [s], |r| r.get::<_, bool>(0)).map_err(|e| e.to_string())
-    })
-    .await
-    .unwrap_or(true);
-    if !used {
-        store::remove_blobs(store, &[sha.to_string()]);
     }
 }
 
@@ -1754,10 +1713,8 @@ pub async fn upload(
     let mut multipart = multer::Multipart::new(form::Metered::new(body, meter.clone()), boundary);
     let on_existing = OnExisting::parse(q.conflict.as_deref()).ok_or_else(|| AppError::BadRequest("conflict is rename, version or fail".into()))?;
     let created_by = client_of(q.client.as_deref())?;
-    let store = store_for(&services, &session).await?;
-    let mut slot = upload_slot(&store)?;
-    let quota = quota(&services, &session).await?;
-    let max = crate::files::max_upload_bytes(&services.config);
+    let mut ingest = ingest(&services, &session).await?;
+    let quota = ingest.quota();
     let parent = q.parent;
     run(&services, &session, move |c| fdb::live_folder(c, parent)).await?;
     let cipher = cipher(&session);
@@ -1842,14 +1799,13 @@ pub async fn upload(
         };
         let name = levels.pop().unwrap_or_default();
         let mime = kinds::mime_for(&name, field.content_type().map(|m| m.as_ref()));
-        let used = match run(&services, &session, |c| fdb::usage(c).map(|u| u.used)).await {
-            Ok(u) => u,
+        let room = match ingest.room().await {
+            Ok(r) => r,
             Err(e) => {
-                outcome = Err(e);
+                outcome = Err(ingest_error(e));
                 break;
             }
         };
-        let room = quota.map(|q| q.saturating_sub(used)).unwrap_or(u64::MAX);
         let counted = field.map(|r| match r {
             Ok(b) => {
                 meter.file_bytes(b.len());
@@ -1857,51 +1813,45 @@ pub async fn upload(
             }
             Err(e) => Err(form::message(&meter, &e)),
         });
-        let staged = match store::stage(&store, counted, max, room, &mut slot).await {
+        let staged = match ingest.stage_in(counted, room).await {
             Ok(s) => s,
             Err(e) => {
-                outcome = Err(stage_error(e).with_detail(form::short(&rel)));
+                outcome = Err(ingest_error(e).with_detail(form::short(&rel)));
                 break;
             }
         };
         // A file the editor saved in another format (a .doc as .docx) is the editor's.
         let source = if created_by == "editor" { "editor" } else { "upload" };
-        let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by: created_by.clone(), note: None, source: source.into() };
-        let lock = store::lock(&session.user_hash);
-        let held = lock.lock().await;
-        if let Err(e) = place(&store, staged).await {
-            outcome = Err(e);
-            break;
-        }
+        let size = staged.size;
+        let content = NewContent { sha256: staged.sha256.clone(), size, mime, created_by: created_by.clone(), note: None, source: source.into() };
         let now = crate::files::now();
-        let written = run(&services, &session, {
-            let (cipher, content) = (cipher.clone(), content.clone());
-            move |c| {
-                fdb::tx(c, |c| {
-                    let (at, made) = fdb::ensure_folders(c, parent, &levels, now)?;
-                    let (f, new) = fdb::add_file(c, at, &name, &content, on_existing, quota, now)?;
-                    let made = made.into_iter().map(|id| one(c, fdb::get(c, id)?, &cipher)).collect::<fdb::R<Vec<_>>>()?;
-                    Ok((one(c, f, &cipher)?, made, new))
-                })
-            }
-        })
-        .await;
-        slot.settle();
+        let cipher = cipher.clone();
+        let written = ingest
+            .commit(staged, move |c| {
+                let (at, made) = fdb::ensure_folders(c, parent, &levels, now)?;
+                let (f, new) = fdb::add_file(c, at, &name, &content, on_existing, quota, now)?;
+                let made = made.into_iter().map(|id| one(c, fdb::get(c, id)?, &cipher)).collect::<fdb::R<Vec<_>>>()?;
+                Ok((one(c, f, &cipher)?, made, new))
+            })
+            .await;
         match written {
             Ok((f, made, new)) => {
-                services.db_pool_manager.stats().file_uploaded(&session.user_hash, content.size, new);
+                services.db_pool_manager.stats().file_uploaded(&session.user_hash, size, new);
                 touched.push(f.parent_id.unwrap_or(0));
                 touched.extend(made.iter().map(|m| m.parent_id.unwrap_or(0)));
                 folders.extend(made);
                 files.push(f);
             }
+            // The blob could not be stored: not the file's fault.
+            Err(e @ IngestError::Place(_)) => {
+                outcome = Err(ingest_error(e));
+                break;
+            }
             Err(e) => {
-                forget_unused_blob(&services, &session, &store, &content.sha256).await;
-                outcome = Err(e.with_detail(form::short(&rel)));
+                outcome = Err(ingest_error(e).with_detail(form::short(&rel)));
                 break;
             }
         }
-        drop(held);
     }
 
     if !files.is_empty() || !folders.is_empty() {
@@ -2147,11 +2097,9 @@ async fn quota_and_room(services: &AppServices, session: &SessionState) -> Resul
 }
 
 async fn save_copy_as(services: &AppServices, session: &SessionState, saved: Saved, data: Vec<u8>, created_by: String) -> Result<Response, AppError> {
-    let store = store_for(services, session).await?;
-    let (quota, room) = quota_and_room(services, session).await?;
-    let mut slot = upload_slot(&store)?;
-    let staged = store::stage_bytes(&store, data, crate::files::max_upload_bytes(&services.config), room, &mut slot).await.map_err(stage_error)?;
-    save_staged(services, session, &store, saved, staged, quota, created_by).await
+    let mut ingest = ingest(services, session).await?;
+    let staged = ingest.stage_bytes(data).await.map_err(ingest_error)?;
+    save_staged(services, session, &mut ingest, saved, staged, created_by).await
 }
 
 /// A staged blob as a new file ([`save_copy_as`], [`save_streamed`]): the
@@ -2159,51 +2107,37 @@ async fn save_copy_as(services: &AppServices, session: &SessionState, saved: Sav
 async fn save_staged(
     services: &AppServices,
     session: &SessionState,
-    store: &Store,
+    ingest: &mut Ingest,
     saved: Saved,
     staged: store::Staged,
-    quota: Option<u64>,
     created_by: String,
 ) -> Result<Response, AppError> {
     let Saved { parent, name, mime, source, default_folder, tags_of } = saved;
     let has_default = default_folder.is_some();
     let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by, note: None, source };
 
-    let lock = store::lock(&session.user_hash);
-    let held = lock.lock().await;
-    place(store, staged).await?;
+    let quota = ingest.quota();
     let cipher = cipher(session);
     let now = crate::files::now();
-    let written = run(services, session, {
-        let content = content.clone();
-        move |c| {
-            fdb::tx(c, |c| {
-                let parent = match (parent, default_folder) {
-                    (Some(p), _) => Some(p),
-                    (None, Some(d)) => fdb::ensure_folders(c, None, &[d.to_string()], now)?.0,
-                    (None, None) => None,
-                };
-                let (f, _) = fdb::add_file(c, parent, &name, &content, OnExisting::Rename, quota, now)?;
-                // The message's tags become the file's own.
-                if let Some((uid, folder)) = &tags_of {
-                    let tags = crate::db::tags::get_message_tags(c, *uid, folder).map_err(FilesError::Db)?;
-                    for t in tags {
-                        fdb::set_tag(c, f.id, &t.id, true)?;
-                    }
+    let f = ingest
+        .commit(staged, move |c| {
+            let parent = match (parent, default_folder) {
+                (Some(p), _) => Some(p),
+                (None, Some(d)) => fdb::ensure_folders(c, None, &[d.to_string()], now)?.0,
+                (None, None) => None,
+            };
+            let (f, _) = fdb::add_file(c, parent, &name, &content, OnExisting::Rename, quota, now)?;
+            // The message's tags become the file's own.
+            if let Some((uid, folder)) = &tags_of {
+                let tags = crate::db::tags::get_message_tags(c, *uid, folder).map_err(FilesError::Db)?;
+                for t in tags {
+                    fdb::set_tag(c, f.id, &t.id, true)?;
                 }
-                one(c, fdb::get(c, f.id)?, &cipher)
-            })
-        }
-    })
-    .await;
-    let f = match written {
-        Ok(f) => f,
-        Err(e) => {
-            forget_unused_blob(services, session, store, &content.sha256).await;
-            return Err(e);
-        }
-    };
-    drop(held);
+            }
+            one(c, fdb::get(c, f.id)?, &cipher)
+        })
+        .await
+        .map_err(ingest_error)?;
     // The default folder may be new at the top.
     let mut folders = vec![f.parent_id.unwrap_or(0)];
     if parent.is_none() && has_default {
@@ -2375,13 +2309,13 @@ where
     E: std::fmt::Display,
 {
     let Incoming { store, saved, quota, room } = incoming;
-    let mut slot = upload_slot(&store)?;
-    let staged = match store::stage(&store, body, crate::files::max_upload_bytes(&services.config), room, &mut slot).await {
+    let mut ingest = begin_ingest(services, session, store, quota)?;
+    let staged = match ingest.stage_in(body, room).await {
         Ok(s) => s,
-        Err(StageError::Body(e)) => return Err(broke(e)),
-        Err(e) => return Err(stage_error(e)),
+        Err(IngestError::Stage(StageError::Body(e))) => return Err(broke(e)),
+        Err(e) => return Err(ingest_error(e)),
     };
-    save_staged(services, session, &store, saved, staged, quota, "web".into()).await
+    save_staged(services, session, &mut ingest, saved, staged, "web".into()).await
 }
 
 /// A file over the upload limit (`FILES_TOO_LARGE`).
