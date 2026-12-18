@@ -4,7 +4,7 @@ name: CI
 # images and pushes them as release candidates (rave, rave-office:
 # `candidate-<sha>` and `edge`). A release commit ("Release X.Y.Z" as the
 # pushed head) also gets the release tarballs and the AIO image, built and
-# tested from those images. The version tag then compiles nothing:
+# tested from those images, and the stack's end-to-end test on its image. The version tag then compiles nothing:
 # release.yml checks that its commit has a green candidate here and moves
 # the release tags onto those very images (a few minutes).
 on:
@@ -459,6 +459,37 @@ jobs:
     with:
       candidate: ${{ github.sha }}
 
+  # The stack end to end (deploy/stack/test.sh: a fresh multi-user install,
+  # an existing Maildir, the OCR) on the candidate's Rave image, as it was
+  # pushed. Only on a release candidate: it takes a while, and the
+  # candidate's digests (what release.yml needs) wait for it.
+  stack-test:
+    name: Stack end-to-end test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [docker-manifest]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: deploy/stack/test.sh on the candidate image
+        env:
+          DIGEST: ${{ needs.docker-manifest.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ $DIGEST == sha256:* ]] || { echo "::error::no digest of the candidate image"; exit 1; }
+          RAVE_TEST_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST" bash deploy/stack/test.sh
+
   # What release.yml promotes: the image indexes this candidate run pushed,
   # by digest, so a later push of `candidate-<sha>` cannot change what a
   # release gets (release.yml also refuses when the tag has moved since).
@@ -466,7 +497,7 @@ jobs:
     name: Candidate digests
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [docker-manifest, office-manifest, aio]
+    needs: [docker-manifest, office-manifest, aio, stack-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
     steps:
       - name: Set up Docker Buildx
