@@ -167,10 +167,13 @@
         Arc::new(crate::realtime::idle::IdleManager::new())
     }
 
-    /// Helper: create an in-memory MfaCrypto using a fixed test key.
+    /// Helper: an MfaCrypto with a new key.
     fn test_mfa_crypto() -> Arc<crate::mfa::crypto::MfaCrypto> {
+        // A directory of its own: one shared by the tests running at once
+        // raced on creating the key file.
+        let dir = TempDir::new().expect("temp dir for the MFA key");
         Arc::new(
-            crate::mfa::crypto::MfaCrypto::from_data_dir("/tmp/rav-test-mfa")
+            crate::mfa::crypto::MfaCrypto::from_data_dir(dir.path().to_str().unwrap())
                 .expect("test MfaCrypto"),
         )
     }

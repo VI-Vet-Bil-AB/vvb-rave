@@ -254,9 +254,12 @@ mod tests {
         use crate::auth::session::SessionStore;
         use crate::config::AppConfig;
 
+        let data = tempfile::tempdir().unwrap();
+        let data_dir = data.path().to_str().unwrap().to_string();
+        let mfa_dir = tempfile::tempdir().unwrap();
         let config = Arc::new(AppConfig {
             host: "127.0.0.1".to_string(),
-            data_dir: "/tmp/rav-test".to_string(),
+            data_dir: data_dir.clone(),
             static_dir: "nonexistent_static_dir".to_string(),
             allow_custom_mail_servers: true,
             avatars_enabled: false,
@@ -283,11 +286,11 @@ mod tests {
         let smtp_client: Arc<dyn crate::smtp::client::SmtpClient> =
             Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let search_engine = Arc::new(crate::search::engine::SearchEngine::new(
-            std::path::PathBuf::from("/tmp/rav-test"),
+            std::path::PathBuf::from(&data_dir),
         ));
         let event_bus = Arc::new(crate::realtime::events::EventBus::new());
         let db_pool_manager = Arc::new(crate::db::pool::DbPoolManager::new(
-            "/tmp/rav-test".to_string(),
+            data_dir.clone(),
             4,
             Duration::from_secs(600),
             500,
@@ -323,7 +326,7 @@ mod tests {
             outbox_worker_manager,
             db_pool_manager,
             mfa_crypto: Arc::new(
-                crate::mfa::crypto::MfaCrypto::from_data_dir("/tmp/rav-test-mfa")
+                crate::mfa::crypto::MfaCrypto::from_data_dir(mfa_dir.path().to_str().unwrap())
                     .expect("test mfa_crypto"),
             ),
             passkey_service,
