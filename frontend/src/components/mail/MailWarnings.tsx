@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CloudOff, MailWarning, Unplug } from "lucide-react";
 import { notDelivered, stalledAccounts, useFetchAccounts, type FetchAccount } from "@/hooks/useFetchAccounts";
 import { mailboxDown, useMailConnection } from "@/hooks/useStatus";
@@ -19,8 +19,18 @@ const CONNECTION_POLL_MS = 2 * 60_000;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
+/** The time, moved on each minute so a warning that comes due shows without a refetch. */
+function useNowSeconds(): number {
+  const [now, setNow] = useState(nowSeconds);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(nowSeconds()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
 /** The dismissed not-delivered warnings of the signed-in account: account id → when (Unix seconds). */
-function useSeen(): [Record<string, number>, (id: number) => void] {
+function useSeen(): [Record<string, number>, (a: FetchAccount) => void] {
   const account = useAuthStore((s) => s.activeAccountId);
   const key = `rave:mail-warnings:not-delivered:${account ?? ""}`;
   const read = (): Record<string, number> => {
@@ -32,8 +42,10 @@ function useSeen(): [Record<string, number>, (id: number) => void] {
   };
   const [seen, setSeen] = useState<{ key: string; value: Record<string, number> }>(() => ({ key, value: read() }));
   const value = seen.key === key ? seen.value : read();
-  const dismiss = (id: number) => {
-    const next = { ...value, [String(id)]: nowSeconds() };
+  // At least the warning's own time, so a server clock ahead of this one
+  // cannot bring the dismissed warning back.
+  const dismiss = (a: FetchAccount) => {
+    const next = { ...value, [String(a.id)]: Math.max(nowSeconds(), a.last_not_delivered_at ?? 0) };
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -63,7 +75,7 @@ export function MailWarnings() {
   const { data } = useFetchAccounts({ enabled: fetchOn, poll: POLL_MS });
   const { data: connection } = useMailConnection(CONNECTION_POLL_MS);
   const [seen, dismiss] = useSeen();
-  const now = nowSeconds();
+  const now = useNowSeconds();
   const accounts = data?.accounts ?? [];
   const stalled = stalledAccounts(accounts, now);
   const undelivered = notDelivered(accounts, seen, now);
@@ -111,7 +123,7 @@ export function MailWarnings() {
               <button type="button" onClick={() => showAccount(a)} className={WARNING_ACTION}>
                 {t("warningDetails")}
               </button>
-              <button type="button" onClick={() => dismiss(a.id)} className={WARNING_ACTION} data-testid="not-delivered-dismiss">
+              <button type="button" onClick={() => dismiss(a)} className={WARNING_ACTION} data-testid="not-delivered-dismiss">
                 {t("warningDismiss")}
               </button>
             </>

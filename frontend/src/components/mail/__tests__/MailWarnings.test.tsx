@@ -107,6 +107,15 @@ describe("MailWarnings", () => {
     expect(JSON.parse(localStorage.getItem("rave:mail-warnings:not-delivered:alex") ?? "{}")["2"]).toBe(NOW);
   });
 
+  it("keeps a dismissed warning away when the server clock is ahead", async () => {
+    state.accounts = [account({ id: 2, username: "full@example.com", not_delivered: 1, last_not_delivered_at: NOW + 120 })];
+    state.connection = { idle: "connected", since: NOW - 10, error: null, failing_since: null };
+    render(<MailWarnings />, { wrapper: wrapper() });
+    fireEvent.click(await screen.findByTestId("not-delivered-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("not-delivered-warning")).toBeNull());
+    expect(JSON.parse(localStorage.getItem("rave:mail-warnings:not-delivered:alex") ?? "{}")["2"]).toBe(NOW + 120);
+  });
+
   it("shows nothing when all is well", async () => {
     state.accounts = [account({ id: 1 })];
     state.connection = { idle: "connected", since: NOW - 10, error: null, failing_since: null };
