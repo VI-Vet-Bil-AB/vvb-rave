@@ -3,7 +3,8 @@
 Notes is a notebook next to your mail, inspired by [Trilium](https://github.com/TriliumNext/Trilium):
 a tree of notes at any depth, where every note can have notes below it and one note can sit in
 several places at once. It is on unless the administrator turns it off (`NOTES_ENABLED`, see
-[configuration](configuration.md)); the demo has no Notes.
+[configuration](configuration.md)). The [public demo](https://demo.rave.sensnology.se) has an
+example notebook to try; it cannot upload attachments or import a Trilium export.
 
 <p align="center">
   <img src="screenshots/notes-phone.webp" alt="Notes on a phone in the dark theme: the Launch plan note with its tag, the formatting bar, a Mermaid flowchart and a checklist, and the path bar showing the note is in two places, above the bottom bar with Mail, Notes, Calendar, Tasks and Files" width="22%">
@@ -46,7 +47,9 @@ and the calendar are in the ☰ drawer and the ＋ button makes a new note.
   light and dark); *Edit source* shows their code. A diagram never loads anything from another
   site: one with a picture node (`img:`) or a `url(…)` in its settings is shown as its code, and
   its links do nothing. In a code block the toolbar has a language
-  dropdown (plain text, Mermaid and common languages; *Other language…* takes any name). When a
+  dropdown (plain text, Mermaid and common languages; *Other language…* takes any name), and a
+  block in a known language (Python, Rust, JSON, shell and about 35 others) gets syntax colours,
+  while editing and when reading; only how it looks changes, the saved text does not. When a
   note starts with a diagram, code block or table, ↑ from its top (or a click above it) adds an
   empty line above it to write in.
 - **Links** open with Ctrl+click (⌘+click on a Mac) or a middle click, or with the *Open* button
@@ -263,6 +266,12 @@ itself and its attached files become the note's attachments (counted in your Fil
 pictures the mail loads from the web are left out (most are trackers), the tables newsletters
 use for their layout are read as their content, and a Mermaid diagram in the mail stays code (it is
 not drawn). A message then offers to *Open* the note.
+
+A chat message's **⋮** menu (on a phone, a long press) has **Save as note** and **Add to note…**
+too. The note gets who wrote it and in which chat, when, and **Open in chat**, a link back to the
+message, then its text with its formatting (bold, lists, quotes, links, code blocks) as Markdown.
+A text snippet becomes a code block in its language (as **View as** shows it); a picture or other
+file becomes the note's attachment.
 
 The Inbox is a note at the top of the notebook, made the first time something is saved to it.
 An inbox imported from Trilium (its `#inbox` label) is used instead. Rename or move it as you

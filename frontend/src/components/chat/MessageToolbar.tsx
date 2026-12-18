@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Bell,
@@ -13,6 +13,7 @@ import {
   CornerUpLeft,
   Download,
   FileCode,
+  FilePlus2,
   FolderInput,
   Image as ImageIcon,
   Forward,
@@ -20,6 +21,7 @@ import {
   MailOpen,
   MessageSquareText,
   MoreVertical,
+  NotebookPen,
   Pencil,
   SmilePlus,
   Trash2,
@@ -61,6 +63,10 @@ export interface MessageHandlers {
   saveAs?: (() => void) | null;
   /** A picture: on the clipboard. */
   copyImage?: (() => void) | null;
+  /** Save as note: a new note in the Notes Inbox (Notes on). */
+  saveAsNote?: (() => void) | null;
+  /** Add to note…: pick a note, the message goes at its end (Notes on). */
+  addToNote?: (() => void) | null;
 }
 
 /** The menu's shortcuts (active while the message is hovered or focused), as shown beside each entry. */
@@ -153,6 +159,24 @@ function ReminderChoices({ onPick }: { onPick: (at: Date) => void }) {
   );
 }
 
+/**
+ * A place in the message for its toolbar (a snippet's header, beside its own buttons): the row
+ * gives the toolbar, the place shows it and says so (`claim`), and the row then has no floating one.
+ */
+export const ToolbarSlot = createContext<{ toolbar: ReactNode; claim: (on: boolean) => void } | null>(null);
+
+/** The message's toolbar for a place of its own (null outside a message row), claimed while shown. */
+export function useToolbarSlot(): ReactNode {
+  const slot = useContext(ToolbarSlot);
+  const claim = slot?.claim;
+  useLayoutEffect(() => {
+    if (!claim) return;
+    claim(true);
+    return () => claim(false);
+  }, [claim]);
+  return slot?.toolbar ?? null;
+}
+
 /** A request to open a message's ⋮ menu from elsewhere: `n` counts requests, `at` is where. */
 export interface MenuRequest {
   n: number;
@@ -163,6 +187,7 @@ export interface MenuRequest {
 function MoreItems({ h, close }: { h: MessageHandlers; close: () => void }) {
   const t = useTranslations("chat");
   const ti = useTranslations("imageMenu");
+  const tn = useTranslations("notes.capture");
   const [reminders, setReminders] = useState(false);
   const run = (f: (() => void) | null) => () => {
     close();
@@ -202,6 +227,9 @@ function MoreItems({ h, close }: { h: MessageHandlers; close: () => void }) {
         />
       )}
       {h.follow && <MenuItem icon={<Bell className="size-4" />} label={t("followThread")} onClick={run(h.follow)} testId="chat-menu-follow" />}
+      {(h.saveAsNote || h.addToNote) && <div className="my-1 border-t border-border" />}
+      {h.saveAsNote && <MenuItem icon={<NotebookPen className="size-4" />} label={tn("saveAsNote")} onClick={run(h.saveAsNote)} testId="chat-menu-save-as-note" />}
+      {h.addToNote && <MenuItem icon={<FilePlus2 className="size-4" />} label={tn("addToNote")} onClick={run(h.addToNote)} testId="chat-menu-add-to-note" />}
       {(h.saveToFiles || h.saveAs || h.copyImage) && <div className="my-1 border-t border-border" />}
       {h.saveToFiles && <MenuItem icon={<FolderInput className="size-4" />} label={ti("saveToFiles")} onClick={run(h.saveToFiles)} testId="chat-menu-save-to-files" />}
       {h.saveAs && <MenuItem icon={<Download className="size-4" />} label={ti("saveAs")} onClick={run(h.saveAs)} testId="chat-menu-save-as" />}
@@ -347,12 +375,15 @@ export function MessageToolbar({
   features,
   open,
   menuRequest = null,
+  inline = false,
 }: {
   h: MessageHandlers;
   features: RoomFeatures | null | undefined;
   open: boolean;
   /** Raised to open the ⋮ menu from elsewhere (a right-click on a picture), at its point. */
   menuRequest?: MenuRequest | null;
+  /** In a row of the message's own (a snippet's header), not floating over its corner. */
+  inline?: boolean;
 }) {
   const t = useTranslations("chat");
   const [picking, setPicking] = useState(false);
@@ -378,7 +409,9 @@ export function MessageToolbar({
       aria-label={t("messageActions")}
       data-testid="chat-message-toolbar"
       className={cn(
-        "absolute -top-4 right-2 z-10 items-center gap-0.5 rounded-lg border border-border bg-popover p-0.5 shadow-md",
+        "z-10 items-center gap-0.5",
+        // In a snippet's header: its buttons as small as the header's own, so the row keeps its height.
+        inline ? "shrink-0 [&_button]:size-7" : "absolute -top-4 right-2 rounded-lg border border-border bg-popover p-0.5 shadow-md",
         open || sticky ? "flex" : "hidden group-focus-within:flex group-hover:flex",
       )}
     >

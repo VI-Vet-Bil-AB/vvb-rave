@@ -1,12 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Download, ExternalLink, File, Film, Image as ImageIcon, Music } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Check, Copy, Download, ExternalLink, File, Film, Image as ImageIcon, Music, Pencil, WrapText, FileCode } from "lucide-react";
 import { dragOutHandler } from "@/lib/dragOut";
 import { chatDownloadName, chatMediaPath, chatMediaUrl, fitBox, isInlineImage, previewSiteLabel } from "@/lib/chatMedia";
 import { networkName } from "@/lib/chat";
-import { CHAT_ROOMS_KEY } from "@/hooks/useChat";
+import { apiBytes } from "@/lib/api";
+import { decodeSnippet, isSnippetFile, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
+import { cn } from "@/lib/utils";
+import { guessLanguage, highlighter, highlightTokens, knownLanguage, languageOfFile, loadHighlighter, maybeCode, tokenLines } from "@/lib/syntax";
+import { CHAT_ROOMS_KEY, useSendChatFile } from "@/hooks/useChat";
+import { useDeleteChatMessage } from "@/hooks/useChatActions";
+import { canDelete } from "@/lib/chatActions";
+import { errorMessage } from "@/lib/apiErrors";
+import { SnippetDialog, type SnippetDraft } from "./SnippetDialog";
+import { useToolbarSlot } from "./MessageToolbar";
 import { ImageViewer } from "@/components/shared/ImageViewer";
 import { SaveToFilesDialog } from "@/components/files/SaveToFilesDialog";
 import { useFilesEnabled } from "@/hooks/useFiles";
@@ -99,6 +109,236 @@ function FileCard({ media, name, href, path }: { media: Media; name: string; hre
 }
 
 /**
+ * A text file in the room (a snippet from Slack, a log, some code): shown in
+ * place as a block of code, the first lines until "Show all", with wrap,
+ * copy and download. Fetched through this server like any file; one that is
+ * not UTF-8 text after all is the file card (onFail).
+ */
+function SnippetView({
+  media,
+  name,
+  path,
+  href,
+  onFail,
+  onEdit,
+}: {
+  media: Media;
+  name: string;
+  path: string;
+  href: string;
+  onFail: () => void;
+  /** Edit it (the user's own, where it can be replaced): its text and the type it is viewed as. */
+  onEdit?: ((draft: SnippetDraft) => void) | null;
+}) {
+  const t = useTranslations("chat");
+  const tc = useTranslations("common");
+  // The message's toolbar (react, answer, ⋮) sits in the header beside the snippet's own buttons.
+  const toolbar = useToolbarSlot();
+  const [all, setAll] = useState(false);
+  const [wrap, setWrap] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const text = useQuery({
+    queryKey: ["chat-snippet", path],
+    queryFn: async () => {
+      const { bytes } = await apiBytes(path);
+      const decoded = decodeSnippet(bytes);
+      if (decoded === null) throw new Error("not text");
+      return decoded;
+    },
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+    retry: false,
+  });
+  // Not text after all, or not fetched: the parent shows the file card.
+  const failed = text.isError;
+  useEffect(() => {
+    if (failed) onFail();
+  }, [failed, onFail]);
+  const lines = useMemo(() => text.data?.replace(/\n$/, "").split("\n") ?? [], [text.data]);
+  // Syntax colours: as picked under "View as", else by the file's extension (main.rs, deploy.sh),
+  // else, for a file named as plain text (snippet.txt) or not at all, highlight.js's guess.
+  const ext = languageOfFile(name);
+  const guessable = ext === "txt" || ext === "text" || !name.includes(".");
+  const [viewAs, setViewAsState] = useState<string | null>(() => SNIPPET_VIEW_AS.get(path) ?? null);
+  const setViewAs = (id: string | null) => {
+    if (id) SNIPPET_VIEW_AS.set(path, id);
+    else SNIPPET_VIEW_AS.delete(path);
+    setViewAsState(id);
+  };
+  const picked = viewAs ? (SNIPPET_TYPES.find((s) => s.id === viewAs) ?? null) : null;
+  const [hl, setHl] = useState(highlighter);
+  useEffect(() => {
+    if (hl || !(picked?.hljs || maybeCode(ext) || guessable)) return;
+    let live = true;
+    void loadHighlighter().then((loaded) => live && setHl(() => loaded));
+    return () => {
+      live = false;
+    };
+  }, [hl, picked, ext, guessable]);
+  const autoLang = useMemo(() => {
+    if (!hl) return null;
+    if (knownLanguage(hl, ext)) return ext;
+    return guessable && text.data !== undefined ? guessLanguage(hl, text.data) : null;
+  }, [hl, ext, guessable, text.data]);
+  const lang = picked ? picked.hljs : autoLang;
+  const coloured = useMemo(() => {
+    if (!hl || !lang || text.data === undefined) return null;
+    const tokens = highlightTokens(hl, lang, text.data.replace(/\n$/, ""));
+    return tokens ? tokenLines(tokens) : null;
+  }, [hl, lang, text.data]);
+  if (failed) return null;
+  const shown = all ? lines : lines.slice(0, SNIPPET_PREVIEW_LINES);
+  const more = lines.length - shown.length;
+  const autoLabel = snippetLanguage(name) ?? snippetTypeOfLanguage(autoLang)?.label ?? null;
+  const shownType = (guessable ? null : SNIPPET_TYPES.find((s) => s.ext === ext)) ?? snippetTypeOfLanguage(autoLang);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text.data ?? "");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error(t("snippetCopyFailed"));
+    }
+  };
+  const tool = "flex size-7 items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/15";
+  return (
+    <div className="w-full overflow-hidden rounded-md border border-border bg-muted/40" data-testid="chat-snippet">
+      <div className="flex items-center gap-2 border-b border-border px-2.5 py-1.5">
+        <FileCode className="size-4 shrink-0 opacity-70" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+        <span className="shrink-0 text-xs opacity-70">
+          {[text.data !== undefined ? t("snippetLines", { count: lines.length }) : null, media.size != null ? formatFileSize(media.size) : null]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        {toolbar}
+        <select
+          value={viewAs ?? "auto"}
+          onChange={(e) => setViewAs(e.target.value === "auto" ? null : e.target.value)}
+          aria-label={t("snippetViewAs")}
+          title={t("snippetViewAs")}
+          data-testid="chat-snippet-view-as"
+          className="h-7 shrink-0 rounded border-0 bg-transparent px-1 text-xs opacity-80 hover:bg-black/10 dark:hover:bg-white/15"
+        >
+          <option value="auto">{autoLabel ?? t("snippetPlainText")}</option>
+          {SNIPPET_TYPES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label ?? t("snippetPlainText")}
+            </option>
+          ))}
+        </select>
+        <button type="button" className={cn(tool, wrap && "bg-black/10 dark:bg-white/15")} onClick={() => setWrap((w) => !w)} aria-pressed={wrap} aria-label={t("snippetWrap")} title={t("snippetWrap")} data-testid="chat-snippet-wrap-toggle">
+          <WrapText className="size-4" aria-hidden />
+        </button>
+        <button type="button" className={tool} onClick={() => void copy()} disabled={text.data === undefined} aria-label={t("snippetCopy")} title={t("snippetCopy")} data-testid="chat-snippet-copy">
+          {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+        </button>
+        {onEdit && (
+          <button
+            type="button"
+            className={tool}
+            // The type it is shown as: picked under View as, else its extension's, else the guess.
+            onClick={() => onEdit({ name, content: text.data ?? "", type: viewAs ?? shownType?.id ?? null })}
+            disabled={text.data === undefined}
+            aria-label={t("snippetEdit")}
+            title={t("snippetEdit")}
+            data-testid="chat-snippet-edit"
+          >
+            <Pencil className="size-4" aria-hidden />
+          </button>
+        )}
+        <a href={href} download={name} className={tool} aria-label={tc("download")} title={tc("download")} >
+          <Download className="size-4" aria-hidden />
+        </a>
+      </div>
+      {text.data === undefined ? (
+        <div className="h-16 animate-pulse bg-black/5 dark:bg-white/5" aria-busy="true" />
+      ) : (
+        <pre
+          className={cn("max-h-[32rem] overflow-auto p-2.5 font-mono text-xs leading-relaxed [tab-size:4]", wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre")}
+          data-testid="chat-snippet-text"
+        >
+          {shown.map((line, i) => (
+            <div key={i} className="flex">
+              <span className="w-8 shrink-0 select-none pr-3 text-right opacity-40" aria-hidden>
+                {i + 1}
+              </span>
+              <code className="min-w-0 flex-1">
+                {coloured?.[i]
+                  ? coloured[i].length
+                    ? coloured[i].map((tok, j) => (tok.cls ? <span key={j} className={tok.cls}>{tok.text}</span> : tok.text))
+                    : "\u200b"
+                  : line || "\u200b"}
+              </code>
+            </div>
+          ))}
+        </pre>
+      )}
+      {(more > 0 || (all && lines.length > SNIPPET_PREVIEW_LINES)) && (
+        <button type="button" onClick={() => setAll((a) => !a)} className="w-full border-t border-border px-2.5 py-1.5 text-left text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10" data-testid="chat-snippet-more">
+          {more > 0 ? t("snippetShowAll", { count: lines.length }) : t("snippetShowLess")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A video this browser cannot play: its picture (when the sender gave one),
+ * why it does not play, and the file to download or save to Files.
+ */
+function UnplayableVideo({
+  media,
+  name,
+  poster,
+  href,
+  onSaveToFiles,
+}: {
+  media: Media;
+  name: string;
+  poster: string | null;
+  href: string;
+  onSaveToFiles: (() => void) | null;
+}) {
+  const t = useTranslations("chat");
+  const tf = useTranslations("files");
+  const box = fitBox(media.width ?? media.thumbnail?.width, media.height ?? media.thumbnail?.height, 360);
+  return (
+    <div className="flex max-w-[360px] flex-col overflow-hidden rounded-lg bg-black/5 dark:bg-white/10" data-testid="chat-video-unplayable">
+      {poster && (
+        // eslint-disable-next-line @next/next/no-img-element -- served by the API, not a static asset
+        <img
+          src={poster}
+          alt={name}
+          loading="lazy"
+          decoding="async"
+          className="block w-full bg-black object-cover"
+          style={box ? { aspectRatio: `${box.width} / ${box.height}` } : undefined}
+        />
+      )}
+      <div className="flex flex-col gap-1.5 px-2.5 py-2">
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <Film className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {t("videoUnplayable")}
+        </p>
+        <div className="flex items-center gap-3 text-sm">
+          <a href={href} download={name} className="flex min-w-0 items-center gap-1 font-medium underline-offset-2 hover:underline">
+            <Download className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">{name}</span>
+            {media.size != null && <span className="shrink-0 text-xs font-normal opacity-70">{formatFileSize(media.size)}</span>}
+          </a>
+          {onSaveToFiles && (
+            <button type="button" onClick={onSaveToFiles} className="shrink-0 text-xs underline-offset-2 hover:underline">
+              {tf("saveToFiles")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * A media message's file in the timeline: a picture (its thumbnail, loaded
  * when scrolled near; click opens it large), a video or audio player (nothing
  * loads until played), else a file card to download. The bytes come through
@@ -108,12 +348,17 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
   const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
+  const [unplayable, setUnplayable] = useState(false);
   const [saving, setSaving] = useState(false);
   const filesOn = useFilesEnabled();
   const qc = useQueryClient();
+  const [editing, setEditing] = useState<SnippetDraft | null>(null);
+  const send = useSendChatFile(room);
+  const del = useDeleteChatMessage(room);
   const media = m.media;
   if (!media || !m.event_id) return null;
-  const network = qc.getQueryData<ChatRoomsResponse>(CHAT_ROOMS_KEY)?.rooms.find((r) => r.id === room)?.network ?? null;
+  const roomInfo = qc.getQueryData<ChatRoomsResponse>(CHAT_ROOMS_KEY)?.rooms.find((r) => r.id === room);
+  const network = roomInfo?.network ?? null;
   const saveAs = chatDownloadName(m.filename, media.msgtype, media.mimetype, m.ts, network ? networkName(network) : null);
   const name = (media.msgtype === "m.sticker" ? m.body : null) || saveAs;
   const url = chatMediaUrl(room, m.event_id);
@@ -158,6 +403,21 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
     );
   }
 
+  if (media.msgtype === "m.video" && unplayable) {
+    return (
+      <>
+        <UnplayableVideo
+          media={media}
+          name={name}
+          poster={media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true }) : null}
+          href={download}
+          onSaveToFiles={filesOn ? () => setSaving(true) : null}
+        />
+        {saving && <SaveToFilesDialog chatFile={{ roomId: room, eventId: m.event_id, filename: saveAs }} onClose={() => setSaving(false)} />}
+      </>
+    );
+  }
+
   if (media.msgtype === "m.video" && !broken) {
     const box = fitBox(media.width, media.height, 360);
     return (
@@ -166,7 +426,14 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
         preload="none"
         poster={media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true }) : undefined}
         src={url}
-        onError={() => setBroken(true)}
+        // A format the browser cannot decode (an iPhone's or Samsung's HEVC,
+        // often 10-bit HDR, in Chrome or Firefox on Linux) says so, with the
+        // download beside it; any other failure is the plain file card.
+        onError={(e) => {
+          const code = e.currentTarget.error?.code;
+          if (code === 3 || code === 4) setUnplayable(true);
+          else setBroken(true);
+        }}
         className="max-h-96 max-w-full rounded-lg bg-black"
         style={box ? { width: box.width, aspectRatio: `${box.width} / ${box.height}` } : undefined}
         data-testid="chat-video"
@@ -183,6 +450,38 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
           {name}
         </a>
       </div>
+    );
+  }
+
+  if (media.msgtype === "m.file" && !broken && isSnippetFile(media.mimetype, m.filename ?? name, media.size)) {
+    return (
+      <>
+        <SnippetView
+          media={media}
+          name={name}
+          path={chatMediaPath(room, m.event_id)}
+          href={download}
+          onFail={() => setBroken(true)}
+          onEdit={m.own && canDelete(m, roomInfo?.features) ? setEditing : null}
+        />
+        {editing && (
+          <SnippetDialog
+            initial={editing}
+            onClose={() => setEditing(null)}
+            onAdd={(file) => {
+              // A file cannot be changed in place over the bridges: the new one is sent (in the same
+              // thread), then the old one deleted; when sending fails the old one stays.
+              send.mutate(
+                { file, options: { thread: m.thread_root ?? null } },
+                {
+                  onSuccess: () => del.mutate(m.event_id, { onError: (e) => toast.error(t("deleteFailed", { error: errorMessage(e) })) }),
+                  onError: (e) => toast.error(errorMessage(e)),
+                },
+              );
+            }}
+          />
+        )}
+      </>
     );
   }
 

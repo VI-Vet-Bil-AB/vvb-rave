@@ -41,6 +41,8 @@ export interface FetchAccount {
   /** Left at the source, not delivered here (refused here, or too large), and the latest reason. */
   not_delivered: number;
   last_not_delivered: string | null;
+  /** When the last of those was fetched (Unix seconds); null: none (older servers leave it out). */
+  last_not_delivered_at?: number | null;
   /** "Import the whole account": its progress; null/absent when never asked for. */
   import?: ImportJob | null;
   /** Imported mail being (or last) removed at the source; absent when never. */
@@ -286,15 +288,74 @@ const KEY = "fetch-accounts";
  * (`poll: false`) they are only read, and `enabled: false` skips the request
  * on a server without the feature.
  */
-export function useFetchAccounts({ enabled = true, poll = true }: { enabled?: boolean; poll?: boolean } = {}) {
+export function useFetchAccounts({ enabled = true, poll = true }: { enabled?: boolean; poll?: boolean | number } = {}) {
   const account = useAuthStore((s) => s.activeAccountId);
+  // `poll`: true = every minute (Settings); a number = every that many ms.
+  const every = poll === true ? 60_000 : poll || false;
   return useQuery({
     queryKey: [KEY, account],
     // The browser's zone: "fetched today" counts from local midnight.
     queryFn: () => apiGet<FetchAccountsResponse>(`/fetch-accounts${timeZoneQuery()}`),
     enabled: !!account && enabled,
-    refetchInterval: poll ? 60_000 : false,
-    staleTime: poll ? 0 : 5 * 60_000,
+    refetchInterval: every,
+    staleTime: poll === true ? 0 : 5 * 60_000,
+  });
+}
+
+/** Error codes of a fetch that only a new sign-in fixes (backend fetch::codes). */
+const SIGN_IN_CODES = ["FETCH_AUTH_FAILED", "FETCH_PASSWORD_REQUIRED"];
+
+/**
+ * Accounts whose fetching stopped because their sign-in failed (an expired
+ * or revoked OAuth grant, a changed password): turned on, and the failure is
+ * newer than the last fetch that worked.
+ */
+export function signInFailures(accounts: FetchAccount[]): FetchAccount[] {
+  return accounts.filter(
+    (a) =>
+      a.enabled &&
+      !a.own_mailbox &&
+      !!a.last_error_code &&
+      SIGN_IN_CODES.includes(a.last_error_code) &&
+      (!a.last_ok_at || (a.last_error_at ?? 0) >= a.last_ok_at),
+  );
+}
+
+/** How long a connected account may go unfetched, failing, before the mail view says so. */
+export const STALLED_AFTER_SECONDS = 6 * 3600;
+
+/**
+ * Accounts that have not been fetched for a while for another reason than
+ * their sign-in (the server unreachable, a certificate, timeouts): turned
+ * on, failing since the last fetch that worked, and that was over
+ * STALLED_AFTER_SECONDS ago (or there never was one). Sign-in failures are
+ * `signInFailures`'.
+ */
+export function stalledAccounts(accounts: FetchAccount[], now: number): FetchAccount[] {
+  return accounts.filter(
+    (a) =>
+      a.enabled &&
+      !a.own_mailbox &&
+      !!(a.last_error || a.last_error_code) &&
+      !(a.last_error_code && SIGN_IN_CODES.includes(a.last_error_code)) &&
+      (!a.last_ok_at || (a.last_error_at ?? 0) >= a.last_ok_at) &&
+      (!a.last_ok_at || now - a.last_ok_at > STALLED_AFTER_SECONDS),
+  );
+}
+
+/** Not-delivered mail older than this is history, not news. */
+const NOT_DELIVERED_NEWS_SECONDS = 14 * 86400;
+
+/**
+ * Accounts with mail that was fetched but could not be delivered here (a
+ * full mailbox, a message too large) since the user last dismissed it
+ * (`seen`: account id → the time dismissed, Unix seconds), in the last two
+ * weeks.
+ */
+export function notDelivered(accounts: FetchAccount[], seen: Record<string, number>, now: number): FetchAccount[] {
+  return accounts.filter((a) => {
+    const at = a.last_not_delivered_at;
+    return a.not_delivered > 0 && !!at && now - at < NOT_DELIVERED_NEWS_SECONDS && at > (seen[String(a.id)] ?? 0);
   });
 }
 

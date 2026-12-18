@@ -11,6 +11,7 @@ use crate::imap::client::{ImapClient, ImapCredentials};
 use crate::mail_transport::MailTransport;
 use crate::realtime::events::EventBus;
 use crate::realtime::idle;
+use crate::realtime::new_mail_mark;
 use crate::realtime::sync::run_sync;
 use crate::search::engine::SearchEngine;
 use crate::smtp::client::SmtpClient;
@@ -24,6 +25,11 @@ const WORKER_IDLE_TIMEOUT_SECS: u64 = 600;
 /// Ceiling on a single sync cycle so one hung IMAP call can't wedge a
 /// user's worker forever.
 const SYNC_CYCLE_TIMEOUT_SECS: u64 = 120;
+/// Least time between the end of a cycle and the next one a keepalive
+/// ring starts (news from the server does not wait).
+const MIN_KEEPALIVE_GAP_SECS: u64 = 20;
+/// New-mail processing (filters, vacation replies, webhooks, push) of one batch.
+const NEW_MAIL_TIMEOUT_SECS: u64 = 300;
 
 /// Owns exactly one background sync worker per user.
 ///
@@ -253,12 +259,26 @@ pub(crate) fn wake_pending(user_hash: &str) -> bool {
 async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials>>, deps: WorkerDeps, bell: Arc<Notify>) {
     let WorkerDeps { config, imap_client, event_bus, search_engine, smtp_client, transport, db_pool_manager } = deps;
     BELLS.insert(user_hash.clone(), bell.clone());
+    let mut last_cycle_end: Option<std::time::Instant> = None;
     loop {
         tokio::select! {
             _ = bell.notified() => {}
             _ = tokio::time::sleep(Duration::from_secs(WORKER_IDLE_TIMEOUT_SECS)) => {
                 tracing::debug!(user_hash = %user_hash, "Sync worker idle timeout, shutting down");
                 return;
+            }
+        }
+        // Keepalive rings (every open tab and the background watch, each
+        // every 30 s) shortly after a cycle wait for the gap to pass, so
+        // three tabs do not triple the cycle rate. News from the server
+        // (`ring_urgent`) cuts the wait short.
+        if let Some(end) = last_cycle_end {
+            let ready = end + Duration::from_secs(MIN_KEEPALIVE_GAP_SECS);
+            while !URGENT.contains_key(&user_hash) {
+                tokio::select! {
+                    _ = tokio::time::sleep_until(ready.into()) => break,
+                    _ = bell.notified() => {}
+                }
             }
         }
 
@@ -337,7 +357,7 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
         .await
         .unwrap_or(0);
         if woken > 0 || followed > 0 {
-            bell.notify_one();
+            ring_urgent(&user_hash, &bell);
         }
         // Old mail in the Trash and Junk folders, once a day when turned on.
         let _ = tokio::time::timeout(
@@ -352,8 +372,36 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
         )
         .await;
 
-        let max_uid_after = inbox_max_uid(&db_pool_manager, &user_hash).await;
-        if max_uid_after > max_uid_before {
+        // New INBOX mail (filter rules, vacation reply, webhooks, push) from
+        // the stored mark, so mail a restart left unhandled is not skipped.
+        let next = db::pool::with_user_db(&db_pool_manager, &user_hash, move |conn| {
+            let uid_validity = db::folders::get_folder(conn, "INBOX")?.map(|f| f.uid_validity).unwrap_or(0);
+            let max_uid = db::messages::max_uid(conn, "INBOX").unwrap_or(0);
+            let mark = new_mail_mark::load(conn)?;
+            match new_mail_mark::next(mark, uid_validity, max_uid, max_uid_before) {
+                new_mail_mark::Next::Rebase(mark) => {
+                    new_mail_mark::store(conn, mark)?;
+                    Ok(None)
+                }
+                new_mail_mark::Next::ProcessAfter(after) => Ok(Some((after, uid_validity))),
+                new_mail_mark::Next::Nothing => {
+                    // Not while the INBOX is unknown: a mark of UID 0 would
+                    // make its first load (all old mail) look new.
+                    if mark.is_none() && uid_validity != 0 {
+                        new_mail_mark::store(conn, new_mail_mark::Mark { uid_validity, uid: max_uid })?;
+                    }
+                    Ok(None)
+                }
+            }
+        })
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(user_hash = %user_hash, error = %e, "new mail: could not read the INBOX mark");
+            None
+        });
+        // Still busy with the mail before: the next cycle picks up the rest.
+        let in_flight = next.and_then(|n| new_mail_mark::InFlight::try_start(&user_hash).map(|g| (n, g)));
+        if let Some(((after, uid_validity), in_flight)) = in_flight {
             let bg_user_hash = user_hash.clone();
             let bg_config = config.clone();
             let bg_creds = creds.clone();
@@ -363,7 +411,9 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
             let bg_event_bus = event_bus.clone();
             let bg_db_pool_manager = db_pool_manager.clone();
             tokio::spawn(async move {
-                idle::process_new_messages(
+                let _in_flight = in_flight;
+                let _busy = crate::shutdown::busy();
+                let processing = idle::process_new_messages(
                     idle::MessageProcessingCtx {
                         user_hash: &bg_user_hash,
                         config: &bg_config,
@@ -374,10 +424,28 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
                         event_bus: &bg_event_bus,
                         db_pool_manager: &bg_db_pool_manager,
                     },
-                    max_uid_before,
-                ).await;
+                    after,
+                );
+                // Not advanced on a timeout: the next cycle tries again.
+                let handled = match tokio::time::timeout(Duration::from_secs(NEW_MAIL_TIMEOUT_SECS), processing).await {
+                    Ok(handled) => handled,
+                    Err(_) => {
+                        tracing::warn!(user_hash = %bg_user_hash, "new mail: processing took too long and was stopped");
+                        None
+                    }
+                };
+                if let Some(uid) = handled {
+                    let saved = db::pool::with_user_db(&bg_db_pool_manager, &bg_user_hash, move |conn| {
+                        new_mail_mark::advance(conn, uid_validity, uid)
+                    })
+                    .await;
+                    if let Err(e) = saved {
+                        tracing::warn!(user_hash = %bg_user_hash, error = %e, "new mail: could not save the INBOX mark");
+                    }
+                }
             });
         }
+        last_cycle_end = Some(std::time::Instant::now());
     }
 }
 
