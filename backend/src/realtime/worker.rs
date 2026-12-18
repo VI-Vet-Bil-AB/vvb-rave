@@ -281,6 +281,10 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
                 }
             }
         }
+        // News from before this cycle is what it is about to fetch: only
+        // news while it runs makes the deep index hand over, and a flag left
+        // set would skip the gap above from now on.
+        URGENT.remove(&user_hash);
 
         // Stopping: no new cycle; one running holds the shutdown until done
         // (or the grace period is over).
