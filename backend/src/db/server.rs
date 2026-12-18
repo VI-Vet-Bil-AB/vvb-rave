@@ -67,12 +67,14 @@ impl ServerDb {
     }
 
     fn build(manager: SqliteConnectionManager, max_size: u32) -> Result<Self, String> {
+        let errors = super::pool::PoolErrors::new("server");
         let pool = Pool::builder()
             .max_size(max_size)
             .connection_customizer(Box::new(ServerCustomizer))
+            .error_handler(Box::new(errors.clone()))
             .build(manager)
-            .map_err(|e| format!("Failed to open the server database: {e}"))?;
-        let mut conn = pool.get().map_err(|e| format!("Failed to open the server database: {e}"))?;
+            .map_err(|e| format!("Failed to open the server database: {}", errors.explain(e)))?;
+        let mut conn = pool.get().map_err(|e| format!("Failed to open the server database: {}", errors.explain(e)))?;
         embedded::migrations::runner()
             .run(&mut *conn)
             .map_err(|e| format!("Server database migrations failed: {e}"))?;

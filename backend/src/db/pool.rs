@@ -11,6 +11,41 @@ use rusqlite::Connection;
 use crate::users::flags::UserFlags;
 use crate::users::gate::UserGate;
 
+/// Why a pool could not open a connection.
+///
+/// r2d2 reports each failure through the `log` crate, which Rave does not
+/// print, and then only says that it timed out waiting for a connection. This
+/// logs each failure (the SQLite error: locked, read-only, disk I/O and so on)
+/// and keeps the last one for the error message.
+#[derive(Debug, Clone)]
+pub(crate) struct PoolErrors {
+    db: &'static str,
+    last: Arc<Mutex<Option<String>>>,
+}
+
+impl PoolErrors {
+    pub(crate) fn new(db: &'static str) -> Self {
+        Self { db, last: Arc::new(Mutex::new(None)) }
+    }
+
+    /// `error` with the last connection error, when there was one.
+    pub(crate) fn explain(&self, error: impl std::fmt::Display) -> String {
+        match self.last.lock().ok().and_then(|l| l.clone()) {
+            Some(last) => format!("{error} (last error: {last})"),
+            None => error.to_string(),
+        }
+    }
+}
+
+impl r2d2::HandleError<rusqlite::Error> for PoolErrors {
+    fn handle_error(&self, error: rusqlite::Error) {
+        tracing::warn!(db = self.db, error = %error, "could not open a database connection");
+        if let Ok(mut last) = self.last.lock() {
+            *last = Some(error.to_string());
+        }
+    }
+}
+
 /// Runs once per newly-created physical SQLite connection (not per checkout):
 /// enables WAL journal mode and foreign key enforcement, plus:
 /// - synchronous=FULL: a commit is on disk (the WAL fsynced) before it
@@ -269,11 +304,13 @@ impl Opener {
         let existed = db_path.exists();
 
         let manager = SqliteConnectionManager::file(&db_path);
+        let errors = PoolErrors::new("user");
         let pool = Pool::builder()
             .max_size(self.max_connections_per_user)
             .connection_customizer(Box::new(PragmaCustomizer))
+            .error_handler(Box::new(errors.clone()))
             .build(manager)
-            .map_err(|e| format!("Failed to build connection pool: {e}"))?;
+            .map_err(|e| format!("Failed to build connection pool: {}", errors.explain(e)))?;
 
         // An existing database may predate migrations added since the user's
         // last login; new ones are provisioned (and migrated) at login. One
@@ -1265,5 +1302,40 @@ mod tests {
         assert_eq!(manager.close_all(), 1);
         assert!(manager.pools.lock().unwrap().is_empty());
         assert_eq!(wal.metadata().map(|m| m.len()).unwrap_or(0), 0, "WAL folded into the database");
+    }
+}
+
+#[cfg(test)]
+mod pool_error_tests {
+    use super::*;
+
+    #[derive(Debug)]
+    struct Locked;
+
+    impl CustomizeConnection<Connection, rusqlite::Error> for Locked {
+        fn on_acquire(&self, _: &mut Connection) -> Result<(), rusqlite::Error> {
+            Err(rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(5), Some("database is locked".into())))
+        }
+    }
+
+    /// A pool that cannot open a connection says why, not only that it timed out.
+    #[test]
+    fn a_pool_that_cannot_connect_says_why() {
+        let errors = PoolErrors::new("test");
+        let e = Pool::builder()
+            .max_size(1)
+            .connection_timeout(Duration::from_millis(300))
+            .connection_customizer(Box::new(Locked))
+            .error_handler(Box::new(errors.clone()))
+            .build(SqliteConnectionManager::memory())
+            .unwrap_err();
+        let message = errors.explain(e);
+        assert!(message.contains("timed out"), "{message}");
+        assert!(message.contains("database is locked"), "{message}");
+    }
+
+    #[test]
+    fn without_a_connection_error_the_message_is_unchanged() {
+        assert_eq!(PoolErrors::new("test").explain("timed out waiting for connection"), "timed out waiting for connection");
     }
 }
