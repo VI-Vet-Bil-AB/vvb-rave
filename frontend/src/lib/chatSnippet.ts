@@ -1,3 +1,5 @@
+import { guessLanguage, type Highlighter } from "./syntax";
+
 /*
  * Text snippets in chat, as in Slack: text sent as a small file named after
  * its title and type (so a bridged network gets a file it can show), and a
@@ -68,6 +70,23 @@ export const SNIPPET_MAX_BYTES = 256 * 1024;
 
 /** "View as" picked on a snippet (by its media path), for this visit: the view and "Save as note" follow it. */
 export const SNIPPET_VIEW_AS = new Map<string, string>();
+
+/** highlight.js's guess for a snippet (by its media path, whose bytes never change), for this visit. */
+const SNIPPET_GUESS = new Map<string, string | null>();
+
+/** The guessed language of a snippet: guessed once per visit, not on every render or note. */
+export function guessSnippetLanguage(hl: Highlighter, path: string, text: string): string | null {
+  const known = SNIPPET_GUESS.get(path);
+  if (known !== undefined) return known;
+  const guess = guessLanguage(hl, text);
+  SNIPPET_GUESS.set(path, guess);
+  return guess;
+}
+
+/** The guess already made for a snippet, or undefined when there is none yet. */
+export function snippetGuessOf(path: string): string | null | undefined {
+  return SNIPPET_GUESS.get(path);
+}
 
 /** Lines shown before "Show all". */
 export const SNIPPET_PREVIEW_LINES = 12;
