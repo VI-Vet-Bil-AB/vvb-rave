@@ -374,76 +374,81 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
 
         // New INBOX mail (filter rules, vacation reply, webhooks, push) from
         // the stored mark, so mail a restart left unhandled is not skipped.
-        let next = db::pool::with_user_db(&db_pool_manager, &user_hash, move |conn| {
-            let uid_validity = db::folders::get_folder(conn, "INBOX")?.map(|f| f.uid_validity).unwrap_or(0);
-            let max_uid = db::messages::max_uid(conn, "INBOX").unwrap_or(0);
-            let mark = new_mail_mark::load(conn)?;
-            match new_mail_mark::next(mark, uid_validity, max_uid, max_uid_before) {
-                new_mail_mark::Next::Rebase(mark) => {
-                    new_mail_mark::store(conn, mark)?;
-                    Ok(None)
-                }
-                new_mail_mark::Next::ProcessAfter(after) => Ok(Some((after, uid_validity))),
-                new_mail_mark::Next::Nothing => {
-                    // Not while the INBOX is unknown: a mark of UID 0 would
-                    // make its first load (all old mail) look new.
-                    if mark.is_none() && uid_validity != 0 {
-                        new_mail_mark::store(conn, new_mail_mark::Mark { uid_validity, uid: max_uid })?;
-                    }
-                    Ok(None)
-                }
-            }
-        })
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(user_hash = %user_hash, error = %e, "new mail: could not read the INBOX mark");
-            None
-        });
         // Still busy with the mail before: the next cycle picks up the rest.
-        let in_flight = next.and_then(|n| new_mail_mark::InFlight::try_start(&user_hash).map(|g| (n, g)));
-        if let Some(((after, uid_validity), in_flight)) = in_flight {
-            let bg_user_hash = user_hash.clone();
-            let bg_config = config.clone();
-            let bg_creds = creds.clone();
-            let bg_smtp = smtp_client.clone();
-            let bg_imap = imap_client.clone();
-            let bg_transport = transport.clone();
-            let bg_event_bus = event_bus.clone();
-            let bg_db_pool_manager = db_pool_manager.clone();
-            tokio::spawn(async move {
-                let _in_flight = in_flight;
-                let _busy = crate::shutdown::busy();
-                let processing = idle::process_new_messages(
-                    idle::MessageProcessingCtx {
-                        user_hash: &bg_user_hash,
-                        config: &bg_config,
-                        creds: &bg_creds,
-                        smtp_client: &bg_smtp,
-                        imap_client: &bg_imap,
-                        transport: &bg_transport,
-                        event_bus: &bg_event_bus,
-                        db_pool_manager: &bg_db_pool_manager,
-                    },
-                    after,
-                );
-                // Not advanced on a timeout: the next cycle tries again.
-                let handled = match tokio::time::timeout(Duration::from_secs(NEW_MAIL_TIMEOUT_SECS), processing).await {
-                    Ok(handled) => handled,
-                    Err(_) => {
-                        tracing::warn!(user_hash = %bg_user_hash, "new mail: processing took too long and was stopped");
-                        None
+        // The guard comes before the mark is read, so a task that just
+        // finished has saved how far it got.
+        if let Some(in_flight) = new_mail_mark::InFlight::try_start(&user_hash) {
+            let next = db::pool::with_user_db(&db_pool_manager, &user_hash, move |conn| {
+                let uid_validity = db::folders::get_folder(conn, "INBOX")?.map(|f| f.uid_validity).unwrap_or(0);
+                let max_uid = db::messages::max_uid(conn, "INBOX").unwrap_or(0);
+                let mark = new_mail_mark::load(conn)?;
+                match new_mail_mark::next(mark, uid_validity, max_uid, max_uid_before) {
+                    new_mail_mark::Next::Rebase(mark) => {
+                        new_mail_mark::store(conn, mark)?;
+                        Ok(None)
                     }
-                };
-                if let Some(uid) = handled {
-                    let saved = db::pool::with_user_db(&bg_db_pool_manager, &bg_user_hash, move |conn| {
-                        new_mail_mark::advance(conn, uid_validity, uid)
-                    })
-                    .await;
-                    if let Err(e) = saved {
-                        tracing::warn!(user_hash = %bg_user_hash, error = %e, "new mail: could not save the INBOX mark");
+                    new_mail_mark::Next::ProcessAfter(after) => Ok(Some((after, uid_validity))),
+                    new_mail_mark::Next::Nothing => {
+                        // Not while the INBOX is unknown: a mark of UID 0 would
+                        // make its first load (all old mail) look new.
+                        if mark.is_none() && uid_validity != 0 {
+                            new_mail_mark::store(conn, new_mail_mark::Mark { uid_validity, uid: max_uid })?;
+                        }
+                        Ok(None)
                     }
                 }
+            })
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(user_hash = %user_hash, error = %e, "new mail: could not read the INBOX mark");
+                None
             });
+            if let Some((after, uid_validity)) = next {
+                let bg_user_hash = user_hash.clone();
+                let bg_config = config.clone();
+                let bg_creds = creds.clone();
+                let bg_smtp = smtp_client.clone();
+                let bg_imap = imap_client.clone();
+                let bg_transport = transport.clone();
+                let bg_event_bus = event_bus.clone();
+                let bg_db_pool_manager = db_pool_manager.clone();
+                tokio::spawn(async move {
+                    let _in_flight = in_flight;
+                    let _busy = crate::shutdown::busy();
+                    let processing = idle::process_new_messages(
+                        idle::MessageProcessingCtx {
+                            user_hash: &bg_user_hash,
+                            config: &bg_config,
+                            creds: &bg_creds,
+                            smtp_client: &bg_smtp,
+                            imap_client: &bg_imap,
+                            transport: &bg_transport,
+                            event_bus: &bg_event_bus,
+                            db_pool_manager: &bg_db_pool_manager,
+                        },
+                        after,
+                        Some(uid_validity),
+                    );
+                    // On a timeout the mark stays after the last chunk done
+                    // (moved as it goes); the next cycle goes on from there.
+                    let handled = match tokio::time::timeout(Duration::from_secs(NEW_MAIL_TIMEOUT_SECS), processing).await {
+                        Ok(handled) => handled,
+                        Err(_) => {
+                            tracing::warn!(user_hash = %bg_user_hash, "new mail: processing took too long and was stopped");
+                            None
+                        }
+                    };
+                    if let Some(uid) = handled {
+                        let saved = db::pool::with_user_db(&bg_db_pool_manager, &bg_user_hash, move |conn| {
+                            new_mail_mark::advance(conn, uid_validity, uid)
+                        })
+                        .await;
+                        if let Err(e) = saved {
+                            tracing::warn!(user_hash = %bg_user_hash, error = %e, "new mail: could not save the INBOX mark");
+                        }
+                    }
+                });
+            }
         }
         last_cycle_end = Some(std::time::Instant::now());
     }
