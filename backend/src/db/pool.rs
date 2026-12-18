@@ -305,7 +305,12 @@ impl Opener {
 
         let manager = SqliteConnectionManager::file(&db_path);
         let errors = PoolErrors::new("user");
-        let pool = Pool::builder()
+        let builder = Pool::builder();
+        // Tests of a database that cannot be opened end in seconds rather
+        // than after r2d2's default 30 s of retries.
+        #[cfg(test)]
+        let builder = builder.connection_timeout(Duration::from_secs(5));
+        let pool = builder
             .max_size(self.max_connections_per_user)
             .connection_customizer(Box::new(PragmaCustomizer))
             .error_handler(Box::new(errors.clone()))
