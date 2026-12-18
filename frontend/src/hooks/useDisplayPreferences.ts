@@ -76,6 +76,20 @@ export interface DisplayPreferences {
   chat_media_retention?: ChatMediaRetention;
   /** The people in a chat see that the user is typing (default on). */
   chat_send_typing?: boolean;
+  /** Task lists whose tasks the calendar leaves out (none by default, so new lists show). */
+  calendar_hidden_task_lists?: number[];
+}
+
+/** One task list to show in the calendar or hide from it; other lists are left as they are. */
+export interface CalendarTaskListChoice {
+  id: number;
+  shown: boolean;
+}
+
+/** The hidden task lists after one list is shown or hidden. */
+export function withCalendarTaskList(hidden: readonly number[] | undefined, { id, shown }: CalendarTaskListChoice): number[] {
+  const rest = (hidden ?? []).filter((h) => h !== id);
+  return shown ? rest : [...rest, id].sort((a, b) => a - b);
 }
 
 interface UpdateDisplayPreferences {
@@ -125,6 +139,7 @@ interface UpdateDisplayPreferences {
   chat_layout?: ChatLayoutPref;
   chat_media_retention?: ChatMediaRetention;
   chat_send_typing?: boolean;
+  calendar_task_list?: CalendarTaskListChoice;
 }
 
 /** Tabs shown next to Mail on phones until the user chooses (Settings › Mobile). */
@@ -243,13 +258,19 @@ export function useUpdateDisplayPreferences() {
       const current = queryClient.getQueryData<DisplayPreferences>(["display-preferences"]);
       if (demo && current) {
         try {
-          const { folder_pin, ...rest } = data;
+          const { folder_pin, calendar_task_list, ...rest } = data;
           const overrides = { ...demoOverrides(), ...(rest as Partial<DisplayPreferences>) };
           if (folder_pin) {
             const pins = new Set(overrides.pinned_folders ?? current.pinned_folders);
             if (folder_pin.pinned) pins.add(folder_pin.name);
             else pins.delete(folder_pin.name);
             overrides.pinned_folders = [...pins];
+          }
+          if (calendar_task_list) {
+            overrides.calendar_hidden_task_lists = withCalendarTaskList(
+              overrides.calendar_hidden_task_lists ?? current.calendar_hidden_task_lists,
+              calendar_task_list,
+            );
           }
           localStorage.setItem(DEMO_KEY, JSON.stringify(overrides));
         } catch {
@@ -262,6 +283,17 @@ export function useUpdateDisplayPreferences() {
         "/settings/display",
         data as Record<string, unknown>,
       );
+    },
+    // A list shown or hidden in the calendar follows the switch at once.
+    onMutate: (data) => {
+      const choice = data.calendar_task_list;
+      if (demo || !choice) return;
+      queryClient.setQueryData<DisplayPreferences>(["display-preferences"], (prev) =>
+        prev ? { ...prev, calendar_hidden_task_lists: withCalendarTaskList(prev.calendar_hidden_task_lists, choice) } : prev,
+      );
+    },
+    onError: (_err, data) => {
+      if (data.calendar_task_list) void queryClient.invalidateQueries({ queryKey: ["display-preferences"] });
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["display-preferences"], result);
