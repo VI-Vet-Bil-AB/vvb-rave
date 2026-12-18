@@ -16,8 +16,7 @@ struct User {
 }
 
 struct Env {
-    _data: TempDir,
-    _static: TempDir,
+    t: TestEnv,
     app: Router,
     services: AppServices,
     alice: User,
@@ -25,26 +24,11 @@ struct Env {
 }
 
 async fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
-    let data = TempDir::new().unwrap();
-    let static_dir = setup_static_dir();
-    let data_path = data.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data_path)).clone();
-    config.files_enabled = true;
-    change(&mut config);
-    let store = test_store();
-    let user = |login: &str| {
-        let hash = crate::auth::user_data::hash_email(login);
-        provision_user_db(&data_path, &hash);
-        User { auth: setup_test_account(&store, login), hash }
-    };
-    let (alice, bob) = (user(ALICE), user(BOB));
-    let services = AppServices {
-        config: Arc::new(config),
-        store,
-        search_engine: test_search_engine(&data_path),
-        db_pool_manager: test_db_pool_manager(&data_path),
-        ..test_services("/tmp")
-    };
+    let t = TestEnv::builder(ALICE).config(|c| c.files_enabled = true).config(change).build();
+    let alice = User { auth: t.auth.clone(), hash: t.hash.clone() };
+    let (auth, hash) = t.add_user(BOB);
+    let bob = User { auth, hash };
+    let services = t.services.clone();
     // Both have signed in to this Rave (the server database knows them).
     let server_db = services.server_db.clone();
     let (a, b) = (alice.hash.clone(), bob.hash.clone());
@@ -55,7 +39,7 @@ async fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
     .await
     .unwrap();
     let app = create_router(services.clone());
-    Env { _data: data, _static: static_dir, app, services, alice, bob }
+    Env { t, app, services, alice, bob }
 }
 
 type Reply = (StatusCode, axum::http::HeaderMap, Vec<u8>);
@@ -164,7 +148,7 @@ async fn a_public_link_shows_and_downloads_a_file_without_a_session() {
     assert_eq!(v["settings"]["public_links"], true);
 
     // The page itself: the web app's share.html, whatever the token.
-    std::fs::write(e._static.path().join("share.html"), "<!doctype html><title>share</title>").unwrap();
+    std::fs::write(e.t.static_dir.path().join("share.html"), "<!doctype html><title>share</title>").unwrap();
     let (status, h, b) = e.send(None, "GET", &format!("/s/{token}"), &[], Body::empty()).await;
     assert_eq!(status, StatusCode::OK);
     assert!(String::from_utf8_lossy(&b).contains("share"));
@@ -355,7 +339,7 @@ async fn only_a_download_that_gets_the_content_is_counted() {
 
     // Content that cannot be read costs nothing.
     let (token, _) = e.link(id, json!({ "expires_days": 7, "max_downloads": 1 })).await;
-    let blobs = e._data.path().join(&e.alice.hash).join(crate::files::store::DIR).join("blobs");
+    let blobs = e.t.data_dir.path().join(&e.alice.hash).join(crate::files::store::DIR).join("blobs");
     let aside = blobs.with_extension("aside");
     std::fs::rename(&blobs, &aside).unwrap();
     assert!(e.public(&format!("{token}/content"), &[]).await.0.is_server_error());

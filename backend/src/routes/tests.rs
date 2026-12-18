@@ -300,6 +300,14 @@
         fn auth_headers(&self) -> Vec<(&'static str, String)> {
             auth_headers(&self.auth.0, &self.auth.1, &self.auth.2)
         }
+
+        /// Another user beside `login`: their database provisioned and a
+        /// session in the same store. Returns (session, user hash).
+        fn add_user(&self, login: &str) -> ((String, String, String), String) {
+            let hash = crate::auth::user_data::hash_email(login);
+            provision_user_db(&self.data, &hash);
+            (setup_test_account(&self.services.store, login), hash)
+        }
     }
 
     impl TestEnvBuilder {

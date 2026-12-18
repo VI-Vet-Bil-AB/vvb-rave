@@ -18,45 +18,32 @@ struct Env {
     db_pool_manager: Arc<crate::db::pool::DbPoolManager>,
     admin: Arc<crate::routes::admin::AdminState>,
     session: Vec<(&'static str, String)>,
-    _data: TempDir,
-    _static: TempDir,
+    t: TestEnv,
 }
 
 async fn env_full(config: fn(&mut AppConfig), reauth: bool, admin: bool) -> Env {
-    let static_dir = setup_static_dir();
-    let data_dir = TempDir::new().unwrap();
-    let data = data_dir.path().to_str().unwrap().to_string();
-    let mut cfg = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data)).clone();
-    cfg.user_directory_command = Some("true".into());
-    cfg.allow_custom_mail_servers = false;
-    cfg.rave_admins = if admin { "alice@example.com".into() } else { "other@example.com".into() };
-    cfg.rave_admin_require_2fa = false;
-    // The local mock provider runs on 127.0.0.1 over http; production has no
-    // implicit loopback allowance.
-    cfg.oidc_allowed_private_hosts = "127.0.0.1/32".into();
-    config(&mut cfg);
-    let config = Arc::new(cfg);
-    crate::auth::oidc::init(&config).unwrap();
-    provision_user_db(&data, &crate::auth::user_data::hash_email("alice@example.com"));
-    let store = test_store();
-    let (browser_id, account_id, token) = setup_test_account(&store, "alice@example.com");
-    let server_db = Arc::new(crate::db::server::ServerDb::open_in_memory());
-    let db_pool_manager = test_db_pool_manager(&data);
-    let admin = Arc::new(crate::routes::admin::AdminState::default());
+    let t = TestEnv::builder("alice@example.com")
+        .config(|c| {
+            c.user_directory_command = Some("true".into());
+            c.allow_custom_mail_servers = false;
+            c.rave_admins = if admin { "alice@example.com".into() } else { "other@example.com".into() };
+            c.rave_admin_require_2fa = false;
+            // The local mock provider runs on 127.0.0.1 over http; production
+            // has no implicit loopback allowance.
+            c.oidc_allowed_private_hosts = "127.0.0.1/32".into();
+        })
+        .config(config)
+        .build();
+    crate::auth::oidc::init(&t.services.config).unwrap();
+    let account_id = t.auth.1.clone();
     if reauth {
-        admin.stamp_ago(&account_id, std::time::Duration::from_secs(1));
+        t.services.admin.stamp_ago(&account_id, std::time::Duration::from_secs(1));
     }
-    let app = create_router(AppServices {
-        config: config.clone(),
-        store: store.clone(),
-        search_engine: test_search_engine(&data),
-        db_pool_manager: db_pool_manager.clone(),
-        server_db: server_db.clone(),
-        admin: admin.clone(),
-        ..test_services("/tmp")
-    });
-    let session = auth_headers(&browser_id, &account_id, &token);
-    Env { app, config, server_db, store, account_id, db_pool_manager, admin, session, _data: data_dir, _static: static_dir }
+    let app = create_router(t.services.clone());
+    let s = &t.services;
+    let (config, server_db, store, db_pool_manager, admin) =
+        (s.config.clone(), s.server_db.clone(), s.store.clone(), s.db_pool_manager.clone(), s.admin.clone());
+    Env { app, config, server_db, store, account_id, db_pool_manager, admin, session: t.auth_headers(), t }
 }
 
 async fn env_with(config: fn(&mut AppConfig)) -> Env {
@@ -912,7 +899,7 @@ async fn internal_introspection_checks_the_secret_token_and_account_state() {
     })
     .await;
     let secret = "ab".repeat(32);
-    std::fs::write(e._data.path().join("sso-introspect.key"), &secret).unwrap();
+    std::fs::write(std::path::Path::new(&e.t.data).join("sso-introspect.key"), &secret).unwrap();
     let (token, account_id) = seed_provider_and_link(&e).await;
     let router = crate::routes::oidc::internal_router(Arc::new(crate::routes::oidc::InternalSso {
         config: e.config.clone(),
