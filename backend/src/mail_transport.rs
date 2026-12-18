@@ -241,6 +241,7 @@ mod tests {
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),

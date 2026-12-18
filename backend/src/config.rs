@@ -437,6 +437,13 @@ pub struct AppConfig {
     #[serde(default)]
     pub immich_allowed_private_hosts: String,
 
+    /// `OIDC_ALLOWED_PRIVATE_HOSTS`: private hosts OpenID Connect providers
+    /// (Keycloak, Authentik, ...) may be on, in the format of
+    /// `CALENDAR_ALLOWED_PRIVATE_HOSTS`. Empty (the default): public hosts
+    /// over https only. Listed hosts may also use plain http.
+    #[serde(default)]
+    pub oidc_allowed_private_hosts: String,
+
     /// Microsoft OAuth app (Azure app registration) for "Sign in with
     /// Microsoft" in Other accounts (Outlook.com / Hotmail / Microsoft 365
     /// IMAP). All three must be set; see docs/other-accounts.md.

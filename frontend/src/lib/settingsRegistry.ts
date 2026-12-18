@@ -36,6 +36,7 @@ export type SettingsTabId =
   | "pgp"
   | "status"
   | "users"
+  | "sso"
   | "about";
 
 /**
@@ -124,7 +125,10 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
   {
     // Only for administrators (RAVE_ADMINS) on a server with a user directory.
     id: "admin",
-    tabs: [{ id: "users", requires: "admin" }],
+    tabs: [
+      { id: "users", requires: "admin" },
+      { id: "sso", requires: "admin" },
+    ],
   },
   {
     // About Rave itself: version, docs, where to report, credits. Last, for everyone.
@@ -300,6 +304,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "users", id: "setting-admin-users", key: "adminUsers", requires: "admin" },
   { tab: "users", id: "setting-admin-users", key: "adminAddUser", requires: "admin" },
   { tab: "users", id: "setting-admin-log", key: "adminLog", requires: "admin" },
+  { tab: "sso", id: "setting-sso-admin", key: "ssoProviders", requires: "admin" },
   // About
   { tab: "about", id: "setting-about", key: "about" },
   // Not in the Android app (Google Play payments policy; see AboutSettings).

@@ -5,9 +5,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, LogIn, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
+import { adminCall } from "@/hooks/useAdmin";
 import { securityCall } from "@/hooks/useReauth";
 import { useServerCapability } from "@/hooks/usePgp";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { errorMessage } from "@/lib/apiErrors";
+import { ReauthDialog } from "@/components/settings/admin/AdminDialogs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,7 +67,7 @@ const EMPTY_FORM: ProviderForm = {
   clientSecret: "",
   clearSecret: false,
   redirectUri: "",
-  scopes: "openid email profile offline_access",
+  scopes: "openid email profile",
   enabled: true,
 };
 
@@ -129,6 +132,7 @@ export function SsoAccountLinkingCard() {
 
   return (
     <>
+      <p className="px-4 pt-4 text-xs text-muted-foreground">{t("linkingNotAvailableYet")}</p>
       {providers.map((p, index) => (
         <div
           key={p.id}
@@ -204,7 +208,7 @@ export function SsoAdminSettings() {
 
   const admin = useQuery({
     queryKey: ["admin", "sso"],
-    queryFn: () => securityCall(() => apiGet<AdminSsoList>("/admin/sso/providers")),
+    queryFn: () => adminCall(() => apiGet<AdminSsoList>("/admin/sso/providers")),
     enabled: isAdmin && adminCapable,
     retry: false,
   });
@@ -264,15 +268,15 @@ export function SsoAdminSettings() {
     };
     try {
       if (editing === "new") {
-        await securityCall(() => apiPost("/admin/sso/providers", body));
+        await adminCall(() => apiPost("/admin/sso/providers", body));
         toast.success(t("providerAdded"));
       } else {
-        await securityCall(() => apiPut(`/admin/sso/providers/${encodeURIComponent(form.id.trim())}`, body));
+        await adminCall(() => apiPut(`/admin/sso/providers/${encodeURIComponent(form.id.trim())}`, body));
         toast.success(t("providerSaved"));
       }
       setEditing(null);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["admin", "sso"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin"] }),
         queryClient.invalidateQueries({ queryKey: ["sso-status"] }),
       ]);
     } catch (err) {
@@ -286,10 +290,10 @@ export function SsoAdminSettings() {
     setDeleting(null);
     setSaving(true);
     try {
-      await securityCall(() => apiDelete(`/admin/sso/providers/${encodeURIComponent(p.id)}`));
+      await adminCall(() => apiDelete(`/admin/sso/providers/${encodeURIComponent(p.id)}`));
       toast.success(t("providerDeleted"));
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["admin", "sso"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin"] }),
         queryClient.invalidateQueries({ queryKey: ["sso-status"] }),
       ]);
     } catch (err) {
@@ -309,11 +313,20 @@ export function SsoAdminSettings() {
             <h4 className="text-sm font-semibold">{t("adminTitle")}</h4>
             <p className="mt-0.5 text-xs text-muted-foreground">{t("adminDescription")}</p>
           </div>
-          <Button size="sm" variant="outline" onClick={openCreate}>
+          <Button size="sm" variant="outline" onClick={openCreate} disabled={!admin.data}>
             <Plus className="mr-1.5 size-3.5" />
             {t("addProvider")}
           </Button>
         </div>
+
+        {admin.isError && (
+          <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
+            <p className="text-destructive">{errorMessage(admin.error) || t("loadFailed")}</p>
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => void admin.refetch()}>
+              {t("retry")}
+            </Button>
+          </div>
+        )}
 
         {editing && (
           <div className="rounded-lg border border-border bg-card/40 p-4">
@@ -421,7 +434,9 @@ export function SsoAdminSettings() {
           </div>
         )}
 
-        {adminProviders.length === 0 && !editing ? (
+        {admin.isLoading ? (
+          <div className="rounded-lg border border-border bg-card/40 p-4 text-sm text-muted-foreground">{tc("loading")}</div>
+        ) : admin.isError ? null : adminProviders.length === 0 && !editing ? (
           <div className="rounded-lg border border-border bg-card/40 p-4 text-sm text-muted-foreground">{t("noProviders")}</div>
         ) : (
           <SettingsCard>
@@ -461,6 +476,7 @@ export function SsoAdminSettings() {
         destructive
         onConfirm={() => deleting && void removeProvider(deleting)}
       />
+      <ReauthDialog />
     </SettingsSection>
   );
 }

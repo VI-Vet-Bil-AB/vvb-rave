@@ -87,6 +87,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -214,6 +215,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -341,6 +343,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -585,6 +588,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -712,6 +716,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -9359,6 +9364,23 @@ exit 0
 
         fn code(v: &serde_json::Value) -> &str {
             v["error"]["code"].as_str().unwrap_or("")
+        }
+
+        #[tokio::test]
+        async fn sso_routes_are_closed() {
+            let dir = setup_static_dir();
+            let app = demo_app(dir.path().to_str().unwrap(), |_| {});
+            for (method, uri, body) in [
+                ("GET", "/api/auth/sso/status", b"".to_vec()),
+                ("POST", "/api/auth/oidc/example/link", b"{}".to_vec()),
+                ("POST", "/api/auth/oidc/example/unlink", b"{}".to_vec()),
+                ("GET", "/api/admin/sso/providers", b"".to_vec()),
+                ("POST", "/api/admin/sso/providers", b"{}".to_vec()),
+                ("DELETE", "/api/admin/sso/providers/example", b"".to_vec()),
+            ] {
+                let (status, body, _) = send(&app, method, uri, body).await;
+                assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"), "{method} {uri}");
+            }
         }
 
         #[tokio::test]

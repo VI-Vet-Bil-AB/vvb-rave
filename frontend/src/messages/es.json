@@ -883,7 +883,7 @@
         "linkedToast": "Cuenta SSO conectada.",
         "linkFailed": "No se pudo conectar la cuenta SSO. Inténtalo de nuevo.",
         "linkedDescription": "Vinculado a {provider} ({email}).",
-        "notLinkedDescription": "Vincula {provider} a esta cuenta para el inicio de sesión único.",
+        "notLinkedDescription": "Vincula {provider} para preparar esta cuenta para el inicio de sesión único.",
         "linked": "Conectado",
         "unlink": "Desconectar",
         "link": "Conectar {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "URI de redireccionamiento",
         "redirectUriHint": "Registra esta URL de callback exacta en el proveedor: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Separados por espacios. Incluye openid y, para un token de actualización, offline_access.",
+        "scopesHint": "Separados por espacios. Incluye openid y, para los datos de identidad, email y profile.",
         "enabled": "Activado",
         "required": "Completa el ID, el nombre, el emisor, el ID de cliente y la URI de redireccionamiento.",
         "providerAdded": "Proveedor SSO añadido.",
@@ -912,10 +912,13 @@
         "saveFailed": "No se pudo guardar el proveedor SSO.",
         "providerDeleted": "Proveedor SSO eliminado.",
         "noProviders": "Todavía no hay proveedores SSO configurados.",
+        "linkingNotAvailableYet": "El inicio de sesión con SSO aún no está disponible. Conectar ahora prepara esta cuenta para cuando llegue; no cambia cómo inicias sesión hoy.",
+        "loadFailed": "No se pudieron cargar los proveedores SSO.",
+        "retry": "Reintentar",
         "unlinkTitle": "¿Desconectar SSO?",
         "unlinkDescription": "¿Desvincular {provider}? Esto elimina la identidad vinculada de tu cuenta; el inicio de sesión con contraseña sigue disponible.",
         "deleteProviderTitle": "¿Eliminar proveedor SSO?",
-        "deleteProviderDescription": "¿Eliminar {provider}? Los usuarios ya no podrán iniciar sesión con él.",
+        "deleteProviderDescription": "¿Eliminar {provider}? Se quitarán sus vínculos de cuenta.",
         "save": "Guardar",
         "unlinkedToast": "Cuenta SSO desconectada.",
         "unlinkFailed": "No se pudo desconectar la cuenta SSO. Inténtalo de nuevo."
@@ -1159,6 +1162,7 @@
       "pgp": "Claves PGP",
       "status": "Estado",
       "users": "Usuarios",
+      "sso": "Inicio de sesión único",
       "tags": "Etiquetas",
       "about": "Acerca de Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Registro de administradores",
         "description": "Lo que han hecho los administradores",
         "keywords": "auditoría, historial, registro"
+      },
+      "ssoProviders": {
+        "label": "Proveedores SSO",
+        "description": "Configurar proveedores OpenID Connect para el inicio de sesión único",
+        "keywords": "sso, oidc, inicio de sesión único, openid, autenticación, proveedor de identidad, admin"
       },
       "appTokens": {
         "label": "Tokens de aplicación",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Usuario restaurado",
         "purgeUser": "Usuario y correo eliminados",
         "resetTwoStep": "Verificación en dos pasos restablecida",
-        "setFilesQuota": "Establecer cuota de Archivos"
+        "setFilesQuota": "Establecer cuota de Archivos",
+        "addSsoProvider": "Proveedor SSO añadido",
+        "updateSsoProvider": "Proveedor SSO actualizado",
+        "deleteSsoProvider": "Proveedor SSO eliminado"
       },
       "twoStepTitle": "Activa la verificación en dos pasos",
       "twoStepDescription": "Los administradores pueden cambiar las cuentas de otros usuarios. Un código de una aplicación de autenticación evita que baste con una contraseña robada.",

@@ -40,6 +40,9 @@ const ACTIONS = {
   purge_user: "purgeUser",
   reset_two_step: "resetTwoStep",
   set_files_quota: "setFilesQuota",
+  add_sso_provider: "addSsoProvider",
+  update_sso_provider: "updateSsoProvider",
+  delete_sso_provider: "deleteSsoProvider",
 } as const;
 
 /**

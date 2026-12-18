@@ -40,7 +40,12 @@ fn account_expired(account_id: &str) -> Response {
 }
 
 fn extract_cookie_value(req: &Request, cookie_name: &str) -> Option<String> {
-    for value in req.headers().get_all("cookie") {
+    cookie_value_from_headers(req.headers(), cookie_name)
+}
+
+/// A cookie's value from the request headers.
+pub(crate) fn cookie_value_from_headers(headers: &axum::http::HeaderMap, cookie_name: &str) -> Option<String> {
+    for value in headers.get_all("cookie") {
         let Ok(header_str) = value.to_str() else {
             continue;
         };
@@ -156,6 +161,22 @@ async fn restorable(
 fn extract_session_cookie(req: &Request, account_id: &str) -> Option<String> {
     let cookie_name = format!("rav_session_{}", account_id);
     extract_cookie_value(req, &cookie_name)
+}
+
+/// The live session named by the browser cookie and this account's session
+/// cookie, for routes reached by a top-level navigation (no active-account
+/// header).
+pub(crate) fn session_from_headers(
+    store: &SessionStore,
+    headers: &axum::http::HeaderMap,
+    account_id: &str,
+) -> Option<crate::auth::session::AccountSession> {
+    if account_id.is_empty() {
+        return None;
+    }
+    let browser_id = cookie_value_from_headers(headers, BROWSER_COOKIE)?;
+    let token = cookie_value_from_headers(headers, &format!("rav_session_{account_id}"))?;
+    store.get_account_session(&browser_id, account_id, &token)
 }
 
 fn extract_active_account_header(req: &Request) -> Option<String> {

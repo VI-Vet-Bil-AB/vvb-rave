@@ -21,16 +21,7 @@ CREATE TABLE IF NOT EXISTS oidc_links (
     user_hash        TEXT NOT NULL,
     login            TEXT NOT NULL,
     email            TEXT NOT NULL,
-    imap_host        TEXT NOT NULL,
-    imap_port        INTEGER NOT NULL,
-    imap_tls         INTEGER NOT NULL,
-    smtp_host        TEXT NOT NULL,
-    smtp_port        INTEGER NOT NULL,
-    smtp_tls         INTEGER NOT NULL,
-    refresh_sealed   BLOB NOT NULL,
     created_at       INTEGER NOT NULL,
-    PRIMARY KEY (issuer, subject),
-    UNIQUE (user_hash, issuer)
+    PRIMARY KEY (provider_id, subject),
+    UNIQUE (user_hash, provider_id)
 );
-
-CREATE INDEX IF NOT EXISTS oidc_links_provider_id ON oidc_links (provider_id);

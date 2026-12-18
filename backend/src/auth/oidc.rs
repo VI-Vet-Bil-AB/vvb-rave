@@ -7,7 +7,7 @@
 //! sign-in flow and mailbox token support are added separately.
 
 use std::collections::HashSet;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use aes_gcm::aead::{Aead, KeyInit};
@@ -19,6 +19,7 @@ use rand::RngCore;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::calendar::http::{PolicyResolver, PrivateHosts};
 use crate::db::server::OidcProviderRecord;
 
 pub const STATE_TTL_SECS: i64 = 600;
@@ -55,20 +56,23 @@ pub struct Discovery {
 pub struct Identity {
     pub issuer: String,
     pub subject: String,
-    pub email: String,
+    pub email: Option<String>,
+    /// Whether the provider explicitly said `email_verified: true`. Linking is
+    /// keyed on `(provider, subject)` and does not require it; sign-in with
+    /// mailbox access does.
+    #[allow(dead_code)]
+    pub email_verified: bool,
 }
 
 #[derive(Debug)]
 pub struct Tokens {
     pub access_token: String,
-    pub refresh_token: Option<String>,
     pub id_token: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct TokenResponse {
     access_token: Option<String>,
-    refresh_token: Option<String>,
     id_token: Option<String>,
     error: Option<String>,
     #[serde(rename = "error_description")]
@@ -83,20 +87,31 @@ pub struct OpenedState {
     pub extra: String,
 }
 
-/// Global OIDC state: the token-sealing key and HTTP client.
+/// Global OIDC state: the token-sealing key, HTTP client and private-host policy.
 struct Global {
     cipher: Aes256Gcm,
     http: reqwest::Client,
+    policy: Arc<PrivateHosts>,
 }
 
 static GLOBAL: OnceLock<Global> = OnceLock::new();
 
+pub fn private_hosts(config: &crate::config::AppConfig) -> Result<PrivateHosts, String> {
+    PrivateHosts::parse_for(&config.oidc_allowed_private_hosts, "OIDC_ALLOWED_PRIVATE_HOSTS")
+}
+
 pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
     let key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "oidc_signin.key")?;
+    let policy = Arc::new(private_hosts(config)?);
+    if !policy.is_empty() {
+        tracing::info!("SSO providers may be on the private hosts in OIDC_ALLOWED_PRIVATE_HOSTS");
+    }
     // Provider URLs are entered by an administrator but the endpoints still
     // come from remote discovery: resolve through the SSRF guard and do not
-    // follow redirects around the endpoint checks.
+    // follow redirects around the endpoint checks. The policy allows only the
+    // private hosts explicitly listed in OIDC_ALLOWED_PRIVATE_HOSTS.
     let http = crate::net_guard::guarded_client()
+        .dns_resolver(Arc::new(PolicyResolver::new(Arc::clone(&policy))))
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(30))
         .build()
@@ -104,6 +119,7 @@ pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
     let _ = GLOBAL.set(Global {
         cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key)),
         http,
+        policy,
     });
     Ok(())
 }
@@ -129,17 +145,10 @@ fn provider_from_record(record: &OidcProviderRecord, g: &Global) -> Result<Provi
     })
 }
 
-pub fn seal_refresh(token: &str) -> Option<Vec<u8>> {
-    Some(seal_sealed(global()?, token.as_bytes()))
-}
-
-pub fn open_refresh(sealed: &[u8]) -> Option<String> {
-    String::from_utf8(open_sealed(global()?, sealed)?).ok()
-}
-
 /// Seal a provider client secret for the server database.
 pub fn seal_secret(secret: &str) -> Option<Vec<u8>> {
-    Some(seal_sealed(global()?, secret.as_bytes()))
+    let g = global()?;
+    Some(seal_sealed(g, secret.as_bytes()))
 }
 
 fn seal_sealed(g: &Global, plain: &[u8]) -> Vec<u8> {
@@ -273,7 +282,7 @@ async fn json_post(
     Ok((status, value))
 }
 
-async fn fetch_discovery(http: &reqwest::Client, provider: &Provider) -> Result<Discovery, String> {
+async fn fetch_discovery(http: &reqwest::Client, policy: &PrivateHosts, provider: &Provider) -> Result<Discovery, String> {
     let issuer = provider.issuer.trim().trim_end_matches('/');
     let url = format!("{issuer}/.well-known/openid-configuration");
     let resp = http
@@ -288,27 +297,27 @@ async fn fetch_discovery(http: &reqwest::Client, provider: &Provider) -> Result<
     }
     let d: Discovery = resp.json().await.map_err(|e| format!("OIDC discovery returned invalid JSON: {e}"))?;
     validate_discovery_issuer(&provider.issuer, &d.issuer)?;
-    if !valid_endpoint_url(&d.authorization_endpoint)
-        || !valid_endpoint_url(&d.token_endpoint)
-        || !valid_endpoint_url(&d.jwks_uri)
-    {
-        return Err("OIDC provider endpoints are not https".to_string());
+    for endpoint in [&d.authorization_endpoint, &d.token_endpoint, &d.jwks_uri] {
+        if !valid_endpoint_url(policy, endpoint) {
+            return Err("OIDC provider endpoint is not allowed".to_string());
+        }
     }
     for endpoint in [&d.userinfo_endpoint, &d.revocation_endpoint].into_iter().flatten() {
-        if !valid_endpoint_url(endpoint) {
-            return Err("OIDC provider endpoint is not https".to_string());
+        if !valid_endpoint_url(policy, endpoint) {
+            return Err("OIDC provider endpoint is not allowed".to_string());
         }
     }
     Ok(d)
 }
 
-/// Whether `value` is an acceptable provider or endpoint URL: https, or
-/// plain http only for the literal 127.0.0.1 during development (the guarded
-/// HTTP client refuses `localhost` by name). No credentials, query or
-/// fragment; non-public literal IPs are refused.
-pub fn valid_endpoint_url(value: &str) -> bool {
-    let Ok(url) = url::Url::parse(value.trim()) else { return false };
-    let Some(host) = url.host_str() else { return false };
+/// Whether `value` is an acceptable provider or endpoint URL under `policy`:
+/// public hosts over https, or hosts/ranges in OIDC_ALLOWED_PRIVATE_HOSTS
+/// (which may also use plain http). No credentials, query or fragment; IP
+/// literals (IPv4 and IPv6) are checked here since they never reach the
+/// guarded client's resolver.
+pub fn valid_endpoint_url(policy: &PrivateHosts, value: &str) -> bool {
+    let trimmed = value.trim();
+    let Ok(url) = url::Url::parse(trimmed) else { return false };
     if !url.username().is_empty()
         || url.password().is_some()
         || url.query().is_some()
@@ -316,19 +325,10 @@ pub fn valid_endpoint_url(value: &str) -> bool {
     {
         return false;
     }
-    match url.scheme() {
-        "https" => {
-            if let Ok(ip) = host.parse::<std::net::IpAddr>()
-                && crate::net_guard::is_non_public_ip(ip)
-                && !ip.is_loopback()
-            {
-                return false;
-            }
-            true
-        }
-        "http" => host == "127.0.0.1",
-        _ => false,
+    if !matches!(url.scheme(), "https" | "http") {
+        return false;
     }
+    crate::calendar::http::check_url(policy, trimmed).is_ok()
 }
 
 fn trim_slash(s: &str) -> &str {
@@ -587,35 +587,30 @@ async fn userinfo(http: &reqwest::Client, discovery: &Discovery, access_token: &
 /// Fetch discovery metadata for a provider.
 pub async fn discovery(provider: &Provider) -> Result<Discovery, String> {
     let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
-    fetch_discovery(&g.http, provider).await
+    fetch_discovery(&g.http, &g.policy, provider).await
 }
 
 /// Build the provider's authorization URL with PKCE, state and nonce.
 pub fn auth_url(provider: &Provider, discovery: &Discovery, state: &str, nonce: &str, challenge: &str, hint: Option<&str>) -> String {
     let raw_scopes = if provider.scopes.trim().is_empty() { "openid email profile".to_string() } else { provider.scopes.clone() };
-    // Google uses access_type=offline instead of the offline_access scope and
-    // may reject that scope as unknown.
-    let scopes = if provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER {
-        raw_scopes.split_whitespace().filter(|s| *s != "offline_access").collect::<Vec<_>>().join(" ")
-    } else {
-        raw_scopes
-    };
+    // Refresh tokens are not requested yet (the mailbox/SSO sign-in part will
+    // ask for them); leave offline_access out even if an older configuration
+    // still names it.
+    let scopes = raw_scopes
+        .split_whitespace()
+        .filter(|s| *s != "offline_access")
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut q: Vec<(&str, String)> = vec![
         ("client_id", provider.client_id.clone()),
         ("redirect_uri", provider.redirect_uri.clone()),
         ("response_type", "code".into()),
-        ("scope", scopes.clone()),
+        ("scope", scopes),
         ("state", state.to_string()),
         ("nonce", nonce.to_string()),
         ("code_challenge", challenge.to_string()),
         ("code_challenge_method", "S256".into()),
     ];
-    if provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER {
-        q.push(("access_type", "offline".into()));
-        q.push(("prompt", "consent select_account".into()));
-    } else if scopes.split_whitespace().any(|s| s == "offline_access") {
-        q.push(("prompt", "consent".into()));
-    }
     if let Some(hint) = hint.filter(|h| h.contains('@')) {
         q.push(("login_hint", hint.to_string()));
     }
@@ -642,7 +637,7 @@ pub async fn exchange_code(provider: &Provider, discovery: &Discovery, code: &st
         return Err(format!("OIDC token exchange refused: {}", parsed.error.unwrap_or_else(|| "no error".into())));
     }
     let access_token = parsed.access_token.ok_or_else(|| "OIDC token exchange had no access token".to_string())?;
-    Ok(Tokens { access_token, refresh_token: parsed.refresh_token, id_token: parsed.id_token })
+    Ok(Tokens { access_token, id_token: parsed.id_token })
 }
 
 /// Validate an ID token and return the identity, using userinfo when the ID
@@ -655,13 +650,8 @@ pub async fn authenticate(
 ) -> Result<Identity, String> {
     let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
     let id_token = tokens.id_token.as_deref().ok_or_else(|| "OIDC provider returned no ID token".to_string())?;
-    let (sub, issuer, email, email_verified) =
+    let (sub, issuer, mut email, mut email_verified) =
         validate_jwt(&g.http, discovery, &provider.client_id, id_token, Some(expected_nonce)).await?;
-    if !email_verified {
-        return Err("OIDC email is not verified".to_string());
-    }
-    let mut email = email;
-    let mut email_verified = email_verified;
     if email.is_none()
         && let Ok((info_sub, info_email, info_verified)) = userinfo(&g.http, discovery, &tokens.access_token).await
     {
@@ -671,31 +661,14 @@ pub async fn authenticate(
         email = info_email;
         email_verified = info_verified;
     }
-    if !email_verified {
-        return Err("OIDC email is not verified".to_string());
-    }
-    let email = email.ok_or_else(|| "OIDC identity has no email address".to_string())?;
-    Ok(Identity { issuer, subject: sub, email })
-}
-
-/// Best-effort revocation when a user disconnects a provider.
-pub async fn revoke(provider: &Provider, refresh_token: &str) {
-    let Some(g) = global() else { return };
-    let Ok(discovery) = fetch_discovery(&g.http, provider).await else { return };
-    let Some(url) = discovery.revocation_endpoint.as_deref() else { return };
-    let mut pairs: Vec<(&str, &str)> = vec![
-        ("token", refresh_token),
-        ("token_type_hint", "refresh_token"),
-        ("client_id", &provider.client_id),
-    ];
-    if let Some(secret) = provider.client_secret.as_deref() {
-        pairs.push(("client_secret", secret));
-    }
-    let _ = json_post(&g.http, url, form_body(&pairs), None).await;
+    // Linking is keyed on (issuer, subject); an email address and its
+    // verification are recorded but not required here. The sign-in flow that
+    // uses the email for mailbox access checks `email_verified` itself.
+    Ok(Identity { issuer, subject: sub, email, email_verified })
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn service_provider() -> Provider {
@@ -715,6 +688,7 @@ mod tests {
         Global {
             cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&[7u8; 32])),
             http: reqwest::Client::new(),
+            policy: Arc::new(PrivateHosts::default()),
         }
     }
 
@@ -768,22 +742,37 @@ mod tests {
     }
 
     #[test]
-    fn endpoint_url_validation_checks_scheme_and_host_exactly() {
-        assert!(valid_endpoint_url("https://id.example.com"));
-        assert!(valid_endpoint_url("http://127.0.0.1:8080"));
-        assert!(!valid_endpoint_url("http://localhost:8080"));
-        assert!(!valid_endpoint_url("http://localhost.evil.example"));
-        assert!(!valid_endpoint_url("http://127.0.0.1.evil.example"));
-        assert!(!valid_endpoint_url("https://10.0.0.1"));
-        assert!(!valid_endpoint_url("https://169.254.169.254"));
-        assert!(!valid_endpoint_url("ftp://id.example.com"));
-        assert!(!valid_endpoint_url("https://user:pass@id.example.com"));
-        assert!(!valid_endpoint_url("https://id.example.com/?x=1"));
-        assert!(!valid_endpoint_url("https://id.example.com/#x"));
+    fn endpoint_url_validation_checks_scheme_and_hosts() {
+        let public = PrivateHosts::default();
+        assert!(valid_endpoint_url(&public, "https://id.example.com"));
+        assert!(!valid_endpoint_url(&public, "http://127.0.0.1:8080"));
+        assert!(!valid_endpoint_url(&public, "https://127.0.0.1"));
+        assert!(!valid_endpoint_url(&public, "https://[::1]"));
+        assert!(!valid_endpoint_url(&public, "https://[fd00::1]"));
+        assert!(!valid_endpoint_url(&public, "https://[::ffff:10.0.0.5]"));
+        assert!(!valid_endpoint_url(&public, "http://localhost:8080"));
+        assert!(!valid_endpoint_url(&public, "http://localhost.evil.example"));
+        assert!(!valid_endpoint_url(&public, "http://127.0.0.1.evil.example"));
+        assert!(!valid_endpoint_url(&public, "https://10.0.0.1"));
+        assert!(!valid_endpoint_url(&public, "https://169.254.169.254"));
+        assert!(!valid_endpoint_url(&public, "https://[fe80::1]"));
+        assert!(!valid_endpoint_url(&public, "ftp://id.example.com"));
+        assert!(!valid_endpoint_url(&public, "https://user:pass@id.example.com"));
+        assert!(!valid_endpoint_url(&public, "https://id.example.com/?x=1"));
+        assert!(!valid_endpoint_url(&public, "https://id.example.com/#x"));
+
+        let listed = PrivateHosts::parse_for("127.0.0.1/32, ::1, 10.0.0.0/8, fd00::/8, idp.internal:8443", "OIDC_ALLOWED_PRIVATE_HOSTS").unwrap();
+        assert!(valid_endpoint_url(&listed, "http://127.0.0.1:8080"));
+        assert!(valid_endpoint_url(&listed, "http://[::1]:8080"));
+        assert!(valid_endpoint_url(&listed, "https://[fd00::1]"));
+        assert!(valid_endpoint_url(&listed, "https://[::ffff:10.0.0.5]"));
+        assert!(valid_endpoint_url(&listed, "https://idp.internal:8443"));
+        assert!(!valid_endpoint_url(&listed, "https://idp.internal:9443"));
+        assert!(!valid_endpoint_url(&listed, "https://[fe80::1]"));
     }
 
     #[test]
-    fn authorize_url_has_pkce_nonce_and_offline_google_parameters() {
+    fn authorize_url_has_pkce_nonce_and_no_refresh_token_request() {
         let discovery = Discovery {
             issuer: "https://accounts.google.com".into(),
             authorization_endpoint: "https://accounts.google.com/o/oauth2/v2/auth".into(),
@@ -795,10 +784,36 @@ mod tests {
         let mut provider = service_provider();
         provider.id = "google".into();
         provider.issuer = GOOGLE_ISSUER.into();
+        provider.scopes = "openid email profile offline_access".into();
         let url = auth_url(&provider, &discovery, "state", "nonce", "challenge", Some("alice@example.com"));
-        for part in ["nonce=nonce", "state=state", "code_challenge=challenge", "access_type=offline", "login_hint=alice%40example.com", "scope=openid%20email"] {
+        for part in ["nonce=nonce", "state=state", "code_challenge=challenge", "login_hint=alice%40example.com", "scope=openid%20email%20profile"] {
             assert!(url.contains(part), "{url}");
         }
+        assert!(!url.contains("offline"), "{url}");
+        assert!(!url.contains("prompt="), "{url}");
+        assert!(!url.contains("access_type="), "{url}");
+    }
+
+    #[test]
+    fn jwt_validation_refuses_none_and_hmac_algorithms() {
+        let discovery = Discovery {
+            issuer: "https://id.example.com".into(),
+            authorization_endpoint: "https://id.example.com/auth".into(),
+            token_endpoint: "https://id.example.com/token".into(),
+            jwks_uri: "https://id.example.com/jwks".into(),
+            userinfo_endpoint: None,
+            revocation_endpoint: None,
+        };
+        let http = reqwest::Client::new();
+        let claims = serde_json::json!({"iss":"https://id.example.com","sub":"s","aud":"id","exp":now()+3600});
+        let mut hs = jsonwebtoken::Header::new(Algorithm::HS256);
+        hs.kid = Some("k".into());
+        let hs_token = jsonwebtoken::encode(&hs, &claims, &jsonwebtoken::EncodingKey::from_secret(b"secret")).unwrap();
+        let err = futures::executor::block_on(validate_jwt(&http, &discovery, "id", &hs_token, None)).unwrap_err();
+        assert!(err.contains("unsupported signing algorithm"), "{err}");
+        let none_token = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJzIn0.";
+        let err = futures::executor::block_on(validate_jwt(&http, &discovery, "id", none_token, None)).unwrap_err();
+        assert!(err.contains("unsupported signing algorithm") || err.contains("header"), "{err}");
     }
 
     #[test]
@@ -812,7 +827,7 @@ mod tests {
         tampered[0] ^= 1;
         assert!(open_sealed(&g, &tampered).is_none());
     }
-    const TEST_PRIVATE_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
+    pub(crate) const TEST_PRIVATE_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
 MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC47Ztd9p/S+br3
 QA+x+wOAhM8B0iRDGvrDf6O7RV7B3Y1hIgN4wdo+DfGnm9ECIgODrPbK1nbRzJIZ
 qo/meZg0OiDleUTQlMXFO+F5T7Bhk8IB6wPSR85b0bg1DabjeCIDNLOLx6u264nH
@@ -840,8 +855,8 @@ gQBHCoGrEJWH092toKcw+5eTTauOFCDJ9GByqllUAKAyfDvkQ9NADOG17LGapsHX
 plWD/Vvg5OADumd6CCtkyYz6WLxy6cE8ujdGfp/eJrRmjO89ylBtqF1cyojxB96H
 s9SBvrOqKtCVW3d3hzwMA44=
 -----END PRIVATE KEY-----"#;
-    const TEST_N: &str = "uO2bXfaf0vm690APsfsDgITPAdIkQxr6w3-ju0Vewd2NYSIDeMHaPg3xp5vRAiIDg6z2ytZ20cySGaqP5nmYNDog5XlE0JTFxTvheU-wYZPCAesD0kfOW9G4NQ2m43giAzSzi8ertuuJx2M5jPNtIYik-9sQwt9k2MHaLlb6-onMnk-st9_mXW7IF8YHjW331A78DEjaKgzcrx2v236wzBz4NCg98nudrHfpjUQXz61_PklmRpm6CRviXmaOj0qsNwjPE5YGe0aOLx6SlVWS5eVDoxNJX_bQnUmQENX4kTbe-xRCz8Og_er_VOyVjKYmCWMgKR-l9capN9IHUpCMqw";
-    const TEST_E: &str = "AQAB";
+    pub(crate) const TEST_N: &str = "uO2bXfaf0vm690APsfsDgITPAdIkQxr6w3-ju0Vewd2NYSIDeMHaPg3xp5vRAiIDg6z2ytZ20cySGaqP5nmYNDog5XlE0JTFxTvheU-wYZPCAesD0kfOW9G4NQ2m43giAzSzi8ertuuJx2M5jPNtIYik-9sQwt9k2MHaLlb6-onMnk-st9_mXW7IF8YHjW331A78DEjaKgzcrx2v236wzBz4NCg98nudrHfpjUQXz61_PklmRpm6CRviXmaOj0qsNwjPE5YGe0aOLx6SlVWS5eVDoxNJX_bQnUmQENX4kTbe-xRCz8Og_er_VOyVjKYmCWMgKR-l9capN9IHUpCMqw";
+    pub(crate) const TEST_E: &str = "AQAB";
 
     async fn test_mock_oidc(issuer: String) -> String {
         use axum::extract::State;
@@ -892,13 +907,10 @@ s9SBvrOqKtCVW3d3hzwMA44=
             }]}))
         }
 
-        async fn token(State(s): State<Mock>, body: String) -> Json<Value> {
-            let refresh = body.contains("grant_type=refresh_token");
-            let nonce = if refresh { None } else { Some("nonce-test") };
+        async fn token(State(s): State<Mock>, _body: String) -> Json<Value> {
             Json(serde_json::json!({
-                "access_token": sign(&s, nonce),
-                "id_token": if refresh { Value::Null } else { Value::String(sign(&s, nonce)) },
-                "refresh_token": if refresh { "refresh-2" } else { "refresh-1" },
+                "access_token": sign(&s, Some("nonce-test")),
+                "id_token": sign(&s, Some("nonce-test")),
                 "token_type": "Bearer",
                 "expires_in": 3600
             }))
@@ -931,6 +943,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
         let dir = tempfile::tempdir().unwrap();
         let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
         config.data_dir = dir.path().to_string_lossy().to_string();
+        config.oidc_allowed_private_hosts = "127.0.0.1/32".into();
         init(&config).unwrap();
         let issuer = test_mock_oidc("http://LOCAL".to_string()).await;
         let provider = Provider {
@@ -947,7 +960,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
         assert_eq!(discovery.issuer, issuer);
         let tokens = exchange_code(&provider, &discovery, "code", "verifier").await.unwrap();
         let identity = authenticate(&provider, &discovery, &tokens, "nonce-test").await.unwrap();
-        assert_eq!((identity.subject.as_str(), identity.email.as_str()), ("alice-subject", "alice@example.com"));
+        assert_eq!((identity.subject.as_str(), identity.email.as_deref(), identity.email_verified), ("alice-subject", Some("alice@example.com"), true));
         assert!(authenticate(&provider, &discovery, &tokens, "wrong-nonce").await.is_err());
 
         // Providers are loaded from the server database and disabled ones are not offered.

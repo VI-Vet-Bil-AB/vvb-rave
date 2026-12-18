@@ -20,18 +20,27 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::oidc::{self, STATE_TTL_SECS};
 use crate::auth::session::SessionState;
+use crate::calendar::http::PrivateHosts;
 use crate::config::AppConfig;
 use crate::db;
 use crate::db::server::OidcProviderRecord;
 use crate::routes::AppServices;
 
-const COOKIE: &str = "rav_oidc_signin";
+const COOKIE_SECURE: &str = "__Host-rav_oidc_signin";
+const COOKIE_PLAIN: &str = "rav_oidc_signin";
+
+fn cookie_name(secure: bool) -> &'static str {
+    // __Host- needs Secure, Path=/ and no Domain. Plain-http development gets
+    // the unprefixed name (browsers drop a __Host- cookie without Secure).
+    if secure { COOKIE_SECURE } else { COOKIE_PLAIN }
+}
 
 fn cookie_value(nonce: &str, verifier: &str) -> String {
     format!("{nonce}.{verifier}")
 }
 
-fn nonce_cookie(headers: &HeaderMap) -> Option<String> {
+fn nonce_cookie(headers: &HeaderMap, secure: bool) -> Option<String> {
+    let prefix = format!("{}=", cookie_name(secure));
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -39,22 +48,24 @@ fn nonce_cookie(headers: &HeaderMap) -> Option<String> {
         .flat_map(|v| v.split(';'))
         .find_map(|kv| {
             let kv = kv.trim();
-            kv.strip_prefix(&format!("{COOKIE}=")).map(str::to_string)
+            kv.strip_prefix(&prefix).map(str::to_string)
         })
 }
 
-fn set_cookie(base: &str, nonce: &str, verifier: &str, secure: bool, max_age: i64) -> String {
-    let secure = if secure { " Secure;" } else { "" };
+fn set_cookie(nonce: &str, verifier: &str, secure: bool, max_age: i64) -> String {
+    let secure_attr = if secure { " Secure;" } else { "" };
     format!(
-        "{COOKIE}={}; HttpOnly;{secure} SameSite=Lax; Path={base}/api/auth; Max-Age={max_age}",
+        "{}={}; HttpOnly;{secure_attr} SameSite=Lax; Path=/; Max-Age={max_age}",
+        cookie_name(secure),
         cookie_value(nonce, verifier)
     )
 }
 
-fn clear_cookie(base: &str, secure: bool) -> String {
-    let secure = if secure { " Secure;" } else { "" };
+fn clear_cookie(secure: bool) -> String {
+    let secure_attr = if secure { " Secure;" } else { "" };
     format!(
-        "{COOKIE}=; HttpOnly;{secure} SameSite=Lax; Path={base}/api/auth; Max-Age=0"
+        "{}=; HttpOnly;{secure_attr} SameSite=Lax; Path=/; Max-Age=0",
+        cookie_name(secure)
     )
 }
 
@@ -119,7 +130,7 @@ async fn callback_for(
 ) -> Response {
     let config = services.config.clone();
     let base = frontend_base(&config);
-    let clear = clear_cookie(&base, secure);
+    let clear = clear_cookie(secure);
     let failed = |reason: &str| {
         tracing::warn!(provider = provider_id, reason, "OIDC link did not complete");
         redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear.clone()])
@@ -133,13 +144,44 @@ async fn callback_for(
     }
     let (Some(code), Some(state)) = (q.code.as_deref(), q.state.as_deref()) else { return failed("failed") };
     let Some(opened) = oidc::open_state(state) else { return failed("expired") };
-    if opened.provider != provider.id {
+    if opened.provider != provider.id || opened.purpose != "link" {
         return failed("expired");
     }
-    let cookie = nonce_cookie(&headers);
+    let cookie = nonce_cookie(&headers, secure);
     let Some((nonce, verifier)) = cookie.as_deref().and_then(|c| c.split_once('.')) else { return failed("expired") };
     if opened.nonce != nonce {
         return failed("expired");
+    }
+    let parts: Vec<&str> = opened.extra.split('\t').collect();
+    if parts.len() != 2 {
+        return failed("failed");
+    }
+    let (expected_user, account_id) = (parts[0], parts[1]);
+    // The provider redirect has no active-account header. Resolve the session
+    // from the browser/session cookies when they are present, and bind it to
+    // the sealed state. In a real cross-site provider redirect the
+    // SameSite=Strict session cookies are not sent; then the live session of
+    // the account named in the sealed state is checked instead (the __Host-
+    // flow cookie already binds the browser to this flow).
+    let has_session_cookies = crate::auth::middleware::cookie_value_from_headers(&headers, crate::auth::middleware::BROWSER_COOKIE).is_some()
+        || headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .any(|v| v.split(';').any(|c| c.trim().starts_with("rav_session_")));
+    let session = match crate::auth::middleware::session_from_headers(&services.store, &headers, account_id) {
+        Some(s) => Some(s),
+        None if !has_session_cookies => services.store.get_session_for_account(account_id),
+        None => None,
+    };
+    let Some(session) = session else {
+        return failed("session");
+    };
+    if session.user_hash != expected_user {
+        return failed("session");
+    }
+    if services.db_pool_manager.flags().is_disabled(&session.email) {
+        return failed("session");
     }
     let discovery = match oidc::discovery(&provider).await {
         Ok(d) => d,
@@ -162,40 +204,18 @@ async fn callback_for(
             return failed("failed");
         }
     };
-
-    if opened.purpose != "link" {
-        return failed("failed");
-    }
-    let Some(refresh) = tokens.refresh_token else {
-        tracing::warn!(provider = %provider.id, "OIDC provider returned no refresh token; ask for offline_access");
-        return redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear]);
-    };
-    let parts: Vec<&str> = opened.extra.split('\t').collect();
-    if parts.len() != 8 {
-        return failed("failed");
-    }
-    let Some(sealed) = oidc::seal_refresh(&refresh) else { return failed("failed") };
     let link = db::server::OidcLink {
         provider_id: provider.id.clone(),
         issuer: user.issuer,
         subject: user.subject,
-        user_hash: parts[0].to_string(),
-        login: parts[1].to_string(),
-        email: user.email,
-        imap_host: parts[2].to_string(),
-        imap_port: parts[3].parse().unwrap_or(993),
-        imap_tls: parts[4] == "1",
-        smtp_host: parts[5].to_string(),
-        smtp_port: parts[6].parse().unwrap_or(587),
-        smtp_tls: parts[7] == "1",
-        refresh_sealed: sealed,
+        user_hash: session.user_hash.clone(),
+        login: session.email.clone(),
+        email: user.email.filter(|e| !e.is_empty()).unwrap_or_else(|| session.email.clone()),
     };
     match db::server::with_server_db(&services.server_db, move |c| db::server::save_oidc_link(c, &link, oidc::now())).await {
         Ok(()) => redirect(&format!("{base}/mail?sso=connected&provider={provider_id}#/settings/security"), vec![clear]),
         Err(e) => {
             tracing::warn!(provider = %provider.id, error = %e, "OIDC link refused");
-            // The newly issued token is not stored: do not leave it valid.
-            oidc::revoke(&provider, &refresh).await;
             redirect(&format!("{base}/mail?sso=link_failed&provider={provider_id}#/settings/security"), vec![clear])
         }
     }
@@ -250,24 +270,13 @@ async fn link_for(provider_id: &str, session: SessionState, services: AppService
         }
     };
     let (nonce, verifier, challenge) = oidc::new_flow();
-    let extra = [
-        session.user_hash.clone(),
-        session.email.clone(),
-        session.imap_host.clone(),
-        session.imap_port.to_string(),
-        if session.imap_tls { "1" } else { "0" }.to_string(),
-        session.smtp_host.clone(),
-        session.smtp_port.to_string(),
-        if session.smtp_tls { "1" } else { "0" }.to_string(),
-    ]
-    .join("\t");
+    let extra = [session.user_hash.clone(), session.account_id.clone()].join("\t");
     let Some(state) = oidc::seal_state(&nonce, "link", &provider.id, &extra) else {
         return admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not start SSO linking");
     };
     let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, Some(&session.email));
     let mut res = Json(serde_json::json!({ "url": url })).into_response();
-    let base = frontend_base(&services.config);
-    if let Ok(v) = axum::http::HeaderValue::from_str(&set_cookie(&base, &nonce, &verifier, secure, STATE_TTL_SECS)) {
+    if let Ok(v) = axum::http::HeaderValue::from_str(&set_cookie(&nonce, &verifier, secure, STATE_TTL_SECS)) {
         res.headers_mut().insert(header::SET_COOKIE, v);
     }
     res
@@ -286,39 +295,19 @@ async fn unlink_for(
     session: SessionState,
     services: AppServices,
 ) -> Response {
-    let existing = db::server::with_server_db(&services.server_db, {
-        let user_hash = session.user_hash.clone();
-        let id = provider_id.to_string();
-        move |c| db::server::find_oidc_link_by_user(c, &user_hash, &id)
-    })
-    .await;
-    let existing = match existing {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(error = %e, "Could not read the OIDC link");
-            return error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred");
-        }
-    };
     let removed = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();
         move |c| db::server::delete_oidc_link(c, &user_hash, &id)
     })
     .await;
-    let removed = match removed {
-        Ok(v) => v,
+    match removed {
+        Ok(removed) => Json(serde_json::json!({ "removed": removed })).into_response(),
         Err(e) => {
             tracing::error!(error = %e, "Could not delete the OIDC link");
-            return error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred");
+            error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred")
         }
-    };
-    if let Some(link) = existing
-        && let Some(refresh) = oidc::open_refresh(&link.refresh_sealed)
-        && let Ok(Some(provider)) = oidc::provider_from_db(&services.server_db, &link.provider_id).await
-    {
-        oidc::revoke(&provider, &refresh).await;
     }
-    Json(serde_json::json!({ "removed": removed })).into_response()
 }
 
 // ---- Administration: configured providers ---------------------------------
@@ -398,22 +387,18 @@ fn valid_provider_id(id: &str) -> bool {
         && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
-fn valid_public_url(value: &str) -> bool {
-    oidc::valid_endpoint_url(value)
-}
-
-fn validate_payload(payload: &AdminProviderPayload) -> Result<(), &'static str> {
+fn validate_payload(payload: &AdminProviderPayload, policy: &PrivateHosts) -> Result<(), &'static str> {
     if payload.display_name.trim().is_empty() || payload.display_name.len() > 100 {
         return Err("Display name is required");
     }
-    if !valid_public_url(&payload.issuer) {
-        return Err("Issuer must be an https URL (http is only allowed for 127.0.0.1)");
+    if !oidc::valid_endpoint_url(policy, &payload.issuer) {
+        return Err("Issuer must be an https URL (private hosts need OIDC_ALLOWED_PRIVATE_HOSTS)");
     }
     if payload.client_id.trim().is_empty() {
         return Err("Client ID is required");
     }
-    if !valid_public_url(&payload.redirect_uri) {
-        return Err("Redirect URI must be an https URL (http is only allowed for 127.0.0.1)");
+    if !oidc::valid_endpoint_url(policy, &payload.redirect_uri) {
+        return Err("Redirect URI must be an https URL (private hosts need OIDC_ALLOWED_PRIVATE_HOSTS)");
     }
     if !payload.scopes.split_whitespace().any(|s| s == "openid") {
         return Err("Scopes must include openid");
@@ -421,7 +406,15 @@ fn validate_payload(payload: &AdminProviderPayload) -> Result<(), &'static str> 
     Ok(())
 }
 
+fn policy_or_error(services: &AppServices) -> Result<PrivateHosts, Response> {
+    oidc::private_hosts(&services.config).map_err(|e| {
+        tracing::error!(error = %e, "OIDC_ALLOWED_PRIVATE_HOSTS is invalid");
+        admin_error(StatusCode::SERVICE_UNAVAILABLE, "SSO configuration is not available")
+    })
+}
+
 pub async fn admin_create(
+    Extension(session): Extension<SessionState>,
     services: AppServices,
     Json(payload): Json<AdminProviderPayload>,
 ) -> Result<Json<serde_json::Value>, Response> {
@@ -429,19 +422,24 @@ pub async fn admin_create(
     if !valid_provider_id(&id) {
         return Err(admin_error(StatusCode::BAD_REQUEST, "Provider ID must use lower-case letters, digits, - or _"));
     }
-    validate_payload(&payload).map_err(|m| admin_error(StatusCode::BAD_REQUEST, m))?;
-    save_admin_provider(&services, &id, payload, None).await
+    let policy = policy_or_error(&services)?;
+    validate_payload(&payload, &policy).map_err(|m| admin_error(StatusCode::BAD_REQUEST, m))?;
+    let saved = save_admin_provider(&services, &id, payload, None).await?;
+    crate::routes::admin::log_action(&services, &session.email, "add_sso_provider", &id).await;
+    Ok(saved)
 }
 
 pub async fn admin_update(
     Path(id): Path<String>,
+    Extension(session): Extension<SessionState>,
     services: AppServices,
     Json(payload): Json<AdminProviderPayload>,
 ) -> Result<Json<serde_json::Value>, Response> {
     if !valid_provider_id(&id) {
         return Err(admin_error(StatusCode::BAD_REQUEST, "Invalid provider ID"));
     }
-    validate_payload(&payload).map_err(|m| admin_error(StatusCode::BAD_REQUEST, m))?;
+    let policy = policy_or_error(&services)?;
+    validate_payload(&payload, &policy).map_err(|m| admin_error(StatusCode::BAD_REQUEST, m))?;
     let existing = db::server::with_server_db(&services.server_db, {
         let id = id.clone();
         move |c| db::server::get_oidc_provider(c, &id)
@@ -454,7 +452,9 @@ pub async fn admin_update(
     let Some(existing) = existing else {
         return Err(admin_error(StatusCode::NOT_FOUND, "SSO provider not found"));
     };
-    save_admin_provider(&services, &id, payload, Some(existing)).await
+    let saved = save_admin_provider(&services, &id, payload, Some(existing)).await?;
+    crate::routes::admin::log_action(&services, &session.email, "update_sso_provider", &id).await;
+    Ok(saved)
 }
 
 async fn save_admin_provider(
@@ -477,13 +477,8 @@ async fn save_admin_provider(
         old_seal
     };
     let issuer = payload.issuer.trim().trim_end_matches('/').to_string();
-    if let Some(old) = &existing
-        && old.issuer.trim_end_matches('/') != issuer
-    {
-        // Links belong to the old issuer's identity; revoke their tokens
-        // while the old provider configuration is still in place.
-        revoke_provider_links(services, id).await;
-    }
+    // Links belong to the old issuer's identity; save_oidc_provider removes
+    // them when the issuer changes.
     let record = OidcProviderRecord {
         id: id.to_string(),
         display_name: payload.display_name.trim().to_string(),
@@ -525,33 +520,11 @@ async fn save_admin_provider(
     Ok(Json(serde_json::json!({ "provider": provider })))
 }
 
-/// Best-effort revocation of every stored refresh token of a provider.
-async fn revoke_provider_links(services: &AppServices, provider_id: &str) {
-    let Ok(Some(provider)) = oidc::provider_from_db(&services.server_db, provider_id).await else { return };
-    let links = match db::server::with_server_db(&services.server_db, {
-        let id = provider_id.to_string();
-        move |c| db::server::list_oidc_links_by_provider(c, &id)
-    })
-    .await
-    {
-        Ok(links) => links,
-        Err(e) => {
-            tracing::warn!(provider = provider_id, error = %e, "Could not read OIDC links for revocation");
-            return;
-        }
-    };
-    for link in links {
-        if let Some(refresh) = oidc::open_refresh(&link.refresh_sealed) {
-            oidc::revoke(&provider, &refresh).await;
-        }
-    }
-}
-
 pub async fn admin_delete(
     Path(id): Path<String>,
+    Extension(session): Extension<SessionState>,
     services: AppServices,
 ) -> Result<Json<serde_json::Value>, Response> {
-    revoke_provider_links(&services, &id).await;
     let removed = db::server::with_server_db(&services.server_db, {
         let id = id.clone();
         move |c| db::server::delete_oidc_provider(c, &id)
@@ -561,6 +534,9 @@ pub async fn admin_delete(
         tracing::error!(error = %e, provider = %id, "Could not delete OIDC provider");
         admin_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not delete SSO provider")
     })?;
+    if removed {
+        crate::routes::admin::log_action(&services, &session.email, "delete_sso_provider", &id).await;
+    }
     Ok(Json(serde_json::json!({ "removed": removed })))
 }
 
@@ -569,15 +545,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn signin_cookie_is_scoped_to_the_base_path() {
-        let cookie = set_cookie("/webmail", "nonce", "verifier", true, 600);
-        assert!(cookie.starts_with("rav_oidc_signin=nonce.verifier;"), "{cookie}");
-        assert!(cookie.contains("Path=/webmail/api/auth;"), "{cookie}");
+    fn signin_cookie_uses_host_prefix_and_root_path() {
+        let cookie = set_cookie("nonce", "verifier", true, 600);
+        assert!(cookie.starts_with("__Host-rav_oidc_signin=nonce.verifier;"), "{cookie}");
+        assert!(cookie.contains(" Secure;"), "{cookie}");
+        assert!(cookie.contains("Path=/;"), "{cookie}");
         assert!(cookie.contains(" Max-Age=600"), "{cookie}");
-        let cookie = set_cookie("", "nonce", "verifier", false, 600);
-        assert!(cookie.contains("Path=/api/auth;"), "{cookie}");
-        let cleared = clear_cookie("/webmail", false);
-        assert!(cleared.contains("Path=/webmail/api/auth;"), "{cleared}");
+        let cookie = set_cookie("nonce", "verifier", false, 600);
+        assert!(cookie.starts_with("rav_oidc_signin=nonce.verifier;"), "{cookie}");
+        assert!(cookie.contains("Path=/;"), "{cookie}");
+        let cleared = clear_cookie(true);
+        assert!(cleared.starts_with("__Host-rav_oidc_signin=;"), "{cleared}");
+        assert!(cleared.contains("Path=/;"), "{cleared}");
         assert!(cleared.contains("Max-Age=0"), "{cleared}");
     }
 }

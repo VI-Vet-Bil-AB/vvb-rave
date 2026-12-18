@@ -883,7 +883,7 @@
         "linkedToast": "SSO-kontot är anslutet.",
         "linkFailed": "Det gick inte att ansluta SSO-kontot. Försök igen.",
         "linkedDescription": "Länkad till {provider} ({email}).",
-        "notLinkedDescription": "Länka {provider} till det här kontot för enkel inloggning.",
+        "notLinkedDescription": "Anslut {provider} för att förbereda kontot för single sign-on.",
         "linked": "Anslutet",
         "unlink": "Koppla från",
         "link": "Anslut {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "Omdirigerings-URI",
         "redirectUriHint": "Registrera exakt denna callback-adress hos leverantören: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Mellanslagsseparerade. Inkludera openid och, för en refresh token, offline_access.",
+        "scopesHint": "Åtskilda med mellanslag. Ta med openid och, för identitetsuppgifter, email och profile.",
         "enabled": "Aktiverad",
         "required": "Fyll i leverantörs-ID, visningsnamn, utfärdare, klient-ID och omdirigerings-URI.",
         "providerAdded": "SSO-leverantören har lagts till.",
@@ -912,10 +912,13 @@
         "saveFailed": "Det gick inte att spara SSO-leverantören.",
         "providerDeleted": "SSO-leverantören har tagits bort.",
         "noProviders": "Inga SSO-leverantörer är konfigurerade än.",
+        "linkingNotAvailableYet": "Inloggning med SSO är inte tillgänglig än. Att ansluta förbereder kontot för när det kommer; det ändrar inte hur du loggar in i dag.",
+        "loadFailed": "Det gick inte att läsa in SSO-leverantörerna.",
+        "retry": "Försök igen",
         "unlinkTitle": "Koppla från SSO?",
         "unlinkDescription": "Koppla bort {provider}? Detta tar bort den länkade identiteten från ditt konto; din inloggning med lösenord finns kvar.",
         "deleteProviderTitle": "Ta bort SSO-leverantör?",
-        "deleteProviderDescription": "Ta bort {provider}? Användare kan inte längre logga in med den.",
+        "deleteProviderDescription": "Ta bort {provider}? Dess kontolänkar tas bort.",
         "save": "Spara",
         "unlinkedToast": "SSO-kontot är frånkopplat.",
         "unlinkFailed": "Det gick inte att koppla från SSO-kontot. Försök igen."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP-nycklar",
       "status": "Status",
       "users": "Användare",
+      "sso": "Single sign-on",
       "tags": "Taggar",
       "about": "Om Rave",
       "chat": "Chatt",
@@ -1562,6 +1566,11 @@
         "label": "Administratörslogg",
         "description": "Vad administratörerna har gjort",
         "keywords": "granskning, historik, logg"
+      },
+      "ssoProviders": {
+        "label": "SSO-leverantörer",
+        "description": "Konfigurera OpenID Connect-leverantörer för single sign-on",
+        "keywords": "sso, oidc, single sign-on, openid, autentisering, identitetsleverantör, admin"
       },
       "appTokens": {
         "label": "Apptoken",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Användare återställd",
         "purgeUser": "Användare och e-post borttagna",
         "resetTwoStep": "Tvåstegsverifiering återställd",
-        "setFilesQuota": "Ange kvot för Filer"
+        "setFilesQuota": "Ange kvot för Filer",
+        "addSsoProvider": "SSO-leverantör tillagd",
+        "updateSsoProvider": "SSO-leverantör uppdaterad",
+        "deleteSsoProvider": "SSO-leverantör borttagen"
       },
       "twoStepTitle": "Slå på tvåstegsverifiering",
       "twoStepDescription": "Administratörer kan ändra andras konton. Med en kod från en autentiseringsapp räcker det inte med ett stulet lösenord.",

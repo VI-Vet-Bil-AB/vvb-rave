@@ -86,9 +86,10 @@ describe("settings registry", () => {
     const notAdmin = (r: SettingsRequirement) => r !== "admin";
     expect(availableGroups(notAdmin).map((g) => g.id)).not.toContain("admin");
     expect(searchSettings("add user", notAdmin)).toEqual([]);
-    expect(availableGroups(all).find((g) => g.id === "admin")?.tabs.map((t) => t.id)).toEqual(["users"]);
+    expect(availableGroups(all).find((g) => g.id === "admin")?.tabs.map((t) => t.id)).toEqual(["users", "sso"]);
     expect(top("add user")).toBe("Users › Add user");
     expect(top("audit")).toBe("Users › Administrators' log");
+    expect(top("sso")).toBe("Single sign-on › SSO providers");
   });
 
   it("maps old tab names to the new tabs", () => {

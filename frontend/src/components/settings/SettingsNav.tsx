@@ -14,6 +14,7 @@ import {
   Filter,
   Info,
   KeyRound,
+  LogIn,
   Palette,
   PenLine,
   Plane,
@@ -62,6 +63,7 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   pgp: KeyRound,
   status: Activity,
   users: Users,
+  sso: LogIn,
   about: Info,
 };
 

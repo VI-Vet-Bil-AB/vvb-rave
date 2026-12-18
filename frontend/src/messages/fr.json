@@ -883,7 +883,7 @@
         "linkedToast": "Compte SSO connecté.",
         "linkFailed": "Impossible de connecter le compte SSO. Réessayez.",
         "linkedDescription": "Associé à {provider} ({email}).",
-        "notLinkedDescription": "Associez {provider} à ce compte pour l’authentification unique.",
+        "notLinkedDescription": "Lier {provider} pour préparer ce compte à l’authentification unique.",
         "linked": "Connecté",
         "unlink": "Dissocier",
         "link": "Connecter {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "URI de redirection",
         "redirectUriHint": "Enregistrez cette URL de rappel exacte auprès du fournisseur : /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Séparés par des espaces. Incluez openid et, pour un jeton de rafraîchissement, offline_access.",
+        "scopesHint": "Séparés par des espaces. Incluez openid ainsi que email et profile pour les informations d’identité.",
         "enabled": "Activé",
         "required": "Renseignez l’ID, le nom, l’émetteur, l’ID client et l’URI de redirection.",
         "providerAdded": "Fournisseur SSO ajouté.",
@@ -912,10 +912,13 @@
         "saveFailed": "Impossible d’enregistrer le fournisseur SSO.",
         "providerDeleted": "Fournisseur SSO supprimé.",
         "noProviders": "Aucun fournisseur SSO configuré.",
+        "linkingNotAvailableYet": "La connexion via SSO n’est pas encore disponible. La connexion prépare ce compte pour son arrivée ; cela ne change pas votre façon de vous connecter aujourd’hui.",
+        "loadFailed": "Impossible de charger les fournisseurs SSO.",
+        "retry": "Réessayer",
         "unlinkTitle": "Dissocier le SSO ?",
         "unlinkDescription": "Dissocier {provider} ? Cela supprime l’identité associée de votre compte ; la connexion par mot de passe reste disponible.",
         "deleteProviderTitle": "Supprimer le fournisseur SSO ?",
-        "deleteProviderDescription": "Supprimer {provider} ? Les utilisateurs ne pourront plus se connecter avec.",
+        "deleteProviderDescription": "Supprimer {provider} ? Ses liens de compte sont supprimés.",
         "save": "Enregistrer",
         "unlinkedToast": "Compte SSO dissocié.",
         "unlinkFailed": "Impossible de dissocier le compte SSO. Réessayez."
@@ -1159,6 +1162,7 @@
       "pgp": "Clés PGP",
       "status": "État",
       "users": "Utilisateurs",
+      "sso": "Authentification unique",
       "tags": "Étiquettes",
       "about": "À propos de Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Journal des administrateurs",
         "description": "Ce que les administrateurs ont fait",
         "keywords": "audit, historique, journal"
+      },
+      "ssoProviders": {
+        "label": "Fournisseurs SSO",
+        "description": "Configurer les fournisseurs OpenID Connect pour l’authentification unique",
+        "keywords": "sso, oidc, authentification unique, openid, authentification, fournisseur d’identité, admin"
       },
       "appTokens": {
         "label": "Jetons d’application",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Utilisateur restauré",
         "purgeUser": "Utilisateur et e-mails supprimés",
         "resetTwoStep": "Validation en deux étapes réinitialisée",
-        "setFilesQuota": "Définir le quota Fichiers"
+        "setFilesQuota": "Définir le quota Fichiers",
+        "addSsoProvider": "Fournisseur SSO ajouté",
+        "updateSsoProvider": "Fournisseur SSO mis à jour",
+        "deleteSsoProvider": "Fournisseur SSO supprimé"
       },
       "twoStepTitle": "Activez la validation en deux étapes",
       "twoStepDescription": "Les administrateurs peuvent modifier les comptes des autres utilisateurs. Un code d’une application d’authentification empêche qu’un mot de passe volé suffise.",

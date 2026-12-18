@@ -883,7 +883,7 @@
         "linkedToast": "SSO-account gekoppeld.",
         "linkFailed": "Het SSO-account kon niet worden gekoppeld. Probeer het opnieuw.",
         "linkedDescription": "Gekoppeld aan {provider} ({email}).",
-        "notLinkedDescription": "Koppel {provider} aan dit account voor single sign-on.",
+        "notLinkedDescription": "Verbind {provider} om dit account voor te bereiden op single sign-on.",
         "linked": "Gekoppeld",
         "unlink": "Ontkoppelen",
         "link": "{provider} koppelen",
@@ -904,7 +904,7 @@
         "redirectUri": "Redirect-URI",
         "redirectUriHint": "Registreer deze exacte callback-URL bij de provider: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Gescheiden door spaties. Neem openid op en, voor een refresh token, offline_access.",
+        "scopesHint": "Gescheiden door spaties. Neem openid en voor identiteitsgegevens email en profile op.",
         "enabled": "Ingeschakeld",
         "required": "Vul provider-ID, weergavenaam, issuer, client-ID en redirect-URI in.",
         "providerAdded": "SSO-provider toegevoegd.",
@@ -912,10 +912,13 @@
         "saveFailed": "De SSO-provider kon niet worden opgeslagen.",
         "providerDeleted": "SSO-provider verwijderd.",
         "noProviders": "Nog geen SSO-providers ingesteld.",
+        "linkingNotAvailableYet": "Aanmelden met single sign-on is nog niet beschikbaar. Verbinden bereidt dit account erop voor; het verandert niet hoe je vandaag aanmeldt.",
+        "loadFailed": "Kan de SSO-providers niet laden.",
+        "retry": "Opnieuw proberen",
         "unlinkTitle": "SSO ontkoppelen?",
         "unlinkDescription": "{provider} ontkoppelen? Hiermee wordt de gekoppelde identiteit van je account verwijderd; aanmelden met wachtwoord blijft beschikbaar.",
         "deleteProviderTitle": "SSO-provider verwijderen?",
-        "deleteProviderDescription": "{provider} verwijderen? Gebruikers kunnen er niet meer mee aanmelden.",
+        "deleteProviderDescription": "{provider} verwijderen? De accountkoppelingen worden verwijderd.",
         "save": "Opslaan",
         "unlinkedToast": "SSO-account ontkoppeld.",
         "unlinkFailed": "Het SSO-account kon niet worden ontkoppeld. Probeer het opnieuw."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP-sleutels",
       "status": "Status",
       "users": "Gebruikers",
+      "sso": "Single sign-on",
       "tags": "Labels",
       "about": "Over Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Beheerderslogboek",
         "description": "Wat beheerders hebben gedaan",
         "keywords": "audit, geschiedenis, logboek"
+      },
+      "ssoProviders": {
+        "label": "SSO-providers",
+        "description": "OpenID Connect-providers configureren voor single sign-on",
+        "keywords": "sso, oidc, single sign-on, openid, authenticatie, identiteitsprovider, admin"
       },
       "appTokens": {
         "label": "App-tokens",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Gebruiker hersteld",
         "purgeUser": "Gebruiker en e-mail verwijderd",
         "resetTwoStep": "Tweestapsverificatie gereset",
-        "setFilesQuota": "Quotum voor Bestanden instellen"
+        "setFilesQuota": "Quotum voor Bestanden instellen",
+        "addSsoProvider": "SSO-provider toegevoegd",
+        "updateSsoProvider": "SSO-provider bijgewerkt",
+        "deleteSsoProvider": "SSO-provider verwijderd"
       },
       "twoStepTitle": "Tweestapsverificatie inschakelen",
       "twoStepDescription": "Beheerders kunnen de accounts van andere gebruikers wijzigen. Met een code uit een authenticator-app is een gestolen wachtwoord niet genoeg.",

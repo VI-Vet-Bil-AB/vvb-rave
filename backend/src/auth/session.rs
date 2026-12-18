@@ -551,6 +551,16 @@ impl SessionStore {
         self.get(token)
     }
 
+    /// The live session of an account, when it is still signed in and not
+    /// expired. Used by the OIDC callback, reached by a cross-site redirect
+    /// where the SameSite=Strict session cookies are not sent: the sealed
+    /// state names the account started by a signed-in session and the
+    /// __Host- flow cookie binds the browser to that flow.
+    pub fn get_session_for_account(&self, account_id: &str) -> Option<AccountSession> {
+        let session_id = self.account_to_session.get(account_id)?.value().clone();
+        self.get(&session_id)
+    }
+
     pub fn remove_account(&self, account_id: &str) -> bool {
         if let Some((removed_account_id, session_id)) = self.account_to_session.remove(account_id) {
             // Remove from sessions; restore account_to_session on panic.

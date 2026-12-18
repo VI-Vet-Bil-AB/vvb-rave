@@ -883,7 +883,7 @@
         "linkedToast": "Account SSO collegato.",
         "linkFailed": "Impossibile collegare l’account SSO. Riprova.",
         "linkedDescription": "Collegato a {provider} ({email}).",
-        "notLinkedDescription": "Collega {provider} a questo account per l’accesso singolo.",
+        "notLinkedDescription": "Collega {provider} per preparare questo account all’accesso singolo.",
         "linked": "Collegato",
         "unlink": "Scollega",
         "link": "Collega {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "URI di reindirizzamento",
         "redirectUriHint": "Registra questo esatto URL di callback presso il provider: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Separati da spazi. Includi openid e, per un refresh token, offline_access.",
+        "scopesHint": "Separati da spazi. Includi openid e, per i dati di identità, email e profile.",
         "enabled": "Attivato",
         "required": "Compila ID, nome, emittente, ID client e URI di reindirizzamento.",
         "providerAdded": "Provider SSO aggiunto.",
@@ -912,10 +912,13 @@
         "saveFailed": "Impossibile salvare il provider SSO.",
         "providerDeleted": "Provider SSO eliminato.",
         "noProviders": "Nessun provider SSO configurato.",
+        "linkingNotAvailableYet": "L'accesso con SSO non è ancora disponibile. Il collegamento prepara questo account per quando arriverà; non cambia come accedi oggi.",
+        "loadFailed": "Impossibile caricare i provider SSO.",
+        "retry": "Riprova",
         "unlinkTitle": "Scollegare l’SSO?",
         "unlinkDescription": "Scollegare {provider}? Questo rimuove l’identità collegata dall’account; l’accesso con password resta disponibile.",
         "deleteProviderTitle": "Eliminare il provider SSO?",
-        "deleteProviderDescription": "Eliminare {provider}? Gli utenti non potranno più accedere con esso.",
+        "deleteProviderDescription": "Eliminare {provider}? I suoi collegamenti account verranno rimossi.",
         "save": "Salva",
         "unlinkedToast": "Account SSO scollegato.",
         "unlinkFailed": "Impossibile scollegare l’account SSO. Riprova."
@@ -1159,6 +1162,7 @@
       "pgp": "Chiavi PGP",
       "status": "Stato",
       "users": "Utenti",
+      "sso": "Accesso singolo",
       "tags": "Etichette",
       "about": "Informazioni su Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Registro degli amministratori",
         "description": "Cosa hanno fatto gli amministratori",
         "keywords": "audit, cronologia, registro, log"
+      },
+      "ssoProviders": {
+        "label": "Provider SSO",
+        "description": "Configura i provider OpenID Connect per l’accesso singolo",
+        "keywords": "sso, oidc, accesso singolo, openid, autenticazione, provider di identità, admin"
       },
       "appTokens": {
         "label": "Token per app",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Utente ripristinato",
         "purgeUser": "Utente e posta rimossi",
         "resetTwoStep": "Verifica in due passaggi reimpostata",
-        "setFilesQuota": "Imposta quota di File"
+        "setFilesQuota": "Imposta quota di File",
+        "addSsoProvider": "Provider SSO aggiunto",
+        "updateSsoProvider": "Provider SSO aggiornato",
+        "deleteSsoProvider": "Provider SSO eliminato"
       },
       "twoStepTitle": "Attiva la verifica in due passaggi",
       "twoStepDescription": "Gli amministratori possono modificare gli account degli altri utenti. Un codice da un'app di autenticazione fa sì che una password rubata non basti.",

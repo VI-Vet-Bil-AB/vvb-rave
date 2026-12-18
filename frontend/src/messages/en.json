@@ -883,7 +883,7 @@
         "linkedToast": "SSO account connected.",
         "linkFailed": "Could not connect the SSO account. Try again.",
         "linkedDescription": "Linked to {provider} ({email}).",
-        "notLinkedDescription": "Link {provider} to this account for single sign-on.",
+        "notLinkedDescription": "Link {provider} to prepare this account for single sign-on.",
         "linked": "Connected",
         "unlink": "Disconnect",
         "link": "Connect {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "Redirect URI",
         "redirectUriHint": "Register this exact callback URL with the provider: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Space-separated. Include openid and, for a refresh token, offline_access.",
+        "scopesHint": "Space-separated. Include openid and email and profile for identity details.",
         "enabled": "Enabled",
         "required": "Fill in the provider ID, display name, issuer, client ID and redirect URI.",
         "providerAdded": "SSO provider added.",
@@ -912,10 +912,13 @@
         "saveFailed": "Could not save the SSO provider.",
         "providerDeleted": "SSO provider deleted.",
         "noProviders": "No SSO providers configured yet.",
+        "linkingNotAvailableYet": "Single sign-on sign-in is not available yet. Connecting now prepares this account for when it arrives; it does not change how you sign in today.",
+        "loadFailed": "Could not load the SSO providers.",
+        "retry": "Try again",
         "unlinkTitle": "Disconnect SSO?",
         "unlinkDescription": "Disconnect {provider}? This removes the linked identity from your account; your password sign-in stays available.",
         "deleteProviderTitle": "Delete SSO provider?",
-        "deleteProviderDescription": "Delete {provider}? Users will no longer be able to sign in with it.",
+        "deleteProviderDescription": "Delete {provider}? Its account links are removed.",
         "save": "Save",
         "unlinkedToast": "SSO account disconnected.",
         "unlinkFailed": "Could not disconnect the SSO account. Try again."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP keys",
       "status": "Status",
       "users": "Users",
+      "sso": "Single sign-on",
       "tags": "Tags",
       "about": "About Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Administrators' log",
         "description": "What administrators have done",
         "keywords": "audit, history, log"
+      },
+      "ssoProviders": {
+        "label": "SSO providers",
+        "description": "Configure OpenID Connect providers for single sign-on",
+        "keywords": "sso, oidc, single sign-on, openid, authentication, identity provider, admin"
       },
       "appTokens": {
         "label": "App tokens",
@@ -2080,7 +2089,10 @@
         "restoreUser": "User restored",
         "purgeUser": "User and mail removed",
         "resetTwoStep": "Two-step verification reset",
-        "setFilesQuota": "Set Files quota"
+        "setFilesQuota": "Set Files quota",
+        "addSsoProvider": "SSO provider added",
+        "updateSsoProvider": "SSO provider updated",
+        "deleteSsoProvider": "SSO provider deleted"
       },
       "twoStepTitle": "Turn on two-step verification",
       "twoStepDescription": "Administrators can change other users' accounts. A code from an authenticator app keeps a stolen password from being enough.",

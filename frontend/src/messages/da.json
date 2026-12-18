@@ -883,7 +883,7 @@
         "linkedToast": "SSO-kontoen er tilknyttet.",
         "linkFailed": "Kunne ikke tilknytte SSO-kontoen. Prøv igen.",
         "linkedDescription": "Forbundet med {provider} ({email}).",
-        "notLinkedDescription": "Forbind {provider} med denne konto til enkelt login.",
+        "notLinkedDescription": "Tilknyt {provider} for at forberede denne konto til enkeltlogon.",
         "linked": "Tilknyttet",
         "unlink": "Fjern tilknytning",
         "link": "Tilknyt {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "Omdirigerings-URI",
         "redirectUriHint": "Registrer denne præcise callback-URL hos udbyderen: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Mellemrumssepareret. Medtag openid og, for et refresh-token, offline_access.",
+        "scopesHint": "Adskilt med mellemrum. Medtag openid samt email og profile til identitetsoplysninger.",
         "enabled": "Aktiveret",
         "required": "Udfyld udbyder-ID, visningsnavn, udsteder, klient-ID og omdirigerings-URI.",
         "providerAdded": "SSO-udbyder tilføjet.",
@@ -912,10 +912,13 @@
         "saveFailed": "Kunne ikke gemme SSO-udbyderen.",
         "providerDeleted": "SSO-udbyder slettet.",
         "noProviders": "Ingen SSO-udbydere er konfigureret endnu.",
+        "linkingNotAvailableYet": "Login med enkeltlogon er ikke tilgængeligt endnu. Tilslutning forbereder kontoen til det; det ændrer ikke, hvordan du logger ind i dag.",
+        "loadFailed": "Kunne ikke indlæse SSO-udbyderne.",
+        "retry": "Prøv igen",
         "unlinkTitle": "Fjern SSO-tilknytning?",
         "unlinkDescription": "Afbryd forbindelsen til {provider}? Dette fjerner den tilknyttede identitet fra din konto; login med adgangskode er stadig tilgængelig.",
         "deleteProviderTitle": "Slet SSO-udbyder?",
-        "deleteProviderDescription": "Slet {provider}? Brugere kan ikke længere logge ind med den.",
+        "deleteProviderDescription": "Slet {provider}? Dets kontotilknytninger fjernes.",
         "save": "Gem",
         "unlinkedToast": "SSO-kontoen er afkoblet.",
         "unlinkFailed": "Kunne ikke afkoble SSO-kontoen. Prøv igen."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP-nøgler",
       "status": "Status",
       "users": "Brugere",
+      "sso": "Enkeltlogon",
       "tags": "Etiketter",
       "about": "Om Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Administratorlog",
         "description": "Hvad administratorer har gjort",
         "keywords": "revision, historik, log"
+      },
+      "ssoProviders": {
+        "label": "SSO-udbydere",
+        "description": "Konfigurer OpenID Connect-udbydere til enkeltlogon",
+        "keywords": "sso, oidc, enkeltlogon, openid, godkendelse, identitetsudbyder, admin"
       },
       "appTokens": {
         "label": "App-tokens",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Bruger gendannet",
         "purgeUser": "Bruger og mail fjernet",
         "resetTwoStep": "Totrinsbekræftelse nulstillet",
-        "setFilesQuota": "Angiv kvote for Filer"
+        "setFilesQuota": "Angiv kvote for Filer",
+        "addSsoProvider": "SSO-udbyder tilføjet",
+        "updateSsoProvider": "SSO-udbyder opdateret",
+        "deleteSsoProvider": "SSO-udbyder slettet"
       },
       "twoStepTitle": "Slå totrinsbekræftelse til",
       "twoStepDescription": "Administratorer kan ændre andre brugeres konti. En kode fra en godkendelsesapp betyder, at en stjålet adgangskode ikke er nok.",

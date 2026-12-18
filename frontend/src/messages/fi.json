@@ -883,7 +883,7 @@
         "linkedToast": "SSO-tili yhdistetty.",
         "linkFailed": "SSO-tilin yhdistäminen epäonnistui. Yritä uudelleen.",
         "linkedDescription": "Yhdistetty palveluun {provider} ({email}).",
-        "notLinkedDescription": "Yhdistä {provider} tähän tiliin kertakirjautumista varten.",
+        "notLinkedDescription": "Yhdistä {provider} valmistellaksesi tämän tilin kertakirjautumista varten.",
         "linked": "Yhdistetty",
         "unlink": "Poista yhteys",
         "link": "Yhdistä {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "Uudelleenohjaus-URI",
         "redirectUriHint": "Rekisteröi tämä tarkka callback-osoite palveluun: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopet",
-        "scopesHint": "Välilyönnein erotettu. Sisällytä openid ja päivitystunnukselle offline_access.",
+        "scopesHint": "Välilyönnein eroteltu. Sisällytä openid sekä email ja profile tunnistetietoja varten.",
         "enabled": "Käytössä",
         "required": "Täytä palvelun tunnus, näyttönimi, myöntäjä, asiakastunnus ja uudelleenohjaus-URI.",
         "providerAdded": "SSO-palvelu lisätty.",
@@ -912,10 +912,13 @@
         "saveFailed": "SSO-palvelun tallentaminen epäonnistui.",
         "providerDeleted": "SSO-palvelu poistettu.",
         "noProviders": "SSO-palveluja ei ole vielä määritetty.",
+        "linkingNotAvailableYet": "SSO-kirjautuminen ei ole vielä saatavilla. Yhdistäminen valmistelee tämän tilin sitä varten; se ei muuta nykyistä kirjautumistapaa.",
+        "loadFailed": "SSO-palveluja ei voitu ladata.",
+        "retry": "Yritä uudelleen",
         "unlinkTitle": "Poistetaanko SSO-yhteys?",
         "unlinkDescription": "Poistetaanko palvelun {provider} yhteys? Tämä poistaa yhdistetyn identiteetin tililtäsi; salasanalla kirjautuminen toimii edelleen.",
         "deleteProviderTitle": "Poistetaanko SSO-palvelu?",
-        "deleteProviderDescription": "Poistetaanko {provider}? Käyttäjät eivät voi enää kirjautua sillä.",
+        "deleteProviderDescription": "Poistetaanko {provider}? Sen tililiitokset poistetaan.",
         "save": "Tallenna",
         "unlinkedToast": "SSO-tilin yhteys poistettu.",
         "unlinkFailed": "SSO-tilin yhdistämisen poistaminen epäonnistui. Yritä uudelleen."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP-avaimet",
       "status": "Tila",
       "users": "Käyttäjät",
+      "sso": "Kertakirjautuminen",
       "tags": "Tunnisteet",
       "about": "Tietoja Ravesta",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Ylläpitäjien loki",
         "description": "Mitä ylläpitäjät ovat tehneet",
         "keywords": "tarkastus, historia, loki"
+      },
+      "ssoProviders": {
+        "label": "SSO-palvelut",
+        "description": "Määritä OpenID Connect -palvelut kertakirjautumista varten",
+        "keywords": "sso, oidc, kertakirjautuminen, openid, todennus, identiteettipalvelu, admin"
       },
       "appTokens": {
         "label": "Sovellustunnukset",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Käyttäjä palautettu",
         "purgeUser": "Käyttäjä ja posti poistettu",
         "resetTwoStep": "Kaksivaiheinen vahvistus nollattu",
-        "setFilesQuota": "Aseta Tiedostojen kiintiö"
+        "setFilesQuota": "Aseta Tiedostojen kiintiö",
+        "addSsoProvider": "SSO-palvelu lisätty",
+        "updateSsoProvider": "SSO-palvelu päivitetty",
+        "deleteSsoProvider": "SSO-palvelu poistettu"
       },
       "twoStepTitle": "Ota kaksivaiheinen vahvistus käyttöön",
       "twoStepDescription": "Ylläpitäjät voivat muuttaa muiden käyttäjien tilejä. Todennussovelluksen koodi estää sen, että varastettu salasana yksin riittäisi.",

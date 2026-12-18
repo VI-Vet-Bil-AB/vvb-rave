@@ -26,7 +26,7 @@ import {
 import { useServerCapability } from "@/hooks/usePgp";
 import { apiPost } from "@/lib/api";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
-import { SsoAccountLinkingCard, SsoAdminSettings } from "./SsoSettingsCard";
+import { SsoAccountLinkingCard } from "./SsoSettingsCard";
 import { SessionsSettings } from "./SessionsSettings";
 import { AppTokensSettings } from "./AppTokensSettings";
 import { WebdavSettings } from "./WebdavSettings";
@@ -543,7 +543,6 @@ export function SecuritySettings() {
 
       </SettingsSection>
 
-      <SsoAdminSettings />
 
       <SessionsSettings />
 

@@ -883,7 +883,7 @@
         "linkedToast": "SSO-аккаунт связан.",
         "linkFailed": "Не удалось связать SSO-аккаунт. Попробуйте снова.",
         "linkedDescription": "Привязано к {provider} ({email}).",
-        "notLinkedDescription": "Привяжите {provider} к этой учётной записи для единого входа.",
+        "notLinkedDescription": "Подключите {provider}, чтобы подготовить эту учётную запись к единому входу.",
         "linked": "Связан",
         "unlink": "Отвязать",
         "link": "Связать {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "URI перенаправления",
         "redirectUriHint": "Зарегистрируйте точный URL обратного вызова у поставщика: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Через пробел. Укажите openid и, для refresh-токена, offline_access.",
+        "scopesHint": "Через пробелы. Укажите openid, а для сведений об учётной записи — email и profile.",
         "enabled": "Включён",
         "required": "Заполните ID поставщика, имя, издателя, ID клиента и URI перенаправления.",
         "providerAdded": "Поставщик SSO добавлен.",
@@ -912,10 +912,13 @@
         "saveFailed": "Не удалось сохранить поставщика SSO.",
         "providerDeleted": "Поставщик SSO удалён.",
         "noProviders": "Поставщики SSO ещё не настроены.",
+        "linkingNotAvailableYet": "Вход через SSO пока недоступен. Подключение подготовит эту учётную запись к его появлению; сейчас способ входа не изменится.",
+        "loadFailed": "Не удалось загрузить поставщиков SSO.",
+        "retry": "Повторить",
         "unlinkTitle": "Отвязать SSO?",
         "unlinkDescription": "Отключить {provider}? Связанный идентификатор будет удалён из вашей учётной записи; вход с паролем останется доступным.",
         "deleteProviderTitle": "Удалить поставщика SSO?",
-        "deleteProviderDescription": "Удалить {provider}? Пользователи больше не смогут входить через него.",
+        "deleteProviderDescription": "Удалить {provider}? Связанные с ним учётные записи будут отключены.",
         "save": "Сохранить",
         "unlinkedToast": "SSO-аккаунт отвязан.",
         "unlinkFailed": "Не удалось отвязать SSO-аккаунт. Попробуйте снова."
@@ -1159,6 +1162,7 @@
       "pgp": "Ключи PGP",
       "status": "Состояние",
       "users": "Пользователи",
+      "sso": "Единый вход",
       "tags": "Метки",
       "about": "О Rave",
       "chat": "Чат",
@@ -1562,6 +1566,11 @@
         "label": "Журнал администраторов",
         "description": "Действия администраторов",
         "keywords": "аудит, история, журнал"
+      },
+      "ssoProviders": {
+        "label": "Поставщики SSO",
+        "description": "Настроить поставщиков OpenID Connect для единого входа",
+        "keywords": "sso, oidc, единый вход, openid, аутентификация, поставщик идентификации, админ"
       },
       "appTokens": {
         "label": "Токены приложений",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Пользователь восстановлен",
         "purgeUser": "Пользователь и почта удалены",
         "resetTwoStep": "Двухэтапная проверка сброшена",
-        "setFilesQuota": "Задать квоту Файлов"
+        "setFilesQuota": "Задать квоту Файлов",
+        "addSsoProvider": "Поставщик SSO добавлен",
+        "updateSsoProvider": "Поставщик SSO обновлён",
+        "deleteSsoProvider": "Поставщик SSO удалён"
       },
       "twoStepTitle": "Включить двухэтапную проверку",
       "twoStepDescription": "Администраторы могут изменять аккаунты других пользователей. Код из приложения-аутентификатора защищает от входа по украденному паролю.",

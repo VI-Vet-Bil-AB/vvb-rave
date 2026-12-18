@@ -1,15 +1,25 @@
 # Single sign-on (SSO)
 
 Rave can use an OpenID Connect (OIDC) identity provider for single sign-on.
-Administrators configure providers under Settings → Security, and each user
-links their existing Rave account to a provider from an authenticated session.
-Sign-in never creates a new Rave account: only an identity that is already
-linked to an existing account can use it.
+Administrators configure providers under **Administration → Single sign-on**,
+and each user links their existing Rave account to a provider from an
+authenticated session under **Settings → Security → Sign-in**. Sign-in never
+creates a new Rave account: only an identity that is already linked to an
+existing account can use it.
 
-This first part of SSO covers provider configuration and account linking. The
-login-page sign-in flow and mailbox access through the bundled Dovecot (XOAUTH2)
-are added separately; until that lands, enabling a provider does not add a
-button to the sign-in page.
+This first part of SSO covers provider configuration and account linking.
+The login-page sign-in flow and mailbox access through the bundled Dovecot
+(XOAUTH2) are added separately; until that lands, linking prepares an account
+for SSO but does not add a button to the sign-in page or change how anyone
+signs in today. Refresh tokens are not requested or stored yet.
+
+## Prerequisites
+
+Provider administration lives under Administration and needs the same setup as
+the Users page: `USER_DIRECTORY_COMMAND` must be configured and the
+administrator must be listed in `RAVE_ADMINS` (with two-step verification
+according to `RAVE_ADMIN_REQUIRE_2FA`). A single administrator can also test
+linking from Settings → Security → Sign-in.
 
 ## Supported providers
 
@@ -22,19 +32,28 @@ provider's JWKS. The authorization code flow uses PKCE (S256), a nonce and a
 signed, expiring state value; the redirect URI must be registered exactly with
 the provider.
 
+Public providers and endpoints must use HTTPS. A provider on a private address
+or local host name (Keycloak, Authentik and similar on your own network) must
+be listed in `OIDC_ALLOWED_PRIVATE_HOSTS`, in the same format as
+`CALENDAR_ALLOWED_PRIVATE_HOSTS`: host names (optionally with a port) and
+address ranges, separated by commas or spaces, for example
+`keycloak.internal:8443, 192.168.1.0/24`. Listed hosts may also use plain HTTP.
+Link-local and cloud metadata addresses stay refused even when listed; loopback
+is allowed only through a listed loopback range or name. Without the setting,
+only public hosts over HTTPS are accepted.
+
 ## Configure a provider
 
 1. In your identity provider, create an application/client for Rave.
 2. Add the callback URL Rave shows in the provider form:
    `https://<your host>/api/auth/oidc/<provider-id>/callback`.
-3. In Rave, open **Settings → Security → SSO providers** and choose **Add
+3. In Rave, open **Administration → Single sign-on** and choose **Add
    provider**.
 4. Enter:
    - **Provider ID**: lower-case letters, digits, `-` or `_` (for example
      `google` or `microsoft`). It is part of the callback URL and cannot be
      changed after the provider is created.
-   - **Display name**: shown in Settings and, when sign-in is available, on the
-     login page.
+   - **Display name**: shown in Settings and in the administrator's log.
    - **Issuer URL**: the provider's OpenID Connect issuer, for example
      `https://accounts.google.com` or
      `https://login.microsoftonline.com/common/v2.0`.
@@ -43,22 +62,21 @@ the provider.
      server.
    - **Redirect URI**: the callback URL registered with the provider.
    - **Scopes**: space-separated, must include `openid`. Include `email` and
-     `profile` for identity details; include `offline_access` if the provider
-     needs it for refresh tokens (Google uses `access_type=offline` instead).
+     `profile` for identity details. `offline_access` is not requested yet and
+     is left out even if configured.
    - **Enabled**: whether the provider is offered to users for linking.
 5. **Save**. Rave checks the issuer URL, client ID, redirect URI and that
-   `openid` is requested. The provider list shows the configured providers and
-   lets an administrator edit or delete them. Changing a provider's issuer
-   removes its account links; deleting a provider removes its links. Both
-   revoke the links' stored refresh tokens when the provider has a revocation
-   endpoint.
+   `openid` is requested. Provider changes are recorded in the administrators'
+   log. The provider list lets an administrator edit or delete providers.
+   Changing a provider's issuer removes its account links; deleting a provider
+   removes its links too.
 
 ### Google
 
 Use issuer `https://accounts.google.com`. In Google Cloud Console add
 `https://<your host>/api/auth/oidc/google/callback` as an authorized redirect
 URI for the OAuth client, then configure the client ID and secret under
-Settings → Security.
+Administration → Single sign-on.
 
 ### Microsoft Entra ID
 
@@ -66,42 +84,49 @@ Use issuer `https://login.microsoftonline.com/common/v2.0` (or a specific
 tenant instead of `common`) and add
 `https://<your host>/api/auth/oidc/microsoft/callback` as a web redirect URI in
 the app registration. Request the scopes you need for the provider
-(`openid`, `email`, `profile`, `offline_access`).
+(`openid`, `email`, `profile`). Entra ID ID tokens do not carry
+`email_verified`; linking does not require that claim, since the link is keyed
+on the issuer and subject rather than the email address.
 
 ### Other OpenID Connect providers
 
 Configure the issuer URL, client ID/secret and redirect URI from the provider's
 OIDC application settings. The issuer's discovery document must advertise
-HTTPS endpoints (plain HTTP is accepted only for `127.0.0.1` during
-development).
+endpoints allowed by the endpoint policy above.
 
 ## Link your account
 
 A user links a provider from **Settings → Security → Sign-in** while already
 signed in with their existing method. Rave asks for re-authentication and a
 CSRF-protected request before starting the provider flow, then verifies the
-returned ID token (issuer, audience, expiry, nonce, signature and email) before
-storing the link.
+returned ID token (issuer, audience, expiry, nonce, signature and subject)
+before storing the link. The callback also checks that the signed-in session
+belongs to the user named in the sealed state. Linking does not require an
+email address or an `email_verified` claim; the provider's email is recorded
+when present for display, and a later sign-in flow that uses the email for
+mailbox access can require verification.
 
-- A provider identity (issuer + subject) can be linked to only one Rave account,
-  and a Rave account can have one link per provider issuer.
+- A provider identity (provider + subject) can be linked to only one Rave
+  account, and a Rave account can have only one link per provider (even when a
+  multi-tenant provider's token issuer varies).
 - Linking never creates a new Rave account or changes the account's login.
-- The provider's verified email is recorded with the link; an ID token or
-  userinfo response that does not explicitly say `email_verified: true` is
-  refused.
-- **Disconnect** removes the link and revokes the stored refresh token with the
-  provider when it has a revocation endpoint.
+- Linking prepares the account for SSO sign-in, which is not available yet: it
+  does not change how the user signs in today, does not bypass password or
+  second-factor sign-in, and does not grant mailbox access.
+- **Disconnect** removes the link.
 
 ## Security notes
 
-- Provider client secrets and refresh tokens are stored encrypted with
-  AES-256-GCM using the server key `data_dir/oidc_signin.key`. The key never
-  leaves the server's data directory.
+- Provider client secrets are stored encrypted with AES-256-GCM using the
+  server key `data_dir/oidc_signin.key`. The key never leaves the server's data
+  directory. Refresh tokens are not requested or stored in this part.
 - The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
-  in an HttpOnly cookie path-scoped to the auth API under the configured base
-  path (`/api/auth`, or e.g. `/webmail/api/auth` with `BASE_PATH=/webmail`).
-- When SSO sign-in is enabled, the identity provider is the identity and MFA
-  authority for that sign-in path; an SSO-linked user does not use Rave's
+  in an HttpOnly `__Host-rav_oidc_signin` cookie (Path `/`, Secure) in HTTPS
+  deployments (plain HTTP development uses an unprefixed cookie because
+  browsers reject `__Host-` without Secure). The state names the signed-in
+  account, and the callback verifies the live session before writing a link.
+- When SSO sign-in is added, the identity provider will be the identity and MFA
+  authority for that sign-in path; an SSO-linked user will not use Rave's
   password or local second factor there.
 - Only providers enabled by an administrator are offered to users.
 - SSO sign-in is for Rave itself. Users whose primary mailbox is an external

@@ -883,7 +883,7 @@
         "linkedToast": "SSO-kontoen er koblet til.",
         "linkFailed": "Kunne ikke koble til SSO-kontoen. Prøv igjen.",
         "linkedDescription": "Koblet til {provider} ({email}).",
-        "notLinkedDescription": "Koble {provider} til denne kontoen for enkeltinnlogging.",
+        "notLinkedDescription": "Koble til {provider} for å forberede denne kontoen for enkeltpålogging.",
         "linked": "Tilkoblet",
         "unlink": "Koble fra",
         "link": "Koble til {provider}",
@@ -904,7 +904,7 @@
         "redirectUri": "Omdirigerings-URI",
         "redirectUriHint": "Registrer denne nøyaktige callback-URL-en hos leverandøren: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Mellomromsseparert. Ta med openid og, for et refresh-token, offline_access.",
+        "scopesHint": "Adskilt med mellomrom. Ta med openid samt email og profile for identitetsopplysninger.",
         "enabled": "Aktivert",
         "required": "Fyll inn leverandør-ID, visningsnavn, utsteder, klient-ID og omdirigerings-URI.",
         "providerAdded": "SSO-leverandøren er lagt til.",
@@ -912,10 +912,13 @@
         "saveFailed": "Kunne ikke lagre SSO-leverandøren.",
         "providerDeleted": "SSO-leverandøren er slettet.",
         "noProviders": "Ingen SSO-leverandører er konfigurert ennå.",
+        "linkingNotAvailableYet": "Innlogging med enkeltpålogging er ikke tilgjengelig ennå. Tilkobling forbereder kontoen for det; det endrer ikke hvordan du logger inn i dag.",
+        "loadFailed": "Kunne ikke laste SSO-leverandørene.",
+        "retry": "Prøv igjen",
         "unlinkTitle": "Koble fra SSO?",
         "unlinkDescription": "Koble fra {provider}? Dette fjerner den koblede identiteten fra kontoen din; innlogging med passord er fortsatt tilgjengelig.",
         "deleteProviderTitle": "Slette SSO-leverandør?",
-        "deleteProviderDescription": "Slette {provider}? Brukere kan ikke lenger logge inn med den.",
+        "deleteProviderDescription": "Slette {provider}? Kontolinkene fjernes.",
         "save": "Lagre",
         "unlinkedToast": "SSO-kontoen er koblet fra.",
         "unlinkFailed": "Kunne ikke koble fra SSO-kontoen. Prøv igjen."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP-nøkler",
       "status": "Status",
       "users": "Brukere",
+      "sso": "Enkeltpålogging",
       "tags": "Etiketter",
       "about": "Om Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Administratorlogg",
         "description": "Hva administratorer har gjort",
         "keywords": "revisjon, historikk, logg"
+      },
+      "ssoProviders": {
+        "label": "SSO-leverandører",
+        "description": "Konfigurer OpenID Connect-leverandører for enkeltpålogging",
+        "keywords": "sso, oidc, enkeltpålogging, openid, autentisering, identitetsleverandør, admin"
       },
       "appTokens": {
         "label": "App-tokener",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Bruker gjenopprettet",
         "purgeUser": "Bruker og e-post fjernet",
         "resetTwoStep": "Totrinnsbekreftelse tilbakestilt",
-        "setFilesQuota": "Angi kvote for Filer"
+        "setFilesQuota": "Angi kvote for Filer",
+        "addSsoProvider": "SSO-leverandør lagt til",
+        "updateSsoProvider": "SSO-leverandør oppdatert",
+        "deleteSsoProvider": "SSO-leverandør slettet"
       },
       "twoStepTitle": "Slå på totrinnsbekreftelse",
       "twoStepDescription": "Administratorer kan endre andre brukeres kontoer. En kode fra en autentiseringsapp gjør at et stjålet passord ikke er nok.",

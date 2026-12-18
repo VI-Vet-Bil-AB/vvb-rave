@@ -883,7 +883,7 @@
         "linkedToast": "SSO-Konto verbunden.",
         "linkFailed": "Das SSO-Konto konnte nicht verbunden werden. Versuche es erneut.",
         "linkedDescription": "Mit {provider} ({email}) verknüpft.",
-        "notLinkedDescription": "Verknüpfe {provider} für Single Sign-on mit diesem Konto.",
+        "notLinkedDescription": "{provider} verbinden, um dieses Konto für Single Sign-on vorzubereiten.",
         "linked": "Verbunden",
         "unlink": "Trennen",
         "link": "{provider} verbinden",
@@ -904,7 +904,7 @@
         "redirectUri": "Redirect-URI",
         "redirectUriHint": "Registriere diese exakte Callback-URL beim Anbieter: /api/auth/oidc/{provider}/callback.",
         "scopes": "Scopes",
-        "scopesHint": "Leerzeichengetrennt. openid und für ein Refresh-Token offline_access einschließen.",
+        "scopesHint": "Durch Leerzeichen getrennt. openid sowie email und profile für Identitätsangaben einschließen.",
         "enabled": "Aktiviert",
         "required": "Anbieter-ID, Anzeigename, Aussteller, Client-ID und Redirect-URI ausfüllen.",
         "providerAdded": "SSO-Anbieter hinzugefügt.",
@@ -912,10 +912,13 @@
         "saveFailed": "Der SSO-Anbieter konnte nicht gespeichert werden.",
         "providerDeleted": "SSO-Anbieter gelöscht.",
         "noProviders": "Noch keine SSO-Anbieter konfiguriert.",
+        "linkingNotAvailableYet": "Die Anmeldung per Single Sign-on ist noch nicht verfügbar. Das Verbinden bereitet dieses Konto darauf vor; wie du dich heute anmeldest, ändert sich nicht.",
+        "loadFailed": "Die SSO-Anbieter konnten nicht geladen werden.",
+        "retry": "Erneut versuchen",
         "unlinkTitle": "SSO trennen?",
         "unlinkDescription": "{provider} trennen? Dadurch wird die verknüpfte Identität von deinem Konto entfernt; die Passwortanmeldung bleibt verfügbar.",
         "deleteProviderTitle": "SSO-Anbieter löschen?",
-        "deleteProviderDescription": "{provider} löschen? Benutzer können sich damit nicht mehr anmelden.",
+        "deleteProviderDescription": "{provider} löschen? Die Kontoverknüpfungen werden entfernt.",
         "save": "Speichern",
         "unlinkedToast": "SSO-Konto getrennt.",
         "unlinkFailed": "Das SSO-Konto konnte nicht getrennt werden. Versuche es erneut."
@@ -1159,6 +1162,7 @@
       "pgp": "PGP-Schlüssel",
       "status": "Status",
       "users": "Benutzer",
+      "sso": "Single Sign-on",
       "tags": "Tags",
       "about": "Über Rave",
       "chat": "Chat",
@@ -1562,6 +1566,11 @@
         "label": "Protokoll der Administratoren",
         "description": "Was Administratoren getan haben",
         "keywords": "Audit, Verlauf, Protokoll, Log"
+      },
+      "ssoProviders": {
+        "label": "SSO-Anbieter",
+        "description": "OpenID-Connect-Anbieter für Single Sign-on konfigurieren",
+        "keywords": "sso, oidc, single sign-on, openid, authentifizierung, identitätsanbieter, admin"
       },
       "appTokens": {
         "label": "App-Tokens",
@@ -2080,7 +2089,10 @@
         "restoreUser": "Benutzer wiederhergestellt",
         "purgeUser": "Benutzer und E-Mails entfernt",
         "resetTwoStep": "Bestätigung in zwei Schritten zurückgesetzt",
-        "setFilesQuota": "Kontingent für Dateien festlegen"
+        "setFilesQuota": "Kontingent für Dateien festlegen",
+        "addSsoProvider": "SSO-Anbieter hinzugefügt",
+        "updateSsoProvider": "SSO-Anbieter aktualisiert",
+        "deleteSsoProvider": "SSO-Anbieter gelöscht"
       },
       "twoStepTitle": "Bestätigung in zwei Schritten einschalten",
       "twoStepDescription": "Administratoren können die Konten anderer Benutzer ändern. Ein Code aus einer Authenticator-App sorgt dafür, dass ein gestohlenes Passwort nicht reicht.",
