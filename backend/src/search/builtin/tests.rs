@@ -549,7 +549,10 @@ async fn a_flate_bomb_stops_at_the_workers_memory_limit() {
     let (took, grew) = (started.elapsed(), peak_rss().saturating_sub(before));
     eprintln!("flate bomb, {} bytes (4 GiB inflated): {r:?} in {took:?}; this process grew {} MB at its peak", bomb.len(), grew >> 20);
     assert!(matches!(&r, Err(BuiltinError::Failed(e)) if e.contains("signal 6")), "an allocation over the limit aborts the worker: {r:?}");
-    assert!(grew < 256 << 20, "the server's memory stays put: +{} MB", grew >> 20);
+    // VmHWM is the whole test process's peak, and the tests running beside
+    // this one add to it: the bound only tells inflating here (4 GiB) from
+    // not, with room for the rest of the suite.
+    assert!(grew < 1 << 30, "the server's memory stays put: +{} MB", grew >> 20);
     assert_eq!(b.slots.available_permits(), SLOTS);
     // Through the extractor: a failure worth a few tries (then given up on),
     // not unreadable at once, nor a wait.

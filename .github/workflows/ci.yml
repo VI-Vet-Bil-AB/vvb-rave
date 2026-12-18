@@ -4,7 +4,7 @@ name: CI
 # images and pushes them as release candidates (rave, rave-office:
 # `candidate-<sha>` and `edge`). A release commit ("Release X.Y.Z" as the
 # pushed head) also gets the release tarballs and the AIO image, built and
-# tested from those images. The version tag then compiles nothing:
+# tested from those images, and the stack's end-to-end test on its image. The version tag then compiles nothing:
 # release.yml checks that its commit has a green candidate here and moves
 # the release tags onto those very images (a few minutes).
 on:
@@ -35,13 +35,93 @@ env:
   CANDIDATE: ${{ github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate)) }}
 
 jobs:
+  # Every cargo feature at once (chat, OCR, HEIC, the TypeScript export):
+  # what the image and the release tarballs ship is what is linted and
+  # tested. OCR needs Leptonica and Tesseract, built by
+  # scripts/build-tesseract.sh (cached until the script changes) as the
+  # Dockerfile builds them; the OCR tests run the worker for real.
   backend:
-    name: Backend (Rust)
+    name: Backend (Rust, all features)
+    # 24.04: the bindings to Leptonica failed to generate on a newer
+    # ubuntu-latest ("unknown type name 'atomic_int'").
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend/
+    env:
+      PKG_CONFIG_PATH: ${{ github.workspace }}/.ocr/lib/pkgconfig
+      OCR_TESSDATA: ${{ github.workspace }}/.ocr/tessdata
+      # No debug info: a smaller target directory (the runner's disk) and
+      # faster links; panics still name the test and line.
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Build tools (cmake, ninja, libclang for the bindings)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends cmake ninja-build libclang-dev
+
+      - name: Cache Leptonica, Tesseract and language data
+        id: ocr-cache
+        uses: actions/cache@v4
+        with:
+          path: .ocr
+          key: ocr-libs-${{ runner.os }}-amd64-${{ hashFiles('scripts/build-tesseract.sh', 'scripts/fetch-tessdata.sh') }}
+
+      - name: Build Leptonica and Tesseract, fetch swe and eng
+        if: steps.ocr-cache.outputs.cache-hit != 'true'
+        working-directory: .
+        run: |
+          scripts/build-tesseract.sh "$PWD/.ocr"
+          scripts/fetch-tessdata.sh "$PWD/.ocr/tessdata" swe eng
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend/
+          key: all-features
+
+      - name: Lint (clippy, all features, tests included)
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      # One big binary at a time: the server, then its unit tests, then the
+      # rest. Linking two of them at once (about 7 GB each with the Matrix
+      # SDK) can run the runner out of memory.
+      - name: Build
+        run: |
+          cargo build --all-features
+          cargo test --all-features --no-run --bin rav-email-server
+          cargo test --all-features --no-run
+
+      - name: Test (all features)
+        run: cargo test --all-features
+
+      # The ts-export feature's tests (export_bindings) wrote the types.
+      - name: Check generated TypeScript types are current
+        run: |
+          test -z "$(git status --porcelain -- ../frontend/src/types/generated)" || \
+            (git status --porcelain -- ../frontend/src/types/generated && echo "::error::frontend/src/types/generated is stale - run 'cargo test --features ts-export' in backend/ and commit the result" && exit 1)
+
+  # The build without the optional features (chat off, no OCR: what an LXC
+  # install without chat runs), whose code paths (cfg(not(feature = ...)))
+  # the all-features job never takes. It runs beside that longer job, so
+  # its tests cost no wall time.
+  backend-plain:
+    name: Backend (Rust, default features)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: backend/
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
 
@@ -55,70 +135,23 @@ jobs:
         with:
           workspaces: backend/
 
-      # The build without features (chat off, no OCR: what an LXC install
-      # without chat runs). It runs in parallel with the feature job, which
-      # takes longer, so its tests cost no wall time.
-      - name: Lint (clippy, no features, tests included)
+      - name: Lint (clippy, default features, tests included)
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Test
         run: cargo test
 
-      - name: Check generated TypeScript types are current
-        run: |
-          cargo test --features ts-export export_bindings
-          test -z "$(git status --porcelain -- ../frontend/src/types/generated)" || \
-            (echo "::error::frontend/src/types/generated is stale - run 'cargo test --features ts-export' in backend/ and commit the result" && exit 1)
+      - name: Lint (clippy, no features at all)
+        run: cargo clippy --no-default-features -- -D warnings
 
-  # The chat code (cargo feature `matrix`, built into the published image)
-  # in a job of its own: the Matrix SDK roughly doubles the compile time.
-  # The HEIC decoders (feature `heic`, pure Rust) are built and tested here too.
-  backend-matrix:
-    name: Backend (Rust, chat)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: backend/
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: backend/
-          key: matrix
-
-      - name: Lint (clippy, chat and HEIC, tests included)
-        run: cargo clippy --features matrix,heic --all-targets -- -D warnings
-
-      - name: Test (chat and HEIC)
-        run: cargo test --features matrix,heic
-
-  # The built-in OCR (cargo feature `ocr`) with real Tesseract, on both
-  # architectures the image is built for: Leptonica and Tesseract from
-  # scripts/build-tesseract.sh (cached until the script changes), the OCR
-  # tests and the worker run as the server runs it (which also checks that
-  # the binary links: static C++ libraries, -lstdc++).
-  backend-ocr:
-    name: Backend (Rust, OCR, ${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
+  # The built-in OCR on arm64, the image's other architecture (amd64 runs
+  # in the all-features job): the OCR tests and the worker as the server
+  # runs it (which also checks that the binary links: static C++
+  # libraries, -lstdc++).
+  backend-ocr-arm64:
+    name: Backend (Rust, OCR, arm64)
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Both on 24.04: the bindings to Leptonica failed to generate on a
-          # newer ubuntu-latest ("unknown type name 'atomic_int'").
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
     defaults:
       run:
         working-directory: backend/
@@ -139,7 +172,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ocr
-          key: ocr-libs-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('scripts/build-tesseract.sh', 'scripts/fetch-tessdata.sh') }}
+          key: ocr-libs-${{ runner.os }}-arm64-${{ hashFiles('scripts/build-tesseract.sh', 'scripts/fetch-tessdata.sh') }}
 
       - name: Build Leptonica and Tesseract, fetch swe and eng
         if: steps.ocr-cache.outputs.cache-hit != 'true'
@@ -167,25 +200,20 @@ jobs:
       - uses: actions/checkout@v7
       - name: Syntax and shellcheck
         run: |
-          for f in deploy/lxc/install.sh deploy/lxc/rave-admin deploy/lxc/proxmox-rave.sh deploy/stack/rave-stack deploy/aio/rave-aio deploy/aio/test.sh deploy/aio/fetch-chat.sh deploy/office/rave-office-entry scripts/build-tesseract.sh scripts/fetch-tessdata.sh scripts/release.sh; do
+          for f in deploy/lxc/install.sh deploy/lxc/rave-admin deploy/lxc/proxmox-rave.sh deploy/stack/rave-stack deploy/aio/rave-aio deploy/aio/test.sh deploy/aio/fetch-chat.sh deploy/office/rave-office-entry scripts/build-tesseract.sh scripts/fetch-tessdata.sh scripts/release.sh scripts/pins.sh scripts/app-stores.sh; do
             bash -n "$f"
           done
-          shellcheck -S warning deploy/lxc/install.sh deploy/lxc/rave-admin deploy/lxc/proxmox-rave.sh deploy/stack/rave-stack deploy/aio/rave-aio deploy/aio/test.sh deploy/aio/fetch-chat.sh deploy/office/rave-office-entry scripts/build-tesseract.sh scripts/fetch-tessdata.sh scripts/release.sh
+          shellcheck -S warning deploy/lxc/install.sh deploy/lxc/rave-admin deploy/lxc/proxmox-rave.sh deploy/stack/rave-stack deploy/aio/rave-aio deploy/aio/test.sh deploy/aio/fetch-chat.sh deploy/office/rave-office-entry scripts/build-tesseract.sh scripts/fetch-tessdata.sh scripts/release.sh scripts/pins.sh scripts/app-stores.sh
       - name: rave-office's converter
         run: cargo test --manifest-path deploy/office/convert/Cargo.toml
-      - name: AIO image, Unraid and TrueNAS use the stack's Dovecot
-        run: |
-          set -e
-          for pin in DOVECOT_IMAGE:docker-compose.yml; do
-            var=${pin%%:*}
-            stack=$(sed -n "s/.*image: \\\${$var:-\\([^}]*\\)}.*/\\1/p" "deploy/stack/${pin#*:}")
-            pin=$(sed -n "s/^ARG $var=//p" deploy/aio/Dockerfile)
-            aio=${pin%@sha256:*}
-            echo "$var: stack $stack, aio $pin"
-            [ -n "$stack" ] && [ "$stack" = "$aio" ] || { echo "::error::deploy/aio/Dockerfile pins $var=$aio, the stack $stack"; exit 1; }
-            echo "$pin" | grep -Eqx '[^@ ]+@sha256:[0-9a-f]{64}' || { echo "::error::deploy/aio/Dockerfile: $var=$pin has no digest (tag@sha256:...)"; exit 1; }
-          done
-          xmllint --noout deploy/unraid/rave.xml 2>/dev/null || python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' deploy/unraid/rave.xml
+      # deploy/pins.env: Dovecot, Continuwuity and the bridges at one
+      # version in every install (stack, AIO, LXC, CasaOS, umbrelOS, demo).
+      - name: Every install runs the pinned versions
+        run: scripts/pins.sh
+      - name: CasaOS and umbrelOS compose files are their source's
+        run: scripts/app-stores.sh --check
+      - name: Unraid template is XML
+        run: xmllint --noout deploy/unraid/rave.xml 2>/dev/null || python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' deploy/unraid/rave.xml
       - name: LXC update and migration tests
         run: bash deploy/lxc/test.sh
       - name: Stack update tests
@@ -224,6 +252,43 @@ jobs:
       - name: Build (static export)
         run: bun run build
 
+  # What a pull request changes decides whether its Docker build runs (the
+  # image's inputs: the Dockerfile and the paths it copies) and for which
+  # architectures (amd64 only; the push to develop builds both).
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      image: ${{ steps.files.outputs.image }}
+      platforms: ${{ steps.files.outputs.platforms }}
+    steps:
+      - name: Files of the pull request
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          amd64='{"platform":"linux/amd64","arch":"amd64","runner":"ubuntu-latest"}'
+          arm64='{"platform":"linux/arm64","arch":"arm64","runner":"ubuntu-24.04-arm"}'
+          if [[ $GITHUB_EVENT_NAME != pull_request ]]; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+            echo "platforms=[$amd64,$arm64]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          if grep -qE '^(Dockerfile|\.dockerignore|backend/|frontend/|deploy/|scripts/(build-tesseract|fetch-tessdata)\.sh)' <<<"$files"; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=false" >> "$GITHUB_OUTPUT"
+            echo "No change to the image's inputs: no Docker build"
+          fi
+          echo "platforms=[$amd64]" >> "$GITHUB_OUTPUT"
+
   docker:
     # One native runner per architecture (no QEMU): amd64 on ubuntu-latest,
     # arm64 on GitHub's Arm runner. Each pushes its image by digest; the
@@ -233,17 +298,14 @@ jobs:
     # A cold build (new dependencies) took 22 min on amd64 without chat; the
     # Matrix SDK adds about as much again, more on the slower arm64 runner.
     timeout-minutes: 90
-    needs: [backend, backend-matrix, backend-ocr, frontend]
+    needs: [backend, backend-plain, backend-ocr-arm64, frontend, changes]
+    # A pull request builds the image only if it changes what goes into it,
+    # and for amd64 only (`changes`); a push to develop always, for both.
+    if: needs.changes.outputs.image == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux/amd64
-            arch: amd64
-            runner: ubuntu-latest
-          - platform: linux/arm64
-            arch: arm64
-            runner: ubuntu-24.04-arm
+        include: ${{ fromJSON(needs.changes.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -397,6 +459,37 @@ jobs:
     with:
       candidate: ${{ github.sha }}
 
+  # The stack end to end (deploy/stack/test.sh: a fresh multi-user install,
+  # an existing Maildir, the OCR) on the candidate's Rave image, as it was
+  # pushed. Only on a release candidate: it takes a while, and the
+  # candidate's digests (what release.yml needs) wait for it.
+  stack-test:
+    name: Stack end-to-end test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [docker-manifest]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: deploy/stack/test.sh on the candidate image
+        env:
+          DIGEST: ${{ needs.docker-manifest.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ $DIGEST == sha256:* ]] || { echo "::error::no digest of the candidate image"; exit 1; }
+          RAVE_TEST_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST" bash deploy/stack/test.sh
+
   # What release.yml promotes: the image indexes this candidate run pushed,
   # by digest, so a later push of `candidate-<sha>` cannot change what a
   # release gets (release.yml also refuses when the tag has moved since).
@@ -404,7 +497,7 @@ jobs:
     name: Candidate digests
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [docker-manifest, office-manifest, aio]
+    needs: [docker-manifest, office-manifest, aio, stack-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
     steps:
       - name: Set up Docker Buildx

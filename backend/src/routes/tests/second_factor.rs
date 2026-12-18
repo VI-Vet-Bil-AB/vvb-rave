@@ -5,7 +5,6 @@
 //! answering the server's real WebAuthn ceremonies.
 
 use super::*;
-use crate::routes::admin::AdminState;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use p256::ecdsa::signature::Signer;
@@ -176,8 +175,9 @@ pub(super) async fn fake_imap(passwords: Arc<Mutex<Vec<String>>>) -> u16 {
 pub(super) type Auth = (String, String, String);
 
 pub(super) struct Env {
+    /// Holds the user directory helper.
     _dir: TempDir,
-    _static: TempDir,
+    _t: TestEnv,
     pub(super) data: String,
     pub(super) services: AppServices,
     pub(super) app: Router,
@@ -192,9 +192,6 @@ impl Env {
     /// As `new`, the configuration changed by `change` first.
     pub(super) async fn with(change: impl FnOnce(&mut AppConfig)) -> Self {
         let dir = TempDir::new().unwrap();
-        let static_dir = setup_static_dir();
-        let data = dir.path().join("data").to_string_lossy().into_owned();
-        std::fs::create_dir_all(&data).unwrap();
         // Administration needs a user directory helper; reset-two-step does not call it.
         let helper = dir.path().join("user-directory.sh");
         std::fs::write(
@@ -204,31 +201,30 @@ impl Env {
         .unwrap();
         std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
         let imap_port = fake_imap(Arc::new(Mutex::new(vec![PASSWORD.to_string()]))).await;
-        let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data)).clone();
-        // The fake server is the configured one (host, port and TLS).
-        config.imap_port = imap_port;
-        config.tls_enabled = false;
-        config.webauthn_rp_id = Some(RP_ID.to_string());
-        config.webauthn_rp_origin = Some(ORIGIN.to_string());
-        config.user_directory_command = Some(helper.to_string_lossy().into_owned());
-        config.rave_admins = ADMIN.to_string();
-        config.rave_admin_require_2fa = true;
-        change(&mut config);
-        let services = AppServices {
-            config: Arc::new(config),
-            store: test_store(),
-            db_pool_manager: test_db_pool_manager(&data),
-            search_engine: test_search_engine(&data),
-            passkey_service: test_passkey_service_with_webauthn(),
-            server_db: Arc::new(crate::db::server::ServerDb::open(&data).unwrap()),
-            admin: Arc::new(AdminState::default()),
-            ..test_services("/tmp")
-        };
-        for login in [USER, OTHER, ADMIN] {
+        let mut t = TestEnv::builder(USER)
+            .config(|c| {
+                // The fake server is the configured one (host, port and TLS).
+                c.imap_port = imap_port;
+                c.tls_enabled = false;
+                c.webauthn_rp_id = Some(RP_ID.to_string());
+                c.webauthn_rp_origin = Some(ORIGIN.to_string());
+                c.user_directory_command = Some(helper.to_string_lossy().into_owned());
+                c.rave_admins = ADMIN.to_string();
+                c.rave_admin_require_2fa = true;
+            })
+            .config(change)
+            .build();
+        let data = t.data.clone();
+        // Each test signs in itself (`session`, `login`): no session of the setup's.
+        t.services.store = test_store();
+        t.services.passkey_service = test_passkey_service_with_webauthn();
+        t.services.server_db = Arc::new(crate::db::server::ServerDb::open(&data).unwrap());
+        for login in [OTHER, ADMIN] {
             provision_user_db(&data, &crate::auth::user_data::hash_email(login));
         }
+        let services = t.services.clone();
         let app = create_router(services.clone());
-        Env { _dir: dir, _static: static_dir, data, services, app, imap_port }
+        Env { _dir: dir, _t: t, data, services, app, imap_port }
     }
 
     /// A new router on the same services: the per-IP rate limits start over.
