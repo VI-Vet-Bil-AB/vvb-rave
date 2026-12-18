@@ -252,6 +252,43 @@ jobs:
       - name: Build (static export)
         run: bun run build
 
+  # What a pull request changes decides whether its Docker build runs (the
+  # image's inputs: the Dockerfile and the paths it copies) and for which
+  # architectures (amd64 only; the push to develop builds both).
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      image: ${{ steps.files.outputs.image }}
+      platforms: ${{ steps.files.outputs.platforms }}
+    steps:
+      - name: Files of the pull request
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          amd64='{"platform":"linux/amd64","arch":"amd64","runner":"ubuntu-latest"}'
+          arm64='{"platform":"linux/arm64","arch":"arm64","runner":"ubuntu-24.04-arm"}'
+          if [[ $GITHUB_EVENT_NAME != pull_request ]]; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+            echo "platforms=[$amd64,$arm64]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          if grep -qE '^(Dockerfile|\.dockerignore|backend/|frontend/|deploy/|scripts/(build-tesseract|fetch-tessdata)\.sh)' <<<"$files"; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=false" >> "$GITHUB_OUTPUT"
+            echo "No change to the image's inputs: no Docker build"
+          fi
+          echo "platforms=[$amd64]" >> "$GITHUB_OUTPUT"
+
   docker:
     # One native runner per architecture (no QEMU): amd64 on ubuntu-latest,
     # arm64 on GitHub's Arm runner. Each pushes its image by digest; the
@@ -261,17 +298,14 @@ jobs:
     # A cold build (new dependencies) took 22 min on amd64 without chat; the
     # Matrix SDK adds about as much again, more on the slower arm64 runner.
     timeout-minutes: 90
-    needs: [backend, backend-plain, backend-ocr-arm64, frontend]
+    needs: [backend, backend-plain, backend-ocr-arm64, frontend, changes]
+    # A pull request builds the image only if it changes what goes into it,
+    # and for amd64 only (`changes`); a push to develop always, for both.
+    if: needs.changes.outputs.image == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux/amd64
-            arch: amd64
-            runner: ubuntu-latest
-          - platform: linux/arm64
-            arch: arm64
-            runner: ubuntu-24.04-arm
+        include: ${{ fromJSON(needs.changes.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v4
 
