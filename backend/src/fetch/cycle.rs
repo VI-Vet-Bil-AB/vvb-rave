@@ -55,7 +55,15 @@ pub struct Report {
     pub too_large: u32,
 }
 
+/// A run of an account: the sum, and what each folder brought.
+pub type AccountRun = (Report, Vec<(String, Report)>);
+
 impl Report {
+    /// Nothing new: delivered, skipped, refused or too large.
+    pub fn is_quiet(&self) -> bool {
+        *self == Report::default()
+    }
+
     fn add(&mut self, o: &Report) {
         self.fetched += o.fetched;
         self.skipped += o.skipped;
@@ -95,10 +103,22 @@ fn day_of(ts: i64) -> NaiveDate {
 }
 
 /// Fetch every folder of an account over one connection.
+#[cfg(test)]
 pub async fn run_account(svc: &FetchService, user_hash: &str, account: &FetchAccount) -> Result<Report, FetchError> {
+    run_account_as(svc, user_hash, account, crate::activity_log::trigger::AUTO).await.map(|(r, _)| r)
+}
+
+/// `run_account`, started by `trigger` (for the Activity log of the mirrored
+/// deletions after it); also what each folder brought.
+pub async fn run_account_as(
+    svc: &FetchService,
+    user_hash: &str,
+    account: &FetchAccount,
+    trigger: &str,
+) -> Result<AccountRun, FetchError> {
     let login = svc.login_for(user_hash, account).await?;
     let mut session = svc.connector.connect(&login).await?;
-    let result = run_on_session(svc, user_hash, account, session.as_mut()).await;
+    let result = run_on_session(svc, user_hash, account, session.as_mut(), trigger).await;
     session.logout().await;
     result
 }
@@ -108,9 +128,11 @@ pub async fn run_on_session(
     user_hash: &str,
     account: &FetchAccount,
     session: &mut dyn RemoteSession,
-) -> Result<Report, FetchError> {
+    trigger: &str,
+) -> Result<AccountRun, FetchError> {
     let folders = session.list_folders().await?;
     let mut report = Report::default();
+    let mut by_folder = Vec::new();
     let mut roles = vec![Role::Inbox];
     if account.fetch_spam {
         roles.push(Role::Spam);
@@ -120,16 +142,18 @@ pub async fn run_on_session(
             tracing::debug!(account = account.id, "Other accounts: no spam folder at the source");
             continue;
         };
-        report.add(&fetch_folder(svc, user_hash, account, session, role, &name).await?);
+        let r = fetch_folder(svc, user_hash, account, session, role, &name).await?;
+        report.add(&r);
+        by_folder.push((name, r));
     }
-    svc.mirror_after_fetch(user_hash, account, session).await;
+    svc.mirror_after_fetch(user_hash, account, session, trigger).await;
     if account.backfill_days.is_some() {
         let id = account.id;
         db::pool::with_user_db(&svc.db, user_hash, move |c| db::fetch_accounts::clear_backfill(c, id))
             .await
             .map_err(|e| FetchError::new(codes::PROTOCOL, &e))?;
     }
-    Ok(report)
+    Ok((report, by_folder))
 }
 
 /// Fetch one remote folder (`session` may have another selected).

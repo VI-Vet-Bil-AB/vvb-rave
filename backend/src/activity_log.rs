@@ -1,0 +1,306 @@
+//! The Activity log (#113, Settings → Server → Activity): one log of what
+//! Rave did on the user's behalf, filterable by source and kind, each user
+//! seeing only their own.
+//!
+//! - Sources: phase 1 records the connected accounts (`source` "account",
+//!   the account's id): fetches (automatic, Fetch now, existing mail,
+//!   imports), cleanup at the source by age, mirrored deletions, removing
+//!   imported mail at the source, and spam moves at the source. Later phases
+//!   add agents (MCP), webhooks and sign-ins with their own source and kinds;
+//!   the tables (V153) need no change for that.
+//! - Each entry has its job (`kind`), what started it (`trigger`), how it
+//!   went (`outcome`), counts and the policy in effect then (`details`), and
+//!   for jobs that change mail at the source the messages (subject, sender,
+//!   Date, Message-ID: enough to find one after it left the folder; never a
+//!   body). A move is "moved" only once the server confirmed it;
+//!   a batch cut off during its move is "unconfirmed", and a message already
+//!   missing at the source is "gone", never a move by Rave. Previews are not
+//!   logged.
+//! - Quiet: an automatic check that found nothing is folded into one row per
+//!   account, folder and hour (the number of checks, the first and last),
+//!   hidden unless asked for. Manual checks, errors and retries always get a
+//!   row; a failure that repeats adds to the row of the last one.
+//! - Long jobs write their row as `running` first and add the messages after
+//!   each confirmed batch; a restart marks what was still running as
+//!   `interrupted`, keeping the batches done.
+//! - Errors are sanitized: a code the app translates and Rave's own text,
+//!   never the other server's raw answer, credentials or message content.
+//! - Kept for the user's retention (14 days by default, `user_meta`), expired
+//!   by the body-cache maintenance pass every 10 minutes. Removing an account
+//!   clears its entries. The fetch ledger is never touched by either.
+//! - Recording never fails a job: a failed write is logged as a warning.
+
+use crate::db;
+use crate::db::activity_log::{Finish, MessageRow, NewEntry};
+use crate::db::fetch_accounts::FetchAccount;
+use crate::fetch::FetchError;
+
+pub mod source {
+    /// A connected account (id: the account's id).
+    pub const ACCOUNT: &str = "account";
+}
+
+/// Jobs.
+pub mod kind {
+    pub const FETCH: &str = "fetch";
+    /// Existing mail of the last N days, fetched once.
+    pub const BACKFILL: &str = "backfill";
+    /// Import the whole account (or its folders).
+    pub const IMPORT: &str = "import";
+    /// Cleanup at the source by age.
+    pub const CLEANUP: &str = "cleanup";
+    /// Deletions here mirrored to the source.
+    pub const MIRROR: &str = "mirror";
+    /// Imported mail removed at the source.
+    pub const IMPORT_CLEANUP: &str = "import_cleanup";
+    /// Moves into or out of the spam folder at the source.
+    pub const SPAM: &str = "spam";
+    // "quiet": uneventful automatic checks, one row per hour
+    // (`db::activity_log::note_quiet`).
+}
+
+/// What started a job.
+pub mod trigger {
+    /// Rave on its own (IDLE, the 5-minute poll, after a fetch).
+    pub const AUTO: &str = "auto";
+    /// The user asked (Fetch now, Clean up now, Start).
+    pub const MANUAL: &str = "manual";
+    /// A schedule (the daily cleanup).
+    pub const SCHEDULE: &str = "schedule";
+    /// After a failure.
+    pub const RETRY: &str = "retry";
+    /// A job going on after a wait or a restart.
+    pub const RESUME: &str = "resume";
+    /// The user moved mail here (into or out of Junk).
+    pub const LOCAL_MOVE: &str = "local_move";
+    /// Saving the account's settings (e.g. fetch the last N days).
+    pub const SETTINGS: &str = "settings";
+}
+
+pub mod outcome {
+    pub const RUNNING: &str = "running";
+    pub const OK: &str = "ok";
+    pub const FAILED: &str = "failed";
+    /// Cut off partway (a dropped connection, a restart): what was confirmed stays listed.
+    pub const INTERRUPTED: &str = "interrupted";
+    /// Stopped by the user.
+    pub const STOPPED: &str = "stopped";
+    /// Waiting to go on (`retry_at`).
+    pub const WAITING: &str = "waiting";
+    /// Could not run (no trash folder, no safe move).
+    pub const BLOCKED: &str = "blocked";
+}
+
+/// What happened to a listed message.
+pub mod status {
+    /// Moved, confirmed by the server.
+    pub const MOVED: &str = "moved";
+    /// The move was sent but not confirmed (the connection broke).
+    pub const UNCONFIRMED: &str = "unconfirmed";
+    /// Already missing at the source: nothing was moved.
+    pub const GONE: &str = "gone";
+    /// Another message with that Message-ID: left there.
+    pub const DIFFERENT: &str = "different";
+    /// Several messages matched: all left there.
+    pub const AMBIGUOUS: &str = "ambiguous";
+    /// Already where it was to go.
+    pub const UNCHANGED: &str = "unchanged";
+}
+
+/// Longest subject, sender or error text kept.
+const MAX_TEXT: usize = 300;
+
+/// Without control characters, clipped.
+pub fn clean(text: &str) -> String {
+    let t: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let t = t.trim();
+    match t.char_indices().nth(MAX_TEXT) {
+        Some((at, _)) => format!("{}…", &t[..at]),
+        None => t.to_string(),
+    }
+}
+
+/// A failure as the log keeps it: its code and Rave's own text. The other
+/// server's answers (protocol errors, refusals in `detail`) are left out.
+pub fn sanitize(e: &FetchError) -> (Option<String>, Option<String>) {
+    use crate::fetch::codes;
+    let text = match e.code {
+        codes::PROTOCOL => "The other server answered something unexpected".to_string(),
+        codes::FOLDER_MISSING => match &e.detail {
+            Some(f) => format!("{} ({})", e.message, f),
+            None => e.message.clone(),
+        },
+        _ => e.message.clone(),
+    };
+    (Some(e.code.to_string()), Some(clean(&text)))
+}
+
+/// The error code of a job that could not run (`mirror::blocked`): the
+/// app translates it like the account's own errors.
+pub fn blocked_code(why: &str) -> String {
+    use crate::db::fetch_accounts::mirror::blocked;
+    use crate::fetch::codes;
+    match why {
+        blocked::NO_MOVE => codes::MOVE_UNSUPPORTED,
+        blocked::TRASH_MISSING => codes::TRASH_MISSING,
+        _ => codes::NO_TRASH,
+    }
+    .to_string()
+}
+
+/// A message listed under an entry.
+pub fn message(status: &str, from: Option<&str>, to: Option<&str>, subject: &str, sender: &str, date: &str, message_id: Option<&str>) -> MessageRow {
+    MessageRow {
+        status: status.to_string(),
+        from_folder: from.map(str::to_string),
+        to_folder: to.map(str::to_string),
+        subject: clean(subject),
+        sender: clean(sender),
+        date: clean(date),
+        message_id: message_id.map(clean),
+    }
+}
+
+/// A new entry of a connected account.
+pub fn account_entry(account: &FetchAccount, kind: &str, trigger: &str, outcome: &str) -> NewEntry {
+    NewEntry {
+        source: source::ACCOUNT.into(),
+        source_id: account.id.to_string(),
+        source_name: account.name.clone(),
+        kind: kind.into(),
+        trigger: trigger.into(),
+        outcome: outcome.into(),
+        checks: 1,
+        details: serde_json::json!({}),
+        ..NewEntry::default()
+    }
+}
+
+/// `entry` with a failure.
+pub fn failed(mut entry: NewEntry, e: &FetchError) -> NewEntry {
+    let (code, text) = sanitize(e);
+    entry.outcome = outcome::FAILED.into();
+    entry.error_code = code;
+    entry.error = text;
+    entry
+}
+
+fn warn(e: &str) {
+    tracing::warn!(error = %e, "Activity log: could not record");
+}
+
+/// Write an entry; its id, or `None` when that failed (warned).
+pub async fn record(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) -> Option<i64> {
+    let at = crate::fetch::now();
+    match db::pool::with_user_db(dbm, user, move |c| db::activity_log::insert(c, &entry, at)).await {
+        Ok(id) => Some(id),
+        Err(e) => {
+            warn(&e);
+            None
+        }
+    }
+}
+
+/// A failed automatic attempt (see `db::activity_log::note_failure`).
+pub async fn record_failure(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) {
+    let at = crate::fetch::now();
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_failure(c, &entry, at)).await {
+        warn(&e);
+    }
+}
+
+/// An uneventful automatic check of an account's folder.
+pub async fn record_quiet(dbm: &db::pool::DbPoolManager, user: &str, account: &FetchAccount, folder: &str) {
+    let (id, name, folder, at) = (account.id.to_string(), account.name.clone(), folder.to_string(), crate::fetch::now());
+    let details = serde_json::json!({});
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_quiet(c, source::ACCOUNT, &id, &name, &folder, &details, at)).await {
+        warn(&e);
+    }
+}
+
+/// List messages under an entry (nothing when it was not written).
+pub async fn add_messages(dbm: &db::pool::DbPoolManager, user: &str, entry: Option<i64>, rows: Vec<MessageRow>) {
+    let Some(id) = entry else { return };
+    if rows.is_empty() {
+        return;
+    }
+    let at = crate::fetch::now();
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::add_messages(c, id, &rows, at)).await {
+        warn(&e);
+    }
+}
+
+/// End (or update) an entry that was started.
+pub async fn finish(dbm: &db::pool::DbPoolManager, user: &str, entry: Option<i64>, f: Finish) {
+    let Some(id) = entry else { return };
+    let at = crate::fetch::now();
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::finish(c, id, &f, at)).await {
+        warn(&e);
+    }
+}
+
+/// How a started entry ended, from its result: a failure after confirmed
+/// changes is "interrupted" (the batches done stay listed).
+pub fn finish_from(result: Result<(), &FetchError>, changed: bool, details: serde_json::Value) -> Finish {
+    match result {
+        Ok(()) => Finish { outcome: outcome::OK.into(), details: Some(details), ..Finish::default() },
+        Err(e) => {
+            let (code, text) = sanitize(e);
+            Finish {
+                outcome: if changed { outcome::INTERRUPTED } else { outcome::FAILED }.into(),
+                error_code: code,
+                error: text,
+                retry_at: None,
+                details: Some(details),
+            }
+        }
+    }
+}
+
+/// Expire a user's entries older than their retention.
+pub async fn expire(dbm: &db::pool::DbPoolManager, user: &str) {
+    let now = crate::fetch::now();
+    let result = db::pool::with_user_db(dbm, user, move |c| {
+        let days = db::activity_log::retention_days(c)?;
+        db::activity_log::expire(c, now - i64::from(days) * 86_400)
+    })
+    .await;
+    match result {
+        Ok(0) => {}
+        Ok(n) => tracing::debug!(expired = n, "Activity log: old entries expired"),
+        Err(e) => tracing::debug!(error = %e, "Activity log: expiry failed"),
+    }
+}
+
+/// After a restart: what was still running was cut off.
+pub async fn mark_interrupted(dbm: &db::pool::DbPoolManager, user: &str) {
+    let at = crate::fetch::now();
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, at)).await {
+        warn(&e);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fetch::codes;
+
+    #[test]
+    fn errors_keep_only_rave_text() {
+        let raw = FetchError::new(codes::PROTOCOL, "NO [AUTHENTICATIONFAILED] user alice@example.com pass hunter2");
+        let (code, text) = sanitize(&raw);
+        assert_eq!(code.as_deref(), Some(codes::PROTOCOL));
+        assert!(!text.unwrap().contains("hunter2"));
+        let refused = FetchError::new(codes::DELIVERY_FAILED, "Delivery over LMTP failed").with_detail("550 5.1.1 <alice@example.com> raw reply");
+        assert_eq!(sanitize(&refused).1.as_deref(), Some("Delivery over LMTP failed"));
+        let missing = FetchError::new(codes::FOLDER_MISSING, "A folder is missing at the source").with_detail("INBOX");
+        assert_eq!(sanitize(&missing).1.as_deref(), Some("A folder is missing at the source (INBOX)"));
+    }
+
+    #[test]
+    fn text_is_clipped_and_without_control_characters() {
+        assert_eq!(clean("a\r\nb\tc"), "a  b c");
+        let long = "x".repeat(1000);
+        assert_eq!(clean(&long).chars().count(), MAX_TEXT + 1);
+    }
+}

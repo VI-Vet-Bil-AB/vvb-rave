@@ -1177,6 +1177,7 @@
       "agents": "AI agents",
       "pgp": "PGP keys",
       "status": "Status",
+      "activity": "Activity",
       "users": "Users",
       "sso": "Single sign-on",
       "tags": "Tags",
@@ -1726,6 +1727,16 @@
         "label": "Export",
         "description": "All notes as Markdown files in a zip",
         "keywords": "export, markdown, backup, notes, notebook, zip"
+      },
+      "activityLog": {
+        "label": "Activity log",
+        "description": "What Rave did for you: fetches, cleanup and moves at your other accounts",
+        "keywords": "history, log, fetch, cleanup, mirrored deletions, spam, import, moved, trash"
+      },
+      "activityRetention": {
+        "label": "Keep activity for",
+        "description": "How many days the Activity log keeps",
+        "keywords": "retention, days, history"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Export",
       "exportDescription": "Every note as a Markdown file in a zip: the notes below a note in a folder of the same name, attachments beside it.",
       "exportAll": "Export all notes"
+    },
+    "activity": {
+      "title": "Activity",
+      "description": "What Rave did on your behalf, newest first: checks of your other accounts, mail fetched, and messages it moved or deleted there. Only you see your activity.",
+      "link": "Activity",
+      "loading": "Loading activity…",
+      "empty": "Nothing logged yet.",
+      "emptyFiltered": "Nothing matches these filters.",
+      "more": "Show older",
+      "accountNumber": "Account {id}",
+      "attempts": "{count} attempts, the last at {last}",
+      "retryAt": "Tries again at {time}",
+      "policy": "Settings then:",
+      "searchMessages": "Find a message by subject or sender",
+      "noMessages": "No messages match.",
+      "noSubject": "(no subject)",
+      "filters": {
+        "source": "Account",
+        "allSources": "All accounts",
+        "kind": "Job",
+        "allKinds": "All jobs",
+        "outcome": "Result",
+        "allOutcomes": "Any result",
+        "from": "From",
+        "to": "To",
+        "search": "Subject or sender",
+        "changes": "Changes at source",
+        "quiet": "Show quiet checks",
+        "clear": "Clear filters"
+      },
+      "kinds": {
+        "fetch": "Fetch",
+        "backfill": "Fetch existing mail",
+        "import": "Import",
+        "cleanup": "Cleanup at source",
+        "mirror": "Mirrored deletions",
+        "importCleanup": "Remove imported mail at source",
+        "spam": "Spam report",
+        "quiet": "Quiet checks"
+      },
+      "triggers": {
+        "auto": "automatic",
+        "manual": "you asked",
+        "schedule": "scheduled",
+        "retry": "retry",
+        "resume": "resumed",
+        "localMove": "you moved it here",
+        "settings": "account settings"
+      },
+      "outcomes": {
+        "ok": "Done",
+        "failed": "Failed",
+        "interrupted": "Interrupted",
+        "stopped": "Stopped",
+        "waiting": "Waiting",
+        "blocked": "Could not run",
+        "running": "Running"
+      },
+      "statuses": {
+        "moved": "Moved",
+        "unconfirmed": "Not confirmed",
+        "gone": "Already gone",
+        "different": "Different message",
+        "ambiguous": "Several matches",
+        "unchanged": "Already there"
+      },
+      "columns": {
+        "status": "Result",
+        "subject": "Subject",
+        "sender": "Sender",
+        "date": "Date",
+        "where": "Folder"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# message delivered} other {# messages delivered}}",
+        "skipped": "{count} skipped",
+        "rejected": "{count} refused",
+        "tooLarge": "{count} too large",
+        "nothingNew": "Nothing new",
+        "backfillDays": "last {days} days",
+        "quiet": "{count, plural, one {# check} other {# checks}}, nothing new ({first} – {last})",
+        "moved": "{count, plural, one {# message moved to {to}} other {# messages moved to {to}}}",
+        "movedPlain": "{count, plural, one {# message moved} other {# messages moved}}",
+        "olderThan": "older than {days} days",
+        "kept": "{count} kept",
+        "gone": "{count} already gone",
+        "leftThere": "{count} left there",
+        "mirrorTrash": "deleted or in the Trash here",
+        "mirrorDeleted": "deleted for good here",
+        "imported": "{count, plural, one {# message imported} other {# messages imported}}",
+        "alreadyHere": "{count} already here",
+        "importFailed": "{count} failed"
+      },
+      "retention": {
+        "title": "History",
+        "label": "Keep activity for",
+        "description": "Older entries and their message details are removed. This never changes what is fetched, cleaned up or mirrored.",
+        "days": "{count, plural, one {# day} other {# days}}"
+      }
     }
   },
   "mailList": {

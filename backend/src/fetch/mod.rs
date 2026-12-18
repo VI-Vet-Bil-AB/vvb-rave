@@ -307,6 +307,10 @@ pub async fn init(
         svc.secrets.retire_legacy();
     }
     tracing::info!(migrated, unreadable, failed, legacy_off = failed == 0, "Other accounts: stored secrets checked");
+    // Jobs the Activity log still shows as running were cut off by the restart.
+    for user in db::pool::users_with_db(&config.data_dir) {
+        crate::activity_log::mark_interrupted(&svc.db, &user).await;
+    }
     let _ = GLOBAL.set(Arc::clone(&svc));
     worker::start(Arc::clone(&svc), &config.data_dir).await;
     Ok(Some(svc))
@@ -556,12 +560,51 @@ impl FetchService {
     /// Fetch one account now (all its folders), waiting for a fetch already
     /// running. Records the outcome in the account's status.
     pub async fn fetch_now(&self, user_hash: &str, id: i64) -> Result<cycle::Report, FetchError> {
+        self.fetch_now_as(user_hash, id, crate::activity_log::trigger::MANUAL).await
+    }
+
+    /// `fetch_now`, started by `trigger` (the Activity log's entry).
+    pub async fn fetch_now_as(&self, user_hash: &str, id: i64, trigger: &str) -> Result<cycle::Report, FetchError> {
         let lock = self.account_lock(user_hash, id);
         let _one = lock.lock().await;
         let account = self.load_fetchable(user_hash, id).await?;
-        let result = cycle::run_account(self, user_hash, &account).await;
+        let result = cycle::run_account_as(self, user_hash, &account, trigger).await;
         self.record(user_hash, id, result.as_ref().map(|_| ()).map_err(Clone::clone)).await;
-        result
+        self.log_fetch(user_hash, &account, trigger, None, &result).await;
+        result.map(|(r, _)| r)
+    }
+
+    /// The Activity log's entry of a fetch run (`folder`: the one folder it
+    /// ran on; else every folder, listed in its details).
+    pub(crate) async fn log_fetch(
+        &self,
+        user_hash: &str,
+        account: &FetchAccount,
+        trigger: &str,
+        folder: Option<&str>,
+        result: &Result<cycle::AccountRun, FetchError>,
+    ) {
+        use crate::activity_log::{self as log, kind, outcome};
+        let kind = if account.backfill_days.is_some() { kind::BACKFILL } else { kind::FETCH };
+        let mut entry = log::account_entry(account, kind, trigger, outcome::OK);
+        entry.folder = folder.map(str::to_string);
+        let policy = serde_json::json!({
+            "fetch_spam": account.fetch_spam,
+            "backfill_days": account.backfill_days,
+            "max_message_mb": self.max_message_bytes / (1024 * 1024),
+        });
+        let entry = match result {
+            Ok((report, folders)) => {
+                let folders: Vec<serde_json::Value> = folders.iter().map(|(f, r)| serde_json::json!({ "folder": f, "counts": r })).collect();
+                entry.details = serde_json::json!({ "counts": report, "folders": folders, "policy": policy });
+                entry
+            }
+            Err(e) => {
+                entry.details = serde_json::json!({ "policy": policy });
+                log::failed(entry, e)
+            }
+        };
+        log::record(&self.db, user_hash, entry).await;
     }
 
     /// `load`, refusing the login's own mailbox (`is_own_mailbox`): for what

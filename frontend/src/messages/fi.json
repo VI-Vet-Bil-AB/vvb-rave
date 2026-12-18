@@ -1177,6 +1177,7 @@
       "agents": "Tekoälyagentit",
       "pgp": "PGP-avaimet",
       "status": "Tila",
+      "activity": "Toiminta",
       "users": "Käyttäjät",
       "sso": "Kertakirjautuminen",
       "tags": "Tunnisteet",
@@ -1726,6 +1727,16 @@
         "label": "Vie",
         "description": "Kaikki muistiinpanot Markdown-tiedostoina zipissä",
         "keywords": "vienti, markdown, varmuuskopio, muistiinpanot, zip"
+      },
+      "activityLog": {
+        "label": "Toimintaloki",
+        "description": "Mitä Rave teki puolestasi: noudot, siivous ja siirrot muissa tileissäsi",
+        "keywords": "historia, loki, nouto, siivous, peilatut poistot, roskaposti, tuonti, siirretty, roskakori"
+      },
+      "activityRetention": {
+        "label": "Säilytä toiminta",
+        "description": "Kuinka monta päivää toimintaloki säilytetään",
+        "keywords": "säilytys, päivät, historia"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Vie",
       "exportDescription": "Jokainen muistiinpano Markdown-tiedostona zipissä: sen alla olevat muistiinpanot samannimisessä kansiossa ja liitteet vieressä.",
       "exportAll": "Vie kaikki muistiinpanot"
+    },
+    "activity": {
+      "title": "Toiminta",
+      "description": "Mitä Rave on tehnyt puolestasi, uusin ensin: muiden tiliesi tarkistukset, noudettu posti ja siellä siirretyt tai poistetut viestit. Vain sinä näet toimintasi.",
+      "link": "Toiminta",
+      "loading": "Ladataan toimintaa…",
+      "empty": "Mitään ei ole vielä kirjattu.",
+      "emptyFiltered": "Mikään ei vastaa suodattimia.",
+      "more": "Näytä vanhemmat",
+      "accountNumber": "Tili {id}",
+      "attempts": "{count} yritystä, viimeisin {last}",
+      "retryAt": "Yrittää uudelleen {time}",
+      "policy": "Asetukset silloin:",
+      "searchMessages": "Etsi viesti aiheen tai lähettäjän mukaan",
+      "noMessages": "Ei vastaavia viestejä.",
+      "noSubject": "(ei aihetta)",
+      "filters": {
+        "source": "Tili",
+        "allSources": "Kaikki tilit",
+        "kind": "Tehtävä",
+        "allKinds": "Kaikki tehtävät",
+        "outcome": "Tulos",
+        "allOutcomes": "Mikä tahansa tulos",
+        "from": "Alkaen",
+        "to": "Asti",
+        "search": "Aihe tai lähettäjä",
+        "changes": "Muutokset lähteessä",
+        "quiet": "Näytä hiljaiset tarkistukset",
+        "clear": "Tyhjennä suodattimet"
+      },
+      "kinds": {
+        "fetch": "Nouto",
+        "backfill": "Nouda olemassa oleva posti",
+        "import": "Tuonti",
+        "cleanup": "Siivous lähteessä",
+        "mirror": "Peilatut poistot",
+        "importCleanup": "Poista tuotu posti lähteestä",
+        "spam": "Roskapostiraportti",
+        "quiet": "Hiljaiset tarkistukset"
+      },
+      "triggers": {
+        "auto": "automaattinen",
+        "manual": "pyynnöstäsi",
+        "schedule": "ajastettu",
+        "retry": "uusi yritys",
+        "resume": "jatkettu",
+        "localMove": "siirsit sen täällä",
+        "settings": "tilin asetukset"
+      },
+      "outcomes": {
+        "ok": "Valmis",
+        "failed": "Epäonnistui",
+        "interrupted": "Keskeytyi",
+        "stopped": "Pysäytetty",
+        "waiting": "Odottaa",
+        "blocked": "Ei voitu suorittaa",
+        "running": "Käynnissä"
+      },
+      "statuses": {
+        "moved": "Siirretty",
+        "unconfirmed": "Ei vahvistettu",
+        "gone": "Jo poissa",
+        "different": "Eri viesti",
+        "ambiguous": "Useita osumia",
+        "unchanged": "Jo paikallaan"
+      },
+      "columns": {
+        "status": "Tulos",
+        "subject": "Aihe",
+        "sender": "Lähettäjä",
+        "date": "Päivä",
+        "where": "Kansio"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# viesti toimitettu} other {# viestiä toimitettu}}",
+        "skipped": "{count} ohitettu",
+        "rejected": "{count} hylätty",
+        "tooLarge": "{count} liian suurta",
+        "nothingNew": "Ei mitään uutta",
+        "backfillDays": "viimeiset {days} päivää",
+        "quiet": "{count, plural, one {# tarkistus} other {# tarkistusta}}, ei mitään uutta ({first} – {last})",
+        "moved": "{count, plural, one {# viesti siirretty kansioon {to}} other {# viestiä siirretty kansioon {to}}}",
+        "movedPlain": "{count, plural, one {# viesti siirretty} other {# viestiä siirretty}}",
+        "olderThan": "yli {days} päivää vanhat",
+        "kept": "{count} säilytetty",
+        "gone": "{count} jo poissa",
+        "leftThere": "{count} jätetty paikalleen",
+        "mirrorTrash": "poistettu tai roskakorissa täällä",
+        "mirrorDeleted": "poistettu pysyvästi täällä",
+        "imported": "{count, plural, one {# viesti tuotu} other {# viestiä tuotu}}",
+        "alreadyHere": "{count} jo täällä",
+        "importFailed": "{count} epäonnistui"
+      },
+      "retention": {
+        "title": "Historia",
+        "label": "Säilytä toiminta",
+        "description": "Vanhemmat merkinnät ja niiden viestitiedot poistetaan. Tämä ei koskaan muuta sitä, mitä noudetaan, siivotaan tai peilataan.",
+        "days": "{count, plural, one {# päivä} other {# päivää}}"
+      }
     }
   },
   "mailList": {

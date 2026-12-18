@@ -1756,3 +1756,147 @@ async fn trash_expiry_keeps_the_mirroring_exclusions_and_imported_mail_stays() {
     svc.cleanup_now(USER, account.id, Some(7), true).await.unwrap();
     assert_eq!(moves(&remote), vec![("[Gmail]/All Mail".to_string(), vec![before], "[Gmail]/Trash".to_string())]);
 }
+
+// ---------------------------------------------------------------------------
+// The Activity log (#113)
+// ---------------------------------------------------------------------------
+
+/// The account's Activity log, newest first, quiet summaries included.
+async fn activity(svc: &FetchService) -> Vec<db::activity_log::Entry> {
+    let f = db::activity_log::Filter { quiet: true, limit: 200, ..Default::default() };
+    db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::list(c, &f)).await.unwrap().entries
+}
+
+async fn activity_messages(svc: &FetchService, id: i64) -> Vec<db::activity_log::MessageRow> {
+    db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::messages(c, id, None)).await.unwrap().unwrap()
+}
+
+/// Fetch now, a cleanup and its preview: the fetch with its trigger and
+/// counts, the cleanup with the policy then and each message it moved; a
+/// preview is not logged.
+#[tokio::test]
+async fn the_activity_log_records_fetches_and_cleanups_with_their_policy() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let local = Arc::new(MockImapClient::new());
+    let svc = service_with(Arc::clone(&e.db), remote.clone(), None, local.clone());
+    svc.note_session(USER, local_creds());
+    let account = add_account(&svc, fields(false, None)).await;
+    svc.fetch_now(USER, account.id).await.unwrap();
+    remote.add("INBOX", Some("<new@x>"), "New", 0, &[]);
+    assert_eq!(svc.fetch_now(USER, account.id).await.unwrap().fetched, 1);
+    let log = activity(&svc).await;
+    assert_eq!(log.len(), 2, "manual checks are always listed: {log:?}");
+    let e0 = &log[0];
+    assert_eq!((e0.source.as_str(), e0.source_id.clone(), e0.kind.as_str(), e0.trigger.as_str(), e0.outcome.as_str()), ("account", account.id.to_string(), "fetch", "manual", "ok"));
+    assert_eq!(e0.details["counts"]["fetched"], 1);
+    assert_eq!(e0.source_name, "Gmail");
+
+    let fetched = remote.add("[Gmail]/All Mail", Some("<fetched@x>"), "Quarterly report", 20, &[]);
+    ledger_row(&svc, &remote, account.id, "[Gmail]/All Mail", fetched, "<fetched@x>", "append").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", fetched, "Archive", 7, "<fetched@x>").await;
+    svc.cleanup_now(USER, account.id, Some(7), false).await.unwrap();
+    assert_eq!(activity(&svc).await.len(), 2, "a preview is never logged");
+    svc.cleanup_now_as(USER, account.id, Some(7), true, crate::activity_log::trigger::SCHEDULE).await.unwrap();
+    let log = activity(&svc).await;
+    let c = &log[0];
+    assert_eq!((c.kind.as_str(), c.trigger.as_str(), c.outcome.as_str(), c.changes), ("cleanup", "schedule", "ok", 1));
+    assert_eq!(c.details["policy"]["days"], 7);
+    assert_eq!(c.details["policy"]["trash"], "[Gmail]/Trash");
+    assert_eq!(c.details["counts"]["moved"], 1);
+    let m = activity_messages(&svc, c.id).await;
+    assert_eq!(m.len(), 1);
+    assert_eq!((m[0].status.as_str(), m[0].subject.as_str(), m[0].message_id.as_deref()), ("moved", "Quarterly report", Some("<fetched@x>")));
+    assert_eq!((m[0].from_folder.as_deref(), m[0].to_folder.as_deref()), (Some("[Gmail]/All Mail"), Some("[Gmail]/Trash")));
+    // A later policy change leaves the reason recorded then.
+    db::pool::with_user_db(&svc.db, USER, move |c| {
+        c.execute("UPDATE fetch_accounts SET cleanup_days = 90 WHERE id = ?1", [account.id]).unwrap();
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(activity(&svc).await[0].details["policy"]["days"], 7);
+}
+
+/// A mirror cut off during its move: the batch is listed as unconfirmed,
+/// the entry failed with the time it is tried again; the retry that works
+/// is an entry of its own, with the move confirmed. The fetch beside it is
+/// separate.
+#[tokio::test]
+async fn a_cut_off_mirror_is_logged_unconfirmed_with_its_retry() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let svc = service(Arc::clone(&e.db), remote.clone(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let account = mirror_level(&svc, account.id, fa::mirror::DELETED, now() - 60).await;
+    let uid = remote.add("[Gmail]/All Mail", Some("<m@x>"), "Holiday photos", 2, &[]);
+    ledger_row(&svc, &remote, account.id, "[Gmail]/All Mail", uid, "<m@x>", "append").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", uid, "INBOX", 1, "<m@x>").await;
+    delete_for_good(&svc, "INBOX", 1, now()).await;
+    remote.state.lock().unwrap().fail_moves = 1;
+
+    svc.fetch_now(USER, account.id).await.unwrap();
+    let log = activity(&svc).await;
+    let fetch = log.iter().find(|e| e.kind == "fetch").unwrap();
+    assert_eq!(fetch.outcome, "ok", "the fetch went through");
+    let mirror = log.iter().find(|e| e.kind == "mirror").unwrap();
+    assert_eq!((mirror.outcome.as_str(), mirror.changes, mirror.trigger.as_str()), ("failed", 0, "manual"));
+    assert!(mirror.retry_at.is_some_and(|r| r > now()), "with the retry time");
+    assert_eq!(mirror.details["policy"]["level"], "deleted");
+    let m = activity_messages(&svc, mirror.id).await;
+    assert_eq!((m.len(), m[0].status.as_str(), m[0].subject.as_str()), (1, "unconfirmed", "Holiday photos"));
+
+    svc.mirror_retry_now(USER, account.id);
+    run_account(&svc, USER, &account).await.unwrap();
+    let log = activity(&svc).await;
+    let mirrors: Vec<_> = log.iter().filter(|e| e.kind == "mirror").collect();
+    assert_eq!(mirrors.len(), 2);
+    assert_eq!((mirrors[0].outcome.as_str(), mirrors[0].changes), ("ok", 1));
+    assert_eq!(activity_messages(&svc, mirrors[0].id).await[0].status, "moved");
+}
+
+/// A deletion already gone at the source is listed as gone, never as a move.
+#[tokio::test]
+async fn a_message_already_gone_at_the_source_is_not_a_move() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let svc = service(Arc::clone(&e.db), remote.clone(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let account = mirror_level(&svc, account.id, fa::mirror::DELETED, now() - 60).await;
+    let uid = remote.add("[Gmail]/All Mail", Some("<g@x>"), "Gone", 2, &[]);
+    ledger_row(&svc, &remote, account.id, "[Gmail]/All Mail", uid, "<g@x>", "append").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", uid, "INBOX", 1, "<g@x>").await;
+    delete_for_good(&svc, "INBOX", 1, now()).await;
+    // Deleted at the source too, by hand.
+    remote.state.lock().unwrap().folders.get_mut("[Gmail]/All Mail").unwrap().messages.clear();
+    run_account(&svc, USER, &account).await.unwrap();
+    let log = activity(&svc).await;
+    let mirror = log.iter().find(|e| e.kind == "mirror").unwrap();
+    assert_eq!((mirror.outcome.as_str(), mirror.changes, mirror.details["counts"]["gone"].as_u64()), ("ok", 0, Some(1)));
+    let m = activity_messages(&svc, mirror.id).await;
+    assert_eq!((m[0].status.as_str(), m[0].message_id.as_deref()), ("gone", Some("<g@x>")));
+}
+
+/// A spam move here reported at the source: logged with the message.
+#[tokio::test]
+async fn spam_reports_are_logged_with_the_message() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let local = Arc::new(MockImapClient::new());
+    let svc = service_with(Arc::clone(&e.db), remote.clone(), None, local.clone());
+    svc.note_session(USER, local_creds());
+    let account = add_account(&svc, fields(true, None)).await;
+    run_account(&svc, USER, &account).await.unwrap();
+    remote.add("INBOX", Some("<s@x>"), "Buy now", 0, &[]);
+    run_account(&svc, USER, &account).await.unwrap();
+    cache(&svc, "INBOX", 7, "<s@x>").await;
+    svc.report_spam_changes(USER).await;
+    db::pool::with_user_db(&svc.db, USER, |c| db::messages::delete_message(c, "INBOX", 7)).await.unwrap();
+    cache(&svc, "Junk", 3, "<s@x>").await;
+    svc.report_spam_changes(USER).await;
+    let log = activity(&svc).await;
+    let spam = log.iter().find(|e| e.kind == "spam").unwrap();
+    assert_eq!((spam.trigger.as_str(), spam.outcome.as_str(), spam.changes), ("local_move", "ok", 1));
+    let m = activity_messages(&svc, spam.id).await;
+    assert_eq!((m[0].subject.as_str(), m[0].from_folder.as_deref(), m[0].to_folder.as_deref()), ("Buy now", Some("INBOX"), Some("[Gmail]/Spam")));
+}

@@ -51,6 +51,7 @@ use super::remote::{can_move, RemoteSession};
 use super::{codes, now, FetchError, FetchService};
 use crate::db;
 use crate::db::fetch_accounts::mirror::blocked;
+use crate::db::activity_log::MessageRow;
 use crate::db::fetch_accounts::{mirror, FetchAccount, MirrorCandidate, MirrorReason};
 
 /// The most messages looked at per run.
@@ -69,6 +70,8 @@ pub mod result {
     /// More than one message at the source matched: none was moved.
     pub const AMBIGUOUS: &str = "ambiguous";
 }
+
+use crate::activity_log::status as log_status;
 
 /// The UIDs at the source of one message to go, and its ledger row.
 type Chosen = (Vec<u32>, i64);
@@ -124,6 +127,28 @@ pub struct MirrorPlan {
     /// Sizes of the messages to move, by ledger id.
     #[serde(skip)]
     sizes: std::collections::HashMap<i64, u64>,
+    /// The messages to move as the Activity log lists them, by ledger id.
+    #[serde(skip)]
+    listed: std::collections::HashMap<i64, MessageRow>,
+    /// The ledger rows settled without a move, as the Activity log lists them.
+    #[serde(skip)]
+    settled_listed: Vec<MessageRow>,
+}
+
+/// The Activity log's entry of a run: what started it, and the entry once
+/// written (a run with something to do).
+#[derive(Debug, Clone)]
+pub struct LogCtx {
+    pub trigger: &'static str,
+    pub entry: Option<i64>,
+    /// Moves confirmed so far.
+    pub moved: u32,
+}
+
+impl LogCtx {
+    pub fn new(trigger: &'static str) -> Self {
+        LogCtx { trigger, entry: None, moved: 0 }
+    }
 }
 
 async fn user_db<T: Send + 'static>(
@@ -264,6 +289,10 @@ pub async fn plan(svc: &FetchService, user_hash: &str, account: &FetchAccount, s
                 });
             }
             p.sizes.insert(c.ledger_id, u64::from(m.size));
+            p.listed.insert(
+                c.ledger_id,
+                crate::activity_log::message(log_status::MOVED, Some(folder.as_str()), p.trash.as_deref(), &m.subject, &m.from, &m.date, Some(&c.message_key)),
+            );
             chosen.push((vec![m.uid], c.ledger_id));
         }
         if !chosen.is_empty() {
@@ -274,34 +303,74 @@ pub async fn plan(svc: &FetchService, user_hash: &str, account: &FetchAccount, s
         if found.contains(&c.ledger_id) {
             continue;
         }
-        if ambiguous.contains(&c.ledger_id) {
+        let status = if ambiguous.contains(&c.ledger_id) {
             p.ambiguous += 1;
             p.settled.push((c.ledger_id, result::AMBIGUOUS));
+            log_status::AMBIGUOUS
         } else if different.contains(&c.ledger_id) {
             p.different += 1;
             p.settled.push((c.ledger_id, result::DIFFERENT));
+            log_status::DIFFERENT
         } else {
             p.gone += 1;
             p.settled.push((c.ledger_id, result::GONE));
-        }
+            log_status::GONE
+        };
+        // What is known of it here: the sender and Date of the copy deleted.
+        let (from, date) = c.proof.first().map(|p| (p.from.clone(), p.date_epoch)).unwrap_or_default();
+        let date = chrono::DateTime::from_timestamp(date, 0).filter(|_| date > 0).map(|d| d.to_rfc2822()).unwrap_or_default();
+        p.settled_listed.push(crate::activity_log::message(status, Some(c.remote_folder.as_str()), None, "", &from, &date, Some(&c.message_key)));
     }
     Ok(p)
 }
 
-/// Plan and carry out the mirrored deletions, noting each on its ledger row.
-pub async fn run(svc: &FetchService, user_hash: &str, account: &FetchAccount, session: &mut dyn RemoteSession) -> Result<MirrorPlan, FetchError> {
+/// The policy in effect, as the Activity log keeps it.
+fn policy(account: &FetchAccount, trash: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "level": account.mirror_deletes, "trash": trash, "since": account.mirror_since })
+}
+
+fn counts(p: &MirrorPlan) -> serde_json::Value {
+    serde_json::json!({
+        "moved": p.moved, "deleted": p.deleted, "trashed": p.trashed, "gone": p.gone,
+        "different": p.different, "ambiguous": p.ambiguous, "still_here": p.still_here, "capped": p.capped,
+    })
+}
+
+/// Plan and carry out the mirrored deletions, noting each on its ledger row
+/// and in the Activity log (`log`; a failure is the caller's to log, see
+/// `log_failure`).
+pub async fn run(
+    svc: &FetchService,
+    user_hash: &str,
+    account: &FetchAccount,
+    session: &mut dyn RemoteSession,
+    log: &mut LogCtx,
+) -> Result<MirrorPlan, FetchError> {
+    use crate::activity_log::{self as alog, kind, outcome};
     let mut p = plan(svc, user_hash, account, session).await?;
     // Noted only when there was something to mirror (the source was looked at).
     let looked = p.blocked.is_some() || p.trash.is_some();
     if looked && account.mirror_blocked.as_deref() != p.blocked {
         let (id, why) = (account.id, p.blocked);
         user_db(svc, user_hash, move |c| db::fetch_accounts::set_mirror_blocked(c, id, why)).await?;
+        // Logged when it changes, not at every run while it lasts.
+        if let Some(why) = why {
+            let mut entry = alog::account_entry(account, kind::MIRROR, log.trigger, outcome::BLOCKED);
+            entry.error_code = Some(alog::blocked_code(why));
+            entry.details = serde_json::json!({ "counts": counts(&p), "policy": policy(account, None), "blocked": why });
+            alog::record(&svc.db, user_hash, entry).await;
+        }
     }
     if let Some(why) = p.blocked {
         tracing::warn!(account = account.id, reason = why, "Other accounts: deletions not mirrored to the source");
         return Ok(p);
     }
     let Some(trash) = p.trash.clone() else { return Ok(p) };
+    {
+        let mut entry = alog::account_entry(account, kind::MIRROR, log.trigger, outcome::RUNNING);
+        entry.details = serde_json::json!({ "counts": counts(&p), "policy": policy(account, Some(&trash)) });
+        log.entry = alog::record(&svc.db, user_hash, entry).await;
+    }
     for (folder, uid_validity, chosen) in &p.selected {
         // The UIDs are only valid while UIDVALIDITY is unchanged.
         if session.select(folder).await?.uid_validity != *uid_validity {
@@ -310,7 +379,16 @@ pub async fn run(svc: &FetchService, user_hash: &str, account: &FetchAccount, se
         }
         for chunk in chosen.chunks(100) {
             let uids: Vec<u32> = chunk.iter().flat_map(|(u, _)| u.iter().copied()).collect();
-            session.move_to(&uids, &trash).await?;
+            let rows = |status: &str| -> Vec<MessageRow> {
+                chunk.iter().filter_map(|(_, id)| p.listed.get(id)).map(|m| MessageRow { status: status.to_string(), ..m.clone() }).collect()
+            };
+            if let Err(e) = session.move_to(&uids, &trash).await {
+                // Sent, but not confirmed: it may or may not have moved.
+                alog::add_messages(&svc.db, user_hash, log.entry, rows(log_status::UNCONFIRMED)).await;
+                return Err(e);
+            }
+            alog::add_messages(&svc.db, user_hash, log.entry, rows(log_status::MOVED)).await;
+            log.moved += chunk.len() as u32;
             p.moved += chunk.len() as u32;
             let bytes = chunk.iter().filter_map(|(_, id)| p.sizes.get(id)).sum();
             svc.db.stats().messages(user_hash, crate::internal_stats::Key::SourceRemoved, crate::internal_stats::Key::SourceRemovedBytes, chunk.len() as u64, bytes);
@@ -322,6 +400,9 @@ pub async fn run(svc: &FetchService, user_hash: &str, account: &FetchAccount, se
     if !settled.is_empty() {
         user_db(svc, user_hash, move |c| settled.iter().try_for_each(|(id, r)| db::fetch_accounts::set_mirrored(c, *id, r, at))).await?;
     }
+    alog::add_messages(&svc.db, user_hash, log.entry, std::mem::take(&mut p.settled_listed)).await;
+    let details = serde_json::json!({ "counts": counts(&p), "policy": policy(account, Some(&trash)) });
+    alog::finish(&svc.db, user_hash, log.entry, alog::finish_from(Ok(()), log.moved > 0, details)).await;
     if p.moved > 0 || p.gone > 0 || p.different > 0 || p.ambiguous > 0 {
         tracing::info!(
             account = account.id,
@@ -336,29 +417,60 @@ pub async fn run(svc: &FetchService, user_hash: &str, account: &FetchAccount, se
     Ok(p)
 }
 
+/// The Activity log after a failed run: the entry it started (interrupted
+/// when moves were confirmed before), else a failure of its own; with the
+/// time it is tried again when known.
+pub async fn log_failure(svc: &FetchService, user_hash: &str, account: &FetchAccount, log: &LogCtx, e: &FetchError, retry_at: Option<i64>) {
+    use crate::activity_log::{self as alog, kind};
+    if log.entry.is_some() {
+        let mut f = alog::finish_from(Err(e), log.moved > 0, serde_json::json!({ "counts": { "moved": log.moved } }));
+        f.retry_at = retry_at;
+        alog::finish(&svc.db, user_hash, log.entry, f).await;
+    } else {
+        let mut entry = alog::failed(alog::account_entry(account, kind::MIRROR, log.trigger, ""), e);
+        entry.retry_at = retry_at;
+        entry.details = serde_json::json!({ "policy": policy(account, None) });
+        alog::record_failure(&svc.db, user_hash, entry).await;
+    }
+}
+
 impl FetchService {
-    /// After a fetch run on `session`: mirror the account's deletions when it
-    /// has that on and no failure is being waited out. Never fails the fetch;
-    /// returns how many were moved. The session's selected folder changes.
-    pub async fn mirror_after_fetch(&self, user_hash: &str, account: &FetchAccount, session: &mut dyn RemoteSession) -> u32 {
+    /// After a fetch run on `session` (started by `trigger`): mirror the
+    /// account's deletions when it has that on and no failure is being
+    /// waited out. Never fails the fetch; returns how many were moved. The
+    /// session's selected folder changes.
+    pub async fn mirror_after_fetch(&self, user_hash: &str, account: &FetchAccount, session: &mut dyn RemoteSession, trigger: &str) -> u32 {
         if account.mirror_deletes == mirror::OFF {
             return 0;
         }
         let key = (user_hash.to_string(), account.id);
         let at = now();
-        if self.workers.mirror_retry.lock().unwrap().get(&key).is_some_and(|(until, _)| *until > at) {
-            return 0;
-        }
-        match run(self, user_hash, account, session).await {
+        let waited = match self.workers.mirror_retry.lock().unwrap().get(&key) {
+            Some((until, _)) if *until > at => return 0,
+            Some(_) => true,
+            None => false,
+        };
+        let trigger = match trigger {
+            _ if waited => crate::activity_log::trigger::RETRY,
+            crate::activity_log::trigger::MANUAL => crate::activity_log::trigger::MANUAL,
+            crate::activity_log::trigger::SETTINGS => crate::activity_log::trigger::SETTINGS,
+            _ => crate::activity_log::trigger::AUTO,
+        };
+        let mut log = LogCtx::new(trigger);
+        match run(self, user_hash, account, session, &mut log).await {
             Ok(p) => {
                 self.workers.mirror_retry.lock().unwrap().remove(&key);
                 p.moved
             }
             Err(e) => {
-                let mut retry = self.workers.mirror_retry.lock().unwrap();
-                let wait = retry.get(&key).map(|(_, w)| (w * 2).min(RETRY_MAX)).unwrap_or(RETRY_FIRST);
+                let wait = {
+                    let mut retry = self.workers.mirror_retry.lock().unwrap();
+                    let wait = retry.get(&key).map(|(_, w)| (w * 2).min(RETRY_MAX)).unwrap_or(RETRY_FIRST);
+                    retry.insert(key, (at + wait, wait));
+                    wait
+                };
                 tracing::warn!(account = account.id, error = %e, retry_in = wait, "Other accounts: mirroring deletions failed");
-                retry.insert(key, (at + wait, wait));
+                log_failure(self, user_hash, account, &log, &e, Some(at + wait)).await;
                 0
             }
         }

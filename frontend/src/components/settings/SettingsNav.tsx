@@ -2,6 +2,7 @@
 
 import { useState, type ComponentType } from "react";
 import {
+  History,
   Activity,
   Bell,
   BookOpen,
@@ -62,6 +63,7 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   webhooks: Webhook,
   pgp: KeyRound,
   status: Activity,
+  activity: History,
   users: Users,
   sso: LogIn,
   about: Info,

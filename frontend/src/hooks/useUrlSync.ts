@@ -15,6 +15,7 @@ function currentView(s: UiState): UrlView {
     uid: s.selectedMessageUid,
     query: s.searchActive && s.searchQuery ? s.searchQuery : null,
     settingsTab: s.settingsTab,
+    settingsQuery: s.settingsTab ? s.settingsQuery || null : null,
     taskListId: s.taskListId,
     taskId: s.taskId,
     chatRoomId: s.chatRoomId,
@@ -41,7 +42,8 @@ function applyView(v: UrlView) {
   if (v.viewMode === "settings") {
     // No tab: the list of tabs (phones), or the first tab.
     const tab = v.settingsTab ?? "";
-    if (tab !== s.settingsTab) s.setSettingsTab(tab);
+    const query = v.settingsQuery ?? "";
+    if (tab !== s.settingsTab || query !== s.settingsQuery) s.setSettingsTabQuery(tab, query);
     return;
   }
   if (v.viewMode === "tasks") {
@@ -152,7 +154,13 @@ export function useUrlSync() {
         after.viewMode === "notes" &&
         !!before.notesPlace?.startsWith("search:") &&
         !!after.notesPlace?.startsWith("search:");
-      if (onlySearch || filesSearch || notesSearch) {
+      // Changing a settings tab's own state (the Activity log's filters) refines the entry too.
+      const settingsState =
+        before.viewMode === "settings" &&
+        after.viewMode === "settings" &&
+        before.settingsTab === after.settingsTab &&
+        before.settingsQuery !== after.settingsQuery;
+      if (onlySearch || filesSearch || notesSearch || settingsState) {
         window.history.replaceState(window.history.state, "", next);
       } else {
         window.history.pushState(window.history.state, "", next);

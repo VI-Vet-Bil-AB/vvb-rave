@@ -1177,6 +1177,7 @@
       "agents": "AI-agents",
       "pgp": "PGP-sleutels",
       "status": "Status",
+      "activity": "Activiteit",
       "users": "Gebruikers",
       "sso": "Single sign-on",
       "tags": "Labels",
@@ -1726,6 +1727,16 @@
         "label": "Exporteren",
         "description": "Alle notities als Markdown-bestanden in een zip",
         "keywords": "exporteren, markdown, back-up, notities, zip"
+      },
+      "activityLog": {
+        "label": "Activiteitenlogboek",
+        "description": "Wat Rave voor je deed: ophalen, opruimen en verplaatsen in je andere accounts",
+        "keywords": "geschiedenis, logboek, ophalen, opruimen, gespiegelde verwijderingen, spam, import, verplaatst, prullenbak"
+      },
+      "activityRetention": {
+        "label": "Activiteit bewaren",
+        "description": "Hoeveel dagen het activiteitenlogboek bewaard blijft",
+        "keywords": "bewaartermijn, dagen, geschiedenis"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Exporteren",
       "exportDescription": "Elke notitie als Markdown-bestand in een zip: de notities eronder in een map met dezelfde naam, bijlagen ernaast.",
       "exportAll": "Alle notities exporteren"
+    },
+    "activity": {
+      "title": "Activiteit",
+      "description": "Wat Rave namens jou deed, nieuwste eerst: controles van je andere accounts, opgehaalde mail en berichten die daar zijn verplaatst of verwijderd. Alleen jij ziet je activiteit.",
+      "link": "Activiteit",
+      "loading": "Activiteit laden…",
+      "empty": "Nog niets gelogd.",
+      "emptyFiltered": "Niets komt overeen met deze filters.",
+      "more": "Oudere tonen",
+      "accountNumber": "Account {id}",
+      "attempts": "{count} pogingen, de laatste om {last}",
+      "retryAt": "Probeert opnieuw om {time}",
+      "policy": "Instellingen toen:",
+      "searchMessages": "Zoek een bericht op onderwerp of afzender",
+      "noMessages": "Geen berichten gevonden.",
+      "noSubject": "(geen onderwerp)",
+      "filters": {
+        "source": "Account",
+        "allSources": "Alle accounts",
+        "kind": "Taak",
+        "allKinds": "Alle taken",
+        "outcome": "Resultaat",
+        "allOutcomes": "Elk resultaat",
+        "from": "Van",
+        "to": "Tot",
+        "search": "Onderwerp of afzender",
+        "changes": "Wijzigingen bij de bron",
+        "quiet": "Rustige controles tonen",
+        "clear": "Filters wissen"
+      },
+      "kinds": {
+        "fetch": "Ophalen",
+        "backfill": "Bestaande mail ophalen",
+        "import": "Import",
+        "cleanup": "Opruimen bij de bron",
+        "mirror": "Gespiegelde verwijderingen",
+        "importCleanup": "Geïmporteerde mail bij de bron verwijderen",
+        "spam": "Spammelding",
+        "quiet": "Rustige controles"
+      },
+      "triggers": {
+        "auto": "automatisch",
+        "manual": "op jouw verzoek",
+        "schedule": "gepland",
+        "retry": "nieuwe poging",
+        "resume": "hervat",
+        "localMove": "je hebt het hier verplaatst",
+        "settings": "accountinstellingen"
+      },
+      "outcomes": {
+        "ok": "Klaar",
+        "failed": "Mislukt",
+        "interrupted": "Onderbroken",
+        "stopped": "Gestopt",
+        "waiting": "Wacht",
+        "blocked": "Kon niet draaien",
+        "running": "Bezig"
+      },
+      "statuses": {
+        "moved": "Verplaatst",
+        "unconfirmed": "Niet bevestigd",
+        "gone": "Al weg",
+        "different": "Ander bericht",
+        "ambiguous": "Meerdere treffers",
+        "unchanged": "Stond er al"
+      },
+      "columns": {
+        "status": "Resultaat",
+        "subject": "Onderwerp",
+        "sender": "Afzender",
+        "date": "Datum",
+        "where": "Map"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# bericht afgeleverd} other {# berichten afgeleverd}}",
+        "skipped": "{count} overgeslagen",
+        "rejected": "{count} geweigerd",
+        "tooLarge": "{count} te groot",
+        "nothingNew": "Niets nieuws",
+        "backfillDays": "afgelopen {days} dagen",
+        "quiet": "{count, plural, one {# controle} other {# controles}}, niets nieuws ({first} – {last})",
+        "moved": "{count, plural, one {# bericht verplaatst naar {to}} other {# berichten verplaatst naar {to}}}",
+        "movedPlain": "{count, plural, one {# bericht verplaatst} other {# berichten verplaatst}}",
+        "olderThan": "ouder dan {days} dagen",
+        "kept": "{count} bewaard",
+        "gone": "{count} al weg",
+        "leftThere": "{count} daar gelaten",
+        "mirrorTrash": "hier verwijderd of in de prullenbak",
+        "mirrorDeleted": "hier definitief verwijderd",
+        "imported": "{count, plural, one {# bericht geïmporteerd} other {# berichten geïmporteerd}}",
+        "alreadyHere": "{count} al hier",
+        "importFailed": "{count} mislukt"
+      },
+      "retention": {
+        "title": "Geschiedenis",
+        "label": "Activiteit bewaren",
+        "description": "Oudere items en hun berichtgegevens worden verwijderd. Dat verandert nooit wat er wordt opgehaald, opgeruimd of gespiegeld.",
+        "days": "{count, plural, one {# dag} other {# dagen}}"
+      }
     }
   },
   "mailList": {

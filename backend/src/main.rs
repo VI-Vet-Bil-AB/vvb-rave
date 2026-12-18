@@ -1,5 +1,6 @@
 #![forbid(clippy::too_many_arguments)]
 
+mod activity_log;
 mod calendar;
 mod config;
 mod contacts;

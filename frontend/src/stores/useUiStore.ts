@@ -244,6 +244,9 @@ export interface UiState {
   /** Active tab of the settings view (mirrored in the URL); "" is the list of
    *  tabs on a phone (a wide screen shows the first tab). */
   settingsTab: string;
+  /** The open tab's own state in the URL (#/settings/<tab>?<query>), e.g. the
+   *  Activity log's filters; cleared when another tab opens. */
+  settingsQuery: string;
   selectedMessageUids: MessageSelectionKey[];
   /**
    * "Select all N matching": the selection it was turned on for. It holds
@@ -321,6 +324,8 @@ export interface UiState {
   clearSearch: () => void;
   setViewMode: (mode: "mail" | "contacts" | "settings" | "calendar" | "tasks" | "chat" | "files" | "notes") => void;
   setSettingsTab: (tab: string) => void;
+  /** Open a settings tab with its own state (`settingsQuery`). */
+  setSettingsTabQuery: (tab: string, query: string) => void;
   /** Open a list (and a task in it) in the Tasks view. */
   setTaskSelection: (listId: number | null, taskId: string | null) => void;
   setChatRoom: (roomId: string | null) => void;
@@ -425,6 +430,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   searchActive: false,
   viewMode: "mail",
   settingsTab: "",
+  settingsQuery: "",
   selectedMessageUids: [],
   selectAllMatchingFor: null,
   bulkSelectMode: false,
@@ -575,7 +581,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
         ? { viewMode: mode, settingsTab: "" }
         : { viewMode: mode },
     ),
-  setSettingsTab: (tab) => set({ settingsTab: tab }),
+  setSettingsTab: (tab) => set((s) => (tab === s.settingsTab ? { settingsTab: tab } : { settingsTab: tab, settingsQuery: "" })),
+  setSettingsTabQuery: (tab, query) => set({ settingsTab: tab, settingsQuery: query }),
   taskListId: readOpenTaskList(),
   taskId: null,
   makeTaskFor: null,

@@ -97,10 +97,41 @@ pub async fn view(svc: &FetchService, user: &str, id: i64) -> Result<View, Fetch
 
 /// One run of the account's batch: connect, check and move until it is done,
 /// stopped or has to wait. `failures` counts failed runs in a row.
+#[cfg(test)]
 pub async fn run_once(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool, failures: &mut u32) -> Outcome {
-    let e = match run(svc, user, id, stop).await {
+    run_once_as(svc, user, id, stop, failures, crate::activity_log::trigger::RESUME).await
+}
+
+/// The Activity log's entry of a run: written once connected, the messages
+/// added after each chunk's move.
+#[derive(Default)]
+struct RunLog {
+    entry: Option<i64>,
+    moved: u32,
+    gone: u32,
+    skipped: u32,
+}
+
+/// `run_once`, started by `trigger` (the Activity log).
+pub async fn run_once_as(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool, failures: &mut u32, trigger: &'static str) -> Outcome {
+    use crate::activity_log::{self as alog, outcome as out};
+    let mut log = RunLog::default();
+    let result = run(svc, user, id, stop, trigger, &mut log).await;
+    let counts = |log: &RunLog| serde_json::json!({ "counts": { "moved": log.moved, "gone": log.gone, "skipped": log.skipped } });
+    let finish = |outcome: &str, e: Option<&FetchError>, retry_at: Option<i64>| {
+        let (code, text) = e.map(alog::sanitize).unwrap_or_default();
+        crate::db::activity_log::Finish { outcome: outcome.into(), error_code: code, error: text, retry_at, details: Some(counts(&log)) }
+    };
+    let e = match result {
         Ok(o) => {
             *failures = 0;
+            let f = match &o {
+                Outcome::Done => finish(out::OK, None, None),
+                Outcome::Stopped => finish(out::STOPPED, None, None),
+                Outcome::Failed(e) => finish(if log.moved > 0 { out::INTERRUPTED } else { out::FAILED }, Some(e), None),
+                Outcome::Wait(at) => finish(out::WAITING, None, Some(*at)),
+            };
+            alog::finish(&svc.db, user, log.entry, f).await;
             return o;
         }
         Err(e) => e,
@@ -110,6 +141,7 @@ pub async fn run_once(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool
         tracing::warn!(account = id, error = %e, "Other accounts: removing imported mail at the source stopped");
         let text = e.to_string();
         let _ = dbq(svc, user, move |c| ic::finish(c, id, state::ERROR, Some(&text), at)).await;
+        log_error(svc, user, id, trigger, &log, finish(if log.moved > 0 { out::INTERRUPTED } else { out::FAILED }, Some(&e), None)).await;
         return Outcome::Failed(e);
     }
     let wait = if is_lockout(&e) {
@@ -121,23 +153,50 @@ pub async fn run_once(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool
     tracing::warn!(account = id, error = %e, wait_secs = wait, "Other accounts: removing imported mail at the source waits");
     let text = e.to_string();
     let _ = dbq(svc, user, move |c| ic::set_wait(c, id, Some(at + wait), Some(&text), at)).await;
+    // Cut off partway: what was moved stays listed; it goes on later.
+    let outcome = if log.moved > 0 { out::INTERRUPTED } else { out::FAILED };
+    log_error(svc, user, id, trigger, &log, finish(outcome, Some(&e), Some(at + wait))).await;
     Outcome::Wait(at + wait)
 }
 
-async fn run(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool) -> Result<Outcome, FetchError> {
-    let batch = dbq(svc, user, move |c| ic::get(c, id)).await?;
-    if batch.is_none_or(|b| b.state != state::RUNNING) || stop.load(Ordering::Relaxed) {
-        return Ok(Outcome::Stopped);
+/// A run that failed: its entry, or (not connected yet) a new one.
+async fn log_error(svc: &FetchService, user: &str, id: i64, trigger: &'static str, log: &RunLog, f: crate::db::activity_log::Finish) {
+    use crate::activity_log as alog;
+    if log.entry.is_some() {
+        alog::finish(&svc.db, user, log.entry, f).await;
+        return;
     }
+    let Ok(account) = svc.load(user, id).await else { return };
+    let mut entry = alog::account_entry(&account, alog::kind::IMPORT_CLEANUP, trigger, &f.outcome);
+    entry.error_code = f.error_code;
+    entry.error = f.error;
+    entry.retry_at = f.retry_at;
+    alog::record_failure(&svc.db, user, entry).await;
+}
+
+async fn run(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool, trigger: &'static str, log: &mut RunLog) -> Result<Outcome, FetchError> {
+    let batch = dbq(svc, user, move |c| ic::get(c, id)).await?;
+    let Some(batch) = batch.filter(|b| b.state == state::RUNNING && !stop.load(Ordering::Relaxed)) else {
+        return Ok(Outcome::Stopped);
+    };
     let account = svc.load_fetchable(user, id).await?;
     let login = svc.login_for(user, &account).await?;
     let mut session = svc.connector.connect(&login).await?;
-    let result = go(svc, user, &account, session.as_mut(), stop).await;
+    {
+        use crate::activity_log::{self as alog, kind, outcome};
+        let mut entry = alog::account_entry(&account, kind::IMPORT_CLEANUP, trigger, outcome::RUNNING);
+        entry.details = serde_json::json!({
+            "policy": { "folders": batch.folders },
+            "batch": { "total": batch.total, "moved": batch.moved, "gone": batch.gone, "skipped": batch.skipped, "remaining": batch.remaining },
+        });
+        log.entry = alog::record(&svc.db, user, entry).await;
+    }
+    let result = go(svc, user, &account, session.as_mut(), stop, log).await;
     session.logout().await;
     result
 }
 
-async fn go(svc: &FetchService, user: &str, account: &FetchAccount, session: &mut dyn RemoteSession, stop: &AtomicBool) -> Result<Outcome, FetchError> {
+async fn go(svc: &FetchService, user: &str, account: &FetchAccount, session: &mut dyn RemoteSession, stop: &AtomicBool, log: &mut RunLog) -> Result<Outcome, FetchError> {
     let id = account.id;
     let folders = session.list_folders().await?;
     let trash = match trash_for(&folders, account.trash_folder.as_deref()) {
@@ -264,12 +323,25 @@ async fn go(svc: &FetchService, user: &str, account: &FetchAccount, session: &mu
                     stopped_here = true;
                 } else {
                     let uids: Vec<u32> = to_move.iter().map(|(u, _)| *u).collect();
-                    session.move_to(&uids, &trash).await?;
+                    let rows = |st: &str| -> Vec<crate::db::activity_log::MessageRow> {
+                        uids.iter()
+                            .filter_map(|u| metas.get(u))
+                            .map(|g| crate::activity_log::message(st, Some(folder.as_str()), Some(trash.as_str()), &g.meta.subject, &g.meta.from, &g.meta.date, g.meta.message_id.as_deref()))
+                            .collect()
+                    };
+                    if let Err(e) = session.move_to(&uids, &trash).await {
+                        crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::status::UNCONFIRMED)).await;
+                        return Err(e);
+                    }
+                    crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::status::MOVED)).await;
+                    log.moved += uids.len() as u32;
                     svc.db.stats().messages(user, crate::internal_stats::Key::SourceRemoved, crate::internal_stats::Key::SourceRemovedBytes, uids.len() as u64, uids.iter().filter_map(|u| metas.get(u)).map(|g| u64::from(g.meta.size)).sum());
                     results.extend(to_move.iter().map(|(_, lid)| (*lid, outcome::MOVED)));
                 }
             }
         }
+        log.gone += results.iter().filter(|(_, o)| *o == outcome::GONE).count() as u32;
+        log.skipped += results.iter().filter(|(_, o)| *o != outcome::GONE && *o != outcome::MOVED).count() as u32;
         let at = now();
         // Moved and gone are recorded even when the batch was stopped meanwhile.
         dbq(svc, user, move |c| ic::record(c, id, &results, at)).await?;
@@ -365,7 +437,7 @@ impl FetchService {
         if let Some(old) = self.workers.source_cleanups.lock().unwrap().remove(&(user.to_string(), id)) {
             old.abort();
         }
-        self.ensure_source_cleanup(user, id);
+        self.ensure_source_cleanup_as(user, id, crate::activity_log::trigger::MANUAL);
         Ok(n)
     }
 
@@ -386,6 +458,10 @@ impl FetchService {
 
     /// Keep a task running for a running batch (also after a restart).
     pub(super) fn ensure_source_cleanup(self: &Arc<Self>, user: &str, id: i64) {
+        self.ensure_source_cleanup_as(user, id, crate::activity_log::trigger::RESUME);
+    }
+
+    fn ensure_source_cleanup_as(self: &Arc<Self>, user: &str, id: i64, trigger: &'static str) {
         let key = (user.to_string(), id);
         let mut tasks = self.workers.source_cleanups.lock().unwrap();
         if tasks.get(&key).is_some_and(|t| !t.handle.is_finished()) {
@@ -394,17 +470,20 @@ impl FetchService {
         let (stop, wake) = (Arc::new(AtomicBool::new(false)), Arc::new(Notify::new()));
         let svc = Arc::clone(self);
         let (u, s, w) = (user.to_string(), Arc::clone(&stop), Arc::clone(&wake));
-        let handle = tokio::spawn(async move { svc.source_cleanup_task(u, id, s, w).await });
+        let handle = tokio::spawn(async move { svc.source_cleanup_task(u, id, s, w, trigger).await });
         tasks.insert(key, Task { stop, wake, handle });
     }
 
-    async fn source_cleanup_task(self: Arc<Self>, user: String, id: i64, stop: Arc<AtomicBool>, wake: Arc<Notify>) {
+    async fn source_cleanup_task(self: Arc<Self>, user: String, id: i64, stop: Arc<AtomicBool>, wake: Arc<Notify>, trigger: &'static str) {
         let mut failures = 0u32;
+        let mut trigger = trigger;
         loop {
             if self.db.gate().is_closed(&user) || stop.load(Ordering::Relaxed) {
                 return;
             }
-            match run_once(&self, &user, id, &stop, &mut failures).await {
+            let out = run_once_as(&self, &user, id, &stop, &mut failures, trigger).await;
+            trigger = crate::activity_log::trigger::RESUME;
+            match out {
                 Outcome::Wait(until) => {
                     let secs = (until - now()).clamp(1, 24 * 3600) as u64;
                     tokio::select! {

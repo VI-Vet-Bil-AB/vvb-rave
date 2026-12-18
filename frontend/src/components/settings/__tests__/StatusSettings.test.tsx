@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerStatus } from "@/hooks/useStatus";
 import { StatusSettings, RELEASES_URL, TIKA_OPTIONAL_DOCS_URL } from "../StatusSettings";
 import { answerConfirm } from "@/test/confirm";
+import { useUiStore } from "@/stores/useUiStore";
 
 const h = vi.hoisted(() => ({
   rebuild: vi.fn(),
@@ -58,6 +59,22 @@ describe("StatusSettings", () => {
     expect(screen.getByText("5.0 MB")).toBeDefined();
     expect(screen.getByText("0.3.0")).toBeDefined();
     expect(screen.getByRole("link", { name: /Open on GitHub/ }).getAttribute("href")).toBe(RELEASES_URL);
+  });
+
+  it("links each connected account to its Activity log", () => {
+    h.status = {
+      ...status(),
+      other_accounts: [
+        { id: 3, name: "Work", enabled: true, last_ok_at: now - 60, last_error: null, last_error_code: null, last_error_at: null, fetched_today: 4, not_delivered: 0, last_not_delivered: null },
+      ],
+    };
+    renderIt();
+    const link = screen.getByTestId("activity-link-3");
+    expect(link.getAttribute("href")).toBe("#/settings/activity?source=account:3");
+    fireEvent.click(link);
+    expect(useUiStore.getState().viewMode).toBe("settings");
+    expect(useUiStore.getState().settingsTab).toBe("activity");
+    expect(useUiStore.getState().settingsQuery).toBe("source=account:3");
   });
 
   it("rebuilds the search index only after confirming", async () => {

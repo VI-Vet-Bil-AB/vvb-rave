@@ -9287,6 +9287,8 @@ mod mute_follow_up;
 
 mod auto_empty;
 
+mod activity_log;
+
 mod contacts;
 
 mod remote_images;

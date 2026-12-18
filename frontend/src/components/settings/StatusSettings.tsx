@@ -18,6 +18,7 @@ import {
 import { clearLocalCache } from "@/lib/clearLocalCache";
 import { cn } from "@/lib/utils";
 import { formatAgo, formatDateTime, formatSize, oneFullStop } from "./format";
+import { ActivityLink } from "./activity/ActivityLink";
 import { useTranslations } from "@/lib/i18n";
 import { formatNumber } from "@/lib/i18n/format";
 import { SettingsLoading, SettingsPage, SettingsRow, SettingsSection, StatusBadge } from "./SettingsUi";
@@ -388,6 +389,8 @@ export function StatusSettings() {
                 <span className="text-sm">
                   {t("otherAccountsFetched", { count: a.fetched_today })}
                   {a.not_delivered > 0 && ` · ${t("otherAccountsNotDelivered", { count: a.not_delivered })}`}
+                  {" · "}
+                  <ActivityLink accountId={a.id} />
                 </span>
               </SettingsRow>
             );

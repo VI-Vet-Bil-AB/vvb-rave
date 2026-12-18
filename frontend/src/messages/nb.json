@@ -1177,6 +1177,7 @@
       "agents": "KI-agenter",
       "pgp": "PGP-nøkler",
       "status": "Status",
+      "activity": "Aktivitet",
       "users": "Brukere",
       "sso": "Enkeltpålogging",
       "tags": "Etiketter",
@@ -1726,6 +1727,16 @@
         "label": "Eksporter",
         "description": "Alle notater som Markdown-filer i en zip",
         "keywords": "eksporter, markdown, sikkerhetskopi, notater, zip"
+      },
+      "activityLog": {
+        "label": "Aktivitetslogg",
+        "description": "Hva Rave har gjort for deg: hentinger, opprydding og flyttinger i de andre kontoene dine",
+        "keywords": "historikk, logg, henting, opprydding, speilede slettinger, søppelpost, import, flyttet, papirkurv"
+      },
+      "activityRetention": {
+        "label": "Ta vare på aktivitet i",
+        "description": "Hvor mange dager aktivitetsloggen tas vare på",
+        "keywords": "lagring, dager, historikk"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Eksporter",
       "exportDescription": "Hvert notat som en Markdown-fil i en zip: notatene under et notat i en mappe med samme navn, vedleggene ved siden av.",
       "exportAll": "Eksporter alle notater"
+    },
+    "activity": {
+      "title": "Aktivitet",
+      "description": "Hva Rave har gjort på dine vegne, nyeste først: sjekker av de andre kontoene dine, hentet e-post og meldinger som er flyttet eller slettet der. Bare du ser aktiviteten din.",
+      "link": "Aktivitet",
+      "loading": "Laster inn aktivitet…",
+      "empty": "Ingenting logget ennå.",
+      "emptyFiltered": "Ingenting samsvarer med filtrene.",
+      "more": "Vis eldre",
+      "accountNumber": "Konto {id}",
+      "attempts": "{count} forsøk, det siste {last}",
+      "retryAt": "Prøver igjen {time}",
+      "policy": "Innstillinger da:",
+      "searchMessages": "Finn en melding etter emne eller avsender",
+      "noMessages": "Ingen meldinger samsvarer.",
+      "noSubject": "(uten emne)",
+      "filters": {
+        "source": "Konto",
+        "allSources": "Alle kontoer",
+        "kind": "Jobb",
+        "allKinds": "Alle jobber",
+        "outcome": "Resultat",
+        "allOutcomes": "Alle resultater",
+        "from": "Fra",
+        "to": "Til",
+        "search": "Emne eller avsender",
+        "changes": "Endringer i kilden",
+        "quiet": "Vis stille sjekker",
+        "clear": "Fjern filtre"
+      },
+      "kinds": {
+        "fetch": "Henting",
+        "backfill": "Hent eksisterende e-post",
+        "import": "Import",
+        "cleanup": "Opprydding i kilden",
+        "mirror": "Speilede slettinger",
+        "importCleanup": "Fjern importert e-post i kilden",
+        "spam": "Søppelpostrapport",
+        "quiet": "Stille sjekker"
+      },
+      "triggers": {
+        "auto": "automatisk",
+        "manual": "du ba om det",
+        "schedule": "planlagt",
+        "retry": "nytt forsøk",
+        "resume": "gjenopptatt",
+        "localMove": "du flyttet den her",
+        "settings": "kontoinnstillinger"
+      },
+      "outcomes": {
+        "ok": "Ferdig",
+        "failed": "Mislyktes",
+        "interrupted": "Avbrutt",
+        "stopped": "Stoppet",
+        "waiting": "Venter",
+        "blocked": "Kunne ikke kjøre",
+        "running": "Kjører"
+      },
+      "statuses": {
+        "moved": "Flyttet",
+        "unconfirmed": "Ikke bekreftet",
+        "gone": "Allerede borte",
+        "different": "Annen melding",
+        "ambiguous": "Flere treff",
+        "unchanged": "Allerede der"
+      },
+      "columns": {
+        "status": "Resultat",
+        "subject": "Emne",
+        "sender": "Avsender",
+        "date": "Dato",
+        "where": "Mappe"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# melding levert} other {# meldinger levert}}",
+        "skipped": "{count} hoppet over",
+        "rejected": "{count} avvist",
+        "tooLarge": "{count} for store",
+        "nothingNew": "Ingenting nytt",
+        "backfillDays": "siste {days} dager",
+        "quiet": "{count, plural, one {# sjekk} other {# sjekker}}, ingenting nytt ({first} – {last})",
+        "moved": "{count, plural, one {# melding flyttet til {to}} other {# meldinger flyttet til {to}}}",
+        "movedPlain": "{count, plural, one {# melding flyttet} other {# meldinger flyttet}}",
+        "olderThan": "eldre enn {days} dager",
+        "kept": "{count} beholdt",
+        "gone": "{count} allerede borte",
+        "leftThere": "{count} latt være",
+        "mirrorTrash": "slettet eller i papirkurven her",
+        "mirrorDeleted": "slettet for godt her",
+        "imported": "{count, plural, one {# melding importert} other {# meldinger importert}}",
+        "alreadyHere": "{count} allerede her",
+        "importFailed": "{count} mislyktes"
+      },
+      "retention": {
+        "title": "Historikk",
+        "label": "Ta vare på aktivitet i",
+        "description": "Eldre oppføringer og meldingsdetaljene deres fjernes. Det endrer aldri hva som hentes, ryddes eller speiles.",
+        "days": "{count, plural, one {# dag} other {# dager}}"
+      }
     }
   },
   "mailList": {
