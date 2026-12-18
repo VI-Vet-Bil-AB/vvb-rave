@@ -48,6 +48,7 @@ pub mod stickers;
 pub mod contact_groups;
 pub mod contact_merge;
 pub mod contacts;
+pub mod activity_log;
 pub mod display_preferences;
 pub mod recent_searches;
 pub mod saved_searches;
@@ -1202,6 +1203,10 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/settings/vacation", get(vacation::get_vacation_handler).put(vacation::update_vacation_handler))
         .route("/settings/auto-empty", get(auto_empty::get_settings).put(auto_empty::update_settings))
         .route("/settings/auto-empty/preview", get(auto_empty::preview))
+        .route("/settings/activity", get(activity_log::get_settings).put(activity_log::update_settings))
+        .route("/activity", get(activity_log::list))
+        .route("/activity/sources", get(activity_log::sources))
+        .route("/activity/{id}/messages", get(activity_log::messages))
         .route("/fetch-accounts", get(fetch_accounts::list).post(fetch_accounts::create))
         .route("/fetch-accounts/test", post(fetch_accounts::test_connection))
         .route("/fetch-accounts/autoconfig", get(fetch_accounts::autoconfig))
