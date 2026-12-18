@@ -108,6 +108,29 @@ Configure the issuer URL, client ID/secret and redirect URI from the provider's
 OIDC application settings. The issuer's discovery document must advertise
 endpoints allowed by the endpoint policy above.
 
+### LDAP or Active Directory
+
+Rave does not talk to LDAP itself. To sign in with directory accounts, put an
+OpenID Connect provider in front of the directory and configure that provider
+in Rave:
+
+- **Keycloak**: *User federation* → *Add LDAP provider* (or Active Directory),
+  then a client of type OpenID Connect for Rave in the same realm.
+- **Authentik**: *Directory* → *Federation & Social login* → *LDAP Source*, then
+  an *OAuth2/OpenID Provider* and an *Application* for Rave.
+
+The directory stays the place where people, passwords and their second factor
+are managed; Rave sees only the provider. Each person still needs a mailbox in
+Rave: add them under **Administration → Users** (the generated password does
+not need to be handed out), and they link their directory account once from
+**Settings → Security → Sign-in**. From then on they sign in with **Continue
+with <provider>**. Disabling someone in the directory stops their next sign-in
+and, within a few minutes, their mailbox access (the provider refuses to
+refresh their token); disable or delete the Rave
+user too to stop it at once. If the provider always asks administrators for a
+second factor, it can be marked as trusted for administrator two-step (see
+[Configure a provider](#configure-a-provider)).
+
 ## Link your account
 
 A user links a provider from **Settings → Security → Sign-in** while already
