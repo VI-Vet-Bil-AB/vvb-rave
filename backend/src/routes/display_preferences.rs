@@ -245,4 +245,18 @@ mod tests {
             Some(Some("medium".to_string()))
         );
     }
+
+    #[test]
+    fn test_calendar_task_list_deserializes_and_rejects_a_string_id() {
+        let parsed: UpdateDisplayPreferences =
+            serde_json::from_value(json!({ "calendar_task_list": { "id": 4, "shown": false } }))
+                .expect("payload should deserialize");
+        let choice = parsed.calendar_task_list.expect("calendar_task_list");
+        assert_eq!((choice.id, choice.shown), (4, false));
+
+        let bad = serde_json::from_value::<UpdateDisplayPreferences>(
+            json!({ "calendar_task_list": { "id": "4,5", "shown": false } }),
+        );
+        assert!(bad.is_err(), "ids only");
+    }
 }
