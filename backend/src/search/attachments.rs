@@ -338,13 +338,16 @@ mod tests {
     #[tokio::test]
     async fn queued_behind_other_files_for_the_ocr_is_waiting() {
         let config: crate::config::AppConfig = figment::Figment::new().merge(("ocr_min_image_bytes", 1)).merge(("ocr_concurrency", 1)).extract().unwrap();
-        let ocr = std::sync::Arc::new(crate::ocr::Ocr::new("/bin/sh".into(), vec!["-c".into(), "sleep 1; echo ok".into(), "sh".into()], "/x".into(), "eng".into(), &config));
+        // The busy job outlasts the wait by far, and the wait starts when the
+        // second file comes (a deadline set before the sleep had passed
+        // already when a loaded machine woke the test late: Deferred).
+        let ocr = std::sync::Arc::new(crate::ocr::Ocr::new("/bin/sh".into(), vec!["-c".into(), "sleep 2; echo ok".into(), "sh".into()], "/x".into(), "eng".into(), &config));
         let x = Extractor::new(None, None, Some(ocr.clone()));
         let attachments = vec![att("scan.jpg", "image/jpeg", b"photo")];
-        let deadline = Instant::now() + Duration::from_millis(300);
         let (busy, (fields, outcome)) = tokio::join!(ocr.extract(b"", "image/png", 10), async {
+            // The first poll of the busy job took the only slot already.
             tokio::time::sleep(Duration::from_millis(50)).await;
-            extract(&x, &attachments, deadline).await
+            extract(&x, &attachments, Instant::now() + Duration::from_millis(300)).await
         });
         assert_eq!(busy.unwrap(), "ok");
         assert_eq!(outcome, Outcome::Waiting, "never tried: no failed attempt");
