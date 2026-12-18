@@ -165,6 +165,28 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_of_the_test_template_is_what_the_migrations_build() {
+        // Built by the migrations, as production builds a database.
+        let mut migrated = Connection::open_in_memory().unwrap();
+        migrated.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; PRAGMA foreign_keys=ON;").unwrap();
+        embedded::migrations::runner().run(&mut migrated).unwrap();
+        // Provisioned in a test: the template's copy.
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = provision_user_data(tmp.path().to_str().unwrap(), &hash_email("t@example.com")).unwrap();
+        let copy = Connection::open(dir.join("db.sqlite")).unwrap();
+        let schema = |c: &Connection| -> Vec<(String, Option<String>)> {
+            let mut st = c.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+        assert_eq!(schema(&copy), schema(&migrated));
+        let applied = |c: &Connection| -> i64 { c.query_row("SELECT COUNT(*) FROM refinery_schema_history", [], |r| r.get(0)).unwrap() };
+        assert_eq!(applied(&copy), applied(&migrated));
+        let pragma = |name: &str| -> String { copy.query_row(&format!("PRAGMA {name}"), [], |r| r.get::<_, rusqlite::types::Value>(0)).map(|v| format!("{v:?}")).unwrap() };
+        assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
+        assert_eq!(pragma("auto_vacuum"), "Integer(2)", "incremental");
+    }
+
+    #[test]
     fn provision_creates_directories_and_db() {
         let tmp = tempfile::tempdir().expect("failed to create temp dir");
         let data_dir = tmp.path().to_str().unwrap();
