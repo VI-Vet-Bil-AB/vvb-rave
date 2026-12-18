@@ -914,7 +914,6 @@
         "saveFailed": "No se pudo guardar el proveedor SSO.",
         "providerDeleted": "Proveedor SSO eliminado.",
         "noProviders": "Todavía no hay proveedores SSO configurados.",
-        "linkingNotAvailableYet": "El inicio de sesión con SSO aún no está disponible. Conectar ahora prepara esta cuenta para cuando llegue; no cambia cómo inicias sesión hoy.",
         "loadFailed": "No se pudieron cargar los proveedores SSO.",
         "retry": "Reintentar",
         "unlinkTitle": "¿Desconectar SSO?",
@@ -924,8 +923,14 @@
         "save": "Guardar",
         "unlinkedToast": "Cuenta SSO desconectada.",
         "unlinkFailed": "No se pudo desconectar la cuenta SSO. Inténtalo de nuevo.",
-        "reauthFailed": "No se pudo confirmar su identidad con el proveedor de SSO. Inténtelo de nuevo."
-      }
+        "reauthFailed": "No se pudo confirmar su identidad con el proveedor de SSO. Inténtelo de nuevo.",
+        "linkedAccountToast": "Conectado {account}.",
+        "linkingDescription": "Conecte un proveedor de identidad para iniciar sesión con inicio de sesión único. Solo las identidades vinculadas pueden iniciar sesión.",
+        "trustedAdminTwoStep": "Confiable para la verificación en dos pasos de administradores",
+        "trustedAdminTwoStepHint": "Actívelo solo si este proveedor siempre exige un segundo factor a los administradores (llaves de acceso, llaves de hardware o MFA obligatoria). De lo contrario, los administradores confirman con su autenticador o llave de acceso local.",
+        "trustedAdminBadge": "2FA de admin confiable"
+      },
+      "ssoManaged": "El inicio de sesión, la verificación en dos pasos y los cambios de contraseña los gestiona su proveedor de identidad en esta sesión de SSO. Inicie sesión con su contraseña para cambiarlos aquí."
     },
     "pgp": {
       "title": "Claves PGP",
@@ -2110,7 +2115,7 @@
         "code": "Código de tu aplicación de autenticación",
         "usePasskey": "Confirmar con llave de acceso",
         "passkeyNotCompleted": "No se usó la llave de acceso. Inténtalo de nuevo.",
-        "ssoDescription": "O confirme con su proveedor de identidad. Esta página se recargará al volver.",
+        "ssoDescription": "O confirme con su proveedor de identidad en una ventana emergente.",
         "ssoButton": "Confirmar con inicio de sesión único"
       },
       "resetTwoStep": "Restablecer dos pasos",
@@ -4287,10 +4292,10 @@
       "recordFailed": "Se creó {login}, pero Rave no pudo guardar que es el administrador. Define RAVE_ADMINS={login} en la configuración de Rave para que lo siga siendo tras un reinicio y luego inicia sesión."
     },
     "continueWithProvider": "Continuar con {provider}",
-    "ssoNotLinked": "Esa cuenta SSO no está vinculada a una cuenta de Rave. Inicia sesión con tu contraseña y vincúlala en Ajustes → Seguridad.",
+    "ssoNotLinked": "Esa cuenta SSO no está vinculada a una cuenta de Rave. Inicie sesión con su contraseña y vincúlela en Ajustes → Seguridad.",
     "ssoCancelled": "Se canceló el inicio de sesión SSO.",
-    "ssoSignInFailed": "El inicio de sesión SSO no se completó. Inténtalo de nuevo.",
-    "ssoExpired": "La solicitud de inicio de sesión SSO caducó. Inténtalo de nuevo.",
+    "ssoSignInFailed": "El inicio de sesión SSO no se completó. Inténtelo de nuevo.",
+    "ssoExpired": "La solicitud de inicio de sesión SSO caducó. Inténtelo de nuevo.",
     "ssoUnavailable": "Ese proveedor SSO no está disponible en este servidor."
   },
   "calendar": {

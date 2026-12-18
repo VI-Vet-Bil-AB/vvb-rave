@@ -604,8 +604,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
     // with the rules Rave pushed there: when the last push failed (or none was
     // made since a restart), push now; if that fails too, Rave runs every rule.
     let imap = ServerEndpoint::of_imap(creds);
-    let mut sieve_active = crate::sieve::pushes_filters(config, &imap)
-        && !rules.is_empty();
+    let mut sieve_active = crate::sieve::pushes_filters(config, &imap) && !rules.is_empty();
     if sieve_active && !crate::sieve::pushed(&creds.email, &rules, &trash) {
         sieve_active = crate::sieve::push_filters(config, &imap, &creds.email, &creds.password, &rules, &trash, None).await.is_ok();
     }

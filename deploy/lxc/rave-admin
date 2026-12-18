@@ -870,7 +870,7 @@ prune() {
 #     not apply here (nothing recorded; it is looked at again next time), and
 #     anything else when it failed.
 MIGRATIONS_STATE=$CONF_DIR/config-migrations
-MIGRATIONS=(dovecot-rave-flags caddy-real-ip dovecot-rave-proxy rave-service-proxy-password tika-private-network dovecot-sso)
+MIGRATIONS=(dovecot-rave-flags caddy-real-ip dovecot-rave-proxy rave-service-proxy-password tika-private-network dovecot-sso dovecot-sso-mechanisms)
 CADDYFILE=$ROOT/etc/caddy/Caddyfile
 
 # The text install.sh writes too (in its dovecot.conf and rave-flags.sieve
@@ -1852,7 +1852,7 @@ rave_sso_secrets() {
 # OIDC SSO mailbox sign-in (managed by Rave)
 # Rave issues short-lived signed mailbox tokens and validates them at its
 # loopback internal listener; ordinary passwords keep using passwd-file.
-auth_mechanisms = plain xoauth2 oauthbearer
+!include /etc/dovecot/sso-mechanisms.conf
 oauth2 {
   introspection_mode = post
   introspection_url = http://dovecot:${key}@127.0.0.1:3002/internal/sso/introspect
@@ -1862,6 +1862,60 @@ oauth2 {
   active_value = true
 }
 EOF
+}
+
+# The script and systemd path unit that toggle Dovecot's XOAUTH2/OAUTHBEARER
+# mechanisms when Rave's sso-enabled marker changes.
+rave_write_sso_mechanisms() {
+  local script=$ROOT/usr/local/sbin/rave-dovecot-sso-mechanisms
+  local service=$ROOT/etc/systemd/system/rave-dovecot-sso.service
+  local path_unit=$ROOT/etc/systemd/system/rave-dovecot-sso.path
+  local cfg=$DOVECOT_DIR/sso-mechanisms.conf
+  mkdir -p "$(dirname "$script")" "$(dirname "$service")" "$DOVECOT_DIR"
+  cat >"$script.new" <<'SCRIPT'
+#!/bin/sh
+set -eu
+dir=/etc/dovecot
+cfg="$dir/sso-mechanisms.conf"
+mech=plain
+if [ -s "$dir/auth/sso-enabled" ] && grep -qx enabled "$dir/auth/sso-enabled"; then
+  mech="plain xoauth2 oauthbearer"
+fi
+new="auth_mechanisms = $mech"
+old=$(cat "$cfg" 2>/dev/null || true)
+if [ "$new" != "$old" ]; then
+  printf '%s\n' "$new" >"$cfg.new"
+  mv "$cfg.new" "$cfg"
+  systemctl reload dovecot >/dev/null 2>&1 || true
+fi
+SCRIPT
+  chmod 0755 "$script.new"
+  mv -f "$script.new" "$script"
+  cat >"$service.new" <<'EOF'
+# Written by Rave's install.sh / rave-admin.
+[Unit]
+Description=Apply Dovecot's SSO auth mechanisms
+After=dovecot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rave-dovecot-sso-mechanisms
+EOF
+  mv -f "$service.new" "$service"
+  cat >"$path_unit.new" <<'EOF'
+# Written by Rave's install.sh / rave-admin.
+[Unit]
+Description=Watch Rave's SSO provider marker
+
+[Path]
+PathChanged=/etc/dovecot/auth/sso-enabled
+Unit=rave-dovecot-sso.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  mv -f "$path_unit.new" "$path_unit"
+  [[ -f $cfg ]] || printf 'auth_mechanisms = plain\n' >"$cfg"
 }
 
 # Add the shared secret, Dovecot's SSO OAuth2 settings and Rave's loopback
@@ -1893,6 +1947,7 @@ migrate_dovecot_sso() {
     note "config: $SSO_KEY_FILE must hold the key as hex (delete it to make a new one)"
     return 1
   fi
+  rave_write_sso_mechanisms
   # The Dovecot block in rave-secrets.conf.
   if [[ -f $secrets ]]; then
     secrets_backup=$(mktemp "$DOVECOT_DIR/.rave-secrets.conf.XXXXXX")
@@ -1952,6 +2007,41 @@ migrate_dovecot_sso() {
     systemctl try-restart rave || return 1
     mlog "Rave's SSO introspection listener settings are in $RAVE_ENV (restarted if Rave ran)"
   fi
+  return 0
+}
+
+# Existing SSO installs had auth_mechanisms in rave-secrets.conf; switch to
+# the include and the path unit so XOAUTH2 is only offered with an enabled
+# provider.
+migrate_dovecot_sso_mechanisms() {
+  local conf=$DOVECOT_DIR/dovecot.conf secrets=$DOVECOT_DIR/rave-secrets.conf
+  [[ -f $conf && -f $secrets ]] || return 3
+  if ! grep -qx 'auth_mechanisms = plain xoauth2 oauthbearer' "$secrets"; then
+    # New installs already include sso-mechanisms.conf (install.sh wrote the
+    # watcher and units); just make sure the files exist, without reloading.
+    grep -qF 'sso-mechanisms.conf' "$secrets" || return 3
+    rave_write_sso_mechanisms
+    return 0
+  fi
+  rave_write_sso_mechanisms
+  local backup
+  backup=$(mktemp "$DOVECOT_DIR/.rave-secrets.conf.XXXXXX")
+  cp -p "$secrets" "$backup"
+  awk '{ if ($0 == "auth_mechanisms = plain xoauth2 oauthbearer") print "!include /etc/dovecot/sso-mechanisms.conf"; else print }' "$backup" >"$secrets"
+  chmod 0600 "$secrets"
+  if ! doveconf -c "$conf" -n >/dev/null; then
+    cp -p "$backup" "$secrets"
+    rm -f "$backup"
+    note "config: Dovecot does not accept rave-secrets.conf with the SSO mechanisms include; putting the previous file back"
+    return 1
+  fi
+  rm -f "$backup"
+  systemctl daemon-reload || return 1
+  systemctl enable -q rave-dovecot-sso.path || return 1
+  systemctl start rave-dovecot-sso.path >/dev/null 2>&1 || true
+  systemctl start rave-dovecot-sso.service >/dev/null 2>&1 || true
+  reload_dovecot || return 1
+  mlog "Dovecot's XOAUTH2 mechanisms now follow the enabled SSO providers"
   return 0
 }
 

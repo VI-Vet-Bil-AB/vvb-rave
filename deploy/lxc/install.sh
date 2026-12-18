@@ -505,7 +505,7 @@ doveadm_api_key = $DOVEADM_KEY
 # OIDC SSO mailbox sign-in (managed by Rave)
 # Rave issues short-lived signed mailbox tokens and validates them at its
 # loopback internal listener; ordinary passwords keep using passwd-file.
-auth_mechanisms = plain xoauth2 oauthbearer
+!include /etc/dovecot/sso-mechanisms.conf
 oauth2 {
   introspection_mode = post
   introspection_url = http://dovecot:${SSO_KEY}@127.0.0.1:3002/internal/sso/introspect
@@ -517,6 +517,49 @@ oauth2 {
 EOF
 )
 chmod 0600 /etc/dovecot/rave-secrets.conf
+# XOAUTH2/OAUTHBEARER are offered only while an OIDC provider is enabled.
+# Rave writes the marker; a systemd path unit updates the include and reloads.
+printf 'auth_mechanisms = plain\n' >/etc/dovecot/sso-mechanisms.conf
+cat >/usr/local/sbin/rave-dovecot-sso-mechanisms <<'SCRIPT'
+#!/bin/sh
+set -eu
+dir=/etc/dovecot
+cfg="$dir/sso-mechanisms.conf"
+mech=plain
+if [ -s "$dir/auth/sso-enabled" ] && grep -qx enabled "$dir/auth/sso-enabled"; then
+  mech="plain xoauth2 oauthbearer"
+fi
+new="auth_mechanisms = $mech"
+old=$(cat "$cfg" 2>/dev/null || true)
+if [ "$new" != "$old" ]; then
+  printf '%s\n' "$new" >"$cfg.new"
+  mv "$cfg.new" "$cfg"
+  systemctl reload dovecot >/dev/null 2>&1 || true
+fi
+SCRIPT
+chmod 0755 /usr/local/sbin/rave-dovecot-sso-mechanisms
+cat >/etc/systemd/system/rave-dovecot-sso.service <<'EOF'
+# Written by Rave's install.sh / rave-admin.
+[Unit]
+Description=Apply Dovecot's SSO auth mechanisms
+After=dovecot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rave-dovecot-sso-mechanisms
+EOF
+cat >/etc/systemd/system/rave-dovecot-sso.path <<'EOF'
+# Written by Rave's install.sh / rave-admin.
+[Unit]
+Description=Watch Rave's SSO provider marker
+
+[Path]
+PathChanged=/etc/dovecot/auth/sso-enabled
+Unit=rave-dovecot-sso.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
 # The sieve_before script (the same as the Docker stack's, dovecot/start.sh).
 # Compiled here, as Dovecot cannot write next to it while delivering. The
 # block above and this script are also in rave-admin (its migration for
@@ -834,6 +877,7 @@ EOF
 fi
 
 systemctl daemon-reload
+systemctl enable -q --now rave-dovecot-sso.path || true
 
 # --- Start, with a fallback for containers without mount namespaces ------------------
 # An unprivileged LXC without nesting cannot set up the sandbox options

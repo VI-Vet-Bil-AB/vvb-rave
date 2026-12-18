@@ -239,6 +239,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::info!("Session persistence enabled");
     }
     let store = Arc::new(session_store);
+    let store_for_internal = Arc::clone(&store);
 
     // Spawn a background task that periodically purges expired sessions.
     {
@@ -387,6 +388,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
             Arc::clone(&server_db),
             Arc::clone(db_pool_manager.flags()),
         );
+        auth::oidc::sync_enabled_marker(&config, &server_db).await;
     }
 
     // Google calendars, when an OAuth client is configured.
@@ -611,25 +613,34 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     // loopback in the AIO and LXC installs), with a shared secret.
     let _internal_ss = if config.sso_mailbox_enabled() {
         let bind = config.sso_introspect_bind.as_deref().unwrap_or("").trim();
-        let internal_state = Arc::new(routes::oidc::InternalSso {
-            config: Arc::clone(&config),
-            server_db: Arc::clone(&server_db),
-            db_pool_manager: Arc::clone(&db_pool_manager),
-        });
-        let internal_app = routes::oidc::internal_router(internal_state);
-        let internal_listener = tokio::net::TcpListener::bind(bind).await?;
-        tracing::info!(bind = %bind, "SSO mailbox introspection listening (internal only)");
-        Some(tokio::spawn(async move {
-            if let Err(e) = axum::serve(
-                internal_listener,
-                internal_app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-            )
-            .with_graceful_shutdown(shutdown::global().requested())
-            .await
-            {
-                tracing::warn!(error = %e, "SSO mailbox introspection listener stopped");
+        match tokio::net::TcpListener::bind(bind).await {
+            Ok(internal_listener) => {
+                let internal_state = Arc::new(routes::oidc::InternalSso {
+                    config: Arc::clone(&config),
+                    server_db: Arc::clone(&server_db),
+                    db_pool_manager: Arc::clone(&db_pool_manager),
+                    store: Arc::clone(&store_for_internal),
+                });
+                let internal_app = routes::oidc::internal_router(internal_state);
+                tracing::info!(bind = %bind, "SSO mailbox introspection listening (internal only)");
+                Some(tokio::spawn(async move {
+                    if let Err(e) = axum::serve(
+                        internal_listener,
+                        internal_app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+                    )
+                    .with_graceful_shutdown(shutdown::global().requested())
+                    .await
+                    {
+                        tracing::warn!(error = %e, "SSO mailbox introspection listener stopped");
+                    }
+                }))
             }
-        }))
+            Err(e) => {
+                tracing::error!(bind = %bind, error = %e, "Could not bind the internal SSO mailbox introspection listener; continuing without SSO mailbox sign-in");
+                crate::auth::oidc::set_mailbox_ready(false);
+                None
+            }
+        }
     } else {
         None
     };

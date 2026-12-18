@@ -441,7 +441,7 @@ check "IMAPS: the old password is refused" refused imaps_login anna@example.com 
 # networking from the LAN): IMAPS answers, the rest is on 127.0.0.1 only.
 not_outside() { ! x nc -z -w 2 "$(container_ip)" "$1"; }
 check "Dovecot: plain IMAP, LMTP, ManageSieve, the doveadm API and SSO introspection on 127.0.0.1 only" bash -c "$(declare -f container_ip not_outside x); AIO='$AIO'; not_outside 143 && not_outside 24 && not_outside 4190 && not_outside 8080 && not_outside 3002"
-check "Dovecot accepts the SSO OAuth2 settings and keeps its auth cache off" bash -c "docker exec '$AIO' doveconf -n | grep -q 'auth_mechanisms = plain xoauth2 oauthbearer' && docker exec '$AIO' doveconf -n | grep -q 'introspection_url' && docker exec '$AIO' doveconf auth_cache_size | grep -q '= 0'"
+check "Dovecot accepts the SSO OAuth2 settings and keeps its auth cache off" bash -c "docker exec '$AIO' doveconf -n | grep -qE '^auth_mechanisms = plain$' && docker exec '$AIO' doveconf -n | grep -q 'introspection_url' && docker exec '$AIO' doveconf auth_cache_size | grep -q '= 0'"
 check "Dovecot: IMAPS on every address" bash -c "docker exec '$P-provider' nc -z -w 2 '$(container_ip)' 993"
 check "only 3001 and 993 are published" bash -c "[[ \$(docker port '$AIO' | cut -d' ' -f1 | sort -u | tr '\n' ' ') == '3001/tcp 993/tcp ' ]]"
 PW_ANNA=$PW_ANNA2

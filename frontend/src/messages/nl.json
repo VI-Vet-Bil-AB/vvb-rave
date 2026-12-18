@@ -914,7 +914,6 @@
         "saveFailed": "De SSO-provider kon niet worden opgeslagen.",
         "providerDeleted": "SSO-provider verwijderd.",
         "noProviders": "Nog geen SSO-providers ingesteld.",
-        "linkingNotAvailableYet": "Aanmelden met single sign-on is nog niet beschikbaar. Verbinden bereidt dit account erop voor; het verandert niet hoe je vandaag aanmeldt.",
         "loadFailed": "Kan de SSO-providers niet laden.",
         "retry": "Opnieuw proberen",
         "unlinkTitle": "SSO ontkoppelen?",
@@ -924,8 +923,14 @@
         "save": "Opslaan",
         "unlinkedToast": "SSO-account ontkoppeld.",
         "unlinkFailed": "Het SSO-account kon niet worden ontkoppeld. Probeer het opnieuw.",
-        "reauthFailed": "Kon je identiteit niet bevestigen bij de SSO-provider. Probeer het opnieuw."
-      }
+        "reauthFailed": "Kon je identiteit niet bevestigen bij de SSO-provider. Probeer het opnieuw.",
+        "linkedAccountToast": "{account} verbonden.",
+        "linkingDescription": "Verbind een identiteitsprovider om aan te melden met single sign-on. Alleen gekoppelde identiteiten kunnen aanmelden.",
+        "trustedAdminTwoStep": "Vertrouwd voor tweestapsverificatie van beheerders",
+        "trustedAdminTwoStepHint": "Schakel dit alleen in als deze provider altijd een tweede factor vereist voor beheerders. Anders bevestigen beheerders met hun lokale authenticator of passkey.",
+        "trustedAdminBadge": "Admin-2FA vertrouwd"
+      },
+      "ssoManaged": "Aanmelden, tweestapsverificatie en wachtwoordwijzigingen worden voor deze SSO-sessie beheerd door uw identiteitsprovider. Meld u aan met uw wachtwoord om ze hier te wijzigen."
     },
     "pgp": {
       "title": "PGP-sleutels",
@@ -2110,7 +2115,7 @@
         "code": "Code uit je authenticator-app",
         "usePasskey": "Bevestigen met toegangssleutel",
         "passkeyNotCompleted": "De toegangssleutel is niet gebruikt. Probeer het opnieuw.",
-        "ssoDescription": "Of bevestig bij je identiteitsprovider. Deze pagina wordt opnieuw geladen wanneer je terugkeert.",
+        "ssoDescription": "Of bevestig met uw identiteitsprovider in een pop-upvenster.",
         "ssoButton": "Bevestig met single sign-on"
       },
       "resetTwoStep": "Tweestaps resetten",

@@ -19,6 +19,7 @@ vi.mock("@/lib/webauthn", async (importOriginal) => ({
 }));
 
 import { SecuritySettings } from "../SecuritySettings";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { closesOnEscape, expectFocusTrapped, expectModalDialog, expectNoAxeViolations } from "@/test/dialog";
 
 let keys = [
@@ -55,6 +56,7 @@ afterEach(() => {
   apiGet.mockReset();
   apiPost.mockReset();
   apiDelete.mockReset();
+  useAuthStore.setState({ accounts: [], activeAccountId: null });
   delete (window as unknown as Record<string, unknown>).PublicKeyCredential;
 });
 
@@ -185,5 +187,22 @@ describe("Settings → Security: turning the authenticator app off", () => {
     expectFocusTrapped(dialog);
     await expectNoAxeViolations(dialog);
     await closesOnEscape(dialog, opener);
+  });
+});
+
+
+describe("Settings → Security: SSO sessions", () => {
+  it("hides local password and MFA setup controls and explains they are managed by the provider", async () => {
+    browser();
+    useAuthStore.setState({
+      accounts: [{ id: "a1", email: "alice@example.com", imapHost: "imap.example.com", smtpHost: "smtp.example.com", ssoProvider: "example" }],
+      activeAccountId: "a1",
+    });
+    render(<SecuritySettings />, { wrapper });
+    expect(await screen.findByText(/managed by your identity provider for this SSO session/)).toBeTruthy();
+    expect(screen.queryByText("Authenticator app")).toBeNull();
+    expect(screen.queryByText("Passkeys for two-step verification")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add passkey" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Set up authenticator/ })).toBeNull();
   });
 });

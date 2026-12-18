@@ -198,8 +198,10 @@ case $SSO_PORT in '' | *[!0-9]*) fail "SSO_INTROSPECT_PORT must be a number, not
 cat >> /etc/dovecot/stack.conf <<EOF
 # OIDC SSO mailbox sign-in: Rave issues short-lived signed mailbox tokens and
 # validates them at its internal listener; ordinary passwords keep using
-# passwd-file.
-auth_mechanisms = plain xoauth2 oauthbearer
+# passwd-file. XOAUTH2/OAUTHBEARER are offered only while at least one OIDC
+# provider is enabled (Rave writes /etc/dovecot/auth/sso-enabled; the watcher
+# below updates sso-mechanisms.conf and reloads Dovecot).
+!include /etc/dovecot/sso-mechanisms.conf
 oauth2 {
   introspection_mode = post
   introspection_url = http://dovecot:${SSO_KEY}@${SSO_HOST}:${SSO_PORT}/internal/sso/introspect
@@ -221,6 +223,20 @@ if [ "$(stat -c %u /srv/vmail)" = 0 ]; then
   chmod 0750 /srv/vmail
 fi
 
+# Only advertise XOAUTH2/OAUTHBEARER while an OIDC provider is enabled. Rave
+# maintains the marker on the shared auth volume; this watcher applies changes
+# without restarting Dovecot.
+write_sso_mechanisms() {
+  mech="plain"
+  if [ -s /etc/dovecot/auth/sso-enabled ] && grep -qx 'enabled' /etc/dovecot/auth/sso-enabled; then
+    mech="plain xoauth2 oauthbearer"
+  fi
+  printf 'auth_mechanisms = %s\n' "$mech" > /etc/dovecot/sso-mechanisms.conf.new
+  mv /etc/dovecot/sso-mechanisms.conf.new /etc/dovecot/sso-mechanisms.conf
+  printf '%s' "$mech"
+}
+write_sso_mechanisms > /etc/dovecot/sso-mechanisms.current
+
 # The sieve_before script that keeps fetched mail's read, starred and
 # answered state (dovecot.conf, "Sieve and ManageSieve"; the same script as
 # deploy/lxc/install.sh's). Compiled here: Dovecot cannot write next to it
@@ -235,5 +251,15 @@ if header :contains "X-Rave-Flags" "flagged" { addflag "\\Flagged"; }
 if header :contains "X-Rave-Flags" "answered" { addflag "\\Answered"; }
 SIEVE
 /dovecot/bin/sievec /etc/dovecot/sieve/rave-flags.sieve || fail "the flags script (rave-flags.sieve) does not compile"
+
+(
+  while sleep 5; do
+    cur=$(write_sso_mechanisms)
+    if [ "$cur" != "$(cat /etc/dovecot/sso-mechanisms.current 2>/dev/null || true)" ]; then
+      printf '%s' "$cur" > /etc/dovecot/sso-mechanisms.current
+      doveadm reload >/dev/null 2>&1 || true
+    fi
+  done
+) &
 
 exec /dovecot/sbin/dovecot -F

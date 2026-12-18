@@ -610,18 +610,25 @@ pub fn create_router(svc: AppServices) -> Router {
         .expect("valid governor config");
 
     // Public OIDC start/callback perform provider discovery and token exchange
-    // over HTTP, so they share the login limit per source address.
+    // over HTTP, so they are rate-limited per source address. The burst is
+    // wider than password login: a login page and a few failed provider
+    // redirects are normal, and the login page itself is not in this bucket.
     let oidc_governor = GovernorConfigBuilder::default()
         .key_extractor(key_extractor.clone())
         .period(Duration::from_secs(12))
-        .burst_size(5)
+        .burst_size(20)
         .finish()
         .expect("valid governor config");
+    // Loading the login page lists providers; it must not consume the
+    // start/callback login burst (NATed users would otherwise see 429s).
     let public_oidc = Router::new()
-        .route("/auth/providers", get(oidc::providers))
-        .route("/auth/oidc/{provider}/start", get(oidc::start))
-        .route("/auth/oidc/{provider}/callback", get(oidc::callback))
-        .layer(GovernorLayer::new(oidc_governor));
+        .merge(Router::new().route("/auth/providers", get(oidc::providers)))
+        .merge(
+            Router::new()
+                .route("/auth/oidc/{provider}/start", get(oidc::start))
+                .route("/auth/oidc/{provider}/callback", get(oidc::callback))
+                .layer(GovernorLayer::new(oidc_governor)),
+        );
 
     // Password change verifies the current password over IMAP, so it gets
     // the same per-IP limit as login against guessing with a stolen session.

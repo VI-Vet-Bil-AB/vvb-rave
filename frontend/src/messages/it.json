@@ -914,7 +914,6 @@
         "saveFailed": "Impossibile salvare il provider SSO.",
         "providerDeleted": "Provider SSO eliminato.",
         "noProviders": "Nessun provider SSO configurato.",
-        "linkingNotAvailableYet": "L'accesso con SSO non è ancora disponibile. Il collegamento prepara questo account per quando arriverà; non cambia come accedi oggi.",
         "loadFailed": "Impossibile caricare i provider SSO.",
         "retry": "Riprova",
         "unlinkTitle": "Scollegare l’SSO?",
@@ -924,8 +923,14 @@
         "save": "Salva",
         "unlinkedToast": "Account SSO scollegato.",
         "unlinkFailed": "Impossibile scollegare l’account SSO. Riprova.",
-        "reauthFailed": "Impossibile confermare la tua identità con il provider SSO. Riprova."
-      }
+        "reauthFailed": "Impossibile confermare la tua identità con il provider SSO. Riprova.",
+        "linkedAccountToast": "Connesso {account}.",
+        "linkingDescription": "Collega un provider di identità per accedere con single sign-on. Solo le identità collegate possono accedere.",
+        "trustedAdminTwoStep": "Affidabile per la verifica in due passaggi degli amministratori",
+        "trustedAdminTwoStepHint": "Abilita solo se questo provider richiede sempre un secondo fattore agli amministratori. Altrimenti gli amministratori confermano con l'autenticatore o la passkey locale.",
+        "trustedAdminBadge": "2FA admin affidabile"
+      },
+      "ssoManaged": "Accesso, verifica in due passaggi e modifiche della password sono gestiti dal tuo provider di identità per questa sessione SSO. Accedi con la password per modificarli qui."
     },
     "pgp": {
       "title": "Chiavi PGP",
@@ -2110,7 +2115,7 @@
         "code": "Codice della tua app di autenticazione",
         "usePasskey": "Conferma con passkey",
         "passkeyNotCompleted": "La passkey non è stata usata. Riprova.",
-        "ssoDescription": "Oppure conferma con il tuo provider di identità. La pagina si ricaricherà al tuo ritorno.",
+        "ssoDescription": "Oppure conferma con il tuo provider di identità in una finestra pop-up.",
         "ssoButton": "Conferma con l'accesso singolo"
       },
       "resetTwoStep": "Reimposta due passaggi",

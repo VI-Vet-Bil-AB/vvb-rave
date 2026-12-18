@@ -293,7 +293,8 @@ check "sso: migrate runs" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate
 SSO_SECRET=$ROOT/etc/dovecot/auth/sso-introspect.key
 check "sso: secret key generated, mode 600" bash -c "[[ \$(stat -c %a '$SSO_SECRET') == 600 && \$(wc -c <'$SSO_SECRET') == 64 ]]"
 SSO_KEY=$(cat "$SSO_SECRET")
-check "sso: Dovecot's OAuth2 block written to rave-secrets.conf" bash -c "grep -qxF '# OIDC SSO mailbox sign-in (managed by Rave)' '$ROOT/etc/dovecot/rave-secrets.conf' && grep -qx 'auth_mechanisms = plain xoauth2 oauthbearer' '$ROOT/etc/dovecot/rave-secrets.conf' && grep -qF 'introspection_url = http://dovecot:${SSO_KEY}@127.0.0.1:3002/internal/sso/introspect' '$ROOT/etc/dovecot/rave-secrets.conf'"
+check "sso: Dovecot's OAuth2 block written to rave-secrets.conf" bash -c "grep -qxF '# OIDC SSO mailbox sign-in (managed by Rave)' '$ROOT/etc/dovecot/rave-secrets.conf' && grep -qxF '!include /etc/dovecot/sso-mechanisms.conf' '$ROOT/etc/dovecot/rave-secrets.conf' && grep -qF 'introspection_url = http://dovecot:${SSO_KEY}@127.0.0.1:3002/internal/sso/introspect' '$ROOT/etc/dovecot/rave-secrets.conf'"
+check "sso: XOAUTH2 mechanisms start off until a provider is enabled" bash -c "grep -qx 'auth_mechanisms = plain' '$ROOT/etc/dovecot/sso-mechanisms.conf' && test -x '$ROOT/usr/local/sbin/rave-dovecot-sso-mechanisms' && test -f '$ROOT/etc/systemd/system/rave-dovecot-sso.path'"
 check "sso: secrets file root-only (600)" test "$(stat -c %a "$ROOT/etc/dovecot/rave-secrets.conf")" = 600
 check "sso: Rave gets the loopback listener settings" bash -c "grep -qx 'SSO_INTROSPECT_BIND=127.0.0.1:3002' '$ROOT/etc/rave/rave.env' && grep -qxF 'SSO_INTROSPECT_SECRET_FILE=/etc/dovecot/auth/sso-introspect.key' '$ROOT/etc/rave/rave.env'"
 check "sso: migrated once" bash -c "grep -q '^dovecot-sso ' '$ROOT/etc/rave/config-migrations'"

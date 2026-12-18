@@ -914,7 +914,6 @@
         "saveFailed": "Kunne ikke gemme SSO-udbyderen.",
         "providerDeleted": "SSO-udbyder slettet.",
         "noProviders": "Ingen SSO-udbydere er konfigureret endnu.",
-        "linkingNotAvailableYet": "Login med enkeltlogon er ikke tilgængeligt endnu. Tilslutning forbereder kontoen til det; det ændrer ikke, hvordan du logger ind i dag.",
         "loadFailed": "Kunne ikke indlæse SSO-udbyderne.",
         "retry": "Prøv igen",
         "unlinkTitle": "Fjern SSO-tilknytning?",
@@ -924,8 +923,14 @@
         "save": "Gem",
         "unlinkedToast": "SSO-kontoen er afkoblet.",
         "unlinkFailed": "Kunne ikke afkoble SSO-kontoen. Prøv igen.",
-        "reauthFailed": "Kunne ikke bekræfte din identitet hos SSO-udbyderen. Prøv igen."
-      }
+        "reauthFailed": "Kunne ikke bekræfte din identitet hos SSO-udbyderen. Prøv igen.",
+        "linkedAccountToast": "{account} er forbundet.",
+        "linkingDescription": "Tilslut en identitetsudbyder for at logge ind med single sign-on. Kun tilknyttede identiteter kan logge ind.",
+        "trustedAdminTwoStep": "Betroet til to-trinsbekræftelse for administratorer",
+        "trustedAdminTwoStepHint": "Aktivér kun dette, hvis udbyderen altid kræver en anden faktor for administratorer. Ellers bekræfter administratorer med deres lokale autentificering eller adgangsnøgle.",
+        "trustedAdminBadge": "Admin-2FA betroet"
+      },
+      "ssoManaged": "Login, to-trinsbekræftelse og adgangskodeændringer styres af din identitetsudbyder i denne SSO-session. Log ind med din adgangskode for at ændre dem her."
     },
     "pgp": {
       "title": "PGP-nøgler",
@@ -2110,7 +2115,7 @@
         "code": "Kode fra din godkendelsesapp",
         "usePasskey": "Bekræft med adgangsnøgle",
         "passkeyNotCompleted": "Adgangsnøglen blev ikke brugt. Prøv igen.",
-        "ssoDescription": "Eller bekræft med din identitetsudbyder. Siden genindlæses, når du vender tilbage.",
+        "ssoDescription": "Eller bekræft med din identitetsudbyder i et popup-vindue.",
         "ssoButton": "Bekræft med enkelt login"
       },
       "resetTwoStep": "Nulstil totrins",

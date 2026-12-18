@@ -69,12 +69,21 @@ therefore use its own callback URL without listing itself.
      `profile` for identity details; include `offline_access` if the provider
      needs it for refresh tokens (Google uses `access_type=offline` instead).
    - **Enabled**: whether the provider is offered for linking and sign-in.
+   - **Trusted for administrator two-step verification**: off by default.
+     Turn it on only when this provider always requires a second factor for
+     administrators (passkeys, hardware keys or enforced MFA). Otherwise an
+     administrator who signs in through this provider still needs a local
+     factor and must step up with it for admin routes.
 5. **Save**. Rave checks the issuer URL, client ID, redirect URI and that
    `openid` is requested. The provider list shows the configured providers and
-   lets an administrator edit or delete them. Changing a provider's issuer
-   removes its account links and signs out its SSO sessions; deleting a
-   provider removes its links and signs out its SSO sessions. Both revoke the
-   links' stored refresh tokens when the provider has a revocation endpoint.
+   lets an administrator edit or delete them. Changing a provider's issuer or
+   disabling it removes its account links/signs out its SSO sessions (disabling
+   keeps the links for re-enabling); deleting a provider removes its links and
+   signs out its SSO sessions. They also revoke the links' stored refresh
+   tokens when the provider has a revocation endpoint. Existing links made
+   before mailbox sign-in have no sealed refresh token until linked again.
+   XOAUTH2/OAUTHBEARER is only offered by the bundled Dovecot while at least
+   one provider is enabled.
 
 ### Google
 
@@ -109,16 +118,15 @@ before storing the link. The callback also checks that the signed-in session
 belongs to the user named in the sealed state. Linking does not require an
 email address or an `email_verified` claim; the provider's email is stored
 when present for display, and when the provider sends none only the provider
-name is shown. A later sign-in flow that uses the email for mailbox access can
-require verification.
+name is shown. Linking asks the provider to select the account
+(`prompt=select_account`), uses an HttpOnly `__Host-` flow cookie, requires
+the signed-in session's user to match the sealed state, and tells the user
+which provider account was connected.
 
 - A provider identity (provider + issuer + subject) can be linked to only one
   Rave account, and a Rave account can have only one link per provider (even
   when a multi-tenant provider's token issuer varies).
 - Linking never creates a new Rave account or changes the account's login.
-- The provider's verified email is recorded with the link; an ID token or
-  userinfo response that does not explicitly say `email_verified: true` is
-  refused.
 - **Disconnect** removes the link, signs out sessions created with that
   provider, and revokes the stored refresh token with the provider when it has
   a revocation endpoint.
@@ -130,7 +138,7 @@ Every enabled provider appears on the sign-in page as **Continue with
 callback accepts the identity only when:
 
 - the provider is enabled and the returned ID token passes the same checks as
-  linking (issuer, audience, expiry, nonce, signature and a verified email);
+  linking (issuer, audience, expiry, nonce, signature and subject);
 - the provider subject is linked to an existing Rave account;
 - the link's account is still active: not disabled or being deleted in Rave's
   database, and present and enabled in the user directory when one is
@@ -139,17 +147,19 @@ callback accepts the identity only when:
 
 Sign-in never creates a Rave account or a link. An SSO-linked user does not get
 an additional Rave TOTP/passkey prompt. An administrator signed in through SSO
-satisfies Rave's administrator two-step requirement through the configured
-identity provider; no local factor or local re-authentication step-up is
-required.
+only satisfies Rave's administrator two-step requirement when the provider is
+explicitly marked trusted by the administrator; otherwise the administrator
+needs a local factor and steps up with it. An ordinary SSO sign-in does not
+start the ten-minute recent-authentication window.
 
-Every OIDC session starts Rave's ten-minute recent-authentication timer. When
-it expires, Settings offers **Confirm with single sign-on**; the provider flow
-confirms the same session and refreshes the timer without replacing the mailbox
-session. Password changes and local TOTP/passkey enrollment or removal are not
-available from an OIDC session, because those flows need the mailbox password:
-manage local sign-in methods after signing in with the password, and manage the
-SSO factors at the identity provider.
+When the window is needed, Settings offers **Confirm with single sign-on** in a
+popup: the provider flow uses `prompt=login` and `max_age=0`, checks a fresh
+`auth_time` from the returned ID token, and then refreshes the timer without
+replacing the mailbox session. Password changes and local TOTP/passkey
+enrollment or removal are hidden for an OIDC session (and refused by the
+backend), because those flows need the mailbox password: manage local sign-in
+methods after signing in with the password, and manage SSO factors at the
+identity provider.
 
 The provider's refresh token is refreshed and rotated on sign-in when the
 provider issues a new one; the encrypted link record on the server is updated
@@ -163,20 +173,26 @@ Dovecot. For a new IMAP, SMTP or ManageSieve connection of an SSO session,
 Rave:
 
 1. checks that the sealed session marker is genuine, that the requesting
-   mailbox login matches the link, and that the link and account are still
-   active;
-2. uses the link's cached provider access token until shortly before it
-   expires, refreshing with the encrypted refresh token and storing a rotated
-   refresh token under the link's lock when needed (the same lock and a
-   compare-and-swap update prevent concurrent sign-ins and connections from
-   overwriting each other's rotation);
-3. mints a short-lived signed mailbox token (five minutes) for that login.
+   mailbox login matches the link, that the connection targets the configured
+   bundled mail server, and that the link and account are still active;
+2. caches only a short timestamp (at most five minutes) for a recent provider
+   refresh, not the access token itself, and refreshes with the encrypted
+   refresh token and a cached discovery document when needed; the rotated
+   refresh token is stored under the link's lock with a compare-and-swap update
+   so concurrent sign-ins and connections do not overwrite each other;
+3. mints a short-lived signed mailbox token (five minutes) bound to that live
+   session's marker, so signing out ends its mailbox tokens immediately.
 
-Dovecot's OAuth2 passdb sends that mailbox token to Rave's internal
-introspection listener (`POST /internal/sso/introspect`), which verifies the
-signature and expiry, the link, the enabled provider and the active account,
-then answers with the mailbox login. Dovecot's `auth_cache_size` remains 0, so
-a disabled account is rejected on the next connection or introspection.
+Dovecot's OAuth2 introspection sends that mailbox token to Rave's internal
+listener (`POST /internal/sso/introspect`), which verifies the signature and
+expiry, the live session, the link, the enabled provider and the active
+account, then answers with the mailbox login. Only a definitive provider
+refusal (`invalid_grant`, removed link) is treated as an authentication
+failure; provider outages, timeouts, database errors and lost refresh races
+are retryable connection errors. Dovecot's `auth_cache_size` remains 0, so a
+disabled account or provider is rejected on the next connection or
+introspection. A temporary provider outage therefore does not mark the mailbox
+password as wrong or suspend background workers, MCP agents or queued sends.
 
 The introspection listener is not on the public API router. In the Docker stack
 it listens on Rave's port 3002 on the internal Docker network only (not
@@ -184,11 +200,13 @@ published); in the all-in-one image and the LXC install it listens on
 `127.0.0.1:3002` only. Dovecot authenticates with a dedicated shared secret
 generated on the `dovecot-auth` volume (`/etc/dovecot/auth/sso-introspect.key`),
 not with a provider client secret. The listener accepts small form posts only
-and is rate-limited per source address.
+and rate-limits per verified mailbox user, not by the caller address (which is
+always Dovecot).
 
-- Unlinking a provider signs out its SSO sessions and stops new mailbox
-  connections at once. Disabling an account in Rave stops new connections and
-  sessions immediately.
+- Unlinking a provider, disabling it, deleting it or changing its issuer signs
+  out its SSO sessions and stops new mailbox connections at once. Every request
+  re-checks that the session's link still exists and the provider is enabled.
+  Disabling an account in Rave stops new connections and sessions immediately.
 - An already-open IMAP connection (for example an IDLE connection) stays
   usable until it disconnects; the next connection has to pass the checks
   above, so disabling the account at the identity provider takes effect when
@@ -209,11 +227,15 @@ and is rate-limited per source address.
 
 - Provider client secrets and refresh tokens are stored encrypted with
   AES-256-GCM using the server key `data_dir/oidc_signin.key`. The key never
-  leaves the server's data directory. An SSO session stores only an AEAD-sealed
-  identity marker, bound to its mailbox login on use; a user-chosen password
-  that happens to start with the marker prefix is never treated as SSO. The
-  mailbox-token signing key is `data_dir/oidc_mailbox.key`. Provider access
-  tokens are cached in memory only, per link, until near expiry.
+  leaves the server's data directory. Separate AES-256-GCM keys for the client
+  secret, OAuth state, refresh tokens and session marker are derived from it by
+  purpose, so a ciphertext from one cannot be opened as another. An SSO
+  session stores only an AEAD-sealed identity marker, bound to its mailbox
+  login and live session; a user-chosen password that happens to start with the
+  marker prefix is never treated as SSO. The mailbox-token signing key is
+  `data_dir/oidc_mailbox.key`. Only a short refreshed-until timestamp is cached
+  in memory per link; provider access tokens are never cached or sent to
+  Dovecot.
 - The OIDC state is sealed and expiring; the nonce and PKCE verifier are kept
   in an HttpOnly cookie path-scoped to the auth API under the configured base
   path (`/api/auth`, or e.g. `/webmail/api/auth` with `BASE_PATH=/webmail`).

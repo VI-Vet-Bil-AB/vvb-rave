@@ -914,7 +914,6 @@
         "saveFailed": "Kunne ikke lagre SSO-leverandøren.",
         "providerDeleted": "SSO-leverandøren er slettet.",
         "noProviders": "Ingen SSO-leverandører er konfigurert ennå.",
-        "linkingNotAvailableYet": "Innlogging med enkeltpålogging er ikke tilgjengelig ennå. Tilkobling forbereder kontoen for det; det endrer ikke hvordan du logger inn i dag.",
         "loadFailed": "Kunne ikke laste SSO-leverandørene.",
         "retry": "Prøv igjen",
         "unlinkTitle": "Koble fra SSO?",
@@ -924,8 +923,14 @@
         "save": "Lagre",
         "unlinkedToast": "SSO-kontoen er koblet fra.",
         "unlinkFailed": "Kunne ikke koble fra SSO-kontoen. Prøv igjen.",
-        "reauthFailed": "Kunne ikke bekrefte identiteten din hos SSO-leverandøren. Prøv igjen."
-      }
+        "reauthFailed": "Kunne ikke bekrefte identiteten din hos SSO-leverandøren. Prøv igjen.",
+        "linkedAccountToast": "{account} tilkoblet.",
+        "linkingDescription": "Koble til en identitetsleverandør for å logge inn med enkel pålogging. Bare tilkoblede identiteter kan logge inn.",
+        "trustedAdminTwoStep": "Betrodd for totrinnsbekreftelse for administratorer",
+        "trustedAdminTwoStepHint": "Aktiver bare dette hvis leverandøren alltid krever en annen faktor for administratorer. Ellers bekrefter administratorer med lokal autentisering eller sikkerhetsnøkkel.",
+        "trustedAdminBadge": "Admin-2FA betrodd"
+      },
+      "ssoManaged": "Innlogging, totrinnsbekreftelse og passordendringer styres av identitetsleverandøren din i denne SSO-økten. Logg inn med passordet ditt for å endre dem her."
     },
     "pgp": {
       "title": "PGP-nøkler",
@@ -2110,7 +2115,7 @@
         "code": "Kode fra autentiseringsappen",
         "usePasskey": "Bekreft med tilgangsnøkkel",
         "passkeyNotCompleted": "Tilgangsnøkkelen ble ikke brukt. Prøv igjen.",
-        "ssoDescription": "Eller bekreft med identitetsleverandøren din. Siden lastes på nytt når du kommer tilbake.",
+        "ssoDescription": "Eller bekreft med identitetsleverandøren din i et popup-vindu.",
         "ssoButton": "Bekreft med enkeltpålogging"
       },
       "resetTwoStep": "Tilbakestill totrinns",

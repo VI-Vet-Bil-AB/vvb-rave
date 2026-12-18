@@ -30,21 +30,23 @@ pub enum AuthMethod {
     /// A passwordless (PRF) passkey.
     Passkey,
     /// Sign in with an OIDC provider; the mailbox credential is the linked
-    /// identity. The configured provider is trusted for administrator
-    /// two-step verification.
+    /// identity. Administrator two-step is decided per provider by the
+    /// administrator's explicit "trusted for administrator two-step" option;
+    /// an untrusted SSO administrator still steps up with a local factor.
     Oidc,
 }
 
 impl AuthMethod {
-    /// Whether the session went through two-step verification. A passwordless
-    /// passkey counts only while passkey-only sign-in is on (otherwise the
-    /// password alone opens the same account).
+    /// Whether the session itself went through two-step verification. A
+    /// passwordless passkey counts only while passkey-only sign-in is on
+    /// (otherwise the password alone opens the same account). OIDC sessions
+    /// are checked against the provider's trusted setting separately.
     pub fn is_two_step(self, passkey_only: bool) -> bool {
         match self {
             AuthMethod::Password => false,
             AuthMethod::PasswordTotp | AuthMethod::PasswordPasskey => true,
             AuthMethod::Passkey => passkey_only,
-            AuthMethod::Oidc => true,
+            AuthMethod::Oidc => false,
         }
     }
 }
@@ -395,9 +397,22 @@ impl SessionStore {
     }
 
     /// Sign out every session of every user created through `provider_id`
-    /// (after an administrator deletes it or changes its issuer).
+    /// (after an administrator deletes it, disables it or changes its issuer).
     pub fn revoke_all_oidc_sessions_for_provider(&self, provider_id: &str) -> usize {
         self.revoke_oidc_sessions_matching("", provider_id)
+    }
+
+    /// Whether the given OIDC session-marker reference still belongs to a
+    /// live SSO session of this store (used to end mailbox tokens at sign-out).
+    pub fn has_active_oidc_session_ref(&self, session_ref: &str) -> bool {
+        if session_ref.is_empty() {
+            return false;
+        }
+        self.sessions.iter().any(|entry| {
+            let s = entry.value();
+            s.auth_method == AuthMethod::Oidc
+                && crate::auth::oidc::session_marker_ref(&s.password) == session_ref
+        })
     }
 
     fn revoke_oidc_sessions_matching(&self, user_hash: &str, provider_id: &str) -> usize {

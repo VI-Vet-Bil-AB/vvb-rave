@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { formatDate } from "@/lib/i18n/format";
 import { copyText } from "@/lib/clipboard";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 type TotpStep = "idle" | "setup";
 type PkStep = "idle" | "naming" | "confirm_delete";
@@ -58,6 +59,7 @@ export function SecuritySettings() {
 
   const { data: status, isLoading } = useMfaStatus();
   const canChangePassword = useServerCapability("password_change");
+  const ssoProvider = useAuthStore((s) => s.accounts.find((a) => a.id === s.activeAccountId)?.ssoProvider ?? null);
   const setup = useTotpSetup();
   const confirm = useTotpConfirm();
   const remove = useTotpDelete();
@@ -237,12 +239,20 @@ export function SecuritySettings() {
         title={t("signIn")}
         description={t("signInDescription")}
       >
-      {canChangePassword && (
+      {ssoProvider && (
+        <div role="status" className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+          {t("ssoManaged")}
+        </div>
+      )}
+
+      {!ssoProvider && canChangePassword && (
         <ChangePasswordCard passkeyCount={passkeyCount} passkeyOnly={status?.passkey_only ?? false} />
       )}
 
       <SsoAccountLinkingCard />
 
+      {!ssoProvider && (
+      <>
       {/* TOTP status card */}
       <div id="setting-authenticator" className="scroll-mt-6 p-4">
         <div className="flex items-start gap-3">
@@ -540,6 +550,8 @@ export function SecuritySettings() {
       </div>
 
       <SecondFactorPasskeysCard naming={sfNaming} onNamingChange={setSfNaming} totpEnabled={totpEnabled} />
+      </>
+      )}
 
       </SettingsSection>
 

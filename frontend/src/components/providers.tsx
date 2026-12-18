@@ -61,6 +61,26 @@ function NativeBridge() {
 }
 
 /**
+ * A provider re-confirmation popup returns here after the callback. Tell the
+ * opener that it may retry the action that asked for confirmation, then close.
+ */
+function ReauthReturnListener() {
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const success = params.has("sso_reauth");
+    const failed = params.get("sso") === "reauth_failed";
+    if ((!success && !failed) || !window.opener) return;
+    try {
+      window.opener.postMessage({ type: "rave-sso-reauth", ok: success && !failed }, window.location.origin);
+    } catch {
+      // The opener is gone or cross-origin; just close if possible.
+    }
+    window.close();
+  }, []);
+  return null;
+}
+
+/**
  * Loads the active account's saved query cache before the app renders (at most
  * RESTORE_WAIT_MS), then keeps saving it. See lib/persistCache.ts.
  */
@@ -109,6 +129,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ThemeInitializer />
         <ServiceWorkerRegistrar />
         <NativeBridge />
+        <ReauthReturnListener />
         <LazyMotion features={domAnimation}>
           <MotionProvider>
             <CachePersistence>{children}</CachePersistence>

@@ -914,7 +914,6 @@
         "saveFailed": "Det gick inte att spara SSO-leverantören.",
         "providerDeleted": "SSO-leverantören har tagits bort.",
         "noProviders": "Inga SSO-leverantörer är konfigurerade än.",
-        "linkingNotAvailableYet": "Inloggning med SSO är inte tillgänglig än. Att ansluta förbereder kontot för när det kommer; det ändrar inte hur du loggar in i dag.",
         "loadFailed": "Det gick inte att läsa in SSO-leverantörerna.",
         "retry": "Försök igen",
         "unlinkTitle": "Koppla från SSO?",
@@ -924,8 +923,14 @@
         "save": "Spara",
         "unlinkedToast": "SSO-kontot är frånkopplat.",
         "unlinkFailed": "Det gick inte att koppla från SSO-kontot. Försök igen.",
-        "reauthFailed": "Kunde inte bekräfta din identitet hos SSO-leverantören. Försök igen."
-      }
+        "reauthFailed": "Kunde inte bekräfta din identitet hos SSO-leverantören. Försök igen.",
+        "linkedAccountToast": "{account} anslutet.",
+        "linkingDescription": "Anslut en identitetsleverantör för att logga in med enkel inloggning. Bara anslutna identiteter kan logga in.",
+        "trustedAdminTwoStep": "Betrodd för tvåstegsverifiering av administratörer",
+        "trustedAdminTwoStepHint": "Aktivera bara detta om leverantören alltid kräver en andra faktor för administratörer. Annars bekräftar administratörer med sin lokala autentiserare eller passnyckel.",
+        "trustedAdminBadge": "Admin-2FA betrodd"
+      },
+      "ssoManaged": "Inloggning, tvåstegsverifiering och lösenordsändringar hanteras av din identitetsleverantör för den här SSO-sessionen. Logga in med ditt lösenord för att ändra dem här."
     },
     "pgp": {
       "title": "PGP-nycklar",
@@ -2110,7 +2115,7 @@
         "code": "Kod från autentiseringsappen",
         "usePasskey": "Bekräfta med nyckel",
         "passkeyNotCompleted": "Nyckeln användes inte. Försök igen.",
-        "ssoDescription": "Eller bekräfta med din identitetsleverantör. Sidan laddas om när du kommer tillbaka.",
+        "ssoDescription": "Eller bekräfta med din identitetsleverantör i ett popup-fönster.",
         "ssoButton": "Bekräfta med enkel inloggning"
       },
       "resetTwoStep": "Återställ tvåstegs",

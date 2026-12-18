@@ -71,11 +71,7 @@ pub(super) struct EffectiveServerConfig {
 }
 
 impl EffectiveServerConfig {
-    pub(super) fn from_stored(imap_host: String, imap_port: u16, imap_tls: bool, smtp_host: String, smtp_port: u16, smtp_tls: bool) -> Self {
-        Self { imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls }
-    }
-
-    fn build(request: &LoginRequest, config: &AppConfig) -> Result<Self, (StatusCode, String)> {
+    pub(super) fn build(request: &LoginRequest, config: &AppConfig) -> Result<Self, (StatusCode, String)> {
         if !config.allow_custom_mail_servers {
             if request.has_server_config() {
                 return Err((
@@ -595,7 +591,7 @@ pub(crate) fn load_totp_secret(conn: &rusqlite::Connection, mfa_crypto: &MfaCryp
 /// brute-force sources. `client_ip` must come first after the message: with
 /// JSON logging that gives a stable `"message":"Login failed","client_ip":"…"`
 /// prefix to match on.
-fn log_failed_login(client_ip: IpAddr, email: &str, reason: &str) {
+pub(super) fn log_failed_login(client_ip: IpAddr, email: &str, reason: &str) {
     tracing::warn!(client_ip = %client_ip, email = %email, reason = reason, "Login failed");
 }
 
@@ -814,9 +810,6 @@ pub(super) async fn create_login_session(
 
     let (token, account_id) = store.add_account_to_browser(&browser_id, body.email.clone(), session_secret, user_hash.clone(), ServerEndpoint { host: server.imap_host.clone(), port: server.imap_port, tls: server.imap_tls }, ServerEndpoint { host: server.smtp_host.clone(), port: server.smtp_port, tls: server.smtp_tls });
     store.set_auth_method(&account_id, method);
-    if method == AuthMethod::Oidc {
-        services.admin.stamp(&account_id, std::time::Instant::now());
-    }
     super::sessions::record_sign_in(store, db_pool_manager, &user_hash, &token, client).await;
     login_case::record(server_db, config, &body.email, &resolved.scope, &user_hash).await;
 

@@ -914,7 +914,6 @@
         "saveFailed": "Impossible d’enregistrer le fournisseur SSO.",
         "providerDeleted": "Fournisseur SSO supprimé.",
         "noProviders": "Aucun fournisseur SSO configuré.",
-        "linkingNotAvailableYet": "La connexion via SSO n’est pas encore disponible. La connexion prépare ce compte pour son arrivée ; cela ne change pas votre façon de vous connecter aujourd’hui.",
         "loadFailed": "Impossible de charger les fournisseurs SSO.",
         "retry": "Réessayer",
         "unlinkTitle": "Dissocier le SSO ?",
@@ -924,8 +923,14 @@
         "save": "Enregistrer",
         "unlinkedToast": "Compte SSO dissocié.",
         "unlinkFailed": "Impossible de dissocier le compte SSO. Réessayez.",
-        "reauthFailed": "Impossible de confirmer votre identité auprès du fournisseur SSO. Réessayez."
-      }
+        "reauthFailed": "Impossible de confirmer votre identité auprès du fournisseur SSO. Réessayez.",
+        "linkedAccountToast": "{account} connecté.",
+        "linkingDescription": "Connectez un fournisseur d'identité pour vous connecter avec l'authentification unique. Seules les identités liées peuvent se connecter.",
+        "trustedAdminTwoStep": "Fiable pour la vérification en deux étapes des administrateurs",
+        "trustedAdminTwoStepHint": "Activez uniquement si ce fournisseur exige toujours un second facteur pour les administrateurs. Sinon, les administrateurs confirment avec leur authentificateur ou clé d'accès locale.",
+        "trustedAdminBadge": "2FA admin fiable"
+      },
+      "ssoManaged": "La connexion, la vérification en deux étapes et les changements de mot de passe sont gérés par votre fournisseur d'identité pour cette session SSO. Connectez-vous avec votre mot de passe pour les modifier ici."
     },
     "pgp": {
       "title": "Clés PGP",
@@ -2110,7 +2115,7 @@
         "code": "Code de votre application d’authentification",
         "usePasskey": "Confirmer avec une clé d’accès",
         "passkeyNotCompleted": "La clé d’accès n’a pas été utilisée. Réessayez.",
-        "ssoDescription": "Ou confirmez auprès de votre fournisseur d’identité. Cette page se rechargera à votre retour.",
+        "ssoDescription": "Ou confirmez avec votre fournisseur d'identité dans une fenêtre pop-up.",
         "ssoButton": "Confirmer avec l’authentification unique"
       },
       "resetTwoStep": "Réinitialiser les deux étapes",

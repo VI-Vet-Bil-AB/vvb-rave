@@ -104,7 +104,7 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
             };
             // Never bring back a session of a user disabled since (the server
             // database says so, also across a restart), nor an OIDC session
-            // whose sealed mailbox marker is missing or from the old format.
+            // whose sealed mailbox marker is missing or cannot be opened.
             let disabled = db.as_ref().is_some_and(|db| db.flags().is_disabled(&saved.email));
             let marker_ok = saved.auth_method != crate::auth::session::AuthMethod::Oidc
                 || crate::auth::oidc::parse_mail_secret(&saved.password).is_some();
@@ -275,14 +275,24 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
         None => return account_expired(&account_id),
     };
 
-    // An OIDC session must hold Rave's sealed session marker. Drop one that
-    // does not (for example a persisted session from before the marker was
-    // sealed) instead of trying the marker as an ordinary mailbox password.
-    if session.auth_method == crate::auth::session::AuthMethod::Oidc
-        && crate::auth::oidc::parse_mail_secret(&session.password).is_none()
-    {
-        store.remove_account(&account_id);
-        return account_expired(&account_id);
+    // An OIDC session must hold Rave's sealed session marker and its link and
+    // provider must still exist and be enabled. Drop one that does not (for
+    // example a persisted session without the marker), and re-check the link
+    // and provider on every request so disabling a provider or a compromised
+    // IdP ends sessions at once.
+    if session.auth_method == crate::auth::session::AuthMethod::Oidc {
+        let Some(identity) = crate::auth::oidc::parse_mail_secret(&session.password) else {
+            store.remove_account(&account_id);
+            return account_expired(&account_id);
+        };
+        let validated = match req.extensions().get::<Arc<crate::db::server::ServerDb>>().cloned() {
+            Some(server_db) => oidc_session_still_valid(&server_db, &session, &identity).await,
+            None => false,
+        };
+        if !validated {
+            store.remove_account(&account_id);
+            return account_expired(&account_id);
+        }
     }
 
     // Shut down (see `crate::users::shutdown`): a session restored from disk
@@ -305,6 +315,46 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
     req.extensions_mut().insert(session);
 
     next.run(req).await
+}
+
+/// An OIDC browser session stays valid only while its link still points to
+/// the same mailbox account and the provider still exists and is enabled.
+pub(crate) async fn oidc_session_still_valid(
+    server_db: &crate::db::server::ServerDb,
+    session: &super::session::AccountSession,
+    identity: &crate::auth::oidc::MailboxIdentity,
+) -> bool {
+    let session_user_hash = session.user_hash.clone();
+    let session_email = session.email.clone();
+    let result = crate::db::server::with_server_db(server_db, {
+        let issuer = identity.issuer.clone();
+        let subject = identity.subject.clone();
+        let provider_id = identity.provider.clone();
+        let identity_issuer = identity.issuer.clone();
+        let identity_subject = identity.subject.clone();
+        move |c| {
+            let link = crate::db::server::find_oidc_link_by_subject(c, &issuer, &subject)?;
+            let Some(link) = link else { return Ok(false) };
+            if link.provider_id != provider_id
+                || link.issuer != identity_issuer
+                || link.subject != identity_subject
+                || link.user_hash != session_user_hash
+                || !link.login.eq_ignore_ascii_case(session_email.trim())
+            {
+                return Ok(false);
+            }
+            let provider = crate::db::server::get_oidc_provider(c, &provider_id)?;
+            Ok(provider.is_some_and(|p| p.enabled))
+        }
+    })
+    .await;
+    match result {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "Could not validate OIDC session link/provider");
+            false
+        }
+    }
 }
 
 #[cfg(test)]

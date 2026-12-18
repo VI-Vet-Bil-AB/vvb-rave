@@ -211,7 +211,7 @@ The same volume holds `/etc/dovecot/auth/sso-introspect.key` (also generated on 
 64 hex characters, mode 0600): Dovecot's shared secret for Rave's internal SSO mailbox-token
 introspection listener on port 3002 of the internal network (not published). Rave reads it too
 (`SSO_INTROSPECT_SECRET_FILE`); the stack sets `SSO_INTROSPECT_BIND=0.0.0.0:3002` and Dovecot
-points its OAuth2 passdb at `http://dovecot:<secret>@rave:3002/internal/sso/introspect`. SSO
+points its OAuth2 introspection at `http://dovecot:<secret>@rave:3002/internal/sso/introspect`; XOAUTH2/OAUTHBEARER are only offered while an enabled provider exists (the stack's Dovecot watcher follows Rave's `sso-enabled` marker on the auth volume). SSO
 is configured in Settings → Security; see [docs/sso.md](../../docs/sso.md).
 
 The API lists a user's folders and where they are on disk, reads their Sieve scripts, and

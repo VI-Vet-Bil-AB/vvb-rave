@@ -548,6 +548,7 @@ pub struct OidcProviderRecord {
     pub redirect_uri: String,
     pub scopes: String,
     pub enabled: bool,
+    pub trusted_admin_two_step: bool,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -562,15 +563,16 @@ fn row_oidc_provider(r: &rusqlite::Row<'_>) -> rusqlite::Result<OidcProviderReco
         redirect_uri: r.get(5)?,
         scopes: r.get(6)?,
         enabled: r.get::<_, i64>(7)? != 0,
-        created_at: r.get(8)?,
-        updated_at: r.get(9)?,
+        trusted_admin_two_step: r.get::<_, i64>(8)? != 0,
+        created_at: r.get(9)?,
+        updated_at: r.get(10)?,
     })
 }
 
 pub fn list_oidc_providers(c: &Connection) -> Result<Vec<OidcProviderRecord>, String> {
     let mut stmt = c
         .prepare(
-            "SELECT id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, created_at, updated_at
+            "SELECT id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at
              FROM oidc_providers ORDER BY display_name COLLATE NOCASE, id",
         )
         .map_err(|e| format!("DB error: {e}"))?;
@@ -582,7 +584,7 @@ pub fn list_oidc_providers(c: &Connection) -> Result<Vec<OidcProviderRecord>, St
 
 pub fn get_oidc_provider(c: &Connection, id: &str) -> Result<Option<OidcProviderRecord>, String> {
     c.query_row(
-        "SELECT id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, created_at, updated_at
+        "SELECT id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at
          FROM oidc_providers WHERE id = ?1",
         [id],
         row_oidc_provider,
@@ -596,12 +598,12 @@ pub fn get_oidc_provider(c: &Connection, id: &str) -> Result<Option<OidcProvider
 pub fn create_oidc_provider(c: &Connection, p: &OidcProviderRecord) -> Result<bool, String> {
     let n = c
         .execute(
-            "INSERT INTO oidc_providers (id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, created_at, updated_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+            "INSERT INTO oidc_providers (id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
              ON CONFLICT(id) DO NOTHING",
             params![
                 p.id, p.display_name, p.issuer, p.client_id, p.client_secret_sealed, p.redirect_uri,
-                p.scopes, p.enabled as i64, p.created_at, p.updated_at
+                p.scopes, p.enabled as i64, p.trusted_admin_two_step as i64, p.created_at, p.updated_at
             ],
         )
         .map_err(|e| format!("DB error: {e}"))?;
@@ -624,15 +626,15 @@ pub fn save_oidc_provider(c: &Connection, p: &OidcProviderRecord) -> Result<(), 
             .map_err(|e| format!("DB error: {e}"))?;
     }
     tx.execute(
-        "INSERT INTO oidc_providers (id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, created_at, updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+        "INSERT INTO oidc_providers (id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
          ON CONFLICT(id) DO UPDATE SET display_name=excluded.display_name, issuer=excluded.issuer,
            client_id=excluded.client_id, client_secret_sealed=excluded.client_secret_sealed,
            redirect_uri=excluded.redirect_uri, scopes=excluded.scopes, enabled=excluded.enabled,
-           updated_at=excluded.updated_at",
+           trusted_admin_two_step=excluded.trusted_admin_two_step, updated_at=excluded.updated_at",
         params![
             p.id, p.display_name, p.issuer, p.client_id, p.client_secret_sealed, p.redirect_uri,
-            p.scopes, p.enabled as i64, p.created_at, p.updated_at
+            p.scopes, p.enabled as i64, p.trusted_admin_two_step as i64, p.created_at, p.updated_at
         ],
     )
     .map_err(|e| format!("DB error: {e}"))?;
@@ -944,6 +946,7 @@ mod tests {
             user_hash: "alice-hash".into(),
             login: "alice@example.com".into(),
             email: Some("alice@example.com".into()),
+            refresh_sealed: None,
         };
         let missing = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap();
         assert!(missing.is_none(), "an unknown subject has no account");
@@ -997,6 +1000,7 @@ mod tests {
             redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
             scopes: "openid email".into(),
             enabled: true,
+            trusted_admin_two_step: false,
             created_at: 1,
             updated_at: 1,
         };
@@ -1015,6 +1019,7 @@ mod tests {
             user_hash: "alice-hash".into(),
             login: "alice@example.com".into(),
             email: Some("alice@example.com".into()),
+            refresh_sealed: None,
         };
         with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 2) }).await.unwrap();
         assert_eq!(with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap().len(), 1);
@@ -1042,6 +1047,7 @@ mod tests {
             user_hash: "old-hash".into(),
             login: "alice@example.com".into(),
             email: Some("alice@example.com".into()),
+            refresh_sealed: None,
         };
         with_server_db(&db, move |c| save_oidc_link(c, &link, 2)).await.unwrap();
         assert_eq!(with_server_db(&db, |c| move_user_hash(c, "old-hash", "new-hash")).await.unwrap(), 1);

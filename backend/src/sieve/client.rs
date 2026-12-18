@@ -88,14 +88,12 @@ impl SieveConn {
         // An SSO session stores a sealed identity marker in the password slot.
         // Exchange it for a short-lived Rave mailbox token and use XOAUTH2, the
         // same token Dovecot accepts for IMAP/SMTP, so ManageSieve works too.
-        let oauth_token = match crate::auth::oidc::mail_oauth_token(password, email).await {
+        let endpoint = crate::auth::oidc::MailEndpoint::Sieve { host: &target.host, port: target.port };
+        let oauth_token = match crate::auth::oidc::mail_oauth_token(password, email, endpoint).await {
             Ok(token) => token,
             Err(e) => return Err(format!("ManageSieve: SSO mailbox token request failed: {e}")),
         };
-        let auth_command = match oauth_token {
-            Some(token) => xoauth2_auth_command(email, &token),
-            None => plain_auth_command(email, password),
-        };
+        let auth_command = auth_command_for(email, password, oauth_token);
         conn.send(&format!("{auth_command}\r\n")).await?;
         let r = conn.read_reply().await?;
         if !r.ok {
@@ -214,6 +212,13 @@ fn plain_auth_command(email: &str, password: &str) -> String {
     format!("AUTHENTICATE \"PLAIN\" \"{encoded}\"")
 }
 
+fn auth_command_for(email: &str, password: &str, oauth_token: Option<String>) -> String {
+    match oauth_token {
+        Some(token) => xoauth2_auth_command(email, &token),
+        None => plain_auth_command(email, password),
+    }
+}
+
 fn xoauth2_auth_command(email: &str, token: &str) -> String {
     let creds = format!("user={email}\x01auth=Bearer {token}\x01\x01");
     let encoded = base64::engine::general_purpose::STANDARD.encode(creds);
@@ -273,6 +278,14 @@ pub async fn push_script(target: &SieveTarget, email: &str, password: &str, scri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn managesieve_uses_xoauth2_when_an_sso_mailbox_token_is_available() {
+        let cmd = auth_command_for("alice@example.com", "unused", Some("token".into()));
+        assert!(cmd.starts_with("AUTHENTICATE \"XOAUTH2\""), "{cmd}");
+        let plain = auth_command_for("alice@example.com", "secret", None);
+        assert!(plain.starts_with("AUTHENTICATE \"PLAIN\""), "{plain}");
+    }
 
     #[test]
     fn xoauth2_auth_command_uses_the_sasl_initial_response() {

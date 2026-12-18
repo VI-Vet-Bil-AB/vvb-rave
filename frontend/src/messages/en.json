@@ -914,7 +914,6 @@
         "saveFailed": "Could not save the SSO provider.",
         "providerDeleted": "SSO provider deleted.",
         "noProviders": "No SSO providers configured yet.",
-        "linkingNotAvailableYet": "Single sign-on sign-in is not available yet. Connecting now prepares this account for when it arrives; it does not change how you sign in today.",
         "loadFailed": "Could not load the SSO providers.",
         "retry": "Try again",
         "unlinkTitle": "Disconnect SSO?",
@@ -924,8 +923,14 @@
         "save": "Save",
         "unlinkedToast": "SSO account disconnected.",
         "unlinkFailed": "Could not disconnect the SSO account. Try again.",
-        "reauthFailed": "Could not confirm your identity with the SSO provider. Try again."
-      }
+        "reauthFailed": "Could not confirm your identity with the SSO provider. Try again.",
+        "linkedAccountToast": "Connected {account}.",
+        "linkingDescription": "Connect an identity provider to sign in with single sign-on. Only linked identities can sign in.",
+        "trustedAdminTwoStep": "Trusted for administrator two-step verification",
+        "trustedAdminTwoStepHint": "Only enable this if this provider always requires a second factor for administrators (passkeys, hardware keys or enforced MFA). Otherwise administrators confirm with their local authenticator or passkey.",
+        "trustedAdminBadge": "Admin 2FA trusted"
+      },
+      "ssoManaged": "Sign-in, two-step verification and password changes are managed by your identity provider for this SSO session. Sign in with your password to change them here."
     },
     "pgp": {
       "title": "PGP keys",
@@ -2110,7 +2115,7 @@
         "code": "Code from your authenticator app",
         "usePasskey": "Confirm with passkey",
         "passkeyNotCompleted": "The passkey was not used. Try again.",
-        "ssoDescription": "Or confirm with your identity provider. This page will reload when you return.",
+        "ssoDescription": "Or confirm with your identity provider in a popup window.",
         "ssoButton": "Confirm with single sign-on"
       },
       "resetTwoStep": "Reset two-step",

@@ -38,6 +38,7 @@ interface AdminSsoProvider {
   redirectUri: string;
   scopes: string;
   enabled: boolean;
+  trustedAdminTwoStep: boolean;
   hasSecret: boolean;
   suggestedRedirectUri: string | null;
 }
@@ -57,6 +58,7 @@ interface ProviderForm {
   redirectUri: string;
   scopes: string;
   enabled: boolean;
+  trustedAdminTwoStep: boolean;
 }
 
 const EMPTY_FORM: ProviderForm = {
@@ -69,6 +71,7 @@ const EMPTY_FORM: ProviderForm = {
   redirectUri: "",
   scopes: "openid email profile",
   enabled: true,
+  trustedAdminTwoStep: false,
 };
 
 /**
@@ -91,12 +94,14 @@ export function SsoAccountLinkingCard() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const outcome = params.get("sso");
-    if (outcome === "connected") toast.success(t("linkedToast"));
+    const account = params.get("account");
+    if (outcome === "connected") toast.success(account ? t("linkedAccountToast", { account }) : t("linkedToast"));
     if (outcome === "link_failed") toast.error(t("linkFailed"));
     if (outcome === "reauth_failed") toast.error(t("reauthFailed"));
     if (outcome) {
       params.delete("sso");
       params.delete("provider");
+      params.delete("account");
       const q = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${q ? `?${q}` : ""}${window.location.hash}`);
     }
@@ -133,7 +138,7 @@ export function SsoAccountLinkingCard() {
 
   return (
     <>
-      <p className="px-4 pt-4 text-xs text-muted-foreground">{t("linkingNotAvailableYet")}</p>
+      <p className="px-4 pt-4 text-xs text-muted-foreground">{t("linkingDescription")}</p>
       {providers.map((p, index) => (
         <div
           key={p.id}
@@ -235,6 +240,7 @@ export function SsoAdminSettings() {
       redirectUri: p.redirectUri,
       scopes: p.scopes,
       enabled: p.enabled,
+      trustedAdminTwoStep: p.trustedAdminTwoStep,
     });
     setFormError(null);
     setEditing(p);
@@ -268,6 +274,7 @@ export function SsoAdminSettings() {
       redirectUri: form.redirectUri.trim(),
       scopes: form.scopes.trim(),
       enabled: form.enabled,
+      trustedAdminTwoStep: form.trustedAdminTwoStep,
     };
     try {
       if (editing === "new") {
@@ -419,6 +426,18 @@ export function SsoAdminSettings() {
                 />
                 {t("enabled")}
               </label>
+              <div className="space-y-1 sm:col-span-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.trustedAdminTwoStep}
+                    disabled={saving}
+                    onChange={(e) => updateForm("trustedAdminTwoStep", e.target.checked)}
+                  />
+                  {t("trustedAdminTwoStep")}
+                </label>
+                <p className="text-xs text-muted-foreground">{t("trustedAdminTwoStepHint")}</p>
+              </div>
             </div>
             {formError && (
               <p role="alert" className="mt-3 text-xs text-destructive">
@@ -452,6 +471,9 @@ export function SsoAdminSettings() {
                     <StatusBadge tone={p.enabled ? "ok" : "muted"}>
                       {p.enabled ? t("enabled") : tc("off")}
                     </StatusBadge>
+                    {p.trustedAdminTwoStep && (
+                      <StatusBadge tone="muted">{t("trustedAdminBadge")}</StatusBadge>
+                    )}
                   </div>
                   <div className="mt-0.5 truncate text-xs text-muted-foreground">{p.issuer}</div>
                 </div>

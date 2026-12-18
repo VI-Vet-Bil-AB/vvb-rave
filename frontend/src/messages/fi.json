@@ -914,7 +914,6 @@
         "saveFailed": "SSO-palvelun tallentaminen epäonnistui.",
         "providerDeleted": "SSO-palvelu poistettu.",
         "noProviders": "SSO-palveluja ei ole vielä määritetty.",
-        "linkingNotAvailableYet": "SSO-kirjautuminen ei ole vielä saatavilla. Yhdistäminen valmistelee tämän tilin sitä varten; se ei muuta nykyistä kirjautumistapaa.",
         "loadFailed": "SSO-palveluja ei voitu ladata.",
         "retry": "Yritä uudelleen",
         "unlinkTitle": "Poistetaanko SSO-yhteys?",
@@ -924,8 +923,14 @@
         "save": "Tallenna",
         "unlinkedToast": "SSO-tilin yhteys poistettu.",
         "unlinkFailed": "SSO-tilin yhdistämisen poistaminen epäonnistui. Yritä uudelleen.",
-        "reauthFailed": "Henkilöllisyytesi vahvistaminen SSO-tarjoajan kanssa ei onnistunut. Yritä uudelleen."
-      }
+        "reauthFailed": "Henkilöllisyytesi vahvistaminen SSO-tarjoajan kanssa ei onnistunut. Yritä uudelleen.",
+        "linkedAccountToast": "Yhdistetty {account}.",
+        "linkingDescription": "Yhdistä identiteettipalvelu kirjautuaksesi kertakirjautumisella. Vain yhdistetyt identiteetit voivat kirjautua.",
+        "trustedAdminTwoStep": "Luotettu ylläpitäjien kaksivaiheiseen vahvistukseen",
+        "trustedAdminTwoStepHint": "Ota käyttöön vain, jos tämä palvelu vaatii ylläpitäjiltä aina toisen tekijän. Muuten ylläpitäjät vahvistavat paikallisella todentajalla tai avaimella.",
+        "trustedAdminBadge": "Ylläpitäjän 2FA luotettu"
+      },
+      "ssoManaged": "Kirjautumista, kaksivaiheista vahvistusta ja salasanan muutoksia hallinnoi identiteettipalvelusi tässä SSO-istunnossa. Kirjaudu salasanallasi muuttaaksesi niitä täällä."
     },
     "pgp": {
       "title": "PGP-avaimet",
@@ -2110,7 +2115,7 @@
         "code": "Todennussovelluksen koodi",
         "usePasskey": "Vahvista pääsyavaimella",
         "passkeyNotCompleted": "Pääsyavainta ei käytetty. Yritä uudelleen.",
-        "ssoDescription": "Tai vahvista henkilöllisyytesi identiteetintarjoajan kanssa. Sivu latautuu uudelleen, kun palaat.",
+        "ssoDescription": "Tai vahvista identiteettipalvelullasi ponnahdusikkunassa.",
         "ssoButton": "Vahvista kertakirjautumisella"
       },
       "resetTwoStep": "Nollaa kaksivaiheinen",
