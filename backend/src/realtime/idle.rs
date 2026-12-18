@@ -572,6 +572,10 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
     });
 
     // In chunks, the new-mail mark moving after each one (see NEW_MAIL_CHUNK).
+    // Announced once for the whole batch, so a backlog is one notice (and
+    // over the push limit none), not one per chunk.
+    let mut announced: u32 = 0;
+    let mut latest: Option<&db::messages::CachedMessage> = None;
     for new_messages in new_messages.chunks(NEW_MAIL_CHUNK) {
     if let Some(smtp_creds) = &vacation_smtp {
         for msg in new_messages {
@@ -824,20 +828,9 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
         hooks.mail_received(user_hash, &creds.email, metas, max_uid_before == 0).await;
     }
 
-    if let Some(latest) = survivors.last() {
-        event_bus
-            .publish(
-                user_hash,
-                MailEvent::NewMail {
-                    folder: "INBOX".to_string(),
-                    count: survivors.len() as u32,
-                    latest_sender: Some(latest.from_address.clone()).filter(|s| !s.is_empty()),
-                    latest_subject: Some(latest.subject.clone()),
-                    latest_from_name: Some(latest.from_name.clone()).filter(|s| !s.is_empty()),
-                    latest_uid: Some(latest.uid),
-                },
-            )
-            .await;
+    announced += survivors.len() as u32;
+    if let Some(last) = survivors.last() {
+        latest = Some(last);
     }
 
     // Done with this chunk: a cut-short batch resumes after it.
@@ -851,6 +844,22 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
             tracing::warn!(user_hash = %user_hash, error = %e, "new mail: could not save the INBOX mark");
         }
     }
+    }
+
+    if let Some(latest) = latest {
+        event_bus
+            .publish(
+                user_hash,
+                MailEvent::NewMail {
+                    folder: "INBOX".to_string(),
+                    count: announced,
+                    latest_sender: Some(latest.from_address.clone()).filter(|s| !s.is_empty()),
+                    latest_subject: Some(latest.subject.clone()),
+                    latest_from_name: Some(latest.from_name.clone()).filter(|s| !s.is_empty()),
+                    latest_uid: Some(latest.uid),
+                },
+            )
+            .await;
     }
     max_uid
 }
@@ -1016,6 +1025,51 @@ mod tests {
         assert!(left.is_none(), "moved by the body rule");
     }
 
+    /// However many chunks, the batch is one NewMail (one push, none over
+    /// the push limit), with its whole count and its last message.
+    #[tokio::test]
+    async fn a_batch_over_several_chunks_is_announced_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_str().unwrap().to_string();
+        crate::auth::user_data::provision_user_data(&dir, "u1").unwrap();
+        let dbm = db::pool::DbPoolManager::new(dir, 2, std::time::Duration::from_secs(60), 10);
+        let total = NEW_MAIL_CHUNK as u32 + 2;
+        db::pool::with_user_db(&dbm, "u1", move |c| {
+            db::folders::upsert_folder(c, db::folders::UpsertFolderParams { name: "INBOX", delimiter: None, parent: None, flags_csv: "", is_subscribed: true, total_count: total, unread_count: total, uid_validity: 1, highest_modseq: 0 })?;
+            for uid in 1..=total {
+                db::messages::upsert_message(c, "INBOX", uid, db::messages::UpsertMessageParams { message_id: None, in_reply_to: None, references_header: None, subject: "s", from_address: "a@x.example", from_name: "", to_json: "[]", cc_json: "[]", date: "", date_epoch: 1, flags_csv: "", size: 100, has_attachments: false, snippet: "", reaction: None })?;
+            }
+            db::filters::create_filter(c, &db::filters::CreateFilterRule {
+                name: "Body".into(), enabled: true, priority: 0,
+                conditions: vec![db::filters::FilterCondition { field: "body".into(), op: "contains".into(), value: "never there".into() }],
+                match_mode: "all".into(),
+                actions: vec![db::filters::FilterAction { action_type: "move".into(), action_value: Some("Elsewhere".into()) }],
+                stop_processing: false,
+            })
+            .map(|_| ())
+        })
+        .await
+        .unwrap();
+        let bodies = (1..=total)
+            .map(|uid| imap::client::ImapMessageBody { uid, text_plain: Some("hello".into()), text_html: None, attachments: Vec::new(), raw_headers: String::new(), pgp_status: None })
+            .collect();
+        let mock = Arc::new(crate::imap::client::mock::MockImapClient::new().with_bodies(bodies));
+        let imap: Arc<dyn ImapClient> = mock.clone();
+        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let transport = MailTransport::from_config(&config);
+        let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
+        let bus = EventBus::new();
+        let creds = ImapCredentials { host: "h".into(), port: 993, tls: true, email: "chunks@here.example".into(), password: "pw".into() };
+        let mut rx = bus.subscribe("u1").await;
+        let ctx = MessageProcessingCtx { user_hash: "u1", config: &config, creds: &creds, smtp_client: &smtp, imap_client: &imap, transport: &transport, event_bus: &bus, db_pool_manager: &dbm };
+        process_new_messages(ctx, 0, Some(1)).await;
+        match rx.try_recv() {
+            Ok(MailEvent::NewMail { count, latest_uid, .. }) => assert_eq!((count, latest_uid), (total, Some(total))),
+            other => panic!("{other:?}"),
+        }
+        assert!(rx.try_recv().is_err(), "one NewMail for the batch");
+    }
+
     /// New mail is handled in chunks, the new-mail mark moving after each:
     /// when a batch is cut short (here a body rule waiting on a server that
     /// does not answer), the next run starts after the last chunk done
@@ -1060,11 +1114,9 @@ mod tests {
         assert!(cut.is_err(), "the hanging body stops the batch");
         let mark = db::pool::with_user_db(&dbm, "u1", crate::realtime::new_mail_mark::load).await.unwrap();
         assert_eq!(mark, Some(crate::realtime::new_mail_mark::Mark { uid_validity: 1, uid: NEW_MAIL_CHUNK as u32 }), "the first chunk is done");
-        match rx.try_recv() {
-            Ok(MailEvent::NewMail { count, latest_uid, .. }) => assert_eq!((count, latest_uid), (NEW_MAIL_CHUNK as u32, Some(NEW_MAIL_CHUNK as u32))),
-            other => panic!("{other:?}"),
-        }
-        assert!(rx.try_recv().is_err(), "nothing for the chunk cut short");
+        // The batch is announced once at its end: cut short, nothing (the
+        // next run announces what it handles).
+        assert!(rx.try_recv().is_err(), "no NewMail for a batch cut short");
         // The next run (what the worker does from the mark) starts after it.
         let ctx = MessageProcessingCtx { user_hash: "u1", config: &config, creds: &creds, smtp_client: &smtp, imap_client: &imap, transport: &transport, event_bus: &bus, db_pool_manager: &dbm };
         let again = tokio::time::timeout(std::time::Duration::from_millis(200), process_new_messages(ctx, NEW_MAIL_CHUNK as u32, Some(1))).await;
