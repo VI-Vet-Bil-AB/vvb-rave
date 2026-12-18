@@ -584,6 +584,9 @@
       "monday": "Monday",
       "sunday": "Sunday",
       "weekNumbers": "Week numbers",
+      "tasksInCalendar": "Tasks in the calendar",
+      "tasksInCalendarDescription": "Tasks with a due date are shown on their day in the calendar. Turn off a list whose due dates are only reminders.",
+      "showListInCalendar": "Show {name} in the calendar",
       "confirmDisconnect": "Disconnect {email}? Its calendars disappear from Rave.",
       "fetching": "Fetching calendars…",
       "primary": "primary",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Week numbers",
         "keywords": "week number"
+      },
+      "calendarTasks": {
+        "label": "Tasks in the calendar",
+        "keywords": "task lists, due dates, hide tasks, reminders"
       },
       "phoneCountry": {
         "label": "Default country code",
@@ -4728,6 +4735,7 @@
     "listSettings": "List settings",
     "renameList": "Rename list",
     "deleteList": "Delete list",
+    "showInCalendar": "Show in calendar",
     "confirmDeleteList": "Delete the list and its tasks?",
     "add": "Add",
     "newTaskButton": "New task",

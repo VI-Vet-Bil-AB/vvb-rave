@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
+import { cn } from "@/lib/utils";
 
 export interface PointMenuItem {
   key: string;
@@ -10,6 +12,8 @@ export interface PointMenuItem {
   icon?: ReactNode;
   onSelect: () => void;
   testId?: string;
+  /** An on/off item (a menuitemcheckbox), ticked when true. */
+  checked?: boolean;
 }
 
 const WIDTH = 220;
@@ -75,7 +79,8 @@ export function PointMenu({
         <button
           key={item.key}
           type="button"
-          role="menuitem"
+          role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+          aria-checked={item.checked}
           data-menu-item
           data-testid={item.testId}
           onClick={() => {
@@ -85,7 +90,8 @@ export function PointMenu({
           className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:bg-accent/70"
         >
           {item.icon}
-          <span className="min-w-0 truncate">{item.label}</span>
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {item.checked !== undefined && <Check className={cn("size-4 shrink-0", !item.checked && "invisible")} aria-hidden />}
         </button>
       ))}
     </div>,

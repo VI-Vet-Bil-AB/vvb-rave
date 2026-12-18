@@ -584,6 +584,9 @@
       "monday": "Montag",
       "sunday": "Sonntag",
       "weekNumbers": "Kalenderwochen",
+      "tasksInCalendar": "Aufgaben im Kalender",
+      "tasksInCalendarDescription": "Aufgaben mit Fälligkeitsdatum erscheinen an ihrem Tag im Kalender. Schalte eine Liste aus, deren Daten nur Erinnerungen sind.",
+      "showListInCalendar": "{name} im Kalender anzeigen",
       "confirmDisconnect": "{email} trennen? Seine Kalender verschwinden aus Rave.",
       "fetching": "Kalender werden abgerufen…",
       "primary": "primär",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Kalenderwochen",
         "keywords": "Kalenderwoche, KW, Wochennummer"
+      },
+      "calendarTasks": {
+        "label": "Aufgaben im Kalender",
+        "keywords": "Aufgabenlisten, Fälligkeitsdatum, Aufgaben ausblenden, Erinnerungen"
       },
       "phoneCountry": {
         "label": "Standard-Ländervorwahl",
@@ -4728,6 +4735,7 @@
     "listSettings": "Listeneinstellungen",
     "renameList": "Liste umbenennen",
     "deleteList": "Liste löschen",
+    "showInCalendar": "Im Kalender anzeigen",
     "confirmDeleteList": "Liste mit ihren Aufgaben löschen?",
     "add": "Hinzufügen",
     "newTaskButton": "Neue Aufgabe",

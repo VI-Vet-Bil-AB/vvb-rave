@@ -5,7 +5,7 @@ import { AddFab } from "@/components/shared/AddFab";
 import { InlineAdd } from "./InlineAdd";
 import { useViewActions } from "@/lib/crossView";
 import { isEmptyQuery, matchesTaskQuery, needsMarks, parseTaskQuery } from "@/lib/taskQuery";
-import { CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Columns3, Flag, History, List, ListTodo, Loader2, Mail, Pencil, Plus, Search, Settings, SquareKanban, Tags, Trash2, Users, X } from "lucide-react";
+import { CalendarDays, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Columns3, Flag, History, List, ListTodo, Loader2, Mail, Pencil, Plus, Search, Settings, SquareKanban, Tags, Trash2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -25,6 +25,7 @@ import {
   useUpdateTaskList,
 } from "@/hooks/useTasks";
 import { useBoardVisit } from "@/hooks/useBoardSeen";
+import { useHiddenCalendarTaskLists, useSetCalendarTaskList } from "@/hooks/useCalendarTaskLists";
 import { useUiStore } from "@/stores/useUiStore";
 import { getEventColorClasses } from "@/components/calendar/calendarUtils";
 import { useTranslations } from "@/lib/i18n";
@@ -379,7 +380,8 @@ function ListsNav({
  * account's card); a shared board: its people and sharing, renamed by its
  * managers, never deleted (leaving it keeps the cards). A board's columns and
  * labels & milestones are edited here too (on a shared board by its managers):
- * all of it in one settings menu beside the list's name.
+ * all of it in one settings menu beside the list's name, with whether the
+ * list's due tasks show in the calendar (any list).
  */
 function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: () => void }) {
   const t = useTranslations("tasks");
@@ -404,6 +406,8 @@ function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: () => voi
   const canEditBoard = list.view === "board" && !!board && (!board.shared || board.shared.can_manage);
   const canRename = list.kind === "local" || !!shared?.can_manage;
   const canDelete = list.kind === "local";
+  const inCalendar = !useHiddenCalendarTaskLists().has(list.id);
+  const setInCalendar = useSetCalendarTaskList();
   const dialogs = (
     <>
       {editing === "columns" && board && <BoardColumnsDialog board={board} list={list} onClose={() => setEditing(null)} />}
@@ -447,6 +451,14 @@ function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: () => voi
           { key: "marks", label: tm("edit"), icon: <Tags className="size-4" />, onSelect: () => setEditing("marks"), testId: "board-edit-marks" },
         ]
       : []),
+    {
+      key: "calendar",
+      label: t("showInCalendar"),
+      icon: <CalendarDays className="size-4" />,
+      checked: inCalendar,
+      onSelect: () => setInCalendar(list.id, !inCalendar),
+      testId: "list-show-in-calendar",
+    },
     ...(canDelete ? [{ key: "delete", label: t("deleteList"), icon: <Trash2 className="size-4" />, onSelect: () => setConfirm(true), testId: "list-delete" }] : []),
   ];
   const settingsLabel = list.view === "board" ? t("boardSettings") : t("listSettings");
@@ -458,25 +470,23 @@ function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: () => voi
           {shared.members}
         </Button>
       )}
-      {items.length > 0 && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={settingsLabel}
-          title={settingsLabel}
-          aria-haspopup="menu"
-          aria-expanded={!!menu}
-          // Not the menu's click-outside: a second click closes it rather than opening it again.
-          onMouseDown={(e) => menu && e.stopPropagation()}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            setMenu(menu ? null : { x: r.right - 220, y: r.bottom + 4, from: e.currentTarget });
-          }}
-          data-testid="list-settings"
-        >
-          <Settings className="size-4" />
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={settingsLabel}
+        title={settingsLabel}
+        aria-haspopup="menu"
+        aria-expanded={!!menu}
+        // Not the menu's click-outside: a second click closes it rather than opening it again.
+        onMouseDown={(e) => menu && e.stopPropagation()}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu(menu ? null : { x: r.right - 220, y: r.bottom + 4, from: e.currentTarget });
+        }}
+        data-testid="list-settings"
+      >
+        <Settings className="size-4" />
+      </Button>
       {menu && <PointMenu at={menu} items={items} label={settingsLabel} onClose={closeMenu} returnFocus={menu.from} testId="list-settings-menu" />}
       {people && shared && <BoardSharingDialog list={list} onClose={() => setPeople(false)} onLeft={onDeleted} />}
       {dialogs}

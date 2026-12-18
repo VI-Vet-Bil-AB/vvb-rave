@@ -10,6 +10,10 @@ version may change configuration or behaviour. Details of each change are in
 
 - **Single sign-on with OpenID Connect, including mailbox sign-in.** Administrators can configure Google, Microsoft and other OpenID Connect providers under Administration → Single sign-on (with optional per-provider trust for administrator two-step, off by default). Signed-in users link an existing account from Settings → Security → Sign-in after re-authentication; linking never creates an account and shows which identity was connected. Linked users sign in from the login page with **Continue with …**; sign-in never creates an account. Re-confirming with the provider forces a fresh login and checks `auth_time`. With the bundled Dovecot, IMAP/SMTP/ManageSieve use XOAUTH2 mailbox tokens minted by Rave and introspected at its internal listener (shared secret, rate-limited per user, not public); disabling a provider, unlinking, deleting it or signing out ends the sessions/tokens, and XOAUTH2 is only offered while a provider is enabled. A provider outage is retryable and does not treat the mailbox password as wrong. Existing external IMAP servers keep their own mailbox credentials. See [docs/sso.md](docs/sso.md).
 
+### Changed
+
+- **Choose which task lists show in the calendar.** Tasks with a due date came from every list, so a list of follow-ups whose dates are only reminders filled the calendar. *Show in calendar* in a list's settings menu in Tasks, or its switch under Settings → Calendars → *Tasks in the calendar*, leaves a list out; the choice is kept with your account (every device and the Android app), and new lists show until hidden. See [Tasks](docs/tasks.md#lists).
+
 ### Fixed
 
 - **A database that cannot be opened says why.** Rave logged only "timed out waiting for connection" and stopped; it now logs the SQLite error behind it (locked, read-only, disk I/O) and puts it in the start-up error. It also warns at start when `DATA_DIR` is on a network file system (NFS, SMB), where SQLite's locking does not work reliably: keep `DATA_DIR` on a local disk and put Files' contents on the share with `FILES_DIR` ([Configuration](docs/configuration.md)).

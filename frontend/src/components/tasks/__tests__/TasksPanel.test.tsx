@@ -86,6 +86,7 @@ function setup() {
   });
   api.get.mockImplementation((path: string) => {
     if (path === "/tasks/lists") return Promise.resolve({ lists });
+    if (path === "/settings/display") return Promise.resolve({ calendar_hidden_task_lists: [] });
     const q = /[?&]q=([^&]*)/.exec(path);
     if (q) {
       const words = decodeURIComponent(q[1].replace(/\+/g, " ")).toLowerCase().split(/\s+/);
@@ -421,6 +422,27 @@ describe("TasksPanel: the list's search and adding", () => {
     expect(screen.queryByTestId("tasks-fab")).toBeNull();
     fireEvent.click(screen.getByTestId("task-new-button"));
     expect(await screen.findByTestId("task-new")).toBeDefined();
+  });
+
+  it("a list's settings show or hide its tasks in the calendar, synced lists too", async () => {
+    api.put.mockImplementation((_path: string, body: { calendar_task_list: { id: number; shown: boolean } }) =>
+      Promise.resolve({ calendar_hidden_task_lists: body.calendar_task_list.shown ? [] : [body.calendar_task_list.id] }),
+    );
+    act(() => useUiStore.setState({ taskListId: 2 }));
+    setup();
+    await screen.findByText("Buy stamps");
+    fireEvent.click(screen.getByTestId("list-settings"));
+    const item = within(screen.getByTestId("list-settings-menu")).getByRole("menuitemcheckbox", { name: "Show in calendar" });
+    expect(item.getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("list-rename"), "a synced list is renamed on its account").toBeNull();
+    fireEvent.click(item);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/settings/display", { calendar_task_list: { id: 2, shown: false } }));
+    fireEvent.click(screen.getByTestId("list-settings"));
+    await waitFor(() =>
+      expect(screen.getByRole("menuitemcheckbox", { name: "Show in calendar" }).getAttribute("aria-checked")).toBe("false"),
+    );
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Show in calendar" }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith("/settings/display", { calendar_task_list: { id: 2, shown: true } }));
   });
 
   it("a read-only list has no way to add", async () => {

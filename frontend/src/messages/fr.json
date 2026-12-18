@@ -584,6 +584,9 @@
       "monday": "Lundi",
       "sunday": "Dimanche",
       "weekNumbers": "Numéros de semaine",
+      "tasksInCalendar": "Tâches dans le calendrier",
+      "tasksInCalendarDescription": "Les tâches avec une échéance s'affichent à leur date dans le calendrier. Désactivez une liste dont les dates ne sont que des rappels.",
+      "showListInCalendar": "Afficher {name} dans le calendrier",
       "confirmDisconnect": "Déconnecter {email} ? Ses agendas disparaissent de Rave.",
       "fetching": "Récupération des agendas…",
       "primary": "principal",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Numéros de semaine",
         "keywords": "numéro de semaine"
+      },
+      "calendarTasks": {
+        "label": "Tâches dans le calendrier",
+        "keywords": "listes de tâches, échéance, masquer les tâches, rappels"
       },
       "phoneCountry": {
         "label": "Indicatif pays par défaut",
@@ -4728,6 +4735,7 @@
     "listSettings": "Paramètres de la liste",
     "renameList": "Renommer la liste",
     "deleteList": "Supprimer la liste",
+    "showInCalendar": "Afficher dans le calendrier",
     "confirmDeleteList": "Supprimer la liste et ses tâches ?",
     "add": "Ajouter",
     "newTaskButton": "Nouvelle tâche",

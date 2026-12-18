@@ -111,6 +111,13 @@ list and a due date and save. The task links back to the mail.
 Creating new CalDAV or Google task lists from Rave is not there yet: make them in the server's
 own app, and they appear at the next sync.
 
+**Tasks in the calendar.** Tasks with a due date show on their day in the calendar, from every
+list. A list whose dates are only reminders (follow-ups, say) can be left out: untick **Show in
+calendar** in its settings menu (the gear beside the list's name, for synced lists too), or turn
+its switch off under Settings → Calendars → *Tasks in the calendar*. The choice is kept
+with your account, so it holds on every device and in the Android app; new lists show until you
+hide them. The tasks stay in their list and in search.
+
 **Adding and finding tasks in a list.** *＋ Add task* at the bottom of a list is the quick way:
 type a title and press Enter; the field stays open for the next one, Escape (or leaving it
 empty) closes it. **New task** (the round **＋** on a phone) opens the full form instead (see

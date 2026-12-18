@@ -584,6 +584,9 @@
       "monday": "Måndag",
       "sunday": "Söndag",
       "weekNumbers": "Veckonummer",
+      "tasksInCalendar": "Uppgifter i kalendern",
+      "tasksInCalendarDescription": "Uppgifter med förfallodatum visas på sin dag i kalendern. Stäng av en lista vars datum bara är påminnelser.",
+      "showListInCalendar": "Visa {name} i kalendern",
       "confirmDisconnect": "Koppla från {email}? Kontots kalendrar försvinner från Rave.",
       "fetching": "Hämtar kalendrar…",
       "primary": "primär",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Veckonummer",
         "keywords": "vecka, veckonummer"
+      },
+      "calendarTasks": {
+        "label": "Uppgifter i kalendern",
+        "keywords": "uppgiftslistor, förfallodatum, dölj uppgifter, påminnelser"
       },
       "phoneCountry": {
         "label": "Förvald landskod",
@@ -4728,6 +4735,7 @@
     "listSettings": "Listans inställningar",
     "renameList": "Byt namn på listan",
     "deleteList": "Ta bort listan",
+    "showInCalendar": "Visa i kalendern",
     "confirmDeleteList": "Ta bort listan och dess uppgifter?",
     "add": "Lägg till",
     "newTaskButton": "Ny uppgift",

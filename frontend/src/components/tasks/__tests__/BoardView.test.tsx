@@ -593,10 +593,12 @@ describe("list and board settings menu", () => {
     expect(items(openMenu("Board settings"))).toEqual(["Edit columns", "Labels & milestones"]);
   });
 
-  it("a synced list shown as a list: no settings button", async () => {
+  it("a synced list shown as a list: its settings only show or hide it in the calendar", async () => {
     setup(freshBoard({ kind: "caldav" }), list({ kind: "caldav", account_id: 5, account: "Home server", view: "list" }));
     await screen.findByTestId("open-tasks");
-    expect(screen.queryByRole("button", { name: "List settings" })).toBeNull();
+    const menu = openMenu("List settings");
+    expect(within(menu).queryAllByRole("menuitem")).toHaveLength(0);
+    expect(within(menu).getByRole("menuitemcheckbox", { name: "Show in calendar" })).toBeTruthy();
   });
 
   it("is used from the keyboard: arrows move, Escape closes back on the button", async () => {

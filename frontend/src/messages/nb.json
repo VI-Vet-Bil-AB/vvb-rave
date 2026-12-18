@@ -584,6 +584,9 @@
       "monday": "Mandag",
       "sunday": "Søndag",
       "weekNumbers": "Ukenumre",
+      "tasksInCalendar": "Oppgaver i kalenderen",
+      "tasksInCalendarDescription": "Oppgaver med forfallsdato vises på sin dag i kalenderen. Slå av en liste der datoene bare er påminnelser.",
+      "showListInCalendar": "Vis {name} i kalenderen",
       "confirmDisconnect": "Koble fra {email}? Kalenderne forsvinner fra Rave.",
       "fetching": "Henter kalendere …",
       "primary": "primær",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Ukenumre",
         "keywords": "ukenummer"
+      },
+      "calendarTasks": {
+        "label": "Oppgaver i kalenderen",
+        "keywords": "oppgavelister, forfallsdato, skjul oppgaver, påminnelser"
       },
       "phoneCountry": {
         "label": "Standard landskode",
@@ -4728,6 +4735,7 @@
     "listSettings": "Listens innstillinger",
     "renameList": "Gi listen nytt navn",
     "deleteList": "Slett listen",
+    "showInCalendar": "Vis i kalenderen",
     "confirmDeleteList": "Slette listen og oppgavene i den?",
     "add": "Legg til",
     "newTaskButton": "Ny oppgave",
