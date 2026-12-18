@@ -190,7 +190,7 @@ showing it, or disconnect it). It lists the addresses that send through the acco
 *Choose another route* for each: unless one is chosen they lose their route, which means this
 server's SMTP, or *cannot send yet* on a server without one (no `SMTP_HOST`). The answer of
 `DELETE /api/fetch-accounts/{id}` names them (`unrouted`). Mail already fetched stays in the
-mailbox; only the account, its fetch state and its ledger are removed.
+mailbox; only the account, its fetch state, its ledger and its [Activity log](#activity-log) entries are removed.
 
 The password, or the OAuth refresh token, is stored AES-256-GCM encrypted with a key derived (HKDF)
 from `DATA_DIR/fetch_account.key` for this purpose alone, bound to the user and the account, and is
@@ -227,7 +227,7 @@ entered for: change the server, port, security or username and it must be typed 
   written by the account's own server (Gmail, Outlook.com, ...) when the mail reached it there; a
   sender who writes the first line into their own mail cannot know the token.
 - Settings → Server → Status shows each account's last check, its last error and today's count.
-  *Fetch now* runs a fetch at once.
+  *Fetch now* runs a fetch at once. What each run did is in the [Activity log](#activity-log).
 - Lasting problems also show above the mail list, each with *Details* (the account's card, or
   Status) and gone by itself when fixed:
   - an account whose sign-in failed (an expired or revoked Google/Microsoft sign-in, a changed
@@ -241,6 +241,35 @@ entered for: change the server, port, security or username and it must be typed 
 - Without LMTP, fetched mail is stored with your own IMAP login. The server keeps it while you have
   other accounts (with `BACKGROUND_WATCH`, the default), so fetching goes on when no window is
   open. With LMTP, Rave needs no login of yours.
+
+### Activity log
+
+Settings → Server → **Activity** is one log of what Rave did with your connected accounts: each
+fetch (automatic, *Fetch now*, a backfill after changing *Fetch mail from the last …*, an import
+of the whole account), cleanup at the source, deletions passed on with *Delete at the source too*,
+imported mail removed at the source, and messages moved by reporting spam or not spam. Every user
+sees only their own activity.
+
+- Each entry shows what started it (automatically, by you, on schedule, a retry, a resumed job, a
+  message you moved, a changed setting) apart from the job itself, the counts (delivered, already
+  here, not delivered, too large; moved, kept), the settings in effect at the time, and how it
+  ended. A job cut short (a dropped connection, a restart) keeps the batches it finished and says
+  *Interrupted*; a failed deletion at the source is an entry of its own with the time it is tried
+  again.
+- Changes made at the source can be opened to list the messages: folder, subject, sender, date and
+  Message-ID, never the text. A move is *Moved* only when the other server confirmed it; a batch
+  cut off on the way is *Not confirmed*, and a message already gone there is listed as such, not as
+  moved. A preview of a cleanup is never logged.
+- Automatic checks that find nothing are folded into one entry per account, folder and hour, with
+  the number of checks and the first and last time. They are hidden unless *Show quiet checks* is
+  on. A repeated error is one entry with the number of attempts and the next try.
+- Filter by account, kind of job, result, dates, *Changes at source* only, or search the summaries
+  and the listed messages by subject or sender. The filters are part of the page's address, so a
+  filtered log can be bookmarked or linked; *Activity* next to an account under Settings → Server →
+  Status and on its card under Settings → Accounts opens it filtered to that account.
+- Entries are kept for 14 days; *Keep activity for* on the same page sets 7 to 365 days. Removing
+  old entries never changes what is fetched, cleaned up or mirrored, and removing an account
+  removes its entries.
 
 ### Delivery: LMTP (recommended) or IMAP APPEND
 
