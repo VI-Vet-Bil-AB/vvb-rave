@@ -16,17 +16,9 @@ struct Env {
 
 /// Each test its own user: a slow product is set per user.
 fn env(user: &str, files: bool) -> Env {
-    let data = TempDir::new().unwrap();
-    let static_dir = setup_static_dir();
-    let data_path = data.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data_path)).clone();
-    config.files_enabled = files;
-    let store = test_store();
-    let auth = setup_test_account(&store, user);
-    let hash = crate::auth::user_data::hash_email(user);
-    provision_user_db(&data_path, &hash);
+    let t = TestEnv::builder(user).config(|c| c.files_enabled = files).build();
     {
-        let conn = test_open_db(&data_path, &hash);
+        let conn = test_open_db(&t.data, &t.hash);
         crate::db::folders::upsert_folder(&conn, UpsertFolderParams { name: "INBOX", delimiter: None, parent: None, flags_csv: "", is_subscribed: true, total_count: 0, unread_count: 0, uid_validity: 0, highest_modseq: 0 })
             .unwrap();
         for (uid, subject) in [(1, "Budget for the picnic"), (2, "Lunch on Friday"), (3, "Picnic photos")] {
@@ -34,16 +26,8 @@ fn env(user: &str, files: bool) -> Env {
                 .unwrap();
         }
     }
-    let services = AppServices {
-        config: Arc::new(config),
-        store,
-        imap_client: Arc::new(MockImapClient::new()),
-        search_engine: test_search_engine(&data_path),
-        db_pool_manager: test_db_pool_manager(&data_path),
-        ..test_services("/tmp")
-    };
-    let app = create_router(services);
-    Env { _data: data, _static: static_dir, hash, app, auth }
+    let app = create_router(t.services);
+    Env { _data: t.data_dir, _static: t.static_dir, hash: t.hash, app, auth: t.auth }
 }
 
 impl Env {

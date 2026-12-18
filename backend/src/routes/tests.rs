@@ -245,6 +245,76 @@
         }
     }
 
+    /// The route tests' common setup: data and static directories of their
+    /// own, the config (`test_config_with_imap` and the test's changes), the
+    /// user signed in to a session store, their database provisioned, and
+    /// the services pointed at the data directory. Modules seed fixtures
+    /// through `data`/`hash` and build the router from `services`.
+    struct TestEnv {
+        data_dir: TempDir,
+        static_dir: TempDir,
+        /// `data_dir` as a string.
+        data: String,
+        hash: String,
+        /// (browser id, account id, session token) of the user's session.
+        auth: (String, String, String),
+        services: AppServices,
+    }
+
+    struct TestEnvBuilder {
+        data_dir: TempDir,
+        static_dir: TempDir,
+        data: String,
+        login: String,
+        config: AppConfig,
+        imap: Arc<dyn ImapClient>,
+    }
+
+    impl TestEnv {
+        /// A setup for `login`; change it with the builder's methods.
+        fn builder(login: &str) -> TestEnvBuilder {
+            let data_dir = TempDir::new().expect("data dir");
+            let static_dir = setup_static_dir();
+            let data = data_dir.path().to_str().unwrap().to_string();
+            let config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data)).clone();
+            TestEnvBuilder { data_dir, static_dir, data, login: login.to_string(), config, imap: test_imap_client() }
+        }
+
+        /// Request headers that carry the user's session.
+        fn auth_headers(&self) -> Vec<(&'static str, String)> {
+            auth_headers(&self.auth.0, &self.auth.1, &self.auth.2)
+        }
+    }
+
+    impl TestEnvBuilder {
+        fn config(mut self, change: impl FnOnce(&mut AppConfig)) -> Self {
+            change(&mut self.config);
+            self
+        }
+
+        fn imap(mut self, imap: Arc<dyn ImapClient>) -> Self {
+            self.imap = imap;
+            self
+        }
+
+        fn build(self) -> TestEnv {
+            let TestEnvBuilder { data_dir, static_dir, data, login, config, imap } = self;
+            let store = test_store();
+            let auth = setup_test_account(&store, &login);
+            let hash = crate::auth::user_data::hash_email(&login);
+            provision_user_db(&data, &hash);
+            let services = AppServices {
+                config: Arc::new(config),
+                store,
+                imap_client: imap,
+                search_engine: test_search_engine(&data),
+                db_pool_manager: test_db_pool_manager(&data),
+                ..test_services("/tmp")
+            };
+            TestEnv { data_dir, static_dir, data, hash, auth, services }
+        }
+    }
+
     /// Helper: create a multi-account session for testing protected routes.
     /// Returns (browser_id, account_id, token) for use in request headers.
     fn setup_test_account(

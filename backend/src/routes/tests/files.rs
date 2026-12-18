@@ -25,28 +25,10 @@ fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
 }
 
 fn env_with(change: impl FnOnce(&mut AppConfig), imap: MockImapClient) -> Env {
-    let data = TempDir::new().unwrap();
-    let static_dir = setup_static_dir();
-    let data_path = data.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data_path)).clone();
-    config.files_enabled = true;
-    change(&mut config);
-    let store = test_store();
-    let auth = setup_test_account(&store, USER);
-    let inbox = crate::folder_cipher::FolderCipher::from_session_token(&auth.2).encrypt("INBOX");
-    let hash = crate::auth::user_data::hash_email(USER);
-    provision_user_db(&data_path, &hash);
-    let imap_client: Arc<dyn ImapClient> = Arc::new(imap);
-    let services = AppServices {
-        config: Arc::new(config),
-        store,
-        imap_client,
-        search_engine: test_search_engine(&data_path),
-        db_pool_manager: test_db_pool_manager(&data_path),
-        ..test_services("/tmp")
-    };
-    let app = create_router(services.clone());
-    Env { _data: data, _static: static_dir, data: data_path, hash, app, auth, services, inbox }
+    let t = TestEnv::builder(USER).config(|c| c.files_enabled = true).config(change).imap(Arc::new(imap)).build();
+    let inbox = crate::folder_cipher::FolderCipher::from_session_token(&t.auth.2).encrypt("INBOX");
+    let app = create_router(t.services.clone());
+    Env { _data: t.data_dir, _static: t.static_dir, data: t.data, hash: t.hash, app, auth: t.auth, services: t.services, inbox }
 }
 
 impl Env {

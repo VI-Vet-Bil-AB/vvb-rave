@@ -25,26 +25,9 @@ struct Env {
 }
 
 fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
-    let data = TempDir::new().unwrap();
-    let static_dir = setup_static_dir();
-    let data_path = data.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data_path)).clone();
-    change(&mut config);
-    let store = test_store();
-    let user = unique_user();
-    let auth = setup_test_account(&store, &user);
-    let hash = crate::auth::user_data::hash_email(&user);
-    provision_user_db(&data_path, &hash);
-    let services = AppServices {
-        config: Arc::new(config),
-        store,
-        imap_client: Arc::new(MockImapClient::new()),
-        search_engine: test_search_engine(&data_path),
-        db_pool_manager: test_db_pool_manager(&data_path),
-        ..test_services("/tmp")
-    };
-    let app = create_router(services);
-    Env { _data: data, _static: static_dir, data: data_path, hash, app, auth }
+    let t = TestEnv::builder(&unique_user()).config(change).build();
+    let app = create_router(t.services);
+    Env { _data: t.data_dir, _static: t.static_dir, data: t.data, hash: t.hash, app, auth: t.auth }
 }
 
 impl Env {

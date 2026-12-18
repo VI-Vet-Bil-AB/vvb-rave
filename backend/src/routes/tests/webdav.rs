@@ -46,26 +46,10 @@ fn basic(user: &str, pass: &str) -> String {
 }
 
 async fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
-    let data = TempDir::new().unwrap();
-    let static_dir = setup_static_dir();
-    let data_path = data.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data_path)).clone();
-    config.files_enabled = true;
-    change(&mut config);
-    let store = test_store();
-    let auth = setup_test_account(&store, USER);
-    let hash = crate::auth::user_data::hash_email(USER);
-    provision_user_db(&data_path, &hash);
-    let services = AppServices {
-        config: Arc::new(config),
-        store,
-        search_engine: test_search_engine(&data_path),
-        db_pool_manager: test_db_pool_manager(&data_path),
-        ..test_services("/tmp")
-    };
-    let app = create_router(services.clone());
-    let token = mint(&services, &hash, crate::auth::app_tokens::SCOPE_FILES_WEBDAV).await;
-    Env { _data: data, _static: static_dir, data: data_path, hash, app, auth, services, basic: basic(USER, &token) }
+    let t = TestEnv::builder(USER).config(|c| c.files_enabled = true).config(change).build();
+    let app = create_router(t.services.clone());
+    let token = mint(&t.services, &t.hash, crate::auth::app_tokens::SCOPE_FILES_WEBDAV).await;
+    Env { _data: t.data_dir, _static: t.static_dir, data: t.data, hash: t.hash, app, auth: t.auth, services: t.services, basic: basic(USER, &token) }
 }
 
 impl Env {
