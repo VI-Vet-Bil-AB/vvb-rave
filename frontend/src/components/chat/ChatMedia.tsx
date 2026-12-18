@@ -8,9 +8,9 @@ import { dragOutHandler } from "@/lib/dragOut";
 import { chatDownloadName, chatMediaPath, chatMediaUrl, fitBox, isInlineImage, previewSiteLabel } from "@/lib/chatMedia";
 import { networkName } from "@/lib/chat";
 import { apiBytes } from "@/lib/api";
-import { decodeSnippet, isSnippetFile, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
+import { decodeSnippet, guessSnippetLanguage, isSnippetFile, snippetGuessOf, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
 import { cn } from "@/lib/utils";
-import { guessLanguage, highlighter, highlightTokens, knownLanguage, languageOfFile, loadHighlighter, maybeCode, tokenLines } from "@/lib/syntax";
+import { highlighter, highlightTokens, knownLanguage, languageOfFile, loadHighlighter, maybeCode, tokenLines, type Token } from "@/lib/syntax";
 import { CHAT_ROOMS_KEY, useSendChatFile } from "@/hooks/useChat";
 import { useDeleteChatMessage } from "@/hooks/useChatActions";
 import { canDelete } from "@/lib/chatActions";
@@ -23,6 +23,25 @@ import { useFilesEnabled } from "@/hooks/useFiles";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import type { ChatLinkPreview, ChatMedia as Media, ChatMessage, ChatRoomsResponse } from "@/types/chat";
+
+/** Coloured lines of snippets by media path, language and preview/whole: the latest few, for this visit. */
+const SNIPPET_TOKENS = new Map<string, Token[][] | null>();
+const SNIPPET_TOKENS_MAX = 40;
+
+function snippetTokens(path: string, lang: string, whole: boolean, make: () => Token[][] | null): Token[][] | null {
+  const key = `${whole ? "all" : "preview"}\u0000${lang}\u0000${path}`;
+  if (SNIPPET_TOKENS.has(key)) {
+    const hit = SNIPPET_TOKENS.get(key) ?? null;
+    // Most recently used last, so the oldest goes first.
+    SNIPPET_TOKENS.delete(key);
+    SNIPPET_TOKENS.set(key, hit);
+    return hit;
+  }
+  const made = make();
+  SNIPPET_TOKENS.set(key, made);
+  if (SNIPPET_TOKENS.size > SNIPPET_TOKENS_MAX) SNIPPET_TOKENS.delete(SNIPPET_TOKENS.keys().next().value!);
+  return made;
+}
 
 const ICONS: Record<string, typeof File> = { "m.image": ImageIcon, "m.video": Film, "m.audio": Music };
 
@@ -170,22 +189,38 @@ function SnippetView({
   useEffect(() => {
     if (hl || !(picked?.hljs || maybeCode(ext) || guessable)) return;
     let live = true;
-    void loadHighlighter().then((loaded) => live && setHl(() => loaded));
+    loadHighlighter().then(
+      (loaded) => live && setHl(() => loaded),
+      () => {
+        // Not loaded (offline, a stale page): the text stays plain.
+      },
+    );
     return () => {
       live = false;
     };
   }, [hl, picked, ext, guessable]);
-  const autoLang = useMemo(() => {
-    if (!hl) return null;
-    if (knownLanguage(hl, ext)) return ext;
-    return guessable && text.data !== undefined ? guessLanguage(hl, text.data) : null;
-  }, [hl, ext, guessable, text.data]);
+  // The guess (highlight.js tries a list of languages) is made once per snippet and after the
+  // text is shown, not while rendering: the timeline is not held up by it, and a re-render or a
+  // snippet scrolled back into view does not guess again.
+  const [guessed, setGuessed] = useState(() => snippetGuessOf(path));
+  const wantGuess = !!hl && guessable && !knownLanguage(hl, ext) && text.data !== undefined && guessed === undefined;
+  useEffect(() => {
+    if (!wantGuess || !hl || text.data === undefined) return;
+    const data = text.data;
+    const id = setTimeout(() => setGuessed(guessSnippetLanguage(hl, path, data)), 0);
+    return () => clearTimeout(id);
+  }, [wantGuess, hl, path, text.data]);
+  const autoLang = !hl ? null : knownLanguage(hl, ext) ? ext : guessable ? (guessed ?? null) : null;
   const lang = picked ? picked.hljs : autoLang;
+  // Only the lines shown are coloured (the preview's until "Show all"), each once per snippet.
+  const whole = all || lines.length <= SNIPPET_PREVIEW_LINES;
   const coloured = useMemo(() => {
     if (!hl || !lang || text.data === undefined) return null;
-    const tokens = highlightTokens(hl, lang, text.data.replace(/\n$/, ""));
-    return tokens ? tokenLines(tokens) : null;
-  }, [hl, lang, text.data]);
+    return snippetTokens(path, lang, whole, () => {
+      const tokens = highlightTokens(hl, lang, whole ? text.data.replace(/\n$/, "") : lines.slice(0, SNIPPET_PREVIEW_LINES).join("\n"));
+      return tokens ? tokenLines(tokens) : null;
+    });
+  }, [hl, lang, path, whole, lines, text.data]);
   if (failed) return null;
   const shown = all ? lines : lines.slice(0, SNIPPET_PREVIEW_LINES);
   const more = lines.length - shown.length;
@@ -462,7 +497,9 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
           path={chatMediaPath(room, m.event_id)}
           href={download}
           onFail={() => setBroken(true)}
-          onEdit={m.own && canDelete(m, roomInfo?.features) ? setEditing : null}
+          // Not a thread's first message (its answers would lose their root) nor one with a
+          // caption (the new file would be sent without it).
+          onEdit={m.own && canDelete(m, roomInfo?.features) && !m.thread_replies && !m.body ? setEditing : null}
         />
         {editing && (
           <SnippetDialog
@@ -470,14 +507,15 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
             onClose={() => setEditing(null)}
             onAdd={(file) => {
               // A file cannot be changed in place over the bridges: the new one is sent (in the same
-              // thread), then the old one deleted; when sending fails the old one stays.
-              send.mutate(
-                { file, options: { thread: m.thread_root ?? null } },
-                {
-                  onSuccess: () => del.mutate(m.event_id, { onError: (e) => toast.error(t("deleteFailed", { error: errorMessage(e) })) }),
-                  onError: (e) => toast.error(errorMessage(e)),
-                },
-              );
+              // thread, answering the same message), then the old one deleted; when sending fails the
+              // old one stays. A promise chain, not mutate()'s callbacks: those are dropped when this
+              // message leaves the timeline (the new one arriving), and the old one would stay.
+              send
+                .mutateAsync({ file, options: { thread: m.thread_root ?? null, replyTo: m.in_reply_to?.event_id ?? null } })
+                .then(
+                  () => del.mutateAsync(m.event_id).catch((e: unknown) => toast.error(t("deleteFailed", { error: errorMessage(e) }))),
+                  (e: unknown) => toast.error(errorMessage(e)),
+                );
             }}
           />
         )}

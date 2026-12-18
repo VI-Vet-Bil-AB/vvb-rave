@@ -11,9 +11,9 @@ import { roomTitle } from "@/lib/chat";
 import { raveMessageLink } from "@/lib/chatActions";
 import { chatMediaPath } from "@/lib/chatMedia";
 import { chatNoteHeader, chatNoteTitle, fence, messageMd } from "@/lib/chatNote";
-import { decodeSnippet, isSnippetFile, SNIPPET_TYPES, SNIPPET_VIEW_AS } from "@/lib/chatSnippet";
+import { decodeSnippet, guessSnippetLanguage, isSnippetFile, SNIPPET_TYPES, SNIPPET_VIEW_AS } from "@/lib/chatSnippet";
 import { noteFromChat, showNote, type ChatForNote } from "@/lib/notesCapture";
-import { guessLanguage, knownLanguage, languageOfFile, loadHighlighter } from "@/lib/syntax";
+import { knownLanguage, languageOfFile, loadHighlighter } from "@/lib/syntax";
 import type { ChatMessage, ChatRoom } from "@/types/chat";
 import { NotePickerDialog } from "@/components/notebook/NotePickerDialog";
 
@@ -21,11 +21,13 @@ import { NotePickerDialog } from "@/components/notebook/NotePickerDialog";
 async function snippetLanguage(path: string, name: string, text: string): Promise<string | null> {
   const picked = SNIPPET_VIEW_AS.get(path);
   if (picked) return SNIPPET_TYPES.find((s) => s.id === picked)?.hljs ?? null;
-  const hl = await loadHighlighter();
+  const hl = await loadHighlighter().catch(() => null);
+  // Without a highlighter (offline, a stale page) the block keeps no language.
+  if (!hl) return null;
   const ext = languageOfFile(name);
   if (knownLanguage(hl, ext)) return ext;
   const guessable = ext === "txt" || ext === "text" || !name.includes(".");
-  return guessable ? guessLanguage(hl, text) : null;
+  return guessable ? guessSnippetLanguage(hl, path, text) : null;
 }
 
 /**

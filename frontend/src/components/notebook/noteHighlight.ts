@@ -73,9 +73,14 @@ export function codeHighlightPlugin(name: string): Plugin<DecorationSet> {
       const ensure = () => {
         if (highlighter() || !wantsHighlighter(view.state.doc)) return;
         // Drawn again without a transaction once loaded: the note is not touched (no update, no save).
-        void loadHighlighter().then(() => {
-          if (!gone) view.updateState(view.state);
-        });
+        loadHighlighter().then(
+          () => {
+            if (!gone) view.updateState(view.state);
+          },
+          () => {
+            // Not loaded: the code stays plain (tried again on the next change).
+          },
+        );
       };
       ensure();
       return {

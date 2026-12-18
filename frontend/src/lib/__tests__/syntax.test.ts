@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { colourCodeIn, highlightTokens, knownLanguage, languageOfFile, loadHighlighter, tokenLines } from "../syntax";
 
 describe("syntax colours", () => {
@@ -81,5 +81,25 @@ describe("guessing a language", () => {
     const rs = "use std::fmt;\n\npub struct Point {\n    x: i32,\n    y: i32,\n}\n\nimpl fmt::Display for Point {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        write!(f, \"({}, {})\", self.x, self.y)\n    }\n}\n";
     expect(guessLanguage(hl, rs)).toBe("rust");
     expect(guessLanguage(hl, "server:\n  port: 8080\n  hosts:\n    - a.example.com\n    - b.example.com\nlogging:\n  level: debug\n")).toBe("yaml");
+  });
+
+  it("loads the highlighter again after the chunk failed, instead of failing until a reload", async () => {
+    vi.resetModules();
+    let fail = true;
+    vi.doMock("../syntaxCore", async (importOriginal) => {
+      if (fail) throw new Error("chunk failed");
+      return importOriginal();
+    });
+    try {
+      const fresh = await import("../syntax");
+      await expect(fresh.loadHighlighter()).rejects.toThrow();
+      expect(fresh.highlighter()).toBeNull();
+      fail = false;
+      const hl = await fresh.loadHighlighter();
+      expect(fresh.knownLanguage(hl, "rs")).toBe("rs");
+    } finally {
+      vi.doUnmock("../syntaxCore");
+      vi.resetModules();
+    }
   });
 });
