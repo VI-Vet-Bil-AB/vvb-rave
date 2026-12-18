@@ -218,6 +218,7 @@ fn session_for(token: &VerifiedToken, config: &crate::config::AppConfig) -> Sess
         folder_key: [0u8; 32],
         // An app password is not a sign-in: never counts as two-step verified.
         auth_method: crate::auth::session::AuthMethod::Password,
+        local_step_up: None,
     }
 }
 

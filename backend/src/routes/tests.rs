@@ -50,6 +50,8 @@
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
+            sso_introspect_bind: None,
+            sso_introspect_secret_file: None,
             pgp_enabled: true,
             webauthn_rp_id: None,
             webauthn_rp_origin: None,
@@ -87,6 +89,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -177,6 +180,8 @@
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
+            sso_introspect_bind: None,
+            sso_introspect_secret_file: None,
             pgp_enabled: true,
             webauthn_rp_id: None,
             webauthn_rp_origin: None,
@@ -214,6 +219,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -304,6 +310,8 @@
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
+            sso_introspect_bind: None,
+            sso_introspect_secret_file: None,
             pgp_enabled: true,
             webauthn_rp_id: None,
             webauthn_rp_origin: None,
@@ -341,6 +349,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -548,6 +557,8 @@
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
+            sso_introspect_bind: None,
+            sso_introspect_secret_file: None,
             pgp_enabled: true,
             webauthn_rp_id: Some("localhost".to_string()),
             webauthn_rp_origin: Some("http://localhost:3100".to_string()),
@@ -585,6 +596,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -675,6 +687,8 @@
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
+            sso_introspect_bind: None,
+            sso_introspect_secret_file: None,
             pgp_enabled: true,
             webauthn_rp_id: None,
             webauthn_rp_origin: None,
@@ -712,6 +726,7 @@
             webhooks_enabled: true,
             webhook_allowed_private_hosts: String::new(),
             immich_allowed_private_hosts: String::new(),
+            oidc_allowed_private_hosts: String::new(),
             lmtp_host: None,
             lmtp_port: 24,
             lmtp_recipient: "{login}".to_string(),
@@ -9368,6 +9383,23 @@ exit 0
         }
 
         #[tokio::test]
+        async fn sso_routes_are_closed() {
+            let dir = setup_static_dir();
+            let app = demo_app(dir.path().to_str().unwrap(), |_| {});
+            for (method, uri, body) in [
+                ("GET", "/api/auth/sso/status", b"".to_vec()),
+                ("POST", "/api/auth/oidc/example/link", b"{}".to_vec()),
+                ("POST", "/api/auth/oidc/example/unlink", b"{}".to_vec()),
+                ("GET", "/api/admin/sso/providers", b"".to_vec()),
+                ("POST", "/api/admin/sso/providers", b"{}".to_vec()),
+                ("DELETE", "/api/admin/sso/providers/example", b"".to_vec()),
+            ] {
+                let (status, body, _) = send(&app, method, uri, body).await;
+                assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"), "{method} {uri}");
+            }
+        }
+
+        #[tokio::test]
         async fn only_the_seed_uploads_files() {
             let dir = setup_static_dir();
             let app = demo_app(dir.path().to_str().unwrap(), |_| {});
@@ -9737,6 +9769,8 @@ exit 0
     }
 
 mod asset_links;
+
+mod oidc;
 
 mod mcp;
 mod mcp_oauth;

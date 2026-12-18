@@ -48,7 +48,7 @@ settings.
 | Piece | From | Listens on | Runs as |
 |---|---|---|---|
 | Rave | release tarball, `/opt/rave/<version>`, `/opt/rave/current` | `0.0.0.0:3001` (`127.0.0.1` with Caddy) | `rave` |
-| Dovecot 2.4 | Debian (`dovecot-core`, `-imapd`, `-lmtpd`, `-sieve`, `-managesieved`) | IMAP 143, LMTP 24, ManageSieve 4190, doveadm API 8080, all on localhost; IMAPS 993 if asked | mail as `vmail` |
+| Dovecot 2.4 | Debian (`dovecot-core`, `-imapd`, `-lmtpd`, `-sieve`, `-managesieved`) | IMAP 143, LMTP 24, ManageSieve 4190, doveadm API 8080, Rave's SSO introspection 3002, all on localhost; IMAPS 993 if asked | mail as `vmail` |
 | Office converter | `rave-office-convert` from the release tarball (`/opt/rave/current/bin`), ArtCraft's `wordcraft-cli`, `deckcraft-cli` and `gridcraft-cli` (SHA-256 pinned) in `/opt/rave-office`, Debian's fonts | `127.0.0.1:3000` (a socket that hands each connection into the converter's own network namespace) | `rave-office` |
 | Caddy (optional) | Debian | 80, 443 | `caddy` |
 | Continuwuity 26.11.1 (chat, optional) | static release binary, SHA-256 pinned, `/opt/rave-chat` | `127.0.0.1:8008` | `continuwuity` |
@@ -61,7 +61,8 @@ Files:
 | `/etc/rave/rave.env` | Rave's settings (mode 0600). The block at the top belongs to `install.sh` (the wiring, as `docker-compose.yml` in the stack); your settings go below it and are kept. `systemctl restart rave` after a change. |
 | `/etc/rave/install.conf` | The installer's answers. |
 | `/srv/vmail/<domain>/<user>/` | Each user's home: `Maildir/` (Maildir++) and Sieve scripts, owned by `vmail`. |
-| `/etc/dovecot/auth/passwd` | The users (ARGON2ID hashes) and `doveadm-api.key`, owned by `rave`, mode 0600; Dovecot's auth process reads them as root. |
+| `/etc/dovecot/auth/passwd` | The users (ARGON2ID hashes), owned by `rave`, mode 0600; Dovecot's auth process reads them as root. |
+| `/etc/dovecot/auth/sso-introspect.key` | Dovecot's shared secret for Rave's loopback SSO mailbox introspection listener (port 3002), owned by `rave`, mode 0600 (with `doveadm-api.key` beside it). |
 | `/var/lib/rave` | Rave's data: per-user databases and search indexes, sessions, and the server keys that encrypt stored account logins; each user's Files too, unless `FILES_DIR` is set (`rave-admin files-dir`). |
 | `/etc/dovecot/dovecot.conf` | Written by `install.sh` (Debian's original is `dovecot.conf.debian`). |
 | `/opt/rave-office` | ArtCraft's command-line tools for the Office previews (`dl/`, linked from `bin/`). |
@@ -315,6 +316,8 @@ them by hand; a failed one is tried again by the next `migrate` or `update`. So 
 |---|---|
 | `dovecot-rave-flags` | Adds the `rave_flags` `sieve_before` block to `/etc/dovecot/dovecot.conf` (after the user's `sieve_script`; the file before is kept as `dovecot.conf.before-rave-flags-<time>`), writes and compiles `/etc/dovecot/sieve/rave-flags.sieve`, reloads Dovecot: fetched mail keeps its read, starred and answered state over LMTP. A `dovecot.conf` that `install.sh` did not write is not changed; the block to add is printed instead. |
 | `rave-service-proxy-password` | A `rave.service` written before `MAIL_PROXY_*`: adds `/etc/systemd/system/rave.service.d/mail-proxy-password.conf` with `UnsetEnvironment=MAIL_PROXY_PASSWORD` (Dovecot's password for `rave-admin mail-proxy`, not Rave's), reloads systemd and restarts Rave if it runs. A `rave.service` that has the line already is left alone. |
+| `dovecot-sso` | Adds the SSO mailbox introspection secret (`/etc/dovecot/auth/sso-introspect.key`), the OAuth2 block to `/etc/dovecot/rave-secrets.conf` (Rave's loopback listener on port 3002), and `SSO_INTROSPECT_BIND`/`SSO_INTROSPECT_SECRET_FILE` to `/etc/rave/rave.env`; validates with `doveconf -n`, reloads Dovecot and restarts Rave if it runs. An install from before SSO sign-in gets it with `rave-admin migrate` or the next update. |
+| `dovecot-sso-mechanisms` | Switches Dovecot's XOAUTH2/OAUTHBEARER mechanisms to follow Rave's `sso-enabled` marker (only offered while an OIDC provider is enabled) through a systemd path unit and reload script; converts old `rave-secrets.conf` installs. |
 
 A `rave-admin` older than this cannot replace itself. Fetch the new one once, then update:
 

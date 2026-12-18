@@ -132,7 +132,7 @@ pub async fn create_token(
             scope
         }
     };
-    if create_needs_reauth(&scope) && !admin.recently_authenticated(&session.account_id) {
+    if create_needs_reauth(&scope) && !admin.session_recently_authenticated(&session) {
         return Ok(json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }
 
@@ -241,7 +241,7 @@ pub async fn update_token(
     if stored.scope == scope {
         return Ok(Json(unchanged).into_response());
     }
-    if app_tokens::widens(&stored.scope, &scope) && !admin.recently_authenticated(&session.account_id) {
+    if app_tokens::widens(&stored.scope, &scope) && !admin.session_recently_authenticated(&session) {
         return Ok(json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }
     let (user_hash, token_id, old, new) = (session.user_hash.clone(), id.clone(), stored.scope.clone(), scope.clone());

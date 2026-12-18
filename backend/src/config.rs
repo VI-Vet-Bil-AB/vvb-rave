@@ -267,6 +267,19 @@ pub struct AppConfig {
     #[serde(default = "default_true")]
     pub rave_admin_require_2fa: bool,
 
+    /// Bind address for Rave's internal SSO mailbox-token introspection
+    /// listener (`127.0.0.1:3002` in AIO/LXC, `0.0.0.0:3002` on the stack's
+    /// internal Docker network). Unset: SSO sign-in and mailbox XOAUTH2 are
+    /// off; only provider configuration and account linking remain.
+    #[serde(default)]
+    pub sso_introspect_bind: Option<String>,
+
+    /// File with the shared secret Dovecot sends as HTTP Basic auth to the
+    /// internal SSO introspection listener (generated on the dovecot-auth
+    /// volume). Read on every request, so rotating it needs no restart.
+    #[serde(default)]
+    pub sso_introspect_secret_file: Option<String>,
+
     /// Dovecot's doveadm HTTP API (`http://dovecot:8080/doveadm/v1` in the
     /// stack), for exporting and deleting a user's mail from Administration.
     /// Without it (and a key) those two actions are not offered.
@@ -436,6 +449,13 @@ pub struct AppConfig {
     /// over https only. Listed hosts may also use plain http.
     #[serde(default)]
     pub immich_allowed_private_hosts: String,
+
+    /// `OIDC_ALLOWED_PRIVATE_HOSTS`: private hosts OpenID Connect providers
+    /// (Keycloak, Authentik, ...) may be on, in the format of
+    /// `CALENDAR_ALLOWED_PRIVATE_HOSTS`. Empty (the default): public hosts
+    /// over https only. Listed hosts may also use plain http.
+    #[serde(default)]
+    pub oidc_allowed_private_hosts: String,
 
     /// Microsoft OAuth app (Azure app registration) for "Sign in with
     /// Microsoft" in Other accounts (Outlook.com / Hotmail / Microsoft 365
@@ -892,6 +912,8 @@ impl AppConfig {
         self.user_directory_command = None;
         self.rave_admins = String::new();
         self.first_admin.set(None);
+        self.sso_introspect_bind = None;
+        self.sso_introspect_secret_file = None;
         self.doveadm_api_url = None;
         self.doveadm_api_key = None;
         self.doveadm_api_key_file = None;
@@ -1415,6 +1437,15 @@ impl AppConfig {
         self.imap_host.as_deref().is_some_and(|h| h.trim().eq_ignore_ascii_case(host.trim()))
             && port == self.imap_port
             && tls == self.tls_enabled
+    }
+
+    /// Whether the bundled-Dovecot SSO mailbox path is configured: the
+    /// internal introspection listener has a bind address and a shared-secret
+    /// file. Without it, SSO sign-in is not offered (the browser login and
+    /// mailbox XOAUTH2 need this path).
+    pub fn sso_mailbox_enabled(&self) -> bool {
+        self.sso_introspect_bind.as_deref().is_some_and(|v| !v.trim().is_empty())
+            && self.sso_introspect_secret_file.as_deref().is_some_and(|v| !v.trim().is_empty())
     }
 
     /// A user directory (USER_DIRECTORY_COMMAND) names the people who may

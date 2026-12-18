@@ -34,6 +34,7 @@ pub mod chat_typing;
 #[cfg(feature = "matrix")]
 pub mod chat_kept;
 pub mod auth;
+pub mod oidc;
 pub mod avatars;
 #[cfg(feature = "matrix")]
 pub mod boards;
@@ -608,6 +609,27 @@ pub fn create_router(svc: AppServices) -> Router {
         .finish()
         .expect("valid governor config");
 
+    // Public OIDC start/callback perform provider discovery and token exchange
+    // over HTTP, so they are rate-limited per source address. The burst is
+    // wider than password login: a login page and a few failed provider
+    // redirects are normal, and the login page itself is not in this bucket.
+    let oidc_governor = GovernorConfigBuilder::default()
+        .key_extractor(key_extractor.clone())
+        .period(Duration::from_secs(12))
+        .burst_size(20)
+        .finish()
+        .expect("valid governor config");
+    // Loading the login page lists providers; it must not consume the
+    // start/callback login burst (NATed users would otherwise see 429s).
+    let public_oidc = Router::new()
+        .merge(Router::new().route("/auth/providers", get(oidc::providers)))
+        .merge(
+            Router::new()
+                .route("/auth/oidc/{provider}/start", get(oidc::start))
+                .route("/auth/oidc/{provider}/callback", get(oidc::callback))
+                .layer(GovernorLayer::new(oidc_governor)),
+        );
+
     // Password change verifies the current password over IMAP, so it gets
     // the same per-IP limit as login against guessing with a stolen session.
     let password_governor = GovernorConfigBuilder::default()
@@ -682,6 +704,10 @@ pub fn create_router(svc: AppServices) -> Router {
 
     // Protected auth routes (auth_guard + CSRF).
     let protected_auth = Router::new()
+        .route("/sso/status", get(oidc::status))
+        .route("/oidc/{provider}/link", post(oidc::link).layer(middleware::from_fn(admin::require_recent_auth)))
+        .route("/oidc/{provider}/unlink", post(oidc::unlink).layer(middleware::from_fn(admin::require_recent_auth)))
+        .route("/oidc/{provider}/reauth", post(oidc::reauth_start))
         .route("/sessions", get(sessions::list_sessions))
         .route("/sessions/sign-out-others", post(sessions::revoke_other_sessions))
         .route("/sessions/{id}", delete(sessions::revoke_session))
@@ -732,6 +758,8 @@ pub fn create_router(svc: AppServices) -> Router {
         // header: the one-time ticket from `start_export` stands in for it.
         .route("/exports/{token}", get(admin::download_export))
         .route("/log", get(admin::admin_log))
+        .route("/sso/providers", get(oidc::admin_list).post(oidc::admin_create))
+        .route("/sso/providers/{id}", put(oidc::admin_update).delete(oidc::admin_delete))
         .layer(middleware::from_fn(admin::require_recent_auth))
         .layer(middleware::from_fn(admin::require_two_step_session))
         .layer(middleware::from_fn(admin::admin_guard))
@@ -1365,6 +1393,8 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/push/img/{token}", get(crate::push_images::serve))
         // Signed the same way; 404 unless LINK_PROXY_ENABLED.
         .route("/link/{user}", get(link_proxy::redirect))
+        // Generic OIDC SSO sign-in and linking (the callback serves both).
+        .merge(public_oidc)
         // Google returns the browser here after login; the user comes from the signed state.
         .route("/calendar/google/callback", get(google_calendar::callback))
         // Microsoft returns the browser here after "Sign in with Microsoft" (Other accounts).

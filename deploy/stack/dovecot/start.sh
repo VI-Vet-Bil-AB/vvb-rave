@@ -180,6 +180,37 @@ chmod 0600 "$KEY_FILE"
 KEY=$(cat "$KEY_FILE")
 case $KEY in '' | *[!0-9a-f]*) fail "$KEY_FILE must hold the key as hex (delete it to make a new one)" ;; esac
 echo "doveadm_api_key = $KEY" >> /etc/dovecot/stack.conf
+# The shared secret Dovecot sends to Rave's internal SSO mailbox-token
+# introspection listener (HTTP Basic auth as dovecot:<secret>). Rave reads the
+# same file from the dovecot-auth volume.
+SSO_KEY_FILE=/etc/dovecot/auth/sso-introspect.key
+if [ ! -s "$SSO_KEY_FILE" ]; then
+  od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$SSO_KEY_FILE.new"
+  mv "$SSO_KEY_FILE.new" "$SSO_KEY_FILE"
+fi
+chmod 0600 "$SSO_KEY_FILE"
+SSO_KEY=$(cat "$SSO_KEY_FILE")
+case $SSO_KEY in '' | *[!0-9a-f]*) fail "$SSO_KEY_FILE must hold the key as hex (delete it to make a new one)" ;; esac
+SSO_HOST=${SSO_INTROSPECT_HOST:-rave}
+case $SSO_HOST in '' | *[!A-Za-z0-9.:-]*) fail "SSO_INTROSPECT_HOST is a host name or address, not '$SSO_HOST'" ;; esac
+SSO_PORT=${SSO_INTROSPECT_PORT:-3002}
+case $SSO_PORT in '' | *[!0-9]*) fail "SSO_INTROSPECT_PORT must be a number, not '$SSO_PORT'" ;; esac
+cat >> /etc/dovecot/stack.conf <<EOF
+# OIDC SSO mailbox sign-in: Rave issues short-lived signed mailbox tokens and
+# validates them at its internal listener; ordinary passwords keep using
+# passwd-file. XOAUTH2/OAUTHBEARER are offered only while at least one OIDC
+# provider is enabled (Rave writes /etc/dovecot/auth/sso-enabled; the watcher
+# below updates sso-mechanisms.conf and reloads Dovecot).
+!include /etc/dovecot/sso-mechanisms.conf
+oauth2 {
+  introspection_mode = post
+  introspection_url = http://dovecot:${SSO_KEY}@${SSO_HOST}:${SSO_PORT}/internal/sso/introspect
+  force_introspection = yes
+  username_attribute = username
+  active_attribute = active
+  active_value = true
+}
+EOF
 chmod 0600 /etc/dovecot/stack.conf
 umask 022
 
@@ -191,6 +222,20 @@ if [ "$(stat -c %u /srv/vmail)" = 0 ]; then
   chown "$MAIL_UID:$MAIL_GID" /srv/vmail
   chmod 0750 /srv/vmail
 fi
+
+# Only advertise XOAUTH2/OAUTHBEARER while an OIDC provider is enabled. Rave
+# maintains the marker on the shared auth volume; this watcher applies changes
+# without restarting Dovecot.
+write_sso_mechanisms() {
+  mech="plain"
+  if [ -s /etc/dovecot/auth/sso-enabled ] && grep -qx 'enabled' /etc/dovecot/auth/sso-enabled; then
+    mech="plain xoauth2 oauthbearer"
+  fi
+  printf 'auth_mechanisms = %s\n' "$mech" > /etc/dovecot/sso-mechanisms.conf.new
+  mv /etc/dovecot/sso-mechanisms.conf.new /etc/dovecot/sso-mechanisms.conf
+  printf '%s' "$mech"
+}
+write_sso_mechanisms > /etc/dovecot/sso-mechanisms.current
 
 # The sieve_before script that keeps fetched mail's read, starred and
 # answered state (dovecot.conf, "Sieve and ManageSieve"; the same script as
@@ -206,5 +251,15 @@ if header :contains "X-Rave-Flags" "flagged" { addflag "\\Flagged"; }
 if header :contains "X-Rave-Flags" "answered" { addflag "\\Answered"; }
 SIEVE
 /dovecot/bin/sievec /etc/dovecot/sieve/rave-flags.sieve || fail "the flags script (rave-flags.sieve) does not compile"
+
+(
+  while sleep 5; do
+    cur=$(write_sso_mechanisms)
+    if [ "$cur" != "$(cat /etc/dovecot/sso-mechanisms.current 2>/dev/null || true)" ]; then
+      printf '%s' "$cur" > /etc/dovecot/sso-mechanisms.current
+      doveadm reload >/dev/null 2>&1 || true
+    fi
+  done
+) &
 
 exec /dovecot/sbin/dovecot -F

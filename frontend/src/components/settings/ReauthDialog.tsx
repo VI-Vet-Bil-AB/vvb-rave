@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { reauthenticateSecurity, reauthPasskeyAnswer, useSecurityReauthStore, type Reauthenticate, type ReauthStore } from "@/hooks/useReauth";
+import { apiPost } from "@/lib/api";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useMfaStatus } from "@/hooks/useMfa";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -42,6 +44,8 @@ export function ReauthPrompt({
   const [busy, setBusy] = useState(false);
   const needCode = askCode || (mfa?.totp_enabled ?? false);
   const [askPasskey, setAskPasskey] = useState(false);
+  const [ssoBusy, setSsoBusy] = useState(false);
+  const ssoProvider = useAuthStore((s) => s.accounts.find((a) => a.id === s.activeAccountId)?.ssoProvider ?? null);
   const canPasskey =
     askPasskey ||
     (mfa?.second_factor_count ?? 0) > 0 ||
@@ -73,6 +77,48 @@ export function ReauthPrompt({
     }
   }
 
+  useEffect(() => {
+    if (!open) return;
+    function onMessage(e: MessageEvent) {
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.type !== "rave-sso-reauth") return;
+      close(e.data.ok === true);
+      setSsoBusy(false);
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+    // close only uses stable setters/store.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  async function confirmWithProvider() {
+    if (!ssoProvider || ssoBusy) return;
+    setSsoBusy(true);
+    setError(null);
+    // Keep this page (and the action waiting for confirmation) alive while
+    // the identity provider confirms in a popup.
+    const popup = typeof window !== "undefined"
+      ? window.open("about:blank", "rave-sso-reauth", "popup=yes,width=620,height=760")
+      : null;
+    try {
+      const returnUrl = new URL(window.location.href);
+      returnUrl.searchParams.set("sso_reauth", "1");
+      const { url } = await apiPost<{ url: string }>(`/auth/oidc/${encodeURIComponent(ssoProvider)}/reauth`, {
+        return_to: returnUrl.pathname + returnUrl.search + returnUrl.hash,
+      });
+      if (!popup) {
+        // Popup blocked: fall back to the same tab (the user can retry the action).
+        window.location.assign(url);
+        return;
+      }
+      popup.location.assign(url);
+    } catch (err) {
+      popup?.close();
+      setError(errorMessage(err));
+      setSsoBusy(false);
+    }
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     void confirm(passkeyOnly);
@@ -87,9 +133,15 @@ export function ReauthPrompt({
       size="sm"
       footer={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={() => close(false)} disabled={busy}>
+          <Button type="button" variant="outline" size="sm" onClick={() => close(false)} disabled={busy || ssoBusy}>
             {tc("cancel")}
           </Button>
+          {ssoProvider && (
+            <Button type="button" variant="outline" size="sm" disabled={busy || ssoBusy} onClick={() => void confirmWithProvider()}>
+              {ssoBusy && <Loader2 className="size-3.5 animate-spin" />}
+              {t("ssoButton")}
+            </Button>
+          )}
           {canPasskey && !passkeyOnly && (
             <Button type="button" variant="outline" size="sm" disabled={!password || busy} onClick={() => void confirm(true)}>
               {t("usePasskey")}
@@ -103,6 +155,7 @@ export function ReauthPrompt({
       }
     >
       <form id={`${idPrefix}-form`} onSubmit={submit} className="space-y-4">
+        {ssoProvider && <p className="text-xs text-muted-foreground">{t("ssoDescription")}</p>}
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-password`}>{t("password")}</Label>
           <Input

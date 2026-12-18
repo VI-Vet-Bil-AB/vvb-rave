@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "An",
     "open": "Öffnen",
+    "or": "oder",
     "optional": "Optional",
     "previous": "Zurück",
     "refresh": "Aktualisieren",
@@ -883,7 +884,58 @@
       "reauth": {
         "title": "Bestätige, dass du es bist",
         "description": "Gib dein Passwort erneut ein, und deinen zweiten Schritt, falls du einen hast, um zu ändern, wie du dich anmeldest. Für zehn Minuten wirst du nicht erneut gefragt."
-      }
+      },
+      "sso": {
+        "linkedToast": "SSO-Konto verbunden.",
+        "linkFailed": "Das SSO-Konto konnte nicht verbunden werden. Versuche es erneut.",
+        "linkedDescription": "Mit {provider} ({email}) verknüpft.",
+        "linkedDescriptionNoEmail": "Mit {provider} verknüpft.",
+        "notLinkedDescription": "{provider} verbinden, um dieses Konto für Single Sign-on vorzubereiten.",
+        "linked": "Verbunden",
+        "unlink": "Trennen",
+        "link": "{provider} verbinden",
+        "adminTitle": "SSO-Anbieter",
+        "adminDescription": "Konfiguriere OpenID-Connect-Anbieter für Single Sign-on. Nur aktivierte Anbieter werden Benutzern angeboten.",
+        "addProvider": "Anbieter hinzufügen",
+        "editProvider": "Anbieter bearbeiten",
+        "providerId": "Anbieter-ID",
+        "providerIdHint": "Kleinbuchstaben, Ziffern, - und _. Wird in der Callback-URL verwendet, z. B. google oder microsoft.",
+        "displayName": "Anzeigename",
+        "issuer": "Aussteller-URL",
+        "issuerHint": "Die OpenID-Connect-Aussteller-URL; Discovery wird von /.well-known/openid-configuration gelesen.",
+        "clientId": "Client-ID",
+        "clientSecret": "Client-Secret",
+        "secretKeepPlaceholder": "Leer lassen, um das gespeicherte Secret zu behalten",
+        "secretPlaceholder": "Optional für öffentliche Clients",
+        "clearSecret": "Gespeichertes Secret entfernen",
+        "redirectUri": "Redirect-URI",
+        "redirectUriHint": "Registriere diese exakte Callback-URL beim Anbieter: /api/auth/oidc/{provider}/callback.",
+        "scopes": "Scopes",
+        "scopesHint": "Durch Leerzeichen getrennt. openid sowie email und profile für Identitätsangaben einschließen.",
+        "enabled": "Aktiviert",
+        "required": "Anbieter-ID, Anzeigename, Aussteller, Client-ID und Redirect-URI ausfüllen.",
+        "providerAdded": "SSO-Anbieter hinzugefügt.",
+        "providerSaved": "SSO-Anbieter gespeichert.",
+        "saveFailed": "Der SSO-Anbieter konnte nicht gespeichert werden.",
+        "providerDeleted": "SSO-Anbieter gelöscht.",
+        "noProviders": "Noch keine SSO-Anbieter konfiguriert.",
+        "loadFailed": "Die SSO-Anbieter konnten nicht geladen werden.",
+        "retry": "Erneut versuchen",
+        "unlinkTitle": "SSO trennen?",
+        "unlinkDescription": "{provider} trennen? Dadurch wird die verknüpfte Identität von deinem Konto entfernt; die Passwortanmeldung bleibt verfügbar.",
+        "deleteProviderTitle": "SSO-Anbieter löschen?",
+        "deleteProviderDescription": "{provider} löschen? Die Kontoverknüpfungen werden entfernt.",
+        "save": "Speichern",
+        "unlinkedToast": "SSO-Konto getrennt.",
+        "unlinkFailed": "Das SSO-Konto konnte nicht getrennt werden. Versuche es erneut.",
+        "reauthFailed": "Deine Identität konnte beim SSO-Anbieter nicht bestätigt werden. Versuche es erneut.",
+        "linkedAccountToast": "{account} verbunden.",
+        "linkingDescription": "Verbinde einen Identitätsanbieter, um dich per Single Sign-on anzumelden. Nur verknüpfte Identitäten können sich anmelden.",
+        "trustedAdminTwoStep": "Für die Bestätigung in zwei Schritten von Administratoren vertrauenswürdig",
+        "trustedAdminTwoStepHint": "Aktiviere dies nur, wenn dieser Anbieter für Administratoren immer einen zweiten Faktor verlangt (Passkeys, Hardwareschlüssel oder erzwungene MFA). Andernfalls bestätigen Administratoren mit ihrem lokalen Authenticator oder Passkey.",
+        "trustedAdminBadge": "Admin-2FA vertraut"
+      },
+      "ssoManaged": "Anmeldung, Bestätigung in zwei Schritten und Passwortänderungen werden für diese SSO-Sitzung von deinem Identitätsanbieter verwaltet. Melde dich mit deinem Passwort an, um sie hier zu ändern."
     },
     "pgp": {
       "title": "PGP-Schlüssel",
@@ -1123,6 +1175,7 @@
       "pgp": "PGP-Schlüssel",
       "status": "Status",
       "users": "Benutzer",
+      "sso": "Single Sign-on",
       "tags": "Tags",
       "about": "Über Rave",
       "chat": "Chat",
@@ -1526,6 +1579,11 @@
         "label": "Protokoll der Administratoren",
         "description": "Was Administratoren getan haben",
         "keywords": "Audit, Verlauf, Protokoll, Log"
+      },
+      "ssoProviders": {
+        "label": "SSO-Anbieter",
+        "description": "OpenID-Connect-Anbieter für Single Sign-on konfigurieren",
+        "keywords": "sso, oidc, single sign-on, openid, authentifizierung, identitätsanbieter, admin"
       },
       "appTokens": {
         "label": "App-Tokens",
@@ -2044,7 +2102,10 @@
         "restoreUser": "Benutzer wiederhergestellt",
         "purgeUser": "Benutzer und E-Mails entfernt",
         "resetTwoStep": "Bestätigung in zwei Schritten zurückgesetzt",
-        "setFilesQuota": "Kontingent für Dateien festlegen"
+        "setFilesQuota": "Kontingent für Dateien festlegen",
+        "addSsoProvider": "SSO-Anbieter hinzugefügt",
+        "updateSsoProvider": "SSO-Anbieter aktualisiert",
+        "deleteSsoProvider": "SSO-Anbieter gelöscht"
       },
       "twoStepTitle": "Bestätigung in zwei Schritten einschalten",
       "twoStepDescription": "Administratoren können die Konten anderer Benutzer ändern. Ein Code aus einer Authenticator-App sorgt dafür, dass ein gestohlenes Passwort nicht reicht.",
@@ -2058,7 +2119,9 @@
         "password": "Dein Passwort",
         "code": "Code aus deiner Authenticator-App",
         "usePasskey": "Mit Passkey bestätigen",
-        "passkeyNotCompleted": "Der Passkey wurde nicht verwendet. Versuche es erneut."
+        "passkeyNotCompleted": "Der Passkey wurde nicht verwendet. Versuche es erneut.",
+        "ssoDescription": "Oder bestätige dich in einem Popup-Fenster bei deinem Identitätsanbieter.",
+        "ssoButton": "Mit Single Sign-on bestätigen"
       },
       "resetTwoStep": "Zwei Schritte zurücksetzen",
       "confirmResetTwoStep": "Die Bestätigung in zwei Schritten von {login} entfernen (Authenticator-App und Passkeys)? Der Benutzer wird überall abgemeldet und seine App-Tokens werden widerrufen; er kann sich dann nur mit dem Passwort anmelden und sie neu einrichten. Tu das nur, wenn du sicher bist, dass die Anfrage wirklich von ihm kommt.",
@@ -3688,7 +3751,8 @@
       "notebookNotInTrash": "Die Notiz liegt nicht im Papierkorb",
       "notebookConflict": "Die Notiz wurde anderswo geändert",
       "notebookTooLarge": "Das ist zu groß",
-      "notebookImportBusy": "Es läuft bereits ein Import"
+      "notebookImportBusy": "Es läuft bereits ein Import",
+      "ssoSession": "Dies ist nicht verfügbar, während du mit Single Sign-on angemeldet bist. Melde dich mit deinem Passwort an, um es zu ändern."
     }
   },
   "compose": {
@@ -4233,7 +4297,13 @@
       "loginNotAddress": "Der Anmeldename muss eine vollständige E-Mail-Adresse sein.",
       "invalidLogin": "Ungültiger Anmeldename: Kleinbuchstaben, Ziffern und . _ % + - verwenden (eine E-Mail-Adresse oder ein kurzer Name).",
       "recordFailed": "{login} wurde angelegt, aber Rave konnte nicht speichern, dass es der Administrator ist. Setzen Sie RAVE_ADMINS={login} in den Einstellungen von Rave, damit es nach einem Neustart Administrator bleibt, und melden Sie sich dann an."
-    }
+    },
+    "continueWithProvider": "Weiter mit {provider}",
+    "ssoNotLinked": "Dieses SSO-Konto ist mit keinem Rave-Konto verknüpft. Melde dich mit deinem Passwort an und verbinde es unter Einstellungen → Sicherheit.",
+    "ssoCancelled": "SSO-Anmeldung abgebrochen.",
+    "ssoSignInFailed": "SSO-Anmeldung nicht abgeschlossen. Versuche es erneut.",
+    "ssoExpired": "Die SSO-Anmeldeanfrage ist abgelaufen. Versuche es erneut.",
+    "ssoUnavailable": "Dieser SSO-Anbieter ist auf diesem Server nicht verfügbar."
   },
   "calendar": {
     "title": "Kalender",

@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "On",
     "open": "Apri",
+    "or": "o",
     "optional": "Facoltativo",
     "previous": "Indietro",
     "refresh": "Aggiorna",
@@ -883,7 +884,58 @@
       "reauth": {
         "title": "Conferma la tua identità",
         "description": "Inserisci di nuovo la password, e il secondo passaggio se ne hai uno, per cambiare il modo in cui accedi. Non ti verrà richiesta di nuovo per dieci minuti."
-      }
+      },
+      "sso": {
+        "linkedToast": "Account SSO collegato.",
+        "linkFailed": "Impossibile collegare l’account SSO. Riprova.",
+        "linkedDescription": "Collegato a {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Collegato a {provider}.",
+        "notLinkedDescription": "Collega {provider} per preparare questo account all’accesso singolo.",
+        "linked": "Collegato",
+        "unlink": "Scollega",
+        "link": "Collega {provider}",
+        "adminTitle": "Provider SSO",
+        "adminDescription": "Configura provider OpenID Connect per l’accesso singolo. Agli utenti vengono offerti solo i provider attivati.",
+        "addProvider": "Aggiungi provider",
+        "editProvider": "Modifica provider",
+        "providerId": "ID provider",
+        "providerIdHint": "Lettere minuscole, cifre, - e _. Usato nell’URL di callback, ad es. google o microsoft.",
+        "displayName": "Nome visualizzato",
+        "issuer": "URL dell’emittente",
+        "issuerHint": "URL dell’emittente OpenID Connect; la discovery viene letta da /.well-known/openid-configuration.",
+        "clientId": "ID client",
+        "clientSecret": "Segreto client",
+        "secretKeepPlaceholder": "Lascia vuoto per mantenere il segreto salvato",
+        "secretPlaceholder": "Facoltativo per client pubblici",
+        "clearSecret": "Rimuovi il segreto salvato",
+        "redirectUri": "URI di reindirizzamento",
+        "redirectUriHint": "Registra questo esatto URL di callback presso il provider: /api/auth/oidc/{provider}/callback.",
+        "scopes": "Scopes",
+        "scopesHint": "Separati da spazi. Includi openid e, per i dati di identità, email e profile.",
+        "enabled": "Attivato",
+        "required": "Compila ID, nome, emittente, ID client e URI di reindirizzamento.",
+        "providerAdded": "Provider SSO aggiunto.",
+        "providerSaved": "Provider SSO salvato.",
+        "saveFailed": "Impossibile salvare il provider SSO.",
+        "providerDeleted": "Provider SSO eliminato.",
+        "noProviders": "Nessun provider SSO configurato.",
+        "loadFailed": "Impossibile caricare i provider SSO.",
+        "retry": "Riprova",
+        "unlinkTitle": "Scollegare l’SSO?",
+        "unlinkDescription": "Scollegare {provider}? Questo rimuove l’identità collegata dall’account; l’accesso con password resta disponibile.",
+        "deleteProviderTitle": "Eliminare il provider SSO?",
+        "deleteProviderDescription": "Eliminare {provider}? I suoi collegamenti account verranno rimossi.",
+        "save": "Salva",
+        "unlinkedToast": "Account SSO scollegato.",
+        "unlinkFailed": "Impossibile scollegare l’account SSO. Riprova.",
+        "reauthFailed": "Impossibile confermare la tua identità con il provider SSO. Riprova.",
+        "linkedAccountToast": "Connesso {account}.",
+        "linkingDescription": "Collega un provider di identità per accedere con single sign-on. Solo le identità collegate possono accedere.",
+        "trustedAdminTwoStep": "Affidabile per la verifica in due passaggi degli amministratori",
+        "trustedAdminTwoStepHint": "Abilita solo se questo provider richiede sempre un secondo fattore agli amministratori. Altrimenti gli amministratori confermano con l'autenticatore o la passkey locale.",
+        "trustedAdminBadge": "2FA admin affidabile"
+      },
+      "ssoManaged": "Accesso, verifica in due passaggi e modifiche della password sono gestiti dal tuo provider di identità per questa sessione SSO. Accedi con la password per modificarli qui."
     },
     "pgp": {
       "title": "Chiavi PGP",
@@ -1123,6 +1175,7 @@
       "pgp": "Chiavi PGP",
       "status": "Stato",
       "users": "Utenti",
+      "sso": "Accesso singolo",
       "tags": "Etichette",
       "about": "Informazioni su Rave",
       "chat": "Chat",
@@ -1526,6 +1579,11 @@
         "label": "Registro degli amministratori",
         "description": "Cosa hanno fatto gli amministratori",
         "keywords": "audit, cronologia, registro, log"
+      },
+      "ssoProviders": {
+        "label": "Provider SSO",
+        "description": "Configura i provider OpenID Connect per l’accesso singolo",
+        "keywords": "sso, oidc, accesso singolo, openid, autenticazione, provider di identità, admin"
       },
       "appTokens": {
         "label": "Token per app",
@@ -2044,7 +2102,10 @@
         "restoreUser": "Utente ripristinato",
         "purgeUser": "Utente e posta rimossi",
         "resetTwoStep": "Verifica in due passaggi reimpostata",
-        "setFilesQuota": "Imposta quota di File"
+        "setFilesQuota": "Imposta quota di File",
+        "addSsoProvider": "Provider SSO aggiunto",
+        "updateSsoProvider": "Provider SSO aggiornato",
+        "deleteSsoProvider": "Provider SSO eliminato"
       },
       "twoStepTitle": "Attiva la verifica in due passaggi",
       "twoStepDescription": "Gli amministratori possono modificare gli account degli altri utenti. Un codice da un'app di autenticazione fa sì che una password rubata non basti.",
@@ -2058,7 +2119,9 @@
         "password": "La tua password",
         "code": "Codice della tua app di autenticazione",
         "usePasskey": "Conferma con passkey",
-        "passkeyNotCompleted": "La passkey non è stata usata. Riprova."
+        "passkeyNotCompleted": "La passkey non è stata usata. Riprova.",
+        "ssoDescription": "Oppure conferma con il tuo provider di identità in una finestra pop-up.",
+        "ssoButton": "Conferma con l'accesso singolo"
       },
       "resetTwoStep": "Reimposta due passaggi",
       "confirmResetTwoStep": "Rimuovere la verifica in due passaggi di {login} (app di autenticazione e passkey)? Verrà disconnesso ovunque e i suoi token delle app verranno revocati; potrà quindi accedere con la sola password e configurarla di nuovo. Fallo solo se sei sicuro che sia davvero lui a chiederlo.",
@@ -3688,7 +3751,8 @@
       "notebookNotInTrash": "La nota non è nel cestino",
       "notebookConflict": "La nota è stata modificata altrove",
       "notebookTooLarge": "È troppo grande",
-      "notebookImportBusy": "C'è già un'importazione in corso"
+      "notebookImportBusy": "C'è già un'importazione in corso",
+      "ssoSession": "Non è disponibile mentre sei connesso con l'accesso singolo. Accedi con la password per cambiarlo."
     }
   },
   "compose": {
@@ -4233,7 +4297,13 @@
       "loginNotAddress": "Il nome utente deve essere un indirizzo email completo.",
       "invalidLogin": "Nome utente non valido: usa lettere minuscole, cifre e . _ % + - (un indirizzo email o un nome breve).",
       "recordFailed": "{login} è stato creato, ma Rave non è riuscito a registrarlo come amministratore. Imposta RAVE_ADMINS={login} nelle impostazioni di Rave perché lo resti dopo un riavvio, poi accedi."
-    }
+    },
+    "continueWithProvider": "Continua con {provider}",
+    "ssoNotLinked": "Quell’account SSO non è collegato a un account Rave. Accedi con la password e collegalo in Impostazioni → Sicurezza.",
+    "ssoCancelled": "Accesso SSO annullato.",
+    "ssoSignInFailed": "L’accesso SSO non è stato completato. Riprova.",
+    "ssoExpired": "La richiesta di accesso SSO è scaduta. Riprova.",
+    "ssoUnavailable": "Quel provider SSO non è disponibile su questo server."
   },
   "calendar": {
     "title": "Calendario",

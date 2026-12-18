@@ -266,6 +266,7 @@ const SEED_UPLOAD_MAX: usize = 16 * 1024 * 1024;
 /// browsers; the rest reaches other servers or belongs to refused features.
 const READS_REFUSED: &[&str] = &[
     "auth/sessions",
+    "auth/sso/status",
     "admin",
     "push",
     "fetch-accounts",

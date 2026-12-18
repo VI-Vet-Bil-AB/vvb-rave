@@ -20,8 +20,9 @@
 #                keys that decrypt connected accounts (the user rave only)
 #   /data/mail   the mailboxes (Maildir), owned by MAIL_UID:MAIL_GID; homes
 #                group-readable, for Rave's export (Administration → Users)
-#   /data/auth   Dovecot's user list and the doveadm API key (the user rave
-#                only: Rave's helper edits the list; Dovecot reads it as root)
+#   /data/auth   Dovecot's user list, the doveadm API key and the SSO
+#                introspection secret (the user rave only: Rave's helper
+#                edits the list; Dovecot reads it as root)
 #   /data/ssl    the IMAPS certificate (tls.crt, tls.key; made on first start)
 #   /data/chat   the chat, once RAVE_CHAT has been on: config/ (the stack's
 #                chat-config: homeserver config, registrations, secrets/),
@@ -239,6 +240,10 @@ rave_builtin_wiring() {
   export PASSWORD_CHANGE_COMMAND="${HELPER[*]}" USER_DIRECTORY_COMMAND="${HELPER[*]}"
   export DOVEADM_API_URL=http://127.0.0.1:8080/doveadm/v1 DOVEADM_API_KEY_FILE=$DATA/auth/doveadm-api.key
   unset DOVEADM_API_KEY
+  # OIDC SSO sign-in and mailbox XOAUTH2: Rave's internal introspection
+  # listener on loopback, with Dovecot's shared secret on /data/auth.
+  export SSO_INTROSPECT_BIND=127.0.0.1:3002 SSO_INTROSPECT_SECRET_FILE=$DATA/auth/sso-introspect.key
+  export SSO_INTROSPECT_HOST=127.0.0.1 SSO_INTROSPECT_PORT=3002
   export LOGIN_CASE=lower
   # Dovecot has no full-text index: Rave's own index answers searches.
   : "${SERVER_SEARCH:=off}"
@@ -942,9 +947,13 @@ start() {
       stop_all
       fail "Dovecot did not open port 143 within 60 s"
     }
-    # The user list and the key Dovecot's start script made (as root).
+    # The user list and the keys Dovecot's start script made (as root).
     hand_over "$RAVE_USER" "$DATA/auth" -maxdepth 1
     keep mailhomes watch_mail_homes
+  else
+    # Without the built-in Dovecot, SSO sign-in is not offered: its mailbox
+    # path only works with the bundled Dovecot (docs/sso.md).
+    unset SSO_INTROSPECT_BIND SSO_INTROSPECT_SECRET_FILE SSO_INTROSPECT_HOST SSO_INTROSPECT_PORT
   fi
 
   if [[ $office == 1 ]]; then

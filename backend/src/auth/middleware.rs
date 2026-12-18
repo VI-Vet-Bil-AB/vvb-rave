@@ -39,8 +39,30 @@ fn account_expired(account_id: &str) -> Response {
         .into_response()
 }
 
+fn service_unavailable() -> Response {
+    let body = serde_json::json!({
+        "error": {
+            "code": "SERVICE_UNAVAILABLE",
+            "message": "Try again later",
+            "status": 503,
+        }
+    })
+    .to_string();
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        [("content-type", "application/json")],
+        body,
+    )
+        .into_response()
+}
+
 fn extract_cookie_value(req: &Request, cookie_name: &str) -> Option<String> {
-    for value in req.headers().get_all("cookie") {
+    cookie_value_from_headers(req.headers(), cookie_name)
+}
+
+/// A cookie's value from the request headers.
+pub(crate) fn cookie_value_from_headers(headers: &axum::http::HeaderMap, cookie_name: &str) -> Option<String> {
+    for value in headers.get_all("cookie") {
         let Ok(header_str) = value.to_str() else {
             continue;
         };
@@ -98,9 +120,12 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
                 _ => false,
             };
             // Never bring back a session of a user disabled since (the server
-            // database says so, also across a restart).
+            // database says so, also across a restart), nor an OIDC session
+            // whose sealed mailbox marker is missing or cannot be opened.
             let disabled = db.as_ref().is_some_and(|db| db.flags().is_disabled(&saved.email));
-            store.restore_unless(&browser_id, &account_id, &token, |_| disabled || !keep);
+            let marker_ok = saved.auth_method != crate::auth::session::AuthMethod::Oidc
+                || crate::auth::oidc::parse_mail_secret(&saved.password).is_some();
+            store.restore_unless(&browser_id, &account_id, &token, |_| disabled || !keep || !marker_ok);
         }
     }
     next.run(req).await
@@ -156,6 +181,22 @@ async fn restorable(
 fn extract_session_cookie(req: &Request, account_id: &str) -> Option<String> {
     let cookie_name = format!("rav_session_{}", account_id);
     extract_cookie_value(req, &cookie_name)
+}
+
+/// The live session named by the browser cookie and this account's session
+/// cookie, for routes reached by a top-level navigation (no active-account
+/// header).
+pub(crate) fn session_from_headers(
+    store: &SessionStore,
+    headers: &axum::http::HeaderMap,
+    account_id: &str,
+) -> Option<crate::auth::session::AccountSession> {
+    if account_id.is_empty() {
+        return None;
+    }
+    let browser_id = cookie_value_from_headers(headers, BROWSER_COOKIE)?;
+    let token = cookie_value_from_headers(headers, &format!("rav_session_{account_id}"))?;
+    store.get_account_session(&browser_id, account_id, &token)
 }
 
 fn extract_active_account_header(req: &Request) -> Option<String> {
@@ -251,6 +292,33 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
         None => return account_expired(&account_id),
     };
 
+    // An OIDC session must hold Rave's sealed session marker and its link and
+    // provider must still exist and be enabled. Drop one that does not (for
+    // example a persisted session without the marker), and re-check the link
+    // and provider on every request so disabling a provider or a compromised
+    // IdP ends sessions at once.
+    if session.auth_method == crate::auth::session::AuthMethod::Oidc {
+        let Some(identity) = crate::auth::oidc::parse_mail_secret(&session.password) else {
+            store.remove_account(&account_id);
+            return account_expired(&account_id);
+        };
+        let Some(server_db) = req.extensions().get::<Arc<crate::db::server::ServerDb>>().cloned() else {
+            tracing::error!("Could not validate OIDC session: server database is unavailable");
+            return service_unavailable();
+        };
+        match oidc_session_still_valid(&server_db, &session, &identity).await {
+            Ok(true) => {}
+            Ok(false) => {
+                store.remove_account(&account_id);
+                return account_expired(&account_id);
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "Could not validate OIDC session link/provider");
+                return service_unavailable();
+            }
+        }
+    }
+
     // Shut down (see `crate::users::shutdown`): a session restored from disk
     // or created just before is signed out too.
     // Disabled (the flag also covers another spelling of the login, whose
@@ -260,7 +328,10 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
             store.remove_account(&account_id);
             return account_expired(&account_id);
         }
-        if !allow_password_change && db.flags().must_change(&session.email) {
+        if !allow_password_change
+            && session.auth_method != crate::auth::session::AuthMethod::Oidc
+            && db.flags().must_change(&session.email)
+        {
             return password_change_required();
         }
     }
@@ -268,6 +339,41 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
     req.extensions_mut().insert(session);
 
     next.run(req).await
+}
+
+/// An OIDC browser session stays valid only while its link still points to
+/// the same mailbox account and the provider still exists and is enabled.
+/// A database error is returned separately so the caller can answer 503
+/// without signing the user out.
+pub(crate) async fn oidc_session_still_valid(
+    server_db: &crate::db::server::ServerDb,
+    session: &super::session::AccountSession,
+    identity: &crate::auth::oidc::MailboxIdentity,
+) -> Result<bool, String> {
+    let session_user_hash = session.user_hash.clone();
+    let session_email = session.email.clone();
+    crate::db::server::with_server_db(server_db, {
+        let issuer = identity.issuer.clone();
+        let subject = identity.subject.clone();
+        let provider_id = identity.provider.clone();
+        let identity_issuer = identity.issuer.clone();
+        let identity_subject = identity.subject.clone();
+        move |c| {
+            let link = crate::db::server::find_oidc_link_by_subject(c, &issuer, &subject)?;
+            let Some(link) = link else { return Ok(false) };
+            if link.provider_id != provider_id
+                || link.issuer != identity_issuer
+                || link.subject != identity_subject
+                || link.user_hash != session_user_hash
+                || !link.login.eq_ignore_ascii_case(session_email.trim())
+            {
+                return Ok(false);
+            }
+            let provider = crate::db::server::get_oidc_provider(c, &provider_id)?;
+            Ok(provider.is_some_and(|p| p.enabled))
+        }
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "Activé",
     "open": "Ouvrir",
+    "or": "ou",
     "optional": "Facultatif",
     "previous": "Précédent",
     "refresh": "Actualiser",
@@ -883,7 +884,58 @@
       "reauth": {
         "title": "Confirmez votre identité",
         "description": "Saisissez à nouveau votre mot de passe, et votre deuxième étape si vous en avez une, pour changer votre façon de vous connecter. Il ne vous sera plus demandé pendant dix minutes."
-      }
+      },
+      "sso": {
+        "linkedToast": "Compte SSO connecté.",
+        "linkFailed": "Impossible de connecter le compte SSO. Réessayez.",
+        "linkedDescription": "Associé à {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Associé à {provider}.",
+        "notLinkedDescription": "Lier {provider} pour préparer ce compte à l’authentification unique.",
+        "linked": "Connecté",
+        "unlink": "Dissocier",
+        "link": "Connecter {provider}",
+        "adminTitle": "Fournisseurs SSO",
+        "adminDescription": "Configurez des fournisseurs OpenID Connect pour l’authentification unique. Seuls les fournisseurs activés sont proposés aux utilisateurs.",
+        "addProvider": "Ajouter un fournisseur",
+        "editProvider": "Modifier le fournisseur",
+        "providerId": "ID du fournisseur",
+        "providerIdHint": "Lettres minuscules, chiffres, - et _. Utilisé dans l’URL de rappel, ex. google ou microsoft.",
+        "displayName": "Nom affiché",
+        "issuer": "URL de l’émetteur",
+        "issuerHint": "L’URL de l’émetteur OpenID Connect ; la découverte est lue depuis /.well-known/openid-configuration.",
+        "clientId": "ID client",
+        "clientSecret": "Secret client",
+        "secretKeepPlaceholder": "Laisser vide pour conserver le secret enregistré",
+        "secretPlaceholder": "Facultatif pour les clients publics",
+        "clearSecret": "Supprimer le secret enregistré",
+        "redirectUri": "URI de redirection",
+        "redirectUriHint": "Enregistrez cette URL de rappel exacte auprès du fournisseur : /api/auth/oidc/{provider}/callback.",
+        "scopes": "Scopes",
+        "scopesHint": "Séparés par des espaces. Incluez openid ainsi que email et profile pour les informations d’identité.",
+        "enabled": "Activé",
+        "required": "Renseignez l’ID, le nom, l’émetteur, l’ID client et l’URI de redirection.",
+        "providerAdded": "Fournisseur SSO ajouté.",
+        "providerSaved": "Fournisseur SSO enregistré.",
+        "saveFailed": "Impossible d’enregistrer le fournisseur SSO.",
+        "providerDeleted": "Fournisseur SSO supprimé.",
+        "noProviders": "Aucun fournisseur SSO configuré.",
+        "loadFailed": "Impossible de charger les fournisseurs SSO.",
+        "retry": "Réessayer",
+        "unlinkTitle": "Dissocier le SSO ?",
+        "unlinkDescription": "Dissocier {provider} ? Cela supprime l’identité associée de votre compte ; la connexion par mot de passe reste disponible.",
+        "deleteProviderTitle": "Supprimer le fournisseur SSO ?",
+        "deleteProviderDescription": "Supprimer {provider} ? Ses liens de compte sont supprimés.",
+        "save": "Enregistrer",
+        "unlinkedToast": "Compte SSO dissocié.",
+        "unlinkFailed": "Impossible de dissocier le compte SSO. Réessayez.",
+        "reauthFailed": "Impossible de confirmer votre identité auprès du fournisseur SSO. Réessayez.",
+        "linkedAccountToast": "{account} connecté.",
+        "linkingDescription": "Connectez un fournisseur d'identité pour vous connecter avec l'authentification unique. Seules les identités liées peuvent se connecter.",
+        "trustedAdminTwoStep": "Fiable pour la vérification en deux étapes des administrateurs",
+        "trustedAdminTwoStepHint": "Activez uniquement si ce fournisseur exige toujours un second facteur pour les administrateurs. Sinon, les administrateurs confirment avec leur authentificateur ou clé d'accès locale.",
+        "trustedAdminBadge": "2FA admin fiable"
+      },
+      "ssoManaged": "La connexion, la vérification en deux étapes et les changements de mot de passe sont gérés par votre fournisseur d'identité pour cette session SSO. Connectez-vous avec votre mot de passe pour les modifier ici."
     },
     "pgp": {
       "title": "Clés PGP",
@@ -1123,6 +1175,7 @@
       "pgp": "Clés PGP",
       "status": "État",
       "users": "Utilisateurs",
+      "sso": "Authentification unique",
       "tags": "Étiquettes",
       "about": "À propos de Rave",
       "chat": "Chat",
@@ -1526,6 +1579,11 @@
         "label": "Journal des administrateurs",
         "description": "Ce que les administrateurs ont fait",
         "keywords": "audit, historique, journal"
+      },
+      "ssoProviders": {
+        "label": "Fournisseurs SSO",
+        "description": "Configurer les fournisseurs OpenID Connect pour l’authentification unique",
+        "keywords": "sso, oidc, authentification unique, openid, authentification, fournisseur d’identité, admin"
       },
       "appTokens": {
         "label": "Jetons d’application",
@@ -2044,7 +2102,10 @@
         "restoreUser": "Utilisateur restauré",
         "purgeUser": "Utilisateur et e-mails supprimés",
         "resetTwoStep": "Validation en deux étapes réinitialisée",
-        "setFilesQuota": "Définir le quota Fichiers"
+        "setFilesQuota": "Définir le quota Fichiers",
+        "addSsoProvider": "Fournisseur SSO ajouté",
+        "updateSsoProvider": "Fournisseur SSO mis à jour",
+        "deleteSsoProvider": "Fournisseur SSO supprimé"
       },
       "twoStepTitle": "Activez la validation en deux étapes",
       "twoStepDescription": "Les administrateurs peuvent modifier les comptes des autres utilisateurs. Un code d’une application d’authentification empêche qu’un mot de passe volé suffise.",
@@ -2058,7 +2119,9 @@
         "password": "Votre mot de passe",
         "code": "Code de votre application d’authentification",
         "usePasskey": "Confirmer avec une clé d’accès",
-        "passkeyNotCompleted": "La clé d’accès n’a pas été utilisée. Réessayez."
+        "passkeyNotCompleted": "La clé d’accès n’a pas été utilisée. Réessayez.",
+        "ssoDescription": "Ou confirmez avec votre fournisseur d'identité dans une fenêtre pop-up.",
+        "ssoButton": "Confirmer avec l’authentification unique"
       },
       "resetTwoStep": "Réinitialiser les deux étapes",
       "confirmResetTwoStep": "Supprimer la validation en deux étapes de {login} (application d’authentification et clés d’accès) ? L’utilisateur est déconnecté partout et ses jetons d’application sont révoqués ; il pourra alors se connecter avec son seul mot de passe et la configurer à nouveau. Ne le faites que si vous êtes sûr que c’est bien lui qui le demande.",
@@ -3688,7 +3751,8 @@
       "notebookNotInTrash": "La note n'est pas dans la corbeille",
       "notebookConflict": "La note a été modifiée ailleurs",
       "notebookTooLarge": "C'est trop volumineux",
-      "notebookImportBusy": "Une importation est déjà en cours"
+      "notebookImportBusy": "Une importation est déjà en cours",
+      "ssoSession": "Indisponible lorsque vous êtes connecté avec l’authentification unique. Connectez-vous avec votre mot de passe pour le modifier."
     }
   },
   "compose": {
@@ -4233,7 +4297,13 @@
       "loginNotAddress": "L'identifiant doit être une adresse e-mail complète.",
       "invalidLogin": "Identifiant non valide : utilisez des minuscules, des chiffres et . _ % + - (une adresse e-mail ou un nom court).",
       "recordFailed": "{login} a été créé, mais Rave n'a pas pu enregistrer qu'il est l'administrateur. Définissez RAVE_ADMINS={login} dans les paramètres de Rave pour qu'il le reste après un redémarrage, puis connectez-vous."
-    }
+    },
+    "continueWithProvider": "Continuer avec {provider}",
+    "ssoNotLinked": "Ce compte SSO n’est lié à aucun compte Rave. Connectez-vous avec votre mot de passe et liez-le dans Paramètres → Sécurité.",
+    "ssoCancelled": "Connexion SSO annulée.",
+    "ssoSignInFailed": "La connexion SSO ne s’est pas terminée. Réessayez.",
+    "ssoExpired": "La demande de connexion SSO a expiré. Réessayez.",
+    "ssoUnavailable": "Ce fournisseur SSO n’est pas disponible sur ce serveur."
   },
   "calendar": {
     "title": "Agenda",

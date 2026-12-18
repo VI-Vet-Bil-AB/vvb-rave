@@ -349,7 +349,8 @@ check "the log names the versions and the built-in mail server" bash -c "docker 
 check "data folder: rave, mail, auth, ssl" bash -c "[[ \$(cd '$DATA' && ls | tr '\n' ' ') == 'auth mail rave ssl ' ]]"
 check "data folder: rave/ and auth/ Rave's only (61000)" bash -c "[[ \$(docker exec '$AIO' stat -c '%a %u' /data/rave /data/auth | tr '\n' ' ') == '700 61000 700 61000 ' ]]"
 check "data folder: mail/ belongs to the mail user (1000)" bash -c "[[ \$(docker exec '$AIO' stat -c '%u %g' /data/mail) == '1000 1000' ]]"
-check "data folder: the user list and doveadm key Rave's only" bash -c "[[ \$(docker exec '$AIO' stat -c '%a %u' /data/auth/passwd /data/auth/doveadm-api.key | tr '\n' ' ') == '600 61000 600 61000 ' ]]"
+check "data folder: the user list, doveadm key and SSO secret Rave's only" bash -c "[[ \$(docker exec '$AIO' stat -c '%a %u' /data/auth/passwd /data/auth/doveadm-api.key /data/auth/sso-introspect.key | tr '\n' ' ') == '600 61000 600 61000 600 61000 ' ]]"
+check "SSO introspection secret: 64 hex characters" bash -c "[[ \$(docker exec '$AIO' stat -c %s /data/auth/sso-introspect.key) == 64 ]]"
 check "IMAPS certificate made for this install" bash -c "docker exec '$AIO' openssl x509 -in /data/ssl/tls.crt -noout -subject | grep -q 'CN *= *rave'"
 files_capability() { curl -s "$API/health" | jq -e '.capabilities | index("files") != null' >/dev/null; }
 check "Files on by default (FILES_ENABLED left empty): the log and Rave's capabilities" bash -c "$(declare -f files_capability); $(declare -p API); docker logs '$AIO' 2>&1 | grep -q 'rave-aio: Files: on' && files_capability"
@@ -439,7 +440,8 @@ check "IMAPS: the old password is refused" refused imaps_login anna@example.com 
 # From another container on the same network (as with host or macvlan
 # networking from the LAN): IMAPS answers, the rest is on 127.0.0.1 only.
 not_outside() { ! x nc -z -w 2 "$(container_ip)" "$1"; }
-check "Dovecot: plain IMAP, LMTP, ManageSieve and the doveadm API on 127.0.0.1 only" bash -c "$(declare -f container_ip not_outside x); AIO='$AIO'; not_outside 143 && not_outside 24 && not_outside 4190 && not_outside 8080"
+check "Dovecot: plain IMAP, LMTP, ManageSieve, the doveadm API and SSO introspection on 127.0.0.1 only" bash -c "$(declare -f container_ip not_outside x); AIO='$AIO'; not_outside 143 && not_outside 24 && not_outside 4190 && not_outside 8080 && not_outside 3002"
+check "Dovecot accepts the SSO OAuth2 settings and keeps its auth cache off" bash -c "docker exec '$AIO' doveconf -n | grep -qE '^auth_mechanisms = plain$' && docker exec '$AIO' doveconf -n | grep -q 'introspection_url' && docker exec '$AIO' doveconf auth_cache_size | grep -q '= 0'"
 check "Dovecot: IMAPS on every address" bash -c "docker exec '$P-provider' nc -z -w 2 '$(container_ip)' 993"
 check "only 3001 and 993 are published" bash -c "[[ \$(docker port '$AIO' | cut -d' ' -f1 | sort -u | tr '\n' ' ') == '3001/tcp 993/tcp ' ]]"
 PW_ANNA=$PW_ANNA2

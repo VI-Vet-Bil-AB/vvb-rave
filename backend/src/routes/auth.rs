@@ -61,7 +61,7 @@ impl LoginRequest {
 /// Either sourced entirely from app config (locked mode) or merged from
 /// request overrides and app config defaults (custom mode).
 #[derive(Debug)]
-struct EffectiveServerConfig {
+pub(super) struct EffectiveServerConfig {
     imap_host: String,
     imap_port: u16,
     imap_tls: bool,
@@ -71,7 +71,7 @@ struct EffectiveServerConfig {
 }
 
 impl EffectiveServerConfig {
-    fn build(request: &LoginRequest, config: &AppConfig) -> Result<Self, (StatusCode, String)> {
+    pub(super) fn build(request: &LoginRequest, config: &AppConfig) -> Result<Self, (StatusCode, String)> {
         if !config.allow_custom_mail_servers {
             if request.has_server_config() {
                 return Err((
@@ -164,7 +164,7 @@ fn clearing_account_cookie(account_id: &str, secure: bool) -> String {
     )
 }
 
-fn extract_browser_id(headers: &axum::http::HeaderMap) -> Option<String> {
+pub(super) fn extract_browser_id(headers: &axum::http::HeaderMap) -> Option<String> {
     headers
         .get_all("cookie")
         .iter()
@@ -487,7 +487,7 @@ pub async fn login(
 
             match verify_result {
                 Ok(totp::CodeCheck::Accepted) => {
-                    return create_login_session(body, server, &services, &client, &resolved, AuthMethod::PasswordTotp, secure).await;
+                    return create_login_session(body, server, &services, &client, &resolved, (AuthMethod::PasswordTotp, None), secure).await;
                 }
                 Ok(totp::CodeCheck::Rejected) => {
                     log_failed_login(client_ip, &body.email, "invalid_totp");
@@ -545,7 +545,7 @@ pub async fn login(
                 }
             }
             return match crate::routes::mfa::settle_second_factor(&db_pool_manager, &user_hash, verified, &source).await {
-                Ok(true) => create_login_session(body, server, &services, &client, &resolved, AuthMethod::PasswordPasskey, secure).await,
+                Ok(true) => create_login_session(body, server, &services, &client, &resolved, (AuthMethod::PasswordPasskey, None), secure).await,
                 Ok(false) => {
                     log_failed_login(client_ip, &body.email, "invalid_passkey");
                     unauthorized_response()
@@ -571,7 +571,7 @@ pub async fn login(
     .await;
 
     match result {
-        AuthResult::Success => create_login_session(body, server, &services, &client, &resolved, AuthMethod::Password, secure).await,
+        AuthResult::Success => create_login_session(body, server, &services, &client, &resolved, (AuthMethod::Password, None), secure).await,
         AuthResult::InvalidCredentials => {
             log_failed_login(client_ip, &body.email, "invalid_credentials");
             unauthorized_response()
@@ -591,7 +591,7 @@ pub(crate) fn load_totp_secret(conn: &rusqlite::Connection, mfa_crypto: &MfaCryp
 /// brute-force sources. `client_ip` must come first after the message: with
 /// JSON logging that gives a stable `"message":"Login failed","client_ip":"…"`
 /// prefix to match on.
-fn log_failed_login(client_ip: IpAddr, email: &str, reason: &str) {
+pub(super) fn log_failed_login(client_ip: IpAddr, email: &str, reason: &str) {
     tracing::warn!(client_ip = %client_ip, email = %email, reason = reason, "Login failed");
 }
 
@@ -656,15 +656,16 @@ fn server_config_error(status: StatusCode, msg: String) -> Response {
 /// Creates a session and returns the login response with cookies.
 /// Called after all auth factors have been verified. Provisions the user data
 /// directory here (not before auth) to avoid pre-auth disk writes.
-async fn create_login_session(
+pub(super) async fn create_login_session(
     body: LoginRequest,
     server: EffectiveServerConfig,
     services: &AppServices,
     client: &super::sessions::ClientInfo,
     resolved: &Resolution,
-    method: AuthMethod,
+    auth: (AuthMethod, Option<String>),
     secure: bool,
 ) -> Response {
+    let (method, oauth_session_secret) = auth;
     let AppServices { store, config, db_pool_manager, server_db, .. } = services;
     // Disabled by an administrator (the server database decides, also when
     // the mail server would let them in). Checked only after the password,
@@ -774,6 +775,14 @@ async fn create_login_session(
         config.session_timeout_hours
     };
 
+    let session_secret = match oauth_session_secret {
+        Some(secret) => secret,
+        None => body.password.clone(),
+    };
+    let must_change = method != AuthMethod::Oidc && db_pool_manager.flags().must_change(&body.email);
+    let sso_provider = (method == AuthMethod::Oidc)
+        .then(|| crate::auth::oidc::mail_provider(&session_secret))
+        .flatten();
     let provided_browser_id = body.browser_id.clone();
     let browser_id = body
         .browser_id
@@ -788,18 +797,18 @@ async fn create_login_session(
     // Sync now: mail that came while signed out is in the list the client
     // asks for next (or reaches it as an event), not only at the next 30 s
     // round. Not before a forced password change (nothing syncs until then).
-    if !db_pool_manager.flags().must_change(&body.email) {
+    if !must_change {
         let creds = crate::imap::client::ImapCredentials {
             host: server.imap_host.clone(),
             port: server.imap_port,
             tls: server.imap_tls,
             email: body.email.clone(),
-            password: body.password.clone(),
+            password: session_secret.clone(),
         };
         services.sync_worker_manager.ensure_worker(user_hash.clone(), creds).notify_one();
     }
 
-    let (token, account_id) = store.add_account_to_browser(&browser_id, body.email.clone(), body.password, user_hash.clone(), ServerEndpoint { host: server.imap_host.clone(), port: server.imap_port, tls: server.imap_tls }, ServerEndpoint { host: server.smtp_host.clone(), port: server.smtp_port, tls: server.smtp_tls });
+    let (token, account_id) = store.add_account_to_browser(&browser_id, body.email.clone(), session_secret, user_hash.clone(), ServerEndpoint { host: server.imap_host.clone(), port: server.imap_port, tls: server.imap_tls }, ServerEndpoint { host: server.smtp_host.clone(), port: server.smtp_port, tls: server.smtp_tls });
     store.set_auth_method(&account_id, method);
     super::sessions::record_sign_in(store, db_pool_manager, &user_hash, &token, client).await;
     login_case::record(server_db, config, &body.email, &resolved.scope, &user_hash).await;
@@ -818,7 +827,8 @@ async fn create_login_session(
                 "imapHost": server.imap_host,
                 "smtpHost": server.smtp_host,
                 "isAdmin": is_admin(config, &body.email, &server.imap_host, server.imap_port, server.imap_tls),
-                "mustChangePassword": db_pool_manager.flags().must_change(&body.email),
+                "mustChangePassword": must_change,
+                "ssoProvider": sso_provider,
             }
         })
         .to_string(),
@@ -854,17 +864,17 @@ pub async fn get_session(
     let client = super::sessions::ClientInfo::new(&headers, client_ip);
     super::sessions::record_seen(&store, &db_pool_manager, &session, &headers, &client).await;
 
+    let must_change = session.auth_method != AuthMethod::Oidc && db_pool_manager.flags().must_change(&session.email);
     // The frontend calls this right after establishing auth, so it's a
     // reliable point to resume any outbox entries left scheduled from
     // before a server restart (credentials are never persisted, so a
     // restarted worker needs a live session to pick them back up).
-    if !db_pool_manager.flags().must_change(&session.email) {
+    if !must_change {
         outbox_worker_manager
             .ensure_worker(crate::routes::send::SendCredentials::for_session(&session))
             .notify_one();
     }
 
-    let must_change = db_pool_manager.flags().must_change(&session.email);
     (
         StatusCode::OK,
         [("content-type", "application/json")],
@@ -872,6 +882,9 @@ pub async fn get_session(
             "email": session.email,
             "isAdmin": is_admin(&config, &session.email, &session.imap_host, session.imap_port, session.imap_tls),
             "mustChangePassword": must_change,
+            "ssoProvider": (session.auth_method == AuthMethod::Oidc)
+                .then(|| crate::auth::oidc::mail_provider(&session.password))
+                .flatten(),
         } })
         .to_string(),
     )
@@ -942,7 +955,10 @@ pub async fn list_accounts(
                     "imapHost": valid_session.imap_host,
                     "smtpHost": valid_session.smtp_host,
                     "isAdmin": is_admin(&config, &valid_session.email, &valid_session.imap_host, valid_session.imap_port, valid_session.imap_tls),
-                    "mustChangePassword": db_pool_manager.flags().must_change(&valid_session.email),
+                    "mustChangePassword": valid_session.auth_method != AuthMethod::Oidc && db_pool_manager.flags().must_change(&valid_session.email),
+                    "ssoProvider": (valid_session.auth_method == AuthMethod::Oidc)
+                        .then(|| crate::auth::oidc::mail_provider(&valid_session.password))
+                        .flatten(),
                 }));
             } else {
                 store.remove_account(&session.account_id);
@@ -1243,6 +1259,14 @@ pub async fn change_password(
         server_db,
         ..
     } = services;
+
+    if session.auth_method == AuthMethod::Oidc {
+        return json_error(
+            StatusCode::FORBIDDEN,
+            crate::error::codes::SSO_SESSION,
+            "Changing the password is not available while signed in with single sign-on. Sign in with your password to change it.",
+        );
+    }
 
     let Some(command) = config.password_helper() else {
         return json_error(

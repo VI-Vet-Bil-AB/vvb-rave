@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "Ativado",
     "open": "Abrir",
+    "or": "ou",
     "optional": "Opcional",
     "previous": "Anterior",
     "refresh": "Atualizar",
@@ -883,7 +884,58 @@
       "reauth": {
         "title": "Confirme que é você",
         "description": "Digite sua senha novamente, e sua segunda etapa se tiver uma, para mudar como você faz login. Você não será solicitado de novo por dez minutos."
-      }
+      },
+      "sso": {
+        "linkedToast": "Conta SSO associada.",
+        "linkFailed": "Não foi possível associar a conta SSO. Tente novamente.",
+        "linkedDescription": "Associado a {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Associado a {provider}.",
+        "notLinkedDescription": "Vincule {provider} para preparar esta conta para o início de sessão único.",
+        "linked": "Associado",
+        "unlink": "Desassociar",
+        "link": "Associar {provider}",
+        "adminTitle": "Fornecedores SSO",
+        "adminDescription": "Configure fornecedores OpenID Connect para início de sessão único. Apenas os fornecedores ativados são oferecidos aos utilizadores.",
+        "addProvider": "Adicionar fornecedor",
+        "editProvider": "Editar fornecedor",
+        "providerId": "ID do fornecedor",
+        "providerIdHint": "Letras minúsculas, dígitos, - e _. Usado no URL de callback, p. ex. google ou microsoft.",
+        "displayName": "Nome apresentado",
+        "issuer": "URL do emissor",
+        "issuerHint": "URL do emissor OpenID Connect; a descoberta é lida de /.well-known/openid-configuration.",
+        "clientId": "ID do cliente",
+        "clientSecret": "Segredo do cliente",
+        "secretKeepPlaceholder": "Deixe vazio para manter o segredo guardado",
+        "secretPlaceholder": "Opcional para clientes públicos",
+        "clearSecret": "Remover o segredo guardado",
+        "redirectUri": "URI de redirecionamento",
+        "redirectUriHint": "Registe este URL de callback exato no fornecedor: /api/auth/oidc/{provider}/callback.",
+        "scopes": "Scopes",
+        "scopesHint": "Separados por espaços. Inclua openid e, para os dados de identidade, email e profile.",
+        "enabled": "Ativado",
+        "required": "Preencha o ID, o nome, o emissor, o ID do cliente e o URI de redirecionamento.",
+        "providerAdded": "Fornecedor SSO adicionado.",
+        "providerSaved": "Fornecedor SSO guardado.",
+        "saveFailed": "Não foi possível guardar o fornecedor SSO.",
+        "providerDeleted": "Fornecedor SSO eliminado.",
+        "noProviders": "Ainda não há fornecedores SSO configurados.",
+        "loadFailed": "Não foi possível carregar os fornecedores SSO.",
+        "retry": "Tentar novamente",
+        "unlinkTitle": "Desassociar SSO?",
+        "unlinkDescription": "Desassociar {provider}? Isto remove a identidade associada da sua conta; o início de sessão com palavra-passe continua disponível.",
+        "deleteProviderTitle": "Eliminar fornecedor SSO?",
+        "deleteProviderDescription": "Excluir {provider}? Os vínculos da conta serão removidos.",
+        "save": "Guardar",
+        "unlinkedToast": "Conta SSO desassociada.",
+        "unlinkFailed": "Não foi possível desassociar a conta SSO. Tente novamente.",
+        "reauthFailed": "Não foi possível confirmar sua identidade com o provedor de SSO. Tente novamente.",
+        "linkedAccountToast": "Conectado {account}.",
+        "linkingDescription": "Conecte um provedor de identidade para entrar com login único. Só identidades associadas podem entrar.",
+        "trustedAdminTwoStep": "Confiável para a verificação em duas etapas de administradores",
+        "trustedAdminTwoStepHint": "Ative apenas se este provedor sempre exigir um segundo fator dos administradores (chaves de acesso, chaves físicas ou MFA obrigatória). Caso contrário, os administradores confirmam com seu autenticador ou chave de acesso local.",
+        "trustedAdminBadge": "2FA de admin confiável"
+      },
+      "ssoManaged": "O login, a verificação em duas etapas e as alterações de senha são gerenciados pelo seu provedor de identidade nesta sessão de SSO. Entre com sua senha para alterá-los aqui."
     },
     "pgp": {
       "title": "Chaves PGP",
@@ -1123,6 +1175,7 @@
       "pgp": "Chaves PGP",
       "status": "Status",
       "users": "Usuários",
+      "sso": "Início de sessão único",
       "tags": "Marcadores",
       "about": "Sobre o Rave",
       "chat": "Chat",
@@ -1526,6 +1579,11 @@
         "label": "Registro dos administradores",
         "description": "O que os administradores fizeram",
         "keywords": "auditoria, histórico, registro, log"
+      },
+      "ssoProviders": {
+        "label": "Fornecedores SSO",
+        "description": "Configurar fornecedores OpenID Connect para início de sessão único",
+        "keywords": "sso, oidc, início de sessão único, openid, autenticação, fornecedor de identidade, admin"
       },
       "appTokens": {
         "label": "Tokens de app",
@@ -2044,7 +2102,10 @@
         "restoreUser": "Usuário restaurado",
         "purgeUser": "Usuário e e-mails removidos",
         "resetTwoStep": "Verificação em duas etapas redefinida",
-        "setFilesQuota": "Definir cota de Arquivos"
+        "setFilesQuota": "Definir cota de Arquivos",
+        "addSsoProvider": "Fornecedor SSO adicionado",
+        "updateSsoProvider": "Fornecedor SSO atualizado",
+        "deleteSsoProvider": "Fornecedor SSO removido"
       },
       "twoStepTitle": "Ative a verificação em duas etapas",
       "twoStepDescription": "Administradores podem alterar as contas de outros usuários. Um código de um app autenticador impede que uma senha roubada seja suficiente.",
@@ -2058,7 +2119,9 @@
         "password": "Sua senha",
         "code": "Código do seu app autenticador",
         "usePasskey": "Confirmar com chave de acesso",
-        "passkeyNotCompleted": "A chave de acesso não foi usada. Tente novamente."
+        "passkeyNotCompleted": "A chave de acesso não foi usada. Tente novamente.",
+        "ssoDescription": "Ou confirme com seu provedor de identidade em uma janela pop-up.",
+        "ssoButton": "Confirmar com login único"
       },
       "resetTwoStep": "Redefinir duas etapas",
       "confirmResetTwoStep": "Remover a verificação em duas etapas de {login} (app autenticador e chaves de acesso)? O usuário é desconectado em todos os lugares e os tokens de app dele são revogados; depois poderá fazer login só com a senha e configurá-la de novo. Faça isso apenas quando tiver certeza de que é ele mesmo quem está pedindo.",
@@ -3688,7 +3751,8 @@
       "notebookNotInTrash": "A nota não está no lixo",
       "notebookConflict": "A nota foi alterada noutro lado",
       "notebookTooLarge": "É demasiado grande",
-      "notebookImportBusy": "Já há uma importação em curso"
+      "notebookImportBusy": "Já há uma importação em curso",
+      "ssoSession": "Isso não está disponível enquanto você estiver conectado com login único. Entre com sua senha para alterá-lo."
     }
   },
   "compose": {
@@ -4233,7 +4297,13 @@
       "loginNotAddress": "O usuário precisa ser um endereço de e-mail completo.",
       "invalidLogin": "Usuário inválido: use letras minúsculas, números e . _ % + - (um endereço de e-mail ou um nome curto).",
       "recordFailed": "{login} foi criado, mas o Rave não conseguiu registrá-lo como administrador. Defina RAVE_ADMINS={login} nas configurações do Rave para que continue sendo após reiniciar e depois entre."
-    }
+    },
+    "continueWithProvider": "Continuar com {provider}",
+    "ssoNotLinked": "Essa conta SSO não está associada a uma conta do Rave. Entre com sua senha e associe-a em Configurações → Segurança.",
+    "ssoCancelled": "Login SSO cancelado.",
+    "ssoSignInFailed": "O login SSO não foi concluído. Tente novamente.",
+    "ssoExpired": "A solicitação de login SSO expirou. Tente novamente.",
+    "ssoUnavailable": "Esse provedor SSO não está disponível neste servidor."
   },
   "calendar": {
     "title": "Agenda",

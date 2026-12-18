@@ -176,6 +176,22 @@ pub fn get_user(conn: &Connection, login: &str) -> Result<Option<ServerUser>, St
         .map_err(sql)
 }
 
+/// As [`get_user`], ignoring case and returning the spelling recorded in the
+/// server database first (the same person may have rows from before
+/// LOGIN_CASE=lower). Used by SSO sign-in and mailbox-token checks.
+pub fn get_user_ci(conn: &Connection, login: &str) -> Result<Option<ServerUser>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {USER_COLUMNS} FROM users WHERE rave_lower(login) = rave_lower(?1)
+             ORDER BY CASE WHEN login = ?1 THEN 0 ELSE 1 END LIMIT 1"
+        ),
+        [login],
+        user_row,
+    )
+    .optional()
+    .map_err(sql)
+}
+
 /// The logins Rave has seen with this data directory (normally one).
 pub fn logins_for_hash(conn: &Connection, user_hash: &str) -> Result<Vec<String>, String> {
     let mut stmt = conn.prepare("SELECT login FROM users WHERE user_hash = ?1").map_err(sql)?;
@@ -271,9 +287,13 @@ pub fn hashes_for_login(conn: &Connection, login: &str) -> Result<Vec<String>, S
 /// The data directory `from` was moved to `to` (LOGIN_CASE=lower, see
 /// `users::login_case`): its rows follow it. Returns how many.
 pub fn move_user_hash(conn: &Connection, from: &str, to: &str) -> Result<usize, String> {
+    let tx = crate::db::write_tx(conn).map_err(sql)?;
     // Files' links and shares follow their owner and recipient.
-    crate::files::sharing::move_user(conn, from, to)?;
-    conn.execute("UPDATE users SET user_hash = ?2 WHERE user_hash = ?1", params![from, to]).map_err(sql)
+    crate::files::sharing::move_user(&tx, from, to)?;
+    let n = tx.execute("UPDATE users SET user_hash = ?2 WHERE user_hash = ?1", params![from, to]).map_err(sql)?;
+    tx.execute("UPDATE oidc_links SET user_hash = ?2 WHERE user_hash = ?1", params![from, to]).map_err(sql)?;
+    tx.commit().map_err(sql)?;
+    Ok(n)
 }
 
 /// Drop the login's rows and app tokens (the user was deleted on the command
@@ -286,11 +306,19 @@ pub fn forget_user(conn: &Connection, login: &str) -> Result<usize, String> {
     )
     .map_err(sql)?;
     conn.execute("DELETE FROM app_tokens WHERE rave_lower(login) = rave_lower(?1)", [login]).map_err(sql)?;
-    // Files' links and shares of its data directories: the same login made
-    // again gets the same directory name and must not find them.
+
+    /* 
+    Files' links and shares of its data directories: the same login made
+    again gets the same directory name and must not find them.
+    */
     for hash in hashes_for_login(conn, login)? {
         crate::files::sharing::forget_user(conn, &hash)?;
     }
+    conn.execute(
+        "DELETE FROM oidc_links WHERE rave_lower(login) = rave_lower(?1) OR user_hash IN (SELECT user_hash FROM users WHERE rave_lower(login) = rave_lower(?1))",
+        [login],
+    )
+    .map_err(sql)?;
     conn.execute("DELETE FROM users WHERE rave_lower(login) = rave_lower(?1)", [login]).map_err(sql)
 }
 
@@ -510,6 +538,264 @@ pub fn list_admin_log(conn: &Connection, limit: u32) -> Result<Vec<AdminLogEntry
     rows.collect::<Result<_, _>>().map_err(sql)
 }
 
+
+/// An OIDC provider configured by an administrator for SSO.
+#[derive(Debug, Clone)]
+pub struct OidcProviderRecord {
+    pub id: String,
+    pub display_name: String,
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret_sealed: Option<Vec<u8>>,
+    pub redirect_uri: String,
+    pub scopes: String,
+    pub enabled: bool,
+    pub trusted_admin_two_step: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+fn row_oidc_provider(r: &rusqlite::Row<'_>) -> rusqlite::Result<OidcProviderRecord> {
+    Ok(OidcProviderRecord {
+        id: r.get(0)?,
+        display_name: r.get(1)?,
+        issuer: r.get(2)?,
+        client_id: r.get(3)?,
+        client_secret_sealed: r.get(4)?,
+        redirect_uri: r.get(5)?,
+        scopes: r.get(6)?,
+        enabled: r.get::<_, i64>(7)? != 0,
+        trusted_admin_two_step: r.get::<_, i64>(8)? != 0,
+        created_at: r.get(9)?,
+        updated_at: r.get(10)?,
+    })
+}
+
+pub fn list_oidc_providers(c: &Connection) -> Result<Vec<OidcProviderRecord>, String> {
+    let mut stmt = c
+        .prepare(
+            "SELECT id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at
+             FROM oidc_providers ORDER BY display_name COLLATE NOCASE, id",
+        )
+        .map_err(|e| format!("DB error: {e}"))?;
+    let rows = stmt
+        .query_map([], row_oidc_provider)
+        .map_err(|e| format!("DB error: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("DB error: {e}"))
+}
+
+pub fn get_oidc_provider(c: &Connection, id: &str) -> Result<Option<OidcProviderRecord>, String> {
+    c.query_row(
+        "SELECT id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at
+         FROM oidc_providers WHERE id = ?1",
+        [id],
+        row_oidc_provider,
+    )
+    .optional()
+    .map_err(|e| format!("DB error: {e}"))
+}
+
+/// Insert a new provider. Returns `false` when a provider with this ID exists
+/// already (and leaves it untouched).
+pub fn create_oidc_provider(c: &Connection, p: &OidcProviderRecord) -> Result<bool, String> {
+    let n = c
+        .execute(
+            "INSERT INTO oidc_providers (id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+             ON CONFLICT(id) DO NOTHING",
+            params![
+                p.id, p.display_name, p.issuer, p.client_id, p.client_secret_sealed, p.redirect_uri,
+                p.scopes, p.enabled as i64, p.trusted_admin_two_step as i64, p.created_at, p.updated_at
+            ],
+        )
+        .map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
+pub fn save_oidc_provider(c: &Connection, p: &OidcProviderRecord) -> Result<(), String> {
+    let tx = c.unchecked_transaction().map_err(|e| format!("DB error: {e}"))?;
+    // A link's issuer is part of the linked identity: changing the issuer
+    // invalidates the provider's existing links.
+    let old_issuer: Option<String> = tx
+        .query_row("SELECT issuer FROM oidc_providers WHERE id = ?1", [&p.id], |r| r.get(0))
+        .optional()
+        .map_err(|e| format!("DB error: {e}"))?;
+    if old_issuer
+        .as_deref()
+        .is_some_and(|old| old.trim_end_matches('/') != p.issuer.trim_end_matches('/'))
+    {
+        tx.execute("DELETE FROM oidc_links WHERE provider_id = ?1", [&p.id])
+            .map_err(|e| format!("DB error: {e}"))?;
+    }
+    tx.execute(
+        "INSERT INTO oidc_providers (id, display_name, issuer, client_id, client_secret_sealed, redirect_uri, scopes, enabled, trusted_admin_two_step, created_at, updated_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+         ON CONFLICT(id) DO UPDATE SET display_name=excluded.display_name, issuer=excluded.issuer,
+           client_id=excluded.client_id, client_secret_sealed=excluded.client_secret_sealed,
+           redirect_uri=excluded.redirect_uri, scopes=excluded.scopes, enabled=excluded.enabled,
+           trusted_admin_two_step=excluded.trusted_admin_two_step, updated_at=excluded.updated_at",
+        params![
+            p.id, p.display_name, p.issuer, p.client_id, p.client_secret_sealed, p.redirect_uri,
+            p.scopes, p.enabled as i64, p.trusted_admin_two_step as i64, p.created_at, p.updated_at
+        ],
+    )
+    .map_err(|e| format!("DB error: {e}"))?;
+    tx.commit().map_err(|e| format!("DB error: {e}"))
+}
+
+pub fn delete_oidc_provider(c: &Connection, id: &str) -> Result<bool, String> {
+    let tx = c.unchecked_transaction().map_err(|e| format!("DB error: {e}"))?;
+    tx.execute("DELETE FROM oidc_links WHERE provider_id = ?1", [id]).map_err(|e| format!("DB error: {e}"))?;
+    let n = tx.execute("DELETE FROM oidc_providers WHERE id = ?1", [id]).map_err(|e| format!("DB error: {e}"))?;
+    tx.commit().map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
+/// An OIDC subject linked to a Rave account. Keyed on the configured provider,
+/// issuer and subject, so one account has at most one link per provider (even
+/// when a multi-tenant provider's token issuer varies). `refresh_sealed` is
+/// the provider refresh token sealed for mailbox sign-in; a link made before
+/// that column existed has `None` until it is linked again.
+#[derive(Debug, Clone)]
+pub struct OidcLink {
+    pub provider_id: String,
+    pub issuer: String,
+    pub subject: String,
+    pub user_hash: String,
+    pub login: String,
+    pub email: Option<String>,
+    pub refresh_sealed: Option<Vec<u8>>,
+}
+
+const OIDC_LINK_COLUMNS: &str =
+    "provider_id, issuer, subject, user_hash, login, email, refresh_sealed";
+
+fn save_oidc_link_tx(tx: &rusqlite::Transaction<'_>, link: &OidcLink, now: i64) -> Result<(), String> {
+    // One link per Rave account and provider: replace an older link (even
+    // when the token's issuer differs, as with Entra's common endpoint).
+    tx.execute(
+        "DELETE FROM oidc_links WHERE user_hash = ?1 AND provider_id = ?2",
+        params![link.user_hash, link.provider_id],
+    )
+    .map_err(|e| format!("DB error: {e}"))?;
+    // One Rave account per provider identity: refuse if another account has
+    // this issuer and subject.
+    let owner: Option<String> = tx
+        .query_row(
+            "SELECT user_hash FROM oidc_links WHERE provider_id = ?1 AND issuer = ?2 AND subject = ?3",
+            params![link.provider_id, link.issuer, link.subject],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("DB error: {e}"))?;
+    if owner.as_deref().is_some_and(|h| h != link.user_hash) {
+        return Err("that account is linked to another Rave account".into());
+    }
+    tx.execute(
+        "INSERT INTO oidc_links (provider_id, issuer, subject, user_hash, login, email, refresh_sealed, created_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+         ON CONFLICT(provider_id, issuer, subject) DO UPDATE SET user_hash=excluded.user_hash,
+           login=excluded.login, email=excluded.email, refresh_sealed=excluded.refresh_sealed,
+           created_at=excluded.created_at",
+        params![
+            link.provider_id, link.issuer, link.subject, link.user_hash, link.login, link.email,
+            link.refresh_sealed, now
+        ],
+    )
+    .map_err(|e| format!("DB error: {e}"))?;
+    Ok(())
+}
+
+/// Save a link made from an authenticated session.
+pub fn save_oidc_link(c: &Connection, link: &OidcLink, now: i64) -> Result<(), String> {
+    let tx = c.unchecked_transaction().map_err(|e| format!("DB error: {e}"))?;
+    save_oidc_link_tx(&tx, link, now)?;
+    tx.commit().map_err(|e| format!("DB error: {e}"))
+}
+
+fn row_oidc_link(r: &rusqlite::Row<'_>) -> rusqlite::Result<OidcLink> {
+    Ok(OidcLink {
+        provider_id: r.get(0)?,
+        issuer: r.get(1)?,
+        subject: r.get(2)?,
+        user_hash: r.get(3)?,
+        login: r.get(4)?,
+        email: r.get(5)?,
+        refresh_sealed: r.get(6)?,
+    })
+}
+
+pub fn find_oidc_link_by_subject(c: &Connection, issuer: &str, subject: &str) -> Result<Option<OidcLink>, String> {
+    c.query_row(
+        &format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE issuer = ?1 AND subject = ?2"),
+        params![issuer, subject],
+        row_oidc_link,
+    )
+    .optional()
+    .map_err(|e| format!("DB error: {e}"))
+}
+
+pub fn find_oidc_link_by_user(c: &Connection, user_hash: &str, provider_id: &str) -> Result<Option<OidcLink>, String> {
+    c.query_row(
+        &format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE user_hash = ?1 AND provider_id = ?2"),
+        params![user_hash, provider_id],
+        row_oidc_link,
+    )
+    .optional()
+    .map_err(|e| format!("DB error: {e}"))
+}
+
+/// A sign-in returned a refresh token: keep the new one on the link.
+/// Callers serialise writers through the per-link lock; returns false when
+/// the link was removed meanwhile.
+pub fn update_oidc_link_refresh(c: &Connection, issuer: &str, subject: &str, sealed: &[u8]) -> Result<bool, String> {
+    let n = c
+        .execute(
+            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE issuer = ?2 AND subject = ?3",
+            params![sealed, issuer, subject],
+        )
+        .map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
+/// A refresh rotated the token: replace only if the stored token is still
+/// the one that was refreshed. Never overwrites a newer token written by a
+/// concurrent sign-in or another process.
+pub fn update_oidc_link_refresh_if_current(
+    c: &Connection,
+    issuer: &str,
+    subject: &str,
+    expected: &[u8],
+    sealed: &[u8],
+) -> Result<bool, String> {
+    let n = c
+        .execute(
+            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE issuer = ?2 AND subject = ?3 AND refresh_sealed = ?4",
+            params![sealed, issuer, subject, expected],
+        )
+        .map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
+/// Every link made through a provider (used to revoke their tokens before
+/// deleting the provider or changing its issuer).
+pub fn list_oidc_links_by_provider(c: &Connection, provider_id: &str) -> Result<Vec<OidcLink>, String> {
+    let mut stmt = c
+        .prepare(&format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE provider_id = ?1"))
+        .map_err(|e| format!("DB error: {e}"))?;
+    let rows = stmt
+        .query_map([provider_id], row_oidc_link)
+        .map_err(|e| format!("DB error: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("DB error: {e}"))
+}
+
+pub fn delete_oidc_link(c: &Connection, user_hash: &str, provider_id: &str) -> Result<bool, String> {
+    let n = c
+        .execute("DELETE FROM oidc_links WHERE user_hash = ?1 AND provider_id = ?2", params![user_hash, provider_id])
+        .map_err(|e| format!("DB error: {e}"))?;
+    Ok(n > 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -651,5 +937,124 @@ mod tests {
         assert_eq!(log.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(), ["disable", "reset_password"]);
         assert_eq!(log[0].target.as_deref(), Some("bob@example.com"));
         assert_eq!(log[0].admin, "anna@example.com");
+    }
+    #[tokio::test]
+    async fn oidc_links_are_keyed_by_provider_issuer_and_subject() {
+        let db = ServerDb::open_in_memory();
+        let link = OidcLink {
+            provider_id: "example".into(),
+            issuer: "https://idp-tenant-a.example".into(),
+            subject: "shared-subject".into(),
+            user_hash: "alice-hash".into(),
+            login: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
+            refresh_sealed: None,
+        };
+        let missing = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap();
+        assert!(missing.is_none(), "an unknown subject has no account");
+        with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 1) }).await.unwrap();
+        let found = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(found.login, "alice@example.com");
+
+        // The same subject from another issuer is a different identity.
+        let mut bob = link.clone();
+        bob.issuer = "https://idp-tenant-b.example".into();
+        bob.user_hash = "bob-hash".into();
+        bob.login = "bob@example.com".into();
+        with_server_db(&db, { let bob = bob.clone(); move |c| save_oidc_link(c, &bob, 2) }).await.unwrap();
+        assert_eq!(with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap().len(), 2);
+        let alice_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
+        let bob_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "bob-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(alice_link.issuer, "https://idp-tenant-a.example");
+        assert_eq!(bob_link.issuer, "https://idp-tenant-b.example");
+
+        // A second account cannot claim the same provider, issuer and subject.
+        let mut impostor = link.clone();
+        impostor.user_hash = "carol-hash".into();
+        impostor.login = "carol@example.com".into();
+        assert!(with_server_db(&db, move |c| save_oidc_link(c, &impostor, 3)).await.is_err(), "one identity cannot open two Rave accounts");
+
+        // A multi-tenant provider can return another issuer for the same
+        // account: it still replaces the old link, leaving one per provider.
+        let mut changed_issuer = link.clone();
+        changed_issuer.issuer = "https://idp-tenant-c.example".into();
+        with_server_db(&db, { let changed_issuer = changed_issuer.clone(); move |c| save_oidc_link(c, &changed_issuer, 4) }).await.unwrap();
+        let links = with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap();
+        assert_eq!(links.len(), 2, "one link per account and provider");
+        let alice_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(alice_link.issuer, "https://idp-tenant-c.example");
+        let bob_link = with_server_db(&db, |c| find_oidc_link_by_user(c, "bob-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(bob_link.issuer, "https://idp-tenant-b.example");
+
+        assert!(with_server_db(&db, |c| delete_oidc_link(c, "alice-hash", "example")).await.unwrap());
+        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn oidc_provider_create_refuses_duplicate_and_issuer_change_clears_links() {
+        let db = ServerDb::open_in_memory();
+        let provider = OidcProviderRecord {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: "https://idp.example".into(),
+            client_id: "client".into(),
+            client_secret_sealed: Some(vec![1, 2, 3]),
+            redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
+            scopes: "openid email".into(),
+            enabled: true,
+            trusted_admin_two_step: false,
+            created_at: 1,
+            updated_at: 1,
+        };
+        let created = with_server_db(&db, { let p = provider.clone(); move |c| create_oidc_provider(c, &p) }).await.unwrap();
+        assert!(created);
+        let duplicate = OidcProviderRecord { display_name: "Changed".into(), client_secret_sealed: None, ..provider.clone() };
+        let created_again = with_server_db(&db, { let p = duplicate; move |c| create_oidc_provider(c, &p) }).await.unwrap();
+        assert!(!created_again, "an existing provider is never overwritten by create");
+        let kept = with_server_db(&db, |c| get_oidc_provider(c, "example")).await.unwrap().unwrap();
+        assert_eq!((kept.display_name.as_str(), kept.client_secret_sealed.clone()), ("Example", Some(vec![1, 2, 3])));
+
+        let link = OidcLink {
+            provider_id: "example".into(),
+            issuer: "https://idp.example".into(),
+            subject: "alice-sub".into(),
+            user_hash: "alice-hash".into(),
+            login: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
+            refresh_sealed: None,
+        };
+        with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 2) }).await.unwrap();
+        assert_eq!(with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap().len(), 1);
+
+        // Saving with the same issuer keeps links.
+        let same = OidcProviderRecord { display_name: "Renamed".into(), ..provider.clone() };
+        with_server_db(&db, { let p = same; move |c| save_oidc_provider(c, &p) }).await.unwrap();
+        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_some());
+
+        // Changing the issuer invalidates them.
+        let changed = OidcProviderRecord { issuer: "https://idp2.example".into(), updated_at: 3, ..provider };
+        with_server_db(&db, { let p = changed; move |c| save_oidc_provider(c, &p) }).await.unwrap();
+        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_none());
+        assert!(with_server_db(&db, |c| list_oidc_links_by_provider(c, "example")).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn move_user_hash_moves_oidc_links() {
+        let db = ServerDb::open_in_memory();
+        with_server_db(&db, |c| record_login(c, "Alice@example.com", "old-hash", 1)).await.unwrap();
+        let link = OidcLink {
+            provider_id: "example".into(),
+            issuer: "https://idp.example".into(),
+            subject: "alice-sub".into(),
+            user_hash: "old-hash".into(),
+            login: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
+            refresh_sealed: None,
+        };
+        with_server_db(&db, move |c| save_oidc_link(c, &link, 2)).await.unwrap();
+        assert_eq!(with_server_db(&db, |c| move_user_hash(c, "old-hash", "new-hash")).await.unwrap(), 1);
+        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "old-hash", "example")).await.unwrap().is_none());
+        let moved = with_server_db(&db, |c| find_oidc_link_by_user(c, "new-hash", "example")).await.unwrap().unwrap();
+        assert_eq!(moved.subject, "alice-sub");
     }
 }

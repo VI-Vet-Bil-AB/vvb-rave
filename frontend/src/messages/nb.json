@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "På",
     "open": "Åpne",
+    "or": "eller",
     "optional": "Valgfritt",
     "previous": "Forrige",
     "refresh": "Oppdater",
@@ -883,7 +884,58 @@
       "reauth": {
         "title": "Bekreft at det er deg",
         "description": "Skriv inn passordet ditt på nytt, og det andre trinnet ditt hvis du har et, for å endre hvordan du logger på. Du blir ikke spurt igjen på ti minutter."
-      }
+      },
+      "sso": {
+        "linkedToast": "SSO-kontoen er koblet til.",
+        "linkFailed": "Kunne ikke koble til SSO-kontoen. Prøv igjen.",
+        "linkedDescription": "Koblet til {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Koblet til {provider}.",
+        "notLinkedDescription": "Koble til {provider} for å forberede denne kontoen for enkeltpålogging.",
+        "linked": "Tilkoblet",
+        "unlink": "Koble fra",
+        "link": "Koble til {provider}",
+        "adminTitle": "SSO-leverandører",
+        "adminDescription": "Konfigurer OpenID Connect-leverandører for enkeltinnlogging. Bare aktiverte leverandører tilbys brukerne.",
+        "addProvider": "Legg til leverandør",
+        "editProvider": "Rediger leverandør",
+        "providerId": "Leverandør-ID",
+        "providerIdHint": "Små bokstaver, sifre, - og _. Brukes i callback-URL-en, f.eks. google eller microsoft.",
+        "displayName": "Visningsnavn",
+        "issuer": "Utsteder-URL",
+        "issuerHint": "Leverandørens OpenID Connect-utsteder-URL; discovery leses fra /.well-known/openid-configuration.",
+        "clientId": "Klient-ID",
+        "clientSecret": "Klienthemmelighet",
+        "secretKeepPlaceholder": "La stå tom for å beholde den lagrede hemmeligheten",
+        "secretPlaceholder": "Valgfritt for offentlige klienter",
+        "clearSecret": "Fjern den lagrede hemmeligheten",
+        "redirectUri": "Omdirigerings-URI",
+        "redirectUriHint": "Registrer denne nøyaktige callback-URL-en hos leverandøren: /api/auth/oidc/{provider}/callback.",
+        "scopes": "Scopes",
+        "scopesHint": "Adskilt med mellomrom. Ta med openid samt email og profile for identitetsopplysninger.",
+        "enabled": "Aktivert",
+        "required": "Fyll inn leverandør-ID, visningsnavn, utsteder, klient-ID og omdirigerings-URI.",
+        "providerAdded": "SSO-leverandøren er lagt til.",
+        "providerSaved": "SSO-leverandøren er lagret.",
+        "saveFailed": "Kunne ikke lagre SSO-leverandøren.",
+        "providerDeleted": "SSO-leverandøren er slettet.",
+        "noProviders": "Ingen SSO-leverandører er konfigurert ennå.",
+        "loadFailed": "Kunne ikke laste SSO-leverandørene.",
+        "retry": "Prøv igjen",
+        "unlinkTitle": "Koble fra SSO?",
+        "unlinkDescription": "Koble fra {provider}? Dette fjerner den koblede identiteten fra kontoen din; innlogging med passord er fortsatt tilgjengelig.",
+        "deleteProviderTitle": "Slette SSO-leverandør?",
+        "deleteProviderDescription": "Slette {provider}? Kontolinkene fjernes.",
+        "save": "Lagre",
+        "unlinkedToast": "SSO-kontoen er koblet fra.",
+        "unlinkFailed": "Kunne ikke koble fra SSO-kontoen. Prøv igjen.",
+        "reauthFailed": "Kunne ikke bekrefte identiteten din hos SSO-leverandøren. Prøv igjen.",
+        "linkedAccountToast": "{account} tilkoblet.",
+        "linkingDescription": "Koble til en identitetsleverandør for å logge inn med enkel pålogging. Bare tilkoblede identiteter kan logge inn.",
+        "trustedAdminTwoStep": "Betrodd for totrinnsbekreftelse for administratorer",
+        "trustedAdminTwoStepHint": "Aktiver bare dette hvis leverandøren alltid krever en annen faktor for administratorer. Ellers bekrefter administratorer med lokal autentisering eller sikkerhetsnøkkel.",
+        "trustedAdminBadge": "Admin-2FA betrodd"
+      },
+      "ssoManaged": "Innlogging, totrinnsbekreftelse og passordendringer styres av identitetsleverandøren din i denne SSO-økten. Logg inn med passordet ditt for å endre dem her."
     },
     "pgp": {
       "title": "PGP-nøkler",
@@ -1123,6 +1175,7 @@
       "pgp": "PGP-nøkler",
       "status": "Status",
       "users": "Brukere",
+      "sso": "Enkeltpålogging",
       "tags": "Etiketter",
       "about": "Om Rave",
       "chat": "Chat",
@@ -1526,6 +1579,11 @@
         "label": "Administratorlogg",
         "description": "Hva administratorer har gjort",
         "keywords": "revisjon, historikk, logg"
+      },
+      "ssoProviders": {
+        "label": "SSO-leverandører",
+        "description": "Konfigurer OpenID Connect-leverandører for enkeltpålogging",
+        "keywords": "sso, oidc, enkeltpålogging, openid, autentisering, identitetsleverandør, admin"
       },
       "appTokens": {
         "label": "App-tokener",
@@ -2044,7 +2102,10 @@
         "restoreUser": "Bruker gjenopprettet",
         "purgeUser": "Bruker og e-post fjernet",
         "resetTwoStep": "Totrinnsbekreftelse tilbakestilt",
-        "setFilesQuota": "Angi kvote for Filer"
+        "setFilesQuota": "Angi kvote for Filer",
+        "addSsoProvider": "SSO-leverandør lagt til",
+        "updateSsoProvider": "SSO-leverandør oppdatert",
+        "deleteSsoProvider": "SSO-leverandør slettet"
       },
       "twoStepTitle": "Slå på totrinnsbekreftelse",
       "twoStepDescription": "Administratorer kan endre andre brukeres kontoer. En kode fra en autentiseringsapp gjør at et stjålet passord ikke er nok.",
@@ -2058,7 +2119,9 @@
         "password": "Passordet ditt",
         "code": "Kode fra autentiseringsappen",
         "usePasskey": "Bekreft med tilgangsnøkkel",
-        "passkeyNotCompleted": "Tilgangsnøkkelen ble ikke brukt. Prøv igjen."
+        "passkeyNotCompleted": "Tilgangsnøkkelen ble ikke brukt. Prøv igjen.",
+        "ssoDescription": "Eller bekreft med identitetsleverandøren din i et popup-vindu.",
+        "ssoButton": "Bekreft med enkeltpålogging"
       },
       "resetTwoStep": "Tilbakestill totrinns",
       "confirmResetTwoStep": "Fjerne totrinnsbekreftelsen til {login} (autentiseringsapp og tilgangsnøkler)? Brukeren logges ut overalt og app-tokenene tilbakekalles; brukeren kan da logge på med bare passordet og sette den opp på nytt. Gjør dette bare når du er sikker på at det virkelig er brukeren som spør.",
@@ -3688,7 +3751,8 @@
       "notebookNotInTrash": "Notatet ligger ikke i papirkurven",
       "notebookConflict": "Notatet er endret et annet sted",
       "notebookTooLarge": "Det er for stort",
-      "notebookImportBusy": "En import pågår allerede"
+      "notebookImportBusy": "En import pågår allerede",
+      "ssoSession": "Dette er ikke tilgjengelig mens du er pålogget med enkeltpålogging. Logg på med passordet ditt for å endre det."
     }
   },
   "compose": {
@@ -4233,7 +4297,13 @@
       "loginNotAddress": "Brukernavnet må være en fullstendig e-postadresse.",
       "invalidLogin": "Ugyldig brukernavn: bruk små bokstaver, sifre og . _ % + - (en e-postadresse eller et kort navn).",
       "recordFailed": "{login} ble opprettet, men Rave kunne ikke lagre at det er administratoren. Sett RAVE_ADMINS={login} i Raves innstillinger så det forblir administrator etter en omstart, og logg deretter inn."
-    }
+    },
+    "continueWithProvider": "Fortsett med {provider}",
+    "ssoNotLinked": "Den SSO-kontoen er ikke koblet til en Rave-konto. Logg inn med passordet og koble den under Innstillinger → Sikkerhet.",
+    "ssoCancelled": "SSO-innloggingen ble avbrutt.",
+    "ssoSignInFailed": "SSO-innloggingen ble ikke fullført. Prøv igjen.",
+    "ssoExpired": "SSO-innloggingsforespørselen utløp. Prøv igjen.",
+    "ssoUnavailable": "Den SSO-leverandøren er ikke tilgjengelig på denne serveren."
   },
   "calendar": {
     "title": "Kalender",

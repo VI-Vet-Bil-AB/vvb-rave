@@ -39,6 +39,7 @@
     "ok": "OK",
     "on": "Päällä",
     "open": "Avaa",
+    "or": "tai",
     "optional": "Valinnainen",
     "previous": "Edellinen",
     "refresh": "Päivitä",
@@ -883,7 +884,58 @@
       "reauth": {
         "title": "Vahvista henkilöllisyytesi",
         "description": "Anna salasanasi uudelleen, ja toinen vaiheesi jos sinulla on sellainen, muuttaaksesi tapaa, jolla kirjaudut. Sitä ei kysytä uudelleen kymmeneen minuuttiin."
-      }
+      },
+      "sso": {
+        "linkedToast": "SSO-tili yhdistetty.",
+        "linkFailed": "SSO-tilin yhdistäminen epäonnistui. Yritä uudelleen.",
+        "linkedDescription": "Yhdistetty palveluun {provider} ({email}).",
+        "linkedDescriptionNoEmail": "Yhdistetty palveluun {provider}.",
+        "notLinkedDescription": "Yhdistä {provider} valmistellaksesi tämän tilin kertakirjautumista varten.",
+        "linked": "Yhdistetty",
+        "unlink": "Poista yhteys",
+        "link": "Yhdistä {provider}",
+        "adminTitle": "SSO-palvelut",
+        "adminDescription": "Määritä OpenID Connect -palvelut kertakirjautumista varten. Käyttäjille tarjotaan vain käytössä olevia palveluja.",
+        "addProvider": "Lisää palvelu",
+        "editProvider": "Muokkaa palvelua",
+        "providerId": "Palvelun tunnus",
+        "providerIdHint": "Pienet kirjaimet, numerot, - ja _. Käytetään callback-osoitteessa, esim. google tai microsoft.",
+        "displayName": "Näyttönimi",
+        "issuer": "Myöntäjän URL",
+        "issuerHint": "OpenID Connect -myöntäjän URL; discovery luetaan osoitteesta /.well-known/openid-configuration.",
+        "clientId": "Asiakastunnus",
+        "clientSecret": "Asiakassalaisuus",
+        "secretKeepPlaceholder": "Jätä tyhjäksi säilyttääksesi tallennetun salaisuuden",
+        "secretPlaceholder": "Valinnainen julkisille asiakkaille",
+        "clearSecret": "Poista tallennettu salaisuus",
+        "redirectUri": "Uudelleenohjaus-URI",
+        "redirectUriHint": "Rekisteröi tämä tarkka callback-osoite palveluun: /api/auth/oidc/{provider}/callback.",
+        "scopes": "Scopet",
+        "scopesHint": "Välilyönnein eroteltu. Sisällytä openid sekä email ja profile tunnistetietoja varten.",
+        "enabled": "Käytössä",
+        "required": "Täytä palvelun tunnus, näyttönimi, myöntäjä, asiakastunnus ja uudelleenohjaus-URI.",
+        "providerAdded": "SSO-palvelu lisätty.",
+        "providerSaved": "SSO-palvelu tallennettu.",
+        "saveFailed": "SSO-palvelun tallentaminen epäonnistui.",
+        "providerDeleted": "SSO-palvelu poistettu.",
+        "noProviders": "SSO-palveluja ei ole vielä määritetty.",
+        "loadFailed": "SSO-palveluja ei voitu ladata.",
+        "retry": "Yritä uudelleen",
+        "unlinkTitle": "Poistetaanko SSO-yhteys?",
+        "unlinkDescription": "Poistetaanko palvelun {provider} yhteys? Tämä poistaa yhdistetyn identiteetin tililtäsi; salasanalla kirjautuminen toimii edelleen.",
+        "deleteProviderTitle": "Poistetaanko SSO-palvelu?",
+        "deleteProviderDescription": "Poistetaanko {provider}? Sen tililiitokset poistetaan.",
+        "save": "Tallenna",
+        "unlinkedToast": "SSO-tilin yhteys poistettu.",
+        "unlinkFailed": "SSO-tilin yhdistämisen poistaminen epäonnistui. Yritä uudelleen.",
+        "reauthFailed": "Henkilöllisyytesi vahvistaminen SSO-tarjoajan kanssa ei onnistunut. Yritä uudelleen.",
+        "linkedAccountToast": "Yhdistetty {account}.",
+        "linkingDescription": "Yhdistä identiteettipalvelu kirjautuaksesi kertakirjautumisella. Vain yhdistetyt identiteetit voivat kirjautua.",
+        "trustedAdminTwoStep": "Luotettu ylläpitäjien kaksivaiheiseen vahvistukseen",
+        "trustedAdminTwoStepHint": "Ota käyttöön vain, jos tämä palvelu vaatii ylläpitäjiltä aina toisen tekijän. Muuten ylläpitäjät vahvistavat paikallisella todentajalla tai avaimella.",
+        "trustedAdminBadge": "Ylläpitäjän 2FA luotettu"
+      },
+      "ssoManaged": "Kirjautumista, kaksivaiheista vahvistusta ja salasanan muutoksia hallinnoi identiteettipalvelusi tässä SSO-istunnossa. Kirjaudu salasanallasi muuttaaksesi niitä täällä."
     },
     "pgp": {
       "title": "PGP-avaimet",
@@ -1123,6 +1175,7 @@
       "pgp": "PGP-avaimet",
       "status": "Tila",
       "users": "Käyttäjät",
+      "sso": "Kertakirjautuminen",
       "tags": "Tunnisteet",
       "about": "Tietoja Ravesta",
       "chat": "Chat",
@@ -1526,6 +1579,11 @@
         "label": "Ylläpitäjien loki",
         "description": "Mitä ylläpitäjät ovat tehneet",
         "keywords": "tarkastus, historia, loki"
+      },
+      "ssoProviders": {
+        "label": "SSO-palvelut",
+        "description": "Määritä OpenID Connect -palvelut kertakirjautumista varten",
+        "keywords": "sso, oidc, kertakirjautuminen, openid, todennus, identiteettipalvelu, admin"
       },
       "appTokens": {
         "label": "Sovellustunnukset",
@@ -2044,7 +2102,10 @@
         "restoreUser": "Käyttäjä palautettu",
         "purgeUser": "Käyttäjä ja posti poistettu",
         "resetTwoStep": "Kaksivaiheinen vahvistus nollattu",
-        "setFilesQuota": "Aseta Tiedostojen kiintiö"
+        "setFilesQuota": "Aseta Tiedostojen kiintiö",
+        "addSsoProvider": "SSO-palvelu lisätty",
+        "updateSsoProvider": "SSO-palvelu päivitetty",
+        "deleteSsoProvider": "SSO-palvelu poistettu"
       },
       "twoStepTitle": "Ota kaksivaiheinen vahvistus käyttöön",
       "twoStepDescription": "Ylläpitäjät voivat muuttaa muiden käyttäjien tilejä. Todennussovelluksen koodi estää sen, että varastettu salasana yksin riittäisi.",
@@ -2058,7 +2119,9 @@
         "password": "Salasanasi",
         "code": "Todennussovelluksen koodi",
         "usePasskey": "Vahvista pääsyavaimella",
-        "passkeyNotCompleted": "Pääsyavainta ei käytetty. Yritä uudelleen."
+        "passkeyNotCompleted": "Pääsyavainta ei käytetty. Yritä uudelleen.",
+        "ssoDescription": "Tai vahvista identiteettipalvelullasi ponnahdusikkunassa.",
+        "ssoButton": "Vahvista kertakirjautumisella"
       },
       "resetTwoStep": "Nollaa kaksivaiheinen",
       "confirmResetTwoStep": "Poistetaanko käyttäjän {login} kaksivaiheinen vahvistus (todennussovellus ja pääsyavaimet)? Käyttäjä kirjataan ulos kaikkialta ja hänen sovellustunnuksensa perutaan; hän voi sitten kirjautua pelkällä salasanalla ja ottaa sen uudelleen käyttöön. Tee tämä vain, kun olet varma, että pyyntö tulee todella häneltä.",
@@ -3688,7 +3751,8 @@
       "notebookNotInTrash": "Muistiinpano ei ole roskakorissa",
       "notebookConflict": "Muistiinpanoa on muutettu muualla",
       "notebookTooLarge": "Se on liian suuri",
-      "notebookImportBusy": "Tuonti on jo käynnissä"
+      "notebookImportBusy": "Tuonti on jo käynnissä",
+      "ssoSession": "Tämä ei ole käytettävissä, kun olet kirjautunut kertakirjautumisella. Vaihda se kirjautumalla salasanallasi."
     }
   },
   "compose": {
@@ -4233,7 +4297,13 @@
       "loginNotAddress": "Käyttäjätunnuksen on oltava täydellinen sähköpostiosoite.",
       "invalidLogin": "Virheellinen tunnus: käytä pieniä kirjaimia, numeroita ja merkkejä . _ % + - (sähköpostiosoite tai lyhyt nimi).",
       "recordFailed": "{login} luotiin, mutta Rave ei voinut tallentaa sitä ylläpitäjäksi. Aseta RAVE_ADMINS={login} Raven asetuksiin, jotta se pysyy ylläpitäjänä uudelleenkäynnistyksen jälkeen, ja kirjaudu sitten sisään."
-    }
+    },
+    "continueWithProvider": "Jatka palvelulla {provider}",
+    "ssoNotLinked": "Tätä SSO-tiliä ei ole yhdistetty Rave-tiliin. Kirjaudu salasanalla ja yhdistä se kohdassa Asetukset → Turvallisuus.",
+    "ssoCancelled": "SSO-kirjautuminen peruutettiin.",
+    "ssoSignInFailed": "SSO-kirjautuminen ei valmistunut. Yritä uudelleen.",
+    "ssoExpired": "SSO-kirjautumispyyntö vanheni. Yritä uudelleen.",
+    "ssoUnavailable": "Tämä SSO-palvelu ei ole käytettävissä tällä palvelimella."
   },
   "calendar": {
     "title": "Kalenteri",

@@ -37,6 +37,10 @@ pub struct PersistedSession {
     /// as the password alone.
     #[serde(default)]
     pub auth_method: crate::auth::session::AuthMethod,
+    /// Local second-factor step-up of an OIDC session, kept apart from
+    /// `auth_method` so the SSO session marker and checks remain active.
+    #[serde(default)]
+    pub local_step_up: Option<crate::auth::session::AuthMethod>,
 }
 
 #[derive(Debug, Clone)]
@@ -187,6 +191,7 @@ mod tests {
             smtp_port: 587,
             smtp_tls: true,
             auth_method: Default::default(),
+            local_step_up: None,
         }
     }
 

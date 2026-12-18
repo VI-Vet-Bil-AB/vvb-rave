@@ -159,6 +159,9 @@ pub mod codes {
     pub const CREDENTIALS_REQUIRED: &str = "CREDENTIALS_REQUIRED";
     /// The account is already signed in in this browser.
     pub const DUPLICATE_ACCOUNT: &str = "DUPLICATE_ACCOUNT";
+    /// A local-password feature (password change, local MFA enrollment) is not
+    /// available while signed in with single sign-on.
+    pub const SSO_SESSION: &str = "SSO_SESSION";
     /// An administrator disabled the account (after a correct password).
     pub const ACCOUNT_DISABLED: &str = "ACCOUNT_DISABLED";
     /// The user must choose a new password before anything else.

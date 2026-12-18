@@ -9,7 +9,7 @@ use base64::Engine;
 use serde::Deserialize;
 
 use crate::auth::imap_auth::{self, AuthResult};
-use crate::auth::session::{ServerEndpoint, SessionState};
+use crate::auth::session::{AuthMethod, ServerEndpoint, SessionState};
 use crate::auth::user_data;
 use crate::config::AppConfig;
 use crate::db;
@@ -18,6 +18,19 @@ use crate::mfa::passkey::{self, PasskeyService};
 use crate::mfa::second_factor::{self, Purpose, SecondFactorError};
 use crate::mfa::totp;
 use crate::users::login_case::{self, Scope};
+
+/// Local password/TOTP/passkey controls cannot safely wrap an SSO session's
+/// sealed mailbox marker as if it were a password. Point the user at their
+/// identity provider or at a password sign-in instead.
+fn refuse_oidc_session(session: &SessionState) -> Option<Response> {
+    (session.auth_method == AuthMethod::Oidc).then(|| {
+        super::auth::json_error(
+            StatusCode::FORBIDDEN,
+            crate::error::codes::SSO_SESSION,
+            "Local sign-in factors are not available while signed in with single sign-on. Sign in with your password to manage them.",
+        )
+    })
+}
 
 // ---------------------------------------------------------------------------
 // Status
@@ -67,6 +80,9 @@ pub async fn status(
 
 /// `POST /api/mfa/totp/setup`
 pub async fn totp_setup(Extension(session): Extension<SessionState>) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     let secret = match totp::generate_secret() {
         Ok(s) => s,
         Err(e) => {
@@ -104,6 +120,9 @@ pub async fn totp_confirm(
     Extension(mfa_crypto): Extension<Arc<MfaCrypto>>,
     Json(body): Json<TotpConfirmRequest>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     if body.secret.trim().is_empty() || body.code.trim().is_empty() {
         return bad_request("Secret and code are required");
     }
@@ -188,6 +207,9 @@ pub async fn totp_delete(
     Extension(session): Extension<SessionState>,
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     let result = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
         if !db::mfa::is_totp_enrolled(conn)? {
             return Ok(false);
@@ -229,6 +251,9 @@ pub async fn passkey_register_begin(
     Extension(pk_svc): Extension<Arc<PasskeyService>>,
     Json(body): Json<PasskeyRegisterBeginRequest>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     if pk_svc.webauthn.is_none() {
         return service_unavailable("Passkeys are not configured on this server");
     }
@@ -280,6 +305,9 @@ pub async fn passkey_register_complete(
     Extension(pk_svc): Extension<Arc<PasskeyService>>,
     Json(body): Json<PasskeyRegisterCompleteRequest>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     if pk_svc.webauthn.is_none() {
         return service_unavailable("Passkeys are not configured on this server");
     }
@@ -804,6 +832,9 @@ pub async fn passkey_delete(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(cred_id): Path<String>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     enum DeleteOutcome {
         LastPasskey,
         Deleted(bool),
@@ -867,6 +898,9 @@ pub async fn passkey_only_set(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Json(body): Json<PasskeyOnlyRequest>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     enum SetOutcome {
         NoPasskeys,
         Ok,
@@ -948,6 +982,9 @@ pub async fn second_factor_register_begin(
     Extension(pk_svc): Extension<Arc<PasskeyService>>,
     Json(body): Json<SecondFactorRegisterBeginRequest>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     if pk_svc.webauthn.is_none() {
         return service_unavailable("Passkeys are not configured on this server");
     }
@@ -984,6 +1021,9 @@ pub async fn second_factor_register_complete(
     Extension(pk_svc): Extension<Arc<PasskeyService>>,
     Json(body): Json<SecondFactorRegisterCompleteRequest>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     let (key, name) = match pk_svc.finish_second_factor_registration(&body.nonce, &session.user_hash, body.credential) {
         Ok(t) => t,
         Err(e) => return second_factor_error(e, "second-factor/register/complete: finish failed"),
@@ -1055,6 +1095,9 @@ pub async fn second_factor_delete(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(cred_id): Path<String>,
 ) -> Response {
+    if let Some(refused) = refuse_oidc_session(&session) {
+        return refused;
+    }
     match db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
         db::mfa::delete_second_factor_key(conn, &cred_id)
     })

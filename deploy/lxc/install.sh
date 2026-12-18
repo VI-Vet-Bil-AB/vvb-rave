@@ -80,6 +80,7 @@ DATA_DIR=/var/lib/rave
 MAIL_ROOT=/srv/vmail
 AUTH_DIR=/etc/dovecot/auth
 PASSWD=$AUTH_DIR/passwd
+SSO_KEY_FILE=$AUTH_DIR/sso-introspect.key
 
 # --- Output ----------------------------------------------------------------
 if [[ -t 1 ]]; then
@@ -308,6 +309,15 @@ chown rave:rave "$KEY_FILE"
 chmod 0600 "$KEY_FILE"
 DOVEADM_KEY=$(cat "$KEY_FILE")
 [[ $DOVEADM_KEY =~ ^[0-9a-f]+$ ]] || die "$KEY_FILE must hold the key as hex (delete it to make a new one)"
+# Shared secret for Dovecot's SSO mailbox-token introspection at Rave's
+# loopback listener; Rave reads the same file.
+if [[ ! -s $SSO_KEY_FILE ]]; then
+  (umask 077 && od -An -tx1 -N32 /dev/urandom | tr -d ' \n' >"$SSO_KEY_FILE.new" && mv "$SSO_KEY_FILE.new" "$SSO_KEY_FILE")
+fi
+chown rave:rave "$SSO_KEY_FILE"
+chmod 0600 "$SSO_KEY_FILE"
+SSO_KEY=$(cat "$SSO_KEY_FILE")
+[[ $SSO_KEY =~ ^[0-9a-f]+$ ]] || die "$SSO_KEY_FILE must hold the key as hex (delete it to make a new one)"
 ok "users vmail and rave; mail in $MAIL_ROOT, users in $PASSWD"
 
 # --- Dovecot -------------------------------------------------------------------
@@ -490,8 +500,66 @@ service doveadm {
 # mailbox is on another IMAP server.
 !include_try /etc/dovecot/rave-proxy.conf
 EOF
-(umask 077 && printf 'doveadm_api_key = %s\n' "$DOVEADM_KEY" >/etc/dovecot/rave-secrets.conf)
+(umask 077 && cat >/etc/dovecot/rave-secrets.conf <<EOF
+doveadm_api_key = $DOVEADM_KEY
+# OIDC SSO mailbox sign-in (managed by Rave)
+# Rave issues short-lived signed mailbox tokens and validates them at its
+# loopback internal listener; ordinary passwords keep using passwd-file.
+!include /etc/dovecot/sso-mechanisms.conf
+oauth2 {
+  introspection_mode = post
+  introspection_url = http://dovecot:${SSO_KEY}@127.0.0.1:3002/internal/sso/introspect
+  force_introspection = yes
+  username_attribute = username
+  active_attribute = active
+  active_value = true
+}
+EOF
+)
 chmod 0600 /etc/dovecot/rave-secrets.conf
+# XOAUTH2/OAUTHBEARER are offered only while an OIDC provider is enabled.
+# Rave writes the marker; a systemd path unit updates the include and reloads.
+printf 'auth_mechanisms = plain\n' >/etc/dovecot/sso-mechanisms.conf
+cat >/usr/local/sbin/rave-dovecot-sso-mechanisms <<'SCRIPT'
+#!/bin/sh
+set -eu
+dir=/etc/dovecot
+cfg="$dir/sso-mechanisms.conf"
+mech=plain
+if [ -s "$dir/auth/sso-enabled" ] && grep -qx enabled "$dir/auth/sso-enabled"; then
+  mech="plain xoauth2 oauthbearer"
+fi
+new="auth_mechanisms = $mech"
+old=$(cat "$cfg" 2>/dev/null || true)
+if [ "$new" != "$old" ]; then
+  printf '%s\n' "$new" >"$cfg.new"
+  mv "$cfg.new" "$cfg"
+  systemctl reload dovecot >/dev/null 2>&1 || true
+fi
+SCRIPT
+chmod 0755 /usr/local/sbin/rave-dovecot-sso-mechanisms
+cat >/etc/systemd/system/rave-dovecot-sso.service <<'EOF'
+# Written by Rave's install.sh / rave-admin.
+[Unit]
+Description=Apply Dovecot's SSO auth mechanisms
+After=dovecot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rave-dovecot-sso-mechanisms
+EOF
+cat >/etc/systemd/system/rave-dovecot-sso.path <<'EOF'
+# Written by Rave's install.sh / rave-admin.
+[Unit]
+Description=Watch Rave's SSO provider marker
+
+[Path]
+PathChanged=/etc/dovecot/auth/sso-enabled
+Unit=rave-dovecot-sso.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
 # The sieve_before script (the same as the Docker stack's, dovecot/start.sh).
 # Compiled here, as Dovecot cannot write next to it while delivering. The
 # block above and this script are also in rave-admin (its migration for
@@ -592,6 +660,10 @@ PASSWORD_CHANGE_COMMAND=$HELPER
 USER_DIRECTORY_COMMAND=$HELPER
 DOVEADM_API_URL=http://127.0.0.1:8080/doveadm/v1
 DOVEADM_API_KEY_FILE=$KEY_FILE
+# OIDC SSO sign-in and mailbox XOAUTH2: loopback internal listener and its
+# shared secret on the Dovecot auth folder.
+SSO_INTROSPECT_BIND=127.0.0.1:3002
+SSO_INTROSPECT_SECRET_FILE=$SSO_KEY_FILE
 LOGIN_CASE=lower
 # false: rave-admin adduser also takes bare names, and Dovecot here has no
 # auth_default_realm. Set true under your settings when every user is an address.
@@ -805,6 +877,7 @@ EOF
 fi
 
 systemctl daemon-reload
+systemctl enable -q --now rave-dovecot-sso.path || true
 
 # --- Start, with a fallback for containers without mount namespaces ------------------
 # An unprivileged LXC without nesting cannot set up the sandbox options

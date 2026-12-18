@@ -233,7 +233,7 @@ pub async fn create(
         check_token(&server_db, &session.user_hash, t, &scopes).await?;
     }
     // A stolen session must not set up a silent, lasting feed.
-    if !admin.recently_authenticated(&session.account_id) {
+    if !admin.session_recently_authenticated(&session) {
         return Ok(reauth());
     }
     let id = hooks::new_hook_id();
@@ -381,7 +381,7 @@ pub async fn update(
         h.enabled = enabled;
         changes.insert("enabled".into(), json!(enabled));
     }
-    if widens && !admin.recently_authenticated(&session.account_id) {
+    if widens && !admin.session_recently_authenticated(&session) {
         return Ok(reauth());
     }
     h.updated_at = now();
@@ -434,7 +434,7 @@ pub async fn rotate_secret(
     let svc = service()?;
     let user = session.user_hash.clone();
     let mut h = load(&pool, &user, &id).await?;
-    if !admin.recently_authenticated(&session.account_id) {
+    if !admin.session_recently_authenticated(&session) {
         return Ok(reauth());
     }
     let grace = body.map(|Json(b)| b).unwrap_or_default().grace.unwrap_or(true);

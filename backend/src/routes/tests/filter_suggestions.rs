@@ -129,6 +129,7 @@ async fn standard_folders_and_agents_are_not_counted() {
         timeout_override: None,
         folder_key: [0; 32],
         auth_method: crate::auth::session::AuthMethod::Password,
+        local_step_up: None,
     };
     assert!(agent.is_agent());
     let uid = env.arrive("news@shop.example");

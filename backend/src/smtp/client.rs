@@ -33,6 +33,34 @@ pub trait SmtpClient: Send + Sync {
     async fn test_login(&self, creds: &SmtpCredentials) -> Result<(), SmtpError>;
 }
 
+/// Resolve an SSO session's linked identity to a fresh short-lived Rave
+/// mailbox token, using SASL XOAUTH2 for the configured Dovecot. Ordinary
+/// password credentials are returned unchanged.
+async fn resolved_credentials(creds: &SmtpCredentials) -> Result<SmtpCredentials, SmtpError> {
+    let endpoint = crate::auth::oidc::MailEndpoint::Smtp {
+        host: &creds.host,
+        port: creds.port,
+        tls: creds.tls,
+    };
+    match crate::auth::oidc::mail_oauth_token(&creds.password, &creds.email, endpoint).await {
+        Ok(Some(token)) => {
+            let mut c = creds.clone();
+            c.password = token;
+            c.xoauth2 = true;
+            Ok(c)
+        }
+        Ok(None) => Ok(creds.clone()),
+        Err(crate::auth::oidc::MailOAuthError::AuthRefused(e)) => {
+            warn!(error = %e, host = creds.host, "SSO mailbox token refused");
+            Err(SmtpError::AuthenticationFailed)
+        }
+        Err(crate::auth::oidc::MailOAuthError::Unavailable(e)) => {
+            warn!(error = %e, host = creds.host, "SSO mailbox token request failed transiently");
+            Err(SmtpError::ConnectionFailed(ConnectError::Unreachable))
+        }
+    }
+}
+
 /// The SMTP transport for these credentials. The configured server uses the
 /// pre-built TLS parameters (custom CA, connect address); other servers
 /// (identities sending through another account) use the system roots.
@@ -408,6 +436,7 @@ pub struct RealSmtpClient;
 #[async_trait]
 impl SmtpClient for RealSmtpClient {
     async fn test_login(&self, creds: &SmtpCredentials) -> Result<(), SmtpError> {
+        let creds = &resolved_credentials(creds).await?;
         let transport = build_transport(creds)?;
         match transport.test_connection().await {
             Ok(true) => Ok(()),
@@ -421,6 +450,7 @@ impl SmtpClient for RealSmtpClient {
         creds: &SmtpCredentials,
         message: &SendableMessage,
     ) -> Result<String, SmtpError> {
+        let creds = &resolved_credentials(creds).await?;
         use lettre::message::{
             header::ContentType, Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart,
         };
@@ -856,6 +886,24 @@ mod auth_tests {
         let (port, mut seen) = fake_smtp().await;
         RealSmtpClient.test_login(&creds(port, "token", true)).await.unwrap();
         assert!(seen.recv().await.unwrap().starts_with("AUTH XOAUTH2"));
+    }
+
+    #[tokio::test]
+    async fn sso_mailbox_outage_is_a_connection_error_not_a_wrong_password() {
+        let dir = tempfile::tempdir().unwrap();
+        let config: crate::config::AppConfig = figment::Figment::new()
+            .merge(("data_dir", dir.path().to_string_lossy().to_string()))
+            .extract()
+            .unwrap();
+        let _ = crate::auth::oidc::init(&config);
+        let marker = crate::auth::oidc::encode_mail_secret("example", "https://idp.example", "alice-sub").unwrap();
+        let mut c = creds(587, &marker, false);
+        c.host = "smtp.example.com".into();
+        // No runtime is installed in this test, so resolving the marker is an
+        // unavailable SSO path; it must stay retryable rather than become an
+        // authentication failure that drops queues/agents.
+        let err = resolved_credentials(&c).await.unwrap_err();
+        assert!(matches!(err, SmtpError::ConnectionFailed(_)), "{err}");
     }
 }
 

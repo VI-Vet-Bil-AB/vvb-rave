@@ -90,6 +90,8 @@ FETCH_ALLOWED_PORTS=31143
 # The admin flow below runs without two-step verification; one check turns
 # the requirement on (the default) and expects ADMIN_2FA_REQUIRED.
 RAVE_ADMIN_REQUIRE_2FA=false
+# The mock OIDC provider is a service on the internal network.
+OIDC_ALLOWED_PRIVATE_HOSTS=mock-oidc
 EOF
   if [[ $# -gt 0 ]]; then printf '%s\n' "$@" >>"$ENV_FILE"; fi
 }
@@ -232,6 +234,11 @@ check "adduser: an existing login is refused" bash -c "! echo '$PW_ANNA' | ./rav
 check "adduser: an upper-case login is refused" bash -c "! echo '$PW_ANNA' | ./rave-stack adduser Carl@example.test --password-stdin 2>/dev/null"
 check "password hashes are ARGON2ID" bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot grep -c '{ARGON2ID}' /etc/dovecot/auth/passwd | grep -q '^2'"
 
+check "SSO introspection secret: on the shared volume, root-only" bash -c "[[ \$(docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot stat -c '%a %u %s' /etc/dovecot/auth/sso-introspect.key | tr -d '\r') == '600 0 64' ]]"
+check "Dovecot accepts the SSO OAuth2 settings, offers no XOAUTH2 without a provider, and keeps its auth cache off" bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf -n | grep -qE '^auth_mechanisms = plain$' && docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf -n | grep -q 'introspection_url' && docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf auth_cache_size | grep -q '= 0'"
+check "SSO introspection port is not published on the host" bash -c "! docker port \$(docker compose --progress quiet --project-directory '$STACK_DIR' ps -q rave) | grep -q '^3002/'"
+check "login page: no SSO providers configured yet" bash -c "curl -sf '$API/auth/providers' | jq -e '.providers == []' >/dev/null"
+
 check "login as anna" login anna anna@example.test "$PW_ANNA"
 check "login as bob" login bob bob@example.test "$PW_BOB"
 check "login with a wrong password is refused" bash -c "! curl -s -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' -d '{\"email\":\"anna@example.test\",\"password\":\"wrong-password\"}' '$API/auth/login' | jq -e '.account.id' >/dev/null"
@@ -357,6 +364,35 @@ check "admin: the account list says so" bash -c "$(declare -f api); $(declare -p
 check "admin: the users need a recent re-authentication" bash -c "[[ \$($(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin GET /admin/users) == 401 ]] && jq -e '.error.code == \"REAUTH_REQUIRED\"' '$TMP/admin.json' >/dev/null"
 check "admin: a wrong password does not re-authenticate" bash -c "[[ \$($(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin POST /admin/reauth '{\"password\":\"wrong-password\"}') == 403 ]]"
 check "admin: re-authentication with the password (checked over IMAP)" bash -c "[[ \$($(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin POST /admin/reauth '{\"password\":\"$PW_ANNA_NOW\"}') == 200 ]]"
+
+# End-to-end mailbox XOAUTH2 through the bundled Dovecot: a mock OIDC
+# provider, account linking, SSO sign-in and a real IMAP login.
+cat >"$TMP/sso-provider.json" <<EOF
+{"id":"mock","displayName":"Mock OIDC","issuer":"http://mock-oidc:8080","clientId":"client-id","clientSecret":"client-secret","redirectUri":"http://127.0.0.1:$PORT/api/auth/oidc/mock/callback","scopes":"openid email profile offline_access","enabled":true,"trustedAdminTwoStep":false}
+EOF
+sso_status=$(admin_call admin POST /admin/sso/providers "$(cat "$TMP/sso-provider.json")")
+check "SSO: administrator adds the mock provider" test "$sso_status" = 200
+check "SSO provider enabled: Dovecot offers XOAUTH2" wait_for 20 bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf -n | grep -qE '^auth_mechanisms = plain xoauth2 oauthbearer$'"
+curl -s -D "$TMP/sso-link.h" -c "$TMP/jar-admin" -b "$TMP/jar-admin" -H "X-Active-Account: ${ACCOUNT[admin]}" \
+  -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' -X POST -d '{}' "$API/auth/oidc/mock/link" -o "$TMP/sso-link.json"
+LINK_URL=$(jq -r .url "$TMP/sso-link.json")
+LINK_STATE=$(printf '%s' "$LINK_URL" | sed -n 's/.*[?&]state=\([^&]*\).*/\1/p')
+LINK_NONCE=$(printf '%s' "$LINK_URL" | sed -n 's/.*[?&]nonce=\([^&]*\).*/\1/p')
+curl -s -D "$TMP/sso-link-cb.h" -o /dev/null -b "$TMP/jar-admin" -H "X-Active-Account: ${ACCOUNT[admin]}" "$API/auth/oidc/mock/callback?code=$LINK_NONCE&state=$LINK_STATE"
+check "SSO: linking the mock identity succeeds" grep -qi 'sso=connected.*account=alice%40example.test' "$TMP/sso-link-cb.h"
+curl -s -D "$TMP/sso-start.h" -o /dev/null -c "$TMP/jar-sso" "$API/auth/oidc/mock/start"
+SSO_URL=$(awk 'tolower($1)=="location:" {print $2}' "$TMP/sso-start.h" | tr -d '\r')
+SSO_STATE=$(printf '%s' "$SSO_URL" | sed -n 's/.*[?&]state=\([^&]*\).*/\1/p')
+SSO_NONCE=$(printf '%s' "$SSO_URL" | sed -n 's/.*[?&]nonce=\([^&]*\).*/\1/p')
+curl -s -D "$TMP/sso-cb.h" -o /dev/null -b "$TMP/jar-sso" -c "$TMP/jar-sso" "$API/auth/oidc/mock/callback?code=$SSO_NONCE&state=$SSO_STATE"
+check "SSO: sign-in callback starts a Rave session" grep -qi 'location: /mail' "$TMP/sso-cb.h"
+SSO_ACCOUNT=$(awk '$6 ~ /^rav_session_/ {sub(/^rav_session_/, "", $6); print $6}' "$TMP/jar-sso" | head -n 1)
+check "SSO: IMAP through Dovecot XOAUTH2 lists the mailbox" wait_for 20 bash -c "[[ -n '$SSO_ACCOUNT' ]] && curl -s -f -b '$TMP/jar-sso' -H 'X-Active-Account: $SSO_ACCOUNT' '$API/folders' | jq -e '[.folders[].name] | index(\"INBOX\") != null' >/dev/null"
+sso_status=$(admin_call admin DELETE /admin/sso/providers/mock)
+check "SSO: deleting the provider succeeds" test "$sso_status" = 200
+check "SSO: deleting the provider signs out its SSO session" bash -c "[[ \$(curl -s -o /dev/null -w '%{http_code}' -b '$TMP/jar-sso' -H 'X-Active-Account: $SSO_ACCOUNT' '$API/auth/session') == 401 ]]"
+check "SSO provider removed: Dovecot stops offering XOAUTH2" wait_for 20 bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' exec -T dovecot doveconf -n | grep -qE '^auth_mechanisms = plain$'"
+
 check "admin: bob (no administrator) is refused" bash -c "[[ \$($(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call bob GET /admin/users) == 403 ]] && jq -e '.error.code == \"NOT_ADMIN\"' '$TMP/admin.json' >/dev/null"
 
 admin_call admin POST /admin/users '{"login":"carol@example.test"}' >/dev/null
