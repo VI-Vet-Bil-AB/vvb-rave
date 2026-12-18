@@ -7,7 +7,13 @@ use super::*;
 use serde_json::{Value, json};
 use std::io::Write;
 
-const USER: &str = "alice@example.com";
+/// A login of its own for every env: the Trilium imports running are the
+/// process's, keyed by user and job id (ids start at 1 in every database), so
+/// envs sharing a login would see each other's jobs.
+fn unique_user() -> String {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+    format!("alice{}@example.com", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+}
 
 struct Env {
     _data: TempDir,
@@ -19,25 +25,9 @@ struct Env {
 }
 
 fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
-    let data = TempDir::new().unwrap();
-    let static_dir = setup_static_dir();
-    let data_path = data.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data_path)).clone();
-    change(&mut config);
-    let store = test_store();
-    let auth = setup_test_account(&store, USER);
-    let hash = crate::auth::user_data::hash_email(USER);
-    provision_user_db(&data_path, &hash);
-    let services = AppServices {
-        config: Arc::new(config),
-        store,
-        imap_client: Arc::new(MockImapClient::new()),
-        search_engine: test_search_engine(&data_path),
-        db_pool_manager: test_db_pool_manager(&data_path),
-        ..test_services("/tmp")
-    };
-    let app = create_router(services);
-    Env { _data: data, _static: static_dir, data: data_path, hash, app, auth }
+    let t = TestEnv::builder(&unique_user()).config(change).build();
+    let app = create_router(t.services);
+    Env { _data: t.data_dir, _static: t.static_dir, data: t.data, hash: t.hash, app, auth: t.auth }
 }
 
 impl Env {
@@ -404,15 +394,8 @@ fn small_trilium_zip() -> Vec<u8> {
     buf.into_inner()
 }
 
-/// The import tests one at a time: the set of running imports is the
-/// process's, keyed by user and job id, and every test env has the same user
-/// with ids from 1, so a job ending in one test would look like another's
-/// (and that one would be taken for a job a restart cut off).
-static IMPORT_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 #[tokio::test]
 async fn a_trilium_import_runs_in_the_background() {
-    let _one_at_a_time = IMPORT_TESTS.lock().await;
     let e = env(|_| {});
     let target = e.note(None, "Imports", "").await;
     let (status, _, bytes) = e.raw("POST", &format!("/api/notebook/import/trilium?name=trip.zip&parent={target}"), &[("content-type", "application/zip")], Body::from(small_trilium_zip())).await;
@@ -544,7 +527,6 @@ async fn a_stale_save_does_not_change_the_icon() {
 /// job and no archive behind.
 #[tokio::test]
 async fn an_import_upload_in_progress_is_a_running_job_and_a_cut_one_leaves_nothing() {
-    let _one_at_a_time = IMPORT_TESTS.lock().await;
     let e = env(|_| {});
     let (tx, rx) = futures::channel::mpsc::unbounded::<Result<axum::body::Bytes, std::io::Error>>();
     tx.unbounded_send(Ok(vec![b'P'; 1024].into())).unwrap();
@@ -585,7 +567,6 @@ async fn an_import_upload_in_progress_is_a_running_job_and_a_cut_one_leaves_noth
 /// not running) is swept; a running import's archive stays.
 #[tokio::test]
 async fn leftover_import_and_export_files_are_swept() {
-    let _one_at_a_time = IMPORT_TESTS.lock().await;
     let e = env(|_| {});
     let home = std::path::Path::new(&e.data).join(&e.hash);
     std::fs::create_dir_all(home.join("notebook-import")).unwrap();

@@ -545,7 +545,7 @@ mod tests {
         "se.sensnology.rave.test:C0:A6:D6:19:D1:8D:75:6E:12:F0:BE:C7:DD:09:6A:E9:42:4B:BD:7F:F9:49:9A:A9:9B:0F:E4:CE:69:61:95:40";
 
     fn config(apps: Option<&str>) -> AppConfig {
-        let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = AppConfig::test_defaults();
         config.webauthn_rp_id = Some("mail.example.com".into());
         config.webauthn_rp_origin = Some("https://mail.example.com".into());
         config.passkey_android_apps = apps.map(Into::into);
@@ -675,7 +675,7 @@ mod tests {
     /// nothing: asking for many addresses cannot fill the map.
     #[test]
     fn fake_sign_in_challenges_store_nothing() {
-        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         let svc = PasskeyService::from_config(&config).unwrap();
         for _ in 0..100 {
             let (nonce, options) = PasskeyService::begin_authentication_fake("localhost");

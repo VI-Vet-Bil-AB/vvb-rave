@@ -445,7 +445,7 @@ mod tests {
     fn the_server_lock_stops_the_move() {
         let (data, share, web) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let server = crate::data_lock::try_hold(data.path()).unwrap().unwrap();
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.data_dir = data.path().to_string_lossy().into_owned();
         config.static_dir = web.path().to_string_lossy().into_owned();
         config.files_dir = Some(share.path().to_string_lossy().into_owned());

@@ -646,7 +646,7 @@ mod tests {
         })
         .await
         .unwrap();
-        let config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         assert!(has_own_transport(&db, "ab12", Some(1), "x", &config).await.unwrap());
         assert!(has_own_transport(&db, "ab12", None, "Anna@example.com", &config).await.unwrap(), "by address");
         assert!(!has_own_transport(&db, "ab12", Some(2), "anna@example.com", &config).await.unwrap(), "the chosen identity decides");

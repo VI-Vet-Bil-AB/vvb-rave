@@ -430,7 +430,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
     #[test]
     fn mail_secret_roundtrips_as_a_sealed_identity_reference() {
         let dir = tempfile::tempdir().unwrap();
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.data_dir = dir.path().to_string_lossy().to_string();
         config.oidc_allowed_private_hosts = "127.0.0.1/32".into();
         init(&config).unwrap();
@@ -451,7 +451,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
     #[test]
     fn mailbox_tokens_are_signed_expiring_and_tamper_evident() {
         let dir = tempfile::tempdir().unwrap();
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.data_dir = dir.path().to_string_lossy().to_string();
         config.oidc_allowed_private_hosts = "127.0.0.1/32".into();
         init(&config).unwrap();
@@ -764,7 +764,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
     #[tokio::test]
     async fn generic_oidc_flow_validates_tokens_and_providers() {
         let dir = tempfile::tempdir().unwrap();
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.data_dir = dir.path().to_string_lossy().to_string();
         config.oidc_allowed_private_hosts = "127.0.0.1/32".into();
         init(&config).unwrap();
@@ -874,7 +874,7 @@ s9SBvrOqKtCVW3d3hzwMA44=
             .with_state(state);
         tokio::spawn(async move { let _ = axum::serve(listener, app).await; });
         let dir = tempfile::tempdir().unwrap();
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.data_dir = dir.path().to_string_lossy().to_string();
         config.oidc_allowed_private_hosts = "127.0.0.1/32".into();
         init(&config).unwrap();

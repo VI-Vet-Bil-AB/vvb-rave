@@ -28,14 +28,12 @@ impl Env {
     /// The same fixture for another login (jobs run one at a time per user,
     /// so tests that start jobs in parallel use their own).
     fn for_login(login: &str) -> Self {
-        let static_dir = setup_static_dir();
-        let data_dir = TempDir::new().unwrap();
-        let dd = data_dir.path().to_str().unwrap().to_string();
-        let config = test_config_with_imap(static_dir.path().to_str().unwrap(), &dd);
-        let store = test_store();
-        let (browser_id, account_id, token) = setup_test_account(&store, login);
-        let user_hash = crate::auth::user_data::hash_email(login);
-        provision_user_db(&dd, &user_hash);
+        let mock = Arc::new(MockImapClient::new().with_mailbox(&[("INBOX", 6), ("Trash", 2), ("Archive", 0), ("Work/Trash", 1)]));
+        for folder in ["INBOX", "Trash", "Archive", "Work/Trash"] {
+            mock.set_uid_validity(folder, 7);
+        }
+        let t = TestEnv::builder(login).imap(mock.clone()).build();
+        let (dd, user_hash) = (t.data.clone(), t.hash.clone());
         let rows: [Folder; 4] = [
             ("INBOX", "", &[("bob@example.com", ""), ("bob@example.com", ""), ("bob@example.com", ""), ("bob@example.com", "\\Seen"), ("bob@example.com", "\\Seen"), ("carol@example.com", "\\Seen")]),
             ("Trash", "\\Trash", &[("bob@example.com", "\\Seen"), ("bob@example.com", "\\Seen")]),
@@ -53,14 +51,10 @@ impl Env {
                 }
             }
         }
-        let mock = Arc::new(MockImapClient::new().with_mailbox(&[("INBOX", 6), ("Trash", 2), ("Archive", 0), ("Work/Trash", 1)]));
-        for folder in ["INBOX", "Trash", "Archive", "Work/Trash"] {
-            mock.set_uid_validity(folder, 7);
-        }
-        let imap_client: Arc<dyn ImapClient> = mock.clone();
-        let app = create_router(AppServices { config, store, imap_client, search_engine: test_search_engine(&dd), db_pool_manager: test_db_pool_manager(&dd), ..test_services("/tmp") });
-        let cipher = crate::folder_cipher::FolderCipher::from_session_token(&token);
-        Env { _static: static_dir, _data: data_dir, app, headers: auth_headers(&browser_id, &account_id, &token), cipher, mock, user_hash }
+        let cipher = crate::folder_cipher::FolderCipher::from_session_token(&t.auth.2);
+        let headers = t.auth_headers();
+        let app = create_router(t.services);
+        Env { _static: t.static_dir, _data: t.data_dir, app, headers, cipher, mock, user_hash }
     }
 
     fn id(&self, folder: &str) -> String {

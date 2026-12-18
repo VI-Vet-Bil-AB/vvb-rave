@@ -3889,7 +3889,7 @@ mod unit_tests {
 
     #[test]
     fn every_tool_has_a_valid_schema_and_the_untrusted_note() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.files_enabled = true;
         let all = list(&crate::auth::app_tokens::MCP_SCOPES.join(" "), &config);
         assert_eq!(all.len(), TOOLS.len());

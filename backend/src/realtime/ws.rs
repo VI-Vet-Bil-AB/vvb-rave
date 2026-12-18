@@ -398,7 +398,7 @@ mod tests {
             }
             m
         };
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.files_enabled = true;
         config.office_editor_url = Some("https://office.example.com".into());
         let ok = |pairs: &[(&'static str, &str)], config: &crate::config::AppConfig| refuse_upgrade(&h(pairs), config).is_none();

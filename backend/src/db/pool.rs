@@ -305,7 +305,12 @@ impl Opener {
 
         let manager = SqliteConnectionManager::file(&db_path);
         let errors = PoolErrors::new("user");
-        let pool = Pool::builder()
+        let builder = Pool::builder();
+        // Tests of a database that cannot be opened end in seconds rather
+        // than after r2d2's default 30 s of retries.
+        #[cfg(test)]
+        let builder = builder.connection_timeout(Duration::from_secs(5));
+        let pool = builder
             .max_size(self.max_connections_per_user)
             .connection_customizer(Box::new(PragmaCustomizer))
             .error_handler(Box::new(errors.clone()))
@@ -436,208 +441,31 @@ pub fn users_with_db(data_dir: &str) -> Vec<String> {
     users
 }
 
-#[cfg(test)]
-const MIGRATIONS: &[(u32, &str)] = &[
-    (1, include_str!("../../migrations/V001__initial_schema.sql")),
-    (2, include_str!("../../migrations/V002__folders_and_messages.sql")),
-    (3, include_str!("../../migrations/V003__add_date_epoch.sql")),
-    (4, include_str!("../../migrations/V004__folder_messages_updated_at.sql")),
-    (5, include_str!("../../migrations/V005__drafts_and_attachments.sql")),
-    (6, include_str!("../../migrations/V006__cache_attachments_and_headers.sql")),
-    (7, include_str!("../../migrations/V007__contacts.sql")),
-    (8, include_str!("../../migrations/V008__identities.sql")),
-    (9, include_str!("../../migrations/V009__notification_preferences.sql")),
-    (10, include_str!("../../migrations/V010__contact_groups.sql")),
-    (11, include_str!("../../migrations/V011__message_reaction.sql")),
-    (12, include_str!("../../migrations/V012__tags.sql")),
-    (13, include_str!("../../migrations/V013__display_preferences.sql")),
-    (14, include_str!("../../migrations/V014__compose_format.sql")),
-    (15, include_str!("../../migrations/V015__deep_index.sql")),
-    (16, include_str!("../../migrations/V016__calendar.sql")),
-    (17, include_str!("../../migrations/V017__add_email_theme.sql")),
-    (18, include_str!("../../migrations/V018__animation_mode.sql")),
-    (19, include_str!("../../migrations/V019__known_addresses.sql")),
-    (20, include_str!("../../migrations/V020__mobile_nav_prefs.sql")),
-    (21, include_str!("../../migrations/V021__thread_id.sql")),
-    (22, include_str!("../../migrations/V022__undo_send_delay.sql")),
-    (23, include_str!("../../migrations/V023__vacation_responder.sql")),
-    (24, include_str!("../../migrations/V024__filter_rules.sql")),
-    (25, include_str!("../../migrations/V025__mfa.sql")),
-    (26, include_str!("../../migrations/V026__mfa_passkey.sql")),
-    (27, include_str!("../../migrations/V027__pgp_keys.sql")),
-    (28, include_str!("../../migrations/V028__calendar_stickers.sql")),
-    (29, include_str!("../../migrations/V029__filter_rules_v2.sql")),
-    (30, include_str!("../../migrations/V030__draft_staging.sql")),
-    (31, include_str!("../../migrations/V031__outbox.sql")),
-    (32, include_str!("../../migrations/V032__messages_folder_flags_index.sql")),
-    (33, include_str!("../../migrations/V033__google_calendar.sql")),
-    (34, include_str!("../../migrations/V034__calendar_week_numbers.sql")),
-    (35, include_str!("../../migrations/V035__google_event_details.sql")),
-    (36, include_str!("../../migrations/V036__google_reminders.sql")),
-    (37, include_str!("../../migrations/V037__date_format.sql")),
-    (38, include_str!("../../migrations/V038__html_only_text.sql")),
-    (39, include_str!("../../migrations/V039__recent_searches.sql")),
-    (40, include_str!("../../migrations/V040__index_failures.sql")),
-    (41, include_str!("../../migrations/V041__snippets_without_links.sql")),
-    (42, include_str!("../../migrations/V042__saved_searches.sql")),
-    (43, include_str!("../../migrations/V043__thread_list_indexes.sql")),
-    (44, include_str!("../../migrations/V044__known_address_recency.sql")),
-    (45, include_str!("../../migrations/V045__drop_malformed_addresses.sql")),
-    (46, include_str!("../../migrations/V046__drop_junk_only_addresses.sql")),
-    (47, include_str!("../../migrations/V047__scheduled_send.sql")),
-    (48, include_str!("../../migrations/V048__snooze.sql")),
-    (49, include_str!("../../migrations/V049__invite_answers.sql")),
-    (50, include_str!("../../migrations/V050__invite_flag.sql")),
-    (51, include_str!("../../migrations/V051__palette.sql")),
-    (52, include_str!("../../migrations/V052__tag_keywords.sql")),
-    (53, include_str!("../../migrations/V053__templates.sql")),
-    (55, include_str!("../../migrations/V055__push_and_background_login.sql")),
-    (56, include_str!("../../migrations/V056__inline_parts.sql")),
-    (57, include_str!("../../migrations/V057__layout_options.sql")),
-    (58, include_str!("../../migrations/V058__swipe_actions.sql")),
-    (59, include_str!("../../migrations/V059__reader_swipe.sql")),
-    (60, include_str!("../../migrations/V060__reader_swipe_defaults.sql")),
-    (61, include_str!("../../migrations/V061__sessions.sql")),
-    (62, include_str!("../../migrations/V062__language_auto.sql")),
-    (63, include_str!("../../migrations/V063__unindexed_messages_index.sql")),
-    (64, include_str!("../../migrations/V064__week_start_auto.sql")),
-    (65, include_str!("../../migrations/V065__fetch_accounts.sql")),
-    (66, include_str!("../../migrations/V066__identity_smtp.sql")),
-    (68, include_str!("../../migrations/V068__attachment_index.sql")),
-    (69, include_str!("../../migrations/V069__accounts.sql")),
-    (70, include_str!("../../migrations/V070__body_cache.sql")),
-    (71, include_str!("../../migrations/V071__fetch_tombstones.sql")),
-    (72, include_str!("../../migrations/V072__gmail_import.sql")),
-    (73, include_str!("../../migrations/V073__attachment_recheck.sql")),
-    (74, include_str!("../../migrations/V074__archive_years.sql")),
-    (75, include_str!("../../migrations/V075__darken_light_emails.sql")),
-    (76, include_str!("../../migrations/V076__native_push_devices.sql")),
-    (77, include_str!("../../migrations/V077__notification_sound_default_on.sql")),
-    (78, include_str!("../../migrations/V078__tag_admin.sql")),
-    (79, include_str!("../../migrations/V079__calendar_time_zone.sql")),
-    (80, include_str!("../../migrations/V080__calendar_sources.sql")),
-    (81, include_str!("../../migrations/V081__recurring_events.sql")),
-    (82, include_str!("../../migrations/V082__caldav_accounts.sql")),
-    (83, include_str!("../../migrations/V083__caldav_write.sql")),
-    (84, include_str!("../../migrations/V084__graph_calendars.sql")),
-    (85, include_str!("../../migrations/V085__message_source_and_quick_filters.sql")),
-    (86, include_str!("../../migrations/V086__keyboard_shortcuts.sql")),
-    (87, include_str!("../../migrations/V087__inbox_source_by_recipient.sql")),
-    (88, include_str!("../../migrations/V088__mcp_audit.sql")),
-    (89, include_str!("../../migrations/V089__quick_filters.sql")),
-    (90, include_str!("../../migrations/V090__mcp_hardening.sql")),
-    (91, include_str!("../../migrations/V091__inbox_source_by_address.sql")),
-    (92, include_str!("../../migrations/V092__mfa_second_factor_passkeys.sql")),
-    (93, include_str!("../../migrations/V093__mfa_lockout_sources.sql")),
-    (94, include_str!("../../migrations/V094__mfa_lockout_escalation.sql")),
-    (95, include_str!("../../migrations/V095__carddav.sql")),
-    (96, include_str!("../../migrations/V096__caldav_calendars_switch.sql")),
-    (97, include_str!("../../migrations/V097__contact_entry_kinds.sql")),
-    (98, include_str!("../../migrations/V098__contact_photos.sql")),
-    (99, include_str!("../../migrations/V099__contact_birthday_addresses.sql")),
-    (100, include_str!("../../migrations/V100__card_book_switch.sql")),
-    (101, include_str!("../../migrations/V101__contact_card_read.sql")),
-    (102, include_str!("../../migrations/V102__contact_local_fields.sql")),
-    (103, include_str!("../../migrations/V103__tasks.sql")),
-    (104, include_str!("../../migrations/V104__google_contacts.sql")),
-    (105, include_str!("../../migrations/V105__card_book_ids_and_photo_retries.sql")),
-    (106, include_str!("../../migrations/V106__contacts_without_address.sql")),
-    (107, include_str!("../../migrations/V107__inbox_source_known_accounts.sql")),
-    (108, include_str!("../../migrations/V108__inbox_source_filtered_accounts.sql")),
-    (109, include_str!("../../migrations/V109__date_recheck.sql")),
-    (110, include_str!("../../migrations/V110__chat_search_index.sql")),
-    (111, include_str!("../../migrations/V111__chat_snooze.sql")),
-    (112, include_str!("../../migrations/V112__chat_contact_links.sql")),
-    (113, include_str!("../../migrations/V113__chat_kept.sql")),
-    (114, include_str!("../../migrations/V114__saved_search_kind.sql")),
-    (115, include_str!("../../migrations/V115__webhooks.sql")),
-    (116, include_str!("../../migrations/V116__contact_merge.sql")),
-    (117, include_str!("../../migrations/V117__task_boards.sql")),
-    (118, include_str!("../../migrations/V118__card_contact_favourite.sql")),
-    (119, include_str!("../../migrations/V119__fetch_mirror_deletes.sql")),
-    (120, include_str!("../../migrations/V120__contact_people.sql")),
-    (121, include_str!("../../migrations/V121__import_source_cleanup.sql")),
-    (122, include_str!("../../migrations/V122__task_assignees.sql")),
-    (123, include_str!("../../migrations/V123__fetch_mirror_blocked.sql")),
-    (124, include_str!("../../migrations/V124__task_comments.sql")),
-    (125, include_str!("../../migrations/V125__board_labels.sql")),
-    (126, include_str!("../../migrations/V126__task_webhooks.sql")),
-    (127, include_str!("../../migrations/V127__fetch_trash_folder.sql")),
-    (128, include_str!("../../migrations/V128__card_links.sql")),
-    (129, include_str!("../../migrations/V129__mute_and_follow_up.sql")),
-    (130, include_str!("../../migrations/V130__sender_trust.sql")),
-    (131, include_str!("../../migrations/V131__board_comment_index.sql")),
-    (132, include_str!("../../migrations/V132__board_number_ts.sql")),
-    (133, include_str!("../../migrations/V133__mail_review_fixes.sql")),
-    (134, include_str!("../../migrations/V134__fetch_trust_token.sql")),
-    (135, include_str!("../../migrations/V135__chat_removed.sql")),
-    (136, include_str!("../../migrations/V136__board_seen.sql")),
-    (137, include_str!("../../migrations/V137__board_notify_level.sql")),
-    (138, include_str!("../../migrations/V138__board_visits.sql")),
-    (139, include_str!("../../migrations/V139__webhook_mail_folders.sql")),
-    (140, include_str!("../../migrations/V140__filter_agent.sql")),
-    (141, include_str!("../../migrations/V141__chat_history.sql")),
-    (142, include_str!("../../migrations/V142__chat_history_position.sql")),
-    (143, include_str!("../../migrations/V143__chat_history_anchor.sql")),
-    (144, include_str!("../../migrations/V144__auto_empty.sql")),
-    (145, include_str!("../../migrations/V145__filter_suggestions.sql")),
-    (146, include_str!("../../migrations/V146__import_any_imap.sql")),
-    (147, include_str!("../../migrations/V147__import_left_out.sql")),
-    (148, include_str!("../../migrations/V148__files.sql")),
-    (149, include_str!("../../migrations/V149__files_import.sql")),
-    (150, include_str!("../../migrations/V150__internal_stats.sql")),
-    (151, include_str!("../../migrations/V151__immich.sql")),
-    (152, include_str!("../../migrations/V152__notebook.sql")),
-];
-
-#[cfg(test)]
-fn run_migrations(conn: &Connection) -> Result<(), String> {
-    let current: u32 = conn
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .map_err(|e| format!("Failed to read user_version: {e}"))?;
-
-    for &(version, sql) in MIGRATIONS {
-        if version > current {
-            conn.execute_batch(sql)
-                .map_err(|e| format!("Migration V{version:03} failed: {e}"))?;
-            conn.execute_batch(&format!("PRAGMA user_version = {version};"))
-                .map_err(|e| format!("Failed to set user_version to {version}: {e}"))?;
-        }
-    }
-
-    Ok(())
-}
-
-/// Opens an in-memory SQLite database with all migration scripts applied.
-/// Used exclusively by tests so every test starts with a clean, fully-migrated
-/// schema without touching the filesystem.
+/// Opens an in-memory SQLite database with the full user schema, copied
+/// from the test process's template (see `auth::user_data::test_template`).
 #[cfg(test)]
 pub fn open_test_db() -> Connection {
-    let conn = Connection::open_in_memory().expect("Failed to open in-memory SQLite");
-
+    let mut conn = Connection::open_in_memory().expect("Failed to open in-memory SQLite");
+    crate::auth::user_data::test_template::restore(&mut conn);
     conn.execute_batch("PRAGMA foreign_keys=ON;")
         .expect("Failed to enable foreign keys");
-
-    run_migrations(&conn).expect("Test migrations failed");
-
     conn
 }
 
 #[cfg(test)]
 mod tests {
-    /// Tests build their databases from MIGRATIONS, production from refinery's
-    /// embedded directory: a migration missing from the list breaks only tests,
-    /// or worse, lets them pass against an old schema.
-    #[test]
-    fn migration_list_covers_every_file() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/migrations");
-        let files = std::fs::read_dir(dir).unwrap().filter(|e| {
-            e.as_ref().is_ok_and(|e| e.file_name().to_string_lossy().ends_with(".sql"))
-        }).count();
-        assert_eq!(files, super::MIGRATIONS.len(), "add the new migration to MIGRATIONS in db/pool.rs");
-    }
-
     use super::*;
+    use crate::auth::user_data::test_template::MIGRATIONS;
+
+    /// Apply the migrations after the database's `user_version` (the tests
+    /// below build an older schema by hand and mark how far they got).
+    fn migrate_rest(conn: &Connection) {
+        let current: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        for &(version, sql) in MIGRATIONS.iter().filter(|(v, _)| *v > current) {
+            conn.execute_batch(sql).unwrap_or_else(|e| panic!("V{version:03}: {e}"));
+            conn.execute_batch(&format!("PRAGMA user_version = {version};")).unwrap();
+        }
+    }
 
     /// V082 rebuilds the calendar source tables (a wider kind CHECK) without
     /// losing subscriptions, their calendars' settings or events.
@@ -1093,7 +921,7 @@ mod tests {
                  (1, 'anna@gmail.com', x'00'), (2, 'work@corp.example', x'00');",
         )
         .unwrap();
-        run_migrations(&conn).unwrap();
+        migrate_rest(&conn);
         let account_of = |id: i64| -> Option<i64> {
             conn.query_row("SELECT account_id FROM identities WHERE id = ?1", [id], |r| r.get(0)).unwrap()
         };
@@ -1132,7 +960,7 @@ mod tests {
                  (2, 'INBOX', '', 0, NULL);",
         )
         .unwrap();
-        run_migrations(&conn).unwrap();
+        migrate_rest(&conn);
         let state = |uid: u32| -> (i64, i64) {
             conn.query_row("SELECT indexed, body_opened_at FROM messages WHERE uid = ?1", [uid], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
         };
@@ -1163,7 +991,7 @@ mod tests {
                  (2, 'Archive', '', 1735689600, '');",
         )
         .unwrap();
-        run_migrations(&conn).unwrap();
+        migrate_rest(&conn);
         let prefs = crate::db::display_preferences::get_preferences(&conn).unwrap();
         assert!(prefs.archive_by_year);
         assert_eq!(prefs.density, "compact", "the row is kept");

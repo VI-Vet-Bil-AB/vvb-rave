@@ -20,24 +20,18 @@ struct Env {
 
 impl Env {
     fn new(login: &str) -> Self {
-        let static_dir = setup_static_dir();
-        let data_dir = TempDir::new().unwrap();
-        let dd = data_dir.path().to_str().unwrap().to_string();
-        let config = test_config_with_imap(static_dir.path().to_str().unwrap(), &dd);
-        let store = test_store();
-        let (browser_id, account_id, token) = setup_test_account(&store, login);
-        let user_hash = crate::auth::user_data::hash_email(login);
-        provision_user_db(&dd, &user_hash);
+        let t = TestEnv::builder(login).build();
+        let (dd, user_hash) = (t.data.clone(), t.hash.clone());
         {
             let conn = test_open_db(&dd, &user_hash);
             for (name, flags) in [("INBOX", ""), ("Archive", "\\Archive"), ("Receipts", ""), ("Sent", "\\Sent"), ("Project", "")] {
                 crate::db::folders::upsert_folder(&conn, UpsertFolderParams { name, delimiter: Some("/"), parent: None, flags_csv: flags, is_subscribed: true, total_count: 0, unread_count: 0, uid_validity: 7, highest_modseq: 0 }).unwrap();
             }
         }
-        let imap_client: Arc<dyn ImapClient> = Arc::new(MockImapClient::new());
-        let app = create_router(AppServices { config, store, imap_client, search_engine: test_search_engine(&dd), db_pool_manager: test_db_pool_manager(&dd), ..test_services("/tmp") });
-        let cipher = crate::folder_cipher::FolderCipher::from_session_token(&token);
-        Env { _static: static_dir, _data: data_dir, dd, app, headers: auth_headers(&browser_id, &account_id, &token), cipher, user_hash, next_uid: 1.into() }
+        let cipher = crate::folder_cipher::FolderCipher::from_session_token(&t.auth.2);
+        let headers = t.auth_headers();
+        let app = create_router(t.services);
+        Env { _static: t.static_dir, _data: t.data_dir, dd, app, headers, cipher, user_hash, next_uid: 1.into() }
     }
 
     fn id(&self, folder: &str) -> String {

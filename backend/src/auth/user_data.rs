@@ -70,10 +70,69 @@ pub fn provision_user_data(data_dir: &str, user_hash: &str) -> Result<PathBuf, S
 /// database is first opened by this process, so a deploy with a new migration
 /// applies it without waiting for the next login (sessions survive restarts).
 pub fn run_user_migrations(conn: &mut Connection) -> Result<(), String> {
+    // Tests start a new database as a copy of one migrated once per process.
+    #[cfg(test)]
+    test_template::restore_if_empty(conn)?;
     embedded::migrations::runner()
         .run(conn)
         .map(|_| ())
         .map_err(|e| format!("failed to run migrations: {e}"))
+}
+
+/// One fully migrated user database per test process: running the ~150
+/// migrations for every database a test makes was most of the suite's time.
+/// A new database is a page-for-page copy of it (SQLite's backup API), which
+/// is what the migrations would have built.
+#[cfg(test)]
+pub(crate) mod test_template {
+    use std::sync::{LazyLock, Mutex};
+
+    use rusqlite::{Connection, MAIN_DB};
+
+    /// The user migrations as (version, SQL), from the same embedded set
+    /// production runs, for tests that build a database up to some version.
+    pub(crate) static MIGRATIONS: LazyLock<Vec<(u32, &'static str)>> = LazyLock::new(|| {
+        let mut migrations = super::embedded::migrations::runner()
+            .get_migrations()
+            .iter()
+            .map(|m| {
+                let version = u32::try_from(m.version()).expect("migration version");
+                let sql: &'static str = Box::leak(m.sql().unwrap_or_default().to_owned().into_boxed_str());
+                (version, sql)
+            })
+            .collect::<Vec<_>>();
+        migrations.sort_by_key(|&(version, _)| version);
+        migrations
+    });
+
+    /// Built as `provision_user_data` builds a database (incremental
+    /// auto-vacuum is kept in the header and so in every copy), in memory.
+    static TEMPLATE: LazyLock<Mutex<Connection>> = LazyLock::new(|| {
+        let mut conn = Connection::open_in_memory().expect("template database");
+        conn.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; PRAGMA foreign_keys=ON;")
+            .expect("template pragmas");
+        super::embedded::migrations::runner().run(&mut conn).expect("template migrations");
+        Mutex::new(conn)
+    });
+
+    /// Copy the template into `conn` when its database has no schema yet.
+    pub(crate) fn restore_if_empty(conn: &mut Connection) -> Result<(), String> {
+        let objects: i64 = conn
+            .query_row("SELECT COUNT(*) FROM sqlite_schema", [], |r| r.get(0))
+            .map_err(|e| format!("failed to read the schema: {e}"))?;
+        if objects == 0 {
+            restore(conn);
+        }
+        Ok(())
+    }
+
+    /// Overwrite `conn`'s main database with the template.
+    pub(crate) fn restore(conn: &mut Connection) {
+        let template = TEMPLATE.lock().unwrap_or_else(|e| e.into_inner());
+        rusqlite::backup::Backup::new_with_names(&template, MAIN_DB, conn, MAIN_DB)
+            .and_then(|b| b.step(-1).map(|_| ()))
+            .expect("copy the template database");
+    }
 }
 
 #[cfg(test)]
@@ -103,6 +162,28 @@ mod tests {
             h.chars().all(|c| c.is_ascii_hexdigit()),
             "hash should be hex-encoded"
         );
+    }
+
+    #[test]
+    fn a_copy_of_the_test_template_is_what_the_migrations_build() {
+        // Built by the migrations, as production builds a database.
+        let mut migrated = Connection::open_in_memory().unwrap();
+        migrated.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; PRAGMA foreign_keys=ON;").unwrap();
+        embedded::migrations::runner().run(&mut migrated).unwrap();
+        // Provisioned in a test: the template's copy.
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = provision_user_data(tmp.path().to_str().unwrap(), &hash_email("t@example.com")).unwrap();
+        let copy = Connection::open(dir.join("db.sqlite")).unwrap();
+        let schema = |c: &Connection| -> Vec<(String, Option<String>)> {
+            let mut st = c.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+        assert_eq!(schema(&copy), schema(&migrated));
+        let applied = |c: &Connection| -> i64 { c.query_row("SELECT COUNT(*) FROM refinery_schema_history", [], |r| r.get(0)).unwrap() };
+        assert_eq!(applied(&copy), applied(&migrated));
+        let pragma = |name: &str| -> String { copy.query_row(&format!("PRAGMA {name}"), [], |r| r.get::<_, rusqlite::types::Value>(0)).map(|v| format!("{v:?}")).unwrap() };
+        assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
+        assert_eq!(pragma("auto_vacuum"), "Integer(2)", "incremental");
     }
 
     #[test]

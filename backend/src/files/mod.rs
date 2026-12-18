@@ -402,7 +402,7 @@ mod tests {
 
     #[test]
     fn quotas() {
-        let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.files_quota_mb = 5;
         assert_eq!(quota_bytes(&config, None), Some(5 * MB));
         assert_eq!(quota_bytes(&config, Some(7)), Some(7 * MB));

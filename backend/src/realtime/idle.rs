@@ -966,7 +966,7 @@ mod tests {
         })
         .await
         .unwrap();
-        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         let transport = MailTransport::from_config(&config);
         let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let imap: Arc<dyn ImapClient> = Arc::new(crate::imap::client::mock::MockImapClient::new());
@@ -1014,7 +1014,7 @@ mod tests {
             raw_headers: String::new(),
             pgp_status: None,
         }]));
-        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         let transport = MailTransport::from_config(&config);
         let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let bus = EventBus::new();
@@ -1055,7 +1055,7 @@ mod tests {
             .collect();
         let mock = Arc::new(crate::imap::client::mock::MockImapClient::new().with_bodies(bodies));
         let imap: Arc<dyn ImapClient> = mock.clone();
-        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         let transport = MailTransport::from_config(&config);
         let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let bus = EventBus::new();
@@ -1103,7 +1103,7 @@ mod tests {
         // The last message's body never comes: the second chunk hangs.
         let mock = Arc::new(crate::imap::client::mock::MockImapClient::new().with_bodies(bodies).with_hanging_bodies(vec![total]));
         let imap: Arc<dyn ImapClient> = mock.clone();
-        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         let transport = MailTransport::from_config(&config);
         let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let bus = EventBus::new();
@@ -1210,7 +1210,7 @@ mod tests {
         })
         .await
         .unwrap();
-        let config: AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         let transport = MailTransport::from_config(&config);
         let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let imap: Arc<dyn ImapClient> = Arc::new(crate::imap::client::mock::MockImapClient::new());

@@ -959,7 +959,7 @@ mod tests {
         let pool = db::pool::DbPoolManager::new("/tmp/rav-test-forward".into(), 1, std::time::Duration::from_secs(60), 10);
         let imap = crate::imap::client::mock::MockImapClient::new();
         let creds = ImapCredentials { host: "imap.example.com".into(), port: 993, tls: true, email: "alex@example.com".into(), password: "x".into() };
-        let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         let mut guard = ForwardGuard::new(&config, "alex@example.com", "h");
         guard.own = Some(vec!["alex@example.com".into()]);
         guard.forwarded = Some([7].into_iter().collect());

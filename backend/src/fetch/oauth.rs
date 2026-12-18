@@ -724,7 +724,7 @@ mod tests {
     }
 
     fn config(vars: &[(&str, &str)]) -> AppConfig {
-        let mut c: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut c = AppConfig::test_defaults();
         for (k, v) in vars {
             let v = Some(v.to_string());
             match *k {

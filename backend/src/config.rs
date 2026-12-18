@@ -1369,6 +1369,16 @@ fn default_password_change_timeout_secs() -> u64 {
     10
 }
 
+#[cfg(test)]
+impl AppConfig {
+    /// Every setting at its default, as an install without environment
+    /// variables has it: the serde defaults [`AppConfig::load`] starts from.
+    /// Tests change what they need on top (`..AppConfig::test_defaults()`).
+    pub fn test_defaults() -> Self {
+        Figment::new().extract().expect("AppConfig defaults")
+    }
+}
+
 impl AppConfig {
     /// Load configuration by layering serde defaults with environment variables.
     ///
@@ -1781,7 +1791,7 @@ mod tests {
     #[test]
     fn files_dir_is_checked_at_start_and_never_made() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.data_dir = tmp.path().join("data").to_string_lossy().into_owned();
         config.static_dir = tmp.path().join("static").to_string_lossy().into_owned();
         std::fs::create_dir_all(&config.data_dir).unwrap();
@@ -1828,7 +1838,7 @@ mod tests {
 
     #[test]
     fn the_office_editor_url_must_be_a_plain_http_url() {
-        let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.office_editor_url = Some("https://office.example.com/".into());
         assert_eq!(config.office_editor(), None, "only with Files on");
         config.files_enabled = true;

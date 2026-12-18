@@ -1368,7 +1368,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_sink_keeps_mail_in_the_demo_domain() {
-        let mut config: AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.demo = DemoConfig { mode: true, user: Some("alex@example.com".into()), ..Default::default() };
         let sink = DemoSink::new(&config);
         let creds = SmtpCredentials {

@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn native_push_is_a_capability_when_a_relay_is_set() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         assert!(!super::capabilities(&config, false, false).contains(&"native_push"));
         config.native_push_relay = Some("https://push.rave.example".into());
         assert!(super::capabilities(&config, false, false).contains(&"native_push"));
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn the_demo_home_url_is_told_in_demo_mode_only() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.demo.home_url = "https://rave.example.com/".into();
         assert_eq!(super::demo_home_url(&config), None);
         config.demo.mode = true;
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn files_is_a_capability_when_enabled() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         assert!(!super::capabilities(&config, false, false).contains(&"files"));
         config.files_enabled = true;
         assert!(super::capabilities(&config, false, false).contains(&"files"));
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn notebook_is_a_capability_unless_off() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         assert!(super::capabilities(&config, false, false).contains(&"notebook"), "on by default");
         config.demo.mode = true;
         assert!(super::capabilities(&config, false, false).contains(&"notebook"), "in the demo too");
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn immich_is_offered_with_files_when_it_was_set_up() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.files_enabled = true;
         // Immich comes with Files, never in the demo, and not when its set-up failed.
         assert!(super::immich_offered(&config, true));
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn office_editor_is_a_capability_with_files_and_a_url() {
-        let mut config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let mut config = crate::config::AppConfig::test_defaults();
         config.office_editor_url = Some("https://office.example.com".into());
         assert!(!super::capabilities(&config, false, false).contains(&"office_editor"));
         config.files_enabled = true;
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn office_preview_is_a_capability_when_a_converter_is_set() {
-        let config: crate::config::AppConfig = figment::Figment::new().extract().unwrap();
+        let config = crate::config::AppConfig::test_defaults();
         assert!(!super::capabilities(&config, false, false).contains(&"office_preview"));
         assert!(super::capabilities(&config, false, true).contains(&"office_preview"));
     }
@@ -254,131 +254,20 @@ mod tests {
         use crate::auth::session::SessionStore;
         use crate::config::AppConfig;
 
+        let data = tempfile::tempdir().unwrap();
+        let data_dir = data.path().to_str().unwrap().to_string();
+        let mfa_dir = tempfile::tempdir().unwrap();
         let config = Arc::new(AppConfig {
             host: "127.0.0.1".to_string(),
-            port: 3001,
-            imap_host: None,
-            imap_port: 993,
-            smtp_host: None,
-            smtp_port: 587,
-            tls_enabled: true,
-            tls_ca_cert_path: None,
-            imap_connect_host: None,
-            smtp_connect_host: None,
-            data_dir: "/tmp/rav-test".to_string(),
-            session_timeout_hours: 24,
+            data_dir: data_dir.clone(),
             static_dir: "nonexistent_static_dir".to_string(),
-            environment: "development".to_string(),
-            base_path: None,
             allow_custom_mail_servers: true,
-            custom_servers_allow_plain_imap: false,
-            rspamd_url: None,
-            link_proxy_enabled: false,
-            image_proxy_enabled: false,
             avatars_enabled: false,
-            csp_enabled: true,
-            session_persist: false,
-            background_watch: true,
-            image_prefetch_days: 14,
             push_subject: String::new(),
-            native_push_relay: None,
-            google_client_id: None,
-            google_client_secret: None,
-            google_redirect_uri: None,
-            sso_introspect_bind: None,
-            sso_introspect_secret_file: None,
-            webauthn_rp_id: None,
-            webauthn_rp_origin: None,
-            passkey_android_apps: None,
-            trusted_proxies: String::new(),
-            client_ip_header: String::new(),
-            pgp_enabled: true,
-            sieve_host: None,
-            sieve_port: 4190,
-            sieve_script: None,
-            db_pool_max_connections_per_user: 4,
-            db_pool_idle_timeout_secs: 600,
-            db_pool_max_users: 500,
-            password_change_command: None,
-            password_min_length: 8,
-            password_change_timeout_secs: 10,
-            user_directory_command: None,
-            rave_admins: String::new(),
-            rave_admin_require_2fa: true,
-            doveadm_api_url: None,
-            doveadm_api_key_file: None,
-            doveadm_api_key: None,
-            user_delete_grace_days: 30,
-            login_case: "exact".to_string(),
-            login_require_address: false,
-            fetch_accounts_enabled: true,
-            fetch_allowed_ports: "993,143".to_string(),
-            fetch_allow_private_hosts: false,
-            fetch_max_message_mb: 50,
-            fetch_max_accounts: 10,
-            fetch_import_daily_mb: 2048,
-            fetch_max_parallel_downloads: 4,
-            fetch_allow_plain_imap: false,
-            calendar_allowed_private_hosts: String::new(),
-            trusted_authserv_ids: String::new(),
-            webhooks_enabled: true,
-            webhook_allowed_private_hosts: String::new(),
-            immich_allowed_private_hosts: String::new(),
-            oidc_allowed_private_hosts: String::new(),
-            lmtp_host: None,
-            lmtp_port: 24,
-            lmtp_recipient: "{login}".to_string(),
-            mail_proxy_login: String::new(),
-            mail_proxy_user: String::new(),
-            microsoft_client_id: None,
-            microsoft_client_secret: None,
-            microsoft_redirect_uri: None,
-            microsoft_tenant: None,
-            extract_max_bytes: None,
-            extract_timeout_secs: None,
-            tika_url: None,
-            tika_max_bytes: 20 * 1024 * 1024,
-            tika_timeout_secs: None,
-            tika_content_types: None,
-            tika_ocr: false,
-            tika_min_image_bytes: 30 * 1024,
-            tika_generation: 0,
             ocr_enabled: false,
-            ocr_langs: None,
-            ocr_tessdata: None,
-            ocr_concurrency: 1,
-            ocr_timeout_secs: 60,
-            ocr_memory_mb: 1024,
-            ocr_max_pages: 20,
-            ocr_max_bytes: 20 * 1024 * 1024,
-            ocr_min_image_bytes: 30 * 1024,
-            office_converter_url: None,
-            office_preview_max_mb: 25,
-            office_preview_timeout_secs: 60,
-            office_preview_cache_mb: 500,
-            office_preview_concurrency: 2,
-            office_preview_cache_only: false,
-            office_cli_url: None,
-            office_editor_url: None,
-            files_enabled: false,
-            files_quota_mb: 5120,
-            files_max_upload_mb: 2048,
-            files_webdav_idle_days: 90,
-            files_dir: None,
             files_public_links: true,
-            files_public_link_max_days: 0,
-            files_sharing: true,
-            notes_enabled: true,
-            server_search: "auto".into(),
-            body_cache_days: "30".into(),
-            body_cache_recent_open_days: 14,
-            body_cache_vacuum_hours: "2-5".into(),
-            demo: Default::default(),
-            cookie_secure: "auto".to_string(),
-            first_admin: Default::default(),
-            identity_smtp_enabled: true,
-            mcp_enabled: true,
             mcp_oauth_enabled: true,
+            ..AppConfig::test_defaults()
         });
         let store = Arc::new(SessionStore::new(Duration::from_secs(3600)));
         let transport = Arc::new(crate::mail_transport::MailTransport {
@@ -397,11 +286,11 @@ mod tests {
         let smtp_client: Arc<dyn crate::smtp::client::SmtpClient> =
             Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
         let search_engine = Arc::new(crate::search::engine::SearchEngine::new(
-            std::path::PathBuf::from("/tmp/rav-test"),
+            std::path::PathBuf::from(&data_dir),
         ));
         let event_bus = Arc::new(crate::realtime::events::EventBus::new());
         let db_pool_manager = Arc::new(crate::db::pool::DbPoolManager::new(
-            "/tmp/rav-test".to_string(),
+            data_dir.clone(),
             4,
             Duration::from_secs(600),
             500,
@@ -437,7 +326,7 @@ mod tests {
             outbox_worker_manager,
             db_pool_manager,
             mfa_crypto: Arc::new(
-                crate::mfa::crypto::MfaCrypto::from_data_dir("/tmp/rav-test-mfa")
+                crate::mfa::crypto::MfaCrypto::from_data_dir(mfa_dir.path().to_str().unwrap())
                     .expect("test mfa_crypto"),
             ),
             passkey_service,
