@@ -91,6 +91,10 @@ pub(crate) async fn publish(services: &AppServices, session: &SessionState, ids:
 
 /// 404 `NOTEBOOK_DISABLED` for every route unless Notes is on.
 pub async fn guard(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "notebook") {
+        return next.run(req).await;
+    }
     if !req.extensions().get::<Arc<AppConfig>>().is_some_and(|c| c.notebook_on()) {
         return status(StatusCode::NOT_FOUND, codes::DISABLED, "Notes are not enabled on this server").into_response();
     }

@@ -640,6 +640,10 @@ pub fn public_headers(h: &mut HeaderMap) {
 
 /// Middleware for the public routes and the page: [`public_headers`].
 pub async fn public_layer(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "public_file") {
+        return next.run(req).await;
+    }
     let mut res = next.run(req).await;
     public_headers(res.headers_mut());
     res

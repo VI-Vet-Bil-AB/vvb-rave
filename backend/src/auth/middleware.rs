@@ -106,6 +106,10 @@ pub(crate) fn session_cookies(headers: &axum::http::HeaderMap) -> Vec<(String, S
 /// Restore persisted sessions (SESSION_PERSIST) after a restart from the browser's
 /// cookies, before any route looks the session up. No-op when nothing is missing.
 pub async fn restore_sessions(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "restore_sessions") {
+        return next.run(req).await;
+    }
     if let Some(store) = req.extensions().get::<Arc<SessionStore>>().cloned()
         && store.persists()
         && let Some(browser_id) = extract_cookie_value(&req, BROWSER_COOKIE)
@@ -256,6 +260,10 @@ fn password_change_required() -> Response {
 /// A signed-in session for every route, refused while the user must choose a
 /// new password (see [`auth_guard_allow_password_change`]).
 pub async fn auth_guard(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "auth") {
+        return next.run(req).await;
+    }
     guard(req, next, false).await
 }
 
@@ -263,6 +271,10 @@ pub async fn auth_guard(req: Request, next: Next) -> Response {
 /// for what the forced "choose a new password" screen needs (the session,
 /// changing the password, signing out).
 pub async fn auth_guard_allow_password_change(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "auth_allow_password_change") {
+        return next.run(req).await;
+    }
     guard(req, next, true).await
 }
 

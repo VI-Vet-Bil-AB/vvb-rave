@@ -162,6 +162,10 @@ impl AdminState {
 /// enrolled. OIDC sessions are trusted through their configured provider and
 /// do not need a local factor. Any error reading that refuses (fail closed).
 pub async fn admin_guard(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "admin") {
+        return next.run(req).await;
+    }
     let config = req.extensions().get::<Arc<AppConfig>>().cloned();
     let session = req.extensions().get::<SessionState>().cloned();
     let (Some(config), Some(session)) = (config, session) else {
@@ -245,6 +249,10 @@ async fn two_step_state(db_pool_manager: &Arc<db::pool::DbPoolManager>, user_has
 /// a re-authentication with one, or signed in through a trusted OIDC
 /// provider), not only the account having it enrolled.
 pub async fn require_two_step_session(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "two_step_session") {
+        return next.run(req).await;
+    }
     let config = req.extensions().get::<Arc<AppConfig>>().cloned();
     let session = req.extensions().get::<SessionState>().cloned();
     let db_pool_manager = req.extensions().get::<Arc<db::pool::DbPoolManager>>().cloned();
@@ -282,6 +290,10 @@ pub async fn require_two_step_session(req: Request, next: Next) -> Response {
 /// again within [`REAUTH_TTL`]: the admin routes, and in Settings → Security
 /// every change to sign-in (enrolling or removing a factor, passkey-only).
 pub async fn require_recent_auth(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "recent_auth") {
+        return next.run(req).await;
+    }
     let fresh = match (req.extensions().get::<Arc<AdminState>>(), req.extensions().get::<SessionState>()) {
         (Some(state), Some(session)) => state.session_recently_authenticated(session),
         _ => false,

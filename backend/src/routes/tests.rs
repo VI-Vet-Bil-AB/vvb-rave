@@ -9306,3 +9306,5 @@ mod chat_search;
 
 #[cfg(feature = "matrix")]
 mod chat_state;
+
+mod route_table;

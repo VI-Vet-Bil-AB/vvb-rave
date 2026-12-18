@@ -430,6 +430,30 @@ fn read_refused(path: &[&str]) -> bool {
     })
 }
 
+/// The demo's rule for a request (method, path segments below the app),
+/// as the route-table test (`routes/tests/route_table.rs`) records it:
+/// `read`, `refused`, or the class a change counts against (and its row cap).
+#[cfg(test)]
+pub(crate) fn describe(method: &Method, segments: &[&str]) -> String {
+    let read = matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
+    if segments.first() == Some(&"share-target") {
+        return "refused".into();
+    }
+    if segments.first() != Some(&"api") {
+        return if read { "read" } else { "refused" }.into();
+    }
+    let path = &segments[1..];
+    if read {
+        return if read_refused(path) { "refused" } else { "read" }.into();
+    }
+    let Some(class) = write_class(method, path) else { return "refused".into() };
+    let class = format!("{class:?}").to_ascii_lowercase();
+    match row_cap(method, path) {
+        Some((table, cap)) => format!("{class} cap {table} {cap}"),
+        None => class,
+    }
+}
+
 /// Whether a JSON body has a text value over its cap ([`MAX_FIELD`], or
 /// [`MAX_BODY_FIELD`] for [`BODY_FIELDS`]). Returns the offending key.
 fn oversized_field(value: &serde_json::Value) -> Option<String> {

@@ -193,6 +193,10 @@ pub(crate) fn disabled() -> AppError {
 /// ([`crate::files::check_placement`]), so Files is never
 /// shown without its contents nor written to the wrong place.
 pub async fn guard(req: Request, next: Next) -> Response {
+    #[cfg(test)]
+    if crate::routes::probe::passes(&req, "files") {
+        return next.run(req).await;
+    }
     let Some(config) = req.extensions().get::<Arc<AppConfig>>().filter(|c| c.files_enabled).cloned() else {
         return status(StatusCode::NOT_FOUND, codes::DISABLED, "Files are not enabled on this server").into_response();
     };
