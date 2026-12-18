@@ -7,10 +7,19 @@
 
 /** Markdown's marks in text, escaped (as the mail capture does). */
 export function escapeMd(text: string): string {
-  return text
-    .replace(/[\\`*_[\]<>~|]/g, (c) => `\\${c}`)
-    .replace(/^(\s*)([#+-]|\d+\.)(?=\s|$)/gm, (_, sp: string, mark: string) => `${sp}\\${mark}`)
-    .replace(/^(\s*)>/gm, "$1\\>");
+  return (
+    text
+      // `&` too: "&amp;" or "&#42;" would show as the character it names.
+      .replace(/[\\`*_[\]<>~|&]/g, (c) => `\\${c}`)
+      .replace(/^(\s*)([#+-])(?=\s|$)/gm, "$1\\$2")
+      // "1." and "1)" start a list: the dot is escaped ("\1." is a backslash before a list).
+      .replace(/^(\s*)(\d{1,9})([.)])(?=\s|$)/gm, "$1$2\\$3")
+      .replace(/^(\s*)>/gm, "$1\\>")
+      // A line of only "=" or "-" under text makes that text a heading.
+      .replace(/^(\s*)([=-])(?=[ \t]*[=-]*[ \t]*$)/gm, "$1\\$2")
+      // Four spaces (or a tab) in front make a code block: the indent is kept as no-break spaces.
+      .replace(/^[ \t]+/gm, (indent) => (indent.replace(/\t/g, "    ").length >= 4 ? indent.replace(/\t/g, "    ").replace(/ /g, "\u00a0") : indent))
+  );
 }
 
 /** Plain text as Markdown: its lines kept (hard breaks), blank lines as paragraphs. */

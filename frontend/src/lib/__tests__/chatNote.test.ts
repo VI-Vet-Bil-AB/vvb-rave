@@ -5,8 +5,17 @@ describe("chat messages as Notes Markdown", () => {
   it("escapes Markdown's marks in text", () => {
     expect(escapeMd("a *b* _c_ [d] `e`")).toBe("a \\*b\\* \\_c\\_ \\[d\\] \\`e\\`");
     expect(escapeMd("# not a heading\n- not a list\n1. nor this\n> nor a quote")).toBe(
-      "\\# not a heading\n\\- not a list\n\\1. nor this\n\\> nor a quote",
+      "\\# not a heading\n\\- not a list\n1\\. nor this\n\\> nor a quote",
     );
+  });
+
+  it("escapes lists, setext underlines, entities and indented code", () => {
+    expect(escapeMd("2) second\n10. tenth")).toBe("2\\) second\n10\\. tenth");
+    expect(escapeMd("Title\n---\nOther\n===")).toBe("Title\n\\---\nOther\n\\===");
+    expect(escapeMd("a &amp; b &#42;")).toBe("a \\&amp; b \\&#42;");
+    expect(escapeMd("    not code\n\tnor this\n  kept")).toBe("\u00a0\u00a0\u00a0\u00a0not code\n\u00a0\u00a0\u00a0\u00a0nor this\n  kept");
+    // Text that only looks like a mark stays as it is.
+    expect(escapeMd("1.5 litres\n-5 degrees")).toBe("1.5 litres\n-5 degrees");
   });
 
   it("keeps a plain message's lines and paragraphs", () => {
