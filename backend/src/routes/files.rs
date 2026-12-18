@@ -1526,29 +1526,6 @@ fn version_by_etag(c: &Connection, file_id: i64, etag: &str) -> fdb::R<Option<i6
     }
 }
 
-/// Move a staged upload into the blob store (under the user's lock).
-pub(crate) async fn place(store: &Store, staged: store::Staged) -> Result<(), AppError> {
-    let store = store.clone();
-    tokio::task::spawn_blocking(move || staged.place(&store))
-        .await
-        .map_err(|e| AppError::InternalError(e.to_string()))?
-        .map_err(|e| AppError::InternalError(format!("Files: could not store the upload: {e}")))
-}
-
-/// The rows were not written: a blob placed for them that no row uses goes
-/// now (under the user's lock), not at the next sweep.
-pub(crate) async fn forget_unused_blob(services: &AppServices, session: &SessionState, store: &Store, sha: &str) {
-    let s = sha.to_string();
-    let used = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| {
-        c.query_row("SELECT EXISTS (SELECT 1 FROM file_blobs WHERE sha256 = ?1)", [s], |r| r.get::<_, bool>(0)).map_err(|e| e.to_string())
-    })
-    .await
-    .unwrap_or(true);
-    if !used {
-        store::remove_blobs(store, &[sha.to_string()]);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Upload
 // ---------------------------------------------------------------------------

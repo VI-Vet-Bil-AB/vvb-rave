@@ -45,6 +45,7 @@ use rusqlite::Connection;
 use crate::auth::app_tokens::{self, AppTokenState, BearerRefusal, VerifiedToken};
 use crate::auth::session::SessionState;
 use crate::files::db::{self as fdb, FileRow, FilesError, NewContent, OnExisting};
+use crate::files::ingest::{Ingest, IngestError};
 use crate::files::{kinds, names, store};
 use crate::routes::{AppServices, ClientIp};
 use locks::{List, Lock};
@@ -304,6 +305,28 @@ impl From<FilesError> for Fail {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
         })
+    }
+}
+
+/// A PUT whose bytes could not be kept.
+fn ingest_fail(e: IngestError<FilesError>) -> Fail {
+    match e {
+        IngestError::Stage(store::StageError::TooLarge) => Fail::new(StatusCode::PAYLOAD_TOO_LARGE),
+        IngestError::Stage(store::StageError::OverQuota) => Fail::new(StatusCode::INSUFFICIENT_STORAGE),
+        IngestError::Stage(store::StageError::Body(_)) => Fail::new(StatusCode::BAD_REQUEST),
+        IngestError::Stage(store::StageError::Io(e)) => {
+            tracing::error!(error = %e, "WebDAV: could not store an upload");
+            Fail::new(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+        IngestError::Place(e) => {
+            tracing::error!(error = %e, "WebDAV: could not store an upload");
+            Fail::new(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+        IngestError::Internal(e) => {
+            tracing::warn!(error = %e, "WebDAV: database unavailable");
+            Fail::new(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+        IngestError::Refused(e) => Fail::from(e),
     }
 }
 
@@ -742,33 +765,21 @@ impl Ctx {
         let services = &self.services;
         let store = crate::routes::files::store_for(services, &self.session).await?;
         let quota = crate::routes::files::quota(services, &self.session).await?;
-        let used = self.db(|c| fdb::usage(c).map(|u| u.used)).await?;
-        let room = quota.map(|q| q.saturating_sub(used)).unwrap_or(u64::MAX);
-        let Some(mut slot) = store::begin_upload(&store) else {
+        let max = crate::files::max_upload_bytes(&services.config);
+        let Some(mut ingest) = Ingest::begin(services.db_pool_manager.clone(), self.user(), store, quota, max) else {
             return Err(Fail { retry_after: true, ..Fail::new(StatusCode::SERVICE_UNAVAILABLE) });
         };
-        let staged = store::stage(&store, body, crate::files::max_upload_bytes(&services.config), room, &mut slot).await.map_err(|e| match e {
-            store::StageError::TooLarge => Fail::new(StatusCode::PAYLOAD_TOO_LARGE),
-            store::StageError::OverQuota => Fail::new(StatusCode::INSUFFICIENT_STORAGE),
-            store::StageError::Body(_) => Fail::new(StatusCode::BAD_REQUEST),
-            store::StageError::Io(e) => {
-                tracing::error!(error = %e, "WebDAV: could not store an upload");
-                Fail::new(StatusCode::INTERNAL_SERVER_ERROR)
-            }
-        })?;
-        let lock = store::lock(self.user());
-        let held = lock.lock().await;
+        let staged = ingest.stage(body).await.map_err(ingest_fail)?;
         let sha = staged.sha256.clone();
         let size = staged.size;
-        crate::routes::files::place(&store, staged).await?;
         let now = crate::files::now();
         let result = match node {
             Node::Item(existing) => {
                 let content = NewContent { sha256: sha.clone(), size, mime: existing.mime.clone(), created_by: CREATED_BY.into(), note: None, source: String::new() };
                 let id = existing.id;
                 let metadata = scratch::kind(&existing.name) == scratch::Scratch::Metadata;
-                self.db(move |c| {
-                    fdb::tx(c, |c| {
+                ingest
+                    .commit_replacing(staged, move |c| {
                         let f = fdb::get_live(c, id)?;
                         let conflict = expected.as_deref().is_some_and(|e| e != "*" && e != f.etag);
                         if conflict {
@@ -776,45 +787,34 @@ impl Ctx {
                             if let Some(base) = expected.as_deref().and_then(|e| version_by_etag(c, id, e)) {
                                 c.execute("UPDATE file_versions SET base_version_id = ?2 WHERE id = ?1", rusqlite::params![v, base])?;
                             }
-                            return Ok((StatusCode::PRECONDITION_FAILED, f, false, Vec::new()));
+                            return Ok(((StatusCode::PRECONDITION_FAILED, f, false), Vec::new()));
                         }
                         // A client's scratch file: its content replaced, no history.
                         if metadata && let Some((f, _, gone)) = fdb::replace_all_versions(c, id, &content, CREATED_BY, quota, now)? {
-                            return Ok((StatusCode::NO_CONTENT, f, false, gone));
+                            return Ok(((StatusCode::NO_CONTENT, f, false), gone));
                         }
                         if let Some((f, _)) = fdb::replace_placeholder(c, id, &content, quota, now)? {
-                            return Ok((StatusCode::NO_CONTENT, f, false, Vec::new()));
+                            return Ok(((StatusCode::NO_CONTENT, f, false), Vec::new()));
                         }
                         let (f, _) = fdb::add_version(c, id, &content, f.current_version_id, false, quota, now)?;
-                        Ok((StatusCode::NO_CONTENT, f, false, Vec::new()))
+                        Ok(((StatusCode::NO_CONTENT, f, false), Vec::new()))
                     })
-                })
-                .await
+                    .await
             }
             Node::Missing { parent, name } => {
                 let mime = kinds::mime_for(&name, sent_type);
                 let content = NewContent { sha256: sha.clone(), size, mime, created_by: CREATED_BY.into(), note: None, source: "upload".into() };
-                self.db(move |c| {
-                    // Made by another request meanwhile: a new version of it.
-                    let (f, new) = fdb::add_file(c, parent, &name, &content, OnExisting::Version, quota, now)?;
-                    Ok((if new { StatusCode::CREATED } else { StatusCode::NO_CONTENT }, f, new, Vec::new()))
-                })
-                .await
+                ingest
+                    .commit(staged, move |c| {
+                        // Made by another request meanwhile: a new version of it.
+                        let (f, new) = fdb::add_file(c, parent, &name, &content, OnExisting::Version, quota, now)?;
+                        Ok((if new { StatusCode::CREATED } else { StatusCode::NO_CONTENT }, f, new))
+                    })
+                    .await
             }
-            Node::Root | Node::NoParent => Err(Fail::new(StatusCode::CONFLICT)),
+            Node::Root | Node::NoParent => return Err(Fail::new(StatusCode::CONFLICT)),
         };
-        slot.settle();
-        let (status, f, new, gone) = match result {
-            Ok(r) => r,
-            Err(e) => {
-                crate::routes::files::forget_unused_blob(services, &self.session, &store, &sha).await;
-                return Err(e);
-            }
-        };
-        if !gone.is_empty() {
-            let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&store, &gone)).await;
-        }
-        drop(held);
+        let (status, f, new) = result.map_err(ingest_fail)?;
         let stats = services.db_pool_manager.stats();
         if new {
             stats.file_uploaded(self.user(), size, true);
