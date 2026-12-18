@@ -4,7 +4,7 @@
  *
  *   #/mail/<folder>[/<uid>][?year=<year>][&source=<account id|direct>][&filter=unread,flagged,attachments][&q=<search>]
  *   #/tag/<tagId>[/<uid>][?q=<search>]
- *   #/settings/<tab>
+ *   #/settings/<tab>[?<the tab's own state, e.g. the Activity log's filters>]
  *   #/contacts[/<contactId>]
  *   #/calendar
  *   #/tasks[/<listId>[/<taskId>]]
@@ -38,6 +38,8 @@ export interface UrlView {
   uid: number | null;
   query: string | null;
   settingsTab: string | null;
+  /** The settings tab's own state (a query string without "?"), or null. */
+  settingsQuery: string | null;
   /** Tasks view: the open list and task. */
   taskListId: number | null;
   taskId: string | null;
@@ -63,6 +65,7 @@ export const DEFAULT_VIEW: UrlView = {
   uid: null,
   query: null,
   settingsTab: null,
+  settingsQuery: null,
   taskListId: null,
   taskId: null,
   chatRoomId: null,
@@ -74,7 +77,8 @@ export const DEFAULT_VIEW: UrlView = {
 export function viewToHash(v: UrlView): string {
   switch (v.viewMode) {
     case "settings":
-      return v.settingsTab ? `#/settings/${encodeURIComponent(v.settingsTab)}` : "#/settings";
+      if (!v.settingsTab) return "#/settings";
+      return `#/settings/${encodeURIComponent(v.settingsTab)}${v.settingsQuery ? `?${v.settingsQuery}` : ""}`;
     case "contacts":
       return v.contactId ? `#/contacts/${encodeURIComponent(v.contactId)}` : "#/contacts";
     case "calendar":
@@ -134,7 +138,12 @@ export function hashToView(hash: string): UrlView | null {
   switch (decoded[0]) {
     case "settings":
       // Tabs that moved (#/settings/display) open where they went.
-      return { ...DEFAULT_VIEW, viewMode: "settings", settingsTab: normalizeSettingsTab(decoded[1]) };
+      return {
+        ...DEFAULT_VIEW,
+        viewMode: "settings",
+        settingsTab: normalizeSettingsTab(decoded[1]),
+        settingsQuery: decoded[1] && search ? search : null,
+      };
     case "contacts":
       return { ...DEFAULT_VIEW, viewMode: "contacts", contactId: decoded[1] || null };
     case "calendar":

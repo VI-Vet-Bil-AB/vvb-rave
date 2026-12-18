@@ -35,6 +35,7 @@ export type SettingsTabId =
   | "webhooks"
   | "pgp"
   | "status"
+  | "activity"
   | "users"
   | "sso"
   | "about";
@@ -118,9 +119,10 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
     tabs: [{ id: "notes", requires: "notebook" }],
   },
   {
-    // About the install, not about you.
+    // About the install, not about you; and the Activity log of what Rave
+    // did on your behalf (each user sees only their own).
     id: "server",
-    tabs: [{ id: "status" }],
+    tabs: [{ id: "status" }, { id: "activity" }],
   },
   {
     // Only for administrators (RAVE_ADMINS) on a server with a user directory.
@@ -301,6 +303,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "status", id: "setting-rebuild-index", key: "rebuildIndex" },
   { tab: "status", id: "setting-clear-cache", key: "clearCache" },
   { tab: "status", id: "setting-version", key: "version" },
+  { tab: "activity", id: "setting-activity-log", key: "activityLog" },
+  { tab: "activity", id: "setting-activity-retention", key: "activityRetention" },
   // Administration
   { tab: "users", id: "setting-admin-users", key: "adminUsers", requires: "admin" },
   { tab: "users", id: "setting-admin-users", key: "adminAddUser", requires: "admin" },

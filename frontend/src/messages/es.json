@@ -1177,6 +1177,7 @@
       "agents": "Agentes de IA",
       "pgp": "Claves PGP",
       "status": "Estado",
+      "activity": "Actividad",
       "users": "Usuarios",
       "sso": "Inicio de sesión único",
       "tags": "Etiquetas",
@@ -1726,6 +1727,16 @@
         "label": "Exportar",
         "description": "Todas las notas como archivos Markdown en un zip",
         "keywords": "exportar, markdown, copia de seguridad, notas, zip"
+      },
+      "activityLog": {
+        "label": "Registro de actividad",
+        "description": "Lo que Rave hizo por ti: recogidas, limpieza y movimientos en tus otras cuentas",
+        "keywords": "historial, registro, recogida, limpieza, eliminaciones reflejadas, spam, importación, movido, papelera"
+      },
+      "activityRetention": {
+        "label": "Conservar la actividad",
+        "description": "Cuántos días se conserva el registro de actividad",
+        "keywords": "conservación, días, historial"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Exportar",
       "exportDescription": "Cada nota como un archivo Markdown en un zip: las notas que tiene debajo en una carpeta con el mismo nombre y los adjuntos al lado.",
       "exportAll": "Exportar todas las notas"
+    },
+    "activity": {
+      "title": "Actividad",
+      "description": "Lo que Rave hizo en tu nombre, lo más reciente primero: comprobaciones de tus otras cuentas, correo recogido y mensajes movidos o eliminados allí. Solo tú ves tu actividad.",
+      "link": "Actividad",
+      "loading": "Cargando actividad…",
+      "empty": "Todavía no hay nada registrado.",
+      "emptyFiltered": "Nada coincide con estos filtros.",
+      "more": "Mostrar anteriores",
+      "accountNumber": "Cuenta {id}",
+      "attempts": "{count} intentos, el último a las {last}",
+      "retryAt": "Vuelve a intentarlo a las {time}",
+      "policy": "Ajustes entonces:",
+      "searchMessages": "Buscar un mensaje por asunto o remitente",
+      "noMessages": "Ningún mensaje coincide.",
+      "noSubject": "(sin asunto)",
+      "filters": {
+        "source": "Cuenta",
+        "allSources": "Todas las cuentas",
+        "kind": "Tarea",
+        "allKinds": "Todas las tareas",
+        "outcome": "Resultado",
+        "allOutcomes": "Cualquier resultado",
+        "from": "Desde",
+        "to": "Hasta",
+        "search": "Asunto o remitente",
+        "changes": "Cambios en el origen",
+        "quiet": "Mostrar comprobaciones tranquilas",
+        "clear": "Quitar filtros"
+      },
+      "kinds": {
+        "fetch": "Recogida",
+        "backfill": "Recoger el correo existente",
+        "import": "Importación",
+        "cleanup": "Limpieza en el origen",
+        "mirror": "Eliminaciones reflejadas",
+        "importCleanup": "Quitar el correo importado en el origen",
+        "spam": "Aviso de spam",
+        "quiet": "Comprobaciones tranquilas"
+      },
+      "triggers": {
+        "auto": "automático",
+        "manual": "a petición tuya",
+        "schedule": "programado",
+        "retry": "reintento",
+        "resume": "reanudado",
+        "localMove": "lo moviste aquí",
+        "settings": "ajustes de la cuenta"
+      },
+      "outcomes": {
+        "ok": "Hecho",
+        "failed": "Falló",
+        "interrupted": "Interrumpido",
+        "stopped": "Detenido",
+        "waiting": "En espera",
+        "blocked": "No se pudo ejecutar",
+        "running": "En curso"
+      },
+      "statuses": {
+        "moved": "Movido",
+        "unconfirmed": "Sin confirmar",
+        "gone": "Ya no estaba",
+        "different": "Otro mensaje",
+        "ambiguous": "Varias coincidencias",
+        "unchanged": "Ya estaba allí"
+      },
+      "columns": {
+        "status": "Resultado",
+        "subject": "Asunto",
+        "sender": "Remitente",
+        "date": "Fecha",
+        "where": "Carpeta"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# mensaje entregado} other {# mensajes entregados}}",
+        "skipped": "{count} omitidos",
+        "rejected": "{count} rechazados",
+        "tooLarge": "{count} demasiado grandes",
+        "nothingNew": "Nada nuevo",
+        "backfillDays": "últimos {days} días",
+        "quiet": "{count, plural, one {# comprobación} other {# comprobaciones}}, nada nuevo ({first} – {last})",
+        "moved": "{count, plural, one {# mensaje movido a {to}} other {# mensajes movidos a {to}}}",
+        "movedPlain": "{count, plural, one {# mensaje movido} other {# mensajes movidos}}",
+        "olderThan": "de más de {days} días",
+        "kept": "{count} conservados",
+        "gone": "{count} ya no estaban",
+        "leftThere": "{count} dejados allí",
+        "mirrorTrash": "eliminado o en la papelera aquí",
+        "mirrorDeleted": "eliminado definitivamente aquí",
+        "imported": "{count, plural, one {# mensaje importado} other {# mensajes importados}}",
+        "alreadyHere": "{count} ya estaban aquí",
+        "importFailed": "{count} fallaron"
+      },
+      "retention": {
+        "title": "Historial",
+        "label": "Conservar la actividad",
+        "description": "Las entradas más antiguas y los datos de sus mensajes se eliminan. Esto nunca cambia lo que se recoge, se limpia o se refleja.",
+        "days": "{count, plural, one {# día} other {# días}}"
+      }
     }
   },
   "mailList": {

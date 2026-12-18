@@ -1177,6 +1177,7 @@
       "agents": "AI-agenter",
       "pgp": "PGP-nøgler",
       "status": "Status",
+      "activity": "Aktivitet",
       "users": "Brugere",
       "sso": "Enkeltlogon",
       "tags": "Etiketter",
@@ -1726,6 +1727,16 @@
         "label": "Eksportér",
         "description": "Alle noter som Markdown-filer i en zip",
         "keywords": "eksportér, markdown, backup, noter, zip"
+      },
+      "activityLog": {
+        "label": "Aktivitetslog",
+        "description": "Hvad Rave har gjort for dig: hentninger, oprydning og flytninger i dine andre konti",
+        "keywords": "historik, log, hentning, oprydning, spejlede sletninger, spam, import, flyttet, papirkurv"
+      },
+      "activityRetention": {
+        "label": "Gem aktivitet i",
+        "description": "Hvor mange dage aktivitetsloggen gemmes",
+        "keywords": "opbevaring, dage, historik"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Eksportér",
       "exportDescription": "Hver note som en Markdown-fil i en zip: noterne under en note i en mappe med samme navn, vedhæftninger ved siden af.",
       "exportAll": "Eksportér alle noter"
+    },
+    "activity": {
+      "title": "Aktivitet",
+      "description": "Hvad Rave har gjort på dine vegne, nyeste først: tjek af dine andre konti, hentet post og beskeder, der er flyttet eller slettet dér. Kun du ser din aktivitet.",
+      "link": "Aktivitet",
+      "loading": "Indlæser aktivitet…",
+      "empty": "Intet logget endnu.",
+      "emptyFiltered": "Intet matcher filtrene.",
+      "more": "Vis ældre",
+      "accountNumber": "Konto {id}",
+      "attempts": "{count} forsøg, det seneste {last}",
+      "retryAt": "Prøver igen {time}",
+      "policy": "Indstillinger dengang:",
+      "searchMessages": "Find en besked efter emne eller afsender",
+      "noMessages": "Ingen beskeder matcher.",
+      "noSubject": "(intet emne)",
+      "filters": {
+        "source": "Konto",
+        "allSources": "Alle konti",
+        "kind": "Job",
+        "allKinds": "Alle job",
+        "outcome": "Resultat",
+        "allOutcomes": "Alle resultater",
+        "from": "Fra",
+        "to": "Til",
+        "search": "Emne eller afsender",
+        "changes": "Ændringer i kilden",
+        "quiet": "Vis stille tjek",
+        "clear": "Ryd filtre"
+      },
+      "kinds": {
+        "fetch": "Hentning",
+        "backfill": "Hent eksisterende post",
+        "import": "Import",
+        "cleanup": "Oprydning i kilden",
+        "mirror": "Spejlede sletninger",
+        "importCleanup": "Fjern importeret post i kilden",
+        "spam": "Spamrapport",
+        "quiet": "Stille tjek"
+      },
+      "triggers": {
+        "auto": "automatisk",
+        "manual": "du bad om det",
+        "schedule": "planlagt",
+        "retry": "nyt forsøg",
+        "resume": "genoptaget",
+        "localMove": "du flyttede den her",
+        "settings": "kontoindstillinger"
+      },
+      "outcomes": {
+        "ok": "Færdig",
+        "failed": "Mislykkedes",
+        "interrupted": "Afbrudt",
+        "stopped": "Stoppet",
+        "waiting": "Venter",
+        "blocked": "Kunne ikke køre",
+        "running": "Kører"
+      },
+      "statuses": {
+        "moved": "Flyttet",
+        "unconfirmed": "Ikke bekræftet",
+        "gone": "Allerede væk",
+        "different": "Anden besked",
+        "ambiguous": "Flere match",
+        "unchanged": "Allerede dér"
+      },
+      "columns": {
+        "status": "Resultat",
+        "subject": "Emne",
+        "sender": "Afsender",
+        "date": "Dato",
+        "where": "Mappe"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# besked leveret} other {# beskeder leveret}}",
+        "skipped": "{count} sprunget over",
+        "rejected": "{count} afvist",
+        "tooLarge": "{count} for store",
+        "nothingNew": "Intet nyt",
+        "backfillDays": "seneste {days} dage",
+        "quiet": "{count, plural, one {# tjek} other {# tjek}}, intet nyt ({first} – {last})",
+        "moved": "{count, plural, one {# besked flyttet til {to}} other {# beskeder flyttet til {to}}}",
+        "movedPlain": "{count, plural, one {# besked flyttet} other {# beskeder flyttet}}",
+        "olderThan": "ældre end {days} dage",
+        "kept": "{count} beholdt",
+        "gone": "{count} allerede væk",
+        "leftThere": "{count} efterladt",
+        "mirrorTrash": "slettet eller i papirkurven her",
+        "mirrorDeleted": "slettet permanent her",
+        "imported": "{count, plural, one {# besked importeret} other {# beskeder importeret}}",
+        "alreadyHere": "{count} allerede her",
+        "importFailed": "{count} mislykkedes"
+      },
+      "retention": {
+        "title": "Historik",
+        "label": "Gem aktivitet i",
+        "description": "Ældre poster og deres beskeddetaljer fjernes. Det ændrer aldrig, hvad der hentes, ryddes op eller spejles.",
+        "days": "{count, plural, one {# dag} other {# dage}}"
+      }
     }
   },
   "mailList": {

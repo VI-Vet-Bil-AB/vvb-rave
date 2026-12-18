@@ -35,6 +35,7 @@ import { AccountsSettings } from "./accounts/AccountsSettings";
 import { SecuritySettings } from "./SecuritySettings";
 import { PgpSettings } from "./PgpSettings";
 import { StatusSettings } from "./StatusSettings";
+import { ActivitySettings } from "./activity/ActivitySettings";
 import { UsersSettings } from "./admin/UsersSettings";
 import { SsoAdminSettings } from "./SsoSettingsCard";
 import { AboutSettings } from "./AboutSettings";
@@ -69,6 +70,7 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   webhooks: () => <WebhooksSettings />,
   pgp: () => <PgpSettings />,
   status: () => <StatusSettings />,
+  activity: () => <ActivitySettings />,
   users: () => <UsersSettings />,
   sso: () => <SsoAdminSettings />,
   about: () => <AboutSettings />,

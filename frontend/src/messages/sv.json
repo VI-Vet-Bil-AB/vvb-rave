@@ -1177,6 +1177,7 @@
       "agents": "AI-agenter",
       "pgp": "PGP-nycklar",
       "status": "Status",
+      "activity": "Aktivitet",
       "users": "Användare",
       "sso": "Single sign-on",
       "tags": "Taggar",
@@ -1726,6 +1727,16 @@
         "label": "Exportera",
         "description": "Alla anteckningar som Markdown-filer i en zip",
         "keywords": "exportera, markdown, säkerhetskopia, anteckningar, zip"
+      },
+      "activityLog": {
+        "label": "Aktivitetslogg",
+        "description": "Vad Rave gjort åt dig: hämtningar, rensning och flyttar i dina andra konton",
+        "keywords": "historik, logg, hämtning, rensning, speglade borttagningar, skräppost, import, flyttad, papperskorg"
+      },
+      "activityRetention": {
+        "label": "Spara aktivitet i",
+        "description": "Hur många dagar aktivitetsloggen sparas",
+        "keywords": "lagring, dagar, historik"
       }
     },
     "mailbox": {
@@ -2766,6 +2777,105 @@
       "exportTitle": "Exportera",
       "exportDescription": "Varje anteckning som en Markdown-fil i en zip: anteckningarna under en anteckning i en mapp med samma namn, bilagorna bredvid.",
       "exportAll": "Exportera alla anteckningar"
+    },
+    "activity": {
+      "title": "Aktivitet",
+      "description": "Vad Rave har gjort åt dig, senaste först: kontroller av dina andra konton, hämtad post och meddelanden som flyttats eller tagits bort där. Bara du ser din aktivitet.",
+      "link": "Aktivitet",
+      "loading": "Läser in aktivitet…",
+      "empty": "Inget loggat än.",
+      "emptyFiltered": "Inget matchar filtren.",
+      "more": "Visa äldre",
+      "accountNumber": "Konto {id}",
+      "attempts": "{count} försök, det senaste {last}",
+      "retryAt": "Försöker igen {time}",
+      "policy": "Inställningar då:",
+      "searchMessages": "Hitta ett meddelande på ämne eller avsändare",
+      "noMessages": "Inga meddelanden matchar.",
+      "noSubject": "(inget ämne)",
+      "filters": {
+        "source": "Konto",
+        "allSources": "Alla konton",
+        "kind": "Jobb",
+        "allKinds": "Alla jobb",
+        "outcome": "Resultat",
+        "allOutcomes": "Alla resultat",
+        "from": "Från",
+        "to": "Till",
+        "search": "Ämne eller avsändare",
+        "changes": "Ändringar i källan",
+        "quiet": "Visa tysta kontroller",
+        "clear": "Rensa filter"
+      },
+      "kinds": {
+        "fetch": "Hämtning",
+        "backfill": "Hämta befintlig post",
+        "import": "Import",
+        "cleanup": "Rensning i källan",
+        "mirror": "Speglade borttagningar",
+        "importCleanup": "Ta bort importerad post i källan",
+        "spam": "Skräppostrapport",
+        "quiet": "Tysta kontroller"
+      },
+      "triggers": {
+        "auto": "automatiskt",
+        "manual": "på din begäran",
+        "schedule": "schemalagt",
+        "retry": "nytt försök",
+        "resume": "återupptaget",
+        "localMove": "du flyttade det här",
+        "settings": "kontoinställningar"
+      },
+      "outcomes": {
+        "ok": "Klart",
+        "failed": "Misslyckades",
+        "interrupted": "Avbrutet",
+        "stopped": "Stoppat",
+        "waiting": "Väntar",
+        "blocked": "Kunde inte köras",
+        "running": "Pågår"
+      },
+      "statuses": {
+        "moved": "Flyttat",
+        "unconfirmed": "Inte bekräftat",
+        "gone": "Redan borta",
+        "different": "Annat meddelande",
+        "ambiguous": "Flera träffar",
+        "unchanged": "Redan där"
+      },
+      "columns": {
+        "status": "Resultat",
+        "subject": "Ämne",
+        "sender": "Avsändare",
+        "date": "Datum",
+        "where": "Mapp"
+      },
+      "result": {
+        "delivered": "{count, plural, one {# meddelande levererat} other {# meddelanden levererade}}",
+        "skipped": "{count} överhoppade",
+        "rejected": "{count} nekade",
+        "tooLarge": "{count} för stora",
+        "nothingNew": "Inget nytt",
+        "backfillDays": "senaste {days} dagarna",
+        "quiet": "{count, plural, one {# kontroll} other {# kontroller}}, inget nytt ({first} – {last})",
+        "moved": "{count, plural, one {# meddelande flyttat till {to}} other {# meddelanden flyttade till {to}}}",
+        "movedPlain": "{count, plural, one {# meddelande flyttat} other {# meddelanden flyttade}}",
+        "olderThan": "äldre än {days} dagar",
+        "kept": "{count} kvar",
+        "gone": "{count} redan borta",
+        "leftThere": "{count} lämnade kvar",
+        "mirrorTrash": "borttaget eller i papperskorgen här",
+        "mirrorDeleted": "borttaget för gott här",
+        "imported": "{count, plural, one {# meddelande importerat} other {# meddelanden importerade}}",
+        "alreadyHere": "{count} redan här",
+        "importFailed": "{count} misslyckades"
+      },
+      "retention": {
+        "title": "Historik",
+        "label": "Spara aktivitet i",
+        "description": "Äldre poster och deras meddelandeuppgifter tas bort. Det ändrar aldrig vad som hämtas, rensas eller speglas.",
+        "days": "{count, plural, one {# dag} other {# dagar}}"
+      }
     }
   },
   "mailList": {
