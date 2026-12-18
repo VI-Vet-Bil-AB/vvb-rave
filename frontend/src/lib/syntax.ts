@@ -7,7 +7,7 @@
 import { useEffect, type RefObject } from "react";
 import type { lowlight as Lowlight } from "./syntaxCore";
 
-type Highlighter = typeof Lowlight;
+export type Highlighter = typeof Lowlight;
 
 /** A run of text and the highlight.js classes on it (none: plain). */
 export interface Token {
@@ -31,10 +31,18 @@ export function highlighter(): Highlighter | null {
 
 /** Loads the highlighter (once); resolves with it. */
 export function loadHighlighter(): Promise<Highlighter> {
-  loading ??= import("./syntaxCore").then((m) => {
-    loaded = m.lowlight;
-    return loaded;
-  });
+  loading ??= import("./syntaxCore").then(
+    (m) => {
+      loaded = m.lowlight;
+      return loaded;
+    },
+    (e: unknown) => {
+      // A chunk that failed (offline, or a deploy since the page loaded) is
+      // tried again next time instead of failing until a reload.
+      loading = null;
+      throw e;
+    },
+  );
   return loading;
 }
 

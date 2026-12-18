@@ -47,7 +47,12 @@ export function SnippetDialog({ onAdd, onClose, initial }: { onAdd: (file: File)
     if (!needsGuess) return;
     let live = true;
     const timer = setTimeout(() => {
-      void loadHighlighter().then((hl) => live && setGuess({ text: content, type: snippetTypeOfLanguage(guessLanguage(hl, content)) }));
+      loadHighlighter().then(
+        (hl) => live && setGuess({ text: content, type: snippetTypeOfLanguage(guessLanguage(hl, content)) }),
+        () => {
+          // No highlighter (offline, a stale page): "Auto-detect" stays with what is sure.
+        },
+      );
     }, 250);
     return () => {
       live = false;
@@ -58,15 +63,26 @@ export function SnippetDialog({ onAdd, onClose, initial }: { onAdd: (file: File)
   const chosen = type === "auto" ? "auto" : (SNIPPET_TYPES.find((s) => s.id === type) ?? "auto");
   const canAdd = content.trim() !== "" && changed;
 
+  // A second Add (or Ctrl+Enter) while the guess is loaded would add the snippet twice.
+  const adding = useRef(false);
   const add = async () => {
-    if (!canAdd) return;
-    // The guess for exactly this text, also when Add came before the guess.
-    let auto = detected;
-    if (type === "auto" && needsGuess && guess?.text !== content) {
-      auto = snippetTypeOfLanguage(guessLanguage(await loadHighlighter(), content)) ?? sure;
+    if (!canAdd || adding.current) return;
+    adding.current = true;
+    try {
+      // The guess for exactly this text, also when Add came before the guess;
+      // without a highlighter, what is sure.
+      let auto = detected;
+      if (type === "auto" && needsGuess && guess?.text !== content) {
+        auto = await loadHighlighter().then(
+          (hl) => snippetTypeOfLanguage(guessLanguage(hl, content)) ?? sure,
+          () => sure,
+        );
+      }
+      onAdd(snippetFile(title, content, chosen, auto));
+      onClose();
+    } finally {
+      adding.current = false;
     }
-    onAdd(snippetFile(title, content, chosen, auto));
-    onClose();
   };
 
   return (
