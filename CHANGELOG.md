@@ -6,6 +6,8 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+## [0.21.0] – 2026-12-18
+
 ### Added
 
 - **Text snippets in chat**, as in Slack: **+** → *Text snippet* (or Ctrl/⌘+Shift+Enter) writes a title, a type and text in a monospace field, sent as a text file with the message. Text files in a chat (a Slack snippet, a log, code, up to 256 kB) show in place with line numbers, *Show all*, wrap, copy and download, instead of only a file card. Your own snippets can be edited (sent anew, the old one deleted), and **View as** picks the language a snippet is shown in. See [Chat](docs/chat.md).
