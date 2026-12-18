@@ -50,6 +50,28 @@ a test on both sides.
 - **Don't add dependencies casually.** A new crate or npm package needs a reason in the PR; prefer
   what the project already uses.
 
+## Refactor while you're there
+
+Some code is being moved to a new shape a piece at a time. When a change touches one of
+these places, move what you touch (in its own commit, before the change itself) and leave
+the rest:
+
+- **Handler bodies with a second caller** (MCP, WebDAV, workers): move them out of
+  `routes/` into the feature module and call that from both. Template: `tasks/mod.rs`,
+  `routes::notebook::create_note`. Next up: tags, filters, outbox.
+- **MCP tools** (`backend/src/mcp/tools.rs`): new or changed tools go in a file per domain
+  and call the feature module, not the HTTP handler's JSON. Keep `run_checked`, the audit
+  and the untrusted-data wrapper.
+- **`Result<_, String>` in database code:** when you change a function, return a typed
+  error instead (`DbError`, `From` impls) rather than adding more strings.
+- **Calendar providers** (`routes/calendar.rs`): when changing create/update/delete/respond,
+  move the Graph/CalDAV/Google/local if-ladder behind one dispatch, like tasks' list kinds.
+- **Frontend:** a component you change that's over ~800 lines (ComposeDialog, NoteEditor,
+  MessageList) gets split along the part you touch; new queries use a query-key factory;
+  new menus and selects use the shared ones in `components/shared/`.
+
+Remove an item here once that part is done.
+
 ## Where things are
 
 | Path | What |
