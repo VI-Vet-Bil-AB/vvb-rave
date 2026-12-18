@@ -875,6 +875,98 @@ async fn a_passkey_session_steps_up_with_password_and_code() {
     assert_eq!(status, StatusCode::OK, "{body}");
 }
 
+// --- 7b. An administrator of an untrusted SSO provider steps up locally ---------
+
+/// Before: a password + second factor re-authentication of an OIDC session
+/// replaced its auth_method with PasswordTotp while keeping the sealed SSO
+/// marker. The session was then no longer found by the Dovecot introspection
+/// check, the per-request link/provider check and SSO restrictions stopped
+/// applying, and ssoProvider disappeared from the session.
+#[tokio::test]
+async fn an_untrusted_sso_admin_steps_up_locally_without_losing_the_sso_session() {
+    let env = Env::new().await;
+    crate::auth::oidc::init(&env.services.config).unwrap();
+    let login = ADMIN;
+    let hash = hash_email(login);
+    let provider = crate::db::server::OidcProviderRecord {
+        id: "example".into(),
+        display_name: "Example".into(),
+        issuer: "https://idp.example".into(),
+        client_id: "client-id".into(),
+        client_secret_sealed: None,
+        redirect_uri: "https://mail.example.com/api/auth/oidc/example/callback".into(),
+        scopes: "openid email profile".into(),
+        enabled: true,
+        trusted_admin_two_step: false,
+        created_at: 1,
+        updated_at: 1,
+    };
+    crate::db::server::with_server_db(&env.services.server_db, move |c| crate::db::server::save_oidc_provider(c, &provider))
+        .await
+        .unwrap();
+    let link = crate::db::server::OidcLink {
+        provider_id: "example".into(),
+        issuer: "https://idp.example".into(),
+        subject: "admin-subject".into(),
+        user_hash: hash.clone(),
+        login: login.into(),
+        email: Some(login.into()),
+        refresh_sealed: None,
+    };
+    crate::db::server::with_server_db(&env.services.server_db, move |c| crate::db::server::save_oidc_link(c, &link, 1))
+        .await
+        .unwrap();
+
+    let store = &env.services.store;
+    let browser_id = store.create_browser();
+    let marker = crate::auth::oidc::encode_mail_secret("example", "https://idp.example", "admin-subject").unwrap();
+    let endpoint = |host: &str, port| ServerEndpoint { host: host.to_string(), port, tls: false };
+    let (token, account_id) = store.add_account_to_browser(
+        &browser_id,
+        login.to_string(),
+        marker.clone(),
+        hash.clone(),
+        endpoint("imap.example.com", env.imap_port),
+        endpoint("smtp.example.com", 587),
+    );
+    store.set_auth_method(&account_id, AuthMethod::Oidc);
+    let session: Auth = (browser_id, account_id, token);
+    let secret = enrol_totp(&env, &hash);
+
+    let (status, body) = env.send("GET", "/api/admin/users", Some(&session), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["error"]["code"], "REAUTH_REQUIRED");
+
+    let reauth = serde_json::json!({ "password": PASSWORD, "totp_code": totp_now(&secret) });
+    let (status, body) = env.send("POST", "/api/admin/reauth", Some(&session), Some(reauth)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(env.services.store.auth_method_of(&session.1), Some(AuthMethod::Oidc), "the session stays an SSO session");
+    assert_eq!(env.services.store.local_step_up_of(&session.1), Some(AuthMethod::PasswordTotp));
+
+    let (status, body) = env.send("GET", "/api/admin/users", Some(&session), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = env.send("GET", "/api/auth/session", Some(&session), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["user"]["ssoProvider"], "example", "ssoProvider stays in the session");
+    let (status, body) = env.send(
+        "POST",
+        "/api/mfa/passkey/register/complete",
+        Some(&session),
+        Some(serde_json::json!({ "nonce": "x", "credential": {} })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "SSO_SESSION", "SSO restrictions still apply");
+
+    let marker_ref = crate::auth::oidc::session_marker_ref(&marker);
+    assert!(
+        env.services.store.has_active_oidc_session_ref(&marker_ref),
+        "the session still opens its mailbox in Dovecot introspection"
+    );
+    let (status, body) = env.send("GET", "/api/folders", Some(&session), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
 // --- 8. A failed move locks the user out --------------------------------------------
 
 /// LOGIN_CASE=lower moves `Erik@`'s directory to the lower-case name at

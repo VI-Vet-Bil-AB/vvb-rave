@@ -358,7 +358,7 @@ mod tokens;
 
 #[allow(unused_imports)]
 pub use mailbox::{
-    MailEndpoint, MailOAuthError, MailboxIdentity, MailboxToken, check_link_account_active,
+    LinkAccountError, MailEndpoint, MailOAuthError, MailboxIdentity, MailboxToken, check_link_account_active,
     encode_mail_secret, mail_oauth_token, mail_provider, mint_mailbox_token, parse_mail_secret,
     save_oidc_link_locked, session_marker_ref, store_link_refresh_token, verify_mailbox_token,
 };
@@ -743,6 +743,17 @@ s9SBvrOqKtCVW3d3hzwMA44=
         assert!(cached_refresh(&issuer, "alice-subject", "example", stored.refresh_sealed.as_deref().unwrap()));
         assert!(crate::auth::oidc::store_link_refresh_token(&runtime.server_db, &issuer, "alice-subject", seal_refresh("refresh-3").unwrap()).await.unwrap());
         assert!(!cached_refresh(&issuer, "alice-subject", "example", stored.refresh_sealed.as_deref().unwrap()));
+        let mut failing_config = (*config).clone();
+        failing_config.user_directory_command = Some("/nonexistent/rave-user-directory-helper".into());
+        let failing_runtime = Runtime {
+            config: Arc::new(failing_config),
+            server_db: Arc::clone(&runtime.server_db),
+            flags: Arc::clone(&runtime.flags),
+        };
+        assert!(matches!(
+            resolve_mail_oauth_with(&failing_runtime, &identity, login, endpoint, "ref").await,
+            Err(MailOAuthError::Unavailable(_))
+        ), "a failing user directory is a retryable unavailable error");
         runtime.flags.set_disabled(login, true);
         assert!(matches!(
             resolve_mail_oauth_with(&runtime, &identity, login, endpoint, "ref").await,

@@ -267,7 +267,7 @@ pub async fn require_two_step_session(req: Request, next: Next) -> Response {
                 return json_error(StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Try again later");
             }
         };
-        if !trusted_oidc && !session.auth_method.is_two_step(passkey_only) {
+        if !trusted_oidc && !session.went_through_two_step(passkey_only) {
             return json_error(
                 StatusCode::UNAUTHORIZED,
                 codes::REAUTH_REQUIRED,
@@ -447,10 +447,17 @@ pub(crate) async fn verify_reauth(
 /// that showed the password and a second factor now counts as one that went
 /// through two-step verification, whatever it signed in with (the password
 /// alone, or a passwordless passkey, which is not two-step unless
-/// passkey-only sign-in is on).
+/// passkey-only sign-in is on). An OIDC session stays `Oidc` and records the
+/// local factor step-up separately, so its sealed mailbox marker, link and
+/// provider checks and SSO restrictions keep applying.
 pub(crate) fn stamp_reauth(services: &AppServices, session: &SessionState, method: AuthMethod) -> Response {
     services.admin.stamp(&session.account_id, Instant::now());
-    if method.is_two_step(false) && !session.auth_method.is_two_step(false) {
+    let fresh_two_step = method.is_two_step(false);
+    if session.auth_method == AuthMethod::Oidc {
+        if fresh_two_step {
+            services.store.set_local_step_up(&session.account_id, method);
+        }
+    } else if fresh_two_step && !session.auth_method.is_two_step(false) {
         services.store.set_auth_method(&session.account_id, method);
     }
     (StatusCode::OK, Json(serde_json::json!({ "status": "ok", "validSeconds": REAUTH_TTL.as_secs() }))).into_response()

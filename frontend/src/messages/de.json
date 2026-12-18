@@ -923,14 +923,14 @@
         "save": "Speichern",
         "unlinkedToast": "SSO-Konto getrennt.",
         "unlinkFailed": "Das SSO-Konto konnte nicht getrennt werden. Versuche es erneut.",
-        "reauthFailed": "Ihre Identität konnte beim SSO-Anbieter nicht bestätigt werden. Versuchen Sie es erneut.",
+        "reauthFailed": "Deine Identität konnte beim SSO-Anbieter nicht bestätigt werden. Versuche es erneut.",
         "linkedAccountToast": "{account} verbunden.",
-        "linkingDescription": "Verbinden Sie einen Identitätsanbieter, um sich per Single Sign-on anzumelden. Nur verknüpfte Identitäten können sich anmelden.",
+        "linkingDescription": "Verbinde einen Identitätsanbieter, um dich per Single Sign-on anzumelden. Nur verknüpfte Identitäten können sich anmelden.",
         "trustedAdminTwoStep": "Für die Bestätigung in zwei Schritten von Administratoren vertrauenswürdig",
-        "trustedAdminTwoStepHint": "Aktivieren Sie dies nur, wenn dieser Anbieter für Administratoren immer einen zweiten Faktor verlangt (Passkeys, Hardwareschlüssel oder erzwungene MFA). Andernfalls bestätigen Administratoren mit ihrem lokalen Authenticator oder Passkey.",
+        "trustedAdminTwoStepHint": "Aktiviere dies nur, wenn dieser Anbieter für Administratoren immer einen zweiten Faktor verlangt (Passkeys, Hardwareschlüssel oder erzwungene MFA). Andernfalls bestätigen Administratoren mit ihrem lokalen Authenticator oder Passkey.",
         "trustedAdminBadge": "Admin-2FA vertraut"
       },
-      "ssoManaged": "Anmeldung, Bestätigung in zwei Schritten und Passwortänderungen werden für diese SSO-Sitzung von Ihrem Identitätsanbieter verwaltet. Melden Sie sich mit Ihrem Passwort an, um sie hier zu ändern."
+      "ssoManaged": "Anmeldung, Bestätigung in zwei Schritten und Passwortänderungen werden für diese SSO-Sitzung von deinem Identitätsanbieter verwaltet. Melde dich mit deinem Passwort an, um sie hier zu ändern."
     },
     "pgp": {
       "title": "PGP-Schlüssel",
@@ -2115,7 +2115,7 @@
         "code": "Code aus deiner Authenticator-App",
         "usePasskey": "Mit Passkey bestätigen",
         "passkeyNotCompleted": "Der Passkey wurde nicht verwendet. Versuche es erneut.",
-        "ssoDescription": "Oder bestätigen Sie sich in einem Popup-Fenster bei Ihrem Identitätsanbieter.",
+        "ssoDescription": "Oder bestätige dich in einem Popup-Fenster bei deinem Identitätsanbieter.",
         "ssoButton": "Mit Single Sign-on bestätigen"
       },
       "resetTwoStep": "Zwei Schritte zurücksetzen",
@@ -3747,7 +3747,7 @@
       "notebookConflict": "Die Notiz wurde anderswo geändert",
       "notebookTooLarge": "Das ist zu groß",
       "notebookImportBusy": "Es läuft bereits ein Import",
-      "ssoSession": "Dies ist nicht verfügbar, während Sie mit Single Sign-on angemeldet sind. Melden Sie sich mit Ihrem Passwort an, um es zu ändern."
+      "ssoSession": "Dies ist nicht verfügbar, während du mit Single Sign-on angemeldet bist. Melde dich mit deinem Passwort an, um es zu ändern."
     }
   },
   "compose": {
@@ -4292,10 +4292,10 @@
       "recordFailed": "{login} wurde angelegt, aber Rave konnte nicht speichern, dass es der Administrator ist. Setzen Sie RAVE_ADMINS={login} in den Einstellungen von Rave, damit es nach einem Neustart Administrator bleibt, und melden Sie sich dann an."
     },
     "continueWithProvider": "Weiter mit {provider}",
-    "ssoNotLinked": "Dieses SSO-Konto ist mit keinem Rave-Konto verknüpft. Melden Sie sich mit Ihrem Passwort an und verbinden Sie es unter Einstellungen → Sicherheit.",
+    "ssoNotLinked": "Dieses SSO-Konto ist mit keinem Rave-Konto verknüpft. Melde dich mit deinem Passwort an und verbinde es unter Einstellungen → Sicherheit.",
     "ssoCancelled": "SSO-Anmeldung abgebrochen.",
-    "ssoSignInFailed": "SSO-Anmeldung nicht abgeschlossen. Versuchen Sie es erneut.",
-    "ssoExpired": "Die SSO-Anmeldeanfrage ist abgelaufen. Versuchen Sie es erneut.",
+    "ssoSignInFailed": "SSO-Anmeldung nicht abgeschlossen. Versuche es erneut.",
+    "ssoExpired": "Die SSO-Anmeldeanfrage ist abgelaufen. Versuche es erneut.",
     "ssoUnavailable": "Dieser SSO-Anbieter ist auf diesem Server nicht verfügbar."
   },
   "calendar": {

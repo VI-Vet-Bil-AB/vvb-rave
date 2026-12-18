@@ -79,8 +79,12 @@ pub struct AccountSession {
     /// AES-256-GCM key derived from the session token via HMAC-SHA256.
     /// Used to encrypt/decrypt IMAP folder names in API responses and requests.
     pub folder_key: [u8; 32],
-    /// How the session was signed in (or last stepped up by a re-authentication).
+    /// How the session was signed in.
     pub auth_method: AuthMethod,
+    /// A local password + second-factor step-up performed on an OIDC
+    /// session. The session stays `Oidc` so its sealed mailbox marker,
+    /// link/provider checks and SSO restrictions remain in force.
+    pub local_step_up: Option<AuthMethod>,
 }
 
 /// The start of the account id of a session an AI agent's tool calls run as
@@ -89,6 +93,14 @@ pub struct AccountSession {
 pub const AGENT_ACCOUNT_PREFIX: &str = "mcp:";
 
 impl AccountSession {
+    /// Whether the session itself has gone through two-step verification:
+    /// as its sign-in method, or — for an SSO session — through a local
+    /// factor step-up recorded separately from `auth_method`.
+    pub fn went_through_two_step(&self, passkey_only: bool) -> bool {
+        self.auth_method.is_two_step(passkey_only)
+            || self.local_step_up.is_some_and(|method| method.is_two_step(passkey_only))
+    }
+
     /// Whether an AI agent acts through this session (an MCP tool call), not
     /// the user: such actions are not taken as the user's habits (#89).
     pub fn is_agent(&self) -> bool {
@@ -208,6 +220,7 @@ impl SessionStore {
                     smtp_port: s.smtp_port,
                     smtp_tls: s.smtp_tls,
                     auth_method: s.auth_method,
+                    local_step_up: s.local_step_up,
                 },
             );
             self.persist_touched.insert(token.to_string(), Instant::now());
@@ -280,6 +293,7 @@ impl SessionStore {
             timeout_override: None,
             folder_key: derive_folder_key(token),
             auth_method: saved.auth_method,
+            local_step_up: saved.local_step_up,
         };
         self.sessions.insert(token.to_string(), session);
         self.account_to_session.insert(account_id.to_string(), token.to_string());
@@ -342,6 +356,7 @@ impl SessionStore {
             timeout_override: None,
             folder_key: derive_folder_key(&token),
             auth_method: AuthMethod::Password,
+            local_step_up: None,
         };
 
         self.persist_save(&token, browser_id, &session);
@@ -358,12 +373,25 @@ impl SessionStore {
         (token, account_id)
     }
 
-    /// Record how the session of `account_id` was signed in (or stepped up
-    /// by a re-authentication), in memory and on disk.
+    /// Record how the session of `account_id` was signed in, in memory and
+    /// on disk.
     pub fn set_auth_method(&self, account_id: &str, method: AuthMethod) {
         let Some(session_id) = self.account_to_session.get(account_id).map(|s| s.value().clone()) else { return };
         let Some(mut session) = self.sessions.get_mut(&session_id) else { return };
         session.auth_method = method;
+        let snapshot = session.clone();
+        drop(session);
+        if let Some(browser_id) = self.account_to_browser.get(account_id).map(|b| b.value().clone()) {
+            self.persist_save(&session_id, &browser_id, &snapshot);
+        }
+    }
+
+    /// Record the local second-factor method that stepped up an OIDC
+    /// session, keeping `auth_method` as `Oidc`.
+    pub fn set_local_step_up(&self, account_id: &str, method: AuthMethod) {
+        let Some(session_id) = self.account_to_session.get(account_id).map(|s| s.value().clone()) else { return };
+        let Some(mut session) = self.sessions.get_mut(&session_id) else { return };
+        session.local_step_up = Some(method);
         let snapshot = session.clone();
         drop(session);
         if let Some(browser_id) = self.account_to_browser.get(account_id).map(|b| b.value().clone()) {
@@ -376,6 +404,13 @@ impl SessionStore {
     pub fn auth_method_of(&self, account_id: &str) -> Option<AuthMethod> {
         let session_id = self.account_to_session.get(account_id).map(|s| s.value().clone())?;
         self.sessions.get(&session_id).map(|s| s.auth_method)
+    }
+
+    /// The local step-up method of `account_id`, when one was recorded.
+    #[cfg(test)]
+    pub fn local_step_up_of(&self, account_id: &str) -> Option<AuthMethod> {
+        let session_id = self.account_to_session.get(account_id).map(|s| s.value().clone())?;
+        self.sessions.get(&session_id).and_then(|s| s.local_step_up)
     }
 
     /// Whether an existing signed-in session belongs to `account_id` and
@@ -687,6 +722,7 @@ impl SessionStore {
             timeout_override,
             folder_key: derive_folder_key(&token),
             auth_method: AuthMethod::Password,
+            local_step_up: None,
         };
         self.sessions.insert(token.clone(), state);
         token
@@ -875,6 +911,7 @@ mod tests {
             timeout_override: None,
             folder_key: [0u8; 32],
             auth_method: AuthMethod::Password,
+            local_step_up: None,
         }
     }
 

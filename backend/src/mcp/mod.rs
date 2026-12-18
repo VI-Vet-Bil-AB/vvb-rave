@@ -565,6 +565,7 @@ fn session_for(token: &VerifiedToken, creds: Option<&ImapCredentials>, config: &
         folder_key,
         // An app token is not a sign-in: never counts as two-step verified.
         auth_method: crate::auth::session::AuthMethod::Password,
+        local_step_up: None,
     }
 }
 

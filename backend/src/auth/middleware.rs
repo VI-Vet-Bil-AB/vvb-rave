@@ -39,6 +39,23 @@ fn account_expired(account_id: &str) -> Response {
         .into_response()
 }
 
+fn service_unavailable() -> Response {
+    let body = serde_json::json!({
+        "error": {
+            "code": "SERVICE_UNAVAILABLE",
+            "message": "Try again later",
+            "status": 503,
+        }
+    })
+    .to_string();
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        [("content-type", "application/json")],
+        body,
+    )
+        .into_response()
+}
+
 fn extract_cookie_value(req: &Request, cookie_name: &str) -> Option<String> {
     cookie_value_from_headers(req.headers(), cookie_name)
 }
@@ -285,13 +302,20 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
             store.remove_account(&account_id);
             return account_expired(&account_id);
         };
-        let validated = match req.extensions().get::<Arc<crate::db::server::ServerDb>>().cloned() {
-            Some(server_db) => oidc_session_still_valid(&server_db, &session, &identity).await,
-            None => false,
+        let Some(server_db) = req.extensions().get::<Arc<crate::db::server::ServerDb>>().cloned() else {
+            tracing::error!("Could not validate OIDC session: server database is unavailable");
+            return service_unavailable();
         };
-        if !validated {
-            store.remove_account(&account_id);
-            return account_expired(&account_id);
+        match oidc_session_still_valid(&server_db, &session, &identity).await {
+            Ok(true) => {}
+            Ok(false) => {
+                store.remove_account(&account_id);
+                return account_expired(&account_id);
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "Could not validate OIDC session link/provider");
+                return service_unavailable();
+            }
         }
     }
 
@@ -319,14 +343,16 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
 
 /// An OIDC browser session stays valid only while its link still points to
 /// the same mailbox account and the provider still exists and is enabled.
+/// A database error is returned separately so the caller can answer 503
+/// without signing the user out.
 pub(crate) async fn oidc_session_still_valid(
     server_db: &crate::db::server::ServerDb,
     session: &super::session::AccountSession,
     identity: &crate::auth::oidc::MailboxIdentity,
-) -> bool {
+) -> Result<bool, String> {
     let session_user_hash = session.user_hash.clone();
     let session_email = session.email.clone();
-    let result = crate::db::server::with_server_db(server_db, {
+    crate::db::server::with_server_db(server_db, {
         let issuer = identity.issuer.clone();
         let subject = identity.subject.clone();
         let provider_id = identity.provider.clone();
@@ -347,14 +373,7 @@ pub(crate) async fn oidc_session_still_valid(
             Ok(provider.is_some_and(|p| p.enabled))
         }
     })
-    .await;
-    match result {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::warn!(error = %e, "Could not validate OIDC session link/provider");
-            false
-        }
-    }
+    .await
 }
 
 #[cfg(test)]

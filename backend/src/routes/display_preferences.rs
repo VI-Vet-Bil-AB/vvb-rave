@@ -104,6 +104,7 @@ mod tests {
             timeout_override: None,
             folder_key: [0u8; 32],
             auth_method: Default::default(),
+            local_step_up: None,
         }
     }
 

@@ -1303,6 +1303,28 @@ async fn oidc_session_without_a_valid_marker_is_dropped() {
 }
 
 #[tokio::test]
+async fn database_error_validating_an_sso_session_returns_503_and_keeps_it() {
+    let e = env().await;
+    let (account_id, oidc_session) = add_oidc_session(
+        &e,
+        "alice@example.com",
+        "example",
+        "https://idp.example",
+        "alice-subject",
+    )
+    .await;
+    crate::db::server::with_server_db(&e.server_db, |c| {
+        c.execute_batch("DROP TABLE oidc_links").map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+    let session = call(&e.app, "GET", "/api/auth/session", &oidc_session, None).await;
+    assert_eq!(session.status, StatusCode::SERVICE_UNAVAILABLE, "{}", session.json);
+    assert_eq!(session.json["error"]["code"], "SERVICE_UNAVAILABLE");
+    assert!(e.store.get_session_for_account(&account_id).is_some(), "a database error must not sign the user out");
+}
+
+#[tokio::test]
 async fn a_disabled_provider_rejects_its_existing_browser_sessions() {
     let e = env().await;
     let (account_id, oidc_session) = add_oidc_session(

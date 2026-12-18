@@ -139,30 +139,54 @@ pub fn verify_mailbox_token(token: &str) -> Result<MailboxToken, String> {
     Ok(token)
 }
 
+/// Why a linked account may not use its mailbox: a definitive refusal
+/// (disabled, deleted, not listed) or a retryable configuration/database/
+/// directory failure. Keeping the two apart lets mailbox callers tell
+/// Dovecot "wrong credentials" from "try again later" without matching text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LinkAccountError {
+    Refused(String),
+    Unavailable(String),
+}
+
+impl std::fmt::Display for LinkAccountError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LinkAccountError::Refused(message) | LinkAccountError::Unavailable(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for LinkAccountError {}
+
 /// Check that a linked account may still sign in and use its mailbox: active
 /// in the server database and user directory, not disabled or being deleted,
 /// and on the configured bundled mail server.
-pub async fn check_link_account_active(config: &AppConfig, server_db: &ServerDb, flags: &UserFlags, link: &OidcLink) -> Result<(), String> {
+pub async fn check_link_account_active(config: &AppConfig, server_db: &ServerDb, flags: &UserFlags, link: &OidcLink) -> Result<(), LinkAccountError> {
     if !mailbox_available(config) {
-        return Err("SSO mailbox sign-in is not configured on this server".to_string());
+        return Err(LinkAccountError::Unavailable("SSO mailbox sign-in is not configured on this server".to_string()));
     }
     if config.imap_host.as_deref().is_none() {
-        return Err("the configured mail server is missing".to_string());
+        return Err(LinkAccountError::Unavailable("the configured mail server is missing".to_string()));
     }
     if flags.is_disabled(&link.login) {
-        return Err("the linked account is disabled".to_string());
+        return Err(LinkAccountError::Refused("the linked account is disabled".to_string()));
     }
     let login = link.login.clone();
-    let user = crate::db::server::with_server_db(server_db, move |c| crate::db::server::get_user_ci(c, &login)).await?;
+    let user = crate::db::server::with_server_db(server_db, move |c| crate::db::server::get_user_ci(c, &login))
+        .await
+        .map_err(LinkAccountError::Unavailable)?;
     if let Some(user) = user
         && (user.disabled_at.is_some() || user.deletion_pending_at.is_some())
     {
-        return Err("the linked account is disabled or being deleted".to_string());
+        return Err(LinkAccountError::Refused("the linked account is disabled or being deleted".to_string()));
     }
-    let listed = crate::users::listing::listed_active_login(config, &link.login).await?;
+    let listed = crate::users::listing::listed_active_login(config, &link.login)
+        .await
+        .map_err(LinkAccountError::Unavailable)?;
     match listed {
         Some(listed) if listed.eq_ignore_ascii_case(&link.login) => Ok(()),
-        _ => Err("the linked account is not active in the user directory".to_string()),
+        _ => Err(LinkAccountError::Refused("the linked account is not active in the user directory".to_string())),
     }
 }
 
@@ -377,10 +401,10 @@ pub(super) async fn resolve_mail_oauth_with(
         return Err(MailOAuthError::AuthRefused("the SSO provider is disabled".to_string()));
     }
     if let Err(e) = check_link_account_active(&runtime.config, &runtime.server_db, &runtime.flags, &link).await {
-        if e.contains("could not") || e.contains("database") || e.contains("lookup") {
-            return Err(MailOAuthError::Unavailable(e));
-        }
-        return Err(MailOAuthError::AuthRefused(e));
+        return Err(match e {
+            LinkAccountError::Refused(message) => MailOAuthError::AuthRefused(message),
+            LinkAccountError::Unavailable(message) => MailOAuthError::Unavailable(message),
+        });
     }
     let Some(sealed_current) = link.refresh_sealed.as_deref() else {
         return Err(MailOAuthError::AuthRefused("the SSO link has no refresh token; link it again".to_string()));
