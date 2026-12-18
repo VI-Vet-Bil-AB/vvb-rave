@@ -35,9 +35,30 @@
         }
     }
 
+    /// Helper: the data directory of the services and configs a test does
+    /// not point at a directory of its own: one per test process, removed
+    /// when the process exits, so no test writes to a fixed shared path.
+    fn shared_data_dir() -> &'static str {
+        static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+        extern "C" fn remove() {
+            if let Some(dir) = DIR.get() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+        DIR.get_or_init(|| {
+            let dir = tempfile::Builder::new().prefix("rav-test-").tempdir().expect("shared test data dir").keep();
+            // SAFETY: registers a plain function without arguments; it only
+            // reads the OnceLock set here.
+            unsafe { libc::atexit(remove) };
+            dir
+        })
+        .to_str()
+        .expect("utf-8 temp dir")
+    }
+
     /// Helper: create a test AppConfig with the given static dir.
     fn test_config(static_dir: &str) -> Arc<AppConfig> {
-        Arc::new(base_test_config(static_dir, "/tmp/rav-test"))
+        Arc::new(base_test_config(static_dir, shared_data_dir()))
     }
 
     /// Helper: create a test AppConfig with IMAP host configured and a custom data dir.
@@ -184,7 +205,7 @@
             tls_enabled: false,
             webauthn_rp_id: Some("localhost".to_string()),
             webauthn_rp_origin: Some("http://localhost:3100".to_string()),
-            ..base_test_config("/tmp", "/tmp/rav-test")
+            ..base_test_config("/tmp", shared_data_dir())
         }).expect("test PasskeyService with WebAuthn"))
     }
 
@@ -192,19 +213,14 @@
     fn test_passkey_service() -> Arc<PasskeyService> {
         Arc::new(PasskeyService::from_config(&AppConfig {
             tls_enabled: false,
-            ..base_test_config("/tmp", "/tmp/rav-test")
+            ..base_test_config("/tmp", shared_data_dir())
         }).expect("test PasskeyService"))
     }
 
     /// Helper: build a default AppServices for tests using the given static dir.
     /// Override individual fields with struct update syntax for custom behaviour.
     fn test_services(static_dir: &str) -> AppServices {
-        let db_pool_manager = Arc::new(crate::db::pool::DbPoolManager::new(
-            "/tmp/rav-test".to_string(),
-            4,
-            std::time::Duration::from_secs(600),
-            500,
-        ));
+        let db_pool_manager = test_db_pool_manager(shared_data_dir());
         AppServices {
             config: test_config(static_dir),
             transport: test_transport(),
@@ -212,14 +228,14 @@
             imap_client: test_imap_client(),
             smtp_client: test_smtp_client(),
             http_client: test_http_client(),
-            search_engine: test_search_engine("/tmp/rav-test"),
+            search_engine: test_search_engine(shared_data_dir()),
             event_bus: test_event_bus(),
             idle_manager: test_idle_manager(),
             sync_worker_manager: Arc::new(crate::realtime::worker::SyncWorkerManager::new(
                 test_config(static_dir),
                 test_imap_client(),
                 test_event_bus(),
-                test_search_engine("/tmp/rav-test"),
+                test_search_engine(shared_data_dir()),
                 test_smtp_client(),
                 test_transport(),
                 db_pool_manager.clone(),
