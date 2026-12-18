@@ -9,7 +9,7 @@ The essentials:
 |------------------|-----------|----------------------------------------|
 | `IMAP_HOST`      | none      | IMAP server hostname (**required**)    |
 | `SMTP_HOST`      | none      | SMTP server hostname (required unless every address sends through a connected account or its own server) |
-| `DATA_DIR`       | `/data`   | Persistent data storage directory      |
+| `DATA_DIR`       | `/data`   | Persistent data storage directory. Must be on a local disk: the databases are SQLite, whose locking does not work reliably on a network file system (NFS, SMB), where Rave gets slow or does not start; it warns at start when `DATA_DIR` is on one. Files' contents can go on a share with `FILES_DIR`. |
 | `BASE_PATH`      | none      | Base path prefix for a reverse proxy (e.g. `/webmail`) |
 | `PGP_ENABLED`    | `true`    | In-browser PGP sign/encrypt/verify/decrypt |
 | `WEBAUTHN_RP_ID` | none      | WebAuthn relying party ID; required for passkey login |

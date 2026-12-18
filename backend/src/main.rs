@@ -36,6 +36,7 @@ mod mfa;
 mod mute;
 mod notebook;
 mod net_guard;
+mod network_fs;
 mod ocr;
 mod office_preview;
 mod sieve;
@@ -200,6 +201,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     config.check_custom_servers()?;
     config.check_demo()?;
     config.check_cookie_secure()?;
+    network_fs::warn_if_network(&config.data_dir);
     // Held while the server runs: `files-move` refuses beside it.
     data_lock::hold_for_server(&config.data_dir).await?;
     config.check_files_dir()?;
