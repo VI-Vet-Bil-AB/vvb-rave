@@ -273,25 +273,28 @@ jobs:
 
       - name: Tags
         id: tags
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          MINOR: ${{ needs.release.outputs.minor }}
+          FROM: ${{ needs.release.outputs.from }}
+          LATEST: ${{ needs.release.outputs.latest }}
+          VARIANT: ${{ matrix.variant }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}-aio"
-          version=${{ needs.release.outputs.version }}
-          minor=${{ needs.release.outputs.minor }}
-          from=${{ needs.release.outputs.from }}
-          if [[ $from == candidate-* ]]; then
+          if [[ $FROM == candidate-* ]]; then
             # A candidate: only its own tag; release.yml adds the release tags.
-            if [[ ${{ matrix.variant }} == full ]]; then tags="$image:$from-full"; else tags="$image:$from"; fi
-          elif [[ ${{ matrix.variant }} == full ]]; then
-            tags="$image:$version-full $image:$minor-full"
-            [[ ${{ needs.release.outputs.latest }} != true ]] || tags="$tags $image:full"
+            if [[ $VARIANT == full ]]; then tags="$image:$FROM-full"; else tags="$image:$FROM"; fi
+          elif [[ $VARIANT == full ]]; then
+            tags="$image:$VERSION-full $image:$MINOR-full"
+            [[ $LATEST != true ]] || tags="$tags $image:full"
           else
-            tags="$image:$version $image:$minor"
-            [[ ${{ needs.release.outputs.latest }} != true ]] || tags="$tags $image:latest"
+            tags="$image:$VERSION $image:$MINOR"
+            [[ $LATEST != true ]] || tags="$tags $image:latest"
           fi
-          n=$(find "${{ runner.temp }}/digests" -type f 2>/dev/null | wc -l)
-          echo "${{ matrix.variant }}: $n digests; tags: $tags"
+          n=$(find "$RUNNER_TEMP/digests" -type f 2>/dev/null | wc -l)
+          echo "$VARIANT: $n digests; tags: $tags"
           if [[ $n -ne 2 ]]; then
-            [[ ${{ matrix.variant }} != default ]] || { echo "::error::expected 2 digests (amd64, arm64), got $n"; exit 1; }
+            [[ $VARIANT != default ]] || { echo "::error::expected 2 digests (amd64, arm64), got $n"; exit 1; }
             echo "push=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -329,4 +332,6 @@ jobs:
 
       - name: Inspect
         if: steps.tags.outputs.push == 'true'
-        run: docker buildx imagetools inspect "${{ steps.tags.outputs.first }}"
+        env:
+          FIRST: ${{ steps.tags.outputs.first }}
+        run: docker buildx imagetools inspect "$FIRST"
