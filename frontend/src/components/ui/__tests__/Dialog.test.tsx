@@ -284,4 +284,37 @@ describe("a movable dialog", () => {
     expect(panel.style.translate).toBe("none");
     wide.mockRestore();
   });
+
+  it("opens centred again and stays in a smaller window", async () => {
+    const wide = vi.spyOn(window, "matchMedia").mockImplementation(
+      (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) as MediaQueryList,
+    );
+    Element.prototype.setPointerCapture ??= () => {};
+    const view = (open: boolean) => (
+      <Dialog open={open} title="Editor" onClose={() => {}} movable testId="mover">
+        body
+      </Dialog>
+    );
+    const { rerender } = render(view(true));
+    let panel = await screen.findByTestId("mover");
+    const handle = panel.querySelector("[data-dialog-drag]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 900, clientY: 700, pointerId: 1 });
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    await waitFor(() => expect(panel.style.left).toBe("800px"));
+    // The window shrinks: the title row is pulled back in.
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 400 });
+    act(() => void window.dispatchEvent(new Event("resize")));
+    await waitFor(() => expect(panel.style.left).toBe("452px"));
+    expect(panel.style.top).toBe("352px");
+    // Closed and opened again: centred.
+    rerender(view(false));
+    rerender(view(true));
+    panel = await screen.findByTestId("mover");
+    expect(panel.style.left).toBe("");
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
+    wide.mockRestore();
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useInsertionEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
@@ -156,7 +156,28 @@ export function Dialog({
   // Movable: once moved or resized, placed by its corner in pixels (no longer centred), its
   // size its own; null until then.
   const [place, setPlace] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  // Closed, it opens centred again (an always-rendered dialog keeps its state).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) setPlace(null);
+  }
   const desktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
+  // A smaller window keeps its title row reachable; a phone-sized one centres it again.
+  const isPlaced = place !== null;
+  useEffect(() => {
+    if (!isPlaced) return;
+    const fit = () =>
+      setPlace((p) => {
+        if (!p) return p;
+        if (!window.matchMedia("(min-width: 768px)").matches) return null;
+        const left = Math.min(Math.max(p.left, 48 - p.width), window.innerWidth - 48);
+        const top = Math.min(Math.max(p.top, 0), window.innerHeight - 48);
+        return left === p.left && top === p.top ? p : { ...p, left, top };
+      });
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [isPlaced]);
   const pin = () => {
     const panel = panelRef.current;
     if (!movable || !panel || !desktop()) return null;
