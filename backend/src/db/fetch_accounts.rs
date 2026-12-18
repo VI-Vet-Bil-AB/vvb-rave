@@ -449,6 +449,8 @@ pub fn delete_account(conn: &Connection, id: i64) -> Result<bool, String> {
     // The ledger and folder state go with it (ON DELETE CASCADE).
     let n = conn.execute("DELETE FROM fetch_accounts WHERE id = ?1", [id]).map_err(err("delete fetch account"))?;
     colour::forget(conn, id)?;
+    // Its Activity log goes too.
+    crate::db::activity_log::clear_source(conn, crate::activity_log::source::ACCOUNT, &id.to_string())?;
     Ok(n > 0)
 }
 

@@ -1,3 +1,4 @@
+pub mod activity_log;
 pub mod app_tokens;
 pub mod calendar;
 pub mod calendar_series;

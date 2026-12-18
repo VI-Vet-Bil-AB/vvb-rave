@@ -160,7 +160,7 @@ impl FetchService {
         let jobs = db::pool::with_user_db(&self.db, user_hash, db::fetch_import::list_jobs).await.unwrap_or_default();
         for job in jobs.iter().filter(|j| j.state == db::fetch_import::state::RUNNING) {
             if accounts.iter().any(|a| a.id == job.account_id) {
-                self.ensure_import(user_hash, job.account_id);
+                self.ensure_import(user_hash, job.account_id, crate::activity_log::trigger::RESUME);
             }
         }
         // So do batches removing imported mail at the source.
@@ -227,7 +227,7 @@ impl FetchService {
         }
         let svc = Arc::clone(self);
         tokio::spawn(async move {
-            if let Err(e) = svc.fetch_now(&key.0, id).await {
+            if let Err(e) = svc.fetch_now_as(&key.0, id, crate::activity_log::trigger::SETTINGS).await {
                 tracing::warn!(account = id, error = %e, "Other accounts: fetching existing mail failed");
             }
             svc.workers.backfilling.lock().unwrap().remove(&key);
@@ -241,7 +241,7 @@ impl FetchService {
         }
         let svc = Arc::clone(self);
         tokio::spawn(async move {
-            if let Err(e) = svc.cleanup_now(&key.0, id, Some(days), true).await {
+            if let Err(e) = svc.cleanup_now_as(&key.0, id, Some(days), true, crate::activity_log::trigger::SCHEDULE).await {
                 tracing::warn!(account = id, error = %e, "Other accounts: daily cleanup failed");
                 // Try again in a day, not every minute.
                 let at = super::now();
@@ -291,7 +291,7 @@ impl FetchService {
         if let Some(old) = self.workers.imports.lock().unwrap().remove(&(user_hash.to_string(), id)) {
             old.handle.abort();
         }
-        self.ensure_import(user_hash, id);
+        self.ensure_import(user_hash, id, crate::activity_log::trigger::MANUAL);
         Ok(())
     }
 
@@ -317,7 +317,7 @@ impl FetchService {
         self.workers.imports.lock().unwrap().get(&(user_hash.to_string(), id)).is_some_and(|t| !t.handle.is_finished())
     }
 
-    fn ensure_import(self: &Arc<Self>, user_hash: &str, id: i64) {
+    fn ensure_import(self: &Arc<Self>, user_hash: &str, id: i64, trigger: &'static str) {
         let key = (user_hash.to_string(), id);
         let mut imports = self.workers.imports.lock().unwrap();
         if imports.get(&key).is_some_and(|t| !t.handle.is_finished()) {
@@ -326,18 +326,27 @@ impl FetchService {
         let (stop, wake) = (Arc::new(AtomicBool::new(false)), Arc::new(Notify::new()));
         let svc = Arc::clone(self);
         let (user, s, w) = (user_hash.to_string(), Arc::clone(&stop), Arc::clone(&wake));
-        let handle = tokio::spawn(async move { svc.import_task(user, id, s, w).await });
+        let handle = tokio::spawn(async move { svc.import_task(user, id, s, w, trigger).await });
         imports.insert(key, ImportTask { stop, wake, handle });
     }
 
-    /// Run an import until it is done, stopped or fails, waiting where it says.
-    async fn import_task(self: Arc<Self>, user: String, id: i64, stop: Arc<AtomicBool>, wake: Arc<Notify>) {
+    /// Run an import until it is done, stopped or fails, waiting where it
+    /// says (started by `trigger`; runs after a wait resume it).
+    async fn import_task(self: Arc<Self>, user: String, id: i64, stop: Arc<AtomicBool>, wake: Arc<Notify>, trigger: &'static str) {
         let mut rs = import::RunState::default();
+        let mut trigger = trigger;
+        let mut last_wait: Option<&'static str> = None;
         loop {
             if self.db.gate().is_closed(&user) || stop.load(Ordering::Relaxed) {
                 return;
             }
-            match import::run_once(&self, &user, id, &import::SystemClock, &mut rs, &stop).await {
+            let counts = || db::pool::with_user_db(&self.db, &user, move |c| db::fetch_import::counts(c, id));
+            let before = counts().await.unwrap_or_default();
+            let out = import::run_once(&self, &user, id, &import::SystemClock, &mut rs, &stop).await;
+            let after = counts().await.unwrap_or_default();
+            self.log_import(&user, id, trigger, &out, (&before, &after), &mut last_wait).await;
+            trigger = crate::activity_log::trigger::RESUME;
+            match out {
                 import::Outcome::Wait { until, reason } => {
                     let now = super::now();
                     let _ = db::pool::with_user_db(&self.db, &user, move |c| db::fetch_import::set_wait(c, id, Some(until), Some(reason), now)).await;
@@ -352,20 +361,80 @@ impl FetchService {
         }
     }
 
+    /// The Activity log's entry of a run of an import: what it brought and
+    /// how it ended. Waits that bring nothing are logged once per reason in
+    /// a row (a daily budget is not a new entry every check).
+    async fn log_import(
+        &self,
+        user: &str,
+        id: i64,
+        trigger: &'static str,
+        out: &import::Outcome,
+        (before, after): (&db::fetch_import::Counts, &db::fetch_import::Counts),
+        last_wait: &mut Option<&'static str>,
+    ) {
+        use crate::activity_log::{self as log, kind, outcome};
+        use crate::db::activity_log::NewEntry;
+        let processed = after.processed.saturating_sub(before.processed);
+        if let import::Outcome::Wait { reason, .. } = out {
+            if processed == 0 && *last_wait == Some(*reason) {
+                return;
+            }
+            *last_wait = Some(*reason);
+        } else {
+            *last_wait = None;
+        }
+        let Ok(account) = self.load(user, id).await else { return };
+        let job = db::pool::with_user_db(&self.db, user, move |c| db::fetch_import::get_job(c, id)).await.ok().flatten();
+        let delta = serde_json::json!({
+            "processed": processed,
+            "imported": after.imported.saturating_sub(before.imported),
+            "already_here": after.already_here.saturating_sub(before.already_here),
+            "deleted_here": after.deleted_here.saturating_sub(before.deleted_here),
+            "drafts": after.drafts.saturating_sub(before.drafts),
+            "deleted_at_source": after.deleted_at_source.saturating_sub(before.deleted_at_source),
+            "too_large": after.too_large.saturating_sub(before.too_large),
+            "failed": after.failed.saturating_sub(before.failed),
+        });
+        let policy = serde_json::json!({
+            "import": job.as_ref().and_then(|j| j.kind.clone()).unwrap_or_else(|| "gmail".into()),
+            "daily_mb": self.import_daily_bytes / (1024 * 1024),
+        });
+        let mut entry = log::account_entry(&account, kind::IMPORT, trigger, outcome::OK);
+        entry.details = serde_json::json!({ "counts": delta, "total": after, "policy": policy });
+        let entry = match out {
+            import::Outcome::Done => entry,
+            import::Outcome::Stopped => NewEntry { outcome: outcome::STOPPED.into(), ..entry },
+            import::Outcome::Failed(e) => log::failed(entry, e),
+            import::Outcome::Wait { until, reason } => {
+                let mut entry = NewEntry { outcome: outcome::WAITING.into(), ..entry };
+                entry.retry_at = Some(*until);
+                entry.details["wait"] = serde_json::json!(reason);
+                entry
+            }
+        };
+        log::record(&self.db, user, entry).await;
+    }
+
     /// Keep one remote folder of an account fetched.
     async fn folder_task(self: Arc<Self>, user: String, id: i64, role: Role, wake: Arc<Notify>) {
         let mut backoff = Duration::from_secs(5);
+        // The remote folder, once listed; whether the last attempt failed.
+        let mut folder: Option<String> = None;
+        let mut failed = false;
         loop {
             // Started just as the user was shut down: let it go.
             if self.db.gate().is_closed(&user) {
                 return;
             }
-            let wait = match self.watch_folder(&user, id, role, &wake).await {
+            let (wait, error) = match self.watch_folder(&user, id, role, &wake, &mut folder, &mut failed).await {
                 Ok(()) => return,
-                Err(e) if e.is_auth() => AUTH_RETRY,
-                Err(e) if e.code == codes::NEEDS_LOGIN => POLL,
-                Err(_) => backoff,
+                Err(e) if e.is_auth() => (AUTH_RETRY, e),
+                Err(e) if e.code == codes::NEEDS_LOGIN => (POLL, e),
+                Err(e) => (backoff, e),
             };
+            failed = true;
+            self.log_fetch_failure(&user, id, role, folder.as_deref(), &error, super::now() + wait.as_secs() as i64).await;
             backoff = (backoff * 2).min(MAX_BACKOFF);
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
@@ -374,9 +443,27 @@ impl FetchService {
         }
     }
 
+    /// The Activity log's entry of a failed automatic fetch, with the time
+    /// it is tried again (a failure that repeats adds to the last entry).
+    /// Before the folder is known it is the account's connection that
+    /// failed: logged once, by the inbox's task.
+    async fn log_fetch_failure(&self, user: &str, id: i64, role: Role, folder: Option<&str>, e: &FetchError, retry_at: i64) {
+        use crate::activity_log::{self as log, kind, trigger};
+        if folder.is_none() && role != Role::Inbox {
+            return;
+        }
+        let Ok(account) = self.load(user, id).await else { return };
+        let mut entry = log::failed(log::account_entry(&account, kind::FETCH, trigger::AUTO, ""), e);
+        entry.folder = folder.map(str::to_string);
+        entry.retry_at = Some(retry_at);
+        log::record_failure(&self.db, user, entry).await;
+    }
+
     /// Connect and fetch until something fails. `Ok` when the account is
-    /// gone or no longer has this folder.
-    async fn watch_folder(&self, user: &str, id: i64, role: Role, wake: &Notify) -> Result<(), FetchError> {
+    /// gone or no longer has this folder. `folder` is set to the remote
+    /// folder once listed; the first run after a failure (`failed`) is a
+    /// retry, logged even when it finds nothing.
+    async fn watch_folder(&self, user: &str, id: i64, role: Role, wake: &Notify, folder: &mut Option<String>, failed: &mut bool) -> Result<(), FetchError> {
         let account = match self.load(user, id).await {
             Ok(a) if a.enabled && !self.is_own_mailbox(&a.local_login, &a.username) => a,
             _ => return Ok(()),
@@ -402,12 +489,14 @@ impl FetchService {
             session.logout().await;
             return Ok(());
         };
+        *folder = Some(name.clone());
         loop {
             if self.db.gate().is_closed(user) {
                 session.logout().await;
                 return Ok(());
             }
-            let result = {
+            let trigger = if *failed { crate::activity_log::trigger::RETRY } else { crate::activity_log::trigger::AUTO };
+            let (result, account) = {
                 let lock = self.account_lock(user, id);
                 let _one = lock.lock().await;
                 let mut account = self.load(user, id).await?;
@@ -417,12 +506,13 @@ impl FetchService {
                 let fetched = cycle::fetch_folder(self, user, &account, session.as_mut(), role, &name).await;
                 // Deletions here go to the source on the inbox's runs; the
                 // folder is selected again for IDLE.
-                if fetched.is_ok() && role == Role::Inbox && account.mirror_deletes != db::fetch_accounts::mirror::OFF {
-                    self.mirror_after_fetch(user, &account, session.as_mut()).await;
+                let result = if fetched.is_ok() && role == Role::Inbox && account.mirror_deletes != db::fetch_accounts::mirror::OFF {
+                    self.mirror_after_fetch(user, &account, session.as_mut(), crate::activity_log::trigger::AUTO).await;
                     session.select(&name).await.and(fetched)
                 } else {
                     fetched
-                }
+                };
+                (result, account)
             };
             match result {
                 Ok(report) => {
@@ -430,6 +520,15 @@ impl FetchService {
                         tracing::info!(account = id, role = role.as_str(), fetched = report.fetched, "Other accounts: fetched");
                     }
                     self.record(user, id, Ok(())).await;
+                    // Uneventful automatic checks are summed up per hour;
+                    // the rest (and a retry that worked) get an entry.
+                    if report.is_quiet() && !*failed {
+                        crate::activity_log::record_quiet(&self.db, user, &account, &name).await;
+                    } else {
+                        let folders = vec![(name.clone(), report.clone())];
+                        self.log_fetch(user, &account, trigger, Some(&name), &Ok((report, folders))).await;
+                    }
+                    *failed = false;
                 }
                 Err(e) => {
                     session.logout().await;
