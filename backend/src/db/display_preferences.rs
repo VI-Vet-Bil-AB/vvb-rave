@@ -64,6 +64,49 @@ const META_MAILBOX_COLOUR: &str = "display.mailbox_colour";
 /// The account colour dots on message rows at all (default on); off hides
 /// them and keeps every account's colour. In `user_meta`.
 const META_ACCOUNT_DOTS: &str = "display.account_dots";
+/// Task lists whose due tasks the calendar leaves out (issue #157): a comma
+/// list of task list ids. Hidden ones are kept, so a new list shows by
+/// default. In `user_meta`.
+const META_CALENDAR_HIDDEN_TASK_LISTS: &str = "calendar.hidden_task_lists";
+/// The most task lists kept hidden from the calendar.
+pub const MAX_CALENDAR_HIDDEN_TASK_LISTS: usize = 1000;
+
+/// The task list ids in a stored hidden list, sorted, without repeats or junk.
+fn parse_task_list_ids(value: &str) -> Vec<i64> {
+    let mut ids: Vec<i64> = value.split(',').filter_map(|p| p.trim().parse().ok()).filter(|id| *id > 0).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.truncate(MAX_CALENDAR_HIDDEN_TASK_LISTS);
+    ids
+}
+
+/// The task lists whose tasks are left out of the calendar.
+pub fn calendar_hidden_task_lists(conn: &Connection) -> Result<Vec<i64>, String> {
+    Ok(meta_get(conn, META_CALENDAR_HIDDEN_TASK_LISTS)?.map(|v| parse_task_list_ids(&v)).unwrap_or_default())
+}
+
+/// Shows or hides one task list's tasks in the calendar; the others are left
+/// as they are (two devices changing different lists both keep theirs).
+fn set_calendar_task_list(conn: &Connection, choice: &CalendarTaskList) -> Result<(), String> {
+    if choice.id <= 0 {
+        return Err(format!("Invalid calendar_task_list: {}", choice.id));
+    }
+    let mut ids = calendar_hidden_task_lists(conn)?;
+    match (ids.binary_search(&choice.id), choice.shown) {
+        (Ok(at), true) => {
+            ids.remove(at);
+        }
+        (Err(at), false) => {
+            if ids.len() >= MAX_CALENDAR_HIDDEN_TASK_LISTS {
+                return Err("Invalid calendar_task_list: too many hidden lists".into());
+            }
+            ids.insert(at, choice.id);
+        }
+        _ => return Ok(()),
+    }
+    let value = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+    meta_set(conn, META_CALENDAR_HIDDEN_TASK_LISTS, &value)
+}
 
 /// Checks a sender image source list ("" = none) and returns it in canonical order.
 fn normalize_sender_images(value: &str) -> Result<String, String> {
@@ -144,6 +187,7 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
         .filter(|v| crate::db::fetch_accounts::colour::valid(v))
         .unwrap_or_else(|| crate::db::fetch_accounts::colour::AUTO.to_string());
     prefs.account_dots = meta_get(conn, META_ACCOUNT_DOTS)?.is_none_or(|v| v != "0");
+    prefs.calendar_hidden_task_lists = calendar_hidden_task_lists(conn)?;
     Ok(prefs)
 }
 
@@ -255,6 +299,15 @@ pub struct DisplayPreferences {
     pub mailbox_colour: String,
     /// Account colour dots on message rows (default on).
     pub account_dots: bool,
+    /// Task lists whose tasks the calendar leaves out (none by default).
+    pub calendar_hidden_task_lists: Vec<i64>,
+}
+
+/// One task list to show in the calendar or hide from it.
+#[derive(Debug, Deserialize)]
+pub struct CalendarTaskList {
+    pub id: i64,
+    pub shown: bool,
 }
 
 /// One folder to pin or unpin in the "unread_pinned" sidebar.
@@ -334,6 +387,9 @@ pub struct UpdateDisplayPreferences {
     pub mailbox_colour: Option<String>,
     #[serde(default)]
     pub account_dots: Option<bool>,
+    /// Shows or hides one task list's tasks in the calendar; other lists are left as they are.
+    #[serde(default)]
+    pub calendar_task_list: Option<CalendarTaskList>,
 }
 
 fn deserialize_animation_mode_field<'de, D>(
@@ -429,6 +485,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 chat_send_typing: true,
                 mailbox_colour: String::new(),
                 account_dots: true,
+                calendar_hidden_task_lists: Vec::new(),
             })
         },
     );
@@ -477,6 +534,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             chat_send_typing: true,
             mailbox_colour: String::new(),
             account_dots: true,
+            calendar_hidden_task_lists: Vec::new(),
         }),
         Err(e) => Err(format!("Failed to get display preferences: {e}")),
     }?;
@@ -735,6 +793,9 @@ pub fn update_preferences(
 
     if let Some(view) = &data.folder_view {
         meta_set(conn, META_FOLDER_VIEW, view)?;
+    }
+    if let Some(choice) = &data.calendar_task_list {
+        set_calendar_task_list(conn, choice)?;
     }
     if let Some(pin) = &data.folder_pin {
         if pin.pinned {
@@ -1693,5 +1754,35 @@ mod tests {
         assert_eq!(get_preferences(&conn).unwrap().reading_pane_buttons, "icons", "a rejected value changes nothing");
         assert_eq!(set("text").unwrap().reading_pane_buttons, "text");
         assert_eq!(set("auto").unwrap().reading_pane_buttons, "auto");
+    }
+
+    #[test]
+    fn calendar_task_lists_show_by_default_and_are_hidden_one_by_one() {
+        let conn = crate::db::pool::open_test_db();
+        assert!(get_preferences(&conn).unwrap().calendar_hidden_task_lists.is_empty(), "every list shows");
+        let set = |id: i64, shown: bool| update_preferences(&conn, &UpdateDisplayPreferences { calendar_task_list: Some(CalendarTaskList { id, shown }), ..Default::default() });
+        assert_eq!(set(7, false).unwrap().calendar_hidden_task_lists, [7]);
+        assert_eq!(set(3, false).unwrap().calendar_hidden_task_lists, [3, 7], "sorted, the other list kept");
+        assert_eq!(set(7, false).unwrap().calendar_hidden_task_lists, [3, 7], "hiding twice keeps one");
+        let prefs = update_preferences(&conn, &UpdateDisplayPreferences { theme: Some("dark".into()), ..Default::default() }).unwrap();
+        assert_eq!(prefs.calendar_hidden_task_lists, [3, 7], "other updates leave it alone");
+        assert_eq!(set(3, true).unwrap().calendar_hidden_task_lists, [7]);
+        assert_eq!(set(42, true).unwrap().calendar_hidden_task_lists, [7], "showing a shown list changes nothing");
+        assert!(set(0, false).is_err());
+        assert!(set(-5, false).is_err());
+        assert_eq!(calendar_hidden_task_lists(&conn).unwrap(), [7], "a rejected value changes nothing");
+    }
+
+    #[test]
+    fn calendar_hidden_task_lists_are_bounded_and_ignore_junk() {
+        let conn = crate::db::pool::open_test_db();
+        meta_set(&conn, META_CALENDAR_HIDDEN_TASK_LISTS, "5,x,,-2,5,1").unwrap();
+        assert_eq!(calendar_hidden_task_lists(&conn).unwrap(), [1, 5]);
+        let full = (1..=MAX_CALENDAR_HIDDEN_TASK_LISTS as i64).map(|i| i.to_string()).collect::<Vec<_>>().join(",");
+        meta_set(&conn, META_CALENDAR_HIDDEN_TASK_LISTS, &full).unwrap();
+        let hide = |id: i64| update_preferences(&conn, &UpdateDisplayPreferences { calendar_task_list: Some(CalendarTaskList { id, shown: false }), ..Default::default() });
+        assert!(hide(5000).is_err(), "no more than the bound");
+        assert!(hide(5).is_ok(), "an already hidden list is fine");
+        assert_eq!(calendar_hidden_task_lists(&conn).unwrap().len(), MAX_CALENDAR_HIDDEN_TASK_LISTS);
     }
 }

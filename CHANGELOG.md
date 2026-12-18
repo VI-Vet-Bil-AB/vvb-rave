@@ -14,6 +14,7 @@ version may change configuration or behaviour. Details of each change are in
 
 - **Administration → Users keeps each user on one line**: the dates without the time (shown on hover), a long login cut with …, and the row's actions (Files quota, Export, Reset password, Disable, Delete) in a ⋯ menu.
 - **LDAP and Active Directory through single sign-on**: [SSO](docs/sso.md#ldap-or-active-directory) describes signing in with directory accounts through Keycloak or Authentik in front of the directory.
+- **Choose which task lists show in the calendar.** Tasks with a due date came from every list, so a list of follow-ups whose dates are only reminders filled the calendar. *Show in calendar* in a list's settings menu in Tasks, or its switch under Settings → Calendars → *Tasks in the calendar*, leaves a list out; the choice is kept with your account (every device and the Android app), and new lists show until hidden. See [Tasks](docs/tasks.md#lists).
 
 ### Fixed
 

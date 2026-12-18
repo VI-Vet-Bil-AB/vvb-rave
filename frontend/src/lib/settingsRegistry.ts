@@ -269,6 +269,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   // Calendar
   { tab: "calendars", id: "setting-week-start", key: "weekStart" },
   { tab: "calendars", id: "setting-week-numbers", key: "weekNumbers" },
+  { tab: "calendars", id: "setting-calendar-tasks", key: "calendarTasks" },
   // Contacts
   { tab: "contacts", id: "setting-phone-country", key: "phoneCountry" },
   // Chat

@@ -85,4 +85,24 @@ describe("tasks in the calendar", () => {
     expect(useUiStore.getState().taskListId).toBe(4);
     expect(useUiStore.getState().taskId).toBe("t1");
   });
+
+  it("leaves out the tasks of lists hidden from the calendar", async () => {
+    const tasks = { tasks: [base, { ...base, id: "t2", list_id: 9, title: "Call Alex back" }, { ...base, id: "t3", list_id: 2, title: "Water plants" }] };
+    api.get.mockImplementation(async (path: string) => {
+      if (path === "/health") return { status: "ok", capabilities: [] };
+      if (path === "/settings/display") return { calendar_hidden_task_lists: [9] };
+      return tasks;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithIntl(
+      <QueryClientProvider client={client}>
+        <MonthView weekStartsOn={1} timeFormat="24h" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.queryByText("Call Alex back")).toBeNull());
+    expect(await screen.findByText("Water plants")).toBeDefined();
+    expect(screen.getByText("Pay rent")).toBeDefined();
+    await waitFor(() => expect(screen.getAllByTestId("calendar-task-chip")).toHaveLength(2));
+  });
 });
+

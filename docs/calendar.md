@@ -26,6 +26,9 @@ holds everything.
   [Google calendars](#google-calendars).
 - **Invitations in mail**: an invitation shows as a card with *Accept*, *Maybe* and *Decline*; the
   answer goes back to the organizer and the event lands in your calendar.
+- **Tasks with a due date** show on their day, with a checkbox to tick them. A list can be left out
+  of the calendar under Settings → Calendars → *Tasks in the calendar*, or with *Show in calendar*
+  in the list's settings in Tasks (see [Tasks](tasks.md#lists)).
 - **Reminders** arrive as notifications in the browser, the installed app and the Android app, for
   Rave's own events and for Google events alike (see [Browser, PWA and Android app](apps.md)).
 - **Calendar & contacts accounts** (CalDAV/CardDAV: Nextcloud, iCloud, Fastmail, Radicale, Baïkal

@@ -584,6 +584,9 @@
       "monday": "Lunedì",
       "sunday": "Domenica",
       "weekNumbers": "Numeri delle settimane",
+      "tasksInCalendar": "Attività nel calendario",
+      "tasksInCalendarDescription": "Le attività con una scadenza compaiono nel loro giorno nel calendario. Disattiva un elenco le cui date sono solo promemoria.",
+      "showListInCalendar": "Mostra {name} nel calendario",
       "confirmDisconnect": "Scollegare {email}? I suoi calendari scompaiono da Rave.",
       "fetching": "Recupero dei calendari…",
       "primary": "principale",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Numeri delle settimane",
         "keywords": "numero settimana"
+      },
+      "calendarTasks": {
+        "label": "Attività nel calendario",
+        "keywords": "elenchi di attività, scadenza, nascondi attività, promemoria"
       },
       "phoneCountry": {
         "label": "Prefisso internazionale predefinito",
@@ -4729,6 +4736,7 @@
     "listSettings": "Impostazioni dell'elenco",
     "renameList": "Rinomina elenco",
     "deleteList": "Elimina elenco",
+    "showInCalendar": "Mostra nel calendario",
     "confirmDeleteList": "Eliminare l'elenco e le sue attività?",
     "add": "Aggiungi",
     "newTaskButton": "Nuova attività",

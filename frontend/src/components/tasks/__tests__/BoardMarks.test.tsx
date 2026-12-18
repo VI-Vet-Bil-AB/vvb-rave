@@ -261,8 +261,10 @@ describe("labels, milestones and numbers", () => {
     setup(board({ kind: "matrix", shared }), list({ kind: "matrix", shared }));
     await screen.findByTestId("task-board");
     expect(screen.queryByTestId("board-edit-marks")).toBeNull();
-    // Nothing for a member to set: no settings button at all.
-    expect(screen.queryByRole("button", { name: "Board settings" })).toBeNull();
+    // Nothing of the board's for a member to set: the menu has only the calendar choice.
+    fireEvent.click(screen.getByRole("button", { name: "Board settings" }));
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+    expect(screen.getByRole("menuitemcheckbox", { name: "Show in calendar" })).toBeTruthy();
     expect(screen.queryByTestId("board-release")).toBeNull();
     expect(screen.getByTestId("board-filter-label")).toBeTruthy();
   });

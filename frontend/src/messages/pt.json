@@ -584,6 +584,9 @@
       "monday": "Segunda-feira",
       "sunday": "Domingo",
       "weekNumbers": "Números das semanas",
+      "tasksInCalendar": "Tarefas no calendário",
+      "tasksInCalendarDescription": "Tarefas com data de vencimento aparecem no seu dia no calendário. Desative uma lista cujas datas são apenas lembretes.",
+      "showListInCalendar": "Mostrar {name} no calendário",
       "confirmDisconnect": "Desconectar {email}? As agendas dela desaparecem do Rave.",
       "fetching": "Buscando agendas…",
       "primary": "principal",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Números das semanas",
         "keywords": "número da semana"
+      },
+      "calendarTasks": {
+        "label": "Tarefas no calendário",
+        "keywords": "listas de tarefas, data de vencimento, ocultar tarefas, lembretes"
       },
       "phoneCountry": {
         "label": "Indicativo de país predefinido",
@@ -4729,6 +4736,7 @@
     "listSettings": "Definições da lista",
     "renameList": "Renomear lista",
     "deleteList": "Excluir lista",
+    "showInCalendar": "Mostrar no calendário",
     "confirmDeleteList": "Excluir a lista e suas tarefas?",
     "add": "Adicionar",
     "newTaskButton": "Nova tarefa",

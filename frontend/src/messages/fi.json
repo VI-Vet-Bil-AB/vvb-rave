@@ -584,6 +584,9 @@
       "monday": "Maanantai",
       "sunday": "Sunnuntai",
       "weekNumbers": "Viikkonumerot",
+      "tasksInCalendar": "Tehtävät kalenterissa",
+      "tasksInCalendarDescription": "Tehtävät, joilla on määräpäivä, näkyvät kalenterissa omana päivänään. Poista näkyvistä lista, jonka päivämäärät ovat vain muistutuksia.",
+      "showListInCalendar": "Näytä {name} kalenterissa",
       "confirmDisconnect": "Katkaistaanko yhteys tiliin {email}? Sen kalenterit katoavat Ravesta.",
       "fetching": "Noudetaan kalentereita…",
       "primary": "ensisijainen",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Viikkonumerot",
         "keywords": "viikkonumero"
+      },
+      "calendarTasks": {
+        "label": "Tehtävät kalenterissa",
+        "keywords": "tehtävälistat, määräpäivä, piilota tehtävät, muistutukset"
       },
       "phoneCountry": {
         "label": "Oletusmaatunnus",
@@ -4729,6 +4736,7 @@
     "listSettings": "Listan asetukset",
     "renameList": "Nimeä lista uudelleen",
     "deleteList": "Poista lista",
+    "showInCalendar": "Näytä kalenterissa",
     "confirmDeleteList": "Poistetaanko lista tehtävineen?",
     "add": "Lisää",
     "newTaskButton": "Uusi tehtävä",

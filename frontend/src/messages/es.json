@@ -584,6 +584,9 @@
       "monday": "Lunes",
       "sunday": "Domingo",
       "weekNumbers": "Números de semana",
+      "tasksInCalendar": "Tareas en el calendario",
+      "tasksInCalendarDescription": "Las tareas con fecha de vencimiento aparecen en su día del calendario. Desactiva una lista cuyas fechas solo son recordatorios.",
+      "showListInCalendar": "Mostrar {name} en el calendario",
       "confirmDisconnect": "¿Desconectar {email}? Sus calendarios desaparecen de Rave.",
       "fetching": "Obteniendo calendarios…",
       "primary": "principal",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Números de semana",
         "keywords": "número de semana"
+      },
+      "calendarTasks": {
+        "label": "Tareas en el calendario",
+        "keywords": "listas de tareas, fecha de vencimiento, ocultar tareas, recordatorios"
       },
       "phoneCountry": {
         "label": "Prefijo de país predeterminado",
@@ -4729,6 +4736,7 @@
     "listSettings": "Ajustes de la lista",
     "renameList": "Cambiar nombre de la lista",
     "deleteList": "Eliminar lista",
+    "showInCalendar": "Mostrar en el calendario",
     "confirmDeleteList": "¿Eliminar la lista y sus tareas?",
     "add": "Añadir",
     "newTaskButton": "Nueva tarea",

@@ -584,6 +584,9 @@
       "monday": "Maandag",
       "sunday": "Zondag",
       "weekNumbers": "Weeknummers",
+      "tasksInCalendar": "Taken in de agenda",
+      "tasksInCalendarDescription": "Taken met een vervaldatum staan op hun dag in de agenda. Zet een lijst uit waarvan de datums alleen herinneringen zijn.",
+      "showListInCalendar": "{name} in de agenda tonen",
       "confirmDisconnect": "{email} ontkoppelen? De agenda's ervan verdwijnen uit Rave.",
       "fetching": "Agenda's ophalen…",
       "primary": "primair",
@@ -1449,6 +1452,10 @@
       "weekNumbers": {
         "label": "Weeknummers",
         "keywords": "weeknummer"
+      },
+      "calendarTasks": {
+        "label": "Taken in de agenda",
+        "keywords": "takenlijsten, vervaldatum, taken verbergen, herinneringen"
       },
       "phoneCountry": {
         "label": "Standaard landcode",
@@ -4729,6 +4736,7 @@
     "listSettings": "Lijstinstellingen",
     "renameList": "Lijst hernoemen",
     "deleteList": "Lijst verwijderen",
+    "showInCalendar": "In de agenda tonen",
     "confirmDeleteList": "Lijst en de taken erin verwijderen?",
     "add": "Toevoegen",
     "newTaskButton": "Nieuwe taak",

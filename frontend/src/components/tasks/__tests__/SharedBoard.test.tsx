@@ -364,8 +364,9 @@ describe("shared boards", () => {
   it("a viewer cannot rename the board or change its columns", async () => {
     setup(shared({ role: "viewer", can_manage: false, can_invite: false, can_set_roles: false }), false);
     await screen.findByTestId("board-card");
-    expect(screen.queryByRole("button", { name: "Board settings" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Board settings" }));
     expect(screen.queryByRole("menuitem")).toBeNull();
+    expect(screen.getByRole("menuitemcheckbox", { name: "Show in calendar" })).toBeDefined();
     expect(screen.getByTestId("board-people")).toBeDefined();
   });
 
