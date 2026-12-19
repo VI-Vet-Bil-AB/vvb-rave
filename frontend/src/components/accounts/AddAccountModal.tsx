@@ -23,12 +23,6 @@ import {
 import type { LoginResponse, LoginSuccess, SecondFactorChallenge, SecondFactorMethod } from "@/types/mfa";
 import { LOGIN_INPUT_PROPS } from "@/lib/loginInput";
 
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
-  return match ? match[2] : null;
-}
-
 interface AddAccountModalProps {
   open: boolean;
   onClose: () => void;
@@ -66,10 +60,7 @@ export function AddAccountModal({ open, onClose }: AddAccountModalProps) {
   }
 
   function loginPayload(): Record<string, unknown> {
-    const browserId = getCookie("rav_browser");
-    const payload: Record<string, unknown> = { email, password, remember };
-    if (browserId) payload.browser_id = browserId;
-    return payload;
+    return { email, password, remember };
   }
 
   async function finish(success: LoginSuccess) {

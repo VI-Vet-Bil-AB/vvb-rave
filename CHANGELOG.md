@@ -15,6 +15,7 @@ version may change configuration or behaviour. Details of each change are in
 - Secret key files are created exclusively with their restrictive permissions from the start (`.mfa_key` at `0640`, signing keys at `0600`), and debug output of credential structs redacts passwords, tokens and keys.
 - Trilium imports check the archive's entry count and directory size before opening the zip, using the same limits as the Takeout import.
 - Custom mail-server sign-in validates the host, port and TLS (encrypted SMTP only), checks private addresses and allowed ports on every IMAP and SMTP connection, and connects only to the checked addresses. **Upgrade note:** with `ALLOW_CUSTOM_MAIL_SERVERS=true`, a server on a LAN or on another port is now refused until `FETCH_ALLOW_PRIVATE_HOSTS` and `FETCH_ALLOWED_PORTS` (and `FETCH_SMTP_ALLOWED_PORTS` for sending) allow it; existing persisted sessions and passkeys for such a server fail to connect and need signing in again once it is allowed. Passwordless passkeys still work only for the configured server.
+- The browser-session cookie is HttpOnly, and listing signed-in accounts is bound to the presented browser session.
 
 ## [0.22.0] – 2026-12-19
 
