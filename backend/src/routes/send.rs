@@ -176,6 +176,22 @@ pub(crate) async fn perform_send(
     send_and_keep(config, transport, smtp_client, imap_client, db_pool_manager, creds, job).await.map(|s| s.message_id)
 }
 
+/// An AI agent (MCP) never sends as a shared mailbox's address: refused
+/// (403 `SHARED_MAILBOX_READ_ONLY`) before anything is sent or queued.
+pub(crate) async fn refuse_shared_for_agent(session: &SessionState, db_pool_manager: &db::pool::DbPoolManager, identity_id: Option<i64>) -> Result<(), AppError> {
+    let Some(id) = identity_id.filter(|_| session.is_agent()) else { return Ok(()) };
+    let identity = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| db::identities::get_identity(conn, id))
+        .await
+        .map_err(AppError::InternalError)?;
+    if identity.is_some_and(|i| i.shared_mailbox_id.is_some()) {
+        return Err(crate::shared_mailbox::forbidden(
+            crate::error::codes::SHARED_MAILBOX_READ_ONLY,
+            "AI agents cannot send as a shared mailbox",
+        ));
+    }
+    Ok(())
+}
+
 /// A message sent: its Message-ID, and where its copy in the Sent folder
 /// went when the server said (APPENDUID).
 pub(crate) struct Sent {
@@ -454,6 +470,7 @@ pub async fn send_message_handler(
 ) -> Result<Response, AppError> {
     clean_recipients(&mut req);
     validate_send_request(&req)?;
+    refuse_shared_for_agent(&session, &db_pool_manager, req.from_identity_id).await?;
     let draft_id = normalize_optional_draft_id(req.draft_id.as_deref())?;
 
     let pgp = req.pgp.take().map(resolve_pgp_params).transpose()?;

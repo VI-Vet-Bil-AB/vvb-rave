@@ -99,6 +99,7 @@ pub async fn enqueue_handler(
 ) -> Result<Response, AppError> {
     send::clean_recipients(&mut req);
     send::validate_send_request(&req)?;
+    send::refuse_shared_for_agent(&session, &db_pool_manager, req.from_identity_id).await?;
     let draft_id = send::normalize_optional_draft_id(req.draft_id.as_deref())?;
 
     // Without SMTP_HOST (e.g. a stack where all mail leaves through connected
