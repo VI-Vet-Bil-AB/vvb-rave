@@ -9241,3 +9241,5 @@ mod chat_search;
 mod chat_state;
 
 mod route_table;
+
+mod shared_access;

@@ -139,6 +139,7 @@ fn part_error(e: IngestError<NotebookError>) -> AppError {
 /// note and whether it is new.
 pub(crate) async fn note_from_mail(services: &AppServices, session: &SessionState, body: NoteFromMailBody, by: String) -> Result<(NoteDetail, bool), AppError> {
     let folder = FolderCipher::new(&session.folder_key).decrypt(&body.folder_id)?;
+    crate::routes::messages::may_read(session, &folder)?;
     let target = match body.note_id.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
         Some(id) if crate::notebook::valid_id(id) => Some(id.to_string()),
         Some(_) => return Err(notebook_error(NotebookError::NotFound)),

@@ -451,6 +451,8 @@ pub async fn tag_message_handler(
     Json(body): Json<TagMessageBody>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&body.message_folder)?;
+    // Tags are IMAP keywords on the message: a change to a shared mailbox.
+    crate::routes::messages::may_change(&session, &folder)?;
     let tag = load_tag(&db_pool_manager, &session.user_hash, &id).await?;
     let creds = crate::routes::messages::build_creds(&session);
     let messages = vec![(body.message_uid, folder)];
@@ -471,6 +473,7 @@ pub async fn untag_message_handler(
     Path((id, folder_id, uid)): Path<(String, FolderId, u32)>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    crate::routes::messages::may_change(&session, &folder)?;
     let tag = load_tag(&db_pool_manager, &session.user_hash, &id).await?;
     let creds = crate::routes::messages::build_creds(&session);
     let ctx = TagCtx { imap_client: imap_client.as_ref(), creds: &creds, db_pool_manager: &db_pool_manager, user_hash: &session.user_hash };
@@ -492,7 +495,9 @@ pub async fn bulk_tag_handler(
     let cipher = crate::folder_cipher::FolderCipher::new(&session.folder_key);
     let mut decrypted = Vec::with_capacity(body.messages.len());
     for msg in &body.messages {
-        decrypted.push((msg.uid, cipher.decrypt(&msg.folder)?));
+        let folder = cipher.decrypt(&msg.folder)?;
+        crate::routes::messages::may_change(&session, &folder)?;
+        decrypted.push((msg.uid, folder));
     }
     let count = decrypted.len();
     let add = body.add != Some(false);
@@ -544,6 +549,10 @@ pub async fn list_tag_messages_handler(
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
 
+    // Mail in a shared mailbox the user is no longer in is not theirs to list.
+    let before = messages.len();
+    let messages: Vec<_> = messages.into_iter().filter(|m| crate::routes::messages::may_read(&session, &m.folder).is_ok()).collect();
+    let total_count = total_count.saturating_sub((before - messages.len()) as u32);
     let summaries: Vec<MessageSummary> = messages
         .into_iter()
         .map(|m| {
@@ -574,6 +583,7 @@ pub async fn get_message_tags_handler(
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    crate::routes::messages::may_read(&session, &folder)?;
 
     let tags = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
         db::tags::get_message_tags(conn, uid, &folder)

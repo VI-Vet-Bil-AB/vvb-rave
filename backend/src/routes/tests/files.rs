@@ -2162,3 +2162,33 @@ async fn videos_are_converted_for_the_browser_where_ffmpeg_can() {
     let res = e.app.clone().oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn save_to_files_from_a_shared_mailbox_needs_membership() {
+    use crate::db::shared_mailboxes::Role;
+    use crate::shared_mailbox::names;
+    let owner = "files-shared@example.com";
+    let e = env(|_| {});
+    let folder = crate::folder_cipher::FolderCipher::from_session_token(&e.auth.2).encrypt(&format!("shared/{owner}"));
+    names::note_owner(owner, 9201, "Team");
+    let attachment = format!("/api/messages/{folder}/1/attachments/0/save-to-files");
+    let image = format!("/api/messages/{folder}/1/images/save-to-files");
+    let picture = Some(json!({ "src": "data:image/png;base64,AAAA" }));
+
+    // Not a member: the folder is not there.
+    let (status, body) = e.json("POST", &attachment, None).await;
+    assert_eq!((status, body["error"]["message"].as_str()), (StatusCode::NOT_FOUND, Some("Folder not found")), "{body}");
+    let (status, body) = e.json("POST", &image, picture.clone()).await;
+    assert_eq!((status, body["error"]["message"].as_str()), (StatusCode::NOT_FOUND, Some("Folder not found")), "{body}");
+
+    // A member who only reads may save a copy (saving is reading).
+    names::note_member(owner, USER, Some(Role::Read));
+    let (status, body) = e.json("POST", &image, picture.clone()).await;
+    assert_ne!(body["error"]["message"].as_str(), Some("Folder not found"), "{status} {body}");
+    assert_ne!(status, StatusCode::FORBIDDEN, "{body}");
+
+    // Removed again: refused again.
+    names::note_member(owner, USER, None);
+    let (status, _) = e.json("POST", &image, picture).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

@@ -212,7 +212,32 @@ async fn resolve(services: &AppServices, session: &SessionState, set: &MatchingS
 /// Every message of the set, (folder, UID), newest first, at most `limit`.
 /// `exact` asks the server for a whole folder (acting on it); otherwise the
 /// cache answers. Also the mbox export of "Select all N matching".
+///
+/// Only what the user may read: a shared mailbox's folder they are not a
+/// member of is refused (404), and its messages drop out of a search's; a
+/// filter's set never has a shared mailbox's (filters are the user's own).
 pub(crate) async fn resolve_matching(
+    imap_client: &Arc<dyn ImapClient>,
+    db_pool_manager: &Arc<db::pool::DbPoolManager>,
+    search_engine: &Arc<SearchEngine>,
+    session: &SessionState,
+    set: &MatchingSet,
+    limit: usize,
+    exact: bool,
+) -> Result<Vec<(String, u32)>, AppError> {
+    if let Some(id) = &set.folder {
+        let folder = FolderCipher::new(&session.folder_key).decrypt(id)?;
+        crate::routes::messages::may_read(session, &folder)?;
+    }
+    let mut found = resolve_any(imap_client, db_pool_manager, search_engine, session, set, limit, exact).await?;
+    let as_filter = set.rule.is_some() || set.as_filter;
+    found.retain(|(folder, _)| {
+        crate::routes::messages::may_read(session, folder).is_ok() && !(as_filter && crate::shared_mailbox::is_shared(folder))
+    });
+    Ok(found)
+}
+
+async fn resolve_any(
     imap_client: &Arc<dyn ImapClient>,
     db_pool_manager: &Arc<db::pool::DbPoolManager>,
     search_engine: &Arc<SearchEngine>,
@@ -415,6 +440,7 @@ pub async fn count_handler(
 async fn whole_folder_count(services: &AppServices, session: &SessionState, set: &MatchingSet) -> Result<Option<u32>, AppError> {
     let (Some(folder_id), None, None, false) = (&set.folder, &set.query, &set.rule, set.as_filter) else { return Ok(None) };
     let folder = FolderCipher::new(&session.folder_key).decrypt(folder_id)?;
+    crate::routes::messages::may_read(session, &folder)?;
     let query = parse_list(&set.list)?;
     let all = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         Ok(list_filter(conn, &query)?.is_some_and(|f| f.is_all()))
@@ -478,6 +504,7 @@ pub async fn start_handler(
     let to = if body.action.moves() {
         let id = body.to.as_ref().ok_or_else(|| AppError::BadRequest("A destination folder is required".into()))?;
         let to = cipher.decrypt(id)?;
+        crate::routes::messages::may_change(&session, &to)?;
         if !folders.iter().any(|f| f.name == to && !f.flags.contains("\\Noselect")) {
             return Err(AppError::NotFound(format!("Folder '{to}' not found")));
         }
@@ -553,6 +580,26 @@ pub async fn start_handler(
         }
         .with_code(codes::BULK_SET_CHANGED)
         .with_detail(found.to_string()));
+    }
+
+    // A shared mailbox's mail: marking read is every member's, anything
+    // else (flags, moves, tags as keywords, deleting) needs the right to change it.
+    let reads_only = matches!(body.action, BulkActionKind::Read | BulkActionKind::Unread);
+    if let Some(id) = &set.folder {
+        let folder = cipher.decrypt(id)?;
+        if !reads_only {
+            crate::routes::messages::may_change(&session, &folder)?;
+        }
+    }
+    for step in &steps {
+        if reads_only {
+            crate::routes::messages::may_read(&session, &step.folder)?;
+        } else {
+            crate::routes::messages::may_change(&session, &step.folder)?;
+        }
+        if let Some(to) = &step.to {
+            crate::routes::messages::may_change(&session, to)?;
+        }
     }
 
     pin_validity(&services, &session, &folders, &mut steps).await?;

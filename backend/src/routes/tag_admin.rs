@@ -381,6 +381,8 @@ pub async fn archive_preview_handler(
     let (config, db_pool_manager) = (&services.config, &services.db_pool_manager);
     let cipher = FolderCipher::new(&session.folder_key);
     let root = cipher.decrypt(&folder_id)?;
+    // Turning folders into the user's own tags: never a shared mailbox's.
+    crate::shared_mailbox::personal_only(&root)?;
     let tree = Subtree::load(db_pool_manager, &session.user_hash, root).await?;
     let (members, skipped) = tree.members();
     let names: HashSet<String> = members.iter().map(|f| f.name.clone()).collect();
@@ -507,6 +509,8 @@ pub async fn archive_start_handler(
     let (config, db_pool_manager) = (&services.config, &services.db_pool_manager);
     let cipher = FolderCipher::new(&session.folder_key);
     let root = cipher.decrypt(&folder_id)?;
+    // Turning folders into the user's own tags: never a shared mailbox's.
+    crate::shared_mailbox::personal_only(&root)?;
     let tree = Subtree::load(db_pool_manager, &session.user_hash, root).await?;
     if tree.refused() {
         return Err(not_archivable(&tree.root.name));

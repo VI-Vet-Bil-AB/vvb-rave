@@ -211,6 +211,7 @@ async fn mail_source(
     attachment_id: &str,
 ) -> Option<Source> {
     let folder = super::messages::cipher_for(session).decrypt(folder_id).ok()?;
+    super::messages::may_read(session, &folder).ok()?;
     let part: usize = attachment_id.parse().ok()?;
     let name = folder.clone();
     let uid_validity = crate::db::pool::with_user_db(db_pool_manager, &session.user_hash, move |c| {

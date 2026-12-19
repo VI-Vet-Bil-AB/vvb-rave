@@ -233,6 +233,7 @@ async fn resolve(
     match selection {
         MboxSelection::Thread { folder, uid } => {
             let folder = cipher.decrypt(&folder)?;
+            super::may_read(session, &folder)?;
             let f = folder.clone();
             let members = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| super::thread_members(conn, &f, uid))
                 .await
@@ -336,6 +337,7 @@ async fn resolve(
         }
         MboxSelection::Folder { folder } => {
             let folder = cipher.decrypt(&folder)?;
+            super::may_read(session, &folder)?;
             let mut uids: Vec<u32> = imap_client
                 .fetch_uids_and_flags(&build_creds(session), &folder)
                 .await
@@ -385,6 +387,10 @@ pub async fn start_mbox_export(
     Json(selection): Json<MboxSelection>,
 ) -> Result<Json<MboxTicket>, AppError> {
     let (messages, file_name) = resolve(&session, &imap_client, &db_pool_manager, &search_engine, selection).await?;
+    // Only mail the user may read (a shared mailbox they are a member of).
+    for folder in messages.iter().map(|(f, _)| f).collect::<std::collections::BTreeSet<_>>() {
+        super::may_read(&session, folder)?;
+    }
     let count = messages.len();
     let token = add_ticket(Plan { account_id: session.account_id.clone(), messages, file_name: file_name.clone(), created: Instant::now(), uses: 0 });
     Ok(Json(MboxTicket { token, file_name, count }))
@@ -404,6 +410,8 @@ pub async fn download_mbox_export(
             message: "This export link has expired; start the export again".to_string(),
         });
     };
+    // Removed from a shared mailbox since the export started: its mail stays out.
+    let messages: Vec<(String, u32)> = messages.into_iter().filter(|(f, _)| super::may_read(&session, f).is_ok()).collect();
     let creds = build_creds(&session);
     let user_hash = session.user_hash.clone();
     let total = messages.len();

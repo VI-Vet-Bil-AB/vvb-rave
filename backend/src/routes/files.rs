@@ -1910,6 +1910,7 @@ pub async fn save_attachment(
         image_edit::check_ops(ops).map_err(image_edit_error)?;
     }
     let folder = cipher(&session).decrypt(&folder_id)?;
+    super::messages::may_read(&session, &folder)?;
     let (index, mut attachment) = super::messages::fetch_attachment(&session, &services.imap_client, &services.db_pool_manager, &folder_id, uid, &attachment_id).await?;
     let fallback = format!("attachment_{index}");
     let mut name = match body.name.as_deref() {
@@ -1973,6 +1974,7 @@ pub async fn save_body_image(
         return Err(status(StatusCode::NOT_FOUND, codes::DISABLED, "Files are not enabled on this server"));
     }
     let folder = cipher(&session).decrypt(&folder_id)?;
+    super::messages::may_read(&session, &folder)?;
     let picture = body_image(&session.user_hash, &body.src).await?;
     let name = match body.name.as_deref() {
         Some(n) => names::clean_name(n).map_err(|e| files_error(FilesError::BadName(e)))?,

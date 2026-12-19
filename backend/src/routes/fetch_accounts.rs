@@ -367,7 +367,11 @@ pub fn deliver_folder(given: Option<&str>) -> Option<Option<String>> {
     if f.is_empty() || f.eq_ignore_ascii_case("INBOX") {
         return Some(None);
     }
-    let ok = f.chars().count() <= 200 && !f.chars().any(|c| c.is_control() || c == '*' || c == '%') && !f.starts_with(['/', '.']);
+    // Never a shared mailbox's folder: an account's mail is the user's own.
+    let ok = f.chars().count() <= 200
+        && !f.chars().any(|c| c.is_control() || c == '*' || c == '%')
+        && !f.starts_with(['/', '.'])
+        && !crate::shared_mailbox::is_shared(f);
     ok.then(|| Some(f.to_string()))
 }
 
