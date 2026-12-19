@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt;
 
 use rusqlite::Connection;
@@ -57,6 +58,17 @@ pub const DEFAULT_LANGUAGE: &str = "auto";
 /// Keyboard shortcut sets (frontend lib/shortcuts/presets.ts); "off" turns them off.
 pub const KEYBOARD_SHORTCUT_SETS: &[&str] = &["gmail", "outlook", "thunderbird", "off"];
 pub const DEFAULT_KEYBOARD_SHORTCUTS: &str = "gmail";
+/// The user's own keys on top of a shortcut set (issue #39): one `user_meta`
+/// key per set, a JSON object of action → keys, so switching sets keeps each
+/// set's changes. Actions and keys are the frontend's (lib/shortcuts); the
+/// server checks only their shape and size.
+const SHORTCUTS_PREFIX: &str = "display.shortcuts.";
+/// The most actions changed in one set, keys for one action, characters in a
+/// key ("Ctrl+Shift+ArrowDown") and chords in one (a sequence such as "g i").
+pub const MAX_SHORTCUT_OVERRIDES: usize = 100;
+pub const MAX_KEYS_PER_SHORTCUT: usize = 4;
+const MAX_SHORTCUT_KEY_LEN: usize = 40;
+const MAX_SHORTCUT_CHORDS: usize = 2;
 /// Quick filter chips above the message list (frontend QuickFilterChips.tsx),
 /// in the order they are shown.
 pub const QUICK_FILTERS: &[&str] = &["unread", "flagged", "attachments"];
@@ -162,6 +174,96 @@ fn normalize_sender_images(value: &str) -> Result<String, PrefsError> {
     Ok(SENDER_IMAGE_SOURCES.iter().copied().filter(|f| chosen.contains(f)).collect::<Vec<_>>().join(","))
 }
 
+/// One set's changed actions: action → its keys ([] = no key).
+pub type ShortcutOverrides = BTreeMap<String, Vec<String>>;
+
+/// A shortcut set that can have the user's own keys (not "off").
+fn customizable_set(preset: &str) -> bool {
+    preset != "off" && KEYBOARD_SHORTCUT_SETS.contains(&preset)
+}
+
+fn valid_shortcut_action(action: &str) -> bool {
+    (1..=40).contains(&action.len()) && action.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn valid_shortcut_key(key: &str) -> bool {
+    let chords = key.split_whitespace().count();
+    !key.trim().is_empty()
+        && key.len() <= MAX_SHORTCUT_KEY_LEN
+        && !key.chars().any(char::is_control)
+        && (1..=MAX_SHORTCUT_CHORDS).contains(&chords)
+}
+
+/// The changed keys of every set that has any.
+fn shortcut_overrides(conn: &Connection) -> Result<BTreeMap<String, ShortcutOverrides>, String> {
+    let mut all = BTreeMap::new();
+    for preset in KEYBOARD_SHORTCUT_SETS.iter().copied().filter(|p| customizable_set(p)) {
+        // A value that does not read (written by hand) counts as no changes.
+        let stored = meta_get(conn, &format!("{SHORTCUTS_PREFIX}{preset}"))?
+            .and_then(|v| serde_json::from_str::<ShortcutOverrides>(&v).ok())
+            .unwrap_or_default();
+        if !stored.is_empty() {
+            all.insert(preset.to_string(), stored);
+        }
+    }
+    Ok(all)
+}
+
+/// Applies one change of a set's keys: the actions given get their new keys
+/// (or the set's own again, for null); the others are left as they are, so
+/// two devices changing different actions both keep theirs. `reset` drops
+/// the set's changes first.
+fn change_shortcut_overrides(conn: &Connection, change: &ShortcutOverridesChange) -> Result<(), PrefsError> {
+    const FIELD: &str = "shortcut_overrides";
+    if !customizable_set(&change.preset) {
+        return Err(PrefsError::invalid(FIELD, format!("unknown set {}", change.preset)));
+    }
+    for (action, keys) in &change.actions {
+        if !valid_shortcut_action(action) {
+            return Err(PrefsError::invalid(FIELD, "unknown action"));
+        }
+        let keys = keys.as_deref().unwrap_or_default();
+        if keys.len() > MAX_KEYS_PER_SHORTCUT {
+            return Err(PrefsError::invalid(FIELD, "too many keys for one action"));
+        }
+        if !keys.iter().all(|k| valid_shortcut_key(k)) {
+            return Err(PrefsError::invalid(FIELD, "invalid key"));
+        }
+    }
+    let meta_key = format!("{SHORTCUTS_PREFIX}{}", change.preset);
+    let mut stored: ShortcutOverrides = if change.reset {
+        ShortcutOverrides::new()
+    } else {
+        meta_get(conn, &meta_key)?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+    };
+    for (action, keys) in &change.actions {
+        match keys {
+            Some(keys) => {
+                let mut unique: Vec<String> = Vec::with_capacity(keys.len());
+                for k in keys.iter().map(|k| k.trim().to_string()) {
+                    if !unique.contains(&k) {
+                        unique.push(k);
+                    }
+                }
+                stored.insert(action.clone(), unique);
+            }
+            None => {
+                stored.remove(action);
+            }
+        }
+    }
+    if stored.len() > MAX_SHORTCUT_OVERRIDES {
+        return Err(PrefsError::invalid(FIELD, "too many changed actions"));
+    }
+    if stored.is_empty() {
+        conn.execute("DELETE FROM user_meta WHERE key = ?1", [&meta_key])
+            .map_err(|e| PrefsError::Db(format!("Failed to update display preferences: {e}")))?;
+        return Ok(());
+    }
+    let json = serde_json::to_string(&stored).map_err(|e| PrefsError::Db(format!("Failed to update display preferences: {e}")))?;
+    Ok(meta_set(conn, &meta_key, &json)?)
+}
+
 fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>, String> {
     match conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [key], |r| r.get::<_, String>(0)) {
         Ok(v) => Ok(Some(v)),
@@ -230,6 +332,7 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
         .unwrap_or_else(|| crate::db::fetch_accounts::colour::AUTO.to_string());
     prefs.account_dots = meta_get(conn, META_ACCOUNT_DOTS)?.is_none_or(|v| v != "0");
     prefs.calendar_hidden_task_lists = calendar_hidden_task_lists(conn)?;
+    prefs.keyboard_shortcut_overrides = shortcut_overrides(conn)?;
     Ok(prefs)
 }
 
@@ -308,6 +411,8 @@ pub struct DisplayPreferences {
     pub light_emails_dark: String,
     /// The keyboard shortcut set (see KEYBOARD_SHORTCUT_SETS, V086).
     pub keyboard_shortcuts: String,
+    /// The user's own keys per shortcut set (sets without changes left out).
+    pub keyboard_shortcut_overrides: BTreeMap<String, ShortcutOverrides>,
     /// The quick filter chips shown (V089): None = the default (all of
     /// QUICK_FILTERS), "" = none, otherwise a comma list of them.
     pub quick_filters: Option<String>,
@@ -343,6 +448,18 @@ pub struct DisplayPreferences {
     pub account_dots: bool,
     /// Task lists whose tasks the calendar leaves out (none by default).
     pub calendar_hidden_task_lists: Vec<i64>,
+}
+
+/// A change of one shortcut set's keys (see `change_shortcut_overrides`).
+#[derive(Debug, Deserialize)]
+pub struct ShortcutOverridesChange {
+    pub preset: String,
+    /// Per action: its keys ([] = none), or null for the set's own keys again.
+    #[serde(default)]
+    pub actions: BTreeMap<String, Option<Vec<String>>>,
+    /// Drop all of the set's changes first ("Reset all").
+    #[serde(default)]
+    pub reset: bool,
 }
 
 /// One task list to show in the calendar or hide from it.
@@ -399,6 +516,9 @@ pub struct UpdateDisplayPreferences {
     pub light_emails_dark: Option<String>,
     #[serde(default)]
     pub keyboard_shortcuts: Option<String>,
+    /// Changes one set's keys; other sets and actions are left as they are.
+    #[serde(default)]
+    pub shortcut_overrides: Option<ShortcutOverridesChange>,
     /// Some(None) (JSON null) goes back to the default.
     #[serde(default, deserialize_with = "deserialize_animation_mode_field")]
     pub quick_filters: Option<Option<String>>,
@@ -528,6 +648,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 mailbox_colour: String::new(),
                 account_dots: true,
                 calendar_hidden_task_lists: Vec::new(),
+                keyboard_shortcut_overrides: BTreeMap::new(),
             })
         },
     );
@@ -577,6 +698,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             mailbox_colour: String::new(),
             account_dots: true,
             calendar_hidden_task_lists: Vec::new(),
+            keyboard_shortcut_overrides: BTreeMap::new(),
         }),
         Err(e) => Err(format!("Failed to get display preferences: {e}")),
     }?;
@@ -838,6 +960,9 @@ pub fn update_preferences(
     }
     if let Some(choice) = &data.calendar_task_list {
         set_calendar_task_list(conn, choice)?;
+    }
+    if let Some(change) = &data.shortcut_overrides {
+        change_shortcut_overrides(conn, change)?;
     }
     if let Some(pin) = &data.folder_pin {
         if pin.pinned {
@@ -1653,6 +1778,77 @@ mod tests {
             assert!(update_preferences(&conn, &UpdateDisplayPreferences { keyboard_shortcuts: Some(bad.into()), ..Default::default() }).is_err(), "{bad}");
         }
         assert_eq!(get_preferences(&conn).unwrap().keyboard_shortcuts, "outlook", "a rejected value changes nothing");
+    }
+
+    fn shortcut_change(json: serde_json::Value) -> UpdateDisplayPreferences {
+        serde_json::from_value(serde_json::json!({ "shortcut_overrides": json })).unwrap()
+    }
+
+    #[test]
+    fn shortcut_overrides_are_kept_per_set_and_merge_per_action() {
+        let conn = crate::db::pool::open_test_db();
+        assert!(get_preferences(&conn).unwrap().keyboard_shortcut_overrides.is_empty());
+
+        update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "actions": { "archive": ["y"] } }))).unwrap();
+        update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "outlook", "actions": { "archive": ["Ctrl+e"] } }))).unwrap();
+        // Another device changes another action: both stay; a repeated key is kept once.
+        let prefs = update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "actions": { "delete": [" #", "#", "g x"], "spam": [] } }))).unwrap();
+        let gmail = &prefs.keyboard_shortcut_overrides["gmail"];
+        assert_eq!(gmail["archive"], vec!["y"]);
+        assert_eq!(gmail["delete"], vec!["#", "g x"]);
+        assert!(gmail["spam"].is_empty(), "[] keeps the action without a key");
+        assert_eq!(prefs.keyboard_shortcut_overrides["outlook"]["archive"], vec!["Ctrl+e"]);
+
+        // Switching sets leaves the changes alone.
+        let prefs = update_preferences(&conn, &UpdateDisplayPreferences { keyboard_shortcuts: Some("thunderbird".into()), ..Default::default() }).unwrap();
+        assert_eq!(prefs.keyboard_shortcut_overrides["gmail"]["archive"], vec!["y"]);
+
+        // null takes the set's own key again; reset drops the whole set.
+        let prefs = update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "actions": { "archive": null } }))).unwrap();
+        assert!(!prefs.keyboard_shortcut_overrides["gmail"].contains_key("archive"));
+        let prefs = update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "reset": true }))).unwrap();
+        assert!(!prefs.keyboard_shortcut_overrides.contains_key("gmail"), "an emptied set is left out");
+        assert!(prefs.keyboard_shortcut_overrides.contains_key("outlook"));
+        let stored: i64 = conn.query_row("SELECT COUNT(*) FROM user_meta WHERE key = 'display.shortcuts.gmail'", [], |r| r.get(0)).unwrap();
+        assert_eq!(stored, 0, "no empty row left behind");
+
+        // Reset with new keys: the set's other changes go, the new ones stay.
+        let prefs = update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "outlook", "reset": true, "actions": { "star": ["s"] } }))).unwrap();
+        assert_eq!(prefs.keyboard_shortcut_overrides["outlook"].len(), 1);
+        assert_eq!(prefs.keyboard_shortcut_overrides["outlook"]["star"], vec!["s"]);
+    }
+
+    #[test]
+    fn shortcut_overrides_refuse_bad_changes() {
+        let conn = crate::db::pool::open_test_db();
+        update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "actions": { "archive": ["y"] } }))).unwrap();
+        let too_many_keys: Vec<String> = (0..=MAX_KEYS_PER_SHORTCUT).map(|i| format!("Alt+{i}")).collect();
+        for bad in [
+            serde_json::json!({ "preset": "off", "actions": { "archive": ["y"] } }),
+            serde_json::json!({ "preset": "vim", "actions": { "archive": ["y"] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "arch ive": ["y"] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "": ["y"] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "archive": [""] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "archive": ["  "] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "archive": ["g i x"] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "archive": ["a\u{7}"] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "archive": ["x".repeat(MAX_SHORTCUT_KEY_LEN + 1)] } }),
+            serde_json::json!({ "preset": "gmail", "actions": { "archive": too_many_keys } }),
+        ] {
+            let err = update_preferences(&conn, &shortcut_change(bad.clone())).unwrap_err();
+            assert!(matches!(err, PrefsError::Invalid { field: "shortcut_overrides", .. }), "{bad}: {err}");
+        }
+        let many: serde_json::Map<String, serde_json::Value> =
+            (0..=MAX_SHORTCUT_OVERRIDES).map(|i| (format!("action{i}"), serde_json::json!(["y"]))).collect();
+        assert!(update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "actions": many }))).is_err());
+        let prefs = get_preferences(&conn).unwrap();
+        assert_eq!(prefs.keyboard_shortcut_overrides["gmail"].len(), 1, "a refused change writes nothing");
+
+        // A stored value that does not read counts as no changes.
+        conn.execute("UPDATE user_meta SET value = 'not json' WHERE key = 'display.shortcuts.gmail'", []).unwrap();
+        assert!(get_preferences(&conn).unwrap().keyboard_shortcut_overrides.is_empty());
+        update_preferences(&conn, &shortcut_change(serde_json::json!({ "preset": "gmail", "actions": { "star": ["s"] } }))).unwrap();
+        assert_eq!(get_preferences(&conn).unwrap().keyboard_shortcut_overrides["gmail"]["star"], vec!["s"]);
     }
 
     #[test]

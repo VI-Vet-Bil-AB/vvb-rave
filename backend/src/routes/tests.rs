@@ -1872,6 +1872,23 @@
         let (_, prefs) = t.call("GET", "/api/settings/display", None).await;
         assert_eq!(prefs["keyboard_shortcuts"], "thunderbird");
 
+        // The user's own keys, per set; a refused change says which setting.
+        assert_eq!(prefs["keyboard_shortcut_overrides"], serde_json::json!({}));
+        let (status, prefs) = t
+            .call(
+                "PUT",
+                "/api/settings/display",
+                Some(serde_json::json!({ "shortcut_overrides": { "preset": "thunderbird", "actions": { "archive": ["y"], "spam": [] } } })),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(prefs["keyboard_shortcut_overrides"], serde_json::json!({ "thunderbird": { "archive": ["y"], "spam": [] } }));
+        let (status, body) = t
+            .call("PUT", "/api/settings/display", Some(serde_json::json!({ "shortcut_overrides": { "preset": "off", "actions": { "archive": ["y"] } } })))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"]["code"], "INVALID_SETTING", "{body}");
+
         // Quick filter chips: null = all (the default), "" = none, a subset;
         // an unknown chip is refused.
         assert!(prefs["quick_filters"].is_null());
