@@ -768,8 +768,9 @@ mod tests {
     }
 
     /// The real Tesseract, `eng+swe` (English first, as the derived list
-    /// has it): Swedish pages attached to a Swedish mail, and the same pages
-    /// alone (as in Files), are read with their å, ä and ö.
+    /// has it): Swedish pages attached to a Swedish mail, to an English one
+    /// (the stack test's mail and photo), and the same pages alone (as in
+    /// Files), are read with their å, ä and ö.
     #[cfg(feature = "ocr")]
     #[tokio::test]
     async fn real_tesseract_reads_swedish_first_when_the_content_is_swedish() {
@@ -788,7 +789,11 @@ mod tests {
         let ocr = Arc::new(Ocr::new(bin, vec![], tessdata.into(), "eng+swe".into(), &c));
         let x = crate::search::extract::Extractor::new(None, Some(ocr.clone()));
         let fixture = |name: &str| std::fs::read(format!("{}/testdata/ocr/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap();
-        let pages = [("letter.png", "image/png", ["årsmöte", "smörgås"]), ("receipt.jpg", "image/jpeg", ["Äpplen", "Ölglas"])];
+        let pages = [
+            ("letter.png", "image/png", ["årsmöte", "smörgås"]),
+            ("receipt.jpg", "image/jpeg", ["Äpplen", "Ölglas"]),
+            ("short-receipt.jpg", "image/jpeg", ["blåbärssylt", "Att betala"]),
+        ];
         let found = |text: &str, name: &str, how: &str| {
             for w in pages.iter().find(|p| p.0 == name).unwrap().2 {
                 assert!(text.contains(w), "{name} {how}: {w} not in {text}");
@@ -802,21 +807,23 @@ mod tests {
                 crate::imap::types::ImapAttachment { filename: Some(name.to_string()), content_type: ct.to_string(), size: data.len(), data, content_id: None }
             })
             .collect();
-        let context = attachments::ocr_context(Some("Kallelse och kvitto"), "Hej!\n\nHär är kallelsen till årsmötet och kvittot från affären.\n\nVänliga hälsningar\nAlice");
-        let later = std::time::Instant::now() + Duration::from_secs(120);
-        let (fields, _) = attachments::extract(&x, &mail, later, Some(&context)).await;
-        let texts = fields.texts.unwrap();
-        assert_eq!(texts.len(), 2);
-        for t in texts {
-            found(&t.text, &t.name, "in a Swedish mail");
+        let mails = [
+            ("a Swedish mail", attachments::ocr_context(Some("Kallelse och kvitto"), "Hej!\n\nHär är kallelsen till årsmötet och kvittot från affären.\n\nVänliga hälsningar\nAlice")),
+            // English first, then read again with Swedish first.
+            ("an English mail", attachments::ocr_context(Some("Receipts one"), "See the attachments.")),
+        ];
+        for (how, context) in mails {
+            let later = std::time::Instant::now() + Duration::from_secs(300);
+            let (fields, _) = attachments::extract(&x, &mail, later, Some(&context)).await;
+            let texts = fields.texts.unwrap();
+            assert_eq!(texts.len(), pages.len(), "{how}");
+            for t in texts {
+                found(&t.text, &t.name, how);
+            }
         }
         // Alone: read again with Swedish first once the first reading says so.
         for (name, ct, _) in pages {
-            let data = fixture(name);
-            // What English first gives (an English mail puts it first).
-            let english = ocr.extract_by(&data, ct, 100_000, None, Some("Hi, please find the attached files for the meeting. Best regards")).await.unwrap();
-            eprintln!("{name} with English first: {english}");
-            let alone = x.extract_by(&data, ct, 100_000, None, None).await.unwrap();
+            let alone = x.extract_by(&fixture(name), ct, 100_000, None, None).await.unwrap();
             found(&alone, name, "alone");
         }
     }
