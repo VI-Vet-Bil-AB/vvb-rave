@@ -19,10 +19,18 @@ describe("videos in the previewer", () => {
     render(<AttachmentPreviewer attachments={[clip]} baseUrl="/api/f" accountId="a1" initialIndex={0} onClose={() => {}} videoTranscode />);
     const original = screen.getByTestId("attachment-video") as HTMLVideoElement;
     expect(original.getAttribute("src")).toBe("/api/f/0?account_id=a1");
+    // Nothing loads while the user only looks.
+    expect(original.getAttribute("preload")).toBe("none");
+    act(() => {
+      fireEvent.play(original);
+    });
     fail(original, 4);
     const converted = screen.getByTestId("attachment-video") as HTMLVideoElement;
     expect(converted.getAttribute("src")).toBe("/api/f/0/video.mp4?account_id=a1");
     expect(converted.dataset.converted).toBe("1");
+    // Play was pressed: the conversion loads and plays at once.
+    expect(converted.getAttribute("preload")).toBe("auto");
+    expect(converted.autoplay).toBe(true);
     expect(screen.getByRole("status").textContent).toContain("Converting the video");
     act(() => {
       fireEvent.loadedData(converted);
@@ -32,6 +40,24 @@ describe("videos in the previewer", () => {
     fail(converted, 4);
     expect(screen.queryByTestId("attachment-video")).toBeNull();
     expect(screen.getByText(/can't be played in this browser/)).toBeTruthy();
+  });
+
+  it("ask for the conversion only once Play is pressed", () => {
+    render(<AttachmentPreviewer attachments={[clip]} baseUrl="/api/f" accountId={null} initialIndex={0} onClose={() => {}} videoTranscode />);
+    // The browser gave up on the original before Play (it read the header anyway).
+    fail(screen.getByTestId("attachment-video") as HTMLVideoElement, 4);
+    const converted = screen.getByTestId("attachment-video") as HTMLVideoElement;
+    expect(converted.getAttribute("src")).toBe("/api/f/0/video.mp4");
+    // Waiting for Play like the original: nothing loaded, nothing said yet.
+    expect(converted.getAttribute("preload")).toBe("none");
+    expect(converted.autoplay).toBe(false);
+    expect(screen.queryByRole("status")).toBeNull();
+    act(() => {
+      fireEvent.play(converted);
+    });
+    const playing = screen.getByTestId("attachment-video") as HTMLVideoElement;
+    expect(playing.getAttribute("preload")).toBe("auto");
+    expect(screen.getByRole("status").textContent).toContain("Converting the video");
   });
 
   it("switch when the original loads without a picture, and keep its sound if the conversion fails", () => {

@@ -334,6 +334,12 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
 
+      # A release candidate builds ffmpeg again once a week (Dockerfile:
+      # FFMPEG_REFRESH), so it has Debian's security fixes.
+      - name: ffmpeg refresh
+        id: ffmpeg
+        run: echo "refresh=$([[ $CANDIDATE == true ]] && date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
       # The image's binary has chat and the built-in OCR (Dockerfile:
       # CARGO_FEATURES="matrix ocr heic" by default), and so have the release
       # tarballs taken from this build.
@@ -343,6 +349,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: FFMPEG_REFRESH=${{ steps.ffmpeg.outputs.refresh }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: ${{ env.PUSH == 'true' && format('type=image,name=ghcr.io/{0},push-by-digest=true,name-canonical=true,push=true', github.repository) || 'type=cacheonly' }}
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}

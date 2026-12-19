@@ -53,7 +53,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   `503 PREVIEW_BUSY` with `Retry-After` instead of "no thumbnail", and the tile asks again.
 - **Videos a browser cannot play**: phones record HEVC (H.265), often 10-bit HDR, which Chrome
   and Firefox on Linux (and some Windows machines) do not decode. When the original does not play
-  in the preview, the server converts it to H.264 and the preview plays that instead, with
+  in the preview (the players load nothing before Play), the server converts it to H.264 and
+  the preview plays that instead, with
   *Converting the video for this browser…* until the first picture comes (a few seconds: the
   video streams while it is converted). HDR is tone mapped to SDR; the picture is at most
   1920×1080 (1080×1920 upright). An H.264 video that only needs a new container is copied, not
@@ -61,10 +62,16 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   per user (`VIDEO_TRANSCODE_CACHE_MB`, 2000 MB by default, the least recently viewed removed
   first, none kept more than 30 days after it was last viewed), so the next view, on any
   device, starts at once and can be seeked. The same video in chat, Files and mail is converted
-  once. One conversion runs at a time on the server; ffmpeg runs under the OCR worker's limits
-  (`OCR_MEMORY_MB`, 1 GB by default, enough for a 4K phone video on two threads; CPU and wall time from the video's length; no
-  network; only MP4, QuickTime, WebM and Matroska files, nothing they point to). Videos over four
-  hours are not converted. Needs ffmpeg and ffprobe with x264 and the `zscale` filter (zimg): the
+  once. One conversion runs at a time on the server, the users waiting taking turns (each with at
+  most two waiting; more get `503 PREVIEW_BUSY`); one nobody watches any more is given up
+  (waiting: at once; running: after 30 seconds). ffmpeg runs under the OCR worker's limits
+  (`OCR_MEMORY_MB`, 1 GB by default, enough for a 4K phone video on two threads; no network;
+  only MP4, QuickTime, WebM and Matroska files, nothing they point to) and is judged by its
+  progress: stopped after two minutes without any, when slower than a tenth of real time, or
+  after eight hours. Videos over four hours are not converted, nor one whose result would not fit
+  the user's cache or half the free disk (`413 PREVIEW_TOO_LARGE`). A video whose conversion
+  failed answers with that failure at once for an hour, and the preview shows the download. A
+  chat video or mail attachment seen before is found without fetching it again. Needs ffmpeg and ffprobe with x264 and the `zscale` filter (zimg): the
   Rave and all-in-one images have them, and so has Debian's or Ubuntu's `ffmpeg` package for
   other installs (reported as the `video_transcode` capability). Without them, or when the
   conversion fails, the preview says the format cannot be played here and offers the download.

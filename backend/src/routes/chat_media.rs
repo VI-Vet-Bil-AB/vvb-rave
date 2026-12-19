@@ -137,20 +137,69 @@ async fn small_thumbnail(client: &matrix_sdk::Client, msgtype: &str, content: &V
     Ok(file_response(data, mime, &clean_filename(&name), false, None))
 }
 
-/// `?thumbnail=frame`: what a video message's player shows before it plays:
-/// the sender's thumbnail when there is one, else a frame of the video by
-/// ffmpeg as Files makes its video thumbnails (capability `video_thumbs`),
-/// at most 256 px, made once and kept with the mail attachments' thumbnails
-/// ([`crate::files::mail_thumbs::chat_video_key`]). The video is fetched
-/// for it once, at most [`crate::files::mail_thumbs::PER_USER_FETCHES`] at a
-/// time per user. 404 when there is none.
+/// Videos larger than this get no frame from the server (the whole file
+/// would be downloaded for one picture): the player shows none until Play.
+pub(crate) const MAX_FRAME_SOURCE: u64 = 50 * 1024 * 1024;
+/// How long a poster that could not be made is not tried again.
+const POSTER_FAILED_FOR: std::time::Duration = std::time::Duration::from_secs(600);
+/// Posters that failed lately (by their cache path), at most this many.
+const MAX_POSTER_FAILED: usize = 4096;
+
+static POSTER_FAILED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, std::time::Instant>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Whether the poster at `path` failed lately; noted with `fail`.
+fn poster_failed(path: &std::path::Path, fail: bool) -> bool {
+    let mut map = POSTER_FAILED.lock().unwrap_or_else(|e| e.into_inner());
+    if fail {
+        if map.len() >= MAX_POSTER_FAILED {
+            map.retain(|_, at| at.elapsed() < POSTER_FAILED_FOR);
+            if map.len() >= MAX_POSTER_FAILED {
+                map.clear();
+            }
+        }
+        map.insert(path.to_path_buf(), std::time::Instant::now());
+        return true;
+    }
+    match map.get(path) {
+        Some(at) if at.elapsed() < POSTER_FAILED_FOR => true,
+        Some(_) => {
+            map.remove(path);
+            false
+        }
+        None => false,
+    }
+}
+
+/// Whether `content` (`msgtype`) is a video: a video message, or a file
+/// message that is one by its type or name.
+pub(crate) fn video_message(msgtype: &str, content: &Value) -> bool {
+    msgtype == "m.video"
+        || (msgtype == "m.file" && crate::ocr::video::is_video(content["info"]["mimetype"].as_str().unwrap_or_default(), Some(&content_name(content))))
+}
+
+/// Whether the server may take a frame of the video in `content`: not
+/// larger than [`MAX_FRAME_SOURCE`] by the size its sender noted.
+pub(crate) fn frame_allowed(content: &Value) -> bool {
+    content["info"]["size"].as_u64().is_none_or(|n| n <= MAX_FRAME_SOURCE)
+}
+
+/// `?thumbnail=frame`: what a video message's (or a video file message's)
+/// player shows before it plays: the sender's thumbnail when there is one,
+/// else a frame of the video by ffmpeg as Files makes its video thumbnails
+/// (capability `video_thumbs`), at most 256 px, made once and kept with the
+/// mail attachments' thumbnails ([`crate::files::mail_thumbs::chat_video_key`]).
+/// The video is fetched for it once, at most
+/// [`crate::files::mail_thumbs::PER_USER_FETCHES`] at a time per user, and
+/// only up to [`MAX_FRAME_SOURCE`]; one that failed is not tried again for
+/// [`POSTER_FAILED_FOR`]. 404 when there is none.
 async fn video_poster(data_dir: &str, user: &str, room: &str, event_id: &str, found: &MessageContent, msgtype: &str) -> Result<Response, AppError> {
     use crate::files::{mail_thumbs, thumbs};
-    if msgtype != "m.video" {
-        return Err(no_file());
-    }
     let content = &found.content;
     let info = &content["info"];
+    if !video_message(msgtype, content) {
+        return Err(no_file());
+    }
     let has_thumb = info["thumbnail_url"].as_str().is_some() || info["thumbnail_file"]["url"].as_str().is_some();
     if has_thumb {
         match fetch_bytes(&found.client.client, msgtype, content, true).await {
@@ -159,7 +208,7 @@ async fn video_poster(data_dir: &str, user: &str, room: &str, event_id: &str, fo
             Err(e) => tracing::debug!(error = %e, "Chat: a video's own thumbnail failed, a frame instead"),
         }
     }
-    if !crate::ocr::video::available() {
+    if !crate::ocr::video::available() || !frame_allowed(content) {
         return Err(no_file());
     }
     let file = content["url"].as_str().or_else(|| content["file"]["url"].as_str()).ok_or_else(no_file)?;
@@ -168,17 +217,28 @@ async fn video_poster(data_dir: &str, user: &str, room: &str, event_id: &str, fo
     let cached = |t: Option<thumbs::Thumb>| t.map(|t| poster_response(t.bytes, t.mime)).ok_or_else(no_file);
     let io = |e: std::io::Error| {
         tracing::warn!(error = %e, "Chat: a video's poster could not be made");
+        poster_failed(&path, true);
         AppError::InternalError("The thumbnail could not be made".into())
     };
     if let Some(t) = thumbs::read_cached(&path).await.map_err(io)? {
         return cached(t);
+    }
+    if poster_failed(&path, false) {
+        return Err(no_file());
     }
     let _slot = mail_thumbs::fetch_slot(user).await;
     // Made by another request while this one waited.
     if let Some(t) = thumbs::read_cached(&path).await.map_err(io)? {
         return cached(t);
     }
-    let (data, mime) = fetch_bytes(&found.client.client, msgtype, content, false).await?;
+    let (data, mime) = fetch_bytes(&found.client.client, msgtype, content, false).await.inspect_err(|_| {
+        poster_failed(&path, true);
+    })?;
+    if data.len() as u64 > MAX_FRAME_SOURCE {
+        // Its size was not noted: none for it (remembered as made).
+        thumbs::write_cached(&path, &[]).await;
+        return Err(no_file());
+    }
     let may_cache = || false;
     let maker = thumbs::Maker { user, office: None, may_cache: &may_cache };
     let fresh = !path.exists();
@@ -654,6 +714,30 @@ mod tests {
         avatar_headers(&mut h, &a);
         assert_eq!(h[header::CACHE_CONTROL], AVATAR_CACHE);
         assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    }
+
+    #[test]
+    fn frames_are_taken_of_video_messages_and_video_files_up_to_a_size() {
+        let video = serde_json::json!({ "msgtype": "m.video", "body": "clip", "info": { "size": 1000 } });
+        assert!(video_message("m.video", &video) && frame_allowed(&video));
+        let file = serde_json::json!({ "msgtype": "m.file", "body": "IMG_0001.MOV", "info": { "mimetype": "application/octet-stream" } });
+        assert!(video_message("m.file", &file) && frame_allowed(&file), "a video sent as a file, its size not noted");
+        let pdf = serde_json::json!({ "msgtype": "m.file", "body": "a.pdf", "info": { "mimetype": "application/pdf" } });
+        assert!(!video_message("m.file", &pdf) && !video_message("m.image", &video));
+        let large = serde_json::json!({ "msgtype": "m.video", "body": "long.mp4", "info": { "size": MAX_FRAME_SOURCE + 1 } });
+        assert!(!frame_allowed(&large));
+        let edge = serde_json::json!({ "msgtype": "m.video", "body": "x.mp4", "info": { "size": MAX_FRAME_SOURCE } });
+        assert!(frame_allowed(&edge));
+    }
+
+    #[test]
+    fn a_failed_poster_is_not_tried_again_for_a_while() {
+        let path = std::path::Path::new("/nonexistent/poster-test-key");
+        assert!(!poster_failed(path, false));
+        poster_failed(path, true);
+        assert!(poster_failed(path, false));
+        POSTER_FAILED.lock().unwrap().insert(path.to_path_buf(), std::time::Instant::now() - POSTER_FAILED_FOR);
+        assert!(!poster_failed(path, false));
     }
 
     #[test]
