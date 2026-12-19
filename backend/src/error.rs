@@ -170,6 +170,9 @@ pub mod codes {
     pub const SSO_PRECONDITION: &str = "SSO_PRECONDITION";
     /// The SSO invitation link is invalid, expired, used, or revoked.
     pub const INVITATION_INVALID: &str = "INVITATION_INVALID";
+    /// Invitations are only for accounts that have never signed in; an
+    /// existing user links SSO from Settings → Security.
+    pub const INVITATION_EXISTING_ACCOUNT: &str = "INVITATION_EXISTING_ACCOUNT";
 
     // First-run setup (routes/setup.rs)
     /// The first administrator exists (or users do): the page is gone for good.

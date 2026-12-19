@@ -52,9 +52,11 @@ function useAdminMutation<A, T>(fn: (arg: A) => Promise<T>) {
 const userPath = (login: string, action: string) => `/admin/users/${encodeURIComponent(login)}/${action}`;
 
 export const useAddUser = () => useAdminMutation((login: string) => apiPost<OneTimePassword>("/admin/users", { login }));
-/** Invite a user (existing or new) to link their SSO account. */
+/** Invite a user (existing or new) to link their SSO account with one provider. */
 export const useInviteUser = () =>
-  useAdminMutation((login: string) => apiPost<InvitationResult>("/admin/invitations", { login }));
+  useAdminMutation(({ login, providerId }: { login: string; providerId: string }) =>
+    apiPost<InvitationResult>("/admin/invitations", { login, providerId }),
+  );
 export function useAdminInvitations() {
   return useQuery({
     queryKey: ["admin", "invitations"],
@@ -65,7 +67,11 @@ export function useAdminInvitations() {
 export const useResendInvitation = () =>
   useAdminMutation((id: string) => apiPost<InvitationResult>(`/admin/invitations/${encodeURIComponent(id)}/resend`, {}));
 export const useRevokeInvitation = () =>
-  useAdminMutation((id: string) => apiDelete<{ removed: boolean }>(`/admin/invitations/${encodeURIComponent(id)}`));
+  useAdminMutation(({ id, removeUser }: { id: string; removeUser?: boolean }) =>
+    apiDelete<{ removed: boolean; userRemoved?: boolean }>(
+      `/admin/invitations/${encodeURIComponent(id)}${removeUser ? "?removeUser=true" : ""}`,
+    ),
+  );
 export const useResetPassword = () =>
   useAdminMutation((login: string) => apiPost<OneTimePassword>(userPath(login, "reset-password"), {}));
 /** Remove a user's two-step verification (they lost their authenticator). */

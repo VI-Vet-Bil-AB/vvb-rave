@@ -2125,7 +2125,8 @@
         "removeSsoLink": "SSO link removed",
         "resendInvitation": "Invitation resent",
         "revokeInvitation": "Invitation revoked",
-        "inviteUser": "User invited"
+        "inviteUser": "User invited",
+        "acceptInvitation": "SSO invitation accepted"
       },
       "twoStepTitle": "Turn on two-step verification",
       "twoStepDescription": "Administrators can change other users' accounts. A code from an authenticator app keeps a stolen password from being enough.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Invite user",
       "confirmRevokeInvitation": "Revoke the invitation for {login}? Their link will stop working.",
       "invitationExpired": "Expired — resend or revoke",
-      "resendInvitation": "Resend"
+      "resendInvitation": "Resend",
+      "invited": "Invited",
+      "inviteProvider": "SSO provider",
+      "confirmRevokeInvitationRemove": "Revoke the invitation for {login}? You can also remove the account this invitation created.",
+      "revokeAndRemoveUser": "Revoke and remove user",
+      "invitationRevokedUserRemoved": "Invitation for {login} revoked and the user account removed."
     },
     "appTokens": {
       "title": "App tokens",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Contacts are being written to their address books. Wait until that is done.",
       "contactWritePartial": "Not every address book could be changed back ({detail}). Nothing was unlinked; try Undo again.",
       "invitationInvalid": "That invitation is no longer pending. It may have been used, revoked or replaced.",
-      "ssoPrecondition": "The server is missing an SSO prerequisite (WEBAUTHN_RP_ORIGIN, a user directory or an SSO provider)."
+      "ssoPrecondition": "The server is missing an SSO prerequisite (WEBAUTHN_RP_ORIGIN, a user directory or an SSO provider).",
+      "invitationExistingAccount": "This account has signed in before. Ask the user to link SSO from Settings → Security."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "No SSO provider is available. Contact your administrator.",
       "linkedElsewhere": "This SSO account is already linked to another Rave account. Contact your administrator.",
       "failed": "Sign-in did not complete. Try again or contact your administrator.",
-      "emailUnverified": "The identity provider did not confirm your email address. Ask your administrator for help."
+      "emailUnverified": "The identity provider did not confirm your email address. Ask your administrator for help.",
+      "alreadyLinked": "This Rave account is already linked to this SSO provider. Remove the existing link in Settings → Security first."
     }
   },
   "calendar": {

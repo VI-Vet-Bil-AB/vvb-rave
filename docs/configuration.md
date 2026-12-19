@@ -253,16 +253,20 @@ as [CasaOS and ZimaOS](casaos.md), [umbrelOS](umbrel.md), [Unraid](unraid.md),
 
 ## SSO invitations
 
-Administration → Users can invite users (existing or new) to link SSO when at
-least one SSO provider is enabled and the bundled-Dovecot SSO mailbox path is
-configured. An invitation creates the user directory account when needed,
-sends an email with a one-time link to `/onboarding?token=…` (valid 7 days,
-only its SHA-256 is stored), and can be resent or revoked. The invitation
-email uses the administrator's configured *Send through* SMTP server, else the
-account's own SMTP server; if it cannot be sent, the link is returned to the
-administrator to share securely. Accepting requires the provider's verified
-email to match the invited login and links the SSO subject to that account
-once.
+Administration → Users can invite new users or existing users who have never
+signed in to link SSO when at least one enabled provider can confirm email
+addresses and the bundled-Dovecot SSO mailbox path is configured. The
+administrator picks the provider, and the invitation is pinned to it. An
+invitation creates the user directory account when needed, sends an email with
+a one-time link to `/onboarding?token=…` (valid 7 days, only its SHA-256 is
+stored), and can be resent or revoked; revoking can also remove the directory
+user the invitation created. The invitation email uses the administrator's
+configured *Send through* SMTP server, else the account's own SMTP server; if
+it cannot be sent, the link is returned to the administrator to share securely.
+Accepting requires the provider's verified email to match the invited login,
+refuses to replace an existing link or reuse an identity linked elsewhere, logs
+`accept_invitation` and notifies the user. See
+[docs/sso.md](sso.md#invitations).
 
 ## Cookies over http and https
 

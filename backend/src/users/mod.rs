@@ -144,6 +144,9 @@ pub async fn server_db_cli(config: &crate::config::AppConfig, args: &[String]) -
                 } else {
                     login_case::orphan_leftovers(c, &data_dir, &login, now)?
                 };
+                if cmd != "restore" {
+                    server::revoke_sso_invitations_for_login(c, &login, now)?;
+                }
                 let (n, action) = match cmd.as_str() {
                     "restore" => (server::clear_deletion(c, &login)?, "restore_user"),
                     "purged" => (server::forget_user(c, &login)?, "purge_user"),

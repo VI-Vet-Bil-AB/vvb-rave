@@ -2125,7 +2125,8 @@
         "removeSsoLink": "SSO-Verknüpfung entfernt",
         "resendInvitation": "Einladung erneut gesendet",
         "revokeInvitation": "Einladung widerrufen",
-        "inviteUser": "Benutzer eingeladen"
+        "inviteUser": "Benutzer eingeladen",
+        "acceptInvitation": "SSO-Einladung angenommen"
       },
       "twoStepTitle": "Bestätigung in zwei Schritten einschalten",
       "twoStepDescription": "Administratoren können die Konten anderer Benutzer ändern. Ein Code aus einer Authenticator-App sorgt dafür, dass ein gestohlenes Passwort nicht reicht.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Benutzer einladen",
       "confirmRevokeInvitation": "Einladung für {login} widerrufen? Der Link wird ungültig.",
       "invitationExpired": "Abgelaufen — erneut senden oder widerrufen",
-      "resendInvitation": "Erneut senden"
+      "resendInvitation": "Erneut senden",
+      "invited": "Eingeladen",
+      "inviteProvider": "SSO-Anbieter",
+      "confirmRevokeInvitationRemove": "Einladung für {login} widerrufen? Du kannst auch das von der Einladung erstellte Konto entfernen.",
+      "revokeAndRemoveUser": "Widerrufen und Benutzer entfernen",
+      "invitationRevokedUserRemoved": "Einladung für {login} widerrufen und Benutzerkonto entfernt."
     },
     "appTokens": {
       "title": "App-Tokens",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Kontakte werden gerade in ihre Adressbücher geschrieben. Warte, bis das fertig ist.",
       "contactWritePartial": "Nicht jedes Adressbuch konnte zurückgeändert werden ({detail}). Nichts wurde getrennt; versuche Rückgängig noch einmal.",
       "invitationInvalid": "Diese Einladung ist nicht mehr offen. Sie wurde möglicherweise verwendet, widerrufen oder ersetzt.",
-      "ssoPrecondition": "Dem Server fehlt eine SSO-Voraussetzung (WEBAUTHN_RP_ORIGIN, ein Benutzerverzeichnis oder ein SSO-Anbieter)."
+      "ssoPrecondition": "Dem Server fehlt eine SSO-Voraussetzung (WEBAUTHN_RP_ORIGIN, ein Benutzerverzeichnis oder ein SSO-Anbieter).",
+      "invitationExistingAccount": "Dieses Konto hat sich bereits angemeldet. Bitte den Benutzer, SSO unter Einstellungen → Sicherheit zu verknüpfen."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Kein SSO-Anbieter verfügbar. Wenden Sie sich an Ihren Administrator.",
       "linkedElsewhere": "Dieses SSO-Konto ist bereits mit einem anderen Rave-Konto verknüpft. Wenden Sie sich an Ihren Administrator.",
       "failed": "Die Anmeldung wurde nicht abgeschlossen. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
-      "emailUnverified": "Der Identitätsanbieter hat Ihre E-Mail-Adresse nicht bestätigt. Wenden Sie sich an Ihren Administrator."
+      "emailUnverified": "Der Identitätsanbieter hat Ihre E-Mail-Adresse nicht bestätigt. Wenden Sie sich an Ihren Administrator.",
+      "alreadyLinked": "Dieses Rave-Konto ist bereits mit diesem SSO-Anbieter verknüpft. Entferne zuerst die bestehende Verknüpfung unter Einstellungen → Sicherheit."
     }
   },
   "calendar": {

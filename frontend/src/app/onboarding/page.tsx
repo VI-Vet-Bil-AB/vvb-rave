@@ -10,15 +10,7 @@ interface InvitationStatus {
   valid: boolean;
   reason: string | null;
   login: string | null;
-}
-
-interface Provider {
-  id: string;
-  display_name: string;
-}
-
-interface ProvidersResponse {
-  providers: Provider[];
+  provider?: { id: string; display_name: string } | null;
 }
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -41,24 +33,27 @@ export default function OnboardingPage() {
   });
   const [loading, setLoading] = useState(Boolean(token));
   const [status, setStatus] = useState<InvitationStatus | null>(null);
-  const [providers, setProviders] = useState<Provider[]>([]);
+
+  // Read the token once, then take it out of the address bar (and browser
+  // history) so it is not left on screen or sent on with later navigations.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("token")) return;
+    url.searchParams.delete("token");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
 
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    Promise.all([
-      apiGet<InvitationStatus>(`/auth/invitations/${encodeURIComponent(token)}`).catch(() => ({
-        valid: false,
-        reason: "invalid",
-        login: null,
-      })),
-      apiGet<ProvidersResponse>("/auth/providers").catch(() => ({ providers: [] })),
-    ]).then(([invitation, providerList]) => {
-      if (cancelled) return;
-      setStatus(invitation);
-      setProviders(providerList.providers ?? []);
-      setLoading(false);
-    });
+    apiGet<InvitationStatus>(`/auth/invitations/${encodeURIComponent(token)}`)
+      .catch(() => ({ valid: false, reason: "invalid", login: null, provider: null }))
+      .then((invitation) => {
+        if (cancelled) return;
+        setStatus(invitation);
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -73,7 +68,7 @@ export default function OnboardingPage() {
 
   const errorKey = (
     reason: string | null | undefined,
-  ): "expired" | "used" | "invalid" | "emailMismatch" | "emailUnverified" | "disabled" | "unavailable" | "noProvider" | "linkedElsewhere" | "failed" => {
+  ): "expired" | "used" | "invalid" | "emailMismatch" | "emailUnverified" | "disabled" | "unavailable" | "noProvider" | "linkedElsewhere" | "alreadyLinked" | "failed" => {
     switch (reason) {
       case "expired":
         return "expired";
@@ -94,6 +89,8 @@ export default function OnboardingPage() {
         return "noProvider";
       case "linked_elsewhere":
         return "linkedElsewhere";
+      case "already_linked":
+        return "alreadyLinked";
       default:
         return "failed";
     }
@@ -101,6 +98,7 @@ export default function OnboardingPage() {
 
   const statusError = status && !status.valid ? status.reason : null;
   const effectiveError = queryError ?? statusError;
+  const provider = status?.provider ?? null;
   const canRetry = Boolean(token) && status?.valid === true;
 
   return (
@@ -129,22 +127,19 @@ export default function OnboardingPage() {
                   </div>
                 )}
                 {canRetry ? (
-                  providers.length === 0 ? (
+                  provider ? (
+                    <Button
+                      type="button"
+                      className="w-full"
+                      size="lg"
+                      onClick={() => start(provider.id)}
+                    >
+                      {ta("continueWithProvider", { provider: provider.display_name })}
+                    </Button>
+                  ) : (
                     <p role="alert" className="text-sm text-destructive">
                       {t("noProvider")}
                     </p>
-                  ) : (
-                    providers.map((provider) => (
-                      <Button
-                        key={provider.id}
-                        type="button"
-                        className="w-full"
-                        size="lg"
-                        onClick={() => start(provider.id)}
-                      >
-                        {ta("continueWithProvider", { provider: provider.display_name })}
-                      </Button>
-                    ))
                   )
                 ) : (
                   !effectiveError && (

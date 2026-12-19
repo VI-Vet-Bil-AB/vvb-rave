@@ -2125,7 +2125,8 @@
         "removeSsoLink": "Vínculo SSO removido",
         "resendInvitation": "Convite reenviado",
         "revokeInvitation": "Convite revogado",
-        "inviteUser": "Utilizador convidado"
+        "inviteUser": "Utilizador convidado",
+        "acceptInvitation": "Convite SSO aceite"
       },
       "twoStepTitle": "Ative a verificação em duas etapas",
       "twoStepDescription": "Administradores podem alterar as contas de outros usuários. Um código de um app autenticador impede que uma senha roubada seja suficiente.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Convidar utilizador",
       "confirmRevokeInvitation": "Revogar o convite para {login}? A ligação deixará de funcionar.",
       "invitationExpired": "Expirado — reenviar ou revogar",
-      "resendInvitation": "Reenviar"
+      "resendInvitation": "Reenviar",
+      "invited": "Convidado",
+      "inviteProvider": "Provedor SSO",
+      "confirmRevokeInvitationRemove": "Revogar o convite para {login}? Também pode remover a conta criada pelo convite.",
+      "revokeAndRemoveUser": "Revogar e remover utilizador",
+      "invitationRevokedUserRemoved": "Convite para {login} revogado e conta de utilizador removida."
     },
     "appTokens": {
       "title": "Tokens de app",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Estão a ser escritos contactos nos seus livros de endereços. Aguarde até terminar.",
       "contactWritePartial": "Nem todos os livros de endereços puderam ser repostos ({detail}). Nada foi desligado; tente Anular de novo.",
       "invitationInvalid": "Esse convite já não está pendente. Pode ter sido utilizado, revogado ou substituído.",
-      "ssoPrecondition": "Falta ao servidor um pré-requisito de SSO (WEBAUTHN_RP_ORIGIN, um diretório de usuários ou um provedor de SSO)."
+      "ssoPrecondition": "Falta ao servidor um pré-requisito de SSO (WEBAUTHN_RP_ORIGIN, um diretório de usuários ou um provedor de SSO).",
+      "invitationExistingAccount": "Esta conta já iniciou sessão antes. Peça ao utilizador para ligar o SSO em Definições → Segurança."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Nenhum fornecedor SSO está disponível. Contacte o administrador.",
       "linkedElsewhere": "Esta conta SSO já está associada a outra conta Rave. Contacte o administrador.",
       "failed": "O início de sessão não foi concluído. Tente novamente ou contacte o administrador.",
-      "emailUnverified": "O fornecedor de identidade não confirmou o seu endereço de email. Peça ajuda ao administrador."
+      "emailUnverified": "O fornecedor de identidade não confirmou o seu endereço de email. Peça ajuda ao administrador.",
+      "alreadyLinked": "Esta conta Rave já está ligada a este provedor SSO. Remova primeiro a ligação existente em Definições → Segurança."
     }
   },
   "calendar": {

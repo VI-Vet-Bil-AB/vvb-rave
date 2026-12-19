@@ -2125,7 +2125,8 @@
         "removeSsoLink": "Collegamento SSO rimosso",
         "resendInvitation": "Invito inviato di nuovo",
         "revokeInvitation": "Invito revocato",
-        "inviteUser": "Utente invitato"
+        "inviteUser": "Utente invitato",
+        "acceptInvitation": "Invito SSO accettato"
       },
       "twoStepTitle": "Attiva la verifica in due passaggi",
       "twoStepDescription": "Gli amministratori possono modificare gli account degli altri utenti. Un codice da un'app di autenticazione fa sì che una password rubata non basti.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Invita utente",
       "confirmRevokeInvitation": "Revocare l’invito per {login}? Il link smetterà di funzionare.",
       "invitationExpired": "Scaduto — invia di nuovo o revoca",
-      "resendInvitation": "Invia di nuovo"
+      "resendInvitation": "Invia di nuovo",
+      "invited": "Invitato",
+      "inviteProvider": "Provider SSO",
+      "confirmRevokeInvitationRemove": "Revocare l'invito per {login}? Puoi anche rimuovere l'account creato dall'invito.",
+      "revokeAndRemoveUser": "Revoca e rimuovi utente",
+      "invitationRevokedUserRemoved": "Invito per {login} revocato e account utente rimosso."
     },
     "appTokens": {
       "title": "Token per app",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "I contatti vengono scritti nelle loro rubriche. Attendi che finisca.",
       "contactWritePartial": "Non tutte le rubriche sono state ripristinate ({detail}). Nulla è stato scollegato; riprova Annulla.",
       "invitationInvalid": "L’invito non è più in sospeso. Potrebbe essere stato usato, revocato o sostituito.",
-      "ssoPrecondition": "Al server manca un prerequisito SSO (WEBAUTHN_RP_ORIGIN, una directory utenti o un provider SSO)."
+      "ssoPrecondition": "Al server manca un prerequisito SSO (WEBAUTHN_RP_ORIGIN, una directory utenti o un provider SSO).",
+      "invitationExistingAccount": "Questo account ha già effettuato l'accesso. Chiedi all'utente di collegare l'SSO da Impostazioni → Sicurezza."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Nessun provider SSO disponibile. Contatta l’amministratore.",
       "linkedElsewhere": "Questo account SSO è già collegato a un altro account Rave. Contatta l’amministratore.",
       "failed": "Accesso non completato. Riprova o contatta l’amministratore.",
-      "emailUnverified": "Il provider di identità non ha confermato il tuo indirizzo email. Chiedi aiuto all’amministratore."
+      "emailUnverified": "Il provider di identità non ha confermato il tuo indirizzo email. Chiedi aiuto all’amministratore.",
+      "alreadyLinked": "Questo account Rave è già collegato a questo provider SSO. Rimuovi prima il collegamento esistente in Impostazioni → Sicurezza."
     }
   },
   "calendar": {

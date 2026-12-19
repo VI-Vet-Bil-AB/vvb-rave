@@ -26,12 +26,50 @@ use crate::routes::AppServices;
 use crate::smtp::client::SendableMessage;
 use base64::Engine;
 use rand::RngCore;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 pub const INVITE_TTL_SECS: i64 = 7 * 24 * 3600;
 const INVITE_PATH: &str = "/onboarding";
+
+/// The sealed state of an invitation OIDC flow: the invitation, its token
+/// (hash stored; raw token only to return to the onboarding page on errors),
+/// and the browser id read at start (the browser cookie is not sent on the
+/// provider's cross-site redirect back).
+#[derive(Serialize, Deserialize)]
+pub(super) struct InvitationState {
+    pub invitation_id: String,
+    pub token_hash: String,
+    pub token: String,
+    #[serde(default)]
+    pub browser_id: String,
+}
+
+/// Whether an enabled provider can complete an invitation: its ID token (or
+/// userinfo) must carry a verified email. Microsoft Entra ID does not send
+/// `email_verified`, so invitations are not offered for it.
+pub(crate) fn provider_can_invite(provider: &oidc::Provider) -> bool {
+    let issuer = provider.issuer.trim().trim_end_matches('/').to_ascii_lowercase();
+    !(issuer.contains("login.microsoftonline.com") || issuer.starts_with("https://sts.windows.net/"))
+}
+
+/// Enabled providers an administrator can choose for an invitation.
+pub(crate) async fn invite_providers(services: &AppServices) -> Vec<oidc::Provider> {
+    if services.config.demo.mode
+        || services.config.user_directory_command.is_none()
+        || super::public_url(&services.config).is_none()
+        || !oidc::mailbox_available(&services.config)
+    {
+        return Vec::new();
+    }
+    oidc::providers_from_db(&services.server_db, true)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(provider_can_invite)
+        .collect()
+}
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -54,21 +92,8 @@ fn no_store_json(status: StatusCode, body: serde_json::Value) -> Response {
     resp
 }
 
-/// Whether invitations can be created and completed: a public URL, the
-/// bundled-Dovecot SSO mailbox path and at least one enabled provider.
-pub(crate) async fn invitations_available(services: &AppServices) -> bool {
-    !services.config.demo.mode
-        && services.config.user_directory_command.is_some()
-        && super::public_url(&services.config).is_some()
-        && oidc::mailbox_available(&services.config)
-        && oidc::providers_from_db(&services.server_db, true)
-            .await
-            .map(|providers| !providers.is_empty())
-            .unwrap_or(false)
-}
-
-/// The directory's users, lower-case login and disabled flag.
-pub(super) async fn directory_users(services: &AppServices) -> Result<Vec<(String, bool)>, ChangeError> {
+/// The directory's users: lower-case login, disabled flag and listed spelling.
+pub(super) async fn directory_users(services: &AppServices) -> Result<Vec<(String, bool, String)>, ChangeError> {
     let out = admin::directory(&services.config, serde_json::json!({ "op": "list" })).await?;
     let value: serde_json::Value =
         serde_json::from_str(&out).map_err(|e| ChangeError::Failed(format!("unreadable list: {e}")))?;
@@ -79,9 +104,10 @@ pub(super) async fn directory_users(services: &AppServices) -> Result<Vec<(Strin
     Ok(list
         .iter()
         .filter_map(|u| {
-            let login = u.get("username")?.as_str()?.trim().to_lowercase();
+            let listed = u.get("username")?.as_str()?.trim().to_string();
+            let login = listed.to_lowercase();
             let disabled = u.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false);
-            Some((login, disabled))
+            Some((login, disabled, listed))
         })
         .collect())
 }
@@ -90,6 +116,7 @@ async fn send_invite_email(
     services: &AppServices,
     session: &SessionState,
     login: &str,
+    provider_name: &str,
     url: &str,
     expires_at: i64,
 ) -> Result<(), String> {
@@ -126,7 +153,7 @@ async fn send_invite_email(
         bcc: vec![],
         subject: "You have been invited to Rave".to_string(),
         text_body: format!(
-            "Hello,\n\nYou have been invited to sign in to Rave with your SSO account.\n\
+            "Hello,\n\nYou have been invited to sign in to Rave with {provider_name}.\n\
              Open this link to link your account:\n\n{url}\n\n\
              The link is valid until {until}. If you were not expecting this invitation, you can ignore this email.\n"
         ),
@@ -144,8 +171,11 @@ async fn send_invite_email(
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct InviteBody {
     pub login: String,
+    #[serde(default)]
+    pub provider_id: String,
 }
 
 /// `POST /api/admin/invitations`: create (or reuse) the user and send a
@@ -165,9 +195,6 @@ pub(crate) async fn admin_create_invitation(
     }
     if !crate::users::login_case::is_address(&login) {
         return json_error(StatusCode::BAD_REQUEST, codes::INVALID_LOGIN, "Invitations require an email address as the login");
-    }
-    if !state.take(&session.email) {
-        return json_error(StatusCode::TOO_MANY_REQUESTS, codes::RATE_LIMITED, "Too many invitations; wait a few minutes");
     }
     let Some(public_url) = super::public_url(&services.config) else {
         return json_error(
@@ -194,25 +221,45 @@ pub(crate) async fn admin_create_invitation(
             );
         }
     };
-    if providers.is_empty() {
+    let invite_providers: Vec<&oidc::Provider> = providers.iter().filter(|p| provider_can_invite(p)).collect();
+    if invite_providers.is_empty() {
         return json_error(
             StatusCode::CONFLICT,
             codes::SSO_PRECONDITION,
-            "Enable an SSO provider before inviting users",
+            "Enable an SSO provider that confirms email addresses before inviting users",
         );
     }
+    let requested_provider = body.provider_id.trim();
+    let provider: oidc::Provider = if requested_provider.is_empty() {
+        if invite_providers.len() == 1 {
+            invite_providers[0].clone()
+        } else {
+            return json_error(StatusCode::BAD_REQUEST, codes::SSO_PRECONDITION, "Choose an SSO provider for the invitation");
+        }
+    } else {
+        match invite_providers.iter().find(|p| p.id == requested_provider) {
+            Some(p) => (*p).clone(),
+            None => {
+                return json_error(
+                    StatusCode::CONFLICT,
+                    codes::SSO_PRECONDITION,
+                    "That SSO provider cannot complete an invitation",
+                );
+            }
+        }
+    };
     let users = match directory_users(&services).await {
         Ok(u) => u,
         Err(e) => return admin::directory_error(e),
     };
-    let existing = users.iter().find(|(l, _)| l == &login);
-    if existing.is_some_and(|(_, disabled)| *disabled) {
+    let existing = users.iter().find(|(l, _, _)| l == &login);
+    if existing.is_some_and(|(_, disabled, _)| *disabled) {
         return json_error(StatusCode::CONFLICT, codes::ACCOUNT_DISABLED, "Enable the user before inviting them");
     }
     if services.db_pool_manager.flags().is_disabled(&login) {
         return json_error(StatusCode::CONFLICT, codes::ACCOUNT_DISABLED, "Enable the user before inviting them");
     }
-    match db::server::with_server_db(&services.server_db, {
+    let row = match db::server::with_server_db(&services.server_db, {
         let login = login.clone();
         move |c| db::server::get_user_ci(c, &login)
     })
@@ -221,22 +268,41 @@ pub(crate) async fn admin_create_invitation(
         Ok(Some(row)) if row.disabled_at.is_some() || row.deletion_pending_at.is_some() => {
             return json_error(StatusCode::CONFLICT, codes::ACCOUNT_DISABLED, "Enable the user before inviting them");
         }
-        Ok(_) => {}
+        Ok(row) => row,
         Err(e) => {
             tracing::error!(error = %e, "Could not read a user for an SSO invitation");
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
         }
+    };
+    if let Some((_, _, listed)) = existing {
+        let mut dirs = crate::users::login_case::existing_dirs(&services.config, &services.server_db, &login)
+            .await
+            .unwrap_or_default();
+        if let Ok(more) = crate::users::login_case::existing_dirs(&services.config, &services.server_db, listed).await {
+            dirs.extend(more);
+        }
+        if row.as_ref().is_some_and(|r| r.last_login_at.is_some()) || !dirs.is_empty() {
+            return json_error(
+                StatusCode::CONFLICT,
+                codes::INVITATION_EXISTING_ACCOUNT,
+                "This account has signed in before; ask the user to link SSO from Settings → Security",
+            );
+        }
+    }
+    if !state.take(&session.email) {
+        return json_error(StatusCode::TOO_MANY_REQUESTS, codes::RATE_LIMITED, "Too many invitations; wait a few minutes");
     }
 
+    let mut created_user = false;
     if existing.is_none() {
         let password = admin::one_time_password();
         let input = serde_json::json!({ "op": "add", "username": login, "password": password });
-        let created_new = match admin::directory(&services.config, input).await {
+        created_user = match admin::directory(&services.config, input).await {
             Ok(_) => true,
             Err(ChangeError::Exists) => false,
             Err(e) => return admin::directory_error(e),
         };
-        if created_new {
+        if created_user {
             let (l, hash, by, at) =
                 (login.clone(), services.config.user_hash(&login), session.email.clone(), now());
             let hash_for_add = hash.clone();
@@ -267,9 +333,22 @@ pub(crate) async fn admin_create_invitation(
     let id = uuid::Uuid::new_v4().to_string();
     let created_at = now();
     let expires_at = created_at + INVITE_TTL_SECS;
-    let (id_db, hash_db, login_db, by_db) = (id.clone(), token_hash.clone(), login.clone(), session.email.clone());
+    let (id_db, hash_db, login_db, provider_db, by_db) =
+        (id.clone(), token_hash.clone(), login.clone(), provider.id.clone(), session.email.clone());
     if let Err(e) = db::server::with_server_db(&services.server_db, move |c| {
-        db::server::create_sso_invitation(c, &id_db, &hash_db, &login_db, &by_db, created_at, expires_at)
+        db::server::create_sso_invitation(
+            c,
+            db::server::NewSsoInvitation {
+                id: id_db,
+                token_sha256: hash_db,
+                login: login_db,
+                provider_id: provider_db,
+                created_by: by_db,
+                created_at,
+                expires_at,
+                created_user,
+            },
+        )
     })
     .await
     {
@@ -277,7 +356,7 @@ pub(crate) async fn admin_create_invitation(
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
     }
     let url = format!("{public_url}{INVITE_PATH}?token={token}");
-    let sent = match send_invite_email(&services, &session, &login, &url, expires_at).await {
+    let sent = match send_invite_email(&services, &session, &login, &provider.display_name, &url, expires_at).await {
         Ok(()) => true,
         Err(e) => {
             tracing::warn!(error = %e, user = %login, "Could not send the SSO invitation email");
@@ -285,18 +364,21 @@ pub(crate) async fn admin_create_invitation(
         }
     };
     admin::log_action(&services, &session.email, "invite_user", &login).await;
-    tracing::info!(admin = %session.email, user = %login, sent, "Administrator invited a user to link SSO");
+    tracing::info!(admin = %session.email, user = %login, provider = %provider.id, sent, "Administrator invited a user to link SSO");
     no_store_json(
         StatusCode::CREATED,
         serde_json::json!({
             "invitation": {
                 "id": id,
                 "login": login,
+                "providerId": provider.id,
+                "providerName": provider.display_name,
                 "createdBy": session.email,
                 "createdAt": created_at,
                 "expiresAt": expires_at,
                 "lastSentAt": created_at,
                 "expired": false,
+                "createdUser": created_user,
             },
             "sent": sent,
             "inviteUrl": url,
@@ -304,15 +386,18 @@ pub(crate) async fn admin_create_invitation(
     )
 }
 
-fn view_invitation(i: SsoInvitation, now: i64) -> serde_json::Value {
+fn view_invitation(i: SsoInvitation, now: i64, provider_name: Option<&str>) -> serde_json::Value {
     serde_json::json!({
         "id": i.id,
         "login": i.login,
+        "providerId": i.provider_id,
+        "providerName": provider_name,
         "createdBy": i.created_by,
         "createdAt": i.created_at,
         "expiresAt": i.expires_at,
         "lastSentAt": i.last_sent_at,
         "expired": i.expires_at <= now,
+        "createdUser": i.created_user,
     })
 }
 
@@ -325,8 +410,20 @@ pub(crate) async fn admin_list_invitations(services: AppServices) -> Response {
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
         }
     };
+    let names: std::collections::HashMap<String, String> = oidc::providers_from_db(&services.server_db, false)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| (p.id, p.display_name))
+        .collect();
     let now = now();
-    let list: Vec<serde_json::Value> = invitations.into_iter().map(|i| view_invitation(i, now)).collect();
+    let list: Vec<serde_json::Value> = invitations
+        .into_iter()
+        .map(|i| {
+            let name = names.get(&i.provider_id).map(String::as_str);
+            view_invitation(i, now, name)
+        })
+        .collect();
     Json(serde_json::json!({ "invitations": list })).into_response()
 }
 
@@ -338,9 +435,6 @@ pub(crate) async fn admin_resend_invitation(
     services: AppServices,
     Path(id): Path<String>,
 ) -> Response {
-    if !state.take(&session.email) {
-        return json_error(StatusCode::TOO_MANY_REQUESTS, codes::RATE_LIMITED, "Too many invitations; wait a few minutes");
-    }
     let Some(public_url) = super::public_url(&services.config) else {
         return json_error(
             StatusCode::CONFLICT,
@@ -364,6 +458,23 @@ pub(crate) async fn admin_resend_invitation(
     if let Err(r) = admin::check_target(&services.config, &session, &existing.login) {
         return *r;
     }
+    let provider = match oidc::provider_from_db(&services.server_db, &existing.provider_id).await {
+        Ok(Some(p)) if p.enabled && provider_can_invite(&p) => p,
+        Ok(_) => {
+            return json_error(
+                StatusCode::CONFLICT,
+                codes::SSO_PRECONDITION,
+                "That SSO provider cannot complete an invitation",
+            );
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "Could not read the SSO provider for an invitation");
+            return json_error(StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "SSO provider configuration could not be read");
+        }
+    };
+    if !state.take(&session.email) {
+        return json_error(StatusCode::TOO_MANY_REQUESTS, codes::RATE_LIMITED, "Too many invitations; wait a few minutes");
+    }
     let token = new_invite_token();
     let token_hash = hash_invite_token(&token);
     let created = now();
@@ -382,7 +493,7 @@ pub(crate) async fn admin_resend_invitation(
         }
     }
     let url = format!("{public_url}{INVITE_PATH}?token={token}");
-    let sent = match send_invite_email(&services, &session, &existing.login, &url, expires_at).await {
+    let sent = match send_invite_email(&services, &session, &existing.login, &provider.display_name, &url, expires_at).await {
         Ok(()) => true,
         Err(e) => {
             tracing::warn!(error = %e, user = %existing.login, "Could not resend the SSO invitation email");
@@ -399,18 +510,49 @@ pub(crate) async fn admin_resend_invitation(
     no_store_json(
         StatusCode::OK,
         serde_json::json!({
-            "invitation": view_invitation(invitation, created),
+            "invitation": view_invitation(invitation, created, Some(&provider.display_name)),
             "sent": sent,
             "inviteUrl": url,
         }),
     )
 }
 
-/// `DELETE /api/admin/invitations/{id}`: revoke a pending invitation.
+#[derive(Deserialize)]
+pub struct RevokeQuery {
+    #[serde(default, rename = "removeUser")]
+    pub remove_user: bool,
+}
+
+async fn remove_invited_user(services: &AppServices, login: &str) -> bool {
+    let input = serde_json::json!({ "op": "delete", "username": login });
+    let removed_dir = match admin::directory(&services.config, input).await {
+        Ok(_) => true,
+        Err(ChangeError::UnknownUser) => true,
+        Err(e) => {
+            tracing::warn!(error = ?e, user = %login, "Could not remove the unaccepted invited user from the directory");
+            false
+        }
+    };
+    if !removed_dir {
+        return false;
+    }
+    let l = login.to_string();
+    if let Err(e) = db::server::with_server_db(&services.server_db, move |c| db::server::forget_user(c, &l)).await {
+        tracing::warn!(error = %e, user = %login, "Could not remove the unaccepted invited user's server record");
+    }
+    services.db_pool_manager.flags().set_disabled(login, false);
+    services.db_pool_manager.flags().set_must_change(login, false);
+    true
+}
+
+/// `DELETE /api/admin/invitations/{id}`: revoke a pending invitation; with
+/// `?removeUser=true`, also remove a directory user the invitation created
+/// when it was never accepted.
 pub(crate) async fn admin_revoke_invitation(
     Extension(session): Extension<SessionState>,
     services: AppServices,
     Path(id): Path<String>,
+    Query(q): Query<RevokeQuery>,
 ) -> Response {
     let existing = match db::server::with_server_db(&services.server_db, {
         let id = id.clone();
@@ -436,12 +578,16 @@ pub(crate) async fn admin_revoke_invitation(
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
         }
     };
+    let mut user_removed = false;
     if removed
         && let Some(i) = existing
     {
         admin::log_action(&services, &session.email, "revoke_invitation", &i.login).await;
+        if q.remove_user && i.created_user {
+            user_removed = remove_invited_user(&services, &i.login).await;
+        }
     }
-    Json(serde_json::json!({ "removed": removed })).into_response()
+    Json(serde_json::json!({ "removed": removed, "userRemoved": user_removed })).into_response()
 }
 
 // ---- Public invitation info and start --------------------------------------
@@ -451,8 +597,9 @@ pub struct ProviderQuery {
     pub provider: Option<String>,
 }
 
-/// `GET /api/auth/invitations/{token}`: whether an invitation link is valid
-/// and which login it is for (for the onboarding page).
+/// `GET /api/auth/invitations/{token}`: whether an invitation link is valid,
+/// which login and provider it is for (for the onboarding page). Used, revoked
+/// and expired invitations do not reveal the login.
 pub(crate) async fn public_invitation(Path(token): Path<String>, services: AppServices) -> Response {
     let hash = hash_invite_token(&token);
     let invitation = match db::server::with_server_db(&services.server_db, move |c| {
@@ -467,12 +614,27 @@ pub(crate) async fn public_invitation(Path(token): Path<String>, services: AppSe
         }
     };
     let now = now();
+    let invalid = |reason: &str| {
+        serde_json::json!({ "valid": false, "reason": reason, "login": null, "provider": null })
+    };
     let body = match invitation {
-        None => serde_json::json!({ "valid": false, "reason": "invalid", "login": null }),
-        Some(i) if i.revoked_at.is_some() => serde_json::json!({ "valid": false, "reason": "revoked", "login": i.login }),
-        Some(i) if i.accepted_at.is_some() => serde_json::json!({ "valid": false, "reason": "used", "login": i.login }),
-        Some(i) if i.expires_at <= now => serde_json::json!({ "valid": false, "reason": "expired", "login": i.login }),
-        Some(i) => serde_json::json!({ "valid": true, "reason": null, "login": i.login }),
+        None => invalid("invalid"),
+        Some(i) if i.revoked_at.is_some() => invalid("revoked"),
+        Some(i) if i.accepted_at.is_some() => invalid("used"),
+        Some(i) if i.expires_at <= now => invalid("expired"),
+        Some(i) => match oidc::provider_from_db(&services.server_db, &i.provider_id).await {
+            Ok(Some(p)) if p.enabled && provider_can_invite(&p) => serde_json::json!({
+                "valid": true,
+                "reason": null,
+                "login": i.login,
+                "provider": { "id": p.id, "display_name": p.display_name },
+            }),
+            Ok(_) => invalid("provider"),
+            Err(e) => {
+                tracing::warn!(error = %e, "Could not read the SSO provider for an invitation");
+                invalid("unavailable")
+            }
+        },
     };
     let mut resp = Json(body).into_response();
     crate::routes::files_share::public_headers(resp.headers_mut());
@@ -503,12 +665,15 @@ async fn valid_invitation(services: &AppServices, token: &str) -> Result<(SsoInv
 }
 
 /// `GET /api/auth/invitations/{token}/start?provider=...`: start the OIDC
-/// flow that will link the invited account and sign the user in.
+/// flow that will link the invited account and sign the user in. The provider
+/// was chosen by the administrator when the invitation was created; a
+/// different `?provider=` is refused.
 pub(crate) async fn invitation_start(
     Path(token): Path<String>,
     services: AppServices,
     crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
     Query(q): Query<ProviderQuery>,
+    headers: HeaderMap,
 ) -> Response {
     let base = frontend_base(&services.config);
     let encoded_token = query_value(&token);
@@ -520,19 +685,30 @@ pub(crate) async fn invitation_start(
     if !oidc::mailbox_available(&services.config) || services.config.demo.mode {
         return redirect(&format!("{base}/onboarding?token={encoded_token}&error=unavailable"), vec![]);
     }
-    let providers = oidc::providers_from_db(&services.server_db, true).await.unwrap_or_default();
-    let requested = q.provider.as_deref().map(str::trim).filter(|p| !p.is_empty());
-    let provider = match requested {
-        Some(id) => providers.iter().find(|p| p.id == id).cloned(),
-        None if providers.len() == 1 => providers.first().cloned(),
-        None => None,
+    let provider = match oidc::provider_from_db(&services.server_db, &invitation.provider_id).await {
+        Ok(Some(p)) if p.enabled && provider_can_invite(&p) => p,
+        Ok(_) => {
+            return redirect(
+                &format!("{base}/onboarding?token={encoded_token}&error=provider"),
+                vec![],
+            );
+        }
+        Err(e) => {
+            tracing::warn!(provider = %invitation.provider_id, error = %e, "Could not read the SSO provider for an invitation");
+            return redirect(
+                &format!("{base}/onboarding?token={encoded_token}&error=unavailable"),
+                vec![],
+            );
+        }
     };
-    let Some(provider) = provider else {
+    if let Some(requested) = q.provider.as_deref().map(str::trim).filter(|p| !p.is_empty())
+        && requested != provider.id
+    {
         return redirect(
             &format!("{base}/onboarding?token={encoded_token}&error=provider"),
             vec![],
         );
-    };
+    }
     let discovery = match oidc::discovery(&provider).await {
         Ok(d) => d,
         Err(e) => {
@@ -544,10 +720,21 @@ pub(crate) async fn invitation_start(
         }
     };
     let (nonce, verifier, challenge) = oidc::new_flow();
+    let browser_id = crate::routes::auth::extract_browser_id(&headers).unwrap_or_default();
     // The raw token is sealed in the state so a failed callback can send the
     // user back to the onboarding page with the still-valid link.
-    let extra = format!("{}\t{}\t{}", invitation.id, token_hash, token);
-    let Some(state) = oidc::seal_state(&nonce, "invite", &provider.id, &extra) else {
+    let state_extra = match serde_json::to_string(&InvitationState {
+        invitation_id: invitation.id,
+        token_hash,
+        token: token.clone(),
+        browser_id,
+    }) {
+        Ok(v) => v,
+        Err(_) => {
+            return redirect(&format!("{base}/onboarding?token={encoded_token}&error=failed"), vec![]);
+        }
+    };
+    let Some(state) = oidc::seal_state(&nonce, "invite", &provider.id, &state_extra) else {
         return redirect(
             &format!("{base}/onboarding?token={encoded_token}&error=failed"),
             vec![],
@@ -582,6 +769,80 @@ pub(super) async fn active_invited_login(services: &AppServices, login: &str) ->
         Err(e) => {
             tracing::warn!(error = %e, "OIDC invitation: the user directory could not be read");
             Err("unavailable")
+        }
+    }
+}
+
+
+/// Notify the user that their account was linked through an invitation. The
+/// bundled mail server gets a notice over LMTP, like fetched mail, so the
+/// user finds it in their Inbox. Best effort: a failure is logged and never
+/// blocks the sign-in that just succeeded.
+pub(super) async fn notify_invitation_accepted(
+    config: &crate::config::AppConfig,
+    login: &str,
+    provider_name: &str,
+) {
+    let Some(target) = crate::fetch::LmtpTarget::from_config(config) else {
+        tracing::info!(user = %login, "SSO invitation accepted; no LMTP server is configured to notify the user");
+        return;
+    };
+    let domain = config
+        .webauthn_rp_origin
+        .as_deref()
+        .and_then(|o| url::Url::parse(o).ok())
+        .and_then(|u| u.host_str().map(str::to_string))
+        .or_else(|| login.rsplit_once('@').map(|(_, d)| d.to_string()))
+        .unwrap_or_else(|| "localhost".to_string());
+    let from = format!("noreply@{domain}");
+    let when = chrono::Utc::now().format("%Y-%m-%d %H:%M UTC");
+    let message = SendableMessage {
+        from: from.clone(),
+        to: vec![login.to_string()],
+        cc: vec![],
+        bcc: vec![],
+        subject: "Your Rave account was linked to single sign-on".to_string(),
+        text_body: format!(
+            "Hello,\n\nYour Rave account ({login}) was linked to the single sign-on provider {provider_name} on {when}.\n\
+             This happened by accepting an invitation an administrator sent you.\n\n\
+             If you did not expect this, contact your administrator.\n"
+        ),
+        html_body: None,
+        in_reply_to: None,
+        reply_to: None,
+        references: None,
+        attachments: vec![],
+        auto_submitted: false,
+        filter_forward: false,
+        pgp: None,
+        calendar: None,
+    };
+    let message_id = format!("<{}@{domain}>", uuid::Uuid::new_v4());
+    let bytes = match crate::routes::send::build_rfc822_bytes(&message, &message_id) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            tracing::warn!(error = %e, user = %login, "Could not build the SSO link notification email");
+            return;
+        }
+    };
+    let recipient = target.recipient_for(login);
+    let outcome = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        crate::fetch::lmtp::deliver(&target.host, target.port, &from, &recipient, &bytes),
+    )
+    .await;
+    match outcome {
+        Ok(Ok(crate::fetch::lmtp::LmtpOutcome::Delivered)) => {
+            tracing::info!(user = %login, "Notified the user of the linked SSO account");
+        }
+        Ok(Ok(other)) => {
+            tracing::warn!(user = %login, ?other, "The SSO link notification was not delivered");
+        }
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, user = %login, "The SSO link notification could not be delivered");
+        }
+        Err(_) => {
+            tracing::warn!(user = %login, "The SSO link notification timed out");
         }
     }
 }

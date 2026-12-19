@@ -9,7 +9,7 @@ const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 //   slow (so a new deploy is picked up at once);
 // - the API is never touched (mail data is kept by the app in IndexedDB).
 const STATIC_CACHE = "rave-static-v1";
-const PAGE_CACHE = "rave-pages-v1";
+const PAGE_CACHE = "rave-pages-v2";
 // Things shared to the installed app (Web Share Target, see the manifest's
 // share_target) wait here until the app has put them in a new message.
 const SHARE_CACHE = "rave-share-v1";
@@ -42,8 +42,11 @@ function isPage(request, path) {
   // API responses (an attachment opened in a frame or tab is a navigation too)
   // are never cached here, and are left to the network and the app shell.
   if (rest.startsWith("/api/")) return false;
-  // A public link's page (/s/<token>): never kept, so no token stays in this cache.
+  // A public link's page (/s/<token>) and the SSO onboarding page (whose
+  // address carries an invitation token): never kept, so no token stays in
+  // this cache.
   if (rest.startsWith("/s/")) return false;
+  if (rest === "/onboarding" || rest === "/onboarding.html" || rest === "/onboarding.txt" || rest.startsWith("/onboarding/")) return false;
   if (request.mode === "navigate") return true;
   // Next's static export: page HTML and the .txt payloads client navigation loads.
   return !rest.startsWith("/api/") && !rest.startsWith("/_next/") && (/\.(html|txt)$/.test(rest) || rest === "/manifest.webmanifest");

@@ -12,9 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslations } from "@/lib/i18n";
-import type { OneTimePassword } from "@/types/admin";
+import type { InviteProvider, OneTimePassword } from "@/types/admin";
 import { LOGIN_INPUT_PROPS } from "@/lib/loginInput";
 import { copyText } from "@/lib/clipboard";
+import { selectClass } from "../SettingsUi";
 
 /**
  * Asked for when an admin call answers REAUTH_REQUIRED (see `adminCall`):
@@ -39,25 +40,31 @@ export function AddUserDialog({
   onAdd,
   onClose,
   invite = false,
+  providers = [],
+  initialLogin = "",
 }: {
-  onAdd: (login: string) => Promise<void>;
+  onAdd: (login: string, providerId?: string) => Promise<void>;
   onClose: () => void;
   /** Invite to SSO instead of making a one-time password. */
   invite?: boolean;
+  /** Providers that can complete an invitation; the administrator picks one. */
+  providers?: InviteProvider[];
+  initialLogin?: string;
 }) {
   const t = useTranslations("settings.admin");
   const tc = useTranslations("common");
-  const [login, setLogin] = useState("");
+  const [login, setLogin] = useState(initialLogin);
+  const [providerId, setProviderId] = useState(providers[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!login.trim() || busy) return;
+    if (!login.trim() || busy || (invite && !providerId)) return;
     setBusy(true);
     setError(null);
     try {
-      await onAdd(login.trim().toLowerCase());
+      await onAdd(login.trim().toLowerCase(), invite ? providerId : undefined);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -75,7 +82,7 @@ export function AddUserDialog({
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy}>
             {tc("cancel")}
           </Button>
-          <Button type="submit" form="admin-add-form" size="sm" disabled={!login.trim() || busy}>
+          <Button type="submit" form="admin-add-form" size="sm" disabled={!login.trim() || busy || (invite && !providerId)}>
             {busy && <Loader2 className="size-3.5 animate-spin" />}
             {t(invite ? "inviteUser" : "addUser")}
           </Button>
@@ -96,6 +103,24 @@ export function AddUserDialog({
             disabled={busy}
           />
         </div>
+        {invite && (
+          <div className="space-y-1.5">
+            <Label htmlFor="admin-invite-provider">{t("inviteProvider")}</Label>
+            <select
+              id="admin-invite-provider"
+              className={selectClass}
+              value={providerId}
+              onChange={(e) => setProviderId(e.target.value)}
+              disabled={busy || providers.length <= 1}
+            >
+              {providers.map((provider) => (
+                <option key={provider.id} value={provider.id}>
+                  {provider.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-xs text-destructive">
             {error}

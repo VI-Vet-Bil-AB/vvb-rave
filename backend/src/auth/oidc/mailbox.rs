@@ -296,6 +296,32 @@ pub async fn save_oidc_link_locked(
     Ok(())
 }
 
+/// Accept an SSO invitation and save its link under the link's lock, clearing
+/// any cached provider token for that identity after it is saved.
+pub async fn accept_invitation_with_link_locked(
+    server_db: &ServerDb,
+    invitation_id: &str,
+    token_hash: &str,
+    link: OidcLink,
+    now: i64,
+) -> Result<crate::db::server::AcceptInvitation, String> {
+    let key = link_lock_key(&link.issuer, &link.subject);
+    let lock = link_lock(&link.issuer, &link.subject);
+    let _guard = lock.lock().await;
+    let outcome = crate::db::server::with_server_db(server_db, {
+        let invitation_id = invitation_id.to_string();
+        let token_hash = token_hash.to_string();
+        move |c| {
+            crate::db::server::accept_sso_invitation_with_link(c, &invitation_id, &token_hash, &link, now)
+        }
+    })
+    .await?;
+    if outcome == crate::db::server::AcceptInvitation::Accepted {
+        REFRESH_CACHE.remove(&key);
+    }
+    Ok(outcome)
+}
+
 /// Store a refresh token returned by a sign-in (or any other writer) under
 /// the link's lock, dropping any cached refresh stamp with it.
 pub async fn store_link_refresh_token(

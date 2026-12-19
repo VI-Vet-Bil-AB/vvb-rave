@@ -95,6 +95,7 @@ export const SERVER_ERROR_KEYS = {
   SSO_SESSION: "ssoSession",
   SSO_PRECONDITION: "ssoPrecondition",
   INVITATION_INVALID: "invitationInvalid",
+  INVITATION_EXISTING_ACCOUNT: "invitationExistingAccount",
   NOT_ADMIN: "notAdmin",
   ADMIN_DISABLED: "adminDisabled",
   REAUTH_REQUIRED: "reauthRequired",

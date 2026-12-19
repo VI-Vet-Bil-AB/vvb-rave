@@ -2125,7 +2125,8 @@
         "removeSsoLink": "SSO-koppeling verwijderd",
         "resendInvitation": "Uitnodiging opnieuw verzonden",
         "revokeInvitation": "Uitnodiging ingetrokken",
-        "inviteUser": "Gebruiker uitgenodigd"
+        "inviteUser": "Gebruiker uitgenodigd",
+        "acceptInvitation": "SSO-uitnodiging geaccepteerd"
       },
       "twoStepTitle": "Tweestapsverificatie inschakelen",
       "twoStepDescription": "Beheerders kunnen de accounts van andere gebruikers wijzigen. Met een code uit een authenticator-app is een gestolen wachtwoord niet genoeg.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Gebruiker uitnodigen",
       "confirmRevokeInvitation": "De uitnodiging voor {login} intrekken? De link stopt met werken.",
       "invitationExpired": "Verlopen — opnieuw verzenden of intrekken",
-      "resendInvitation": "Opnieuw verzenden"
+      "resendInvitation": "Opnieuw verzenden",
+      "invited": "Uitgenodigd",
+      "inviteProvider": "SSO-provider",
+      "confirmRevokeInvitationRemove": "De uitnodiging voor {login} intrekken? Je kunt ook het account verwijderen dat de uitnodiging heeft aangemaakt.",
+      "revokeAndRemoveUser": "Intrekken en gebruiker verwijderen",
+      "invitationRevokedUserRemoved": "Uitnodiging voor {login} ingetrokken en gebruikersaccount verwijderd."
     },
     "appTokens": {
       "title": "App-tokens",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Er worden contacten naar hun adresboeken geschreven. Wacht tot dat klaar is.",
       "contactWritePartial": "Niet elk adresboek kon worden teruggezet ({detail}). Er is niets ontkoppeld; probeer Ongedaan maken opnieuw.",
       "invitationInvalid": "Die uitnodiging staat niet meer open. Je hebt hem misschien gebruikt, ingetrokken of vervangen.",
-      "ssoPrecondition": "De server mist een SSO-voorwaarde (WEBAUTHN_RP_ORIGIN, een gebruikersmap of een SSO-provider)."
+      "ssoPrecondition": "De server mist een SSO-voorwaarde (WEBAUTHN_RP_ORIGIN, een gebruikersmap of een SSO-provider).",
+      "invitationExistingAccount": "Dit account is al eerder ingelogd. Vraag de gebruiker SSO te koppelen via Instellingen → Beveiliging."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Er is geen SSO-provider beschikbaar. Neem contact op met je beheerder.",
       "linkedElsewhere": "Dit SSO-account is al gekoppeld aan een ander Rave-account. Neem contact op met je beheerder.",
       "failed": "Aanmelden is niet voltooid. Probeer het opnieuw of neem contact op met je beheerder.",
-      "emailUnverified": "De identiteitsprovider heeft je e-mailadres niet bevestigd. Vraag je beheerder om hulp."
+      "emailUnverified": "De identiteitsprovider heeft je e-mailadres niet bevestigd. Vraag je beheerder om hulp.",
+      "alreadyLinked": "Dit Rave-account is al gekoppeld aan deze SSO-provider. Verwijder eerst de bestaande koppeling in Instellingen → Beveiliging."
     }
   },
   "calendar": {

@@ -2125,7 +2125,8 @@
         "removeSsoLink": "SSO-länk borttagen",
         "resendInvitation": "Inbjudan skickad igen",
         "revokeInvitation": "Inbjudan återkallad",
-        "inviteUser": "Användare inbjuden"
+        "inviteUser": "Användare inbjuden",
+        "acceptInvitation": "SSO-inbjudan accepterad"
       },
       "twoStepTitle": "Slå på tvåstegsverifiering",
       "twoStepDescription": "Administratörer kan ändra andras konton. Med en kod från en autentiseringsapp räcker det inte med ett stulet lösenord.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Bjud in användare",
       "confirmRevokeInvitation": "Återkalla inbjudan för {login}? Länken slutar fungera.",
       "invitationExpired": "Gått ut — skicka igen eller återkalla",
-      "resendInvitation": "Skicka igen"
+      "resendInvitation": "Skicka igen",
+      "invited": "Inbjuden",
+      "inviteProvider": "SSO-leverantör",
+      "confirmRevokeInvitationRemove": "Återkalla inbjudan till {login}? Du kan också ta bort kontot som inbjudan skapade.",
+      "revokeAndRemoveUser": "Återkalla och ta bort användare",
+      "invitationRevokedUserRemoved": "Inbjudan till {login} återkallad och användarkontot borttaget."
     },
     "appTokens": {
       "title": "Apptoken",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Kontakter skrivs till sina adressböcker. Vänta tills det är klart.",
       "contactWritePartial": "Alla adressböcker kunde inte ändras tillbaka ({detail}). Ingenting avlänkades; försök Ångra igen.",
       "invitationInvalid": "Inbjudan är inte längre väntande. Den kan ha använts, återkallats eller ersatts.",
-      "ssoPrecondition": "Servern saknar en SSO-förutsättning (WEBAUTHN_RP_ORIGIN, en användarkatalog eller en SSO-leverantör)."
+      "ssoPrecondition": "Servern saknar en SSO-förutsättning (WEBAUTHN_RP_ORIGIN, en användarkatalog eller en SSO-leverantör).",
+      "invitationExistingAccount": "Detta konto har loggat in tidigare. Be användaren koppla SSO från Inställningar → Säkerhet."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Ingen SSO-leverantör är tillgänglig. Kontakta din administratör.",
       "linkedElsewhere": "Det här SSO-kontot är redan kopplat till ett annat Rave-konto. Kontakta din administratör.",
       "failed": "Inloggningen slutfördes inte. Försök igen eller kontakta din administratör.",
-      "emailUnverified": "Identitetsleverantören bekräftade inte din e-postadress. Kontakta din administratör."
+      "emailUnverified": "Identitetsleverantören bekräftade inte din e-postadress. Kontakta din administratör.",
+      "alreadyLinked": "Detta Rave-konto är redan kopplat till den här SSO-leverantören. Ta bort den befintliga kopplingen i Inställningar → Säkerhet först."
     }
   },
   "calendar": {

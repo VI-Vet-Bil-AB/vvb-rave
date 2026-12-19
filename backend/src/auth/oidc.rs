@@ -361,9 +361,9 @@ mod tokens;
 
 #[allow(unused_imports)]
 pub use mailbox::{
-    LinkAccountError, MailEndpoint, MailOAuthError, MailboxIdentity, MailboxToken, check_link_account_active,
-    encode_mail_secret, mail_oauth_token, mail_provider, mint_mailbox_token, parse_mail_secret,
-    save_oidc_link_locked, session_marker_ref, store_link_refresh_token, verify_mailbox_token,
+    LinkAccountError, MailEndpoint, MailOAuthError, MailboxIdentity, MailboxToken, accept_invitation_with_link_locked,
+    check_link_account_active, encode_mail_secret, mail_oauth_token, mail_provider, mint_mailbox_token,
+    parse_mail_secret, save_oidc_link_locked, session_marker_ref, store_link_refresh_token, verify_mailbox_token,
 };
 pub(crate) use mailbox::forget_link_cache;
 pub(crate) use tokens::invalidate_provider_cache;

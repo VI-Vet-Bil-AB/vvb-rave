@@ -103,9 +103,10 @@ the app registration. Request the scopes you need for the provider
 (`openid`, `email`, `profile`). Entra ID ID tokens do not carry
 `email_verified`; linking does not require that claim, since the link is keyed
 on the issuer and subject rather than the email address. Invitation onboarding
-does require the provider's verified email to match the invited login, so a
-provider that never sends a verified email cannot complete an invitation;
-existing users can still link from Settings → Security → Sign-in.
+requires the provider's verified email to match the invited login, so a
+provider that never sends a verified email cannot complete an invitation and
+is not offered for invitations; existing users can still link from Settings →
+Security → Sign-in.
 
 ### Other OpenID Connect providers
 
@@ -170,40 +171,63 @@ which provider account was connected.
 
 ## Invitations
 
-Administrators can invite an existing user or a new email address from
-**Administration → Users** by choosing **Invite user**. For a new login, Rave
-adds the account to the user directory and sends no usable temporary password
-(the user signs in through SSO; an administrator can reset a password later if
-needed). For an existing login, the invitation asks the user to link their SSO
-account without changing their current sign-in methods.
+Administrators can invite a new email address, or an existing user who has
+never signed in, from **Administration → Users** by choosing **Invite user**
+and picking the SSO provider for the invitation. For a new login, Rave adds
+the account to the user directory and sends no usable temporary password (the
+user signs in through SSO; an administrator can reset a password later if
+needed). Accounts that have already signed in cannot be invited: an invitation
+link alone must not take over an established account, so those users link SSO
+from **Settings → Security** after confirming their current sign-in.
 
 Rave sends an email with a one-time link to the onboarding page at
-`/onboarding?token=…`. On that page the user chooses an enabled provider and
-signs in there; the callback accepts the invitation only when the provider
-reports a **verified** email address that matches the invited login
+`/onboarding?token=…`. The invitation is pinned to the provider the
+administrator chose: the onboarding page offers only that provider, and a
+callback from another provider is refused (and the start link refuses a
+mismatching `?provider=`). The callback accepts the invitation only when the
+provider reports a **verified** email address that matches the invited login
 (case-insensitively), the invited account is still active, the invitation is
-still pending, and the provider identity is not linked to another Rave
-account. Rave then saves the SSO link, marks the invitation accepted and signs
-the user in. The link is single-use and lasts 7 days; only its SHA-256 hash is
-stored, so the raw token appears only in the email and in the administrator's
-create/resend response.
+still pending and for that provider, the account has no existing link for that
+provider (an existing link is never replaced), and the provider identity is
+not linked to another Rave account. Rave then saves the SSO link, marks the
+invitation accepted and signs the user in. Only one concurrent acceptance can
+win. Accepting writes `accept_invitation` to the administrators' log with the
+provider and subject, and Rave notifies the user by email (through the
+configured LMTP delivery when the bundled mail server is used).
 
-Pending invitations are listed under **Administration → Users**. **Resend**
-rotates the token (the previous link stops working) and extends the expiry by
-7 days; **Revoke** invalidates the link immediately. Creating a new invitation
-for the same login revokes the previous pending one, and disabling or deleting
-a user revokes their pending invitations. When the invitation email cannot be
-sent (no SMTP transport is available or sending fails), the invitation is
-still created and the administrator is shown the link in the confirmation
-dialog to copy and share securely; the same dialog always shows the link once.
+The link is single-use and lasts 7 days. Only its SHA-256 hash is stored in the
+database, so the raw token appears only in the invitation email, in the
+administrator's create/resend response, and sealed in the OIDC state while a
+provider flow started from it is in progress (so a failed callback can return
+to the still-valid link). The onboarding page strips the token from the
+address bar after reading it, the service worker never caches the onboarding
+page, and the page and public invitation responses are served with `no-store`,
+`no-referrer` and `noindex` headers. The public invitation status endpoint is
+rate-limited and does not reveal the login for used, revoked, expired or
+invalid tokens.
+
+Pending invitations are listed under **Administration → Users**, and a user
+with an invitation waiting to be accepted is marked **Invited** in the users
+list. **Resend** rotates the token (the previous link stops working) and
+extends the expiry by 7 days; **Revoke** invalidates the link immediately and,
+when the invitation created the directory user and it was never accepted,
+offers to remove that user account too. Creating a new invitation for the same
+login revokes the previous pending one, and disabling or deleting a user
+revokes their pending invitations (from the web administration and the
+command-line tools). When the invitation email cannot be sent (no SMTP
+transport is available or sending fails), the invitation is still created and
+the administrator is shown the link in the confirmation dialog to copy and
+share securely; the same dialog always shows the link once.
 
 Sending invitations needs `WEBAUTHN_RP_ORIGIN` set (so the link has an absolute
 public address), `USER_DIRECTORY_COMMAND` for Administration, at least one
-enabled SSO provider, and the bundled-Dovecot SSO mailbox path configured,
-since accepting an invitation signs the user in through SSO. When these are
-missing, the invitation actions are hidden; creating one for a new login
-creates no directory user. The onboarding page and public invitation responses
-are served with `no-store`, `no-referrer` and `noindex` headers.
+enabled SSO provider that sends a verified email, and the bundled-Dovecot SSO
+mailbox path configured, since accepting an invitation signs the user in
+through SSO. When these are missing, or when the only enabled providers cannot
+confirm an email address (Microsoft Entra ID does not send `email_verified`),
+the invitation actions are hidden and no invitation can be created; creating
+one creates no directory user. If an invitation's provider is later disabled,
+its onboarding page says so instead of offering another provider.
 
 ## Sign in
 
@@ -330,11 +354,20 @@ always Dovecot).
   in an HttpOnly cookie path-scoped to the auth API under the configured base
   path (`/api/auth`, or e.g. `/webmail/api/auth` with `BASE_PATH=/webmail`).
 - SSO invitations store only the token's SHA-256 hash; the raw token is shown
-  once in the invitation email and the administrator's create/resend response.
-  Resending rotates the hash so the previous link and any in-flight provider
-  flow started from it stop working. The callback re-checks the current token
-  hash, revocation, acceptance, expiry, active account and the provider's
-  verified matching email before accepting.
+  once in the invitation email and the administrator's create/resend response,
+  and is sealed in the OIDC state during a flow started from the link (so a
+  failed callback can return to the onboarding page). The onboarding page
+  strips it from the address bar and the service worker does not cache that
+  page. Resending rotates the hash so the previous link and any in-flight
+  provider flow started from it stop working. Invitations are limited to new
+  or never-signed-in accounts, pinned to the chosen provider, and accepting
+  re-checks the current token hash, revocation, acceptance, expiry, active
+  account, provider match, that no link exists yet for that account and
+  provider, that the provider identity is not linked elsewhere, and the
+  provider's verified matching email before accepting in one transaction.
+  Acceptance is logged with the provider and subject and the user is
+  notified. The public status endpoint is rate-limited and does not reveal
+  the login for unusable links.
 - Only providers enabled by an administrator are offered to users.
 - The internal introspection listener reads its shared secret file on every
   request and compares the Basic auth password in constant time. Its response

@@ -149,7 +149,7 @@ pub(crate) use callback::{
 pub(crate) use introspect::{InternalSso, internal_router};
 pub(crate) use invitations::{
     admin_create_invitation, admin_list_invitations, admin_resend_invitation, admin_revoke_invitation,
-    invitation_start, invitations_available, public_invitation,
+    invitation_start, invite_providers, public_invitation,
 };
 
 
@@ -179,7 +179,8 @@ pub(crate) fn public_routes(limits: &crate::routes::RateLimits) -> crate::routes
         .merge(
             Routes::new()
                 .route("/auth/invitations/{token}", get(public_invitation))
-                .layer(middleware::from_fn(crate::routes::files_share::public_layer)),
+                .layer(middleware::from_fn(crate::routes::files_share::public_layer))
+                .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 20))),
         )
         .merge(
             Routes::new()

@@ -531,6 +531,8 @@ pub struct AdminUser {
     files_quota_mb: Option<u64>,
     /// How many single sign-on providers the account is linked to.
     sso_links: usize,
+    /// An SSO invitation for this login is waiting to be accepted.
+    invite_pending: bool,
 }
 
 fn helper_timeout(config: &AppConfig) -> Duration {
@@ -619,6 +621,12 @@ pub async fn list_users(services: AppServices) -> Response {
 
     let quotas = server::with_server_db(&services.server_db, server::files_quotas).await.unwrap_or_default();
     let sso_links = server::with_server_db(&services.server_db, server::count_oidc_links_by_login).await.unwrap_or_default();
+    let invite_pending: std::collections::HashSet<String> = server::with_server_db(&services.server_db, server::list_sso_invitations)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| i.login.to_lowercase())
+        .collect();
     let gate = services.db_pool_manager.gate().clone();
     let data_dir = config.data_dir.clone();
     let users = tokio::task::spawn_blocking(move || {
@@ -646,6 +654,7 @@ pub async fn list_users(services: AppServices) -> Response {
                     files_bytes: files_bytes.filter(|_| config.files_enabled),
                     files_quota_mb: quotas.get(&login).copied(),
                     sso_links: sso_links.get(&login).copied().unwrap_or(0),
+                    invite_pending: invite_pending.contains(&login),
                     login,
                 }
             })
@@ -653,10 +662,16 @@ pub async fn list_users(services: AppServices) -> Response {
     })
     .await
     .unwrap_or_default();
-    let invite_available = super::oidc::invitations_available(&services).await;
+    let invite_providers: Vec<serde_json::Value> = super::oidc::invite_providers(&services)
+        .await
+        .into_iter()
+        .map(|p| serde_json::json!({ "id": p.id, "displayName": p.display_name }))
+        .collect();
+    let invite_available = !invite_providers.is_empty();
     let body = serde_json::json!({
         "users": users,
         "inviteAvailable": invite_available,
+        "inviteProviders": invite_providers,
         // Export and deletion need the doveadm API.
         "mailAccess": Doveadm::from_config(&services.config).is_some(),
         "deleteGraceDays": services.config.user_delete_grace_days,
@@ -680,7 +695,7 @@ pub(crate) async fn log_action(services: &AppServices, admin: &str, action: &'st
     log_action_detail(services, admin, action, target, None).await;
 }
 
-async fn log_action_detail(services: &AppServices, admin: &str, action: &'static str, target: &str, detail: Option<String>) {
+pub(crate) async fn log_action_detail(services: &AppServices, admin: &str, action: &'static str, target: &str, detail: Option<String>) {
     let (admin, target) = (admin.to_string(), target.to_string());
     let now = chrono::Utc::now().timestamp();
     let logged = server::with_server_db(&services.server_db, move |c| {

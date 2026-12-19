@@ -2125,7 +2125,8 @@
         "removeSsoLink": "SSO-link fjernet",
         "resendInvitation": "Invitation sendt igen",
         "revokeInvitation": "Invitation tilbagekaldt",
-        "inviteUser": "Bruger inviteret"
+        "inviteUser": "Bruger inviteret",
+        "acceptInvitation": "SSO-invitation accepteret"
       },
       "twoStepTitle": "Slå totrinsbekræftelse til",
       "twoStepDescription": "Administratorer kan ændre andre brugeres konti. En kode fra en godkendelsesapp betyder, at en stjålet adgangskode ikke er nok.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Inviter bruger",
       "confirmRevokeInvitation": "Tilbagekald invitationen til {login}? Linket holder op med at virke.",
       "invitationExpired": "Udløbet — send igen eller tilbagekald",
-      "resendInvitation": "Send igen"
+      "resendInvitation": "Send igen",
+      "invited": "Inviteret",
+      "inviteProvider": "SSO-udbyder",
+      "confirmRevokeInvitationRemove": "Tilbagekald invitationen til {login}? Du kan også fjerne den konto, invitationen oprettede.",
+      "revokeAndRemoveUser": "Tilbagekald og fjern bruger",
+      "invitationRevokedUserRemoved": "Invitationen til {login} er tilbagekaldt, og brugerkontoen er fjernet."
     },
     "appTokens": {
       "title": "App-tokens",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Kontakter skrives til deres adressebøger. Vent, til det er færdigt.",
       "contactWritePartial": "Ikke alle adressebøger kunne ændres tilbage ({detail}). Intet blev koblet fra; prøv Fortryd igen.",
       "invitationInvalid": "Invitationen afventer ikke længere. Den kan være brugt, tilbagekaldt eller erstattet.",
-      "ssoPrecondition": "Serveren mangler en forudsætning for SSO (WEBAUTHN_RP_ORIGIN, en brugerliste eller en SSO-udbyder)."
+      "ssoPrecondition": "Serveren mangler en forudsætning for SSO (WEBAUTHN_RP_ORIGIN, en brugerliste eller en SSO-udbyder).",
+      "invitationExistingAccount": "Denne konto har været logget ind før. Bed brugeren om at tilknytte SSO fra Indstillinger → Sikkerhed."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Ingen SSO-udbyder er tilgængelig. Kontakt din administrator.",
       "linkedElsewhere": "Denne SSO-konto er allerede tilknyttet en anden Rave-konto. Kontakt din administrator.",
       "failed": "Login blev ikke gennemført. Prøv igen, eller kontakt din administrator.",
-      "emailUnverified": "Identitetsudbyderen bekræftede ikke din e-mailadresse. Spørg din administrator om hjælp."
+      "emailUnverified": "Identitetsudbyderen bekræftede ikke din e-mailadresse. Spørg din administrator om hjælp.",
+      "alreadyLinked": "Denne Rave-konto er allerede tilknyttet denne SSO-udbyder. Fjern den eksisterende tilknytning i Indstillinger → Sikkerhed først."
     }
   },
   "calendar": {

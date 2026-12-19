@@ -19,6 +19,8 @@ export interface AdminUser {
   filesQuotaMb?: number | null;
   /** How many single sign-on providers the account is linked to. */
   ssoLinks?: number;
+  /** An SSO invitation for this login is waiting to be accepted. */
+  invitePending?: boolean;
   /** Deleted at this time: sign-in off, mail kept until `purgeAt`. */
   deletionPendingAt?: number | null;
   purgeAt?: number | null;
@@ -32,11 +34,19 @@ export interface AdminSsoLink {
   email: string | null;
 }
 
+/** An SSO provider an administrator can choose for an invitation. */
+export interface InviteProvider {
+  id: string;
+  displayName: string;
+}
+
 /** GET /api/admin/users. */
 export interface AdminUsers {
   users: AdminUser[];
   /** SSO invitations can be created and completed on this server. */
   inviteAvailable?: boolean;
+  /** Providers that can complete an invitation (they send a verified email). */
+  inviteProviders?: InviteProvider[];
   /** The server reaches the mailboxes (doveadm API): export and delete are offered. */
   mailAccess?: boolean;
   /** Days a deleted user's mail is kept (USER_DELETE_GRACE_DAYS). */
@@ -73,11 +83,16 @@ export interface OneTimePassword {
 export interface SsoInvitation {
   id: string;
   login: string;
+  /** The provider the administrator chose: only this one can complete it. */
+  providerId: string;
+  providerName?: string | null;
   createdBy: string;
   createdAt: number;
   expiresAt: number;
   lastSentAt: number | null;
   expired: boolean;
+  /** The invitation added this login to the user directory. */
+  createdUser?: boolean;
 }
 
 /** POST /api/admin/invitations and its resend. `sent` false: share `inviteUrl` securely. */

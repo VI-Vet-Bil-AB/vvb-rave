@@ -2125,7 +2125,8 @@
         "removeSsoLink": "SSO-linkitys poistettu",
         "resendInvitation": "Kutsu lähetetty uudelleen",
         "revokeInvitation": "Kutsu peruttu",
-        "inviteUser": "Käyttäjä kutsuttu"
+        "inviteUser": "Käyttäjä kutsuttu",
+        "acceptInvitation": "SSO-kutsu hyväksytty"
       },
       "twoStepTitle": "Ota kaksivaiheinen vahvistus käyttöön",
       "twoStepDescription": "Ylläpitäjät voivat muuttaa muiden käyttäjien tilejä. Todennussovelluksen koodi estää sen, että varastettu salasana yksin riittäisi.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Kutsu käyttäjä",
       "confirmRevokeInvitation": "Perutaanko käyttäjän {login} kutsu? Linkki lakkaa toimimasta.",
       "invitationExpired": "Vanhentunut — lähetä uudelleen tai peru",
-      "resendInvitation": "Lähetä uudelleen"
+      "resendInvitation": "Lähetä uudelleen",
+      "invited": "Kutsuttu",
+      "inviteProvider": "SSO-tarjoaja",
+      "confirmRevokeInvitationRemove": "Perutaanko käyttäjän {login} kutsu? Voit myös poistaa kutsun luoman tilin.",
+      "revokeAndRemoveUser": "Peru ja poista käyttäjä",
+      "invitationRevokedUserRemoved": "Käyttäjän {login} kutsu peruttu ja käyttäjätili poistettu."
     },
     "appTokens": {
       "title": "Sovellustunnukset",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Yhteystietoja kirjoitetaan osoitekirjoihinsa. Odota, kunnes se on valmis.",
       "contactWritePartial": "Kaikkia osoitekirjoja ei voitu palauttaa ({detail}). Mitään ei irrotettu; yritä Kumoa uudelleen.",
       "invitationInvalid": "Kutsu ei ole enää odottamassa. Se on saatettu käyttää, perua tai korvata.",
-      "ssoPrecondition": "Palvelimelta puuttuu SSO-edellytys (WEBAUTHN_RP_ORIGIN, käyttäjähakemisto tai SSO-palveluntarjoaja)."
+      "ssoPrecondition": "Palvelimelta puuttuu SSO-edellytys (WEBAUTHN_RP_ORIGIN, käyttäjähakemisto tai SSO-palveluntarjoaja).",
+      "invitationExistingAccount": "Tämä tili on kirjautunut aiemmin. Pyydä käyttäjää yhdistämään SSO kohdasta Asetukset → Tietoturva."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "SSO-tarjoajaa ei ole saatavilla. Ota yhteyttä ylläpitäjään.",
       "linkedElsewhere": "Tämä SSO-tili on jo yhdistetty toiseen Rave-tiliin. Ota yhteyttä ylläpitäjään.",
       "failed": "Kirjautuminen ei valmistunut. Yritä uudelleen tai ota yhteyttä ylläpitäjään.",
-      "emailUnverified": "Identiteetintarjoaja ei vahvistanut sähköpostiosoitettasi. Pyydä apua ylläpitäjältä."
+      "emailUnverified": "Identiteetintarjoaja ei vahvistanut sähköpostiosoitettasi. Pyydä apua ylläpitäjältä.",
+      "alreadyLinked": "Tämä Rave-tili on jo yhdistetty tähän SSO-tarjoajaan. Poista olemassa oleva yhteys ensin kohdasta Asetukset → Tietoturva."
     }
   },
   "calendar": {

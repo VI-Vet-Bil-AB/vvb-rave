@@ -2125,7 +2125,8 @@
         "removeSsoLink": "Lien SSO supprimé",
         "resendInvitation": "Invitation renvoyée",
         "revokeInvitation": "Invitation révoquée",
-        "inviteUser": "Utilisateur invité"
+        "inviteUser": "Utilisateur invité",
+        "acceptInvitation": "Invitation SSO acceptée"
       },
       "twoStepTitle": "Activez la validation en deux étapes",
       "twoStepDescription": "Les administrateurs peuvent modifier les comptes des autres utilisateurs. Un code d’une application d’authentification empêche qu’un mot de passe volé suffise.",
@@ -2179,7 +2180,12 @@
       "inviteUser": "Inviter un utilisateur",
       "confirmRevokeInvitation": "Révoquer l’invitation de {login} ? Son lien ne fonctionnera plus.",
       "invitationExpired": "Expirée — renvoyer ou révoquer",
-      "resendInvitation": "Renvoyer"
+      "resendInvitation": "Renvoyer",
+      "invited": "Invité",
+      "inviteProvider": "Fournisseur SSO",
+      "confirmRevokeInvitationRemove": "Révoquer l'invitation pour {login} ? Vous pouvez aussi supprimer le compte créé par l'invitation.",
+      "revokeAndRemoveUser": "Révoquer et supprimer l'utilisateur",
+      "invitationRevokedUserRemoved": "Invitation pour {login} révoquée et compte utilisateur supprimé."
     },
     "appTokens": {
       "title": "Jetons d’application",
@@ -3929,7 +3935,8 @@
       "contactWriteBusy": "Des contacts sont en cours d'écriture dans leurs carnets d'adresses. Attendez la fin.",
       "contactWritePartial": "Tous les carnets d'adresses n'ont pas pu être rétablis ({detail}). Rien n'a été délié ; réessayez Annuler.",
       "invitationInvalid": "Cette invitation n’est plus en attente. Elle a peut-être été utilisée, révoquée ou remplacée.",
-      "ssoPrecondition": "Il manque au serveur un prérequis SSO (WEBAUTHN_RP_ORIGIN, un annuaire d'utilisateurs ou un fournisseur SSO)."
+      "ssoPrecondition": "Il manque au serveur un prérequis SSO (WEBAUTHN_RP_ORIGIN, un annuaire d'utilisateurs ou un fournisseur SSO).",
+      "invitationExistingAccount": "Ce compte s'est déjà connecté auparavant. Demandez à l'utilisateur de lier le SSO depuis Paramètres → Sécurité."
     }
   },
   "compose": {
@@ -4522,7 +4529,8 @@
       "noProvider": "Aucun fournisseur SSO n’est disponible. Contactez votre administrateur.",
       "linkedElsewhere": "Ce compte SSO est déjà associé à un autre compte Rave. Contactez votre administrateur.",
       "failed": "La connexion n’a pas abouti. Réessayez ou contactez votre administrateur.",
-      "emailUnverified": "Le fournisseur d’identité n’a pas confirmé votre adresse e-mail. Demandez de l’aide à votre administrateur."
+      "emailUnverified": "Le fournisseur d’identité n’a pas confirmé votre adresse e-mail. Demandez de l’aide à votre administrateur.",
+      "alreadyLinked": "Ce compte Rave est déjà lié à ce fournisseur SSO. Supprimez d'abord le lien existant dans Paramètres → Sécurité."
     }
   },
   "calendar": {
