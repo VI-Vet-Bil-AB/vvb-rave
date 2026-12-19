@@ -1550,6 +1550,49 @@ fn import_card(conn: &rusqlite::Connection, f: Fields, now: &str) -> Result<(Out
     })
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put, delete};
+
+    Routes::new()
+        .route(
+            "/contacts",
+            get(list_contacts_handler).post(create_contact_handler),
+        )
+        .demo_capped(Method::POST, Demo::Write, "contacts", 200)
+        .route("/contacts/export", get(export_contacts_handler))
+        .route("/contacts/books", get(books_handler))
+        .route("/contacts/google/{account}", put(set_google_handler))
+        .route("/contacts/google/{account}/summary", delete(dismiss_google_summary_handler))
+        .route("/contacts/photos", get(photos_handler))
+        .route("/contacts/{id}/photo", get(photo_handler))
+        .route("/contacts/{id}/favorite", put(favorite_handler))
+        .demo(Method::PUT, Demo::Write)
+        .route("/contacts/import", post(import_contacts_handler))
+        .route("/contacts/import-cards", post(import_cards_handler))
+        .route(
+            "/contacts/autocomplete/all",
+            get(autocomplete_all_handler),
+        )
+        .route(
+            "/contacts/autocomplete",
+            get(autocomplete_handler),
+        )
+        .route(
+            "/contacts/{id}",
+            get(get_contact_handler).delete(delete_contact_handler),
+        )
+        .demo(Method::DELETE, Demo::Write)
+        .route(
+            "/contacts/{id}/export",
+            get(export_single_contact_handler),
+        )
+        .authed()
+}
+
 #[cfg(test)]
 mod import_cards_tests {
     use super::*;

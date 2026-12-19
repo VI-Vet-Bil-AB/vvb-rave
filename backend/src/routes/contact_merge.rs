@@ -600,3 +600,44 @@ pub async fn put_settings_handler(
     db::pool::with_user_db(&pool, &session.user_hash, move |c| duplicates::set_phone_country(c, code.as_deref())).await.map_err(internal)?;
     settings_handler(Extension(session), Extension(pool)).await
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put, delete};
+
+    Routes::new()
+        .route("/contacts/duplicates", get(duplicates_handler))
+        .route("/contacts/duplicates/dismiss", post(dismiss_handler).delete(undismiss_handler))
+        .demo(Method::POST, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/contacts/merge", post(merge_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/contacts/merge/all", post(merge_all_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/contacts/link", post(link_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/contacts/people/{id}", delete(unlink_handler))
+        .demo(Method::DELETE, Demo::Write)
+        .route("/contacts/people/{id}/primary", put(primary_handler))
+        .demo(Method::PUT, Demo::Write)
+        .route("/contacts/merge/preview", get(preview_handler))
+        .route("/contacts/merges", get(merges_handler))
+        .route("/contacts/merges/{id}/undo", post(undo_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/contacts/settings", get(settings_handler).put(put_settings_handler))
+        .demo(Method::PUT, Demo::Write)
+        .route("/contacts/chat-suggestions", get(chat_suggestions_handler))
+        .route("/contacts/chat-suggestions/link", post(chat_link_handler))
+        .demo_capped(Method::POST, Demo::Write, "chat_contact_links", 100)
+        .route(
+            "/contacts/chat-suggestions/dismiss",
+            post(chat_dismiss_handler).delete(chat_undismiss_handler),
+        )
+        .demo_capped(Method::POST, Demo::Write, "chat_link_dismissals", 100)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/contacts/chat-links/{id}/undo", post(chat_link_undo_handler))
+        .demo(Method::POST, Demo::Write)
+        .authed()
+}

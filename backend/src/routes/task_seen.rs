@@ -74,3 +74,15 @@ pub async fn board_visit(
     };
     Ok(Json(json!({ "previous": previous })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::post;
+
+    Routes::new()
+        .route("/tasks/{id}/seen", post(card_seen))
+        .route("/tasks/lists/{id}/seen", post(board_seen))
+        .route("/tasks/lists/{id}/visit", post(board_visit))
+        .authed()
+}

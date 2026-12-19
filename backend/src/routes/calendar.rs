@@ -857,3 +857,50 @@ pub async fn respond(
         .map_err(AppError::BadRequest)?;
     Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": "google" })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, delete};
+
+    Routes::new()
+        .route(
+            "/calendar/events",
+            get(list_events).post(create_event),
+        )
+        .demo_capped(Method::POST, Demo::Write, "calendar_events", 150)
+        .route(
+            "/calendar/events/import-ics",
+            post(import_ics),
+        )
+        .route(
+            "/calendar/events/{id}",
+            get(get_event)
+                .put(update_event)
+                .delete(delete_event),
+        )
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/calendar/events/{id}/details", get(event_details))
+        .route("/calendar/events/{id}/respond", post(respond))
+        .demo(Method::POST, Demo::Send)
+        .route(
+            "/calendar/settings",
+            get(get_calendar_settings)
+                .put(update_calendar_settings),
+        )
+        .demo(Method::PUT, Demo::Write)
+        .route(
+            "/calendar/meeting-templates",
+            get(list_meeting_templates)
+                .post(create_meeting_template),
+        )
+        .demo_capped(Method::POST, Demo::Write, "meeting_templates", 20)
+        .route(
+            "/calendar/meeting-templates/{id}",
+            delete(delete_meeting_template),
+        )
+        .demo(Method::DELETE, Demo::Write)
+        .authed()
+}

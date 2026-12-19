@@ -646,6 +646,34 @@ pub async fn set_google_list(
     Ok(Json(serde_json::json!({ "tasks": view, "needs_scope": view.status.as_deref() == Some("needs_scope") })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, put, patch};
+
+    Routes::new()
+        .route("/tasks", get(list_tasks).post(create_task))
+        .demo_capped(Method::POST, Demo::Write, "tasks", 300)
+        .route("/tasks/lists", get(lists).post(create_list))
+        .demo_capped(Method::POST, Demo::Write, "task_lists", 20)
+        .route("/tasks/lists/{id}", put(update_list).delete(delete_list))
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/tasks/lists/{id}/board", get(get_board).put(put_board))
+        .demo(Method::PUT, Demo::Write)
+        .route("/tasks/google/{account}", put(set_google))
+        .route("/tasks/google/{account}/lists/{list}", put(set_google_list))
+        .route("/tasks/{id}", patch(update_task).delete(delete_task))
+        .demo(Method::PATCH, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/tasks/{id}/mail", get(task_mail))
+        .route("/tasks/{id}/place", put(place_task))
+        .demo(Method::PUT, Demo::Write)
+        .authed()
+}
+
 #[cfg(test)]
 mod unit_tests {
     use super::*;

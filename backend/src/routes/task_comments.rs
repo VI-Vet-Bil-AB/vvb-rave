@@ -344,3 +344,21 @@ pub async fn set_notify(
     db::pool::with_user_db(&pool, &session.user_hash, move |c| comments::set_notify_level(c, list, level)).await.map_err(db_err)?;
     Ok(Json(notify_json(level)).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, delete};
+
+    Routes::new()
+        .route("/tasks/{id}/comments", get(list).post(add))
+        .demo_capped(Method::POST, Demo::Write, "task_comments", 300)
+        .route("/tasks/{id}/comments/thread", post(thread))
+        .route("/tasks/{id}/comments/{comment}", delete(self::delete))
+        .demo(Method::DELETE, Demo::Write)
+        .route("/tasks/{id}/history", get(history))
+        .route("/tasks/lists/{id}/notify", get(get_notify).put(set_notify))
+        .route("/tasks/lists/{id}/activity", get(activity))
+        .authed()
+}

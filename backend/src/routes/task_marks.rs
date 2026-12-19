@@ -79,3 +79,19 @@ pub async fn release(
     let (board, archived) = marks::release(&pool, &session.user_hash, id, &b.milestone, date).await.map_err(def_error)?;
     Ok(Json(serde_json::json!({ "board": board, "archived": archived })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{post, put};
+
+    Routes::new()
+        .route("/tasks/lists/{id}/labels", put(put_labels))
+        .demo(Method::PUT, Demo::Write)
+        .route("/tasks/lists/{id}/milestones", put(put_milestones))
+        .demo(Method::PUT, Demo::Write)
+        .route("/tasks/lists/{id}/release", post(release))
+        .demo(Method::POST, Demo::Write)
+        .authed()
+}

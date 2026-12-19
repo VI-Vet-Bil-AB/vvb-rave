@@ -267,6 +267,26 @@ pub async fn disconnect(
     Ok(Json(serde_json::json!({ "status": "ok" })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post, put, delete};
+
+    Routes::new()
+        .route("/calendar/google", get(list))
+        .demo_hidden()
+        .route("/calendar/google/connect", get(connect))
+        .demo_hidden()
+        .route("/calendar/google/calendars", put(select))
+        .demo_hidden()
+        .route("/calendar/google/sync", post(sync_now))
+        .demo_hidden()
+        .route("/calendar/google/accounts/{id}", delete(disconnect))
+        .demo_hidden()
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
