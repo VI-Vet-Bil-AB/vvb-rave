@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- The service worker caches app pages by pathname only (never query strings such as share or OAuth data) and keeps the cache bounded; signing out clears saved mail and browser caches even if the logout request fails.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added

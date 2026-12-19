@@ -3679,6 +3679,7 @@
     "addAccount": "Lisää tili",
     "signOut": "Kirjaudu ulos",
     "signOutAccount": "Kirjaa tämä tili ulos",
+    "signOutServerUnreachable": "Kirjauduit ulos tästä laitteesta, mutta palvelimeen ei saatu yhteyttä. Istunto voi olla yhä aktiivinen palvelimella.",
     "signOutAll": "Kirjaa kaikki tilit ulos"
   },
   "errors": {

@@ -3679,6 +3679,7 @@
     "addAccount": "Konto hinzufügen",
     "signOut": "Abmelden",
     "signOutAccount": "Dieses Konto abmelden",
+    "signOutServerUnreachable": "Hier abgemeldet, aber der Server war nicht erreichbar. Die Sitzung könnte auf dem Server noch aktiv sein.",
     "signOutAll": "Alle Konten abmelden"
   },
   "errors": {

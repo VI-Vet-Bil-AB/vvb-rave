@@ -3679,6 +3679,7 @@
     "addAccount": "Legg til konto",
     "signOut": "Logg av",
     "signOutAccount": "Logg av denne kontoen",
+    "signOutServerUnreachable": "Logget ut her, men serveren kunne ikke nås. Økten kan fortsatt være aktiv på serveren.",
     "signOutAll": "Logg av alle kontoer"
   },
   "errors": {

@@ -3679,6 +3679,7 @@
     "addAccount": "Add account",
     "signOut": "Sign out",
     "signOutAccount": "Sign out this account",
+    "signOutServerUnreachable": "Signed out here, but the server could not be reached. The session may still be active on the server.",
     "signOutAll": "Sign out all accounts"
   },
   "errors": {
