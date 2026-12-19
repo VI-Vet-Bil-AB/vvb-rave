@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { errorMessage } from "@/lib/apiErrors";
-import { reauthenticate, useReauthStore } from "@/hooks/useAdmin";
+import { reauthenticate, useReauthStore, useRemoveSsoLink, useUserSsoLinks } from "@/hooks/useAdmin";
+import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { ReauthPrompt } from "@/components/settings/ReauthDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/button";
@@ -298,6 +300,71 @@ export function FilesQuotaDialog({
           </div>
         )}
       </form>
+    </Dialog>
+  );
+}
+
+/**
+ * A user's single sign-on links (Users → ⋯ → Single sign-on links): each
+ * provider with the provider account's email, and Remove, which also signs
+ * out the sessions made through it.
+ */
+export function SsoLinksDialog({ login, onClose }: { login: string; onClose: () => void }) {
+  const t = useTranslations("settings.admin");
+  const tc = useTranslations("common");
+  const links = useUserSsoLinks(login);
+  const remove = useRemoveSsoLink();
+
+  async function removeLink(providerId: string, provider: string) {
+    if (!(await confirmDialog({ message: t("confirmRemoveSsoLink", { login, provider }), confirmLabel: t("ssoLinkRemove"), destructive: true }))) return;
+    try {
+      await remove.mutateAsync({ login, providerId });
+      toast.success(t("ssoLinkRemovedToast", { login, provider }));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  const list = links.data ?? [];
+  return (
+    <Dialog
+      title={t("ssoLinksTitle", { login })}
+      description={t("ssoLinksDescription")}
+      onClose={onClose}
+      size="sm"
+      testId="sso-links-dialog"
+      footer={
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          {tc("close")}
+        </Button>
+      }
+    >
+      {links.isLoading ? (
+        <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={tc("loading")} />
+      ) : links.error ? (
+        <p className="text-sm text-destructive">{errorMessage(links.error)}</p>
+      ) : list.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("ssoLinksEmpty")}</p>
+      ) : (
+        <ul className="divide-y">
+          {list.map((l) => (
+            <li key={l.providerId} data-testid="sso-link" className="flex items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">{l.displayName}</div>
+                {l.email && <div className="text-xs break-all text-muted-foreground">{l.email}</div>}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() => void removeLink(l.providerId, l.displayName)}
+              >
+                {t("ssoLinkRemove")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Dialog>
   );
 }

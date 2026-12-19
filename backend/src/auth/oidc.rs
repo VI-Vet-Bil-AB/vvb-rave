@@ -79,6 +79,9 @@ pub struct Identity {
     /// The provider's `auth_time` claim, when present. Re-confirmation
     /// (administrator re-authentication) requires a fresh value.
     pub auth_time: Option<i64>,
+    /// The ID token's `iat`: when the provider issued it. Re-confirmation
+    /// falls back to it when the provider sends no `auth_time`.
+    pub issued_at: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -514,8 +517,8 @@ s9SBvrOqKtCVW3d3hzwMA44=
             "iss":"https://id.example.com", "sub":"alice-sub", "aud":"id", "exp": 20000,
             "nonce":"n", "email":"alice@example.com", "email_verified": true, "auth_time": 9999
         }"#).unwrap();
-        let (sub, iss, email, verified, auth_time) = validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
-        assert_eq!((sub.as_str(), iss.as_str(), email.as_deref(), verified, auth_time), ("alice-sub", "https://id.example.com", Some("alice@example.com"), true, Some(9999)));
+        let (sub, iss, email, verified, times) = validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
+        assert_eq!((sub.as_str(), iss.as_str(), email.as_deref(), verified, times.auth_time, times.issued_at), ("alice-sub", "https://id.example.com", Some("alice@example.com"), true, Some(9999), None));
         assert!(validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("other"), now }).is_err());
         assert!(validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "other", expected_nonce: Some("n"), now }).is_err());
         let expired: Value = serde_json::from_str(r#"{"iss":"https://id.example.com","sub":"s","aud":"id","exp":1,"nonce":"n"}"#).unwrap();
@@ -563,8 +566,13 @@ s9SBvrOqKtCVW3d3hzwMA44=
             assert!(url.contains(part), "{url}");
         }
         let reauth = auth_url_with(&provider, &discovery, "state", "nonce", "challenge", AuthUrlOptions { hint: None, prompt: Some("login"), max_age: Some(0) });
+        // Google has no prompt=login; it is asked for auth_time as a claim.
+        assert!(reauth.contains("prompt=select_account") && reauth.contains("max_age=0") && reauth.contains("claims="), "{reauth}");
+        assert!(!reauth.contains("prompt=login"));
+        let other = service_provider();
+        let reauth = auth_url_with(&other, &discovery, "state", "nonce", "challenge", AuthUrlOptions { hint: None, prompt: Some("login"), max_age: Some(0) });
         assert!(reauth.contains("prompt=login") && reauth.contains("max_age=0"), "{reauth}");
-        assert!(!reauth.contains("select_account"));
+        assert!(!reauth.contains("select_account") && !reauth.contains("claims="), "{reauth}");
         let link = auth_url_with(&provider, &discovery, "state", "nonce", "challenge", AuthUrlOptions { hint: None, prompt: Some("select_account"), max_age: None });
         assert!(link.contains("prompt=select_account"), "{link}");
     }
@@ -737,11 +745,11 @@ s9SBvrOqKtCVW3d3hzwMA44=
         assert!(resolve_mail_oauth_with(&runtime, &identity, login, MailEndpoint::Sieve { host: "sieve.example.com", port: 4190 }, "ref").await.is_ok());
         let stored = crate::db::server::with_server_db(&runtime.server_db, {
             let issuer = issuer.clone();
-            move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, "alice-subject")
+            move |c| crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "alice-subject")
         }).await.unwrap().unwrap();
         assert_eq!(open_refresh(stored.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-2"));
         assert!(cached_refresh(&issuer, "alice-subject", "example", stored.refresh_sealed.as_deref().unwrap()));
-        assert!(crate::auth::oidc::store_link_refresh_token(&runtime.server_db, &issuer, "alice-subject", seal_refresh("refresh-3").unwrap()).await.unwrap());
+        assert!(crate::auth::oidc::store_link_refresh_token(&runtime.server_db, "example", &issuer, "alice-subject", seal_refresh("refresh-3").unwrap()).await.unwrap());
         assert!(!cached_refresh(&issuer, "alice-subject", "example", stored.refresh_sealed.as_deref().unwrap()));
         let mut failing_config = (*config).clone();
         failing_config.user_directory_command = Some("/nonexistent/rave-user-directory-helper".into());
@@ -759,6 +767,57 @@ s9SBvrOqKtCVW3d3hzwMA44=
             resolve_mail_oauth_with(&runtime, &identity, login, endpoint, "ref").await,
             Err(MailOAuthError::AuthRefused(_))
         ), "disabled accounts get no mailbox token");
+    }
+
+    #[tokio::test]
+    async fn mailbox_token_compares_the_link_with_the_resolved_data_directory() {
+        let (config, db, issuer, _) = test_mail_runtime().await;
+        // LOGIN_CASE=lower: the link of a login spelled with capitals names
+        // the lower-case data directory, which is the one the login resolves to.
+        let mut lower = (*config).clone();
+        lower.login_case = "lower".into();
+        let provider = OidcProviderRecord {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: issuer.clone(),
+            client_id: "client-id".into(),
+            client_secret_sealed: seal_secret("client-secret"),
+            redirect_uri: "http://localhost/api/auth/oidc/example/callback".into(),
+            scopes: "openid email profile offline_access".into(),
+            enabled: true,
+            trusted_admin_two_step: false,
+            created_at: 1,
+            updated_at: 1,
+        };
+        crate::db::server::with_server_db(&db, move |c| crate::db::server::save_oidc_provider(c, &provider)).await.unwrap();
+        let link = OidcLink {
+            provider_id: "example".into(),
+            issuer: issuer.clone(),
+            subject: "alice-subject".into(),
+            user_hash: crate::auth::user_data::hash_email("alice@example.com"),
+            login: "Alice@example.com".into(),
+            email: None,
+            refresh_sealed: Some(seal_refresh("refresh-1").unwrap()),
+        };
+        crate::db::server::with_server_db(&db, { let link = link.clone(); move |c| crate::db::server::save_oidc_link(c, &link, 1) }).await.unwrap();
+        let runtime = Runtime { config: Arc::new(lower), server_db: Arc::new(db), flags: Arc::new(UserFlags::default()) };
+        let identity = MailboxIdentity { provider: "example".into(), issuer: issuer.clone(), subject: "alice-subject".into(), sid: "sid".into() };
+        let endpoint = MailEndpoint::Imap { host: "imap.example.com", port: 993, tls: true };
+        let minted = resolve_mail_oauth_with(&runtime, &identity, "Alice@example.com", endpoint, "ref").await.unwrap();
+        assert_eq!(verify_mailbox_token(&minted).unwrap().user_hash, link.user_hash);
+
+        // A link naming another data directory is refused.
+        let other = OidcLink { user_hash: "someone-elses-directory".into(), ..link };
+        crate::db::server::with_server_db(&runtime.server_db, move |c| {
+            crate::db::server::delete_oidc_link(c, &crate::auth::user_data::hash_email("alice@example.com"), "example")?;
+            crate::db::server::save_oidc_link(c, &other, 2)
+        })
+        .await
+        .unwrap();
+        assert!(matches!(
+            resolve_mail_oauth_with(&runtime, &identity, "Alice@example.com", endpoint, "ref").await,
+            Err(MailOAuthError::AuthRefused(_))
+        ));
     }
 
     #[tokio::test]
@@ -832,14 +891,14 @@ s9SBvrOqKtCVW3d3hzwMA44=
         let rotated = seal_refresh("refresh-2").unwrap();
         let old_for_update = old.clone();
         assert!(crate::db::server::with_server_db(&db, move |c| crate::db::server::update_oidc_link_refresh_if_current(
-            c, "https://idp.example", "alice-sub", &old_for_update, &rotated
+            c, "example", "https://idp.example", "alice-sub", &old_for_update, &rotated
         )).await.unwrap());
         // Another writer that still holds the old ciphertext loses the compare-and-swap.
         let stale = seal_refresh("refresh-3").unwrap();
         assert!(!crate::db::server::with_server_db(&db, move |c| crate::db::server::update_oidc_link_refresh_if_current(
-            c, "https://idp.example", "alice-sub", &old, &stale
+            c, "example", "https://idp.example", "alice-sub", &old, &stale
         )).await.unwrap());
-        let stored = crate::db::server::with_server_db(&db, |c| crate::db::server::find_oidc_link_by_subject(c, "https://idp.example", "alice-sub")).await.unwrap().unwrap();
+        let stored = crate::db::server::with_server_db(&db, |c| crate::db::server::find_oidc_link_by_subject(c, "example", "https://idp.example", "alice-sub")).await.unwrap().unwrap();
         assert_eq!(open_refresh(stored.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-2"));
     }
 

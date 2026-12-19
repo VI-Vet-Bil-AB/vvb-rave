@@ -660,9 +660,11 @@ async fn get_attachment_gives_other_files_up_to_a_limit() {
     assert_eq!(blocks[1]["type"], "resource");
     let r = &blocks[1]["resource"];
     assert_eq!(r["mimeType"], "application/pdf");
-    assert_eq!(r["uri"], "rave://mail/INBOX/1/attachments/2/report.pdf");
+    // A neutral name in the URI; the sender's name only in the untrusted text.
+    assert_eq!(r["uri"], "rave://mail/INBOX/1/attachments/2/attachment-2.pdf");
     assert_eq!(unb64(&r["blob"]), b"%PDF-1.4 report");
-    assert!(blocks[0]["text"].as_str().unwrap().contains("<<<UNTRUSTED_DATA id="), "{}", blocks[0]);
+    let about = blocks[0]["text"].as_str().unwrap();
+    assert!(about.contains("<<<UNTRUSTED_DATA id=") && about.contains("report.pdf"), "{}", blocks[0]);
 
     // Over the limit: refused, pointing at the text instead.
     let (err, text) = tool(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "attachment_id": "3" })).await;

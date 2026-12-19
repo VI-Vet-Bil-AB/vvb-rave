@@ -872,7 +872,11 @@ impl Ctx {
         let kind = if f.is_folder() { scratch::Scratch::No } else { scratch::kind(&f.name) };
         let created_at = f.created_at;
         // Into the trash, with what is inside; a client's scratch file is
-        // deleted for good instead.
+        // deleted for good instead. Under the user's lock from before the
+        // rows go until the blobs do, so a save of the same bytes cannot
+        // come between and lose its blob.
+        let lock = store::lock(self.user());
+        let held = lock.lock().await;
         let gone = self
             .db(move |c| {
                 fdb::tx(c, |c| {
@@ -888,13 +892,12 @@ impl Ctx {
         match gone {
             Some(gone) if !gone.is_empty() => {
                 let store = crate::routes::files::store_for(&self.services, &self.session).await?;
-                let lock = store::lock(self.user());
-                let _held = lock.lock().await;
                 let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&store, &gone)).await;
             }
             Some(_) => {}
             None => touched.push(crate::routes::files::TRASH),
         }
+        drop(held);
         self.publish(touched, vec![id]).await;
         Ok(StatusCode::NO_CONTENT.into_response())
     }
@@ -953,6 +956,10 @@ impl Ctx {
             // A file over a file: a new version of the destination.
             Node::Item(d) if !d.is_folder() && !src.is_folder() => {
                 let (dest_id, dest_parent) = (d.id, d.parent_id.unwrap_or(0));
+                // The user's lock from before the rows change until the
+                // blobs go (see `delete`).
+                let lock = store::lock(self.user());
+                let _held = lock.lock().await;
                 let gone = self
                     .db(move |c| {
                         fdb::tx(c, |c| {
@@ -963,8 +970,6 @@ impl Ctx {
                     .await?;
                 if !gone.is_empty() {
                     let store = crate::routes::files::store_for(&self.services, &self.session).await?;
-                    let lock = store::lock(self.user());
-                    let _held = lock.lock().await;
                     let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&store, &gone)).await;
                 }
                 (StatusCode::NO_CONTENT, vec![dest_parent, src.parent_id.unwrap_or(0), crate::routes::files::TRASH])

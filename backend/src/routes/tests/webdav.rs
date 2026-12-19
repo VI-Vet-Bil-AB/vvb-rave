@@ -511,3 +511,46 @@ async fn files_dir_is_where_saves_go() {
     assert!(share.path().join(&e.hash).join("blobs").is_dir());
     assert!(!std::path::Path::new(&e.data).join(&e.hash).join("files").exists());
 }
+
+/// A DELETE of a scratch file and a MOVE over a file remove rows and then
+/// blobs no row uses: both wait for the user's lock before the rows go, so
+/// a save of the same bytes cannot come between and lose its blob.
+#[tokio::test]
+async fn removing_rows_waits_for_the_users_lock() {
+    let e = env(|_| {}).await;
+    let rows = |name: &str| e.db().query_row("SELECT COUNT(*) FROM files WHERE name = ?1", [name], |r| r.get::<_, i64>(0)).unwrap();
+    let send = |method: &'static str, uri: &'static str, headers: Vec<(&'static str, &'static str)>| {
+        let (app, auth) = (e.app.clone(), e.basic.clone());
+        tokio::spawn(async move {
+            let mut req = Request::builder().method(method).uri(uri).header("authorization", auth);
+            for (name, value) in headers {
+                req = req.header(name, value);
+            }
+            app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap().status()
+        })
+    };
+
+    assert_eq!(e.dav("PUT", "/dav/files/.DS_Store", &[], b"same bytes").await.0, StatusCode::CREATED);
+    let lock = crate::files::store::lock(&e.hash);
+    let held = lock.lock().await;
+    let delete = send("DELETE", "/dav/files/.DS_Store", Vec::new());
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!delete.is_finished(), "the DELETE waits for the lock");
+    assert_eq!(rows(".DS_Store"), 1, "no row goes before the lock is held");
+    drop(held);
+    assert_eq!(delete.await.unwrap(), StatusCode::NO_CONTENT);
+    assert_eq!(rows(".DS_Store"), 0);
+
+    e.dav("PUT", "/dav/files/doc.txt", &[], b"original").await;
+    e.dav("PUT", "/dav/files/.~doc.tmp", &[], b"saved").await;
+    let held = lock.lock().await;
+    let moved = send("MOVE", "/dav/files/.~doc.tmp", vec![("destination", "/dav/files/doc.txt")]);
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!moved.is_finished(), "the MOVE waits for the lock");
+    assert_eq!(rows(".~doc.tmp"), 1, "the moved file is still there");
+    assert_eq!(e.versions("doc.txt").len(), 1, "no version made yet");
+    drop(held);
+    assert_eq!(moved.await.unwrap(), StatusCode::NO_CONTENT);
+    assert_eq!(e.dav("GET", "/dav/files/.~doc.tmp", &[], b"").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav("GET", "/dav/files/doc.txt", &[], b"").await.2, "saved");
+}

@@ -90,7 +90,8 @@ pub fn is_busy(e: &std::io::Error) -> bool {
 /// Office documents being converted for thumbnails at once (one per user).
 pub const MAX_OFFICE_RUNNING: usize = 2;
 
-static RUNNING: LazyLock<tokio::sync::Semaphore> = LazyLock::new(|| tokio::sync::Semaphore::new(MAX_RUNNING));
+static RUNNING: LazyLock<std::sync::Arc<tokio::sync::Semaphore>> =
+    LazyLock::new(|| std::sync::Arc::new(tokio::sync::Semaphore::new(MAX_RUNNING)));
 static OFFICE_RUNNING: LazyLock<render::UserGate> = LazyLock::new(|| render::UserGate::new(MAX_OFFICE_RUNNING));
 
 /// A thumbnail: its bytes and their type.
@@ -107,8 +108,7 @@ fn mime_of(bytes: &[u8]) -> &'static str {
 
 /// Make the thumbnail of picture bytes (blocking).
 pub fn make(data: &[u8]) -> Result<Thumb, EditError> {
-    let (img, _) = image_edit::decode(data)?;
-    let small = if img.width() > SIZE || img.height() > SIZE { img.thumbnail(SIZE, SIZE) } else { img };
+    let (small, _, _) = image_edit::decode_fitting(data, SIZE)?;
     let bytes = if small.color().has_alpha() { png(&small)? } else { jpeg(&small, JPEG_QUALITY)? };
     Ok(Thumb { mime: mime_of(&bytes), bytes })
 }
@@ -152,9 +152,7 @@ const SCALE_MIN_SIDE: u32 = 512;
 /// [`SCALE_MIN_SIDE`], whatever its size then). Decoded as the thumbnails
 /// are ([`image_edit::decode`]). Blocking.
 pub fn scale(data: &[u8], side: u32, quality: u8, max_bytes: usize) -> Result<Scaled, EditError> {
-    let (img, format) = image_edit::decode(data)?;
-    let original = (img.width(), img.height());
-    let mut img = if img.width() > side || img.height() > side { img.thumbnail(side, side) } else { img };
+    let (mut img, format, original) = image_edit::decode_fitting(data, side)?;
     let lossless = img.color().has_alpha() || matches!(format, ImageFormat::Png | ImageFormat::Gif);
     let done = |bytes: Vec<u8>, img: &DynamicImage| Scaled { original, size: (img.width(), img.height()), thumb: Thumb { mime: mime_of(&bytes), bytes } };
     if lossless {
@@ -187,8 +185,9 @@ pub fn scale(data: &[u8], side: u32, quality: u8, max_bytes: usize) -> Result<Sc
 /// [`scale`] off the async threads, in one of the plain pictures' turns
 /// ([`MAX_RUNNING`] at once on the server, shared with the thumbnails).
 pub async fn scale_in_turn(data: Vec<u8>, side: u32, quality: u8, max_bytes: usize) -> Result<Scaled, EditError> {
-    let _permit = RUNNING.acquire().await.map_err(|e| EditError::Failed(e.to_string()))?;
-    tokio::task::spawn_blocking(move || scale(&data, side, quality, max_bytes)).await.map_err(|e| EditError::Failed(e.to_string()))?
+    image_edit::in_turn(&RUNNING, move || scale(&data, side, quality, max_bytes))
+        .await
+        .map_err(|e| EditError::Failed(e.to_string()))?
 }
 
 /// What a thumbnail is made of.
@@ -294,12 +293,20 @@ async fn picture_or_pdf(user: &str, source: Source<'_>, size: u64, cached: &Path
             in_worker(render::picture_to_jpeg_in(&slot, &data, SIZE, JPEG_QUALITY).await, "HEIC or JPEG 2000 picture", cached).await
         };
     }
-    let _permit = RUNNING.acquire().await.map_err(std::io::Error::other)?;
+    // The turn is taken before the cache is read again (another request
+    // may have made it meanwhile) and moved into the blocking work, so a
+    // dropped request does not free it while the picture is decoded.
+    let permit = std::sync::Arc::clone(&RUNNING).acquire_owned().await.map_err(std::io::Error::other)?;
     if let Some(t) = read_cached(cached).await? {
         return Ok(t);
     }
     let data = source.read().await?.into_owned();
-    let made = tokio::task::spawn_blocking(move || make(&data)).await.map_err(std::io::Error::other)?;
+    let made = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        make(&data)
+    })
+    .await
+    .map_err(std::io::Error::other)?;
     let thumb = made.ok();
     write_cached(cached, thumb.as_ref().map_or(&[][..], |t| &t.bytes)).await;
     Ok(thumb)

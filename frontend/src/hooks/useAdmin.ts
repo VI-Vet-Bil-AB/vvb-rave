@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiPost, apiPut, downloadViaLink } from "@/lib/api";
-import type { AdminLogEntry, AdminUsers, ExportTicket, OneTimePassword } from "@/types/admin";
+import { apiDelete, apiGet, apiPost, apiPut, downloadViaLink } from "@/lib/api";
+import type { AdminLogEntry, AdminSsoLink, AdminUsers, ExportTicket, OneTimePassword } from "@/types/admin";
 import { createReauthStore, reauthAt, withReauth } from "@/hooks/useReauth";
 
 /**
@@ -79,6 +79,20 @@ export const useExportUser = () =>
 export const useSetFilesQuota = () =>
   useAdminMutation(({ login, quotaMb }: { login: string; quotaMb: number | null }) =>
     apiPut<{ quotaMb: number | null }>(userPath(login, "files-quota"), { quotaMb }),
+  );
+/** A user's single sign-on links (null: none asked for). */
+export function useUserSsoLinks(login: string | null) {
+  return useQuery({
+    queryKey: ["admin", "sso-links", login],
+    queryFn: () => adminCall(() => apiGet<{ links: AdminSsoLink[] }>(userPath(login ?? "", "sso-links"))).then((r) => r.links),
+    enabled: login != null,
+    retry: false,
+  });
+}
+/** Remove one link; the sessions signed in through it are signed out. */
+export const useRemoveSsoLink = () =>
+  useAdminMutation(({ login, providerId }: { login: string; providerId: string }) =>
+    apiDelete<{ removed: boolean }>(`${userPath(login, "sso-links")}/${encodeURIComponent(providerId)}`),
   );
 /** Delete (mail kept for the grace period); `confirm` is the login typed again. */
 export const useDeleteUser = () =>

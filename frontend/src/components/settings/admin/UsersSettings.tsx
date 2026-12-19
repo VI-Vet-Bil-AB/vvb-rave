@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, HardDrive, KeyRound, Loader2, MoreHorizontal, ShieldAlert, ShieldOff, ShieldX, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
+import { Download, HardDrive, KeyRound, Link2Off, Loader2, MoreHorizontal, ShieldAlert, ShieldOff, ShieldX, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import {
@@ -25,7 +25,7 @@ import { useTranslations } from "@/lib/i18n";
 import type { AdminUser, OneTimePassword } from "@/types/admin";
 import { formatAgo, formatDate, formatDateTime, formatSize } from "../format";
 import { SettingsCard, SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "../SettingsUi";
-import { AddUserDialog, DeleteUserDialog, FilesQuotaDialog, OneTimePasswordDialog, ReauthDialog } from "./AdminDialogs";
+import { AddUserDialog, DeleteUserDialog, FilesQuotaDialog, OneTimePasswordDialog, ReauthDialog, SsoLinksDialog } from "./AdminDialogs";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PointMenu, type PointMenuItem } from "@/components/shared/PointMenu";
 
@@ -44,6 +44,7 @@ const ACTIONS = {
   add_sso_provider: "addSsoProvider",
   update_sso_provider: "updateSsoProvider",
   delete_sso_provider: "deleteSsoProvider",
+  remove_sso_link: "removeSsoLink",
 } as const;
 
 /**
@@ -82,6 +83,7 @@ export function UsersSettings() {
   const [menu, setMenu] = useState<{ user: AdminUser; at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const setFilesQuota = useSetFilesQuota();
   const [quotaFor, setQuotaFor] = useState<AdminUser | null>(null);
+  const [ssoLinksFor, setSsoLinksFor] = useState<string | null>(null);
 
   async function addUser(login: string) {
     const otp = await add.mutateAsync(login);
@@ -199,6 +201,7 @@ export function UsersSettings() {
     if (protectedUser) return items;
     items.push({ key: "reset", label: t("resetPassword"), icon: <KeyRound className="size-4" />, onSelect: () => void resetPassword(u) });
     if (u.twoStep) items.push({ key: "two-step", label: t("resetTwoStep"), icon: <ShieldOff className="size-4" />, onSelect: () => void removeTwoStep(u) });
+    if ((u.ssoLinks ?? 0) > 0) items.push({ key: "sso-links", label: t("ssoLinks"), icon: <Link2Off className="size-4" />, onSelect: () => setSsoLinksFor(u.login) });
     items.push(
       u.disabled
         ? { key: "enable", label: t("enable"), icon: <UserCheck className="size-4" />, onSelect: () => void toggleDisabled(u) }
@@ -406,6 +409,7 @@ export function UsersSettings() {
           onClose={() => setQuotaFor(null)}
         />
       )}
+      {ssoLinksFor && <SsoLinksDialog login={ssoLinksFor} onClose={() => setSsoLinksFor(null)} />}
       {adding && <AddUserDialog onAdd={addUser} onClose={() => setAdding(false)} />}
       {oneTime && <OneTimePasswordDialog otp={oneTime} onClose={() => setOneTime(null)} />}
       {deleting && (

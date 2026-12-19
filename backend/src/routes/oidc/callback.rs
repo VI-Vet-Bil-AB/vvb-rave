@@ -17,11 +17,16 @@ pub async fn providers(services: AppServices) -> Json<serde_json::Value> {
     Json(serde_json::json!({ "providers": list }))
 }
 
-/// Start a sign-in with an enabled provider.
+/// Start a sign-in with an enabled provider. The browser's id is read here,
+/// on a same-site navigation, and carried in the sealed state: the
+/// SameSite=Strict browser cookie is not sent on the provider's cross-site
+/// redirect back, and without it the callback would start a new browser and
+/// sign the other accounts of this one out.
 pub async fn start(
     Path(provider_id): Path<String>,
     services: AppServices,
     crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
+    headers: HeaderMap,
 ) -> Response {
     let base = frontend_base(&services.config);
     let encoded_provider = query_value(&provider_id);
@@ -41,7 +46,8 @@ pub async fn start(
         }
     };
     let (nonce, verifier, challenge) = oidc::new_flow();
-    let Some(state) = oidc::seal_state(&nonce, "login", &provider.id, "") else { return unavailable() };
+    let browser_id = crate::routes::auth::extract_browser_id(&headers).unwrap_or_default();
+    let Some(state) = oidc::seal_state(&nonce, "login", &provider.id, &browser_id) else { return unavailable() };
     let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, None);
     redirect(&url, vec![set_cookie(&nonce, &verifier, secure, STATE_TTL_SECS)])
 }
@@ -161,7 +167,7 @@ async fn callback_for(
         let Some(session) = link_callback_session(&services, &headers, parts[1], parts[0]) else {
             return link_failed("session");
         };
-        if services.db_pool_manager.flags().is_disabled(&session.email) {
+        if services.db_pool_manager.flags().is_disabled(&session.email) || !on_configured_server(&config, &session) {
             return link_failed("session");
         }
         Some(session)
@@ -212,7 +218,7 @@ async fn callback_for(
             finish_link(&ctx, user, tokens, session).await
         }
         "reauth" => finish_reauth(&ctx, user, tokens, &opened).await,
-        _ => finish_login(&ctx, user, tokens, &client, &headers, secure).await,
+        _ => finish_login(&ctx, user, tokens, &client, (&opened.extra, &headers), secure).await,
     }
 }
 
@@ -272,6 +278,20 @@ async fn finish_link(
     }
 }
 
+/// Whether an ID token proves a sign-in made for this re-confirmation
+/// (started at `started`): `auth_time` from then on when the provider sends
+/// it. Google and Entra ID (by default) send none; then the token must have
+/// been issued (`iat`) by this flow, which asked the provider to sign in
+/// again (`prompt=login`, `max_age=0`). 30 s allow for clock skew.
+fn reauth_fresh(user: &oidc::Identity, started: i64, now: i64) -> bool {
+    let at = match (user.auth_time, user.issued_at) {
+        (Some(auth_time), _) => auth_time,
+        (None, Some(iat)) => iat,
+        (None, None) => return false,
+    };
+    at + 30 >= started && at <= now + 60
+}
+
 async fn finish_reauth(
     ctx: &CallbackContext<'_>,
     user: oidc::Identity,
@@ -290,19 +310,21 @@ async fn finish_reauth(
     if !services.store.has_session_for(&extra.account_id, &extra.user_hash) {
         return fail("expired");
     }
-    let Some(auth_time) = user.auth_time else {
-        tracing::warn!(provider = %provider.id, "OIDC re-confirmation had no auth_time claim");
-        return fail("stale");
-    };
-    let now = oidc::now();
-    if auth_time + 30 < opened.issued_at || auth_time > now + 60 {
-        tracing::warn!(provider = %provider.id, auth_time, issued_at = opened.issued_at, "OIDC re-confirmation was not fresh");
+    if !reauth_fresh(&user, opened.issued_at, oidc::now()) {
+        tracing::warn!(
+            provider = %provider.id,
+            auth_time = ?user.auth_time,
+            iat = ?user.issued_at,
+            issued_at = opened.issued_at,
+            "OIDC re-confirmation was not fresh"
+        );
         return fail("stale");
     }
     let found = db::server::with_server_db(&services.server_db, {
+        let provider_id = provider.id.clone();
         let issuer = user.issuer.clone();
         let subject = user.subject.clone();
-        move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        move |c| db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
     })
     .await;
     let link = match found {
@@ -319,7 +341,7 @@ async fn finish_reauth(
     }
     if let Some(refresh) = tokens.refresh_token.as_deref() {
         let Some(sealed) = oidc::seal_refresh(refresh) else { return fail("failed") };
-        match oidc::store_link_refresh_token(&services.server_db, &link.issuer, &link.subject, sealed).await {
+        match oidc::store_link_refresh_token(&services.server_db, &link.provider_id, &link.issuer, &link.subject, sealed).await {
             Ok(true) => {}
             Ok(false) => return fail("unlinked"),
             Err(e) => {
@@ -339,7 +361,7 @@ async fn finish_login(
     user: oidc::Identity,
     tokens: oidc::Tokens,
     client: &crate::routes::sessions::Client,
-    headers: &HeaderMap,
+    (state_browser, headers): (&str, &HeaderMap),
     secure: bool,
 ) -> Response {
     let (services, config, provider, base, encoded_provider, clear, client_ip) =
@@ -352,9 +374,10 @@ async fn finish_login(
         return fail("unavailable", user.email.as_deref());
     }
     let found = db::server::with_server_db(&services.server_db, {
+        let provider_id = provider.id.clone();
         let issuer = user.issuer.clone();
         let subject = user.subject.clone();
-        move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        move |c| db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
     })
     .await;
     let link = match found {
@@ -371,7 +394,7 @@ async fn finish_login(
     }
     if let Some(refresh) = tokens.refresh_token.as_deref() {
         let Some(sealed) = oidc::seal_refresh(refresh) else { return fail("failed", Some(&link.login)) };
-        match oidc::store_link_refresh_token(&services.server_db, &link.issuer, &link.subject, sealed).await {
+        match oidc::store_link_refresh_token(&services.server_db, &link.provider_id, &link.issuer, &link.subject, sealed).await {
             Ok(true) => {}
             Ok(false) => return fail("unlinked", Some(&link.login)),
             Err(e) => {
@@ -392,7 +415,7 @@ async fn finish_login(
         smtp_host: None,
         smtp_port: None,
         smtp_tls: None,
-        browser_id: crate::routes::auth::extract_browser_id(headers),
+        browser_id: signin_browser(&services.store, state_browser, headers),
         totp_code: None,
         passkey_assertion: None,
     };
@@ -417,6 +440,13 @@ async fn finish_login(
             return fail("unavailable", Some(&link.login));
         }
     };
+    // The link must name the data directory the login resolves to now;
+    // otherwise the session would open another directory than the one
+    // linked (one made from a custom-server session, or moved since).
+    if resolved.hash != link.user_hash {
+        tracing::warn!(provider = %provider.id, "OIDC sign-in link does not match the account's data directory");
+        return fail("unlinked", Some(&link.login));
+    }
     let Some(mail_secret) = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject) else {
         return fail("failed", Some(&link.login));
     };
@@ -430,6 +460,10 @@ async fn finish_login(
         secure,
     )
     .await;
+    if created.status() == StatusCode::CONFLICT {
+        // This account is already signed in in this browser: nothing to add.
+        return redirect(&format!("{base}/mail"), vec![clear.to_string()]);
+    }
     if created.status() != StatusCode::CREATED {
         tracing::warn!(provider = %provider.id, status = %created.status(), "OIDC sign-in session was not created");
         return fail("failed", Some(&link.login));
@@ -442,6 +476,17 @@ async fn finish_login(
         .collect();
     cookies.push(clear.to_string());
     redirect(&format!("{base}/mail"), cookies)
+}
+
+/// The browser a sign-in joins: the one named in the sealed state (read at
+/// `start`), else the browser cookie when the callback got it; only while
+/// the session store still knows it. `None` starts a new browser.
+fn signin_browser(store: &crate::auth::session::SessionStore, state_browser: &str, headers: &HeaderMap) -> Option<String> {
+    let known = |id: &str| crate::auth::session::SessionStore::valid_browser_id(id) && store.browser_exists(id);
+    if known(state_browser) {
+        return Some(state_browser.to_string());
+    }
+    crate::routes::auth::extract_browser_id(headers).filter(|id| known(id))
 }
 
 pub async fn status(
@@ -480,7 +525,17 @@ pub async fn link(
     link_for(&provider_id, session, services, secure).await
 }
 
+/// Whether a session is on the configured mail server. A link is only made
+/// from such a session: SSO signs in to the configured server, and a
+/// custom-server session's login names another server's mailbox.
+fn on_configured_server(config: &AppConfig, session: &SessionState) -> bool {
+    config.is_configured_server(&session.imap_host, session.imap_port, session.imap_tls)
+}
+
 async fn link_for(provider_id: &str, session: SessionState, services: AppServices, secure: bool) -> Response {
+    if !on_configured_server(&services.config, &session) {
+        return admin_error(StatusCode::BAD_REQUEST, "Single sign-on can only be linked to an account on this server's mail server");
+    }
     let provider = match oidc::provider_from_db(&services.server_db, provider_id).await {
         Ok(Some(p)) if p.enabled => p,
         _ => return admin_error(StatusCode::NOT_FOUND, "SSO provider is not enabled"),
@@ -624,5 +679,35 @@ async fn unlink_for(
             tracing::error!(error = %e, "Could not delete the OIDC link");
             error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred")
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn identity(auth_time: Option<i64>, issued_at: Option<i64>) -> oidc::Identity {
+        oidc::Identity {
+            issuer: "https://idp.example".into(),
+            subject: "alice-subject".into(),
+            email: None,
+            email_verified: false,
+            auth_time,
+            issued_at,
+        }
+    }
+
+    #[test]
+    fn reauth_freshness_uses_auth_time_then_iat() {
+        let (started, now) = (10_000, 10_020);
+        assert!(reauth_fresh(&identity(Some(10_010), Some(10_010)), started, now));
+        // auth_time decides when present, even if the token itself is new.
+        assert!(!reauth_fresh(&identity(Some(5_000), Some(10_010)), started, now));
+        // Without auth_time (Google, Entra ID): a token issued by this flow.
+        assert!(reauth_fresh(&identity(None, Some(10_015)), started, now));
+        assert!(reauth_fresh(&identity(None, Some(started - 20)), started, now), "clock skew");
+        assert!(!reauth_fresh(&identity(None, Some(started - 600)), started, now), "a token from before the flow");
+        assert!(!reauth_fresh(&identity(None, Some(now + 3600)), started, now), "a token from the future");
+        assert!(!reauth_fresh(&identity(None, None), started, now));
     }
 }

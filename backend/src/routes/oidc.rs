@@ -18,6 +18,7 @@
 //! Administration:
 //! - `GET/POST /api/admin/sso/providers`
 //! - `PUT/DELETE /api/admin/sso/providers/{id}`
+//! - `GET /api/admin/users/{login}/sso-links`, `DELETE .../sso-links/{provider}`
 
 use std::sync::Arc;
 
@@ -140,7 +141,7 @@ mod admin;
 mod callback;
 mod introspect;
 
-pub(crate) use admin::{admin_create, admin_delete, admin_list, admin_update};
+pub(crate) use admin::{admin_create, admin_delete, admin_list, admin_update, remove_user_links, user_links};
 pub(crate) use callback::{
     callback, link, providers, reauth_start, start, status, unlink,
 };

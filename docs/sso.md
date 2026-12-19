@@ -150,6 +150,15 @@ which provider account was connected.
   Rave account, and a Rave account can have only one link per provider (even
   when a multi-tenant provider's token issuer varies).
 - Linking never creates a new Rave account or changes the account's login.
+- Only an account on the server's configured mail server can be linked: a
+  session signed in to a custom mail server (`ALLOW_CUSTOM_MAIL_SERVERS`) is
+  refused, and sign-in refuses a link that does not name the data directory
+  its login resolves to.
+- An administrator sees and removes a user's links under **Administration →
+  Users** (the row's menu, **Single sign-on links**). Resetting a user's
+  password or two-step verification there removes all their links too and
+  signs out the sessions made through them (also with *keep sessions*); each
+  is written to the administrators' log.
 - **Disconnect** removes the link, signs out sessions created with that
   provider, and revokes the stored refresh token with the provider when it has
   a revocation endpoint.
@@ -168,7 +177,10 @@ callback accepts the identity only when:
   configured;
 - the server has the bundled-Dovecot mailbox path configured.
 
-Sign-in never creates a Rave account or a link. An SSO-linked user does not get
+Sign-in never creates a Rave account or a link. Like a password sign-in, it
+adds the account next to the other accounts already signed in in the browser
+(the browser is noted when the flow starts, since the browser cookie is not
+sent on the provider's cross-site redirect back). An SSO-linked user does not get
 an additional Rave TOTP/passkey prompt. An administrator signed in through SSO
 only satisfies Rave's administrator two-step requirement when the provider is
 explicitly marked trusted by the administrator; otherwise the administrator
@@ -176,9 +188,22 @@ needs a local factor and steps up with it. An ordinary SSO sign-in does not
 start the ten-minute recent-authentication window.
 
 When the window is needed, Settings offers **Confirm with single sign-on** in a
-popup: the provider flow uses `prompt=login` and `max_age=0`, checks a fresh
-`auth_time` from the returned ID token, and then refreshes the timer without
-replacing the mailbox session. Password changes and local TOTP/passkey
+popup: the provider flow asks for a new sign-in (`prompt=login` and
+`max_age=0`), checks that the returned ID token is fresh, and then refreshes
+the timer without replacing the mailbox session. The token is fresh when its
+`auth_time` is from after the flow started; a provider that sends no
+`auth_time` is accepted when the token was issued (`iat`) by this flow. How
+each provider behaves:
+
+- **Keycloak, Authentik** and most self-hosted providers honour
+  `prompt=login`, ask for the password again and send `auth_time`.
+- **Microsoft Entra ID** honours `prompt=login` but sends `auth_time` only as
+  an optional claim; without it the token's `iat` is used.
+- **Google** does not support `prompt=login`: Rave shows Google's account
+  chooser instead (`prompt=select_account`) with `max_age=0` and asks for
+  `auth_time` through the `claims` parameter. Whether Google asks for the
+  password again depends on Google's own session; without `auth_time` the
+  token's `iat` is used. Password changes and local TOTP/passkey
 enrollment or removal are hidden for an OIDC session (and refused by the
 backend), because those flows need the mailbox password: manage local sign-in
 methods after signing in with the password, and manage SSO factors at the

@@ -152,33 +152,41 @@ impl Ingest {
         E: From<rusqlite::Error> + Send + 'static,
     {
         let shas: Vec<String> = staged.iter().map(|s| s.sha256.clone()).collect();
-        let lock = store::lock(&self.user);
-        let _held = lock.lock().await;
-        let st = self.store.clone();
-        let placed = tokio::task::spawn_blocking(move || staged.into_iter().try_for_each(|s| s.place(&st))).await;
-        let written = match placed {
-            Ok(Ok(())) => crate::db::pool::with_user_db(&self.pools, &self.user, move |c| Ok(in_tx(c, f)))
-                .await
-                .map_err(IngestError::Internal)
-                .and_then(|r| r.map_err(IngestError::Refused)),
-            Ok(Err(e)) => Err(IngestError::Place(e)),
-            Err(e) => Err(IngestError::Internal(e.to_string())),
-        };
+        // Placing, the rows and removing what they leave unused run in a task
+        // of their own that holds the user's lock: a request dropped while
+        // the blocking transaction still writes cannot let a save of the
+        // same bytes (or a sweep) in between.
+        let held = store::lock(&self.user).lock_owned().await;
+        let (pools, user, st) = (Arc::clone(&self.pools), self.user.clone(), self.store.clone());
+        let task = tokio::spawn(async move {
+            let _held = held;
+            let placing = st.clone();
+            let placed = tokio::task::spawn_blocking(move || staged.into_iter().try_for_each(|s| s.place(&placing))).await;
+            let written = match placed {
+                Ok(Ok(())) => crate::db::pool::with_user_db(&pools, &user, move |c| Ok(in_tx(c, f)))
+                    .await
+                    .map_err(IngestError::Internal)
+                    .and_then(|r| r.map_err(IngestError::Refused)),
+                Ok(Err(e)) => Err(IngestError::Place(e)),
+                Err(e) => Err(IngestError::Internal(e.to_string())),
+            };
+            match written {
+                Ok((t, gone)) => {
+                    if !gone.is_empty() {
+                        let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&st, &gone)).await;
+                    }
+                    Ok(t)
+                }
+                Err(e) => {
+                    forget_unused(&pools, &user, &st, &shas).await;
+                    Err(e)
+                }
+            }
+        });
+        let out = task.await.unwrap_or_else(|e| Err(IngestError::Internal(e.to_string())));
         // The bytes are in the rows now (or gone): no longer counted here.
         self.slot.settle();
-        match written {
-            Ok((t, gone)) => {
-                if !gone.is_empty() {
-                    let st = self.store.clone();
-                    let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&st, &gone)).await;
-                }
-                Ok(t)
-            }
-            Err(e) => {
-                forget_unused(&self.pools, &self.user, &self.store, &shas).await;
-                Err(e)
-            }
-        }
+        out
     }
 }
 
@@ -321,6 +329,35 @@ mod tests {
         .unwrap();
         assert!(!e.store.blob_path(&old_sha).exists());
         assert_eq!(blob_rows(&e).await, 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_dropped_commit_keeps_the_lock_until_the_rows_are_written() {
+        let e = env();
+        let mut ing = begin(&e, None).unwrap();
+        let staged = ing.stage_bytes::<FilesError>(b"slow".to_vec()).await.unwrap();
+        let sha = staged.sha256.clone();
+        let (started_tx, started_rx) = std::sync::mpsc::channel::<()>();
+        let commit = ing.commit(staged, move |c| {
+            let _ = started_tx.send(());
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            fdb::use_blob(c, &sha, 4, None, 1)
+        });
+        // The request goes away while the transaction is writing.
+        let dropped = tokio::time::timeout(std::time::Duration::from_millis(1500), async {
+            tokio::select! {
+                _ = commit => panic!("the commit should still be writing"),
+                _ = tokio::task::spawn_blocking(move || started_rx.recv()) => {}
+            }
+        })
+        .await;
+        assert!(dropped.is_ok(), "the transaction started");
+        let lock = store::lock(USER);
+        assert!(lock.try_lock().is_err(), "the lock is still held while the rows are written");
+        let held = tokio::time::timeout(std::time::Duration::from_secs(5), lock.lock()).await;
+        assert!(held.is_ok(), "the lock goes once the write is done");
+        drop(held);
+        assert_eq!(blob_rows(&e).await, 1, "the write finished although the request went away");
     }
 
     #[tokio::test]

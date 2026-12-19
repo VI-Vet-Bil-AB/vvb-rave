@@ -882,12 +882,181 @@ async fn callback_signs_in_a_linked_identity_without_creating_an_account() {
     );
     let updated = crate::db::server::with_server_db(&e.server_db, {
         let issuer = issuer.clone();
-        move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, "alice-subject")
+        move |c| crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "alice-subject")
     })
     .await
     .unwrap()
     .unwrap();
     assert_eq!(crate::auth::oidc::open_refresh(updated.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-1"));
+}
+
+/// A mailbox-SSO environment with the mock provider configured as "example"
+/// and its subject ("alice-subject") linked to `login`.
+async fn signin_env(login: &'static str) -> (Env, MockIdp) {
+    let e = env_with(|c| {
+        c.user_directory_command = None;
+        c.sso_introspect_bind = Some("127.0.0.1:0".into());
+        c.sso_introspect_secret_file = Some(format!("{}/sso-introspect.key", c.data_dir));
+    })
+    .await;
+    let idp = mock_idp().await;
+    seed_session_link(&e, login, "example", &idp.issuer, "alice-subject").await;
+    (e, idp)
+}
+
+/// `GET .../start` with these headers; the provider is told the nonce.
+/// Returns the sealed state and the flow cookie.
+async fn start_signin(e: &Env, idp: &MockIdp, headers: &[(&'static str, String)]) -> Flow {
+    let started = call(&e.app, "GET", "/api/auth/oidc/example/start", headers, None).await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER, "{}", started.json);
+    let url = started.headers.get("location").unwrap().to_str().unwrap().to_string();
+    idp.set_nonce(&query_param(&url, "nonce").unwrap());
+    Flow { state: query_param(&url, "state").unwrap(), cookie: header_cookie(&started.headers).expect("flow cookie") }
+}
+
+fn set_cookies(headers: &HeaderMap) -> Vec<String> {
+    headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok().map(str::to_string)).collect()
+}
+
+#[tokio::test]
+async fn sso_signin_joins_the_browser_that_started_it() {
+    let (e, idp) = signin_env("bob@example.com").await;
+    let browser_id = e.t.auth.0.clone();
+    // Alice is signed in in this browser; Bob signs in with SSO next to her.
+    let flow = start_signin(&e, &idp, &e.session).await;
+    // The provider's redirect back is cross-site: no SameSite=Strict cookies.
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER, "{}", resp.json);
+    assert_eq!(resp.headers.get("location").unwrap(), "/mail");
+    let cookies = set_cookies(&resp.headers);
+    assert!(cookies.iter().any(|c| c.starts_with(&format!("rav_browser={browser_id};"))), "{cookies:?}");
+    let emails: Vec<String> = e.store.get_browser_accounts(&browser_id).into_iter().map(|a| a.email).collect();
+    assert!(emails.contains(&"alice@example.com".to_string()) && emails.contains(&"bob@example.com".to_string()), "{emails:?}");
+    assert!(e.store.get_session_for_account(&e.account_id).is_some(), "Alice stays signed in");
+
+    // Signing in again with the same account in the same browser adds nothing.
+    let flow = start_signin(&e, &idp, &e.session).await;
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers.get("location").unwrap(), "/mail");
+    assert_eq!(e.store.get_browser_accounts(&browser_id).len(), 2);
+
+    // A browser the store no longer knows (or none) gets a new one.
+    let flow = start_signin(&e, &idp, &[("cookie", "rav_browser=unknown-browser".to_string())]).await;
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER);
+    let cookies = set_cookies(&resp.headers);
+    let new_browser = cookies.iter().find_map(|c| c.strip_prefix("rav_browser=")).and_then(|c| c.split(';').next()).unwrap();
+    assert!(new_browser != "unknown-browser" && new_browser != browser_id, "{cookies:?}");
+}
+
+#[tokio::test]
+async fn a_custom_server_session_cannot_link_sso() {
+    let e = env().await;
+    let idp = mock_idp().await;
+    create_provider(&e, "example", &idp.issuer).await;
+    let browser_id = e.store.create_browser();
+    let (token, account_id) = e.store.add_account_to_browser(
+        &browser_id,
+        "alice@example.com".into(),
+        "password".into(),
+        "custom-server-directory".into(),
+        crate::auth::session::ServerEndpoint { host: "imap.other.example".into(), port: 993, tls: true },
+        crate::auth::session::ServerEndpoint { host: "smtp.other.example".into(), port: 587, tls: true },
+    );
+    e.admin.stamp(&account_id, std::time::Instant::now());
+    let custom = auth_headers(&browser_id, &account_id, &token);
+    let started = call(&e.app, "POST", "/api/auth/oidc/example/link", &custom, Some(json!({}))).await;
+    assert_eq!(started.status, StatusCode::BAD_REQUEST, "{}", started.json);
+    assert!(started.headers.get("set-cookie").is_none());
+    assert_eq!(link_count(&e, "example").await, 0);
+}
+
+#[tokio::test]
+async fn sso_signin_refuses_a_link_to_another_data_directory() {
+    let (e, idp) = signin_env("bob@example.com").await;
+    // The link names a directory the login does not resolve to (as one made
+    // from a custom-server session would).
+    crate::db::server::with_server_db(&e.server_db, |c| {
+        let mut link = crate::db::server::find_oidc_link_by_user(c, &crate::auth::user_data::hash_email("bob@example.com"), "example")?.unwrap();
+        crate::db::server::delete_oidc_link(c, &link.user_hash, "example")?;
+        link.user_hash = "custom-server-directory".into();
+        crate::db::server::save_oidc_link(c, &link, 2)
+    })
+    .await
+    .unwrap();
+    let flow = start_signin(&e, &idp, &[]).await;
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER);
+    let location = resp.headers.get("location").unwrap().to_str().unwrap();
+    assert!(location.contains("sso_login=unlinked"), "{location}");
+    assert!(!set_cookies(&resp.headers).iter().any(|c| c.starts_with("rav_session_")), "no session");
+    assert!(e.store.get_browser_accounts(&e.t.auth.0).len() == 1);
+}
+
+#[tokio::test]
+async fn administrators_list_and_remove_a_users_sso_links_and_resets_remove_them() {
+    let e = env().await;
+    let bob_hash = crate::auth::user_data::hash_email("bob@example.com");
+    let bob_link = |e: &Env| {
+        let server_db = e.server_db.clone();
+        let hash = bob_hash.clone();
+        async move {
+            crate::db::server::with_server_db(&server_db, move |c| crate::db::server::find_oidc_link_by_user(c, &hash, "example"))
+                .await
+                .unwrap()
+        }
+    };
+    let (sso_account, _, _) = {
+        seed_session_link(&e, "bob@example.com", "example", "https://idp.example", "bob-sub").await;
+        oidc_session(&e, "bob@example.com", "example", "https://idp.example", "bob-sub")
+    };
+
+    let listed = call(&e.app, "GET", "/api/admin/users/bob@example.com/sso-links", &e.session, None).await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.json);
+    assert_eq!(listed.json["links"], json!([{ "providerId": "example", "displayName": "Example", "email": "bob@example.com" }]));
+
+    // Not on oneself (or another administrator).
+    let own = call(&e.app, "DELETE", "/api/admin/users/alice@example.com/sso-links/example", &e.session, None).await;
+    assert_eq!(own.status, StatusCode::FORBIDDEN);
+
+    let removed = call(&e.app, "DELETE", "/api/admin/users/bob@example.com/sso-links/example", &e.session, None).await;
+    assert_eq!(removed.status, StatusCode::OK, "{}", removed.json);
+    assert_eq!(removed.json["removed"], true);
+    assert!(bob_link(&e).await.is_none());
+    assert!(e.store.get_session_for_account(&sso_account).is_none(), "the link's SSO session is signed out");
+    let again = call(&e.app, "DELETE", "/api/admin/users/bob@example.com/sso-links/example", &e.session, None).await;
+    assert_eq!(again.json["removed"], false);
+    let log = crate::db::server::with_server_db(&e.server_db, |c| crate::db::server::list_admin_log(c, 10)).await.unwrap();
+    assert!(log.iter().any(|l| l.action == "remove_sso_link" && l.target.as_deref() == Some("bob@example.com")
+        && l.detail.as_deref() == Some("provider=example")), "logged");
+
+    // Resetting two-step removes the links and their sessions, even when
+    // the other sessions are kept.
+    seed_session_link(&e, "bob@example.com", "example", "https://idp.example", "bob-sub").await;
+    let (sso_account, _, _) = oidc_session(&e, "bob@example.com", "example", "https://idp.example", "bob-sub");
+    let (password_session, _) = e.t.add_user("bob@example.com");
+    let reset = call(
+        &e.app,
+        "POST",
+        "/api/admin/users/bob@example.com/reset-two-step",
+        &e.session,
+        Some(json!({ "keepSessions": true })),
+    )
+    .await;
+    assert_eq!(reset.status, StatusCode::OK, "{}", reset.json);
+    assert_eq!(reset.json["ssoLinks"], 1);
+    assert!(bob_link(&e).await.is_none());
+    assert!(e.store.get_session_for_account(&sso_account).is_none());
+    assert!(e.store.get_session_for_account(&password_session.1).is_some(), "keepSessions keeps the password session");
+
+    // Resetting the password removes them too.
+    seed_session_link(&e, "bob@example.com", "example", "https://idp.example", "bob-sub").await;
+    let reset = call(&e.app, "POST", "/api/admin/users/bob@example.com/reset-password", &e.session, Some(json!({}))).await;
+    assert_eq!(reset.status, StatusCode::OK, "{}", reset.json);
+    assert!(bob_link(&e).await.is_none(), "a password reset removes the SSO links");
+    let log = crate::db::server::with_server_db(&e.server_db, |c| crate::db::server::list_admin_log(c, 10)).await.unwrap();
+    assert!(log.iter().any(|l| l.action == "reset_password" && l.detail.as_deref() == Some("sso_links=1")));
 }
 
 #[tokio::test]
@@ -1206,6 +1375,31 @@ async fn stale_auth_time_does_not_confirm_sso_reauth() {
     let location = finished.headers.get("location").unwrap().to_str().unwrap();
     assert!(location.contains("sso=reauth_failed"), "{location}");
     assert!(!e.admin.recently_authenticated(&account_id), "stale auth_time must not stamp reauth");
+}
+
+#[tokio::test]
+async fn sso_reauth_without_auth_time_accepts_a_token_issued_by_the_flow() {
+    let (e, idp) = signin_env("alice@example.com").await;
+    let (account_id, oidc_session) = add_oidc_session(&e, "alice@example.com", "example", &idp.issuer, "alice-subject").await;
+    let started = call(
+        &e.app,
+        "POST",
+        "/api/auth/oidc/example/reauth",
+        &oidc_session,
+        Some(json!({ "return_to": "/mail#/settings/security" })),
+    )
+    .await;
+    assert_eq!(started.status, StatusCode::OK, "{}", started.json);
+    let url = started.json["url"].as_str().unwrap();
+    let state = query_param(url, "state").unwrap();
+    idp.set_nonce(&query_param(url, "nonce").unwrap());
+    // As Google and Entra ID by default: no auth_time, only iat (now).
+    idp.set_extra(json!({ "email": "alice@example.com", "email_verified": true }));
+    let headers = with_flow_cookie(&oidc_session, &header_cookie(&started.headers).expect("flow cookie"));
+    let finished = call(&e.app, "GET", &format!("/api/auth/oidc/example/callback?code=code&state={state}"), &headers, None).await;
+    assert_eq!(finished.status, StatusCode::SEE_OTHER);
+    assert_eq!(finished.headers.get("location").unwrap(), "/mail#/settings/security");
+    assert!(e.admin.recently_authenticated(&account_id), "a fresh token from this flow confirms");
 }
 
 #[tokio::test]

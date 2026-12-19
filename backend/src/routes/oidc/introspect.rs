@@ -108,9 +108,10 @@ pub async fn introspect(
         return Json(serde_json::json!({ "active": false })).into_response();
     }
     let link = match db::server::with_server_db(&state.server_db, {
+        let provider_id = token.provider.clone();
         let issuer = token.issuer.clone();
         let subject = token.subject.clone();
-        move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        move |c| db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
     })
     .await
     {
