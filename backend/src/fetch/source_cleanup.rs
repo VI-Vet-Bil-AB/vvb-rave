@@ -330,7 +330,7 @@ async fn go(svc: &FetchService, user: &str, account: &FetchAccount, session: &mu
                             .collect()
                     };
                     if let Err(e) = session.move_to(&uids, &trash).await {
-                        crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::status::UNCONFIRMED)).await;
+                        crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::move_failed(&e))).await;
                         return Err(e);
                     }
                     crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::status::MOVED)).await;

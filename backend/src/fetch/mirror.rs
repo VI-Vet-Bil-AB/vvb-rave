@@ -383,8 +383,9 @@ pub async fn run(
                 chunk.iter().filter_map(|(_, id)| p.listed.get(id)).map(|m| MessageRow { status: status.to_string(), ..m.clone() }).collect()
             };
             if let Err(e) = session.move_to(&uids, &trash).await {
-                // Sent, but not confirmed: it may or may not have moved.
-                alog::add_messages(&svc.db, user_hash, log.entry, rows(log_status::UNCONFIRMED)).await;
+                // Refused: not moved. The connection dropped: sent, but not
+                // confirmed, so it may or may not have moved.
+                alog::add_messages(&svc.db, user_hash, log.entry, rows(alog::move_failed(&e))).await;
                 return Err(e);
             }
             alog::add_messages(&svc.db, user_hash, log.entry, rows(log_status::MOVED)).await;

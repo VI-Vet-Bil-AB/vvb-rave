@@ -70,8 +70,12 @@ pub struct FakeState {
     pub storage_used: Option<u64>,
     /// UIDs whose body was downloaded, in order.
     pub downloads: Vec<u32>,
-    /// The next this many moves fail and break the session.
+    /// The next this many moves fail and break the session (the connection
+    /// drops before the answer: nothing moved, but not confirmed either).
     pub fail_moves: u32,
+    /// The next this many moves are refused (a tagged NO: the session stays
+    /// usable, nothing moved).
+    pub refuse_moves: u32,
     /// Moves that go through after this many more, but whose answer is lost:
     /// the connection drops right after the server moved them.
     pub drop_after_moves: Option<u32>,
@@ -92,6 +96,11 @@ pub struct FakeState {
     pub fail_metas: u32,
     /// The folder is removed at the source on its n-th SELECT/EXAMINE.
     pub remove_on_select: Option<(String, usize)>,
+}
+
+/// The connection dropping, as the real session reports it.
+fn dropped() -> FetchError {
+    FetchError::new(crate::error::codes::SERVER_UNREACHABLE, "Connection reset by peer")
 }
 
 /// A fake server; clones share it.
@@ -530,7 +539,11 @@ impl RemoteSession for FakeSession {
             s.fail_moves -= 1;
             drop(s);
             self.broken = true;
-            return Err(FetchError::new(codes::PROTOCOL, "connection reset"));
+            return Err(dropped());
+        }
+        if s.refuse_moves > 0 {
+            s.refuse_moves -= 1;
+            return Err(FetchError::new(codes::PROTOCOL, "NO [CANNOT] Move refused"));
         }
         let mut moved = Vec::new();
         for u in uids {
@@ -549,7 +562,7 @@ impl RemoteSession for FakeSession {
                 s.drop_after_moves = None;
                 drop(s);
                 self.broken = true;
-                Err(FetchError::new(codes::PROTOCOL, "connection reset"))
+                Err(dropped())
             }
             Some(n) => {
                 s.drop_after_moves = Some(n - 1);
@@ -567,7 +580,11 @@ impl RemoteSession for FakeSession {
             s.fail_moves -= 1;
             drop(s);
             self.broken = true;
-            return Err(FetchError::new(codes::PROTOCOL, "connection reset"));
+            return Err(dropped());
+        }
+        if s.refuse_moves > 0 {
+            s.refuse_moves -= 1;
+            return Err(FetchError::new(codes::PROTOCOL, "NO [CANNOT] Move refused"));
         }
         let copies: Vec<FakeMessage> = uids.iter().filter_map(|u| s.folders[&from].messages.get(u).cloned()).collect();
         s.last_copy_target = Some(folder.to_string());

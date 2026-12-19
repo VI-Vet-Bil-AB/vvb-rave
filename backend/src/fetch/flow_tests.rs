@@ -2002,3 +2002,35 @@ async fn a_late_recovery_shows_the_failure_and_the_retry() {
     let outcomes: Vec<(&str, &str)> = log.iter().map(|e| (e.trigger.as_str(), e.outcome.as_str())).collect();
     assert_eq!(outcomes, vec![("retry", "ok"), ("auto", "failed")]);
 }
+
+// ---------------------------------------------------------------------------
+// Activity log review fixes (#113)
+// ---------------------------------------------------------------------------
+
+/// A move the other server refuses (a tagged NO, the session still up) did
+/// not happen: listed as failed, not unconfirmed, and not under "Changes at
+/// source". A dropped connection during the move stays unconfirmed.
+#[tokio::test]
+async fn a_refused_move_is_failed_not_unconfirmed() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let svc = service(Arc::clone(&e.db), remote.clone(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let account = mirror_level(&svc, account.id, fa::mirror::DELETED, now() - 60).await;
+    let uid = remote.add("[Gmail]/All Mail", Some("<m@x>"), "Holiday photos", 2, &[]);
+    ledger_row(&svc, &remote, account.id, "[Gmail]/All Mail", uid, "<m@x>", "append").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", uid, "INBOX", 1, "<m@x>").await;
+    delete_for_good(&svc, "INBOX", 1, now()).await;
+    remote.state.lock().unwrap().refuse_moves = 1;
+
+    run_account(&svc, USER, &account).await.unwrap();
+    assert!(moves(&remote).is_empty());
+    let log = activity(&svc).await;
+    let mirror = log.iter().find(|e| e.kind == "mirror").unwrap();
+    assert_eq!((mirror.outcome.as_str(), mirror.changes), ("failed", 0));
+    let m = activity_messages(&svc, mirror.id).await;
+    assert_eq!((m.len(), m[0].status.as_str()), (1, "failed"));
+    let changes = db::activity_log::Filter { changes: true, limit: 50, ..Default::default() };
+    assert!(db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::list(c, &changes)).await.unwrap().entries.is_empty(), "not a change at the source");
+    assert_eq!(crate::activity_log::move_failed(&dropped_connection()), "unconfirmed");
+}

@@ -140,7 +140,7 @@ impl FetchService {
                             None => alog::message(st, Some(folder.as_str()), Some(target.as_str()), "", "", "", Some(&c.message_id)),
                         };
                         if let Err(e) = session.move_to(&uids, target).await {
-                            alog::add_messages(&self.db, user_hash, entry, vec![row(status::UNCONFIRMED)]).await;
+                            alog::add_messages(&self.db, user_hash, entry, vec![row(alog::move_failed(&e))]).await;
                             return Err(e);
                         }
                         alog::add_messages(&self.db, user_hash, entry, vec![row(status::MOVED)]).await;

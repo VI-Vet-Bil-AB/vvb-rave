@@ -437,7 +437,7 @@ pub async fn run(
                         .collect()
                 };
                 if let Err(e) = session.move_to(chunk, &trash).await {
-                    alog::add_messages(&svc.db, user_hash, entry, rows(status::UNCONFIRMED)).await;
+                    alog::add_messages(&svc.db, user_hash, entry, rows(alog::move_failed(&e))).await;
                     return Err(e);
                 }
                 alog::add_messages(&svc.db, user_hash, entry, rows(status::MOVED)).await;

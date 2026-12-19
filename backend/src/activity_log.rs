@@ -13,9 +13,10 @@
 //!   for jobs that change mail at the source the messages (subject, sender,
 //!   Date, Message-ID: enough to find one after it left the folder; never a
 //!   body). A move is "moved" only once the server confirmed it;
-//!   a batch cut off during its move is "unconfirmed", and a message already
-//!   missing at the source is "gone", never a move by Rave. Previews are not
-//!   logged.
+//!   a batch cut off by a dropped connection during its move is
+//!   "unconfirmed", one the server refused is "failed" (not moved, not a
+//!   change at the source), and a message already missing at the source is
+//!   "gone", never a move by Rave. Previews are not logged.
 //! - Quiet: an automatic check that found nothing is folded into one row per
 //!   account, folder and hour (the number of checks, the first and last),
 //!   hidden unless asked for. Manual checks, errors and retries always get a
@@ -133,6 +134,8 @@ pub mod status {
     pub const MOVED: &str = "moved";
     /// The move was sent but not confirmed (the connection broke).
     pub const UNCONFIRMED: &str = "unconfirmed";
+    /// The server refused the move (a tagged NO, an answer out of step): not moved.
+    pub const FAILED: &str = "failed";
     /// Already missing at the source: nothing was moved.
     pub const GONE: &str = "gone";
     /// Another message with that Message-ID: left there.
@@ -141,6 +144,17 @@ pub mod status {
     pub const AMBIGUOUS: &str = "ambiguous";
     /// Already where it was to go.
     pub const UNCHANGED: &str = "unchanged";
+}
+
+/// The status of messages whose move ended in `e`: unconfirmed only when
+/// the connection dropped (the server may have moved them before its
+/// answer was lost); a refusal or any other answer means they were not moved.
+pub fn move_failed(e: &FetchError) -> &'static str {
+    if is_dropped_connection(e) {
+        status::UNCONFIRMED
+    } else {
+        status::FAILED
+    }
 }
 
 /// Longest subject, sender or error text kept.

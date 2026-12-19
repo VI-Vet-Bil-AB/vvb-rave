@@ -258,8 +258,9 @@ sees only their own activity.
   again.
 - Changes made at the source can be opened to list the messages: folder, subject, sender, date and
   Message-ID, never the text. A move is *Moved* only when the other server confirmed it; a batch
-  cut off on the way is *Not confirmed*, and a message already gone there is listed as such, not as
-  moved. A preview of a cleanup is never logged.
+  cut off on the way by a dropped connection is *Not confirmed*, one the server refused is *Not
+  moved* (and not counted as a change at the source), and a message already gone there is listed
+  as such, not as moved. A preview of a cleanup is never logged.
 - Automatic checks that find nothing are folded into one entry per account, folder and hour, with
   the number of checks and the first and last time. They are hidden unless *Show quiet checks* is
   on. A repeated error is one entry with the number of attempts and the next try.
