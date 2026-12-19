@@ -172,7 +172,9 @@ impl FetchService {
         if entry.is_some() {
             let details = serde_json::json!({ "counts": { "moved": moved, "reported": changes.len() } });
             let f = alog::finish_from(result.as_ref().map(|_| ()), moved > 0, details);
-            alog::finish(&self.db, user_hash, entry, f).await;
+            // Tried again every minute while it fails: a failure like the
+            // last one adds to its entry instead of a new one each time.
+            alog::finish_folded(&self.db, user_hash, entry, f).await;
         } else if let Err(e) = &result {
             let e2 = alog::failed(alog::account_entry(&account, kind::SPAM, trigger::LOCAL_MOVE, ""), e);
             alog::record_failure(&self.db, user_hash, e2).await;

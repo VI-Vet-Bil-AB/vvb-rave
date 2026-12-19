@@ -20,7 +20,10 @@
 //! - Quiet: an automatic check that found nothing is folded into one row per
 //!   account, folder and hour (the number of checks, the first and last),
 //!   hidden unless asked for. Manual checks, errors and retries always get a
-//!   row; a failure that repeats adds to the row of the last one.
+//!   row; a failure that repeats adds to the row of the last one, across a
+//!   retry that only got back in (`db::activity_log::note_repeat`), for a
+//!   day at most and only with the same trigger. A run that failed the same
+//!   way as the last (a spam move refused every minute) folds into it too.
 //! - A dropped connection (`is_dropped_connection`) that the next try picks
 //!   up again within `RECOVER_WINDOW` is one `recovered` row (the retry, with
 //!   the dropped connection's error in `details.dropped`), not a failure and a
@@ -251,14 +254,17 @@ pub async fn record(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) 
     }
 }
 
-/// A failed automatic attempt (see `db::activity_log::note_failure`).
+/// A failed automatic attempt (see `db::activity_log::note_repeat`).
 pub async fn record_failure(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) {
-    record_failure_at(dbm, user, entry, crate::fetch::now()).await;
+    record_repeat_at(dbm, user, entry, crate::fetch::now()).await;
 }
 
-/// `record_failure` of an attempt made at `at` (one held back until its retry).
-pub async fn record_failure_at(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry, at: i64) {
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_failure(c, &entry, at)).await {
+/// Something that may repeat what was logged last (a failed attempt, a
+/// retry that only got back in), made at `at` (an attempt held back until
+/// its retry keeps its own time): folded into its row by
+/// `db::activity_log::note_repeat`.
+pub async fn record_repeat_at(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry, at: i64) {
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_repeat(c, &entry, at)).await {
         warn(&e);
     }
 }
@@ -280,6 +286,16 @@ pub async fn add_messages(dbm: &db::pool::DbPoolManager, user: &str, entry: Opti
     }
     let at = crate::fetch::now();
     if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::add_messages(c, id, &rows, at)).await {
+        warn(&e);
+    }
+}
+
+/// `finish`, folding a failure that changed nothing into the previous
+/// entry of the job when it repeats it (`db::activity_log::finish_folded`).
+pub async fn finish_folded(dbm: &db::pool::DbPoolManager, user: &str, entry: Option<i64>, f: Finish) {
+    let Some(id) = entry else { return };
+    let at = crate::fetch::now();
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::finish_folded(c, id, &f, at)).await {
         warn(&e);
     }
 }

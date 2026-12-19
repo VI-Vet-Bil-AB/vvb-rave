@@ -501,26 +501,33 @@ impl FetchService {
         let mut entry = log::failed(log::account_entry(&account, kind::FETCH, trigger::AUTO, ""), &attempt.error);
         entry.folder = attempt.folder.clone();
         entry.retry_at = Some(attempt.retry_at);
-        log::record_failure_at(&self.db, user, entry, attempt.at).await;
+        log::record_repeat_at(&self.db, user, entry, attempt.at).await;
     }
 
     /// The Activity log's entry of the first run that worked after a
     /// failure: `recovered` when it picks up a dropped connection within
-    /// `RECOVER_WINDOW`; else the held failure (if any) and the retry.
+    /// `RECOVER_WINDOW`; else the held failure (if any) and the retry. A
+    /// retry that found nothing new is folded into the row of the same
+    /// retry before (`note_repeat`): a server that keeps dropping Rave right
+    /// after letting it in is one row of reconnects, not one a cycle.
     pub(super) async fn log_retry(&self, user: &str, account: &db::fetch_accounts::FetchAccount, role: Role, run: &Result<super::cycle::AccountRun, FetchError>, folder: &str, state: &mut RetryState) {
         use crate::activity_log::{self as log, trigger, RECOVER_WINDOW};
         state.failed = false;
+        let now = super::now();
         let entry = self.fetch_entry(account, trigger::RETRY, Some(folder), run);
-        match state.dropped.take() {
-            Some(d) if run.is_ok() && super::now() - d.at <= RECOVER_WINDOW => {
-                log::record(&self.db, user, log::recovered(entry, &d.error, d.at)).await;
-            }
+        let entry = match state.dropped.take() {
+            Some(d) if run.is_ok() && now - d.at <= RECOVER_WINDOW => log::recovered(entry, &d.error, d.at),
             d => {
                 if let Some(d) = d {
                     self.log_fetch_failure(user, account.id, role, &d).await;
                 }
-                log::record(&self.db, user, entry).await;
+                entry
             }
+        };
+        if run.as_ref().is_ok_and(|(report, _)| report.is_quiet()) {
+            log::record_repeat_at(&self.db, user, entry, now).await;
+        } else {
+            log::record(&self.db, user, entry).await;
         }
     }
 

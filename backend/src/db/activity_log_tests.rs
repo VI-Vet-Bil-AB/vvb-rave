@@ -58,15 +58,15 @@ fn repeated_failures_share_a_row() {
         retry_at: Some(retry),
         ..entry("1", "fetch", "failed")
     };
-    let a = note_failure(&conn, &failing("FETCH_PROTOCOL", HOUR + 10), HOUR).unwrap();
-    let b = note_failure(&conn, &failing("FETCH_PROTOCOL", HOUR + 70), HOUR + 60).unwrap();
+    let a = note_repeat(&conn, &failing("FETCH_PROTOCOL", HOUR + 10), HOUR).unwrap();
+    let b = note_repeat(&conn, &failing("FETCH_PROTOCOL", HOUR + 70), HOUR + 60).unwrap();
     assert_eq!(a, b);
     let rows = all(&conn, false);
     assert_eq!((rows.len(), rows[0].checks, rows[0].last_at, rows[0].retry_at), (1, 2, HOUR + 60, Some(HOUR + 70)));
-    note_failure(&conn, &failing("FETCH_AUTH_FAILED", HOUR + 200), HOUR + 120).unwrap();
+    note_repeat(&conn, &failing("FETCH_AUTH_FAILED", HOUR + 200), HOUR + 120).unwrap();
     assert_eq!(all(&conn, false).len(), 2, "another failure");
     note_quiet(&conn, "account", "1", "Work", "INBOX", &serde_json::json!({}), HOUR + 180).unwrap();
-    note_failure(&conn, &failing("FETCH_AUTH_FAILED", HOUR + 300), HOUR + 240).unwrap();
+    note_repeat(&conn, &failing("FETCH_AUTH_FAILED", HOUR + 300), HOUR + 240).unwrap();
     assert_eq!(all(&conn, false).len(), 3, "it worked in between");
 }
 
@@ -259,4 +259,89 @@ fn pages_read_the_index_in_order() {
     let stale: String =
         conn.query_row("EXPLAIN QUERY PLAN UPDATE activity_log SET outcome = 'interrupted' WHERE outcome = 'running' AND last_at < 5", [], |r| r.get(3)).unwrap();
     assert!(stale.contains("activity_log_running"), "{stale}");
+}
+
+fn failing(code: &str, trigger: &str) -> NewEntry {
+    NewEntry { folder: Some("INBOX".into()), trigger: trigger.into(), error_code: Some(code.into()), error: Some("down".into()), ..entry("1", "fetch", "failed") }
+}
+
+fn retry(outcome: &str, fetched: u32) -> NewEntry {
+    NewEntry {
+        folder: Some("INBOX".into()),
+        trigger: "retry".into(),
+        details: serde_json::json!({ "counts": { "fetched": fetched, "skipped": 0 } }),
+        ..entry("1", "fetch", outcome)
+    }
+}
+
+/// A server that lets Rave in and fails right after: the failure and its
+/// retry alternate, folded into two rows (one each, counting the rounds)
+/// instead of two a cycle. A retry that fetched mail is a row of its own
+/// and ends the fold.
+#[test]
+fn a_failure_and_its_retry_back_and_forth_are_two_rows() {
+    let conn = open_test_db();
+    for i in 0..5 {
+        note_repeat(&conn, &failing("FETCH_PROTOCOL", "auto"), HOUR + i * 10).unwrap();
+        note_repeat(&conn, &retry("ok", 0), HOUR + i * 10 + 5).unwrap();
+    }
+    let rows = all(&conn, false);
+    let got: Vec<(&str, &str, u32, i64)> = rows.iter().map(|e| (e.trigger.as_str(), e.outcome.as_str(), e.checks, e.last_at)).collect();
+    assert_eq!(got, vec![("retry", "ok", 5, HOUR + 45), ("auto", "failed", 5, HOUR + 40)]);
+    // Mail came in on a retry: shown, and the next failure starts anew.
+    note_repeat(&conn, &retry("ok", 3), HOUR + 50).unwrap();
+    note_repeat(&conn, &failing("FETCH_PROTOCOL", "auto"), HOUR + 60).unwrap();
+    assert_eq!(all(&conn, false).len(), 4);
+    // Reconnects after a dropped connection: one row.
+    let conn = open_test_db();
+    for i in 0..4 {
+        note_repeat(&conn, &retry("recovered", 0), HOUR + i * 10).unwrap();
+    }
+    let rows = all(&conn, false);
+    assert_eq!((rows.len(), rows[0].checks), (1, 4));
+}
+
+/// A manual attempt's failure is not folded into the automatic ones (or
+/// the other way round), and an outage longer than a day starts a new row,
+/// shown again near its end (the log is ordered by when an entry started).
+#[test]
+fn folding_keeps_triggers_apart_and_starts_a_new_row_after_a_day() {
+    let conn = open_test_db();
+    let auto = note_repeat(&conn, &failing("FETCH_PROTOCOL", "auto"), HOUR).unwrap();
+    let manual = note_repeat(&conn, &failing("FETCH_PROTOCOL", "manual"), HOUR + 10).unwrap();
+    assert_ne!(auto, manual);
+    assert_eq!(note_repeat(&conn, &failing("FETCH_PROTOCOL", "manual"), HOUR + 20).unwrap(), manual);
+    let conn = open_test_db();
+    let first = note_repeat(&conn, &failing("FETCH_PROTOCOL", "auto"), HOUR).unwrap();
+    assert_eq!(note_repeat(&conn, &failing("FETCH_PROTOCOL", "auto"), HOUR + FOLD_SPAN).unwrap(), first);
+    let next = note_repeat(&conn, &failing("FETCH_PROTOCOL", "auto"), HOUR + FOLD_SPAN + 1).unwrap();
+    assert_ne!(next, first);
+    assert_eq!(all(&conn, false)[0].at, HOUR + FOLD_SPAN + 1, "the new row sorts first");
+}
+
+/// A spam move the other server refuses every minute: each run's entry
+/// folds into the last one (its messages listed once), while the error
+/// stays the same; a run that moved something, or another error, stands.
+#[test]
+fn a_repeated_failed_run_folds_into_the_last() {
+    let conn = open_test_db();
+    let failed = |code: &str| Finish { outcome: "failed".into(), error_code: Some(code.into()), error: Some("refused".into()), ..Finish::default() };
+    let run = |at: i64, code: &str| {
+        let id = insert(&conn, &entry("1", "spam", "running"), at).unwrap();
+        add_messages(&conn, id, &[moved("a", "failed")], at).unwrap();
+        finish_folded(&conn, id, &failed(code), at + 1).unwrap()
+    };
+    let first = run(HOUR, "FETCH_PROTOCOL");
+    assert_eq!(run(HOUR + 60, "FETCH_PROTOCOL"), first);
+    assert_eq!(run(HOUR + 120, "FETCH_PROTOCOL"), first);
+    let rows = all(&conn, false);
+    assert_eq!((rows.len(), rows[0].checks, rows[0].last_at, rows[0].changes), (1, 3, HOUR + 121, 0));
+    assert_eq!(messages(&conn, first, None).unwrap().unwrap().len(), 1, "listed once");
+    assert_ne!(run(HOUR + 180, "FETCH_MOVE_UNSUPPORTED"), first, "another error");
+    // One that moved something is not folded.
+    let id = insert(&conn, &entry("1", "spam", "running"), HOUR + 240).unwrap();
+    add_messages(&conn, id, &[moved("b", "moved")], HOUR + 240).unwrap();
+    assert_eq!(finish_folded(&conn, id, &failed("FETCH_MOVE_UNSUPPORTED"), HOUR + 241).unwrap(), id);
+    let orphans: i64 = conn.query_row("SELECT COUNT(*) FROM activity_log_messages WHERE entry_id NOT IN (SELECT id FROM activity_log)", [], |r| r.get(0)).unwrap();
+    assert_eq!(orphans, 0);
 }

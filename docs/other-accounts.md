@@ -263,10 +263,15 @@ sees only their own activity.
   as such, not as moved. A preview of a cleanup is never logged.
 - Automatic checks that find nothing are folded into one entry per account, folder and hour, with
   the number of checks and the first and last time. They are hidden unless *Show quiet checks* is
-  on. A repeated error is one entry with the number of attempts and the next try.
+  on. A repeated error is one entry with the number of attempts and the next try, also when a
+  retry got in between (a server that lets Rave in and fails right after is one failure and one
+  retry entry, each counting the rounds); after a day of the same error a new entry starts, so a
+  long outage shows again near its end. An error of a job you started is not counted into the
+  automatic ones. A spam report the other server keeps refusing is one entry, not one a minute.
 - A dropped connection (reset, lost, the server not answering in time) that the next try picks up
   again within five minutes is one neutral *Reconnected* entry, the retry, with the error it
-  recovered from in its details: servers such as Gmail reset idle connections now and then. Only
+  recovered from in its details: servers such as Gmail reset idle connections now and then; when it
+  keeps happening the entry counts the reconnects. Only
   when the retry fails too, or comes later, is it shown as *Failed*. A rejected login or another
   error is shown as *Failed* at once.
 - Filter by account, kind of job, result, dates, *Changes at source* only, or search the summaries

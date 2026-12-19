@@ -2034,3 +2034,66 @@ async fn a_refused_move_is_failed_not_unconfirmed() {
     assert!(db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::list(c, &changes)).await.unwrap().entries.is_empty(), "not a change at the source");
     assert_eq!(crate::activity_log::move_failed(&dropped_connection()), "unconfirmed");
 }
+
+/// A spam move the other server refuses is tried every minute: one entry
+/// counting the attempts, not one a minute.
+#[tokio::test]
+async fn a_spam_move_refused_every_minute_is_one_entry() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let local = Arc::new(MockImapClient::new());
+    let svc = service_with(Arc::clone(&e.db), remote.clone(), None, local.clone());
+    svc.note_session(USER, local_creds());
+    let account = add_account(&svc, fields(true, None)).await;
+    run_account(&svc, USER, &account).await.unwrap();
+    remote.add("INBOX", Some("<s@x>"), "Buy now", 0, &[]);
+    run_account(&svc, USER, &account).await.unwrap();
+    cache(&svc, "INBOX", 7, "<s@x>").await;
+    svc.report_spam_changes(USER).await;
+    db::pool::with_user_db(&svc.db, USER, |c| db::messages::delete_message(c, "INBOX", 7)).await.unwrap();
+    cache(&svc, "Junk", 3, "<s@x>").await;
+    remote.state.lock().unwrap().refuse_moves = 3;
+    for _ in 0..3 {
+        svc.report_spam_changes(USER).await;
+    }
+    let spam: Vec<_> = activity(&svc).await.into_iter().filter(|e| e.kind == "spam").collect();
+    assert_eq!(spam.len(), 1, "{spam:?}");
+    assert_eq!((spam[0].outcome.as_str(), spam[0].checks, spam[0].changes), ("failed", 3, 0));
+    let m = activity_messages(&svc, spam[0].id).await;
+    assert_eq!((m.len(), m[0].status.as_str(), m[0].subject.as_str()), (1, "failed", "Buy now"));
+    // The server takes it again: an entry of its own, with the move.
+    svc.report_spam_changes(USER).await;
+    let spam: Vec<_> = activity(&svc).await.into_iter().filter(|e| e.kind == "spam").collect();
+    assert_eq!((spam.len(), spam[0].outcome.as_str(), spam[0].changes), (2, "ok", 1));
+}
+
+/// A server that lets Rave in and fails right after, round after round:
+/// the failure and its retry are one row each, counting the rounds; a
+/// connection that keeps dropping is one row of reconnects.
+#[tokio::test]
+async fn a_server_failing_right_after_login_is_two_rows_not_two_a_round() {
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    let refused = || FetchError::new(codes::PROTOCOL, "The other server answered something unexpected");
+    for _ in 0..4 {
+        svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(refused(), 5), &mut state).await;
+        svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    }
+    let log = activity(&svc).await;
+    let got: Vec<(&str, &str, u32)> = log.iter().map(|e| (e.trigger.as_str(), e.outcome.as_str(), e.checks)).collect();
+    assert!(got.contains(&("auto", "failed", 4)) && got.contains(&("retry", "ok", 4)) && got.len() == 2, "{got:?}");
+
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    for _ in 0..4 {
+        svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(dropped_connection(), 5), &mut state).await;
+        svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    }
+    let log = activity(&svc).await;
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!((log[0].outcome.as_str(), log[0].checks), ("recovered", 4));
+}
