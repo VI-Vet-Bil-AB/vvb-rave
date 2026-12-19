@@ -110,6 +110,7 @@ pub fn message_key(folder: &str, uid_validity: u32, uid: u32, part: usize) -> St
 /// The key of the poster frame of chat video message `event_id` in `room`
 /// whose file is `file` (its `mxc://` URI: an edit that replaces the file
 /// is another key).
+#[cfg_attr(not(feature = "matrix"), allow(dead_code, reason = "chat videos are in builds with the matrix feature"))]
 pub fn chat_video_key(room: &str, event_id: &str, file: &str) -> String {
     let mut h = Sha256::new();
     h.update(b"chat-video-poster-v1\0");
