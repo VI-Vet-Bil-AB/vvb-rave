@@ -29,6 +29,8 @@ fn env(imap: ServerEndpoint, smtp: ServerEndpoint) -> Env {
         .config(|c| {
             c.smtp_host = Some("smtp.example.com".to_string());
             c.allow_custom_mail_servers = true;
+            // Fake hosts in this test; real DNS checks are covered elsewhere.
+            c.fetch_allow_private_hosts = true;
         })
         .imap(mock.clone())
         .build();

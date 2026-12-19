@@ -288,7 +288,8 @@ async fn run_idle_session(
 ) -> Result<(), String> {
     use imap::client::connect;
 
-    let mut session = connect(creds, transport.imap_connect_host_for(&creds.host), &transport.imap_connector)
+    let target = transport.imap_connect_target(&creds.host, creds.port, creds.tls).await.map_err(|e| e.to_string())?;
+    let mut session = connect(creds, &target, &transport.imap_connector)
         .await
         .map_err(|e| match e {
             crate::imap::error::ImapError::AuthenticationFailed => AUTH_FAILED.to_string(),
@@ -536,9 +537,14 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
         };
         // The configured SMTP server only for a login to the configured
         // IMAP server (the SMTP server of another one is not known here).
-        own.or_else(|| {
-            transport.smtp_login(config, &ServerEndpoint::of_imap(creds), None, &creds.email, &creds.password)
-        })
+        match own {
+            Some(c) => Some(c),
+            None => transport
+                .smtp_login(config, &ServerEndpoint::of_imap(creds), None, &creds.email, &creds.password)
+                .await
+                .ok()
+                .flatten(),
+        }
     } else {
         None
     };
@@ -763,13 +769,17 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
                         }
                         "forward" => {
                             if let Some(ref forward_to) = action.action_value {
-                                let smtp_creds = transport.smtp_login(
-                                    config,
-                                    &ServerEndpoint::of_imap(creds),
-                                    None,
-                                    &creds.email,
-                                    &creds.password,
-                                );
+                                let smtp_creds = transport
+                                    .smtp_login(
+                                        config,
+                                        &ServerEndpoint::of_imap(creds),
+                                        None,
+                                        &creds.email,
+                                        &creds.password,
+                                    )
+                                    .await
+                                    .ok()
+                                    .flatten();
                                 if let Some(smtp_creds) = smtp_creds
                                     && forward_guard.allows(db_pool_manager, imap_client.as_ref(), creds, msg.uid, &msg.from_address).await
                                 {

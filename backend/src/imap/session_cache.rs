@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::Semaphore;
 
-use super::connection::{connect, ImapStream};
+use super::connection::{connect, ConnectTarget, ImapStream};
 use super::error::ImapError;
 use super::types::ImapCredentials;
 
@@ -62,7 +62,7 @@ impl SessionCache {
     pub async fn acquire(
         &self,
         creds: &ImapCredentials,
-        connect_host: &str,
+        target: &ConnectTarget,
         tls_connector: &async_native_tls::TlsConnector,
     ) -> Result<ImapSession, ImapError> {
         let key = Self::key(creds);
@@ -82,7 +82,7 @@ impl SessionCache {
             .acquire_owned()
             .await
             .expect("connect semaphore is never closed");
-        connect(creds, connect_host, tls_connector).await
+        connect(creds, target, tls_connector).await
     }
 
     /// Drop the sessions kept for `email` on any host (closing them).

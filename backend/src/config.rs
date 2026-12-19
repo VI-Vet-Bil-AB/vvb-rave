@@ -1416,6 +1416,17 @@ impl AppConfig {
             && tls == self.tls_enabled
     }
 
+    /// Whether `host`:`port` (with TLS or not) is the configured SMTP server
+    /// (SMTP_HOST, else IMAP_HOST): host, SMTP_PORT and TLS_ENABLED all match.
+    pub fn is_configured_smtp(&self, host: &str, port: u16, tls: bool) -> bool {
+        self.smtp_host
+            .as_deref()
+            .or(self.imap_host.as_deref())
+            .is_some_and(|h| h.trim().eq_ignore_ascii_case(host.trim()))
+            && port == self.smtp_port
+            && tls == self.tls_enabled
+    }
+
     /// Whether the bundled-Dovecot SSO mailbox path is configured: the
     /// internal introspection listener has a bind address and a shared-secret
     /// file. Without it, SSO sign-in is not offered (the browser login and

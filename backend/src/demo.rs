@@ -1355,6 +1355,7 @@ mod tests {
         let creds = SmtpCredentials {
             host: "smtp.example.com".into(),
             connect_host: "smtp.example.com".into(),
+            connect_hosts: Vec::new(),
             port: 587,
             tls: true,
             email: "alex@example.com".into(),

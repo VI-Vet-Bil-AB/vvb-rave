@@ -482,6 +482,18 @@ another. Plain IMAP to a custom server is refused unless
 `CUSTOM_SERVERS_ALLOW_PLAIN_IMAP=true`. A user directory
 (`USER_DIRECTORY_COMMAND`) and custom servers cannot be combined.
 
+Custom servers get the same connection guards as other accounts and
+identities: plain hostnames only (no URL syntax), IMAP ports from
+`FETCH_ALLOWED_PORTS`, SMTP ports from `FETCH_SMTP_ALLOWED_PORTS` (TLS is
+required for custom SMTP), and no address on a private, loopback or
+link-local network unless `FETCH_ALLOW_PRIVATE_HOSTS=true`. The checks run
+again on every IMAP and SMTP connection, and Rave connects to the checked
+addresses rather than resolving the host a second time. A server on a LAN or
+using another port therefore needs those settings; existing persisted sessions
+and passkeys for such a server fail to connect (signing in again is needed)
+until the host and port are allowed. Passwordless passkeys remain available
+only for the configured server.
+
 Up to 0.8 the data directory of such a login was named by the address alone.
 After the upgrade its owner starts with an empty directory (their mail is
 still on their server and syncs again; contacts, settings, drafts and passkeys

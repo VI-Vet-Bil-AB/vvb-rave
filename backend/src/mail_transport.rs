@@ -29,14 +29,24 @@ pub struct MailTransport {
     /// None when SMTP host is not configured or TLS params fail to build.
     pub smtp_tls_params: Option<TlsParameters>,
 
-    /// The configured IMAP_HOST: the only hostname `imap_connect_host`
-    /// stands in for. A login for any other server (ALLOW_CUSTOM_MAIL_SERVERS)
-    /// connects to its own host, never to the configured server's address.
+    /// The configured IMAP server (host, port, TLS): the only one
+    /// `imap_connect_host` stands in for. A login for any other server
+    /// (ALLOW_CUSTOM_MAIL_SERVERS), even with the same hostname on another
+    /// port or TLS setting, connects to its own host, never to the
+    /// configured server's address.
     pub imap_host: Option<String>,
+    pub imap_port: u16,
+    pub imap_tls: bool,
 
-    /// The configured SMTP host (SMTP_HOST, else IMAP_HOST): the only
-    /// hostname `smtp_connect_host` and `smtp_tls_params` are for.
+    /// The configured SMTP host (SMTP_HOST, else IMAP_HOST), port and TLS:
+    /// the only one `smtp_connect_host` and `smtp_tls_params` are for.
     pub smtp_host: Option<String>,
+    pub smtp_port: u16,
+    pub smtp_tls: bool,
+
+    /// Policy for custom (not configured) servers, checked at every connect.
+    pub allow_private_hosts: bool,
+    pub imap_allowed_ports: Vec<u16>,
 }
 
 /// Whether `imap` is the configured IMAP server (IMAP_HOST, IMAP_PORT, TLS).
@@ -102,24 +112,38 @@ impl MailTransport {
             smtp_connect_host,
             smtp_tls_params,
             imap_host: config.imap_host.clone(),
+            imap_port: config.imap_port,
+            imap_tls: config.tls_enabled,
             smtp_host: config.smtp_host.clone().or_else(|| config.imap_host.clone()),
+            smtp_port: config.smtp_port,
+            smtp_tls: config.tls_enabled,
+            allow_private_hosts: config.fetch_allow_private_hosts,
+            imap_allowed_ports: crate::config::parse_ports(&config.fetch_allowed_ports),
         }
     }
 
-    /// TCP address for an IMAP login to `host`: the configured connect
-    /// address only for the configured server, else `host` itself, so a
-    /// login for another server never reaches the configured one.
-    pub fn imap_connect_host_for<'a>(&'a self, host: &'a str) -> &'a str {
-        match &self.imap_host {
-            Some(configured) if same_host(configured, host) => &self.imap_connect_host,
-            _ => host,
+    /// Where an IMAP login connects: the configured connect address for the
+    /// configured server, else the custom server resolved and checked once
+    /// (all addresses, private refused unless allowed).
+    pub async fn imap_connect_target(
+        &self,
+        host: &str,
+        port: u16,
+        tls: bool,
+    ) -> Result<crate::imap::connection::ConnectTarget, crate::net_guard::ServerCheckError> {
+        if matches!(&self.imap_host, Some(configured) if same_host(configured, host) && port == self.imap_port && tls == self.imap_tls) {
+            return Ok(crate::imap::connection::ConnectTarget::Host(self.imap_connect_host.clone()));
+        }
+        match crate::net_guard::check_server_addresses(host, port, self.allow_private_hosts, &self.imap_allowed_ports).await? {
+            Some(addrs) => Ok(crate::imap::connection::ConnectTarget::Addrs(addrs)),
+            None => Ok(crate::imap::connection::ConnectTarget::Host(host.trim().to_string())),
         }
     }
 
-    /// TCP address for an SMTP login to `host` (see [`Self::imap_connect_host_for`]).
-    pub fn smtp_connect_host_for<'a>(&'a self, host: &'a str) -> &'a str {
+    /// TCP address for an SMTP login to `host`:`port` (see [`Self::imap_connect_host_for`]).
+    pub fn smtp_connect_host_for<'a>(&'a self, host: &'a str, port: u16, tls: bool) -> &'a str {
         match &self.smtp_host {
-            Some(configured) if same_host(configured, host) => &self.smtp_connect_host,
+            Some(configured) if same_host(configured, host) && port == self.smtp_port && tls == self.smtp_tls => &self.smtp_connect_host,
             _ => host,
         }
     }
@@ -129,38 +153,60 @@ impl MailTransport {
     /// IMAP server, else `own_smtp`, the server that login signed in with.
     /// `None` when neither is known: the password is never sent to the
     /// configured server on behalf of a login for another one.
-    pub fn smtp_login(
+    pub async fn smtp_login(
         &self,
         config: &AppConfig,
         imap: &ServerEndpoint,
         own_smtp: Option<&ServerEndpoint>,
         email: &str,
         password: &str,
-    ) -> Option<SmtpCredentials> {
+    ) -> Result<Option<SmtpCredentials>, crate::error::AppError> {
         let (host, port, tls) = if is_configured_imap(config, imap) {
-            (config.smtp_host.clone()?, config.smtp_port, config.tls_enabled)
+            let Some(host) = config.smtp_host.clone() else { return Ok(None) };
+            (host, config.smtp_port, config.tls_enabled)
         } else {
-            let own = own_smtp.filter(|s| !s.host.trim().is_empty())?;
+            let Some(own) = own_smtp.filter(|s| !s.host.trim().is_empty()) else { return Ok(None) };
             (own.host.clone(), own.port, own.tls)
         };
-        Some(SmtpCredentials {
-            connect_host: self.smtp_connect_host_for(&host).to_string(),
-            tls_params: self.smtp_tls_params_for(&host),
-            host,
+        let configured_smtp = config.is_configured_smtp(&host, port, tls);
+        let mut creds = SmtpCredentials {
+            connect_host: if configured_smtp {
+                self.smtp_connect_host.clone()
+            } else {
+                self.smtp_connect_host_for(&host, port, tls).to_string()
+            },
+            connect_hosts: Vec::new(),
+            tls_params: if configured_smtp {
+                self.smtp_tls_params.clone()
+            } else {
+                self.smtp_tls_params_for(&host, port, tls)
+            },
+            host: host.clone(),
             port,
             tls,
             email: email.to_string(),
             password: password.to_string(),
             starttls: None,
             xoauth2: false,
-        })
+        };
+        if !configured_smtp {
+            if !tls {
+                return Err(crate::error::AppError::BadRequest(
+                    "Only encrypted (TLS) connections can be used to another mail server".to_string(),
+                ));
+            }
+            let addrs = crate::smtp::identity::check_server(&host, port, config.fetch_allow_private_hosts).await?;
+            crate::smtp::identity::pin(&mut creds, addrs.as_deref())?;
+        }
+        Ok(Some(creds))
     }
 
     /// Pre-built SMTP TLS parameters, which name the configured SMTP host:
-    /// only for that host (others get the defaults for their own name).
-    pub fn smtp_tls_params_for(&self, host: &str) -> Option<TlsParameters> {
+    /// only for that host, port and TLS setting (others get the defaults
+    /// for their own name).
+    pub fn smtp_tls_params_for(&self, host: &str, port: u16, tls: bool) -> Option<TlsParameters> {
         match &self.smtp_host {
-            Some(configured) if same_host(configured, host) => self.smtp_tls_params.clone(),
+            Some(configured) if same_host(configured, host) && port == self.smtp_port && tls == self.smtp_tls => self.smtp_tls_params.clone(),
             _ => None,
         }
     }
@@ -197,44 +243,96 @@ mod tests {
         assert_eq!(t.smtp_connect_host, "127.0.0.1");
     }
 
-    #[test]
-    fn connect_override_is_only_for_the_configured_server() {
+    #[tokio::test]
+    async fn connect_override_is_only_for_the_configured_server() {
         let mut config = base_config();
         config.imap_connect_host = Some("127.0.0.1".to_string());
         config.smtp_connect_host = Some("127.0.0.2".to_string());
+        config.fetch_allow_private_hosts = true;
+        config.fetch_allowed_ports = format!("{},{}", config.imap_port, config.imap_port.wrapping_add(1).max(1));
         let t = MailTransport::from_config(&config);
-        assert_eq!(t.imap_connect_host_for("MAIL.example.com."), "127.0.0.1");
-        assert_eq!(t.imap_connect_host_for("imap.other.example"), "imap.other.example");
-        assert_eq!(t.smtp_connect_host_for("mail.example.com"), "127.0.0.2");
-        assert_eq!(t.smtp_connect_host_for("smtp.other.example"), "smtp.other.example");
-        assert!(t.smtp_tls_params_for("mail.example.com").is_some());
-        assert!(t.smtp_tls_params_for("smtp.other.example").is_none());
+        let (ip, itls) = (config.imap_port, config.tls_enabled);
+        let (sp, stls) = (config.smtp_port, config.tls_enabled);
+        let host = |target: crate::imap::connection::ConnectTarget| match target {
+            crate::imap::connection::ConnectTarget::Host(h) => h,
+            crate::imap::connection::ConnectTarget::Addrs(_) => panic!("expected a host"),
+        };
+        assert_eq!(host(t.imap_connect_target("MAIL.example.com.", ip, itls).await.unwrap()), "127.0.0.1");
+        assert_eq!(host(t.imap_connect_target("imap.other.example", ip, itls).await.unwrap()), "imap.other.example");
+        // Another port or TLS setting on the same host is another server.
+        assert_eq!(host(t.imap_connect_target("mail.example.com", ip.wrapping_add(1).max(1), itls).await.unwrap()), "mail.example.com");
+        assert_eq!(host(t.imap_connect_target("mail.example.com", ip, !itls).await.unwrap()), "mail.example.com");
+        assert_eq!(t.smtp_connect_host_for("mail.example.com", sp, stls), "127.0.0.2");
+        assert_eq!(t.smtp_connect_host_for("smtp.other.example", sp, stls), "smtp.other.example");
+        assert_eq!(t.smtp_connect_host_for("mail.example.com", sp, !stls), "mail.example.com");
+        assert!(t.smtp_tls_params_for("mail.example.com", sp, stls).is_some());
+        assert!(t.smtp_tls_params_for("smtp.other.example", sp, stls).is_none());
         // No configured server: every login connects to its own host.
         config.imap_host = None;
         config.smtp_host = None;
         let t = MailTransport::from_config(&config);
-        assert_eq!(t.imap_connect_host_for("imap.own.example"), "imap.own.example");
-        assert_eq!(t.smtp_connect_host_for("smtp.own.example"), "smtp.own.example");
+        assert_eq!(host(t.imap_connect_target("imap.own.example", ip, itls).await.unwrap()), "imap.own.example");
+        assert_eq!(t.smtp_connect_host_for("smtp.own.example", sp, stls), "smtp.own.example");
     }
 
-    #[test]
-    fn smtp_login_follows_the_server_signed_in_to() {
-        let config = base_config();
+    #[tokio::test]
+    async fn custom_imap_target_is_checked_pinned_and_refuses_other_ports() {
+        let mut config = base_config();
+        config.imap_host = Some("127.0.0.1".to_string());
+        config.imap_connect_host = Some("127.0.0.1".to_string());
+        config.fetch_allowed_ports = config.imap_port.to_string();
+        let t = MailTransport::from_config(&config);
+        // The configured server uses its configured connect address without
+        // resolving it again.
+        assert!(matches!(
+            t.imap_connect_target("127.0.0.1", config.imap_port, config.tls_enabled).await.unwrap(),
+            crate::imap::connection::ConnectTarget::Host(_)
+        ));
+        // Another port of the same host is a custom server: it is resolved and
+        // checked, never sent to the configured address.
+        let other_port = config.imap_port.wrapping_add(1).max(1);
+        assert_eq!(
+            t.imap_connect_target("127.0.0.1", other_port, config.tls_enabled).await.unwrap_err(),
+            crate::net_guard::ServerCheckError::PortNotAllowed(other_port)
+        );
+        config.fetch_allowed_ports = format!("{},{}", config.imap_port, other_port);
+        let t = MailTransport::from_config(&config);
+        assert_eq!(
+            t.imap_connect_target("127.0.0.1", other_port, config.tls_enabled).await.unwrap_err(),
+            crate::net_guard::ServerCheckError::PrivateHost
+        );
+        // Public hosts are pinned to the whole checked address list.
+        config.fetch_allowed_ports = "993".to_string();
+        let t = MailTransport::from_config(&config);
+        match t.imap_connect_target("8.8.8.8", 993, true).await.unwrap() {
+            crate::imap::connection::ConnectTarget::Addrs(addrs) => {
+                assert!(!addrs.is_empty());
+                assert!(addrs.iter().all(|a| a.port() == 993));
+                assert!(addrs.iter().any(|a| a.ip().to_string() == "8.8.8.8"));
+            }
+            _ => panic!("checked custom server must pin its addresses"),
+        }
+    }
+
+    #[tokio::test]
+    async fn smtp_login_follows_the_server_signed_in_to() {
+        let mut config = base_config();
+        config.fetch_allow_private_hosts = true;
         let t = MailTransport::from_config(&config);
         let ep = |h: &str, port: u16| ServerEndpoint { host: h.into(), port, tls: true };
         let configured = ep("mail.example.com", config.imap_port);
         let own_smtp = ep("smtp.own.example", 465);
         // The configured server: the configured SMTP host.
-        let c = t.smtp_login(&config, &configured, Some(&own_smtp), "a@x", "pw").unwrap();
+        let c = t.smtp_login(&config, &configured, Some(&own_smtp), "a@x", "pw").await.unwrap().unwrap();
         assert_eq!((c.host.as_str(), c.connect_host.as_str()), ("mail.example.com", "mail.example.com"));
         // Another server: its own SMTP host, never the configured one.
         let other = ep("imap.own.example", 993);
-        let c = t.smtp_login(&config, &other, Some(&own_smtp), "a@x", "pw").unwrap();
+        let c = t.smtp_login(&config, &other, Some(&own_smtp), "a@x", "pw").await.unwrap().unwrap();
         assert_eq!((c.host.as_str(), c.connect_host.as_str(), c.port), ("smtp.own.example", "smtp.own.example", 465));
         assert!(c.tls_params.is_none());
-        assert!(t.smtp_login(&config, &other, None, "a@x", "pw").is_none(), "unknown SMTP: nothing");
+        assert!(t.smtp_login(&config, &other, None, "a@x", "pw").await.unwrap().is_none(), "unknown SMTP: nothing");
         // Same host on another port is another server too.
-        assert!(t.smtp_login(&config, &ep("mail.example.com", 143), None, "a@x", "pw").is_none());
+        assert!(t.smtp_login(&config, &ep("mail.example.com", 143), None, "a@x", "pw").await.unwrap().is_none());
     }
 
     #[test]

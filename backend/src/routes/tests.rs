@@ -80,15 +80,23 @@
     }
 
     /// Helper: a MailTransport with system CA roots whose connect address,
-    /// 127.0.0.1, stands in for the test configs' imap.example.com and smtp.example.com.
-    fn test_transport() -> Arc<crate::mail_transport::MailTransport> {
+    /// 127.0.0.1, stands in for `config`'s IMAP and SMTP hosts. The configured
+    /// server's host, port and TLS settings follow `config` so those always
+    /// match it, whatever port and TLS setting a test config uses.
+    fn test_transport_for(config: &AppConfig) -> Arc<crate::mail_transport::MailTransport> {
         Arc::new(crate::mail_transport::MailTransport {
             imap_connector: async_native_tls::TlsConnector::new(),
             imap_connect_host: "127.0.0.1".to_string(),
             smtp_connect_host: "127.0.0.1".to_string(),
             smtp_tls_params: None,
-            imap_host: Some("imap.example.com".to_string()),
-            smtp_host: Some("smtp.example.com".to_string()),
+            imap_host: config.imap_host.clone(),
+            imap_port: config.imap_port,
+            imap_tls: config.tls_enabled,
+            smtp_host: config.smtp_host.clone().or_else(|| config.imap_host.clone()),
+            smtp_port: config.smtp_port,
+            smtp_tls: config.tls_enabled,
+            allow_private_hosts: config.fetch_allow_private_hosts,
+            imap_allowed_ports: crate::config::parse_ports(&config.fetch_allowed_ports),
         })
     }
 
@@ -221,9 +229,11 @@
     /// Override individual fields with struct update syntax for custom behaviour.
     fn test_services(static_dir: &str) -> AppServices {
         let db_pool_manager = test_db_pool_manager(shared_data_dir());
+        let config = test_config(static_dir);
+        let transport = test_transport_for(&config);
         AppServices {
-            config: test_config(static_dir),
-            transport: test_transport(),
+            config: config.clone(),
+            transport: transport.clone(),
             store: test_store(),
             imap_client: test_imap_client(),
             smtp_client: test_smtp_client(),
@@ -232,19 +242,19 @@
             event_bus: test_event_bus(),
             idle_manager: test_idle_manager(),
             sync_worker_manager: Arc::new(crate::realtime::worker::SyncWorkerManager::new(
-                test_config(static_dir),
+                config.clone(),
                 test_imap_client(),
                 test_event_bus(),
                 test_search_engine(shared_data_dir()),
                 test_smtp_client(),
-                test_transport(),
+                transport.clone(),
                 db_pool_manager.clone(),
             )),
             outbox_worker_manager: Arc::new(crate::realtime::outbox_worker::OutboxWorkerManager::new(
-                test_config(static_dir),
+                config.clone(),
                 test_imap_client(),
                 test_smtp_client(),
-                test_transport(),
+                transport,
                 test_event_bus(),
                 db_pool_manager.clone(),
             )),
@@ -327,8 +337,10 @@
             let auth = setup_test_account(&store, &login);
             let hash = crate::auth::user_data::hash_email(&login);
             provision_user_db(&data, &hash);
+            let config = Arc::new(config);
             let services = AppServices {
-                config: Arc::new(config),
+                transport: test_transport_for(&config),
+                config,
                 store,
                 imap_client: imap,
                 search_engine: test_search_engine(&data),
@@ -7470,6 +7482,7 @@ exit 0
             fn rebuild_app(&mut self) {
                 self.app = create_router(AppServices {
                     config: self.config.clone(),
+                    transport: test_transport_for(&self.config),
                     store: self.store.clone(),
                     db_pool_manager: self.pool.clone(),
                     search_engine: test_search_engine(&self.data),

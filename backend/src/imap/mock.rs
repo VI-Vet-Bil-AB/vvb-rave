@@ -1339,7 +1339,13 @@ mod tests {
             smtp_connect_host: "127.0.0.1".to_string(),
             smtp_tls_params: None,
             imap_host: Some("imap.example.com".to_string()),
+            imap_port: 993,
+            imap_tls: true,
             smtp_host: None,
+            smtp_port: 587,
+            smtp_tls: true,
+            allow_private_hosts: false,
+            imap_allowed_ports: vec![993, 143],
         }));
         let creds = test_creds();
 
@@ -1523,7 +1529,13 @@ mod tests {
             smtp_connect_host: "127.0.0.1".to_string(),
             smtp_tls_params: None,
             imap_host: None,
+            imap_port: 993,
+            imap_tls: true,
             smtp_host: None,
+            smtp_port: 587,
+            smtp_tls: true,
+            allow_private_hosts: true,
+            imap_allowed_ports: (1..=u16::MAX).collect(),
         }));
         let folders = client.list_folders(&creds).await.unwrap();
         assert!(!folders.is_empty(), "expected at least one folder");
@@ -1544,7 +1556,13 @@ mod tests {
             smtp_connect_host: "127.0.0.1".to_string(),
             smtp_tls_params: None,
             imap_host: None,
+            imap_port: 993,
+            imap_tls: true,
             smtp_host: None,
+            smtp_port: 587,
+            smtp_tls: true,
+            allow_private_hosts: true,
+            imap_allowed_ports: (1..=u16::MAX).collect(),
         }));
         let headers = client
             .fetch_headers(&creds, "INBOX", "1:5")
@@ -1566,7 +1584,13 @@ mod tests {
             smtp_connect_host: "127.0.0.1".to_string(),
             smtp_tls_params: None,
             imap_host: None,
+            imap_port: 993,
+            imap_tls: true,
             smtp_host: None,
+            smtp_port: 587,
+            smtp_tls: true,
+            allow_private_hosts: true,
+            imap_allowed_ports: (1..=u16::MAX).collect(),
         }));
 
         // First fetch headers to find a UID.

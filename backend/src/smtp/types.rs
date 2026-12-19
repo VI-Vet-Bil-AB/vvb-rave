@@ -11,6 +11,9 @@ pub struct SmtpCredentials {
     /// TCP connect address. May differ from host to avoid hairpin NAT.
     /// When equal to host, behaves identically to the original single-host design.
     pub connect_host: String,
+    /// All checked addresses to try (first is `connect_host`); empty means just
+    /// `connect_host`. Set when a custom server was resolved and pinned.
+    pub connect_hosts: Vec<String>,
     pub port: u16,
     pub tls: bool,
     pub email: String,

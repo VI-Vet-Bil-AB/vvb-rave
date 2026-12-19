@@ -7,10 +7,30 @@ use super::types::ImapCredentials;
 
 // ---- Connection helper ----------------------------------------------------
 
+/// Where an IMAP connection goes. `Host` lets the OS resolve/connect the
+/// configured address or a custom host when private hosts are allowed;
+/// `Addrs` is the checked address list resolved once for a custom server.
+#[derive(Debug, Clone)]
+pub(crate) enum ConnectTarget {
+    Host(String),
+    Addrs(Vec<std::net::SocketAddr>),
+}
+
+/// Connect to the target's TCP address(es), trying all checked addresses in
+/// turn for `Addrs`.
+pub(crate) async fn connect_tcp(target: &ConnectTarget, port: u16) -> Result<tokio::net::TcpStream, ConnectError> {
+    let result = match target {
+        ConnectTarget::Host(host) => tokio::net::TcpStream::connect((host.as_str(), port)).await,
+        ConnectTarget::Addrs(addrs) => tokio::net::TcpStream::connect(&addrs[..]).await,
+    };
+    result.map_err(|e| ConnectError::from_io(&e))
+}
+
 /// Establish an authenticated IMAP session.
 ///
-/// - `connect_host`: TCP address to connect to (may differ from `creds.host`
-///   to avoid hairpin NAT). The TLS SNI hostname is always `creds.host`.
+/// - `target`: TCP address(es) to connect to (may differ from `creds.host`
+///   to avoid hairpin NAT, or be the checked list for a custom server). The
+///   TLS SNI hostname is always `creds.host`.
 /// - `tls_connector`: pre-built connector from `MailTransport`, already
 ///   includes any custom CA cert.
 ///
@@ -20,7 +40,7 @@ use super::types::ImapCredentials;
 /// requires (`tokio::io::AsyncRead + AsyncWrite + Unpin + Debug`).
 pub(crate) async fn connect(
     creds: &ImapCredentials,
-    connect_host: &str,
+    target: &ConnectTarget,
     tls_connector: &async_native_tls::TlsConnector,
 ) -> Result<async_imap::Session<ImapStream>, ImapError> {
     // An SSO session holds a linked identity, never a mailbox password or a
@@ -45,17 +65,17 @@ pub(crate) async fn connect(
     let xoauth2 = oauth.is_some();
     let secret = oauth.unwrap_or_else(|| creds.password.clone());
 
-    let connect_future = tokio::net::TcpStream::connect((connect_host, creds.port));
+    let connect_future = connect_tcp(target, creds.port);
     // 10 second timeout for the initial TCP connection
     let tcp = tokio::time::timeout(std::time::Duration::from_secs(10), connect_future)
         .await
         .map_err(|_| {
-            warn!(host = connect_host, port = creds.port, "IMAP TCP connect timed out");
+            warn!(host = creds.host, port = creds.port, "IMAP TCP connect timed out");
             ImapError::ConnectionFailed(ConnectError::Timeout)
         })?
         .map_err(|e| {
-            warn!(error = %e, host = connect_host, port = creds.port, "IMAP TCP connect failed");
-            ImapError::ConnectionFailed(ConnectError::from_io(&e))
+            warn!(error = %e, host = creds.host, port = creds.port, "IMAP TCP connect failed");
+            ImapError::ConnectionFailed(e)
         })?;
 
     detect_dead_peer(&tcp);
@@ -292,6 +312,20 @@ mod tests {
         let session = login(client, "alice@example.com", "mailbox-token", true).await.unwrap();
         drop(session);
         server.await.unwrap();
+    }
+
+    /// The checked address list is tried in full, not only its first answer.
+    #[tokio::test]
+    async fn connect_tcp_tries_all_checked_addresses() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let good = listener.local_addr().unwrap();
+        let closed = {
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            l.local_addr().unwrap()
+        };
+        let target = ConnectTarget::Addrs(vec![closed, good]);
+        let stream = connect_tcp(&target, good.port()).await;
+        assert!(stream.is_ok(), "the second checked address is reachable");
     }
 
     #[test]

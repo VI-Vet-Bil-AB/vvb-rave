@@ -680,9 +680,9 @@ async fn set_send(
     };
     let settings = account_send_settings(account, first, asked).await?;
     // Log in once before it is saved.
-    let ip = crate::smtp::identity::check_server(&settings.host, settings.port, config.fetch_allow_private_hosts).await?;
+    let addrs = crate::smtp::identity::check_server(&settings.host, settings.port, config.fetch_allow_private_hosts).await?;
     let mut creds = crate::smtp::identity::credentials_from(&settings, &user, Some(svc.as_ref())).await?;
-    crate::smtp::identity::pin(&mut creds, ip)?;
+    crate::smtp::identity::pin(&mut creds, addrs.as_deref())?;
     smtp.test_login(&creds).await.map_err(super::send::send_error)?;
     db::pool::with_user_db(&svc.db, &user, move |c| {
         for identity_id in identities {
