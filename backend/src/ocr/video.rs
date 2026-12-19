@@ -57,7 +57,7 @@ fn executable(path: &Path) -> bool {
 
 /// `name` in a directory of `PATH` (an absolute path: the worker gets no
 /// environment).
-fn on_path(name: &str) -> Option<PathBuf> {
+pub(crate) fn on_path(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).filter(|d| d.is_absolute()).map(|d| d.join(name)).find(|p| executable(p))
 }
@@ -70,6 +70,11 @@ pub fn available() -> bool {
 /// Where ffmpeg is, for the log at start.
 pub fn ffmpeg_path() -> Option<&'static Path> {
     TOOLS.as_ref().map(|t| t.ffmpeg.as_path())
+}
+
+/// ffmpeg and, when there is one, ffprobe (`crate::video_transcode`).
+pub(crate) fn tools() -> Option<(&'static Path, Option<&'static Path>)> {
+    TOOLS.as_ref().map(|t| (t.ffmpeg.as_path(), t.ffprobe.as_deref()))
 }
 
 /// Whether a file of this type and name is a video given a thumbnail (by
@@ -109,14 +114,14 @@ pub(crate) async fn frame_jpeg_with(ffmpeg: &Path, ffprobe: Option<&Path>, input
 }
 
 /// `file:<input>`: the path never read as another protocol or a pattern.
-fn file_url(input: &Path) -> OsString {
+pub(crate) fn file_url(input: &Path) -> OsString {
     let mut url = OsString::from("file:");
     url.push(input.as_os_str());
     url
 }
 
 /// The input options: only files, only the video demuxers.
-fn input_args() -> Vec<OsString> {
+pub(crate) fn input_args() -> Vec<OsString> {
     ["-protocol_whitelist", "file", "-format_whitelist", DEMUXERS].map(Into::into).to_vec()
 }
 

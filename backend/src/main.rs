@@ -53,6 +53,7 @@ mod secret_box;
 mod snippet;
 mod unsubscribe;
 mod users;
+mod video_transcode;
 mod mcp;
 mod log_filter;
 #[cfg(feature = "matrix")]
@@ -293,6 +294,13 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     match ocr::video::ffmpeg_path() {
         Some(p) => tracing::info!(ffmpeg = %p.display(), "Video thumbnails in Files"),
         None => tracing::info!("Video thumbnails in Files are off: ffmpeg is not installed"),
+    }
+    // Videos a browser cannot play, converted when viewed (ffmpeg with x264 and zscale).
+    video_transcode::init(&config);
+    if video_transcode::available() {
+        tracing::info!(cache_mb = config.video_transcode_cache_mb, "Videos browsers cannot play are converted when viewed");
+    } else if ocr::video::available() {
+        tracing::info!("Videos browsers cannot play are not converted: this ffmpeg lacks ffprobe, libx264 or zscale");
     }
 
     // Build the per-user SQLite connection pool manager and spawn its idle

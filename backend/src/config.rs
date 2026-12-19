@@ -588,6 +588,12 @@ pub struct AppConfig {
     #[serde(default = "default_office_preview_cache_mb")]
     pub office_preview_cache_mb: u64,
 
+    /// Videos converted for the browser kept per user (MB, under
+    /// DATA_DIR/<user>/video-transcode), the least recently viewed removed
+    /// first. 0: nothing is kept (each view converts again).
+    #[serde(default = "default_video_transcode_cache_mb")]
+    pub video_transcode_cache_mb: u64,
+
     /// Conversions sent to the converter at the same time (from all users).
     #[serde(default = "default_office_preview_concurrency")]
     pub office_preview_concurrency: usize,
@@ -1000,6 +1006,10 @@ fn default_office_preview_timeout_secs() -> u64 {
 
 fn default_office_preview_cache_mb() -> u64 {
     500
+}
+
+fn default_video_transcode_cache_mb() -> u64 {
+    2000
 }
 
 fn default_files_quota_mb() -> u64 {
