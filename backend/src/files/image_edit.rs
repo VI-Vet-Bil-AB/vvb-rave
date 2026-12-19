@@ -186,6 +186,35 @@ pub fn decode(data: &[u8]) -> Result<(DynamicImage, ImageFormat), EditError> {
 /// decoded ([`EditError::TooLarge`] otherwise), and the decoder's
 /// allocations capped to match.
 pub fn decode_within(data: &[u8], max_side: u32, max_pixels: u64) -> Result<(DynamicImage, ImageFormat), EditError> {
+    decode_inner(data, max_side, max_pixels, None).map(|(img, format, _)| (img, format))
+}
+
+/// [`decode`], at most `side` pixels on the long side: made smaller before
+/// it is turned upright (a quarter turn or flip is lossless, and fitting in
+/// a square does not depend on it), so only the smaller picture is turned.
+/// Returns the picture, its format and its own size upright.
+pub fn decode_fitting(data: &[u8], side: u32) -> Result<(DynamicImage, ImageFormat, (u32, u32)), EditError> {
+    decode_inner(data, MAX_SIDE, MAX_PIXELS, Some(side))
+}
+
+/// The most bytes a decoded picture may take for `max_pixels`: 8-bit RGBA
+/// at the pixel limit (a 16-bit or float picture gets fewer pixels).
+pub(crate) fn decode_budget(max_pixels: u64) -> u64 {
+    max_pixels.saturating_mul(4)
+}
+
+/// Whether an EXIF orientation swaps the picture's width and height.
+fn swaps_sides(o: image::metadata::Orientation) -> bool {
+    use image::metadata::Orientation::*;
+    matches!(o, Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH)
+}
+
+fn decode_inner(
+    data: &[u8],
+    max_side: u32,
+    max_pixels: u64,
+    fit: Option<u32>,
+) -> Result<(DynamicImage, ImageFormat, (u32, u32)), EditError> {
     let reader = ImageReader::new(Cursor::new(data)).with_guessed_format().map_err(|e| EditError::Failed(e.to_string()))?;
     let format = match reader.format() {
         Some(f @ (ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP | ImageFormat::Tiff | ImageFormat::Gif)) => f,
@@ -201,10 +230,22 @@ pub fn decode_within(data: &[u8], max_side: u32, max_pixels: u64) -> Result<(Dyn
     if w > max_side || h > max_side || u64::from(w) * u64::from(h) > max_pixels {
         return Err(EditError::TooLarge);
     }
+    // `from_decoder` allocates the whole buffer without asking the limits:
+    // refuse from the header when the pixels in their own colour type
+    // (16-bit, float, extra channels) would take more than the budget.
+    if decoder.total_bytes() > decode_budget(max_pixels) {
+        return Err(EditError::TooLarge);
+    }
     let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
     let mut img = DynamicImage::from_decoder(decoder).map_err(decode_error)?;
+    let original = if swaps_sides(orientation) { (h, w) } else { (w, h) };
+    if let Some(side) = fit
+        && (img.width() > side || img.height() > side)
+    {
+        img = img.thumbnail(side, side);
+    }
     img.apply_orientation(orientation);
-    Ok((img, format))
+    Ok((img, format, original))
 }
 
 /// The steps on a decoded picture.
@@ -660,6 +701,32 @@ pub(crate) mod tests {
         assert_eq!(decode(&png_claiming(40_000, 40_000)).unwrap_err(), EditError::TooLarge);
         assert_eq!(decode(&png_claiming(10_000, 10_000)).unwrap_err(), EditError::TooLarge);
         assert_eq!(edit(&png_claiming(10_000, 10_000), &[ImageOp::RotateLeft]).unwrap_err(), EditError::TooLarge);
+    }
+
+    #[test]
+    fn decoded_bytes_are_bounded_by_the_colour_type_not_only_the_pixels() {
+        // 10×10 is within 100 pixels; 8-bit RGBA takes the 400-byte budget,
+        // 16-bit RGB would take 600 and is refused before decoding.
+        let rgba8 = png(&DynamicImage::ImageRgba8(RgbaImage::from_pixel(10, 10, Rgba([1, 2, 3, 255]))));
+        assert!(decode_within(&rgba8, 100, 100).is_ok());
+        let rgb16 = png(&DynamicImage::ImageRgb16(image::ImageBuffer::from_pixel(10, 10, image::Rgb([1000u16, 2000, 3000]))));
+        assert_eq!(decode_within(&rgb16, 100, 100).unwrap_err(), EditError::TooLarge);
+        assert!(decode_within(&rgb16, 100, 200).is_ok(), "within twice the pixels it fits");
+    }
+
+    #[test]
+    fn decode_fitting_shrinks_before_turning_upright() {
+        // Stored 80×40, orientation 6: upright 40×80, fitted to 20 → 10×20.
+        let data = jpeg_with_orientation(80, 40, 6);
+        let (img, format, original) = decode_fitting(&data, 20).unwrap();
+        assert_eq!(format, ImageFormat::Jpeg);
+        assert_eq!(original, (40, 80));
+        assert_eq!((img.width(), img.height()), (10, 20));
+        assert!(img.to_luma8().get_pixel(5, 2).0[0] < 60, "dark on top");
+        assert!(img.to_luma8().get_pixel(5, 17).0[0] > 200, "light below");
+        // Small enough already: only turned.
+        let (img, _, original) = decode_fitting(&data, 1000).unwrap();
+        assert_eq!((original, img.dimensions()), ((40, 80), (40, 80)));
     }
 
     #[test]
