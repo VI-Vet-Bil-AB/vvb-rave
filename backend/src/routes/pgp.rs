@@ -1,4 +1,3 @@
-use std::net::IpAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -29,17 +28,60 @@ fn wkd_client() -> &'static reqwest::Client {
     })
 }
 
-/// Validate the format of a WKD target domain before making any request.
-/// IP literals bypass the custom DNS resolver entirely, so they must be
-/// rejected here. The resolver handles all hostname-based SSRF checks.
-fn validate_wkd_domain(domain: &str) -> Result<(), AppError> {
-    if domain.contains('@') || domain.starts_with('[') {
-        return Err(AppError::BadRequest("Invalid email domain".to_string()));
+fn invalid_wkd_domain() -> AppError {
+    AppError::BadRequest("Invalid email domain".to_string())
+}
+
+/// Validate the format of a WKD target domain before making any request and
+/// return its ASCII (punycode) form. Internationalised names are converted
+/// first, so IDNs still work; only plain DNS hostnames are allowed after that:
+/// IP literals (including numeric IPv4 spellings the URL parser would
+/// normalise), single-label hosts such as `localhost`, trailing dots, ports
+/// and userinfo bypass or confuse the SSRF protections, so they are refused.
+/// The resolver handles the remaining hostname-based SSRF checks.
+fn validate_wkd_domain(domain: &str) -> Result<String, AppError> {
+    let ascii = match url::Host::parse(domain) {
+        Ok(url::Host::Domain(domain)) => domain,
+        _ => return Err(invalid_wkd_domain()),
+    };
+    if ascii.is_empty() || ascii.len() > 253 || !ascii.is_ascii() || !ascii.contains('.') {
+        return Err(invalid_wkd_domain());
     }
-    if domain.parse::<IpAddr>().is_ok() {
-        return Err(AppError::BadRequest("Invalid email domain".to_string()));
+    for label in ascii.split('.') {
+        if label.is_empty() || label.len() > 63 || label.starts_with('-') || label.ends_with('-') {
+            return Err(invalid_wkd_domain());
+        }
+        if !label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(invalid_wkd_domain());
+        }
     }
-    Ok(())
+    Ok(ascii)
+}
+
+/// The advanced and direct WKD lookup URLs for a validated `domain`. Built
+/// through `Url::parse` so the host is exactly the validated domain (or
+/// `openpgpkey.` below it) and the local part is percent-encoded in the query.
+fn wkd_urls(domain: &str, local: &str, hash: &str) -> Result<(url::Url, url::Url), AppError> {
+    let domain = validate_wkd_domain(domain)?;
+    let build = |host: &str, path: &str| -> Result<url::Url, AppError> {
+        let mut url = url::Url::parse(&format!("https://{host}/{path}")).map_err(|_| invalid_wkd_domain())?;
+        if url.scheme() != "https"
+            || url.port().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || !matches!(url.host(), Some(url::Host::Domain(_)))
+        {
+            return Err(invalid_wkd_domain());
+        }
+        url.query_pairs_mut().append_pair("l", local);
+        Ok(url)
+    };
+    let advanced = build(
+        &format!("openpgpkey.{domain}"),
+        &format!(".well-known/openpgpkey/{domain}/hu/{hash}"),
+    )?;
+    let direct = build(&domain, &format!(".well-known/openpgpkey/hu/{hash}"))?;
+    Ok((advanced, direct))
 }
 
 // ---------------------------------------------------------------------------
@@ -249,24 +291,17 @@ pub async fn wkd_lookup(
         return Err(AppError::BadRequest("Invalid email address".to_string()));
     }
 
-    validate_wkd_domain(domain)?;
-
     let hash = wkd_hash(local);
+    // Advanced WKD method first (openpgpkey subdomain), then direct (main domain).
+    let (advanced_url, direct_url) = wkd_urls(domain, local, &hash)?;
     let client = wkd_client();
 
     // A PGP public key is a few KB; cap at 64 KB to prevent memory exhaustion
     // from an attacker-controlled WKD server streaming an unbounded response.
     const MAX_BYTES: usize = 64 * 1024;
 
-    // Advanced WKD method: openpgpkey subdomain.
-    let advanced_url = format!(
-        "https://openpgpkey.{domain}/.well-known/openpgpkey/{domain}/hu/{hash}?l={local}"
-    );
-    // Direct WKD method: host-meta at main domain.
-    let direct_url = format!("https://{domain}/.well-known/openpgpkey/hu/{hash}?l={local}");
-
-    for url in &[advanced_url, direct_url] {
-        match client.get(url).send().await {
+    for url in [&advanced_url, &direct_url] {
+        match client.get(url.clone()).send().await {
             Ok(resp) if resp.status().is_success() => {
                 // Reject before downloading if Content-Length already exceeds the cap.
                 if resp.content_length().is_some_and(|l| l > MAX_BYTES as u64) {
@@ -421,5 +456,74 @@ mod tests {
     fn test_wkd_hash_length() {
         let h = wkd_hash("user");
         assert_eq!(h.len(), 32);
+    }
+
+    #[test]
+    fn wkd_domain_accepts_plain_hostnames() {
+        assert_eq!(validate_wkd_domain("example.com").unwrap(), "example.com");
+        assert_eq!(validate_wkd_domain("mail.example.org").unwrap(), "mail.example.org");
+        assert_eq!(validate_wkd_domain("a-b.example.com").unwrap(), "a-b.example.com");
+    }
+
+    #[test]
+    fn wkd_domain_punycodes_internationalised_hostnames() {
+        assert_eq!(validate_wkd_domain("müller.example").unwrap(), "xn--mller-kva.example");
+        let (advanced, direct) = wkd_urls("Müller.Example", "a&b", "hash").unwrap();
+        assert_eq!(advanced.host_str(), Some("openpgpkey.xn--mller-kva.example"));
+        assert_eq!(direct.host_str(), Some("xn--mller-kva.example"));
+        assert!(advanced.as_str().contains("/.well-known/openpgpkey/xn--mller-kva.example/hu/hash"));
+    }
+
+    #[test]
+    fn wkd_domain_rejects_ip_literals_in_every_spelling() {
+        for d in [
+            "127.0.0.1",
+            "127.1",
+            "0x7f000001",
+            "2130706433",
+            "0177.0.0.1",
+            "::1",
+            "[::1]",
+        ] {
+            assert!(validate_wkd_domain(d).is_err(), "{d} must be rejected");
+        }
+    }
+
+    #[test]
+    fn wkd_domain_rejects_url_syntax_and_bad_hostnames() {
+        for d in [
+            "",
+            "example.com:443",
+            "example.com/path",
+            "example.com?x=1",
+            "example.com#frag",
+            "alice@example.com",
+            "example.com.",
+            ".example.com",
+            "example..com",
+            "-example.com",
+            "example-.com",
+            "localhost",
+            "exa mple.com",
+            "example.com\\@evil.test",
+        ] {
+            assert!(validate_wkd_domain(d).is_err(), "{d} must be rejected");
+        }
+    }
+
+    #[test]
+    fn wkd_urls_use_the_validated_host_and_encode_the_local_part() {
+        let (advanced, direct) = wkd_urls("example.com", "a&b", "hash").unwrap();
+        assert_eq!(advanced.host_str(), Some("openpgpkey.example.com"));
+        assert_eq!(direct.host_str(), Some("example.com"));
+        assert_eq!(advanced.scheme(), "https");
+        assert_eq!(direct.scheme(), "https");
+        assert!(advanced.port().is_none() && direct.port().is_none());
+        assert_eq!(advanced.query(), Some("l=a%26b"));
+        assert_eq!(direct.query(), Some("l=a%26b"));
+        assert_eq!(
+            direct.as_str(),
+            "https://example.com/.well-known/openpgpkey/hu/hash?l=a%26b"
+        );
     }
 }

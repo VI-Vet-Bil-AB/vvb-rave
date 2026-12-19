@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- PGP key lookup only contacts plain HTTPS hostnames: internationalised domains are punycoded, while IP literals, single-label hosts such as `localhost`, odd ports and URL syntax are refused.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added
