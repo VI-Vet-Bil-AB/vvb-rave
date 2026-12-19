@@ -68,7 +68,7 @@ impl<'a> Books<'a> {
     pub fn global(pool: &'a db::pool::DbPoolManager) -> Books<'a> {
         let google = crate::calendar::google::global().map(|g| GoogleContacts::new(g));
         let dav = crate::calendar::caldav_accounts::global().map(|s| &**s);
-        Books { pool, google, dav }
+        Self::new(pool, google, dav)
     }
 
     async fn owner(&self, user: &str, book: i64) -> Result<BookOwner, EditError> {
@@ -118,6 +118,50 @@ impl<'a> Books<'a> {
         match self.owner_of(user, contact).await? {
             BookOwner::Google(_) => self.google()?.delete_contact(self.pool, user, contact).await,
             BookOwner::CalDav(_) => self.dav()?.delete_contact(user, contact).await,
+        }
+    }
+
+    /// Read a contact's card from its server again (stored as a sync
+    /// would); its place as it is now (`None`: gone at its server).
+    pub async fn reread(&self, user: &str, contact: &str) -> Result<Option<CardPlace>, EditError> {
+        let there = match self.owner_of(user, contact).await? {
+            BookOwner::Google(_) => self.google()?.reread_contact(self.pool, user, contact).await?,
+            BookOwner::CalDav(_) => self.dav()?.reread_contact(user, contact).await?,
+        };
+        if !there {
+            return Ok(None);
+        }
+        let id = contact.to_string();
+        db::pool::with_user_db(self.pool, user, move |c| card_place(c, &id)).await.map_err(EditError::Internal)
+    }
+
+    /// Put a deleted card back in `book` (CardDAV: at its old `path`, as
+    /// `raw` was; Google: a new person with `raw`'s fields, under a new
+    /// resource name). Returns the card's href.
+    pub async fn restore(&self, user: &str, book: i64, path: &str, raw: &str) -> Result<String, EditError> {
+        match self.owner(user, book).await? {
+            BookOwner::Google(_) => {
+                let fields = vcard::parse(raw).map(|c| c.fields.cleaned()).ok_or_else(|| EditError::Invalid("The kept card cannot be read".into()))?;
+                self.google()?.create_person(self.pool, user, book, &fields).await
+            }
+            BookOwner::CalDav(_) => self.dav()?.restore_card(user, book, path, raw).await,
+        }
+    }
+
+    /// Whether Rave can write to a book of this kind here (its service is set up).
+    pub fn serves(&self, owner: BookOwner) -> bool {
+        match owner {
+            BookOwner::Google(_) => self.google.is_some(),
+            BookOwner::CalDav(_) => self.dav.is_some(),
+        }
+    }
+
+    /// Star a Google contact at Google (Google's starred group). Any other
+    /// book's contacts are starred in Rave only: nothing to write.
+    pub async fn star(&self, user: &str, contact: &str, on: bool) -> Result<(), EditError> {
+        match self.owner_of(user, contact).await? {
+            BookOwner::Google(_) => self.google()?.set_starred(self.pool, user, contact, on).await,
+            BookOwner::CalDav(_) => Ok(()),
         }
     }
 }

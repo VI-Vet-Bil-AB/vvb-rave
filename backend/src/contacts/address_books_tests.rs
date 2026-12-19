@@ -21,9 +21,9 @@ use crate::calendar::http::{CalendarHttp, PrivateHosts};
 use crate::db::contacts::{Contact, Entry, Kind};
 use crate::secret_box::SecretBox;
 
-const USER: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-const LOGIN: &str = "alex@example.com";
-const PASSWORD: &str = "app-password-1";
+pub(crate) const USER: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+pub(crate) const LOGIN: &str = "alex@example.com";
+pub(crate) const PASSWORD: &str = "app-password-1";
 
 const ANNA: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:anna\r\nFN:Anna Andersson\r\nN:Andersson;Anna;;;\r\n\
 EMAIL;TYPE=INTERNET;TYPE=WORK:anna@work.example\r\nEMAIL;TYPE=INTERNET:anna@home.example\r\nTEL;TYPE=CELL:+46 70 1\r\n\
@@ -31,17 +31,17 @@ PHOTO;ENCODING=b;TYPE=JPEG:AAAA\r\nX-CUSTOM:kept\r\nEND:VCARD\r\n";
 const BO: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bo\r\nFN:Bo Berg\r\nEMAIL:bo@example.com\r\nORG:Berg AB\r\nEND:VCARD\r\n";
 const NO_MAIL: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:plumber\r\nFN:The Plumber\r\nTEL:+46 8 555\r\nEND:VCARD\r\n";
 
-struct Card {
-    etag: u64,
-    data: String,
+pub(crate) struct Card {
+    pub(crate) etag: u64,
+    pub(crate) data: String,
 }
 
-struct Fake {
-    cards: BTreeMap<String, Card>,
+pub(crate) struct Fake {
+    pub(crate) cards: BTreeMap<String, Card>,
     ctag: u64,
-    writable: bool,
+    pub(crate) writable: bool,
     /// (method, name, If-Match, If-None-Match) of every write.
-    writes: Vec<(String, String, Option<String>, Option<String>)>,
+    pub(crate) writes: Vec<(String, String, Option<String>, Option<String>)>,
     /// The principal names no address-book home.
     no_books: bool,
     /// The next conditional PUT is refused once with 412 after the card was
@@ -50,14 +50,14 @@ struct Fake {
 }
 
 impl Fake {
-    fn put(&mut self, name: &str, data: &str) {
+    pub(crate) fn put(&mut self, name: &str, data: &str) {
         self.ctag += 1;
         let etag = self.cards.get(name).map_or(1, |c| c.etag + 1);
         self.cards.insert(name.into(), Card { etag, data: data.into() });
     }
 }
 
-type Shared = Arc<Mutex<Fake>>;
+pub(crate) type Shared = Arc<Mutex<Fake>>;
 
 fn ms(inner: String) -> Response {
     (
@@ -80,7 +80,7 @@ fn between<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
     Some(&s[i..j])
 }
 
-const BOOK: &str = "/addressbooks/alex/contacts/";
+pub(crate) const BOOK: &str = "/addressbooks/alex/contacts/";
 
 async fn handle(State(st): State<Shared>, method: Method, uri: Uri, headers: HeaderMap, body: String) -> Response {
     let mut st = st.lock().unwrap();
@@ -185,7 +185,7 @@ async fn handle(State(st): State<Shared>, method: Method, uri: Uri, headers: Hea
     }
 }
 
-async fn serve() -> (String, Shared) {
+pub(crate) async fn serve() -> (String, Shared) {
     let mut fake = Fake { cards: BTreeMap::new(), ctag: 1, writable: true, writes: Vec::new(), no_books: false, change_before_put: None };
     fake.put("anna.vcf", ANNA);
     fake.put("bo.vcf", BO);

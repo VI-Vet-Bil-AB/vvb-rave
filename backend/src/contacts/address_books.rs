@@ -1624,6 +1624,64 @@ impl CalDavAccounts {
         r
     }
 
+    /// Read a contact's card from its server again and store it (a read-only
+    /// book's too). `false`: the card is gone there (forgotten here too).
+    pub async fn reread_contact(&self, user: &str, contact_id: &str) -> Result<bool, EditError> {
+        let id = contact_id.to_string();
+        let found = db::pool::with_user_db(&self.pool, user, move |c| locate_card(c, &id)).await.map_err(internal)?.ok_or(EditError::NotFound)?;
+        let (row, password) = self.edit_session(user, found.target.source).await?;
+        let session = self.session_for(&row, &password);
+        let r = self.refetch_card(user, &session, &found.target).await;
+        if let Err(e) = &r {
+            self.note_failure(user, found.target.source, &row, e).await;
+        }
+        Ok(r?.is_some())
+    }
+
+    /// Put a deleted card back in `book` at its old path, as it was (`raw`),
+    /// with `If-None-Match: *`: a card there already (put back by an earlier
+    /// try) is kept as the server has it. Returns its href.
+    pub async fn restore_card(&self, user: &str, book: i64, path: &str, raw: &str) -> Result<String, EditError> {
+        let (source, remote, can_write) = db::pool::with_user_db(&self.pool, user, move |c| {
+            c.query_row(
+                "SELECT b.source_id, b.remote_id, b.can_write FROM card_books b JOIN cal_sources s ON s.id = b.source_id
+                 WHERE b.id = ?1 AND s.contacts = 1 AND b.enabled = 1",
+                [book],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? != 0)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(internal)?
+        .ok_or(EditError::NotFound)?;
+        if !can_write {
+            return Err(EditError::ReadOnly);
+        }
+        let mut url = url::Url::parse(&remote).map_err(|_| EditError::NotFound)?;
+        url.set_path(path);
+        url.set_query(None);
+        let t = CardTarget { book, source, href: dav::path_key(url.path()), url };
+        let (row, password) = self.edit_session(user, source).await?;
+        let session = self.session_for(&row, &password);
+        let r = async {
+            match carddav::put(&session, &t.url, raw, Precondition::Create).await? {
+                Written::Done { etag } => self.after_card_put(user, &session, &t, etag, raw).await,
+                Written::Conflict => match self.refetch_card(user, &session, &t).await? {
+                    Some(_) => Ok(()),
+                    None => Err(EditError::Conflict),
+                },
+                Written::Gone => Err(EditError::Conflict),
+            }
+        }
+        .await;
+        if let Err(e) = &r {
+            self.note_failure(user, source, &row, e).await;
+        }
+        r?;
+        Ok(t.href)
+    }
+
     /// Write a card changed by `plan` with its etag; a 412 fetches the card,
     /// plans again on it and tries once more. `plan` giving `None`: nothing to write.
     async fn write_card(
@@ -1668,4 +1726,4 @@ impl CalDavAccounts {
 
 #[cfg(test)]
 #[path = "address_books_tests.rs"]
-mod tests;
+pub(crate) mod tests;

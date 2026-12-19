@@ -1334,6 +1334,13 @@ impl<'a> GoogleContacts<'a> {
 
     /// Create a contact in an account's book. Returns the contact made from it.
     pub async fn create_contact(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields) -> Result<Contact, EditError> {
+        let href = self.create_person(pool, user, book, fields).await?;
+        Self::contact_after(pool, user, book, &href).await
+    }
+
+    /// Create a person in an account's book and store it. Returns its
+    /// resource name (the card's href).
+    pub async fn create_person(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields) -> Result<String, EditError> {
         let fields = fields.clone().cleaned();
         if fields.is_blank() {
             return Err(EditError::Invalid("A contact needs a name, an address, a phone number or a company".into()));
@@ -1362,7 +1369,26 @@ impl<'a> GoogleContacts<'a> {
         let p = self.send(req, "Google contact create").await?.ok_or_else(|| GError::Google("Google contact create: no answer".into()))?;
         let href = resource_name(&p).ok_or_else(|| GError::Google("Google contact create: no resource name".into()))?.to_string();
         self.keep_person(pool, user, account, book, p).await?;
-        Self::contact_after(pool, user, book, &href).await
+        Ok(href)
+    }
+
+    /// Read a contact's person from Google again and store it. `false`: it
+    /// is gone at Google (forgotten here too).
+    pub async fn reread_contact(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str) -> Result<bool, EditError> {
+        let id = contact_id.to_string();
+        let loc = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+        Self::needs_scope(pool, user, loc.account).await?;
+        let token = self.token(pool, user, loc.account).await?;
+        match self.get_person(&token, &loc.href).await {
+            Err(GError::Gone) => {
+                self.forget(pool, user, loc.book, &loc.href).await?;
+                Ok(false)
+            }
+            r => {
+                self.keep_person(pool, user, loc.account, loc.book, r?).await?;
+                Ok(true)
+            }
+        }
     }
 
     /// Change a contact that comes from Google: only the fields the user
@@ -1507,4 +1533,4 @@ impl<'a> GoogleContacts<'a> {
 
 #[cfg(test)]
 #[path = "google_tests.rs"]
-mod tests;
+pub(crate) mod tests;

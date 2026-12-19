@@ -19,18 +19,18 @@ const USER: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab
 const ALL_SCOPES: &str = "openid email https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts";
 const PHOTO_URL: &str = "https://lh3.googleusercontent.com/cm/anna=s100";
 /// The first bytes of a PNG: an image Rave shows.
-const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R'];
+pub(crate) const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R'];
 
 #[derive(Default)]
-struct Mock {
+pub(crate) struct Mock {
     /// id → (person, the change it was last changed in)
-    people: BTreeMap<String, (Value, u64)>,
+    pub(crate) people: BTreeMap<String, (Value, u64)>,
     /// id → the change it was deleted in
     deleted: BTreeMap<String, u64>,
     seq: u64,
     /// Persons per page (Google's is the asked `pageSize`).
     page: usize,
-    calls: Vec<(String, String, HashMap<String, String>, Value)>,
+    pub(crate) calls: Vec<(String, String, HashMap<String, String>, Value)>,
     no_scope: bool,
     refuse_with: Option<String>,
     /// Sync tokens answered 410.
@@ -41,10 +41,10 @@ struct Mock {
     refuse_update: Option<String>,
 }
 
-type Shared = Arc<Mutex<Mock>>;
+pub(crate) type Shared = Arc<Mutex<Mock>>;
 
 impl Mock {
-    fn put(&mut self, id: &str, fields: Value) {
+    pub(crate) fn put(&mut self, id: &str, fields: Value) {
         self.seq += 1;
         let mut p = json!({ "resourceName": format!("people/{id}"), "etag": format!("e{}", self.seq) });
         if let (Some(o), Some(f)) = (p.as_object_mut(), fields.as_object()) {
@@ -77,11 +77,11 @@ impl Mock {
         }
     }
 
-    fn person(&self, id: &str) -> Value {
+    pub(crate) fn person(&self, id: &str) -> Value {
         self.people[id].0.clone()
     }
 
-    fn calls_of(&self, method: &str) -> Vec<(String, HashMap<String, String>, Value)> {
+    pub(crate) fn calls_of(&self, method: &str) -> Vec<(String, HashMap<String, String>, Value)> {
         self.calls.iter().filter(|c| c.0 == method).map(|c| (c.1.clone(), c.2.clone(), c.3.clone())).collect()
     }
 }
@@ -208,7 +208,7 @@ async fn group_members(State(st): State<Shared>, headers: HeaderMap, AxPath(rest
     if missing.is_empty() { Json(json!({})).into_response() } else { Json(json!({ "notFoundResourceNames": missing })).into_response() }
 }
 
-async fn serve(mock: Mock) -> (String, Shared) {
+pub(crate) async fn serve(mock: Mock) -> (String, Shared) {
     let shared: Shared = Arc::new(Mutex::new(mock));
     let app = axum::Router::new()
         .route("/people/me/connections", get(connections))
