@@ -21,14 +21,19 @@ import { appCapabilities, isNativeApp, startBridgeLogin, subscribeAppCapabilitie
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { networkName } from "@/lib/chat";
 import { useTranslations } from "@/lib/i18n";
+import { ApiRequestError } from "@/lib/apiErrors";
 import type { BridgeCookiesParams, BridgeInputAttachment, BridgeInputField, BridgeStep, ChatBridge } from "@/types/chat";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import {
+  botGuardRefusal,
   COOKIE_HINTS,
+  cookieStepNeedsWebview,
   cookiesHost,
   cookiesUrl,
   fieldDefault,
   FLOW_NOTES,
+  GMESSAGES_ATTESTATION_ERRCODE,
+  isBotGuardStep,
   loginFlows,
   NO_APP_SIGN_IN,
   PHONE_NETWORKS,
@@ -84,6 +89,11 @@ export function NetworkBetaBadge({ network }: { network: string }) {
       {t("networkBeta")}
     </a>
   );
+}
+
+/** Slack's email sign-in stops at a captcha (handled on its own below). */
+function isCaptchaStep(params: BridgeCookiesParams | undefined): boolean {
+  return (params?.fields ?? []).some((f) => f.id === "captcha_token");
 }
 
 function fieldMatches(field: { pattern?: string }, value: string): boolean {
@@ -582,7 +592,7 @@ function StepView({
     case "cookies":
       // A captcha (Slack's email sign-in) has to be solved in the network's
       // own page, which Rave cannot embed: say so and offer another method.
-      if ((step.cookies?.fields ?? []).some((f) => f.id === "captcha_token")) {
+      if (isCaptchaStep(step.cookies)) {
         if (canApp) {
           // The app shows the network's own page, so its captcha can be solved there.
           const captchaFields = step.cookies?.fields ?? [];
@@ -668,6 +678,10 @@ export function BridgeLoginDialog({ bridge, onClose }: { bridge: ChatBridge; onC
         : null;
   const errorStep = current?.finished?.step ?? current?.step;
   const errorText = errorStep && errorStep.type === "error" ? errorStep.error : undefined;
+  // Google Messages' "extra security check" in Rave's own words.
+  const attestation =
+    (errorStep?.type === "error" && errorStep.errcode === GMESSAGES_ATTESTATION_ERRCODE) ||
+    (input.error instanceof ApiRequestError && input.error.detail === GMESSAGES_ATTESTATION_ERRCODE);
 
   useEffect(() => {
     if (result === "complete") qc.invalidateQueries({ queryKey: CHAT_BRIDGES_KEY });
@@ -686,6 +700,42 @@ export function BridgeLoginDialog({ bridge, onClose }: { bridge: ChatBridge; onC
     [bridge.id],
   );
 
+  // A cookie step only an embedded browser can do (Google Messages'
+  // BotGuard check, a script-only field): never shown as fields. BotGuard is
+  // answered with the bridge's "cannot run here", so the bridge ends the
+  // sign-in its own way; anything else is cancelled. Then `blocked` says why.
+  const [blocked, setBlocked] = useState<"botguard" | "webview" | null>(null);
+  const handledStep = useRef<string | null>(null);
+  const step = current?.step;
+  const webviewStep =
+    step?.type === "cookies" &&
+    !isCaptchaStep(step.cookies) &&
+    cookieStepNeedsWebview(step.cookies, appLogin && !NO_APP_SIGN_IN.has(networkId))
+      ? step
+      : null;
+  const webviewKey = webviewStep && current ? `${current.login_id}/${webviewStep.step_id ?? ""}` : null;
+  const botGuard = !!webviewStep && isBotGuardStep(webviewStep.step_id, webviewStep.cookies);
+  const loginId = current?.login_id;
+  const { mutate: sendInput } = input;
+  useEffect(() => {
+    if (!webviewKey || !loginId || handledStep.current === webviewKey) return;
+    handledStep.current = webviewKey;
+    const end = (why: "botguard" | "webview") => {
+      live.current = null;
+      void cancelBridgeLogin(bridge.id, loginId)
+        .catch(() => {})
+        .finally(() => {
+          // Not when the user has moved on (another method) meanwhile.
+          if (handledStep.current !== webviewKey) return;
+          setBlocked(why);
+          setActive(false);
+          qc.removeQueries({ queryKey: bridgeLoginKey(bridge.id) });
+        });
+    };
+    if (botGuard) sendInput({ loginId, values: botGuardRefusal() }, { onError: () => end("botguard") });
+    else end("webview");
+  }, [webviewKey, loginId, botGuard, sendInput, bridge.id, qc]);
+
   const choose = (flow: string) => {
     qc.removeQueries({ queryKey: bridgeLoginKey(bridge.id) });
     start.mutate(flow, { onSuccess: () => setActive(true) });
@@ -694,6 +744,8 @@ export function BridgeLoginDialog({ bridge, onClose }: { bridge: ChatBridge; onC
   const restart = () => {
     if (live.current) void cancelBridgeLogin(bridge.id, live.current).catch(() => {});
     live.current = null;
+    handledStep.current = null;
+    setBlocked(null);
     qc.removeQueries({ queryKey: bridgeLoginKey(bridge.id) });
     start.reset();
     input.reset();
@@ -722,7 +774,32 @@ export function BridgeLoginDialog({ bridge, onClose }: { bridge: ChatBridge; onC
   );
 
   let body: React.ReactNode;
-  if (result === "complete") {
+  if (blocked) {
+    const qr = blocked === "botguard" && flows.some((f) => f.id === "qr");
+    body = (
+      <div className="space-y-4" data-testid="bridge-login-blocked" data-reason={blocked}>
+        <p role="alert" className="rounded-md bg-amber-500/10 px-4 py-3 text-sm">
+          {blocked === "botguard" ? t("gmessagesSecurityCheck") : t("webviewOnlyStep", { network })}
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={restart}>
+            {t("otherMethod")}
+          </Button>
+          {qr && (
+            <Button
+              size="sm"
+              onClick={() => {
+                restart();
+                choose("qr");
+              }}
+            >
+              {t("gmessagesUseQr")}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  } else if (result === "complete") {
     body = (
       <div className="space-y-4 text-center" data-testid="bridge-login-complete">
         <CheckCircle2 className="mx-auto size-10 text-green-600" aria-hidden />
@@ -736,7 +813,13 @@ export function BridgeLoginDialog({ bridge, onClose }: { bridge: ChatBridge; onC
     body = (
       <div className="space-y-4" data-testid="bridge-login-failed">
         <p role="alert" className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {result === "cancelled" ? t("cancelled") : errorText ? t("failed", { error: errorText }) : t("failedUnknown")}
+          {result === "cancelled"
+            ? t("cancelled")
+            : attestation
+              ? t("gmessagesSecurityCheck")
+              : errorText
+                ? t("failed", { error: errorText })
+                : t("failedUnknown")}
         </p>
         <div className="flex justify-end">
           <Button size="sm" variant="outline" onClick={restart}>
@@ -750,17 +833,23 @@ export function BridgeLoginDialog({ bridge, onClose }: { bridge: ChatBridge; onC
       <>
         {input.error && (
           <p role="alert" className="mb-3 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {t("failed", { error: input.error.message })}
+            {attestation ? t("gmessagesSecurityCheck") : t("failed", { error: input.error.message })}
           </p>
         )}
-        <StepView
-          step={current.step}
-          network={network}
-          networkId={networkId}
-          busy={input.isPending}
-          onInput={submitInput}
-          onOtherMethod={restart}
-        />
+        {webviewStep ? (
+          <div className="flex justify-center p-6" data-testid="bridge-webview-step">
+            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <StepView
+            step={current.step}
+            network={network}
+            networkId={networkId}
+            busy={input.isPending}
+            onInput={submitInput}
+            onOtherMethod={restart}
+          />
+        )}
       </>
     );
   } else if (active || start.isPending) {

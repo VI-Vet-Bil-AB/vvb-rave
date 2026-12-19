@@ -452,6 +452,10 @@ export interface BridgeCookiesParams {
   fields?: BridgeCookieField[];
   /** Script for an embedded browser (the Android app): evaluates to a promise of field id → value. */
   extract_js?: string;
+  /** Meant to run in a webview the user does not see (Google Messages' BotGuard check). */
+  hidden?: boolean;
+  /** Only an embedded browser running `extract_js` can produce the values. */
+  js_required?: boolean;
 }
 
 /** A step of a mautrix bridgev2 login (provisioning API), as the bridge sent it. */
