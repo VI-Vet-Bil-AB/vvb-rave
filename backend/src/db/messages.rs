@@ -1133,19 +1133,23 @@ pub fn get_single_message(conn: &Connection, folder: &str, uid: u32) -> Result<O
     }
 }
 
-/// Find the folder and UID for a message by its Message-ID header value.
-/// Returns `None` if not in the local cache.
-pub fn find_by_message_id(conn: &Connection, message_id: &str) -> Result<Option<(String, u32)>, String> {
-    let result = conn.query_row(
-        "SELECT folder, uid FROM messages WHERE message_id = ?1 LIMIT 1",
-        params![message_id],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?)),
-    );
-    match result {
-        Ok(pair) => Ok(Some(pair)),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-        Err(e) => Err(format!("Failed to find message by id: {e}")),
+/// Find the folder and UID for a message by its Message-ID header value,
+/// in the folders `keep` lets through (those the user may read: a shared
+/// mailbox's need membership). Returns `None` if not in the local cache.
+pub fn find_by_message_id_in(conn: &Connection, message_id: &str, keep: impl Fn(&str) -> bool) -> Result<Option<(String, u32)>, String> {
+    let mut stmt = conn
+        .prepare("SELECT folder, uid FROM messages WHERE message_id = ?1")
+        .map_err(|e| format!("Failed to find message by id: {e}"))?;
+    let rows = stmt
+        .query_map(params![message_id], |row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?)))
+        .map_err(|e| format!("Failed to find message by id: {e}"))?;
+    for row in rows {
+        let (folder, uid) = row.map_err(|e| format!("Failed to find message by id: {e}"))?;
+        if keep(&folder) {
+            return Ok(Some((folder, uid)));
+        }
     }
+    Ok(None)
 }
 
 /// Return the subset of `uids` that have a cached row in `folder`.

@@ -580,9 +580,10 @@ pub async fn task_mail(
     Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
     Path(id): Path<String>,
 ) -> Result<Response, AppError> {
+    let reader = session.clone();
     let found = db::pool::with_user_db(&pool, &session.user_hash, move |c| {
         let Some(t) = store::task(c, &id)? else { return Ok(None) };
-        Ok(Some(tasks::find_mail(c, &t)?))
+        Ok(Some(tasks::find_mail(c, &t, |f| crate::routes::messages::may_read(&reader, f).is_ok())?))
     })
     .await
     .map_err(db_err)?

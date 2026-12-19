@@ -702,8 +702,9 @@ pub async fn get_message_by_message_id(
     Json(body): Json<ByMessageIdRequest>,
 ) -> Result<Response, AppError> {
     let message_id = body.message_id.clone();
+    let reader = session.0.clone();
     let (folder, uid) = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        db::messages::find_by_message_id(conn, &message_id)
+        db::messages::find_by_message_id_in(conn, &message_id, |f| may_read(&reader, f).is_ok())
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
@@ -776,7 +777,9 @@ pub async fn get_thread(
         .map_err(AppError::InternalError)?
     };
     let members = members.ok_or_else(|| AppError::NotFound(format!("Message UID {uid} not found in folder {folder}")))?;
-    Ok(Json(ThreadResponse { thread: members.into_iter().map(|m| thread_message(&cipher, m)).collect() }))
+    // Only messages in folders the user may read (a shared mailbox's need membership).
+    let thread = members.into_iter().filter(|m| may_read(&session, &m.folder).is_ok()).map(|m| thread_message(&cipher, m)).collect();
+    Ok(Json(ThreadResponse { thread }))
 }
 
 /// `POST /api/messages/{folder}/conversations`: the messages the selected
@@ -1045,7 +1048,11 @@ pub async fn get_message(
     }
 
     let resp_cipher = cipher_for(&session);
-    let thread: Vec<ThreadMessage> = thread_messages.into_iter().map(|m| thread_message(&resp_cipher, m)).collect();
+    let thread: Vec<ThreadMessage> = thread_messages
+        .into_iter()
+        .filter(|m| may_read(&session, &m.folder).is_ok())
+        .map(|m| thread_message(&resp_cipher, m))
+        .collect();
 
     // If link proxy is enabled, rewrite all http(s) hrefs in the HTML body.
     // We do this at response time (not cache time) so toggling the feature

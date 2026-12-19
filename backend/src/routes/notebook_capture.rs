@@ -242,7 +242,10 @@ pub struct MailLinkBody {
 pub async fn mail_link(Extension(session): Extension<SessionState>, services: AppServices, Json(body): Json<MailLinkBody>) -> Result<Response, AppError> {
     let gone = || AppError::NotFound("The email is no longer there".into()).with_code(MAIL_GONE);
     let message_id = capture::message_id_of_link(&body.link).ok_or_else(gone)?;
-    let found = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| crate::db::messages::find_by_message_id(c, &message_id))
+    let reader = session.clone();
+    let found = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| {
+        crate::db::messages::find_by_message_id_in(c, &message_id, |f| crate::routes::messages::may_read(&reader, f).is_ok())
+    })
         .await
         .map_err(AppError::InternalError)?;
     let (folder, uid) = found.ok_or_else(gone)?;

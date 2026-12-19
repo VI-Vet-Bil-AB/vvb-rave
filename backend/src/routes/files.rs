@@ -2442,7 +2442,8 @@ struct AttMeta {
 /// Messages looked at per request at most (newest first).
 const MAIL_SCAN: i64 = 20_000;
 
-fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachmentsQuery) -> fdb::R<MailAttachmentsResponse> {
+/// `readable`: whether the user may read a folder (a shared mailbox's need membership).
+fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachmentsQuery, readable: impl Fn(&str) -> bool) -> fdb::R<MailAttachmentsResponse> {
     let mut parsed = query::parse(q.q.as_deref().unwrap_or_default());
     if let Some(t) = q.file_type.as_deref().filter(|t| !t.is_empty() && *t != "all") {
         parsed.kinds.push(kinds::parse_kind(t).unwrap_or("none"));
@@ -2479,7 +2480,7 @@ fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachment
     let mut skipped = 0usize;
     let mut more = false;
     'messages: for (folder, uid, json, date, subject, from_name, from_address, flags, acct) in rows {
-        if account.is_some_and(|a| acct.as_deref() != Some(a)) {
+        if account.is_some_and(|a| acct.as_deref() != Some(a)) || !readable(&folder) {
             continue;
         }
         let Ok(atts) = serde_json::from_str::<Vec<AttMeta>>(&json) else { continue };
@@ -2569,7 +2570,9 @@ fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachment
 /// whose body is not cached yet are not listed.
 pub async fn list_mail_attachments(Extension(session): Extension<SessionState>, services: AppServices, Query(q): Query<MailAttachmentsQuery>) -> Result<Response, AppError> {
     let cipher = cipher(&session);
-    let resp = run(&services, &session, move |c| mail_attachments(c, &cipher, &q)).await?;
+    let reader = session.clone();
+    let readable = move |f: &str| crate::routes::messages::may_read(&reader, f).is_ok();
+    let resp = run(&services, &session, move |c| mail_attachments(c, &cipher, &q, readable)).await?;
     Ok(Json(resp).into_response())
 }
 

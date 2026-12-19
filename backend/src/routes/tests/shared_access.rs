@@ -145,6 +145,45 @@ async fn the_users_own_features_never_take_a_shared_mailbox() {
     }
 }
 
+#[tokio::test]
+async fn conversations_and_links_across_folders_leave_out_a_mailbox_one_may_not_read() {
+    let data_dir = TempDir::new().unwrap();
+    let owner = "access-thread@example.com";
+    let folder = format!("shared/{owner}");
+    let (app, _, b, a, t, user_hash) = setup_bulk_test_messages(&data_dir, &folder);
+    names::note_owner(owner, 9106, "Team");
+    names::note_member(owner, "bob@example.com", Some(Role::Send));
+    {
+        let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
+        crate::db::folders::upsert_folder(&conn, UpsertFolderParams { name: "INBOX", delimiter: None, parent: None, flags_csv: "", is_subscribed: true, total_count: 0, unread_count: 0, uid_validity: 0, highest_modseq: 0 })
+            .unwrap();
+        // One conversation: its start in the mailbox and in her INBOX (a copy), her reply in INBOX.
+        conn.execute("UPDATE messages SET message_id = '<team@example.com>' WHERE folder = ?1 AND uid = 1", [&folder]).unwrap();
+        let msg = |message_id, in_reply_to| UpsertMessageParams { message_id: Some(message_id), in_reply_to, references_header: in_reply_to, subject: "Test 1", from_address: "a@b.com", from_name: "A", to_json: "[]", cc_json: "[]", date: "2024-01-01", date_epoch: 0, flags_csv: "", size: 0, has_attachments: false, snippet: "", reaction: None };
+        crate::db::messages::upsert_message(&conn, "INBOX", 6, msg("<team@example.com>", None)).unwrap();
+        crate::db::messages::upsert_message(&conn, "INBOX", 7, msg("<reply@example.com>", Some("<team@example.com>"))).unwrap();
+    }
+    let auth = (b.as_str(), a.as_str(), t.as_str());
+    let inbox = crate::folder_cipher::FolderCipher::from_session_token(&t).encrypt("INBOX");
+    let folders_of = |json: &serde_json::Value| -> Vec<String> {
+        json["thread"].as_array().unwrap().iter().map(|m| m["folder_name"].as_str().unwrap_or_default().to_string()).collect()
+    };
+    let (status, json) = send_json(app.clone(), "GET", &format!("/api/messages/{inbox}/7/thread"), None, auth).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    let folders = folders_of(&json);
+    assert_eq!(folders.len(), 2, "{json}");
+    assert!(!folders.iter().any(|f| f.contains("shared")), "{json}");
+
+    let (status, json) = post_json(app.clone(), "/api/notebook/mail-link", r#"{"link":"mid:team@example.com"}"#.into(), auth).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["folder"], "INBOX", "{json}");
+
+    // As a member she sees the whole conversation.
+    names::note_member(owner, "alice@example.com", Some(Role::Read));
+    let (_, json) = send_json(app.clone(), "GET", &format!("/api/messages/{inbox}/7/thread"), None, auth).await;
+    assert_eq!(folders_of(&json).len(), 3, "{json}");
+}
+
 #[test]
 fn an_accounts_mail_is_never_delivered_into_a_shared_mailbox() {
     names::note_owner("access-deliver@example.com", 9105, "Team");

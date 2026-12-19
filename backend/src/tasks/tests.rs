@@ -164,7 +164,7 @@ async fn the_mail_is_found_where_it_is_now() {
     let t = create_with(&none(), &pool, USER, list, &p).await.unwrap();
     let find = |t: store::TaskView| {
         let pool = Arc::clone(&pool);
-        async move { db::pool::with_user_db(&pool, USER, move |c| find_mail(c, &t)).await.unwrap() }
+        async move { db::pool::with_user_db(&pool, USER, move |c| find_mail(c, &t, |_| true)).await.unwrap() }
     };
     assert_eq!(find(t.clone()).await, None, "not in the cache");
     let msg = |folder: &'static str, uid: u32, id: &'static str| {
