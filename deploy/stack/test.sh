@@ -645,8 +645,8 @@ if [[ -z ${SKIP_OCR:-} ]]; then
   check "ocr off: status says no OCR" bash -c "[[ \$(curl -s -b '$TMP/jar-ocr' -H 'X-Active-Account: ${ACCOUNT[ocr]}' '$API/status' | jq -r .search.ocr) == false ]]"
 
   echo "--- Switching the built-in OCR on"
-  # Swedish first, as .env.example shows: the scans' å, ä and ö are read
-  # (the derived list, English and the users' languages, starts with English).
+  # Swedish set, as .env.example shows: the test user is on "auto" with no
+  # browser language (curl), so the derived list would be English alone.
   write_env "OCR_LANGS=swe+eng"
   dc up -d --wait --wait-timeout 300
   check "ocr: login after the restart" login ocr ocr@example.test "$PW_OCR"

@@ -773,7 +773,7 @@ read for the first time.
 From 0.18 Rave reads scanned PDF pages and images itself: its
 [built-in OCR](../../docs/search.md#built-in-ocr) is on in the image, with the language
 data of Rave's 12 interface languages (`OCR_LANGS`; by default English and your users'
-languages).
+languages, each file read in its own language first).
 
 **`compose.ocr.yml` is deprecated.** It is empty and harmless, and `./rave-stack update` takes it
 out of `COMPOSE_FILE` in `.env` by itself (and says so). Coming from 0.17 with OCR set up that

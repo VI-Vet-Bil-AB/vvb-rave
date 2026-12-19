@@ -179,7 +179,8 @@ impl Indexer {
         if known.as_deref() == Some(key.as_str()) {
             return;
         }
-        if known.is_some() {
+        // Fewer OCR languages, or the same in another order, read nothing new.
+        if known.as_deref().is_some_and(|k| !crate::ocr::drops_only_languages(k, &key)) {
             let (engine, u) = (self.engine.clone(), user.to_string());
             match tokio::task::spawn_blocking(move || engine.open_files_index(&u)?.requeue_unread()).await {
                 Ok(Ok(n)) if n > 0 => {
@@ -294,7 +295,7 @@ impl Indexer {
                     Ok(data) if !x.allows(&ct, data.len() as u64) => Outcome::Nothing,
                     Ok(data) => {
                         let deadline = std::time::Instant::now() + x.timeout();
-                        match x.extract_by(&data, &ct, MAX_TEXT, Some(deadline)).await {
+                        match x.extract_by(&data, &ct, MAX_TEXT, Some(deadline), None).await {
                             Ok(text) => Outcome::Text(text),
                             Err(ExtractError::Unreadable(_)) => Outcome::Nothing,
                             // Not the file's fault: nothing recorded, later.

@@ -111,12 +111,31 @@ pub fn merge_texts(kept: Vec<AttachmentText>, new: Vec<AttachmentText>) -> Vec<A
     out
 }
 
+/// What a mail says about the language of its attachments: its subject
+/// and the start of its text (`crate::ocr::order` reads no further).
+pub fn ocr_context(subject: Option<&str>, body: &str) -> String {
+    let body = body[..body.floor_char_boundary(8 * 1024)].trim();
+    match subject.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(subject) => format!("{subject}\n{body}"),
+        None => body.to_string(),
+    }
+}
+
+/// `ocr_context` from a cached body: only the start of the HTML is made
+/// plain (a newsletter can be megabytes of it).
+pub fn ocr_context_of(subject: &str, text_plain: Option<&str>, html: Option<&str>) -> String {
+    let start = |t: &str, n: usize| t[..t.floor_char_boundary(n)].to_string();
+    let body = crate::snippet::body_text(text_plain.map(|t| start(t, 8 * 1024)).as_deref(), html.map(|h| start(h, 64 * 1024)).as_deref());
+    ocr_context(Some(subject), &body)
+}
+
 /// Read the attachments worth reading. `deadline`: no new attachment is
 /// started after it, and one still being read then is abandoned
 /// (`Deferred`). An attachment for the built-in OCR waits for a worker until
 /// then (`Waiting` if none came free) and, once started, runs to the OCR's
-/// own timeout.
-pub async fn extract(x: &Extractor, attachments: &[ImapAttachment], deadline: Instant) -> (AttachmentFields, Outcome) {
+/// own timeout. `context`: the mail's subject and text, whose language the
+/// OCR reads first (`crate::ocr::order`).
+pub async fn extract(x: &Extractor, attachments: &[ImapAttachment], deadline: Instant, context: Option<&str>) -> (AttachmentFields, Outcome) {
     let names = attachment_names(attachments);
     let mut texts: Vec<AttachmentText> = Vec::new();
     let mut used = 0usize;
@@ -135,7 +154,7 @@ pub async fn extract(x: &Extractor, attachments: &[ImapAttachment], deadline: In
             return (AttachmentFields { names, texts: None }, Outcome::Deferred);
         }
         let name = a.filename.clone().unwrap_or_else(|| format!("attachment-{}", i + 1));
-        match x.extract_by(&a.data, &ct, room, Some(deadline)).await {
+        match x.extract_by(&a.data, &ct, room, Some(deadline), context).await {
             Ok(text) => {
                 if !text.is_empty() {
                     used += text.len() + 1;
@@ -187,10 +206,22 @@ mod tests {
             att("offert.pdf", "application/pdf", b"pdf"),
             att("anim.gif", "image/gif", b"gif"),
         ];
-        let (fields, outcome) = extract(&both, &attachments, later()).await;
+        let (fields, outcome) = extract(&both, &attachments, later(), None).await;
         assert_eq!(outcome, Outcome::Done { count: 3 });
         let texts: Vec<_> = fields.texts.unwrap().into_iter().map(|t| t.text).collect();
         assert_eq!(texts, ["ocr: photo", "ocr: fax", "layer: pdf\n\nocr: pdf"]);
+    }
+
+    #[test]
+    fn the_mail_text_for_the_ocr() {
+        assert_eq!(ocr_context(Some(" Faktura "), "Hej!"), "Faktura\nHej!");
+        assert_eq!(ocr_context(Some(""), "Hej!"), "Hej!");
+        let long = "å".repeat(10_000);
+        assert_eq!(ocr_context(None, &long).len(), 8 * 1024, "cut on a character");
+        assert_eq!(ocr_context_of("Kvitto", None, Some("<p>Hej <b>Alice</b></p><p>Här är kvittot.</p>")), "Kvitto\nHej Alice\nHär är kvittot.");
+        assert_eq!(ocr_context_of("Kvitto", Some("Hej"), Some("<p>other</p>")), "Kvitto\nHej");
+        let html = format!("<p>{}</p>", "x".repeat(200_000));
+        assert!(ocr_context_of("", None, Some(&html)).len() <= 64 * 1024);
     }
 
     pub(crate) fn att(name: &str, ct: &str, data: &[u8]) -> ImapAttachment {
@@ -206,7 +237,7 @@ mod tests {
             att("Skanning.TIF", "application/octet-stream", &[b't'; 1000]),
             att("anim.gif", "image/gif", &[b'g'; 5000]),
         ];
-        let (fields, outcome) = extract(&r.x, &attachments, later()).await;
+        let (fields, outcome) = extract(&r.x, &attachments, later(), None).await;
         assert_eq!(outcome, Outcome::Done { count: 2 });
         assert_eq!(r.hits(), 2, "the small logo and the GIF are not read");
         let names: Vec<_> = fields.texts.unwrap().into_iter().map(|t| t.name).collect();
@@ -270,7 +301,7 @@ mod tests {
             att("big.txt", "text/plain", &[b'a'; 200]),
             ImapAttachment { filename: Some("logo.png".into()), content_type: "image/png".into(), size: 3, data: b"png".to_vec(), content_id: Some("logo".into()) },
         ];
-        let (fields, outcome) = extract(&x, &attachments, later()).await;
+        let (fields, outcome) = extract(&x, &attachments, later(), None).await;
         assert_eq!(fields.names, ["plan.docx", "photo.jpg", "notes.txt", "big.txt"], "embedded images are not listed");
         let texts = fields.texts.unwrap();
         // The docx is over 100 bytes too.
@@ -278,7 +309,7 @@ mod tests {
         assert_eq!((texts[0].name.as_str(), texts[0].text.as_str()), ("notes.txt", "notes words"));
         // With room for the docx, its text is read.
         let roomy = Extractor::new(Some(builtin()), None);
-        let (fields, _) = extract(&roomy, &attachments[..1], later()).await;
+        let (fields, _) = extract(&roomy, &attachments[..1], later(), None).await;
         assert_eq!(fields.texts.unwrap()[0].text, "garden budget");
     }
 
@@ -286,16 +317,16 @@ mod tests {
     async fn failures_decide_retry_or_deferral() {
         let attachments = vec![att("a.pdf", "application/pdf", b"x")];
         let unreadable = FakeReader::new(Fake::Unreadable, 1);
-        assert_eq!(extract(&unreadable.x, &attachments, later()).await.1, Outcome::Done { count: 0 });
+        assert_eq!(extract(&unreadable.x, &attachments, later(), None).await.1, Outcome::Done { count: 0 });
         let failing = FakeReader::new(Fake::Fail, 1);
-        assert_eq!(extract(&failing.x, &attachments, later()).await.1, Outcome::Retry { count: 0 });
+        assert_eq!(extract(&failing.x, &attachments, later(), None).await.1, Outcome::Retry { count: 0 });
         // Rave's reader over its own timeout: worth another try.
         let slow = Extractor::new(Some(Arc::new(sh_builtin("sleep 5", 1))), None);
-        assert_eq!(extract(&slow, &attachments, later()).await.1, Outcome::Retry { count: 0 });
+        assert_eq!(extract(&slow, &attachments, later(), None).await.1, Outcome::Retry { count: 0 });
         // Past the deadline the attachment is left for later, not counted as a failure.
         let slow = Extractor::new(Some(Arc::new(sh_builtin("sleep 5", 20))), None);
         let deadline = Instant::now() + Duration::from_millis(300);
-        let (fields, outcome) = extract(&slow, &attachments, deadline).await;
+        let (fields, outcome) = extract(&slow, &attachments, deadline, None).await;
         assert_eq!(outcome, Outcome::Deferred);
         assert!(fields.texts.is_none(), "existing text is kept");
         assert_eq!(fields.names, ["a.pdf"], "names are indexed anyway");
@@ -313,7 +344,7 @@ mod tests {
         let (busy, (fields, outcome)) = tokio::join!(ocr.extract(b"", "image/png", 10), async {
             // The first poll of the busy job took the only slot already.
             tokio::time::sleep(Duration::from_millis(50)).await;
-            extract(&x, &attachments, Instant::now() + Duration::from_millis(300)).await
+            extract(&x, &attachments, Instant::now() + Duration::from_millis(300), None).await
         });
         assert_eq!(busy.unwrap(), "ok");
         assert_eq!(outcome, Outcome::Waiting, "never tried: no failed attempt");

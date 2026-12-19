@@ -18,6 +18,7 @@ pub mod langs;
 // Used by the worker's Tesseract (feature `ocr`); tested without it.
 #[cfg_attr(not(feature = "ocr"), allow(dead_code))]
 pub mod merge;
+pub mod order;
 pub mod pdf;
 pub mod pdf_thumb;
 pub mod psd;
@@ -294,13 +295,28 @@ impl Ocr {
     /// bytes of it. Waits for a free worker slot.
     #[cfg(test)]
     pub async fn extract(&self, data: &[u8], content_type: &str, limit: usize) -> Result<String, OcrError> {
-        self.extract_by(data, content_type, limit, None).await
+        self.extract_by(data, content_type, limit, None, None).await
     }
 
     /// `extract`, waiting for a worker slot only until `slot_deadline`
     /// (`OcrError::Busy` after it). The wait is not part of the file's time:
     /// `OCR_TIMEOUT_SECS` starts with the worker.
-    pub async fn extract_by(&self, data: &[u8], content_type: &str, limit: usize, slot_deadline: Option<std::time::Instant>) -> Result<String, OcrError> {
+    ///
+    /// The languages are read in the order of `context` (the text of the
+    /// mail the file came with), when its language is clear and one of
+    /// them (`order`). Without that, the file is read in the configured
+    /// order and, when what was read is clearly in another of the languages,
+    /// read once more with that one first, in what is left of
+    /// `OCR_TIMEOUT_SECS`: the second reading is kept unless it lost much of
+    /// the text.
+    pub async fn extract_by(
+        &self,
+        data: &[u8],
+        content_type: &str,
+        limit: usize,
+        slot_deadline: Option<std::time::Instant>,
+        context: Option<&str>,
+    ) -> Result<String, OcrError> {
         let Some(kind) = kind_of(content_type) else { return Err(OcrError::Unreadable(format!("type {content_type}"))) };
         let acquire = self.slots.acquire();
         let _slot = match slot_deadline {
@@ -308,21 +324,42 @@ impl Ocr {
             Some(at) => tokio::time::timeout_at(at.into(), acquire).await.map_err(|_| OcrError::Busy)?,
         }
         .map_err(|e| OcrError::Failed(e.to_string()))?;
-        let text = self.run_worker(data, kind, limit).await?;
+        let (langs, from_context) = order::for_context(&self.langs(), context);
+        let started = std::time::Instant::now();
+        let text = self.run_worker(data, kind, limit, &langs, self.timeout).await?;
+        let text = match (from_context, order::second_reading(&langs, &text)) {
+            (false, Some(again)) => {
+                // Only with at least a quarter of the file's time left.
+                let left = self.timeout.saturating_sub(started.elapsed());
+                if left >= self.timeout / 4 && left >= Duration::from_secs(4) {
+                    tracing::debug!(first = %langs, again = %again, "OCR: the text is in another language; reading it again with that first");
+                    match self.run_worker(data, kind, limit, &again, left).await {
+                        Ok(second) => order::better(text, second),
+                        Err(e) => {
+                            tracing::debug!(error = %e, "OCR: the second reading failed; the first is kept");
+                            text
+                        }
+                    }
+                } else {
+                    text
+                }
+            }
+            _ => text,
+        };
         Ok(crate::search::mime::truncate_text(&text, limit))
     }
 
-    async fn run_worker(&self, data: &[u8], kind: Kind, limit: usize) -> Result<String, OcrError> {
-        let budget = (self.timeout.as_secs() * 3 / 4).max(1);
+    async fn run_worker(&self, data: &[u8], kind: Kind, limit: usize, langs: &str, timeout: Duration) -> Result<String, OcrError> {
+        let budget = (timeout.as_secs() * 3 / 4).max(1);
         let mut args: Vec<std::ffi::OsString> = self.program_args.iter().map(Into::into).collect();
         args.push("ocr-worker".into());
         args.extend(["--kind", if kind == Kind::Pdf { "pdf" } else { "image" }].map(Into::into));
         args.push("--tessdata".into());
         args.push(self.tessdata.clone().into());
-        args.extend(["--langs".into(), self.langs().into()]);
+        args.extend(["--langs".into(), langs.into()]);
         args.extend(["--max-pages".into(), self.max_pages.to_string().into()]);
         args.extend(["--budget-secs".into(), budget.to_string().into()]);
-        let limits = WorkerLimits { memory_bytes: self.memory_bytes, timeout: self.timeout };
+        let limits = WorkerLimits { memory_bytes: self.memory_bytes, timeout };
         let run = run_limited(&self.program, &args, data, &limits, limit).await?;
         run.outcome(limit)?;
         Ok(String::from_utf8_lossy(&run.out).into_owned())
@@ -594,7 +631,9 @@ mod tests {
         // Its arguments, and nothing of Rave's environment.
         let o = shell("echo \"$*\"; env | grep -c SECRET_FOR_TEST || true", |_| {});
         unsafe { std::env::set_var("SECRET_FOR_TEST", "1") };
-        let got = o.extract(b"", "application/pdf", 1000).await.unwrap();
+        // (A Swedish mail, so that the arguments read back are not taken
+        // for an English page and read a second time.)
+        let got = o.extract_by(b"", "application/pdf", 1000, None, Some("Hej, här kommer fakturan för december.")).await.unwrap();
         assert!(got.starts_with("ocr-worker --kind pdf --tessdata /nonexistent --langs swe+eng --max-pages 20 --budget-secs 45"), "{got}");
         assert!(got.ends_with('0'), "{got}");
         // Exit statuses.
@@ -651,7 +690,7 @@ mod tests {
         let soon = std::time::Instant::now() + Duration::from_millis(200);
         let (a, b) = tokio::join!(o.extract(b"", "image/png", 10), async {
             tokio::time::sleep(Duration::from_millis(50)).await;
-            o.extract_by(b"", "image/png", 10, Some(soon)).await
+            o.extract_by(b"", "image/png", 10, Some(soon), None).await
         });
         assert_eq!((a, b), (Ok("ok".into()), Err(OcrError::Busy)), "queued past its deadline: never tried");
         // A slot that comes free in time: the worker then gets its full
@@ -659,10 +698,114 @@ mod tests {
         let deadline = std::time::Instant::now() + Duration::from_millis(1500);
         let (a, b) = tokio::join!(o.extract(b"", "image/png", 10), async {
             tokio::time::sleep(Duration::from_millis(50)).await;
-            o.extract_by(b"", "image/png", 10, Some(deadline)).await
+            o.extract_by(b"", "image/png", 10, Some(deadline), None).await
         });
         assert_eq!((a, b), (Ok("ok".into()), Ok("ok".into())));
         assert!(std::time::Instant::now() > deadline, "ran past the deadline");
+    }
+
+    /// A worker that gives its input back after the languages it was given
+    /// (`[eng+swe]`), or with `swe_fails` fails when Swedish comes first.
+    fn order_worker(swe: &str) -> Ocr {
+        let script = format!("while [ $# -gt 0 ]; do [ \"$1\" = --langs ] && L=$2; shift; done; {swe} echo \"[$L]\"; cat");
+        let o = shell(&script, |c| c.ocr_timeout_secs = 20);
+        o.set_langs("eng+swe");
+        o
+    }
+
+    const SWEDISH_PAGE: &str = "Kallelse till arsmote. Foreningen haller arsmote pa lordag i forsamlingshemmet, och styrelsen foreslar att avgiften hojs.";
+    const ENGLISH_PAGE: &str = "Invoice 2041. Thank you for your order. Payment is due within thirty days of the invoice date.";
+
+    #[tokio::test]
+    async fn the_language_order_follows_the_content() {
+        let o = order_worker("");
+        let read = |data: &'static str, context: Option<&'static str>| {
+            let o = &o;
+            async move { o.extract_by(data.as_bytes(), "image/png", 10_000, None, context).await.unwrap() }
+        };
+        // The mail's text decides, whatever the page says.
+        let mail = Some("Hej! Här kommer kallelsen till årsmötet, välkomna.");
+        assert!(read(ENGLISH_PAGE, mail).await.starts_with("[swe+eng]"));
+        assert!(read(SWEDISH_PAGE, Some("Hi, please find the attached notice for the annual meeting. Best regards")).await.starts_with("[eng+swe]"));
+        // No mail (or nothing in it): the configured order, and a second
+        // reading when the page is in another of the languages.
+        assert!(read(SWEDISH_PAGE, None).await.starts_with("[swe+eng]"));
+        assert!(read(SWEDISH_PAGE, Some("/A")).await.starts_with("[swe+eng]"));
+        assert!(read(ENGLISH_PAGE, None).await.starts_with("[eng+swe]"));
+        assert!(read("Summa 214,40", None).await.starts_with("[eng+swe]"), "too little to tell");
+        // One language: nothing to order.
+        o.set_langs("swe");
+        assert!(read(ENGLISH_PAGE, None).await.starts_with("[swe]"));
+    }
+
+    #[tokio::test]
+    async fn a_failed_or_poorer_second_reading_keeps_the_first() {
+        let fails = order_worker("case $L in swe*) exit 78;; esac;");
+        let got = fails.extract_by(SWEDISH_PAGE.as_bytes(), "image/png", 10_000, None, None).await.unwrap();
+        assert!(got.starts_with("[eng+swe]"), "{got}");
+        let empty = order_worker("case $L in swe*) echo '[swe+eng]'; exit 0;; esac;");
+        let got = empty.extract_by(SWEDISH_PAGE.as_bytes(), "image/png", 10_000, None, None).await.unwrap();
+        assert!(got.starts_with("[eng+swe]") && got.contains("Kallelse"), "{got}");
+        // Not when little of the file's time is left.
+        let slow = shell("sleep 4; cat", |c| c.ocr_timeout_secs = 5);
+        slow.set_langs("eng+swe");
+        let started = std::time::Instant::now();
+        assert_eq!(slow.extract_by(SWEDISH_PAGE.as_bytes(), "image/png", 10_000, None, None).await.unwrap(), SWEDISH_PAGE);
+        assert!(started.elapsed() < Duration::from_secs(7), "read once");
+    }
+
+    /// The real Tesseract, `eng+swe` (English first, as the derived list
+    /// has it): Swedish pages attached to a Swedish mail, and the same pages
+    /// alone (as in Files), are read with their å, ä and ö.
+    #[cfg(feature = "ocr")]
+    #[tokio::test]
+    async fn real_tesseract_reads_swedish_first_when_the_content_is_swedish() {
+        use crate::search::attachments;
+        let tessdata = std::env::var("OCR_TESSDATA").unwrap_or_else(|_| IMAGE_TESSDATA.into());
+        if !["swe", "eng"].iter().all(|l| Path::new(&tessdata).join(format!("{l}.traineddata")).is_file()) {
+            assert!(std::env::var_os("OCR_TESSDATA").is_none(), "no language data in OCR_TESSDATA={tessdata}");
+            return eprintln!("skipped: no swe+eng language data in {tessdata} (set OCR_TESSDATA)");
+        }
+        let bin = match crate::search::builtin::tests::server_bin() {
+            Ok(bin) => bin,
+            Err(why) => return eprintln!("skipped: {why}"),
+        };
+        let mut c = config();
+        c.ocr_min_image_bytes = 1;
+        let ocr = Arc::new(Ocr::new(bin, vec![], tessdata.into(), "eng+swe".into(), &c));
+        let x = crate::search::extract::Extractor::new(None, Some(ocr.clone()));
+        let fixture = |name: &str| std::fs::read(format!("{}/testdata/ocr/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let pages = [("letter.png", "image/png", ["årsmöte", "smörgås"]), ("receipt.jpg", "image/jpeg", ["Äpplen", "Ölglas"])];
+        let found = |text: &str, name: &str, how: &str| {
+            for w in pages.iter().find(|p| p.0 == name).unwrap().2 {
+                assert!(text.contains(w), "{name} {how}: {w} not in {text}");
+            }
+        };
+        // Attached to a Swedish mail.
+        let mail: Vec<crate::imap::types::ImapAttachment> = pages
+            .iter()
+            .map(|(name, ct, _)| {
+                let data = fixture(name);
+                crate::imap::types::ImapAttachment { filename: Some(name.to_string()), content_type: ct.to_string(), size: data.len(), data, content_id: None }
+            })
+            .collect();
+        let context = attachments::ocr_context(Some("Kallelse och kvitto"), "Hej!\n\nHär är kallelsen till årsmötet och kvittot från affären.\n\nVänliga hälsningar\nAlice");
+        let later = std::time::Instant::now() + Duration::from_secs(120);
+        let (fields, _) = attachments::extract(&x, &mail, later, Some(&context)).await;
+        let texts = fields.texts.unwrap();
+        assert_eq!(texts.len(), 2);
+        for t in texts {
+            found(&t.text, &t.name, "in a Swedish mail");
+        }
+        // Alone: read again with Swedish first once the first reading says so.
+        for (name, ct, _) in pages {
+            let data = fixture(name);
+            // What English first gives (an English mail puts it first).
+            let english = ocr.extract_by(&data, ct, 100_000, None, Some("Hi, please find the attached files for the meeting. Best regards")).await.unwrap();
+            eprintln!("{name} with English first: {english}");
+            let alone = x.extract_by(&data, ct, 100_000, None, None).await.unwrap();
+            found(&alone, name, "alone");
+        }
     }
 
     #[test]

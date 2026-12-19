@@ -97,6 +97,9 @@ matrix-sdk = { version = "0.20", default-features = false, features = ["e2e-encr
 matrix-sdk-ui = { version = "0.20", default-features = false, optional = true }
 # The file types the SDK takes for chat attachments (already in the tree via axum).
 mime = { version = "0.3", optional = true }
+# The language of a mail's text or of what the OCR read, to read a scan in
+# its own language first (src/ocr/order.rs): offline trigram profiles, MIT.
+whatlang = "0.18"
 # OCR for the search index (backend/src/ocr/, docs/search.md): the
 # inputs are decoded in Rust, in the OCR worker process. Images: PNG, JPEG,
 # WebP and TIFF (every page); scanned PDF pages: lopdf for the page tree and

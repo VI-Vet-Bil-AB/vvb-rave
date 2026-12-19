@@ -303,7 +303,7 @@ which is still plenty for OCR. Attachments read before the upgrade are not read 
 | Variable | Default | Description |
 |---|---|---|
 | `OCR_ENABLED` | `true` | `false` turns the built-in OCR off: scanned pages and images are then not read. |
-| `OCR_LANGS` | English and the users' languages | Tesseract languages, joined with `+`. Each needs `<code>.traineddata` in the language data directory. Unset: English plus the interface languages of this server's users, at most four ([Languages](#languages)). Fewer languages read faster and better. |
+| `OCR_LANGS` | English and the users' languages | Tesseract languages, joined with `+`. Each needs `<code>.traineddata` in the language data directory. Unset: English plus the interface languages of this server's users, at most four ([Languages](#languages)). Fewer languages read faster and better. Which one is read first is decided per file, from its content; the order written here only counts when the content does not tell. |
 | `OCR_TESSDATA` | see below | Directory with the language data. |
 | `OCR_CONCURRENCY` | `1` | Files read at the same time (one CPU core each), from all users. |
 | `OCR_TIMEOUT_SECS` | `60` | Seconds one file may take; no new page is started after three quarters of it, and what was read is kept. |
@@ -330,8 +330,28 @@ already on the list stay. The list is worked out at start and every 10 minutes; 
 → Status shows it (*OCR languages: eng, swe*) and the log says `Built-in OCR languages` when it
 changes. Users who are disabled or about to be deleted do not count.
 
+**Which one comes first.** Tesseract leans on the first language of its list: with English first,
+a Swedish receipt's *blåbärssylt* comes out as *blabarssylt*. So the order is chosen for each file
+from its content, not from anyone's interface language (an English interface with mostly Swedish
+mail is common):
+
+- **A mail's attachments** are read with the language of the mail itself first (its subject and
+  text, quoted earlier messages and links left out), when that is clearly one of the languages
+  read (a sentence or two is usually enough; a bare *Se bifogad faktura.* is not).
+- **A PDF's scanned pages** go by the PDF's own text layer when it has some words.
+- **Anything else** (files in Files, chat files, a mail with too little text to tell): the file is
+  read in the configured order, and when what came out is clearly in another of the languages,
+  it is read once more with that one first and the second reading is kept (unless it lost much of
+  the text). That costs one extra reading, only when the first gave enough text to tell, and only
+  within the file's `OCR_TIMEOUT_SECS`.
+
+The language is told by [whatlang](https://github.com/greyblake/whatlang-rs), in Rave, offline,
+and only among the languages read. Text read before this is kept as it was read; changing the
+order in `OCR_LANGS` reads nothing again.
+
 `OCR_LANGS` fixes the list instead (`swe+eng+deu`), for example on a server whose users read
-in one language but get mail in another, or to have the right languages from the first start
+in one language but get mail in another (the order in it only counts when a file's content does
+not tell which comes first), or to have the right languages from the first start
 (users on *Auto* count only once they have opened Rave after the upgrade; until then a scan is
 read with the languages known by then, and a text that came out is kept).
 
