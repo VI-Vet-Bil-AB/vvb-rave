@@ -24,6 +24,7 @@ const isStatus = (s: string): s is Status => (STATUSES as readonly string[]).inc
 
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
 
+/** The badge colour of an outcome; `recovered` (a retry that picked up a dropped connection) stays neutral. */
 function tone(outcome: string): "ok" | "warn" | "error" | "muted" {
   if (outcome === "ok") return "ok";
   if (outcome === "failed" || outcome === "blocked") return "error";
@@ -45,7 +46,7 @@ export function useEntryResult() {
         if (num(c.skipped)) parts.push(t("skipped", { count: num(c.skipped) }));
         if (num(c.rejected)) parts.push(t("rejected", { count: num(c.rejected) }));
         if (num(c.too_large)) parts.push(t("tooLarge", { count: num(c.too_large) }));
-        if (!parts.length && e.outcome === "ok") parts.push(t("nothingNew"));
+        if (!parts.length && (e.outcome === "ok" || e.outcome === "recovered")) parts.push(t("nothingNew"));
         if (typeof p.backfill_days === "number" && e.kind === "backfill") parts.push(t("backfillDays", { days: p.backfill_days }));
         break;
       }
@@ -95,7 +96,7 @@ export function ActivityEntryRow({ entry, query, showSource }: { entry: Activity
   const outcome = isOutcome(e.outcome) ? t(`outcomes.${e.outcome}`) : e.outcome;
   const error = e.error_code || e.error ? localizeApiError({ code: e.error_code ?? undefined, message: e.error ?? undefined }) : null;
   const line = result(e);
-  const expandable = e.messages > 0 || !!e.details?.policy || (e.details?.folders?.length ?? 0) > 1;
+  const expandable = e.messages > 0 || !!e.details?.policy || (e.details?.folders?.length ?? 0) > 1 || !!e.details?.dropped;
   return (
     <li className="p-3 text-sm" data-testid="activity-entry">
       <button
@@ -140,6 +141,7 @@ function EntryDetails({ entry, query }: { entry: ActivityEntry; query: string })
   const messages = useActivityMessages(entry.id, own.trim(), entry.messages > 0);
   const policy = entry.details?.policy ?? {};
   const folders = entry.details?.folders ?? [];
+  const dropped = entry.details?.dropped;
   const policyText = Object.entries(policy)
     .filter(([, v]) => v !== null && v !== undefined && v !== "")
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
@@ -149,6 +151,14 @@ function EntryDetails({ entry, query }: { entry: ActivityEntry; query: string })
       {policyText && (
         <p className="text-muted-foreground">
           <span className="font-medium text-foreground/80">{t("policy")}</span> {policyText}
+        </p>
+      )}
+      {dropped && (
+        <p className="text-muted-foreground" data-testid="activity-dropped">
+          {t("dropped", {
+            time: formatDateTime(dropped.at),
+            error: localizeApiError({ code: dropped.error_code ?? undefined, message: dropped.error ?? undefined }),
+          })}
         </p>
       )}
       {folders.length > 1 && (

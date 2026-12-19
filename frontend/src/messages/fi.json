@@ -2790,6 +2790,7 @@
       "attempts": "{count} yritystä, viimeisin {last}",
       "retryAt": "Yrittää uudelleen {time}",
       "policy": "Asetukset silloin:",
+      "dropped": "Yhteys katkesi {time}: {error}",
       "searchMessages": "Etsi viesti aiheen tai lähettäjän mukaan",
       "noMessages": "Ei vastaavia viestejä.",
       "noSubject": "(ei aihetta)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Valmis",
+        "recovered": "Palautunut",
         "failed": "Epäonnistui",
         "interrupted": "Keskeytyi",
         "stopped": "Pysäytetty",

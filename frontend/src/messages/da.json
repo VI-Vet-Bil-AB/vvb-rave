@@ -2790,6 +2790,7 @@
       "attempts": "{count} forsøg, det seneste {last}",
       "retryAt": "Prøver igen {time}",
       "policy": "Indstillinger dengang:",
+      "dropped": "Forbindelsen blev afbrudt {time}: {error}",
       "searchMessages": "Find en besked efter emne eller afsender",
       "noMessages": "Ingen beskeder matcher.",
       "noSubject": "(intet emne)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Færdig",
+        "recovered": "Genoprettet",
         "failed": "Mislykkedes",
         "interrupted": "Afbrudt",
         "stopped": "Stoppet",

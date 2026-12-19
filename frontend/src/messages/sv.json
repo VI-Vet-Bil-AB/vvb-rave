@@ -2790,6 +2790,7 @@
       "attempts": "{count} försök, det senaste {last}",
       "retryAt": "Försöker igen {time}",
       "policy": "Inställningar då:",
+      "dropped": "Anslutningen bröts {time}: {error}",
       "searchMessages": "Hitta ett meddelande på ämne eller avsändare",
       "noMessages": "Inga meddelanden matchar.",
       "noSubject": "(inget ämne)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Klart",
+        "recovered": "Återansluten",
         "failed": "Misslyckades",
         "interrupted": "Avbrutet",
         "stopped": "Stoppat",

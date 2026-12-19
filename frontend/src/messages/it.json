@@ -2790,6 +2790,7 @@
       "attempts": "{count} tentativi, l'ultimo alle {last}",
       "retryAt": "Riprova alle {time}",
       "policy": "Impostazioni di allora:",
+      "dropped": "La connessione si è interrotta alle {time}: {error}",
       "searchMessages": "Trova un messaggio per oggetto o mittente",
       "noMessages": "Nessun messaggio corrisponde.",
       "noSubject": "(nessun oggetto)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Fatto",
+        "recovered": "Ripristinata",
         "failed": "Non riuscito",
         "interrupted": "Interrotto",
         "stopped": "Fermato",

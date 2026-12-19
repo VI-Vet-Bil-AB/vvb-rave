@@ -2790,6 +2790,7 @@
       "attempts": "{count} forsøk, det siste {last}",
       "retryAt": "Prøver igjen {time}",
       "policy": "Innstillinger da:",
+      "dropped": "Forbindelsen ble brutt {time}: {error}",
       "searchMessages": "Finn en melding etter emne eller avsender",
       "noMessages": "Ingen meldinger samsvarer.",
       "noSubject": "(uten emne)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Ferdig",
+        "recovered": "Gjenopprettet",
         "failed": "Mislyktes",
         "interrupted": "Avbrutt",
         "stopped": "Stoppet",

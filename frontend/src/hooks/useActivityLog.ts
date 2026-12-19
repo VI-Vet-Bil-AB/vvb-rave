@@ -40,6 +40,8 @@ export interface ActivityEntry {
     folders?: { folder: string; counts: Record<string, number> }[];
     wait?: string;
     blocked?: string;
+    /** A `recovered` retry: the dropped connection it picked up again. */
+    dropped?: { at: number; error_code: string | null; error: string | null };
   } | null;
   /** Messages listed under it. */
   messages: number;

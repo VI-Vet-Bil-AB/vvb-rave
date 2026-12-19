@@ -2790,6 +2790,7 @@
       "attempts": "{count} attempts, the last at {last}",
       "retryAt": "Tries again at {time}",
       "policy": "Settings then:",
+      "dropped": "The connection dropped at {time}: {error}",
       "searchMessages": "Find a message by subject or sender",
       "noMessages": "No messages match.",
       "noSubject": "(no subject)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Done",
+        "recovered": "Reconnected",
         "failed": "Failed",
         "interrupted": "Interrupted",
         "stopped": "Stopped",

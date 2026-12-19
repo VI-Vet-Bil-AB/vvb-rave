@@ -2790,6 +2790,7 @@
       "attempts": "{count} tentativas, a última às {last}",
       "retryAt": "Tenta novamente às {time}",
       "policy": "Definições na altura:",
+      "dropped": "A ligação caiu às {time}: {error}",
       "searchMessages": "Encontrar uma mensagem por assunto ou remetente",
       "noMessages": "Nenhuma mensagem corresponde.",
       "noSubject": "(sem assunto)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Concluído",
+        "recovered": "Recuperada",
         "failed": "Falhou",
         "interrupted": "Interrompido",
         "stopped": "Parado",

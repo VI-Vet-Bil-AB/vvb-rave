@@ -2790,6 +2790,7 @@
       "attempts": "{count} Versuche, der letzte um {last}",
       "retryAt": "Neuer Versuch um {time}",
       "policy": "Damalige Einstellungen:",
+      "dropped": "Die Verbindung brach um {time} ab: {error}",
       "searchMessages": "Nachricht nach Betreff oder Absender suchen",
       "noMessages": "Keine passenden Nachrichten.",
       "noSubject": "(kein Betreff)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Erledigt",
+        "recovered": "Wiederhergestellt",
         "failed": "Fehlgeschlagen",
         "interrupted": "Unterbrochen",
         "stopped": "Angehalten",

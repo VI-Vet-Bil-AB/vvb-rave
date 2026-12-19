@@ -2790,6 +2790,7 @@
       "attempts": "{count} pogingen, de laatste om {last}",
       "retryAt": "Probeert opnieuw om {time}",
       "policy": "Instellingen toen:",
+      "dropped": "De verbinding viel weg om {time}: {error}",
       "searchMessages": "Zoek een bericht op onderwerp of afzender",
       "noMessages": "Geen berichten gevonden.",
       "noSubject": "(geen onderwerp)",
@@ -2828,6 +2829,7 @@
       },
       "outcomes": {
         "ok": "Klaar",
+        "recovered": "Hersteld",
         "failed": "Mislukt",
         "interrupted": "Onderbroken",
         "stopped": "Gestopt",

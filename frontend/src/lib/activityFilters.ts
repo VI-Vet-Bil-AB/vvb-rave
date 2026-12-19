@@ -12,7 +12,7 @@ export const ACTIVITY_TAB = "activity";
 /** Jobs (backend activity_log::kind), in the order the filter lists them. */
 export const ACTIVITY_KINDS = ["fetch", "backfill", "import", "cleanup", "mirror", "import_cleanup", "spam", "quiet"] as const;
 /** How a job went (backend activity_log::outcome). */
-export const ACTIVITY_OUTCOMES = ["ok", "failed", "interrupted", "stopped", "waiting", "blocked", "running"] as const;
+export const ACTIVITY_OUTCOMES = ["ok", "recovered", "failed", "interrupted", "stopped", "waiting", "blocked", "running"] as const;
 /** The kinds that change mail at the source ("Changes at source"). */
 export const SOURCE_CHANGE_KINDS = ["cleanup", "mirror", "import_cleanup", "spam"] as const;
 
