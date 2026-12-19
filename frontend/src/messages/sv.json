@@ -942,7 +942,7 @@
         "preconditionPublicUrl": "En offentlig webbadress (WEBAUTHN_RP_ORIGIN) är konfigurerad",
         "ssoOnlyEnabled": "Endast SSO-inloggning är aktiverad.",
         "policyOverrideNotice": "SSO-only åsidosätts för närvarande av DISABLE_SSO_ONLY på servern. Lokal inloggning är tillåten tills servern startas om utan variabeln.",
-        "preconditionMailbox": "SSO-postlådåtkomst via den medföljande Dovecot är konfigurerad",
+        "preconditionMailbox": "SSO-postlådeåtkomst via den medföljande Dovecot är konfigurerad",
         "preconditionDirectory": "En användarkatalog är konfigurerad",
         "enableSsoOnly": "Aktivera endast SSO",
         "ssoOnlyDescription": "När det är aktiverat hoppas inloggningssidan över och bara SSO-inloggning fungerar. Befintliga lösenordssessioner loggas ut."

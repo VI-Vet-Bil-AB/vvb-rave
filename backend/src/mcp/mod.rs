@@ -444,7 +444,7 @@ pub async fn suspend_user(pool: &crate::db::pool::DbPoolManager, user_hash: &str
     if !pool.has_user_db(user_hash) {
         return;
     }
-    let now = chrono::Utc::now().timestamp();
+    let now = chrono::Utc::now().timestamp_millis();
     if let Err(e) = crate::db::pool::with_user_db(pool, user_hash, move |c| crate::db::mcp_audit::suspend(c, now)).await {
         tracing::warn!(error = %e, "MCP: could not suspend the user's agents");
     }
@@ -580,6 +580,7 @@ fn session_for(token: &VerifiedToken, creds: Option<&ImapCredentials>, config: &
         smtp_host: config.smtp_host.clone().unwrap_or_default(),
         smtp_port: config.smtp_port,
         smtp_tls: config.tls_enabled,
+        created_at: chrono::Utc::now().timestamp_millis(),
         last_accessed: Instant::now(),
         timeout_override: None,
         folder_key,
@@ -640,7 +641,7 @@ struct AuditRow<'a> {
 
 async fn audit(services: &AppServices, token: &VerifiedToken, row: AuditRow<'_>, started: Instant) {
     let entry = (
-        chrono::Utc::now().timestamp(),
+        chrono::Utc::now().timestamp_millis(),
         token.id.clone(),
         token.name.clone(),
         cut(row.tool, 64),

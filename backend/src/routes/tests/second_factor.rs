@@ -182,6 +182,8 @@ pub(super) struct Env {
     pub(super) services: AppServices,
     pub(super) app: Router,
     pub(super) imap_port: u16,
+    sessions_dir: std::path::PathBuf,
+    directory_log: std::path::PathBuf,
 }
 
 impl Env {
@@ -194,11 +196,12 @@ impl Env {
         let dir = TempDir::new().unwrap();
         // Administration needs a user directory helper; reset-two-step does not call it.
         let helper = dir.path().join("user-directory.sh");
-        std::fs::write(
-            &helper,
-            "#!/bin/sh\ncase \"$(cat)\" in *'\"op\":\"list\"'*) echo '{\"users\":[{\"username\":\"erik@example.com\"},{\"username\":\"frida@example.com\"},{\"username\":\"admin@example.com\"}]}' ;; esac\nexit 0\n",
-        )
-        .unwrap();
+        let directory_log = dir.path().join("directory-requests.log");
+        let script = format!(
+            "#!/bin/sh\nin=$(cat)\ncase \"$in\" in *'\"op\":\"list\"'*) echo x >> '{}'; echo '{{\"users\":[{{\"username\":\"erik@example.com\"}},{{\"username\":\"frida@example.com\"}},{{\"username\":\"admin@example.com\"}}]}}' ;; esac\nexit 0\n",
+            directory_log.display()
+        );
+        std::fs::write(&helper, script).unwrap();
         std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
         let imap_port = fake_imap(Arc::new(Mutex::new(vec![PASSWORD.to_string()]))).await;
         let mut t = TestEnv::builder(USER)
@@ -215,8 +218,9 @@ impl Env {
             .config(change)
             .build();
         let data = t.data.clone();
+        let sessions_dir = dir.path().join("sessions");
         // Each test signs in itself (`session`, `login`): no session of the setup's.
-        t.services.store = test_store();
+        t.services.store = persisting_store(&sessions_dir);
         t.services.passkey_service = test_passkey_service_with_webauthn();
         t.services.server_db = Arc::new(crate::db::server::ServerDb::open(&data).unwrap());
         for login in [OTHER, ADMIN] {
@@ -224,7 +228,43 @@ impl Env {
         }
         let services = t.services.clone();
         let app = create_router(services.clone());
-        Env { _dir: dir, _t: t, data, services, app, imap_port }
+        Env { _dir: dir, _t: t, data, services, app, imap_port, sessions_dir, directory_log }
+    }
+
+    /// The helper's `list` runs, for checking that a request lists it once.
+    pub(super) fn directory_list_requests(&self) -> usize {
+        std::fs::read_to_string(&self.directory_log).map(|s| s.lines().count()).unwrap_or(0)
+    }
+
+    pub(super) fn reset_directory_requests(&self) {
+        let _ = std::fs::remove_file(&self.directory_log);
+    }
+
+    /// Replace the users the directory helper lists.
+    pub(super) fn set_directory_users(&self, users: &[(&str, bool)]) {
+        let entries: Vec<String> = users
+            .iter()
+            .map(|(login, disabled)| format!("{{\"username\":\"{login}\",\"disabled\":{disabled}}}"))
+            .collect();
+        let script = format!(
+            "#!/bin/sh\nin=$(cat)\ncase \"$in\" in *'\"op\":\"list\"'*) echo x >> '{}'; echo '{{\"users\":[{}]}}' ;; esac\nexit 0\n",
+            self.directory_log.display(),
+            entries.join(",")
+        );
+        let helper = self._dir.path().join("user-directory.sh");
+        std::fs::write(&helper, script).unwrap();
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+
+    /// "Restart": a fresh session store over the same persisted session files
+    /// and a fresh server database handle.
+    pub(super) async fn restart(&mut self) {
+        self.services.store = persisting_store(&self.sessions_dir);
+        self.services.db_pool_manager = test_db_pool_manager(&self.data);
+        self.services.server_db = Arc::new(crate::db::server::ServerDb::open(&self.data).unwrap());
+        self.services.admin = Arc::new(crate::routes::admin::AdminState::default());
+        let _ = crate::users::load_flags(&self.services.server_db, &self.services.db_pool_manager).await;
+        self.app = create_router(self.services.clone());
     }
 
     /// A new router on the same services: the per-IP rate limits start over.

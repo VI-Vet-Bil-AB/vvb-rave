@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { mailUrlKeepingView } from "@/lib/urlState";
 import { applyViewFromHash } from "@/hooks/useUrlSync";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -51,15 +51,48 @@ function getCookie(name: string): string | null {
 
 type LoginStep = "email" | "password" | "totp" | "passkey";
 
+const SSO_REDIRECT_KEY = "rave-sso-redirect";
+const SSO_REDIRECT_WINDOW_MS = 60_000;
+
+/** Recent automatic SSO redirects in this tab (survives a reload loop). */
+function recentSsoRedirects(): number {
+  try {
+    const raw = sessionStorage.getItem(SSO_REDIRECT_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { count?: unknown; at?: unknown };
+    if (typeof parsed.at !== "number" || Date.now() - parsed.at > SSO_REDIRECT_WINDOW_MS) return 0;
+    return typeof parsed.count === "number" ? parsed.count : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function recordSsoRedirect(attempt: number) {
+  try {
+    sessionStorage.setItem(SSO_REDIRECT_KEY, JSON.stringify({ count: attempt, at: Date.now() }));
+  } catch {
+    // sessionStorage can be unavailable (private mode): the redirect still works.
+  }
+}
+
+function clearSsoRedirectAttempts() {
+  try {
+    sessionStorage.removeItem(SSO_REDIRECT_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
-export default function Home() {
+function HomeContent() {
   const t = useTranslations("auth");
   const td = useTranslations("demo");
   const tc = useTranslations("common");
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const setAccounts = useAuthStore((s) => s.setAccounts);
   const setActiveAccount = useAuthStore((s) => s.setActiveAccount);
@@ -71,21 +104,19 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
-  const [error, setError] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    const params = new URLSearchParams(window.location.search);
-    const outcome = params.get("sso_login");
-    if (!outcome) return null;
-    return outcome === "unlinked"
+  const ssoOutcome = searchParams.get("sso_login");
+  const urlError = !ssoOutcome
+    ? null
+    : ssoOutcome === "unlinked"
       ? t("ssoNotLinked")
-      : outcome === "cancelled"
+      : ssoOutcome === "cancelled"
         ? t("ssoCancelled")
-        : outcome === "expired"
+        : ssoOutcome === "expired"
           ? t("ssoExpired")
-          : outcome === "unavailable"
+          : ssoOutcome === "unavailable"
             ? t("ssoUnavailable")
             : t("ssoSignInFailed");
-  });
+  const [error, setError] = useState<string | null>(urlError);
   const [loading, setLoading] = useState(false);
   const [totpCode, setTotpCode] = useState("");
   const [supportsPasskey] = useState(webauthnAvailable);
@@ -98,10 +129,9 @@ export default function Home() {
   const [ssoProviders, setSsoProviders] = useState<Array<{ id: string; display_name: string }>>([]);
   const [ssoOnly, setSsoOnly] = useState(false);
   const [ssoLoaded, setSsoLoaded] = useState(false);
-  const [signedOut] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return new URLSearchParams(window.location.search).get("signed_out") === "1";
-  });
+  const signedOut = searchParams.get("signed_out") === "1";
+  const ssoAutoBlocked =
+    ssoLoaded && ssoOnly && ssoProviders.length === 1 && recentSsoRedirects() >= 1;
   // The first administrator was just made: said above the sign-in.
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -158,27 +188,44 @@ export default function Home() {
       .finally(() => {
         if (!cancelled) setSsoLoaded(true);
       });
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("sso_login") || params.has("signed_out")) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
-    }
     return () => {
       cancelled = true;
     };
   }, []);
 
+  useEffect(() => {
+    if (signedOut) clearSsoRedirectAttempts();
+  }, [signedOut]);
+
+  useEffect(() => {
+    if (ssoOutcome) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+  }, [ssoOutcome]);
+
   // SSO-only: skip the sign-in page. One provider redirects immediately;
   // several offer only a provider choice below. Never while an SSO error or
-  // an explicit sign-out is being shown (that would loop straight back in).
+  // an explicit sign-out is being shown (that would loop straight back in),
+  // and only once per short window so a session cookie that does not stick
+  // falls back to the provider button instead of looping forever.
   useEffect(() => {
-    if (checking || !ssoLoaded || !ssoOnly || demo !== "no" || setup || signedOut || error) return;
+    if (checking || !ssoLoaded || !ssoOnly || demo !== "no" || setup || signedOut || error || ssoAutoBlocked) return;
     if (ssoProviders.length === 1 && !ssoRedirectedRef.current) {
+      const attempts = recentSsoRedirects();
       ssoRedirectedRef.current = true;
+      recordSsoRedirect(attempts + 1);
       window.location.assign(
         `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/auth/oidc/${encodeURIComponent(ssoProviders[0].id)}/start`,
       );
     }
-  }, [checking, ssoLoaded, ssoOnly, demo, setup, signedOut, error, ssoProviders]);
+  }, [checking, ssoLoaded, ssoOnly, demo, setup, signedOut, error, ssoAutoBlocked, ssoProviders]);
+
+  function startSso(providerId: string) {
+    clearSsoRedirectAttempts();
+    window.location.assign(
+      `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/auth/oidc/${encodeURIComponent(providerId)}/start`,
+    );
+  }
 
   useEffect(() => {
     if (step === "totp" && totpInputRef.current) {
@@ -450,18 +497,14 @@ export default function Home() {
               variant={retry ? "outline" : "default"}
               className="w-full"
               size="lg"
-              onClick={() =>
-                window.location.assign(
-                  `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/auth/oidc/${encodeURIComponent(provider.id)}/start`,
-                )
-              }
+              onClick={() => startSso(provider.id)}
             >
               {retry ? t("ssoRetry") : t("continueWithProvider", { provider: provider.display_name })}
             </Button>
           ))}
         </div>
       );
-    const showProviders = signedOut || Boolean(error) || ssoProviders.length !== 1;
+    const showProviders = signedOut || Boolean(error) || ssoProviders.length !== 1 || ssoAutoBlocked;
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-sm">
@@ -476,7 +519,7 @@ export default function Home() {
               <CardDescription>
                 {signedOut
                   ? t("ssoSignedOutDescription")
-                  : error
+                  : error || ssoAutoBlocked
                     ? t("ssoOnlyDescription")
                     : ssoProviders.length === 1
                       ? t("ssoRedirecting")
@@ -490,7 +533,7 @@ export default function Home() {
                 </div>
               )}
               {showProviders ? (
-                providerButtons(Boolean(error))
+                providerButtons(Boolean(error) || ssoAutoBlocked)
               ) : (
                 <div className="flex justify-center py-4">
                   <div className="size-6 animate-spin rounded-full border-4 border-muted border-t-primary" />
@@ -777,5 +820,20 @@ export default function Home() {
         </p>
       </div>
     </div>
+  );
+}
+
+/** The login page; useSearchParams needs a Suspense boundary for static export. */
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <div className="size-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+        </div>
+      }
+    >
+      <HomeContent />
+    </Suspense>
   );
 }

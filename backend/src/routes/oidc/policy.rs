@@ -9,6 +9,7 @@
 //! stored row, so removing it and restarting restores the stored policy.
 
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 use axum::Extension;
 use crate::auth::oidc;
@@ -25,6 +26,15 @@ use crate::error::codes;
 use crate::routes::AppServices;
 use crate::routes::admin;
 use crate::routes::auth::json_error;
+
+/// Serialises changes that can affect SSO-only sign-in and the last
+/// administrator who can sign in (policy, providers, links, and the final
+/// policy check when a local sign-in creates its session).
+static MUTATION_LOCK: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
+
+pub(crate) async fn lock() -> tokio::sync::MutexGuard<'static, ()> {
+    MUTATION_LOCK.lock().await
+}
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -60,99 +70,149 @@ pub(crate) enum Exclude<'a> {
     Provider(&'a str),
 }
 
-async fn enabled_provider_ids(services: &AppServices) -> Result<HashSet<String>, String> {
-    let providers = db::server::with_server_db(&services.server_db, db::server::list_oidc_providers).await?;
-    Ok(providers.into_iter().filter(|p| p.enabled).map(|p| p.id).collect())
+struct PolicySnapshot {
+    enabled_providers: HashSet<String>,
+    enabled_provider_count: usize,
+    links: Vec<OidcLink>,
+    directory: Vec<(String, bool, String)>,
+    active_directory: HashSet<String>,
+    inactive_users: HashSet<String>,
 }
 
-/// Active logins in the user directory, lower-case.
-async fn active_directory_logins(services: &AppServices) -> Result<HashSet<String>, String> {
-    let users = super::invitations::directory_users(services)
+async fn snapshot(services: &AppServices) -> Result<PolicySnapshot, String> {
+    let providers = db::server::with_server_db(&services.server_db, db::server::list_oidc_providers).await?;
+    let links = db::server::with_server_db(&services.server_db, db::server::list_oidc_links).await?;
+    let users = db::server::with_server_db(&services.server_db, db::server::list_users).await?;
+    let directory = super::invitations::directory_users(services)
         .await
         .map_err(|e| format!("the user directory could not be read: {e:?}"))?;
-    Ok(users
-        .into_iter()
+    let enabled_providers: HashSet<String> =
+        providers.iter().filter(|p| p.enabled).map(|p| p.id.clone()).collect();
+    let active_directory: HashSet<String> = directory
+        .iter()
         .filter(|(_, disabled, _)| !disabled)
         .map(|(login, _, _)| login.trim().to_lowercase())
-        .collect())
-}
-
-/// Administrator links that can still sign in: an enabled provider, an
-/// administrator login, and an account not disabled in the directory or the
-/// server database and not waiting for deletion.
-async fn admin_links(services: &AppServices, exclude: Exclude<'_>) -> Result<Vec<OidcLink>, String> {
-    let enabled = enabled_provider_ids(services).await?;
-    let links = db::server::with_server_db(&services.server_db, db::server::list_oidc_links).await?;
-    let users = db::server::with_server_db(&services.server_db, db::server::list_users).await?;
-    let active_directory = active_directory_logins(services).await?;
-    let inactive: HashSet<String> = users
+        .collect();
+    let inactive_users: HashSet<String> = users
         .into_iter()
         .filter(|u| u.disabled_at.is_some() || u.deletion_pending_at.is_some())
         .map(|u| u.login.to_lowercase())
         .collect();
-    let excluded_link = match exclude {
-        Exclude::Link { user_hash, provider_id } => Some((user_hash, provider_id)),
-        _ => None,
-    };
-    Ok(links
-        .into_iter()
-        .filter(|l| {
-            enabled.contains(&l.provider_id)
-                && services.config.is_admin(&l.login)
-                && active_directory.contains(&l.login.trim().to_lowercase())
-                && !inactive.contains(&l.login.to_lowercase())
-                && match exclude {
-                    Exclude::Link { .. } => !excluded_link
-                        .is_some_and(|(h, p)| l.user_hash == h && l.provider_id == p),
-                    Exclude::Provider(id) => l.provider_id != id,
-                    Exclude::None => true,
-                }
-        })
-        .collect())
+    let enabled_provider_count = enabled_providers.len();
+    Ok(PolicySnapshot {
+        enabled_providers,
+        enabled_provider_count,
+        links,
+        directory,
+        active_directory,
+        inactive_users,
+    })
 }
 
-/// Active administrators who have no link on an enabled provider.
-async fn unlinked_admins(services: &AppServices) -> Result<Vec<String>, String> {
-    let active_directory = active_directory_logins(services).await?;
-    let enabled = enabled_provider_ids(services).await?;
-    let links = db::server::with_server_db(&services.server_db, db::server::list_oidc_links).await?;
-    let users = db::server::with_server_db(&services.server_db, db::server::list_users).await?;
-    let inactive: HashSet<String> = users
-        .into_iter()
-        .filter(|u| u.disabled_at.is_some() || u.deletion_pending_at.is_some())
-        .map(|u| u.login.to_lowercase())
-        .collect();
-    let linked: HashSet<String> = links
-        .into_iter()
-        .filter(|l| enabled.contains(&l.provider_id))
-        .map(|l| l.login.trim().to_lowercase())
-        .collect();
-    let mut missing: Vec<String> = active_directory
-        .into_iter()
-        .filter(|login| {
-            services.config.is_admin(login)
-                && !inactive.contains(login)
-                && !linked.contains(login)
-        })
-        .collect();
-    missing.sort();
-    Ok(missing)
-}
+impl PolicySnapshot {
+    fn admin_links(&self, config: &AppConfig, exclude: Exclude<'_>) -> Vec<OidcLink> {
+        let excluded_link = match exclude {
+            Exclude::Link { user_hash, provider_id } => Some((user_hash, provider_id)),
+            _ => None,
+        };
+        self.links
+            .iter()
+            .filter(|l| {
+                self.enabled_providers.contains(&l.provider_id)
+                    && config.is_admin(&l.login)
+                    && self.active_directory.contains(&l.login.trim().to_lowercase())
+                    && !self.inactive_users.contains(&l.login.to_lowercase())
+                    && match exclude {
+                        Exclude::Link { .. } => !excluded_link
+                            .is_some_and(|(h, p)| l.user_hash == h && l.provider_id == p),
+                        Exclude::Provider(id) => l.provider_id != id,
+                        Exclude::None => true,
+                    }
+            })
+            .cloned()
+            .collect()
+    }
 
-/// The qualifying administrator links: an enabled provider, an administrator
-/// login, not disabled/deleted, and at least one successful SSO sign-in
-/// (`last_login_at`).
-async fn qualifying_links(services: &AppServices, exclude: Exclude<'_>) -> Result<Vec<OidcLink>, String> {
-    Ok(admin_links(services, exclude).await?.into_iter().filter(|l| l.last_login_at.is_some()).collect())
+    fn qualifying_links(&self, config: &AppConfig, exclude: Exclude<'_>) -> Vec<OidcLink> {
+        self.admin_links(config, exclude)
+            .into_iter()
+            .filter(|l| l.last_login_at.is_some())
+            .collect()
+    }
+
+    fn unlinked_admins(&self, config: &AppConfig) -> Vec<String> {
+        let linked: HashSet<String> = self
+            .links
+            .iter()
+            .filter(|l| self.enabled_providers.contains(&l.provider_id))
+            .map(|l| l.login.trim().to_lowercase())
+            .collect();
+        let mut missing: Vec<String> = self
+            .active_directory
+            .iter()
+            .filter(|login| config.is_admin(login) && !self.inactive_users.contains(*login) && !linked.contains(*login))
+            .cloned()
+            .collect();
+        missing.sort();
+        missing
+    }
+
+    fn unlinked_users(&self) -> Vec<String> {
+        let linked: HashSet<String> = self
+            .links
+            .iter()
+            .filter(|l| self.enabled_providers.contains(&l.provider_id))
+            .map(|l| l.login.to_lowercase())
+            .collect();
+        self.directory
+            .iter()
+            .filter(|(login, disabled, _)| !disabled && !linked.contains(login))
+            .map(|(login, _, _)| login.clone())
+            .collect()
+    }
 }
 
 /// True when `exclude` is changed and no administrator link that can sign in
 /// remains. Used by the provider/unlink routes while SSO-only is stored.
 pub(crate) async fn would_lock_out(services: &AppServices, exclude: Exclude<'_>) -> Result<bool, String> {
-    if admin_links(services, Exclude::None).await?.is_empty() {
+    let snapshot = snapshot(services).await?;
+    if snapshot.admin_links(&services.config, Exclude::None).is_empty() {
         return Ok(false);
     }
-    Ok(admin_links(services, exclude).await?.is_empty())
+    Ok(snapshot.admin_links(&services.config, exclude).is_empty())
+}
+
+/// Refuse a provider/link change that would leave SSO-only sign-in without an
+/// administrator who can sign in. Callers hold [`lock`] around the check and
+/// the change.
+pub(crate) async fn ensure_not_locked_out(services: &AppServices, exclude: Exclude<'_>) -> Result<(), Response> {
+    match stored(&services.server_db).await {
+        Ok(true) => match would_lock_out(services, exclude).await {
+            Ok(true) => Err(json_error(
+                StatusCode::CONFLICT,
+                codes::SSO_ADMIN_LOCKOUT,
+                "This is the last SSO provider or administrator link that can sign in; disable SSO-only sign-in first",
+            )),
+            Ok(false) => Ok(()),
+            Err(e) => {
+                tracing::error!(error = %e, "Could not check the last administrator SSO provider");
+                Err(json_error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "INTERNAL_ERROR",
+                    "Could not check SSO-only sign-in",
+                ))
+            }
+        },
+        Ok(false) => Ok(()),
+        Err(e) => {
+            tracing::error!(error = %e, "Could not read the SSO-only policy");
+            Err(json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "INTERNAL_ERROR",
+                "Could not check SSO-only sign-in",
+            ))
+        }
+    }
 }
 
 /// Whether the current request's session proves a successful SSO sign-in for
@@ -189,31 +249,21 @@ async fn current_session_qualified(services: &AppServices, session: &SessionStat
 async fn policy_payload(services: &AppServices, session: &SessionState) -> Result<serde_json::Value, String> {
     let stored = db::server::with_server_db(&services.server_db, db::server::sso_only).await?;
     let effective = stored && !services.config.disable_sso_only;
-    let providers = db::server::with_server_db(&services.server_db, db::server::list_oidc_providers).await?;
-    let enabled_providers = providers.iter().filter(|p| p.enabled).count();
-    let qualifying = qualifying_links(services, Exclude::None).await?;
+    let snapshot = snapshot(services).await?;
+    let qualifying = snapshot.qualifying_links(&services.config, Exclude::None);
     let qualifying_admins: HashSet<String> = qualifying.iter().map(|l| l.user_hash.clone()).collect();
     let session_qualified = current_session_qualified(services, session).await?;
     let public_url = super::public_url(&services.config).is_some();
     let directory = services.config.user_directory_command.is_some();
     let mailbox_configured = oidc::mailbox_available(&services.config) && !services.config.demo.mode;
-    let unlinked_admins = unlinked_admins(services).await?;
+    let unlinked_admins = snapshot.unlinked_admins(&services.config);
+    let unlinked_users = snapshot.unlinked_users();
     let can_enable = stored
         || (directory
             && public_url
             && mailbox_configured
-            && enabled_providers > 0
+            && snapshot.enabled_provider_count > 0
             && session_qualified);
-
-    let links = db::server::with_server_db(&services.server_db, db::server::list_oidc_links).await?;
-    let linked_logins: HashSet<String> = links.iter().map(|l| l.login.to_lowercase()).collect();
-    let unlinked_users: Vec<String> = super::invitations::directory_users(services)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(login, disabled, _)| !disabled && !linked_logins.contains(login))
-        .map(|(login, _, _)| login)
-        .collect();
 
     Ok(serde_json::json!({
         "ssoOnly": stored,
@@ -223,7 +273,7 @@ async fn policy_payload(services: &AppServices, session: &SessionState) -> Resul
         "currentSessionOidc": session.auth_method == AuthMethod::Oidc,
         "currentAdminQualified": session_qualified,
         "qualifyingAdmins": qualifying_admins.len(),
-        "enabledProviders": enabled_providers,
+        "enabledProviders": snapshot.enabled_provider_count,
         "publicUrlConfigured": public_url,
         "directoryConfigured": directory,
         "mailboxConfigured": mailbox_configured,
@@ -252,6 +302,28 @@ pub struct PolicyBody {
     sso_only: bool,
 }
 
+/// Tear down the non-session work still attached to users whose last session
+/// was just revoked when SSO-only was enabled: push subscriptions, background
+/// watch/fetch workers and open event streams. App tokens and other non-SSO
+/// access keep working.
+async fn teardown_revoked_sessions(services: &AppServices, user_hashes: &[String]) {
+    for user_hash in user_hashes {
+        if services.store.has_user_sessions(user_hash) {
+            continue;
+        }
+        if let Some(push) = crate::web_push::global() {
+            push.unsubscribe_all(user_hash).await;
+        }
+        if let Some(watch) = crate::realtime::background::global() {
+            watch.forget(user_hash).await;
+        }
+        if let Some(fetch) = &services.fetch {
+            fetch.forget_session(user_hash);
+        }
+        services.event_bus.drop_user(user_hash).await;
+    }
+}
+
 /// `PUT /api/admin/sso/policy`: enable or disable SSO-only. Enabling needs a
 /// session that signed in through SSO for an administrator whose link has
 /// completed a successful SSO login (and an enabled provider, directory and
@@ -261,6 +333,7 @@ pub(crate) async fn put_policy(
     services: AppServices,
     Json(body): Json<PolicyBody>,
 ) -> Response {
+    let _guard = lock().await;
     let stored = match db::server::with_server_db(&services.server_db, db::server::sso_only).await {
         Ok(v) => v,
         Err(e) => {
@@ -331,8 +404,16 @@ pub(crate) async fn put_policy(
     let action = if body.sso_only { "enable_sso_only" } else { "disable_sso_only" };
     admin::log_action(&services, &session.email, action, "sso_only").await;
     if body.sso_only {
-        let revoked = services.store.revoke_non_oidc_sessions();
-        tracing::info!(admin = %session.email, revoked, "Administrator enabled SSO-only sign-in");
+        if services.config.disable_sso_only {
+            tracing::info!(
+                admin = %session.email,
+                "Administrator enabled SSO-only sign-in (stored; bypassed by DISABLE_SSO_ONLY)"
+            );
+        } else {
+            let (revoked, user_hashes) = services.store.revoke_non_oidc_sessions();
+            teardown_revoked_sessions(&services, &user_hashes).await;
+            tracing::info!(admin = %session.email, revoked, "Administrator enabled SSO-only sign-in");
+        }
     } else {
         tracing::info!(admin = %session.email, "Administrator disabled SSO-only sign-in");
     }

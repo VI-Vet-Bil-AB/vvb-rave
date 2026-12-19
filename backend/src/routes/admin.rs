@@ -824,6 +824,14 @@ pub async fn reset_password(
     if let Err(r) = check_target(&services.config, &session, &login) {
         return *r;
     }
+    match super::oidc::policy::active(&services.config, &services.server_db).await {
+        Ok(true) => return super::oidc::policy::sso_required_response(),
+        Ok(false) => {}
+        Err(e) => {
+            tracing::error!(error = %e, "Could not read the SSO-only policy");
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
+        }
+    }
     if !state.take(&session.email) {
         return rate_limited();
     }

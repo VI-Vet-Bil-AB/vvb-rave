@@ -18,7 +18,6 @@ pub async fn providers(services: AppServices) -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "providers": list,
         "ssoOnly": sso_only,
-        "ssoOnlyOverride": services.config.disable_sso_only,
     }))
 }
 
@@ -901,6 +900,7 @@ async fn unlink_for(
     session: SessionState,
     services: AppServices,
 ) -> Response {
+    let _policy_guard = super::policy::lock().await;
     let existing = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();
@@ -909,35 +909,14 @@ async fn unlink_for(
     .await
     .ok()
     .flatten();
-    if existing.is_some() {
-        match super::policy::stored(&services.server_db).await {
-            Ok(true) => {
-                match super::policy::would_lock_out(
-                    &services,
-                    super::policy::Exclude::Link { user_hash: &session.user_hash, provider_id },
-                )
-                .await
-                {
-                    Ok(true) => {
-                        return crate::routes::auth::json_error(
-                            StatusCode::CONFLICT,
-                            crate::error::codes::SSO_ADMIN_LOCKOUT,
-                            "This is the last administrator's SSO sign-in; SSO-only sign-in cannot be left without one",
-                        );
-                    }
-                    Ok(false) => {}
-                    Err(e) => {
-                        tracing::error!(error = %e, "Could not check the last administrator SSO link");
-                        return error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred");
-                    }
-                }
-            }
-            Ok(false) => {}
-            Err(e) => {
-                tracing::error!(error = %e, "Could not read the SSO-only policy");
-                return error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred");
-            }
-        }
+    if existing.is_some()
+        && let Err(response) = super::policy::ensure_not_locked_out(
+            &services,
+            super::policy::Exclude::Link { user_hash: &session.user_hash, provider_id },
+        )
+        .await
+    {
+        return response;
     }
     let removed = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();

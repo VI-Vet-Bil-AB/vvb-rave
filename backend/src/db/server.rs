@@ -674,17 +674,20 @@ const OIDC_LINK_COLUMNS: &str =
     "provider_id, issuer, subject, user_hash, login, email, refresh_sealed, last_login_at";
 
 fn save_oidc_link_tx(tx: &rusqlite::Transaction<'_>, link: &OidcLink, now: i64) -> Result<(), String> {
-    // Replacing a link for the same account and provider (for example when
-    // re-linking) keeps its proof of a successful SSO sign-in.
-    let previous_last_login: Option<i64> = tx
+    // Replacing the same provider identity for the same account (for example
+    // when re-linking) keeps its proof of a successful SSO sign-in. A different
+    // subject or issuer is another identity and starts unqualified.
+    let previous: Option<(Option<i64>, String, String)> = tx
         .query_row(
-            "SELECT last_login_at FROM oidc_links WHERE user_hash = ?1 AND provider_id = ?2",
+            "SELECT last_login_at, issuer, subject FROM oidc_links WHERE user_hash = ?1 AND provider_id = ?2",
             params![link.user_hash, link.provider_id],
-            |r| r.get::<_, Option<i64>>(0),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()
-        .map_err(|e| format!("DB error: {e}"))?
-        .flatten();
+        .map_err(|e| format!("DB error: {e}"))?;
+    let previous_last_login = previous.and_then(|(last_login, issuer, subject)| {
+        (issuer == link.issuer && subject == link.subject).then_some(last_login).flatten()
+    });
     // One link per Rave account and provider: replace an older link (even
     // when the token's issuer differs, as with Entra's common endpoint).
     tx.execute(
@@ -905,7 +908,7 @@ pub fn set_sso_only(c: &Connection, enabled: bool, by: &str, now: i64) -> Result
              ON CONFLICT (key) DO UPDATE SET value = CASE
                WHEN CAST(server_meta.value AS INTEGER) < CAST(excluded.value AS INTEGER) THEN excluded.value
                ELSE server_meta.value END",
-            params![LOCAL_SESSIONS_REVOKED_META, now.to_string()],
+            params![LOCAL_SESSIONS_REVOKED_META, chrono::Utc::now().timestamp_millis().to_string()],
         )
         .map_err(|e| format!("DB error: {e}"))?;
     }
@@ -1667,5 +1670,51 @@ mod tests {
         assert_eq!(links.len(), 1);
         let inv = with_server_db(&db, |c| find_sso_invitation_by_id(c, "inv")).await.unwrap().unwrap();
         assert!(inv.accepted_at.is_some());
+    }
+
+    #[tokio::test]
+    async fn relinking_a_new_subject_clears_last_login() {
+        let db = ServerDb::open_in_memory();
+        let link = OidcLink {
+            provider_id: "test".into(),
+            issuer: "https://idp.example".into(),
+            subject: "sub-one".into(),
+            user_hash: "alice-hash".into(),
+            login: "alice@example.com".into(),
+            email: Some("alice@example.com".into()),
+            refresh_sealed: Some(vec![1]),
+            last_login_at: None,
+        };
+        with_server_db(&db, { let link = link.clone(); move |c| save_oidc_link(c, &link, 10) }).await.unwrap();
+        with_server_db(&db, |c| record_oidc_link_login(c, "test", "https://idp.example", "sub-one", None, 20))
+            .await
+            .unwrap();
+        let saved = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "test"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.last_login_at, Some(20));
+
+        // Re-linking the same subject keeps the proof of a successful sign-in.
+        let mut same = link.clone();
+        same.last_login_at = None;
+        with_server_db(&db, { let link = same.clone(); move |c| save_oidc_link(c, &link, 30) }).await.unwrap();
+        let saved = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "test"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.last_login_at, Some(20));
+
+        // A different subject is another identity: it must not inherit the old proof.
+        let mut changed = link.clone();
+        changed.subject = "sub-two".into();
+        changed.last_login_at = None;
+        with_server_db(&db, { let link = changed.clone(); move |c| save_oidc_link(c, &link, 40) }).await.unwrap();
+        let saved = with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "test"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.subject, "sub-two");
+        assert_eq!(saved.last_login_at, None);
     }
 }

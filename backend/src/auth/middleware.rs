@@ -173,8 +173,7 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
                             v
                         }
                     };
-                    cutoff > 0
-                        && store.persisted_modified_unix(&token).is_some_and(|modified| modified <= cutoff)
+                    cutoff > 0 && saved.created_at <= cutoff
                 }
             };
             store.restore_unless(&browser_id, &account_id, &token, |_| disabled || !keep || !marker_ok || local_blocked);

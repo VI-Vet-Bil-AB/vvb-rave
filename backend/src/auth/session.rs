@@ -74,6 +74,9 @@ pub struct AccountSession {
     pub smtp_host: String,
     pub smtp_port: u16,
     pub smtp_tls: bool,
+    /// When the session was created (Unix milliseconds), kept in the
+    /// persisted copy too so it survives restarts and file copies.
+    pub created_at: i64,
     pub last_accessed: Instant,
     pub timeout_override: Option<Duration>,
     /// AES-256-GCM key derived from the session token via HMAC-SHA256.
@@ -221,6 +224,7 @@ impl SessionStore {
                     smtp_tls: s.smtp_tls,
                     auth_method: s.auth_method,
                     local_step_up: s.local_step_up,
+                    created_at: s.created_at,
                 },
             );
             self.persist_touched.insert(token.to_string(), Instant::now());
@@ -289,6 +293,7 @@ impl SessionStore {
             smtp_host: saved.smtp_host,
             smtp_port: saved.smtp_port,
             smtp_tls: saved.smtp_tls,
+            created_at: saved.created_at,
             last_accessed: Instant::now(),
             timeout_override: None,
             folder_key: derive_folder_key(token),
@@ -352,6 +357,7 @@ impl SessionStore {
             smtp_host,
             smtp_port,
             smtp_tls,
+            created_at: chrono::Utc::now().timestamp_millis(),
             last_accessed: Instant::now(),
             timeout_override: None,
             folder_key: derive_folder_key(&token),
@@ -438,15 +444,26 @@ impl SessionStore {
     }
 
     /// Sign out every session that did not sign in through SSO (used when
-    /// SSO-only sign-in is enabled). Returns how many were signed out.
-    pub fn revoke_non_oidc_sessions(&self) -> usize {
-        let accounts: Vec<String> = self
+    /// SSO-only sign-in is enabled). Returns how many were signed out and the
+    /// user hashes whose sessions were removed.
+    pub fn revoke_non_oidc_sessions(&self) -> (usize, Vec<String>) {
+        let accounts: Vec<(String, String)> = self
             .sessions
             .iter()
             .filter(|e| e.value().auth_method != AuthMethod::Oidc)
-            .map(|e| e.value().account_id.clone())
+            .map(|e| (e.value().account_id.clone(), e.value().user_hash.clone()))
             .collect();
-        accounts.iter().filter(|id| self.remove_account(id)).count()
+        let mut removed = 0;
+        let mut user_hashes = Vec::new();
+        for (account_id, user_hash) in accounts {
+            if self.remove_account(&account_id) {
+                removed += 1;
+                if !user_hashes.contains(&user_hash) {
+                    user_hashes.push(user_hash);
+                }
+            }
+        }
+        (removed, user_hashes)
     }
 
     /// Whether the given OIDC session-marker reference still belongs to a
@@ -557,11 +574,6 @@ impl SessionStore {
     /// could still be restored.
     pub fn persisted_last_active(&self, file: &str) -> Option<i64> {
         self.persist.as_ref()?.last_active(file, self.timeout).map(unix)
-    }
-
-    /// Last-modified time of the persisted file for `token`, in Unix seconds.
-    pub fn persisted_modified_unix(&self, token: &str) -> Option<i64> {
-        self.persist.as_ref()?.modified_unix(token)
     }
 
     /// Sign out the session with this public id, if it belongs to the mailbox
@@ -735,6 +747,7 @@ impl SessionStore {
             smtp_host: String::new(),
             smtp_port: 587,
             smtp_tls: true,
+            created_at: chrono::Utc::now().timestamp_millis(),
             last_accessed: Instant::now(),
             timeout_override,
             folder_key: derive_folder_key(&token),
@@ -924,6 +937,7 @@ mod tests {
             smtp_host: "smtp.test.com".to_string(),
             smtp_port: 587,
             smtp_tls: true,
+            created_at: chrono::Utc::now().timestamp_millis(),
             last_accessed: Instant::now(),
             timeout_override: None,
             folder_key: [0u8; 32],

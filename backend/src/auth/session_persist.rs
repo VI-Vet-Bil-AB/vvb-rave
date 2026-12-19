@@ -41,6 +41,10 @@ pub struct PersistedSession {
     /// `auth_method` so the SSO session marker and checks remain active.
     #[serde(default)]
     pub local_step_up: Option<crate::auth::session::AuthMethod>,
+    /// When the session was created (Unix milliseconds), inside the sealed
+    /// copy so it survives restarts and file copies.
+    #[serde(default)]
+    pub created_at: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -90,12 +94,6 @@ impl SessionPersist {
         if let Some(path) = self.named(name) {
             let _ = std::fs::remove_file(path);
         }
-    }
-
-    /// Last-modified time of the session file for `token`, in Unix seconds.
-    pub fn modified_unix(&self, token: &str) -> Option<i64> {
-        let modified = std::fs::metadata(self.path(token)).ok()?.modified().ok()?;
-        modified.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64)
     }
 
     fn cipher(token: &str) -> Aes256Gcm {
@@ -198,6 +196,7 @@ mod tests {
             smtp_tls: true,
             auth_method: Default::default(),
             local_step_up: None,
+            created_at: 100,
         }
     }
 

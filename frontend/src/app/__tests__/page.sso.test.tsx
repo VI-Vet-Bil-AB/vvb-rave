@@ -6,7 +6,7 @@ import { renderWithIntl } from "@/test/intl";
 
 const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock("@/lib/api", () => ({
   apiPost: vi.fn(),
   apiGet,

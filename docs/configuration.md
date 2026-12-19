@@ -252,7 +252,7 @@ as [CasaOS and ZimaOS](casaos.md), [umbrelOS](umbrel.md), [Unraid](unraid.md),
   and the file names nobody.
 - Never in `DEMO_MODE`, and not without `USER_DIRECTORY_COMMAND`.
 
-## Only SSO sign-in and invitations
+## SSO-only sign-in
 
 An administrator can enable *Only allow SSO for authentication* under
 Settings → Security → SSO administration. It needs a user directory,
@@ -260,13 +260,27 @@ Settings → Security → SSO administration. It needs a user directory,
 least one enabled SSO provider, and a session that signed in through SSO as
 an administrator whose link has completed a successful SSO sign-in (linking
 alone is not enough). Other administrators may stay unlinked; they cannot sign
-in while SSO-only is on. While it is on, unauthenticated visits go straight to the identity provider (or a
-provider-only choice when several are enabled), password, passkey,
-authenticator and MFA sign-in are refused (`SSO_REQUIRED`), existing non-SSO
-sessions are signed out, and an explicit sign-out shows a signed-out page
-instead of signing straight back in. Disabling or deleting the last provider
-or unlinking the last active administrator SSO link that can sign in is refused
-(`SSO_ADMIN_LOCKOUT`).
+in while SSO-only is on. While it is on, only interactive sign-in is
+restricted: unauthenticated visits go straight to the identity provider (or a
+provider-only choice when several are enabled); password, passkey,
+authenticator and MFA sign-in are refused (`SSO_REQUIRED`); existing non-SSO
+sessions are signed out; reset-password is refused server-side; and an explicit
+sign-out shows a signed-out page instead of signing straight back in. App
+passwords for WebDAV/CalDAV/CardDAV, MCP and agent tokens, and direct
+IMAP/SMTP to Dovecot keep working. With `ALLOW_CUSTOM_MAIL_SERVERS`, sessions
+of external accounts are signed out and cannot sign in again while the policy
+is on. Disabling or deleting the last provider or unlinking the last active
+administrator SSO link that can sign in is refused (`SSO_ADMIN_LOCKOUT`); an
+administrator disabled in the user directory does not count.
+
+For recovery when the identity provider is unavailable, start Rave with
+`DISABLE_SSO_ONLY=true`: the stored setting is ignored, the normal login page
+and local sign-in work again, and the setting row is not changed. Enabling the
+stored policy while the override is active does not sign local sessions out.
+Remove the variable and restart to restore the stored policy. See
+[docs/sso.md](sso.md#sso-only-mode).
+
+## SSO invitations
 
 Administration → Users can invite new users or existing users who have never
 signed in to link SSO when at least one enabled provider can confirm email
@@ -282,12 +296,6 @@ Accepting requires the provider's verified email to match the invited login,
 refuses to replace an existing link or reuse an identity linked elsewhere, logs
 `accept_invitation` and notifies the user. See
 [docs/sso.md](sso.md#invitations).
-
-For recovery when the identity provider is unavailable, start Rave with
-`DISABLE_SSO_ONLY=true`: the stored setting is ignored, the normal login page
-and local sign-in work again, and the setting row is not changed. Remove the
-variable and restart to restore the stored policy. See
-[docs/sso.md](sso.md#sso-only-mode).
 
 ## Cookies over http and https
 

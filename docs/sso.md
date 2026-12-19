@@ -239,18 +239,30 @@ administrator whose link has completed a successful SSO sign-in (linking
 alone is not enough). Other administrators may stay unlinked; they cannot sign
 in while SSO-only is on. While it is on:
 
-- Unauthenticated visits go straight to the identity provider, or show only a
-  provider choice when several are enabled. Password, passkey, authenticator
-  and MFA sign-in are refused (`SSO_REQUIRED`), and existing non-SSO sessions
-  are signed out (including persisted sessions restored after a restart).
+- Only interactive sign-in is restricted. Unauthenticated visits go straight
+  to the identity provider, or show only a provider choice when several are
+  enabled. Password, passkey, authenticator and MFA sign-in are refused
+  (`SSO_REQUIRED`), and existing non-SSO sessions are signed out (including
+  persisted sessions restored after a restart). Local sessions created before
+  enabling stay revoked when the policy is later turned off.
+- App passwords for WebDAV/CalDAV/CardDAV, MCP and agent tokens, and direct
+  IMAP/SMTP access to Dovecot keep working: they are not web sign-ins and are
+  not revoked by the policy.
 - An explicit sign-out shows a signed-out page instead of signing straight
   back in, with a button to sign in again through the provider.
 - The last enabled provider or active administrator SSO link that can sign in
   is protected: disabling or deleting it, changing its issuer, or unlinking it
   answers `SSO_ADMIN_LOCKOUT`. An administrator disabled in the user directory
-  does not count as one who can sign in.
-- Administration → Users can invite users (existing or new) to link SSO, and
-  the policy lists users who have no link yet.
+  does not count as one who can sign in, and concurrent policy, provider and
+  unlink changes are serialised.
+- Administration → Users offers invitations instead of adding local users
+  with passwords, and reset-password is hidden and refused server-side with
+  `SSO_REQUIRED` while the policy is in effect (the add-user route still
+  creates a local password but it cannot sign in). The policy lists users who
+  have no link yet.
+- With `ALLOW_CUSTOM_MAIL_SERVERS`, sessions signed in to an external account
+  are not SSO sessions: enabling the policy signs them out and they cannot sign
+  in again until the policy is disabled.
 
 Administrator two-step verification and re-authentication follow the same
 rules as [Sign in](#sign-in): an OIDC session satisfies the two-step
@@ -261,9 +273,10 @@ mailbox session.
 
 For recovery when the identity provider is unavailable, start Rave with
 `DISABLE_SSO_ONLY=true`: the stored setting is ignored, the normal login page
-and local sign-in work again, and the stored setting is not changed. Remove
-the variable and restart to restore the stored policy. Rave logs a warning at
-start while the override is active.
+and local sign-in work again, and the stored setting is not changed. Enabling
+the stored policy while this override is active does not sign local sessions
+out. Remove the variable and restart to restore the stored policy. Rave logs
+a warning at start while the override is active.
 
 ## Sign in
 
