@@ -951,6 +951,50 @@ async fn sso_signin_joins_the_browser_that_started_it() {
 }
 
 #[tokio::test]
+async fn a_custom_server_session_cannot_link_sso() {
+    let e = env().await;
+    let idp = mock_idp().await;
+    create_provider(&e, "example", &idp.issuer).await;
+    let browser_id = e.store.create_browser();
+    let (token, account_id) = e.store.add_account_to_browser(
+        &browser_id,
+        "alice@example.com".into(),
+        "password".into(),
+        "custom-server-directory".into(),
+        crate::auth::session::ServerEndpoint { host: "imap.other.example".into(), port: 993, tls: true },
+        crate::auth::session::ServerEndpoint { host: "smtp.other.example".into(), port: 587, tls: true },
+    );
+    e.admin.stamp(&account_id, std::time::Instant::now());
+    let custom = auth_headers(&browser_id, &account_id, &token);
+    let started = call(&e.app, "POST", "/api/auth/oidc/example/link", &custom, Some(json!({}))).await;
+    assert_eq!(started.status, StatusCode::BAD_REQUEST, "{}", started.json);
+    assert!(started.headers.get("set-cookie").is_none());
+    assert_eq!(link_count(&e, "example").await, 0);
+}
+
+#[tokio::test]
+async fn sso_signin_refuses_a_link_to_another_data_directory() {
+    let (e, idp) = signin_env("bob@example.com").await;
+    // The link names a directory the login does not resolve to (as one made
+    // from a custom-server session would).
+    crate::db::server::with_server_db(&e.server_db, |c| {
+        let mut link = crate::db::server::find_oidc_link_by_user(c, &crate::auth::user_data::hash_email("bob@example.com"), "example")?.unwrap();
+        crate::db::server::delete_oidc_link(c, &link.user_hash, "example")?;
+        link.user_hash = "custom-server-directory".into();
+        crate::db::server::save_oidc_link(c, &link, 2)
+    })
+    .await
+    .unwrap();
+    let flow = start_signin(&e, &idp, &[]).await;
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER);
+    let location = resp.headers.get("location").unwrap().to_str().unwrap();
+    assert!(location.contains("sso_login=unlinked"), "{location}");
+    assert!(!set_cookies(&resp.headers).iter().any(|c| c.starts_with("rav_session_")), "no session");
+    assert!(e.store.get_browser_accounts(&e.t.auth.0).len() == 1);
+}
+
+#[tokio::test]
 async fn internal_introspection_checks_the_secret_token_and_account_state() {
     let e = env_with(|c| {
         c.user_directory_command = None;

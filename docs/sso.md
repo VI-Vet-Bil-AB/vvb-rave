@@ -150,6 +150,10 @@ which provider account was connected.
   Rave account, and a Rave account can have only one link per provider (even
   when a multi-tenant provider's token issuer varies).
 - Linking never creates a new Rave account or changes the account's login.
+- Only an account on the server's configured mail server can be linked: a
+  session signed in to a custom mail server (`ALLOW_CUSTOM_MAIL_SERVERS`) is
+  refused, and sign-in refuses a link that does not name the data directory
+  its login resolves to.
 - **Disconnect** removes the link, signs out sessions created with that
   provider, and revokes the stored refresh token with the provider when it has
   a revocation endpoint.

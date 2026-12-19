@@ -167,7 +167,7 @@ async fn callback_for(
         let Some(session) = link_callback_session(&services, &headers, parts[1], parts[0]) else {
             return link_failed("session");
         };
-        if services.db_pool_manager.flags().is_disabled(&session.email) {
+        if services.db_pool_manager.flags().is_disabled(&session.email) || !on_configured_server(&config, &session) {
             return link_failed("session");
         }
         Some(session)
@@ -440,6 +440,13 @@ async fn finish_login(
             return fail("unavailable", Some(&link.login));
         }
     };
+    // The link must name the data directory the login resolves to now;
+    // otherwise the session would open another directory than the one
+    // linked (one made from a custom-server session, or moved since).
+    if resolved.hash != link.user_hash {
+        tracing::warn!(provider = %provider.id, "OIDC sign-in link does not match the account's data directory");
+        return fail("unlinked", Some(&link.login));
+    }
     let Some(mail_secret) = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject) else {
         return fail("failed", Some(&link.login));
     };
@@ -518,7 +525,17 @@ pub async fn link(
     link_for(&provider_id, session, services, secure).await
 }
 
+/// Whether a session is on the configured mail server. A link is only made
+/// from such a session: SSO signs in to the configured server, and a
+/// custom-server session's login names another server's mailbox.
+fn on_configured_server(config: &AppConfig, session: &SessionState) -> bool {
+    config.is_configured_server(&session.imap_host, session.imap_port, session.imap_tls)
+}
+
 async fn link_for(provider_id: &str, session: SessionState, services: AppServices, secure: bool) -> Response {
+    if !on_configured_server(&services.config, &session) {
+        return admin_error(StatusCode::BAD_REQUEST, "Single sign-on can only be linked to an account on this server's mail server");
+    }
     let provider = match oidc::provider_from_db(&services.server_db, provider_id).await {
         Ok(Some(p)) if p.enabled => p,
         _ => return admin_error(StatusCode::NOT_FOUND, "SSO provider is not enabled"),
