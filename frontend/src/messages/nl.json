@@ -3466,6 +3466,7 @@
     "title": "Sneltoetsen",
     "description": "Beschikbare sneltoetsen om te navigeren en met e-mail te werken.",
     "activeSet": "Set: {name}",
+    "activeSetOwnKeys": "Set: {name}, met je eigen toetsen",
     "changeSet": "Wijzigen",
     "offTitle": "Sneltoetsen staan uit.",
     "offHint": "Zet ze aan in Instellingen → Lezen → Sneltoetsenset: kies Gmail, Outlook of Thunderbird.",

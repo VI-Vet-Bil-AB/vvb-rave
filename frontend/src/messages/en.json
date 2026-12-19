@@ -3466,6 +3466,7 @@
     "title": "Keyboard Shortcuts",
     "description": "Available keyboard shortcuts for navigating and acting on mail.",
     "activeSet": "Shortcut set: {name}",
+    "activeSetOwnKeys": "Shortcut set: {name}, with your own keys",
     "changeSet": "Change",
     "offTitle": "Keyboard shortcuts are off.",
     "offHint": "Turn them on in Settings → Reading → Shortcut set: choose Gmail, Outlook or Thunderbird.",

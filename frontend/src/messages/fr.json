@@ -3466,6 +3466,7 @@
     "title": "Raccourcis clavier",
     "description": "Raccourcis clavier disponibles pour naviguer et agir sur les e-mails.",
     "activeSet": "Jeu : {name}",
+    "activeSetOwnKeys": "Jeu : {name}, avec vos propres touches",
     "changeSet": "Modifier",
     "offTitle": "Les raccourcis clavier sont désactivés.",
     "offHint": "Activez-les dans Paramètres → Lecture → Jeu de raccourcis : choisissez Gmail, Outlook ou Thunderbird.",

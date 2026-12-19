@@ -2,18 +2,17 @@
 
 import { useCallback, type KeyboardEvent } from "react";
 import { eventMatchesAny } from "@/lib/shortcuts/engine";
-import { resolveBindings } from "@/lib/shortcuts/presets";
-import { useUiStore } from "@/stores/useUiStore";
+import { currentShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 
 /**
- * The compose window's own keys, for its onKeyDown: Send is the key of the
- * shortcut set (Ctrl/⌘+Enter in all of them; none when shortcuts are off),
- * and Ctrl/⌘+S saves the draft.
+ * The compose window's own keys, for its onKeyDown: Send is the key in use
+ * for it (Ctrl/⌘+Enter in every set unless the user changed it; none when
+ * shortcuts are off), and Ctrl/⌘+S saves the draft.
  */
 export function useComposeKeys({ onSend, onSave }: { onSend: () => void; onSave: () => void }) {
   return useCallback(
     (e: KeyboardEvent) => {
-      if (eventMatchesAny(resolveBindings(useUiStore.getState().shortcutPreset).send, e.nativeEvent)) {
+      if (eventMatchesAny(currentShortcutBindings().send, e.nativeEvent)) {
         e.preventDefault();
         onSend();
       }

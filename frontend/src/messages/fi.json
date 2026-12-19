@@ -3466,6 +3466,7 @@
     "title": "Pikanäppäimet",
     "description": "Pikanäppäimet sähköpostissa liikkumiseen ja viestien käsittelyyn.",
     "activeSet": "Sarja: {name}",
+    "activeSetOwnKeys": "Sarja: {name}, omilla näppäimilläsi",
     "changeSet": "Vaihda",
     "offTitle": "Pikanäppäimet ovat pois päältä.",
     "offHint": "Ota ne käyttöön kohdassa Asetukset → Lukeminen → Pikanäppäinsarja: valitse Gmail, Outlook tai Thunderbird.",

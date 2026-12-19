@@ -3466,6 +3466,7 @@
     "title": "Kortkommandon",
     "description": "Kortkommandon för att navigera och hantera e-post.",
     "activeSet": "Uppsättning: {name}",
+    "activeSetOwnKeys": "Uppsättning: {name}, med dina egna tangenter",
     "changeSet": "Ändra",
     "offTitle": "Kortkommandona är avstängda.",
     "offHint": "Slå på dem i Inställningar → Läsning → Kortkommandon: välj Gmail, Outlook eller Thunderbird.",

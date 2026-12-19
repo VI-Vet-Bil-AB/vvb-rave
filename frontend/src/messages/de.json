@@ -3466,6 +3466,7 @@
     "title": "Tastenkombinationen",
     "description": "Verfügbare Tastenkombinationen zum Navigieren und Bearbeiten von E-Mails.",
     "activeSet": "Satz: {name}",
+    "activeSetOwnKeys": "Satz: {name}, mit deinen eigenen Tasten",
     "changeSet": "Ändern",
     "offTitle": "Tastenkombinationen sind ausgeschaltet.",
     "offHint": "Einschalten unter Einstellungen → Lesen → Tastenkombinationen: Gmail, Outlook oder Thunderbird wählen.",

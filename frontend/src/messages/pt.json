@@ -3466,6 +3466,7 @@
     "title": "Atalhos de teclado",
     "description": "Atalhos de teclado disponíveis para navegar e agir nos e-mails.",
     "activeSet": "Conjunto: {name}",
+    "activeSetOwnKeys": "Conjunto: {name}, com suas próprias teclas",
     "changeSet": "Alterar",
     "offTitle": "Os atalhos de teclado estão desativados.",
     "offHint": "Ative-os em Configurações → Leitura → Conjunto de atalhos: escolha Gmail, Outlook ou Thunderbird.",

@@ -233,14 +233,49 @@ const PRESETS: Record<ShortcutPresetId, ShortcutBindings> = {
   off: {},
 };
 
-/** Per-action changes to a set (for rebinding later): [] removes an action's keys. */
+/** The user's own keys for some actions of a set ([] = the action has no key). */
 export type ShortcutOverrides = Partial<Record<ShortcutAction, readonly string[]>>;
+/** The user's own keys, per set (saved with the account; "off" has none). */
+export type ShortcutOverridesBySet = Partial<Record<ShortcutPresetId, ShortcutOverrides>>;
+
+export function isShortcutAction(v: unknown): v is ShortcutAction {
+  return typeof v === "string" && (SHORTCUT_ACTIONS as readonly string[]).includes(v);
+}
+
+/** A set's own keys, without the user's changes. */
+export function presetBindings(preset: ShortcutPresetId): ShortcutBindings {
+  return PRESETS[preset] ?? PRESETS[DEFAULT_SHORTCUT_PRESET];
+}
+
+/**
+ * The overrides as the server gave them, kept to what this app knows: sets
+ * that can be changed, actions it has, lists of key text. Anything else (an
+ * action of a newer version, a value written by hand) is left out.
+ */
+export function parseShortcutOverrides(raw: unknown): ShortcutOverridesBySet {
+  const out: ShortcutOverridesBySet = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [preset, actions] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isShortcutPreset(preset) || preset === "off" || !actions || typeof actions !== "object") continue;
+    const set: Partial<Record<ShortcutAction, readonly string[]>> = {};
+    for (const [action, keys] of Object.entries(actions as Record<string, unknown>)) {
+      if (!isShortcutAction(action) || !Array.isArray(keys)) continue;
+      set[action] = keys.filter((k): k is string => typeof k === "string" && k.trim() !== "");
+    }
+    if (Object.keys(set).length > 0) out[preset] = set;
+  }
+  return out;
+}
 
 /** The keys of a set, with the user's own changes on top. */
 export function resolveBindings(preset: ShortcutPresetId, overrides?: ShortcutOverrides): ShortcutBindings {
-  const base = PRESETS[preset] ?? PRESETS[DEFAULT_SHORTCUT_PRESET];
   if (preset === "off") return {};
-  return { ...base, ...(overrides ?? {}) };
+  const base = presetBindings(preset);
+  const out: ShortcutBindings = { ...base };
+  for (const [action, keys] of Object.entries(overrides ?? {}) as [ShortcutAction, readonly string[] | undefined][]) {
+    if (isShortcutAction(action) && keys) out[action] = keys;
+  }
+  return out;
 }
 
 /** Actions that may run from a text field (with Ctrl/⌘/Alt): the searches, the command palette and the Notes keys (writing in a note). */

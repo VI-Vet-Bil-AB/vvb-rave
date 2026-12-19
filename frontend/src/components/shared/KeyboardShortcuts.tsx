@@ -5,7 +5,8 @@ import { Dialog, DialogClose } from "@/components/ui/Dialog";
 import { useUiStore } from "@/stores/useUiStore";
 import { useTranslations } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/shortcuts/engine";
-import { DEFAULT_SHORTCUT_PRESET, SHORTCUT_GROUPS, resolveBindings } from "@/lib/shortcuts/presets";
+import { DEFAULT_SHORTCUT_PRESET, SHORTCUT_GROUPS } from "@/lib/shortcuts/presets";
+import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 import { ShortcutKeys } from "./ShortcutKeys";
 
 /** The open task's own keys (TaskDetail), the same in every set: shown in the Tasks view. */
@@ -38,7 +39,7 @@ function TaskPanelKeys() {
   );
 }
 
-/** The ? dialog: the keys of the shortcut set in use, grouped like Gmail's list. */
+/** The ? dialog: the keys in use (the set with the user's own keys), grouped like Gmail's list. */
 export function KeyboardShortcuts() {
   const t = useTranslations("shortcuts");
   const tc = useTranslations("common");
@@ -46,7 +47,8 @@ export function KeyboardShortcuts() {
   const setOpen = useUiStore((s) => s.setShortcutsOpen);
   const preset = useUiStore((s) => s.shortcutPreset) ?? DEFAULT_SHORTCUT_PRESET;
   const viewMode = useUiStore((s) => s.viewMode);
-  const bindings = useMemo(() => resolveBindings(preset), [preset]);
+  const bindings = useShortcutBindings();
+  const ownKeys = useUiStore((s) => Object.keys(s.shortcutOverrides[s.shortcutPreset] ?? {}).length > 0);
   const mac = useMemo(() => isMacPlatform(), []);
   // The note tabs' keys only in Notes, where they work.
   const groups = SHORTCUT_GROUPS.filter((g) => g.id !== "notes" || viewMode === "notes")
@@ -78,7 +80,7 @@ export function KeyboardShortcuts() {
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span data-testid="shortcut-set-name">{t("activeSet", { name: t(`presets.${preset}`) })}</span>
+        <span data-testid="shortcut-set-name">{t(ownKeys && preset !== "off" ? "activeSetOwnKeys" : "activeSet", { name: t(`presets.${preset}`) })}</span>
         <button type="button" onClick={changeSet} className="text-primary underline-offset-2 hover:underline">
           {t("changeSet")}
         </button>

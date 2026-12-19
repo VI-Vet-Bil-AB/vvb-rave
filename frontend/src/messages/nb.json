@@ -3466,6 +3466,7 @@
     "title": "Hurtigtaster",
     "description": "Tilgjengelige hurtigtaster for å navigere og håndtere e-post.",
     "activeSet": "Sett: {name}",
+    "activeSetOwnKeys": "Sett: {name}, med dine egne taster",
     "changeSet": "Endre",
     "offTitle": "Hurtigtastene er slått av.",
     "offHint": "Slå dem på under Innstillinger → Lesing → Hurtigtastsett: velg Gmail, Outlook eller Thunderbird.",

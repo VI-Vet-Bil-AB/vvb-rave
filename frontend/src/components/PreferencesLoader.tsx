@@ -15,7 +15,7 @@ import { applyPalette, type PaletteId, type Tint } from "@/lib/palette";
 import { applyConversationView } from "@/lib/layoutPrefs";
 import { getI18nState, setLanguagePref } from "@/lib/i18n/runtime";
 import { isLanguagePref } from "@/lib/i18n/languages";
-import { DEFAULT_SHORTCUT_PRESET, isShortcutPreset } from "@/lib/shortcuts/presets";
+import { DEFAULT_SHORTCUT_PRESET, isShortcutPreset, parseShortcutOverrides } from "@/lib/shortcuts/presets";
 
 function applyTheme(theme: ThemeMode) {
   const root = document.documentElement;
@@ -112,6 +112,12 @@ export function PreferencesLoader() {
     if (shortcutPreset === undefined) return;
     useUiStore.getState().setShortcutPreset(isShortcutPreset(shortcutPreset) ? shortcutPreset : DEFAULT_SHORTCUT_PRESET);
   }, [shortcutPreset]);
+  // And the user's own keys on top of each set.
+  const shortcutOverrides = data?.keyboard_shortcut_overrides;
+  useEffect(() => {
+    if (shortcutOverrides === undefined) return;
+    useUiStore.getState().setShortcutOverrides(parseShortcutOverrides(shortcutOverrides));
+  }, [shortcutOverrides]);
 
   useEffect(() => {
     if (!data) return;

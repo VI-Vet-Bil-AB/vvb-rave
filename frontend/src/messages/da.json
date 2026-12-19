@@ -3466,6 +3466,7 @@
     "title": "Tastaturgenveje",
     "description": "Tastaturgenveje til at navigere og håndtere mail.",
     "activeSet": "Sæt: {name}",
+    "activeSetOwnKeys": "Sæt: {name}, med dine egne taster",
     "changeSet": "Skift",
     "offTitle": "Tastaturgenvejene er slået fra.",
     "offHint": "Slå dem til under Indstillinger → Læsning → Genvejssæt: vælg Gmail, Outlook eller Thunderbird.",

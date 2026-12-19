@@ -3466,6 +3466,7 @@
     "title": "Scorciatoie da tastiera",
     "description": "Scorciatoie da tastiera disponibili per navigare e gestire la posta.",
     "activeSet": "Set: {name}",
+    "activeSetOwnKeys": "Set: {name}, con i tuoi tasti",
     "changeSet": "Cambia",
     "offTitle": "Le scorciatoie da tastiera sono disattivate.",
     "offHint": "Attivale in Impostazioni → Lettura → Set di scorciatoie: scegli Gmail, Outlook o Thunderbird.",

@@ -3466,6 +3466,7 @@
     "title": "Combinaciones de teclas",
     "description": "Combinaciones de teclas disponibles para moverte por el correo y actuar sobre él.",
     "activeSet": "Conjunto: {name}",
+    "activeSetOwnKeys": "Conjunto: {name}, con tus propias teclas",
     "changeSet": "Cambiar",
     "offTitle": "Las combinaciones de teclas están desactivadas.",
     "offHint": "Actívalas en Configuración → Lectura → Conjunto de atajos: elige Gmail, Outlook o Thunderbird.",
