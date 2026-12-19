@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Enter a folder name",
       "folderNameTooLong": "The folder name is too long (at most 255 characters)",
       "folderNameInvalid": "The folder name contains characters that are not allowed",
+      "folderNameReserved": "The name “shared” is kept for shared mailboxes; choose another name",
       "folderSystem": "Standard folders cannot be renamed or deleted",
       "folderExists": "A folder with that name already exists",
       "folderCreateFailed": "The folder could not be created: {detail}",

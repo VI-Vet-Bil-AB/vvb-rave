@@ -97,6 +97,22 @@ fn validate_folder_name(name: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// A new name for a folder of the user's own is never `shared`, at the top or
+/// as the parent of others, outside the shared mailboxes, where Rave's mail
+/// server has them: their namespace (`shared/`) would hide it.
+fn refuse_reserved(name: &str) -> Result<(), AppError> {
+    let managed = crate::shared_mailbox::global().is_some_and(|c| c.doveadm.is_some());
+    if managed && is_reserved(name) {
+        return Err(AppError::BadRequest("The name shared is kept for shared mailboxes".into()).with_code(codes::FOLDER_NAME_RESERVED));
+    }
+    Ok(())
+}
+
+fn is_reserved(name: &str) -> bool {
+    use crate::shared_mailbox as shared;
+    name.split('/').next() == Some(shared::names::PREFIX.trim_end_matches('/')) && shared::root_of(name).is_none()
+}
+
 /// Build IMAP credentials from the session and app configuration.
 fn build_creds(session: &SessionState) -> ImapCredentials {
     session.imap_creds()
@@ -114,6 +130,7 @@ pub async fn create_folder(
     Json(body): Json<CreateFolderRequest>,
 ) -> Result<Response, AppError> {
     validate_folder_name(&body.name)?;
+    refuse_reserved(&body.name)?;
 
     let creds = build_creds(&session);
 
@@ -197,6 +214,9 @@ pub async fn rename_folder(
     }
 
     validate_folder_name(&body.new_name)?;
+    refuse_reserved(&body.new_name)?;
+    // Into a shared mailbox: a change to it too.
+    check_shared_change(&session, &body.new_name).await?;
 
     let creds = build_creds(&session);
 
@@ -408,5 +428,21 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(cached, (true, true));
+    }
+}
+
+#[cfg(test)]
+mod reserved_tests {
+    use super::is_reserved;
+
+    #[test]
+    fn shared_at_the_top_is_kept_for_the_shared_mailboxes() {
+        crate::shared_mailbox::names::note_owner("fm-team@example.com", 9401, "Team");
+        assert!(is_reserved("shared"));
+        assert!(is_reserved("shared/Projects"));
+        assert!(!is_reserved("shared/fm-team@example.com/Projects"), "a shared mailbox's own folder");
+        assert!(!is_reserved("Shared"));
+        assert!(!is_reserved("Work/shared"));
+        assert!(!is_reserved("sharedstuff"));
     }
 }

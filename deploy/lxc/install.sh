@@ -506,6 +506,15 @@ userdb passwd-file {
   }
 }
 EOF
+# Not over a folder of a user's own named shared (rerun on existing mail):
+# the namespace would hide it. Empty, rave-admin migrate writes it later.
+for d in "$MAIL_ROOT"/*/*/Maildir; do
+  if [ -d "$d/.shared" ] || compgen -G "$d/.shared.*" >/dev/null; then
+    warn "Shared mailboxes stay off: $d has a folder named shared, which they would hide. Rename it, then run: rave-admin migrate"
+    : >/etc/dovecot/rave-shared.conf
+    break
+  fi
+done
 (umask 077 && cat >/etc/dovecot/rave-secrets.conf <<EOF
 doveadm_api_key = $DOVEADM_KEY
 # OIDC SSO mailbox sign-in (managed by Rave)

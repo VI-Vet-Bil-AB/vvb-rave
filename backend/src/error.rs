@@ -284,6 +284,8 @@ pub mod codes {
     pub const FOLDER_NAME_EMPTY: &str = "FOLDER_NAME_EMPTY";
     pub const FOLDER_NAME_TOO_LONG: &str = "FOLDER_NAME_TOO_LONG";
     pub const FOLDER_NAME_INVALID: &str = "FOLDER_NAME_INVALID";
+    /// `shared` at the top: the shared mailboxes' namespace.
+    pub const FOLDER_NAME_RESERVED: &str = "FOLDER_NAME_RESERVED";
     /// Inbox, Sent, Drafts, Trash and Junk cannot be renamed or deleted.
     pub const FOLDER_SYSTEM: &str = "FOLDER_SYSTEM";
     pub const FOLDER_EXISTS: &str = "FOLDER_EXISTS";

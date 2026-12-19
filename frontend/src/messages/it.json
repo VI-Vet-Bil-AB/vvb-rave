@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Inserisci un nome per la cartella",
       "folderNameTooLong": "Il nome della cartella è troppo lungo (massimo 255 caratteri)",
       "folderNameInvalid": "Il nome della cartella contiene caratteri non consentiti",
+      "folderNameReserved": "Il nome «shared» è riservato alle caselle condivise; scegli un altro nome",
       "folderSystem": "Le cartelle standard non possono essere rinominate o eliminate",
       "folderExists": "Esiste già una cartella con questo nome",
       "folderCreateFailed": "Impossibile creare la cartella: {detail}",

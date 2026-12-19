@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Voer een mapnaam in",
       "folderNameTooLong": "De mapnaam is te lang (maximaal 255 tekens)",
       "folderNameInvalid": "De mapnaam bevat tekens die niet zijn toegestaan",
+      "folderNameReserved": "De naam ‘shared’ is gereserveerd voor gedeelde mailboxen; kies een andere naam",
       "folderSystem": "Standaardmappen kunnen niet worden hernoemd of verwijderd",
       "folderExists": "Er bestaat al een map met die naam",
       "folderCreateFailed": "De map kan niet worden gemaakt: {detail}",

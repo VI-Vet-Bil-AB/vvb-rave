@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Ange ett mappnamn",
       "folderNameTooLong": "Mappnamnet är för långt (högst 255 tecken)",
       "folderNameInvalid": "Mappnamnet innehåller tecken som inte är tillåtna",
+      "folderNameReserved": "Namnet ”shared” används för delade brevlådor; välj ett annat namn",
       "folderSystem": "Standardmappar kan inte byta namn eller tas bort",
       "folderExists": "Det finns redan en mapp med det namnet",
       "folderCreateFailed": "Mappen kunde inte skapas: {detail}",

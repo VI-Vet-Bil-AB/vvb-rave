@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Saisissez un nom de dossier",
       "folderNameTooLong": "Le nom du dossier est trop long (255 caractères au maximum)",
       "folderNameInvalid": "Le nom du dossier contient des caractères non autorisés",
+      "folderNameReserved": "Le nom « shared » est réservé aux boîtes partagées ; choisissez un autre nom",
       "folderSystem": "Les dossiers standard ne peuvent pas être renommés ni supprimés",
       "folderExists": "Un dossier portant ce nom existe déjà",
       "folderCreateFailed": "Le dossier n’a pas pu être créé : {detail}",

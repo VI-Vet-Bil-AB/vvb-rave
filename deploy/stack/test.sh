@@ -494,6 +494,18 @@ check "shared: the administrators' log has the mailbox" log_has add_shared_mailb
 check "shared: and bob's removal" log_has remove_shared_member
 STATUS=200 check "shared: delete it" admin_status admin POST "/admin/shared-mailboxes/$TEAM_ID/delete" "{\"confirm\":\"$TEAM\"}"
 check "shared: deleted: anna loses it" wait_for 60 no_shared_folders admin
+# A folder of a user's own named shared (made before the namespace was on):
+# the namespace would hide it, so Dovecot starts without it and says why.
+shared_ns() { dove doveconf -n | grep -q '^namespace shared'; }
+restart_dovecot() { dc restart dovecot >/dev/null && dc up -d --wait --wait-timeout 120 dovecot >/dev/null; }
+dove mkdir -p /srv/vmail/example.test/anna/Maildir/.shared.Projects/cur
+restart_dovecot
+no_shared_ns() { ! shared_ns; }
+check "shared: a personal folder named shared keeps them off" no_shared_ns
+check "shared: and the log names its Maildir" bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' logs dovecot 2>&1 | grep -q 'example.test/anna/Maildir'"
+dove rm -rf /srv/vmail/example.test/anna/Maildir/.shared.Projects
+restart_dovecot
+check "shared: renamed, on again" shared_ns
 
 # --- Export and deferred deletion in the web ----------------------------------
 # Rave reaches the mail through Dovecot's doveadm API (key on the dovecot-auth

@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Gib einen Ordnernamen ein",
       "folderNameTooLong": "Der Ordnername ist zu lang (höchstens 255 Zeichen)",
       "folderNameInvalid": "Der Ordnername enthält unzulässige Zeichen",
+      "folderNameReserved": "Der Name „shared“ ist für geteilte Postfächer reserviert; wähle einen anderen Namen",
       "folderSystem": "Standardordner können nicht umbenannt oder gelöscht werden",
       "folderExists": "Ein Ordner mit diesem Namen existiert bereits",
       "folderCreateFailed": "Der Ordner konnte nicht erstellt werden: {detail}",

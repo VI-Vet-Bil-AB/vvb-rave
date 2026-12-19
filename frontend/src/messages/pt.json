@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Digite um nome para a pasta",
       "folderNameTooLong": "O nome da pasta é longo demais (no máximo 255 caracteres)",
       "folderNameInvalid": "O nome da pasta contém caracteres não permitidos",
+      "folderNameReserved": "O nome «shared» está reservado para as caixas partilhadas; escolha outro nome",
       "folderSystem": "Pastas padrão não podem ser renomeadas nem excluídas",
       "folderExists": "Já existe uma pasta com esse nome",
       "folderCreateFailed": "Não foi possível criar a pasta: {detail}",

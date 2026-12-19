@@ -1403,6 +1403,31 @@ check "shared, refused by Dovecot: not recorded" bash -c "! FAKE_DOVECONF_FAIL=1
 check "shared, refused by Dovecot: dovecot.conf as before" test "$s_refused" = "$(sum "$CONF")"
 check "shared, refused by Dovecot: no rave-shared.conf" test ! -e "$ROOT/etc/dovecot/rave-shared.conf"
 
+new_root shared-hidden
+cat >>"$CONF" <<'EOF'
+mail_uid = 111
+mail_gid = 222
+EOF
+mkdir -p "$ROOT/srv/vmail/example.com/anna/Maildir/.shared.Projects" "$ROOT/srv/vmail/example.com/bob/Maildir/.Sent"
+RAVE_ADMIN_ROOT=$ROOT bash "$ADMIN" migrate >"$TMP/shared-hidden.out" 2>&1 || true
+check "shared, a personal folder named shared: refused, its Maildir named" grep -q 'example.com/anna/Maildir' "$TMP/shared-hidden.out"
+check "shared, a personal folder named shared: only that one" bash -c "! grep -q 'example.com/bob' '$TMP/shared-hidden.out'"
+check "shared, a personal folder named shared: not recorded" bash -c "! grep -q '^dovecot-shared-mailboxes ' '$ROOT/etc/rave/config-migrations' 2>/dev/null"
+check "shared, a personal folder named shared: not included" bash -c "! grep -q 'rave-shared.conf' '$CONF' && test ! -e '$ROOT/etc/dovecot/rave-shared.conf'"
+mv "$ROOT/srv/vmail/example.com/anna/Maildir/.shared.Projects" "$ROOT/srv/vmail/example.com/anna/Maildir/.Projects"
+check "shared, once renamed: migrate" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1"
+check "shared, once renamed: recorded" grep -q '^dovecot-shared-mailboxes ' "$ROOT/etc/rave/config-migrations"
+
+# The stack's check (start.sh), both layouts.
+stack_collisions() {
+  sh -c "$(awk '/^rave_shared_collisions\(\) \{/ { on = 1 } on { print } on && /^}$/ { exit }' "$HERE/../stack/dovecot/start.sh"); rave_shared_collisions \"\$@\"" _ "$@"
+}
+SC=$TMP/stack-collisions
+mkdir -p "$SC/pp/example.com/anna/Maildir/.shared" "$SC/pp/example.com/bob/Maildir/.Sent" "$SC/fs/example.com/carl/Maildir/shared/cur" "$SC/fs/example.com/dina/Maildir/Shared"
+check "stack: a personal shared folder found (maildir++)" test "$(stack_collisions "$SC/pp/%{user | domain}/%{user | username}" '%{home}/Maildir' maildir++)" = "$SC/pp/example.com/anna/Maildir"
+check "stack: a personal shared folder found (fs)" test "$(stack_collisions "$SC/fs/%{user | domain}/%{user | username}" '%{home}/Maildir' fs)" = "$SC/fs/example.com/carl/Maildir"
+check "stack: none, none found" test -z "$(stack_collisions "$SC/none/%{user}" '%{home}/Maildir' maildir++)"
+
 echo
 echo "$PASS passed, $FAIL failed"
 ((FAIL == 0))

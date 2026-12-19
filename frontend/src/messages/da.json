@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Indtast et mappenavn",
       "folderNameTooLong": "Mappenavnet er for langt (højst 255 tegn)",
       "folderNameInvalid": "Mappenavnet indeholder tegn, der ikke er tilladt",
+      "folderNameReserved": "Navnet “shared” bruges til delte postkasser; vælg et andet navn",
       "folderSystem": "Standardmapper kan ikke omdøbes eller slettes",
       "folderExists": "Der findes allerede en mappe med det navn",
       "folderCreateFailed": "Mappen kunne ikke oprettes: {detail}",

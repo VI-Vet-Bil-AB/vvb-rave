@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Anna kansion nimi",
       "folderNameTooLong": "Kansion nimi on liian pitkä (enintään 255 merkkiä)",
       "folderNameInvalid": "Kansion nimessä on merkkejä, jotka eivät ole sallittuja",
+      "folderNameReserved": "Nimi ”shared” on varattu jaetuille postilaatikoille; valitse toinen nimi",
       "folderSystem": "Vakiokansioita ei voi nimetä uudelleen eikä poistaa",
       "folderExists": "Samanniminen kansio on jo olemassa",
       "folderCreateFailed": "Kansiota ei voitu luoda: {detail}",

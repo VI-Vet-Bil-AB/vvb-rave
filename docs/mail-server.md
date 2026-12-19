@@ -112,8 +112,12 @@ With `RSPAMD_URL` set, Rave trains Rspamd itself (spam and ham).
 [Shared mailboxes](shared-mailboxes.md) use Dovecot's `acl` plugin and a `shared/` namespace.
 The bundled server (Docker stack, all-in-one image, LXC install) is set up for them; Rave sets
 every right itself with `doveadm acl`, per user. With one mail path for every user (a
-`MAIL_HOME` or `MAIL_PATH` without the user in it) the stack leaves them off. What the stack
-writes:
+`MAIL_HOME` or `MAIL_PATH` without the user in it) the stack leaves them off, and so do the
+stack and `rave-admin migrate` while a user has a folder of their own named `shared` (the
+namespace would hide it): the log names the Maildir; rename the folder and restart Dovecot (or
+run `rave-admin migrate` again). From then on Rave does not let anyone name a folder `shared`.
+When a member's rights shrink (removed, or *Read and send* → *Read*), Rave closes their open
+IMAP connections with `doveadm kick`. What the stack writes:
 
 ```
 mail_plugins {

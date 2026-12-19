@@ -2061,10 +2061,29 @@ rave_shared_include() {
 EOF
 }
 
+# The Maildirs with a folder of their own named shared, or one below it (the
+# shared namespace, prefix shared/, would hide it). One per line. The stack's
+# start.sh has the same check for any layout (rave_shared_collisions).
+rave_shared_collisions() {
+  local d f
+  for d in "$MAIL_ROOT"/*/*/Maildir; do
+    [[ -d $d ]] || continue
+    for f in "$d/.shared" "$d"/.shared.*; do
+      if [[ -d $f ]]; then
+        echo "$d"
+        break
+      fi
+    done
+  done
+  return 0
+}
+
 # After 0.22: shared mailboxes. Writes rave-shared.conf (with the uid and gid
 # of dovecot.conf's mail_uid/mail_gid) and includes it at the end of dovecot.conf.
+# Not while a user has a folder of their own named shared (tried again by the
+# next migrate or update, once it is renamed).
 migrate_dovecot_shared_mailboxes() {
-  local conf=$DOVECOT_DIR/dovecot.conf shared=$DOVECOT_DIR/rave-shared.conf backup uid gid
+  local conf=$DOVECOT_DIR/dovecot.conf shared=$DOVECOT_DIR/rave-shared.conf backup uid gid hidden
   [[ -f $conf ]] || return 3
   if grep -Eq '^[[:space:]]*!include_try[[:space:]]+/etc/dovecot/rave-shared.conf' "$conf" && [[ -s $shared ]]; then
     return 0
@@ -2078,6 +2097,13 @@ migrate_dovecot_shared_mailboxes() {
   if [[ -z $uid || -z $gid ]]; then
     note "config: no numeric mail_uid/mail_gid in $conf; shared mailboxes stay off"
     return 3
+  fi
+  hidden=$(rave_shared_collisions)
+  if [[ -n $hidden ]]; then
+    note "config: shared mailboxes stay off: these Maildirs have a folder of their own named shared, which the shared mailboxes (shared/...) would hide:"
+    note "$(sed 's/^/  /' <<<"$hidden")"
+    note "Rename that folder (in Rave or a mail app), then run: rave-admin migrate"
+    return 1
   fi
   backup=$conf.before-shared-mailboxes-$(date +%Y%m%d-%H%M%S)
   cp -p "$conf" "$backup"

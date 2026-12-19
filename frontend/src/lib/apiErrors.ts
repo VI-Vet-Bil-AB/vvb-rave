@@ -32,6 +32,7 @@ export const SERVER_ERROR_KEYS = {
   FOLDER_NAME_EMPTY: "folderNameEmpty",
   FOLDER_NAME_TOO_LONG: "folderNameTooLong",
   FOLDER_NAME_INVALID: "folderNameInvalid",
+  FOLDER_NAME_RESERVED: "folderNameReserved",
   FOLDER_SYSTEM: "folderSystem",
   FOLDER_EXISTS: "folderExists",
   FOLDER_CREATE_FAILED: "folderCreateFailed",

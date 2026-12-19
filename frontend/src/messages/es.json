@@ -3803,6 +3803,7 @@
       "folderNameEmpty": "Introduce un nombre de carpeta",
       "folderNameTooLong": "El nombre de la carpeta es demasiado largo (máximo 255 caracteres)",
       "folderNameInvalid": "El nombre de la carpeta contiene caracteres no permitidos",
+      "folderNameReserved": "El nombre «shared» está reservado para los buzones compartidos; elige otro nombre",
       "folderSystem": "Las carpetas estándar no se pueden renombrar ni eliminar",
       "folderExists": "Ya existe una carpeta con ese nombre",
       "folderCreateFailed": "No se pudo crear la carpeta: {detail}",
