@@ -458,6 +458,19 @@ pub(crate) async fn login_with_browser(
                 return sign_in_unavailable();
             }
         }
+        // A shared mailbox is nobody's login: refused before its password
+        // is tried, with the answer a wrong password gets.
+        match is_shared_mailbox(&services, &body.email).await {
+            Ok(false) => {}
+            Ok(true) => {
+                log_failed_login(client_ip, &body.email, "shared_mailbox");
+                return unauthorized_response();
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "Sign-in refused: the server database could not be read");
+                return sign_in_unavailable();
+            }
+        }
     }
 
     // The data directory whose two-step settings apply, before the password
@@ -730,6 +743,15 @@ pub(crate) fn load_totp_secret(conn: &rusqlite::Connection, mfa_crypto: &MfaCryp
     String::from_utf8(plaintext).ok()
 }
 
+/// Whether `login` is a shared mailbox's (`crate::shared_mailbox`), which
+/// nobody signs in as.
+pub(super) async fn is_shared_mailbox(services: &AppServices, login: &str) -> Result<bool, String> {
+    let l = login.trim().to_lowercase();
+    crate::db::server::with_server_db_as(&services.server_db, move |c| crate::db::shared_mailboxes::is_owner(c, &l))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Log a rejected login with the client IP, so tools like fail2ban can ban
 /// brute-force sources. `client_ip` must come first after the message: with
 /// JSON logging that gives a stable `"message":"Login failed","client_ip":"…"`
@@ -817,6 +839,12 @@ pub(super) async fn create_login_session(
         tracing::warn!(email = %body.email, "Login refused: account disabled");
         return json_error(StatusCode::FORBIDDEN, crate::error::codes::ACCOUNT_DISABLED, "This account is disabled");
     }
+    // Every way in (password, single sign-on, passkey) ends here: a shared
+    // mailbox's login never gets a session.
+    if !matches!(is_shared_mailbox(services, &body.email).await, Ok(false)) {
+        tracing::warn!(email = %body.email, "Login refused: a shared mailbox");
+        return unauthorized_response();
+    }
     // The person's data directory (`users::login_case`), with LOGIN_CASE=lower
     // one found under another spelling moved into place first.
     let ctx = crate::users::shutdown::UserServices::from_app(services);
@@ -846,6 +874,12 @@ pub(super) async fn create_login_session(
     if let Err(e) = user_data::provision_user_data(&config.data_dir, &user_hash) {
         tracing::error!(error = %e, "failed to provision user data directory");
         return internal_error_response();
+    }
+    // Shared mailboxes: identities to send as them, nothing left of one the
+    // user was removed from (in the background; sign-in does not wait).
+    if config.user_directory_command.is_some() {
+        let (ctx, login, hash) = (crate::shared_mailbox::Ctx::from_app(services), body.email.clone(), user_hash.clone());
+        tokio::spawn(async move { crate::shared_mailbox::sync_member(&ctx, &login, &hash).await });
     }
 
     if let Some(ref browser_id) = body.browser_id {

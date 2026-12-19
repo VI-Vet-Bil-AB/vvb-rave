@@ -85,6 +85,10 @@ pub async fn begin(services: &crate::routes::AppServices, login: &str) -> Result
 /// Remove the user for good: mail, login, server database rows. Already
 /// gone parts are skipped, so it can be run again after a failure.
 pub async fn purge_user(ctx: &PurgeCtx, login: &str) -> Result<(), String> {
+    // No rights left in shared mailboxes (a member's), before anything else.
+    crate::shared_mailbox::on_purge(&ctx.server_db, &ctx.doveadm, login)
+        .await
+        .map_err(|e| format!("removing shared mailbox rights: {e}"))?;
     // The mail first: once the login is gone, doveadm cannot find it.
     match ctx.doveadm.purge_mail(login).await {
         Ok(()) | Err(DoveadmError::NoUser) => {}
@@ -102,6 +106,8 @@ pub async fn purge_user(ctx: &PurgeCtx, login: &str) -> Result<(), String> {
         Ok(left)
     })
     .await?;
+    // A shared mailbox's owner: the mailbox is gone with it.
+    crate::shared_mailbox::after_purge(&ctx.server_db, login).await?;
     if !left.is_empty() {
         tracing::warn!(
             user = %login,

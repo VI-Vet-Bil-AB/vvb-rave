@@ -91,6 +91,13 @@ impl Routes {
         self
     }
 
+    /// The demo refuses every route so far, reads included, whatever they
+    /// declared (a group reused under administration).
+    pub(crate) fn demo_hidden_all(mut self) -> Self {
+        self.rules.iter_mut().for_each(RouteRule::hide);
+        self
+    }
+
     pub(crate) fn merge(mut self, other: Routes) -> Self {
         self.router = self.router.merge(other.router);
         self.rules.extend(other.rules);

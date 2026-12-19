@@ -1423,12 +1423,22 @@ pub async fn oauth_callback(
 /// This module's routes (`routes::registry`): signed in, with CSRF;
 /// Microsoft's redirect back without either.
 pub(crate) fn routes() -> crate::routes::Routes {
-    use crate::routes::{Demo, Routes};
-    use axum::http::Method;
-    use axum::routing::{get, post, put};
+    use crate::routes::Routes;
+    use axum::routing::get;
 
     // Microsoft returns the browser here after "Sign in with Microsoft".
     let microsoft = Routes::new().route("/fetch-accounts/oauth/microsoft/callback", get(oauth_callback)).demo_hidden();
+
+    account_routes().authed().merge(microsoft)
+}
+
+/// The connected-account routes without their layers: the user's own
+/// (`routes`), and a shared mailbox's for administrators
+/// (`routes::shared_mailboxes`, acting as the mailbox).
+pub(crate) fn account_routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
 
     Routes::new()
         .route("/fetch-accounts", get(list).post(create))
@@ -1469,8 +1479,6 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo_hidden()
         .route("/fetch-accounts/{id}/import/source-cleanup/stop", post(source_cleanup_stop))
         .demo_hidden()
-        .authed()
-        .merge(microsoft)
 }
 
 #[cfg(test)]

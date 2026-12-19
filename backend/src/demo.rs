@@ -125,6 +125,13 @@ impl RouteRule {
         self.changes.push((method, class, cap));
     }
 
+    /// Nothing of the route in the demo (a group reused somewhere the demo
+    /// has no business, e.g. under administration).
+    pub(crate) fn hide(&mut self) {
+        self.changes.clear();
+        self.hidden = true;
+    }
+
     /// The same rule for the route nested below `prefix`.
     pub(crate) fn prefixed(mut self, prefix: &str) -> Self {
         self.path = format!("{prefix}{}", self.path);

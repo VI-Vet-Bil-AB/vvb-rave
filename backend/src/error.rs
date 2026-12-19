@@ -226,6 +226,30 @@ pub mod codes {
     /// Restore or purge of a user who is not deleted.
     pub const NOT_PENDING: &str = "NOT_PENDING";
 
+    // Shared mailboxes (`crate::shared_mailbox`)
+    /// This server cannot have shared mailboxes (no user directory or
+    /// doveadm API, the demo, or a mail server without the shared namespace).
+    pub const SHARED_MAILBOX_UNAVAILABLE: &str = "SHARED_MAILBOX_UNAVAILABLE";
+    pub const SHARED_MAILBOX_NOT_FOUND: &str = "SHARED_MAILBOX_NOT_FOUND";
+    /// The name is empty, too long, or has control characters.
+    pub const SHARED_MAILBOX_NAME: &str = "SHARED_MAILBOX_NAME";
+    /// A member must be a user of this server (not a shared mailbox, not the
+    /// login handed on to another server); `detail` has the login.
+    pub const SHARED_MAILBOX_MEMBER: &str = "SHARED_MAILBOX_MEMBER";
+    /// A shared mailbox has at most 20 members.
+    pub const SHARED_MAILBOX_MEMBER_LIMIT: &str = "SHARED_MAILBOX_MEMBER_LIMIT";
+    /// Sending as a shared mailbox the user is no longer a member of.
+    pub const SHARED_MAILBOX_NOT_MEMBER: &str = "SHARED_MAILBOX_NOT_MEMBER";
+    /// The member may read the shared mailbox but not send as it or change it.
+    pub const SHARED_MAILBOX_READ_ONLY: &str = "SHARED_MAILBOX_READ_ONLY";
+    /// The shared mailbox has no connected account that sends as this address.
+    pub const SHARED_MAILBOX_NO_SEND_ACCOUNT: &str = "SHARED_MAILBOX_NO_SEND_ACCOUNT";
+    /// The identity is a shared mailbox's: it goes with the membership.
+    pub const IDENTITY_SHARED_MAILBOX: &str = "IDENTITY_SHARED_MAILBOX";
+    /// Snooze, mute and follow-up reminders are for the member's own mail,
+    /// not a shared mailbox's.
+    pub const SHARED_MAILBOX_PERSONAL: &str = "SHARED_MAILBOX_PERSONAL";
+
     // Connecting to the mail server (see `ConnectError::code`)
     pub const SERVER_UNREACHABLE: &str = "SERVER_UNREACHABLE";
     pub const SERVER_CONNECTION_REFUSED: &str = "SERVER_CONNECTION_REFUSED";
