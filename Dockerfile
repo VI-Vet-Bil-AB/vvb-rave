@@ -4,7 +4,8 @@
 # Stage 1: Frontend static export (Next.js via bun)
 # Stage 2: Leptonica + Tesseract (static) and OCR language data
 # Stage 3: Backend release build (Rust/Axum)
-# Stage 4: Minimal runtime image (Debian bookworm-slim)
+# Stage 4: ffmpeg (slim, from Debian's source) for the video previews
+# Stage 5: Minimal runtime image (Debian bookworm-slim)
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -94,6 +95,19 @@ COPY backend/migrations_server/ migrations_server/
 RUN touch src/main.rs && cargo build --release --locked --features "$CARGO_FEATURES"
 
 # ---------------------------------------------------------------------------
+# Stage 4 — ffmpeg and ffprobe for the video previews: frames of videos as
+# thumbnails, and videos a browser cannot play (HEVC, 10-bit, HDR from
+# phones) as H.264, HDR tone mapped to SDR (docs/files.md). Built from the
+# runtime's Debian's own source, without network protocols, devices or
+# hardware acceleration (deploy/ffmpeg/build.sh; the all-in-one image builds
+# the same). Only rebuilt when the script changes.
+# ---------------------------------------------------------------------------
+FROM debian:bookworm-slim AS ffmpeg
+
+COPY deploy/ffmpeg/build.sh /tmp/build-ffmpeg.sh
+RUN sh /tmp/build-ffmpeg.sh /opt/ffmpeg
+
+# ---------------------------------------------------------------------------
 # rave-office-convert (deploy/office/convert): the Word/PowerPoint converter
 # of the rave-office image, also in the release tarballs for installs without
 # Docker (deploy/lxc: rave-admin office). Standard library only; built on
@@ -120,13 +134,19 @@ COPY --from=ocr-libs /opt/tessdata /tessdata
 COPY --from=office-convert-build /src/target/release/rave-office-convert /bin/rave-office-convert
 
 # ---------------------------------------------------------------------------
-# Stage 4 — Runtime
+# Stage 5 — Runtime
 # ---------------------------------------------------------------------------
 FROM debian:bookworm-slim AS runtime
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
+
+# ffmpeg with the libraries the base does not have, on PATH (Rave looks
+# for ffmpeg and ffprobe there at start).
+COPY --from=ffmpeg /opt/ffmpeg /opt/ffmpeg
+RUN ln -s /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/ \
+    && ffmpeg -hide_banner -version | head -n 1
 
 WORKDIR /app
 

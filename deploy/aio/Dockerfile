@@ -66,40 +66,15 @@ RUN apt-get update \
 
 # ---------------------------------------------------------------------------
 # ffmpeg for the bridges (voice messages, GIFs, stickers, video), as in their
-# own images. Debian's ffmpeg package brings about 380 MB of libraries (X11,
-# Vulkan, SDL, Tesseract, ...); this is Debian's own source of it (with
-# Debian's patches, so the weekly rebuild brings its security fixes), built
-# with what the bridges use: every built-in codec, container and filter, plus
-# Opus, x264, VP8/VP9 and WebP, and lavfi (the X bridge makes a video of a
-# voice message over a generated picture). No network protocols, other
-# devices or hardware acceleration.
+# own images, and for Rave's video previews (thumbnails, and videos a browser
+# cannot play as H.264): deploy/ffmpeg/build.sh, the same slim build from
+# Debian's own source as the Rave image's, here on the Dovecot image's Debian
+# (the weekly rebuild brings Debian's security fixes).
 # ---------------------------------------------------------------------------
 FROM base AS ffmpeg
 
-RUN find / -xdev \( -name '*.so' -o -name '*.so.*' \) -printf '%f\n' 2>/dev/null | sort -u >/tmp/base-libs \
-    && sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends build-essential dpkg-dev nasm pkg-config \
-       libopus-dev libx264-dev libvpx-dev libwebp-dev zlib1g-dev \
-    && mkdir -p /src \
-    && cd /src \
-    && apt-get source -q ffmpeg \
-    && cd /src/ffmpeg-*/ \
-    && ./configure --prefix=/opt/ffmpeg --enable-gpl --enable-shared --disable-static \
-       --disable-doc --disable-debug --disable-ffplay --disable-autodetect \
-       --disable-network --disable-devices --enable-indev=lavfi --disable-hwaccels \
-       --enable-zlib --enable-libopus --enable-libx264 --enable-libvpx --enable-libwebp \
-       --extra-ldflags=-Wl,--disable-new-dtags,-rpath,/opt/ffmpeg/lib \
-    && make -j"$(nproc)" \
-    && make install \
-    && rm -rf /opt/ffmpeg/include /opt/ffmpeg/lib/pkgconfig /opt/ffmpeg/share \
-    && strip --strip-unneeded /opt/ffmpeg/bin/* /opt/ffmpeg/lib/*.so.* \
-    && for lib in $(ldd /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe | awk '$2 == "=>" && $3 ~ /^\// {print $3}' | sort -u); do \
-         case $lib in /opt/ffmpeg/*) continue ;; esac; \
-         grep -qxF "$(basename "$lib")" /tmp/base-libs || cp -L "$lib" /opt/ffmpeg/lib/; \
-       done \
-    && echo "ffmpeg $(dpkg-parsechangelog -l /src/ffmpeg-*/debian/changelog -S Version)" >/opt/ffmpeg/VERSION \
-    && /opt/ffmpeg/bin/ffmpeg -hide_banner -version | head -n 1
+COPY deploy/ffmpeg/build.sh /tmp/build-ffmpeg.sh
+RUN sh /tmp/build-ffmpeg.sh /opt/ffmpeg
 
 # ---------------------------------------------------------------------------
 # The Office converter, as the rave-office image has it: rave-office-convert
