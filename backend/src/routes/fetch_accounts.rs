@@ -1430,6 +1430,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo_hidden()
         .route("/fetch-accounts/{id}/trash-folder", put(set_trash_folder))
         .demo_hidden()
+        // The demo may pick an example account's dot colour (nothing reaches
+        // its server).
         .route("/fetch-accounts/{id}/colour", put(set_colour))
         .demo(Method::PUT, Demo::Write)
         .demo_hidden()

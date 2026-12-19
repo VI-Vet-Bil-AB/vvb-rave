@@ -1302,6 +1302,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
     Routes::new()
         .route("/chat/connect/password", post(connect_password))
         .demo_hidden()
+        // The demo turns chat on for its login on its own homeserver: the seed
+        // does it once; later it is a no-op.
         .route("/chat/connect/internal", post(connect_internal))
         .demo(Method::POST, Demo::Write)
         .demo_hidden()

@@ -87,6 +87,9 @@ pub(crate) fn routes() -> crate::routes::Routes {
     use axum::routing::{post, put};
 
     Routes::new()
+        // The demo allows labels, milestones, *Archive done as release* and
+        // comments of its lists (Rave's own comments; a shared board's would be
+        // chat messages, but the demo has no shared boards).
         .route("/tasks/lists/{id}/labels", put(put_labels))
         .demo(Method::PUT, Demo::Write)
         .route("/tasks/lists/{id}/milestones", put(put_milestones))

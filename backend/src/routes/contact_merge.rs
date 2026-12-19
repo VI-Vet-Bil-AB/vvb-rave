@@ -609,6 +609,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
 
     Routes::new()
         .route("/contacts/duplicates", get(duplicates_handler))
+        // Duplicates: the demo's own contacts merged, dismissed and undone.
         .route("/contacts/duplicates/dismiss", post(dismiss_handler).delete(undismiss_handler))
         .demo(Method::POST, Demo::Write)
         .demo(Method::DELETE, Demo::Write)

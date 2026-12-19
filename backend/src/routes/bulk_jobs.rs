@@ -684,6 +684,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
     Routes::new()
         .route("/tag-jobs/{id}/undo", post(undo_handler))
         .route("/bulk-jobs", post(start_handler))
+        // "Select all N matching" may count in the demo (a search); its actions
+        // run over many messages and are refused there, their undo too.
         .route("/bulk-jobs/count", post(count_handler))
         .demo(Method::POST, Demo::Search)
         .authed()

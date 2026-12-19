@@ -81,6 +81,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
     use axum::routing::get;
 
     Routes::new()
+        // The demo may name a chat person after a contact (its own contacts).
         .route("/chat/links", get(list).put(set))
         .demo_capped(Method::PUT, Demo::Write, "chat_contact_links", 100)
         // Slow requests opening a room, with where the time went (#101).
