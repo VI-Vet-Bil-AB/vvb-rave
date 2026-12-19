@@ -331,6 +331,19 @@ impl Drop for BadgeStream {
     }
 }
 
+
+/// The badge (`routes::registry`): an app token (Bearer) instead of a
+/// session: no cookies, so no CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use axum::routing::get;
+
+    crate::routes::Routes::new()
+        .route("/badge", get(get_badge))
+        .demo_hidden()
+        .route("/badge/stream", get(badge_stream))
+        .demo_hidden()
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;

@@ -1420,16 +1420,58 @@ fn service_unavailable(msg: &str) -> Response {
         .into_response()
 }
 
-/// This module's routes (`routes::registry`): signed in, with CSRF.
-pub(crate) fn routes() -> crate::routes::Routes {
-    use crate::routes::Routes;
-    use axum::routing::get;
+/// Settings → Security (`routes::registry`): signed in, with CSRF. Changing
+/// how one signs in (a factor enrolled or removed, passkey-only) needs a
+/// re-authentication within ten minutes (`POST /api/mfa/reauth`, limited per
+/// IP as login: it checks the password over IMAP). Starting a passkey
+/// ceremony is limited per IP too.
+pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Routes {
+    use std::time::Duration;
 
-    Routes::new()
+    use axum::middleware;
+    use axum::routing::{delete, get, post, put};
+    use tower_governor::GovernorLayer;
+
+    use super::admin::require_recent_auth;
+    use crate::routes::Routes;
+
+    let lists = Routes::new()
         .route("/mfa/status", get(status))
         .route("/mfa/passkeys", get(passkey_list))
         .demo_hidden()
         .route("/mfa/second-factor/keys", get(second_factor_list))
         .demo_hidden()
+        .authed();
+    let reauthentication = Routes::new()
+        .route("/mfa/reauth", post(reauth))
         .authed()
+        .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 5)));
+    let changes = Routes::new()
+        .route("/mfa/totp/setup", post(totp_setup))
+        .route("/mfa/totp/confirm", post(totp_confirm))
+        .route("/mfa/totp", delete(totp_delete))
+        .route("/mfa/passkey/register/complete", post(passkey_register_complete))
+        .route("/mfa/passkeys/{id}", delete(passkey_delete))
+        .demo_hidden()
+        .route("/mfa/settings/passkey-only", put(passkey_only_set))
+        .route("/mfa/second-factor/register/complete", post(second_factor_register_complete))
+        .demo_hidden()
+        .route("/mfa/second-factor/keys/{id}", delete(second_factor_delete))
+        .demo_hidden()
+        .layer(middleware::from_fn(require_recent_auth))
+        .authed();
+    let ceremonies = Routes::new()
+        .merge(
+            Routes::new()
+                .route("/mfa/passkey/register/begin", post(passkey_register_begin))
+                .route("/mfa/second-factor/register/begin", post(second_factor_register_begin))
+                .demo_hidden()
+                .layer(middleware::from_fn(require_recent_auth)),
+        )
+        .route("/mfa/second-factor/challenge", post(second_factor_challenge))
+        .demo_hidden()
+        .authed()
+        .layer(GovernorLayer::new(limits.config(Duration::from_secs(3), 20)));
+
+    lists.merge(reauthentication).merge(changes).merge(ceremonies)
 }

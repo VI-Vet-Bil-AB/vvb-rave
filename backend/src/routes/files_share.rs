@@ -948,3 +948,30 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .layer(axum::middleware::from_fn(crate::routes::files::guard))
         .authed()
 }
+
+/// Public links to files (#118, `routes::registry`): no session, so limited
+/// per address; the password more (as sign-in). The unlock is a POST with
+/// the CSRF header. Every answer is no-store, no-referrer and noindex.
+pub(crate) fn public_routes(limits: &crate::routes::RateLimits) -> crate::routes::Routes {
+    use std::time::Duration;
+
+    use axum::middleware;
+    use axum::routing::{get, post};
+    use tower_governor::GovernorLayer;
+
+    use crate::auth::csrf::csrf_protection;
+    use crate::routes::Routes;
+
+    Routes::new()
+        .route("/public/files/{token}", get(public_get))
+        .route("/public/files/{token}/content", get(public_content))
+        .route("/public/files/{token}/preview", get(public_preview))
+        .layer(GovernorLayer::new(limits.config(Duration::from_millis(500), 60)))
+        .merge(
+            Routes::new()
+                .route("/public/files/{token}/unlock", post(public_unlock))
+                .layer(middleware::from_fn(csrf_protection))
+                .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 5))),
+        )
+        .layer(middleware::from_fn(public_layer))
+}

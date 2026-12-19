@@ -167,6 +167,12 @@ pub fn capabilities(config: &AppConfig, fetch: bool, office_preview: bool) -> Ve
     capabilities
 }
 
+
+/// The health check (`routes::registry`): no session.
+pub(crate) fn routes() -> crate::routes::Routes {
+    crate::routes::Routes::new().route("/health", axum::routing::get(health_check))
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

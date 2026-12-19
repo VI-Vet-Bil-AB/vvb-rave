@@ -1297,7 +1297,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
     // The homeserver's redirect back from an external account's sign-in: no
     // session (SameSite=Strict) and no CSRF header; the state and the nonce
     // cookie find and check the sign-in.
-    let callback = Routes::new().route("/chat/connect/oauth/callback", get(connect_oauth_callback)).demo_hidden();
+    let oauth_return = Routes::new().route("/chat/connect/oauth/callback", get(connect_oauth_callback)).demo_hidden();
 
     Routes::new()
         .route("/chat/connect/password", post(connect_password))
@@ -1347,7 +1347,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         // Slow requests opening a room, with where the time went (#101).
         .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
         .authed()
-        .merge(callback)
+        .merge(oauth_return)
 }
 
 #[cfg(test)]

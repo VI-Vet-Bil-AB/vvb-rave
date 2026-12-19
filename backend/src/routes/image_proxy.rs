@@ -100,6 +100,13 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+
+/// The image proxy (`routes::registry`): signed, cookie-less; 404 unless
+/// IMAGE_PROXY_ENABLED.
+pub(crate) fn routes() -> crate::routes::Routes {
+    crate::routes::Routes::new().route("/img/{user}/{exp}/{sig}/{u}", axum::routing::get(serve)).demo_hidden()
+}
+
 #[cfg(test)]
 mod tests {
     use super::filename_from_url;

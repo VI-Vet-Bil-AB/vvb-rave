@@ -776,7 +776,6 @@ pub struct AuditQuery {
     limit: Option<u32>,
 }
 
-
 /// This module's routes (`routes::registry`): signed in, with CSRF.
 pub(crate) fn routes() -> crate::routes::Routes {
     use crate::routes::Routes;
@@ -787,6 +786,39 @@ pub(crate) fn routes() -> crate::routes::Routes {
         // The consent dialog for an app connecting with OAuth (crate::mcp::oauth).
         .route("/oauth/consent", get(oauth::consent_info).post(oauth::consent))
         .authed()
+}
+
+
+/// AI agents' own routes (`routes::registry`): MCP over Streamable HTTP
+/// with an app token with MCP scopes, and OAuth for MCP clients
+/// (`oauth`). No session and no cookies (the authorization endpoint only
+/// checks the request and sends the browser on to the web app), so no CSRF.
+/// Clients register themselves without any authentication, so few
+/// registrations per address (a burst of 5, then one every 10 minutes; an
+/// MCP client registers once per connection); the authorization, token and
+/// revocation endpoints more.
+pub(crate) fn public_routes(limits: &crate::routes::RateLimits) -> crate::routes::Routes {
+    use std::time::Duration;
+
+    use axum::routing::{get, post};
+    use tower_governor::GovernorLayer;
+
+    use crate::routes::Routes;
+
+    Routes::new()
+        .route("/mcp", post(self::post).get(other_method).delete(other_method))
+        .merge(
+            Routes::new()
+                .route("/oauth/register", post(oauth::register))
+                .layer(GovernorLayer::new(limits.config(Duration::from_secs(600), 5))),
+        )
+        .merge(
+            Routes::new()
+                .route("/oauth/authorize", get(oauth::authorize))
+                .route("/oauth/token", post(oauth::token))
+                .route("/oauth/revoke", post(oauth::revoke))
+                .layer(GovernorLayer::new(limits.config(Duration::from_secs(2), 30))),
+        )
 }
 
 #[cfg(test)]

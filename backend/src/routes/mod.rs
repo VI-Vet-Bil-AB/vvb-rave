@@ -112,15 +112,13 @@ pub mod webhooks;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::extract::ConnectInfo;
-use axum::http::{HeaderMap, Method, Request, header};
-use axum::routing::{delete, get, post, put};
+use axum::http::{HeaderMap, Request, header};
+use axum::routing::get;
 use axum::{Extension, Router, middleware};
 use ipnet::IpNet;
 use tower_governor::GovernorError;
-use tower_governor::GovernorLayer;
 use tower_governor::key_extractor::KeyExtractor;
 use tower_http::CompressionLevel;
 use tower_http::compression::CompressionLayer;
@@ -129,8 +127,6 @@ use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
-use crate::auth::csrf::csrf_protection;
-use crate::auth::middleware::auth_guard_allow_password_change;
 #[cfg(test)]
 use crate::auth::session::ServerEndpoint;
 use crate::auth::session::SessionStore;
@@ -578,197 +574,24 @@ where
 fn app_routes(config: &AppConfig) -> Routes {
     let limits = RateLimits::new(RealIpKeyExtractor { rule: ClientIpRule::from_config(config) });
 
-    // Rate-limit login routes: replenish 1 token every 12 s, burst of 5.
-    let passkey_governor = limits.config(Duration::from_secs(12), 5);
-
-    let login_governor = limits.config(Duration::from_secs(12), 5);
-
-    // Public OIDC start/callback perform provider discovery and token exchange
-    // over HTTP, so they are rate-limited per source address. The burst is
-    // wider than password login: a login page and a few failed provider
-    // redirects are normal, and the login page itself is not in this bucket.
-    let oidc_governor = limits.config(Duration::from_secs(12), 20);
-    // Loading the login page lists providers; it must not consume the
-    // start/callback login burst (NATed users would otherwise see 429s).
-    let public_oidc = Routes::new()
-        .merge(Routes::new().route("/auth/providers", get(oidc::providers)))
-        .merge(
-            Routes::new()
-                .route("/auth/oidc/{provider}/start", get(oidc::start))
-                .route("/auth/oidc/{provider}/callback", get(oidc::callback))
-                .layer(GovernorLayer::new(oidc_governor)),
-        );
-
-    // Password change verifies the current password over IMAP, so it gets
-    // the same per-IP limit as login against guessing with a stolen session.
-    let password_governor = limits.config(Duration::from_secs(12), 5);
-
-    // OAuth for AI agents (crate::mcp::oauth): clients register themselves
-    // without any authentication, so few registrations per address (a
-    // burst of 5, then one every 10 minutes; an MCP client registers once
-    // per connection); the authorization, token and revocation endpoints more.
-    let oauth_register_governor = limits.config(Duration::from_secs(600), 5);
-    let oauth_governor = limits.config(Duration::from_secs(2), 30);
-
-    // Public passkey login routes (rate-limited + CSRF, no auth_guard).
-    let public_passkey = Routes::new()
-        .route("/mfa/passkey/login/begin", post(mfa::passkey_login_begin))
-        .route("/mfa/passkey/login/complete", post(mfa::passkey_login_complete))
-        .layer(middleware::from_fn(csrf_protection))
-        .layer(GovernorLayer::new(passkey_governor));
-
-    // Public auth route: GovernorLayer (outermost) -> CSRF -> handler.
-    let public_auth = Routes::new()
-        .route("/login", post(auth::login))
-        // DEMO_MODE: sign in to the shared demo account (404 otherwise).
-        .route("/demo", post(crate::demo::demo_login))
-        .demo(Method::POST, Demo::Write)
-        .layer(middleware::from_fn(csrf_protection))
-        .layer(GovernorLayer::new(login_governor));
-
-    // First-run setup (routes/setup.rs): the status for the sign-in page,
-    // and making the first administrator: GovernorLayer -> CSRF -> handler.
-    let setup_governor = limits.config(Duration::from_secs(12), 5);
-    let setup_routes = Routes::new().route(
-        "/setup",
-        get(setup::status).merge(
-            post(setup::create_admin)
-                .layer::<_, std::convert::Infallible>(middleware::from_fn(csrf_protection))
-                .layer::<_, std::convert::Infallible>(GovernorLayer::new(setup_governor)),
-        ),
-    );
-
-    // Browser-bound routes (no auth_guard, no rate limit).
-    // These routes only need the browser cookie, not full auth.
-    let browser_routes = Routes::new()
-        .route("/accounts", get(auth::list_accounts))
-        .route("/accounts/{id}", delete(auth::remove_account).layer(middleware::from_fn(csrf_protection)))
-        .demo(Method::DELETE, Demo::Write);
-
-    // What a user who must choose a new password may still use: the session
-    // (the app shell asks for it) and signing out. The password route below.
-    let password_change_allowed = Routes::new()
-        .route("/session", get(auth::get_session))
-        .route("/logout", post(auth::logout))
-        .demo(Method::POST, Demo::Write)
-        .layer(middleware::from_fn(auth_guard_allow_password_change))
-        .layer(middleware::from_fn(csrf_protection));
-
-    // Protected auth routes (auth_guard + CSRF).
-    let protected_auth = Routes::new()
-        .route("/sso/status", get(oidc::status))
-        .demo_hidden()
-        .route("/oidc/{provider}/link", post(oidc::link).layer(middleware::from_fn(admin::require_recent_auth)))
-        .route("/oidc/{provider}/unlink", post(oidc::unlink).layer(middleware::from_fn(admin::require_recent_auth)))
-        .route("/oidc/{provider}/reauth", post(oidc::reauth_start))
-        .route("/sessions", get(sessions::list_sessions))
-        .demo_hidden()
-        .route("/sessions/sign-out-others", post(sessions::revoke_other_sessions))
-        .demo_hidden()
-        .route("/sessions/{id}", delete(sessions::revoke_session))
-        .demo_hidden()
-        .authed();
-
-    // Password change: GovernorLayer (outermost) -> CSRF -> auth_guard -> handler.
-    let password_auth = Routes::new()
-        .route("/password", post(auth::change_password))
-        .layer(middleware::from_fn(auth_guard_allow_password_change))
-        .layer(middleware::from_fn(csrf_protection))
-        .layer(GovernorLayer::new(password_governor));
-
-    let auth_router = Routes::new()
-        .merge(public_passkey)
-        .merge(public_auth)
-        .merge(browser_routes)
-        .merge(password_change_allowed)
-        .merge(protected_auth)
-        .merge(password_auth);
-
-    // Administration: CSRF -> auth_guard -> RAVE_ADMINS -> recent re-auth.
-    // Re-authentication checks a password over IMAP: limited per IP as login.
-    let reauth_governor = limits.config(Duration::from_secs(12), 5);
-    let admin_reauth = Routes::new()
-        .route("/reauth", post(admin::reauth))
-        .demo_hidden()
-        .layer(middleware::from_fn(admin::admin_guard))
-        .authed()
-        .layer(GovernorLayer::new(reauth_governor));
-    let admin_router = Routes::new()
-        .route("/users", get(admin::list_users).post(admin::add_user))
-        .demo_hidden()
-        .route("/users/{login}/reset-password", post(admin::reset_password))
-        .demo_hidden()
-        .route("/users/{login}/reset-two-step", post(admin::reset_two_step))
-        .demo_hidden()
-        .route("/users/{login}/disable", post(admin::disable_user))
-        .demo_hidden()
-        .route("/users/{login}/enable", post(admin::enable_user))
-        .demo_hidden()
-        .route("/users/{login}/files-quota", put(admin::set_files_quota))
-        .demo_hidden()
-        .route("/users/{login}/export", post(admin::start_export))
-        .demo_hidden()
-        .route("/users/{login}/delete", post(admin::delete_user))
-        .demo_hidden()
-        .route("/users/{login}/restore", post(admin::restore_user))
-        .demo_hidden()
-        .route("/users/{login}/purge", post(admin::purge_user))
-        .demo_hidden()
-        // A plain link (the download goes straight to disk), so no CSRF
-        // header: the one-time ticket from `start_export` stands in for it.
-        .route("/exports/{token}", get(admin::download_export))
-        .demo_hidden()
-        .route("/log", get(admin::admin_log))
-        .demo_hidden()
-        .route("/sso/providers", get(oidc::admin_list).post(oidc::admin_create))
-        .demo_hidden()
-        .route("/sso/providers/{id}", put(oidc::admin_update).delete(oidc::admin_delete))
-        .demo_hidden()
-        .layer(middleware::from_fn(admin::require_recent_auth))
-        .layer(middleware::from_fn(admin::require_two_step_session))
-        .layer(middleware::from_fn(admin::admin_guard))
-        .authed()
-        .merge(admin_reauth);
-
-    // Settings → Security. Changing how one signs in (a factor enrolled or
-    // removed, passkey-only) needs a re-authentication within ten minutes
-    // (`POST /api/mfa/reauth`, limited per IP as login: it checks the
-    // password over IMAP). Starting a passkey ceremony is limited per IP too.
-    let mfa_reauth_governor = limits.config(Duration::from_secs(12), 5);
-    let ceremony_governor = limits.config(Duration::from_secs(3), 20);
-    let mfa_reauth = Routes::new()
-        .route("/mfa/reauth", post(mfa::reauth))
-        .authed()
-        .layer(GovernorLayer::new(mfa_reauth_governor));
-    let mfa_changes = Routes::new()
-        .route("/mfa/totp/setup", post(mfa::totp_setup))
-        .route("/mfa/totp/confirm", post(mfa::totp_confirm))
-        .route("/mfa/totp", delete(mfa::totp_delete))
-        .route("/mfa/passkey/register/complete", post(mfa::passkey_register_complete))
-        .route("/mfa/passkeys/{id}", delete(mfa::passkey_delete))
-        .demo_hidden()
-        .route("/mfa/settings/passkey-only", put(mfa::passkey_only_set))
-        .route("/mfa/second-factor/register/complete", post(mfa::second_factor_register_complete))
-        .demo_hidden()
-        .route("/mfa/second-factor/keys/{id}", delete(mfa::second_factor_delete))
-        .demo_hidden()
-        .layer(middleware::from_fn(admin::require_recent_auth))
-        .authed();
-    let mfa_ceremonies = Routes::new()
-        .merge(
-            Routes::new()
-                .route("/mfa/passkey/register/begin", post(mfa::passkey_register_begin))
-                .route("/mfa/second-factor/register/begin", post(mfa::second_factor_register_begin))
-                .demo_hidden()
-                .layer(middleware::from_fn(admin::require_recent_auth)),
-        )
-        .route("/mfa/second-factor/challenge", post(mfa::second_factor_challenge))
-        .demo_hidden()
-        .authed()
-        .layer(GovernorLayer::new(ceremony_governor));
-
-    // Signed-in routes (session and CSRF), registered in their modules.
-    let protected_data = Routes::new()
+    let api_router = Routes::new()
+        // Without a session.
+        .merge(health::routes())
+        .merge(setup::routes(&limits))
+        .merge(files_share::public_routes(&limits))
+        .merge(image_proxy::routes())
+        .merge(link_proxy::routes())
+        .merge(oidc::public_routes(&limits))
+        .merge(badge::routes())
+        .merge(crate::mcp::public_routes(&limits))
+        .nest("/auth", auth::routes(&limits))
+        .nest("/admin", admin::routes(&limits))
+        // WebSocket route — auth is handled inside the handler via cookie,
+        // so it bypasses CSRF and auth_guard middleware.
+        .route("/ws", get(crate::realtime::ws::ws_handler))
+        // Signed in (session and CSRF), and in Settings → Security
+        // re-authentication and rate limits for changes to signing in.
+        .merge(mfa::routes(&limits))
         .merge(files::save_routes())
         .merge(folders::routes())
         .merge(messages::routes())
@@ -806,7 +629,6 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(quota::routes())
         .merge(export_notice::routes())
         .merge(pgp::routes())
-        .merge(mfa::routes())
         .merge(app_tokens::routes())
         .merge(crate::mcp::routes())
         .merge(webhooks::routes())
@@ -821,90 +643,14 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(task_marks::routes())
         .merge(task_comments::routes())
         .merge(task_seen::routes())
-        .merge(calendar_graph::routes());
-
-    // WebSocket route — auth is handled inside the handler via cookie,
-    // so it bypasses CSRF and auth_guard middleware.
-    let ws_route = Routes::new()
-        .route("/ws", get(crate::realtime::ws::ws_handler));
-
-    // Public links to files (#118, routes/files_share.rs): no session, so
-    // limited per address; the password more (as sign-in). The unlock is a
-    // POST with the CSRF header. Every answer is no-store, no-referrer and
-    // noindex.
-    let public_files_governor = limits.config(Duration::from_millis(500), 60);
-    let public_unlock_governor = limits.config(Duration::from_secs(12), 5);
-    let public_files = Routes::new()
-        .route("/public/files/{token}", get(files_share::public_get))
-        .route("/public/files/{token}/content", get(files_share::public_content))
-        .route("/public/files/{token}/preview", get(files_share::public_preview))
-        .layer(GovernorLayer::new(public_files_governor))
-        .merge(
-            Routes::new()
-                .route("/public/files/{token}/unlock", post(files_share::public_unlock))
-                .layer(middleware::from_fn(csrf_protection))
-                .layer(GovernorLayer::new(public_unlock_governor)),
-        )
-        .layer(middleware::from_fn(files_share::public_layer));
-
-    let api_router = Routes::new()
-        .route("/health", get(health::health_check))
-        .merge(public_files)
-        .merge(setup_routes)
-        // Signed, cookie-less (see routes/image_proxy.rs); 404 unless IMAGE_PROXY_ENABLED.
-        .route("/img/{user}/{exp}/{sig}/{u}", get(image_proxy::serve))
-        .demo_hidden()
-        // Pictures in notifications: signed per user, picture and a few minutes, cookie-less (crate::push_images).
-        .route("/push/img/{token}", get(crate::push_images::serve))
-        .demo_hidden()
-        // Signed the same way; 404 unless LINK_PROXY_ENABLED.
-        .route("/link/{user}", get(link_proxy::redirect))
-        .demo_hidden()
-        // Generic OIDC SSO sign-in and linking (the callback serves both).
-        .merge(public_oidc)
-        // Google returns the browser here after login; the user comes from the signed state.
-        .route("/calendar/google/callback", get(google_calendar::callback))
-        .demo_hidden()
-        // Microsoft returns the browser here after "Sign in with Microsoft" (Other accounts).
-        .route("/fetch-accounts/oauth/microsoft/callback", get(fetch_accounts::oauth_callback))
-        .demo_hidden()
-        // App token (Bearer) instead of a session: no cookies, so no CSRF.
-        .route("/badge", get(badge::get_badge))
-        .demo_hidden()
-        .route("/badge/stream", get(badge::badge_stream))
-        .demo_hidden()
-        // AI agents (MCP, Streamable HTTP): an app token with MCP scopes; no
-        // cookies, so no CSRF. See crate::mcp.
-        .route("/mcp", post(crate::mcp::post).get(crate::mcp::other_method).delete(crate::mcp::other_method))
-        // OAuth for MCP clients (crate::mcp::oauth): no session and no
-        // cookies (the authorization endpoint only checks the request and
-        // sends the browser on to the web app), so no CSRF; limited per address.
-        .merge(
-            Routes::new()
-                .route("/oauth/register", post(crate::mcp::oauth::register))
-                .layer(GovernorLayer::new(oauth_register_governor)),
-        )
-        .merge(
-            Routes::new()
-                .route("/oauth/authorize", get(crate::mcp::oauth::authorize))
-                .route("/oauth/token", post(crate::mcp::oauth::token))
-                .route("/oauth/revoke", post(crate::mcp::oauth::revoke))
-                .layer(GovernorLayer::new(oauth_governor)),
-        )
-        .nest("/auth", auth_router)
-        .nest("/admin", admin_router)
-        .merge(ws_route)
-        .merge(protected_data)
+        .merge(calendar_graph::routes())
         .merge(files::routes())
         .merge(files_chat::routes())
         .merge(files_immich::routes())
         .merge(files_import::routes())
         .merge(files_share::routes())
         .merge(notebook::routes())
-        .merge(notebook_capture::routes())
-        .merge(mfa_reauth)
-        .merge(mfa_changes)
-        .merge(mfa_ceremonies);
+        .merge(notebook_capture::routes());
 
     #[cfg(feature = "stickers")]
     let api_router = api_router.merge(stickers::routes());

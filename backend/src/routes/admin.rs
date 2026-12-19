@@ -1240,6 +1240,65 @@ pub async fn admin_log(services: AppServices, Query(q): Query<LogQuery>) -> Resp
     }
 }
 
+
+/// The routes below `/api/admin` (`routes::registry`; `create_router` nests
+/// them there): CSRF -> auth_guard -> RAVE_ADMINS -> two-step session ->
+/// recent re-auth. Re-authentication checks a password over IMAP: limited
+/// per IP as login.
+pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Routes {
+    use std::time::Duration;
+
+    use axum::middleware;
+    use axum::routing::{get, post, put};
+    use tower_governor::GovernorLayer;
+
+    use super::oidc;
+    use crate::routes::Routes;
+
+    let admin_reauth = Routes::new()
+        .route("/reauth", post(reauth))
+        .demo_hidden()
+        .layer(middleware::from_fn(admin_guard))
+        .authed()
+        .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 5)));
+    Routes::new()
+        .route("/users", get(list_users).post(add_user))
+        .demo_hidden()
+        .route("/users/{login}/reset-password", post(reset_password))
+        .demo_hidden()
+        .route("/users/{login}/reset-two-step", post(reset_two_step))
+        .demo_hidden()
+        .route("/users/{login}/disable", post(disable_user))
+        .demo_hidden()
+        .route("/users/{login}/enable", post(enable_user))
+        .demo_hidden()
+        .route("/users/{login}/files-quota", put(set_files_quota))
+        .demo_hidden()
+        .route("/users/{login}/export", post(start_export))
+        .demo_hidden()
+        .route("/users/{login}/delete", post(delete_user))
+        .demo_hidden()
+        .route("/users/{login}/restore", post(restore_user))
+        .demo_hidden()
+        .route("/users/{login}/purge", post(purge_user))
+        .demo_hidden()
+        // A plain link (the download goes straight to disk), so no CSRF
+        // header: the one-time ticket from `start_export` stands in for it.
+        .route("/exports/{token}", get(download_export))
+        .demo_hidden()
+        .route("/log", get(admin_log))
+        .demo_hidden()
+        .route("/sso/providers", get(oidc::admin_list).post(oidc::admin_create))
+        .demo_hidden()
+        .route("/sso/providers/{id}", put(oidc::admin_update).delete(oidc::admin_delete))
+        .demo_hidden()
+        .layer(middleware::from_fn(require_recent_auth))
+        .layer(middleware::from_fn(require_two_step_session))
+        .layer(middleware::from_fn(admin_guard))
+        .authed()
+        .merge(admin_reauth)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

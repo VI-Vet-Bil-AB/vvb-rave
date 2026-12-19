@@ -146,6 +146,31 @@ pub(crate) use callback::{
 };
 pub(crate) use introspect::{InternalSso, internal_router};
 
+
+/// Generic OIDC SSO sign-in and linking (`routes::registry`; the callback
+/// serves both). Start and callback do provider discovery and token
+/// exchange over HTTP, so they are limited per source address; the burst is
+/// wider than password login (a login page and a few failed provider
+/// redirects are normal). Loading the login page lists providers; it must
+/// not consume that burst (NATed users would otherwise see 429s).
+pub(crate) fn public_routes(limits: &crate::routes::RateLimits) -> crate::routes::Routes {
+    use std::time::Duration;
+
+    use axum::routing::get;
+    use tower_governor::GovernorLayer;
+
+    use crate::routes::Routes;
+
+    Routes::new()
+        .merge(Routes::new().route("/auth/providers", get(providers)))
+        .merge(
+            Routes::new()
+                .route("/auth/oidc/{provider}/start", get(start))
+                .route("/auth/oidc/{provider}/callback", get(callback))
+                .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 20))),
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

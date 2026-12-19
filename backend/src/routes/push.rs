@@ -131,10 +131,15 @@ pub async fn native_remove_handler(
     Ok(Json(serde_json::json!({ "status": "ok" })).into_response())
 }
 
-/// This module's routes (`routes::registry`): signed in, with CSRF.
+/// This module's routes (`routes::registry`): signed in, with CSRF; the
+/// pictures in notifications without either.
 pub(crate) fn routes() -> crate::routes::Routes {
     use crate::routes::Routes;
     use axum::routing::{get, post, delete};
+
+    // Pictures in notifications: signed per user, picture and a few
+    // minutes, cookie-less (crate::push_images).
+    let pictures = Routes::new().route("/push/img/{token}", get(crate::push_images::serve)).demo_hidden();
 
     Routes::new()
         .route("/push/key", get(key_handler))
@@ -154,4 +159,5 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/push/native/{device_id}", delete(native_remove_handler))
         .demo_hidden()
         .authed()
+        .merge(pictures)
 }

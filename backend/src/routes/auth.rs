@@ -1455,6 +1455,89 @@ pub async fn change_password(
         .into_response()
 }
 
+
+/// The routes below `/api/auth` (`routes::registry`; `create_router` nests
+/// them there): signing in, the browser's accounts, the session, sessions
+/// and SSO links, and the password change.
+pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Routes {
+    use std::time::Duration;
+
+    use axum::http::Method;
+    use axum::middleware;
+    use axum::routing::{delete, get, post};
+    use tower_governor::GovernorLayer;
+
+    use super::{admin, mfa, oidc, sessions};
+    use crate::auth::csrf::csrf_protection;
+    use crate::auth::middleware::auth_guard_allow_password_change;
+    use crate::routes::{Demo, Routes};
+
+    // Public passkey login routes (rate-limited + CSRF, no auth_guard):
+    // replenish 1 token every 12 s, burst of 5.
+    let public_passkey = Routes::new()
+        .route("/mfa/passkey/login/begin", post(mfa::passkey_login_begin))
+        .route("/mfa/passkey/login/complete", post(mfa::passkey_login_complete))
+        .layer(middleware::from_fn(csrf_protection))
+        .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 5)));
+
+    // Public auth route: GovernorLayer (outermost) -> CSRF -> handler.
+    let public_auth = Routes::new()
+        .route("/login", post(login))
+        // DEMO_MODE: sign in to the shared demo account (404 otherwise).
+        .route("/demo", post(crate::demo::demo_login))
+        .demo(Method::POST, Demo::Write)
+        .layer(middleware::from_fn(csrf_protection))
+        .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 5)));
+
+    // Browser-bound routes (no auth_guard, no rate limit).
+    // These routes only need the browser cookie, not full auth.
+    let browser_routes = Routes::new()
+        .route("/accounts", get(list_accounts))
+        .route("/accounts/{id}", delete(remove_account).layer(middleware::from_fn(csrf_protection)))
+        .demo(Method::DELETE, Demo::Write);
+
+    // What a user who must choose a new password may still use: the session
+    // (the app shell asks for it) and signing out. The password route below.
+    let password_change_allowed = Routes::new()
+        .route("/session", get(get_session))
+        .route("/logout", post(logout))
+        .demo(Method::POST, Demo::Write)
+        .layer(middleware::from_fn(auth_guard_allow_password_change))
+        .layer(middleware::from_fn(csrf_protection));
+
+    // Protected auth routes (auth_guard + CSRF).
+    let protected_auth = Routes::new()
+        .route("/sso/status", get(oidc::status))
+        .demo_hidden()
+        .route("/oidc/{provider}/link", post(oidc::link).layer(middleware::from_fn(admin::require_recent_auth)))
+        .route("/oidc/{provider}/unlink", post(oidc::unlink).layer(middleware::from_fn(admin::require_recent_auth)))
+        .route("/oidc/{provider}/reauth", post(oidc::reauth_start))
+        .route("/sessions", get(sessions::list_sessions))
+        .demo_hidden()
+        .route("/sessions/sign-out-others", post(sessions::revoke_other_sessions))
+        .demo_hidden()
+        .route("/sessions/{id}", delete(sessions::revoke_session))
+        .demo_hidden()
+        .authed();
+
+    // Password change: GovernorLayer (outermost) -> CSRF -> auth_guard -> handler.
+    // It verifies the current password over IMAP, so it gets the same
+    // per-IP limit as login against guessing with a stolen session.
+    let password_auth = Routes::new()
+        .route("/password", post(change_password))
+        .layer(middleware::from_fn(auth_guard_allow_password_change))
+        .layer(middleware::from_fn(csrf_protection))
+        .layer(GovernorLayer::new(limits.config(Duration::from_secs(12), 5)));
+
+    Routes::new()
+        .merge(public_passkey)
+        .merge(public_auth)
+        .merge(browser_routes)
+        .merge(password_change_allowed)
+        .merge(protected_auth)
+        .merge(password_auth)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

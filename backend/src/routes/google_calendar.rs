@@ -268,10 +268,14 @@ pub async fn disconnect(
 }
 
 
-/// This module's routes (`routes::registry`): signed in, with CSRF.
+/// This module's routes (`routes::registry`): signed in, with CSRF; Google's
+/// redirect back without either.
 pub(crate) fn routes() -> crate::routes::Routes {
     use crate::routes::Routes;
     use axum::routing::{get, post, put, delete};
+
+    // Google returns the browser here after login; the user comes from the signed state.
+    let google_return = Routes::new().route("/calendar/google/callback", get(callback)).demo_hidden();
 
     Routes::new()
         .route("/calendar/google", get(list))
@@ -285,6 +289,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/calendar/google/accounts/{id}", delete(disconnect))
         .demo_hidden()
         .authed()
+        .merge(google_return)
 }
 
 #[cfg(test)]
