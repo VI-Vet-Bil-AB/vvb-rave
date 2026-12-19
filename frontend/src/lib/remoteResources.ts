@@ -41,9 +41,11 @@ function stripProxiedImages(html: string): { cleaned: string; hasRemote: boolean
  * Strip every `<meta>` (meta refresh, charset, ...) and `<base>` from mail HTML.
  * Tags are removed after the later frame-tag cleanups too, so a tag stitched
  * together by those removals, an entity in an attribute or a `>` inside a
- * quoted value cannot leave one behind.
+ * quoted value cannot leave one behind. A tag still open at the end of the
+ * HTML goes too. The alternatives inside the tag start with different
+ * characters, so the match takes linear time even on a long run of quotes.
  */
-const META_OR_BASE = /<(?:meta|base)\b(?:"[^"]*"|'[^']*'|[^>])*>/gi;
+const META_OR_BASE = /<(?:meta|base)\b(?:[^>"']|"[^"]*"|'[^']*')*(?:["'][^>]*)?(?:>|$)/gi;
 
 export function stripMetaRefresh(html: string): string {
   let out = html;

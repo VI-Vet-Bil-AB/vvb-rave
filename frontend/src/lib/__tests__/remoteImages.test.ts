@@ -87,6 +87,27 @@ describe("meta refresh in mail HTML", () => {
       "<!--[if mso]><![endif]--><p>ok</p>",
     );
   });
+
+  it("strips a tag left open at the end of the HTML", () => {
+    expect(finalCleanup('<p>hi</p><meta http-equiv="refresh" content="0;url=https://evil.example/"')).toBe("<p>hi</p>");
+    expect(finalCleanup("<p>hi</p><base href='//evil.example/")).toBe("<p>hi</p>");
+    expect(finalCleanup('<p>hi</p><meta "" "" ')).toBe("<p>hi</p>");
+  });
+
+  it("takes linear time on long runs of quotes", () => {
+    const inputs = [
+      "<p>x</p><meta " + '"'.repeat(20000),
+      "<p>x</p><meta " + "\"\"".repeat(20000),
+      "<p>x</p><meta " + "'".repeat(20001),
+      '<meta "" '.repeat(3000),
+    ];
+    for (const html of inputs) {
+      const start = performance.now();
+      const out = stripMetaRefresh(html);
+      expect(performance.now() - start).toBeLessThan(100);
+      expect(out).not.toMatch(/<meta/i);
+    }
+  });
 });
 
 describe("allowed sender entries", () => {
