@@ -2073,6 +2073,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/folders/mark-all-read", post(mark_all_folders_read))
         .demo(Method::POST, Demo::Write)
         .route("/folders/oldest-unread", post(oldest_unread))
+        .demo(Method::POST, Demo::Search)
         .route("/folders/{folder}/mark-all-read", post(mark_all_read))
         .demo(Method::POST, Demo::Write)
         .route("/folders/{folder}/empty", post(empty_folder))
@@ -2093,6 +2094,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo_hidden()
         .route("/messages/{folder}/{uid}/thread", get(get_thread))
         .route("/messages/{folder}/conversations", post(conversation_uids))
+        .demo(Method::POST, Demo::Search)
         .route(
             "/messages/{folder}/{uid}/invite",
             get(invite::get_invite).post(invite::reply_invite),

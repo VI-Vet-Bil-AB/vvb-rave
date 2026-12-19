@@ -304,7 +304,7 @@ PUT /api/filters/{id} | restore_sessions csrf auth | rate - | demo write
 GET /api/folders | restore_sessions csrf auth | rate - | demo read
 POST /api/folders | restore_sessions csrf auth | rate - | demo write cap folders 60
 POST /api/folders/mark-all-read | restore_sessions csrf auth | rate - | demo write
-POST /api/folders/oldest-unread | restore_sessions csrf auth | rate - | demo refused
+POST /api/folders/oldest-unread | restore_sessions csrf auth | rate - | demo search
 GET /api/folders/{folder}/archive-as-tags | restore_sessions csrf auth | rate - | demo read
 POST /api/folders/{folder}/archive-as-tags | restore_sessions csrf auth | rate - | demo refused
 POST /api/folders/{folder}/empty | restore_sessions csrf auth | rate - | demo refused
@@ -338,7 +338,7 @@ POST /api/messages/move | restore_sessions csrf auth | rate - | demo write
 POST /api/messages/move/bulk | restore_sessions csrf auth | rate - | demo write
 POST /api/messages/pgp-body | restore_sessions csrf auth | rate - | demo refused
 POST /api/messages/send | restore_sessions csrf auth | rate - | demo send
-POST /api/messages/{folder}/conversations | restore_sessions csrf auth | rate - | demo refused
+POST /api/messages/{folder}/conversations | restore_sessions csrf auth | rate - | demo search
 POST /api/messages/{folder}/delete/bulk | restore_sessions csrf auth | rate - | demo write
 PATCH /api/messages/{folder}/flags/bulk | restore_sessions csrf auth | rate - | demo write
 DELETE /api/messages/{folder}/{uid} | restore_sessions csrf auth | rate - | demo write
