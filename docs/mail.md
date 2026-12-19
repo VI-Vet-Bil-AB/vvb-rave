@@ -151,7 +151,8 @@ The view and pins follow your mailbox across browsers and the Android app.
   Delete or Junk* set to *Return to message list*, goes back to the list with nothing open (also
   for keyboard shortcuts and deleting for good from Trash). Undo works either way.
 - [Keyboard shortcuts](keyboard-shortcuts.md) in three sets, like Outlook on the web offers:
-  Gmail's (the default), Outlook's or Thunderbird's, or none. `?` shows the keys of the set in use.
+  Gmail's (the default), Outlook's or Thunderbird's, or none, with
+  [your own keys](keyboard-shortcuts.md#your-own-keys) on top. `?` shows the keys in use.
 - Light and dark themes in seven colour palettes (Rave, Nordic, Forest, Ocean, Rosé, Graphite and
   High contrast), or a custom one from your own accent colour and a warm, neutral or cool tone.
 

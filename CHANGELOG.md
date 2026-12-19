@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Added
+
+- **Your own keyboard shortcuts.** Settings → Reading → *Your own keys* changes single keys of the Gmail, Outlook or Thunderbird set: click a key and press the new one, add a second key, take one away, or put an action (or the whole set) back as it was. A key that another action already has is moved only after Rave asks, and keys the browser or the system keeps (such as Ctrl+W or Tab) are refused. Your keys are saved with your account for each set, so switching sets keeps them, and the `?` list shows the keys in use. See [Keyboard shortcuts](docs/keyboard-shortcuts.md#your-own-keys).
+
 ## [0.22.0] – 2026-12-19
 
 ### Added

@@ -289,6 +289,15 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   (`lib/shortcuts/engine.ts`), and drives both the key handler and the `?` list. Keys for what an
   action bar does run that bar's own code (`lib/shortcuts/handlers.ts`), so a key and its button
   behave the same, Undo included.
+- **Your own keys** ([keyboard-shortcuts.md](keyboard-shortcuts.md#your-own-keys), issue #39):
+  single keys changed on top of a set, per set, in `user_meta` (`display.shortcuts.<set>`, JSON
+  action → keys; no migration). `PUT /api/settings/display` takes `shortcut_overrides`
+  (`preset`, `actions` with keys or null for the set's own, `reset`) and changes only the actions
+  given, so two devices merge; `GET` gives `keyboard_shortcut_overrides`. The server checks shape
+  and size only; the app keeps actions it knows (`parseShortcutOverrides`). Recording, reserved
+  keys and conflicts (same key, or a single key that starts another action's sequence) are in
+  `lib/shortcuts/customize.ts`; everything that handles or shows a key reads
+  `useShortcutBindings`/`currentShortcutBindings`.
 - **Unread count on the app icon on Linux**: Chrome ignores web app badges there;
   [`contrib/linux-badge`](../contrib/linux-badge) shows it on the icon in Dash to Panel, Dash to
   Dock, Plank or KDE. It asks Rave with an app token (`--rave`), or counts over IMAP (IDLE) itself.
