@@ -278,7 +278,7 @@ mod tests {
             let pool = &pool;
             async move {
                 db::pool::with_user_db(pool, hash, move |c| {
-                    db::display_preferences::update_preferences(c, &serde_json::from_value(serde_json::json!({ "language": lang })).unwrap()).map(|_| ())
+                    Ok(db::display_preferences::update_preferences(c, &serde_json::from_value(serde_json::json!({ "language": lang })).unwrap()).map(|_| ())?)
                 })
                 .await
                 .unwrap()
