@@ -3,8 +3,9 @@
 //! Each task logs in, fetches what is new, then IDLEs in the folder for up
 //! to 5 minutes (the poll that catches what IDLE missed, and the only check
 //! on servers without IDLE) and fetches again. A dropped connection is
-//! reconnected with backoff (5 s doubling to 10 min; a rejected login waits
-//! 30 minutes so the other server does not lock the account).
+//! reconnected with backoff (5 s doubling to 10 min, starting over only
+//! after a session that held for 2 minutes or a whole IDLE; a rejected
+//! login waits 30 minutes so the other server does not lock the account).
 //!
 //! A supervisor checks every minute that the tasks of every user with
 //! accounts are running with the current settings, and starts the daily
@@ -58,12 +59,31 @@ pub(super) struct FailedAttempt {
 }
 
 /// How a folder task's last attempts went: whether the last one failed (the
-/// next run that works is a retry) and a dropped connection held back from
-/// the Activity log until its retry shows whether it was more than a blip.
+/// next run that works is a retry), a dropped connection held back from
+/// the Activity log until its retry shows whether it was more than a blip,
+/// and how long the current session has been working.
 #[derive(Debug, Default)]
 pub(super) struct RetryState {
     pub(super) failed: bool,
     pub(super) dropped: Option<FailedAttempt>,
+    /// When the current session got in (folders listed).
+    pub(super) up_since: Option<i64>,
+    /// The current session went through a whole IDLE (or poll wait).
+    pub(super) idled: bool,
+}
+
+/// How long a session must work before its failure starts the backoff over.
+const STABLE_SESSION: i64 = 2 * 60;
+
+impl RetryState {
+    /// Whether the session that just failed had been working: up for
+    /// `STABLE_SESSION`, or through a whole IDLE. Then its failure starts
+    /// the backoff over; a session that fails right after getting in keeps
+    /// it growing, or a server that lets Rave in and drops it at once would
+    /// be logged into every 5 seconds.
+    pub(super) fn held(&self, now: i64) -> bool {
+        !self.failed && (self.idled || self.up_since.is_some_and(|t| now - t >= STABLE_SESSION))
+    }
 }
 
 struct AccountTasks {
@@ -452,8 +472,8 @@ impl FetchService {
                 Err(e) if e.is_auth() => (AUTH_RETRY, e),
                 Err(e) if e.code == codes::NEEDS_LOGIN => (POLL, e),
                 Err(e) => {
-                    // A failure after a run that worked starts the backoff over.
-                    if !state.failed {
+                    // A failure after a session that held starts the backoff over.
+                    if state.held(super::now()) {
                         backoff = Duration::from_secs(5);
                     }
                     (backoff, e)
@@ -541,6 +561,8 @@ impl FetchService {
             Ok(a) if a.enabled && !self.is_own_mailbox(&a.local_login, &a.username) => a,
             _ => return Ok(()),
         };
+        state.up_since = None;
+        state.idled = false;
         let fail = |e: FetchError| async move {
             tracing::warn!(account = id, role = role.as_str(), error = %e, "Other accounts: fetch failed");
             self.record(user, id, Err(e.clone())).await;
@@ -558,6 +580,7 @@ impl FetchService {
             Ok(f) => f,
             Err(e) => return Err(fail(e).await),
         };
+        state.up_since = Some(super::now());
         let Some(name) = cycle::folder_for(&folders, role) else {
             session.logout().await;
             return Ok(());
@@ -616,6 +639,7 @@ impl FetchService {
             if let Err(e) = session.idle(POLL, wake).await {
                 return Err(fail(e).await);
             }
+            state.idled = true;
         }
     }
 }
@@ -659,3 +683,24 @@ mod cleanup_due_tests {
     }
 }
 
+
+#[cfg(test)]
+mod backoff_tests {
+    use super::{RetryState, STABLE_SESSION};
+
+    /// Only a session that held (two minutes, or a whole IDLE) starts the
+    /// backoff over; one that fails right after getting in keeps it growing.
+    #[test]
+    fn the_backoff_starts_over_only_after_a_session_that_held() {
+        let now = 1_000_000;
+        let fresh = RetryState { up_since: Some(now - 5), ..RetryState::default() };
+        assert!(!fresh.held(now));
+        let up = RetryState { up_since: Some(now - STABLE_SESSION), ..RetryState::default() };
+        assert!(up.held(now));
+        let idled = RetryState { up_since: Some(now - 5), idled: true, ..RetryState::default() };
+        assert!(idled.held(now));
+        assert!(!RetryState::default().held(now), "never got in");
+        let retrying = RetryState { failed: true, up_since: Some(now - STABLE_SESSION), ..RetryState::default() };
+        assert!(!retrying.held(now), "its run failed: still the same outage");
+    }
+}
