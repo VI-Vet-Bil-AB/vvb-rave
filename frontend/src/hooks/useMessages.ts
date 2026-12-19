@@ -320,7 +320,8 @@ export function selectAfterRemoval(queryClient: QueryClient, folder: string, uid
   const allMessages = prev.pages.flatMap((p) => p.messages);
   const idx = allMessages.findIndex((m) => m.uid === uid);
   const nextMsg = allMessages[idx + 1] ?? allMessages[idx - 1] ?? null;
-  selectMessage(nextMsg?.uid ?? null);
+  // The next message is reached, not picked: like j/k it waits before it is marked read.
+  selectMessage(nextMsg?.uid ?? null, undefined, "step");
 }
 
 export function useMoveMessage() {

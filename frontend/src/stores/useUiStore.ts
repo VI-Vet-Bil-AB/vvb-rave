@@ -29,6 +29,9 @@ export interface WindowPlace {
 /** What the reader shows after Delete or Junk (Settings → Reading). */
 export type AfterDelete = "next" | "list";
 
+/** How the open message was reached; see UiState.openedBy. */
+export type OpenedBy = "step" | "open";
+
 interface PersistedSettings {
   sidebarWidth: number;
   messageListWidth: number;
@@ -168,6 +171,11 @@ export interface UiState {
   listCursorUid: number | null;
   /** The selected message was opened automatically (newest on folder open), not by the user. */
   selectedAutoOpened: boolean;
+  /** How the open message was reached: "step" by moving through the list with the
+   *  keyboard (j/k, arrows), the next one after a delete or archive, or shown
+   *  automatically; "open" picked on purpose (click, Enter, search, link). With
+   *  "On open" a stepped-to message waits a moment before it is marked read. */
+  openedBy: OpenedBy;
   sidebarWidth: number;
   messageListWidth: number;
   chatListWidth: number;
@@ -292,7 +300,8 @@ export interface UiState {
   /** Switch a quick filter on or off. */
   toggleListFilter: (filter: QuickFilter) => void;
   setListFilters: (filters: readonly QuickFilter[]) => void;
-  selectMessage: (uid: number | null, folder?: string) => void;
+  /** Open a message (null: none). `openedBy` "step" when the list was stepped through (see openedBy). */
+  selectMessage: (uid: number | null, folder?: string, openedBy?: OpenedBy) => void;
   /** Close the open message and leave the list's cursor on its row. */
   closeMessage: () => void;
   /** Show a message without the user picking it; it is not marked read until they do. */
@@ -404,6 +413,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   selectedMessageUid: null,
   listCursorUid: null,
   selectedAutoOpened: false,
+  openedBy: "open",
   sidebarWidth: initial.sidebarWidth,
   messageListWidth: initial.messageListWidth,
   chatListWidth: initial.chatListWidth,
@@ -473,7 +483,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
     }),
   setListFilters: (filters) =>
     set({ listFilters: QUICK_FILTERS.filter((f) => filters.includes(f)), selectedMessageUids: [], bulkSelectMode: false }),
-  selectMessage: (uid, folder) => set({ ...(folder === undefined ? {} : { activeFolder: folder }), selectedMessageUid: uid, listCursorUid: null, selectedAutoOpened: false, mobilePanelView: uid !== null ? "reading" : "list", readingShowHeaders: false, moveMenuOpen: false, tagMenuOpen: false }),
+  selectMessage: (uid, folder, openedBy = "open") => set({ ...(folder === undefined ? {} : { activeFolder: folder }), selectedMessageUid: uid, listCursorUid: null, selectedAutoOpened: false, openedBy, mobilePanelView: uid !== null ? "reading" : "list", readingShowHeaders: false, moveMenuOpen: false, tagMenuOpen: false }),
   closeMessage: () =>
     set((s) => ({
       selectedMessageUid: null,
@@ -484,7 +494,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
       moveMenuOpen: false,
       tagMenuOpen: false,
     })),
-  autoOpenMessage: (uid) => set({ selectedMessageUid: uid, listCursorUid: null, selectedAutoOpened: true, readingShowHeaders: false }),
+  autoOpenMessage: (uid) => set({ selectedMessageUid: uid, listCursorUid: null, selectedAutoOpened: true, openedBy: "step", readingShowHeaders: false }),
   setSidebarWidth: (width) => {
     saveSettings({ sidebarWidth: width });
     set({ sidebarWidth: width });

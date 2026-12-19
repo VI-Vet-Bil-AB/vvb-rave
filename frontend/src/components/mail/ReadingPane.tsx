@@ -340,6 +340,7 @@ export function ReadingPane() {
   const effectiveAnimationMode = useUiStore((s) => s.effectiveAnimationMode);
   const conversationView = useUiStore((s) => s.conversationView);
   const markReadDelay = useUiStore((s) => s.markReadDelay);
+  const openedBy = useUiStore((s) => s.openedBy);
   const isMobile = useIsMobile();
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const officePreview = useServerCapability("office_preview", false);
@@ -433,10 +434,13 @@ export function ReadingPane() {
   }, [data?.uid, data?.html, data?.text]);
 
   // Mark an unread message read once it has been shown for the time set in
-  // Settings (markReadDelayMs: "when opened" is a 1.5s dwell on computers so
-  // stepping through the list with the keyboard does not mark everything
-  // read, at once on phones; or after N seconds; or never). Moving on to
-  // another message (or back to the list) before then cancels it.
+  // Settings (markReadDelayMs: "when opened" is at once for a message picked
+  // on purpose, and a 1.5s dwell on computers for one stepped to with j/k or
+  // the arrows, so stepping through the list does not mark everything read;
+  // or after N seconds; or never). Moving on to another message (or back to
+  // the list) before then cancels it. openedBy is set with the selection, so
+  // each open (and each step) restarts the timer with its own delay; clicking
+  // a message that was stepped to marks it at once.
   // On mobile, only start the timer when the reading pane is visible.
   // All mutable values (data, mutate fn, folder) are accessed via refs so that
   // flag changes (e.g. starring) do not restart the timer.
@@ -446,7 +450,7 @@ export function ReadingPane() {
   // conversation view off: then each message is read on its own.
   useEffect(() => {
     if (isMobile && mobilePanelView !== "reading") return;
-    const delay = markReadDelayMs(markReadDelay, isMobile);
+    const delay = markReadDelayMs(markReadDelay, isMobile, openedBy);
     if (delay === null) return;
     const current = dataRef.current;
     if (!current) return;
@@ -472,7 +476,7 @@ export function ReadingPane() {
       }
     }, delay);
     return () => clearTimeout(timer);
-  }, [data?.uid, data?.folder_name, mobilePanelView, isMobile, queryClient, markReadDelay, conversationView]);
+  }, [data?.uid, data?.folder_name, mobilePanelView, isMobile, queryClient, markReadDelay, conversationView, openedBy]);
 
   // No message selected
   if (selectedMessageUid === null) {
