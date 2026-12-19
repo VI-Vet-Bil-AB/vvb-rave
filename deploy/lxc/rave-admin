@@ -870,7 +870,7 @@ prune() {
 #     not apply here (nothing recorded; it is looked at again next time), and
 #     anything else when it failed.
 MIGRATIONS_STATE=$CONF_DIR/config-migrations
-MIGRATIONS=(dovecot-rave-flags caddy-real-ip dovecot-rave-proxy rave-service-proxy-password dovecot-sso dovecot-sso-mechanisms)
+MIGRATIONS=(dovecot-rave-flags caddy-real-ip dovecot-rave-proxy rave-service-proxy-password dovecot-sso dovecot-sso-mechanisms dovecot-shared-mailboxes)
 CADDYFILE=$ROOT/etc/caddy/Caddyfile
 
 # The text install.sh writes too (in its dovecot.conf and rave-flags.sieve
@@ -2010,6 +2010,92 @@ migrate_dovecot_sso_mechanisms() {
   systemctl start rave-dovecot-sso.service >/dev/null 2>&1 || true
   reload_dovecot || return 1
   mlog "Dovecot's XOAUTH2 mechanisms now follow the enabled SSO providers"
+  return 0
+}
+
+# Shared mailboxes (Administration → Shared mailboxes): rave-shared.conf for
+# the mail user's uid $1 and gid $2. install.sh writes the same file
+# (deploy/lxc/test.sh compares them); the stack's start.sh writes the same
+# settings (rave_shared_namespace). A mailbox nobody was given rights to
+# behaves exactly as before.
+rave_shared_conf() {
+  cat <<EOF
+# Written by Rave (deploy/lxc: install.sh, rave-admin update); both rewrite this file.
+# Shared mailboxes: a mailbox nobody signs in as, which its members see under
+# shared/<mailbox>/ with their own login and the rights Rave gives them through
+# the doveadm API (no IMAP SETACL, so nobody shares folders from a mail app).
+mail_plugins {
+  acl = yes
+}
+acl_driver = vfile
+namespace shared {
+  type = shared
+  separator = /
+  prefix = shared/\$user/
+  mail_path = %{owner_home}/Maildir
+  subscriptions = no
+  list = children
+}
+# Who may see whose mailbox, so a LIST does not open every user's.
+acl_sharing_map {
+  dict file {
+    path = /srv/vmail/.rave/acl-sharing.db
+  }
+}
+# A member's IMAP process looks up the mailbox's home; with the mail user's
+# uid in the answer, it is allowed to.
+userdb passwd-file {
+  fields {
+    uid = $1
+    gid = $2
+  }
+}
+EOF
+}
+
+# The end of install.sh's dovecot.conf (deploy/lxc/test.sh checks the two are the same).
+rave_shared_include() {
+  cat <<'EOF'
+# Shared mailboxes (Administration → Shared mailboxes).
+!include_try /etc/dovecot/rave-shared.conf
+EOF
+}
+
+# After 0.22: shared mailboxes. Writes rave-shared.conf (with the uid and gid
+# of dovecot.conf's mail_uid/mail_gid) and includes it at the end of dovecot.conf.
+migrate_dovecot_shared_mailboxes() {
+  local conf=$DOVECOT_DIR/dovecot.conf shared=$DOVECOT_DIR/rave-shared.conf backup uid gid
+  [[ -f $conf ]] || return 3
+  if grep -Eq '^[[:space:]]*!include_try[[:space:]]+/etc/dovecot/rave-shared.conf' "$conf" && [[ -s $shared ]]; then
+    return 0
+  fi
+  if ! grep -q 'Written by Rave' "$conf"; then
+    note "config: $conf is not the one install.sh wrote; for shared mailboxes see rave-shared.conf in deploy/lxc/install.sh"
+    return 3
+  fi
+  uid=$(sed -n 's/^[[:space:]]*mail_uid[[:space:]]*=[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$conf" | head -n 1)
+  gid=$(sed -n 's/^[[:space:]]*mail_gid[[:space:]]*=[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$conf" | head -n 1)
+  if [[ -z $uid || -z $gid ]]; then
+    note "config: no numeric mail_uid/mail_gid in $conf; shared mailboxes stay off"
+    return 3
+  fi
+  backup=$conf.before-shared-mailboxes-$(date +%Y%m%d-%H%M%S)
+  cp -p "$conf" "$backup"
+  rave_shared_conf "$uid" "$gid" >"$shared"
+  if ! grep -Eq '^[[:space:]]*!include_try[[:space:]]+/etc/dovecot/rave-shared.conf' "$conf"; then
+    {
+      echo
+      rave_shared_include
+    } >>"$conf"
+  fi
+  if ! doveconf -c "$conf" -n >/dev/null; then
+    note "config: Dovecot does not accept $conf with rave-shared.conf; putting the previous file back"
+    cp -p "$backup" "$conf"
+    rm -f "$shared"
+    return 1
+  fi
+  reload_dovecot || return 1
+  mlog "$conf includes rave-shared.conf (shared mailboxes; the file before: $backup)"
   return 0
 }
 

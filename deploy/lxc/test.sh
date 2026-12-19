@@ -1366,6 +1366,43 @@ mv "$FD_B.away" "$FD_B"
 check "files-dir: reachable when mounted" reach "$FD_B"
 check "files-dir: export and deluser check it" test "$(grep -c 'files_dir_reachable "$fdir"' "$ADMIN")" -eq 2
 
+# --- Shared mailboxes: rave-shared.conf ---------------------------------------------------
+shared_admin() { bash -c "$(awk '/^rave_shared_conf\(\) \{/ { on = 1 } on { print } on && /^EOF$/ { eof = 1 } eof && /^}$/ { exit }' "$ADMIN"); rave_shared_conf 111 222"; }
+shared_install() {
+  awk '/^cat >\/etc\/dovecot\/rave-shared.conf <<EOF$/ { on = 1; next } on && /^EOF$/ { exit } on { print }' "$HERE/install.sh" |
+    sed -e 's/\$VMAIL_UID/111/' -e 's/\$VMAIL_GID/222/' -e 's/\\\$user/$user/'
+}
+check "install.sh and rave-admin: the same rave-shared.conf" diff <(shared_install) <(shared_admin)
+check "rave-shared.conf is not empty" test "$(shared_admin | wc -l)" -ge 20
+check "install.sh and rave-admin: the same rave-shared.conf include" \
+  bash -c "diff <(echo \"\$1\") <(awk '/^# Shared mailboxes \\(Administration/ { on = 1 } on { print } on && /^!include_try/ { exit }' \"\$2\")" \
+  _ "$(fn_output rave_shared_include)" "$HERE/install.sh"
+check "the stack writes the same namespace" bash -c \
+  "diff <(shared_admin_ns() { grep -E '^  (type|separator|prefix|subscriptions|list) =' <<<\"\$1\"; }; shared_admin_ns \"\$1\") <(grep -E '^  (type|separator|subscriptions|list) =|^  prefix = shared' \"\$2\" | sed 's/\\\\\\\$/\$/')" \
+  _ "$(shared_admin)" "$HERE/../stack/dovecot/start.sh"
+
+new_root shared
+cat >>"$CONF" <<'EOF'
+mail_uid = 111
+mail_gid = 222
+EOF
+check "shared: migrate" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1"
+check "shared: the include is added once" test "$(grep -c '^!include_try /etc/dovecot/rave-shared.conf$' "$CONF")" = 1
+check "shared: rave-shared.conf for the mail user" diff <(shared_admin) "$ROOT/etc/dovecot/rave-shared.conf"
+check "shared: recorded" grep -q '^dovecot-shared-mailboxes ' "$ROOT/etc/rave/config-migrations"
+s_shared=$(sum "$CONF")
+check "shared: migrate again" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1"
+check "shared: dovecot.conf unchanged the second time" test "$s_shared" = "$(sum "$CONF")"
+new_root shared-refused
+cat >>"$CONF" <<'EOF'
+mail_uid = 111
+mail_gid = 222
+EOF
+s_refused=$(sum "$CONF")
+check "shared, refused by Dovecot: not recorded" bash -c "! FAKE_DOVECONF_FAIL=1 RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >/dev/null 2>&1; ! grep -q '^dovecot-shared-mailboxes ' '$ROOT/etc/rave/config-migrations' 2>/dev/null"
+check "shared, refused by Dovecot: dovecot.conf as before" test "$s_refused" = "$(sum "$CONF")"
+check "shared, refused by Dovecot: no rave-shared.conf" test ! -e "$ROOT/etc/dovecot/rave-shared.conf"
+
 echo
 echo "$PASS passed, $FAIL failed"
 ((FAIL == 0))
