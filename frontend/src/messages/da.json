@@ -191,7 +191,7 @@
       "accountDots": "Kontofarver",
       "accountDotsDescription": "Hvor indbakken blander post fra flere konti, viser en farvet prik i starten af hver række, hvilken konto den kom til. Hver kontos farve vælges på dens kort under Indstillinger → Konti; slået fra vises ingen prikker, og farverne gemmes.",
       "markRead": "Markér som læst",
-      "markReadDescription": "Hvornår en åbnet besked markeres som læst. Går du videre før da, forbliver den ulæst.",
+      "markReadDescription": "Hvornår en åbnet besked markeres som læst. Går du videre før da, forbliver den ulæst. Med ”Ved åbning” venter en besked, du går til med tastaturet (j/k eller piletasterne), et øjeblik først.",
       "markReadOnOpen": "Ved åbning",
       "afterDelete": "Efter Slet eller Spam",
       "afterDeleteDescription": "Hvad læseruden viser, når du sletter den åbne besked eller markerer den som spam, også med en genvejstast.",

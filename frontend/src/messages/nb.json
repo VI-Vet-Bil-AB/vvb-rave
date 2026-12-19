@@ -191,7 +191,7 @@
       "accountDots": "Kontofarger",
       "accountDotsDescription": "Der innboksen blander e-post fra flere kontoer, viser en farget prikk i starten av hver rad hvilken konto den kom til. Hver kontos farge velges på kortet under Innstillinger → Kontoer; slått av vises ingen prikker, og fargene beholdes.",
       "markRead": "Merk som lest",
-      "markReadDescription": "Når en åpnet melding merkes som lest. Går du videre før det, forblir den ulest.",
+      "markReadDescription": "Når en åpnet melding merkes som lest. Går du videre før det, forblir den ulest. Med «Ved åpning» venter en melding du går til med tastaturet (j/k eller piltastene), et øyeblikk først.",
       "markReadOnOpen": "Ved åpning",
       "afterDelete": "Etter Slett eller Søppelpost",
       "afterDeleteDescription": "Hva leseruten viser når du sletter den åpne meldingen eller merker den som søppelpost, også med en hurtigtast.",

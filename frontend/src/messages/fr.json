@@ -191,7 +191,7 @@
       "accountDots": "Couleurs des comptes",
       "accountDotsDescription": "Là où la boîte de réception mélange le courrier de plusieurs comptes, un point de couleur en début de ligne indique à quel compte il est arrivé. La couleur de chaque compte se choisit sur sa carte dans Paramètres → Comptes ; désactivé, aucun point n'est affiché et les couleurs sont conservées.",
       "markRead": "Marquer comme lu",
-      "markReadDescription": "Quand un message ouvert est marqué comme lu. Passer à un autre avant ce délai le laisse non lu.",
+      "markReadDescription": "Quand un message ouvert est marqué comme lu. Passer à un autre avant ce délai le laisse non lu. Avec « À l’ouverture », un message atteint au clavier (j/k ou les flèches) attend un instant.",
       "markReadOnOpen": "À l’ouverture",
       "afterDelete": "Après Supprimer ou Spam",
       "afterDeleteDescription": "Ce qu'affiche le lecteur quand vous supprimez le message ouvert ou le marquez comme spam, aussi avec un raccourci clavier.",

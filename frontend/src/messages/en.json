@@ -191,7 +191,7 @@
       "accountDots": "Account colours",
       "accountDotsDescription": "Where the inbox mixes mail of several accounts, a coloured dot at the start of each row shows which account it came to. Each account's colour is chosen on its card in Settings → Accounts; switched off, no dots are shown and the colours are kept.",
       "markRead": "Mark as read",
-      "markReadDescription": "When an opened message is marked as read. Moving on before then leaves it unread.",
+      "markReadDescription": "When an opened message is marked as read. Moving on before then leaves it unread. With “On open”, a message you reach by stepping with the keyboard (j/k or the arrow keys) waits a moment first.",
       "markReadOnOpen": "On open",
       "afterDelete": "After Delete or Junk",
       "afterDeleteDescription": "What the reader shows once you delete the open message or mark it as junk, also with a keyboard shortcut.",

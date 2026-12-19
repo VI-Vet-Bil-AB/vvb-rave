@@ -191,7 +191,7 @@
       "accountDots": "Accountkleuren",
       "accountDotsDescription": "Waar het Postvak IN mail van meerdere accounts mengt, toont een gekleurde stip aan het begin van elke rij bij welk account die binnenkwam. De kleur van elk account kies je op de kaart in Instellingen → Accounts; uitgeschakeld worden geen stippen getoond en blijven de kleuren bewaard.",
       "markRead": "Markeren als gelezen",
-      "markReadDescription": "Wanneer een geopend bericht als gelezen wordt gemarkeerd. Ga je eerder verder, dan blijft het ongelezen.",
+      "markReadDescription": "Wanneer een geopend bericht als gelezen wordt gemarkeerd. Ga je eerder verder, dan blijft het ongelezen. Bij „Bij openen” wacht een bericht waar je met het toetsenbord (j/k of de pijltjestoetsen) naartoe gaat even.",
       "markReadOnOpen": "Bij openen",
       "afterDelete": "Na Verwijderen of Spam",
       "afterDeleteDescription": "Wat de leesweergave toont nadat je het geopende bericht verwijdert of als spam markeert, ook met een sneltoets.",

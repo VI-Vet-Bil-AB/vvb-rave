@@ -191,7 +191,7 @@
       "accountDots": "Kontofarben",
       "accountDotsDescription": "Wo der Posteingang Mails mehrerer Konten mischt, zeigt ein farbiger Punkt am Anfang jeder Zeile, an welches Konto sie ging. Die Farbe jedes Kontos wird auf seiner Karte unter Einstellungen → Konten gewählt; ausgeschaltet werden keine Punkte gezeigt, die Farben bleiben erhalten.",
       "markRead": "Als gelesen markieren",
-      "markReadDescription": "Wann eine geöffnete Nachricht als gelesen markiert wird. Wechselst du vorher weiter, bleibt sie ungelesen.",
+      "markReadDescription": "Wann eine geöffnete Nachricht als gelesen markiert wird. Wechselst du vorher weiter, bleibt sie ungelesen. Bei „Beim Öffnen“ wartet eine Nachricht, zu der du mit der Tastatur (j/k oder Pfeiltasten) springst, kurz.",
       "markReadOnOpen": "Beim Öffnen",
       "afterDelete": "Nach Löschen oder Spam",
       "afterDeleteDescription": "Was die Leseansicht zeigt, nachdem du die geöffnete Nachricht löschst oder als Spam markierst, auch per Tastenkürzel.",
