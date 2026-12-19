@@ -1286,6 +1286,70 @@ pub async fn bridge_logout(
     Ok(Json(json!({ "status": "ok" })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones
+/// logged (`matrix::timing`). The OAuth callback without either.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, delete};
+
+    // The homeserver's redirect back from an external account's sign-in: no
+    // session (SameSite=Strict) and no CSRF header; the state and the nonce
+    // cookie find and check the sign-in.
+    let callback = Routes::new().route("/chat/connect/oauth/callback", get(connect_oauth_callback)).demo_hidden();
+
+    Routes::new()
+        .route("/chat/connect/password", post(connect_password))
+        .demo_hidden()
+        .route("/chat/connect/internal", post(connect_internal))
+        .demo(Method::POST, Demo::Write)
+        .demo_hidden()
+        .route("/chat/state", get(state))
+        .route("/chat/bridges", get(bridges))
+        .demo_hidden()
+        .route("/chat/bridges/{id}/login", post(bridge_login_start).get(bridge_login_current))
+        .demo_hidden()
+        .route("/chat/bridges/{id}/login/{login_id}", delete(bridge_login_cancel))
+        .demo_hidden()
+        .route("/chat/bridges/{id}/login/{login_id}/input", post(bridge_login_input))
+        .demo_hidden()
+        .route("/chat/bridges/{id}/logins/{user_login_id}", delete(bridge_logout))
+        .demo_hidden()
+        .route("/chat/connect", delete(disconnect))
+        .demo_hidden()
+        .route("/chat/crypto/recover", post(recover))
+        .route("/chat/crypto/state", get(crypto_state))
+        .route("/chat/rooms", get(rooms))
+        .route("/chat/rooms/{id}/timeline", get(timeline))
+        .route("/chat/rooms/{id}/messages", post(send))
+        .demo(Method::POST, Demo::Chat)
+        .route("/chat/rooms/{id}/read", post(read))
+        .demo(Method::POST, Demo::Write)
+        .route("/chat/viewing", post(viewing))
+        .demo(Method::POST, Demo::Write)
+        .route("/chat/read-all", post(read_all))
+        .demo(Method::POST, Demo::Write)
+        .route("/chat/connect/discover", post(connect_discover))
+        .demo_hidden()
+        .route("/chat/connect/oauth/start", post(connect_oauth_start))
+        .demo_hidden()
+        .route(
+            "/chat/connect/device-code",
+            post(connect_device_code_start).get(connect_device_code_status).delete(connect_device_code_cancel),
+        )
+        .demo_hidden()
+        .route("/chat/connect/external", delete(disconnect_external))
+        .demo_hidden()
+        .route("/chat/crypto/verify", get(verify_state).post(verify_action))
+        .route("/chat/rooms/{id}/join", post(join))
+        .route("/chat/rooms/{id}/leave", post(leave))
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+        .merge(callback)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

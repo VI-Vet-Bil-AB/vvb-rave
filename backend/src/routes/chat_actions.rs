@@ -734,6 +734,35 @@ pub async fn remove_messages(
     Ok(Json(result).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
+
+    Routes::new()
+        .route("/chat/rooms/{id}/events/{event_id}", put(edit).delete(redact))
+        .demo(Method::PUT, Demo::Chat)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/chat/rooms/{id}/events/{event_id}/reactions", post(react).delete(unreact))
+        .demo(Method::POST, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/chat/rooms/{id}/events/{event_id}/forward", post(forward))
+        .demo(Method::POST, Demo::Chat)
+        .route("/chat/rooms/{id}/events/{event_id}/follow", post(follow))
+        .demo(Method::POST, Demo::Write)
+        .route("/chat/rooms/{id}/unread", post(unread))
+        .demo(Method::POST, Demo::Write)
+        .route("/chat/messages/remove", post(remove_messages))
+        .route("/chat/saved", get(saved).put(save).delete(unsave))
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

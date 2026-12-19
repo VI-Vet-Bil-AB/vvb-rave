@@ -2591,6 +2591,49 @@ pub(crate) fn save_routes() -> crate::routes::Routes {
         .authed()
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404
+/// FILES_DISABLED unless FILES_ENABLED (`guard`). Uploads and saves stream
+/// to disk and check FILES_MAX_UPLOAD_MB and the quota themselves, so the
+/// body limit is off on those.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
+
+    Routes::new()
+        .route("/files", get(list).post(upload).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/files/folders", post(create_folder))
+        .demo_capped(Method::POST, Demo::Write, "files", 300)
+        .route("/files/new", post(create_new))
+        .route("/files/search", get(search))
+        .route("/files/usage", get(usage))
+        .route("/files/trash", get(trash_list))
+        .route("/files/trash/empty", post(empty_trash))
+        .route("/files/sources/mail-attachments", get(list_mail_attachments))
+        .route("/files/sources/chat-files/save", post(save_chat_file))
+        .route("/files/{id}", get(self::get).patch(self::patch).delete(self::delete))
+        .demo(Method::PATCH, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/files/{id}/content", get(content).put(put_content).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/files/{id}/preview.pdf", get(preview_pdf))
+        .route("/files/{id}/preview.jpg", get(preview_jpg))
+        .route("/files/{id}/thumb", get(thumb))
+        .route("/files/{id}/image-edit", post(image_edit).layer(axum::extract::DefaultBodyLimit::max(crate::files::image_edit::REQUEST_LIMIT)))
+        .route("/files/{id}/restore", post(restore))
+        .demo(Method::POST, Demo::Write)
+        .route("/files/{id}/versions", get(versions))
+        .route("/files/{id}/versions/{v}/restore", post(restore_version))
+        .demo_capped(Method::POST, Demo::Write, "file_versions", 500)
+        .route("/files/{id}/versions/{v}/pin", put(pin_version))
+        .demo(Method::PUT, Demo::Write)
+        .route("/files/{id}/tags/{tag_id}", put(add_tag).delete(remove_tag))
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .layer(axum::middleware::from_fn(guard))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

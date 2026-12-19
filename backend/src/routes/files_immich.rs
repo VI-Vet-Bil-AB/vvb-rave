@@ -390,6 +390,23 @@ pub async fn save(Extension(session): Extension<SessionState>, services: AppServ
     super::files::save_streamed(&services, &session, incoming, immich::body_stream(resp), broke).await
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404 FILES_DISABLED unless FILES_ENABLED (`files::guard`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/files/sources/immich/account", get(account).put(connect).delete(disconnect))
+        .route("/files/sources/immich/assets", get(assets))
+        .route("/files/sources/immich/albums", get(albums))
+        .route("/files/sources/immich/assets/{id}/thumb", get(thumb))
+        .route("/files/sources/immich/assets/{id}/original", get(original))
+        .route("/files/sources/immich/save", post(save))
+        .layer(axum::middleware::from_fn(crate::routes::files::guard))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -928,3 +928,23 @@ pub async fn public_preview(services: AppServices, Path(token): Path<String>, Qu
     public_headers(res.headers_mut());
     Ok(res)
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404 FILES_DISABLED unless FILES_ENABLED (`files::guard`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        // Sharing (#118): public links, shares with users, Shared with me.
+        .route("/files/sharing", get(shared_by_me))
+        .route("/files/shared-with-me", get(shared_with_me))
+        .route("/files/shared-with-me/{share}", get(shared_folder))
+        .route("/files/shared-with-me/{share}/content", get(shared_content))
+        .route("/files/links/{link}", axum::routing::delete(revoke_link))
+        .route("/files/shares/{share}", axum::routing::delete(remove_share))
+        .route("/files/{id}/sharing", get(item_sharing))
+        .route("/files/{id}/links", post(create_link))
+        .route("/files/{id}/shares", post(create_share))
+        .layer(axum::middleware::from_fn(crate::routes::files::guard))
+        .authed()
+}

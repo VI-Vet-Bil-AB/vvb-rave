@@ -207,6 +207,19 @@ pub fn ghost_of(user: &str, bot: Option<&str>, content: &Value) -> Ghost {
     }
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/chat/rooms/{id}/members/{user}", get(profile))
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

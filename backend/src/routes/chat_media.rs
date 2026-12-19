@@ -551,6 +551,26 @@ pub async fn send_attachment(
     Ok(Json(json!({ "status": "sent" })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/chat/rooms/{id}/media/{event_id}", get(media))
+        .route("/chat/rooms/{id}/media/{event_id}/preview.pdf", get(preview_pdf))
+        .route("/chat/avatar", get(avatar))
+        .route(
+            "/chat/rooms/{id}/attachments",
+            post(send_attachment)
+                .layer(axum::extract::DefaultBodyLimit::max(crate::matrix::media::MAX_UPLOAD + crate::matrix::media::MAX_THUMBNAIL + 256 * 1024)),
+        )
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

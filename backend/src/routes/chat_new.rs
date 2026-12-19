@@ -984,6 +984,28 @@ pub async fn bridge_chat(
     Ok(answer(rid.as_str(), !was_joined, now_joined, failed))
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/chat/address", post(address_preview))
+        .route("/chat/address/join", post(address_join))
+        .route("/chat/people", post(people))
+        .route("/chat/new", post(new_chat))
+        .route("/chat/bridges/{id}/capabilities", get(bridge_capabilities))
+        .demo_hidden()
+        .route("/chat/bridges/{id}/people", post(bridge_people))
+        .demo_hidden()
+        .route("/chat/bridges/{id}/chats", post(bridge_chat))
+        .demo_hidden()
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

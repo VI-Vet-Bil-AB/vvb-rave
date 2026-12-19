@@ -426,6 +426,17 @@ pub async fn list(Extension(session): Extension<SessionState>, services: AppServ
     Ok(Json(ChatFilesResponse { available, items, groups: Vec::new(), next_offset }).into_response())
 }
 
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404 FILES_DISABLED unless FILES_ENABLED (`files::guard`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/files/sources/chat-files", get(list))
+        .layer(axum::middleware::from_fn(crate::routes::files::guard))
+        .authed()
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;

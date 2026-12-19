@@ -42,3 +42,15 @@ pub async fn source(Extension(session): Extension<SessionState>, Path((id, event
     }
     Ok(Json(json!({ "event": v, "edit": edit, "encrypted": ev.encryption_info().is_some() })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/chat/rooms/{id}/events/{event_id}/source", get(source))
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}

@@ -248,3 +248,20 @@ pub async fn mail_link(Extension(session): Extension<SessionState>, services: Ap
     let folder_id = FolderCipher::new(&session.folder_key).encrypt(&folder);
     Ok(Json(serde_json::json!({ "folder": folder, "folder_id": folder_id, "uid": uid })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404 NOTEBOOK_DISABLED unless Notes are on (`notebook::guard`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::post;
+
+    Routes::new()
+        .route("/notebook/inbox", post(inbox))
+        .demo_capped(Method::POST, Demo::Write, "notes", 400)
+        .route("/notebook/from-mail", post(from_mail))
+        .demo_capped(Method::POST, Demo::Write, "notes", 400)
+        .route("/notebook/mail-link", post(mail_link))
+        .demo(Method::POST, Demo::Write)
+        .layer(axum::middleware::from_fn(crate::routes::notebook::guard))
+        .authed()
+}

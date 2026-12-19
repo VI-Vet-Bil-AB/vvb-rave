@@ -264,6 +264,21 @@ pub async fn remove(
     Ok(Json(json!({"failed": failed})))
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/chat/bridges/{id}/logins/{user_login_id}/history", get(preview))
+        .demo_hidden()
+        .route("/chat/history", get(list).post(remove))
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -259,3 +259,19 @@ pub async fn delete(Extension(session): Extension<SessionState>, services: AppSe
     }
     Ok(Json(serde_json::json!({ "status": "ok" })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404 FILES_DISABLED unless FILES_ENABLED (`files::guard`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/files/import", get(list))
+        .route("/files/import/drive", post(start_drive))
+        .route("/files/import/takeout", post(takeout).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/files/import/{id}", axum::routing::delete(self::delete))
+        .route("/files/import/{id}/stop", post(stop))
+        .route("/files/import/{id}/resume", post(resume))
+        .layer(axum::middleware::from_fn(crate::routes::files::guard))
+        .authed()
+}

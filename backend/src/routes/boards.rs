@@ -562,3 +562,24 @@ pub async fn leave(
     let kept = db::pool::with_user_db(&pool, &user, move |c| shared::detach(c, list)).await.map_err(db_err)?;
     Ok(Json(json!({ "kept": kept })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post, put};
+
+    Routes::new()
+        // Shared task boards (rooms of their own type).
+        .route("/tasks/boards", post(create))
+        .route("/tasks/boards/invites", get(invites))
+        .route("/tasks/boards/invites/{room}/join", post(join))
+        .route("/tasks/boards/invites/{room}/decline", post(decline))
+        .route("/tasks/lists/{id}/members", get(members).post(invite))
+        .route("/tasks/lists/{id}/members/{user}", put(set_role).delete(remove))
+        .route("/tasks/lists/{id}/sharing", put(sharing))
+        .route("/tasks/lists/{id}/leave", post(leave))
+        .route("/tasks/lists/{id}/share", post(share))
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}

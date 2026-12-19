@@ -1637,3 +1637,63 @@ async fn receive(path: &std::path::Path, body: Body, max: u64) -> Result<u64, Ap
     f.sync_all().await.map_err(|e| AppError::InternalError(format!("Notes: {e}")))?;
     Ok(size)
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF, and 404
+/// NOTEBOOK_DISABLED unless NOTES_ENABLED (`guard`; never in the demo).
+/// Attachment uploads and Trilium imports stream to disk and check
+/// FILES_MAX_UPLOAD_MB themselves.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
+
+    Routes::new()
+        .route("/notebook/tree", get(tree))
+        .route("/notebook/titles", get(titles))
+        .route("/notebook/templates", get(templates))
+        .route("/notebook/search", get(search))
+        .route("/notebook/notes", post(create).layer(axum::extract::DefaultBodyLimit::max(NOTE_REQUEST_LIMIT)))
+        .demo_capped(Method::POST, Demo::Write, "notes", 400)
+        .route(
+            "/notebook/notes/{id}",
+            get(self::get).patch(self::patch).delete(self::delete).layer(axum::extract::DefaultBodyLimit::max(NOTE_REQUEST_LIMIT)),
+        )
+        .demo(Method::PATCH, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/notebook/notes/{id}/clone", post(clone))
+        .demo_capped(Method::POST, Demo::Write, "note_tree", 600)
+        .route("/notebook/notes/{id}/restore", post(restore))
+        .demo(Method::POST, Demo::Write)
+        .route("/notebook/notes/{id}/backlinks", get(backlinks))
+        .route("/notebook/notes/{id}/tags/{tag_id}", put(add_tag).delete(remove_tag))
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/notebook/notes/{id}/revisions", get(revisions))
+        .route("/notebook/notes/{id}/revisions/{rev}", get(revision))
+        .route("/notebook/notes/{id}/revisions/{rev}/restore", post(restore_revision))
+        .demo(Method::POST, Demo::Write)
+        .route("/notebook/notes/{id}/revisions/{rev}/pin", put(pin_revision))
+        .demo(Method::PUT, Demo::Write)
+        .route("/notebook/notes/{id}/attachments", post(upload_attachment).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/notebook/notes/{id}/attachments/from", post(attach_from))
+        .demo_capped(Method::POST, Demo::Write, "note_attachments", 100)
+        .route("/notebook/attachments/{id}", get(attachment).delete(delete_attachment))
+        .demo(Method::DELETE, Demo::Write)
+        .route("/notebook/attachments/{id}/preview.pdf", get(attachment_preview_pdf))
+        .route("/notebook/entries/{entry}", axum::routing::patch(patch_entry).delete(remove_entry))
+        .demo(Method::PATCH, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route("/notebook/entries/{entry}/move", post(move_entry))
+        .demo(Method::POST, Demo::Write)
+        .route("/notebook/trash", get(trash_list))
+        .route("/notebook/trash/empty", post(empty_trash))
+        .route("/notebook/day/{date}", get(day).post(day_or_create))
+        .demo_capped(Method::POST, Demo::Write, "notes", 400)
+        .route("/notebook/days", get(days))
+        .route("/notebook/export", get(export))
+        .route("/notebook/import", get(imports))
+        .route("/notebook/import/trilium", post(import_trilium).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/notebook/import/{id}", get(import_job).delete(delete_import))
+        .layer(axum::middleware::from_fn(guard))
+        .authed()
+}

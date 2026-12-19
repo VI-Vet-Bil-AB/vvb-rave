@@ -75,6 +75,21 @@ pub async fn set(
     Ok(Json(json!({ "room": summary })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::put;
+
+    Routes::new()
+        .route("/chat/rooms/{id}/notify", put(set))
+        .demo(Method::PUT, Demo::Write)
+        // Slow requests opening a room, with where the time went (#101).
+        .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

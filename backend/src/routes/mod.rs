@@ -828,136 +828,6 @@ fn app_routes(config: &AppConfig) -> Routes {
     let ws_route = Routes::new()
         .route("/ws", get(crate::realtime::ws::ws_handler));
 
-    // Files (#79): session and CSRF as the other data routes, and 404
-    // FILES_DISABLED unless FILES_ENABLED. Uploads and saves stream to disk
-    // and check FILES_MAX_UPLOAD_MB and the quota themselves, so the body
-    // limit is off on those two.
-    let files_routes = Routes::new()
-        .route("/files", get(files::list).post(files::upload).layer(axum::extract::DefaultBodyLimit::disable()))
-        .route("/files/folders", post(files::create_folder))
-        .demo_capped(Method::POST, Demo::Write, "files", 300)
-        .route("/files/new", post(files::create_new))
-        .route("/files/search", get(files::search))
-        .route("/files/usage", get(files::usage))
-        .route("/files/trash", get(files::trash_list))
-        .route("/files/trash/empty", post(files::empty_trash))
-        .route("/files/sources/mail-attachments", get(files::list_mail_attachments))
-        .route("/files/sources/chat-files", get(files_chat::list))
-        .route("/files/sources/chat-files/save", post(files::save_chat_file))
-        .route("/files/sources/immich/account", get(files_immich::account).put(files_immich::connect).delete(files_immich::disconnect))
-        .route("/files/sources/immich/assets", get(files_immich::assets))
-        .route("/files/sources/immich/albums", get(files_immich::albums))
-        .route("/files/sources/immich/assets/{id}/thumb", get(files_immich::thumb))
-        .route("/files/sources/immich/assets/{id}/original", get(files_immich::original))
-        .route("/files/sources/immich/save", post(files_immich::save))
-        .route("/files/import", get(files_import::list))
-        .route("/files/import/drive", post(files_import::start_drive))
-        .route("/files/import/takeout", post(files_import::takeout).layer(axum::extract::DefaultBodyLimit::disable()))
-        .route("/files/import/{id}", axum::routing::delete(files_import::delete))
-        .route("/files/import/{id}/stop", post(files_import::stop))
-        .route("/files/import/{id}/resume", post(files_import::resume))
-        // Sharing (#118): public links, shares with users, Shared with me.
-        .route("/files/sharing", get(files_share::shared_by_me))
-        .route("/files/shared-with-me", get(files_share::shared_with_me))
-        .route("/files/shared-with-me/{share}", get(files_share::shared_folder))
-        .route("/files/shared-with-me/{share}/content", get(files_share::shared_content))
-        .route("/files/links/{link}", axum::routing::delete(files_share::revoke_link))
-        .route("/files/shares/{share}", axum::routing::delete(files_share::remove_share))
-        .route("/files/{id}/sharing", get(files_share::item_sharing))
-        .route("/files/{id}/links", post(files_share::create_link))
-        .route("/files/{id}/shares", post(files_share::create_share))
-        .route("/files/{id}", get(files::get).patch(files::patch).delete(files::delete))
-        .demo(Method::PATCH, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/files/{id}/content", get(files::content).put(files::put_content).layer(axum::extract::DefaultBodyLimit::disable()))
-        .route("/files/{id}/preview.pdf", get(files::preview_pdf))
-        .route("/files/{id}/preview.jpg", get(files::preview_jpg))
-        .route("/files/{id}/thumb", get(files::thumb))
-        .route("/files/{id}/image-edit", post(files::image_edit).layer(axum::extract::DefaultBodyLimit::max(crate::files::image_edit::REQUEST_LIMIT)))
-        .route("/files/{id}/restore", post(files::restore))
-        .demo(Method::POST, Demo::Write)
-        .route("/files/{id}/versions", get(files::versions))
-        .route("/files/{id}/versions/{v}/restore", post(files::restore_version))
-        .demo_capped(Method::POST, Demo::Write, "file_versions", 500)
-        .route("/files/{id}/versions/{v}/pin", put(files::pin_version))
-        .demo(Method::PUT, Demo::Write)
-        .route("/files/{id}/tags/{tag_id}", put(files::add_tag).delete(files::remove_tag))
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .layer(middleware::from_fn(files::guard))
-        .authed();
-
-    // Notes (crate::notebook): session and CSRF as the other data routes, and
-    // 404 NOTEBOOK_DISABLED unless NOTES_ENABLED (never in the demo).
-    // Attachment uploads and Trilium imports stream to disk and check
-    // FILES_MAX_UPLOAD_MB themselves.
-    let notebook_routes = Routes::new()
-        .route("/notebook/tree", get(notebook::tree))
-        .route("/notebook/titles", get(notebook::titles))
-        .route("/notebook/templates", get(notebook::templates))
-        .route("/notebook/search", get(notebook::search))
-        .route("/notebook/notes", post(notebook::create).layer(axum::extract::DefaultBodyLimit::max(notebook::NOTE_REQUEST_LIMIT)))
-        .demo_capped(Method::POST, Demo::Write, "notes", 400)
-        .route(
-            "/notebook/notes/{id}",
-            get(notebook::get).patch(notebook::patch).delete(notebook::delete).layer(axum::extract::DefaultBodyLimit::max(notebook::NOTE_REQUEST_LIMIT)),
-        )
-        .demo(Method::PATCH, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/notebook/notes/{id}/clone", post(notebook::clone))
-        .demo_capped(Method::POST, Demo::Write, "note_tree", 600)
-        .route("/notebook/notes/{id}/restore", post(notebook::restore))
-        .demo(Method::POST, Demo::Write)
-        .route("/notebook/notes/{id}/backlinks", get(notebook::backlinks))
-        .route("/notebook/notes/{id}/tags/{tag_id}", put(notebook::add_tag).delete(notebook::remove_tag))
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/notebook/notes/{id}/revisions", get(notebook::revisions))
-        .route("/notebook/notes/{id}/revisions/{rev}", get(notebook::revision))
-        .route("/notebook/notes/{id}/revisions/{rev}/restore", post(notebook::restore_revision))
-        .demo(Method::POST, Demo::Write)
-        .route("/notebook/notes/{id}/revisions/{rev}/pin", put(notebook::pin_revision))
-        .demo(Method::PUT, Demo::Write)
-        .route("/notebook/notes/{id}/attachments", post(notebook::upload_attachment).layer(axum::extract::DefaultBodyLimit::disable()))
-        .route("/notebook/notes/{id}/attachments/from", post(notebook::attach_from))
-        .demo_capped(Method::POST, Demo::Write, "note_attachments", 100)
-        .route("/notebook/attachments/{id}", get(notebook::attachment).delete(notebook::delete_attachment))
-        .demo(Method::DELETE, Demo::Write)
-        .route("/notebook/attachments/{id}/preview.pdf", get(notebook::attachment_preview_pdf))
-        .route("/notebook/entries/{entry}", axum::routing::patch(notebook::patch_entry).delete(notebook::remove_entry))
-        .demo(Method::PATCH, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/notebook/entries/{entry}/move", post(notebook::move_entry))
-        .demo(Method::POST, Demo::Write)
-        .route("/notebook/trash", get(notebook::trash_list))
-        .route("/notebook/trash/empty", post(notebook::empty_trash))
-        .route("/notebook/day/{date}", get(notebook::day).post(notebook::day_or_create))
-        .demo_capped(Method::POST, Demo::Write, "notes", 400)
-        .route("/notebook/days", get(notebook::days))
-        .route("/notebook/export", get(notebook::export))
-        .route("/notebook/inbox", post(notebook_capture::inbox))
-        .demo_capped(Method::POST, Demo::Write, "notes", 400)
-        .route("/notebook/from-mail", post(notebook_capture::from_mail))
-        .demo_capped(Method::POST, Demo::Write, "notes", 400)
-        .route("/notebook/mail-link", post(notebook_capture::mail_link))
-        .demo(Method::POST, Demo::Write)
-        .route("/notebook/import", get(notebook::imports))
-        .route("/notebook/import/trilium", post(notebook::import_trilium).layer(axum::extract::DefaultBodyLimit::disable()))
-        .route("/notebook/import/{id}", get(notebook::import_job).delete(notebook::delete_import))
-        .layer(middleware::from_fn(notebook::guard))
-        .authed();
-
-    #[cfg(feature = "stickers")]
-    let sticker_routes = Routes::new()
-        .route("/calendar/stickers", get(stickers::list_stickers))
-        .route(
-            "/calendar/stickers/{date}",
-            put(stickers::put_sticker).delete(stickers::delete_sticker),
-        )
-        .demo_capped(Method::PUT, Demo::Write, "calendar_stickers", 100)
-        .demo(Method::DELETE, Demo::Write)
-        .authed();
-
     // Public links to files (#118, routes/files_share.rs): no session, so
     // limited per address; the password more (as sign-in). The unlock is a
     // POST with the CSRF header. Every answer is no-store, no-referrer and
@@ -1025,134 +895,38 @@ fn app_routes(config: &AppConfig) -> Routes {
         .nest("/admin", admin_router)
         .merge(ws_route)
         .merge(protected_data)
-        .merge(files_routes)
-        .merge(notebook_routes)
+        .merge(files::routes())
+        .merge(files_chat::routes())
+        .merge(files_immich::routes())
+        .merge(files_import::routes())
+        .merge(files_share::routes())
+        .merge(notebook::routes())
+        .merge(notebook_capture::routes())
         .merge(mfa_reauth)
         .merge(mfa_changes)
         .merge(mfa_ceremonies);
 
     #[cfg(feature = "stickers")]
-    let api_router = api_router.merge(sticker_routes);
+    let api_router = api_router.merge(stickers::routes());
 
-    // Matrix chat (spike): session and CSRF as the other data routes.
+    // Matrix chat.
     #[cfg(feature = "matrix")]
-    let api_router = api_router.merge(
-        Routes::new()
-            .route("/chat/connect/password", post(chat::connect_password))
-            .demo_hidden()
-            .route("/chat/connect/internal", post(chat::connect_internal))
-            .demo(Method::POST, Demo::Write)
-            .demo_hidden()
-            .route("/chat/state", get(chat::state))
-            .route("/chat/bridges", get(chat::bridges))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/login", post(chat::bridge_login_start).get(chat::bridge_login_current))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/login/{login_id}", delete(chat::bridge_login_cancel))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/login/{login_id}/input", post(chat::bridge_login_input))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/logins/{user_login_id}", delete(chat::bridge_logout))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/logins/{user_login_id}/history", get(chat_history::preview))
-            .demo_hidden()
-            .route("/chat/connect", delete(chat::disconnect))
-            .demo_hidden()
-            .route("/chat/crypto/recover", post(chat::recover))
-            .route("/chat/crypto/state", get(chat::crypto_state))
-            .route("/chat/rooms", get(chat::rooms))
-            .route("/chat/rooms/{id}/timeline", get(chat::timeline))
-            .route("/chat/rooms/{id}/messages", post(chat::send))
-            .demo(Method::POST, Demo::Chat)
-            .route("/chat/rooms/{id}/read", post(chat::read))
-            .demo(Method::POST, Demo::Write)
-            .route("/chat/rooms/{id}/typing", put(chat_typing::typing))
-            .demo(Method::PUT, Demo::Write)
-            .route("/chat/rooms/{id}/members", get(chat_compose::members))
-            .route("/chat/rooms/{id}/members/{user}", get(chat_profile::profile))
-            .route("/chat/rooms/{id}/media/{event_id}", get(chat_media::media))
-            .route("/chat/rooms/{id}/media/{event_id}/preview.pdf", get(chat_media::preview_pdf))
-            .route("/chat/avatar", get(chat_media::avatar))
-            .route(
-                "/chat/rooms/{id}/attachments",
-                post(chat_media::send_attachment)
-                    .layer(axum::extract::DefaultBodyLimit::max(crate::matrix::media::MAX_UPLOAD + crate::matrix::media::MAX_THUMBNAIL + 256 * 1024)),
-            )
-            .route("/chat/viewing", post(chat::viewing))
-            .demo(Method::POST, Demo::Write)
-            .route("/chat/read-all", post(chat::read_all))
-            .demo(Method::POST, Demo::Write)
-            .route("/chat/connect/discover", post(chat::connect_discover))
-            .demo_hidden()
-            .route("/chat/connect/oauth/start", post(chat::connect_oauth_start))
-            .demo_hidden()
-            .route(
-                "/chat/connect/device-code",
-                post(chat::connect_device_code_start).get(chat::connect_device_code_status).delete(chat::connect_device_code_cancel),
-            )
-            .demo_hidden()
-            .route("/chat/connect/external", delete(chat::disconnect_external))
-            .demo_hidden()
-            .route("/chat/crypto/verify", get(chat::verify_state).post(chat::verify_action))
-            .route("/chat/rooms/{id}/events/{event_id}", put(chat_actions::edit).delete(chat_actions::redact))
-            .demo(Method::PUT, Demo::Chat)
-            .demo(Method::DELETE, Demo::Write)
-            .route("/chat/rooms/{id}/events/{event_id}/reactions", post(chat_actions::react).delete(chat_actions::unreact))
-            .demo(Method::POST, Demo::Write)
-            .demo(Method::DELETE, Demo::Write)
-            .route("/chat/rooms/{id}/events/{event_id}/forward", post(chat_actions::forward))
-            .demo(Method::POST, Demo::Chat)
-            .route("/chat/rooms/{id}/events/{event_id}/follow", post(chat_actions::follow))
-            .demo(Method::POST, Demo::Write)
-            .route("/chat/rooms/{id}/events/{event_id}/source", get(chat_source::source))
-            .route("/chat/rooms/{id}/unread", post(chat_actions::unread))
-            .demo(Method::POST, Demo::Write)
-            .route("/chat/messages/remove", post(chat_actions::remove_messages))
-            .route("/chat/history", get(chat_history::list).post(chat_history::remove))
-            .route("/chat/saved", get(chat_actions::saved).put(chat_actions::save).delete(chat_actions::unsave))
-            .demo(Method::PUT, Demo::Write)
-            .demo(Method::DELETE, Demo::Write)
-            .route("/chat/rooms/{id}/join", post(chat::join))
-            .route("/chat/rooms/{id}/leave", post(chat::leave))
-            .route("/chat/search", get(chat_search::search))
-            .route("/chat/search/status", get(chat_search::status))
-            .route("/chat/keep-deleted", get(chat_kept::get).put(chat_kept::set))
-            .route("/chat/kept", delete(chat_kept::purge))
-            .route("/chat/rooms/{id}/notify", put(chat_notify::set))
-            .demo(Method::PUT, Demo::Write)
-            .route("/chat/direct", post(chat_direct::direct))
-            .route("/chat/links", get(chat_links::list).put(chat_links::set))
-            .demo_capped(Method::PUT, Demo::Write, "chat_contact_links", 100)
-            .route("/chat/address", post(chat_new::address_preview))
-            .route("/chat/address/join", post(chat_new::address_join))
-            .route("/chat/people", post(chat_new::people))
-            .route("/chat/new", post(chat_new::new_chat))
-            .route("/chat/bridges/{id}/capabilities", get(chat_new::bridge_capabilities))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/people", post(chat_new::bridge_people))
-            .demo_hidden()
-            .route("/chat/bridges/{id}/chats", post(chat_new::bridge_chat))
-            .demo_hidden()
-            // Shared task boards (rooms of their own type).
-            .route("/tasks/boards", post(boards::create))
-            .route("/tasks/boards/invites", get(boards::invites))
-            .route("/tasks/boards/invites/{room}/join", post(boards::join))
-            .route("/tasks/boards/invites/{room}/decline", post(boards::decline))
-            .route("/tasks/lists/{id}/members", get(boards::members).post(boards::invite))
-            .route("/tasks/lists/{id}/members/{user}", put(boards::set_role).delete(boards::remove))
-            .route("/tasks/lists/{id}/sharing", put(boards::sharing))
-            .route("/tasks/lists/{id}/leave", post(boards::leave))
-            .route("/tasks/lists/{id}/share", post(boards::share))
-            // Slow requests opening a room, with where the time went (#101).
-            .layer(middleware::from_fn(crate::matrix::timing::slow_requests))
-            .authed(),
-    );
-    // The homeserver's redirect back from an external account's sign-in: no
-    // session (SameSite=Strict) and no CSRF header; the state and the nonce
-    // cookie find and check the sign-in.
-    #[cfg(feature = "matrix")]
-    let api_router = api_router.route("/chat/connect/oauth/callback", get(chat::connect_oauth_callback))
-        .demo_hidden();
+    let api_router = api_router
+        .merge(chat::routes())
+        .merge(chat_history::routes())
+        .merge(chat_typing::routes())
+        .merge(chat_compose::routes())
+        .merge(chat_profile::routes())
+        .merge(chat_media::routes())
+        .merge(chat_actions::routes())
+        .merge(chat_source::routes())
+        .merge(chat_search::routes())
+        .merge(chat_kept::routes())
+        .merge(chat_notify::routes())
+        .merge(chat_direct::routes())
+        .merge(chat_links::routes())
+        .merge(chat_new::routes())
+        .merge(boards::routes());
 
     // Outermost, after every merge (stickers and chat too): bring back
     // persisted sessions before any route looks them up. Merged after this
