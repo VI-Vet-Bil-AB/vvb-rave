@@ -344,6 +344,7 @@ export function ReadingPane() {
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
+  const videoTranscode = useServerCapability("video_transcode", false);
   // Phones start with the one-line summary: screen space is scarce.
   const [headerMode, setHeaderMode] = useState<HeaderMode>(() =>
     isPhoneLayout() ? "summary" : "details",
@@ -757,6 +758,7 @@ export function ReadingPane() {
           onClose={() => setPreviewIndex(null)}
           officePreview={officePreview}
           heicPreview={heicPreview}
+          videoTranscode={videoTranscode}
           imageEdit={
             filesOn
               ? (att) =>

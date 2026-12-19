@@ -3089,7 +3089,9 @@
       "saveToFiles": "Enregistrer dans Fichiers",
       "saveToFilesName": "Enregistrer {name} dans Fichiers",
       "textCut": "Seuls les premiers {size} sont affichés. Téléchargez le fichier complet.",
-      "tooLargeToPreview": "Ce fichier est trop volumineux pour être prévisualisé ici. Téléchargez-le pour l’ouvrir."
+      "tooLargeToPreview": "Ce fichier est trop volumineux pour être prévisualisé ici. Téléchargez-le pour l’ouvrir.",
+      "videoUnplayable": "Le format de cette vidéo ne peut pas être lu dans ce navigateur (les téléphones filment souvent en HEVC). Téléchargez-la pour la regarder.",
+      "videoConverting": "Conversion de la vidéo pour ce navigateur…"
     },
     "remote": {
       "blocked": "Pour protéger votre vie privée, les ressources distantes ont été bloquées.",
@@ -5389,6 +5391,7 @@
     "sendFileFailed": "Impossible d'envoyer {name} : {error}",
     "openPicture": "Ouvrir {name}",
     "videoUnplayable": "Le format de cette vidéo ne peut pas être lu dans ce navigateur (les téléphones filment souvent en HEVC). Téléchargez-la pour la regarder.",
+    "videoConverting": "Conversion de la vidéo pour ce navigateur…",
     "invites": "Invitations",
     "invitedBy": "De {name}",
     "inviteAccept": "Rejoindre",

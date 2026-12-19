@@ -21,6 +21,7 @@ export type ServerCapability =
   | 'files_webdav'
   | 'office_editor'
   | 'video_thumbs'
+  | 'video_transcode'
   | 'psd_preview'
   | 'jp2_preview'
   | 'immich'

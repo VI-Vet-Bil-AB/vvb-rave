@@ -1,0 +1,77 @@
+import { useCallback, useState } from "react";
+import type { SyntheticEvent } from "react";
+
+/**
+ * Where a video player stands:
+ * - `original`: the file as it is (most videos play);
+ * - `converted`: the server's H.264 of it (capability `video_transcode`), after the original
+ *   failed to decode (an iPhone's or Samsung's HEVC, often 10-bit HDR, in Chrome or Firefox on
+ *   Linux) or loaded without a picture (Firefox plays the sound of such a video alone);
+ * - `unplayable`: neither plays (no conversion on this server, or it failed);
+ * - `broken`: the file could not be loaded at all (not a format question).
+ */
+export type VideoStage = "original" | "converted" | "unplayable" | "broken";
+
+/** MediaError codes that mean the browser cannot decode the file (3 DECODE, 4 SRC_NOT_SUPPORTED). */
+const UNDECODABLE = new Set([3, 4]);
+
+/**
+ * A `<video>` that falls back to the server's conversion when the original does not play, and
+ * says so when neither does. `converted`: the conversion's URL, or null where the server has
+ * none (then a failure is final at once).
+ */
+export function usePlayableVideo(converted: string | null) {
+  const [stage, setStage] = useState<VideoStage>("original");
+  // The original loaded without a picture: if the conversion fails, its sound is still worth having.
+  const [soundOnly, setSoundOnly] = useState(false);
+  // Back on such an original after the conversion failed: it stays.
+  const [settled, setSettled] = useState(false);
+  // The conversion's first picture is not there yet.
+  const [waiting, setWaiting] = useState(false);
+
+  const toConverted = useCallback(() => {
+    setStage("converted");
+    setWaiting(true);
+  }, []);
+
+  const onError = useCallback(
+    (e: SyntheticEvent<HTMLVideoElement>) => {
+      const code = e.currentTarget.error?.code ?? 0;
+      if (stage === "original") {
+        if (!UNDECODABLE.has(code)) setStage("broken");
+        else if (converted && !settled) toConverted();
+        else setStage("unplayable");
+      } else if (stage === "converted") {
+        setWaiting(false);
+        if (soundOnly) {
+          setSettled(true);
+          setStage("original");
+        } else setStage("unplayable");
+      }
+    },
+    [stage, converted, soundOnly, settled, toConverted],
+  );
+
+  const onLoadedMetadata = useCallback(
+    (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (stage === "original" && converted && !settled && e.currentTarget.videoWidth === 0) {
+        setSoundOnly(true);
+        toConverted();
+      }
+    },
+    [stage, converted, settled, toConverted],
+  );
+
+  const onReady = useCallback(() => setWaiting(false), []);
+
+  return {
+    stage,
+    /** The conversion is what plays. */
+    isConverted: stage === "converted",
+    /** The conversion was asked for and its first picture has not come yet. */
+    converting: stage === "converted" && waiting,
+    onError,
+    onLoadedMetadata,
+    onReady,
+  };
+}

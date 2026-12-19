@@ -3089,7 +3089,9 @@
       "saveToFiles": "Salvar em Arquivos",
       "saveToFilesName": "Salvar {name} em Arquivos",
       "textCut": "A mostrar os primeiros {size}. Transfira o ficheiro completo.",
-      "tooLargeToPreview": "O ficheiro é demasiado grande para pré-visualizar aqui. Transfira-o para o abrir."
+      "tooLargeToPreview": "O ficheiro é demasiado grande para pré-visualizar aqui. Transfira-o para o abrir.",
+      "videoUnplayable": "O formato deste vídeo não pode ser reproduzido neste navegador (os telemóveis gravam muitas vezes em HEVC). Transfira-o para o ver.",
+      "videoConverting": "A converter o vídeo para este navegador…"
     },
     "remote": {
       "blocked": "Para proteger sua privacidade, os recursos remotos foram bloqueados.",
@@ -5389,6 +5391,7 @@
     "sendFileFailed": "Não foi possível enviar {name}: {error}",
     "openPicture": "Abrir {name}",
     "videoUnplayable": "O formato deste vídeo não pode ser reproduzido neste navegador (os telemóveis gravam muitas vezes em HEVC). Transfira-o para o ver.",
+    "videoConverting": "A converter o vídeo para este navegador…",
     "invites": "Convites",
     "invitedBy": "De {name}",
     "inviteAccept": "Entrar",

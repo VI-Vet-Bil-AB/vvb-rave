@@ -25,6 +25,7 @@ import { useTranslations } from "@/lib/i18n";
 import { IcsPreview } from "./IcsPreview";
 import type { Attachment } from "@/types/message";
 import { officeKind } from "@/lib/officeTypes";
+import { usePlayableVideo } from "@/hooks/usePlayableVideo";
 
 /** HEIC/HEIF (iPhone photos), by type or name: only Safari shows them, so the server converts them to JPEG (capability `heic_preview`). */
 export function isHeic(contentType: string, filename?: string | null): boolean {
@@ -206,6 +207,38 @@ function DownloadFallback({ url, filename, message }: { url: string; filename: s
   );
 }
 
+/**
+ * A video: the file itself, else (a phone's HEVC, often 10-bit HDR, that this browser cannot
+ * decode) the server's H.264 of it when `converted` is given, else the download.
+ */
+function VideoPreview({ url, converted, filename }: { url: string; converted: string | null; filename: string | null | undefined }) {
+  const t = useTranslations("reader.attachments");
+  const video = usePlayableVideo(converted);
+  if (video.stage === "unplayable" || video.stage === "broken") {
+    return <DownloadFallback url={url} filename={filename} message={t(video.stage === "unplayable" ? "videoUnplayable" : "previewFailed")} />;
+  }
+  return (
+    <div className="flex max-h-full max-w-full flex-col items-center gap-2">
+      <video
+        key={video.isConverted ? "converted" : "original"}
+        src={video.isConverted && converted ? converted : url}
+        controls
+        onError={video.onError}
+        onLoadedMetadata={video.onLoadedMetadata}
+        onLoadedData={video.onReady}
+        className="max-h-full max-w-full rounded-md"
+        data-testid="attachment-video"
+        data-converted={video.isConverted ? "1" : undefined}
+      />
+      {video.converting && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {t("videoConverting")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 interface AttachmentPreviewerProps {
   attachments: Attachment[];
   baseUrl: string;
@@ -228,6 +261,13 @@ interface AttachmentPreviewerProps {
   heicPreview?: boolean;
   /** Where a HEIC or PSD picture's JPEG preview is, with `urlOf` (Files). */
   heicUrlOf?: (att: Attachment) => string;
+  /** The server converts videos browsers cannot play to H.264 (capability `video_transcode`). */
+  videoTranscode?: boolean;
+  /**
+   * Where a video's H.264 conversion is (for a video this browser cannot play), with `urlOf`
+   * (Files, chat files); without `urlOf` it is the attachment's `/video.mp4`.
+   */
+  videoUrlOf?: (att: Attachment) => string;
   /** More buttons in the header for the file shown (Save to Files). */
   actions?: (att: Attachment) => React.ReactNode;
   /** Quick edits of a picture (#107): where Save goes, or null for none. */
@@ -245,6 +285,8 @@ export function AttachmentPreviewer({
   officeUrlOf,
   heicPreview = false,
   heicUrlOf,
+  videoTranscode = false,
+  videoUrlOf,
   actions,
   imageEdit,
 }: AttachmentPreviewerProps) {
@@ -271,6 +313,12 @@ export function AttachmentPreviewer({
   const asPsd = (!urlOf || !!heicUrlOf) && isPsd(att.content_type, att.filename);
   const asJp2 = (!urlOf || !!heicUrlOf) && isJp2(att.content_type, att.filename);
   const asHeic = asPsd || asJp2 || ((!urlOf || !!heicUrlOf) && heicPreview && isHeic(att.content_type, att.filename));
+  // A video this browser cannot play, converted by the server (not files only this browser has).
+  const convertedVideo =
+    !videoTranscode || !isVideoType(att.content_type) ? null
+    : videoUrlOf ? videoUrlOf(att)
+    : urlOf ? null
+    : buildUrl(att.id, "/video.mp4");
 
   const goPrev = useCallback(() => {
     if (!editing) setIndex((i) => Math.max(0, i - 1));
@@ -484,7 +532,7 @@ export function AttachmentPreviewer({
           ) : isTextType(att.content_type) || isPgpType(att.content_type) ? (
             <TextPreview key={url} url={url} />
           ) : isVideoType(att.content_type) ? (
-            <video src={url} controls className="max-h-full max-w-full rounded-md" />
+            <VideoPreview key={url} url={url} converted={convertedVideo} filename={att.filename} />
           ) : isAudioType(att.content_type) ? (
             <audio src={url} controls className="w-full max-w-md" />
           ) : (
