@@ -3,6 +3,7 @@
 //! without a database at hand can tell a shared folder from a personal one).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, RwLock};
 
 use crate::db::shared_mailboxes::Role;
@@ -108,20 +109,54 @@ pub fn owner_segment(folder: &str) -> Option<&str> {
     (!owner.is_empty()).then_some(owner)
 }
 
-/// Owner login → (mailbox id, name) of every mailbox not deleted.
-static OWNERS: LazyLock<RwLock<HashMap<String, (i64, String)>>> = LazyLock::new(Default::default);
+/// A known owner: the mailbox id, its name, and whether it is active (a
+/// deleted one stays known, with no members, until its mail is purged).
+#[derive(Debug, Clone)]
+struct Owner {
+    id: i64,
+    name: String,
+    active: bool,
+}
 
-/// Replace the known owners (after a change, and at start).
-pub fn set_owners(owners: impl IntoIterator<Item = (String, i64, String)>) {
-    let map = owners.into_iter().map(|(login, id, name)| (login, (id, name))).collect();
+/// Owner login → every mailbox not purged yet.
+static OWNERS: LazyLock<RwLock<HashMap<String, Owner>>> = LazyLock::new(Default::default);
+
+/// Whether the owners were read since the start. Until then no shared
+/// folder is served (nothing tells a member from anyone else). Tests seed
+/// the owners themselves.
+static LOADED: AtomicBool = AtomicBool::new(cfg!(test));
+
+/// Replace the known owners: (login, mailbox id, name, active). At start
+/// and after a change.
+pub fn set_owners(owners: impl IntoIterator<Item = (String, i64, String, bool)>) {
+    let map = owners.into_iter().map(|(login, id, name, active)| (login, Owner { id, name, active })).collect();
     *OWNERS.write().unwrap_or_else(|e| e.into_inner()) = map;
+    LOADED.store(true, Ordering::Release);
 }
 
-/// Add or change one owner (tests, and a new mailbox before the next refresh).
+/// Add or change one active owner (tests, and a new mailbox before the next refresh).
 pub fn note_owner(login: &str, id: i64, name: &str) {
-    OWNERS.write().unwrap_or_else(|e| e.into_inner()).insert(login.to_string(), (id, name.to_string()));
+    OWNERS.write().unwrap_or_else(|e| e.into_inner()).insert(login.to_string(), Owner { id, name: name.to_string(), active: true });
 }
 
+/// One mailbox as the database has it: the owner, and its members (none
+/// for a deleted mailbox).
+pub fn put_owner(login: &str, id: i64, name: &str, active: bool, members: impl IntoIterator<Item = (String, Role)>) {
+    OWNERS.write().unwrap_or_else(|e| e.into_inner()).insert(login.to_string(), Owner { id, name: name.to_string(), active });
+    let map = members.into_iter().map(|(l, r)| (l.to_lowercase(), r)).collect();
+    MEMBERS.write().unwrap_or_else(|e| e.into_inner()).insert(login.to_string(), map);
+}
+
+/// A deleted mailbox: still known (its folders stay refused to everyone),
+/// with no members, until [`forget_owner`] after the purge.
+pub fn note_owner_deleted(login: &str) {
+    if let Some(o) = OWNERS.write().unwrap_or_else(|e| e.into_inner()).get_mut(login) {
+        o.active = false;
+    }
+    MEMBERS.write().unwrap_or_else(|e| e.into_inner()).remove(login);
+}
+
+/// A purged mailbox: nothing of it is left on the mail server.
 pub fn forget_owner(login: &str) {
     OWNERS.write().unwrap_or_else(|e| e.into_inner()).remove(login);
     MEMBERS.write().unwrap_or_else(|e| e.into_inner()).remove(login);
@@ -153,9 +188,17 @@ pub fn note_member(owner: &str, login: &str, role: Option<Role>) {
 
 /// `login`'s role in the mailbox `folder` is in: `Ok(None)` for a folder
 /// outside the shared mailboxes Rave manages, `Err(())` for one of a
-/// mailbox `login` is not a member of.
+/// mailbox `login` is not a member of (or a deleted one), and for every
+/// shared folder while the owners are not read yet.
 pub fn role_in(login: &str, folder: &str) -> Result<Option<Role>, ()> {
+    role_when(LOADED.load(Ordering::Acquire), login, folder)
+}
+
+fn role_when(loaded: bool, login: &str, folder: &str) -> Result<Option<Role>, ()> {
     let Some(owner) = owner_segment(folder) else { return Ok(None) };
+    if !loaded {
+        return Err(());
+    }
     if !OWNERS.read().unwrap_or_else(|e| e.into_inner()).contains_key(owner) {
         return Ok(None);
     }
@@ -187,14 +230,17 @@ pub fn may_change(login: &str, folder: &str) -> bool {
 pub fn root_of(folder: &str) -> Option<SharedRoot> {
     let owner = owner_segment(folder)?;
     let owners = OWNERS.read().unwrap_or_else(|e| e.into_inner());
-    let (id, name) = owners.get(owner)?;
-    Some(SharedRoot { mailbox_id: *id, owner: owner.to_string(), name: name.clone() })
+    let o = owners.get(owner)?;
+    Some(SharedRoot { mailbox_id: o.id, owner: owner.to_string(), name: o.name.clone() })
 }
 
-/// The root of mailbox `id`, when Rave knows it.
+/// The root of active mailbox `id`, when Rave knows it.
 pub fn root_by_id(id: i64) -> Option<SharedRoot> {
     let owners = OWNERS.read().unwrap_or_else(|e| e.into_inner());
-    owners.iter().find(|(_, (i, _))| *i == id).map(|(owner, (id, name))| SharedRoot { mailbox_id: *id, owner: owner.clone(), name: name.clone() })
+    owners
+        .iter()
+        .find(|(_, o)| o.id == id && o.active)
+        .map(|(owner, o)| SharedRoot { mailbox_id: o.id, owner: owner.clone(), name: o.name.clone() })
 }
 
 /// Whether `folder` is in a shared mailbox Rave manages: personal features
@@ -261,6 +307,24 @@ mod tests {
         assert!(!may_open("alice@example.com", "shared/names-open@example.com/Sent"));
         forget_owner("names-open@example.com");
         assert!(may_open("alice@example.com", "shared/names-open@example.com/Sent"));
+    }
+
+    #[test]
+    fn a_deleted_mailbox_is_refused_until_purged() {
+        note_owner("names-gone@example.com", 6, "Gone");
+        note_member("names-gone@example.com", "alice@example.com", Some(Role::Send));
+        note_owner_deleted("names-gone@example.com");
+        assert!(!may_open("alice@example.com", "shared/names-gone@example.com"));
+        assert!(is_shared("shared/names-gone@example.com/Sent"), "personal features still leave it alone");
+        assert!(root_by_id(6).is_none(), "nothing is sent as it");
+        forget_owner("names-gone@example.com");
+    }
+
+    #[test]
+    fn nothing_shared_is_served_before_the_owners_are_read() {
+        assert_eq!(role_when(false, "alice@example.com", "shared/names-any@example.com/Sent"), Err(()));
+        assert_eq!(role_when(false, "alice@example.com", "INBOX"), Ok(None));
+        assert_eq!(role_when(true, "alice@example.com", "shared/names-any@example.com/Sent"), Ok(None));
     }
 
     #[test]

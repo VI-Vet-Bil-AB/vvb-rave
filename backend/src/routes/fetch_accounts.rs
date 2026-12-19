@@ -1280,7 +1280,12 @@ pub async fn oauth_finish(
     let (Some(code), Some(state)) = (q.code, q.state) else { return back("failed") };
     let Some((st, verifier)) = svc.oauth_verify_state(&state, cookie.as_deref()) else { return back("expired") };
     match connect_oauth(&svc, &st, &code, &verifier).await {
-        Ok(()) => back("connected"),
+        Ok(()) => {
+            // A shared mailbox's account (an administrator acting as it):
+            // its members may send as the address now.
+            crate::shared_mailbox::account_connected(&st.login).await;
+            back("connected")
+        }
         Err(e) => {
             tracing::warn!(provider = %st.provider, error = %e, "Other accounts: OAuth sign-in failed");
             back(match e.code {

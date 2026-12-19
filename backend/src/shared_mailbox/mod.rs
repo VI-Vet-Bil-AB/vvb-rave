@@ -256,7 +256,8 @@ pub async fn refresh_owners(ctx: &Ctx) -> Result<(), SharedError> {
     let (all, members) = server_db(ctx, |c| Ok((store::list(c)?, store::all_members(c)?))).await?;
     let owner = |id: i64| all.iter().find(|m| m.id == id && m.disabled_at.is_none()).map(|m| m.login.clone());
     names::set_members(members.iter().filter(|m| !m.revoking).filter_map(|m| Some((owner(m.mailbox_id)?, m.login.clone(), m.role))));
-    names::set_owners(all.iter().filter(|m| m.disabled_at.is_none()).map(|m| (m.login.clone(), m.id, m.name.clone())));
+    // A deleted mailbox stays known (refused to everyone) until it is purged.
+    names::set_owners(all.iter().map(|m| (m.login.clone(), m.id, m.name.clone(), m.disabled_at.is_none())));
     Ok(())
 }
 
@@ -352,7 +353,7 @@ pub async fn delete(svc: &crate::routes::AppServices, ctx: &Ctx, admin: &str, id
     let mailbox = get_active(ctx, id).await?;
     let now = chrono::Utc::now().timestamp();
     server_db(ctx, move |c| store::disable(c, id, now)).await?;
-    names::forget_owner(&mailbox.login);
+    names::note_owner_deleted(&mailbox.login);
     let members = server_db(ctx, move |c| store::members(c, id)).await?;
     for m in &members {
         server_db(ctx, {
@@ -403,25 +404,41 @@ pub async fn set_member(ctx: &Ctx, admin: &str, id: i64, login: &str, role: Role
         Ok(before)
     })
     .await?;
+    // Fewer rights count from now on, before Dovecot has them (the hourly
+    // pass finishes a demotion it missed); more only once it has.
+    let demoted = before == Some(Role::Send) && role == Role::Read;
+    if demoted {
+        names::note_member(&mailbox.login, &login, Some(role));
+    }
     if let Err(e) = reconcile_mailbox(ctx, &mailbox).await {
-        if before.is_none() {
+        let (l, by) = (login.clone(), admin.to_string());
+        match before {
             // Not added after all (the rights could not be set).
-            let l = login.clone();
-            let _ = server_db(ctx, move |c| {
-                store::mark_revoking(c, id, &l)?;
-                store::forget_revoked(c, id, &l)
-            })
-            .await;
+            None => {
+                let _ = server_db(ctx, move |c| {
+                    store::mark_revoking(c, id, &l)?;
+                    store::forget_revoked(c, id, &l)
+                })
+                .await;
+            }
+            // Not promoted after all.
+            Some(prev) if !demoted && prev != role => {
+                let _ = server_db(ctx, move |c| store::set_member(c, id, &l, prev, now, &by)).await;
+            }
+            Some(_) => {}
         }
         return Err(e);
     }
     names::note_member(&mailbox.login, &login, Some(role));
-    if before == Some(Role::Send) && role == Role::Read {
-        // A kept connection must not go on with the old rights.
-        ctx.users.imap_client.forget_account(&login);
+    if demoted {
+        // An open connection must not go on with the old rights.
+        close_connections(ctx, &login).await;
     }
-    let hash = ctx.config.user_hash(&login);
-    sync_member(ctx, &login, &hash).await;
+    let hashes = member_hashes(ctx, &login).await;
+    for hash in &hashes {
+        sync_member(ctx, &login, hash).await;
+    }
+    let hash = hashes[0].clone();
     if before.is_none() {
         notify_inbox(ctx, &hash, &mailbox).await;
     }
@@ -431,7 +448,9 @@ pub async fn set_member(ctx: &Ctx, admin: &str, id: i64, login: &str, role: Role
         Some(_) => format!("{login} unchanged ({})", role.as_str()),
     };
     log_owner(ctx, &mailbox, "member", &what).await;
-    ctx.users.event_bus.publish(&hash, MailEvent::FolderUpdated { folder: None }).await;
+    for hash in &hashes {
+        ctx.users.event_bus.publish(hash, MailEvent::FolderUpdated { folder: None }).await;
+    }
     Ok(())
 }
 
@@ -458,14 +477,33 @@ pub async fn remove_member(ctx: &Ctx, id: i64, login: &str) -> Result<(), Shared
 /// Steps 2 (sessions) to 4 of a removal, for one member.
 async fn after_removal(ctx: &Ctx, mailbox: &SharedMailbox, login: &str) {
     let login = login.trim().to_lowercase();
-    ctx.users.imap_client.forget_account(&login);
-    let hash = ctx.config.user_hash(&login);
-    if has_data(ctx, &hash)
-        && let Err(e) = drop_mailbox_data(ctx, &hash, &mailbox.login, mailbox.id).await
-    {
-        tracing::warn!(error = %e, "Shared mailbox: a removed member's copy is not cleaned up yet (at their next sign-in)");
+    close_connections(ctx, &login).await;
+    for hash in member_hashes(ctx, &login).await {
+        if has_data(ctx, &hash)
+            && let Err(e) = drop_mailbox_data(ctx, &hash, &mailbox.login, mailbox.id).await
+        {
+            tracing::warn!(error = %e, "Shared mailbox: a removed member's copy is not cleaned up yet (at their next sign-in)");
+        }
+        ctx.users.event_bus.publish(&hash, MailEvent::FolderUpdated { folder: None }).await;
     }
-    ctx.users.event_bus.publish(&hash, MailEvent::FolderUpdated { folder: None }).await;
+}
+
+/// After a member's rights shrank: Rave's kept sessions dropped (those in
+/// use are not kept after), and every open IMAP connection of theirs closed
+/// by the mail server (`doveadm kick`), Rave's IDLE and other apps' too.
+async fn close_connections(ctx: &Ctx, login: &str) {
+    ctx.users.imap_client.forget_account(login);
+    if let Some(doveadm) = &ctx.doveadm
+        && let Err(e) = doveadm.kick(login).await
+    {
+        tracing::warn!(error = %e, "Shared mailbox: a member's open connections were not closed");
+    }
+}
+
+/// The member's data directories (every spelling of the login, as the
+/// users' deletion finds them); the first is the one they sign in to.
+async fn member_hashes(ctx: &Ctx, login: &str) -> Vec<String> {
+    crate::routes::admin::hashes_of(&ctx.config, &ctx.users.server_db, login).await
 }
 
 /// Remove `login` from every mailbox (their account is deleted or disabled).
@@ -547,10 +585,25 @@ pub async fn reconcile_all(ctx: &Ctx) {
             return;
         }
     };
-    for mailbox in all {
-        if let Err(e) = reconcile_mailbox(ctx, &mailbox).await {
+    for mailbox in &all {
+        if let Err(e) = reconcile_mailbox(ctx, mailbox).await {
             tracing::warn!(mailbox = %mailbox.login, error = %e, "Shared mailboxes: rights not brought up to date");
         }
+    }
+    // Rave's copy as the database has it now (removals finished, roles
+    // changed while Dovecot was down), mailbox by mailbox.
+    match server_db(ctx, store::all_members).await {
+        Ok(members) => {
+            for mailbox in &all {
+                let active = mailbox.disabled_at.is_none();
+                let of = members
+                    .iter()
+                    .filter(|m| active && m.mailbox_id == mailbox.id && !m.revoking)
+                    .map(|m| (m.login.clone(), m.role));
+                names::put_owner(&mailbox.login, mailbox.id, &mailbox.name, active, of);
+            }
+        }
+        Err(e) => tracing::warn!(error = %e, "Shared mailboxes: could not read the members"),
     }
 }
 
@@ -585,12 +638,25 @@ pub async fn record_send_now(pools: &db::pool::DbPoolManager, mailbox_id: i64, m
     }
 }
 
-/// At start: the owners into memory, then every hour the rights.
-pub fn spawn(ctx: Ctx) {
+/// At start, before anything is served: the owners into memory (until they
+/// are, no shared folder is served; retried every 30 s), then every hour the
+/// rights.
+pub async fn start(ctx: Ctx) {
     let _ = GLOBAL.set(ctx.clone());
+    let mut loaded = match refresh_owners(&ctx).await {
+        Ok(()) => true,
+        Err(e) => {
+            tracing::warn!(error = %e, "Shared mailboxes: could not read the mailboxes; their folders are refused until they are");
+            false
+        }
+    };
     tokio::spawn(async move {
-        if let Err(e) = refresh_owners(&ctx).await {
-            tracing::warn!(error = %e, "Shared mailboxes: could not read the mailboxes");
+        while !loaded {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            if crate::shutdown::is_requested() {
+                return;
+            }
+            loaded = refresh_owners(&ctx).await.is_ok();
         }
         if ctx.doveadm.is_none() || ctx.config.user_directory_command.is_none() {
             return;
@@ -684,11 +750,24 @@ pub async fn sync_member(ctx: &Ctx, login: &str, user_hash: &str) {
     }
 }
 
+/// An account was connected for `login` outside the routes acting as a
+/// mailbox (the provider's sign-in callback): when `login` is a shared
+/// mailbox, its members' identities follow.
+pub async fn account_connected(login: &str) {
+    let Some(ctx) = global() else { return };
+    let Some(root) = names::root_of(&format!("{}{}", names::PREFIX, login.trim().to_lowercase())) else { return };
+    if names::root_by_id(root.mailbox_id).is_some() {
+        sync_members(ctx, root.mailbox_id).await;
+    }
+}
+
 /// Every member's identities of the mailbox (its connected accounts changed).
 pub async fn sync_members(ctx: &Ctx, mailbox_id: i64) {
     let Ok(members) = server_db(ctx, move |c| store::members(c, mailbox_id)).await else { return };
     for m in members.into_iter().filter(|m| !m.revoking) {
-        sync_member(ctx, &m.login, &ctx.config.user_hash(&m.login)).await;
+        for hash in member_hashes(ctx, &m.login).await {
+            sync_member(ctx, &m.login, &hash).await;
+        }
     }
 }
 

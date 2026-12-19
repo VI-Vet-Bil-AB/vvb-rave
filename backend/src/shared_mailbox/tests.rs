@@ -276,3 +276,88 @@ async fn the_mailboxs_own_login_is_kept_for_its_accounts_but_not_once_deleted() 
     on(&s.env.ctx.server_db, move |c| store::disable(c, id, 1)).await.unwrap();
     assert!(owner_logins(&ctx).await.is_empty());
 }
+
+#[tokio::test]
+async fn fewer_rights_close_the_members_open_connections() {
+    let owner = "tests-kick@example.com";
+    let s = setup(owner).await;
+    s.dovecot.lock().unwrap().users.insert(BOB.to_string(), MockUser::default());
+    let kicked = |s: &Setup| s.dovecot.lock().unwrap().users[BOB].kicked;
+    let mailbox = create(&s.ctx, ANNA, owner, "Kick").await.unwrap();
+    set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Send).await.unwrap();
+    set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Send).await.unwrap();
+    assert_eq!(kicked(&s), 0, "more or the same rights keep them");
+    set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Read).await.unwrap();
+    assert_eq!(kicked(&s), 1, "send → read");
+    remove_member(&s.ctx, mailbox.id, BOB).await.unwrap();
+    assert_eq!(kicked(&s), 2, "removed");
+    // After the rights changed, not before.
+    let commands = s.dovecot.lock().unwrap().commands.clone();
+    let last_kick = commands.iter().rposition(|c| c == "kick").unwrap();
+    let last_acl = commands.iter().rposition(|c| c == "aclDelete").unwrap();
+    assert!(last_acl < last_kick, "{commands:?}");
+}
+
+#[tokio::test]
+async fn a_demotion_while_the_mail_server_is_down_counts_at_once() {
+    let owner = "tests-demote@example.com";
+    let s = setup(owner).await;
+    let mailbox = create(&s.ctx, ANNA, owner, "Demote").await.unwrap();
+    set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Send).await.unwrap();
+    let sent = format!("shared/{owner}/Sent");
+
+    s.dovecot.lock().unwrap().down = true;
+    assert!(set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Read).await.is_err());
+    // Rave and the database say read; Dovecot catches up on the next pass.
+    assert!(names::may_open(BOB, &sent) && !names::may_change(BOB, &sent));
+    assert_eq!(members(&s, mailbox.id).await.iter().map(|m| m.role).collect::<Vec<_>>(), [Role::Read]);
+    // A promotion that could not be set is not kept.
+    set_member(&s.ctx, ANNA, mailbox.id, ANNA, Role::Read).await.unwrap_err();
+    s.dovecot.lock().unwrap().down = false;
+    set_member(&s.ctx, ANNA, mailbox.id, ANNA, Role::Read).await.unwrap();
+    s.dovecot.lock().unwrap().down = true;
+    assert!(set_member(&s.ctx, ANNA, mailbox.id, ANNA, Role::Send).await.is_err());
+    assert!(!names::may_change(ANNA, &sent));
+    assert_eq!(members(&s, mailbox.id).await.iter().find(|m| m.login == ANNA).map(|m| m.role), Some(Role::Read));
+
+    s.dovecot.lock().unwrap().down = false;
+    reconcile_all(&s.ctx).await;
+    assert_eq!(acl(&s.dovecot, owner, "Sent", BOB).unwrap(), ["lookup", "read", "write-seen"]);
+}
+
+#[tokio::test]
+async fn rights_that_could_not_be_read_are_not_taken_for_none() {
+    let owner = "tests-aclget@example.com";
+    let s = setup(owner).await;
+    let mailbox = create(&s.ctx, ANNA, owner, "AclGet").await.unwrap();
+    set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Read).await.unwrap();
+    s.dovecot.lock().unwrap().users.get_mut(owner).unwrap().acl_fails = true;
+    remove_member(&s.ctx, mailbox.id, BOB).await.unwrap();
+    assert!(acl(&s.dovecot, owner, "INBOX", BOB).is_some());
+    assert!(members(&s, mailbox.id).await.iter().any(|m| m.login == BOB && m.revoking), "the removal waits");
+    assert!(reconcile_mailbox(&s.ctx, &mailbox).await.is_err());
+
+    s.dovecot.lock().unwrap().users.get_mut(owner).unwrap().acl_fails = false;
+    reconcile_all(&s.ctx).await;
+    assert_eq!(acl(&s.dovecot, owner, "INBOX", BOB), None);
+    assert!(members(&s, mailbox.id).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_deleted_mailbox_stays_refused_until_it_is_purged() {
+    let owner = "tests-deleted@example.com";
+    let s = setup(owner).await;
+    let mailbox = create(&s.ctx, ANNA, owner, "Deleted").await.unwrap();
+    set_member(&s.ctx, ANNA, mailbox.id, BOB, Role::Send).await.unwrap();
+    let id = mailbox.id;
+    on(&s.env.ctx.server_db, move |c| store::disable(c, id, 1)).await.unwrap();
+    names::note_owner_deleted(owner);
+    // The hourly pass keeps it known, with nobody in it.
+    reconcile_all(&s.ctx).await;
+    assert!(!names::may_open(BOB, &format!("shared/{owner}")));
+    assert!(is_shared(&format!("shared/{owner}/Sent")));
+    assert_eq!(acl(&s.dovecot, owner, "INBOX", BOB), None);
+
+    after_purge(&s.env.ctx.server_db, owner).await.unwrap();
+    assert!(!is_shared(&format!("shared/{owner}")));
+}

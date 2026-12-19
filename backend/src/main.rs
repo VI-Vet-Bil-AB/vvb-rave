@@ -628,7 +628,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         mcp: Default::default(),
     };
     // Shared mailboxes: the owners into memory, the hourly pass over their rights.
-    shared_mailbox::spawn(shared_mailbox::Ctx::from_app(&services));
+    shared_mailbox::start(shared_mailbox::Ctx::from_app(&services)).await;
     if let Some(fetch) = services.fetch.clone() {
         let ctx = shared_mailbox::Ctx::from_app(&services);
         tokio::spawn(async move {

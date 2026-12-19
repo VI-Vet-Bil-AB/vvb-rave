@@ -738,16 +738,17 @@ fn rate_limited() -> Response {
 /// The user's data directories: the one LOGIN_CASE gives first, then those
 /// of other spellings the server database has seen.
 pub(crate) async fn user_hashes(services: &AppServices, login: &str) -> Vec<String> {
+    hashes_of(&services.config, &services.server_db, login).await
+}
+
+/// [`user_hashes`] with only the configuration and the server database.
+pub(crate) async fn hashes_of(config: &crate::config::AppConfig, server_db: &server::ServerDb, login: &str) -> Vec<String> {
     let l = login.to_string();
-    let known = server::with_server_db(&services.server_db, move |c| server::hashes_for_login(c, &l))
-        .await
-        .unwrap_or_default();
+    let known = server::with_server_db(server_db, move |c| server::hashes_for_login(c, &l)).await.unwrap_or_default();
     // Every directory on disk that could be the login's (another spelling's
     // too), so deleting the user leaves none for a later user of the login.
-    let on_disk = crate::users::login_case::existing_dirs(&services.config, &services.server_db, login)
-        .await
-        .unwrap_or_default();
-    let mut hashes = vec![services.config.user_hash(login)];
+    let on_disk = crate::users::login_case::existing_dirs(config, server_db, login).await.unwrap_or_default();
+    let mut hashes = vec![config.user_hash(login)];
     for h in known.into_iter().chain(on_disk) {
         if !hashes.contains(&h) {
             hashes.push(h);
