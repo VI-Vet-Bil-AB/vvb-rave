@@ -230,7 +230,7 @@ services:
 #[umbrel]   dovecot:
 #[umbrel]     # The -root variant starts as root and runs mail as UID 1000, the
 #[umbrel]     # owner umbrelOS gives the app's data folders.
-#[umbrel]     image: dovecot/dovecot:2.4.5-root@sha256:f5b0afa9a3298ea84f4a6dd9afdb4be3361a985fd4a54c4c0aca4f5c31472eb2
+#[umbrel]     image: dovecot/dovecot:2.4.5-root@sha256:29d872466817e9f1bc5b4bb9a9702d16c4c56a42c934cfa32393b86ac4dbc2c2
 #[umbrel]     restart: on-failure
     command: ["sh", "/stack/dovecot-start.sh"]
     configs:
