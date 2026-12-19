@@ -278,6 +278,20 @@ async fn finish_link(
     }
 }
 
+/// Whether an ID token proves a sign-in made for this re-confirmation
+/// (started at `started`): `auth_time` from then on when the provider sends
+/// it. Google and Entra ID (by default) send none; then the token must have
+/// been issued (`iat`) by this flow, which asked the provider to sign in
+/// again (`prompt=login`, `max_age=0`). 30 s allow for clock skew.
+fn reauth_fresh(user: &oidc::Identity, started: i64, now: i64) -> bool {
+    let at = match (user.auth_time, user.issued_at) {
+        (Some(auth_time), _) => auth_time,
+        (None, Some(iat)) => iat,
+        (None, None) => return false,
+    };
+    at + 30 >= started && at <= now + 60
+}
+
 async fn finish_reauth(
     ctx: &CallbackContext<'_>,
     user: oidc::Identity,
@@ -296,13 +310,14 @@ async fn finish_reauth(
     if !services.store.has_session_for(&extra.account_id, &extra.user_hash) {
         return fail("expired");
     }
-    let Some(auth_time) = user.auth_time else {
-        tracing::warn!(provider = %provider.id, "OIDC re-confirmation had no auth_time claim");
-        return fail("stale");
-    };
-    let now = oidc::now();
-    if auth_time + 30 < opened.issued_at || auth_time > now + 60 {
-        tracing::warn!(provider = %provider.id, auth_time, issued_at = opened.issued_at, "OIDC re-confirmation was not fresh");
+    if !reauth_fresh(&user, opened.issued_at, oidc::now()) {
+        tracing::warn!(
+            provider = %provider.id,
+            auth_time = ?user.auth_time,
+            iat = ?user.issued_at,
+            issued_at = opened.issued_at,
+            "OIDC re-confirmation was not fresh"
+        );
         return fail("stale");
     }
     let found = db::server::with_server_db(&services.server_db, {
@@ -647,5 +662,35 @@ async fn unlink_for(
             tracing::error!(error = %e, "Could not delete the OIDC link");
             error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred")
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn identity(auth_time: Option<i64>, issued_at: Option<i64>) -> oidc::Identity {
+        oidc::Identity {
+            issuer: "https://idp.example".into(),
+            subject: "alice-subject".into(),
+            email: None,
+            email_verified: false,
+            auth_time,
+            issued_at,
+        }
+    }
+
+    #[test]
+    fn reauth_freshness_uses_auth_time_then_iat() {
+        let (started, now) = (10_000, 10_020);
+        assert!(reauth_fresh(&identity(Some(10_010), Some(10_010)), started, now));
+        // auth_time decides when present, even if the token itself is new.
+        assert!(!reauth_fresh(&identity(Some(5_000), Some(10_010)), started, now));
+        // Without auth_time (Google, Entra ID): a token issued by this flow.
+        assert!(reauth_fresh(&identity(None, Some(10_015)), started, now));
+        assert!(reauth_fresh(&identity(None, Some(started - 20)), started, now), "clock skew");
+        assert!(!reauth_fresh(&identity(None, Some(started - 600)), started, now), "a token from before the flow");
+        assert!(!reauth_fresh(&identity(None, Some(now + 3600)), started, now), "a token from the future");
+        assert!(!reauth_fresh(&identity(None, None), started, now));
     }
 }

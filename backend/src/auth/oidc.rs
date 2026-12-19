@@ -79,6 +79,9 @@ pub struct Identity {
     /// The provider's `auth_time` claim, when present. Re-confirmation
     /// (administrator re-authentication) requires a fresh value.
     pub auth_time: Option<i64>,
+    /// The ID token's `iat`: when the provider issued it. Re-confirmation
+    /// falls back to it when the provider sends no `auth_time`.
+    pub issued_at: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -514,8 +517,8 @@ s9SBvrOqKtCVW3d3hzwMA44=
             "iss":"https://id.example.com", "sub":"alice-sub", "aud":"id", "exp": 20000,
             "nonce":"n", "email":"alice@example.com", "email_verified": true, "auth_time": 9999
         }"#).unwrap();
-        let (sub, iss, email, verified, auth_time) = validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
-        assert_eq!((sub.as_str(), iss.as_str(), email.as_deref(), verified, auth_time), ("alice-sub", "https://id.example.com", Some("alice@example.com"), true, Some(9999)));
+        let (sub, iss, email, verified, times) = validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("n"), now }).unwrap();
+        assert_eq!((sub.as_str(), iss.as_str(), email.as_deref(), verified, times.auth_time, times.issued_at), ("alice-sub", "https://id.example.com", Some("alice@example.com"), true, Some(9999), None));
         assert!(validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "id", expected_nonce: Some("other"), now }).is_err());
         assert!(validate_claims(&claims, &ClaimRules { discovered_issuer: "https://id.example.com", client_id: "other", expected_nonce: Some("n"), now }).is_err());
         let expired: Value = serde_json::from_str(r#"{"iss":"https://id.example.com","sub":"s","aud":"id","exp":1,"nonce":"n"}"#).unwrap();
@@ -563,8 +566,13 @@ s9SBvrOqKtCVW3d3hzwMA44=
             assert!(url.contains(part), "{url}");
         }
         let reauth = auth_url_with(&provider, &discovery, "state", "nonce", "challenge", AuthUrlOptions { hint: None, prompt: Some("login"), max_age: Some(0) });
+        // Google has no prompt=login; it is asked for auth_time as a claim.
+        assert!(reauth.contains("prompt=select_account") && reauth.contains("max_age=0") && reauth.contains("claims="), "{reauth}");
+        assert!(!reauth.contains("prompt=login"));
+        let other = service_provider();
+        let reauth = auth_url_with(&other, &discovery, "state", "nonce", "challenge", AuthUrlOptions { hint: None, prompt: Some("login"), max_age: Some(0) });
         assert!(reauth.contains("prompt=login") && reauth.contains("max_age=0"), "{reauth}");
-        assert!(!reauth.contains("select_account"));
+        assert!(!reauth.contains("select_account") && !reauth.contains("claims="), "{reauth}");
         let link = auth_url_with(&provider, &discovery, "state", "nonce", "challenge", AuthUrlOptions { hint: None, prompt: Some("select_account"), max_age: None });
         assert!(link.contains("prompt=select_account"), "{link}");
     }

@@ -1269,6 +1269,31 @@ async fn stale_auth_time_does_not_confirm_sso_reauth() {
 }
 
 #[tokio::test]
+async fn sso_reauth_without_auth_time_accepts_a_token_issued_by_the_flow() {
+    let (e, idp) = signin_env("alice@example.com").await;
+    let (account_id, oidc_session) = add_oidc_session(&e, "alice@example.com", "example", &idp.issuer, "alice-subject").await;
+    let started = call(
+        &e.app,
+        "POST",
+        "/api/auth/oidc/example/reauth",
+        &oidc_session,
+        Some(json!({ "return_to": "/mail#/settings/security" })),
+    )
+    .await;
+    assert_eq!(started.status, StatusCode::OK, "{}", started.json);
+    let url = started.json["url"].as_str().unwrap();
+    let state = query_param(url, "state").unwrap();
+    idp.set_nonce(&query_param(url, "nonce").unwrap());
+    // As Google and Entra ID by default: no auth_time, only iat (now).
+    idp.set_extra(json!({ "email": "alice@example.com", "email_verified": true }));
+    let headers = with_flow_cookie(&oidc_session, &header_cookie(&started.headers).expect("flow cookie"));
+    let finished = call(&e.app, "GET", &format!("/api/auth/oidc/example/callback?code=code&state={state}"), &headers, None).await;
+    assert_eq!(finished.status, StatusCode::SEE_OTHER);
+    assert_eq!(finished.headers.get("location").unwrap(), "/mail#/settings/security");
+    assert!(e.admin.recently_authenticated(&account_id), "a fresh token from this flow confirms");
+}
+
+#[tokio::test]
 async fn unlink_ends_sessions_created_through_that_provider() {
     let e = env().await;
     let (account_id, oidc_session) = add_oidc_session(

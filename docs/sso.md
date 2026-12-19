@@ -179,9 +179,22 @@ needs a local factor and steps up with it. An ordinary SSO sign-in does not
 start the ten-minute recent-authentication window.
 
 When the window is needed, Settings offers **Confirm with single sign-on** in a
-popup: the provider flow uses `prompt=login` and `max_age=0`, checks a fresh
-`auth_time` from the returned ID token, and then refreshes the timer without
-replacing the mailbox session. Password changes and local TOTP/passkey
+popup: the provider flow asks for a new sign-in (`prompt=login` and
+`max_age=0`), checks that the returned ID token is fresh, and then refreshes
+the timer without replacing the mailbox session. The token is fresh when its
+`auth_time` is from after the flow started; a provider that sends no
+`auth_time` is accepted when the token was issued (`iat`) by this flow. How
+each provider behaves:
+
+- **Keycloak, Authentik** and most self-hosted providers honour
+  `prompt=login`, ask for the password again and send `auth_time`.
+- **Microsoft Entra ID** honours `prompt=login` but sends `auth_time` only as
+  an optional claim; without it the token's `iat` is used.
+- **Google** does not support `prompt=login`: Rave shows Google's account
+  chooser instead (`prompt=select_account`) with `max_age=0` and asks for
+  `auth_time` through the `claims` parameter. Whether Google asks for the
+  password again depends on Google's own session; without `auth_time` the
+  token's `iat` is used. Password changes and local TOTP/passkey
 enrollment or removal are hidden for an OIDC session (and refused by the
 backend), because those flows need the mailbox password: manage local sign-in
 methods after signing in with the password, and manage SSO factors at the

@@ -237,8 +237,16 @@ pub(super) struct ClaimRules<'a> {
     pub(super) now: i64,
 }
 
-/// Validate the `nonce` and audience and return `(sub, issuer, email, verified)`.
-pub(super) type ValidatedClaims = (String, String, Option<String>, bool, Option<i64>);
+/// When the ID token says the user signed in (`auth_time`) and when it was
+/// issued (`iat`), when present.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TokenTimes {
+    pub auth_time: Option<i64>,
+    pub issued_at: Option<i64>,
+}
+
+/// Validate the `nonce` and audience and return `(sub, issuer, email, verified, times)`.
+pub(super) type ValidatedClaims = (String, String, Option<String>, bool, TokenTimes);
 
 pub(super) fn validate_claims(claims: &Value, rules: &ClaimRules<'_>) -> Result<ValidatedClaims, String> {
     let ClaimRules { discovered_issuer, client_id, expected_nonce, now } = *rules;
@@ -279,8 +287,8 @@ pub(super) fn validate_claims(claims: &Value, rules: &ClaimRules<'_>) -> Result<
     }
     let email = email_from_claims(claims);
     let email_verified = claim_bool(claims.get("email_verified")).unwrap_or(false);
-    let auth_time = claim_i64(claims.get("auth_time"));
-    Ok((subject, token_iss.to_string(), email, email_verified, auth_time))
+    let times = TokenTimes { auth_time: claim_i64(claims.get("auth_time")), issued_at: claim_i64(claims.get("iat")) };
+    Ok((subject, token_iss.to_string(), email, email_verified, times))
 }
 
 pub(super) fn decoding_key_for_jwk(jwk: &Value, alg: Algorithm) -> Option<DecodingKey> {
@@ -483,8 +491,11 @@ pub fn auth_url_with(
     if provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER {
         q.push(("access_type", "offline".into()));
     }
+    let google = provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER;
     let prompt = if let Some(p) = prompt_override {
-        p.to_string()
+        // Google documents only none, consent and select_account: a
+        // re-confirmation there shows the account chooser instead of login.
+        if google && p == "login" { "select_account".to_string() } else { p.to_string() }
     } else if provider.issuer.trim_end_matches('/') == GOOGLE_ISSUER {
         "consent select_account".to_string()
     } else if scopes.split_whitespace().any(|s| s == "offline_access") {
@@ -497,6 +508,10 @@ pub fn auth_url_with(
     }
     if let Some(max_age) = max_age {
         q.push(("max_age", max_age.to_string()));
+        // Google sends auth_time only when it is asked for as a claim.
+        if google {
+            q.push(("claims", r#"{"id_token":{"auth_time":{"essential":true}}}"#.to_string()));
+        }
     }
     if let Some(hint) = hint.filter(|h| h.contains('@')) {
         q.push(("login_hint", hint.to_string()));
@@ -594,7 +609,7 @@ pub async fn authenticate(
 ) -> Result<Identity, String> {
     let g = global().ok_or_else(|| "OIDC sign-in is not configured".to_string())?;
     let id_token = tokens.id_token.as_deref().ok_or_else(|| "OIDC provider returned no ID token".to_string())?;
-    let (sub, issuer, mut email, mut email_verified, auth_time) =
+    let (sub, issuer, mut email, mut email_verified, times) =
         validate_jwt(&g.http, discovery, &provider.client_id, id_token, Some(expected_nonce)).await?;
     if email.is_none()
         && let Ok((info_sub, info_email, info_verified)) = userinfo(&g.http, discovery, &tokens.access_token).await
@@ -605,7 +620,7 @@ pub async fn authenticate(
         email = info_email;
         email_verified = info_verified;
     }
-    Ok(Identity { issuer, subject: sub, email, email_verified, auth_time })
+    Ok(Identity { issuer, subject: sub, email, email_verified, auth_time: times.auth_time, issued_at: times.issued_at })
 }
 
 /// Best-effort revocation when a user disconnects a provider.
