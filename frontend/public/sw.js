@@ -9,11 +9,12 @@ const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 //   slow (so a new deploy is picked up at once);
 // - the API is never touched (mail data is kept by the app in IndexedDB).
 const STATIC_CACHE = "rave-static-v1";
-const PAGE_CACHE = "rave-pages-v1";
+const PAGE_CACHE = "rave-pages-v2";
 // Things shared to the installed app (Web Share Target, see the manifest's
 // share_target) wait here until the app has put them in a new message.
 const SHARE_CACHE = "rave-share-v1";
 const MAX_STATIC = 300;
+const MAX_PAGES = 40;
 const PAGE_TIMEOUT_MS = 3000;
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -44,14 +45,23 @@ function isPage(request, path) {
   if (rest.startsWith("/api/")) return false;
   // A public link's page (/s/<token>): never kept, so no token stays in this cache.
   if (rest.startsWith("/s/")) return false;
+  // WebDAV files and well-known responses are not app shells.
+  if (rest === "/dav" || rest.startsWith("/dav/")) return false;
+  if (rest.startsWith("/.well-known/")) return false;
   if (request.mode === "navigate") return true;
   // Next's static export: page HTML and the .txt payloads client navigation loads.
   return !rest.startsWith("/api/") && !rest.startsWith("/_next/") && (/\.(html|txt)$/.test(rest) || rest === "/manifest.webmanifest");
 }
 
-async function trim(cache) {
+async function trim(cache, max) {
   const keys = await cache.keys();
-  for (let i = 0; i < keys.length - MAX_STATIC; i++) await cache.delete(keys[i]);
+  for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+}
+
+/** Pages are kept by origin and pathname only: query strings can carry tokens. */
+function pageCacheKey(request) {
+  const url = new URL(request.url);
+  return url.origin + url.pathname;
 }
 
 async function cacheFirst(request) {
@@ -61,15 +71,19 @@ async function cacheFirst(request) {
   const res = await fetch(request);
   if (res.ok && res.type === "basic") {
     await cache.put(request, res.clone());
-    void trim(cache);
+    void trim(cache, MAX_STATIC);
   }
   return res;
 }
 
 async function networkFirst(request) {
   const cache = await caches.open(PAGE_CACHE);
+  const key = pageCacheKey(request);
   const network = fetch(request).then(async (res) => {
-    if (res.ok && res.type === "basic") await cache.put(request, res.clone());
+    if (res.ok && res.type === "basic") {
+      await cache.put(key, res.clone());
+      void trim(cache, MAX_PAGES);
+    }
     return res;
   });
   // A slow network (a phone waking up) falls back to the cached page after a
@@ -78,10 +92,10 @@ async function networkFirst(request) {
   try {
     const res = await Promise.race([network, timeout.then(() => undefined)]);
     if (res) return res;
-    const cached = await cache.match(request);
+    const cached = await cache.match(key);
     return cached || (await network);
   } catch {
-    const cached = await cache.match(request, { ignoreSearch: true });
+    const cached = await cache.match(key);
     if (cached) return cached;
     throw new Error("offline and not cached");
   }

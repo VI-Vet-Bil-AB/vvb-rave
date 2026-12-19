@@ -11,6 +11,7 @@ version may change configuration or behaviour. Details of each change are in
 - PGP key lookup only contacts plain HTTPS hostnames: internationalised domains are punycoded, while IP literals, single-label hosts such as `localhost`, odd ports and URL syntax are refused.
 - Web push subscriptions only contact plain HTTPS hostnames (no IP literals, odd ports or URL syntax), push requests follow no redirects, and error logs no longer include full unsubscribe, image-proxy or push URLs that may carry tokens.
 - Mail HTML drops `meta refresh` on every render path, including when remote images are allowed, and quoted replies shown in the compose window keep only safe inline styles and identifiers.
+- The service worker caches app pages by pathname only (never query strings such as share or OAuth data) and keeps the cache bounded; signing out clears saved mail and browser caches even if the logout request fails.
 
 ## [0.22.0] – 2026-12-19
 

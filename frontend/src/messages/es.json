@@ -3679,6 +3679,7 @@
     "addAccount": "Añadir cuenta",
     "signOut": "Cerrar sesión",
     "signOutAccount": "Cerrar sesión de esta cuenta",
+    "signOutServerUnreachable": "Sesión cerrada aquí, pero no se pudo contactar con el servidor. La sesión puede seguir activa en el servidor.",
     "signOutAll": "Cerrar sesión en todas las cuentas"
   },
   "errors": {

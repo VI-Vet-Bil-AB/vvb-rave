@@ -3679,6 +3679,7 @@
     "addAccount": "Account toevoegen",
     "signOut": "Uitloggen",
     "signOutAccount": "Uitloggen bij dit account",
+    "signOutServerUnreachable": "Hier uitgelogd, maar de server is niet bereikbaar. De sessie kan nog actief zijn op de server.",
     "signOutAll": "Uitloggen bij alle accounts"
   },
   "errors": {
