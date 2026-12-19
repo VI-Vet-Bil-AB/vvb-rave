@@ -266,6 +266,8 @@ async fn server_folders(ctx: &JobCtx) -> Result<Vec<crate::imap::client::ImapFol
         .into_iter()
         .filter(|f| {
             !f.attributes.iter().any(|a| a.eq_ignore_ascii_case("\\Noselect") || a.eq_ignore_ascii_case("\\NonExistent"))
+                // Tags are the user's own: a shared mailbox's keywords are not theirs to rewrite.
+                && !crate::shared_mailbox::is_shared(&f.name)
         })
         .collect())
 }

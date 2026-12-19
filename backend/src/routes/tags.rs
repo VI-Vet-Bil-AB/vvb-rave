@@ -368,6 +368,8 @@ pub(crate) async fn remove_keyword_everywhere(
     let mut removed = 0usize;
     for folder in folders.iter().filter(|f| {
         !f.attributes.iter().any(|a| a.eq_ignore_ascii_case("\\Noselect") || a.eq_ignore_ascii_case("\\NonExistent"))
+            // Not in shared mailboxes: their keywords are not this user's tags.
+            && !crate::shared_mailbox::is_shared(&f.name)
     }) {
         match remove_keyword_in_folder(imap_client, creds, &folder.name, keyword).await {
             Ok(uids) if uids.is_empty() => {}

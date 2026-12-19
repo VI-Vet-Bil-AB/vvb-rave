@@ -5601,9 +5601,16 @@
             let mock = Arc::new(
                 mock
                     .with_keywordless_folders(&["Archive"])
-                    .with_folders(vec![folder("INBOX", &[]), folder("Archive", &[]), folder("Lists", &["\\Noselect"])])
+                    .with_folders(vec![
+                        folder("INBOX", &[]),
+                        folder("Archive", &[]),
+                        folder("Lists", &["\\Noselect"]),
+                        folder("shared/tags-team@example.com/INBOX", &[]),
+                    ])
                     // Tagged by another program, never cached by Rav.
-                    .with_server_keyword("Archive", "$label2", [40, 41]),
+                    .with_server_keyword("Archive", "$label2", [40, 41])
+                    // A shared mailbox's keyword: not this user's tag to remove.
+                    .with_server_keyword("shared/tags-team@example.com/INBOX", "$label2", [7]),
             );
             let imap_client: Arc<dyn ImapClient> = mock.clone();
             let app = create_router(AppServices {
@@ -5775,6 +5782,7 @@
 
     #[tokio::test]
     async fn deleting_a_tag_removes_its_keyword_everywhere() {
+        crate::shared_mailbox::names::note_owner("tags-team@example.com", 9502, "Team");
         let t = TagTestApp::new();
         let (_, created) = t.call("POST", "/api/tags", Some(serde_json::json!({ "name": "Work" }))).await;
         assert_eq!(created["keyword"], "$label2");
@@ -5788,7 +5796,8 @@
         let (status, res) = t.call("DELETE", &format!("/api/tags/{id}"), None).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(res["status"], "deleted");
-        // Removed on the server in every selectable folder, also from messages Rav never cached.
+        // Removed on the server in every selectable folder of the user's own,
+        // also from messages Rav never cached; never in a shared mailbox.
         let removals: Vec<KeywordStore> =
             t.mock.keyword_stores.lock().unwrap().iter().filter(|s| !s.3).cloned().collect();
         assert_eq!(
