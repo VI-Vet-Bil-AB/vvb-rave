@@ -208,7 +208,7 @@ pub async fn post_one_click(target: &str) -> Result<u16, PostError> {
         .body("List-Unsubscribe=One-Click")
         .send()
         .await
-        .map_err(|e| PostError::Failed(e.to_string()))?;
+        .map_err(|e| PostError::Failed(format!("request failed: {}", e.without_url())))?;
     let status = resp.status();
     if status.is_success() || status.is_redirection() {
         Ok(status.as_u16())
