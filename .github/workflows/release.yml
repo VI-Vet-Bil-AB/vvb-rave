@@ -1,7 +1,9 @@
 name: Release
 
 # A version tag compiles nothing: it promotes a release candidate. The
-# release commit ("Release X.Y.Z") is pushed to develop first; ci.yml builds,
+# release commit ("Release X.Y.Z") is pushed to develop first (a patch
+# release while develop holds the next minor: to its branch release/X.Y,
+# made from the vX.Y.0 tag, which ci.yml treats like develop); ci.yml builds,
 # tests and pushes its images (rave and rave-office `candidate-<sha>`,
 # rave-aio `candidate-<sha>` and `candidate-<sha>-full`) and keeps its release
 # tarballs and the images' digests as artifacts. Here the tag's commit must
@@ -12,7 +14,8 @@ name: Release
 #   rave, rave-office   X.Y.Z  X.Y  latest
 #   rave-aio            X.Y.Z  X.Y  latest   and  X.Y.Z-full  X.Y-full  full
 #
-# `latest` and `full` move only when the tag is the newest release.
+# `latest` and `full` move only when the tag is the newest release (a
+# patch of an older minor gets X.Y.Z and X.Y only).
 # By hand (workflow_dispatch) with dry_run: every check, nothing pushed.
 
 on:
@@ -21,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (v0.21.0); with dry run, any commit on develop (sha) works too
+        description: Release tag (v0.21.0); with dry run, any commit on develop or a release/X.Y branch (sha) works too
         type: string
         required: true
       dry_run:
@@ -75,14 +78,26 @@ jobs:
               echo "::error::$f must pin ghcr.io/henrikekblad/rave-office:${version}"; exit 1
             fi
           done
-          git fetch -q origin develop
-          git merge-base --is-ancestor "$sha" origin/develop || {
-            echo "::error::$sha is not on develop. Push the release commit to develop first, wait for CI to pass, then tag that commit."; exit 1; }
+          # The branches the commit is on: develop and the patch release
+          # branches release/X.Y (one merged back into develop puts its
+          # release commit on both; its candidate ran on release/X.Y).
+          git fetch -q origin '+refs/heads/develop:refs/remotes/origin/develop' \
+            '+refs/heads/release/*:refs/remotes/origin/release/*'
+          branches=()
+          for b in $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin/release/) develop; do
+            if git merge-base --is-ancestor "$sha" "origin/$b"; then branches+=("$b"); fi
+          done
+          [[ ${#branches[@]} -gt 0 ]] || {
+            echo "::error::$sha is not on develop or a release/X.Y branch. Push the release commit to develop (a patch release: to release/X.Y) first, wait for CI to pass, then tag that commit."; exit 1; }
+          echo "$sha is on: ${branches[*]}"
           # The newest green candidate run of the commit: the one with the
           # release tarballs and the image digests (a later plain run of the
           # same commit, or one whose artifacts expired, does not count).
-          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch develop --commit "$sha" \
-            --status success --json databaseId,event --jq '.[] | select(.event == "push" or .event == "workflow_dispatch") | .databaseId')
+          runs=
+          for b in "${branches[@]}"; do
+            runs+=" $(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$b" --commit "$sha" \
+              --status success --json databaseId,event --jq '.[] | select(.event == "push" or .event == "workflow_dispatch") | .databaseId')"
+          done
           run=
           for id in $runs; do
             have=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" \
@@ -91,7 +106,7 @@ jobs:
             echo "CI run $id: no candidate artifacts (or expired), skipped"
           done
           [[ -n $run ]] || {
-            echo "::error::no successful candidate CI run on develop for $sha with its tarballs and digests (artifacts are kept 14 days). Push the release commit (\"Release $version\") to develop and wait for CI (it builds the candidate), or run ci.yml on develop with candidate: true; then tag that commit."; exit 1; }
+            echo "::error::no successful candidate CI run on ${branches[*]} for $sha with its tarballs and digests (artifacts are kept 14 days). Push the release commit (\"Release $version\") to develop (a patch release: to release/X.Y) and wait for CI (it builds the candidate), or run ci.yml on that branch with candidate: true; then tag that commit."; exit 1; }
           newest=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
           {
             echo "sha=$sha"
@@ -169,7 +184,7 @@ jobs:
             esac
             now=$(index "$ref" 2>/dev/null || true)
             if [[ $now != "$digest" ]]; then
-              echo "::error::$ref is ${now:-missing}, the candidate run pushed $digest: it was pushed again since. Run ci.yml on develop with candidate: true for this commit and release from that run."
+              echo "::error::$ref is ${now:-missing}, the candidate run pushed $digest: it was pushed again since. Run ci.yml on the commit's branch (develop or release/X.Y) with candidate: true and release from that run."
               bad=1
             else
               echo "$ref = $digest"

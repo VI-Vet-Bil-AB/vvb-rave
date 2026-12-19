@@ -159,7 +159,8 @@ doubles its time and memory. On a 16 GB machine or in a small sandbox:
 ## Release artifacts
 
 A release is built once, on develop, and then promoted. The release commit ("Release X.Y.Z",
-version edits by `scripts/release.sh bump X.Y.Z`) is pushed to develop, where
+version edits by `scripts/release.sh bump X.Y.Z`) is pushed to develop (a patch release to
+`release/X.Y`, [below](#patch-releases-from-releasexy)), where
 [CI](../.github/workflows/ci.yml) tests it and pushes its images as a release candidate
 (`ghcr.io/henrikekblad/rave:candidate-<sha>`, the same for `rave-office` and `rave-aio`, the AIO
 image tested by `deploy/aio/test.sh`) and keeps its release tarballs. Every push to develop also
@@ -209,3 +210,19 @@ scripts/package-release.sh --bin dist/artifacts/bin/rav-email-server --web dist/
 
 (or `--bin backend/target/release/rav-email-server --web frontend/out` after a local build,
 which then needs the build host's glibc).
+
+### Patch releases from release/X.Y
+
+When develop already holds the next minor, a patch release (X.Y.Z with Z > 0) comes from a branch
+`release/X.Y`, which CI treats like develop for candidates (it never moves `:edge`):
+
+1. Branch from the last release tag of that minor: `git switch -c release/X.Y vX.Y.0` (or reuse
+   `release/X.Y` from an earlier patch).
+2. Cherry-pick or merge the fixes, with their CHANGELOG lines.
+3. `scripts/release.sh bump X.Y.Z`, commit the result as "Release X.Y.Z" and push it to
+   `release/X.Y`; its CI run is the release candidate.
+4. Once CI is green, tag that commit `vX.Y.Z` and push the tag. release.yml finds the candidate on
+   `release/X.Y` and gives the images `X.Y.Z` and `X.Y` (`latest` only if it is the newest
+   release).
+5. Merge `release/X.Y` back into develop, so the fixes and the CHANGELOG section are there too.
+   `main` moves on with develop's next release.
