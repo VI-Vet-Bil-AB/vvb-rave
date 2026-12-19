@@ -56,8 +56,6 @@ import { cn } from "@/lib/utils";
 import { useFloatingWindow } from "@/hooks/useFloatingWindow";
 import { getComposePlacement, useComposeAnchor, useElementRect } from "@/lib/composePlacement";
 import { useUiStore } from "@/stores/useUiStore";
-import { eventMatchesAny } from "@/lib/shortcuts/engine";
-import { resolveBindings } from "@/lib/shortcuts/presets";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { createFadeSlideVariants, createScaleFadeVariants } from "@/lib/motion/variants";
 import { getMotionTokens } from "@/lib/motion/config";
@@ -77,6 +75,7 @@ import {
 import { needsAttachmentReminder } from "@/lib/attachmentReminder";
 import { formatSendTime } from "@/lib/sendLater";
 import { RecipientInput } from "./ComposeDialog/RecipientInput";
+import { useComposeKeys } from "./ComposeDialog/useComposeKeys";
 import { DemoLocked, LOCKED_CLASS } from "@/components/shared/DemoLocked";
 import dynamic from "next/dynamic";
 import { sanitizeHtml } from "@/lib/sanitize";
@@ -846,21 +845,9 @@ export function ComposeDialog() {
     return () => useComposeStore.setState({ saveAndClose: null });
   }, []);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      // Send: the key of the shortcut set (Ctrl/⌘+Enter in all of them; none when shortcuts are off).
-      const preset = useUiStore.getState().shortcutPreset;
-      if (eventMatchesAny(resolveBindings(preset).send, e.nativeEvent)) {
-        e.preventDefault();
-        handleSend();
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
-        e.preventDefault();
-        saveDraft(true);
-      }
-    },
-    [handleSend, saveDraft]
-  );
+  const sendNow = useCallback(() => handleSend(), [handleSend]);
+  const saveNow = useCallback(() => saveDraft(true), [saveDraft]);
+  const handleKeyDown = useComposeKeys({ onSend: sendNow, onSave: saveNow });
 
   const handleAttachFiles = useCallback(() => {
     fileInputRef.current?.click();
