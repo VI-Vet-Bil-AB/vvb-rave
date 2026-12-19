@@ -662,14 +662,16 @@ pub async fn list_users(services: AppServices) -> Response {
     })
     .await
     .unwrap_or_default();
+    let sso_only = super::oidc::policy::active(&services.config, &services.server_db).await.unwrap_or(false);
     let invite_providers: Vec<serde_json::Value> = super::oidc::invite_providers(&services)
         .await
         .into_iter()
         .map(|p| serde_json::json!({ "id": p.id, "displayName": p.display_name }))
         .collect();
-    let invite_available = !invite_providers.is_empty();
+    let invite_available = !invite_providers.is_empty(); 1487dc77 (SSO: add SSO-only sign-in with required linked administrators and lockout safeguards)
     let body = serde_json::json!({
         "users": users,
+        "ssoOnly": sso_only,
         "inviteAvailable": invite_available,
         "inviteProviders": invite_providers,
         // Export and deletion need the doveadm API.
@@ -1397,6 +1399,8 @@ pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Route
         .route("/sso/providers", get(oidc::admin_list).post(oidc::admin_create))
         .demo_hidden()
         .route("/sso/providers/{id}", put(oidc::admin_update).delete(oidc::admin_delete))
+        .demo_hidden()
+        .route("/sso/policy", get(oidc::get_policy).put(oidc::put_policy))
         .demo_hidden()
         .route("/invitations", get(oidc::admin_list_invitations).post(oidc::admin_create_invitation))
         .demo_hidden()

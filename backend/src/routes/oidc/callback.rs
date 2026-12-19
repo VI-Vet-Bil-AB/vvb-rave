@@ -14,7 +14,12 @@ pub async fn providers(services: AppServices) -> Json<serde_json::Value> {
     } else {
         Vec::new()
     };
-    Json(serde_json::json!({ "providers": list }))
+    let sso_only = super::policy::active(&services.config, &services.server_db).await.unwrap_or(false);
+    Json(serde_json::json!({
+        "providers": list,
+        "ssoOnly": sso_only,
+        "ssoOnlyOverride": services.config.disable_sso_only,
+    }))
 }
 
 /// Start a sign-in with an enabled provider. The browser's id is read here,
@@ -275,6 +280,7 @@ async fn finish_link(
         login: session.email.clone(),
         email: user.email.filter(|e| !e.is_empty()),
         refresh_sealed: Some(sealed),
+        last_login_at: None,
     };
     let connected = link.email.clone().unwrap_or_else(|| link.login.clone());
     match oidc::save_oidc_link_locked(&services.server_db, link, oidc::now()).await {
@@ -518,6 +524,11 @@ async fn finish_oidc_sign_in(
     if created.status() != StatusCode::CREATED {
         return Err(SessionStartError::Failed(format!("sign-in session returned {}", created.status())));
     }
+    match oidc::record_link_login(&services.server_db, &link.provider_id, &link.issuer, &link.subject, None, oidc::now()).await {
+        Ok(true) => {}
+        Ok(false) => tracing::warn!(provider = %provider.id, "OIDC link disappeared after sign-in"),
+        Err(e) => tracing::warn!(provider = %provider.id, error = %e, "Could not record the OIDC link login"),
+    }
     let mut cookies: Vec<String> = created
         .headers()
         .get_all(header::SET_COOKIE)
@@ -675,6 +686,7 @@ async fn finish_invitation(
         login: link_login,
         email: Some(email),
         refresh_sealed: Some(sealed),
+        last_login_at: None,
     };
     // Consume the invitation and save the link before creating the session:
     // an expired, revoked or already-used invitation must not provision the
@@ -897,6 +909,36 @@ async fn unlink_for(
     .await
     .ok()
     .flatten();
+    if existing.is_some() {
+        match super::policy::stored(&services.server_db).await {
+            Ok(true) => {
+                match super::policy::would_lock_out(
+                    &services,
+                    super::policy::Exclude::Link { user_hash: &session.user_hash, provider_id },
+                )
+                .await
+                {
+                    Ok(true) => {
+                        return crate::routes::auth::json_error(
+                            StatusCode::CONFLICT,
+                            crate::error::codes::SSO_ADMIN_LOCKOUT,
+                            "This is the last administrator's SSO sign-in; SSO-only sign-in cannot be left without one",
+                        );
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        tracing::error!(error = %e, "Could not check the last administrator SSO link");
+                        return error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred");
+                    }
+                }
+            }
+            Ok(false) => {}
+            Err(e) => {
+                tracing::error!(error = %e, "Could not read the SSO-only policy");
+                return error_json(StatusCode::INTERNAL_SERVER_ERROR, "An internal error occurred");
+            }
+        }
+    }
     let removed = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();

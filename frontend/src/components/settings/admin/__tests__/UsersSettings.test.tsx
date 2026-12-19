@@ -45,6 +45,7 @@ function stubServer({
   twoStepRequired = false,
   files = false,
   invitations = [] as unknown[],
+  ssoOnly = false,
   inviteAvailable = true,
   inviteProviders = INVITE_PROVIDERS,
   invitePending = false,
@@ -53,6 +54,7 @@ function stubServer({
   twoStepRequired?: boolean;
   files?: boolean;
   invitations?: unknown[];
+  ssoOnly?: boolean;
   inviteAvailable?: boolean;
   inviteProviders?: { id: string; displayName: string }[];
   invitePending?: boolean;
@@ -76,11 +78,12 @@ function stubServer({
     if (!state.reauthed) return reauthRequired();
     if (path === "/admin/users" && method === "GET") {
       const users = [{ ...USERS[0], invitePending: false }, { ...USERS[1], invitePending }];
-      if (!files) return json(200, { users, inviteAvailable, inviteProviders });
+      if (!files) return json(200, { users, ssoOnly, inviteAvailable, inviteProviders });
       return json(200, {
         users: [{ ...users[0], filesBytes: 3 * 1024 * 1024, filesQuotaMb: null }, { ...users[1], filesBytes: 0, filesQuotaMb: 100 }],
         filesEnabled: true,
         filesQuotaMb: 5120,
+        ssoOnly,
         inviteAvailable,
         inviteProviders,
       });
@@ -325,6 +328,18 @@ describe("UsersSettings", () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it("offers invitations instead of password actions while SSO-only sign-in is on", async () => {
+    stubServer({ reauthed: true, ssoOnly: true });
+    renderUsers();
+    await screen.findByText("carol@example.com", { selector: "div" });
+    expect(screen.getAllByRole("button", { name: "Invite user" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Add user" })).toBeNull();
+    const carolRow = screen.getAllByRole("row").find((r) => within(r).queryByText("carol@example.com", { selector: "div" }))!;
+    const actions = actionNames(carolRow);
+    expect(actions).toContain("Invite user");
+    expect(actions).not.toContain("Reset password");
   });
 
   it("hides invitation actions when SSO invitations are not available", async () => {
