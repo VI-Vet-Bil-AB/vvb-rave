@@ -294,7 +294,7 @@ impl Indexer {
                     Ok(data) if !x.allows(&ct, data.len() as u64) => Outcome::Nothing,
                     Ok(data) => {
                         let deadline = std::time::Instant::now() + x.timeout();
-                        match x.extract_by(&data, &ct, MAX_TEXT, Some(deadline)).await {
+                        match x.extract_by(&data, &ct, MAX_TEXT, Some(deadline), None).await {
                             Ok(text) => Outcome::Text(text),
                             Err(ExtractError::Unreadable(_)) => Outcome::Nothing,
                             // Not the file's fault: nothing recorded, later.

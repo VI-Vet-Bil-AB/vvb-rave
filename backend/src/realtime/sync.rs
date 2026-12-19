@@ -699,17 +699,20 @@ async fn index_one_body(
 
         let date_epoch = msg.as_ref().map_or(0, |m| m.date_epoch);
 
+        // Body text (HTML-only mail made plain): indexed below, and the
+        // language the OCR reads the attachments in first.
+        let text = crate::snippet::body_text(body.text_plain.as_deref(), body.text_html.as_deref());
+
         // Attachments: names always, text when they are read (by Rave's readers).
         let (attachments, outcome) = match readers {
             Some(t) if body.attachments.iter().any(|a| attachments::wanted(t, &a.content_type, a.filename.as_deref(), a.data.len() as u64)) => {
-                attachments::extract(t, &body.attachments, attachment_deadline).await
+                let context = t.ocr_on().then(|| attachments::ocr_context(msg.as_ref().map(|m| m.subject.as_str()), &text));
+                attachments::extract(t, &body.attachments, attachment_deadline, context.as_deref()).await
             }
             Some(_) => (AttachmentFields { names: attachments::attachment_names(&body.attachments), texts: Some(Vec::new()) }, Outcome::Done { count: 0 }),
             None => (AttachmentFields { names: attachments::attachment_names(&body.attachments), texts: None }, Outcome::Deferred),
         };
 
-        // Re-index with body text (HTML-only mail made plain).
-        let text = crate::snippet::body_text(body.text_plain.as_deref(), body.text_html.as_deref());
         let has_content = !text.is_empty() || !attachments.names.is_empty() || attachments.texts.as_ref().is_some_and(|t| !t.is_empty());
         if let (true, Some(msg)) = (has_content, msg) {
             updates.push(AttachmentUpdate { folder: msg.folder.clone(), uid: msg.uid, outcome });
@@ -832,7 +835,8 @@ async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, rea
                     continue;
                 }
             };
-            let (mut fields, mut outcome) = attachments::extract(readers, &parts, deadline).await;
+            let context = readers.ocr_on().then(|| attachments::ocr_context_of(&row.subject, row.body_text.as_deref(), row.body_html.as_deref()));
+            let (mut fields, mut outcome) = attachments::extract(readers, &parts, deadline, context.as_deref()).await;
             if !kept.is_empty()
                 && let Some(new) = fields.texts.take()
             {

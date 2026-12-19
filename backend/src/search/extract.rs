@@ -185,7 +185,7 @@ impl Extractor {
     // The chat index's (feature `matrix`); mail goes through `extract_by`.
     #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
     pub async fn extract(&self, data: &[u8], content_type: &str, limit: usize) -> Result<String, ExtractError> {
-        self.extract_by(data, content_type, limit, Some(std::time::Instant::now() + self.timeout())).await
+        self.extract_by(data, content_type, limit, Some(std::time::Instant::now() + self.timeout()), None).await
     }
 
     /// `extract` with a deadline: Rave's reader still reading then gives
@@ -193,13 +193,24 @@ impl Extractor {
     /// only until then (`Busy`). Once the OCR's worker runs it has its own
     /// `OCR_TIMEOUT_SECS`, whatever the deadline: time spent queued behind
     /// other files never counts against this one.
-    pub async fn extract_by(&self, data: &[u8], content_type: &str, limit: usize, deadline: Option<std::time::Instant>) -> Result<String, ExtractError> {
+    ///
+    /// `context`: text the file came with (the mail's), whose language the
+    /// OCR reads first (`crate::ocr::order`). A PDF's text layer, when it
+    /// has some words, is the context of its scanned pages instead.
+    pub async fn extract_by(
+        &self,
+        data: &[u8],
+        content_type: &str,
+        limit: usize,
+        deadline: Option<std::time::Instant>,
+        context: Option<&str>,
+    ) -> Result<String, ExtractError> {
         let size = data.len() as u64;
         let builtin = self.builtin_reads(content_type, size);
         let ocr = self.ocr_reads(content_type, size);
         match (builtin, ocr) {
             (None, None) => Err(ExtractError::Unreadable(format!("type {content_type} is not read"))),
-            (None, Some(o)) => Ok(o.extract_by(data, content_type, limit, deadline).await?),
+            (None, Some(o)) => Ok(o.extract_by(data, content_type, limit, deadline, context).await?),
             (Some(b), None) => Ok(b.extract(data, content_type, limit, deadline).await?),
             (Some(b), Some(o)) => {
                 let layer = match b.extract(data, content_type, limit, deadline).await.map_err(ExtractError::from) {
@@ -207,7 +218,14 @@ impl Extractor {
                     other => other,
                 };
                 let room = limit.saturating_sub(layer.as_ref().map_or(0, |t| t.len() + 2));
-                let scanned = if room >= 64 { o.extract_by(data, content_type, room, deadline).await.map_err(ExtractError::from) } else { Ok(String::new()) };
+                // The PDF's own text says more than the mail's, when it has some.
+                let own = layer.as_deref().ok().filter(|t| crate::ocr::order::letters(t) >= crate::ocr::order::MIN_RESULT_LETTERS);
+                let context = own.or(context);
+                let scanned = if room >= 64 {
+                    o.extract_by(data, content_type, room, deadline, context).await.map_err(ExtractError::from)
+                } else {
+                    Ok(String::new())
+                };
                 if scanned == Err(ExtractError::Busy) {
                     // The scanned pages are still to read: not done.
                     return Err(ExtractError::Busy);
