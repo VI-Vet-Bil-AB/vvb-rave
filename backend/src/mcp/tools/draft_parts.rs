@@ -132,16 +132,23 @@ fn check_filename(name: &str) -> Result<String, ToolError> {
     Ok(name.to_string())
 }
 
-/// A MIME type as `type/subtype` (no parameters), lower-cased.
-fn check_content_type(ct: Option<&str>) -> Result<String, ToolError> {
-    let ct = ct.map(str::trim).filter(|c| !c.is_empty()).unwrap_or("application/octet-stream").to_ascii_lowercase();
+/// `ct` as a plain MIME type `type/subtype` (tokens only, no parameters),
+/// lower-cased; `None` when it is not one.
+pub(super) fn plain_mime_type(ct: &str) -> Option<String> {
+    let ct = ct.trim().to_ascii_lowercase();
     let token = |s: &str| {
         !s.is_empty() && s.len() <= 100 && s.chars().all(|c| c.is_ascii_alphanumeric() || "!#$&^_.+-".contains(c))
     };
     match ct.split_once('/') {
-        Some((t, sub)) if token(t) && token(sub) => Ok(ct),
-        _ => Err("content_type must be a type such as text/plain or application/pdf".into()),
+        Some((t, sub)) if token(t) && token(sub) => Some(ct),
+        _ => None,
     }
+}
+
+/// A MIME type as `type/subtype` (no parameters), lower-cased.
+fn check_content_type(ct: Option<&str>) -> Result<String, ToolError> {
+    let ct = ct.map(str::trim).filter(|c| !c.is_empty()).unwrap_or("application/octet-stream");
+    plain_mime_type(ct).ok_or_else(|| "content_type must be a type such as text/plain or application/pdf".into())
 }
 
 /// The name a file from mail gets on the draft: as the download names it
