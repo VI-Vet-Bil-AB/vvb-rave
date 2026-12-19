@@ -62,7 +62,7 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   first, none kept more than 30 days after it was last viewed), so the next view, on any
   device, starts at once and can be seeked. The same video in chat, Files and mail is converted
   once. One conversion runs at a time on the server; ffmpeg runs under the OCR worker's limits
-  (`OCR_MEMORY_MB`, at least 2 GB of address space; CPU and wall time from the video's length; no
+  (`OCR_MEMORY_MB`, 1 GB by default, enough for a 4K phone video on two threads; CPU and wall time from the video's length; no
   network; only MP4, QuickTime, WebM and Matroska files, nothing they point to). Videos over four
   hours are not converted. Needs ffmpeg and ffprobe with x264 and the `zscale` filter (zimg): the
   Rave and all-in-one images have them, and so has Debian's or Ubuntu's `ffmpeg` package for

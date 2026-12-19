@@ -25,8 +25,8 @@
 //! the `.part`, and the readers' responses end in an error.
 //!
 //! **Limits.** ffmpeg is a separate program run under the OCR worker's limits
-//! (`crate::ocr::spawn_limited`: `OCR_MEMORY_MB` of memory but at least
-//! [`MIN_MEMORY`], CPU time, no
+//! (`crate::ocr::spawn_limited`: `OCR_MEMORY_MB` of address space, 1 GB by
+//! default, which [`THREADS`] keeps it in; CPU time, no
 //! files written, no environment, no network namespace where the kernel
 //! allows it), one conversion at a time on the server (the others wait their
 //! turn), with a wall time from the video's length ([`wall_time`]). It reads
@@ -80,11 +80,13 @@ pub const MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
 /// A `.part` or `.src` file this old belongs to no conversion (the longest
 /// wall time is under it): removed by [`maintain`].
 const STALE: Duration = Duration::from_secs(6 * 3600);
-/// Address space ffmpeg gets at least (`OCR_MEMORY_MB` when that is more):
-/// decoding 10-bit HEVC and encoding 1080p on four threads each needs more
-/// than the 1 GB a picture does (most of it reserved, not used: about 400 MB
-/// are).
-const MIN_MEMORY: u64 = 2 << 30;
+/// Threads for ffmpeg's decoder, filters and encoder each. Every thread
+/// costs address space (its stack, a malloc arena, x264's frame buffers),
+/// and the worker's limit is on address space: with two each, a 4K HEVC
+/// Main 10 HLG video tone mapped to 1080p peaks at about 870 MB of it (520 MB
+/// resident) and converts at about 1.6× its speed on a modern CPU; three or
+/// four make x264 fail to allocate under the default 1 GB `OCR_MEMORY_MB`.
+pub const THREADS: usize = 2;
 /// What a reader reads at a time.
 const CHUNK: usize = 64 * 1024;
 
@@ -316,9 +318,9 @@ pub fn plan(p: &Probe) -> Result<Plan, Refusal> {
     Ok(Plan { video_index: v.index, video, audio_index, audio, wall: wall_time(p.duration), browsers_play: v.browsers_play() })
 }
 
-/// Threads for ffmpeg's decoder, filters and encoder each.
+/// [`THREADS`], or one on a single CPU.
 fn threads() -> usize {
-    std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4)
+    std::thread::available_parallelism().map_or(THREADS, |n| n.get()).clamp(1, THREADS)
 }
 
 /// ffmpeg's arguments for `plan` on `input`: a fragmented MP4 to stdout.
@@ -706,7 +708,7 @@ impl Run {
         let started = std::time::Instant::now();
         let threads = threads();
         let args = ffmpeg_args(&source.path, &plan, threads);
-        let memory = ocr::render::worker_limits().memory_bytes.max(MIN_MEMORY);
+        let memory = ocr::render::worker_limits().memory_bytes;
         // CPU time over all threads: the decoder's, the filters' and the encoder's.
         let cpu = plan.wall.as_secs().saturating_mul(3 * threads as u64) + 5;
         let mut child = match ocr::spawn_limited(&t.tools.ffmpeg, &args, memory, cpu) {
@@ -823,6 +825,12 @@ mod tests {
 
     fn probe_of(v: VideoStream, audio: Option<&str>, duration: Option<f64>) -> Probe {
         Probe { video: Some(v), audio: audio.map(|c| AudioStream { index: 1, codec: c.into() }), duration }
+    }
+
+    #[test]
+    fn ffmpeg_stays_within_the_worker_memory_on_two_threads() {
+        // Three or four threads made x264 fail to allocate under 1 GB.
+        assert!((1..=2).contains(&threads()));
     }
 
     #[test]
