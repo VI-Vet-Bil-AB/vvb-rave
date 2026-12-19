@@ -424,18 +424,43 @@ pub fn chat_env_problem(env: impl Fn(&str) -> Option<String>) -> Option<String> 
     None
 }
 
-/// Whether a change to the identity `id` would change its display name or
-/// address (visitors may change its signature and Reply-To only: the name
-/// and address are on every message the demo delivers).
+/// A path segment as the router's `Path` extractor reads it: `%XX`
+/// decoded (no `+` for a space). `None` when it is not valid percent
+/// encoding or UTF-8.
+fn percent_decoded(segment: &str) -> Option<String> {
+    let bytes = segment.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = bytes.get(i + 1..i + 3)?;
+            let hex = std::str::from_utf8(hex).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Whether a change to the identity in the path segment `id` is refused:
+/// it would change its display name or address (visitors may change its
+/// signature and Reply-To only: the name and address are on every message
+/// the demo delivers). The segment is read as the handler reads it
+/// (percent-decoded), and anything that cannot be checked (an id that does
+/// not parse, no such identity, a database error) is refused too.
 fn identity_change_refused(conn: &rusqlite::Connection, id: &str, body: &serde_json::Value) -> bool {
-    let Ok(id) = id.parse::<i64>() else { return false };
-    let Ok(Some(current)) = crate::db::identities::get_identity(conn, id) else { return false };
+    let Some(id) = percent_decoded(id).and_then(|id| id.parse::<i64>().ok()) else { return true };
+    let Ok(Some(current)) = crate::db::identities::get_identity(conn, id) else { return true };
     let differs = |key: &str, now: &str| body.get(key).and_then(|v| v.as_str()).is_some_and(|v| v.trim() != now.trim());
     differs("display_name", &current.display_name) || differs("email", &current.email)
 }
 
 /// Checks that need the demo account's database: the row caps and identity
-/// changes. `Some(response)`: refused.
+/// changes. `Some(response)`: refused. An identity change that cannot be
+/// checked (no database) is refused.
 async fn database_checks(
     state: &DemoState,
     parts: &axum::http::request::Parts,
@@ -447,7 +472,11 @@ async fn database_checks(
     if cap.is_none() && identity.is_none() {
         return None;
     }
-    let pool = parts.extensions.get::<Arc<crate::db::pool::DbPoolManager>>()?.clone();
+    let identity_refused = || Some(refuse(StatusCode::FORBIDDEN, DEMO_MODE, "The demo identity's name and address cannot be changed"));
+    let checks_identity = identity.is_some();
+    let Some(pool) = parts.extensions.get::<Arc<crate::db::pool::DbPoolManager>>().cloned() else {
+        return if checks_identity { identity_refused() } else { None };
+    };
     let body = body.cloned().unwrap_or(serde_json::Value::Null);
     let verdict = crate::db::pool::with_user_db(&pool, &state.user_hash, move |conn| {
         if let Some((table, cap)) = cap {
@@ -465,7 +494,14 @@ async fn database_checks(
         Ok(None)
     })
     .await;
-    verdict.unwrap_or(None)
+    match verdict {
+        Ok(v) => v,
+        Err(e) if checks_identity => {
+            tracing::warn!(error = %e, "Demo: could not check an identity change; refused");
+            identity_refused()
+        }
+        Err(_) => None,
+    }
 }
 
 /// The demo's privacy text, served at `/privacy.html` in DEMO_MODE.
@@ -979,6 +1015,33 @@ mod tests {
 
     fn seg(p: &str) -> Vec<&str> {
         p.split('/').filter(|s| !s.is_empty()).collect()
+    }
+
+    #[test]
+    fn identity_ids_are_percent_decoded_and_unknown_ones_refused() {
+        assert_eq!(percent_decoded("%31%32").as_deref(), Some("12"));
+        assert_eq!(percent_decoded("7").as_deref(), Some("7"));
+        assert_eq!(percent_decoded("a+b").as_deref(), Some("a+b"));
+        assert!(percent_decoded("%ZZ").is_none());
+        assert!(percent_decoded("%3").is_none());
+        assert!(percent_decoded("%FF").is_none(), "not UTF-8");
+        let conn = crate::db::pool::open_test_db();
+        let id = crate::db::identities::create_identity(
+            &conn,
+            &crate::db::identities::CreateIdentity { display_name: "Alice".into(), email: "alice@example.com".into(), signature_html: String::new(), is_default: true },
+        )
+        .unwrap()
+        .id;
+        let change = serde_json::json!({"email": "bob@example.com"});
+        let same = serde_json::json!({"email": "alice@example.com"});
+        let encoded: String = id.to_string().bytes().map(|b| format!("%{b:02X}")).collect();
+        assert!(identity_change_refused(&conn, &encoded, &change), "an encoded id is the same identity");
+        assert!(!identity_change_refused(&conn, &encoded, &same));
+        assert!(identity_change_refused(&conn, &(id + 1000).to_string(), &same), "no such identity: refused");
+        assert!(identity_change_refused(&conn, "one", &same), "not an id: refused");
+        assert!(identity_change_refused(&conn, "%ZZ", &same));
+        let broken = rusqlite::Connection::open_in_memory().unwrap();
+        assert!(identity_change_refused(&broken, &id.to_string(), &same), "a database error: refused");
     }
 
     #[test]

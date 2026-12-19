@@ -9022,6 +9022,16 @@ exit 0
                 let (status, body, _) = send(&app, "PUT", &uri, change.to_string().into_bytes()).await;
                 assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"), "{change}");
             }
+            // The id percent-encoded (the handler decodes it) is checked the same.
+            let encoded: String = id.to_string().bytes().map(|b| format!("%{b:02X}")).collect();
+            let change = serde_json::json!({"email": "x@example.com"});
+            let (status, body, _) = send(&app, "PUT", &format!("/api/identities/{encoded}"), change.to_string().into_bytes()).await;
+            assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"), "{encoded}");
+            // What cannot be checked is refused: an unknown id, one that does not parse.
+            for uri in [format!("/api/identities/{}", id + 1000), "/api/identities/one".to_string()] {
+                let (status, body, _) = send(&app, "PUT", &uri, change.to_string().into_bytes()).await;
+                assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"), "{uri}");
+            }
             // The same name and address (as the editor sends them) and a new signature pass.
             let same = serde_json::json!({"display_name": "Alex Morgan", "email": "alex@example.com", "signature_html": "<p>Hi</p>"});
             assert_eq!(send(&app, "PUT", &uri, same.to_string().into_bytes()).await.0, StatusCode::UNAUTHORIZED);
