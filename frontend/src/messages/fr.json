@@ -1474,6 +1474,11 @@
         "description": "Touches de Gmail, Outlook ou Thunderbird, ou désactivés",
         "keywords": "raccourcis, clavier, touches, thunderbird, désactiver"
       },
+      "shortcutKeys": {
+        "label": "Vos propres touches",
+        "description": "Changer des raccourcis clavier un à un",
+        "keywords": "personnaliser, modifier, réassigner, raccourcis, touches, clavier"
+      },
       "shortcuts": {
         "label": "Raccourcis clavier",
         "keywords": "raccourcis, touches, clavier"
@@ -3548,6 +3553,28 @@
       "milestone": "Jalon",
       "due": "Échéance",
       "close": "Fermer la tâche"
+    },
+    "custom": {
+      "title": "Vos propres touches",
+      "description": "Changez des touches du jeu {name} une à une. Chaque jeu garde ses propres modifications, enregistrées avec votre compte.",
+      "changedCount": "{count, plural, one {# modifiée} other {# modifiées}}",
+      "customize": "Personnaliser",
+      "howTo": "Cliquez sur une touche pour en enregistrer une nouvelle à sa place, × la retire, + en ajoute une autre. Deux touches pressées l'une après l'autre forment une séquence (comme G puis I). Échap annule. Les touches que le navigateur ou le système se réservent (comme Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V et Tab) ne peuvent pas être utilisées.",
+      "changed": "Modifié",
+      "noKey": "Aucune touche",
+      "pressKey": "Appuyez sur une touche…",
+      "waitingForSecond": "… ou une deuxième touche",
+      "reserved": "{key} appartient au navigateur ou au système. Choisissez une autre touche.",
+      "recordFor": "Nouvelle touche pour {action} : appuyez dessus maintenant",
+      "changeKey": "Changer {key} ({action})",
+      "removeKey": "Retirer {key} de {action}",
+      "addKey": "Ajouter une touche pour {action}",
+      "resetAction": "{action} : revenir aux touches de {name}",
+      "resetAll": "Tout réinitialiser",
+      "resetAllConfirm": "Remettre toutes les touches comme dans le jeu {name} ?",
+      "conflictTitle": "Touche déjà utilisée",
+      "conflict": "{keys} est déjà utilisée pour {actions}. L'utiliser plutôt pour {action} ? Elle y sera retirée.",
+      "moveKey": "L'utiliser ici"
     }
   },
   "shell": {

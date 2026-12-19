@@ -1474,6 +1474,11 @@
         "description": "Teclas do Gmail, Outlook ou Thunderbird, ou desativados",
         "keywords": "atalhos, teclado, teclas, thunderbird, desativar"
       },
+      "shortcutKeys": {
+        "label": "Suas próprias teclas",
+        "description": "Alterar atalhos de teclado individuais",
+        "keywords": "personalizar, alterar, reatribuir, atalhos, teclas, teclado"
+      },
       "shortcuts": {
         "label": "Atalhos de teclado",
         "keywords": "teclas de atalho, teclas, teclado"
@@ -3548,6 +3553,28 @@
       "milestone": "Marco",
       "due": "Data limite",
       "close": "Fechar a tarefa"
+    },
+    "custom": {
+      "title": "Suas próprias teclas",
+      "description": "Altere teclas individuais do conjunto {name}. Cada conjunto guarda suas próprias alterações, salvas com sua conta.",
+      "changedCount": "{count, plural, one {# alterada} other {# alteradas}}",
+      "customize": "Personalizar",
+      "howTo": "Clique em uma tecla para gravar outra no lugar dela, × a remove, + adiciona outra. Duas teclas pressionadas uma após a outra formam uma sequência (como G e depois I). Esc cancela. As teclas que o navegador ou o sistema reservam (como Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V e Tab) não podem ser usadas.",
+      "changed": "Alterado",
+      "noKey": "Sem tecla",
+      "pressKey": "Pressione uma tecla…",
+      "waitingForSecond": "… ou uma segunda tecla",
+      "reserved": "{key} pertence ao navegador ou ao sistema. Escolha outra tecla.",
+      "recordFor": "Nova tecla para {action}: pressione-a agora",
+      "changeKey": "Alterar {key} ({action})",
+      "removeKey": "Remover {key} de {action}",
+      "addKey": "Adicionar uma tecla para {action}",
+      "resetAction": "{action}: voltar às teclas de {name}",
+      "resetAll": "Redefinir tudo",
+      "resetAllConfirm": "Voltar todas as teclas ao que são no conjunto {name}?",
+      "conflictTitle": "Tecla já em uso",
+      "conflict": "{keys} já é usada para {actions}. Usá-la para {action} em vez disso? Ela será retirada de lá.",
+      "moveKey": "Usar aqui"
     }
   },
   "shell": {

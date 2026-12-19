@@ -1474,6 +1474,11 @@
         "description": "Gmailin, Outlookin tai Thunderbirdin näppäimet, tai pois",
         "keywords": "pikanäppäimet, näppäimistö, näppäimet, thunderbird, pois"
       },
+      "shortcutKeys": {
+        "label": "Omat näppäimet",
+        "description": "Vaihda yksittäisiä pikanäppäimiä",
+        "keywords": "mukauta, muuta, vaihda, pikanäppäimet, näppäimet, näppäimistö"
+      },
       "shortcuts": {
         "label": "Pikanäppäimet",
         "keywords": "pikanäppäimet, näppäimet, näppäimistö"
@@ -3548,6 +3553,28 @@
       "milestone": "Virstanpylväs",
       "due": "Määräpäivä",
       "close": "Sulje tehtävä"
+    },
+    "custom": {
+      "title": "Omat näppäimet",
+      "description": "Vaihda yksittäisiä näppäimiä sarjassa {name}. Kukin sarja säilyttää omat muutoksensa, tallennettuina tiliisi.",
+      "changedCount": "{count, plural, one {# muutettu} other {# muutettu}}",
+      "customize": "Mukauta",
+      "howTo": "Napsauta näppäintä tallentaaksesi uuden sen tilalle, × poistaa sen, + lisää toisen. Kaksi peräkkäin painettua näppäintä muodostavat sarjan (kuten G ja sitten I). Esc peruuttaa. Näppäimiä, jotka selain tai järjestelmä pitää itsellään (kuten Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V ja Tab), ei voi käyttää.",
+      "changed": "Muutettu",
+      "noKey": "Ei näppäintä",
+      "pressKey": "Paina näppäintä…",
+      "waitingForSecond": "… tai toista näppäintä",
+      "reserved": "{key} kuuluu selaimelle tai järjestelmälle. Valitse toinen näppäin.",
+      "recordFor": "Uusi näppäin toiminnolle {action}: paina sitä nyt",
+      "changeKey": "Vaihda {key} ({action})",
+      "removeKey": "Poista {key} toiminnolta {action}",
+      "addKey": "Lisää näppäin toiminnolle {action}",
+      "resetAction": "{action}: takaisin sarjan {name} näppäimiin",
+      "resetAll": "Palauta kaikki",
+      "resetAllConfirm": "Palautetaanko kaikki näppäimet sarjan {name} mukaisiksi?",
+      "conflictTitle": "Näppäin on jo käytössä",
+      "conflict": "{keys} on jo käytössä toiminnolle {actions}. Käytetäänkö sitä sen sijaan toiminnolle {action}? Se poistetaan sieltä.",
+      "moveKey": "Käytä tässä"
     }
   },
   "shell": {

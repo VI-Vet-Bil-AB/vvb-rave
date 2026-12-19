@@ -244,6 +244,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "notifications", id: "setting-test-notification", key: "testNotification" },
   // Reading (keyboard)
   { tab: "reading", id: "setting-shortcut-set", key: "shortcutSet" },
+  { tab: "reading", id: "setting-shortcut-keys", key: "shortcutKeys" },
   { tab: "reading", id: "setting-shortcuts", key: "shortcuts" },
   // Accounts
   { tab: "accounts", id: "setting-accounts-overview", key: "accountsOverview" },

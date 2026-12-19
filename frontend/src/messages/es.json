@@ -1474,6 +1474,11 @@
         "description": "Teclas de Gmail, Outlook o Thunderbird, o desactivadas",
         "keywords": "atajos, combinaciones de teclas, teclado, teclas, thunderbird, desactivar"
       },
+      "shortcutKeys": {
+        "label": "Tus propias teclas",
+        "description": "Cambiar atajos de teclado sueltos",
+        "keywords": "personalizar, cambiar, reasignar, atajos, teclas, teclado"
+      },
       "shortcuts": {
         "label": "Combinaciones de teclas",
         "keywords": "atajos, teclas, teclado"
@@ -3548,6 +3553,28 @@
       "milestone": "Hito",
       "due": "Fecha de vencimiento",
       "close": "Cerrar la tarea"
+    },
+    "custom": {
+      "title": "Tus propias teclas",
+      "description": "Cambia teclas sueltas del conjunto {name}. Cada conjunto guarda sus propios cambios, con tu cuenta.",
+      "changedCount": "{count, plural, one {# cambiada} other {# cambiadas}}",
+      "customize": "Personalizar",
+      "howTo": "Haz clic en una tecla para grabar otra en su lugar, × la quita, + añade otra. Dos teclas pulsadas una tras otra forman una secuencia (como G y luego I). Esc cancela. Las teclas que se reservan el navegador o el sistema (como Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V y Tab) no se pueden usar.",
+      "changed": "Cambiado",
+      "noKey": "Sin tecla",
+      "pressKey": "Pulsa una tecla…",
+      "waitingForSecond": "… o una segunda tecla",
+      "reserved": "{key} pertenece al navegador o al sistema. Elige otra tecla.",
+      "recordFor": "Nueva tecla para {action}: púlsala ahora",
+      "changeKey": "Cambiar {key} ({action})",
+      "removeKey": "Quitar {key} de {action}",
+      "addKey": "Añadir una tecla para {action}",
+      "resetAction": "{action}: volver a las teclas de {name}",
+      "resetAll": "Restablecer todo",
+      "resetAllConfirm": "¿Dejar todas las teclas como en el conjunto {name}?",
+      "conflictTitle": "Tecla ya en uso",
+      "conflict": "{keys} ya se usa para {actions}. ¿Usarla para {action} en su lugar? Se quitará de allí.",
+      "moveKey": "Usarla aquí"
     }
   },
   "shell": {
