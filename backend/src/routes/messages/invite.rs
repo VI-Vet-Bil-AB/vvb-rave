@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use std::sync::Arc;
 
-use super::{build_creds, cipher_for};
+use super::build_creds;
 use crate::auth::session::SessionState;
 use crate::calendar::invite::{build_reply, calendar_text, parse_invite, Invite, PartStat};
 use crate::db;
@@ -80,7 +80,7 @@ async fn load_with_headers(
     folder_id: &FolderId,
     uid: u32,
 ) -> Result<(String, Invite, String), AppError> {
-    let folder = cipher_for(session).decrypt(folder_id)?;
+    let folder = super::folder_for(session, folder_id)?;
     let creds = build_creds(session);
     let body = services
         .imap_client

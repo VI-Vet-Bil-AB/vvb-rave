@@ -139,6 +139,7 @@ pub async fn snooze_messages(
         return Err(AppError::BadRequest("Nothing to snooze".to_string()));
     }
     let folder = FolderCipher::new(&session.folder_key).decrypt(&body.folder_id)?;
+    crate::shared_mailbox::personal_only(&folder)?;
     let creds = build_creds(&session);
 
     // Each conversation's messages in the folder, and the Snoozed folder.

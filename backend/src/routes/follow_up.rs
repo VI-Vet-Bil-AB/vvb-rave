@@ -91,6 +91,7 @@ pub async fn add_follow_up(
 ) -> Result<Response, AppError> {
     let days = crate::routes::send::follow_up_days(Some(body.days))?.unwrap_or(1);
     let folder = FolderCipher::new(&session.folder_key).decrypt(&body.folder_id)?;
+    crate::shared_mailbox::personal_only(&folder)?;
     let now = chrono::Utc::now().timestamp();
     let login = session.email.clone();
     let saved = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {

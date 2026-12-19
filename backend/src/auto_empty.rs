@@ -151,7 +151,9 @@ async fn folder_list(dbm: &db::pool::DbPoolManager, user_hash: &str) -> Result<V
     db::pool::with_user_db(dbm, user_hash, |conn| {
         let mut stmt = conn.prepare("SELECT name, flags FROM folders").map_err(|e| e.to_string())?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        let all = rows.collect::<Result<Vec<(String, String)>, _>>().map_err(|e| e.to_string())?;
+        // A shared mailbox's Trash and Junk are not the member's to empty.
+        Ok(all.into_iter().filter(|(name, _)| !crate::shared_mailbox::is_shared(name)).collect())
     })
     .await
 }

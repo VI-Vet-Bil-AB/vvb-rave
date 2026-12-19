@@ -57,7 +57,7 @@ pub async fn thumb(
         return Err(AppError::BadRequest("size is small or grid".into()));
     }
     // The session's own folder ids only (they are encrypted per session).
-    let folder = super::cipher_for(&session).decrypt(&folder_id)?;
+    let folder = super::folder_for(&session, &folder_id)?;
     let part: usize = attachment_id.parse().map_err(|_| AppError::BadRequest(format!("Invalid attachment id: {attachment_id}")))?;
     if services.db_pool_manager.gate().is_deleted(&session.user_hash) {
         return Err(AppError::NotFound("This user's data is being removed".into()));

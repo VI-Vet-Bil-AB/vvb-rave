@@ -118,6 +118,10 @@ pub fn reply_identity_id(
     identities: &[Identity],
     accounts: &[ReplyAccount],
 ) -> Option<i64> {
+    // A shared mailbox's address answers only mail in that mailbox, which
+    // an agent does not reach (the web's step 0).
+    let identities: Vec<Identity> = identities.iter().filter(|i| i.shared_mailbox_id.is_none()).cloned().collect();
+    let identities = identities.as_slice();
     if identities.is_empty() {
         return None;
     }
@@ -182,6 +186,7 @@ mod tests {
             updated_at: String::new(),
             account_id,
             reply_to: String::new(),
+            shared_mailbox_id: None,
         }
     }
 

@@ -1356,8 +1356,12 @@ where
         })
 }
 
+/// The user's folders an agent sees: shared mailboxes are left out (they
+/// are other people's mail too; an opt-in per token may come later).
 async fn folders(ctx: &ToolCtx) -> Result<Vec<db::folders::CachedFolder>, ToolError> {
-    user_db(ctx, db::folders::get_all_folders).await
+    let mut all = user_db(ctx, db::folders::get_all_folders).await?;
+    all.retain(|f| !crate::shared_mailbox::is_shared(&f.name));
+    Ok(all)
 }
 
 async fn require_folder(ctx: &ToolCtx, name: &str) -> Result<(), ToolError> {
@@ -1486,6 +1490,7 @@ async fn search_mail(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolErr
         .as_array()
         .map(|r| {
             r.iter()
+                .filter(|m| !crate::shared_mailbox::is_shared(m["folder_name"].as_str().unwrap_or("")))
                 .take(limit)
                 .map(|m| {
                     let flags = flag_list(&m["flags"]);
@@ -1687,6 +1692,7 @@ async fn list_folders(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let rows: Vec<Value> = folders
         .iter()
         .filter(|f| !f.flags.to_ascii_lowercase().contains("\\noselect"))
+        .filter(|f| !crate::shared_mailbox::is_shared(&f.name))
         .map(|f| {
             let special = special_use(f).or_else(|| (archive.as_deref() == Some(f.name.as_str())).then_some("archive"));
             json!({ "name": f.name, "special_use": special, "unread": f.unread_count, "total": f.total_count, "subscribed": f.is_subscribed })

@@ -108,6 +108,7 @@ pub async fn mute_conversations(
         return Err(AppError::BadRequest("Nothing to mute".to_string()));
     }
     let folder = FolderCipher::new(&session.folder_key).decrypt(&body.folder_id)?;
+    crate::shared_mailbox::personal_only(&folder)?;
     let now = chrono::Utc::now().timestamp();
 
     // Each row's conversation, muted; and in the inbox, its messages there.

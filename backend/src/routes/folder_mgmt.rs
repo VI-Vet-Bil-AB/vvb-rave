@@ -117,11 +117,13 @@ pub async fn create_folder(
 
     let creds = build_creds(&session);
 
-    // Create the folder on the IMAP server (also subscribes).
-    imap_client
-        .create_folder(&creds, &body.name)
-        .await
-        .map_err(|e| folder_error("create_folder", codes::FOLDER_CREATE_FAILED, e))?;
+    if !create_shared_top_folder(&session, &body.name).await? {
+        // Create the folder on the IMAP server (also subscribes).
+        imap_client
+            .create_folder(&creds, &body.name)
+            .await
+            .map_err(|e| folder_error("create_folder", codes::FOLDER_CREATE_FAILED, e))?;
+    }
 
     // Cache the new folder locally.
     db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
@@ -133,6 +135,49 @@ pub async fn create_folder(
     Ok(Json(MessageResponse { status: "created" }).into_response())
 }
 
+/// A folder in a shared mailbox: only for members who may send, and one at
+/// the mailbox's top is made as the mailbox (members cannot make those
+/// themselves). `true` when it was made here; `false` for any other folder,
+/// which the member's own session creates.
+async fn create_shared_top_folder(session: &SessionState, name: &str) -> Result<bool, AppError> {
+    use crate::shared_mailbox as shared;
+    let Some(root) = shared::root_of(name) else { return Ok(false) };
+    let ctx = shared::global().ok_or_else(|| AppError::NotFound("Folder not found".into()))?;
+    let role = shared::may_use(&ctx.users.server_db, &session.email, name).await.map_err(AppError::InternalError)?;
+    match role {
+        None => return Err(AppError::NotFound("Folder not found".into())),
+        Some(role) if !role.may_send() => {
+            return Err(shared::forbidden(codes::SHARED_MAILBOX_READ_ONLY, "You can only read this shared mailbox"));
+        }
+        Some(_) => {}
+    }
+    let Some(owner_folder) = root.owner_folder(name) else { return Err(AppError::BadRequest("Invalid folder name".into()).with_code(codes::FOLDER_NAME_INVALID)) };
+    if owner_folder.contains('/') || root.kind_of(name).is_some() {
+        return Ok(false);
+    }
+    let mailbox = shared::get_active(ctx, root.mailbox_id).await.map_err(|_| AppError::NotFound("Folder not found".into()))?;
+    shared::create_top_folder(ctx, &mailbox, &owner_folder)
+        .await
+        .map_err(|e| AppError::InternalError(format!("shared mailbox folder: {e}")).with_code(codes::FOLDER_CREATE_FAILED))?;
+    Ok(true)
+}
+
+/// A shared mailbox's own folders (its Inbox, Sent, ...) stay; a read-only
+/// member changes none.
+async fn check_shared_change(session: &SessionState, name: &str) -> Result<(), AppError> {
+    use crate::shared_mailbox as shared;
+    let Some(root) = shared::root_of(name) else { return Ok(()) };
+    if root.kind_of(name).is_some() {
+        return Err(AppError::BadRequest(format!("Cannot change system folder '{name}'")).with_code(codes::FOLDER_SYSTEM));
+    }
+    let ctx = shared::global().ok_or_else(|| AppError::NotFound("Folder not found".into()))?;
+    match shared::may_use(&ctx.users.server_db, &session.email, name).await.map_err(AppError::InternalError)? {
+        None => Err(AppError::NotFound("Folder not found".into())),
+        Some(role) if !role.may_send() => Err(shared::forbidden(codes::SHARED_MAILBOX_READ_ONLY, "You can only read this shared mailbox")),
+        Some(_) => Ok(()),
+    }
+}
+
 /// `PATCH /api/folders/:folder_id` -- rename an existing folder.
 pub async fn rename_folder(
     Extension(session): Extension<SessionState>,
@@ -141,7 +186,8 @@ pub async fn rename_folder(
     Path(folder_id): Path<FolderId>,
     Json(body): Json<RenameFolderRequest>,
 ) -> Result<Response, AppError> {
-    let name = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    let name = super::messages::folder_for(&session, &folder_id)?;
+    check_shared_change(&session, &name).await?;
 
     if is_system_folder(&name) {
         return Err(AppError::BadRequest(format!(
@@ -176,7 +222,8 @@ pub async fn delete_folder(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(folder_id): Path<FolderId>,
 ) -> Result<Response, AppError> {
-    let name = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    let name = super::messages::folder_for(&session, &folder_id)?;
+    check_shared_change(&session, &name).await?;
 
     if is_system_folder(&name) {
         return Err(AppError::BadRequest(format!(
@@ -213,7 +260,7 @@ pub async fn subscribe_folder(
     Path(folder_id): Path<FolderId>,
     Json(body): Json<SubscribeRequest>,
 ) -> Result<Response, AppError> {
-    let name = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    let name = super::messages::folder_for(&session, &folder_id)?;
     let creds = build_creds(&session);
 
     imap_client

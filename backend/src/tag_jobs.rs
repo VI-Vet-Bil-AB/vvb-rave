@@ -638,6 +638,7 @@ pub fn is_special_folder(name: &str, flags: &str, archive: Option<&str>) -> bool
         || Some(name) == archive
         || flags.split([',', ' ']).any(|f| SPECIAL_USE.iter().any(|s| s.eq_ignore_ascii_case(f)))
         || crate::folder_kind::is_junk_or_trash_name(name)
+        || crate::shared_mailbox::is_shared(name)
 }
 
 /// `folder` and the folders below it (by the delimiter), in name order.

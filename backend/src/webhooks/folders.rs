@@ -62,9 +62,12 @@ fn leaf(folder: &str) -> String {
 
 /// Whether "All folders" leaves this folder out: Sent, Drafts, Trash, Spam
 /// (by special-use flag or common name), Gmail's virtual folders, an outbox
-/// or templates folder, and Rave's Snoozed folder. Picking it still works.
+/// or templates folder, Rave's Snoozed folder, and the folders of shared
+/// mailboxes (every member's hook would announce the same mail). Picking it
+/// still works.
 pub fn excluded_from_all(folder: &str, flags_csv: &str) -> bool {
-    has_flag(flags_csv, EXCLUDED_FLAGS)
+    crate::shared_mailbox::is_shared(folder)
+        || has_flag(flags_csv, EXCLUDED_FLAGS)
         || crate::folder_kind::is_junk_or_trash_name(folder)
         || EXCLUDED_NAMES.contains(&leaf(folder).as_str())
         || leaf(folder) == crate::snooze::FOLDER.to_lowercase()

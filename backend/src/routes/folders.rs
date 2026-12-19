@@ -42,6 +42,27 @@ struct FolderEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     thread_total: Option<u32>,
+    /// In a shared mailbox (Administration → Shared mailboxes): which one,
+    /// the folder's place in it and what this member may do there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    shared: Option<SharedFolder>,
+}
+
+/// A shared mailbox folder's extras in `GET /api/folders`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+struct SharedFolder {
+    mailbox_id: i64,
+    mailbox_name: String,
+    /// `inbox`, `sent`, `drafts`, `junk`, `trash` or `archive`; none for
+    /// the mailbox's other folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    kind: Option<&'static str>,
+    /// `read` or `send` (the member's role).
+    rights: &'static str,
 }
 
 /// How many seconds the folder list cache is considered fresh.
@@ -70,6 +91,7 @@ pub async fn list_folders(
     Extension(session): Extension<SessionState>,
     Extension(imap_client): Extension<Arc<dyn ImapClient>>,
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
+    Extension(server_db): Extension<Arc<db::server::ServerDb>>,
     axum::extract::Query(query): axum::extract::Query<ListFoldersQuery>,
 ) -> Result<Response, AppError> {
     let want_previews = query.previews;
@@ -83,11 +105,14 @@ pub async fn list_folders(
     if !cache_fresh {
         let creds = session.imap_creds();
 
-        // Fetch folders from IMAP server.
-        let imap_folders = imap_client
+        // Fetch folders from IMAP server. A shared mailbox's folders only
+        // for its members (Rave's check, not only Dovecot's: a member being
+        // removed is refused before the mail server caught up).
+        let mut imap_folders = imap_client
             .list_folders(&creds)
             .await
             .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?;
+        imap_folders.retain(|f| crate::shared_mailbox::guard(&session.email, &f.name).is_ok());
 
         let flags: Vec<(String, String)> =
             imap_folders.iter().map(|f| (f.name.clone(), f.attributes.join(","))).collect();
@@ -158,10 +183,26 @@ pub async fn list_folders(
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
 
     let cipher = crate::folder_cipher::FolderCipher::new(&session.folder_key);
+    let memberships = if cached.iter().any(|f| crate::shared_mailbox::is_shared(&f.name)) {
+        crate::shared_mailbox::memberships(&server_db, &session.email).await.map_err(AppError::InternalError)?
+    } else {
+        Vec::new()
+    };
+    let shared_of = |name: &str| {
+        let root = crate::shared_mailbox::root_of(name)?;
+        let role = memberships.iter().find(|(r, _)| r.owner == root.owner).map(|(_, role)| *role)?;
+        Some(SharedFolder {
+            mailbox_id: root.mailbox_id,
+            kind: root.kind_of(name).map(|k| k.as_str()),
+            mailbox_name: root.name,
+            rights: role.as_str(),
+        })
+    };
 
     let folders: Vec<FolderEntry> = cached
         .into_iter()
         .zip(folder_previews)
+        .filter(|(f, _)| !crate::shared_mailbox::is_shared(&f.name) || shared_of(&f.name).is_some())
         .map(|(f, (previews, thread_total))| {
             let attributes: Vec<String> = if f.flags.is_empty() {
                 vec![]
@@ -197,6 +238,7 @@ pub async fn list_folders(
                 })
                 .collect();
             FolderEntry {
+                shared: shared_of(&f.name),
                 id: cipher.encrypt(&f.name),
                 name: f.name,
                 delimiter: f.delimiter,

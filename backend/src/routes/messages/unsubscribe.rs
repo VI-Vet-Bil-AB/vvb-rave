@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde::Serialize;
 
-use super::{build_creds, cipher_for};
+use super::build_creds;
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
@@ -33,7 +33,7 @@ pub async fn unsubscribe(
     services: AppServices,
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = super::folder_for(&session, &folder_id)?;
 
     let (raw, excluded, default_identity) = {
         let folder = folder.clone();
