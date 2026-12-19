@@ -57,7 +57,7 @@ pub const STATE_PREFIX: &str = "m.";
 pub const NONCE_COOKIE: &str = "rav_mail_oauth";
 
 /// One OAuth provider for IMAP.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Provider {
     pub id: &'static str,
     pub client_id: String,
