@@ -411,7 +411,9 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   device) or off (an opened message takes the list's place, with a back arrow and Escape); the list
   pane button turns it off and back on. *Conversation view* can be turned off to list every message
   on its own row (`threads=false` on the list endpoint). *Mark as read* when opened, after 2/5/10
-  seconds, or never; moving on before then leaves the message unread. Phones keep their own
+  seconds, or never; moving on before then leaves the message unread. *When opened* is at once for
+  a message picked (click, Enter, search hit, link) and 1.5 s for one stepped to with `j`/`k` or the
+  arrows (or the next one after a delete or archive) on computers. Phones keep their own
   layout.
 - **Translations** (use-intl, ICU MessageFormat): one messages file per language
   (`frontend/src/messages/en.json` and `sv.json`), with typed keys and a test that every language has
