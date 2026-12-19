@@ -219,3 +219,20 @@ pub async fn undismiss(
     .map_err(AppError::InternalError)?;
     Ok(Json(v).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route(
+            "/filters/suggestions",
+            get(get_settings).put(set_settings),
+        )
+        .demo(Method::PUT, Demo::Write)
+        .route("/filters/suggestions/dismissed", post(dismiss))
+        .route("/filters/suggestions/dismissed/remove", post(undismiss))
+        .authed()
+}

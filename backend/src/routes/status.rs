@@ -447,6 +447,21 @@ pub async fn reclaim_space(
     }
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/status", get(get_status))
+        .route("/status/connection", get(get_connection))
+        .route("/status/sync-problems", get(get_sync_problems))
+        .route("/search/rebuild", post(rebuild_search_index))
+        .route("/status/reclaim", post(reclaim_space))
+        .authed()
+}
+
 #[cfg(test)]
 mod mail_backup_tests {
     use super::*;

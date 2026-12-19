@@ -368,6 +368,17 @@ async fn tasks(session: SessionState, s: AppServices, q: String, limit: usize) -
     Ok(Some((items, Some(total))))
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/search/all", get(search_all))
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

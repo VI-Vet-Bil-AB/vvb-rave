@@ -329,6 +329,30 @@ pub async fn send_now_handler(
     Ok(Json(StatusResponse { status: "scheduled".to_string() }).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, delete};
+
+    Routes::new()
+        .route(
+            "/outbox",
+            get(list_handler)
+                .post(enqueue_handler)
+                .layer(axum::extract::DefaultBodyLimit::max(super::send::PGP_REQUEST_LIMIT)),
+        )
+        .demo(Method::POST, Demo::Send)
+        .route("/outbox/{id}", delete(delete_handler))
+        .demo(Method::DELETE, Demo::Write)
+        .route("/outbox/{id}/retry", post(retry_handler))
+        .demo(Method::POST, Demo::Send)
+        .route("/outbox/{id}/send-now", post(send_now_handler))
+        .demo(Method::POST, Demo::Send)
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

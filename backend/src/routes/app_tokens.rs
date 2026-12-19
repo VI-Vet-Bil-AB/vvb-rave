@@ -283,3 +283,16 @@ async fn audit_scope_change(pool: &crate::db::pool::DbPoolManager, user_hash: &s
 
 /// The activity log's name for a change of a token's scopes (not a tool).
 pub const SCOPES_CHANGED: &str = "scopes_changed";
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, patch};
+
+    Routes::new()
+        .route("/tokens", get(list_tokens).post(create_token))
+        .demo_hidden()
+        .route("/tokens/{id}", patch(update_token).delete(revoke_token))
+        .demo_hidden()
+        .authed()
+}

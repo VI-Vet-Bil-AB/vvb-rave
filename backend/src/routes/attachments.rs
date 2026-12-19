@@ -261,3 +261,29 @@ pub async fn delete_attachment(
     })
     .into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, delete};
+
+    Routes::new()
+        .route(
+            "/drafts/{uuid}/attachments",
+            // axum takes 2 MB by default; one file up to MAX_ATTACHMENT_SIZE a request.
+            post(upload_attachment)
+                .layer(axum::extract::DefaultBodyLimit::max(MAX_UPLOAD_BODY))
+                .get(list_attachments),
+        )
+        .route(
+            "/drafts/{uuid}/attachments/{attachment_id}",
+            delete(delete_attachment),
+        )
+        .demo(Method::DELETE, Demo::Write)
+        .route(
+            "/drafts/{uuid}/attachments/{attachment_id}/content",
+            get(get_attachment_content),
+        )
+        .authed()
+}

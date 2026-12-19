@@ -898,6 +898,28 @@ pub async fn apply_filters_handler(
     Ok(Json(serde_json::json!({ "applied": applied, "errors": errors })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
+
+    Routes::new()
+        .route("/filters", get(list_filters_handler).post(create_filter_handler))
+        .demo_capped(Method::POST, Demo::Write, "filter_rules", 20)
+        .route("/filters/reorder", put(reorder_filters_handler))
+        .demo(Method::PUT, Demo::Write)
+        .route("/filters/apply", post(apply_filters_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/filters/junk-sender", post(junk_sender_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/filters/{id}", put(update_filter_handler).delete(delete_filter_handler))
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

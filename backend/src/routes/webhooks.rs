@@ -534,3 +534,24 @@ pub async fn remove(
     audit(&pool, &user, &id, &h.name, json!({ "action": "deleted" })).await;
     Ok(Json(json!({ "deleted": true })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post, patch};
+
+    Routes::new()
+        .route("/webhooks", get(list).post(create))
+        .demo_hidden()
+        .route("/webhooks/{id}", patch(update).delete(remove))
+        .demo_hidden()
+        .route("/webhooks/{id}/secret", post(rotate_secret))
+        .demo_hidden()
+        .route("/webhooks/{id}/test", post(test))
+        .demo_hidden()
+        .route("/webhooks/{id}/deliveries", get(deliveries))
+        .demo_hidden()
+        .route("/webhooks/{id}/deliveries/{event_id}/redeliver", post(redeliver))
+        .demo_hidden()
+        .authed()
+}

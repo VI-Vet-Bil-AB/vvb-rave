@@ -537,6 +537,23 @@ pub fn build_draft_rfc822(req: &SaveDraftRequest, from_email: &str, message_id: 
     Ok(email.formatted())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{post, delete};
+
+    Routes::new()
+        .route("/drafts/reply-for", post(get_reply_draft_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/drafts/{uuid}", post(save_draft_handler))
+        .demo(Method::POST, Demo::Draft)
+        .route("/drafts/{uuid}", delete(delete_draft_handler))
+        .demo(Method::DELETE, Demo::Write)
+        .authed()
+}
+
 #[cfg(test)]
 mod draft_build_tests {
     use super::*;

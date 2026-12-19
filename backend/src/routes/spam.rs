@@ -92,3 +92,17 @@ async fn learn_message(
 
     Ok(true)
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::post;
+
+    Routes::new()
+        .route("/messages/{folder}/{uid}/report-spam", post(report_spam_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/messages/{folder}/{uid}/report-ham", post(report_ham_handler))
+        .demo(Method::POST, Demo::Write)
+        .authed()
+}

@@ -322,6 +322,21 @@ pub async fn wkd_lookup(
 // Tests
 // ---------------------------------------------------------------------------
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, put};
+
+    Routes::new()
+        .route("/pgp/keys", get(list_keys).post(store_key))
+        .route("/pgp/keys/{id}", get(get_key).delete(delete_key))
+        .route("/pgp/keys/{id}/identity", put(assign_identity))
+        .route("/pgp/wkd", get(wkd_lookup))
+        .demo_hidden()
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -68,6 +68,23 @@ pub async fn update_display_preferences(
     Ok(Json(prefs).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::get;
+
+    Routes::new()
+        .route(
+            "/settings/display",
+            get(get_display_preferences)
+                .put(update_display_preferences),
+        )
+        .demo(Method::PUT, Demo::Write)
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

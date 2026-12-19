@@ -130,3 +130,28 @@ pub async fn native_remove_handler(
         .map_err(AppError::InternalError)?;
     Ok(Json(serde_json::json!({ "status": "ok" })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post, delete};
+
+    Routes::new()
+        .route("/push/key", get(key_handler))
+        .demo_hidden()
+        .route("/push/subscribe", post(subscribe_handler))
+        .demo_hidden()
+        .route("/push/unsubscribe", post(unsubscribe_handler))
+        .demo_hidden()
+        .route("/push/test", post(test_handler))
+        .demo_hidden()
+        .route("/push/devices", get(super::sessions::list_push_devices))
+        .demo_hidden()
+        .route("/push/devices/{id}", delete(super::sessions::remove_push_device))
+        .demo_hidden()
+        .route("/push/native", post(native_register_handler))
+        .demo_hidden()
+        .route("/push/native/{device_id}", delete(native_remove_handler))
+        .demo_hidden()
+        .authed()
+}

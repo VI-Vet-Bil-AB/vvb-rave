@@ -173,3 +173,16 @@ pub async fn update_settings(
     crate::activity_log::expire(&dbm, &session.user_hash).await;
     Ok(Json(serde_json::json!({ "retention_days": days, "max_retention_days": MAX_RETENTION_DAYS })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/settings/activity", get(get_settings).put(update_settings))
+        .route("/activity", get(list))
+        .route("/activity/sources", get(sources))
+        .route("/activity/{id}/messages", get(messages))
+        .authed()
+}

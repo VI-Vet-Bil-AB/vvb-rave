@@ -1399,6 +1399,53 @@ pub async fn oauth_callback(
     oauth_finish(fetch, &config, q, &headers, secure).await
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
+
+    Routes::new()
+        .route("/fetch-accounts", get(list).post(create))
+        .route("/fetch-accounts/test", post(test_connection))
+        .demo_hidden()
+        .route("/fetch-accounts/autoconfig", get(autoconfig))
+        .demo_hidden()
+        .route("/fetch-accounts/oauth/{provider}/start", post(oauth_start))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}", put(update).delete(remove))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/send", put(send))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/fetch", post(fetch_now))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/cleanup", post(cleanup))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/trash-folders", get(trash_folders))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/trash-folder", put(set_trash_folder))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/colour", put(set_colour))
+        .demo(Method::PUT, Demo::Write)
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import", get(import_status))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import/estimate", post(import_estimate))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import/start", post(import_start))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import/stop", post(import_stop))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import/source-cleanup", get(source_cleanup_view))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import/source-cleanup/start", post(source_cleanup_start))
+        .demo_hidden()
+        .route("/fetch-accounts/{id}/import/source-cleanup/stop", post(source_cleanup_stop))
+        .demo_hidden()
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

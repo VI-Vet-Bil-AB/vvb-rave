@@ -584,6 +584,47 @@ pub async fn get_message_tags_handler(
     Ok(Json(MessageTagsResponse { tags }).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put, delete};
+
+    Routes::new()
+        .route(
+            "/tags",
+            get(list_tags_handler).post(create_tag_handler),
+        )
+        .demo_capped(Method::POST, Demo::Write, "tags", 50)
+        .route(
+            "/tags/{id}",
+            put(update_tag_handler).delete(delete_tag_handler),
+        )
+        .demo(Method::PUT, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route(
+            "/tags/{id}/messages",
+            post(tag_message_handler).get(list_tag_messages_handler),
+        )
+        .demo(Method::POST, Demo::Write)
+        .route(
+            "/tags/{id}/messages/bulk",
+            post(bulk_tag_handler),
+        )
+        .demo(Method::POST, Demo::Write)
+        .route(
+            "/tags/{id}/messages/{folder}/{uid}",
+            delete(untag_message_handler),
+        )
+        .demo(Method::DELETE, Demo::Write)
+        .route(
+            "/messages/{folder}/{uid}/tags",
+            get(get_message_tags_handler),
+        )
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

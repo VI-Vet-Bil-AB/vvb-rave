@@ -140,3 +140,14 @@ pub async fn preview(
         .map_err(AppError::InternalError)?;
     Ok(Json(serde_json::json!({ "folders": folders })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/settings/auto-empty", get(get_settings).put(update_settings))
+        .route("/settings/auto-empty/preview", get(preview))
+        .authed()
+}

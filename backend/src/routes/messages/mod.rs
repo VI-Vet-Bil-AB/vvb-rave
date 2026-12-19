@@ -2059,6 +2059,94 @@ fn oldest_unread_in(
     rows.next().transpose().map_err(|e| format!("Database error: {e}"))
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, patch, delete};
+
+    Routes::new()
+        .route("/folders/{folder}/messages", get(list_messages))
+        .route("/folders/{folder}/years", get(list_folder_years))
+        .route("/folders/{folder}/sources", get(list_folder_sources))
+        .route("/folders/mark-all-read", post(mark_all_folders_read))
+        .demo(Method::POST, Demo::Write)
+        .route("/folders/oldest-unread", post(oldest_unread))
+        .route("/folders/{folder}/mark-all-read", post(mark_all_read))
+        .demo(Method::POST, Demo::Write)
+        .route("/folders/{folder}/empty", post(empty_folder))
+        .route("/messages/by-message-id", post(get_message_by_message_id))
+        .demo(Method::POST, Demo::Write)
+        .route("/messages/{folder}/{uid}/unsubscribe", post(unsubscribe::unsubscribe))
+        .route(
+            "/messages/{folder}/{uid}/sender-trust",
+            post(sender_trust::trust_server).delete(sender_trust::untrust_server),
+        )
+        .route("/messages/{folder}/{uid}", get(get_message))
+        .route("/messages/{folder}/{uid}/raw", get(raw::download_raw))
+        // Export as mbox: prepared by the POST, downloaded by a plain link
+        // (no CSRF header; the one-time ticket stands in for it).
+        .route("/export/mbox", post(mbox::start_mbox_export))
+        .demo_hidden()
+        .route("/export/mbox/{token}", get(mbox::download_mbox_export))
+        .demo_hidden()
+        .route("/messages/{folder}/{uid}/thread", get(get_thread))
+        .route("/messages/{folder}/conversations", post(conversation_uids))
+        .route(
+            "/messages/{folder}/{uid}/invite",
+            get(invite::get_invite).post(invite::reply_invite),
+        )
+        .demo(Method::POST, Demo::Send)
+        .route(
+            "/messages/{folder}/{uid}/flags",
+            patch(update_flags),
+        )
+        .demo(Method::PATCH, Demo::Write)
+        .route(
+            "/messages/{folder}/flags/bulk",
+            patch(bulk_update_flags),
+        )
+        .demo(Method::PATCH, Demo::Write)
+        .route(
+            "/messages/{folder}/{uid}/attachments/{attachment_id}",
+            get(download_attachment),
+        )
+        .route(
+            "/messages/{folder}/{uid}/attachments/{attachment_id}/preview.pdf",
+            get(office_preview::preview_pdf),
+        )
+        // HEIC/HEIF pictures as JPEG (capability heic_preview).
+        .route(
+            "/messages/{folder}/{uid}/attachments/{attachment_id}/preview.jpg",
+            get(heic_preview::preview_jpg),
+        )
+        // A picture's, HEIC photo's or PDF's thumbnail (Files → Mail attachments, #115).
+        .route(
+            "/messages/{folder}/{uid}/attachments/{attachment_id}/thumb",
+            get(attachment_thumb::thumb),
+        )
+        .route(
+            "/inline/{key}/{part}/{name}",
+            get(inline_image::inline_image),
+        )
+        .route("/messages/move", post(move_message_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/messages/move/bulk", post(bulk_move_messages))
+        .demo(Method::POST, Demo::Write)
+        .route(
+            "/messages/{folder}/{uid}",
+            delete(delete_message_handler),
+        )
+        .demo(Method::DELETE, Demo::Write)
+        .route(
+            "/messages/{folder}/delete/bulk",
+            post(bulk_delete_messages),
+        )
+        .demo(Method::POST, Demo::Write)
+        .authed()
+}
+
 #[cfg(test)]
 mod attachment_content_type_tests {
     #[test]

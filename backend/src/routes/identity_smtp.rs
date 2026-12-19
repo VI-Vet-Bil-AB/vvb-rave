@@ -174,3 +174,18 @@ pub fn with_smtp(identities: Vec<db::identities::Identity>, smtp: &std::collecti
         })
         .collect()
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{post, put};
+
+    Routes::new()
+        .route(
+            "/identities/smtp/test",
+            post(test),
+        )
+        .demo_hidden()
+        .route("/identities/{id}/smtp", put(save))
+        .authed()
+}

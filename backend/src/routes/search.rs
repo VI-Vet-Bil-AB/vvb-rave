@@ -1052,6 +1052,19 @@ fn server_search_paused(user_hash: &str) -> bool {
     }
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::post;
+
+    Routes::new()
+        .route("/search", post(search_messages))
+        .demo(Method::POST, Demo::Search)
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

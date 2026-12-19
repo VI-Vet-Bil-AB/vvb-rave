@@ -898,6 +898,24 @@ pub(crate) fn build_rfc822_bytes(message: &SendableMessage, message_id: &str) ->
     Ok(email.formatted())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::post;
+
+    Routes::new()
+        // A signed or encrypted message carries its attachments in the request.
+        .route(
+            "/messages/send",
+            post(send_message_handler).layer(axum::extract::DefaultBodyLimit::max(PGP_REQUEST_LIMIT)),
+        )
+        .demo(Method::POST, Demo::Send)
+        .route("/messages/pgp-body", post(pgp_body_handler))
+        .authed()
+}
+
 #[cfg(test)]
 mod signed_part_tests {
     use super::*;

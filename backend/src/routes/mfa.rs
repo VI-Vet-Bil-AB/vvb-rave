@@ -1419,3 +1419,17 @@ fn service_unavailable(msg: &str) -> Response {
     )
         .into_response()
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/mfa/status", get(status))
+        .route("/mfa/passkeys", get(passkey_list))
+        .demo_hidden()
+        .route("/mfa/second-factor/keys", get(second_factor_list))
+        .demo_hidden()
+        .authed()
+}

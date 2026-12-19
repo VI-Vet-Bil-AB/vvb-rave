@@ -704,3 +704,27 @@ pub async fn delete_job_handler(
     }
     Ok(Json(serde_json::json!({ "status": "deleted" })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put, delete};
+
+    Routes::new()
+        .route("/tags/sidebar", put(sidebar_handler))
+        .demo(Method::PUT, Demo::Write)
+        .route("/tags/{id}/merge", post(merge_handler))
+        .route("/tags/{id}/restore", post(restore_handler))
+        .route(
+            "/folders/{folder}/archive-as-tags",
+            get(archive_preview_handler).post(archive_start_handler),
+        )
+        .route("/tag-jobs", get(list_jobs_handler))
+        .route("/tag-jobs/{id}", delete(delete_job_handler))
+        .demo(Method::DELETE, Demo::Write)
+        .route("/tag-jobs/{id}/cancel", post(cancel_job_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/tag-jobs/{id}/resume", post(resume_job_handler))
+        .authed()
+}

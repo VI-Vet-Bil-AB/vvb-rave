@@ -139,3 +139,14 @@ pub async fn remove_follow_up(
     }
     Ok(Json(serde_json::json!({ "removed": n })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, delete};
+
+    Routes::new()
+        .route("/follow-ups", get(list_follow_ups).post(add_follow_up))
+        .route("/follow-ups/{id}", delete(remove_follow_up))
+        .authed()
+}

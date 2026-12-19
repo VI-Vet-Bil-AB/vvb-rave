@@ -776,6 +776,19 @@ pub struct AuditQuery {
     limit: Option<u32>,
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::get;
+
+    Routes::new()
+        .route("/mcp/audit", get(audit_log))
+        // The consent dialog for an app connecting with OAuth (crate::mcp::oauth).
+        .route("/oauth/consent", get(oauth::consent_info).post(oauth::consent))
+        .authed()
+}
+
 #[cfg(test)]
 mod unit_tests {
     use super::*;

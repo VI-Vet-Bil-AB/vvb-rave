@@ -674,3 +674,17 @@ pub async fn undo_handler(
     };
     Ok(Json(BulkJobStarted { job_id, total }).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::post;
+
+    Routes::new()
+        .route("/tag-jobs/{id}/undo", post(undo_handler))
+        .route("/bulk-jobs", post(start_handler))
+        .route("/bulk-jobs/count", post(count_handler))
+        .demo(Method::POST, Demo::Search)
+        .authed()
+}

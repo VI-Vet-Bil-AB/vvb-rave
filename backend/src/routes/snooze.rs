@@ -344,6 +344,21 @@ pub async fn unsnooze_messages(
     Ok(Json(serde_json::json!({ "moved": moved })).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/snooze", get(list_snoozes).post(snooze_messages))
+        .demo(Method::POST, Demo::Write)
+        .route("/snooze/unsnooze", post(unsnooze_messages))
+        .demo(Method::POST, Demo::Write)
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -264,3 +264,24 @@ pub async fn delete_identity_handler(
         Err(AppError::NotFound("Identity not found".to_string()))
     }
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::get;
+
+    Routes::new()
+        .route(
+            "/identities",
+            get(list_identities_handler).post(create_identity_handler),
+        )
+        .route(
+            "/identities/{id}",
+            get(get_identity_handler)
+                .put(update_identity_handler)
+                .delete(delete_identity_handler),
+        )
+        .demo(Method::PUT, Demo::Write)
+        .authed()
+}

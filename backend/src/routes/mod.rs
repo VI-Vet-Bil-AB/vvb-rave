@@ -769,597 +769,252 @@ fn app_routes(config: &AppConfig) -> Routes {
 
     // Protected data routes (auth_guard + CSRF).
     let protected_data = Routes::new()
-        .route(
-            "/folders",
-            get(folders::list_folders).post(folder_mgmt::create_folder),
-        )
-        .demo_capped(Method::POST, Demo::Write, "folders", 60)
-        .route(
-            "/folders/{name}",
-            patch(folder_mgmt::rename_folder).delete(folder_mgmt::delete_folder),
-        )
-        .demo(Method::PATCH, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/folders/{name}/subscribe",
-            patch(folder_mgmt::subscribe_folder),
-        )
-        .demo(Method::PATCH, Demo::Write)
-        .route("/folders/{folder}/messages", get(messages::list_messages))
-        .route("/folders/{folder}/years", get(messages::list_folder_years))
-        .route("/folders/{folder}/sources", get(messages::list_folder_sources))
-        .route("/folders/mark-all-read", post(messages::mark_all_folders_read))
-        .demo(Method::POST, Demo::Write)
-        .route("/folders/oldest-unread", post(messages::oldest_unread))
-        .route("/folders/{folder}/mark-all-read", post(messages::mark_all_read))
-        .demo(Method::POST, Demo::Write)
-        .route("/folders/{folder}/empty", post(messages::empty_folder))
-        .route("/messages/by-message-id", post(messages::get_message_by_message_id))
-        .demo(Method::POST, Demo::Write)
-        .route("/messages/{folder}/{uid}/report-spam", post(spam::report_spam_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/messages/{folder}/{uid}/report-ham", post(spam::report_ham_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/messages/{folder}/{uid}/unsubscribe", post(messages::unsubscribe::unsubscribe))
-        .route(
-            "/messages/{folder}/{uid}/sender-trust",
-            post(messages::sender_trust::trust_server).delete(messages::sender_trust::untrust_server),
-        )
-        .route("/messages/{folder}/{uid}", get(messages::get_message))
-        .route("/messages/{folder}/{uid}/raw", get(messages::raw::download_raw))
-        // Export as mbox: prepared by the POST, downloaded by a plain link
-        // (no CSRF header; the one-time ticket stands in for it).
-        .route("/export/mbox", post(messages::mbox::start_mbox_export))
-        .demo_hidden()
-        .route("/export/mbox/{token}", get(messages::mbox::download_mbox_export))
-        .demo_hidden()
-        .route("/messages/{folder}/{uid}/thread", get(messages::get_thread))
-        .route("/messages/{folder}/conversations", post(messages::conversation_uids))
-        .route(
-            "/messages/{folder}/{uid}/invite",
-            get(messages::invite::get_invite).post(messages::invite::reply_invite),
-        )
-        .demo(Method::POST, Demo::Send)
-        .route(
-            "/messages/{folder}/{uid}/flags",
-            patch(messages::update_flags),
-        )
-        .demo(Method::PATCH, Demo::Write)
-        .route(
-            "/messages/{folder}/flags/bulk",
-            patch(messages::bulk_update_flags),
-        )
-        .demo(Method::PATCH, Demo::Write)
-        .route(
-            "/messages/{folder}/{uid}/attachments/{attachment_id}",
-            get(messages::download_attachment),
-        )
-        .route(
-            "/messages/{folder}/{uid}/attachments/{attachment_id}/preview.pdf",
-            get(messages::office_preview::preview_pdf),
-        )
-        // HEIC/HEIF pictures as JPEG (capability heic_preview).
-        .route(
-            "/messages/{folder}/{uid}/attachments/{attachment_id}/preview.jpg",
-            get(messages::heic_preview::preview_jpg),
-        )
-        // A picture's, HEIC photo's or PDF's thumbnail (Files → Mail attachments, #115).
-        .route(
-            "/messages/{folder}/{uid}/attachments/{attachment_id}/thumb",
-            get(messages::attachment_thumb::thumb),
-        )
-        // Files (#79): 404 FILES_DISABLED unless FILES_ENABLED (checked inside).
-        .route(
-            "/messages/{folder}/{uid}/attachments/{attachment_id}/save-to-files",
-            post(files::save_attachment).layer(axum::extract::DefaultBodyLimit::max(crate::files::image_edit::REQUEST_LIMIT)),
-        )
-        // A picture in a message's text (image proxy or data: URI).
-        .route(
-            "/messages/{folder}/{uid}/images/save-to-files",
-            post(files::save_body_image).layer(axum::extract::DefaultBodyLimit::max(files::BODY_IMAGE_REQUEST_LIMIT)),
-        )
-        .route(
-            "/inline/{key}/{part}/{name}",
-            get(messages::inline_image::inline_image),
-        )
-        .route("/messages/move", post(messages::move_message_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/messages/move/bulk", post(messages::bulk_move_messages))
-        .demo(Method::POST, Demo::Write)
-        .route("/snooze", get(snooze::list_snoozes).post(snooze::snooze_messages))
-        .demo(Method::POST, Demo::Write)
-        .route("/snooze/unsnooze", post(snooze::unsnooze_messages))
-        .demo(Method::POST, Demo::Write)
-        .route("/mute", get(mute::list_muted).post(mute::mute_conversations))
-        .route("/mute/unmute", post(mute::unmute_conversations))
-        .route("/follow-ups", get(follow_up::list_follow_ups).post(follow_up::add_follow_up))
-        .route("/follow-ups/{id}", delete(follow_up::remove_follow_up))
-        // A signed or encrypted message carries its attachments in the request.
-        .route(
-            "/messages/send",
-            post(send::send_message_handler).layer(axum::extract::DefaultBodyLimit::max(send::PGP_REQUEST_LIMIT)),
-        )
-        .demo(Method::POST, Demo::Send)
-        .route("/messages/pgp-body", post(send::pgp_body_handler))
-        .route(
-            "/outbox",
-            get(outbox::list_handler)
-                .post(outbox::enqueue_handler)
-                .layer(axum::extract::DefaultBodyLimit::max(send::PGP_REQUEST_LIMIT)),
-        )
-        .demo(Method::POST, Demo::Send)
-        .route("/outbox/{id}", delete(outbox::delete_handler))
-        .demo(Method::DELETE, Demo::Write)
-        .route("/outbox/{id}/retry", post(outbox::retry_handler))
-        .demo(Method::POST, Demo::Send)
-        .route("/outbox/{id}/send-now", post(outbox::send_now_handler))
-        .demo(Method::POST, Demo::Send)
-        .route(
-            "/messages/{folder}/{uid}",
-            delete(messages::delete_message_handler),
-        )
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/messages/{folder}/delete/bulk",
-            post(messages::bulk_delete_messages),
-        )
-        .demo(Method::POST, Demo::Write)
-        .route("/drafts/reply-for", post(drafts::get_reply_draft_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/drafts/{uuid}", post(drafts::save_draft_handler))
-        .demo(Method::POST, Demo::Draft)
-        .route("/drafts/{uuid}", delete(drafts::delete_draft_handler))
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/drafts/{uuid}/attachments",
-            // axum takes 2 MB by default; one file up to MAX_ATTACHMENT_SIZE a request.
-            post(attachments::upload_attachment)
-                .layer(axum::extract::DefaultBodyLimit::max(attachments::MAX_UPLOAD_BODY))
-                .get(attachments::list_attachments),
-        )
-        .route(
-            "/drafts/{uuid}/attachments/{attachment_id}",
-            delete(attachments::delete_attachment),
-        )
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/drafts/{uuid}/attachments/{attachment_id}/content",
-            get(attachments::get_attachment_content),
-        )
-        .route("/search", post(search::search_messages))
-        .demo(Method::POST, Demo::Search)
-        .route("/search/all", get(search_all::search_all))
-        .route(
-            "/search/recent",
-            get(recent_searches::get_recent).post(recent_searches::add_recent),
-        )
-        .demo(Method::POST, Demo::Write)
-        .route("/search/recent/remove", post(recent_searches::remove_recent))
-        .demo(Method::POST, Demo::Write)
-        .route(
-            "/search/saved",
-            get(saved_searches::get_saved).post(saved_searches::create_saved),
-        )
-        .demo_capped(Method::POST, Demo::Write, "saved_searches", 20)
-        .route(
-            "/search/saved/{id}",
-            put(saved_searches::update_saved).delete(saved_searches::delete_saved),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/templates", get(templates::get_templates).post(templates::create_template))
-        .demo_capped(Method::POST, Demo::Write, "templates", 20)
-        .route(
-            "/templates/{id}",
-            put(templates::update_template).delete(templates::delete_template),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/contact-groups",
-            get(contact_groups::list_groups_handler).post(contact_groups::create_group_handler),
-        )
-        .demo_capped(Method::POST, Demo::Write, "contact_groups", 20)
-        .route(
-            "/contact-groups/{id}",
-            put(contact_groups::update_group_handler).delete(contact_groups::delete_group_handler),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/contact-groups/{id}/members",
-            get(contact_groups::list_members_handler).post(contact_groups::add_member_handler),
-        )
-        .demo_capped(Method::POST, Demo::Write, "contact_group_members", 300)
-        .route(
-            "/contact-groups/{id}/members/{contact_id}",
-            delete(contact_groups::remove_member_handler),
-        )
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/tags",
-            get(tags::list_tags_handler).post(tags::create_tag_handler),
-        )
-        .demo_capped(Method::POST, Demo::Write, "tags", 50)
-        .route("/tags/sidebar", put(tag_admin::sidebar_handler))
-        .demo(Method::PUT, Demo::Write)
-        .route(
-            "/tags/{id}",
-            put(tags::update_tag_handler).delete(tags::delete_tag_handler),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/tags/{id}/merge", post(tag_admin::merge_handler))
-        .route("/tags/{id}/restore", post(tag_admin::restore_handler))
-        .route(
-            "/folders/{folder}/archive-as-tags",
-            get(tag_admin::archive_preview_handler).post(tag_admin::archive_start_handler),
-        )
-        .route("/tag-jobs", get(tag_admin::list_jobs_handler))
-        .route("/tag-jobs/{id}", delete(tag_admin::delete_job_handler))
-        .demo(Method::DELETE, Demo::Write)
-        .route("/tag-jobs/{id}/cancel", post(tag_admin::cancel_job_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/tag-jobs/{id}/resume", post(tag_admin::resume_job_handler))
-        .route("/tag-jobs/{id}/undo", post(bulk_jobs::undo_handler))
-        .route("/bulk-jobs", post(bulk_jobs::start_handler))
-        .route("/bulk-jobs/count", post(bulk_jobs::count_handler))
-        .demo(Method::POST, Demo::Search)
-        .route(
-            "/tags/{id}/messages",
-            post(tags::tag_message_handler).get(tags::list_tag_messages_handler),
-        )
-        .demo(Method::POST, Demo::Write)
-        .route(
-            "/tags/{id}/messages/bulk",
-            post(tags::bulk_tag_handler),
-        )
-        .demo(Method::POST, Demo::Write)
-        .route(
-            "/tags/{id}/messages/{folder}/{uid}",
-            delete(tags::untag_message_handler),
-        )
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/messages/{folder}/{uid}/tags",
-            get(tags::get_message_tags_handler),
-        )
-        .route(
-            "/contacts",
-            get(contacts::list_contacts_handler).post(contacts::create_contact_handler),
-        )
-        .demo_capped(Method::POST, Demo::Write, "contacts", 200)
-        .route("/contacts/export", get(contacts::export_contacts_handler))
-        .route("/contacts/books", get(contacts::books_handler))
-        .route("/contacts/google/{account}", put(contacts::set_google_handler))
-        .route("/contacts/google/{account}/summary", delete(contacts::dismiss_google_summary_handler))
-        .route("/contacts/photos", get(contacts::photos_handler))
-        .route("/contacts/{id}/photo", get(contacts::photo_handler))
-        .route("/contacts/{id}/favorite", put(contacts::favorite_handler))
-        .demo(Method::PUT, Demo::Write)
-        .route("/contacts/import", post(contacts::import_contacts_handler))
-        .route("/contacts/import-cards", post(contacts::import_cards_handler))
-        .route("/contacts/duplicates", get(contact_merge::duplicates_handler))
-        .route("/contacts/duplicates/dismiss", post(contact_merge::dismiss_handler).delete(contact_merge::undismiss_handler))
-        .demo(Method::POST, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/contacts/merge", post(contact_merge::merge_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/contacts/merge/all", post(contact_merge::merge_all_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/contacts/link", post(contact_merge::link_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/contacts/people/{id}", delete(contact_merge::unlink_handler))
-        .demo(Method::DELETE, Demo::Write)
-        .route("/contacts/people/{id}/primary", put(contact_merge::primary_handler))
-        .demo(Method::PUT, Demo::Write)
-        .route("/contacts/merge/preview", get(contact_merge::preview_handler))
-        .route("/contacts/merges", get(contact_merge::merges_handler))
-        .route("/contacts/merges/{id}/undo", post(contact_merge::undo_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/contacts/settings", get(contact_merge::settings_handler).put(contact_merge::put_settings_handler))
-        .demo(Method::PUT, Demo::Write)
-        .route("/contacts/chat-suggestions", get(contact_merge::chat_suggestions_handler))
-        .route("/contacts/chat-suggestions/link", post(contact_merge::chat_link_handler))
-        .demo_capped(Method::POST, Demo::Write, "chat_contact_links", 100)
-        .route(
-            "/contacts/chat-suggestions/dismiss",
-            post(contact_merge::chat_dismiss_handler).delete(contact_merge::chat_undismiss_handler),
-        )
-        .demo_capped(Method::POST, Demo::Write, "chat_link_dismissals", 100)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/contacts/chat-links/{id}/undo", post(contact_merge::chat_link_undo_handler))
-        .demo(Method::POST, Demo::Write)
-        .route(
-            "/contacts/autocomplete/all",
-            get(contacts::autocomplete_all_handler),
-        )
-        .route(
-            "/contacts/autocomplete",
-            get(contacts::autocomplete_handler),
-        )
-        .route(
-            "/contacts/{id}",
-            get(contacts::get_contact_handler).delete(contacts::delete_contact_handler),
-        )
-        .demo(Method::DELETE, Demo::Write)
-        .route(
-            "/contacts/{id}/export",
-            get(contacts::export_single_contact_handler),
-        )
-        .route(
-            "/identities",
-            get(identities::list_identities_handler).post(identities::create_identity_handler),
-        )
-        .route(
-            "/identities/smtp/test",
-            post(identity_smtp::test),
-        )
-        .demo_hidden()
-        .route("/identities/{id}/smtp", put(identity_smtp::save))
-        .route(
-            "/identities/{id}",
-            get(identities::get_identity_handler)
-                .put(identities::update_identity_handler)
-                .delete(identities::delete_identity_handler),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .route("/avatars", get(avatars::lookup))
-        .demo_hidden()
-        .route("/avatars/img/{key}", get(avatars::image))
-        .demo_hidden()
-        .route("/relay-senders", get(relay_senders::list))
-        .route(
-            "/settings/display",
-            get(display_preferences::get_display_preferences)
-                .put(display_preferences::update_display_preferences),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .route(
-            "/settings/remote-images",
-            get(remote_images::get_settings).put(remote_images::update_settings),
-        )
-        .route("/settings/remote-images/senders", post(remote_images::add_sender))
-        .route(
-            "/settings/notifications",
-            get(notification_preferences::get_notification_preferences)
-                .put(notification_preferences::update_notification_preferences),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .route(
-            "/calendar/events",
-            get(calendar::list_events).post(calendar::create_event),
-        )
-        .demo_capped(Method::POST, Demo::Write, "calendar_events", 150)
-        .route(
-            "/calendar/events/import-ics",
-            post(calendar::import_ics),
-        )
-        .route(
-            "/calendar/events/{id}",
-            get(calendar::get_event)
-                .put(calendar::update_event)
-                .delete(calendar::delete_event),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/calendar/events/{id}/details", get(calendar::event_details))
-        .route("/calendar/events/{id}/respond", post(calendar::respond))
-        .demo(Method::POST, Demo::Send)
-        .route("/calendar/google", get(google_calendar::list))
-        .demo_hidden()
-        .route("/calendar/google/connect", get(google_calendar::connect))
-        .demo_hidden()
-        .route("/calendar/google/calendars", put(google_calendar::select))
-        .demo_hidden()
-        .route("/calendar/google/sync", post(google_calendar::sync_now))
-        .demo_hidden()
-        .route("/calendar/google/accounts/{id}", delete(google_calendar::disconnect))
-        .demo_hidden()
-        .route(
-            "/calendar/subscriptions",
-            get(calendar_subscriptions::list).post(calendar_subscriptions::create),
-        )
-        .demo_hidden()
-        .route(
-            "/calendar/subscriptions/{id}",
-            put(calendar_subscriptions::update).delete(calendar_subscriptions::remove),
-        )
-        .demo_hidden()
-        .route("/calendar/subscriptions/{id}/refresh", post(calendar_subscriptions::refresh))
-        .demo_hidden()
-        .route("/calendar/caldav", get(calendar_caldav::list).post(calendar_caldav::create))
-        .demo_hidden()
-        .route("/calendar/caldav/probe", post(calendar_caldav::probe))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}", put(calendar_caldav::update).delete(calendar_caldav::remove))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}/refresh", post(calendar_caldav::refresh))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}/contacts", put(calendar_caldav::set_contacts))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}/books/{book}", put(calendar_caldav::set_book))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}/calendars", put(calendar_caldav::set_calendars))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}/tasks", put(calendar_caldav::set_tasks))
-        .demo_hidden()
-        .route("/calendar/caldav/{id}/task-lists/{list}", put(calendar_caldav::set_task_list))
-        .demo_hidden()
-        .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
-        .demo_capped(Method::POST, Demo::Write, "tasks", 300)
-        .route("/tasks/lists", get(tasks::lists).post(tasks::create_list))
-        .demo_capped(Method::POST, Demo::Write, "task_lists", 20)
-        .route("/tasks/lists/{id}", put(tasks::update_list).delete(tasks::delete_list))
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/tasks/lists/{id}/board", get(tasks::get_board).put(tasks::put_board))
-        .demo(Method::PUT, Demo::Write)
-        .route("/tasks/lists/{id}/labels", put(task_marks::put_labels))
-        .demo(Method::PUT, Demo::Write)
-        .route("/tasks/lists/{id}/milestones", put(task_marks::put_milestones))
-        .demo(Method::PUT, Demo::Write)
-        .route("/tasks/lists/{id}/release", post(task_marks::release))
-        .demo(Method::POST, Demo::Write)
-        .route("/tasks/google/{account}", put(tasks::set_google))
-        .route("/tasks/google/{account}/lists/{list}", put(tasks::set_google_list))
-        .route("/tasks/{id}", patch(tasks::update_task).delete(tasks::delete_task))
-        .demo(Method::PATCH, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/tasks/{id}/mail", get(tasks::task_mail))
-        .route("/tasks/{id}/place", put(tasks::place_task))
-        .demo(Method::PUT, Demo::Write)
-        .route("/tasks/{id}/comments", get(task_comments::list).post(task_comments::add))
-        .demo_capped(Method::POST, Demo::Write, "task_comments", 300)
-        .route("/tasks/{id}/comments/thread", post(task_comments::thread))
-        .route("/tasks/{id}/comments/{comment}", delete(task_comments::delete))
-        .demo(Method::DELETE, Demo::Write)
-        .route("/tasks/{id}/history", get(task_comments::history))
-        .route("/tasks/lists/{id}/notify", get(task_comments::get_notify).put(task_comments::set_notify))
-        .route("/tasks/{id}/seen", post(task_seen::card_seen))
-        .route("/tasks/lists/{id}/seen", post(task_seen::board_seen))
-        .route("/tasks/lists/{id}/visit", post(task_seen::board_visit))
-        .route("/tasks/lists/{id}/activity", get(task_comments::activity))
-        .route("/calendar/caldav/{id}/calendars/{cal}", put(calendar_caldav::update_calendar))
-        .demo_hidden()
-        .route("/calendar/microsoft", get(calendar_graph::list))
-        .route("/calendar/microsoft/{id}", delete(calendar_graph::remove))
-        .route("/calendar/microsoft/{id}/refresh", post(calendar_graph::refresh))
-        .route("/calendar/microsoft/{id}/calendars/{cal}", put(calendar_graph::update_calendar))
-        .route(
-            "/calendar/settings",
-            get(calendar::get_calendar_settings)
-                .put(calendar::update_calendar_settings),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .route(
-            "/calendar/meeting-templates",
-            get(calendar::list_meeting_templates)
-                .post(calendar::create_meeting_template),
-        )
-        .demo_capped(Method::POST, Demo::Write, "meeting_templates", 20)
-        .route(
-            "/calendar/meeting-templates/{id}",
-            delete(calendar::delete_meeting_template),
-        )
-        .demo(Method::DELETE, Demo::Write)
-        .route("/filters", get(filters::list_filters_handler).post(filters::create_filter_handler))
-        .demo_capped(Method::POST, Demo::Write, "filter_rules", 20)
-        .route("/filters/reorder", put(filters::reorder_filters_handler))
-        .demo(Method::PUT, Demo::Write)
-        .route("/filters/apply", post(filters::apply_filters_handler))
-        .demo(Method::POST, Demo::Write)
-        .route("/filters/junk-sender", post(filters::junk_sender_handler))
-        .demo(Method::POST, Demo::Write)
-        .route(
-            "/filters/suggestions",
-            get(filter_suggestions::get_settings).put(filter_suggestions::set_settings),
-        )
-        .demo(Method::PUT, Demo::Write)
-        .route("/filters/suggestions/dismissed", post(filter_suggestions::dismiss))
-        .route("/filters/suggestions/dismissed/remove", post(filter_suggestions::undismiss))
-        .route("/push/key", get(push::key_handler))
-        .demo_hidden()
-        .route("/push/subscribe", post(push::subscribe_handler))
-        .demo_hidden()
-        .route("/push/unsubscribe", post(push::unsubscribe_handler))
-        .demo_hidden()
-        .route("/push/test", post(push::test_handler))
-        .demo_hidden()
-        .route("/push/devices", get(sessions::list_push_devices))
-        .demo_hidden()
-        .route("/push/devices/{id}", delete(sessions::remove_push_device))
-        .demo_hidden()
-        .route("/push/native", post(push::native_register_handler))
-        .demo_hidden()
-        .route("/push/native/{device_id}", delete(push::native_remove_handler))
-        .demo_hidden()
-        .route("/status", get(status::get_status))
-        .route("/status/connection", get(status::get_connection))
-        .route("/status/sync-problems", get(status::get_sync_problems))
-        .route("/search/rebuild", post(status::rebuild_search_index))
-        .route("/status/reclaim", post(status::reclaim_space))
-        .route("/filters/{id}", put(filters::update_filter_handler).delete(filters::delete_filter_handler))
-        .demo(Method::PUT, Demo::Write)
-        .demo(Method::DELETE, Demo::Write)
-        .route("/settings/vacation", get(vacation::get_vacation_handler).put(vacation::update_vacation_handler))
-        .demo(Method::PUT, Demo::Write)
-        .route("/settings/auto-empty", get(auto_empty::get_settings).put(auto_empty::update_settings))
-        .route("/settings/auto-empty/preview", get(auto_empty::preview))
-        .route("/settings/activity", get(activity_log::get_settings).put(activity_log::update_settings))
-        .route("/activity", get(activity_log::list))
-        .route("/activity/sources", get(activity_log::sources))
-        .route("/activity/{id}/messages", get(activity_log::messages))
-        .route("/fetch-accounts", get(fetch_accounts::list).post(fetch_accounts::create))
-        .route("/fetch-accounts/test", post(fetch_accounts::test_connection))
-        .demo_hidden()
-        .route("/fetch-accounts/autoconfig", get(fetch_accounts::autoconfig))
-        .demo_hidden()
-        .route("/fetch-accounts/oauth/{provider}/start", post(fetch_accounts::oauth_start))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}", put(fetch_accounts::update).delete(fetch_accounts::remove))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/send", put(fetch_accounts::send))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/fetch", post(fetch_accounts::fetch_now))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/cleanup", post(fetch_accounts::cleanup))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/trash-folders", get(fetch_accounts::trash_folders))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/trash-folder", put(fetch_accounts::set_trash_folder))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/colour", put(fetch_accounts::set_colour))
-        .demo(Method::PUT, Demo::Write)
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import", get(fetch_accounts::import_status))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import/estimate", post(fetch_accounts::import_estimate))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import/start", post(fetch_accounts::import_start))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import/stop", post(fetch_accounts::import_stop))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import/source-cleanup", get(fetch_accounts::source_cleanup_view))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import/source-cleanup/start", post(fetch_accounts::source_cleanup_start))
-        .demo_hidden()
-        .route("/fetch-accounts/{id}/import/source-cleanup/stop", post(fetch_accounts::source_cleanup_stop))
-        .demo_hidden()
-        .route("/quota", get(quota::get_quota))
-        .route("/account/export-notice", get(export_notice::get_notice))
-        .route("/account/export-notice/dismiss", post(export_notice::dismiss_notice))
-        .demo(Method::POST, Demo::Write)
-        .route("/pgp/keys", get(pgp::list_keys).post(pgp::store_key))
-        .route("/pgp/keys/{id}", get(pgp::get_key).delete(pgp::delete_key))
-        .route("/pgp/keys/{id}/identity", put(pgp::assign_identity))
-        .route("/pgp/wkd", get(pgp::wkd_lookup))
-        .demo_hidden()
-        .route("/mfa/status", get(mfa::status))
-        .route("/mfa/passkeys", get(mfa::passkey_list))
-        .demo_hidden()
-        .route("/mfa/second-factor/keys", get(mfa::second_factor_list))
-        .demo_hidden()
-        .route("/tokens", get(app_tokens::list_tokens).post(app_tokens::create_token))
-        .demo_hidden()
-        .route("/tokens/{id}", patch(app_tokens::update_token).delete(app_tokens::revoke_token))
-        .demo_hidden()
-        .route("/mcp/audit", get(crate::mcp::audit_log))
-        // The consent dialog for an app connecting with OAuth (crate::mcp::oauth).
-        .route("/oauth/consent", get(crate::mcp::oauth::consent_info).post(crate::mcp::oauth::consent))
-        .route("/webhooks", get(webhooks::list).post(webhooks::create))
-        .demo_hidden()
-        .route("/webhooks/{id}", patch(webhooks::update).delete(webhooks::remove))
-        .demo_hidden()
-        .route("/webhooks/{id}/secret", post(webhooks::rotate_secret))
-        .demo_hidden()
-        .route("/webhooks/{id}/test", post(webhooks::test))
-        .demo_hidden()
-        .route("/webhooks/{id}/deliveries", get(webhooks::deliveries))
-        .demo_hidden()
-        .route("/webhooks/{id}/deliveries/{event_id}/redeliver", post(webhooks::redeliver))
-        .demo_hidden()
-        .authed();
+        .merge(files::save_routes())
+        .merge(folders::routes())
+        .merge(messages::routes())
+        .merge(spam::routes())
+        .merge(snooze::routes())
+        .merge(mute::routes())
+        .merge(follow_up::routes())
+        .merge(send::routes())
+        .merge(outbox::routes())
+        .merge(drafts::routes())
+        .merge(attachments::routes())
+        .merge(search::routes())
+        .merge(search_all::routes())
+        .merge(recent_searches::routes())
+        .merge(saved_searches::routes())
+        .merge(templates::routes())
+        .merge(tags::routes())
+        .merge(tag_admin::routes())
+        .merge(bulk_jobs::routes())
+        .merge(identities::routes())
+        .merge(identity_smtp::routes())
+        .merge(avatars::routes())
+        .merge(relay_senders::routes())
+        .merge(display_preferences::routes())
+        .merge(remote_images::routes())
+        .merge(notification_preferences::routes())
+        .merge(filters::routes())
+        .merge(filter_suggestions::routes())
+        .merge(push::routes())
+        .merge(status::routes())
+        .merge(vacation::routes())
+        .merge(auto_empty::routes())
+        .merge(activity_log::routes())
+        .merge(fetch_accounts::routes())
+        .merge(quota::routes())
+        .merge(export_notice::routes())
+        .merge(pgp::routes())
+        .merge(mfa::routes())
+        .merge(app_tokens::routes())
+        .merge(crate::mcp::routes())
+        .merge(webhooks::routes())
+        .merge(
+            Routes::new()
+                .route(
+                    "/contact-groups",
+                    get(contact_groups::list_groups_handler).post(contact_groups::create_group_handler),
+                )
+                .demo_capped(Method::POST, Demo::Write, "contact_groups", 20)
+                .route(
+                    "/contact-groups/{id}",
+                    put(contact_groups::update_group_handler).delete(contact_groups::delete_group_handler),
+                )
+                .demo(Method::PUT, Demo::Write)
+                .demo(Method::DELETE, Demo::Write)
+                .route(
+                    "/contact-groups/{id}/members",
+                    get(contact_groups::list_members_handler).post(contact_groups::add_member_handler),
+                )
+                .demo_capped(Method::POST, Demo::Write, "contact_group_members", 300)
+                .route(
+                    "/contact-groups/{id}/members/{contact_id}",
+                    delete(contact_groups::remove_member_handler),
+                )
+                .demo(Method::DELETE, Demo::Write)
+                .route(
+                    "/contacts",
+                    get(contacts::list_contacts_handler).post(contacts::create_contact_handler),
+                )
+                .demo_capped(Method::POST, Demo::Write, "contacts", 200)
+                .route("/contacts/export", get(contacts::export_contacts_handler))
+                .route("/contacts/books", get(contacts::books_handler))
+                .route("/contacts/google/{account}", put(contacts::set_google_handler))
+                .route("/contacts/google/{account}/summary", delete(contacts::dismiss_google_summary_handler))
+                .route("/contacts/photos", get(contacts::photos_handler))
+                .route("/contacts/{id}/photo", get(contacts::photo_handler))
+                .route("/contacts/{id}/favorite", put(contacts::favorite_handler))
+                .demo(Method::PUT, Demo::Write)
+                .route("/contacts/import", post(contacts::import_contacts_handler))
+                .route("/contacts/import-cards", post(contacts::import_cards_handler))
+                .route("/contacts/duplicates", get(contact_merge::duplicates_handler))
+                .route("/contacts/duplicates/dismiss", post(contact_merge::dismiss_handler).delete(contact_merge::undismiss_handler))
+                .demo(Method::POST, Demo::Write)
+                .demo(Method::DELETE, Demo::Write)
+                .route("/contacts/merge", post(contact_merge::merge_handler))
+                .demo(Method::POST, Demo::Write)
+                .route("/contacts/merge/all", post(contact_merge::merge_all_handler))
+                .demo(Method::POST, Demo::Write)
+                .route("/contacts/link", post(contact_merge::link_handler))
+                .demo(Method::POST, Demo::Write)
+                .route("/contacts/people/{id}", delete(contact_merge::unlink_handler))
+                .demo(Method::DELETE, Demo::Write)
+                .route("/contacts/people/{id}/primary", put(contact_merge::primary_handler))
+                .demo(Method::PUT, Demo::Write)
+                .route("/contacts/merge/preview", get(contact_merge::preview_handler))
+                .route("/contacts/merges", get(contact_merge::merges_handler))
+                .route("/contacts/merges/{id}/undo", post(contact_merge::undo_handler))
+                .demo(Method::POST, Demo::Write)
+                .route("/contacts/settings", get(contact_merge::settings_handler).put(contact_merge::put_settings_handler))
+                .demo(Method::PUT, Demo::Write)
+                .route("/contacts/chat-suggestions", get(contact_merge::chat_suggestions_handler))
+                .route("/contacts/chat-suggestions/link", post(contact_merge::chat_link_handler))
+                .demo_capped(Method::POST, Demo::Write, "chat_contact_links", 100)
+                .route(
+                    "/contacts/chat-suggestions/dismiss",
+                    post(contact_merge::chat_dismiss_handler).delete(contact_merge::chat_undismiss_handler),
+                )
+                .demo_capped(Method::POST, Demo::Write, "chat_link_dismissals", 100)
+                .demo(Method::DELETE, Demo::Write)
+                .route("/contacts/chat-links/{id}/undo", post(contact_merge::chat_link_undo_handler))
+                .demo(Method::POST, Demo::Write)
+                .route(
+                    "/contacts/autocomplete/all",
+                    get(contacts::autocomplete_all_handler),
+                )
+                .route(
+                    "/contacts/autocomplete",
+                    get(contacts::autocomplete_handler),
+                )
+                .route(
+                    "/contacts/{id}",
+                    get(contacts::get_contact_handler).delete(contacts::delete_contact_handler),
+                )
+                .demo(Method::DELETE, Demo::Write)
+                .route(
+                    "/contacts/{id}/export",
+                    get(contacts::export_single_contact_handler),
+                )
+                .route(
+                    "/calendar/events",
+                    get(calendar::list_events).post(calendar::create_event),
+                )
+                .demo_capped(Method::POST, Demo::Write, "calendar_events", 150)
+                .route(
+                    "/calendar/events/import-ics",
+                    post(calendar::import_ics),
+                )
+                .route(
+                    "/calendar/events/{id}",
+                    get(calendar::get_event)
+                        .put(calendar::update_event)
+                        .delete(calendar::delete_event),
+                )
+                .demo(Method::PUT, Demo::Write)
+                .demo(Method::DELETE, Demo::Write)
+                .route("/calendar/events/{id}/details", get(calendar::event_details))
+                .route("/calendar/events/{id}/respond", post(calendar::respond))
+                .demo(Method::POST, Demo::Send)
+                .route("/calendar/google", get(google_calendar::list))
+                .demo_hidden()
+                .route("/calendar/google/connect", get(google_calendar::connect))
+                .demo_hidden()
+                .route("/calendar/google/calendars", put(google_calendar::select))
+                .demo_hidden()
+                .route("/calendar/google/sync", post(google_calendar::sync_now))
+                .demo_hidden()
+                .route("/calendar/google/accounts/{id}", delete(google_calendar::disconnect))
+                .demo_hidden()
+                .route(
+                    "/calendar/subscriptions",
+                    get(calendar_subscriptions::list).post(calendar_subscriptions::create),
+                )
+                .demo_hidden()
+                .route(
+                    "/calendar/subscriptions/{id}",
+                    put(calendar_subscriptions::update).delete(calendar_subscriptions::remove),
+                )
+                .demo_hidden()
+                .route("/calendar/subscriptions/{id}/refresh", post(calendar_subscriptions::refresh))
+                .demo_hidden()
+                .route("/calendar/caldav", get(calendar_caldav::list).post(calendar_caldav::create))
+                .demo_hidden()
+                .route("/calendar/caldav/probe", post(calendar_caldav::probe))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}", put(calendar_caldav::update).delete(calendar_caldav::remove))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}/refresh", post(calendar_caldav::refresh))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}/contacts", put(calendar_caldav::set_contacts))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}/books/{book}", put(calendar_caldav::set_book))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}/calendars", put(calendar_caldav::set_calendars))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}/tasks", put(calendar_caldav::set_tasks))
+                .demo_hidden()
+                .route("/calendar/caldav/{id}/task-lists/{list}", put(calendar_caldav::set_task_list))
+                .demo_hidden()
+                .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
+                .demo_capped(Method::POST, Demo::Write, "tasks", 300)
+                .route("/tasks/lists", get(tasks::lists).post(tasks::create_list))
+                .demo_capped(Method::POST, Demo::Write, "task_lists", 20)
+                .route("/tasks/lists/{id}", put(tasks::update_list).delete(tasks::delete_list))
+                .demo(Method::PUT, Demo::Write)
+                .demo(Method::DELETE, Demo::Write)
+                .route("/tasks/lists/{id}/board", get(tasks::get_board).put(tasks::put_board))
+                .demo(Method::PUT, Demo::Write)
+                .route("/tasks/lists/{id}/labels", put(task_marks::put_labels))
+                .demo(Method::PUT, Demo::Write)
+                .route("/tasks/lists/{id}/milestones", put(task_marks::put_milestones))
+                .demo(Method::PUT, Demo::Write)
+                .route("/tasks/lists/{id}/release", post(task_marks::release))
+                .demo(Method::POST, Demo::Write)
+                .route("/tasks/google/{account}", put(tasks::set_google))
+                .route("/tasks/google/{account}/lists/{list}", put(tasks::set_google_list))
+                .route("/tasks/{id}", patch(tasks::update_task).delete(tasks::delete_task))
+                .demo(Method::PATCH, Demo::Write)
+                .demo(Method::DELETE, Demo::Write)
+                .route("/tasks/{id}/mail", get(tasks::task_mail))
+                .route("/tasks/{id}/place", put(tasks::place_task))
+                .demo(Method::PUT, Demo::Write)
+                .route("/tasks/{id}/comments", get(task_comments::list).post(task_comments::add))
+                .demo_capped(Method::POST, Demo::Write, "task_comments", 300)
+                .route("/tasks/{id}/comments/thread", post(task_comments::thread))
+                .route("/tasks/{id}/comments/{comment}", delete(task_comments::delete))
+                .demo(Method::DELETE, Demo::Write)
+                .route("/tasks/{id}/history", get(task_comments::history))
+                .route("/tasks/lists/{id}/notify", get(task_comments::get_notify).put(task_comments::set_notify))
+                .route("/tasks/{id}/seen", post(task_seen::card_seen))
+                .route("/tasks/lists/{id}/seen", post(task_seen::board_seen))
+                .route("/tasks/lists/{id}/visit", post(task_seen::board_visit))
+                .route("/tasks/lists/{id}/activity", get(task_comments::activity))
+                .route("/calendar/caldav/{id}/calendars/{cal}", put(calendar_caldav::update_calendar))
+                .demo_hidden()
+                .route("/calendar/microsoft", get(calendar_graph::list))
+                .route("/calendar/microsoft/{id}", delete(calendar_graph::remove))
+                .route("/calendar/microsoft/{id}/refresh", post(calendar_graph::refresh))
+                .route("/calendar/microsoft/{id}/calendars/{cal}", put(calendar_graph::update_calendar))
+                .route(
+                    "/calendar/settings",
+                    get(calendar::get_calendar_settings)
+                        .put(calendar::update_calendar_settings),
+                )
+                .demo(Method::PUT, Demo::Write)
+                .route(
+                    "/calendar/meeting-templates",
+                    get(calendar::list_meeting_templates)
+                        .post(calendar::create_meeting_template),
+                )
+                .demo_capped(Method::POST, Demo::Write, "meeting_templates", 20)
+                .route(
+                    "/calendar/meeting-templates/{id}",
+                    delete(calendar::delete_meeting_template),
+                )
+                .demo(Method::DELETE, Demo::Write)
+                .authed()
+        );
 
     // WebSocket route — auth is handled inside the handler via cookie,
     // so it bypasses CSRF and auth_guard middleware.

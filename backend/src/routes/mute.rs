@@ -220,3 +220,14 @@ pub async fn unmute_conversations(
     }
     Ok(Json(serde_json::json!({ "unmuted": unmuted, "restored": restored })).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::{get, post};
+
+    Routes::new()
+        .route("/mute", get(list_muted).post(mute_conversations))
+        .route("/mute/unmute", post(unmute_conversations))
+        .authed()
+}

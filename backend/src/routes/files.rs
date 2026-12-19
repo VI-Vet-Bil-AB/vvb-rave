@@ -2571,6 +2571,26 @@ pub async fn list_mail_attachments(Extension(session): Extension<SessionState>, 
     Ok(Json(resp).into_response())
 }
 
+
+/// This module's routes (`routes::registry`): signed in, with CSRF; outside `guard` (it checks FILES_ENABLED itself).
+pub(crate) fn save_routes() -> crate::routes::Routes {
+    use crate::routes::Routes;
+    use axum::routing::post;
+
+    Routes::new()
+        // Files (#79): 404 FILES_DISABLED unless FILES_ENABLED (checked inside).
+        .route(
+            "/messages/{folder}/{uid}/attachments/{attachment_id}/save-to-files",
+            post(save_attachment).layer(axum::extract::DefaultBodyLimit::max(crate::files::image_edit::REQUEST_LIMIT)),
+        )
+        // A picture in a message's text (image proxy or data: URI).
+        .route(
+            "/messages/{folder}/{uid}/images/save-to-files",
+            post(save_body_image).layer(axum::extract::DefaultBodyLimit::max(BODY_IMAGE_REQUEST_LIMIT)),
+        )
+        .authed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

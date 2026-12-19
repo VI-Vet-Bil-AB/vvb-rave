@@ -212,3 +212,29 @@ pub async fn list_folders(
 
     Ok(Json(FoldersResponse { folders }).into_response())
 }
+
+/// This module's routes (`routes::registry`): signed in, with CSRF.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, patch};
+
+    Routes::new()
+        .route(
+            "/folders",
+            get(list_folders).post(super::folder_mgmt::create_folder),
+        )
+        .demo_capped(Method::POST, Demo::Write, "folders", 60)
+        .route(
+            "/folders/{name}",
+            patch(super::folder_mgmt::rename_folder).delete(super::folder_mgmt::delete_folder),
+        )
+        .demo(Method::PATCH, Demo::Write)
+        .demo(Method::DELETE, Demo::Write)
+        .route(
+            "/folders/{name}/subscribe",
+            patch(super::folder_mgmt::subscribe_folder),
+        )
+        .demo(Method::PATCH, Demo::Write)
+        .authed()
+}
