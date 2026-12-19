@@ -6,6 +6,8 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+## [0.22.0] – 2026-12-19
+
 ### Added
 
 - **Excel xlsb and Word 6/95 attachments are searchable, without Tika.** Rave now reads Excel binary workbooks (`.xlsb`: sheet names and cell values) and Word 6.0/95 documents itself, with readers from [craft-libs](https://github.com/storytold/craft-libs). Word and PowerPoint files that Rave's own `.doc`/`.ppt` readers give up on (or find no text in) get a second try with them too, under the same memory and time limits as PDFs. Mail, chat files and Files are covered. **After the update**, attachments and files that gave no text before are read once more in the background, so old xlsb and Word 95 files become searchable after a while. Comments and headers/footers in xlsb are not read. See [attachment search](docs/search.md#formats-rave-doesnt-read).
@@ -38,6 +40,14 @@ version may change configuration or behaviour. Details of each change are in
 ### Security
 
 - **Dependencies with published advisories updated** (reported by Michael Wiarda): lettre 0.11.26 (SMTP command and STARTTLS response injection, RUSTSEC-2026-0560, -0665 to -0669), rustls 0.23.49, rustls-webpki 0.103.17 and webpki-roots 1.0.12 (RUSTSEC-2026-0346, -0349, -0381, -0382), h2 0.4.21 (RUSTSEC-2026-0258), zstd-sys 2.2.0 (RUSTSEC-2026-0410), Next.js 16.5.3 and Tiptap 3.35.2 (GHSA-cp6q-959q-f8rh, GHSA-j95f-988m-3j2f).
+
+### Known issues
+
+- **Formats Tika used to read** and Rave does not (listed in [search](docs/search.md#formats-rave-doesnt-read)) are no longer searched; a Tika you run is left in place until you remove it.
+- **Video conversion** starts when you press play and takes a moment for long videos; one 4K video uses up to about 1 GB of memory while it converts.
+- **WordCraft and GridCraft are temporary builds** from fork releases, as in 0.21.0, until the fixes are released upstream.
+
+Thanks to @mwiarda (single sign-on, #142, #143, and the dependency advisories), @Slugger (#113, #145), @cdn4lf (#144) and everyone else who opened issues.
 
 ## [0.21.0] – 2026-12-18
 
