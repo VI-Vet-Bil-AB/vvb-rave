@@ -33,6 +33,24 @@ describe("sanitizeHtml", () => {
     expect(out).toContain('src="/api/inline/1/a.png"');
   });
 
+  it("drops SVG and MathML, whose elements could load remote URLs", () => {
+    const out = sanitizeHtml(
+      '<p>before</p><svg><image href="https://tracker.example/x.gif"/><image xlink:href="https://tracker.example/y.gif"/><filter><feImage href="https://tracker.example/z.gif"/></filter><use href="https://tracker.example/s.svg#a"/><text>label</text></svg><math><mi>x</mi></math><p>after</p>',
+    );
+    expect(out).not.toMatch(/tracker\.example|<svg|<image|<feimage|<use|<math/i);
+    expect(out).toContain("<p>before</p>");
+    expect(out).toContain("<p>after</p>");
+  });
+
+  it("still keeps ordinary mail HTML", () => {
+    const out = sanitizeHtml(
+      '<table border="0" cellpadding="2"><tr><td align="center" style="color: #333">cell</td></tr></table><a href="https://example.com/">link</a><img src="cid:logo" alt="logo" width="20">',
+    );
+    expect(out).toContain('<td align="center" style="color: #333">cell</td>');
+    expect(out).toContain('<a href="https://example.com/">link</a>');
+    expect(out).toContain('<img src="cid:logo" alt="logo" width="20">');
+  });
+
   it("escapes text", () => {
     expect(escapeHtml(`<b a="1">'&`)).toBe("&lt;b a=&quot;1&quot;&gt;&#39;&amp;");
   });

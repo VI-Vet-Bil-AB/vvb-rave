@@ -15,11 +15,13 @@ export function escapeHtml(text: string): string {
  * document: no scripts, event handlers, javascript: URLs, forms or frames, no
  * <style>/<link>, whose rules would restyle the whole app, and no id/class that
  * would pick up the app's own styles. Inline style attributes stay, limited to
- * QUOTED_CSS (no positioning, overlays or url() references). Use only where a
- * sandboxed iframe (EmailRenderer) is not an option.
+ * QUOTED_CSS (no positioning, overlays or url() references). HTML only: SVG
+ * and MathML go, as their elements can load other URLs than `src`. Use only
+ * where a sandboxed iframe (EmailRenderer) is not an option.
  */
 export function sanitizeHtml(html: string): string {
   return getSanitizePurifier().sanitize(html, {
+    USE_PROFILES: { html: true },
     FORBID_TAGS: ["style", "link", "form", "input", "button", "textarea", "select", "iframe", "object", "embed", "base", "meta", "video", "audio", "source", "track"],
     FORBID_ATTR: ["srcset", "id", "class", "name", "background", "poster", "autoplay"],
     ALLOW_DATA_ATTR: false,
