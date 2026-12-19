@@ -168,7 +168,10 @@ callback accepts the identity only when:
   configured;
 - the server has the bundled-Dovecot mailbox path configured.
 
-Sign-in never creates a Rave account or a link. An SSO-linked user does not get
+Sign-in never creates a Rave account or a link. Like a password sign-in, it
+adds the account next to the other accounts already signed in in the browser
+(the browser is noted when the flow starts, since the browser cookie is not
+sent on the provider's cross-site redirect back). An SSO-linked user does not get
 an additional Rave TOTP/passkey prompt. An administrator signed in through SSO
 only satisfies Rave's administrator two-step requirement when the provider is
 explicitly marked trusted by the administrator; otherwise the administrator

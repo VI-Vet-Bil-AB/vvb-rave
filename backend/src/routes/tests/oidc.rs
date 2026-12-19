@@ -890,6 +890,66 @@ async fn callback_signs_in_a_linked_identity_without_creating_an_account() {
     assert_eq!(crate::auth::oidc::open_refresh(updated.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-1"));
 }
 
+/// A mailbox-SSO environment with the mock provider configured as "example"
+/// and its subject ("alice-subject") linked to `login`.
+async fn signin_env(login: &'static str) -> (Env, MockIdp) {
+    let e = env_with(|c| {
+        c.user_directory_command = None;
+        c.sso_introspect_bind = Some("127.0.0.1:0".into());
+        c.sso_introspect_secret_file = Some(format!("{}/sso-introspect.key", c.data_dir));
+    })
+    .await;
+    let idp = mock_idp().await;
+    seed_session_link(&e, login, "example", &idp.issuer, "alice-subject").await;
+    (e, idp)
+}
+
+/// `GET .../start` with these headers; the provider is told the nonce.
+/// Returns the sealed state and the flow cookie.
+async fn start_signin(e: &Env, idp: &MockIdp, headers: &[(&'static str, String)]) -> Flow {
+    let started = call(&e.app, "GET", "/api/auth/oidc/example/start", headers, None).await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER, "{}", started.json);
+    let url = started.headers.get("location").unwrap().to_str().unwrap().to_string();
+    idp.set_nonce(&query_param(&url, "nonce").unwrap());
+    Flow { state: query_param(&url, "state").unwrap(), cookie: header_cookie(&started.headers).expect("flow cookie") }
+}
+
+fn set_cookies(headers: &HeaderMap) -> Vec<String> {
+    headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok().map(str::to_string)).collect()
+}
+
+#[tokio::test]
+async fn sso_signin_joins_the_browser_that_started_it() {
+    let (e, idp) = signin_env("bob@example.com").await;
+    let browser_id = e.t.auth.0.clone();
+    // Alice is signed in in this browser; Bob signs in with SSO next to her.
+    let flow = start_signin(&e, &idp, &e.session).await;
+    // The provider's redirect back is cross-site: no SameSite=Strict cookies.
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER, "{}", resp.json);
+    assert_eq!(resp.headers.get("location").unwrap(), "/mail");
+    let cookies = set_cookies(&resp.headers);
+    assert!(cookies.iter().any(|c| c.starts_with(&format!("rav_browser={browser_id};"))), "{cookies:?}");
+    let emails: Vec<String> = e.store.get_browser_accounts(&browser_id).into_iter().map(|a| a.email).collect();
+    assert!(emails.contains(&"alice@example.com".to_string()) && emails.contains(&"bob@example.com".to_string()), "{emails:?}");
+    assert!(e.store.get_session_for_account(&e.account_id).is_some(), "Alice stays signed in");
+
+    // Signing in again with the same account in the same browser adds nothing.
+    let flow = start_signin(&e, &idp, &e.session).await;
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers.get("location").unwrap(), "/mail");
+    assert_eq!(e.store.get_browser_accounts(&browser_id).len(), 2);
+
+    // A browser the store no longer knows (or none) gets a new one.
+    let flow = start_signin(&e, &idp, &[("cookie", "rav_browser=unknown-browser".to_string())]).await;
+    let resp = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(resp.status, StatusCode::SEE_OTHER);
+    let cookies = set_cookies(&resp.headers);
+    let new_browser = cookies.iter().find_map(|c| c.strip_prefix("rav_browser=")).and_then(|c| c.split(';').next()).unwrap();
+    assert!(new_browser != "unknown-browser" && new_browser != browser_id, "{cookies:?}");
+}
+
 #[tokio::test]
 async fn internal_introspection_checks_the_secret_token_and_account_state() {
     let e = env_with(|c| {

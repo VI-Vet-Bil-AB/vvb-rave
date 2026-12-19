@@ -17,11 +17,16 @@ pub async fn providers(services: AppServices) -> Json<serde_json::Value> {
     Json(serde_json::json!({ "providers": list }))
 }
 
-/// Start a sign-in with an enabled provider.
+/// Start a sign-in with an enabled provider. The browser's id is read here,
+/// on a same-site navigation, and carried in the sealed state: the
+/// SameSite=Strict browser cookie is not sent on the provider's cross-site
+/// redirect back, and without it the callback would start a new browser and
+/// sign the other accounts of this one out.
 pub async fn start(
     Path(provider_id): Path<String>,
     services: AppServices,
     crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
+    headers: HeaderMap,
 ) -> Response {
     let base = frontend_base(&services.config);
     let encoded_provider = query_value(&provider_id);
@@ -41,7 +46,8 @@ pub async fn start(
         }
     };
     let (nonce, verifier, challenge) = oidc::new_flow();
-    let Some(state) = oidc::seal_state(&nonce, "login", &provider.id, "") else { return unavailable() };
+    let browser_id = crate::routes::auth::extract_browser_id(&headers).unwrap_or_default();
+    let Some(state) = oidc::seal_state(&nonce, "login", &provider.id, &browser_id) else { return unavailable() };
     let url = oidc::auth_url(&provider, &discovery, &state, &nonce, &challenge, None);
     redirect(&url, vec![set_cookie(&nonce, &verifier, secure, STATE_TTL_SECS)])
 }
@@ -212,7 +218,7 @@ async fn callback_for(
             finish_link(&ctx, user, tokens, session).await
         }
         "reauth" => finish_reauth(&ctx, user, tokens, &opened).await,
-        _ => finish_login(&ctx, user, tokens, &client, &headers, secure).await,
+        _ => finish_login(&ctx, user, tokens, &client, (&opened.extra, &headers), secure).await,
     }
 }
 
@@ -340,7 +346,7 @@ async fn finish_login(
     user: oidc::Identity,
     tokens: oidc::Tokens,
     client: &crate::routes::sessions::Client,
-    headers: &HeaderMap,
+    (state_browser, headers): (&str, &HeaderMap),
     secure: bool,
 ) -> Response {
     let (services, config, provider, base, encoded_provider, clear, client_ip) =
@@ -394,7 +400,7 @@ async fn finish_login(
         smtp_host: None,
         smtp_port: None,
         smtp_tls: None,
-        browser_id: crate::routes::auth::extract_browser_id(headers),
+        browser_id: signin_browser(&services.store, state_browser, headers),
         totp_code: None,
         passkey_assertion: None,
     };
@@ -432,6 +438,10 @@ async fn finish_login(
         secure,
     )
     .await;
+    if created.status() == StatusCode::CONFLICT {
+        // This account is already signed in in this browser: nothing to add.
+        return redirect(&format!("{base}/mail"), vec![clear.to_string()]);
+    }
     if created.status() != StatusCode::CREATED {
         tracing::warn!(provider = %provider.id, status = %created.status(), "OIDC sign-in session was not created");
         return fail("failed", Some(&link.login));
@@ -444,6 +454,17 @@ async fn finish_login(
         .collect();
     cookies.push(clear.to_string());
     redirect(&format!("{base}/mail"), cookies)
+}
+
+/// The browser a sign-in joins: the one named in the sealed state (read at
+/// `start`), else the browser cookie when the callback got it; only while
+/// the session store still knows it. `None` starts a new browser.
+fn signin_browser(store: &crate::auth::session::SessionStore, state_browser: &str, headers: &HeaderMap) -> Option<String> {
+    let known = |id: &str| crate::auth::session::SessionStore::valid_browser_id(id) && store.browser_exists(id);
+    if known(state_browser) {
+        return Some(state_browser.to_string());
+    }
+    crate::routes::auth::extract_browser_id(headers).filter(|id| known(id))
 }
 
 pub async fn status(
