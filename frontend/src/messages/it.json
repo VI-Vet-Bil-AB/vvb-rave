@@ -2220,7 +2220,7 @@
       "scopesLabel": "Cosa può fare l’agente",
       "scopes": {
         "mailRead": "Leggere la posta",
-        "mailReadHint": "Cercare e leggere messaggi, testo degli allegati, cartelle, i tuoi indirizzi e contatti",
+        "mailReadHint": "Cercare e leggere messaggi, allegati (immagini, file e il loro testo), cartelle, i tuoi indirizzi e contatti",
         "mailDraft": "Scrivere bozze",
         "mailDraftHint": "Creare nuove bozze e bozze di risposta in Bozze; non invia mai",
         "mailOrganize": "Organizzare la posta",

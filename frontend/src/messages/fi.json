@@ -2220,7 +2220,7 @@
       "scopesLabel": "Mitä agentti saa tehdä",
       "scopes": {
         "mailRead": "Lukea postia",
-        "mailReadHint": "Hakea ja lukea viestejä, liitteiden tekstiä, kansioita, osoitteitasi ja yhteystietoja",
+        "mailReadHint": "Hakea ja lukea viestejä, liitteitä (kuvia, tiedostoja ja niiden tekstiä), kansioita, osoitteitasi ja yhteystietoja",
         "mailDraft": "Kirjoittaa luonnoksia",
         "mailDraftHint": "Luoda uusia luonnoksia ja vastausluonnoksia Luonnokset-kansioon; ei koskaan lähetä",
         "mailOrganize": "Järjestää postia",

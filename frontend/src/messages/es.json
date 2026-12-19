@@ -2220,7 +2220,7 @@
       "scopesLabel": "Qué puede hacer el agente",
       "scopes": {
         "mailRead": "Leer el correo",
-        "mailReadHint": "Buscar y leer mensajes, el texto de los adjuntos, carpetas, tus direcciones y contactos",
+        "mailReadHint": "Buscar y leer mensajes, los adjuntos (imágenes, archivos y su texto), carpetas, tus direcciones y contactos",
         "mailDraft": "Escribir borradores",
         "mailDraftHint": "Crear borradores nuevos y de respuesta en Borradores; nunca envía",
         "mailOrganize": "Organizar el correo",

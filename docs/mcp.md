@@ -140,7 +140,7 @@ agents, so your password is never sent to another server.
 
 | Scope | Permission | Tools |
 |---|---|---|
-| `mail.read` | Read mail | `search_mail`, `get_message`, `get_thread`, `get_attachment_text`, `list_folders`, `list_accounts`, `lookup_contact` |
+| `mail.read` | Read mail | `search_mail`, `get_message`, `get_thread`, `get_attachment`, `get_attachment_text`, `list_folders`, `list_accounts`, `lookup_contact` |
 | `mail.draft` | Write drafts | `create_draft`, `draft_reply`, `update_draft`, `delete_draft` (attaching files from your mail also needs `mail.read`) |
 | `mail.organize` | Organise mail | `move`, `archive`, `set_flags`, `add_tags`, `remove_tags`, `snooze` |
 | `mail.send` | Send drafts | `send_draft` (only drafts an agent made); also needed for invitation answers that go by mail and for telling an event's guests |
@@ -239,12 +239,30 @@ UID.
   ("insurance") also finds newsletters and ads; several specific terms, `word*` for compound words
   and inflections (there is no stemming), and `has:attachment` or `filename:pdf` find documents.
 - **`get_message`**: headers, the body as plain text (HTML turned into text, at most 50 000
-  characters) and the list of attachments (`id`, `filename`, `content_type`, `size`; the `id`
-  is what `create_draft` and `draft_reply` take to attach the file). Does not mark the message
-  read. For a draft Rave saved (in Drafts), also its `draft_id` and `draft_of` (`agent` or
+  characters), the list of attachments (`id`, `filename`, `content_type`, `size`; the `id`
+  is what `get_attachment`, `create_draft` and `draft_reply` take) and `inline_images`, the
+  pictures the HTML body shows (`cid:`), with their `id` and `content_id`. Does not mark the
+  message read. For a draft Rave saved (in Drafts), also its `draft_id` and `draft_of` (`agent` or
   `user`); `search_mail` rows in Drafts carry them too, so an agent that lost a draft's id finds
   it again.
 - **`get_thread`**: the conversation (also your replies in Sent), up to 30 messages.
+- **`get_attachment`**: an attachment itself (or a picture from the body), by the `id`
+  `get_message` lists (or `filename`; without either, the message's only attachment), so an
+  agent can look at a photo, a scanned receipt or a screenshot:
+  - **Pictures** (JPEG, PNG, GIF: its first frame, WebP, TIFF; HEIC/HEIF from iPhones in builds
+    with HEIC support, Photoshop and JPEG 2000 files) come back as an MCP `image`, at most
+    1600 pixels on the long side and about 1.1 MB (1.5 MB as base64): JPEG at quality 85, PNG
+    for transparent pictures and graphics while that fits, lower quality and then smaller when
+    not. The picture is written anew, so its EXIF data (such as where a photo was taken) does not
+    reach the agent. Plain pictures are decoded in the server under the limits of Files'
+    thumbnails (50 megapixels, two at a time); HEIC, Photoshop and JPEG 2000 files in the OCR
+    worker process, as their previews are.
+  - **Other files** come back as an embedded `resource` (base64, with the file's type and a
+    `rave://mail/...` URI that only names it), up to 5 MB; a larger file is refused, and the
+    agent is told to use `get_attachment_text` for a document's text.
+  - A text before the picture or file gives its name, type, size and, for a picture, its own
+    width and height, inside the untrusted-data markers. What a picture shows, text in it
+    included, comes from the mail as well.
 - **`get_attachment_text`**: the text Rave extracted from an attachment for search (see
   [attachment search](search.md)). Never the file itself. `filename` is optional:
   without it the message's only attachment with text is read; when several have text, the agent
@@ -791,6 +809,9 @@ text can do:
 - Results wrap that content between `<<<UNTRUSTED_DATA id=…>>>` and
   `<<<END_UNTRUSTED_DATA id=…>>>` markers with a random id per result; content that contains the
   marker text is escaped, so it cannot close the block or fake a new one.
+- Pictures and files (`get_attachment`) cannot be wrapped in markers; the text that comes with
+  each says it is from the mail and untrusted, and the tool and server descriptions say so too.
+  Text in a picture can try the same as text in a message.
 - Errors that can quote mail (a handler's reason, an attachment name, a header) are wrapped the
   same way. Your own addresses and names (`list_accounts`) use the same markers with a neutral
   header.
