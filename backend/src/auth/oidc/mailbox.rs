@@ -393,7 +393,17 @@ pub(super) async fn resolve_mail_oauth_with(
     if !link.login.eq_ignore_ascii_case(requesting_login.trim()) {
         return Err(MailOAuthError::AuthRefused("the SSO link does not belong to this mailbox login".to_string()));
     }
-    if link.user_hash != crate::auth::user_data::hash_email(&link.login) {
+    // The link must still name the data directory this login resolves to
+    // (LOGIN_CASE and moved directories included), as sign-in does.
+    let resolved = crate::users::login_case::resolve(
+        &runtime.config,
+        &runtime.server_db,
+        &link.login,
+        crate::users::login_case::Scope::Configured,
+    )
+    .await
+    .map_err(|e| MailOAuthError::Unavailable(format!("could not resolve the SSO account: {e}")))?;
+    if link.user_hash != resolved.hash {
         return Err(MailOAuthError::AuthRefused("the SSO link does not match this mailbox account".to_string()));
     }
     let provider = provider_from_db(&runtime.server_db, &identity.provider)

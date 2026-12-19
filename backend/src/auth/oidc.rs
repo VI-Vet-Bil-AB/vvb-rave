@@ -762,6 +762,57 @@ s9SBvrOqKtCVW3d3hzwMA44=
     }
 
     #[tokio::test]
+    async fn mailbox_token_compares_the_link_with_the_resolved_data_directory() {
+        let (config, db, issuer, _) = test_mail_runtime().await;
+        // LOGIN_CASE=lower: the link of a login spelled with capitals names
+        // the lower-case data directory, which is the one the login resolves to.
+        let mut lower = (*config).clone();
+        lower.login_case = "lower".into();
+        let provider = OidcProviderRecord {
+            id: "example".into(),
+            display_name: "Example".into(),
+            issuer: issuer.clone(),
+            client_id: "client-id".into(),
+            client_secret_sealed: seal_secret("client-secret"),
+            redirect_uri: "http://localhost/api/auth/oidc/example/callback".into(),
+            scopes: "openid email profile offline_access".into(),
+            enabled: true,
+            trusted_admin_two_step: false,
+            created_at: 1,
+            updated_at: 1,
+        };
+        crate::db::server::with_server_db(&db, move |c| crate::db::server::save_oidc_provider(c, &provider)).await.unwrap();
+        let link = OidcLink {
+            provider_id: "example".into(),
+            issuer: issuer.clone(),
+            subject: "alice-subject".into(),
+            user_hash: crate::auth::user_data::hash_email("alice@example.com"),
+            login: "Alice@example.com".into(),
+            email: None,
+            refresh_sealed: Some(seal_refresh("refresh-1").unwrap()),
+        };
+        crate::db::server::with_server_db(&db, { let link = link.clone(); move |c| crate::db::server::save_oidc_link(c, &link, 1) }).await.unwrap();
+        let runtime = Runtime { config: Arc::new(lower), server_db: Arc::new(db), flags: Arc::new(UserFlags::default()) };
+        let identity = MailboxIdentity { provider: "example".into(), issuer: issuer.clone(), subject: "alice-subject".into(), sid: "sid".into() };
+        let endpoint = MailEndpoint::Imap { host: "imap.example.com", port: 993, tls: true };
+        let minted = resolve_mail_oauth_with(&runtime, &identity, "Alice@example.com", endpoint, "ref").await.unwrap();
+        assert_eq!(verify_mailbox_token(&minted).unwrap().user_hash, link.user_hash);
+
+        // A link naming another data directory is refused.
+        let other = OidcLink { user_hash: "someone-elses-directory".into(), ..link };
+        crate::db::server::with_server_db(&runtime.server_db, move |c| {
+            crate::db::server::delete_oidc_link(c, &crate::auth::user_data::hash_email("alice@example.com"), "example")?;
+            crate::db::server::save_oidc_link(c, &other, 2)
+        })
+        .await
+        .unwrap();
+        assert!(matches!(
+            resolve_mail_oauth_with(&runtime, &identity, "Alice@example.com", endpoint, "ref").await,
+            Err(MailOAuthError::AuthRefused(_))
+        ));
+    }
+
+    #[tokio::test]
     async fn generic_oidc_flow_validates_tokens_and_providers() {
         let dir = tempfile::tempdir().unwrap();
         let mut config = crate::config::AppConfig::test_defaults();
