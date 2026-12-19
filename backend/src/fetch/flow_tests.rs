@@ -2097,3 +2097,29 @@ async fn a_server_failing_right_after_login_is_two_rows_not_two_a_round() {
     assert_eq!(log.len(), 1, "{log:?}");
     assert_eq!((log[0].outcome.as_str(), log[0].checks), ("recovered", 4));
 }
+
+/// A job dropped mid-run (its task aborted, the request gone): the entry it
+/// left running ends as interrupted; one finished first is left alone.
+#[tokio::test]
+async fn a_dropped_job_leaves_its_entry_interrupted() {
+    use crate::activity_log::{self as alog, kind, outcome, trigger, Watch};
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let running = alog::record(&svc.db, USER, alog::account_entry(&account, kind::CLEANUP, trigger::MANUAL, outcome::RUNNING)).await;
+    let finished = alog::record(&svc.db, USER, alog::account_entry(&account, kind::MIRROR, trigger::AUTO, outcome::RUNNING)).await;
+    drop(Watch::new(&svc.db, USER, running));
+    alog::finish(&svc.db, USER, finished, db::activity_log::Finish { outcome: outcome::OK.into(), ..Default::default() }).await;
+    let mut watch = Watch::new(&svc.db, USER, finished);
+    watch.done();
+    drop(watch);
+    let outcome_of = |log: &[db::activity_log::Entry], id: Option<i64>| log.iter().find(|e| Some(e.id) == id).unwrap().outcome.clone();
+    for _ in 0..100 {
+        if outcome_of(&activity(&svc).await, running) == "interrupted" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let log = activity(&svc).await;
+    assert_eq!((outcome_of(&log, running).as_str(), outcome_of(&log, finished).as_str()), ("interrupted", "ok"));
+}

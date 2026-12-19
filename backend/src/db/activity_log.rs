@@ -515,10 +515,23 @@ pub fn clear_source(conn: &Connection, source: &str, source_id: &str) -> Result<
     conn.execute("DELETE FROM activity_log WHERE source = ?1 AND source_id = ?2", params![source, source_id]).map_err(err("clear source"))
 }
 
-/// After a restart: entries still running were cut off.
-pub fn mark_interrupted(conn: &Connection, at: i64) -> Result<usize, String> {
-    conn.execute("UPDATE activity_log SET outcome = 'interrupted', last_at = MAX(last_at, ?1) WHERE outcome = 'running'", [at])
-        .map_err(err("mark interrupted"))
+/// Entries still running that were last updated before `before` were cut
+/// off: after a restart (all of them), or left behind by a job that ended
+/// without finishing its entry. A job that is still going on finishes its
+/// entry as usual (`finish` sets the outcome).
+pub fn mark_interrupted(conn: &Connection, before: i64, at: i64) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE activity_log SET outcome = 'interrupted', last_at = MAX(last_at, ?2) WHERE outcome = 'running' AND last_at < ?1",
+        params![before, at],
+    )
+    .map_err(err("mark interrupted"))
+}
+
+/// One entry, if it is still running: cut off (its job was dropped).
+pub fn interrupt(conn: &Connection, id: i64, at: i64) -> Result<(), String> {
+    conn.execute("UPDATE activity_log SET outcome = 'interrupted', last_at = MAX(last_at, ?2) WHERE id = ?1 AND outcome = 'running'", params![id, at])
+        .map(|_| ())
+        .map_err(err("interrupt"))
 }
 
 pub fn retention_days(conn: &Connection) -> Result<u32, String> {

@@ -501,8 +501,10 @@ pub fn spawn_maintenance(db_pool_manager: Arc<db::pool::DbPoolManager>, data_dir
             for user in db::pool::users_with_db(&data_dir) {
                 let hour = chrono::Timelike::hour(&chrono::Local::now());
                 maintain(&db_pool_manager, &data_dir, &user, policy, hour).await;
-                // The Activity log's entries past the user's retention.
+                // The Activity log's entries past the user's retention, and
+                // those a job left running.
                 crate::activity_log::expire(&db_pool_manager, &user).await;
+                crate::activity_log::mark_stale_interrupted(&db_pool_manager, &user).await;
                 // Videos converted for the browser: old ones, leftovers, the size limit.
                 crate::video_transcode::maintain(std::path::Path::new(&data_dir), &user).await;
             }

@@ -417,6 +417,8 @@ pub async fn run(
         entry.details = serde_json::json!({ "counts": log_counts(&p), "policy": policy });
         alog::record(&svc.db, user_hash, entry).await
     };
+    // Cut off (the task or request dropped mid-run): shown as interrupted.
+    let mut watch = alog::Watch::new(&svc.db, user_hash, entry.filter(|_| p.blocked.is_none()));
     let mut moved_any = false;
     let result: Result<(), FetchError> = async {
         for (folder, uid_validity, uids) in &p.selected {
@@ -453,11 +455,13 @@ pub async fn run(
     if let Err(e) = result {
         let details = serde_json::json!({ "counts": log_counts(&p), "policy": policy });
         alog::finish(&svc.db, user_hash, entry, alog::finish_from(Err(&e), moved_any, details)).await;
+        watch.done();
         return Err(e);
     }
     if p.blocked.is_none() {
         let details = serde_json::json!({ "counts": log_counts(&p), "policy": policy });
         alog::finish(&svc.db, user_hash, entry, alog::finish_from(Ok(()), moved_any, details)).await;
+        watch.done();
     }
     tracing::info!(
         account = account.id,
@@ -530,7 +534,7 @@ impl FetchService {
                 match super::mirror::run(self, user_hash, &account, session.as_mut(), &mut log).await {
                     Ok(m) => Some(m),
                     Err(e) => {
-                        super::mirror::log_failure(self, user_hash, &account, &log, &e, None).await;
+                        super::mirror::log_failure(self, user_hash, &account, &mut log, &e, None).await;
                         if days.is_none() {
                             return Err(e);
                         }

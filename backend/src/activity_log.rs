@@ -30,8 +30,10 @@
 //!   retry: servers reset idle connections now and then. When that try fails
 //!   too, or comes later, the failure is logged as usual.
 //! - Long jobs write their row as `running` first and add the messages after
-//!   each confirmed batch; a restart marks what was still running as
-//!   `interrupted`, keeping the batches done.
+//!   each confirmed batch; a job dropped mid-run (its task aborted, its
+//!   request gone) marks it `interrupted` through its `Watch`, keeping the
+//!   batches done; the maintenance pass does the same for rows left running
+//!   without an update for `STALE_RUNNING`, a restart for all of them.
 //! - Errors are sanitized: a code the app translates and Rave's own text,
 //!   never the other server's raw answer, credentials or message content.
 //! - Kept for the user's retention (14 days by default, `user_meta`), expired
@@ -278,6 +280,50 @@ pub async fn record_quiet(dbm: &db::pool::DbPoolManager, user: &str, account: &F
     }
 }
 
+/// A `running` entry's watch: dropped before `done` (the job's future was
+/// dropped mid-run: its account's settings changed, the user's tasks
+/// stopped, a batch restarted), it ends the entry as `interrupted`, keeping
+/// the batches confirmed so far. Only an entry still running is changed, so
+/// one finished without `done` is left as it is. The maintenance pass
+/// catches what this misses (`mark_stale_interrupted`).
+pub struct Watch {
+    dbm: std::sync::Arc<db::pool::DbPoolManager>,
+    user: String,
+    entry: Option<i64>,
+}
+
+impl Watch {
+    pub fn new(dbm: &std::sync::Arc<db::pool::DbPoolManager>, user: &str, entry: Option<i64>) -> Self {
+        Watch { dbm: std::sync::Arc::clone(dbm), user: user.to_string(), entry }
+    }
+
+    /// The entry was finished: nothing to do on drop.
+    pub fn done(&mut self) {
+        self.entry = None;
+    }
+}
+
+impl std::fmt::Debug for Watch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Watch").field("entry", &self.entry).finish()
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let Some(id) = self.entry.take() else { return };
+        // Without a runtime (shutting down) the next start marks it.
+        let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
+        let (dbm, user) = (std::sync::Arc::clone(&self.dbm), std::mem::take(&mut self.user));
+        rt.spawn(async move {
+            let at = crate::fetch::now();
+            if let Err(e) = db::pool::with_user_db(&dbm, &user, move |c| db::activity_log::interrupt(c, id, at)).await {
+                warn(&e);
+            }
+        });
+    }
+}
+
 /// List messages under an entry (nothing when it was not written).
 pub async fn add_messages(dbm: &db::pool::DbPoolManager, user: &str, entry: Option<i64>, rows: Vec<MessageRow>) {
     let Some(id) = entry else { return };
@@ -345,8 +391,23 @@ pub async fn expire(dbm: &db::pool::DbPoolManager, user: &str) {
 /// After a restart: what was still running was cut off.
 pub async fn mark_interrupted(dbm: &db::pool::DbPoolManager, user: &str) {
     let at = crate::fetch::now();
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, at)).await {
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, i64::MAX, at)).await {
         warn(&e);
+    }
+}
+
+/// A running entry not updated for this long was left behind by its job
+/// (each confirmed batch updates it).
+pub const STALE_RUNNING: i64 = 15 * 60;
+
+/// The maintenance pass's backstop for `Watch`: entries running without an
+/// update for `STALE_RUNNING` are shown as interrupted.
+pub async fn mark_stale_interrupted(dbm: &db::pool::DbPoolManager, user: &str) {
+    let at = crate::fetch::now();
+    match db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, at - STALE_RUNNING, at)).await {
+        Ok(0) => {}
+        Ok(n) => tracing::debug!(entries = n, "Activity log: entries left running marked interrupted"),
+        Err(e) => warn(&e),
     }
 }
 

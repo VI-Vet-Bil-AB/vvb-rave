@@ -137,17 +137,25 @@ pub struct MirrorPlan {
 
 /// The Activity log's entry of a run: what started it, and the entry once
 /// written (a run with something to do).
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct LogCtx {
     pub trigger: &'static str,
     pub entry: Option<i64>,
     /// Moves confirmed so far.
     pub moved: u32,
+    /// Ends the entry as interrupted if the run is dropped before it is finished.
+    watch: Option<crate::activity_log::Watch>,
 }
 
 impl LogCtx {
     pub fn new(trigger: &'static str) -> Self {
-        LogCtx { trigger, entry: None, moved: 0 }
+        LogCtx { trigger, entry: None, moved: 0, watch: None }
+    }
+
+    fn finished(&mut self) {
+        if let Some(w) = self.watch.as_mut() {
+            w.done();
+        }
     }
 }
 
@@ -370,6 +378,7 @@ pub async fn run(
         let mut entry = alog::account_entry(account, kind::MIRROR, log.trigger, outcome::RUNNING);
         entry.details = serde_json::json!({ "counts": counts(&p), "policy": policy(account, Some(&trash)) });
         log.entry = alog::record(&svc.db, user_hash, entry).await;
+        log.watch = Some(alog::Watch::new(&svc.db, user_hash, log.entry));
     }
     for (folder, uid_validity, chosen) in &p.selected {
         // The UIDs are only valid while UIDVALIDITY is unchanged.
@@ -404,6 +413,7 @@ pub async fn run(
     alog::add_messages(&svc.db, user_hash, log.entry, std::mem::take(&mut p.settled_listed)).await;
     let details = serde_json::json!({ "counts": counts(&p), "policy": policy(account, Some(&trash)) });
     alog::finish(&svc.db, user_hash, log.entry, alog::finish_from(Ok(()), log.moved > 0, details)).await;
+    log.finished();
     if p.moved > 0 || p.gone > 0 || p.different > 0 || p.ambiguous > 0 {
         tracing::info!(
             account = account.id,
@@ -421,12 +431,13 @@ pub async fn run(
 /// The Activity log after a failed run: the entry it started (interrupted
 /// when moves were confirmed before), else a failure of its own; with the
 /// time it is tried again when known.
-pub async fn log_failure(svc: &FetchService, user_hash: &str, account: &FetchAccount, log: &LogCtx, e: &FetchError, retry_at: Option<i64>) {
+pub async fn log_failure(svc: &FetchService, user_hash: &str, account: &FetchAccount, log: &mut LogCtx, e: &FetchError, retry_at: Option<i64>) {
     use crate::activity_log::{self as alog, kind};
     if log.entry.is_some() {
         let mut f = alog::finish_from(Err(e), log.moved > 0, serde_json::json!({ "counts": { "moved": log.moved } }));
         f.retry_at = retry_at;
         alog::finish(&svc.db, user_hash, log.entry, f).await;
+        log.finished();
     } else {
         let mut entry = alog::failed(alog::account_entry(account, kind::MIRROR, log.trigger, ""), e);
         entry.retry_at = retry_at;
@@ -471,7 +482,7 @@ impl FetchService {
                     wait
                 };
                 tracing::warn!(account = account.id, error = %e, retry_in = wait, "Other accounts: mirroring deletions failed");
-                log_failure(self, user_hash, account, &log, &e, Some(at + wait)).await;
+                log_failure(self, user_hash, account, &mut log, &e, Some(at + wait)).await;
                 0
             }
         }

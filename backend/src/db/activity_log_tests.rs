@@ -168,7 +168,7 @@ fn running_entries_are_interrupted_by_a_restart() {
     let id = insert(&conn, &entry("1", "import_cleanup", "running"), HOUR).unwrap();
     add_messages(&conn, id, &[moved("a", "moved")], HOUR + 1).unwrap();
     insert(&conn, &entry("1", "fetch", "ok"), HOUR + 2).unwrap();
-    assert_eq!(mark_interrupted(&conn, HOUR + 100).unwrap(), 1);
+    assert_eq!(mark_interrupted(&conn, i64::MAX, HOUR + 100).unwrap(), 1);
     let e = all(&conn, false).into_iter().find(|e| e.id == id).unwrap();
     assert_eq!((e.outcome.as_str(), e.changes), ("interrupted", 1), "the confirmed batch stays");
 }
@@ -344,4 +344,23 @@ fn a_repeated_failed_run_folds_into_the_last() {
     assert_eq!(finish_folded(&conn, id, &failed("FETCH_MOVE_UNSUPPORTED"), HOUR + 241).unwrap(), id);
     let orphans: i64 = conn.query_row("SELECT COUNT(*) FROM activity_log_messages WHERE entry_id NOT IN (SELECT id FROM activity_log)", [], |r| r.get(0)).unwrap();
     assert_eq!(orphans, 0);
+}
+
+/// A job dropped mid-run: its entry (only while still running) becomes
+/// interrupted; the maintenance pass catches entries left running without
+/// an update for a while, not the ones still moving.
+#[test]
+fn entries_left_running_are_interrupted() {
+    let conn = open_test_db();
+    let dropped = insert(&conn, &entry("1", "cleanup", "running"), HOUR).unwrap();
+    let done = insert(&conn, &entry("1", "cleanup", "ok"), HOUR).unwrap();
+    interrupt(&conn, dropped, HOUR + 5).unwrap();
+    interrupt(&conn, done, HOUR + 5).unwrap();
+    let outcome = |id: i64| all(&conn, false).into_iter().find(|e| e.id == id).unwrap().outcome;
+    assert_eq!((outcome(dropped).as_str(), outcome(done).as_str()), ("interrupted", "ok"));
+    let stale = insert(&conn, &entry("1", "mirror", "running"), HOUR).unwrap();
+    let busy = insert(&conn, &entry("1", "mirror", "running"), HOUR).unwrap();
+    add_messages(&conn, busy, &[moved("a", "moved")], HOUR + 1000).unwrap();
+    assert_eq!(mark_interrupted(&conn, HOUR + 900, HOUR + 1100).unwrap(), 1);
+    assert_eq!((outcome(stale).as_str(), outcome(busy).as_str()), ("interrupted", "running"));
 }

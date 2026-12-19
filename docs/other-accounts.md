@@ -253,9 +253,10 @@ sees only their own activity.
 - Each entry shows what started it (automatically, by you, on schedule, a retry, a resumed job, a
   message you moved, a changed setting) apart from the job itself, the counts (delivered, already
   here, not delivered, too large; moved, kept), the settings in effect at the time, and how it
-  ended. A job cut short (a dropped connection, a restart) keeps the batches it finished and says
-  *Interrupted*; a failed deletion at the source is an entry of its own with the time it is tried
-  again.
+  ended. A job cut short (a dropped connection, a restart, the account's settings changed while it
+  ran) keeps the batches it finished and says *Interrupted*; a failed deletion at the source is an
+  entry of its own with the time it is tried again. *Clean up now* goes on if you close the page
+  while it moves mail.
 - Changes made at the source can be opened to list the messages: folder, subject, sender, date and
   Message-ID, never the text. A move is *Moved* only when the other server confirmed it; a batch
   cut off on the way by a dropped connection is *Not confirmed*, one the server refused is *Not

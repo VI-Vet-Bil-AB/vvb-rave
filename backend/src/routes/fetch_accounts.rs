@@ -1024,7 +1024,14 @@ pub async fn cleanup(
         return Err(invalid("days"));
     }
     let days = (!input.mirror_only).then_some(days);
-    let plan = svc.cleanup_now(&session.user_hash, id, days, input.execute).await?;
+    if !input.execute {
+        return Ok(Json(svc.cleanup_now(&session.user_hash, id, days, false).await?).into_response());
+    }
+    // Moves go on (and are logged) if the client goes away meanwhile: a
+    // request cut off mid-move would leave a batch half done and unrecorded.
+    let user = session.user_hash.clone();
+    let run = tokio::spawn(async move { svc.cleanup_now(&user, id, days, true).await });
+    let plan = run.await.map_err(|e| AppError::InternalError(format!("Cleanup at the source: {e}")))??;
     Ok(Json(plan).into_response())
 }
 
