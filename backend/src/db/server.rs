@@ -725,10 +725,13 @@ fn row_oidc_link(r: &rusqlite::Row<'_>) -> rusqlite::Result<OidcLink> {
     })
 }
 
-pub fn find_oidc_link_by_subject(c: &Connection, issuer: &str, subject: &str) -> Result<Option<OidcLink>, String> {
+/// The link of one provider identity. The same issuer and subject can be
+/// linked through two providers (two clients of one identity provider), so
+/// the provider is part of the key.
+pub fn find_oidc_link_by_subject(c: &Connection, provider_id: &str, issuer: &str, subject: &str) -> Result<Option<OidcLink>, String> {
     c.query_row(
-        &format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE issuer = ?1 AND subject = ?2"),
-        params![issuer, subject],
+        &format!("SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE provider_id = ?1 AND issuer = ?2 AND subject = ?3"),
+        params![provider_id, issuer, subject],
         row_oidc_link,
     )
     .optional()
@@ -748,11 +751,11 @@ pub fn find_oidc_link_by_user(c: &Connection, user_hash: &str, provider_id: &str
 /// A sign-in returned a refresh token: keep the new one on the link.
 /// Callers serialise writers through the per-link lock; returns false when
 /// the link was removed meanwhile.
-pub fn update_oidc_link_refresh(c: &Connection, issuer: &str, subject: &str, sealed: &[u8]) -> Result<bool, String> {
+pub fn update_oidc_link_refresh(c: &Connection, provider_id: &str, issuer: &str, subject: &str, sealed: &[u8]) -> Result<bool, String> {
     let n = c
         .execute(
-            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE issuer = ?2 AND subject = ?3",
-            params![sealed, issuer, subject],
+            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE provider_id = ?2 AND issuer = ?3 AND subject = ?4",
+            params![sealed, provider_id, issuer, subject],
         )
         .map_err(|e| format!("DB error: {e}"))?;
     Ok(n > 0)
@@ -763,6 +766,7 @@ pub fn update_oidc_link_refresh(c: &Connection, issuer: &str, subject: &str, sea
 /// concurrent sign-in or another process.
 pub fn update_oidc_link_refresh_if_current(
     c: &Connection,
+    provider_id: &str,
     issuer: &str,
     subject: &str,
     expected: &[u8],
@@ -770,8 +774,8 @@ pub fn update_oidc_link_refresh_if_current(
 ) -> Result<bool, String> {
     let n = c
         .execute(
-            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE issuer = ?2 AND subject = ?3 AND refresh_sealed = ?4",
-            params![sealed, issuer, subject, expected],
+            "UPDATE oidc_links SET refresh_sealed = ?1 WHERE provider_id = ?2 AND issuer = ?3 AND subject = ?4 AND refresh_sealed = ?5",
+            params![sealed, provider_id, issuer, subject, expected],
         )
         .map_err(|e| format!("DB error: {e}"))?;
     Ok(n > 0)
@@ -988,6 +992,53 @@ mod tests {
 
         assert!(with_server_db(&db, |c| delete_oidc_link(c, "alice-hash", "example")).await.unwrap());
         assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn subject_lookups_and_refresh_updates_keep_to_their_provider() {
+        let db = ServerDb::open_in_memory();
+        // Two providers (two clients of one identity provider) with the same
+        // issuer and subject, linked to different Rave accounts.
+        let alice = OidcLink {
+            provider_id: "first".into(),
+            issuer: "https://idp.example".into(),
+            subject: "shared-subject".into(),
+            user_hash: "alice-hash".into(),
+            login: "alice@example.com".into(),
+            email: None,
+            refresh_sealed: Some(b"alice-refresh".to_vec()),
+        };
+        let bob = OidcLink {
+            provider_id: "second".into(),
+            user_hash: "bob-hash".into(),
+            login: "bob@example.com".into(),
+            refresh_sealed: Some(b"bob-refresh".to_vec()),
+            ..alice.clone()
+        };
+        with_server_db(&db, { let l = alice.clone(); move |c| save_oidc_link(c, &l, 1) }).await.unwrap();
+        with_server_db(&db, { let l = bob.clone(); move |c| save_oidc_link(c, &l, 2) }).await.unwrap();
+        let found = |provider: &'static str| {
+            let db = &db;
+            async move {
+                with_server_db(db, move |c| find_oidc_link_by_subject(c, provider, "https://idp.example", "shared-subject"))
+                    .await
+                    .unwrap()
+            }
+        };
+        assert_eq!(found("first").await.unwrap().login, "alice@example.com");
+        assert_eq!(found("second").await.unwrap().login, "bob@example.com");
+        assert!(found("third").await.is_none());
+
+        assert!(with_server_db(&db, |c| update_oidc_link_refresh(c, "second", "https://idp.example", "shared-subject", b"bob-2")).await.unwrap());
+        assert_eq!(found("first").await.unwrap().refresh_sealed.as_deref(), Some(&b"alice-refresh"[..]), "the other provider's link is untouched");
+        assert_eq!(found("second").await.unwrap().refresh_sealed.as_deref(), Some(&b"bob-2"[..]));
+
+        assert!(!with_server_db(&db, |c| update_oidc_link_refresh_if_current(c, "first", "https://idp.example", "shared-subject", b"bob-2", b"x")).await.unwrap(),
+            "a compare-and-swap does not match another provider's token");
+        assert!(with_server_db(&db, |c| update_oidc_link_refresh_if_current(c, "first", "https://idp.example", "shared-subject", b"alice-refresh", b"alice-2")).await.unwrap());
+        assert_eq!(found("first").await.unwrap().refresh_sealed.as_deref(), Some(&b"alice-2"[..]));
+        assert_eq!(found("second").await.unwrap().refresh_sealed.as_deref(), Some(&b"bob-2"[..]));
+        assert!(!with_server_db(&db, |c| update_oidc_link_refresh(c, "third", "https://idp.example", "shared-subject", b"y")).await.unwrap());
     }
 
     #[tokio::test]

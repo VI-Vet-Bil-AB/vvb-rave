@@ -737,11 +737,11 @@ s9SBvrOqKtCVW3d3hzwMA44=
         assert!(resolve_mail_oauth_with(&runtime, &identity, login, MailEndpoint::Sieve { host: "sieve.example.com", port: 4190 }, "ref").await.is_ok());
         let stored = crate::db::server::with_server_db(&runtime.server_db, {
             let issuer = issuer.clone();
-            move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, "alice-subject")
+            move |c| crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "alice-subject")
         }).await.unwrap().unwrap();
         assert_eq!(open_refresh(stored.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-2"));
         assert!(cached_refresh(&issuer, "alice-subject", "example", stored.refresh_sealed.as_deref().unwrap()));
-        assert!(crate::auth::oidc::store_link_refresh_token(&runtime.server_db, &issuer, "alice-subject", seal_refresh("refresh-3").unwrap()).await.unwrap());
+        assert!(crate::auth::oidc::store_link_refresh_token(&runtime.server_db, "example", &issuer, "alice-subject", seal_refresh("refresh-3").unwrap()).await.unwrap());
         assert!(!cached_refresh(&issuer, "alice-subject", "example", stored.refresh_sealed.as_deref().unwrap()));
         let mut failing_config = (*config).clone();
         failing_config.user_directory_command = Some("/nonexistent/rave-user-directory-helper".into());
@@ -832,14 +832,14 @@ s9SBvrOqKtCVW3d3hzwMA44=
         let rotated = seal_refresh("refresh-2").unwrap();
         let old_for_update = old.clone();
         assert!(crate::db::server::with_server_db(&db, move |c| crate::db::server::update_oidc_link_refresh_if_current(
-            c, "https://idp.example", "alice-sub", &old_for_update, &rotated
+            c, "example", "https://idp.example", "alice-sub", &old_for_update, &rotated
         )).await.unwrap());
         // Another writer that still holds the old ciphertext loses the compare-and-swap.
         let stale = seal_refresh("refresh-3").unwrap();
         assert!(!crate::db::server::with_server_db(&db, move |c| crate::db::server::update_oidc_link_refresh_if_current(
-            c, "https://idp.example", "alice-sub", &old, &stale
+            c, "example", "https://idp.example", "alice-sub", &old, &stale
         )).await.unwrap());
-        let stored = crate::db::server::with_server_db(&db, |c| crate::db::server::find_oidc_link_by_subject(c, "https://idp.example", "alice-sub")).await.unwrap().unwrap();
+        let stored = crate::db::server::with_server_db(&db, |c| crate::db::server::find_oidc_link_by_subject(c, "example", "https://idp.example", "alice-sub")).await.unwrap().unwrap();
         assert_eq!(open_refresh(stored.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-2"));
     }
 

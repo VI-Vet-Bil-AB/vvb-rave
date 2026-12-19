@@ -300,6 +300,7 @@ pub async fn save_oidc_link_locked(
 /// the link's lock, dropping any cached refresh stamp with it.
 pub async fn store_link_refresh_token(
     server_db: &ServerDb,
+    provider_id: &str,
     issuer: &str,
     subject: &str,
     sealed: Vec<u8>,
@@ -307,9 +308,10 @@ pub async fn store_link_refresh_token(
     let lock = link_lock(issuer, subject);
     let _guard = lock.lock().await;
     let updated = crate::db::server::with_server_db(server_db, {
+        let provider_id = provider_id.to_string();
         let issuer = issuer.to_string();
         let subject = subject.to_string();
-        move |c| crate::db::server::update_oidc_link_refresh(c, &issuer, &subject, &sealed)
+        move |c| crate::db::server::update_oidc_link_refresh(c, &provider_id, &issuer, &subject, &sealed)
     })
     .await?;
     if updated {
@@ -377,9 +379,10 @@ pub(super) async fn resolve_mail_oauth_with(
     let lock = link_lock(&identity.issuer, &identity.subject);
     let _guard = lock.lock().await;
     let link = crate::db::server::with_server_db(&runtime.server_db, {
+        let provider_id = identity.provider.clone();
         let issuer = identity.issuer.clone();
         let subject = identity.subject.clone();
-        move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        move |c| crate::db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
     })
     .await
     .map_err(MailOAuthError::Unavailable)?
@@ -420,11 +423,12 @@ pub(super) async fn resolve_mail_oauth_with(
         if let Some(rotated) = refreshed.refresh_token {
             let sealed = seal_refresh(&rotated).ok_or_else(|| MailOAuthError::Unavailable("could not seal the rotated SSO refresh token".to_string()))?;
             let updated = crate::db::server::with_server_db(&runtime.server_db, {
+                let provider_id = link.provider_id.clone();
                 let issuer = link.issuer.clone();
                 let subject = link.subject.clone();
                 let old = sealed_current.to_vec();
                 let sealed = sealed.clone();
-                move |c| crate::db::server::update_oidc_link_refresh_if_current(c, &issuer, &subject, &old, &sealed)
+                move |c| crate::db::server::update_oidc_link_refresh_if_current(c, &provider_id, &issuer, &subject, &old, &sealed)
             })
             .await
             .map_err(MailOAuthError::Unavailable)?;

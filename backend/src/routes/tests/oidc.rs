@@ -882,7 +882,7 @@ async fn callback_signs_in_a_linked_identity_without_creating_an_account() {
     );
     let updated = crate::db::server::with_server_db(&e.server_db, {
         let issuer = issuer.clone();
-        move |c| crate::db::server::find_oidc_link_by_subject(c, &issuer, "alice-subject")
+        move |c| crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "alice-subject")
     })
     .await
     .unwrap()

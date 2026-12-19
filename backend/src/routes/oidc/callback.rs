@@ -300,9 +300,10 @@ async fn finish_reauth(
         return fail("stale");
     }
     let found = db::server::with_server_db(&services.server_db, {
+        let provider_id = provider.id.clone();
         let issuer = user.issuer.clone();
         let subject = user.subject.clone();
-        move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        move |c| db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
     })
     .await;
     let link = match found {
@@ -319,7 +320,7 @@ async fn finish_reauth(
     }
     if let Some(refresh) = tokens.refresh_token.as_deref() {
         let Some(sealed) = oidc::seal_refresh(refresh) else { return fail("failed") };
-        match oidc::store_link_refresh_token(&services.server_db, &link.issuer, &link.subject, sealed).await {
+        match oidc::store_link_refresh_token(&services.server_db, &link.provider_id, &link.issuer, &link.subject, sealed).await {
             Ok(true) => {}
             Ok(false) => return fail("unlinked"),
             Err(e) => {
@@ -352,9 +353,10 @@ async fn finish_login(
         return fail("unavailable", user.email.as_deref());
     }
     let found = db::server::with_server_db(&services.server_db, {
+        let provider_id = provider.id.clone();
         let issuer = user.issuer.clone();
         let subject = user.subject.clone();
-        move |c| db::server::find_oidc_link_by_subject(c, &issuer, &subject)
+        move |c| db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
     })
     .await;
     let link = match found {
@@ -371,7 +373,7 @@ async fn finish_login(
     }
     if let Some(refresh) = tokens.refresh_token.as_deref() {
         let Some(sealed) = oidc::seal_refresh(refresh) else { return fail("failed", Some(&link.login)) };
-        match oidc::store_link_refresh_token(&services.server_db, &link.issuer, &link.subject, sealed).await {
+        match oidc::store_link_refresh_token(&services.server_db, &link.provider_id, &link.issuer, &link.subject, sealed).await {
             Ok(true) => {}
             Ok(false) => return fail("unlinked", Some(&link.login)),
             Err(e) => {

@@ -371,7 +371,7 @@ pub(crate) async fn oidc_session_still_valid(
         let identity_issuer = identity.issuer.clone();
         let identity_subject = identity.subject.clone();
         move |c| {
-            let link = crate::db::server::find_oidc_link_by_subject(c, &issuer, &subject)?;
+            let link = crate::db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)?;
             let Some(link) = link else { return Ok(false) };
             if link.provider_id != provider_id
                 || link.issuer != identity_issuer
