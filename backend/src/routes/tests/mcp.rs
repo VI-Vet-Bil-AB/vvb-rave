@@ -457,6 +457,49 @@ async fn search_mail_uses_the_web_syntax_and_caps_rows() {
 }
 
 #[tokio::test]
+async fn search_mail_counts_only_what_the_agent_may_see() {
+    use crate::db::shared_mailboxes::Role;
+    let owner = "mcp-team@example.com";
+    let shared = format!("shared/{owner}");
+    crate::shared_mailbox::names::note_owner(owner, 9301, "Team");
+    crate::shared_mailbox::names::note_member(owner, LOGIN, Some(Role::Send));
+    let e = env(Setup::default()).await;
+    {
+        let conn = test_open_db(e.data(), &e.user_hash);
+        folder(&conn, &shared, "");
+        for uid in 1..=3 {
+            message(&conn, &shared, uid, "Budget for the team", "bob@example.com", "[]", None);
+        }
+    }
+    index(&e, 1, "Budget 2027", "numbers", None);
+    let engine = test_search_engine(e.data());
+    let index = engine.open_user_index(&e.user_hash).unwrap();
+    for uid in 1..=3 {
+        index
+            .index_message(&crate::search::engine::IndexableMessage {
+                uid,
+                folder: shared.clone(),
+                subject: "Budget for the team".into(),
+                from_address: "bob@example.com".into(),
+                from_name: "Bob Sender".into(),
+                to_addresses: "[]".into(),
+                body_text: "numbers".into(),
+                date_epoch: 1_793_000_100 + i64::from(uid),
+                has_attachments: false,
+                attachments: None,
+            })
+            .unwrap();
+    }
+    let (err, text) = tool(&e, "search_mail", json!({ "query": "budget" })).await;
+    assert!(!err, "{text}");
+    let d = data_of(&text);
+    let folders: Vec<&str> = d["results"].as_array().unwrap().iter().map(|r| r["folder"].as_str().unwrap()).collect();
+    assert_eq!(folders, ["INBOX"], "{d}");
+    assert_eq!(d["total"], 1, "the shared mailbox's matches are not counted: {d}");
+    assert_eq!(d["next_offset"], Value::Null);
+}
+
+#[tokio::test]
 async fn get_message_gives_text_headers_and_attachments_capped() {
     let long = format!("Hello Alice,\n{}", "lorem ipsum ".repeat(100));
     let mock = MockImapClient::new().with_bodies(vec![ImapMessageBody {
