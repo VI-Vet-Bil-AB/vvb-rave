@@ -154,6 +154,11 @@ which provider account was connected.
   session signed in to a custom mail server (`ALLOW_CUSTOM_MAIL_SERVERS`) is
   refused, and sign-in refuses a link that does not name the data directory
   its login resolves to.
+- An administrator sees and removes a user's links under **Administration →
+  Users** (the row's menu, **Single sign-on links**). Resetting a user's
+  password or two-step verification there removes all their links too and
+  signs out the sessions made through them (also with *keep sessions*); each
+  is written to the administrators' log.
 - **Disconnect** removes the link, signs out sessions created with that
   provider, and revokes the stored refresh token with the provider when it has
   a revocation endpoint.

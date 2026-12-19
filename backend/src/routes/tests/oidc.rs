@@ -995,6 +995,71 @@ async fn sso_signin_refuses_a_link_to_another_data_directory() {
 }
 
 #[tokio::test]
+async fn administrators_list_and_remove_a_users_sso_links_and_resets_remove_them() {
+    let e = env().await;
+    let bob_hash = crate::auth::user_data::hash_email("bob@example.com");
+    let bob_link = |e: &Env| {
+        let server_db = e.server_db.clone();
+        let hash = bob_hash.clone();
+        async move {
+            crate::db::server::with_server_db(&server_db, move |c| crate::db::server::find_oidc_link_by_user(c, &hash, "example"))
+                .await
+                .unwrap()
+        }
+    };
+    let (sso_account, _, _) = {
+        seed_session_link(&e, "bob@example.com", "example", "https://idp.example", "bob-sub").await;
+        oidc_session(&e, "bob@example.com", "example", "https://idp.example", "bob-sub")
+    };
+
+    let listed = call(&e.app, "GET", "/api/admin/users/bob@example.com/sso-links", &e.session, None).await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.json);
+    assert_eq!(listed.json["links"], json!([{ "providerId": "example", "displayName": "Example", "email": "bob@example.com" }]));
+
+    // Not on oneself (or another administrator).
+    let own = call(&e.app, "DELETE", "/api/admin/users/alice@example.com/sso-links/example", &e.session, None).await;
+    assert_eq!(own.status, StatusCode::FORBIDDEN);
+
+    let removed = call(&e.app, "DELETE", "/api/admin/users/bob@example.com/sso-links/example", &e.session, None).await;
+    assert_eq!(removed.status, StatusCode::OK, "{}", removed.json);
+    assert_eq!(removed.json["removed"], true);
+    assert!(bob_link(&e).await.is_none());
+    assert!(e.store.get_session_for_account(&sso_account).is_none(), "the link's SSO session is signed out");
+    let again = call(&e.app, "DELETE", "/api/admin/users/bob@example.com/sso-links/example", &e.session, None).await;
+    assert_eq!(again.json["removed"], false);
+    let log = crate::db::server::with_server_db(&e.server_db, |c| crate::db::server::list_admin_log(c, 10)).await.unwrap();
+    assert!(log.iter().any(|l| l.action == "remove_sso_link" && l.target.as_deref() == Some("bob@example.com")
+        && l.detail.as_deref() == Some("provider=example")), "logged");
+
+    // Resetting two-step removes the links and their sessions, even when
+    // the other sessions are kept.
+    seed_session_link(&e, "bob@example.com", "example", "https://idp.example", "bob-sub").await;
+    let (sso_account, _, _) = oidc_session(&e, "bob@example.com", "example", "https://idp.example", "bob-sub");
+    let (password_session, _) = e.t.add_user("bob@example.com");
+    let reset = call(
+        &e.app,
+        "POST",
+        "/api/admin/users/bob@example.com/reset-two-step",
+        &e.session,
+        Some(json!({ "keepSessions": true })),
+    )
+    .await;
+    assert_eq!(reset.status, StatusCode::OK, "{}", reset.json);
+    assert_eq!(reset.json["ssoLinks"], 1);
+    assert!(bob_link(&e).await.is_none());
+    assert!(e.store.get_session_for_account(&sso_account).is_none());
+    assert!(e.store.get_session_for_account(&password_session.1).is_some(), "keepSessions keeps the password session");
+
+    // Resetting the password removes them too.
+    seed_session_link(&e, "bob@example.com", "example", "https://idp.example", "bob-sub").await;
+    let reset = call(&e.app, "POST", "/api/admin/users/bob@example.com/reset-password", &e.session, Some(json!({}))).await;
+    assert_eq!(reset.status, StatusCode::OK, "{}", reset.json);
+    assert!(bob_link(&e).await.is_none(), "a password reset removes the SSO links");
+    let log = crate::db::server::with_server_db(&e.server_db, |c| crate::db::server::list_admin_log(c, 10)).await.unwrap();
+    assert!(log.iter().any(|l| l.action == "reset_password" && l.detail.as_deref() == Some("sso_links=1")));
+}
+
+#[tokio::test]
 async fn internal_introspection_checks_the_secret_token_and_account_state() {
     let e = env_with(|c| {
         c.user_directory_command = None;

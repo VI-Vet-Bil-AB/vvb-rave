@@ -529,6 +529,8 @@ pub struct AdminUser {
     /// The Files quota an administrator set for them (MB); `None`: the
     /// server's (`filesQuotaMb` of the list).
     files_quota_mb: Option<u64>,
+    /// How many single sign-on providers the account is linked to.
+    sso_links: usize,
 }
 
 fn helper_timeout(config: &AppConfig) -> Duration {
@@ -616,6 +618,7 @@ pub async fn list_users(services: AppServices) -> Response {
     let rows = by_login;
 
     let quotas = server::with_server_db(&services.server_db, server::files_quotas).await.unwrap_or_default();
+    let sso_links = server::with_server_db(&services.server_db, server::count_oidc_links_by_login).await.unwrap_or_default();
     let gate = services.db_pool_manager.gate().clone();
     let data_dir = config.data_dir.clone();
     let users = tokio::task::spawn_blocking(move || {
@@ -642,6 +645,7 @@ pub async fn list_users(services: AppServices) -> Response {
                     two_step,
                     files_bytes: files_bytes.filter(|_| config.files_enabled),
                     files_quota_mb: quotas.get(&login).copied(),
+                    sso_links: sso_links.get(&login).copied().unwrap_or(0),
                     login,
                 }
             })
@@ -815,7 +819,13 @@ pub async fn reset_password(
     }
     services.db_pool_manager.flags().set_must_change(&login, true);
     sign_out_user(&services, &login).await;
-    log_action(&services, &session.email, "reset_password", &login).await;
+    // Whoever made the reset necessary may have linked their own provider
+    // account: the links go with the password.
+    let sso = match remove_sso_links(&services, &login).await {
+        Ok(n) => n,
+        Err(r) => return *r,
+    };
+    log_action_detail(&services, &session.email, "reset_password", &login, Some(format!("sso_links={sso}"))).await;
     tracing::info!(admin = %session.email, user = %login, "Administrator reset a password");
     one_time_response(StatusCode::OK, &login, &password)
 }
@@ -881,13 +891,19 @@ pub async fn reset_two_step(
             }
         }
     }
+    // SSO links are a sign-in method too: removed with the factors, and
+    // their sessions signed out even when the others are kept.
+    let sso = match remove_sso_links(&services, &login).await {
+        Ok(n) => n,
+        Err(r) => return *r,
+    };
     // After the reset: signing out closes the user's databases.
     if !keep_sessions {
         sign_out_user(&services, &login).await;
     }
     let detail = format!(
-        "totp={} second_factor_passkeys={} passkeys={} signed_out={}",
-        removed.totp, removed.second_factor_keys, removed.passkeys, !keep_sessions
+        "totp={} second_factor_passkeys={} passkeys={} sso_links={} signed_out={}",
+        removed.totp, removed.second_factor_keys, removed.passkeys, sso, !keep_sessions
     );
     log_action_detail(&services, &session.email, "reset_two_step", &login, Some(detail)).await;
     tracing::info!(admin = %session.email, user = %login, signed_out = !keep_sessions, "Administrator reset two-step verification");
@@ -898,10 +914,63 @@ pub async fn reset_two_step(
             "totp": removed.totp,
             "secondFactorPasskeys": removed.second_factor_keys,
             "passkeys": removed.passkeys,
+            "ssoLinks": sso,
             "signedOut": !keep_sessions,
         })),
     )
         .into_response()
+}
+
+/// Remove all of a login's SSO links and sessions; how many providers.
+async fn remove_sso_links(services: &AppServices, login: &str) -> Result<usize, Box<Response>> {
+    super::oidc::remove_user_links(services, login, None).await.map(|r| r.len()).map_err(|e| {
+        tracing::error!(error = %e, user = %login, "Could not remove the user's SSO links");
+        Box::new(json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred"))
+    })
+}
+
+/// `GET /api/admin/users/{login}/sso-links`: the single sign-on providers
+/// the account is linked to (provider, its name, the provider account's email).
+pub async fn list_sso_links(services: AppServices, Path(login): Path<String>) -> Response {
+    let login = match clean_login(&login) {
+        Ok(l) => l,
+        Err(r) => return *r,
+    };
+    match super::oidc::user_links(&services, &login).await {
+        Ok(links) => (StatusCode::OK, Json(serde_json::json!({ "links": links }))).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "Could not read the user's SSO links");
+            json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred")
+        }
+    }
+}
+
+/// `DELETE /api/admin/users/{login}/sso-links/{provider}`: remove one link,
+/// sign out the sessions made through it and revoke its refresh token.
+pub async fn remove_sso_link(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path((login, provider)): Path<(String, String)>,
+) -> Response {
+    let login = match clean_login(&login) {
+        Ok(l) => l,
+        Err(r) => return *r,
+    };
+    if let Err(r) = check_target(&services.config, &session, &login) {
+        return *r;
+    }
+    let removed = match super::oidc::remove_user_links(&services, &login, Some(&provider)).await {
+        Ok(r) => !r.is_empty(),
+        Err(e) => {
+            tracing::error!(error = %e, user = %login, "Could not remove the user's SSO link");
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
+        }
+    };
+    if removed {
+        log_action_detail(&services, &session.email, "remove_sso_link", &login, Some(format!("provider={provider}"))).await;
+        tracing::info!(admin = %session.email, user = %login, provider = %provider, "Administrator removed an SSO link");
+    }
+    (StatusCode::OK, Json(serde_json::json!({ "removed": removed }))).into_response()
 }
 
 /// `POST /api/admin/users/{login}/disable`: no sign-in, signed out
@@ -1249,7 +1318,7 @@ pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Route
     use std::time::Duration;
 
     use axum::middleware;
-    use axum::routing::{get, post, put};
+    use axum::routing::{delete, get, post, put};
     use tower_governor::GovernorLayer;
 
     use super::oidc;
@@ -1273,6 +1342,10 @@ pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Route
         .route("/users/{login}/enable", post(enable_user))
         .demo_hidden()
         .route("/users/{login}/files-quota", put(set_files_quota))
+        .demo_hidden()
+        .route("/users/{login}/sso-links", get(list_sso_links))
+        .demo_hidden()
+        .route("/users/{login}/sso-links/{provider}", delete(remove_sso_link))
         .demo_hidden()
         .route("/users/{login}/export", post(start_export))
         .demo_hidden()

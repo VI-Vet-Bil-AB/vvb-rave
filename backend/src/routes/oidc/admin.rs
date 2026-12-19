@@ -276,3 +276,55 @@ pub async fn admin_delete(
     }
     Ok(Json(serde_json::json!({ "removed": removed })))
 }
+
+/// Remove a login's SSO links (all, or only `provider`): the link rows, the
+/// SSO sessions made through them and any cached refresh, and (best effort)
+/// the stored refresh tokens at the provider. Used when an administrator
+/// resets the user's password or two-step verification, or removes a link.
+/// Returns the providers whose link went.
+pub(crate) async fn remove_user_links(services: &AppServices, login: &str, provider: Option<&str>) -> Result<Vec<String>, String> {
+    let links = db::server::with_server_db(&services.server_db, {
+        let login = login.to_string();
+        move |c| db::server::list_oidc_links_by_login(c, &login)
+    })
+    .await?;
+    let mut removed = Vec::new();
+    for link in links.into_iter().filter(|l| provider.is_none_or(|p| l.provider_id == p)) {
+        let gone = db::server::with_server_db(&services.server_db, {
+            let (hash, id) = (link.user_hash.clone(), link.provider_id.clone());
+            move |c| db::server::delete_oidc_link(c, &hash, &id)
+        })
+        .await?;
+        services.store.revoke_oidc_sessions_for_provider(&link.user_hash, &link.provider_id);
+        oidc::forget_link_cache(&link.issuer, &link.subject);
+        if let Some(refresh) = link.refresh_sealed.as_deref().and_then(oidc::open_refresh)
+            && let Ok(Some(p)) = oidc::provider_from_db(&services.server_db, &link.provider_id).await
+        {
+            oidc::revoke(&p, &refresh).await;
+        }
+        if gone && !removed.contains(&link.provider_id) {
+            removed.push(link.provider_id);
+        }
+    }
+    Ok(removed)
+}
+
+/// A login's links for the administrators' Users page.
+pub(crate) async fn user_links(services: &AppServices, login: &str) -> Result<Vec<serde_json::Value>, String> {
+    let login = login.to_string();
+    db::server::with_server_db(&services.server_db, move |c| {
+        let names: std::collections::HashMap<String, String> =
+            db::server::list_oidc_providers(c)?.into_iter().map(|p| (p.id, p.display_name)).collect();
+        Ok(db::server::list_oidc_links_by_login(c, &login)?
+            .into_iter()
+            .map(|l| {
+                serde_json::json!({
+                    "displayName": names.get(&l.provider_id).cloned().unwrap_or_else(|| l.provider_id.clone()),
+                    "providerId": l.provider_id,
+                    "email": l.email,
+                })
+            })
+            .collect())
+    })
+    .await
+}

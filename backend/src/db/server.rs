@@ -793,6 +793,33 @@ pub fn list_oidc_links_by_provider(c: &Connection, provider_id: &str) -> Result<
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("DB error: {e}"))
 }
 
+/// Every link of a login: made with it (in any case) or naming one of the
+/// data directories recorded for it.
+pub fn list_oidc_links_by_login(c: &Connection, login: &str) -> Result<Vec<OidcLink>, String> {
+    let mut stmt = c
+        .prepare(&format!(
+            "SELECT {OIDC_LINK_COLUMNS} FROM oidc_links WHERE rave_lower(login) = rave_lower(?1)
+               OR user_hash IN (SELECT user_hash FROM users WHERE rave_lower(login) = rave_lower(?1))
+             ORDER BY provider_id"
+        ))
+        .map_err(|e| format!("DB error: {e}"))?;
+    let rows = stmt.query_map([login], row_oidc_link).map_err(|e| format!("DB error: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("DB error: {e}"))
+}
+
+/// How many links each login has (lower case), for the administrators' list.
+pub fn count_oidc_links_by_login(c: &Connection) -> Result<std::collections::HashMap<String, usize>, String> {
+    let mut stmt = c
+        .prepare("SELECT rave_lower(login), COUNT(*) FROM oidc_links GROUP BY rave_lower(login)")
+        .map_err(|e| format!("DB error: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+        .map_err(|e| format!("DB error: {e}"))?;
+    rows.map(|r| r.map(|(login, n)| (login, usize::try_from(n).unwrap_or(0))))
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("DB error: {e}"))
+}
+
 pub fn delete_oidc_link(c: &Connection, user_hash: &str, provider_id: &str) -> Result<bool, String> {
     let n = c
         .execute("DELETE FROM oidc_links WHERE user_hash = ?1 AND provider_id = ?2", params![user_hash, provider_id])
@@ -992,6 +1019,31 @@ mod tests {
 
         assert!(with_server_db(&db, |c| delete_oidc_link(c, "alice-hash", "example")).await.unwrap());
         assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "alice-hash", "example")).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn links_are_listed_and_counted_by_login_in_any_case() {
+        let db = ServerDb::open_in_memory();
+        let link = |provider: &str, login: &str, hash: &str| OidcLink {
+            provider_id: provider.into(),
+            issuer: "https://idp.example".into(),
+            subject: format!("{provider}-{login}"),
+            user_hash: hash.into(),
+            login: login.into(),
+            email: None,
+            refresh_sealed: None,
+        };
+        for l in [
+            link("first", "Alice@example.com", "alice-hash"),
+            link("second", "alice@example.com", "alice-hash"),
+            link("first", "bob@example.com", "bob-hash"),
+        ] {
+            with_server_db(&db, move |c| save_oidc_link(c, &l, 1)).await.unwrap();
+        }
+        let alice = with_server_db(&db, |c| list_oidc_links_by_login(c, "ALICE@example.com")).await.unwrap();
+        assert_eq!(alice.iter().map(|l| l.provider_id.as_str()).collect::<Vec<_>>(), ["first", "second"]);
+        let counts = with_server_db(&db, count_oidc_links_by_login).await.unwrap();
+        assert_eq!((counts.get("alice@example.com"), counts.get("bob@example.com")), (Some(&2), Some(&1)));
     }
 
     #[tokio::test]

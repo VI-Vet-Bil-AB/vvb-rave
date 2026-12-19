@@ -31,6 +31,8 @@ POST /api/admin/users/{login}/purge | restore_sessions csrf auth admin two_step_
 POST /api/admin/users/{login}/reset-password | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/users/{login}/reset-two-step | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/users/{login}/restore | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+GET /api/admin/users/{login}/sso-links | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+DELETE /api/admin/users/{login}/sso-links/{provider} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 GET /api/auth/accounts | restore_sessions | rate - | demo read
 DELETE /api/auth/accounts/{id} | restore_sessions csrf | rate - | demo write
 POST /api/auth/demo | restore_sessions csrf | rate 4 | demo write
