@@ -543,7 +543,6 @@ pub async fn exchange_code(provider: &Provider, discovery: &Discovery, code: &st
 }
 
 /// A refreshed provider token and how long the provider says it lasts.
-#[derive(Debug)]
 pub struct RefreshedToken {
     pub refresh_token: Option<String>,
     pub expires_in: Option<i64>,

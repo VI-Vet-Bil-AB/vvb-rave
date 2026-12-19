@@ -487,7 +487,7 @@ pub async fn credentials(
 }
 
 /// What Settings sends for an identity.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Input {
     /// "default", "account" or "custom".
     pub mode: String,
@@ -504,6 +504,20 @@ pub struct Input {
     /// Custom servers: omitted to keep the stored one.
     #[serde(default)]
     pub password: Option<String>,
+}
+
+impl std::fmt::Debug for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Input")
+            .field("mode", &self.mode)
+            .field("account_id", &self.account_id)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("security", &self.security)
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().map(|_| "<redacted>"))
+            .finish()
+    }
 }
 
 /// Turn the form into settings (`None`: the default server). The stored

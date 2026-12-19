@@ -40,7 +40,7 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Runtime provider configuration, with the client secret opened from the
 /// server database.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Provider {
     pub id: String,
     pub display_name: String,
@@ -84,7 +84,6 @@ pub struct Identity {
     pub issued_at: Option<i64>,
 }
 
-#[derive(Debug)]
 pub struct Tokens {
     pub access_token: String,
     pub refresh_token: Option<String>,

@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- Secret key files are created exclusively with their restrictive permissions from the start (`.mfa_key` at `0640`, signing keys at `0600`), and debug output of credential structs redacts passwords, tokens and keys.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added
