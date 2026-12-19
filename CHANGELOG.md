@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- Trilium imports check the archive's entry count and directory size before opening the zip, using the same limits as the Takeout import.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added
