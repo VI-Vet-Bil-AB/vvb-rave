@@ -47,7 +47,7 @@ use crate::routes::auth::json_error;
 use crate::users::deletion::{self, PurgeCtx};
 use crate::users::doveadm::{Doveadm, DoveadmError};
 use crate::users::export::{self, ExportPlan};
-use crate::users::shutdown::{UserServices, delete_user_data, shutdown_user};
+use crate::users::shutdown::{UserServices, shutdown_user};
 
 /// How long a re-authentication lasts.
 pub const REAUTH_TTL: Duration = Duration::from_secs(10 * 60);
@@ -718,7 +718,7 @@ fn rate_limited() -> Response {
 
 /// The user's data directories: the one LOGIN_CASE gives first, then those
 /// of other spellings the server database has seen.
-async fn user_hashes(services: &AppServices, login: &str) -> Vec<String> {
+pub(crate) async fn user_hashes(services: &AppServices, login: &str) -> Vec<String> {
     let l = login.to_string();
     let known = server::with_server_db(&services.server_db, move |c| server::hashes_for_login(c, &l))
         .await
@@ -1198,25 +1198,14 @@ pub async fn delete_user(
     if !state.take(&session.email) {
         return rate_limited();
     }
-    if let Err(e) = directory(&services.config, serde_json::json!({ "op": "disable", "username": login })).await {
-        return directory_error(e);
-    }
-    let (l, hash, now) = (login.clone(), services.config.user_hash(&login), chrono::Utc::now().timestamp());
-    if let Err(e) = server::with_server_db(&services.server_db, move |c| server::mark_deletion(c, &l, &hash, now)).await {
-        // Sign-in is off in the directory; without the mark there is no purge.
-        tracing::error!(error = %e, "Could not mark the user for deletion");
-        return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
-    }
-    services.db_pool_manager.flags().set_disabled(&login, true);
-    // The first-run page's administrator, deleted: never one again by that
-    // login (someone else may get it later).
-    crate::routes::setup::forget_admin(&services.config, &login);
-    let ctx = UserServices::from_app(&services);
-    for hash in user_hashes(&services, &login).await {
-        if let Err(e) = delete_user_data(&ctx, &hash).await {
-            tracing::error!(error = %e, "Could not remove a deleted user's Rave data");
+    let now = match deletion::begin(&services, &login).await {
+        Ok(now) => now,
+        Err(deletion::BeginError::Directory(e)) => return directory_error(e),
+        Err(deletion::BeginError::Mark(e)) => {
+            tracing::error!(error = %e, "Could not mark the user for deletion");
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
         }
-    }
+    };
     let purge_at = deletion::purge_at(&services.config, now);
     let detail = format!("mail kept until {}", chrono::DateTime::from_timestamp(purge_at, 0).unwrap_or_default().format("%Y-%m-%d"));
     log_action_detail(&services, &session.email, "delete_user", &login, Some(detail)).await;

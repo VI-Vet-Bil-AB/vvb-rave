@@ -48,6 +48,40 @@ pub fn purge_at(config: &AppConfig, pending_at: i64) -> i64 {
     pending_at + i64::from(config.user_delete_grace_days) * 86_400
 }
 
+/// Why [`begin`] stopped.
+#[derive(Debug)]
+pub enum BeginError {
+    /// The user directory refused to turn sign-in off: nothing changed.
+    Directory(ChangeError),
+    /// Sign-in is off, but the deletion could not be recorded (no purge).
+    Mark(String),
+}
+
+/// Delete a user (Administration → Users → Delete, and a shared mailbox's
+/// owner): sign-in off in the directory, the deletion recorded (the purge
+/// comes after the grace period), signed out everywhere and Rave's data
+/// removed now. Returns when it started (the grace period's start).
+pub async fn begin(services: &crate::routes::AppServices, login: &str) -> Result<i64, BeginError> {
+    let input = serde_json::json!({ "op": "disable", "username": login });
+    crate::routes::admin::directory(&services.config, input).await.map_err(BeginError::Directory)?;
+    let (l, hash, now) = (login.to_string(), services.config.user_hash(login), chrono::Utc::now().timestamp());
+    // Sign-in is off in the directory; without the mark there is no purge.
+    server::with_server_db(&services.server_db, move |c| server::mark_deletion(c, &l, &hash, now))
+        .await
+        .map_err(BeginError::Mark)?;
+    services.db_pool_manager.flags().set_disabled(login, true);
+    // The first-run page's administrator, deleted: never one again by that
+    // login (someone else may get it later).
+    crate::routes::setup::forget_admin(&services.config, login);
+    let ctx = crate::users::shutdown::UserServices::from_app(services);
+    for hash in crate::routes::admin::user_hashes(services, login).await {
+        if let Err(e) = crate::users::shutdown::delete_user_data(&ctx, &hash).await {
+            tracing::error!(error = %e, "Could not remove a deleted user's Rave data");
+        }
+    }
+    Ok(now)
+}
+
 /// Remove the user for good: mail, login, server database rows. Already
 /// gone parts are skipped, so it can be run again after a failure.
 pub async fn purge_user(ctx: &PurgeCtx, login: &str) -> Result<(), String> {
