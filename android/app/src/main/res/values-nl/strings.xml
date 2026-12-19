@@ -94,6 +94,7 @@
     <string name="badge_tip_later">Niet nu</string>
     <string name="bridge_login_title">Inloggen bij %1$s</string>
     <string name="bridge_login_hint">Log in zoals altijd, Rave doet de rest.</string>
+    <string name="bridge_login_confirm">De chatserver heeft Rave gevraagd deze site te openen en ontvangt je aanmelding ervan. Cookies voor een bovenliggend domein van deze site zijn inbegrepen. Ga alleen verder als je het vertrouwt.</string>
     <string name="bridge_login_progress">%1$d van %2$d gevonden</string>
     <string name="bridge_login_done">Klaar</string>
     <string name="push_offer_title">Meldingen ontvangen?</string>

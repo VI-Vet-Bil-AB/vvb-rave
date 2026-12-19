@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- The Android app follows up to five redirects for downloads and health checks without sending the WebView's cookies across origins, and bridge sign-in only reads scripts, cookies and headers from the sign-in site.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added

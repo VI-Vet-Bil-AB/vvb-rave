@@ -96,6 +96,7 @@
     <string name="badge_tip_later">Agora não</string>
     <string name="bridge_login_title">Entrar no %1$s</string>
     <string name="bridge_login_hint">Faça login como de costume; o Rave cuida do resto.</string>
+    <string name="bridge_login_confirm">O servidor de chat pediu ao Rave para abrir este site e receberá o seu início de sessão a partir dele. Os cookies de um domínio pai deste site estão incluídos. Continue apenas se confiar nele.</string>
     <string name="bridge_login_progress">Encontrados %1$d de %2$d</string>
     <string name="bridge_login_done">Concluído</string>
     <string name="push_offer_title">Receber notificações?</string>
