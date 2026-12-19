@@ -7,11 +7,16 @@ name: CI
 # tested from those images, and the stack's end-to-end test on its image. The version tag then compiles nothing:
 # release.yml checks that its commit has a green candidate here and moves
 # the release tags onto those very images (a few minutes).
+#
+# A patch release branch `release/X.Y` (made from the vX.Y.0 tag while
+# develop holds the next minor) counts as develop here: its pushes and its
+# "Release X.Y.Z" commit get candidates the same way. Only `edge` stays
+# develop's.
 on:
   push:
-    branches: [develop]
+    branches: [develop, "release/**"]
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, "release/**"]
   workflow_dispatch:
     inputs:
       candidate:
@@ -29,10 +34,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # A push to develop: images pushed as candidates. PRs build, push nothing.
-  PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' }}
+  # A push to develop or a release/X.Y branch: images pushed as candidates.
+  # PRs build, push nothing. (Jobs' `if:` cannot read env, so they repeat
+  # the branch test.)
+  PUSH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/')) }}
   # A release candidate: also the tarballs and the AIO image.
-  CANDIDATE: ${{ github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate)) }}
+  CANDIDATE: ${{ (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/')) && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate)) }}
 
 jobs:
   # Every cargo feature at once (chat, OCR, HEIC, the TypeScript export):
@@ -254,7 +261,7 @@ jobs:
 
   # What a pull request changes decides whether its Docker build runs (the
   # image's inputs: the Dockerfile and the paths it copies) and for which
-  # architectures (amd64 only; the push to develop builds both).
+  # architectures (amd64 only; a push to develop or release/X.Y builds both).
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -300,7 +307,7 @@ jobs:
     timeout-minutes: 90
     needs: [backend, backend-plain, backend-ocr-arm64, frontend, changes]
     # A pull request builds the image only if it changes what goes into it,
-    # and for amd64 only (`changes`); a push to develop always, for both.
+    # and for amd64 only (`changes`); a push to develop or release/X.Y always, for both.
     if: needs.changes.outputs.image == 'true'
     strategy:
       fail-fast: false
@@ -458,7 +465,7 @@ jobs:
   aio:
     name: AIO image
     needs: [docker-manifest, office-manifest]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/')) && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
     permissions:
       contents: read
       packages: write
@@ -475,7 +482,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     needs: [docker-manifest]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/')) && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
     permissions:
       contents: read
       packages: read
@@ -505,7 +512,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [docker-manifest, office-manifest, aio, stack-test]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/')) && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ')) || (github.event_name == 'workflow_dispatch' && inputs.candidate))
     steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -553,7 +560,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [docker]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/'))
     outputs:
       digest: ${{ steps.inspect.outputs.digest }}
     steps:
@@ -596,11 +603,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
-          # Release tags (X.Y.Z, X.Y, latest) are given by release.yml.
+          # Release tags (X.Y.Z, X.Y, latest) are given by release.yml;
+          # `edge` follows develop only, never a release/X.Y branch.
           tags: |
             type=sha
             type=raw,value=candidate-${{ github.sha }},enable=${{ steps.cand.outputs.push == 'true' }}
-            type=raw,value=edge
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/develop' }}
 
       - name: Create the manifest list and push
         working-directory: ${{ runner.temp }}/digests
@@ -626,7 +634,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     needs: [deploy-scripts]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/'))
     strategy:
       fail-fast: false
       matrix:
@@ -694,7 +702,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [office]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/'))
     outputs:
       digest: ${{ steps.inspect.outputs.digest }}
     steps:
@@ -737,11 +745,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}-office
-          # Release tags (X.Y.Z, X.Y, latest) are given by release.yml.
+          # Release tags (X.Y.Z, X.Y, latest) are given by release.yml;
+          # `edge` follows develop only, never a release/X.Y branch.
           tags: |
             type=sha
             type=raw,value=candidate-${{ github.sha }},enable=${{ steps.cand.outputs.push == 'true' }}
-            type=raw,value=edge
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/develop' }}
 
       - name: Create the manifest list and push
         working-directory: ${{ runner.temp }}/digests
