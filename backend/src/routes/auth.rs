@@ -20,6 +20,8 @@ use crate::routes::mfa::PasskeyCheck;
 use crate::users::login_case::{self, ResolveError, Resolution, Scope};
 
 pub const BROWSER_COOKIE: &str = "rav_browser";
+/// How long a remembered sign-in lasts (also the refreshed browser cookie).
+const REMEMBER_ME_HOURS: u64 = 30 * 24;
 
 /// JSON body expected on `POST /api/auth/login`.
 #[derive(Deserialize)]
@@ -135,7 +137,7 @@ impl EffectiveServerConfig {
 fn browser_cookie(browser_id: &str, max_age_secs: u64, secure: bool) -> String {
     let secure_flag = if secure { " Secure;" } else { "" };
     format!(
-        "{}={};{} SameSite=Strict; Path=/; Max-Age={}",
+        "{}={};{} HttpOnly; SameSite=Strict; Path=/; Max-Age={}",
         BROWSER_COOKIE, browser_id, secure_flag, max_age_secs
     )
 }
@@ -164,7 +166,7 @@ fn clearing_account_cookie(account_id: &str, secure: bool) -> String {
     )
 }
 
-pub(super) fn extract_browser_id(headers: &axum::http::HeaderMap) -> Option<String> {
+pub(crate) fn extract_browser_id(headers: &axum::http::HeaderMap) -> Option<String> {
     headers
         .get_all("cookie")
         .iter()
@@ -256,13 +258,30 @@ async fn count_source_failure(db_pool_manager: &Arc<db::pool::DbPoolManager>, us
 
 pub async fn login(
     services: AppServices,
+    client: super::sessions::Client,
+    secure: super::SecureCookies,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<LoginRequest>,
+) -> Response {
+    let cookie_browser_id = extract_browser_id(&headers);
+    login_with_browser(services, client, secure, cookie_browser_id, body).await
+}
+
+/// Sign-in for an HTTP request (`cookie_browser_id` from `rav_browser`) and
+/// for internal callers (demo, OIDC) that pass the id in `body`.
+pub(crate) async fn login_with_browser(
+    services: AppServices,
     super::sessions::Client { addr: client_ip, info: client }: super::sessions::Client,
     super::SecureCookies(secure): super::SecureCookies,
-    Json(mut body): Json<LoginRequest>,
+    cookie_browser_id: Option<String>,
+    mut body: LoginRequest,
 ) -> Response {
+    // The HttpOnly cookie wins; the body field stays for internal callers.
     // A browser id that is not one of ours is dropped (a new one is made):
     // it becomes a key in the session store and goes back in Set-Cookie.
-    body.browser_id = body.browser_id.filter(|id| SessionStore::valid_browser_id(id));
+    body.browser_id = cookie_browser_id
+        .filter(|id| SessionStore::valid_browser_id(id))
+        .or_else(|| body.browser_id.filter(|id| SessionStore::valid_browser_id(id)));
     let (config, transport, mfa_crypto, db_pool_manager) = (
         services.config.clone(),
         services.transport.clone(),
@@ -768,7 +787,6 @@ pub(super) async fn create_login_session(
     })
     .await;
 
-    const REMEMBER_ME_HOURS: u64 = 30 * 24;
     let session_hours = if body.remember {
         REMEMBER_ME_HOURS
     } else {
@@ -947,25 +965,24 @@ pub async fn list_accounts(
     let mut clear_cookies: Vec<String> = Vec::new();
     
     for session in &browser_accounts {
-        if let Some(token) = session_map.get(&session.account_id) {
-            if let Some(valid_session) = store.get(token) {
-                valid_accounts.push(serde_json::json!({
-                    "id": valid_session.account_id,
-                    "email": valid_session.email,
-                    "imapHost": valid_session.imap_host,
-                    "smtpHost": valid_session.smtp_host,
-                    "isAdmin": is_admin(&config, &valid_session.email, &valid_session.imap_host, valid_session.imap_port, valid_session.imap_tls),
-                    "mustChangePassword": valid_session.auth_method != AuthMethod::Oidc && db_pool_manager.flags().must_change(&valid_session.email),
-                    "ssoProvider": (valid_session.auth_method == AuthMethod::Oidc)
-                        .then(|| crate::auth::oidc::mail_provider(&valid_session.password))
-                        .flatten(),
-                }));
-            } else {
-                store.remove_account(&session.account_id);
-                clear_cookies.push(clearing_account_cookie(&session.account_id, secure));
-            }
+        if let Some(token) = session_map.get(&session.account_id)
+            && let Some(valid_session) = store.get_account_session(&browser_id, &session.account_id, token)
+        {
+            valid_accounts.push(serde_json::json!({
+                "id": valid_session.account_id,
+                "email": valid_session.email,
+                "imapHost": valid_session.imap_host,
+                "smtpHost": valid_session.smtp_host,
+                "isAdmin": is_admin(&config, &valid_session.email, &valid_session.imap_host, valid_session.imap_port, valid_session.imap_tls),
+                "mustChangePassword": valid_session.auth_method != AuthMethod::Oidc && db_pool_manager.flags().must_change(&valid_session.email),
+                "ssoProvider": (valid_session.auth_method == AuthMethod::Oidc)
+                    .then(|| crate::auth::oidc::mail_provider(&valid_session.password))
+                    .flatten(),
+            }));
         } else {
-            store.remove_account(&session.account_id);
+            // Clear the stale cookie; a missing or another browser's token must
+            // not sign the account out on the server.
+            clear_cookies.push(clearing_account_cookie(&session.account_id, secure));
         }
     }
     
@@ -1016,6 +1033,12 @@ pub async fn list_accounts(
         axum::http::header::CONTENT_TYPE,
         axum::http::HeaderValue::from_static("application/json"),
     );
+    // Re-issue the browser cookie HttpOnly for browsers that signed in before
+    // it was set there.
+    let reissue = browser_cookie(&browser_id, REMEMBER_ME_HOURS * 3600, secure);
+    if let Ok(header_value) = reissue.parse() {
+        response.headers_mut().append(axum::http::header::SET_COOKIE, header_value);
+    }
     for cookie in clear_cookies {
         response.headers_mut().append(
             axum::http::header::SET_COOKIE,
@@ -1660,6 +1683,14 @@ mod tests {
         let req = login_request(None);
         let server = EffectiveServerConfig::build(&req, &config).unwrap();
         assert_eq!(server.smtp_host, "mail.example.com");
+    }
+
+    #[test]
+    fn browser_cookie_is_httponly() {
+        let c = browser_cookie("browser-id", 60, true);
+        assert!(c.contains("rav_browser=browser-id;"));
+        assert!(c.contains("Secure;"));
+        assert!(c.contains("HttpOnly;"));
     }
 
     #[test]

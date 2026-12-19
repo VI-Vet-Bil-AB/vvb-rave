@@ -772,6 +772,7 @@ pub async fn demo_login(
     services: crate::routes::AppServices,
     client: crate::routes::sessions::Client,
     secure: crate::routes::SecureCookies,
+    headers: axum::http::HeaderMap,
     body: Option<axum::Json<DemoLoginRequest>>,
 ) -> Response {
     let demo = &services.config.demo;
@@ -779,10 +780,14 @@ pub async fn demo_login(
         return refuse(StatusCode::NOT_FOUND, "NOT_FOUND", "Not found");
     };
     // Only a browser this server knows (one of ours, still here); any other
-    // id gets a new browser, as without one.
-    let browser_id = body
-        .and_then(|b| b.0.browser_id)
-        .filter(|id| crate::auth::session::SessionStore::valid_browser_id(id) && services.store.browser_exists(id));
+    // id gets a new browser, as without one. The HttpOnly cookie is preferred;
+    // the body field stays for internal/old callers.
+    let browser_id = crate::routes::auth::extract_browser_id(&headers)
+        .filter(|id| services.store.browser_exists(id))
+        .or_else(|| {
+            body.and_then(|b| b.0.browser_id)
+                .filter(|id| crate::auth::session::SessionStore::valid_browser_id(id) && services.store.browser_exists(id))
+        });
     // Sign-ins need no password here: keep the number of sessions bounded.
     let trimmed = services.store.trim_to(demo.max_sessions.saturating_sub(1));
     if trimmed > 0 {
@@ -802,7 +807,7 @@ pub async fn demo_login(
         totp_code: None,
         passkey_assertion: None,
     };
-    crate::routes::auth::login(services, client, secure, axum::Json(request)).await
+    crate::routes::auth::login_with_browser(services, client, secure, None, request).await
 }
 
 // ---------------------------------------------------------------------------

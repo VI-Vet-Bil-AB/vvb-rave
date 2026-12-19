@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- The browser-session cookie is HttpOnly, and listing signed-in accounts is bound to the presented browser session.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added

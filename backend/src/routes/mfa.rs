@@ -549,6 +549,7 @@ pub async fn passkey_login_complete(
     services: super::AppServices,
     super::sessions::Client { info: client, .. }: super::sessions::Client,
     super::SecureCookies(secure): super::SecureCookies,
+    headers: axum::http::HeaderMap,
     Json(body): Json<PasskeyLoginCompleteRequest>,
 ) -> Response {
     let ctx = crate::users::shutdown::UserServices::from_app(&services);
@@ -729,13 +730,11 @@ pub async fn passkey_login_complete(
         config.session_timeout_hours
     };
 
-    // A browser id that is not one of ours is dropped (a new one is made),
-    // as `auth::login` does: it becomes a key in the session store and goes
-    // back in Set-Cookie.
-    let browser_id = body
-        .browser_id
-        .clone()
-        .filter(|id| crate::auth::session::SessionStore::valid_browser_id(id))
+    // The HttpOnly cookie wins; the body field stays for internal/old callers.
+    // A browser id that is not one of ours is dropped (a new one is made):
+    // it becomes a key in the session store and goes back in Set-Cookie.
+    let browser_id = super::auth::extract_browser_id(&headers)
+        .or_else(|| body.browser_id.clone().filter(|id| crate::auth::session::SessionStore::valid_browser_id(id)))
         .unwrap_or_else(|| store.create_browser());
 
     let (token, account_id) = store.add_account_to_browser(&browser_id, email.clone(), imap_password, user_hash.clone(), ServerEndpoint { host: row.imap_host.clone(), port: row.imap_port, tls: row.imap_tls }, ServerEndpoint { host: row.smtp_host.clone(), port: row.smtp_port, tls: row.smtp_tls });
@@ -746,7 +745,7 @@ pub async fn passkey_login_complete(
     let max_age = session_hours * 3600;
 
     let browser_cookie = format!(
-        "rav_browser={};{} SameSite=Strict; Path=/; Max-Age={}",
+        "rav_browser={};{} HttpOnly; SameSite=Strict; Path=/; Max-Age={}",
         browser_id,
         if secure { " Secure;" } else { "" },
         max_age,
