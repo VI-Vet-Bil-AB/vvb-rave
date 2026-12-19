@@ -2,12 +2,14 @@
 //! on its way there (outermost first), its rate limit and what the demo
 //! (DEMO_MODE) makes of it, against `route_table.txt`.
 //!
-//! Each route is probed through the real router with a request that carries
+//! Each route is probed through the app's routes with a request that carries
 //! a [`Probe`]: the route middleware (CSRF, session, administrator, ...) let
 //! it through unchecked and note their names (`routes/probe.rs`). The
 //! methods come from the `Allow` header of a 405, the rate limit from
 //! repeating the request until a 429 (a fresh router per route, so no bucket
-//! is shared). The demo's rule comes from `crate::demo::describe`.
+//! is shared). The paths come from the routes' registration
+//! (`routes::registry`), the demo's rule from their declarations
+//! (`crate::demo::describe`).
 //!
 //! A route added, removed or guarded differently changes the table: update
 //! it with `ROUTE_TABLE_UPDATE=1 cargo test route_table` (with
@@ -89,15 +91,22 @@ async fn burst(app: &Router, method: &axum::http::Method, uri: &str) -> Option<u
     None
 }
 
-fn demo_rule(method: &axum::http::Method, uri: &str) -> String {
+fn demo_rule(policy: &crate::demo::Policy, method: &axum::http::Method, uri: &str) -> String {
     let segments: Vec<&str> = uri.split('/').filter(|s| !s.is_empty()).collect();
-    crate::demo::describe(method, &segments)
+    crate::demo::describe(policy, method, &segments)
 }
 
-async fn lines_for(services: &AppServices, path: &str) -> Vec<String> {
+/// What the routes declare for the demo.
+fn policy() -> crate::demo::Policy {
+    crate::demo::Policy::new(route_rules(&base_test_config("/tmp", "/tmp/rav-test")))
+}
+
+/// A route's lines, probed through the app's routes alone (no services: the
+/// handlers a probe reaches fail at their first extractor and do nothing).
+async fn lines_for(config: &AppConfig, policy: &crate::demo::Policy, path: &str) -> Vec<String> {
     use axum::http::Method;
     let uri = sample(path);
-    let app = create_router(services.clone());
+    let app = app_routes(config).into_parts().0;
     let any = Method::from_bytes(b"PROBE").unwrap();
     let (status, headers, _) = probe(&app, &any, &uri).await;
     let methods: Vec<String> = if status == StatusCode::METHOD_NOT_ALLOWED {
@@ -110,13 +119,13 @@ async fn lines_for(services: &AppServices, path: &str) -> Vec<String> {
     let mut out = Vec::new();
     for m in methods {
         let method = if m == "ANY" { Method::GET } else { Method::from_bytes(m.as_bytes()).unwrap() };
-        let app = create_router(services.clone());
+        let app = app_routes(config).into_parts().0;
         let (_, _, passed) = probe(&app, &method, &uri).await;
         let rate = burst(&app, &method, &uri).await.map_or("-".to_string(), |n| n.to_string());
         let demo = if m == "ANY" {
-            format!("{} / changes {}", demo_rule(&Method::GET, &uri), demo_rule(&Method::POST, &uri))
+            format!("{} / changes {}", demo_rule(policy, &Method::GET, &uri), demo_rule(policy, &Method::POST, &uri))
         } else {
-            demo_rule(&method, &uri)
+            demo_rule(policy, &method, &uri)
         };
         let layers = if passed.is_empty() { "-".to_string() } else { passed.join(" ") };
         out.push(format!("{m} {path} | {layers} | rate {rate} | demo {demo}"));
@@ -124,7 +133,8 @@ async fn lines_for(services: &AppServices, path: &str) -> Vec<String> {
     out
 }
 
-async fn unmatched_lines(services: &AppServices) -> Vec<String> {
+/// Through the whole app: the fallback is `create_router`'s.
+async fn unmatched_lines(services: &AppServices, policy: &crate::demo::Policy) -> Vec<String> {
     use axum::http::Method;
     let mut out = Vec::new();
     for path in UNMATCHED {
@@ -132,20 +142,16 @@ async fn unmatched_lines(services: &AppServices) -> Vec<String> {
             let app = create_router(services.clone());
             let (status, _, passed) = probe(&app, &method, path).await;
             let layers = if passed.is_empty() { "-".to_string() } else { passed.join(" ") };
-            out.push(format!("{method} {path} | {layers} | unmatched {} | demo {}", status.as_u16(), demo_rule(&method, path)));
+            out.push(format!("{method} {path} | {layers} | unmatched {} | demo {}", status.as_u16(), demo_rule(policy, &method, path)));
         }
     }
     out
 }
 
-/// The paths the router has (the table's, for now).
-fn registered_paths(lines: &[Line]) -> Vec<String> {
-    let mut paths: Vec<String> = lines
-        .iter()
-        .filter(|l| enabled(l.feature.as_deref()) && !UNMATCHED.contains(&l.path.as_str()))
-        .map(|l| l.path.clone())
-        .collect();
-    paths.dedup();
+/// The paths the router has.
+fn registered_paths() -> Vec<String> {
+    let mut paths: Vec<String> =
+        route_rules(&base_test_config("/tmp", "/tmp/rav-test")).iter().map(|r| r.path().to_string()).collect();
     paths.sort();
     paths.dedup();
     paths
@@ -155,13 +161,14 @@ fn registered_paths(lines: &[Line]) -> Vec<String> {
 async fn route_table() {
     let static_dir = setup_static_dir();
     let services = test_services(static_dir.path().to_str().unwrap());
+    let policy = policy();
     let lines = parse(SNAPSHOT);
 
     let mut observed = Vec::new();
-    for path in registered_paths(&lines) {
-        observed.extend(lines_for(&services, &path).await);
+    for path in registered_paths() {
+        observed.extend(lines_for(&services.config, &policy, &path).await);
     }
-    observed.extend(unmatched_lines(&services).await);
+    observed.extend(unmatched_lines(&services, &policy).await);
 
     if std::env::var("ROUTE_TABLE_UPDATE").is_ok_and(|v| v == "1") {
         // Keep each path's feature, and the lines of features this build lacks.

@@ -6,16 +6,31 @@
 //!   switches off every feature that reaches other servers (other accounts,
 //!   OAuth, sending through other servers, the image proxy, push relays) or
 //!   changes the account (password, administration, two-step verification).
-//! - [`guard`] lets through only the changes listed in [`WRITES`]: anything
-//!   else that is not a GET (uploads, imports, key and push registration,
-//!   every route added later) is refused with 403 `DEMO_MODE`. Reads are open
-//!   except those in [`READS_REFUSED`] (other visitors' sessions and devices,
-//!   lookups on other servers, exports as mbox). It also caps request bodies, limits sends,
-//!   new drafts, searches and other changes per client address, and lets the
-//!   pages be framed by `DEMO_FRAME_ANCESTORS`.
+//! - [`guard`] lets through only the changes the routes declare (next to
+//!   each route, `routes::registry`: `.demo(method, class)`): anything else
+//!   that is not a GET (uploads, imports, key and push registration, every
+//!   route added later) is refused with 403 `DEMO_MODE`. Reads are open
+//!   except on routes declared `.demo_hidden()` (other visitors' sessions
+//!   and devices, lookups on other servers, exports as mbox). A request is
+//!   judged by the route it reaches. It also caps request bodies, limits
+//!   sends, new drafts, searches and other changes per client address, and
+//!   lets the pages be framed by `DEMO_FRAME_ANCESTORS`.
 //!   Changes are counted per client and over all clients together; text
 //!   fields are capped at [`MAX_FIELD`] bytes (bodies at [`MAX_BODY_FIELD`])
-//!   and the tables visitors fill at [`ROW_CAPS`] rows.
+//!   and the tables visitors fill at the rows their routes declare
+//!   (`.demo_capped`).
+//!   Refused on purpose (no `.demo` on their routes): uploads (draft
+//!   attachments, contacts and calendar imports, the share target), other
+//!   accounts, sending through other servers, calendar subscriptions (they
+//!   fetch URLs), PGP keys, push subscriptions, two-step verification, app
+//!   tokens, password change, signing other sessions out, administration,
+//!   rebuilding the search index, unsubscribing (it would contact the
+//!   sender's server), signing in with a password (the demo signs in
+//!   through `auth/demo`), new or deleted identities (and
+//!   [`identity_change_refused`] keeps the name and address of the existing
+//!   ones), and the jobs that run over many messages (merge, restore as a
+//!   folder, archive a folder as tags, resume, and the actions of "Select
+//!   all N matching" with their undo).
 //! - [`DemoSink`] stands in for SMTP: a message "sent" is delivered over LMTP
 //!   to recipients in the demo login's own domain (on the demo's Dovecot) and
 //!   dropped for everyone else, so no mail ever leaves. What it delivers is
@@ -67,7 +82,7 @@ pub const DEMO_LIMIT: &str = "DEMO_LIMIT";
 
 /// What a change counts against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Class {
+pub(crate) enum Class {
     /// Any other change.
     Write,
     /// A message leaves (into the sink): send, send later, invitation answers.
@@ -76,224 +91,150 @@ enum Class {
     Draft,
     Search,
     /// A chat message: sent, edited or forwarded.
+    #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
     Chat,
 }
 
-/// The changes the demo allows: method, path below `/api` with `*` for one
-/// segment, and what they count against. Everything else that is not a read
-/// is refused. Not here on purpose: uploads (draft attachments, contacts and
-/// calendar imports, the share target), other accounts, sending through other
-/// servers, calendar subscriptions (they fetch URLs), PGP keys, push
-/// subscriptions, two-step verification, app tokens,
-/// password change, signing other sessions out, administration, rebuilding
-/// the search index, unsubscribing (it would contact the sender's server),
-/// signing in with a password (the demo signs in through `auth/demo`), new or
-/// deleted identities (and [`identity_change_refused`] keeps the name and
-/// address of the existing ones), and the jobs that run over many messages
-/// (merge, restore as a folder, archive a folder as tags, resume, and the
-/// actions of "Select all N matching" with their undo).
-const WRITES: &[(Method, &str, Class)] = &[
-    (Method::POST, "auth/demo", Class::Write),
-    (Method::POST, "auth/logout", Class::Write),
-    (Method::DELETE, "auth/accounts/*", Class::Write),
-    (Method::POST, "folders", Class::Write),
-    (Method::PATCH, "folders/*", Class::Write),
-    (Method::DELETE, "folders/*", Class::Write),
-    (Method::PATCH, "folders/*/subscribe", Class::Write),
-    (Method::POST, "folders/*/mark-all-read", Class::Write),
-    (Method::POST, "folders/mark-all-read", Class::Write),
-    (Method::POST, "messages/by-message-id", Class::Write),
-    (Method::POST, "messages/*/*/report-spam", Class::Write),
-    (Method::POST, "messages/*/*/report-ham", Class::Write),
-    (Method::PATCH, "messages/*/*/flags", Class::Write),
-    (Method::PATCH, "messages/*/flags/bulk", Class::Write),
-    (Method::POST, "messages/move", Class::Write),
-    (Method::POST, "messages/move/bulk", Class::Write),
-    (Method::DELETE, "messages/*/*", Class::Write),
-    (Method::POST, "messages/*/delete/bulk", Class::Write),
-    (Method::POST, "messages/*/*/invite", Class::Send),
-    (Method::POST, "messages/send", Class::Send),
-    (Method::POST, "snooze", Class::Write),
-    (Method::POST, "snooze/unsnooze", Class::Write),
-    (Method::POST, "outbox", Class::Send),
-    (Method::DELETE, "outbox/*", Class::Write),
-    (Method::POST, "outbox/*/retry", Class::Send),
-    (Method::POST, "outbox/*/send-now", Class::Send),
-    (Method::POST, "drafts/reply-for", Class::Write),
-    (Method::POST, "drafts/*", Class::Draft),
-    (Method::DELETE, "drafts/*", Class::Write),
-    (Method::DELETE, "drafts/*/attachments/*", Class::Write),
-    (Method::POST, "search", Class::Search),
-    (Method::POST, "search/recent", Class::Write),
-    (Method::POST, "search/recent/remove", Class::Write),
-    (Method::POST, "search/saved", Class::Write),
-    (Method::PUT, "search/saved/*", Class::Write),
-    (Method::DELETE, "search/saved/*", Class::Write),
-    (Method::POST, "templates", Class::Write),
-    (Method::PUT, "templates/*", Class::Write),
-    (Method::DELETE, "templates/*", Class::Write),
-    (Method::POST, "contact-groups", Class::Write),
-    (Method::PUT, "contact-groups/*", Class::Write),
-    (Method::DELETE, "contact-groups/*", Class::Write),
-    (Method::POST, "contact-groups/*/members", Class::Write),
-    (Method::DELETE, "contact-groups/*/members/*", Class::Write),
-    (Method::POST, "tags", Class::Write),
-    (Method::PUT, "tags/*", Class::Write),
-    (Method::DELETE, "tags/*", Class::Write),
-    (Method::POST, "tags/*/messages", Class::Write),
-    (Method::POST, "tags/*/messages/bulk", Class::Write),
-    (Method::DELETE, "tags/*/messages/*/*", Class::Write),
-    // "Select all N matching" may count; its actions run over many messages (refused).
-    (Method::POST, "bulk-jobs/count", Class::Search),
-    (Method::POST, "tag-jobs/*/cancel", Class::Write),
-    (Method::DELETE, "tag-jobs/*", Class::Write),
-    (Method::POST, "contacts", Class::Write),
-    (Method::DELETE, "contacts/*", Class::Write),
-    // Duplicates: the demo's own contacts merged, dismissed and undone.
-    (Method::POST, "contacts/duplicates/dismiss", Class::Write),
-    (Method::DELETE, "contacts/duplicates/dismiss", Class::Write),
-    (Method::POST, "contacts/merge", Class::Write),
-    (Method::POST, "contacts/merge/all", Class::Write),
-    (Method::POST, "contacts/link", Class::Write),
-    (Method::PUT, "contacts/*/favorite", Class::Write),
-    (Method::DELETE, "contacts/people/*", Class::Write),
-    (Method::PUT, "contacts/people/*/primary", Class::Write),
-    (Method::POST, "contacts/merges/*/undo", Class::Write),
-    (Method::PUT, "contacts/settings", Class::Write),
-    (Method::POST, "contacts/chat-suggestions/link", Class::Write),
-    (Method::POST, "contacts/chat-suggestions/dismiss", Class::Write),
-    (Method::DELETE, "contacts/chat-suggestions/dismiss", Class::Write),
-    (Method::POST, "contacts/chat-links/*/undo", Class::Write),
-    (Method::PUT, "identities/*", Class::Write),
-    (Method::PUT, "settings/display", Class::Write),
-    // An example account's dot colour in the inbox (nothing reaches its server).
-    (Method::PUT, "fetch-accounts/*/colour", Class::Write),
-    (Method::PUT, "settings/notifications", Class::Write),
-    (Method::PUT, "settings/vacation", Class::Write),
-    (Method::POST, "tasks", Class::Write),
-    (Method::PATCH, "tasks/*", Class::Write),
-    (Method::DELETE, "tasks/*", Class::Write),
-    (Method::POST, "tasks/lists", Class::Write),
-    (Method::PUT, "tasks/lists/*", Class::Write),
-    (Method::DELETE, "tasks/lists/*", Class::Write),
-    (Method::PUT, "tasks/lists/*/board", Class::Write),
-    (Method::PUT, "tasks/*/place", Class::Write),
-    // Labels, milestones, *Archive done as release* and comments of those
-    // lists (Rave's own comments; a shared board's would be chat messages,
-    // but the demo has no shared boards).
-    (Method::PUT, "tasks/lists/*/labels", Class::Write),
-    (Method::PUT, "tasks/lists/*/milestones", Class::Write),
-    (Method::POST, "tasks/lists/*/release", Class::Write),
-    (Method::POST, "tasks/*/comments", Class::Write),
-    (Method::DELETE, "tasks/*/comments/*", Class::Write),
-    (Method::POST, "calendar/events", Class::Write),
-    (Method::PUT, "calendar/events/*", Class::Write),
-    (Method::DELETE, "calendar/events/*", Class::Write),
-    (Method::POST, "calendar/events/*/respond", Class::Send),
-    (Method::PUT, "calendar/settings", Class::Write),
-    (Method::POST, "calendar/meeting-templates", Class::Write),
-    (Method::DELETE, "calendar/meeting-templates/*", Class::Write),
-    (Method::PUT, "calendar/stickers/*", Class::Write),
-    (Method::DELETE, "calendar/stickers/*", Class::Write),
-    (Method::POST, "filters", Class::Write),
-    (Method::PUT, "filters/*", Class::Write),
-    (Method::DELETE, "filters/*", Class::Write),
-    (Method::POST, "filters/apply", Class::Write),
-    (Method::POST, "filters/junk-sender", Class::Write),
-    (Method::POST, "account/export-notice/dismiss", Class::Write),
-    // Chat (see the module comment). Turning chat on for the demo login on
-    // the demo's own homeserver: the seed does it once; later it is a no-op.
-    (Method::POST, "chat/connect/internal", Class::Write),
-    (Method::POST, "chat/rooms/*/messages", Class::Chat),
-    (Method::PUT, "chat/rooms/*/events/*", Class::Chat),
-    (Method::DELETE, "chat/rooms/*/events/*", Class::Write),
-    (Method::POST, "chat/rooms/*/events/*/forward", Class::Chat),
-    (Method::POST, "chat/rooms/*/events/*/reactions", Class::Write),
-    (Method::DELETE, "chat/rooms/*/events/*/reactions", Class::Write),
-    (Method::POST, "chat/rooms/*/events/*/follow", Class::Write),
-    (Method::POST, "chat/rooms/*/read", Class::Write),
-    (Method::PUT, "chat/rooms/*/typing", Class::Write),
-    (Method::POST, "chat/rooms/*/unread", Class::Write),
-    (Method::PUT, "chat/rooms/*/notify", Class::Write),
-    (Method::POST, "chat/read-all", Class::Write),
-    (Method::POST, "chat/viewing", Class::Write),
-    (Method::PUT, "chat/saved", Class::Write),
-    (Method::DELETE, "chat/saved", Class::Write),
-    // Naming a chat person after a contact (the contacts are the demo's own).
-    (Method::PUT, "chat/links", Class::Write),
-    // Files: folders, rename, move, trash and restore, tags and versions of
-    // the seeded files. Not uploads or saves (new bytes: `files`,
-    // `files/new`, `files/*/content`, `.../save-to-files`) nor emptying the
-    // trash.
-    (Method::POST, "files/folders", Class::Write),
-    (Method::PATCH, "files/*", Class::Write),
-    (Method::DELETE, "files/*", Class::Write),
-    (Method::POST, "files/*/restore", Class::Write),
-    (Method::POST, "files/*/versions/*/restore", Class::Write),
-    (Method::PUT, "files/*/versions/*/pin", Class::Write),
-    (Method::PUT, "files/*/tags/*", Class::Write),
-    (Method::DELETE, "files/*/tags/*", Class::Write),
-    // Notes: writing and arranging the seeded notebook, day notes, notes
-    // from the demo's mail and attachments from its Files (the bytes are
-    // already there). Not uploads (`notebook/notes/*/attachments`), emptying
-    // the trash or Trilium imports.
-    (Method::POST, "notebook/notes", Class::Write),
-    (Method::PATCH, "notebook/notes/*", Class::Write),
-    (Method::DELETE, "notebook/notes/*", Class::Write),
-    (Method::POST, "notebook/notes/*/clone", Class::Write),
-    (Method::POST, "notebook/notes/*/restore", Class::Write),
-    (Method::PUT, "notebook/notes/*/tags/*", Class::Write),
-    (Method::DELETE, "notebook/notes/*/tags/*", Class::Write),
-    (Method::POST, "notebook/notes/*/revisions/*/restore", Class::Write),
-    (Method::PUT, "notebook/notes/*/revisions/*/pin", Class::Write),
-    (Method::POST, "notebook/notes/*/attachments/from", Class::Write),
-    (Method::DELETE, "notebook/attachments/*", Class::Write),
-    (Method::PATCH, "notebook/entries/*", Class::Write),
-    (Method::DELETE, "notebook/entries/*", Class::Write),
-    (Method::POST, "notebook/entries/*/move", Class::Write),
-    (Method::POST, "notebook/day/*", Class::Write),
-    (Method::POST, "notebook/inbox", Class::Write),
-    (Method::POST, "notebook/from-mail", Class::Write),
-    (Method::POST, "notebook/mail-link", Class::Write),
-];
+/// The most rows of a table visitors can make, all together: (table, cap).
+type RowCap = (&'static str, i64);
+
+/// What the demo makes of one route, declared with the route (see
+/// `routes::registry`): the changes it allows, what each counts against and
+/// how many rows it may make, and whether reads are refused too.
+#[derive(Debug, Clone)]
+pub(crate) struct RouteRule {
+    /// The route's path as registered (`/api/tags/{id}`).
+    path: String,
+    changes: Vec<(Method, Class, Option<RowCap>)>,
+    pub(crate) hidden: bool,
+}
+
+impl RouteRule {
+    pub(crate) fn new(path: &str) -> Self {
+        RouteRule { path: path.to_string(), changes: Vec::new(), hidden: false }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The demo allows `method`, counted against `class`, with the most
+    /// rows of a table visitors can make with it (all together).
+    pub(crate) fn allow(&mut self, method: Method, class: Class, cap: Option<RowCap>) {
+        self.changes.push((method, class, cap));
+    }
+
+    /// The same rule for the route nested below `prefix`.
+    pub(crate) fn prefixed(mut self, prefix: &str) -> Self {
+        self.path = format!("{prefix}{}", self.path);
+        self
+    }
+}
+
+/// One segment of a route's path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Segment {
+    Literal(String),
+    /// `{name}`: any one segment.
+    Param,
+    /// `{*name}`: the rest of the path.
+    Rest,
+}
+
+impl Segment {
+    /// The router's preference where routes overlap: a literal before a
+    /// parameter before the rest.
+    fn rank(&self) -> u8 {
+        match self {
+            Segment::Literal(_) => 2,
+            Segment::Param => 1,
+            Segment::Rest => 0,
+        }
+    }
+}
+
+/// The demo's rules for the routes below `/api`, collected from their
+/// declarations. A request is judged by the route it reaches.
+#[derive(Debug, Default)]
+pub(crate) struct Policy {
+    routes: Vec<(Vec<Segment>, RouteRule)>,
+}
+
+impl Policy {
+    /// The rules of the routes below `/api` (the others are pages: reads
+    /// only). Rules for one path (several `.route` calls) are joined.
+    pub(crate) fn new(rules: Vec<RouteRule>) -> Self {
+        let mut routes: Vec<(Vec<Segment>, RouteRule)> = Vec::new();
+        for rule in rules {
+            let Some(rest) = rule.path.strip_prefix("/api/") else { continue };
+            let segments: Vec<Segment> = rest
+                .split('/')
+                .filter(|s| !s.is_empty())
+                .map(|s| match s.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+                    Some(name) if name.starts_with('*') => Segment::Rest,
+                    Some(_) => Segment::Param,
+                    None => Segment::Literal(s.to_string()),
+                })
+                .collect();
+            match routes.iter_mut().find(|(s, _)| *s == segments) {
+                Some((_, known)) => {
+                    known.changes.extend(rule.changes);
+                    known.hidden |= rule.hidden;
+                }
+                None => routes.push((segments, rule)),
+            }
+        }
+        Policy { routes }
+    }
+
+    /// The route a path below `/api` reaches, as the router picks it: of
+    /// the routes that fit, the one with a literal where the others have a
+    /// parameter, from the left.
+    fn route(&self, path: &[&str]) -> Option<&RouteRule> {
+        let fits = |segments: &[Segment]| {
+            let mut i = 0;
+            for s in segments {
+                match s {
+                    Segment::Rest => return i < path.len(),
+                    Segment::Param if i < path.len() => {}
+                    Segment::Literal(l) if path.get(i) == Some(&l.as_str()) => {}
+                    _ => return false,
+                }
+                i += 1;
+            }
+            i == path.len()
+        };
+        self.routes
+            .iter()
+            .filter(|(segments, _)| fits(segments))
+            .max_by(|(a, _), (b, _)| a.iter().map(Segment::rank).cmp(b.iter().map(Segment::rank)))
+            .map(|(_, rule)| rule)
+    }
+
+    fn change(&self, method: &Method, path: &[&str]) -> Option<(Class, Option<RowCap>)> {
+        self.route(path)?.changes.iter().find(|(m, _, _)| m == method).map(|(_, class, cap)| (*class, *cap))
+    }
+
+    /// What a change below `/api` counts against; `None`: refused.
+    fn write_class(&self, method: &Method, path: &[&str]) -> Option<Class> {
+        self.change(method, path).map(|(class, _)| class)
+    }
+
+    /// Whether a read below `/api` is refused.
+    fn read_refused(&self, path: &[&str]) -> bool {
+        self.route(path).is_some_and(|rule| rule.hidden)
+    }
+
+    /// The row cap for a change that adds a row: (table, cap).
+    fn row_cap(&self, method: &Method, path: &[&str]) -> Option<RowCap> {
+        self.change(method, path).and_then(|(_, cap)| cap)
+    }
+}
 
 /// Largest upload `demo.sh seed` sends while `DEMO_SEEDING` lets it fill
 /// Files (one generated example file a request).
 const SEED_UPLOAD_MAX: usize = 16 * 1024 * 1024;
-
-/// Reads the demo refuses (path prefixes below `/api`): the shared account's
-/// sessions and push devices would show other visitors' addresses and
-/// browsers; the rest reaches other servers or belongs to refused features.
-const READS_REFUSED: &[&str] = &[
-    "auth/sessions",
-    "auth/sso/status",
-    "admin",
-    "push",
-    "fetch-accounts",
-    "calendar/google",
-    // Subscribing fetches URLs from the server.
-    "calendar/subscriptions",
-    // CalDAV accounts sign in to other servers.
-    "calendar/caldav",
-    "pgp/wkd",
-    "mfa/passkeys",
-    "mfa/second-factor",
-    "tokens",
-    // Webhooks post to addresses visitors would type.
-    "webhooks",
-    "badge",
-    "img",
-    // Sender images are looked up on other servers.
-    "avatars",
-    "link",
-    "identities/smtp",
-    // Chat: the bridges (network sign-ins), and connecting an external
-    // Matrix account (device-code status, the OAuth callback).
-    "chat/bridges",
-    "chat/connect",
-    // Export as mbox: a whole folder pulled through the shared server.
-    "export",
-];
 
 /// Longest text value in a change (JSON string), in bytes, except
 /// [`BODY_FIELDS`].
@@ -307,36 +248,6 @@ const BODY_FIELDS: &[&str] = &[
     "formatted",
 ];
 
-/// Most rows visitors can make, all together, per table: (method, path
-/// pattern, table, cap). The seed stays well below each.
-const ROW_CAPS: &[(Method, &str, &str, i64)] = &[
-    (Method::POST, "contacts", "contacts", 200),
-    (Method::POST, "tags", "tags", 50),
-    (Method::POST, "calendar/events", "calendar_events", 150),
-    (Method::POST, "tasks", "tasks", 300),
-    (Method::POST, "tasks/lists", "task_lists", 20),
-    (Method::POST, "tasks/*/comments", "task_comments", 300),
-    (Method::POST, "filters", "filter_rules", 20),
-    (Method::POST, "contact-groups", "contact_groups", 20),
-    (Method::POST, "contact-groups/*/members", "contact_group_members", 300),
-    (Method::POST, "templates", "templates", 20),
-    (Method::POST, "search/saved", "saved_searches", 20),
-    (Method::POST, "calendar/meeting-templates", "meeting_templates", 20),
-    (Method::PUT, "calendar/stickers/*", "calendar_stickers", 100),
-    (Method::POST, "folders", "folders", 60),
-    (Method::PUT, "chat/links", "chat_contact_links", 100),
-    (Method::POST, "files/folders", "files", 300),
-    (Method::POST, "files/*/versions/*/restore", "file_versions", 500),
-    (Method::POST, "contacts/chat-suggestions/link", "chat_contact_links", 100),
-    (Method::POST, "contacts/chat-suggestions/dismiss", "chat_link_dismissals", 100),
-    (Method::POST, "notebook/notes", "notes", 400),
-    (Method::POST, "notebook/day/*", "notes", 400),
-    (Method::POST, "notebook/inbox", "notes", 400),
-    (Method::POST, "notebook/from-mail", "notes", 400),
-    (Method::POST, "notebook/notes/*/clone", "note_tree", 600),
-    (Method::POST, "notebook/notes/*/attachments/from", "note_attachments", 100),
-];
-
 /// Shared state of [`guard`]: the settings and the rate counters.
 pub struct DemoState {
     config: DemoConfig,
@@ -347,11 +258,13 @@ pub struct DemoState {
     /// The demo homeserver's name (`MATRIX_SERVER_NAME`): chat pictures come
     /// from it only.
     chat_server: Option<String>,
+    /// What the routes allow (their declarations).
+    policy: Policy,
 }
 
 impl DemoState {
-    /// `None` outside DEMO_MODE.
-    pub fn new(config: &AppConfig) -> Option<Arc<Self>> {
+    /// `None` outside DEMO_MODE. `policy`: the routes' declarations.
+    pub(crate) fn new(config: &AppConfig, policy: Policy) -> Option<Arc<Self>> {
         if !config.demo.mode {
             return None;
         }
@@ -361,7 +274,7 @@ impl DemoState {
             .flatten();
         let user_hash = config.user_hash(config.demo.user.as_deref().unwrap_or_default());
         let chat_server = std::env::var("MATRIX_SERVER_NAME").ok().map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
-        Some(Arc::new(Self { config: config.demo.clone(), frame_ancestors, limiter: Limiter::default(), user_hash, chat_server }))
+        Some(Arc::new(Self { config: config.demo.clone(), frame_ancestors, limiter: Limiter::default(), user_hash, chat_server, policy }))
     }
 
     /// The CSP directive for the pages: `'self'` and DEMO_FRAME_ANCESTORS.
@@ -410,31 +323,11 @@ fn matches(pattern: &str, path: &[&str]) -> bool {
     p.len() == path.len() && p.iter().zip(path).all(|(a, b)| *a == "*" || a == b)
 }
 
-/// What a change below `/api` counts against; `None`: refused.
-fn write_class(method: &Method, path: &[&str]) -> Option<Class> {
-    WRITES.iter().find(|(m, p, _)| m == method && matches(p, path)).map(|(_, _, c)| *c)
-}
-
-/// Reads let through below a refused prefix: the list of connected accounts
-/// (the seed's examples, see [`DemoAccount`]; nothing under it that looks
-/// up or signs in to another server).
-const READS_ALLOWED: &[&str] = &["fetch-accounts"];
-
-fn read_refused(path: &[&str]) -> bool {
-    if READS_ALLOWED.iter().any(|p| matches(p, path)) {
-        return false;
-    }
-    READS_REFUSED.iter().any(|prefix| {
-        let p: Vec<&str> = prefix.split('/').collect();
-        path.len() >= p.len() && p.iter().zip(path).all(|(a, b)| a == b)
-    })
-}
-
 /// The demo's rule for a request (method, path segments below the app),
 /// as the route-table test (`routes/tests/route_table.rs`) records it:
 /// `read`, `refused`, or the class a change counts against (and its row cap).
 #[cfg(test)]
-pub(crate) fn describe(method: &Method, segments: &[&str]) -> String {
+pub(crate) fn describe(policy: &Policy, method: &Method, segments: &[&str]) -> String {
     let read = matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
     if segments.first() == Some(&"share-target") {
         return "refused".into();
@@ -444,11 +337,11 @@ pub(crate) fn describe(method: &Method, segments: &[&str]) -> String {
     }
     let path = &segments[1..];
     if read {
-        return if read_refused(path) { "refused" } else { "read" }.into();
+        return if policy.read_refused(path) { "refused" } else { "read" }.into();
     }
-    let Some(class) = write_class(method, path) else { return "refused".into() };
+    let Some(class) = policy.write_class(method, path) else { return "refused".into() };
     let class = format!("{class:?}").to_ascii_lowercase();
-    match row_cap(method, path) {
+    match policy.row_cap(method, path) {
         Some((table, cap)) => format!("{class} cap {table} {cap}"),
         None => class,
     }
@@ -531,11 +424,6 @@ pub fn chat_env_problem(env: impl Fn(&str) -> Option<String>) -> Option<String> 
     None
 }
 
-/// The row cap for a change that adds a row: (table, cap).
-fn row_cap(method: &Method, path: &[&str]) -> Option<(&'static str, i64)> {
-    ROW_CAPS.iter().find(|(m, p, _, _)| m == method && matches(p, path)).map(|(_, _, t, c)| (*t, *c))
-}
-
 /// Whether a change to the identity `id` would change its display name or
 /// address (visitors may change its signature and Reply-To only: the name
 /// and address are on every message the demo delivers).
@@ -554,7 +442,7 @@ async fn database_checks(
     path: &[&str],
     body: Option<&serde_json::Value>,
 ) -> Option<Response> {
-    let cap = row_cap(&parts.method, path);
+    let cap = state.policy.row_cap(&parts.method, path);
     let identity = (parts.method == Method::PUT && path.len() == 2 && path[0] == "identities").then(|| path[1].to_string());
     if cap.is_none() && identity.is_none() {
         return None;
@@ -563,7 +451,7 @@ async fn database_checks(
     let body = body.cloned().unwrap_or(serde_json::Value::Null);
     let verdict = crate::db::pool::with_user_db(&pool, &state.user_hash, move |conn| {
         if let Some((table, cap)) = cap {
-            // `table` is one of ROW_CAPS' constants.
+            // `table` is a constant from a route's declaration.
             let n: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0)).unwrap_or(0);
             if n >= cap {
                 return Ok(Some(refuse(StatusCode::FORBIDDEN, DEMO_LIMIT, &format!("The demo keeps at most {cap} of these; delete some first"))));
@@ -612,13 +500,13 @@ pub async fn guard(state: Arc<DemoState>, req: Request, next: Next) -> Response 
     if api {
         let path = &segments[1..];
         if read {
-            if read_refused(path) || chat_avatar_refused(path, req.uri().query(), state.chat_server.as_deref()) {
+            if state.policy.read_refused(path) || chat_avatar_refused(path, req.uri().query(), state.chat_server.as_deref()) {
                 return refused();
             }
         } else {
             // `demo.sh seed` uploads the example files (DEMO_SEEDING).
             let seed_upload = state.config.seeding && *req.method() == Method::POST && path == ["files"];
-            let Some(class) = write_class(req.method(), path).or(seed_upload.then_some(Class::Write)) else {
+            let Some(class) = state.policy.write_class(req.method(), path).or(seed_upload.then_some(Class::Write)) else {
                 return refused();
             };
             let (mut parts, body) = req.into_parts();
@@ -1084,6 +972,11 @@ mod tests {
         DemoConfig { mode: true, ..Default::default() }
     }
 
+    /// What the routes declare (`routes::registry`).
+    fn policy() -> Policy {
+        Policy::new(crate::routes::route_rules(&AppConfig::test_defaults()))
+    }
+
     fn seg(p: &str) -> Vec<&str> {
         p.split('/').filter(|s| !s.is_empty()).collect()
     }
@@ -1122,129 +1015,130 @@ mod tests {
 
     #[test]
     fn only_listed_changes_are_allowed() {
-        assert_eq!(write_class(&Method::POST, &seg("messages/send")), Some(Class::Send));
-        assert_eq!(write_class(&Method::POST, &seg("drafts/abc")), Some(Class::Draft));
-        assert_eq!(write_class(&Method::POST, &seg("drafts/abc/attachments")), None);
-        assert_eq!(write_class(&Method::POST, &seg("contacts/import")), None);
-        assert_eq!(write_class(&Method::POST, &seg("contacts/merge")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("contacts/merges/12/undo")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("contacts/chat-suggestions/link")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("contacts/chat-links/3/undo")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PUT, &seg("identities/3/smtp")), None);
-        assert_eq!(write_class(&Method::POST, &seg("identities/smtp/test")), None);
-        assert_eq!(write_class(&Method::POST, &seg("auth/sessions/sign-out-others")), None);
-        assert_eq!(write_class(&Method::POST, &seg("something/new")), None);
-        assert!(read_refused(&seg("auth/sessions")));
-        assert!(read_refused(&seg("mfa/second-factor/keys")));
-        assert_eq!(write_class(&Method::POST, &seg("mfa/second-factor/register/begin")), None);
-        assert!(!read_refused(&seg("auth/session")));
-        assert!(read_refused(&seg("fetch-accounts/autoconfig")));
-        assert!(read_refused(&seg("fetch-accounts/3/import")));
-        assert!(!read_refused(&seg("fetch-accounts")), "the example accounts are listed");
-        assert_eq!(write_class(&Method::PUT, &seg("fetch-accounts/3/colour")), Some(Class::Write), "their colour can be picked");
-        assert_eq!(write_class(&Method::PUT, &seg("fetch-accounts/3")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("messages/send")), Some(Class::Send));
+        assert_eq!(policy().write_class(&Method::POST, &seg("drafts/abc")), Some(Class::Draft));
+        assert_eq!(policy().write_class(&Method::POST, &seg("drafts/abc/attachments")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("contacts/import")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("contacts/merge")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("contacts/merges/12/undo")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("contacts/chat-suggestions/link")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("contacts/chat-links/3/undo")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("identities/3/smtp")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("identities/smtp/test")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("auth/sessions/sign-out-others")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("something/new")), None);
+        assert!(policy().read_refused(&seg("auth/sessions")));
+        assert!(policy().read_refused(&seg("mfa/second-factor/keys")));
+        assert_eq!(policy().write_class(&Method::POST, &seg("mfa/second-factor/register/begin")), None);
+        assert!(!policy().read_refused(&seg("auth/session")));
+        assert!(policy().read_refused(&seg("fetch-accounts/autoconfig")));
+        assert!(policy().read_refused(&seg("fetch-accounts/3/import")));
+        assert!(!policy().read_refused(&seg("fetch-accounts")), "the example accounts are listed");
+        assert_eq!(policy().write_class(&Method::PUT, &seg("fetch-accounts/3/colour")), Some(Class::Write), "their colour can be picked");
+        assert_eq!(policy().write_class(&Method::PUT, &seg("fetch-accounts/3")), None);
         // Calendar subscriptions would fetch from other servers: refused, reads too.
-        assert_eq!(write_class(&Method::POST, &seg("calendar/subscriptions")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("calendar/subscriptions/1")), None);
-        assert_eq!(write_class(&Method::POST, &seg("calendar/subscriptions/1/refresh")), None);
-        assert!(read_refused(&seg("calendar/subscriptions")));
-        assert_eq!(write_class(&Method::POST, &seg("calendar/caldav")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("calendar/caldav/1/calendars/2")), None);
-        assert!(read_refused(&seg("calendar/caldav")));
-        assert!(!read_refused(&seg("folders")));
+        assert_eq!(policy().write_class(&Method::POST, &seg("calendar/subscriptions")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("calendar/subscriptions/1")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("calendar/subscriptions/1/refresh")), None);
+        assert!(policy().read_refused(&seg("calendar/subscriptions")));
+        assert_eq!(policy().write_class(&Method::POST, &seg("calendar/caldav")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("calendar/caldav/1/calendars/2")), None);
+        assert!(policy().read_refused(&seg("calendar/caldav")));
+        assert!(!policy().read_refused(&seg("folders")));
         // A message's source is mail the visitor can already read.
-        assert!(!read_refused(&seg("messages/abc/42/raw")));
+        assert!(!policy().read_refused(&seg("messages/abc/42/raw")));
         // Export as mbox (many messages at once): refused, preparing and downloading.
-        assert_eq!(write_class(&Method::POST, &seg("export/mbox")), None);
-        assert!(read_refused(&seg("export/mbox/abc")));
+        assert_eq!(policy().write_class(&Method::POST, &seg("export/mbox")), None);
+        assert!(policy().read_refused(&seg("export/mbox/abc")));
         // Files: the seeded files can be browsed, opened and arranged; no new bytes.
-        assert!(!read_refused(&seg("files")) && !read_refused(&seg("files/3/content")) && !read_refused(&seg("files/sources/mail-attachments")));
-        assert_eq!(write_class(&Method::POST, &seg("files/folders")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PATCH, &seg("files/3")), Some(Class::Write));
-        assert_eq!(write_class(&Method::DELETE, &seg("files/3")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("files/3/restore")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PUT, &seg("files/3/tags/t1")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PUT, &seg("files/3/versions/4/pin")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("files")), None, "uploads");
-        assert_eq!(write_class(&Method::POST, &seg("files/new")), None, "new documents");
-        assert_eq!(write_class(&Method::PUT, &seg("files/3/content")), None, "new versions");
-        assert_eq!(write_class(&Method::POST, &seg("files/trash/empty")), None);
-        assert_eq!(write_class(&Method::POST, &seg("messages/abc/1/attachments/0/save-to-files")), None);
-        assert_eq!(write_class(&Method::POST, &seg("messages/abc/1/images/save-to-files")), None, "pictures in a mail's text");
+        assert!(!policy().read_refused(&seg("files")) && !policy().read_refused(&seg("files/3/content")) && !policy().read_refused(&seg("files/sources/mail-attachments")));
+        assert_eq!(policy().write_class(&Method::POST, &seg("files/folders")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PATCH, &seg("files/3")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("files/3")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("files/3/restore")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("files/3/tags/t1")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("files/3/versions/4/pin")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("files")), None, "uploads");
+        assert_eq!(policy().write_class(&Method::POST, &seg("files/new")), None, "new documents");
+        assert_eq!(policy().write_class(&Method::PUT, &seg("files/3/content")), None, "new versions");
+        assert_eq!(policy().write_class(&Method::POST, &seg("files/trash/empty")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("messages/abc/1/attachments/0/save-to-files")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("messages/abc/1/images/save-to-files")), None, "pictures in a mail's text");
         // The editors are read-only in the demo: nothing they hand back is kept.
-        assert_eq!(write_class(&Method::POST, &seg("files/3/image-edit")), None, "picture edits");
-        assert_eq!(write_class(&Method::POST, &seg("files/sources/chat-files/save")), None, "chat files saved to Files");
+        assert_eq!(policy().write_class(&Method::POST, &seg("files/3/image-edit")), None, "picture edits");
+        assert_eq!(policy().write_class(&Method::POST, &seg("files/sources/chat-files/save")), None, "chat files saved to Files");
         // Imports bring outside data in.
         for p in ["files/import/drive", "files/import/takeout", "files/import/4/resume", "files/import/4/stop"] {
-            assert_eq!(write_class(&Method::POST, &seg(p)), None, "{p}");
+            assert_eq!(policy().write_class(&Method::POST, &seg(p)), None, "{p}");
         }
-        assert_eq!(write_class(&Method::DELETE, &seg("files/import/4")), None);
-        assert_eq!(row_cap(&Method::POST, &seg("files/folders")), Some(("files", 300)));
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("files/import/4")), None);
+        assert_eq!(policy().row_cap(&Method::POST, &seg("files/folders")), Some(("files", 300)));
         // Notes: the seeded notebook can be written and arranged; no new bytes
         // from outside (uploads, Trilium imports) and no emptying the trash.
-        assert_eq!(write_class(&Method::POST, &seg("notebook/notes")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PATCH, &seg("notebook/notes/n1")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/notes/n1/clone")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/entries/e1/move")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/day/2026-12-17")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/notes/n1/revisions/4/restore")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/notes/n1/attachments/from")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/from-mail")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("notebook/notes/n1/attachments")), None, "uploads");
-        assert_eq!(write_class(&Method::POST, &seg("notebook/trash/empty")), None);
-        assert_eq!(write_class(&Method::POST, &seg("notebook/import/trilium")), None);
-        assert_eq!(write_class(&Method::DELETE, &seg("notebook/import/3")), None);
-        assert!(!read_refused(&seg("notebook/tree")) && !read_refused(&seg("notebook/export")));
-        assert_eq!(row_cap(&Method::POST, &seg("notebook/notes")), Some(("notes", 400)));
-        assert_eq!(row_cap(&Method::POST, &seg("notebook/day/2026-12-17")), Some(("notes", 400)));
-        assert_eq!(row_cap(&Method::POST, &seg("notebook/notes/n1/clone")), Some(("note_tree", 600)));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/notes")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PATCH, &seg("notebook/notes/n1")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/notes/n1/clone")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/entries/e1/move")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/day/2026-12-17")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/notes/n1/revisions/4/restore")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/notes/n1/attachments/from")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/from-mail")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/notes/n1/attachments")), None, "uploads");
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/trash/empty")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("notebook/import/trilium")), None);
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("notebook/import/3")), None);
+        assert!(!policy().read_refused(&seg("notebook/tree")) && !policy().read_refused(&seg("notebook/export")));
+        assert_eq!(policy().row_cap(&Method::POST, &seg("notebook/notes")), Some(("notes", 400)));
+        assert_eq!(policy().row_cap(&Method::POST, &seg("notebook/day/2026-12-17")), Some(("notes", 400)));
+        assert_eq!(policy().row_cap(&Method::POST, &seg("notebook/notes/n1/clone")), Some(("note_tree", 600)));
                 // Tasks of Rave's own work in the demo; CalDAV and Google task lists do not.
-        assert_eq!(write_class(&Method::POST, &seg("tasks")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PATCH, &seg("tasks/abc")), Some(Class::Write));
-        assert_eq!(write_class(&Method::DELETE, &seg("tasks/abc")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("tasks/lists")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PATCH, &seg("tasks/abc")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("tasks/abc")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/lists")), Some(Class::Write));
         // Boards of those lists too (local state, cleared by the hourly reset).
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/lists/1/board")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/abc/place")), Some(Class::Write));
-        assert!(!read_refused(&seg("tasks/lists/1/board")));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/lists/1/board")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/abc/place")), Some(Class::Write));
+        assert!(!policy().read_refused(&seg("tasks/lists/1/board")));
         // Labels, milestones, the release and comments of those lists.
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/lists/1/labels")), Some(Class::Write));
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/lists/1/milestones")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("tasks/lists/1/release")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("tasks/abc/comments")), Some(Class::Write));
-        assert_eq!(write_class(&Method::DELETE, &seg("tasks/abc/comments/c1")), Some(Class::Write));
-        assert_eq!(row_cap(&Method::POST, &seg("tasks/abc/comments")), Some(("task_comments", 300)));
-        assert!(!read_refused(&seg("tasks/abc/comments")) && !read_refused(&seg("tasks/abc/history")));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/lists/1/labels")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/lists/1/milestones")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/lists/1/release")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/abc/comments")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("tasks/abc/comments/c1")), Some(Class::Write));
+        assert_eq!(policy().row_cap(&Method::POST, &seg("tasks/abc/comments")), Some(("task_comments", 300)));
+        assert!(!policy().read_refused(&seg("tasks/abc/comments")) && !policy().read_refused(&seg("tasks/abc/history")));
         // A card's chat thread and a shared board's notifications: shared boards only.
-        assert_eq!(write_class(&Method::POST, &seg("tasks/abc/comments/thread")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/lists/1/notify")), None);
-        assert!(!read_refused(&seg("tasks")) && !read_refused(&seg("tasks/lists")) && !read_refused(&seg("tasks/abc/mail")));
-        assert_eq!(write_class(&Method::PUT, &seg("calendar/caldav/1/tasks")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("calendar/caldav/1/task-lists/2")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/google/1")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/google/1/lists/2")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/abc/comments/thread")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/lists/1/notify")), None);
+        assert!(!policy().read_refused(&seg("tasks")) && !policy().read_refused(&seg("tasks/lists")) && !policy().read_refused(&seg("tasks/abc/mail")));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("calendar/caldav/1/tasks")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("calendar/caldav/1/task-lists/2")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/google/1")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/google/1/lists/2")), None);
         // Shared boards would reach the chat server: all refused.
-        assert_eq!(write_class(&Method::POST, &seg("tasks/boards")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tasks/boards/invites/r/join")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tasks/boards/invites/r/decline")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tasks/lists/1/members")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/lists/1/members/u")), None);
-        assert_eq!(write_class(&Method::DELETE, &seg("tasks/lists/1/members/u")), None);
-        assert_eq!(write_class(&Method::PUT, &seg("tasks/lists/1/sharing")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tasks/lists/1/leave")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tasks/lists/1/share")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/boards")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/boards/invites/r/join")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/boards/invites/r/decline")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/lists/1/members")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/lists/1/members/u")), None);
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("tasks/lists/1/members/u")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tasks/lists/1/sharing")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/lists/1/leave")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tasks/lists/1/share")), None);
         // Google Contacts would reach Google: the switch is refused, its summary too.
-        assert_eq!(write_class(&Method::PUT, &seg("contacts/google/1")), None);
-        assert_eq!(write_class(&Method::DELETE, &seg("contacts/google/1/summary")), None);
+        assert_eq!(policy().write_class(&Method::PUT, &seg("contacts/google/1")), None);
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("contacts/google/1/summary")), None);
     }
 
+    #[cfg(feature = "matrix")]
     #[test]
     fn chat_in_the_seeded_rooms_only() {
         // Reading and writing in joined rooms.
-        assert_eq!(write_class(&Method::POST, &seg("chat/rooms/!r:chat.internal/messages")), Some(Class::Chat));
-        assert_eq!(write_class(&Method::PUT, &seg("chat/rooms/!r:chat.internal/events/$e")), Some(Class::Chat), "an edit");
-        assert_eq!(write_class(&Method::POST, &seg("chat/rooms/!r/events/$e/forward")), Some(Class::Chat));
-        assert_eq!(write_class(&Method::DELETE, &seg("chat/rooms/!r/events/$e")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("chat/rooms/!r:chat.internal/messages")), Some(Class::Chat));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("chat/rooms/!r:chat.internal/events/$e")), Some(Class::Chat), "an edit");
+        assert_eq!(policy().write_class(&Method::POST, &seg("chat/rooms/!r/events/$e/forward")), Some(Class::Chat));
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("chat/rooms/!r/events/$e")), Some(Class::Write));
         for (m, p) in [
             (Method::POST, "chat/rooms/!r/events/$e/reactions"),
             (Method::DELETE, "chat/rooms/!r/events/$e/reactions"),
@@ -1259,10 +1153,10 @@ mod tests {
             (Method::DELETE, "chat/saved"),
             (Method::POST, "chat/connect/internal"),
         ] {
-            assert_eq!(write_class(&m, &seg(p)), Some(Class::Write), "{m} {p}");
+            assert_eq!(policy().write_class(&m, &seg(p)), Some(Class::Write), "{m} {p}");
         }
         for p in ["chat/state", "chat/rooms", "chat/rooms/!r/timeline", "chat/rooms/!r/members", "chat/rooms/!r/media/$e", "chat/search", "chat/saved", "chat/crypto/state"] {
-            assert!(!read_refused(&seg(p)), "{p}");
+            assert!(!policy().read_refused(&seg(p)), "{p}");
         }
         // Uploads, new rooms and DMs, joining and leaving, turning chat off.
         for (m, p) in [
@@ -1294,10 +1188,10 @@ mod tests {
             // Agents (MCP is off in the demo; its chat.send with it).
             (Method::POST, "mcp"),
         ] {
-            assert_eq!(write_class(&m, &seg(p)), None, "{m} {p}");
+            assert_eq!(policy().write_class(&m, &seg(p)), None, "{m} {p}");
         }
         for p in ["chat/bridges", "chat/bridges/whatsapp/login", "chat/bridges/whatsapp/capabilities", "chat/connect/device-code", "chat/connect/oauth/callback"] {
-            assert!(read_refused(&seg(p)), "{p}");
+            assert!(policy().read_refused(&seg(p)), "{p}");
         }
     }
 
@@ -1354,24 +1248,24 @@ mod tests {
 
     #[test]
     fn heavy_tag_jobs_are_refused() {
-        assert_eq!(write_class(&Method::PUT, &seg("tags/sidebar")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::PUT, &seg("tags/sidebar")), Some(Class::Write));
         // Merge, restore as folder, archive as tags and resuming a job run
         // over many messages: refused (DEMO_MODE).
-        assert_eq!(write_class(&Method::POST, &seg("tags/t1/merge")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tags/t1/restore")), None);
-        assert_eq!(write_class(&Method::POST, &seg("folders/f1/archive-as-tags")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tags/t1/merge")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tags/t1/restore")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("folders/f1/archive-as-tags")), None);
         // Emptying the trash or spam would leave the shared demo mailbox bare.
-        assert_eq!(write_class(&Method::POST, &seg("folders/f1/empty")), None);
-        assert_eq!(write_class(&Method::POST, &seg("folders/f1/mark-all-read")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("folders/mark-all-read")), Some(Class::Write));
-        assert_eq!(write_class(&Method::POST, &seg("tag-jobs/j1/resume")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("folders/f1/empty")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("folders/f1/mark-all-read")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("folders/mark-all-read")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("tag-jobs/j1/resume")), None);
         // "Select all N matching": counting is a search; the actions and their undo are refused.
-        assert_eq!(write_class(&Method::POST, &seg("bulk-jobs/count")), Some(Class::Search));
-        assert_eq!(write_class(&Method::POST, &seg("bulk-jobs")), None);
-        assert_eq!(write_class(&Method::POST, &seg("tag-jobs/j1/undo")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("bulk-jobs/count")), Some(Class::Search));
+        assert_eq!(policy().write_class(&Method::POST, &seg("bulk-jobs")), None);
+        assert_eq!(policy().write_class(&Method::POST, &seg("tag-jobs/j1/undo")), None);
         // Stopping or dismissing a job is still fine.
-        assert_eq!(write_class(&Method::POST, &seg("tag-jobs/j1/cancel")), Some(Class::Write));
-        assert_eq!(write_class(&Method::DELETE, &seg("tag-jobs/j1")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::POST, &seg("tag-jobs/j1/cancel")), Some(Class::Write));
+        assert_eq!(policy().write_class(&Method::DELETE, &seg("tag-jobs/j1")), Some(Class::Write));
     }
 
     #[test]
@@ -1532,9 +1426,9 @@ mod tests {
 
     #[test]
     fn row_caps_only_for_changes_that_add_rows() {
-        assert_eq!(row_cap(&Method::POST, &seg("contacts")), Some(("contacts", 200)));
-        assert_eq!(row_cap(&Method::POST, &seg("contact-groups/g1/members")), Some(("contact_group_members", 300)));
-        assert_eq!(row_cap(&Method::DELETE, &seg("contacts/c1")), None);
-        assert_eq!(row_cap(&Method::PUT, &seg("filters/f1")), None);
+        assert_eq!(policy().row_cap(&Method::POST, &seg("contacts")), Some(("contacts", 200)));
+        assert_eq!(policy().row_cap(&Method::POST, &seg("contact-groups/g1/members")), Some(("contact_group_members", 300)));
+        assert_eq!(policy().row_cap(&Method::DELETE, &seg("contacts/c1")), None);
+        assert_eq!(policy().row_cap(&Method::PUT, &seg("filters/f1")), None);
     }
 }

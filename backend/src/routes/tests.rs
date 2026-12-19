@@ -8899,7 +8899,8 @@ exit 0
         async fn refuses_uploads_imports_other_servers_and_account_changes() {
             let dir = setup_static_dir();
             let app = demo_app(dir.path().to_str().unwrap(), |_| {});
-            let refused = [
+            #[cfg_attr(not(feature = "matrix"), allow(unused_mut))]
+            let mut refused = vec![
                 // Files and data in
                 ("POST", "/api/drafts/0b7c3c1e-1111-4222-8333-444455556666/attachments"),
                 ("POST", "/api/contacts/import"),
@@ -8957,7 +8958,6 @@ exit 0
                 ("POST", "/api/chat/people"),
                 ("POST", "/api/chat/address"),
                 ("POST", "/api/chat/address/join"),
-                ("GET", "/api/chat/bridges/whatsapp/capabilities"),
                 ("POST", "/api/chat/bridges/whatsapp/people"),
                 ("POST", "/api/chat/bridges/whatsapp/chats"),
                 ("POST", "/api/chat/rooms/!r:chat.internal/join"),
@@ -8968,17 +8968,23 @@ exit 0
                 ("POST", "/api/chat/connect/password"),
                 ("POST", "/api/chat/connect/discover"),
                 ("POST", "/api/chat/connect/oauth/start"),
-                ("GET", "/api/chat/connect/oauth/callback?state=x"),
                 ("POST", "/api/chat/connect/device-code"),
-                ("GET", "/api/chat/connect/device-code"),
                 ("DELETE", "/api/chat/connect/external"),
-                ("GET", "/api/chat/bridges"),
                 ("POST", "/api/chat/bridges/whatsapp/login"),
                 ("POST", "/api/chat/bridges/whatsapp/login/l1/input"),
                 ("DELETE", "/api/chat/bridges/whatsapp/logins/u1"),
                 ("GET", "/api/chat/avatar?mxc=mxc%3A%2F%2Fmatrix.example.org%2Fabc"),
                 ("POST", "/api/mcp"),
             ];
+            // Reads of chat's bridges and external accounts: their routes are
+            // declared hidden (without chat there are no such routes).
+            #[cfg(feature = "matrix")]
+            refused.extend([
+                ("GET", "/api/chat/bridges/whatsapp/capabilities"),
+                ("GET", "/api/chat/connect/oauth/callback?state=x"),
+                ("GET", "/api/chat/connect/device-code"),
+                ("GET", "/api/chat/bridges"),
+            ]);
             for (method, uri) in refused {
                 let (status, body, _) = send(&app, method, uri, b"{}".to_vec()).await;
                 assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"), "{method} {uri}");
@@ -9000,7 +9006,9 @@ exit 0
             let (status, body, _) = send(&app, "POST", "/api/chat/rooms/!r/events/$e/reactions", br#"{"key":"mxc://matrix.example.org/x"}"#.to_vec()).await;
             assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "DEMO_MODE"));
             // Chat in the joined rooms reaches the routes (with the matrix
-            // feature; without it there are none, but the demo does not refuse).
+            // feature; without it there are none, and the demo allows only
+            // the changes routes declare).
+            #[cfg(feature = "matrix")]
             for (method, uri, body) in [
                 ("POST", "/api/chat/rooms/!r/messages", r#"{"body":"hi"}"#),
                 ("PUT", "/api/chat/rooms/!r/events/$e", r#"{"body":"hi"}"#),
@@ -9010,7 +9018,6 @@ exit 0
             ] {
                 let (status, body, _) = send(&app, method, uri, body.as_bytes().to_vec()).await;
                 assert_ne!(code(&body), "DEMO_MODE", "{method} {uri}: {status} {body}");
-                #[cfg(feature = "matrix")]
                 assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}: {body}");
             }
         }
