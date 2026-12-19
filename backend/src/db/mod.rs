@@ -37,6 +37,7 @@ pub mod pgp;
 pub mod pool;
 pub mod push;
 pub mod server;
+pub mod shared_mailboxes;
 pub mod sessions;
 pub mod snooze;
 pub mod sync_problems;

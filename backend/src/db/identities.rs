@@ -16,6 +16,10 @@ pub struct Identity {
     pub account_id: Option<i64>,
     /// Reply-To for mail sent as this identity ('' = none).
     pub reply_to: String,
+    /// A shared mailbox's address this member may send as (V154,
+    /// `crate::shared_mailbox`): kept by the server, not editable to another
+    /// address or deletable here; sending is authorised at send time.
+    pub shared_mailbox_id: Option<i64>,
 }
 
 /// Fields for creating a new identity.
@@ -53,11 +57,12 @@ fn row_to_identity(row: &rusqlite::Row<'_>) -> rusqlite::Result<Identity> {
         updated_at: row.get(6)?,
         account_id: row.get(7)?,
         reply_to: row.get(8)?,
+        shared_mailbox_id: row.get(9)?,
     })
 }
 
 const IDENTITY_SELECT_COLS: &str =
-    "id, display_name, email, signature_html, is_default, created_at, updated_at, account_id, reply_to";
+    "id, display_name, email, signature_html, is_default, created_at, updated_at, account_id, reply_to, shared_mailbox_id";
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -217,6 +222,66 @@ pub fn set_account(conn: &Connection, id: i64, account_id: Option<i64>) -> Resul
     )
     .map_err(|e| format!("Failed to move identity: {e}"))?;
     Ok(())
+}
+
+/// The shared mailbox an identity sends as, if it is one (`crate::shared_mailbox`).
+pub fn shared_mailbox_of(conn: &Connection, id: i64) -> rusqlite::Result<Option<i64>> {
+    Ok(conn
+        .query_row("SELECT shared_mailbox_id FROM identities WHERE id = ?1", [id], |r| r.get::<_, Option<i64>>(0))
+        .optional()?
+        .flatten())
+}
+
+/// The member's identities of shared mailboxes: (id, mailbox id, address).
+pub fn shared_identities(conn: &Connection) -> rusqlite::Result<Vec<(i64, i64, String)>> {
+    let mut stmt = conn.prepare("SELECT id, shared_mailbox_id, email FROM identities WHERE shared_mailbox_id IS NOT NULL ORDER BY id")?;
+    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect()
+}
+
+/// Keep an identity for sending as `email` of shared mailbox `mailbox_id`:
+/// the one there is (its name and signature are the member's), else an
+/// identity of the member's with that address taken over, else a new one.
+pub fn ensure_shared_identity(conn: &Connection, mailbox_id: i64, email: &str, display_name: &str) -> rusqlite::Result<i64> {
+    let existing: Option<(i64, Option<i64>)> = conn
+        .query_row(
+            "SELECT id, shared_mailbox_id FROM identities WHERE lower(email) = lower(?1)
+             ORDER BY (shared_mailbox_id IS ?2) DESC, id LIMIT 1",
+            params![email, mailbox_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    match existing {
+        Some((id, Some(m))) if m == mailbox_id => Ok(id),
+        Some((id, None)) => {
+            conn.execute("UPDATE identities SET shared_mailbox_id = ?2 WHERE id = ?1", params![id, mailbox_id])?;
+            Ok(id)
+        }
+        // The address is another shared mailbox's (both send as it): a row of its own.
+        _ => {
+            conn.execute(
+                "INSERT INTO identities (display_name, email, signature_html, is_default, shared_mailbox_id) VALUES (?1, ?2, '', 0, ?3)",
+                params![display_name.trim(), email.trim(), mailbox_id],
+            )?;
+            Ok(conn.last_insert_rowid())
+        }
+    }
+}
+
+/// Remove the identities of shared mailbox `mailbox_id` whose address is not
+/// in `keep` (all of them with an empty `keep`), and the unsent mail in the
+/// outbox that would go out as them. The removed identities' ids.
+pub fn remove_shared_identities(conn: &Connection, mailbox_id: i64, keep: &[String]) -> rusqlite::Result<Vec<i64>> {
+    let gone: Vec<i64> = shared_identities(conn)?
+        .into_iter()
+        .filter(|(_, m, email)| *m == mailbox_id && !keep.iter().any(|k| k.eq_ignore_ascii_case(email)))
+        .map(|(id, _, _)| id)
+        .collect();
+    for id in &gone {
+        conn.execute("DELETE FROM outbox WHERE from_identity_id = ?1 AND state IN ('scheduled', 'failed')", [id])?;
+        conn.execute("DELETE FROM identity_smtp WHERE identity_id = ?1", [id])?;
+        conn.execute("DELETE FROM identities WHERE id = ?1", [id])?;
+    }
+    Ok(gone)
 }
 
 /// Delete an identity by ID. Returns true if a row was deleted.
