@@ -62,6 +62,9 @@ pub struct WebPush {
     last_sent: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     /// Badge-only pushes to app devices, per user.
     badges: std::sync::Mutex<std::collections::HashMap<String, crate::native_push::BadgeState>>,
+    /// Tests send to a local plain-HTTP listener; production always validates.
+    #[cfg(test)]
+    allow_test_endpoints: bool,
 }
 
 static GLOBAL: OnceLock<Arc<WebPush>> = OnceLock::new();
@@ -77,6 +80,7 @@ pub async fn init(
     let secret = crate::link_proxy::load_or_create_key_file(data_dir, "vapid.key")?;
     let secret = SecretKey::from_slice(&secret).map_err(|_| "vapid.key is not a valid P-256 key".to_string())?;
     let client = crate::net_guard::guarded_client()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .https_only(true)
         .build()
@@ -97,6 +101,34 @@ pub async fn init(
 
 pub fn global() -> Option<&'static Arc<WebPush>> {
     GLOBAL.get()
+}
+
+/// Validate a push subscription endpoint supplied by a browser: HTTPS, a
+/// plain DNS hostname (never an IP literal in any spelling), no credentials,
+/// the default HTTPS port and no fragment. Hostnames are resolved through the
+/// private-IP filter when sending.
+fn validate_push_endpoint(endpoint: &str) -> Result<(), String> {
+    let url = reqwest::Url::parse(endpoint).map_err(|_| "push endpoint is not a valid URL".to_string())?;
+    if url.scheme() != "https" {
+        return Err("push endpoint must be https".into());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("push endpoint must not contain credentials".into());
+    }
+    if url.port().is_some() {
+        return Err("push endpoint must use the default https port".into());
+    }
+    if url.fragment().is_some() {
+        return Err("push endpoint must not have a fragment".into());
+    }
+    match url.host() {
+        Some(url::Host::Domain(host))
+            if host.contains('.') && !host.starts_with('.') && !host.ends_with('.') =>
+        {
+            Ok(())
+        }
+        _ => Err("push endpoint must name a host, not an IP address".into()),
+    }
 }
 
 /// A browser's push subscription, as `PushSubscription.toJSON()` gives it.
@@ -453,6 +485,8 @@ impl WebPush {
             db_pool_manager,
             last_sent: std::sync::Mutex::new(std::collections::HashMap::new()),
             badges: std::sync::Mutex::new(std::collections::HashMap::new()),
+            #[cfg(test)]
+            allow_test_endpoints: false,
         }
     }
 
@@ -514,9 +548,7 @@ impl WebPush {
 
     /// Add or refresh a subscription (the same endpoint replaces the old keys).
     pub async fn subscribe(&self, user_hash: &str, sub: Subscription) -> Result<(), String> {
-        if !sub.endpoint.starts_with("https://") {
-            return Err("push endpoint must be https".into());
-        }
+        validate_push_endpoint(&sub.endpoint)?;
         decode_key(&sub.keys.p256dh, 65)?;
         decode_key(&sub.keys.auth, 16)?;
         self.store.add(user_hash, sub).await
@@ -1041,6 +1073,16 @@ impl WebPush {
     }
 
     async fn send(&self, sub: &Subscription, payload: &[u8]) -> Result<(), SendError> {
+        // Again at send time: subscriptions stored before validation existed
+        // must not reach a non-hostname endpoint either.
+        #[cfg(test)]
+        let skip_validation = self.allow_test_endpoints;
+        #[cfg(not(test))]
+        let skip_validation = false;
+        if !skip_validation {
+            // A stored endpoint that fails validation is gone, not a transient error.
+            validate_push_endpoint(&sub.endpoint).map_err(|_| SendError::Gone)?;
+        }
         let ua_public = decode_key(&sub.keys.p256dh, 65).map_err(SendError::Other)?;
         let auth = decode_key(&sub.keys.auth, 16).map_err(SendError::Other)?;
         let body = encrypt(&ua_public, &auth, payload).map_err(SendError::Other)?;
@@ -1056,7 +1098,7 @@ impl WebPush {
             .body(body)
             .send()
             .await
-            .map_err(|e| SendError::Other(format!("push request: {e}")))?;
+            .map_err(|e| SendError::Other(format!("push request: {}", e.without_url())))?;
         let status = resp.status().as_u16();
         match status {
             200..=299 => Ok(()),
@@ -1070,7 +1112,7 @@ impl WebPush {
 
     /// A VAPID JWT for the push service that `endpoint` belongs to.
     fn vapid_jwt(&self, endpoint: &str) -> Result<String, String> {
-        let url = reqwest::Url::parse(endpoint).map_err(|e| format!("push endpoint: {e}"))?;
+        let url = reqwest::Url::parse(endpoint).map_err(|_| "push endpoint is not a valid URL".to_string())?;
         let aud = url.origin().ascii_serialization();
         let exp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1910,7 +1952,9 @@ mod tests {
         let relay = crate::native_push::Relay::new(&url, Duration::from_secs(5)).unwrap();
         let store = PushStore::new(&dir, Arc::clone(&pool));
         let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
-        let push = Arc::new(WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), Some(relay), Arc::clone(&pool)));
+        let mut push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), Some(relay), Arc::clone(&pool));
+        push.allow_test_endpoints = true;
+        let push = Arc::new(push);
         let (secret, public, auth, auth_b64) = test_keys();
         let (_, bpublic, _, bauth) = test_keys();
         push.store.add(USER, Subscription { endpoint: browser, keys: SubscriptionKeys { p256dh: bpublic, auth: bauth } }).await.unwrap();
@@ -1990,7 +2034,8 @@ mod tests {
         let relay = crate::native_push::Relay::new(&url, Duration::from_secs(5)).unwrap();
         let store = PushStore::new(&dir, Arc::clone(&pool));
         let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
-        let push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), Some(relay), Arc::clone(&pool));
+        let mut push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), Some(relay), Arc::clone(&pool));
+        push.allow_test_endpoints = true;
         let (secret, public, auth, auth_b64) = test_keys();
         let (bsecret, bpublic, bauth, bauth_b64) = test_keys();
         push.store.add(USER, Subscription { endpoint: browser, keys: SubscriptionKeys { p256dh: bpublic, auth: bauth_b64 } }).await.unwrap();
@@ -2206,5 +2251,84 @@ mod tests {
         let fresh = PushStore::new(&dir, Arc::clone(&store.db));
         fresh.load_all().await;
         assert_eq!(fresh.users(), vec![USER.to_string()]);
+    }
+
+    #[tokio::test]
+    async fn a_stored_ip_literal_endpoint_is_refused_and_pruned_at_send_time() {
+        let (_tmp, dir, pool) = setup();
+        let store = PushStore::new(&dir, Arc::clone(&pool));
+        let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), None, Arc::clone(&pool));
+        let (_, public, _, auth_b64) = test_keys();
+        let bad = Subscription {
+            endpoint: "https://127.0.0.1/push/abc".into(),
+            keys: SubscriptionKeys { p256dh: public, auth: auth_b64 },
+        };
+        push.store.add(USER, bad).await.unwrap();
+        let payload = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
+        push.deliver(USER, &push.store.list(USER).await, &payload).await.unwrap();
+        assert!(push.store.list(USER).await.web.is_empty(), "the invalid subscription is pruned");
+    }
+
+    #[tokio::test]
+    async fn push_redirects_are_not_followed() {
+        use axum::response::Redirect;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (_tmp, dir, pool) = setup();
+        let next_hits = Arc::new(AtomicUsize::new(0));
+        let hits = Arc::clone(&next_hits);
+        let app = axum::Router::new()
+            .route("/start", axum::routing::get(|| async { Redirect::to("/next") }))
+            .route("/next", axum::routing::get(move || async move {
+                hits.fetch_add(1, Ordering::SeqCst);
+                axum::http::StatusCode::CREATED
+            }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+        let store = PushStore::new(&dir, Arc::clone(&pool));
+        let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let mut push = WebPush::with_parts(store, vapid, String::new(), client, None, Arc::clone(&pool));
+        push.allow_test_endpoints = true;
+        let (_, public, _, auth_b64) = test_keys();
+        let sub = Subscription {
+            endpoint: format!("http://{addr}/start"),
+            keys: SubscriptionKeys { p256dh: public, auth: auth_b64 },
+        };
+        let result = push.send(&sub, b"hello").await;
+        assert!(matches!(result, Err(SendError::Other(_))), "the redirect is an error, not followed");
+        assert_eq!(next_hits.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn push_endpoint_accepts_https_hostnames() {
+        for e in [
+            "https://fcm.googleapis.com/fcm/send/abc",
+            "https://updates.push.services.mozilla.com/wpush/v2/token",
+            "https://web.push.apple.com/QH123",
+        ] {
+            assert!(validate_push_endpoint(e).is_ok(), "{e} must be accepted");
+        }
+    }
+
+    #[test]
+    fn push_endpoint_rejects_ip_literals_and_bad_urls() {
+        for e in [
+            "http://fcm.googleapis.com/fcm/send/abc",
+            "https://127.0.0.1/x",
+            "https://127.1/x",
+            "https://0x7f000001/x",
+            "https://2130706433/x",
+            "https://[::1]/x",
+            "https://localhost/x",
+            "https://user:pass@fcm.googleapis.com/x",
+            "https://fcm.googleapis.com:8443/x",
+            "https://fcm.googleapis.com/x#frag",
+            "not a url",
+            "",
+        ] {
+            assert!(validate_push_endpoint(e).is_err(), "{e} must be rejected");
+        }
     }
 }

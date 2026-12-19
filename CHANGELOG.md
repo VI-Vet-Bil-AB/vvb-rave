@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- Web push subscriptions only contact plain HTTPS hostnames (no IP literals, odd ports or URL syntax), push requests follow no redirects, and error logs no longer include full unsubscribe, image-proxy or push URLs that may carry tokens.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added

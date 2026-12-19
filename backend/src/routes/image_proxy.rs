@@ -43,7 +43,7 @@ pub async fn serve(Path((user, exp, sig, u)): Path<(String, i64, String, String)
             res
         }
         Err(e) => {
-            tracing::debug!(url = %url, error = %e, "Image proxy fetch failed");
+            tracing::debug!(error = %e, "Image proxy fetch failed");
             StatusCode::NOT_FOUND.into_response()
         }
     }
