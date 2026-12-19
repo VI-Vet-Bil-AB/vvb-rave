@@ -94,6 +94,41 @@ export const COOKIE_HINTS: Record<string, "cookiesHintGmessages" | "cookiesHintM
  */
 export const NO_APP_SIGN_IN = new Set(["gmessages"]);
 
+/**
+ * Google Messages' BotGuard step (mautrix-gmessages): sent when Google asks
+ * for an attestation that only a webview can produce. The bridge reads
+ * `{"error": …}` in the field as "the client could not do it" and ends the
+ * sign-in with PAIR_ATTESTATION_REQUIRED.
+ */
+export const GMESSAGES_BOTGUARD_STEP = "fi.mau.gmessages.botguard";
+export const GMESSAGES_BOTGUARD_FIELD = "botguard_token";
+export const GMESSAGES_ATTESTATION_ERRCODE = "FI.MAU.GMESSAGES.PAIR_ATTESTATION_REQUIRED";
+
+/** Whether a cookie step is Google Messages' BotGuard check. */
+export function isBotGuardStep(stepId: string | undefined, params: BridgeCookiesParams | undefined): boolean {
+  return stepId === GMESSAGES_BOTGUARD_STEP || (params?.fields ?? []).some((f) => f.id === GMESSAGES_BOTGUARD_FIELD);
+}
+
+/** The value telling the bridge the BotGuard check cannot run here. */
+export function botGuardRefusal(): Record<string, string> {
+  return { [GMESSAGES_BOTGUARD_FIELD]: JSON.stringify({ error: "BotGuard cannot run in a web browser" }) };
+}
+
+/**
+ * Whether a cookie step needs an embedded browser Rave does not have: one
+ * meant to run unseen (`hidden`), or a required field only a script in the
+ * network's page can fill (`special` sources). In the Android app (`inApp`:
+ * it can sign in to this network) a visible step with a script still works,
+ * as the app runs `extract_js`; outside it, `js_required` alone is enough.
+ */
+export function cookieStepNeedsWebview(params: BridgeCookiesParams | undefined, inApp: boolean): boolean {
+  if (!params) return false;
+  if (params.hidden) return true;
+  if (inApp && params.extract_js) return false;
+  if (params.js_required) return true;
+  return (params.fields ?? []).some((f) => f.required && (f.sources ?? []).length > 0 && (f.sources ?? []).every((s) => s.type === "special"));
+}
+
 /** Defaults for input fields the bridge leaves empty. */
 const FIELD_DEFAULTS: Record<string, Record<string, string>> = {
   bluesky: { domain: "bsky.social" },
