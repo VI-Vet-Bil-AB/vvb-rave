@@ -21,6 +21,8 @@ use crate::config::AppConfig;
 
 /// doveadm's exit code for an unknown user (EX_NOUSER).
 const EX_NOUSER: i64 = 67;
+/// doveadm's exit code for something else not found, such as a folder.
+const EX_NOTFOUND: i64 = 68;
 
 /// The namespace other users' mailboxes are seen under (`shared/<owner>/…`,
 /// see `crate::shared_mailbox`). doveadm lists a member's shared folders with
@@ -37,6 +39,8 @@ pub fn in_shared_namespace(name: &str) -> bool {
 pub enum DoveadmError {
     /// The mail server does not know the user.
     NoUser,
+    /// The folder (or other object) the command names does not exist.
+    NotFound,
     /// The API could not be reached or refused the key.
     Unavailable(String),
     /// A command failed.
@@ -47,6 +51,7 @@ impl std::fmt::Display for DoveadmError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             DoveadmError::NoUser => write!(f, "no such user on the mail server"),
+            DoveadmError::NotFound => write!(f, "not found on the mail server"),
             DoveadmError::Unavailable(e) => write!(f, "doveadm API unavailable: {e}"),
             DoveadmError::Failed(e) => write!(f, "doveadm command failed: {e}"),
         }
@@ -158,6 +163,9 @@ impl Doveadm {
                 (Some("error"), Some(e)) if e.get("exitCode").and_then(Value::as_i64) == Some(EX_NOUSER) => {
                     Err(DoveadmError::NoUser)
                 }
+                (Some("error"), Some(e)) if e.get("exitCode").and_then(Value::as_i64) == Some(EX_NOTFOUND) => {
+                    Err(DoveadmError::NotFound)
+                }
                 (_, e) => Err(DoveadmError::Failed(e.map(Value::to_string).unwrap_or_default())),
             })
             .collect())
@@ -255,13 +263,28 @@ impl Doveadm {
     }
 
     /// The rights on several of `user`'s folders, in one request (a folder
-    /// that is gone has none).
+    /// that is gone has none). Any other failure is an error: rights that
+    /// could not be read are not taken for none.
     pub async fn acl_get_many(&self, user: &str, mailboxes: &[String]) -> Result<Vec<Vec<(String, Vec<String>)>>, DoveadmError> {
         if mailboxes.is_empty() {
             return Ok(Vec::new());
         }
         let commands = mailboxes.iter().map(|m| ("aclGet", json!({ "user": user, "mailbox": m }))).collect();
-        Ok(self.batch(commands).await?.into_iter().map(|r| r.map(|d| acl_entries(&d)).unwrap_or_default()).collect())
+        self.batch(commands)
+            .await?
+            .into_iter()
+            .map(|r| match r {
+                Ok(d) => Ok(acl_entries(&d)),
+                Err(DoveadmError::NotFound) => Ok(Vec::new()),
+                Err(e) => Err(e),
+            })
+            .collect()
+    }
+
+    /// Close `user`'s open IMAP connections (after their rights shrank: an
+    /// open connection may go on with what it had selected).
+    pub async fn kick(&self, user: &str) -> Result<(), DoveadmError> {
+        self.call("kick", json!({ "mask": [user] })).await.map(|_| ())
     }
 
     /// Set or remove rights on `user`'s folders, in batches. Every change
@@ -393,6 +416,10 @@ pub mod mock {
         pub sieve: BTreeMap<String, (bool, String)>,
         /// (folder, identifier) → rights by name, as `aclSet` left them.
         pub acl: BTreeMap<(String, String), Vec<String>>,
+        /// `aclGet` fails (a temporary error, not a missing folder).
+        pub acl_fails: bool,
+        /// How often the user's connections were kicked.
+        pub kicked: usize,
     }
 
     #[derive(Default)]
@@ -435,6 +462,15 @@ pub mod mock {
         for c in cmds {
             let (cmd, p, tag) = (c[0].as_str().unwrap().to_string(), c[1].clone(), c[2].clone());
             st.commands.push(cmd.clone());
+            if cmd == "kick" {
+                for m in p["mask"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                    if let Some(u) = st.users.get_mut(m) {
+                        u.kicked += 1;
+                    }
+                }
+                out.push(json!(["doveadmResponse", [], tag]));
+                continue;
+            }
             let user_name = p["user"].as_str().unwrap_or_default().to_string();
             let Some(user) = st.users.get_mut(&user_name) else {
                 out.push(json!(["error", {"type": "exitCode", "exitCode": 67}, tag]));
@@ -512,6 +548,10 @@ pub mod mock {
                     let (mailbox, id) = (p["mailbox"].as_str().unwrap_or_default(), p["id"].as_str().unwrap_or_default());
                     user.acl.remove(&(mailbox.to_string(), id.to_string()));
                     json!([])
+                }
+                "aclGet" if user.acl_fails => {
+                    out.push(json!(["error", {"type": "exitCode", "exitCode": 75}, tag]));
+                    continue;
                 }
                 "aclGet" => {
                     let mailbox = p["mailbox"].as_str().unwrap_or_default();
