@@ -3875,7 +3875,9 @@
       "notebookConflict": "La nota è stata modificata altrove",
       "notebookTooLarge": "È troppo grande",
       "notebookImportBusy": "C'è già un'importazione in corso",
-      "ssoSession": "Non è disponibile mentre sei connesso con l'accesso singolo. Accedi con la password per cambiarlo."
+      "ssoSession": "Non è disponibile mentre sei connesso con l'accesso singolo. Accedi con la password per cambiarlo.",
+      "contactWriteBusy": "I contatti vengono scritti nelle loro rubriche. Attendi che finisca.",
+      "contactWritePartial": "Non tutte le rubriche sono state ripristinate ({detail}). Nulla è stato scollegato; riprova Annulla."
     }
   },
   "compose": {
@@ -4332,7 +4334,25 @@
         "readOnly": "sola lettura",
         "hint": "La persona compare una volta nell'elenco, con tutti gli indirizzi e i numeri sulla scheda. Scollega sulla scheda, o Annulla in Unioni recenti, li separa di nuovo.",
         "link": "Collega",
-        "linking": "Collegamento…"
+        "linking": "Collegamento…",
+        "explainWrite": "Questi contatti sono conservati in posti diversi ({places}). Rave li mostra come una sola persona e scrive nelle rubriche come scelto qui sotto.",
+        "books": "Rubriche",
+        "writeNone": "Solo collegare: nulla viene modificato nelle rubriche",
+        "fill": "Completa entrambe",
+        "fillHint": "Ogni rubrica riceve gli indirizzi email, i numeri di telefono e gli indirizzi postali che le mancano, e nome, azienda o compleanno dove non ne ha. Nulla viene rimosso o sovrascritto; le rubriche in sola lettura restano come sono. Annulla toglie esattamente ciò che è stato aggiunto.",
+        "move": "Sposta in una rubrica",
+        "moveHint": "Il contatto scelto sopra riceve ciò che hanno gli altri, viene riletto dal suo server, e solo allora gli altri vengono eliminati dalle loro rubriche. Dalle rubriche in sola lettura non si elimina mai nulla. Annulla li ripristina per 30 giorni.",
+        "moveInto": "Sposta in",
+        "willDelete": "Verrà eliminato: {names}",
+        "moveNext": "Sposta…",
+        "moveTitle": "Spostare in {name} ({book})?",
+        "deletedFrom": "Eliminato da {book}: {name}",
+        "staysLinked": "Resta in {book}, collegato: {name}",
+        "moveKept": "Ogni contatto eliminato viene conservato per 30 giorni: Annulla in Unioni recenti lo rimette nella sua rubrica.",
+        "moveConfirm": "{count, plural, one {Elimina # e sposta} other {Elimina # e sposta}}",
+        "back": "Indietro",
+        "linkFill": "Collega e completa",
+        "moving": "Spostamento…"
       },
       "linked": "Collegati come una persona: {name}",
       "linkAllDone": "{count, plural, one {# gruppo collegato} other {# gruppi collegati}}",
@@ -4340,7 +4360,17 @@
       "reviewLink": "Controlla e collega",
       "linkable": "In rubriche diverse: collegati come una persona in Rave; nelle rubriche non cambia nulla.",
       "bulkLinkHint": "I contatti di rubriche diverse vengono collegati come una persona invece di essere uniti: nelle rubriche non cambia nulla.",
-      "willLink": "collegato"
+      "willLink": "collegato",
+      "write": {
+        "partial": "Collegati, ma non tutto è stato scritto: {names}. Completa o annulla in Unioni recenti.",
+        "moved": "{count, plural, one {Spostato in {name}: # contatto eliminato dalla sua rubrica} other {Spostato in {name}: # contatti eliminati dalle loro rubriche}}",
+        "filled": "{count, plural, =0 {Collegati come una persona: {name}. Entrambe le rubriche avevano già tutto} one {Collegati e completati: {name}, # valore aggiunto} other {Collegati e completati: {name}, # valori aggiunti}}",
+        "left": "Lasciati come sono (la rubrica ora è in sola lettura): {names}",
+        "finish": "Completa",
+        "notFinished": "Non completato: {names}",
+        "filledRow": "completati"
+      },
+      "movedRow": "{removed} spostato in {survivor}"
     },
     "mergeWith": {
       "action": "Unisci con…",

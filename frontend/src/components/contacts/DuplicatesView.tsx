@@ -11,7 +11,8 @@ import { MergeDialog, type MergeChoice } from "@/components/contacts/MergeDialog
 import { ChatSuggestions } from "@/components/contacts/ChatSuggestions";
 import { displayName } from "@/hooks/useAllContacts";
 import { useContactBooks } from "@/hooks/useContacts";
-import { useChatSuggestions, useContactMerges, useDismissDuplicates, useDuplicates, useLinkContacts, useMergeAll, useMergeContacts, useUndoMerge } from "@/hooks/useContactMerge";
+import { useChatSuggestions, useContactMerges, useDismissDuplicates, useDuplicates, useFinishLinkWrites, useLinkContacts, useMergeAll, useMergeContacts, useUndoMerge } from "@/hooks/useContactMerge";
+import { unfinished, useLinkMessage } from "@/components/contacts/linkWrites";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import type { Contact, ContactBook, DuplicateGroup } from "@/types/contact";
@@ -112,6 +113,8 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
   const link = useLinkContacts();
   const mergeAll = useMergeAll();
   const undoMerge = useUndoMerge();
+  const finishWrites = useFinishLinkWrites();
+  const linkMessage = useLinkMessage();
   const [reviewing, setReviewing] = useState<DuplicateGroup | null>(null);
   // Going through the groups one by one: how many were merged or skipped,
   // the groups skipped, and the contacts the merges removed (their groups
@@ -139,9 +142,11 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
     undoMerge.mutate(
       { id, mode },
       {
-        onSuccess: () => {
+        onSuccess: (done) => {
           setAsking(null);
           toast.success(t("undone"));
+          // A link's additions in a book that is read-only now stay there.
+          if (done.left?.length) toast(t("write.left", { names: done.left.join(", ") }));
         },
         onError: (err) => {
           if (err instanceof ApiRequestError && err.code === "CONTACT_MERGE_CHANGED") {
@@ -154,10 +159,12 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
 
   const onLink = (group: DuplicateGroup, choice: MergeChoice) =>
     link.mutate(
-      { members: ids(group.members), primary: choice.survivor, token: group.token },
+      { members: ids(group.members), primary: choice.survivor, token: group.token, ...(choice.write ? { write: choice.write } : {}) },
       {
         onSuccess: (done) => {
-          toast.success(t("linked", { name: displayName(done.primary) }), { action: { label: tc("undo"), onClick: () => undo(done.id) } });
+          const said = linkMessage(displayName(done.primary), done.write);
+          (said.ok ? toast.success : toast.error)(said.text, { action: { label: tc("undo"), onClick: () => undo(done.id) } });
+          if (!said.ok) setOpen((o) => ({ ...o, recent: true }));
           // The contacts stay (nothing removed): this group is done, on to the next.
           step(group, { ...walk, stepped: walk.stepped + 1, skipped: new Set([...walk.skipped, group.token]) });
         },
@@ -376,10 +383,31 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
               <div key={m.id} data-testid="contact-merge" className="flex flex-col gap-1 text-sm text-foreground">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate">
-                    {m.kind === "link"
-                      ? t("linkedRow", { others: m.removed.map((r) => r.name || r.email).join(", "), shown: m.survivor.name || m.survivor.email })
-                      : t("mergedRow", { removed: m.removed.map((r) => r.name || r.email).join(", "), survivor: m.survivor.name || m.survivor.email })}
+                    {m.kind === "move"
+                      ? t("movedRow", { removed: m.removed.map((r) => r.name || r.email).join(", "), survivor: m.survivor.name || m.survivor.email })
+                      : m.kind === "link"
+                        ? t("linkedRow", { others: m.removed.map((r) => r.name || r.email).join(", "), shown: m.survivor.name || m.survivor.email })
+                        : t("mergedRow", { removed: m.removed.map((r) => r.name || r.email).join(", "), survivor: m.survivor.name || m.survivor.email })}
+                    {m.write?.kind === "fill" && <span className="ml-1 text-xs text-muted-foreground">({t("write.filledRow")})</span>}
                   </span>
+                  {m.state === "partial" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={finishWrites.isPending}
+                      onClick={() =>
+                        finishWrites.mutate(m.id, {
+                          onSuccess: (r) => {
+                            const said = linkMessage(m.survivor.name || m.survivor.email, r);
+                            (said.ok ? toast.success : toast.error)(said.text);
+                          },
+                          onError: (err) => toast.error(errorMessage(err)),
+                        })
+                      }
+                    >
+                      {t("write.finish")}
+                    </Button>
+                  )}
                   {m.can_undo ? (
                     <Button variant="ghost" size="sm" disabled={undoMerge.isPending} onClick={() => undo(m.id)}>
                       {tc("undo")}
@@ -388,6 +416,9 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
                     <span className="text-xs text-muted-foreground">{t("undoneRow")}</span>
                   )}
                 </div>
+                {m.state === "partial" && m.write && (
+                  <p className="text-xs text-destructive">{t("write.notFinished", { names: unfinished(m.write.parts).map((p) => p.name).join(", ") })}</p>
+                )}
                 {asking === m.id && (
                   <div role="alert" className="rounded-md border border-border bg-muted/40 p-2">
                     <p className="text-xs text-foreground">{t("changedTitle", { name: m.survivor.name || m.survivor.email })}</p>

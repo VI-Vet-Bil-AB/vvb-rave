@@ -8,6 +8,7 @@ import { InitialsAvatar, photoOf } from "@/components/contacts/ContactCard";
 import { MergeDialog, type MergeChoice } from "@/components/contacts/MergeDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { displayName, filterContacts, indexContacts, secondLine, useAllContacts } from "@/hooks/useAllContacts";
+import { useLinkMessage } from "@/components/contacts/linkWrites";
 import { useLinkContacts, useMergeContacts, useMergePreview, useUndoMerge } from "@/hooks/useContactMerge";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
@@ -36,6 +37,7 @@ export function ManualMerge({ survivor, other, onClose }: { survivor: string; ot
   const merge = useMergeContacts();
   const link = useLinkContacts();
   const undoMerge = useUndoMerge();
+  const linkMessage = useLinkMessage();
 
   useEffect(() => {
     if (!error) return;
@@ -59,10 +61,11 @@ export function ManualMerge({ survivor, other, onClose }: { survivor: string; ot
   // Contacts of different address books: linked as one person.
   const onLink = (choice: MergeChoice) =>
     link.mutate(
-      { members: group.members.map((m) => m.id), primary: choice.survivor, token: group.token },
+      { members: group.members.map((m) => m.id), primary: choice.survivor, token: group.token, ...(choice.write ? { write: choice.write } : {}) },
       {
         onSuccess: (done) => {
-          toast.success(t("linked", { name: displayName(done.primary) }), { action: undoAction(done.id) });
+          const said = linkMessage(displayName(done.primary), done.write);
+          (said.ok ? toast.success : toast.error)(said.text, { action: undoAction(done.id) });
           onClose();
         },
         onError: (err) => {

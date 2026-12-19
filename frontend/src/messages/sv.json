@@ -3875,7 +3875,9 @@
       "notebookConflict": "Anteckningen har ändrats någon annanstans",
       "notebookTooLarge": "Det är för stort",
       "notebookImportBusy": "En import pågår redan",
-      "ssoSession": "Detta är inte tillgängligt när du är inloggad med enkel inloggning. Logga in med ditt lösenord för att ändra det."
+      "ssoSession": "Detta är inte tillgängligt när du är inloggad med enkel inloggning. Logga in med ditt lösenord för att ändra det.",
+      "contactWriteBusy": "Kontakter skrivs till sina adressböcker. Vänta tills det är klart.",
+      "contactWritePartial": "Alla adressböcker kunde inte ändras tillbaka ({detail}). Ingenting avlänkades; försök Ångra igen."
     }
   },
   "compose": {
@@ -4332,7 +4334,25 @@
         "readOnly": "skrivskyddad",
         "hint": "Personen listas en gång, med alla adresser och nummer på kortet. Ta bort länken på kortet, eller Ångra under Senaste sammanslagningar, så visas de var för sig igen.",
         "link": "Länka",
-        "linking": "Länkar…"
+        "linking": "Länkar…",
+        "explainWrite": "De här kontakterna finns på olika ställen ({places}). Rave visar dem som en person och skriver till adressböckerna som du väljer nedan.",
+        "books": "Adressböcker",
+        "writeNone": "Bara länka: ingenting ändras i adressböckerna",
+        "fill": "Fyll i båda",
+        "fillHint": "Varje adressbok får de e-postadresser, telefonnummer och postadresser den saknar, och namn, företag eller födelsedag där den inte har något. Ingenting tas bort eller skrivs över; skrivskyddade adressböcker lämnas som de är. Ångra tar bort exakt det som lades till.",
+        "move": "Flytta till en adressbok",
+        "moveHint": "Kontakten du valde ovan får det de andra har, läses tillbaka från sin server, och först därefter tas de andra bort ur sina adressböcker. Ingenting tas någonsin bort ur skrivskyddade adressböcker. Ångra lägger tillbaka dem i 30 dagar.",
+        "moveInto": "Flytta till",
+        "willDelete": "Tas bort: {names}",
+        "moveNext": "Flytta…",
+        "moveTitle": "Flytta till {name} ({book})?",
+        "deletedFrom": "Tas bort från {book}: {name}",
+        "staysLinked": "Stannar i {book}, länkad: {name}",
+        "moveKept": "Varje borttagen kontakt sparas i 30 dagar: Ångra under Senaste sammanslagningar lägger tillbaka den i sin adressbok.",
+        "moveConfirm": "{count, plural, one {Ta bort # och flytta} other {Ta bort # och flytta}}",
+        "back": "Tillbaka",
+        "linkFill": "Länka och fyll i",
+        "moving": "Flyttar…"
       },
       "linked": "Länkade som en person: {name}",
       "linkAllDone": "{count, plural, one {# grupp länkad} other {# grupper länkade}}",
@@ -4340,7 +4360,17 @@
       "reviewLink": "Granska och länka",
       "linkable": "I olika adressböcker: länkas som en person i Rave; ingenting ändras i adressböckerna.",
       "bulkLinkHint": "Kontakter i olika adressböcker länkas som en person i stället för att slås ihop: ingenting ändras i adressböckerna.",
-      "willLink": "länkas"
+      "willLink": "länkas",
+      "write": {
+        "partial": "Länkade, men allt skrevs inte: {names}. Slutför eller ångra under Senaste sammanslagningar.",
+        "moved": "{count, plural, one {Flyttad till {name}: # kontakt borttagen ur sin adressbok} other {Flyttad till {name}: # kontakter borttagna ur sina adressböcker}}",
+        "filled": "{count, plural, =0 {Länkade som en person: {name}. Båda adressböckerna hade redan allt} one {Länkade och ifyllda: {name}, # värde tillagt} other {Länkade och ifyllda: {name}, # värden tillagda}}",
+        "left": "Lämnas som de är (adressboken är skrivskyddad nu): {names}",
+        "finish": "Slutför",
+        "notFinished": "Inte klart: {names}",
+        "filledRow": "ifyllda"
+      },
+      "movedRow": "{removed} flyttad till {survivor}"
     },
     "mergeWith": {
       "action": "Slå ihop med…",

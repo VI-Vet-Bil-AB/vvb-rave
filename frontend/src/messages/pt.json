@@ -3875,7 +3875,9 @@
       "notebookConflict": "A nota foi alterada noutro lado",
       "notebookTooLarge": "É demasiado grande",
       "notebookImportBusy": "Já há uma importação em curso",
-      "ssoSession": "Isso não está disponível enquanto você estiver conectado com login único. Entre com sua senha para alterá-lo."
+      "ssoSession": "Isso não está disponível enquanto você estiver conectado com login único. Entre com sua senha para alterá-lo.",
+      "contactWriteBusy": "Estão a ser escritos contactos nos seus livros de endereços. Aguarde até terminar.",
+      "contactWritePartial": "Nem todos os livros de endereços puderam ser repostos ({detail}). Nada foi desligado; tente Anular de novo."
     }
   },
   "compose": {
@@ -4332,7 +4334,25 @@
         "readOnly": "somente leitura",
         "hint": "A pessoa aparece uma vez na lista, com todos os endereços e números na ficha. Desligar na ficha, ou Anular em Junções recentes, volta a separá-los.",
         "link": "Ligar",
-        "linking": "A ligar…"
+        "linking": "A ligar…",
+        "explainWrite": "Estes contactos estão guardados em sítios diferentes ({places}). O Rave mostra-os como uma só pessoa e escreve nos livros de endereços como escolhido abaixo.",
+        "books": "Livros de endereços",
+        "writeNone": "Só ligar: nada é alterado nos livros de endereços",
+        "fill": "Completar ambos",
+        "fillHint": "Cada livro de endereços recebe os endereços de email, números de telefone e moradas que lhe faltam, e um nome, empresa ou aniversário onde não tem. Nada é removido nem substituído; livros só de leitura ficam como estão. Anular retira exatamente o que foi adicionado.",
+        "move": "Mover para um livro",
+        "moveHint": "O contacto escolhido acima recebe o que os outros têm, é lido de novo do seu servidor, e só então os outros são apagados dos seus livros. Nunca se apaga nada de um livro só de leitura. Anular repõe-nos durante 30 dias.",
+        "moveInto": "Mover para",
+        "willDelete": "Será apagado: {names}",
+        "moveNext": "Mover…",
+        "moveTitle": "Mover para {name} ({book})?",
+        "deletedFrom": "Apagado de {book}: {name}",
+        "staysLinked": "Fica em {book}, ligado: {name}",
+        "moveKept": "Cada contacto apagado é guardado durante 30 dias: Anular em Junções recentes repõe-no no seu livro de endereços.",
+        "moveConfirm": "{count, plural, one {Apagar # e mover} other {Apagar # e mover}}",
+        "back": "Voltar",
+        "linkFill": "Ligar e completar",
+        "moving": "A mover…"
       },
       "linked": "Ligados como uma pessoa: {name}",
       "linkAllDone": "{count, plural, one {# grupo ligado} other {# grupos ligados}}",
@@ -4340,7 +4360,17 @@
       "reviewLink": "Rever e ligar",
       "linkable": "Em livros de endereços diferentes: ligados como uma pessoa no Rave; nada muda nos livros de endereços.",
       "bulkLinkHint": "Os contactos de livros de endereços diferentes são ligados como uma pessoa em vez de juntados: nada muda nos livros de endereços.",
-      "willLink": "ligado"
+      "willLink": "ligado",
+      "write": {
+        "partial": "Ligados, mas nem tudo foi escrito: {names}. Termine ou anule em Junções recentes.",
+        "moved": "{count, plural, one {Movido para {name}: # contacto apagado do seu livro} other {Movido para {name}: # contactos apagados dos seus livros}}",
+        "filled": "{count, plural, =0 {Ligados como uma pessoa: {name}. Ambos os livros já tinham tudo} one {Ligados e completados: {name}, # valor adicionado} other {Ligados e completados: {name}, # valores adicionados}}",
+        "left": "Ficam como estão (o livro de endereços é agora só de leitura): {names}",
+        "finish": "Terminar",
+        "notFinished": "Por terminar: {names}",
+        "filledRow": "completados"
+      },
+      "movedRow": "{removed} movido para {survivor}"
     },
     "mergeWith": {
       "action": "Juntar com…",

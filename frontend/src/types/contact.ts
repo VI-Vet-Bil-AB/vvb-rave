@@ -148,18 +148,46 @@ export type DuplicatesView = {
   phone_country: PhoneCountry;
 };
 
+/** Writes to the address books after linking: fill in both, or move into one book. */
+export type LinkWrite = "fill" | "move";
+
+/** A contact of a link with writes and what happened to it. */
+export type LinkWritePart = {
+  id: string;
+  name: string;
+  book: number | null;
+  book_name: string;
+  /** "write": written to (filled in, or moved into); "move": deleted from its book after the move;
+   * "link": left as it is (`why`: "read_only", "same_book", "rave", "no_service"). */
+  role: "write" | "move" | "link";
+  why?: string;
+  /** Values added to its card (taken out again by Undo). */
+  added: number;
+  /** A moved contact: "pending", "deleted", "restored" or "gone". */
+  state?: string;
+  /** Why the last try did not do this part ("conflict", "read_only", "not_kept", "server:…"). */
+  error?: string;
+};
+
+/** What a link with writes did; "partial": not everything (Finish goes on). */
+export type LinkWriteReport = { id: number; kind: LinkWrite; state: "done" | "partial"; parts: LinkWritePart[] };
+
 /** A merge in the log (GET /api/contacts/merges). */
 export type ContactMerge = {
   id: number;
   created_at: number;
   batch: string | null;
   /** "link": contacts of different address books linked as one person (`survivor` is the one it
-   * is shown as, `removed` the others, still there). */
-  kind?: "merge" | "link";
-  state: "done" | "undone";
+   * is shown as, `removed` the others, still there); "move": linked and moved into `survivor`'s
+   * book (`removed` deleted from theirs). */
+  kind?: "merge" | "link" | "move";
+  /** "partial": a link's writes to the address books not all made (finish or undo). */
+  state: "done" | "partial" | "undone";
   survivor: { id: string; name: string; email: string };
   removed: { id: string; name: string; email: string }[];
   can_undo: boolean;
+  /** A link's writes to the address books. */
+  write?: { kind: LinkWrite; parts: LinkWritePart[] };
 };
 
 /** A person of a direct chat (Contacts → Duplicates, people in chats). */

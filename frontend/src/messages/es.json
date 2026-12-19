@@ -3875,7 +3875,9 @@
       "notebookConflict": "La nota se cambió en otro sitio",
       "notebookTooLarge": "Es demasiado grande",
       "notebookImportBusy": "Ya hay una importación en curso",
-      "ssoSession": "No está disponible mientras has iniciado sesión con inicio de sesión único. Inicia sesión con tu contraseña para cambiarlo."
+      "ssoSession": "No está disponible mientras has iniciado sesión con inicio de sesión único. Inicia sesión con tu contraseña para cambiarlo.",
+      "contactWriteBusy": "Se están escribiendo contactos en sus libretas de direcciones. Espera a que termine.",
+      "contactWritePartial": "No se pudieron restaurar todas las libretas ({detail}). No se desvinculó nada; vuelve a intentar Deshacer."
     }
   },
   "compose": {
@@ -4332,7 +4334,25 @@
         "readOnly": "solo lectura",
         "hint": "La persona aparece una vez en la lista, con todas sus direcciones y números en la ficha. Desvincular en la ficha, o Deshacer en Combinaciones recientes, los vuelve a separar.",
         "link": "Vincular",
-        "linking": "Vinculando…"
+        "linking": "Vinculando…",
+        "explainWrite": "Estos contactos se guardan en lugares distintos ({places}). Rave los muestra como una sola persona y escribe en las libretas de direcciones según lo elegido abajo.",
+        "books": "Libretas de direcciones",
+        "writeNone": "Solo vincular: no se cambia nada en las libretas de direcciones",
+        "fill": "Completar ambas",
+        "fillHint": "Cada libreta recibe las direcciones de correo, números de teléfono y direcciones postales que le faltan, y un nombre, empresa o cumpleaños donde no tiene. No se quita ni se sobrescribe nada; las libretas de solo lectura quedan como están. Deshacer quita exactamente lo que se añadió.",
+        "move": "Mover a una libreta",
+        "moveHint": "El contacto elegido arriba recibe lo que tienen los demás, se vuelve a leer de su servidor, y solo entonces se borran los demás de sus libretas. Nunca se borra nada de una libreta de solo lectura. Deshacer los devuelve durante 30 días.",
+        "moveInto": "Mover a",
+        "willDelete": "Se borrará: {names}",
+        "moveNext": "Mover…",
+        "moveTitle": "¿Mover a {name} ({book})?",
+        "deletedFrom": "Borrado de {book}: {name}",
+        "staysLinked": "Se queda en {book}, vinculado: {name}",
+        "moveKept": "Cada contacto borrado se guarda 30 días: Deshacer en Combinaciones recientes lo devuelve a su libreta.",
+        "moveConfirm": "{count, plural, one {Borrar # y mover} other {Borrar # y mover}}",
+        "back": "Atrás",
+        "linkFill": "Vincular y completar",
+        "moving": "Moviendo…"
       },
       "linked": "Vinculados como una persona: {name}",
       "linkAllDone": "{count, plural, one {# grupo vinculado} other {# grupos vinculados}}",
@@ -4340,7 +4360,17 @@
       "reviewLink": "Revisar y vincular",
       "linkable": "En libretas de direcciones distintas: se vinculan como una persona en Rave; no cambia nada en las libretas.",
       "bulkLinkHint": "Los contactos de libretas de direcciones distintas se vinculan como una persona en vez de combinarse: no cambia nada en las libretas.",
-      "willLink": "se vincula"
+      "willLink": "se vincula",
+      "write": {
+        "partial": "Vinculados, pero no se escribió todo: {names}. Termínalo o deshazlo en Combinaciones recientes.",
+        "moved": "{count, plural, one {Movido a {name}: # contacto borrado de su libreta} other {Movido a {name}: # contactos borrados de sus libretas}}",
+        "filled": "{count, plural, =0 {Vinculados como una persona: {name}. Ambas libretas ya lo tenían todo} one {Vinculados y completados: {name}, # valor añadido} other {Vinculados y completados: {name}, # valores añadidos}}",
+        "left": "Se quedan como están (la libreta ahora es de solo lectura): {names}",
+        "finish": "Terminar",
+        "notFinished": "Sin terminar: {names}",
+        "filledRow": "completados"
+      },
+      "movedRow": "{removed} movido a {survivor}"
     },
     "mergeWith": {
       "action": "Combinar con…",

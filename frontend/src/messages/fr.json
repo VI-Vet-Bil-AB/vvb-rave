@@ -3875,7 +3875,9 @@
       "notebookConflict": "La note a été modifiée ailleurs",
       "notebookTooLarge": "C'est trop volumineux",
       "notebookImportBusy": "Une importation est déjà en cours",
-      "ssoSession": "Indisponible lorsque vous êtes connecté avec l’authentification unique. Connectez-vous avec votre mot de passe pour le modifier."
+      "ssoSession": "Indisponible lorsque vous êtes connecté avec l’authentification unique. Connectez-vous avec votre mot de passe pour le modifier.",
+      "contactWriteBusy": "Des contacts sont en cours d'écriture dans leurs carnets d'adresses. Attendez la fin.",
+      "contactWritePartial": "Tous les carnets d'adresses n'ont pas pu être rétablis ({detail}). Rien n'a été délié ; réessayez Annuler."
     }
   },
   "compose": {
@@ -4332,7 +4334,25 @@
         "readOnly": "lecture seule",
         "hint": "La personne apparaît une fois dans la liste, avec toutes ses adresses et ses numéros sur la fiche. Délier sur la fiche, ou Annuler sous Fusions récentes, les sépare à nouveau.",
         "link": "Lier",
-        "linking": "Liaison…"
+        "linking": "Liaison…",
+        "explainWrite": "Ces contacts sont conservés à des endroits différents ({places}). Rave les affiche comme une seule personne et écrit dans les carnets d'adresses comme choisi ci-dessous.",
+        "books": "Carnets d'adresses",
+        "writeNone": "Lier seulement : rien n'est modifié dans les carnets d'adresses",
+        "fill": "Compléter les deux",
+        "fillHint": "Chaque carnet d'adresses reçoit les adresses e-mail, numéros de téléphone et adresses postales qui lui manquent, ainsi qu'un nom, une société ou un anniversaire s'il n'en a pas. Rien n'est supprimé ni écrasé ; les carnets en lecture seule restent tels quels. Annuler retire exactement ce qui a été ajouté.",
+        "move": "Déplacer dans un seul carnet",
+        "moveHint": "Le contact choisi ci-dessus reçoit ce que les autres ont, est relu depuis son serveur, et seulement ensuite les autres sont supprimés de leurs carnets. Rien n'est jamais supprimé d'un carnet en lecture seule. Annuler les remet en place pendant 30 jours.",
+        "moveInto": "Déplacer dans",
+        "willDelete": "Sera supprimé : {names}",
+        "moveNext": "Déplacer…",
+        "moveTitle": "Déplacer dans {name} ({book}) ?",
+        "deletedFrom": "Supprimé de {book} : {name}",
+        "staysLinked": "Reste dans {book}, lié : {name}",
+        "moveKept": "Chaque contact supprimé est conservé 30 jours : Annuler sous Fusions récentes le remet dans son carnet d'adresses.",
+        "moveConfirm": "{count, plural, one {Supprimer # et déplacer} other {Supprimer # et déplacer}}",
+        "back": "Retour",
+        "linkFill": "Lier et compléter",
+        "moving": "Déplacement…"
       },
       "linked": "Liés comme une seule personne : {name}",
       "linkAllDone": "{count, plural, one {# groupe lié} other {# groupes liés}}",
@@ -4340,7 +4360,17 @@
       "reviewLink": "Vérifier et lier",
       "linkable": "Dans des carnets d'adresses différents : liés comme une seule personne dans Rave ; rien ne change dans les carnets d'adresses.",
       "bulkLinkHint": "Les contacts de carnets d'adresses différents sont liés comme une seule personne au lieu d'être fusionnés : rien ne change dans les carnets d'adresses.",
-      "willLink": "lié"
+      "willLink": "lié",
+      "write": {
+        "partial": "Liés, mais tout n'a pas été écrit : {names}. Terminez ou annulez sous Fusions récentes.",
+        "moved": "{count, plural, one {Déplacé dans {name} : # contact supprimé de son carnet d'adresses} other {Déplacé dans {name} : # contacts supprimés de leurs carnets d'adresses}}",
+        "filled": "{count, plural, =0 {Liés comme une seule personne : {name}. Les deux carnets avaient déjà tout} one {Liés et complétés : {name}, # valeur ajoutée} other {Liés et complétés : {name}, # valeurs ajoutées}}",
+        "left": "Laissés tels quels (le carnet d'adresses est maintenant en lecture seule) : {names}",
+        "finish": "Terminer",
+        "notFinished": "Pas terminé : {names}",
+        "filledRow": "complétés"
+      },
+      "movedRow": "{removed} déplacé dans {survivor}"
     },
     "mergeWith": {
       "action": "Fusionner avec…",

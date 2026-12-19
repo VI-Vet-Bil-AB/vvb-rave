@@ -3875,7 +3875,9 @@
       "notebookConflict": "De notitie is ergens anders gewijzigd",
       "notebookTooLarge": "Dat is te groot",
       "notebookImportBusy": "Er loopt al een import",
-      "ssoSession": "Dit is niet beschikbaar terwijl je bent ingelogd met single sign-on. Log in met je wachtwoord om het te wijzigen."
+      "ssoSession": "Dit is niet beschikbaar terwijl je bent ingelogd met single sign-on. Log in met je wachtwoord om het te wijzigen.",
+      "contactWriteBusy": "Er worden contacten naar hun adresboeken geschreven. Wacht tot dat klaar is.",
+      "contactWritePartial": "Niet elk adresboek kon worden teruggezet ({detail}). Er is niets ontkoppeld; probeer Ongedaan maken opnieuw."
     }
   },
   "compose": {
@@ -4332,7 +4334,25 @@
         "readOnly": "alleen-lezen",
         "hint": "De persoon staat één keer in de lijst, met alle adressen en nummers op de kaart. Ontkoppelen op de kaart, of Ongedaan maken onder Recent samengevoegd, toont ze weer los.",
         "link": "Koppelen",
-        "linking": "Bezig met koppelen…"
+        "linking": "Bezig met koppelen…",
+        "explainWrite": "Deze contacten staan op verschillende plekken ({places}). Rave toont ze als één persoon en schrijft naar de adresboeken zoals hieronder gekozen.",
+        "books": "Adresboeken",
+        "writeNone": "Alleen koppelen: er wordt niets gewijzigd in de adresboeken",
+        "fill": "Beide aanvullen",
+        "fillHint": "Elk adresboek krijgt de e-mailadressen, telefoonnummers en postadressen die het mist, en een naam, bedrijf of verjaardag waar het er geen heeft. Er wordt niets verwijderd of overschreven; alleen-lezen adresboeken blijven zoals ze zijn. Ongedaan maken haalt precies weg wat is toegevoegd.",
+        "move": "Naar één adresboek verplaatsen",
+        "moveHint": "Het hierboven gekozen contact krijgt wat de anderen hebben, wordt teruggelezen van zijn server, en pas daarna worden de anderen uit hun adresboeken verwijderd. Uit alleen-lezen adresboeken wordt nooit iets verwijderd. Ongedaan maken zet ze 30 dagen lang terug.",
+        "moveInto": "Verplaatsen naar",
+        "willDelete": "Wordt verwijderd: {names}",
+        "moveNext": "Verplaatsen…",
+        "moveTitle": "Verplaatsen naar {name} ({book})?",
+        "deletedFrom": "Verwijderd uit {book}: {name}",
+        "staysLinked": "Blijft in {book}, gekoppeld: {name}",
+        "moveKept": "Elk verwijderd contact wordt 30 dagen bewaard: Ongedaan maken onder Recente samenvoegingen zet het terug in zijn adresboek.",
+        "moveConfirm": "{count, plural, one {# verwijderen en verplaatsen} other {# verwijderen en verplaatsen}}",
+        "back": "Terug",
+        "linkFill": "Koppelen en aanvullen",
+        "moving": "Verplaatsen…"
       },
       "linked": "Gekoppeld als één persoon: {name}",
       "linkAllDone": "{count, plural, one {# groep gekoppeld} other {# groepen gekoppeld}}",
@@ -4340,7 +4360,17 @@
       "reviewLink": "Bekijken en koppelen",
       "linkable": "In verschillende adresboeken: in Rave gekoppeld als één persoon; in de adresboeken verandert niets.",
       "bulkLinkHint": "Contacten in verschillende adresboeken worden als één persoon gekoppeld in plaats van samengevoegd: in de adresboeken verandert niets.",
-      "willLink": "gekoppeld"
+      "willLink": "gekoppeld",
+      "write": {
+        "partial": "Gekoppeld, maar niet alles is geschreven: {names}. Rond het af of maak het ongedaan onder Recente samenvoegingen.",
+        "moved": "{count, plural, one {Verplaatst naar {name}: # contact verwijderd uit zijn adresboek} other {Verplaatst naar {name}: # contacten verwijderd uit hun adresboeken}}",
+        "filled": "{count, plural, =0 {Gekoppeld als één persoon: {name}. Beide adresboeken hadden alles al} one {Gekoppeld en aangevuld: {name}, # waarde toegevoegd} other {Gekoppeld en aangevuld: {name}, # waarden toegevoegd}}",
+        "left": "Blijven zoals ze zijn (het adresboek is nu alleen-lezen): {names}",
+        "finish": "Afronden",
+        "notFinished": "Niet afgerond: {names}",
+        "filledRow": "aangevuld"
+      },
+      "movedRow": "{removed} verplaatst naar {survivor}"
     },
     "mergeWith": {
       "action": "Samenvoegen met…",

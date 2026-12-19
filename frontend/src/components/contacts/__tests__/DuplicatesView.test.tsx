@@ -361,6 +361,112 @@ describe("DuplicatesView: contacts of different address books", () => {
   });
 });
 
+describe("DuplicatesView: linking with writes to the address books", () => {
+  // Ida in Nextcloud (book 3) and in Google (book 4), both writable.
+  const ida = [
+    contact("i1", "Ida Berg", { book_id: 3, source: "carddav" }),
+    contact("i2", "Ida B", { email: "ida@example.org", book_id: 4, source: "carddav" }),
+  ];
+  const part = (id: string, name: string, extra: Record<string, unknown>) => ({ id, name, book: null, book_name: "", role: "write", added: 0, ...extra });
+  beforeEach(() => {
+    state.view = { ...state.view, groups: [group(ida, { mergeable: false, linkable: true, blocked: "books" })] };
+    state.merges = [];
+  });
+  const open = async () => {
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    const [g] = await screen.findAllByTestId("duplicate-group");
+    fireEvent.click(within(g).getByText("Review and link"));
+    const dialog = screen.getByRole("dialog", { name: "Link as one person" });
+    await within(dialog).findByText(/Nextcloud · Cloud, Google · Google/);
+    return dialog;
+  };
+
+  it("only links unless a write is chosen", async () => {
+    const dialog = await open();
+    expect((within(dialog).getByRole("radio", { name: /Only link/ }) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).getByText(/nothing is changed in or deleted from any address book/)).toBeTruthy();
+  });
+
+  it("fills in both when chosen, and says how many values were added", async () => {
+    api.apiPost.mockResolvedValueOnce({
+      id: 21, person: "p1", primary: ida[0], members: ["i1", "i2"],
+      write: { id: 21, kind: "fill", state: "done", parts: [part("i1", "Ida Berg", { added: 2 }), part("i2", "Ida B", { added: 1 })] },
+    });
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Fill in both/ }));
+    expect(within(dialog).getByText(/Nothing is removed or overwritten/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Link and fill in" }));
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith("/contacts/link", { members: ["i1", "i2"], primary: "i1", token: "i1-i2", write: "fill" }));
+    const { toast } = await import("sonner");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Linked and filled in: Ida Berg, 3 values added", expect.anything()));
+  });
+
+  it("moves into one book only after a confirmation naming what is deleted from which book", async () => {
+    api.apiPost.mockResolvedValueOnce({
+      id: 22, person: "p1", primary: ida[1], members: ["i1", "i2"],
+      write: { id: 22, kind: "move", state: "partial", parts: [part("i2", "Ida B", {}), part("i1", "Ida Berg", { role: "move", state: "pending", error: "conflict" })] },
+    });
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Move into one book/ }));
+    // The contact chosen is the one kept: Ida B in Google; Ida Berg goes.
+    fireEvent.click(within(dialog).getAllByRole("radio")[1]);
+    expect(within(dialog).getByText("Will be deleted: Ida Berg (Nextcloud · Cloud)")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Move…" }));
+    expect(api.apiPost).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole("alert");
+    expect(within(confirm).getByText("Move into Ida B (Google · Google)?")).toBeTruthy();
+    expect(within(confirm).getByText("Deleted from Nextcloud · Cloud: Ida Berg")).toBeTruthy();
+    expect(within(confirm).getByText(/kept for 30 days/)).toBeTruthy();
+    // Back changes nothing; then confirmed.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Move…" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete 1 and move" }));
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith("/contacts/link", { members: ["i1", "i2"], primary: "i2", token: "i1-i2", write: "move" }));
+    // Not everything happened: said so, with the contact.
+    const { toast } = await import("sonner");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("not everything was written: Ida Berg"), expect.anything()));
+  });
+
+  it("never moves into or out of a read-only book", async () => {
+    const ro = [ida[0], contact("i3", "Ida Club", { email: "ida@club.example", book_id: 5, source: "carddav" })];
+    state.view = { ...state.view, groups: [group(ro, { mergeable: false, linkable: true, blocked: "books" })] };
+    const base = api.apiGet.getMockImplementation()!;
+    api.apiGet.mockImplementation(async (path: string) =>
+      path === "/contacts/books"
+        ? { books: [{ id: 3, name: "Nextcloud", account: "Cloud", can_write: true }, { id: 5, name: "Club", account: "Club", can_write: false }] }
+        : base(path),
+    );
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    const [g] = await screen.findAllByTestId("duplicate-group");
+    fireEvent.click(within(g).getByText("Review and link"));
+    const dialog = screen.getByRole("dialog", { name: "Link as one person" });
+    await within(dialog).findByText(/Nextcloud · Cloud, Club · Club/);
+    // Nothing to move (the other is read-only); filling in the writable one is fine.
+    expect((within(dialog).getByRole("radio", { name: /Move into one book/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((within(dialog).getByRole("radio", { name: /Fill in both/ }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("lists a move under Recent merges, and finishes one not done", async () => {
+    state.merges = [
+      {
+        id: 9, created_at: 1, batch: null, kind: "move", state: "partial", can_undo: true,
+        survivor: { id: "i2", name: "Ida B", email: "" }, removed: [{ id: "i1", name: "Ida Berg", email: "" }],
+        write: { kind: "move", parts: [part("i2", "Ida B", {}), part("i1", "Ida Berg", { role: "move", state: "pending" })] },
+      },
+    ];
+    api.apiPost.mockResolvedValueOnce({ id: 9, kind: "move", state: "done", parts: [part("i1", "Ida Berg", { role: "move", state: "deleted" })] });
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    fireEvent.click(await screen.findByText("Recent merges (1)"));
+    const row = screen.getByTestId("contact-merge");
+    expect(within(row).getByText("Ida Berg moved into Ida B")).toBeTruthy();
+    expect(within(row).getByText("Not finished: Ida Berg")).toBeTruthy();
+    fireEvent.click(within(row).getByText("Finish"));
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith("/contacts/merges/9/finish", {}));
+    const { toast } = await import("sonner");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Moved into Ida B: 1 contact deleted from its address book"));
+  });
+});
+
 describe("mergedFields", () => {
   it("keeps the entries ticked, the main address first", () => {
     const g = group(anna, {
