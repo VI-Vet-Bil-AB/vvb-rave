@@ -255,7 +255,7 @@ async fn directory_users(ctx: &Ctx) -> Result<Vec<String>, SharedError> {
 pub async fn refresh_owners(ctx: &Ctx) -> Result<(), SharedError> {
     let (all, members) = server_db(ctx, |c| Ok((store::list(c)?, store::all_members(c)?))).await?;
     let owner = |id: i64| all.iter().find(|m| m.id == id && m.disabled_at.is_none()).map(|m| m.login.clone());
-    names::set_members(members.iter().filter(|m| !m.revoking).filter_map(|m| Some((owner(m.mailbox_id)?, m.login.clone()))));
+    names::set_members(members.iter().filter(|m| !m.revoking).filter_map(|m| Some((owner(m.mailbox_id)?, m.login.clone(), m.role))));
     names::set_owners(all.iter().filter(|m| m.disabled_at.is_none()).map(|m| (m.login.clone(), m.id, m.name.clone())));
     Ok(())
 }
@@ -415,7 +415,7 @@ pub async fn set_member(ctx: &Ctx, admin: &str, id: i64, login: &str, role: Role
         }
         return Err(e);
     }
-    names::note_member(&mailbox.login, &login, true);
+    names::note_member(&mailbox.login, &login, Some(role));
     if before == Some(Role::Send) && role == Role::Read {
         // A kept connection must not go on with the old rights.
         ctx.users.imap_client.forget_account(&login);
@@ -446,7 +446,7 @@ pub async fn remove_member(ctx: &Ctx, id: i64, login: &str) -> Result<(), Shared
     if !was {
         return Err(SharedError::NotFound);
     }
-    names::note_member(&mailbox.login, login, false);
+    names::note_member(&mailbox.login, login, None);
     if let Err(e) = reconcile_mailbox(ctx, &mailbox).await {
         tracing::warn!(error = %e, "Shared mailbox: rights not removed yet; the member is refused meanwhile and the hourly pass retries");
     }
@@ -840,6 +840,18 @@ pub fn guard(login: &str, folder: &str) -> Result<(), crate::error::AppError> {
         Ok(())
     } else {
         Err(crate::error::AppError::NotFound("Folder not found".into()))
+    }
+}
+
+/// [`guard`], and for a change to `folder` (move, delete, flag, file into
+/// it, keywords) the right to: a member who only reads gets 403
+/// `SHARED_MAILBOX_READ_ONLY`. Marking read is no change (every member may).
+pub fn guard_change(login: &str, folder: &str) -> Result<(), crate::error::AppError> {
+    guard(login, folder)?;
+    if names::may_change(login, folder) {
+        Ok(())
+    } else {
+        Err(forbidden(crate::error::codes::SHARED_MAILBOX_READ_ONLY, "You can read this shared mailbox but not change it"))
     }
 }
 

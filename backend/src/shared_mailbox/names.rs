@@ -2,8 +2,10 @@
 //! owners Rave knows (a process-wide copy of `shared_mailboxes`, so code
 //! without a database at hand can tell a shared folder from a personal one).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{LazyLock, RwLock};
+
+use crate::db::shared_mailboxes::Role;
 
 /// The namespace prefix (dovecot.conf: `prefix = shared/$user/`).
 pub const PREFIX: &str = "shared/";
@@ -125,39 +127,58 @@ pub fn forget_owner(login: &str) {
     MEMBERS.write().unwrap_or_else(|e| e.into_inner()).remove(login);
 }
 
-/// Owner login → the members (logins) Rave serves its folders to. A member
-/// being removed is not one any more, even while Dovecot still lets them in.
-static MEMBERS: LazyLock<RwLock<HashMap<String, HashSet<String>>>> = LazyLock::new(Default::default);
+/// Owner login → the members (logins) Rave serves its folders to, with
+/// their role. A member being removed is not one any more, even while
+/// Dovecot still lets them in.
+static MEMBERS: LazyLock<RwLock<HashMap<String, HashMap<String, Role>>>> = LazyLock::new(Default::default);
 
-/// Replace the known members: (owner, member) pairs.
-pub fn set_members(pairs: impl IntoIterator<Item = (String, String)>) {
-    let mut map: HashMap<String, HashSet<String>> = HashMap::new();
-    for (owner, login) in pairs {
-        map.entry(owner).or_default().insert(login);
+/// Replace the known members: (owner, member, role).
+pub fn set_members(members: impl IntoIterator<Item = (String, String, Role)>) {
+    let mut map: HashMap<String, HashMap<String, Role>> = HashMap::new();
+    for (owner, login, role) in members {
+        map.entry(owner).or_default().insert(login.to_lowercase(), role);
     }
     *MEMBERS.write().unwrap_or_else(|e| e.into_inner()) = map;
 }
 
-/// One member added (`active`) or gone.
-pub fn note_member(owner: &str, login: &str, active: bool) {
+/// One member added or changed (`Some(role)`), or gone (`None`).
+pub fn note_member(owner: &str, login: &str, role: Option<Role>) {
     let mut members = MEMBERS.write().unwrap_or_else(|e| e.into_inner());
-    let set = members.entry(owner.to_string()).or_default();
-    if active {
-        set.insert(login.to_lowercase());
-    } else {
-        set.remove(&login.to_lowercase());
+    let map = members.entry(owner.to_string()).or_default();
+    match role {
+        Some(role) => map.insert(login.to_lowercase(), role),
+        None => map.remove(&login.to_lowercase()),
+    };
+}
+
+/// `login`'s role in the mailbox `folder` is in: `Ok(None)` for a folder
+/// outside the shared mailboxes Rave manages, `Err(())` for one of a
+/// mailbox `login` is not a member of.
+pub fn role_in(login: &str, folder: &str) -> Result<Option<Role>, ()> {
+    let Some(owner) = owner_segment(folder) else { return Ok(None) };
+    if !OWNERS.read().unwrap_or_else(|e| e.into_inner()).contains_key(owner) {
+        return Ok(None);
     }
+    let members = MEMBERS.read().unwrap_or_else(|e| e.into_inner());
+    members.get(owner).and_then(|m| m.get(&login.to_lowercase())).copied().map(Some).ok_or(())
 }
 
 /// Whether Rave serves `folder` to `login`: any folder outside the shared
 /// mailboxes it manages (the mail server decides on those), and those of a
 /// mailbox `login` is a member of.
 pub fn may_open(login: &str, folder: &str) -> bool {
-    let Some(owner) = owner_segment(folder) else { return true };
-    if !OWNERS.read().unwrap_or_else(|e| e.into_inner()).contains_key(owner) {
-        return true;
+    role_in(login, folder).is_ok()
+}
+
+/// Whether `login` may change `folder` (move, delete, flag, file into it):
+/// any folder outside the shared mailboxes, and those of a mailbox they
+/// may send as. Marking read is not a change: every member may.
+pub fn may_change(login: &str, folder: &str) -> bool {
+    match role_in(login, folder) {
+        Ok(None) => true,
+        Ok(Some(role)) => role.may_send(),
+        Err(()) => false,
     }
-    MEMBERS.read().unwrap_or_else(|e| e.into_inner()).get(owner).is_some_and(|s| s.contains(&login.to_lowercase()))
 }
 
 /// The shared mailbox `folder` is in, when it is in one Rave manages.
@@ -223,14 +244,20 @@ mod tests {
     #[test]
     fn only_members_open_a_mailbox() {
         note_owner("names-open@example.com", 4, "Open");
-        note_member("names-open@example.com", "Alice@example.com", true);
+        note_member("names-open@example.com", "Alice@example.com", Some(Role::Send));
         assert!(may_open("alice@example.com", "shared/names-open@example.com/Sent"));
         assert!(may_open("ALICE@example.com", "shared/names-open@example.com"));
         assert!(!may_open("bob@example.com", "shared/names-open@example.com"));
         // Personal folders, and shared ones Rave does not manage, are the mail server's call.
         assert!(may_open("bob@example.com", "INBOX"));
         assert!(may_open("bob@example.com", "shared/names-elsewhere@example.com/INBOX"));
-        note_member("names-open@example.com", "alice@example.com", false);
+        assert!(may_change("alice@example.com", "shared/names-open@example.com/Sent"));
+        note_member("names-open@example.com", "alice@example.com", Some(Role::Read));
+        assert!(may_open("alice@example.com", "shared/names-open@example.com/Sent"));
+        assert!(!may_change("alice@example.com", "shared/names-open@example.com/Sent"));
+        assert!(!may_change("bob@example.com", "shared/names-open@example.com"));
+        assert!(may_change("bob@example.com", "INBOX"));
+        note_member("names-open@example.com", "alice@example.com", None);
         assert!(!may_open("alice@example.com", "shared/names-open@example.com/Sent"));
         forget_owner("names-open@example.com");
         assert!(may_open("alice@example.com", "shared/names-open@example.com/Sent"));

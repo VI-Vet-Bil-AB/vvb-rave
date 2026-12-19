@@ -80,12 +80,44 @@ pub(crate) fn cipher_for(session: &SessionState) -> crate::folder_cipher::Folder
 /// session asks for a shared mailbox's.
 pub(crate) fn folder_for(session: &SessionState, folder_id: &crate::folder_cipher::FolderId) -> Result<String, AppError> {
     let folder = cipher_for(session).decrypt(folder_id)?;
-    crate::shared_mailbox::guard(&session.email, &folder)?;
-    // An agent (MCP) does not reach shared mailboxes in phase 1.
-    if session.is_agent() && crate::shared_mailbox::is_shared(&folder) {
+    may_read(session, &folder)?;
+    Ok(folder)
+}
+
+/// [`folder_for`] for a change to the folder: a shared mailbox's needs the
+/// right to change it (`shared_mailbox::guard_change`).
+pub(crate) fn folder_to_change(session: &SessionState, folder_id: &crate::folder_cipher::FolderId) -> Result<String, AppError> {
+    let folder = cipher_for(session).decrypt(folder_id)?;
+    may_change(session, &folder)?;
+    Ok(folder)
+}
+
+/// Whether the session may read `folder` (a name, not an id): refused (404)
+/// in a shared mailbox the user is not a member of (any more), or for an
+/// agent's session in any shared mailbox (agents do not reach them in phase 1).
+pub(crate) fn may_read(session: &SessionState, folder: &str) -> Result<(), AppError> {
+    crate::shared_mailbox::guard(&session.email, folder)?;
+    if session.is_agent() && crate::shared_mailbox::is_shared(folder) {
         return Err(AppError::NotFound("Folder not found".into()));
     }
-    Ok(folder)
+    Ok(())
+}
+
+/// Flags on mail in `folder`: `\Seen` alone is reading (every member of a
+/// shared mailbox may), any other flag a change.
+pub(crate) fn may_set_flags(session: &SessionState, folder: &str, flags: &[String]) -> Result<(), AppError> {
+    if flags.iter().all(|f| f.eq_ignore_ascii_case("\\Seen")) {
+        may_read(session, folder)
+    } else {
+        may_change(session, folder)
+    }
+}
+
+/// [`may_read`], and the right to change a shared mailbox's folder (403
+/// `SHARED_MAILBOX_READ_ONLY` for a member who only reads).
+pub(crate) fn may_change(session: &SessionState, folder: &str) -> Result<(), AppError> {
+    may_read(session, folder)?;
+    crate::shared_mailbox::guard_change(&session.email, folder)
 }
 
 // ---------------------------------------------------------------------------
@@ -1152,8 +1184,9 @@ pub async fn update_flags(
     Path((folder_id, uid)): Path<(FolderId, u32)>,
     Json(body): Json<UpdateFlagsRequest>,
 ) -> Result<Response, AppError> {
-    let folder = folder_for(&session, &folder_id)?;
+    let folder = cipher_for(&session).decrypt(&folder_id)?;
     validate_flags(&body.flags)?;
+    may_set_flags(&session, &folder, &body.flags)?;
 
     let creds = build_creds(&session);
 
@@ -1223,8 +1256,9 @@ pub async fn bulk_update_flags(
     Path(folder_id): Path<FolderId>,
     Json(body): Json<BulkUpdateFlagsRequest>,
 ) -> Result<Response, AppError> {
-    let folder = folder_for(&session, &folder_id)?;
+    let folder = cipher_for(&session).decrypt(&folder_id)?;
     validate_flags(&body.flags)?;
+    may_set_flags(&session, &folder, &body.flags)?;
 
     if body.uids.is_empty() {
         return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
@@ -1340,8 +1374,8 @@ pub async fn move_message_handler(
     Extension(search_engine): Extension<Arc<SearchEngine>>,
     Json(body): Json<MoveMessageRequest>,
 ) -> Result<Response, AppError> {
-    let from_folder = folder_for(&session, &body.from_folder)?;
-    let to_folder = folder_for(&session, &body.to_folder)?;
+    let from_folder = folder_to_change(&session, &body.from_folder)?;
+    let to_folder = folder_to_change(&session, &body.to_folder)?;
     let creds = build_creds(&session);
 
     // Filed by hand: counted for filter suggestions (#89), read before the
@@ -1446,8 +1480,8 @@ pub async fn bulk_move_messages(
     Extension(search_engine): Extension<Arc<SearchEngine>>,
     Json(body): Json<BulkMoveMessagesRequest>,
 ) -> Result<Response, AppError> {
-    let from_folder = folder_for(&session, &body.from_folder)?;
-    let to_folder = folder_for(&session, &body.to_folder)?;
+    let from_folder = folder_to_change(&session, &body.from_folder)?;
+    let to_folder = folder_to_change(&session, &body.to_folder)?;
 
     if body.uids.is_empty() {
         return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
@@ -1758,7 +1792,7 @@ pub async fn delete_message_handler(
     Extension(search_engine): Extension<Arc<SearchEngine>>,
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
-    let folder = folder_for(&session, &folder_id)?;
+    let folder = folder_to_change(&session, &folder_id)?;
     let creds = build_creds(&session);
 
     // Expunge on IMAP server.
@@ -1800,7 +1834,7 @@ pub async fn bulk_delete_messages(
     Path(folder_id): Path<FolderId>,
     Json(body): Json<BulkDeleteMessagesRequest>,
 ) -> Result<Response, AppError> {
-    let folder = folder_for(&session, &folder_id)?;
+    let folder = folder_to_change(&session, &folder_id)?;
 
     if body.uids.is_empty() {
         return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
@@ -1859,7 +1893,7 @@ pub async fn empty_folder(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(folder_id): Path<FolderId>,
 ) -> Result<Response, AppError> {
-    let folder = folder_for(&session, &folder_id)?;
+    let folder = folder_to_change(&session, &folder_id)?;
     // Only the trash or spam folder: by its special-use flag, or by its whole
     // name when no folder has that flag (as the web app decides).
     let folders: Vec<(String, String)> = db::pool::with_user_db(&db_pool_manager, &session.user_hash, |conn| {
