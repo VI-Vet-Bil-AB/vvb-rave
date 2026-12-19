@@ -11,7 +11,10 @@
 //!   answer for good;
 //! - `c<sha256>` of the attachment's bytes when the folder's UIDVALIDITY is
 //!   not known yet (the message is fetched on every view, the cache only
-//!   saves the decoding).
+//!   saves the decoding);
+//! - `v<sha256>` of a chat video message's room, event and file
+//!   ([`chat_video_key`]): the frame the player shows before it plays, for
+//!   a video sent without a thumbnail of its own.
 //!
 //! A user has at most [`PER_USER_FETCHES`] attachments being fetched and
 //! made at once ([`fetch_slot`]; the others wait), so a grid of a hundred
@@ -104,6 +107,19 @@ pub fn message_key(folder: &str, uid_validity: u32, uid: u32, part: usize) -> St
     format!("m{}", hex(&h.finalize()))
 }
 
+/// The key of the poster frame of chat video message `event_id` in `room`
+/// whose file is `file` (its `mxc://` URI: an edit that replaces the file
+/// is another key).
+pub fn chat_video_key(room: &str, event_id: &str, file: &str) -> String {
+    let mut h = Sha256::new();
+    h.update(b"chat-video-poster-v1\0");
+    for part in [room, event_id, file] {
+        h.update(part.as_bytes());
+        h.update([0]);
+    }
+    format!("v{}", hex(&h.finalize()))
+}
+
 /// The key of an attachment by its content.
 pub fn content_key(data: &[u8]) -> String {
     format!("c{}", hex(&Sha256::digest(data)))
@@ -182,6 +198,22 @@ mod tests {
         assert_eq!(k, message_key("INBOX", 7, 42, 0));
         assert_ne!(content_key(b"a"), content_key(b"b"));
         assert!(content_key(b"a").starts_with('c'));
+    }
+
+    #[test]
+    fn a_chat_video_poster_is_keyed_by_room_event_and_file() {
+        let k = chat_video_key("!r:example.org", "$e1", "mxc://example.org/a");
+        assert!(k.starts_with('v') && k.len() == 65 && k[1..].chars().all(|c| c.is_ascii_hexdigit()));
+        for other in [
+            chat_video_key("!s:example.org", "$e1", "mxc://example.org/a"),
+            chat_video_key("!r:example.org", "$e2", "mxc://example.org/a"),
+            // A media edit that replaced the file.
+            chat_video_key("!r:example.org", "$e1", "mxc://example.org/b"),
+            // Parts are separated: no shifting between them.
+            chat_video_key("!r:example.org$e", "1", "mxc://example.org/a"),
+        ] {
+            assert_ne!(k, other);
+        }
     }
 
     #[test]

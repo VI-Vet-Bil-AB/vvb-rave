@@ -86,12 +86,14 @@ fn media_edit_content(edit: &Value) -> Option<Value> {
 
 /// `GET /api/chat/rooms/{id}/media/{event_id}` (`?thumbnail=1`,
 /// `?thumbnail=small` for a list's thumbnail, `?thumbnail=grid` for a tile's,
-/// `?download=1`, `?preview=<index>` for a link preview's picture): the
+/// `?thumbnail=frame` for a video's poster, `?download=1`,
+/// `?preview=<index>` for a link preview's picture): the
 /// file of a media message or sticker in a joined room,
 /// decrypted, with the headers of a mail attachment (sandboxed, `nosniff`,
 /// inline only for passive types) and single byte ranges for players.
 pub async fn media(
     Extension(session): Extension<SessionState>,
+    Extension(config): Extension<std::sync::Arc<crate::config::AppConfig>>,
     Path((id, event_id)): Path<(String, String)>,
     Query(q): Query<MediaQuery>,
     headers: HeaderMap,
@@ -102,6 +104,9 @@ pub async fn media(
         return preview_image(&found.client.client, content, index).await;
     }
     let msgtype = found.msgtype.as_deref().ok_or_else(no_file)?;
+    if q.thumbnail.as_deref() == Some("frame") {
+        return video_poster(&config.data_dir, &session.user_hash, &id, &event_id, &found, msgtype).await;
+    }
     if let Some(side) = match q.thumbnail.as_deref() {
         Some("small") => Some(media::LIST_THUMB),
         Some("grid") => Some(media::GRID_THUMB),
@@ -130,6 +135,68 @@ async fn small_thumbnail(client: &matrix_sdk::Client, msgtype: &str, content: &V
     }
     let (data, mime) = media::fetch_list_thumbnail(client, msgtype, content, heic, side).await.map_err(fetch_error)?;
     Ok(file_response(data, mime, &clean_filename(&name), false, None))
+}
+
+/// `?thumbnail=frame`: what a video message's player shows before it plays:
+/// the sender's thumbnail when there is one, else a frame of the video by
+/// ffmpeg as Files makes its video thumbnails (capability `video_thumbs`),
+/// at most 256 px, made once and kept with the mail attachments' thumbnails
+/// ([`crate::files::mail_thumbs::chat_video_key`]). The video is fetched
+/// for it once, at most [`crate::files::mail_thumbs::PER_USER_FETCHES`] at a
+/// time per user. 404 when there is none.
+async fn video_poster(data_dir: &str, user: &str, room: &str, event_id: &str, found: &MessageContent, msgtype: &str) -> Result<Response, AppError> {
+    use crate::files::{mail_thumbs, thumbs};
+    if msgtype != "m.video" {
+        return Err(no_file());
+    }
+    let content = &found.content;
+    let info = &content["info"];
+    let has_thumb = info["thumbnail_url"].as_str().is_some() || info["thumbnail_file"]["url"].as_str().is_some();
+    if has_thumb {
+        match fetch_bytes(&found.client.client, msgtype, content, true).await {
+            Ok((data, mime)) if media::sniff_image(&data).is_some() => return Ok(poster_response(data, &mime)),
+            Ok(_) => {}
+            Err(e) => tracing::debug!(error = %e, "Chat: a video's own thumbnail failed, a frame instead"),
+        }
+    }
+    if !crate::ocr::video::available() {
+        return Err(no_file());
+    }
+    let file = content["url"].as_str().or_else(|| content["file"]["url"].as_str()).ok_or_else(no_file)?;
+    let dir = mail_thumbs::dir_for(data_dir, user).ok_or_else(no_file)?;
+    let path = dir.join(mail_thumbs::chat_video_key(room, event_id, file));
+    let cached = |t: Option<thumbs::Thumb>| t.map(|t| poster_response(t.bytes, t.mime)).ok_or_else(no_file);
+    let io = |e: std::io::Error| {
+        tracing::warn!(error = %e, "Chat: a video's poster could not be made");
+        AppError::InternalError("The thumbnail could not be made".into())
+    };
+    if let Some(t) = thumbs::read_cached(&path).await.map_err(io)? {
+        return cached(t);
+    }
+    let _slot = mail_thumbs::fetch_slot(user).await;
+    // Made by another request while this one waited.
+    if let Some(t) = thumbs::read_cached(&path).await.map_err(io)? {
+        return cached(t);
+    }
+    let (data, mime) = fetch_bytes(&found.client.client, msgtype, content, false).await?;
+    let may_cache = || false;
+    let maker = thumbs::Maker { user, office: None, may_cache: &may_cache };
+    let fresh = !path.exists();
+    // Named as a video whatever the sender called it: the content decides.
+    let made = thumbs::thumbnail(&maker, thumbs::Source::Bytes(&data), &mime, "video.mp4", &path).await.map_err(io)?;
+    drop(data);
+    if fresh && path.exists() {
+        tokio::task::spawn_blocking(move || mail_thumbs::evict(&dir, mail_thumbs::CACHE_BYTES, mail_thumbs::MAX_ENTRIES, &path));
+    }
+    cached(made)
+}
+
+/// A poster picture: kept by the browser for an hour (a media edit may
+/// change the file).
+fn poster_response(data: Vec<u8>, mime: &str) -> Response {
+    let mut res = file_response(data, mime, "poster.jpg", false, None);
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=3600"));
+    res
 }
 
 fn no_file() -> AppError {
