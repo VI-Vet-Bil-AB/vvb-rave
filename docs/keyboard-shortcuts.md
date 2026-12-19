@@ -123,6 +123,11 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 
 Press the second key of a pair within 1.5 seconds.
 
+With Settings → Reading → *Mark as read* set to *On open*, a message opened with Enter (or a
+click) is marked read at once; one reached with `j`/`k` or the arrow keys, or the next one shown
+after a delete or archive, is marked read after 1.5 seconds, so the messages you step past stay
+unread.
+
 Not in Rave, so not in the set: importance (`+`, `-`), chat, going to Tasks
 (`g k` is the Calendar; Tasks is in the rail and the command palette), the toolbar and
 "more actions" keys (`,`, `.`), compose in a new tab (`d`), reply or forward in a new window

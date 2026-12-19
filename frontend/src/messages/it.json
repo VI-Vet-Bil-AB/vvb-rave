@@ -191,7 +191,7 @@
       "accountDots": "Colori degli account",
       "accountDotsDescription": "Dove la posta in arrivo mescola la posta di più account, un punto colorato all'inizio di ogni riga indica a quale account è arrivata. Il colore di ogni account si sceglie nella sua scheda in Impostazioni → Account; disattivato, i punti non vengono mostrati e i colori restano salvati.",
       "markRead": "Segna come letto",
-      "markReadDescription": "Quando un messaggio aperto viene segnato come letto. Se passi oltre prima, resta da leggere.",
+      "markReadDescription": "Quando un messaggio aperto viene segnato come letto. Se passi oltre prima, resta da leggere. Con «All'apertura», un messaggio raggiunto con la tastiera (j/k o le frecce) attende un momento.",
       "markReadOnOpen": "All'apertura",
       "afterDelete": "Dopo Elimina o Spam",
       "afterDeleteDescription": "Cosa mostra il lettore quando elimini il messaggio aperto o lo segni come spam, anche con una scorciatoia da tastiera.",

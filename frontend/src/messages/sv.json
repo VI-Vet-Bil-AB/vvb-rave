@@ -191,7 +191,7 @@
       "accountDots": "Färgprickar per konto",
       "accountDotsDescription": "Där inkorgen blandar post från flera konton visar en färgad prick i början av varje rad vilket konto den kom till. Varje kontos färg väljs på dess kort under Inställningar → Konton; avslaget visas inga prickar och färgerna sparas.",
       "markRead": "Markera som läst",
-      "markReadDescription": "När ett öppnat meddelande markeras som läst. Går du vidare innan dess förblir det oläst.",
+      "markReadDescription": "När ett öppnat meddelande markeras som läst. Går du vidare innan dess förblir det oläst. Med ”När det öppnas” väntar ett meddelande du stegar till med tangentbordet (j/k eller piltangenterna) en kort stund först.",
       "markReadOnOpen": "När det öppnas",
       "afterDelete": "Efter Radera eller Skräppost",
       "afterDeleteDescription": "Vad läsfönstret visar när du raderar det öppna meddelandet eller markerar det som skräppost, även med ett kortkommando.",

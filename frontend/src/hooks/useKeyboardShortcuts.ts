@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useCallback, useMemo, useRef } from "react";
-import { useUiStore } from "@/stores/useUiStore";
+import { useUiStore, type OpenedBy } from "@/stores/useUiStore";
 import { useUpdateFlags, useMessages } from "@/hooks/useMessages";
 import { messageSelectionKey, selectsAcrossFolders } from "@/lib/messageSelection";
 import { useTagMessages } from "@/hooks/useTags";
@@ -87,12 +87,12 @@ export function useKeyboardShortcuts() {
   }, [activeTagId, tagData, data?.pages, isPlaceholderData]);
 
   const selectSearchResult = useCallback(
-    (result: Target) => {
+    (result: Target, openedBy: OpenedBy = "open") => {
       // A selection in the results stays (its keys carry each hit's folder).
       const kept = useUiStore.getState().selectedMessageUids;
       setActiveFolder(result.folder);
       if (kept.length > 0) useUiStore.getState().selectAllMessages(kept);
-      selectMessage(result.uid);
+      selectMessage(result.uid, undefined, openedBy);
       (document.activeElement as HTMLElement)?.blur?.();
       useUiStore.getState().setKeyboardNav(true);
     },
@@ -152,18 +152,20 @@ export function useKeyboardShortcuts() {
   );
 
   const goTo = useCallback(
-    (target: Target | null) => {
+    // openedBy "step" for j/k and the arrows (and archive-then-next): with "On
+    // open" the message waits a moment before it is marked read; Enter opens.
+    (target: Target | null, openedBy: OpenedBy) => {
       if (!target) return;
       if (hasActiveSearch) {
         // A hit, or a message listed under one (useConversationRowsStore.searchOrder).
         const onScreen =
           searchResults.some((x) => x.folder_name === target.folder && x.uid === target.uid) ||
           !!useConversationRowsStore.getState().searchOrder?.some((x) => x.folder === target.folder && x.uid === target.uid);
-        if (onScreen) selectSearchResult(target);
+        if (onScreen) selectSearchResult(target, openedBy);
         return;
       }
-      if (activeTagId) selectMessage(target.uid, target.folder);
-      else selectMessage(target.uid);
+      if (activeTagId) selectMessage(target.uid, target.folder, openedBy);
+      else selectMessage(target.uid, undefined, openedBy);
       (document.activeElement as HTMLElement)?.blur?.();
       useUiStore.getState().setKeyboardNav(true);
     },
@@ -282,7 +284,7 @@ export function useKeyboardShortcuts() {
         case "next":
         case "prev": {
           const target = neighbour(action);
-          goTo(target);
+          goTo(target, "step");
           return target !== null;
         }
         case "open":
@@ -297,11 +299,11 @@ export function useKeyboardShortcuts() {
                 : folderMessages.some((m) => m.uid === u && m.folder_name === activeFolder) ||
                   (!!order && order.some((r) => r.folder === activeFolder && r.uid === u));
             if (cursor !== null && onScreen(cursor)) {
-              goTo({ folder: activeFolder, uid: cursor });
+              goTo({ folder: activeFolder, uid: cursor }, "open");
               return true;
             }
             const first = neighbour("next");
-            goTo(first);
+            goTo(first, "open");
             return first !== null;
           }
           // Picked by the user: a message shown automatically now counts as opened.
@@ -362,7 +364,7 @@ export function useKeyboardShortcuts() {
           // Gmail: archive, then on to the newer ([) or older (]) conversation.
           const target = neighbour(action === "archiveNext" ? "next" : "prev");
           if (!runShortcutHandler("reader", "archive")) return false;
-          if (target) goTo(target);
+          if (target) goTo(target, "step");
           return true;
         }
         case "nextInThread":

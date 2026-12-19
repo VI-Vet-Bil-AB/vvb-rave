@@ -191,7 +191,7 @@
       "accountDots": "Cores das contas",
       "accountDotsDescription": "Onde a caixa de entrada mistura correio de várias contas, um ponto colorido no início de cada linha mostra a que conta chegou. A cor de cada conta escolhe-se no seu cartão em Definições → Contas; desligado, não são mostrados pontos e as cores são mantidas.",
       "markRead": "Marcar como lida",
-      "markReadDescription": "Quando uma mensagem aberta é marcada como lida. Se você passar para outra antes disso, ela continua não lida.",
+      "markReadDescription": "Quando uma mensagem aberta é marcada como lida. Se você passar para outra antes disso, ela continua não lida. Com “Ao abrir”, uma mensagem alcançada pelo teclado (j/k ou as setas) espera um instante.",
       "markReadOnOpen": "Ao abrir",
       "afterDelete": "Depois de Excluir ou Spam",
       "afterDeleteDescription": "O que o leitor mostra quando você exclui a mensagem aberta ou a marca como spam, também com um atalho de teclado.",

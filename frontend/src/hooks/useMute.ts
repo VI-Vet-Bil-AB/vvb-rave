@@ -78,7 +78,7 @@ export function useMute() {
         const idx = all.findIndex((m) => m.uid === selectedMessageUid);
         const rest = all.filter((m) => !uids.includes(m.uid));
         const next = all.slice(idx + 1).find((m) => !uids.includes(m.uid)) ?? rest[rest.length - 1] ?? null;
-        selectMessage(idx >= 0 ? (next?.uid ?? null) : null);
+        selectMessage(idx >= 0 ? (next?.uid ?? null) : null, undefined, "step");
       }
       await queryClient.cancelQueries({ queryKey: ["messages", folder] });
       const prev = snapshotMessageLists(queryClient, folder);

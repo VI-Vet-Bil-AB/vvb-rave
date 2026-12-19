@@ -191,7 +191,7 @@
       "accountDots": "Tilien värit",
       "accountDotsDescription": "Kun saapuneet-kansio sekoittaa usean tilin postia, värillinen piste rivin alussa näyttää, mille tilille viesti tuli. Kunkin tilin väri valitaan sen kortilla kohdassa Asetukset → Tilit; pois päältä pisteitä ei näytetä ja värit säilyvät.",
       "markRead": "Merkitse luetuksi",
-      "markReadDescription": "Milloin avattu viesti merkitään luetuksi. Jos siirryt eteenpäin ennen sitä, viesti jää lukemattomaksi.",
+      "markReadDescription": "Milloin avattu viesti merkitään luetuksi. Jos siirryt eteenpäin ennen sitä, viesti jää lukemattomaksi. Asetuksella ”Avattaessa” näppäimistöllä (j/k tai nuolinäppäimet) siirryttäessä viesti odottaa hetken.",
       "markReadOnOpen": "Avattaessa",
       "afterDelete": "Poiston tai roskapostin jälkeen",
       "afterDeleteDescription": "Mitä lukunäkymä näyttää, kun poistat avoimen viestin tai merkitset sen roskapostiksi, myös pikanäppäimellä.",

@@ -350,23 +350,23 @@ describe("useKeyboardShortcuts", () => {
       try {
         const { rerender } = renderHook(() => useKeyboardShortcuts());
         press("j");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(5);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(5, undefined, "step");
         mockUiState.selectedMessageUid = 5;
         rerender();
         press("j");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(4);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(4, undefined, "step");
         mockUiState.selectedMessageUid = 4;
         rerender();
         press("j");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(8);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(8, undefined, "step");
         press("k");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(5);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(5, undefined, "step");
         // A message shown by its collapsed conversation's row (at 1): from there.
         mockUiState.selectedMessageUid = 3;
         rerender();
         act(() => useConversationRowsStore.getState().setOrder([{ folder: "INBOX", uid: 7 }, { folder: "INBOX", uid: 9 }, { folder: "INBOX", uid: 8 }], 1));
         press("j");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(8);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(8, undefined, "step");
       } finally {
         act(() => useConversationRowsStore.getState().setOrder(null));
       }
@@ -397,15 +397,15 @@ describe("useKeyboardShortcuts", () => {
         // To the line under it (not the first or last hit, as before).
         press("j");
         expect(mockUiState.setActiveFolder).toHaveBeenLastCalledWith("INBOX");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(7);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(7, undefined, "step");
         press("k");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(9);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(9, undefined, "step");
         // Onto a message that is no hit, in its own folder.
         mockUiState.activeFolder = "INBOX";
         mockUiState.selectedMessageUid = 7;
         rerender();
         press("j");
-        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(5);
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(5, undefined, "step");
       } finally {
         act(() => useConversationRowsStore.getState().setSearchOrder(null));
         mockUiState.searchActive = false;
@@ -414,6 +414,23 @@ describe("useKeyboardShortcuts", () => {
         mockUiState.selectedMessageUid = null;
         delete mockSearchData.data;
       }
+    });
+
+    // Settings → Reading → "On open": a message opened with Enter is marked
+    // read at once, one stepped to with j / k waits a moment (ReadingPane).
+    it("Enter opens a message, j / k step to one", () => {
+      mockUiState.selectedMessageUid = null;
+      const { rerender } = renderHook(() => useKeyboardShortcuts());
+      press("Enter");
+      expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(7, undefined, "open");
+      mockUiState.selectedMessageUid = 7;
+      rerender();
+      press("j");
+      expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(8, undefined, "step");
+      mockUiState.selectedMessageUid = 8;
+      rerender();
+      press("ArrowUp");
+      expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(7, undefined, "step");
     });
 
     it("u goes back to the list (it no longer toggles read)", () => {

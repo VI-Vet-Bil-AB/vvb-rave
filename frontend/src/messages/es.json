@@ -191,7 +191,7 @@
       "accountDots": "Colores de cuenta",
       "accountDotsDescription": "Donde la bandeja de entrada mezcla correo de varias cuentas, un punto de color al inicio de cada fila indica a qué cuenta llegó. El color de cada cuenta se elige en su tarjeta en Ajustes → Cuentas; desactivado, no se muestran puntos y los colores se conservan.",
       "markRead": "Marcar como leído",
-      "markReadDescription": "Cuándo se marca como leído un mensaje abierto. Si pasas a otro antes, sigue sin leer.",
+      "markReadDescription": "Cuándo se marca como leído un mensaje abierto. Si pasas a otro antes, sigue sin leer. Con «Al abrir», un mensaje al que llegas con el teclado (j/k o las flechas) espera un momento.",
       "markReadOnOpen": "Al abrir",
       "afterDelete": "Después de Eliminar o Spam",
       "afterDeleteDescription": "Lo que muestra el lector cuando eliminas el mensaje abierto o lo marcas como spam, también con un atajo de teclado.",
