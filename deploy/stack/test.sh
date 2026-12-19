@@ -28,7 +28,11 @@
 #   counts, Rave data, the user's notice; delete, restore in the web and with
 #   `rave-stack restore`, Delete now, `rave-stack purge` after the grace period,
 #   the daily job; the log); a mixed-case login (LOGIN_CASE=lower) gets the same
-#   Rave data as the lower-case one; `deluser` removes exactly one user.
+#   Rave data as the lower-case one; `deluser` removes exactly one user;
+#   a shared mailbox (Dovecot ACLs set through the doveadm API): created,
+#   members with read and send, a read-only member cannot add mail or
+#   folders and has no address to send as, read state shared, a removed
+#   member loses it in IMAP and in Rave, deleted.
 # Phase 2, an existing Maildir from the host in the fs layout with UTF-8
 #   folder names ("Köp") and a bare login: folders seen through Rave, and LMTP
 #   delivery filed by Sieve into the UTF-8 folder on disk.
@@ -428,6 +432,68 @@ check "the log holds no password" bash -c "! grep -qF '$PW_CAROL_ONCE' '$TMP/adm
 ./rave-stack deluser carol@example.test --yes >/dev/null
 dc up -d --wait --wait-timeout 120 rave
 check "deluser: carol's row is gone from the server database" bash -c "docker compose --progress quiet --project-directory '$STACK_DIR' run --rm --no-deps -T --entrypoint /app/rav-email-server rave server-db forget carol@example.test </dev/null | grep -q 'forgot 0 row'"
+
+# --- Shared mailboxes ------------------------------------------------------------
+# team@example.test: anna may send, bob only read. Rave sets Dovecot's ACLs
+# (shared namespace, doveadm API); members see it as shared/<owner>.
+TEAM=team@example.test
+TEAM_INBOX="shared/$TEAM"
+# IMAP commands straight at Dovecot as a user (after LOGIN): the replies.
+imap_as() {
+  local user=$1 password=$2
+  shift 2
+  dc exec -T -e IMAP_USER="$user" -e IMAP_PASS="$password" -e CMDS="$(printf '%s\n' "$@")" dovecot sh -c '
+    { printf "a LOGIN \"%s\" \"%s\"\r\n" "$IMAP_USER" "$IMAP_PASS"; sleep 1
+      printf "%s\n" "$CMDS" | while IFS= read -r c; do printf "%s\r\n" "$c"; sleep 0.5; done
+      printf "z LOGOUT\r\n"; } | nc -q 3 127.0.0.1 143' </dev/null | tr -d '\r'
+}
+# imap_tag <tag> <OK|NO> <user> <password> <commands...>: the command tagged <tag> got that answer.
+imap_tag() {
+  local tag=$1 want=$2
+  shift 2
+  imap_as "$@" | grep -q "^$tag $want"
+}
+admin_status() { [[ $(admin_call "$@") == "$STATUS" ]]; }
+shared_folder() { api "$1" "$API/folders" | jq -e --arg n "$2" --arg r "$3" '.folders[] | select(.name == $n and .shared.rights == $r)' >/dev/null; }
+no_shared_folders() { api "$1" "$API/folders" | jq -e '[.folders[] | select(.name | startswith("shared/"))] | length == 0' >/dev/null; }
+api_code() { api "$1" -X POST -d "$3" "$API$2" | jq -e --arg c "$4" '.error.code == $c' >/dev/null; }
+not_listed() { admin_call admin GET /admin/users >/dev/null && jq -e --arg l "$1" '[.users[].login] | index($l) == null' "$TMP/admin.json" >/dev/null; }
+no_shared_identity() { api "$1" "$API/identities" | jq -e '[(.identities? // .)[] | select(.shared_mailbox_id != null)] | length == 0' >/dev/null; }
+seen_by_anna() { imap_as anna@example.test "$PW_ANNA_NOW" "b EXAMINE \"$TEAM_INBOX\"" 'c FETCH 1 FLAGS' | grep -q '\\Seen'; }
+log_has() { admin_call admin GET '/admin/log?limit=20' >/dev/null && jq -e --arg t "$TEAM" --arg a "$1" '[.entries[] | select(.target == $t) | .action] | index($a) != null' "$TMP/admin.json" >/dev/null; }
+
+admin_call admin POST /admin/reauth "{\"password\":\"$PW_ANNA_NOW\"}" >/dev/null
+admin_call admin GET /admin/shared-mailboxes >/dev/null
+check "shared: offered with Rave's Dovecot" jq -e '.available == true and .mailboxes == []' "$TMP/admin.json"
+STATUS=403 check "shared: bob (no administrator) cannot create one" admin_status bob POST /admin/shared-mailboxes "{\"login\":\"$TEAM\",\"name\":\"Team\"}"
+STATUS=201 check "shared: create team@" admin_status admin POST /admin/shared-mailboxes "{\"login\":\"$TEAM\",\"name\":\"Team\"}"
+TEAM_ID=$(jq -r '.id // empty' "$TMP/admin.json")
+check "shared: its login is in the mail server's directory" dove grep -q "^$TEAM:" /etc/dovecot/auth/passwd
+check "shared: but not in the users list" not_listed "$TEAM"
+check "shared: nobody signs in to Rave as the mailbox" login_refused team "$TEAM" "any-password-at-all"
+STATUS=200 check "shared: anna added (read and send)" admin_status admin PUT "/admin/shared-mailboxes/$TEAM_ID/members/anna@example.test" '{"role":"send"}'
+STATUS=200 check "shared: bob added (read)" admin_status admin PUT "/admin/shared-mailboxes/$TEAM_ID/members/bob@example.test" '{"role":"read"}'
+printf 'From: client@example.org\r\nTo: %s\r\nSubject: For the team\r\nMessage-ID: <team1@example.org>\r\n\r\nHello team.\r\n' "$TEAM" |
+  dc exec -T dovecot doveadm save -u "$TEAM" >/dev/null
+check "shared: bob sees its Inbox, read only" wait_for 60 shared_folder bob "$TEAM_INBOX" read
+check "shared: bob reads its mail" wait_for 60 bash -c "$(declare -f api folder_id subjects); $(declare -p ACCOUNT TMP API); subjects bob '$TEAM_INBOX' | grep -qx 'For the team'"
+check "shared: anna sees it, read and send" wait_for 60 shared_folder admin "$TEAM_INBOX" send
+check "shared: a mailbox not shared with you looks like none (IMAP)" imap_tag b NO anna@example.test "$PW_ANNA_NOW" 'b SELECT "shared/nobody@example.test"'
+check "shared: read only: bob cannot add mail to it (IMAP APPEND)" imap_tag b NO bob@example.test "$PW_BOB" "b APPEND \"$TEAM_INBOX\" {4+}" 'xyz'
+check "shared: read only: bob cannot make folders in it" api_code bob /folders "{\"name\":\"$TEAM_INBOX/Bob\"}" SHARED_MAILBOX_READ_ONLY
+check "shared: read only: bob has no address of it to send as" no_shared_identity bob
+check "shared: anna makes a folder at its top" bash -c "$(declare -f api); $(declare -p ACCOUNT TMP API); api admin -X POST -d '{\"name\":\"$TEAM_INBOX/Projects\"}' '$API/folders' | jq -e '.status == \"created\"' >/dev/null"
+check "shared: the new folder is the mailbox's; bob may read it" imap_tag b OK bob@example.test "$PW_BOB" "b SELECT \"$TEAM_INBOX/Projects\""
+check "shared: bob marks the mail read" imap_tag c OK bob@example.test "$PW_BOB" "b SELECT \"$TEAM_INBOX\"" 'c STORE 1 +FLAGS (\Seen)'
+check "shared: read for anna too (one read state)" seen_by_anna
+STATUS=200 check "shared: remove bob" admin_status admin DELETE "/admin/shared-mailboxes/$TEAM_ID/members/bob@example.test"
+check "shared: removed: bob's IMAP no longer opens it" imap_tag b NO bob@example.test "$PW_BOB" "b SELECT \"$TEAM_INBOX\""
+check "shared: removed: Rave lists none of it for bob" wait_for 60 no_shared_folders bob
+check "shared: anna keeps it" shared_folder admin "$TEAM_INBOX" send
+check "shared: the administrators' log has the mailbox" log_has add_shared_mailbox
+check "shared: and bob's removal" log_has remove_shared_member
+STATUS=200 check "shared: delete it" admin_status admin POST "/admin/shared-mailboxes/$TEAM_ID/delete" "{\"confirm\":\"$TEAM\"}"
+check "shared: deleted: anna loses it" wait_for 60 no_shared_folders admin
 
 # --- Export and deferred deletion in the web ----------------------------------
 # Rave reaches the mail through Dovecot's doveadm API (key on the dovecot-auth
