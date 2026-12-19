@@ -668,7 +668,7 @@ pub async fn list_users(services: AppServices) -> Response {
         .into_iter()
         .map(|p| serde_json::json!({ "id": p.id, "displayName": p.display_name }))
         .collect();
-    let invite_available = !invite_providers.is_empty(); 1487dc77 (SSO: add SSO-only sign-in with required linked administrators and lockout safeguards)
+    let invite_available = !invite_providers.is_empty();
     let body = serde_json::json!({
         "users": users,
         "ssoOnly": sso_only,

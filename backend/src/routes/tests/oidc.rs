@@ -2215,6 +2215,7 @@ async fn an_invitation_rejects_an_identity_already_linked_to_another_account() {
         login: "other@example.com".into(),
         email: Some("other@example.com".into()),
         refresh_sealed: None,
+        last_login_at: None,
     };
     crate::db::server::with_server_db(&e.server_db, { let link = existing.clone(); move |c| crate::db::server::save_oidc_link(c, &link, 10) })
         .await

@@ -1603,6 +1603,7 @@ mod tests {
             login: "alice@example.com".into(),
             email: Some("alice@example.com".into()),
             refresh_sealed: Some(vec![1]),
+            last_login_at: None,
         };
         let first = link.clone();
         assert_eq!(
@@ -1652,6 +1653,7 @@ mod tests {
             login: "alice@example.com".into(),
             email: Some("alice@example.com".into()),
             refresh_sealed: Some(vec![1, 2, 3]),
+            last_login_at: None,
         };
         let (a, b) = (link.clone(), link.clone());
         let (first, second) = tokio::join!(

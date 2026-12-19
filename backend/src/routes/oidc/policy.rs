@@ -72,8 +72,8 @@ async fn active_directory_logins(services: &AppServices) -> Result<HashSet<Strin
         .map_err(|e| format!("the user directory could not be read: {e:?}"))?;
     Ok(users
         .into_iter()
-        .filter(|(_, disabled)| !disabled)
-        .map(|(login, _)| login.trim().to_lowercase())
+        .filter(|(_, disabled, _)| !disabled)
+        .map(|(login, _, _)| login.trim().to_lowercase())
         .collect())
 }
 
@@ -211,8 +211,8 @@ async fn policy_payload(services: &AppServices, session: &SessionState) -> Resul
         .await
         .unwrap_or_default()
         .into_iter()
-        .filter(|(login, disabled)| !disabled && !linked_logins.contains(login))
-        .map(|(login, _)| login)
+        .filter(|(login, disabled, _)| !disabled && !linked_logins.contains(login))
+        .map(|(login, _, _)| login)
         .collect();
 
     Ok(serde_json::json!({
