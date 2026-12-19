@@ -336,3 +336,52 @@ describe("UsersSettings: resetting two-step verification", () => {
     await waitFor(() => expect(calls(fetchMock, "/admin/users/carol%40example.com/reset-two-step")).toBe(1));
   });
 });
+
+describe("UsersSettings: single sign-on links", () => {
+  beforeEach(() => {
+    useAuthStore.setState({ accounts: [ANNA], activeAccountId: ANNA.id });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("lists a user's links and removes one after asking", async () => {
+    const users = [{ ...USERS[0], ssoLinks: 1 }, { ...USERS[1], ssoLinks: 1 }, { ...USERS[1], login: "dave@example.com", ssoLinks: 0 }];
+    let links = [{ providerId: "example", displayName: "Example ID", email: "carol@id.example.com" }];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input).replace(/^.*\/api/, "");
+      const method = init?.method ?? "GET";
+      if (path === "/mfa/status") return json(200, { totp_enabled: true, passkey_count: 0, passkey_only: false });
+      if (path === "/admin/users") return json(200, { users });
+      if (path.startsWith("/admin/log")) return json(200, { entries: [{ id: 1, at: 1700000000, admin: "anna@example.com", action: "remove_sso_link", target: "carol@example.com", detail: "provider=example" }] });
+      if (path === "/admin/users/carol%40example.com/sso-links" && method === "GET") return json(200, { links });
+      if (path === "/admin/users/carol%40example.com/sso-links/example" && method === "DELETE") {
+        links = [];
+        return json(200, { removed: true });
+      }
+      return json(404, { error: { code: "NOT_FOUND", message: path, status: 404 } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderUsers();
+
+    expect(await screen.findByText("SSO link removed")).toBeTruthy();
+    await screen.findByText("carol@example.com", { selector: "div" });
+    // Offered only for a user with links, not on oneself.
+    expect(actionNames(rowOf("anna@example.com"))).not.toContain("Single sign-on links");
+    expect(actionNames(rowOf("dave@example.com"))).not.toContain("Single sign-on links");
+
+    fireEvent.click(within(openActions(rowOf("carol@example.com"))).getByRole("menuitem", { name: "Single sign-on links" }));
+    const dialog = await screen.findByRole("dialog", { name: "Single sign-on links of carol@example.com" });
+    expect(await within(dialog).findByText("Example ID")).toBeTruthy();
+    expect(within(dialog).getByText("carol@id.example.com")).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    expect(await answerConfirm("Cancel")).toContain("Example ID");
+    expect(calls(fetchMock, "/admin/users/carol%40example.com/sso-links/example")).toBe(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await answerConfirm("Remove");
+    await waitFor(() => expect(calls(fetchMock, "/admin/users/carol%40example.com/sso-links/example")).toBe(1));
+    expect(await within(dialog).findByText("No single sign-on links.")).toBeTruthy();
+  });
+});

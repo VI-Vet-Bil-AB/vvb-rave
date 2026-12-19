@@ -17,9 +17,19 @@ export interface AdminUser {
   filesBytes?: number | null;
   /** Their own Files quota in MB (0: none); null: the server's (`filesQuotaMb`). */
   filesQuotaMb?: number | null;
+  /** How many single sign-on providers the account is linked to. */
+  ssoLinks?: number;
   /** Deleted at this time: sign-in off, mail kept until `purgeAt`. */
   deletionPendingAt?: number | null;
   purgeAt?: number | null;
+}
+
+/** GET /api/admin/users/{login}/sso-links: one linked provider. */
+export interface AdminSsoLink {
+  providerId: string;
+  displayName: string;
+  /** The provider account's email, when the provider sent one. */
+  email: string | null;
 }
 
 /** GET /api/admin/users. */
