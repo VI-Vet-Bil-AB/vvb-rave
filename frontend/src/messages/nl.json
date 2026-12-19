@@ -2144,8 +2144,8 @@
         "revokeInvitation": "Uitnodiging ingetrokken",
         "inviteUser": "Gebruiker uitgenodigd",
         "acceptInvitation": "SSO-uitnodiging geaccepteerd",
-        "disableSsoOnly": "Alleen SSO-aanmelding uitgeschakeld",
-        "enableSsoOnly": "Alleen SSO-aanmelding ingeschakeld"
+        "disableSsoOnly": "Alleen SSO-aanmeldingen uitgeschakeld",
+        "enableSsoOnly": "Alleen SSO-aanmeldingen ingeschakeld"
       },
       "twoStepTitle": "Tweestapsverificatie inschakelen",
       "twoStepDescription": "Beheerders kunnen de accounts van andere gebruikers wijzigen. Met een code uit een authenticator-app is een gestolen wachtwoord niet genoeg.",

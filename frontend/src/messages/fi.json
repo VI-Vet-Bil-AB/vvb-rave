@@ -2144,8 +2144,8 @@
         "revokeInvitation": "Kutsu peruttu",
         "inviteUser": "Käyttäjä kutsuttu",
         "acceptInvitation": "SSO-kutsu hyväksytty",
-        "disableSsoOnly": "Vain SSO -kirjautuminen poistettu käytöstä",
-        "enableSsoOnly": "Vain SSO -kirjautuminen otettu käyttöön"
+        "disableSsoOnly": "Poistettiin käytöstä vain SSO-kirjautumiset",
+        "enableSsoOnly": "Otettiin käyttöön vain SSO-kirjautumiset"
       },
       "twoStepTitle": "Ota kaksivaiheinen vahvistus käyttöön",
       "twoStepDescription": "Ylläpitäjät voivat muuttaa muiden käyttäjien tilejä. Todennussovelluksen koodi estää sen, että varastettu salasana yksin riittäisi.",

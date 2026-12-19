@@ -2144,8 +2144,8 @@
         "revokeInvitation": "Convite revogado",
         "inviteUser": "Utilizador convidado",
         "acceptInvitation": "Convite SSO aceite",
-        "disableSsoOnly": "Início de sessão apenas por SSO desativado",
-        "enableSsoOnly": "Início de sessão apenas por SSO ativado"
+        "disableSsoOnly": "Desativados apenas os inícios de sessão SSO",
+        "enableSsoOnly": "Ativados apenas os inícios de sessão SSO"
       },
       "twoStepTitle": "Ative a verificação em duas etapas",
       "twoStepDescription": "Administradores podem alterar as contas de outros usuários. Um código de um app autenticador impede que uma senha roubada seja suficiente.",

@@ -2144,8 +2144,8 @@
         "revokeInvitation": "Einladung widerrufen",
         "inviteUser": "Benutzer eingeladen",
         "acceptInvitation": "SSO-Einladung angenommen",
-        "disableSsoOnly": "Nur-SSO-Anmeldung deaktiviert",
-        "enableSsoOnly": "Nur-SSO-Anmeldung aktiviert"
+        "disableSsoOnly": "Nur SSO-Anmeldungen deaktiviert",
+        "enableSsoOnly": "Nur SSO-Anmeldungen aktiviert"
       },
       "twoStepTitle": "Bestätigung in zwei Schritten einschalten",
       "twoStepDescription": "Administratoren können die Konten anderer Benutzer ändern. Ein Code aus einer Authenticator-App sorgt dafür, dass ein gestohlenes Passwort nicht reicht.",
