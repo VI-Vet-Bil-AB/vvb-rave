@@ -304,11 +304,12 @@ impl Ocr {
     ///
     /// The languages are read in the order of `context` (the text of the
     /// mail the file came with), when its language is clear and one of
-    /// them (`order`). Without that, the file is read in the configured
-    /// order and, when what was read is clearly in another of the languages,
-    /// read once more with that one first, in what is left of
-    /// `OCR_TIMEOUT_SECS`: the second reading is kept unless it lost much of
-    /// the text.
+    /// them (`order`), else in the configured order. When what was read is
+    /// clearly in another of the languages, the file is read once more with
+    /// that one first, in what is left of `OCR_TIMEOUT_SECS`: the second
+    /// reading is kept unless it lost much of the text. The mail's language
+    /// is only a guess at the file's (an English "See the attachments." above
+    /// a Swedish receipt), so it does not stop that second reading.
     pub async fn extract_by(
         &self,
         data: &[u8],
@@ -324,11 +325,11 @@ impl Ocr {
             Some(at) => tokio::time::timeout_at(at.into(), acquire).await.map_err(|_| OcrError::Busy)?,
         }
         .map_err(|e| OcrError::Failed(e.to_string()))?;
-        let (langs, from_context) = order::for_context(&self.langs(), context);
+        let langs = order::for_context(&self.langs(), context);
         let started = std::time::Instant::now();
         let text = self.run_worker(data, kind, limit, &langs, self.timeout).await?;
-        let text = match (from_context, order::second_reading(&langs, &text)) {
-            (false, Some(again)) => {
+        let text = match order::second_reading(&langs, &text) {
+            Some(again) => {
                 // Only with at least a quarter of the file's time left.
                 let left = self.timeout.saturating_sub(started.elapsed());
                 if left >= self.timeout / 4 && left >= Duration::from_secs(4) {
@@ -344,7 +345,7 @@ impl Ocr {
                     text
                 }
             }
-            _ => text,
+            None => text,
         };
         Ok(crate::search::mime::truncate_text(&text, limit))
     }
@@ -631,10 +632,11 @@ mod tests {
         // Its arguments, and nothing of Rave's environment.
         let o = shell("echo \"$*\"; env | grep -c SECRET_FOR_TEST || true", |_| {});
         unsafe { std::env::set_var("SECRET_FOR_TEST", "1") };
-        // (A Swedish mail, so that the arguments read back are not taken
-        // for an English page and read a second time.)
-        let got = o.extract_by(b"", "application/pdf", 1000, None, Some("Hej, här kommer fakturan för december.")).await.unwrap();
-        assert!(got.starts_with("ocr-worker --kind pdf --tessdata /nonexistent --langs swe+eng --max-pages 20 --budget-secs 45"), "{got}");
+        // (One language, so that the arguments read back are not taken for
+        // an English page and read a second time with English first.)
+        o.set_langs("swe");
+        let got = o.extract(b"", "application/pdf", 1000).await.unwrap();
+        assert!(got.starts_with("ocr-worker --kind pdf --tessdata /nonexistent --langs swe --max-pages 20 --budget-secs 45"), "{got}");
         assert!(got.ends_with('0'), "{got}");
         // Exit statuses.
         let o = shell("echo 'not an image' >&2; exit 65", |_| {});
@@ -723,10 +725,21 @@ mod tests {
             let o = &o;
             async move { o.extract_by(data.as_bytes(), "image/png", 10_000, None, context).await.unwrap() }
         };
-        // The mail's text decides, whatever the page says.
-        let mail = Some("Hej! Här kommer kallelsen till årsmötet, välkomna.");
-        assert!(read(ENGLISH_PAGE, mail).await.starts_with("[swe+eng]"));
-        assert!(read(SWEDISH_PAGE, Some("Hi, please find the attached notice for the annual meeting. Best regards")).await.starts_with("[eng+swe]"));
+        // The mail's text decides the first reading: what stays when the
+        // page says too little to tell.
+        let swedish_mail = Some("Hej! Här kommer kallelsen till årsmötet, välkomna.");
+        let english_mail = Some("Hi, please find the attached notice for the annual meeting. Best regards");
+        assert!(read("Summa 214,40", swedish_mail).await.starts_with("[swe+eng]"));
+        o.set_langs("swe+eng");
+        assert!(read("Summa 214,40", english_mail).await.starts_with("[eng+swe]"));
+        o.set_langs("eng+swe");
+        // A page clearly in another language than its mail is read again
+        // with the page's first (#161: an English "See the attachments."
+        // above a Swedish receipt lost the receipt's å, ä and ö).
+        assert!(read(ENGLISH_PAGE, swedish_mail).await.starts_with("[eng+swe]"));
+        assert!(read(SWEDISH_PAGE, english_mail).await.starts_with("[swe+eng]"));
+        assert!(read(SWEDISH_PAGE, Some("Receipts one\nSee the attachments.")).await.starts_with("[swe+eng]"));
+        assert!(read(SWEDISH_PAGE, swedish_mail).await.starts_with("[swe+eng]"), "the mail was right");
         // No mail (or nothing in it): the configured order, and a second
         // reading when the page is in another of the languages.
         assert!(read(SWEDISH_PAGE, None).await.starts_with("[swe+eng]"));
