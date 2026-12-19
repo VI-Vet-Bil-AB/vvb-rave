@@ -20,6 +20,11 @@
 //!   account, folder and hour (the number of checks, the first and last),
 //!   hidden unless asked for. Manual checks, errors and retries always get a
 //!   row; a failure that repeats adds to the row of the last one.
+//! - A dropped connection (`is_dropped_connection`) that the next try picks
+//!   up again within `RECOVER_WINDOW` is one `recovered` row (the retry, with
+//!   the dropped connection's error in `details.dropped`), not a failure and a
+//!   retry: servers reset idle connections now and then. When that try fails
+//!   too, or comes later, the failure is logged as usual.
 //! - Long jobs write their row as `running` first and add the messages after
 //!   each confirmed batch; a restart marks what was still running as
 //!   `interrupted`, keeping the batches done.
@@ -89,6 +94,37 @@ pub mod outcome {
     pub const WAITING: &str = "waiting";
     /// Could not run (no trash folder, no safe move).
     pub const BLOCKED: &str = "blocked";
+    /// A retry that worked right after the connection dropped (the dropped
+    /// connection is in `details.dropped`).
+    pub const RECOVERED: &str = "recovered";
+}
+
+/// How soon a retry must work for a dropped connection to count as recovered.
+pub const RECOVER_WINDOW: i64 = 5 * 60;
+
+/// The summary of a `recovered` entry (searchable; the app shows its own text).
+pub const RECOVERED_SUMMARY: &str = "Reconnected after the connection dropped";
+
+/// Whether a failure is the connection dropping or the server not answering
+/// (reset, lost, unreachable, timed out): worth one quiet retry before it is
+/// shown. A rejected login, a refused port, TLS or what the server answered
+/// are not.
+pub fn is_dropped_connection(e: &FetchError) -> bool {
+    use crate::error::codes;
+    e.code == codes::SERVER_UNREACHABLE || e.code == codes::SERVER_TIMEOUT
+}
+
+/// `entry` (a retry that worked) as `recovered` from the dropped connection
+/// `e` of `dropped_at`, the error kept in `details.dropped`.
+pub fn recovered(mut entry: NewEntry, e: &FetchError, dropped_at: i64) -> NewEntry {
+    let (code, text) = sanitize(e);
+    entry.outcome = outcome::RECOVERED.into();
+    entry.summary = RECOVERED_SUMMARY.into();
+    if !entry.details.is_object() {
+        entry.details = serde_json::json!({});
+    }
+    entry.details["dropped"] = serde_json::json!({ "at": dropped_at, "error_code": code, "error": text });
+    entry
 }
 
 /// What happened to a listed message.
@@ -203,7 +239,11 @@ pub async fn record(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) 
 
 /// A failed automatic attempt (see `db::activity_log::note_failure`).
 pub async fn record_failure(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) {
-    let at = crate::fetch::now();
+    record_failure_at(dbm, user, entry, crate::fetch::now()).await;
+}
+
+/// `record_failure` of an attempt made at `at` (one held back until its retry).
+pub async fn record_failure_at(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry, at: i64) {
     if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_failure(c, &entry, at)).await {
         warn(&e);
     }
@@ -295,6 +335,29 @@ mod tests {
         assert_eq!(sanitize(&refused).1.as_deref(), Some("Delivery over LMTP failed"));
         let missing = FetchError::new(codes::FOLDER_MISSING, "A folder is missing at the source").with_detail("INBOX");
         assert_eq!(sanitize(&missing).1.as_deref(), Some("A folder is missing at the source (INBOX)"));
+    }
+
+    #[test]
+    fn only_a_dropped_connection_waits_for_its_retry() {
+        use crate::error::codes as server;
+        assert!(is_dropped_connection(&FetchError::new(server::SERVER_UNREACHABLE, "Connection reset by peer")));
+        assert!(is_dropped_connection(&FetchError::new(server::SERVER_TIMEOUT, "timed out")));
+        for code in [codes::AUTH_FAILED, codes::PROTOCOL, codes::HOST_NOT_ALLOWED, codes::FOLDER_MISSING, server::SERVER_TLS_FAILED, server::SERVER_CONNECTION_REFUSED] {
+            assert!(!is_dropped_connection(&FetchError::new(code, "x")), "{code}");
+        }
+    }
+
+    #[test]
+    fn a_recovered_entry_keeps_the_dropped_connection_in_its_details() {
+        let entry = NewEntry { outcome: outcome::OK.into(), details: serde_json::json!({ "counts": { "fetched": 2 } }), ..NewEntry::default() };
+        let e = FetchError::new(crate::error::codes::SERVER_UNREACHABLE, "Could not reach the mail server");
+        let r = recovered(entry, &e, 1234);
+        assert_eq!((r.outcome.as_str(), r.summary.as_str()), (outcome::RECOVERED, RECOVERED_SUMMARY));
+        assert_eq!((r.error_code, r.error), (None, None), "not shown as an error");
+        assert_eq!(r.details["counts"]["fetched"], 2);
+        assert_eq!(r.details["dropped"]["at"], 1234);
+        assert_eq!(r.details["dropped"]["error_code"], "SERVER_UNREACHABLE");
+        assert_eq!(r.details["dropped"]["error"], "Could not reach the mail server");
     }
 
     #[test]

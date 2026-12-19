@@ -263,6 +263,11 @@ sees only their own activity.
 - Automatic checks that find nothing are folded into one entry per account, folder and hour, with
   the number of checks and the first and last time. They are hidden unless *Show quiet checks* is
   on. A repeated error is one entry with the number of attempts and the next try.
+- A dropped connection (reset, lost, the server not answering in time) that the next try picks up
+  again within five minutes is one neutral *Reconnected* entry, the retry, with the error it
+  recovered from in its details: servers such as Gmail reset idle connections now and then. Only
+  when the retry fails too, or comes later, is it shown as *Failed*. A rejected login or another
+  error is shown as *Failed* at once.
 - Filter by account, kind of job, result, dates, *Changes at source* only, or search the summaries
   and the listed messages by subject or sender. The filters are part of the page's address, so a
   filtered log can be bookmarked or linked; *Activity* next to an account under Settings → Server →

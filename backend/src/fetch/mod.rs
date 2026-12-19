@@ -584,6 +584,18 @@ impl FetchService {
         folder: Option<&str>,
         result: &Result<cycle::AccountRun, FetchError>,
     ) {
+        let entry = self.fetch_entry(account, trigger, folder, result);
+        crate::activity_log::record(&self.db, user_hash, entry).await;
+    }
+
+    /// The Activity log's entry of a fetch (`log_fetch`).
+    pub(crate) fn fetch_entry(
+        &self,
+        account: &FetchAccount,
+        trigger: &str,
+        folder: Option<&str>,
+        result: &Result<cycle::AccountRun, FetchError>,
+    ) -> crate::db::activity_log::NewEntry {
         use crate::activity_log::{self as log, kind, outcome};
         let kind = if account.backfill_days.is_some() { kind::BACKFILL } else { kind::FETCH };
         let mut entry = log::account_entry(account, kind, trigger, outcome::OK);
@@ -593,7 +605,7 @@ impl FetchService {
             "backfill_days": account.backfill_days,
             "max_message_mb": self.max_message_bytes / (1024 * 1024),
         });
-        let entry = match result {
+        match result {
             Ok((report, folders)) => {
                 let folders: Vec<serde_json::Value> = folders.iter().map(|(f, r)| serde_json::json!({ "folder": f, "counts": r })).collect();
                 entry.details = serde_json::json!({ "counts": report, "folders": folders, "policy": policy });
@@ -603,8 +615,7 @@ impl FetchService {
                 entry.details = serde_json::json!({ "policy": policy });
                 log::failed(entry, e)
             }
-        };
-        log::record(&self.db, user_hash, entry).await;
+        }
     }
 
     /// `load`, refusing the login's own mailbox (`is_own_mailbox`): for what

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::cycle::run_account;
+use super::deliver::Role;
 use super::fake::{service, service_with, FakeRemote};
 use super::*;
 use crate::db::fetch_accounts::{self as fa, AccountFields};
@@ -1899,4 +1900,105 @@ async fn spam_reports_are_logged_with_the_message() {
     assert_eq!((spam.trigger.as_str(), spam.outcome.as_str(), spam.changes), ("local_move", "ok", 1));
     let m = activity_messages(&svc, spam.id).await;
     assert_eq!((m[0].subject.as_str(), m[0].from_folder.as_deref(), m[0].to_folder.as_deref()), ("Buy now", Some("INBOX"), Some("[Gmail]/Spam")));
+}
+
+// ---------------------------------------------------------------------------
+// A dropped connection that the retry picks up again (#113 follow-up)
+// ---------------------------------------------------------------------------
+
+use super::worker::{FailedAttempt, RetryState};
+
+/// A failed attempt in INBOX, now, tried again in `wait` seconds.
+fn attempt(error: FetchError, wait: i64) -> FailedAttempt {
+    FailedAttempt { error, folder: Some("INBOX".into()), at: now(), retry_at: now() + wait }
+}
+
+fn dropped_connection() -> FetchError {
+    FetchError::new(crate::error::codes::SERVER_UNREACHABLE, "Could not reach the mail server")
+}
+
+/// The retry's run: nothing new in INBOX.
+fn quiet_run() -> cycle::AccountRun {
+    (cycle::Report::default(), vec![("INBOX".into(), cycle::Report::default())])
+}
+
+/// The connection drops after runs that worked and the next try works: one
+/// neutral `recovered` entry (a retry, the error in its details), no failure.
+#[tokio::test]
+async fn a_dropped_connection_picked_up_by_the_retry_is_one_recovered_entry() {
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(dropped_connection(), 5), &mut state).await;
+    assert!(activity(&svc).await.is_empty(), "held until the retry");
+    assert!(state.failed);
+    svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    let log = activity(&svc).await;
+    assert_eq!(log.len(), 1, "{log:?}");
+    let r = &log[0];
+    assert_eq!((r.kind.as_str(), r.trigger.as_str(), r.outcome.as_str()), ("fetch", "retry", "recovered"));
+    assert_eq!(r.summary, crate::activity_log::RECOVERED_SUMMARY);
+    assert_eq!((r.error_code.as_deref(), r.retry_at), (None, None));
+    assert_eq!(r.details["dropped"]["error_code"], "SERVER_UNREACHABLE");
+    assert_eq!(r.details["dropped"]["error"], "Could not reach the mail server");
+    assert!(state.dropped.is_none() && !state.failed);
+    let failed = db::activity_log::Filter { outcomes: vec!["failed".into()], limit: 50, ..Default::default() };
+    assert!(db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::list(c, &failed)).await.unwrap().entries.is_empty());
+    let recovered = db::activity_log::Filter { outcomes: vec!["recovered".into()], limit: 50, ..Default::default() };
+    assert_eq!(db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::list(c, &recovered)).await.unwrap().entries.len(), 1);
+}
+
+/// The retry fails too: the failure is shown (at the time it first failed),
+/// the second attempt counted on the same row.
+#[tokio::test]
+async fn a_dropped_connection_whose_retry_fails_too_is_a_failure() {
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    let first = attempt(dropped_connection(), 5);
+    let first_at = first.at - 30;
+    svc.note_fetch_failure(USER, account.id, Role::Inbox, FailedAttempt { at: first_at, ..first }, &mut state).await;
+    svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(dropped_connection(), 10), &mut state).await;
+    let log = activity(&svc).await;
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!((log[0].outcome.as_str(), log[0].trigger.as_str(), log[0].checks, log[0].at), ("failed", "auto", 2, first_at));
+    assert_eq!(log[0].error_code.as_deref(), Some("SERVER_UNREACHABLE"));
+    // The retry that finally works is a plain retry entry.
+    svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    let log = activity(&svc).await;
+    assert_eq!((log.len(), log[0].trigger.as_str(), log[0].outcome.as_str()), (2, "retry", "ok"));
+}
+
+/// A rejected login (or any failure that is not the connection dropping) is
+/// shown at once.
+#[tokio::test]
+async fn a_rejected_login_is_a_failure_at_once() {
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    let rejected = FetchError::new(codes::AUTH_FAILED, "The other server rejected the login");
+    svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(rejected, 1800), &mut state).await;
+    assert!(state.dropped.is_none());
+    let log = activity(&svc).await;
+    assert_eq!((log.len(), log[0].outcome.as_str(), log[0].error_code.as_deref()), (1, "failed", Some(codes::AUTH_FAILED)));
+}
+
+/// A retry that works only after `RECOVER_WINDOW`: the dropped connection
+/// was more than a blip, so it is logged as the failure it was, then the retry.
+#[tokio::test]
+async fn a_late_recovery_shows_the_failure_and_the_retry() {
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    let late = attempt(dropped_connection(), 5);
+    let at = late.at - crate::activity_log::RECOVER_WINDOW - 1;
+    svc.note_fetch_failure(USER, account.id, Role::Inbox, FailedAttempt { at, ..late }, &mut state).await;
+    svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    let log = activity(&svc).await;
+    let outcomes: Vec<(&str, &str)> = log.iter().map(|e| (e.trigger.as_str(), e.outcome.as_str())).collect();
+    assert_eq!(outcomes, vec![("retry", "ok"), ("auto", "failed")]);
 }

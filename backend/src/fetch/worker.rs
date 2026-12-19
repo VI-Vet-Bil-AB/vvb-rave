@@ -46,6 +46,26 @@ fn cleanup_due(now: i64, last_at: Option<i64>, last_moved: Option<u32>, updated_
     now - since >= if capped { CLEANUP_CAPPED_AGAIN } else { CLEANUP_EVERY }
 }
 
+/// A failed attempt of a folder task, for the Activity log.
+#[derive(Debug, Clone)]
+pub(super) struct FailedAttempt {
+    pub(super) error: FetchError,
+    /// The remote folder, if it was listed by then.
+    pub(super) folder: Option<String>,
+    /// When it failed, and when it is tried again.
+    pub(super) at: i64,
+    pub(super) retry_at: i64,
+}
+
+/// How a folder task's last attempts went: whether the last one failed (the
+/// next run that works is a retry) and a dropped connection held back from
+/// the Activity log until its retry shows whether it was more than a blip.
+#[derive(Debug, Default)]
+pub(super) struct RetryState {
+    pub(super) failed: bool,
+    pub(super) dropped: Option<FailedAttempt>,
+}
+
 struct AccountTasks {
     /// The account's `updated_at` the tasks were started with.
     version: i64,
@@ -419,22 +439,29 @@ impl FetchService {
     /// Keep one remote folder of an account fetched.
     async fn folder_task(self: Arc<Self>, user: String, id: i64, role: Role, wake: Arc<Notify>) {
         let mut backoff = Duration::from_secs(5);
-        // The remote folder, once listed; whether the last attempt failed.
+        // The remote folder, once listed; how the last attempts went.
         let mut folder: Option<String> = None;
-        let mut failed = false;
+        let mut state = RetryState::default();
         loop {
             // Started just as the user was shut down: let it go.
             if self.db.gate().is_closed(&user) {
                 return;
             }
-            let (wait, error) = match self.watch_folder(&user, id, role, &wake, &mut folder, &mut failed).await {
+            let (wait, error) = match self.watch_folder(&user, id, role, &wake, &mut folder, &mut state).await {
                 Ok(()) => return,
                 Err(e) if e.is_auth() => (AUTH_RETRY, e),
                 Err(e) if e.code == codes::NEEDS_LOGIN => (POLL, e),
-                Err(e) => (backoff, e),
+                Err(e) => {
+                    // A failure after a run that worked starts the backoff over.
+                    if !state.failed {
+                        backoff = Duration::from_secs(5);
+                    }
+                    (backoff, e)
+                }
             };
-            failed = true;
-            self.log_fetch_failure(&user, id, role, folder.as_deref(), &error, super::now() + wait.as_secs() as i64).await;
+            let now = super::now();
+            let attempt = FailedAttempt { error, folder: folder.clone(), at: now, retry_at: now + wait.as_secs() as i64 };
+            self.note_fetch_failure(&user, id, role, attempt, &mut state).await;
             backoff = (backoff * 2).min(MAX_BACKOFF);
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
@@ -443,27 +470,66 @@ impl FetchService {
         }
     }
 
-    /// The Activity log's entry of a failed automatic fetch, with the time
-    /// it is tried again (a failure that repeats adds to the last entry).
-    /// Before the folder is known it is the account's connection that
-    /// failed: logged once, by the inbox's task.
-    async fn log_fetch_failure(&self, user: &str, id: i64, role: Role, folder: Option<&str>, e: &FetchError, retry_at: i64) {
+    /// A failed automatic fetch for the Activity log. The connection
+    /// dropping after runs that worked is held back: the retry that picks it
+    /// up again logs one `recovered` entry instead (`log_retry`). Anything
+    /// else, or the retry failing too, logs the failure (the held one first,
+    /// at its own time).
+    pub(super) async fn note_fetch_failure(&self, user: &str, id: i64, role: Role, attempt: FailedAttempt, state: &mut RetryState) {
+        let first = !state.failed;
+        state.failed = true;
+        if first && state.dropped.is_none() && crate::activity_log::is_dropped_connection(&attempt.error) {
+            state.dropped = Some(attempt);
+            return;
+        }
+        if let Some(d) = state.dropped.take() {
+            self.log_fetch_failure(user, id, role, &d).await;
+        }
+        self.log_fetch_failure(user, id, role, &attempt).await;
+    }
+
+    /// The Activity log's entry of a failed automatic fetch, at the time it
+    /// failed, with the time it is tried again (a failure that repeats adds
+    /// to the last entry). Before the folder is known it is the account's
+    /// connection that failed: logged once, by the inbox's task.
+    async fn log_fetch_failure(&self, user: &str, id: i64, role: Role, attempt: &FailedAttempt) {
         use crate::activity_log::{self as log, kind, trigger};
-        if folder.is_none() && role != Role::Inbox {
+        if attempt.folder.is_none() && role != Role::Inbox {
             return;
         }
         let Ok(account) = self.load(user, id).await else { return };
-        let mut entry = log::failed(log::account_entry(&account, kind::FETCH, trigger::AUTO, ""), e);
-        entry.folder = folder.map(str::to_string);
-        entry.retry_at = Some(retry_at);
-        log::record_failure(&self.db, user, entry).await;
+        let mut entry = log::failed(log::account_entry(&account, kind::FETCH, trigger::AUTO, ""), &attempt.error);
+        entry.folder = attempt.folder.clone();
+        entry.retry_at = Some(attempt.retry_at);
+        log::record_failure_at(&self.db, user, entry, attempt.at).await;
+    }
+
+    /// The Activity log's entry of the first run that worked after a
+    /// failure: `recovered` when it picks up a dropped connection within
+    /// `RECOVER_WINDOW`; else the held failure (if any) and the retry.
+    pub(super) async fn log_retry(&self, user: &str, account: &db::fetch_accounts::FetchAccount, role: Role, run: &Result<super::cycle::AccountRun, FetchError>, folder: &str, state: &mut RetryState) {
+        use crate::activity_log::{self as log, trigger, RECOVER_WINDOW};
+        state.failed = false;
+        let entry = self.fetch_entry(account, trigger::RETRY, Some(folder), run);
+        match state.dropped.take() {
+            Some(d) if run.is_ok() && super::now() - d.at <= RECOVER_WINDOW => {
+                log::record(&self.db, user, log::recovered(entry, &d.error, d.at)).await;
+            }
+            d => {
+                if let Some(d) = d {
+                    self.log_fetch_failure(user, account.id, role, &d).await;
+                }
+                log::record(&self.db, user, entry).await;
+            }
+        }
     }
 
     /// Connect and fetch until something fails. `Ok` when the account is
     /// gone or no longer has this folder. `folder` is set to the remote
-    /// folder once listed; the first run after a failure (`failed`) is a
-    /// retry, logged even when it finds nothing.
-    async fn watch_folder(&self, user: &str, id: i64, role: Role, wake: &Notify, folder: &mut Option<String>, failed: &mut bool) -> Result<(), FetchError> {
+    /// folder once listed; the first run after a failure (`state.failed`) is a
+    /// retry, logged even when it finds nothing (`log_retry`, which also
+    /// settles a held-back dropped connection).
+    async fn watch_folder(&self, user: &str, id: i64, role: Role, wake: &Notify, folder: &mut Option<String>, state: &mut RetryState) -> Result<(), FetchError> {
         let account = match self.load(user, id).await {
             Ok(a) if a.enabled && !self.is_own_mailbox(&a.local_login, &a.username) => a,
             _ => return Ok(()),
@@ -495,7 +561,7 @@ impl FetchService {
                 session.logout().await;
                 return Ok(());
             }
-            let trigger = if *failed { crate::activity_log::trigger::RETRY } else { crate::activity_log::trigger::AUTO };
+            let trigger = if state.failed { crate::activity_log::trigger::RETRY } else { crate::activity_log::trigger::AUTO };
             let (result, account) = {
                 let lock = self.account_lock(user, id);
                 let _one = lock.lock().await;
@@ -522,13 +588,18 @@ impl FetchService {
                     self.record(user, id, Ok(())).await;
                     // Uneventful automatic checks are summed up per hour;
                     // the rest (and a retry that worked) get an entry.
-                    if report.is_quiet() && !*failed {
+                    if report.is_quiet() && !state.failed {
                         crate::activity_log::record_quiet(&self.db, user, &account, &name).await;
                     } else {
                         let folders = vec![(name.clone(), report.clone())];
-                        self.log_fetch(user, &account, trigger, Some(&name), &Ok((report, folders))).await;
+                        let run = Ok((report, folders));
+                        if state.failed {
+                            self.log_retry(user, &account, role, &run, &name, state).await;
+                        } else {
+                            self.log_fetch(user, &account, trigger, Some(&name), &run).await;
+                        }
                     }
-                    *failed = false;
+                    state.failed = false;
                 }
                 Err(e) => {
                     session.logout().await;
