@@ -110,6 +110,7 @@ pub fn message_key(folder: &str, uid_validity: u32, uid: u32, part: usize) -> St
 /// The key of the poster frame of chat video message `event_id` in `room`
 /// whose file is `file` (its `mxc://` URI: an edit that replaces the file
 /// is another key).
+#[cfg(feature = "matrix")]
 pub fn chat_video_key(room: &str, event_id: &str, file: &str) -> String {
     let mut h = Sha256::new();
     h.update(b"chat-video-poster-v1\0");
@@ -201,6 +202,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "matrix")]
     fn a_chat_video_poster_is_keyed_by_room_event_and_file() {
         let k = chat_video_key("!r:example.org", "$e1", "mxc://example.org/a");
         assert!(k.starts_with('v') && k.len() == 65 && k[1..].chars().all(|c| c.is_ascii_hexdigit()));
