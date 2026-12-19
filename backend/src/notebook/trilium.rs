@@ -27,7 +27,7 @@
 //!   quota.
 
 use std::collections::{HashMap, HashSet};
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -848,6 +848,28 @@ pub fn budget_for(size: u64) -> u64 {
     size.saturating_mul(BUDGET_RATIO).max(MIN_BUDGET)
 }
 
+/// Open the zip only after checking its central directory against the
+/// entry and directory-size limits (the same pre-check the Takeout import
+/// uses), so a crafted archive cannot make the zip reader allocate for an
+/// unbounded number of entries first.
+pub(super) fn open_bounded_zip(
+    mut file: std::fs::File,
+    max_entries: u64,
+    max_directory: u64,
+) -> Result<zip::ZipArchive<std::fs::File>, String> {
+    let (entries, directory) = crate::files_import::takeout::directory_of(&mut file)
+        .map_err(|_| "This is not a zip archive".to_string())?;
+    if entries > max_entries {
+        return Err(format!("The export has more than {max_entries} entries"));
+    }
+    if directory > max_directory {
+        return Err("The export's directory is too large".to_string());
+    }
+    file.seek(std::io::SeekFrom::Start(0))
+        .map_err(|e| format!("Could not read the archive: {e}"))?;
+    zip::ZipArchive::new(file).map_err(|_| "This is not a zip archive".to_string())
+}
+
 /// [`import`], unpacking at most `budget` bytes: refused at once when the
 /// zip's entries say more (they may lie: every read is capped by what is
 /// left too, and what does not fit is skipped).
@@ -861,7 +883,11 @@ pub fn import_within(
     mut budget: u64,
 ) -> Result<(ImportSummary, Option<String>), String> {
     let file = std::fs::File::open(path).map_err(|e| format!("Could not open the archive: {e}"))?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|_| "This is not a zip archive".to_string())?;
+    let mut zip = open_bounded_zip(
+        file,
+        crate::files_import::takeout::MAX_ENTRIES,
+        crate::files_import::takeout::MAX_DIRECTORY,
+    )?;
     let declared = (0..zip.len()).filter_map(|i| zip.by_index_raw(i).ok().map(|f| f.size())).fold(0u64, u64::saturating_add);
     if declared > budget {
         return Err(format!("The export unpacks to {} MB, more than {} MB from an archive of this size", declared >> 20, budget >> 20));
