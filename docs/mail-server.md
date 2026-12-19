@@ -12,6 +12,7 @@ its own: people sign in with their normal mail login.
 | ManageSieve | Filters and the vacation responder run on the server, also when no Rave window is open | Rules are kept in Rave and applied while Rave is watching the mailbox |
 | Special-use folders (`\Sent`, `\Drafts`, `\Junk`, `\Trash`, `\Archive`) | Rave finds them whatever they are called | Common names are guessed |
 | LMTP | Mail fetched from other accounts is delivered like incoming mail (Sieve, quota, duplicates) | It is appended to Inbox / Junk without server-side filters |
+| ACL + shared namespace (bundled Dovecot) | [Shared mailboxes](shared-mailboxes.md) | No shared mailboxes |
 
 ## Dovecot 2.4
 
@@ -105,6 +106,44 @@ the move with IMAPSieve, for example to pipe the message to `rspamc learn_spam` 
 `learn_ham` when it is moved out of Junk again). See the
 [Dovecot IMAPSieve documentation](https://doc.dovecot.org/main/core/plugins/imap_sieve.html).
 With `RSPAMD_URL` set, Rave trains Rspamd itself (spam and ham).
+
+### Shared mailboxes
+
+[Shared mailboxes](shared-mailboxes.md) use Dovecot's `acl` plugin and a `shared/` namespace.
+The bundled server (Docker stack, all-in-one image, LXC install) is set up for them; Rave sets
+every right itself with `doveadm acl`, per user. With one mail path for every user (a
+`MAIL_HOME` or `MAIL_PATH` without the user in it) the stack leaves them off. What the stack
+writes:
+
+```
+mail_plugins {
+  acl = yes
+}
+acl_driver = vfile
+namespace shared {
+  type = shared
+  separator = /
+  prefix = shared/$user/
+  mail_path = %{owner_home}/Maildir
+  subscriptions = no
+  list = children
+}
+acl_sharing_map {
+  dict file {
+    path = /srv/vmail/.rave/acl-sharing.db
+  }
+}
+# A member's IMAP process looks up the owner's home; it needs the uid to.
+userdb passwd-file {
+  fields {
+    uid = 1000
+    gid = 1000
+  }
+}
+```
+
+With the `fs` layout (`MAIL_INBOX_DIR`), the namespace also needs
+`mail_inbox_path = %{owner_home}/Maildir/<inbox dir>`.
 
 ## Other servers
 

@@ -12,6 +12,18 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
 
 *Server side*
 
+- **Shared mailboxes** ([shared-mailboxes.md](shared-mailboxes.md)): `shared_mailboxes` and
+  `shared_members` in the server database (V019); the owner is a directory login with a random
+  password sealed under `DATA_DIR/shared_mailbox.key`, refused at sign-in and hidden from the
+  user list. Rights are Dovecot ACLs per `user=<login>` (never `anyone`, never `admin`), set by
+  `doveadm acl` and reconciled after every change, at start and hourly. Members reach the mailbox as
+  `shared/<owner>/…` with their own login; routes refuse folders of mailboxes they are not in
+  (`404`, the same as a mailbox that does not exist). Removal marks the member `revoking`, which
+  shuts the routes, then removes the ACLs, then deletes the member's cached copy and index
+  entries. Mail sent as a shared identity (`identities.shared_mailbox_id`, V154) uses the owner's
+  identity SMTP route after checking the member's role at send time. Admin routes
+  `/api/admin/shared-mailboxes…` (administrator, two-step, recent sign-in; hidden in
+  `DEMO_MODE`) and `/api/admin/shared-mailbox-accounts…?mailbox=` for its connected accounts.
 - **First-run setup** ([configuration.md](configuration.md#first-run-setup)): `GET /api/setup`
   tells the sign-in page whether the server has a user directory that lists nobody;
   `POST /api/setup` (`code`, `login`, `password`; CSRF header, rate-limited per address) adds the
