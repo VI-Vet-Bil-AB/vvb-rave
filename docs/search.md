@@ -112,7 +112,6 @@ Attachments sent as `application/octet-stream` are judged by their file name (`.
   character references (no "billion laughs"), and deep nesting costs no stack;
 - RTF groups nest at most 512 deep.
 
-<a id="formats-rave-doesnt-read"></a>
 <a id="optional-older-formats"></a>
 
 ## Formats Rave doesn't read
