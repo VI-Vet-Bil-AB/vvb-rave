@@ -636,9 +636,10 @@ pub async fn passkey_login_complete(
     }
 
     // Validate IMAP credentials with the decrypted password.
+    let target = crate::imap::connection::ConnectTarget::Host(transport.imap_connect_host.clone());
     let imap_result = imap_auth::validate_imap_credentials(
         &row.imap_host,
-        transport.imap_connect_host_for(&row.imap_host),
+        &target,
         row.imap_port,
         row.imap_tls,
         &email,

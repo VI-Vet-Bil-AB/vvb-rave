@@ -790,7 +790,11 @@ impl RealImapClient {
     /// new connection. Give it back with `self.cache.release` after a
     /// successful operation; drop it on an error (never reuse a broken one).
     async fn session(&self, creds: &ImapCredentials) -> Result<ImapSession, ImapError> {
-        self.cache.acquire(creds, self.transport.imap_connect_host_for(&creds.host), &self.transport.imap_connector).await
+        let target = self.transport.imap_connect_target(&creds.host, creds.port, creds.tls).await.map_err(|e| {
+            tracing::warn!(error = %e, host = creds.host, port = creds.port, "IMAP server refused by policy");
+            ImapError::ConnectionFailed(crate::error::ConnectError::Unreachable)
+        })?;
+        self.cache.acquire(creds, &target, &self.transport.imap_connector).await
     }
 }
 

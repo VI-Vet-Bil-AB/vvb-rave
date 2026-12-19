@@ -214,6 +214,22 @@ impl Env {
             })
             .config(change)
             .build();
+        // The transport's configured-server match follows this test's config.
+        let cfg = t.services.config.clone();
+        t.services.transport = Arc::new(crate::mail_transport::MailTransport {
+            imap_connector: async_native_tls::TlsConnector::new(),
+            imap_connect_host: "127.0.0.1".to_string(),
+            smtp_connect_host: "127.0.0.1".to_string(),
+            smtp_tls_params: None,
+            imap_host: cfg.imap_host.clone(),
+            imap_port: cfg.imap_port,
+            imap_tls: cfg.tls_enabled,
+            smtp_host: cfg.smtp_host.clone().or_else(|| cfg.imap_host.clone()),
+            smtp_port: cfg.smtp_port,
+            smtp_tls: cfg.tls_enabled,
+            allow_private_hosts: cfg.fetch_allow_private_hosts,
+            imap_allowed_ports: crate::config::parse_ports(&cfg.fetch_allowed_ports),
+        });
         let data = t.data.clone();
         // Each test signs in itself (`session`, `login`): no session of the setup's.
         t.services.store = test_store();

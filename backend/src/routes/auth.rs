@@ -13,6 +13,7 @@ use crate::auth::session::{AuthMethod, ServerEndpoint, SessionState, SessionStor
 use crate::auth::user_data;
 use crate::config::AppConfig;
 use crate::db;
+use crate::error::AppError;
 use crate::mfa::crypto::MfaCrypto;
 use crate::mfa::totp;
 use crate::routes::AppServices;
@@ -119,17 +120,114 @@ impl EffectiveServerConfig {
                 .clone()
                 .or_else(|| config.smtp_host.clone())
                 .unwrap_or_else(|| imap_host.clone());
+            let imap_port = request.imap_port.unwrap_or(config.imap_port);
+            let imap_tls = request.imap_tls.unwrap_or(config.tls_enabled);
+            let smtp_port = request.smtp_port.unwrap_or(config.smtp_port);
+            let smtp_tls = request.smtp_tls.unwrap_or(config.tls_enabled);
+
+            // A custom server gets the same guards as an other account or
+            // identity: allowed ports, a plain hostname, and TLS on SMTP.
+            let imap_configured = config.is_configured_server(&imap_host, imap_port, imap_tls);
+            if !imap_configured {
+                check_custom_server_fields(
+                    &imap_host,
+                    imap_port,
+                    &crate::config::parse_ports(&config.fetch_allowed_ports),
+                    "IMAP",
+                )?;
+            }
+            if !config.is_configured_smtp(&smtp_host, smtp_port, smtp_tls) {
+                if !smtp_tls {
+                    return Err((
+                        StatusCode::FORBIDDEN,
+                        "Only encrypted (TLS) connections can be used to another mail server".to_string(),
+                    ));
+                }
+                check_custom_server_fields(
+                    &smtp_host,
+                    smtp_port,
+                    crate::smtp::identity::allowed_ports(),
+                    "SMTP",
+                )?;
+            }
 
             Ok(Self {
                 imap_host,
-                imap_port: request.imap_port.unwrap_or(config.imap_port),
-                imap_tls: request.imap_tls.unwrap_or(config.tls_enabled),
+                imap_port,
+                imap_tls,
                 smtp_host,
-                smtp_port: request.smtp_port.unwrap_or(config.smtp_port),
-                smtp_tls: request.smtp_tls.unwrap_or(config.tls_enabled),
+                smtp_port,
+                smtp_tls,
             })
         }
     }
+}
+
+/// Static checks on a server supplied for a custom mail-server sign-in:
+/// a plain hostname (no URL syntax, credentials or whitespace) and an
+/// allowed port. Resolution and the private-address check happen in
+/// [`crate::net_guard::check_server_addresses`] before connecting.
+fn check_custom_server_fields(
+    host: &str,
+    port: u16,
+    allowed_ports: &[u16],
+    kind: &str,
+) -> Result<(), (StatusCode, String)> {
+    let host = host.trim();
+    if host.is_empty()
+        || host.len() > 253
+        || host.chars().any(|c| c.is_whitespace() || matches!(c, '/' | '\\' | '@' | '?' | '#' | ':' | '[' | ']'))
+    {
+        return Err((StatusCode::BAD_REQUEST, format!("Invalid {kind} server host")));
+    }
+    if !allowed_ports.contains(&port) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            format!("This {kind} port is not allowed for another mail server"),
+        ));
+    }
+    Ok(())
+}
+
+/// A custom-server check failure as an API error with the sign-in statuses.
+fn custom_server_error(e: crate::net_guard::ServerCheckError, kind: &str) -> AppError {
+    use crate::error::codes;
+    match e {
+        crate::net_guard::ServerCheckError::InvalidHost => AppError::BadRequest(format!("Invalid {kind} server host")),
+        crate::net_guard::ServerCheckError::PortNotAllowed(_) => AppError::Status {
+            status: StatusCode::FORBIDDEN,
+            code: "FORBIDDEN",
+            message: format!("This {kind} port is not allowed for another mail server"),
+        },
+        crate::net_guard::ServerCheckError::PrivateHost => AppError::Status {
+            status: StatusCode::FORBIDDEN,
+            code: "FORBIDDEN",
+            message: "Custom mail servers on private networks are not allowed".to_string(),
+        },
+        crate::net_guard::ServerCheckError::Timeout => {
+            AppError::ServiceUnavailable("Mail server lookup timed out".to_string()).with_code(codes::SERVER_TIMEOUT)
+        }
+        crate::net_guard::ServerCheckError::Unreachable => {
+            AppError::ServiceUnavailable("Mail server could not be reached".to_string()).with_code(codes::SERVER_UNREACHABLE)
+        }
+    }
+}
+
+/// Where the login probe connects: the configured server's address when the
+/// config says this is the configured server (whatever port or TLS setting the
+/// config has), else the custom server checked and resolved now.
+async fn login_imap_target(
+    transport: &crate::mail_transport::MailTransport,
+    configured: bool,
+    server: &EffectiveServerConfig,
+) -> Result<crate::imap::connection::ConnectTarget, AppError> {
+    if configured {
+        return Ok(crate::imap::connection::ConnectTarget::Host(transport.imap_connect_host.clone()));
+    }
+    transport
+        .imap_connect_target(&server.imap_host, server.imap_port, server.imap_tls)
+        .await
+        .map_err(|e| custom_server_error(e, "IMAP"))
 }
 
 fn browser_cookie(browser_id: &str, max_age_secs: u64, secure: bool) -> String {
@@ -297,6 +395,7 @@ pub async fn login(
         return json_error(StatusCode::BAD_REQUEST, crate::error::codes::LOGIN_NOT_ADDRESS, "Sign in with your full email address");
     }
     let scope = Scope::for_server(&config, &server.imap_host, server.imap_port, server.imap_tls);
+    let configured_imap = scope == Scope::Configured;
     // The password goes to that server: not in the clear to one the
     // operator did not configure, unless allowed.
     if scope != Scope::Configured && !server.imap_tls && !config.custom_servers_allow_plain_imap {
@@ -304,6 +403,19 @@ pub async fn login(
             StatusCode::FORBIDDEN,
             "Only encrypted (TLS) connections can be used to another mail server".to_string(),
         );
+    }
+    // The custom SMTP host is checked here (and again when its connection is
+    // made) so a bad server is refused before the password is tried.
+    if !config.is_configured_smtp(&server.smtp_host, server.smtp_port, server.smtp_tls)
+        && let Err(e) = crate::net_guard::check_server_addresses(
+            &server.smtp_host,
+            server.smtp_port,
+            config.fetch_allow_private_hosts,
+            crate::smtp::identity::allowed_ports(),
+        )
+        .await
+    {
+        return custom_server_error(e, "SMTP").into_response();
     }
 
     // A user directory names who may sign in, in which spelling, and only
@@ -453,11 +565,15 @@ pub async fn login(
             return internal_error_response();
         }
         MfaGate::Ready { secret, code } => {
+            let imap_target = match login_imap_target(&transport, configured_imap, &server).await {
+                Ok(target) => target,
+                Err(e) => return e.into_response(),
+            };
             // The password first: the code is only checked (and an
             // account-wide failure counted) once it is right.
             let imap_result = imap_auth::validate_imap_credentials(
                 &server.imap_host,
-                transport.imap_connect_host_for(&server.imap_host),
+                &imap_target,
                 server.imap_port,
                 server.imap_tls,
                 &body.email,
@@ -525,9 +641,13 @@ pub async fn login(
                     return unauthorized_response();
                 }
             };
+            let imap_target = match login_imap_target(&transport, configured_imap, &server).await {
+                Ok(target) => target,
+                Err(e) => return e.into_response(),
+            };
             let imap_result = imap_auth::validate_imap_credentials(
                 &server.imap_host,
-                transport.imap_connect_host_for(&server.imap_host),
+                &imap_target,
                 server.imap_port,
                 server.imap_tls,
                 &body.email,
@@ -559,9 +679,13 @@ pub async fn login(
         MfaGate::Skip => {}
     }
 
+    let imap_target = match login_imap_target(&transport, configured_imap, &server).await {
+        Ok(target) => target,
+        Err(e) => return e.into_response(),
+    };
     let result = imap_auth::validate_imap_credentials(
         &server.imap_host,
-        transport.imap_connect_host_for(&server.imap_host),
+        &imap_target,
         server.imap_port,
         server.imap_tls,
         &body.email,
@@ -1224,9 +1348,16 @@ pub(crate) async fn verify_password(
     transport: &crate::mail_transport::MailTransport,
     password: &str,
 ) -> AuthResult {
+    let target = match transport.imap_connect_target(&session.imap_host, session.imap_port, session.imap_tls).await {
+        Ok(target) => target,
+        Err(e) => {
+            tracing::warn!(error = %e, host = session.imap_host, "IMAP server refused by policy");
+            return AuthResult::ServerUnreachable(crate::error::ConnectError::Unreachable);
+        }
+    };
     imap_auth::validate_imap_credentials(
         &session.imap_host,
-        transport.imap_connect_host_for(&session.imap_host),
+        &target,
         session.imap_port,
         session.imap_tls,
         &session.email,
@@ -1631,11 +1762,62 @@ mod tests {
     #[test]
     fn custom_mode_request_override_wins() {
         let config = custom_config(Some("default.example.com"));
-        let req = login_request(Some(("override.example.com", 143, false)));
+        let mut req = login_request(Some(("override.example.com", 993, false)));
+        req.smtp_port = Some(587);
+        req.smtp_tls = Some(true);
         let server = EffectiveServerConfig::build(&req, &config).unwrap();
         assert_eq!(server.imap_host, "override.example.com");
-        assert_eq!(server.imap_port, 143);
+        assert_eq!(server.imap_port, 993);
         assert!(!server.imap_tls);
+        assert!(server.smtp_tls);
+    }
+
+    #[test]
+    fn custom_mode_rejects_plain_smtp_disallowed_ports_and_bad_hosts() {
+        let config = custom_config(Some("default.example.com"));
+        // Plain SMTP to a custom server sends the password in the clear.
+        let mut req = login_request(Some(("override.example.com", 993, false)));
+        req.smtp_port = Some(587);
+        req.smtp_tls = Some(false);
+        assert_eq!(EffectiveServerConfig::build(&req, &config).unwrap_err().0, StatusCode::FORBIDDEN);
+        // A port outside the configured allowed lists is refused.
+        let mut req = login_request(Some(("override.example.com", 1143, false)));
+        req.smtp_port = Some(587);
+        req.smtp_tls = Some(true);
+        assert_eq!(EffectiveServerConfig::build(&req, &config).unwrap_err().0, StatusCode::FORBIDDEN);
+        let mut req = login_request(Some(("override.example.com", 993, false)));
+        req.smtp_port = Some(25);
+        req.smtp_tls = Some(true);
+        assert_eq!(EffectiveServerConfig::build(&req, &config).unwrap_err().0, StatusCode::FORBIDDEN);
+        // URL syntax and credentials in a host are not hostnames.
+        for bad in ["https://evil.example", "evil.example/path", "user@evil.example", "evil.example:993", "evil example"] {
+            let mut req = login_request(Some((bad, 993, false)));
+            req.smtp_port = Some(587);
+            req.smtp_tls = Some(true);
+            assert_eq!(EffectiveServerConfig::build(&req, &config).unwrap_err().0, StatusCode::BAD_REQUEST, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_custom_imap_still_uses_the_configured_smtp_server_unguarded() {
+        // Configured SMTP uses port 25 (not a custom-server SMTP port) and no TLS.
+        let config: AppConfig = figment::Figment::new()
+            .merge(("allow_custom_mail_servers", true))
+            .merge(("imap_host", "imap.example.com"))
+            .merge(("imap_port", 993u16))
+            .merge(("smtp_host", "smtp.example.com"))
+            .merge(("smtp_port", 25u16))
+            .merge(("tls_enabled", false))
+            .extract()
+            .unwrap();
+        let mut req = login_request(Some(("override.example.com", 993, false)));
+        req.smtp_host = Some("smtp.example.com".to_string());
+        req.smtp_port = Some(25);
+        req.smtp_tls = Some(false);
+        let server = EffectiveServerConfig::build(&req, &config).unwrap();
+        assert_eq!(server.smtp_host, "smtp.example.com");
+        assert_eq!(server.smtp_port, 25);
+        assert!(!server.smtp_tls);
     }
 
     #[test]

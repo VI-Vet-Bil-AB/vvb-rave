@@ -106,6 +106,23 @@ fn build_transport(
     Ok(builder.build())
 }
 
+/// The pinned addresses to try for these credentials, else the single connect host.
+fn connect_hosts(creds: &SmtpCredentials) -> Vec<String> {
+    if creds.connect_hosts.is_empty() {
+        vec![creds.connect_host.clone()]
+    } else {
+        creds.connect_hosts.clone()
+    }
+}
+
+/// Whether a failure can be retried against the next checked address.
+fn should_try_next(e: &SmtpError) -> bool {
+    matches!(
+        e,
+        SmtpError::ConnectionFailed(ConnectError::Timeout | ConnectError::Unreachable | ConnectError::ConnectionRefused)
+    )
+}
+
 /// Classify a lettre error.
 fn map_send_error(e: lettre::transport::smtp::Error, host: &str) -> SmtpError {
     if e.is_tls() {
@@ -436,13 +453,28 @@ pub struct RealSmtpClient;
 #[async_trait]
 impl SmtpClient for RealSmtpClient {
     async fn test_login(&self, creds: &SmtpCredentials) -> Result<(), SmtpError> {
-        let creds = &resolved_credentials(creds).await?;
-        let transport = build_transport(creds)?;
-        match transport.test_connection().await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(SmtpError::ConnectionFailed(ConnectError::BadServerResponse)),
-            Err(e) => Err(map_send_error(e, &creds.host)),
+        let creds = resolved_credentials(creds).await?;
+        let hosts = connect_hosts(&creds);
+        let last = hosts.len().saturating_sub(1);
+        let mut last_err = None;
+        for (i, host) in hosts.into_iter().enumerate() {
+            let mut c = creds.clone();
+            c.connect_host = host;
+            let transport = build_transport(&c)?;
+            match transport.test_connection().await {
+                Ok(true) => return Ok(()),
+                Ok(false) => return Err(SmtpError::ConnectionFailed(ConnectError::BadServerResponse)),
+                Err(e) => {
+                    let mapped = map_send_error(e, &creds.host);
+                    if i < last && should_try_next(&mapped) {
+                        last_err = Some(mapped);
+                        continue;
+                    }
+                    return Err(mapped);
+                }
+            }
         }
+        Err(last_err.unwrap_or(SmtpError::ConnectionFailed(ConnectError::Unreachable)))
     }
 
     async fn send_message(
@@ -450,7 +482,7 @@ impl SmtpClient for RealSmtpClient {
         creds: &SmtpCredentials,
         message: &SendableMessage,
     ) -> Result<String, SmtpError> {
-        let creds = &resolved_credentials(creds).await?;
+        let creds = resolved_credentials(creds).await?;
         use lettre::message::{
             header::ContentType, Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart,
         };
@@ -535,13 +567,27 @@ impl SmtpClient for RealSmtpClient {
             let email = builder
                 .multipart(pgp_headers_only(pgp, &message.text_body))
                 .map_err(|e| SmtpError::SendFailed(e.to_string()))?;
-            let transport = build_transport(creds)?;
             let pgp_bytes = wrap_pgp_mime(&email.formatted(), pgp).map_err(SmtpError::SendFailed)?;
-            transport
-                .send_raw(email.envelope(), &pgp_bytes)
-                .await
-                .map_err(|e| map_send_error(e, &creds.host))?;
-            return Ok(message_id);
+            let hosts = connect_hosts(&creds);
+            let last = hosts.len().saturating_sub(1);
+            let mut last_err = None;
+            for (i, host) in hosts.into_iter().enumerate() {
+                let mut c = creds.clone();
+                c.connect_host = host;
+                let transport = build_transport(&c)?;
+                match transport.send_raw(email.envelope(), &pgp_bytes).await {
+                    Ok(_) => return Ok(message_id),
+                    Err(e) => {
+                        let mapped = map_send_error(e, &creds.host);
+                        if i < last && should_try_next(&mapped) {
+                            last_err = Some(mapped);
+                            continue;
+                        }
+                        return Err(mapped);
+                    }
+                }
+            }
+            return Err(last_err.unwrap_or(SmtpError::ConnectionFailed(ConnectError::Unreachable)));
         }
 
         // Separate inline images (those with content_id referenced in HTML)
@@ -623,11 +669,26 @@ impl SmtpClient for RealSmtpClient {
                 .map_err(|e| SmtpError::SendFailed(e.to_string()))?
         };
 
-        let transport = build_transport(creds)?;
-
-        transport.send(email).await.map_err(|e| map_send_error(e, &creds.host))?;
-
-        Ok(message_id)
+        let hosts = connect_hosts(&creds);
+        let last = hosts.len().saturating_sub(1);
+        let mut last_err = None;
+        for (i, host) in hosts.into_iter().enumerate() {
+            let mut c = creds.clone();
+            c.connect_host = host;
+            let transport = build_transport(&c)?;
+            match transport.send(email.clone()).await {
+                Ok(_) => return Ok(message_id),
+                Err(e) => {
+                    let mapped = map_send_error(e, &creds.host);
+                    if i < last && should_try_next(&mapped) {
+                        last_err = Some(mapped);
+                        continue;
+                    }
+                    return Err(mapped);
+                }
+            }
+        }
+        Err(last_err.unwrap_or(SmtpError::ConnectionFailed(ConnectError::Unreachable)))
     }
 }
 
@@ -862,6 +923,7 @@ mod auth_tests {
         SmtpCredentials {
             host: "127.0.0.1".into(),
             connect_host: "127.0.0.1".into(),
+            connect_hosts: Vec::new(),
             port,
             tls: false,
             email: "user".into(),
@@ -1047,6 +1109,7 @@ mod pgp_send_tests {
         SmtpCredentials {
             host: "127.0.0.1".into(),
             connect_host: "127.0.0.1".into(),
+            connect_hosts: Vec::new(),
             port,
             tls: false,
             email: "user".into(),

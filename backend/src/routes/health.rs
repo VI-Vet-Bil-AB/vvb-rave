@@ -287,7 +287,13 @@ mod tests {
             smtp_connect_host: "127.0.0.1".to_string(),
             smtp_tls_params: None,
             imap_host: None,
+            imap_port: 993,
+            imap_tls: true,
             smtp_host: None,
+            smtp_port: 587,
+            smtp_tls: true,
+            allow_private_hosts: true,
+            imap_allowed_ports: vec![993, 143],
         });
         let passkey_service = Arc::new(
             PasskeyService::from_config(&config).expect("test passkey_service"),
