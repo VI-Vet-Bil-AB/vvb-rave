@@ -34,6 +34,7 @@
 //!   request gone) marks it `interrupted` through its `Watch`, keeping the
 //!   batches done; the maintenance pass does the same for rows left running
 //!   without an update for `STALE_RUNNING`, a restart for all of them.
+//! - A job still under way when its account is removed writes nothing more.
 //! - Errors are sanitized: a code the app translates and Rave's own text,
 //!   never the other server's raw answer, credentials or message content.
 //! - Kept for the user's retention (14 days by default, `user_meta`), expired
@@ -244,11 +245,35 @@ fn warn(e: &str) {
     tracing::warn!(error = %e, "Activity log: could not record");
 }
 
-/// Write an entry; its id, or `None` when that failed (warned).
+/// Whether the entry's source is still there: a job that was under way
+/// when its account was removed must not log anything after the account's
+/// entries were cleared. Sources other than accounts always are.
+fn source_exists(conn: &rusqlite::Connection, entry: &NewEntry) -> Result<bool, String> {
+    if entry.source != source::ACCOUNT {
+        return Ok(true);
+    }
+    let Ok(id) = entry.source_id.parse::<i64>() else { return Ok(false) };
+    account_exists(conn, id)
+}
+
+fn account_exists(conn: &rusqlite::Connection, id: i64) -> Result<bool, String> {
+    conn.query_row("SELECT EXISTS(SELECT 1 FROM fetch_accounts WHERE id = ?1)", [id], |r| r.get(0))
+        .map_err(|e| format!("Activity log: source: {e}"))
+}
+
+/// Write an entry; its id, or `None` when that failed (warned) or its
+/// account is gone.
 pub async fn record(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) -> Option<i64> {
     let at = crate::fetch::now();
-    match db::pool::with_user_db(dbm, user, move |c| db::activity_log::insert(c, &entry, at)).await {
-        Ok(id) => Some(id),
+    let written = db::pool::with_user_db(dbm, user, move |c| {
+        if !source_exists(c, &entry)? {
+            return Ok(None);
+        }
+        db::activity_log::insert(c, &entry, at).map(Some)
+    })
+    .await;
+    match written {
+        Ok(id) => id,
         Err(e) => {
             warn(&e);
             None
@@ -266,16 +291,30 @@ pub async fn record_failure(dbm: &db::pool::DbPoolManager, user: &str, entry: Ne
 /// its retry keeps its own time): folded into its row by
 /// `db::activity_log::note_repeat`.
 pub async fn record_repeat_at(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry, at: i64) {
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_repeat(c, &entry, at)).await {
+    let written = db::pool::with_user_db(dbm, user, move |c| {
+        if source_exists(c, &entry)? {
+            db::activity_log::note_repeat(c, &entry, at)?;
+        }
+        Ok(())
+    })
+    .await;
+    if let Err(e) = written {
         warn(&e);
     }
 }
 
 /// An uneventful automatic check of an account's folder.
 pub async fn record_quiet(dbm: &db::pool::DbPoolManager, user: &str, account: &FetchAccount, folder: &str) {
-    let (id, name, folder, at) = (account.id.to_string(), account.name.clone(), folder.to_string(), crate::fetch::now());
+    let (id, name, folder, at) = (account.id, account.name.clone(), folder.to_string(), crate::fetch::now());
     let details = serde_json::json!({});
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_quiet(c, source::ACCOUNT, &id, &name, &folder, &details, at)).await {
+    let written = db::pool::with_user_db(dbm, user, move |c| {
+        if !account_exists(c, id)? {
+            return Ok(());
+        }
+        db::activity_log::note_quiet(c, source::ACCOUNT, &id.to_string(), &name, &folder, &details, at)
+    })
+    .await;
+    if let Err(e) = written {
         warn(&e);
     }
 }

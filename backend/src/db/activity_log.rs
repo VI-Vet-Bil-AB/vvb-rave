@@ -171,9 +171,16 @@ pub fn add_messages(conn: &Connection, entry_id: i64, rows: &[MessageRow], at: i
     if rows.is_empty() {
         return Ok(());
     }
-    let have: i64 = conn
-        .query_row("SELECT COUNT(*) FROM activity_log_messages WHERE entry_id = ?1", [entry_id], |r| r.get(0))
+    // Gone meanwhile (its account removed): nothing to list them under.
+    let have: Option<i64> = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM activity_log_messages WHERE entry_id = ?1) FROM activity_log WHERE id = ?1",
+            [entry_id],
+            |r| r.get(0),
+        )
+        .optional()
         .map_err(err("count messages"))?;
+    let Some(have) = have else { return Ok(()) };
     let room = (MAX_MESSAGES_PER_ENTRY - have).max(0) as usize;
     let moved = rows.iter().filter(|m| m.status == "moved").count() as i64;
     crate::db::write_atomic(conn, |tx| {

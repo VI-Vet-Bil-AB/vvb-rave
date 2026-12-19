@@ -2123,3 +2123,19 @@ async fn a_dropped_job_leaves_its_entry_interrupted() {
     let log = activity(&svc).await;
     assert_eq!((outcome_of(&log, running).as_str(), outcome_of(&log, finished).as_str()), ("interrupted", "ok"));
 }
+
+/// A job still under way when its account is removed writes nothing after
+/// the account's entries were cleared.
+#[tokio::test]
+async fn nothing_is_logged_for_a_removed_account() {
+    use crate::activity_log::{self as alog, kind, outcome, trigger};
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let id = account.id;
+    db::pool::with_user_db(&svc.db, USER, move |c| fa::delete_account(c, id)).await.unwrap();
+    assert_eq!(alog::record(&svc.db, USER, alog::account_entry(&account, kind::FETCH, trigger::AUTO, outcome::OK)).await, None);
+    alog::record_failure(&svc.db, USER, alog::account_entry(&account, kind::MIRROR, trigger::AUTO, outcome::FAILED)).await;
+    alog::record_quiet(&svc.db, USER, &account, "INBOX").await;
+    assert!(activity(&svc).await.is_empty());
+}

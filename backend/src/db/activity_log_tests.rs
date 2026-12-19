@@ -364,3 +364,14 @@ fn entries_left_running_are_interrupted() {
     assert_eq!(mark_interrupted(&conn, HOUR + 900, HOUR + 1100).unwrap(), 1);
     assert_eq!((outcome(stale).as_str(), outcome(busy).as_str()), ("interrupted", "running"));
 }
+
+/// Messages for an entry removed meanwhile (its account deleted) are dropped.
+#[test]
+fn messages_for_a_removed_entry_are_dropped() {
+    let conn = open_test_db();
+    let id = insert(&conn, &entry("1", "cleanup", "running"), HOUR).unwrap();
+    clear_source(&conn, "account", "1").unwrap();
+    add_messages(&conn, id, &[moved("a", "moved")], HOUR + 1).unwrap();
+    let n: i64 = conn.query_row("SELECT COUNT(*) FROM activity_log_messages", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 0);
+}
