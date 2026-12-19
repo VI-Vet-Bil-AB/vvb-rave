@@ -109,16 +109,86 @@ fn mime_of(bytes: &[u8]) -> &'static str {
 pub fn make(data: &[u8]) -> Result<Thumb, EditError> {
     let (img, _) = image_edit::decode(data)?;
     let small = if img.width() > SIZE || img.height() > SIZE { img.thumbnail(SIZE, SIZE) } else { img };
-    let failed = |e: image::ImageError| EditError::Failed(e.to_string());
-    let mut out = Cursor::new(Vec::new());
-    if small.color().has_alpha() {
-        DynamicImage::ImageRgba8(small.to_rgba8()).write_to(&mut out, ImageFormat::Png).map_err(failed)?;
-    } else {
-        let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
-        DynamicImage::ImageRgb8(small.to_rgb8()).write_with_encoder(enc).map_err(failed)?;
-    }
-    let bytes = out.into_inner();
+    let bytes = if small.color().has_alpha() { png(&small)? } else { jpeg(&small, JPEG_QUALITY)? };
     Ok(Thumb { mime: mime_of(&bytes), bytes })
+}
+
+fn png(img: &DynamicImage) -> Result<Vec<u8>, EditError> {
+    let mut out = Cursor::new(Vec::new());
+    DynamicImage::ImageRgba8(img.to_rgba8()).write_to(&mut out, ImageFormat::Png).map_err(|e| EditError::Failed(e.to_string()))?;
+    Ok(out.into_inner())
+}
+
+fn jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, EditError> {
+    let mut out = Cursor::new(Vec::new());
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
+    DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| EditError::Failed(e.to_string()))?;
+    Ok(out.into_inner())
+}
+
+/// A picture made smaller for another reader than the grid (an AI agent's
+/// look at a mail attachment, `crate::mcp`).
+#[derive(Debug)]
+pub struct Scaled {
+    pub thumb: Thumb,
+    /// The picture's own size (upright), pixels.
+    pub original: (u32, u32),
+    /// The size of [`Self::thumb`], pixels.
+    pub size: (u32, u32),
+}
+
+/// The JPEG quality [`scale`] goes down to before it makes the picture
+/// smaller than asked.
+const SCALE_MIN_QUALITY: u8 = 70;
+/// The long side [`scale`] stops making the picture smaller at.
+const SCALE_MIN_SIDE: u32 = 512;
+
+/// The picture `data` (JPEG, PNG, WebP, GIF: its first frame, TIFF) at
+/// most `side` pixels on the long side, upright and written anew (so
+/// without its EXIF and other metadata), in at most `max_bytes`: PNG when
+/// it has transparency or was a PNG or GIF (graphics, screenshots) and that
+/// fits, else JPEG at `quality` (transparency on white); a JPEG over
+/// `max_bytes` again at a lower quality, then smaller (down to
+/// [`SCALE_MIN_SIDE`], whatever its size then). Decoded as the thumbnails
+/// are ([`image_edit::decode`]). Blocking.
+pub fn scale(data: &[u8], side: u32, quality: u8, max_bytes: usize) -> Result<Scaled, EditError> {
+    let (img, format) = image_edit::decode(data)?;
+    let original = (img.width(), img.height());
+    let mut img = if img.width() > side || img.height() > side { img.thumbnail(side, side) } else { img };
+    let lossless = img.color().has_alpha() || matches!(format, ImageFormat::Png | ImageFormat::Gif);
+    let done = |bytes: Vec<u8>, img: &DynamicImage| Scaled { original, size: (img.width(), img.height()), thumb: Thumb { mime: mime_of(&bytes), bytes } };
+    if lossless {
+        let bytes = png(&img)?;
+        if bytes.len() <= max_bytes {
+            return Ok(done(bytes, &img));
+        }
+    }
+    if img.color().has_alpha() {
+        let mut white = image::RgbaImage::from_pixel(img.width(), img.height(), image::Rgba([255, 255, 255, 255]));
+        image::imageops::overlay(&mut white, &img.to_rgba8(), 0, 0);
+        img = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(white).to_rgb8());
+    }
+    let mut quality = quality;
+    loop {
+        let bytes = jpeg(&img, quality)?;
+        let long = img.width().max(img.height());
+        if bytes.len() <= max_bytes || (quality <= SCALE_MIN_QUALITY && long <= SCALE_MIN_SIDE) {
+            return Ok(done(bytes, &img));
+        }
+        if quality > SCALE_MIN_QUALITY {
+            quality = SCALE_MIN_QUALITY;
+        } else {
+            let next = (long * 3 / 4).max(SCALE_MIN_SIDE);
+            img = img.thumbnail(next, next);
+        }
+    }
+}
+
+/// [`scale`] off the async threads, in one of the plain pictures' turns
+/// ([`MAX_RUNNING`] at once on the server, shared with the thumbnails).
+pub async fn scale_in_turn(data: Vec<u8>, side: u32, quality: u8, max_bytes: usize) -> Result<Scaled, EditError> {
+    let _permit = RUNNING.acquire().await.map_err(|e| EditError::Failed(e.to_string()))?;
+    tokio::task::spawn_blocking(move || scale(&data, side, quality, max_bytes)).await.map_err(|e| EditError::Failed(e.to_string()))?
 }
 
 /// What a thumbnail is made of.
@@ -482,6 +552,30 @@ pub(crate) mod tests {
         let img = image::load_from_memory(&t.bytes).unwrap();
         assert_eq!((img.width(), img.height()), (40, 20));
         assert!(img.color().has_alpha());
+    }
+
+    #[test]
+    fn scaled_pictures_keep_their_shape_and_fit_their_bytes() {
+        // A photo: JPEG, the long side capped, the original size told.
+        let s = scale(&picture(3200, 1600, false, ImageFormat::Jpeg), 1600, 85, 1 << 20).unwrap();
+        assert_eq!((s.thumb.mime, s.original, s.size), ("image/jpeg", (3200, 1600), (1600, 800)));
+        let img = image::load_from_memory(&s.thumb.bytes).unwrap();
+        assert_eq!((img.width(), img.height()), (1600, 800));
+        // Transparency and screenshots stay PNG while that fits.
+        let s = scale(&picture(300, 200, true, ImageFormat::Png), 1600, 85, 1 << 20).unwrap();
+        assert_eq!((s.thumb.mime, s.size), ("image/png", (300, 200)));
+        let s = scale(&picture(300, 200, false, ImageFormat::Png), 1600, 85, 1 << 20).unwrap();
+        assert_eq!(s.thumb.mime, "image/png");
+        // Noise does not compress: PNG over the bytes becomes a JPEG on
+        // white, and a JPEG still over them a smaller one.
+        let noise = image::RgbaImage::from_fn(1200, 900, |x, y| image::Rgba([(x * 7 + y * 13) as u8, (x * y) as u8, (x ^ y) as u8, 200]));
+        let mut data = Cursor::new(Vec::new());
+        DynamicImage::ImageRgba8(noise).write_to(&mut data, ImageFormat::Png).unwrap();
+        let s = scale(data.get_ref(), 1600, 85, 150_000).unwrap();
+        assert_eq!(s.thumb.mime, "image/jpeg");
+        assert!(s.thumb.bytes.len() <= 150_000 || s.size.0 == SCALE_MIN_SIDE, "{} bytes at {:?}", s.thumb.bytes.len(), s.size);
+        assert_eq!(s.original, (1200, 900));
+        assert!(matches!(scale(b"hello", 1600, 85, 1 << 20), Err(EditError::Unsupported)));
     }
 
     #[test]
