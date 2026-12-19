@@ -212,6 +212,7 @@ function DownloadFallback({ url, filename, message }: { url: string; filename: s
  * decode) the server's H.264 of it when `converted` is given, else the download. With `poster`
  * (the server's thumbnail of it) a picture shows before Play, and its shape sizes the player to
  * the space there is from the start, so nothing jumps on Play or on the switch to the conversion.
+ * Nothing loads before Play.
  */
 function VideoPreview({ url, converted, poster, filename }: { url: string; converted: string | null; poster: string | null; filename: string | null | undefined }) {
   const t = useTranslations("reader.attachments");
@@ -229,6 +230,11 @@ function VideoPreview({ url, converted, poster, filename }: { url: string; conve
         src={video.isConverted && converted ? converted : url}
         poster={poster ?? undefined}
         controls
+        // Nothing is loaded while the user only looks (browsing the previewer would otherwise
+        // start conversions): the conversion is asked for once Play fails on the original.
+        preload={video.preload}
+        autoPlay={video.autoPlay}
+        onPlay={video.onPlay}
         onError={video.onError}
         onLoadedMetadata={(e) => {
           aspect.onLoadedMetadata(e);

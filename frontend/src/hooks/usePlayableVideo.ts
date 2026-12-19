@@ -19,6 +19,11 @@ const UNDECODABLE = new Set([3, 4]);
  * A `<video>` that falls back to the server's conversion when the original does not play, and
  * says so when neither does. `converted`: the conversion's URL, or null where the server has
  * none (then a failure is final at once).
+ *
+ * The server converts only what is asked for, so nothing may ask while the user only looks: the
+ * players load nothing before Play (`preload="none"`, the poster shows), and the conversion's
+ * element loads and plays by itself only once the user has pressed Play (`played`); before that
+ * it waits for Play like the original did.
  */
 export function usePlayableVideo(converted: string | null) {
   const [stage, setStage] = useState<VideoStage>("original");
@@ -28,6 +33,8 @@ export function usePlayableVideo(converted: string | null) {
   const [settled, setSettled] = useState(false);
   // The conversion's first picture is not there yet.
   const [waiting, setWaiting] = useState(false);
+  // The user has pressed Play (on either element).
+  const [played, setPlayed] = useState(false);
 
   const toConverted = useCallback(() => {
     setStage("converted");
@@ -63,16 +70,24 @@ export function usePlayableVideo(converted: string | null) {
   );
 
   const onReady = useCallback(() => setWaiting(false), []);
+  const onPlay = useCallback(() => setPlayed(true), []);
 
   return {
     stage,
     /** The conversion is what plays. */
     isConverted: stage === "converted",
-    /** The conversion was asked for and its first picture has not come yet. */
-    converting: stage === "converted" && waiting,
+    /** The conversion was asked for (Play pressed) and its first picture has not come yet. */
+    converting: stage === "converted" && waiting && played,
+    /** The user has pressed Play: the conversion's element may load and play at once. */
+    played,
+    /** `preload` for the element: nothing before Play, the conversion at once after it. */
+    preload: (stage === "converted" && played ? "auto" : "none") as "auto" | "none",
+    /** `autoPlay` for the element: the conversion, once Play was pressed on the original. */
+    autoPlay: stage === "converted" && played,
     onError,
     onLoadedMetadata,
     onReady,
+    onPlay,
   };
 }
 

@@ -414,11 +414,14 @@ describe("RoomView", () => {
     expect(original.getAttribute("src")).toBe(`${base}%24e2`);
     // The capability comes with the health answer.
     await waitFor(() => expect(client.getQueryData(["health"])).toBeTruthy());
+    expect(original.getAttribute("preload")).toBe("none");
+    fireEvent.play(original);
     Object.defineProperty(original, "error", { value: { code: 4 }, configurable: true });
     fireEvent.error(original);
     const converted = screen.getByTestId("chat-video") as HTMLVideoElement;
     expect(converted.getAttribute("src")).toBe(`${base}%24e2/video.mp4`);
     expect(converted.autoplay).toBe(true);
+    expect(converted.getAttribute("preload")).toBe("auto");
     expect(screen.getByTestId("chat-video-converting").textContent).toContain("Converting the video");
     fireEvent.loadedData(converted);
     expect(screen.queryByTestId("chat-video-converting")).toBeNull();

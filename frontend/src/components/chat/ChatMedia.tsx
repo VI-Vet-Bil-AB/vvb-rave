@@ -479,8 +479,9 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
           // A new element for the conversion: it plays at once (the original failed on Play).
           key={video.isConverted ? "converted" : "original"}
           controls
-          preload={video.isConverted ? "auto" : "none"}
-          autoPlay={video.isConverted}
+          preload={video.preload}
+          autoPlay={video.autoPlay}
+          onPlay={video.onPlay}
           poster={poster ?? undefined}
           src={video.isConverted ? chatVideoUrl(room, m.event_id) : url}
           // A format the browser cannot decode (an iPhone's or Samsung's HEVC, often 10-bit HDR,
