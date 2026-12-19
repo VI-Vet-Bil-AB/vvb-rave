@@ -1,8 +1,10 @@
 "use client";
 
 import { isNativeApp } from "@/lib/nativeBridge";
+import { createContext, useContext } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
+import { adminCall } from "@/hooks/useAdmin";
 import { timeZoneQuery } from "@/lib/timeZoneQuery";
 import { useAuthStore } from "@/stores/useAuthStore";
 
@@ -284,18 +286,42 @@ export interface MirrorPlan {
 const KEY = "fetch-accounts";
 
 /**
+ * Whose connected accounts the hooks below manage: the user's own (null), or
+ * a shared mailbox's (its id; Administration → Shared mailboxes), through the
+ * administrator's routes for it, which ask for the password again as other
+ * admin calls do.
+ */
+export const AccountsScope = createContext<number | null>(null);
+
+/** The API of the scope's accounts: the same paths, the shared mailbox's when it is one. */
+export function useAccountsApi() {
+  const mailbox = useContext(AccountsScope);
+  const path = (p: string) =>
+    mailbox == null ? p : `/admin/shared-mailbox-accounts${p}${p.includes("?") ? "&" : "?"}mailbox=${mailbox}`;
+  const call = <T,>(fn: () => Promise<T>) => (mailbox == null ? fn() : adminCall(fn));
+  return {
+    mailbox,
+    get: <T,>(p: string) => call(() => apiGet<T>(path(p))),
+    post: <T,>(p: string, body: Record<string, unknown>) => call(() => apiPost<T>(path(p), body)),
+    put: <T,>(p: string, body: Record<string, unknown>) => call(() => apiPut<T>(path(p), body)),
+    del: <T,>(p: string) => call(() => apiDelete<T>(path(p))),
+  };
+}
+
+/**
  * The connected accounts. Settings polls them for their status; elsewhere
  * (`poll: false`) they are only read, and `enabled: false` skips the request
  * on a server without the feature.
  */
 export function useFetchAccounts({ enabled = true, poll = true }: { enabled?: boolean; poll?: boolean | number } = {}) {
+  const api = useAccountsApi();
   const account = useAuthStore((s) => s.activeAccountId);
   // `poll`: true = every minute (Settings); a number = every that many ms.
   const every = poll === true ? 60_000 : poll || false;
   return useQuery({
-    queryKey: [KEY, account],
+    queryKey: [KEY, account, api.mailbox],
     // The browser's zone: "fetched today" counts from local midnight.
-    queryFn: () => apiGet<FetchAccountsResponse>(`/fetch-accounts${timeZoneQuery()}`),
+    queryFn: () => api.get<FetchAccountsResponse>(`/fetch-accounts${timeZoneQuery()}`),
     enabled: !!account && enabled,
     refetchInterval: every,
     staleTime: poll === true ? 0 : 5 * 60_000,
@@ -371,25 +397,28 @@ function useInvalidate() {
 }
 
 export function useAutoconfig() {
+  const api = useAccountsApi();
   return useMutation({
-    mutationFn: (email: string) => apiGet<AutoconfigResult>(`/fetch-accounts/autoconfig?email=${encodeURIComponent(email)}`),
+    mutationFn: (email: string) => api.get<AutoconfigResult>(`/fetch-accounts/autoconfig?email=${encodeURIComponent(email)}`),
   });
 }
 
 export function useTestFetchAccount() {
+  const api = useAccountsApi();
   return useMutation({
     mutationFn: (input: FetchAccountInput & { id?: number }) =>
-      apiPost<FetchTestResult>("/fetch-accounts/test", input as unknown as Record<string, unknown>),
+      api.post<FetchTestResult>("/fetch-accounts/test", input as unknown as Record<string, unknown>),
   });
 }
 
 export function useSaveFetchAccount() {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, input }: { id?: number; input: FetchAccountInput }) =>
       id === undefined
-        ? apiPost<CreatedFetchAccount>("/fetch-accounts", input as unknown as Record<string, unknown>)
-        : apiPut<CreatedFetchAccount>(`/fetch-accounts/${id}${timeZoneQuery()}`, input as unknown as Record<string, unknown>),
+        ? api.post<CreatedFetchAccount>("/fetch-accounts", input as unknown as Record<string, unknown>)
+        : api.put<CreatedFetchAccount>(`/fetch-accounts/${id}${timeZoneQuery()}`, input as unknown as Record<string, unknown>),
     onSuccess: invalidate,
   });
 }
@@ -405,10 +434,11 @@ export interface RemoveOptions {
 }
 
 export function useDeleteFetchAccount() {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, identity = "keep", calendar = "keep", tasks = "keep", contacts = "keep" }: { id: number } & Partial<RemoveOptions>) =>
-      apiDelete<{ deleted: boolean; unrouted?: string[] }>(
+      api.del<{ deleted: boolean; unrouted?: string[] }>(
         `/fetch-accounts/${id}?identity=${identity}&calendar=${calendar}${tasks === "remove" ? "&tasks=remove" : ""}${contacts === "remove" ? "&contacts=remove" : ""}`,
       ),
     onSuccess: invalidate,
@@ -429,18 +459,20 @@ export interface SendResult {
 
 /** Send as the account's address through its own server (tried first), or stop. */
 export function useSetSend() {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, enabled, host, port, security }: { id: number; enabled: boolean; host?: string; port?: number; security?: string }) =>
-      apiPut<SendResult>(`/fetch-accounts/${id}/send`, { enabled, host, port, security }),
+      api.put<SendResult>(`/fetch-accounts/${id}/send`, { enabled, host, port, security }),
     onSuccess: invalidate,
   });
 }
 
 export function useFetchNow() {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (id: number) => apiPost<FetchReport>(`/fetch-accounts/${id}/fetch`, {}),
+    mutationFn: (id: number) => api.post<FetchReport>(`/fetch-accounts/${id}/fetch`, {}),
     onSettled: invalidate,
   });
 }
@@ -464,27 +496,36 @@ export interface OAuthOptions {
   import_whole?: boolean;
 }
 
+/** sessionStorage: the shared mailbox (id) whose account a provider's sign-in was for. */
+export const SHARED_OAUTH_KEY = "rave.sharedMailboxOAuth";
+
 /** Start "Sign in with Google / Microsoft": the browser goes to the provider and comes back to Settings. */
 export function useOAuthStart() {
+  const api = useAccountsApi();
   return useMutation({
     mutationFn: ({ provider, options }: { provider: string; options: OAuthOptions }) =>
             // In the Android app the provider opens in a Custom Tab, which hands the
       // callback back to the app (`app=1`, see backend routes/oauth_bounce.rs).
-      apiPost<{ url: string }>(
+      api.post<{ url: string }>(
         `/fetch-accounts/oauth/${provider}/start${isNativeApp() ? "?app=1" : ""}`,
         options as unknown as Record<string, unknown>,
       ),
     onSuccess: ({ url }) => {
+      // Back from the provider the page opens Settings → Accounts; a shared
+      // mailbox's sign-in goes on to Administration → Shared mailboxes.
+      if (api.mailbox != null) sessionStorage.setItem(SHARED_OAUTH_KEY, String(api.mailbox));
+      else sessionStorage.removeItem(SHARED_OAUTH_KEY);
       window.location.href = url;
     },
   });
 }
 
 export function useCleanup() {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, days, execute, mirrorOnly }: { id: number; days: number; execute: boolean; mirrorOnly?: boolean }) =>
-      apiPost<CleanupPlan>(`/fetch-accounts/${id}/cleanup`, mirrorOnly ? { days, execute, mirror_only: true } : { days, execute }),
+      api.post<CleanupPlan>(`/fetch-accounts/${id}/cleanup`, mirrorOnly ? { days, execute, mirror_only: true } : { days, execute }),
     onSettled: invalidate,
   });
 }
@@ -504,9 +545,10 @@ const TRASH_KEY = "fetch-trash-folders";
 
 /** List the folders at the source (a connection to it) while the picker is open. */
 export function useTrashChoices(id: number, enabled: boolean) {
+  const api = useAccountsApi();
   return useQuery({
-    queryKey: [TRASH_KEY, id],
-    queryFn: () => apiGet<TrashChoices>(`/fetch-accounts/${id}/trash-folders`),
+    queryKey: [TRASH_KEY, id, api.mailbox],
+    queryFn: () => api.get<TrashChoices>(`/fetch-accounts/${id}/trash-folders`),
     enabled,
     staleTime: 0,
   });
@@ -514,11 +556,12 @@ export function useTrashChoices(id: number, enabled: boolean) {
 
 /** Pick the folder at the source mail is moved to as its trash; null forgets the pick. */
 export function usePickTrashFolder() {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, folder }: { id: number; folder: string | null }) =>
-      apiPut<{ trash_folder: string | null }>(`/fetch-accounts/${id}/trash-folder`, { folder }),
+      api.put<{ trash_folder: string | null }>(`/fetch-accounts/${id}/trash-folder`, { folder }),
     onSettled: (_data, _error, { id }) => {
       invalidate();
       void qc.invalidateQueries({ queryKey: [TRASH_KEY, id] });
@@ -528,10 +571,11 @@ export function usePickTrashFolder() {
 
 /** Sets the colour of an account's dot ("auto", "none" or a colour name). */
 export function useSetAccountColour() {
+  const api = useAccountsApi();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, colour }: { id: number; colour: string }) =>
-      apiPut<{ colour: string }>(`/fetch-accounts/${id}/colour`, { colour }),
+      api.put<{ colour: string }>(`/fetch-accounts/${id}/colour`, { colour }),
     onMutate: ({ id, colour }) => {
       // Shown at once, in the settings and on the rows.
       qc.setQueriesData<FetchAccountsResponse>({ queryKey: [KEY] }, (old) =>
@@ -546,9 +590,10 @@ const IMPORT_KEY = "fetch-import";
 
 /** An account's import, polled while it runs. */
 export function useImportStatus(id: number, running: boolean) {
+  const api = useAccountsApi();
   return useQuery({
-    queryKey: [IMPORT_KEY, id],
-    queryFn: () => apiGet<ImportJob | null>(`/fetch-accounts/${id}/import`),
+    queryKey: [IMPORT_KEY, id, api.mailbox],
+    queryFn: () => api.get<ImportJob | null>(`/fetch-accounts/${id}/import`),
     enabled: running,
     refetchInterval: running ? 5_000 : false,
   });
@@ -556,20 +601,22 @@ export function useImportStatus(id: number, running: boolean) {
 
 /** Look at the account: messages, size and days (Gmail's All Mail, or every folder of another server). */
 export function useImportEstimate() {
+  const api = useAccountsApi();
   return useMutation({
-    mutationFn: (id: number) => apiPost<ImportEstimate>(`/fetch-accounts/${id}/import/estimate`, {}),
+    mutationFn: (id: number) => api.post<ImportEstimate>(`/fetch-accounts/${id}/import/estimate`, {}),
   });
 }
 
 function useImportAction(action: "start" | "stop") {
+  const api = useAccountsApi();
   const invalidate = useInvalidate();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (arg: number | ImportStartArgs) => {
       const { id, ...body } = typeof arg === "number" ? { id: arg } : arg;
-      return apiPost<ImportJob | null>(`/fetch-accounts/${id}/import/${action}`, body);
+      return api.post<ImportJob | null>(`/fetch-accounts/${id}/import/${action}`, body);
     },
-    onSuccess: (job, arg) => qc.setQueryData([IMPORT_KEY, typeof arg === "number" ? arg : arg.id], job),
+    onSuccess: (job, arg) => qc.setQueryData([IMPORT_KEY, typeof arg === "number" ? arg : arg.id, api.mailbox], job),
     onSettled: invalidate,
   });
 }
@@ -633,9 +680,10 @@ const SOURCE_CLEANUP_KEY = "fetch-source-cleanup";
 
 /** The preview (read only) and the batch, polled while one runs. */
 export function useSourceCleanup(id: number, enabled: boolean) {
+  const api = useAccountsApi();
   return useQuery({
-    queryKey: [SOURCE_CLEANUP_KEY, id],
-    queryFn: () => apiGet<SourceCleanupView>(`/fetch-accounts/${id}/import/source-cleanup`),
+    queryKey: [SOURCE_CLEANUP_KEY, id, api.mailbox],
+    queryFn: () => api.get<SourceCleanupView>(`/fetch-accounts/${id}/import/source-cleanup`),
     enabled,
     refetchInterval: (q) => (q.state.data?.batch?.state === "running" ? 5_000 : false),
   });
@@ -643,19 +691,21 @@ export function useSourceCleanup(id: number, enabled: boolean) {
 
 /** Confirm a batch: the verified messages of these folders go to the source's trash. */
 export function useSourceCleanupStart() {
+  const api = useAccountsApi();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, folders, token }: { id: number; folders: string[]; token: string }) =>
-      apiPost<SourceCleanupView>(`/fetch-accounts/${id}/import/source-cleanup/start`, { folders, token }),
-    onSuccess: (view, { id }) => qc.setQueryData([SOURCE_CLEANUP_KEY, id], view),
+      api.post<SourceCleanupView>(`/fetch-accounts/${id}/import/source-cleanup/start`, { folders, token }),
+    onSuccess: (view, { id }) => qc.setQueryData([SOURCE_CLEANUP_KEY, id, api.mailbox], view),
   });
 }
 
 /** Stop the batch: the rest stays at the source. */
 export function useSourceCleanupStop() {
+  const api = useAccountsApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => apiPost<SourceCleanupView>(`/fetch-accounts/${id}/import/source-cleanup/stop`, {}),
-    onSuccess: (view, id) => qc.setQueryData([SOURCE_CLEANUP_KEY, id], view),
+    mutationFn: (id: number) => api.post<SourceCleanupView>(`/fetch-accounts/${id}/import/source-cleanup/stop`, {}),
+    onSuccess: (view, id) => qc.setQueryData([SOURCE_CLEANUP_KEY, id, api.mailbox], view),
   });
 }
