@@ -265,7 +265,8 @@ has the four most used; `full` has them all.
 | Bluesky | `bluesky` | `full` | 24 MB |
 | X | `twitter` | `full` | 27 MB |
 
-The homeserver is 111 MB, ffmpeg (voice messages, GIFs and stickers for the bridges) 34 MB.
+The homeserver is 111 MB, ffmpeg (voice messages, GIFs and stickers for the bridges, and Rave's
+video thumbnails and conversions of videos browsers cannot play) about 22 MB unpacked.
 
 **Memory**, measured with `docker stats` on amd64 for the whole container, idle and before
 anyone has signed in (so Rave and Dovecot themselves take little):
@@ -349,7 +350,8 @@ The tag is Rave's version (`0.11.0`, `0.11`, `latest` for the newest release; `0
 Dovecot (`deploy/stack/docker-compose.yml`), the Office converter and ArtCraft's tools (the
 release's `rave-office` image, which pins and verifies the tools), the homeserver and the bridges
 (the LXC install's pins, which match the stack's images), so they move in lockstep. ffmpeg is
-Debian 13's, built from its source with only what the bridges need. CI builds both images
+Debian 13's, built from its source with only what the bridges and Rave's video previews need
+(`deploy/ffmpeg/build.sh`, shared with the Rave image). CI builds both images
 when a release is tagged and again every week for the newest release, with Debian's security
 updates and fresh base images, under the same tags. `docker inspect` shows the versions in the
 labels `se.sensnology.rave.version`, `se.sensnology.rave.dovecot-version` and

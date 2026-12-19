@@ -321,6 +321,7 @@ export function ChatFilesView({ isMobile, query }: { isMobile: boolean; query: s
   const tf = useTranslations("files");
   const typeLabel = useFileTypeLabel();
   const officePreview = useServerCapability("office_preview", false);
+  const videoTranscode = useServerCapability("video_transcode", false);
   const [grouped, setGrouped] = useState(true);
   const [type, setType] = useState("");
   const [sender, setSender] = useState("");
@@ -485,9 +486,11 @@ export function ChatFilesView({ isMobile, query }: { isMobile: boolean; query: s
           accountId={null}
           urlOf={(att) => apiLinkUrl(mediaPath(byId(att.id) ?? preview.items[preview.index]))}
           officeUrlOf={(att) => apiLinkUrl(`${mediaPath(byId(att.id) ?? preview.items[preview.index])}/preview.pdf`)}
+          videoUrlOf={(att) => apiLinkUrl(`${mediaPath(byId(att.id) ?? preview.items[preview.index])}/video.mp4`)}
           initialIndex={preview.index}
           onClose={() => setPreview(null)}
           officePreview={officePreview}
+          videoTranscode={videoTranscode}
           actions={(att) => {
             const f = byId(att.id);
             if (!f) return null;

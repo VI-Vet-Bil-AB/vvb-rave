@@ -37,9 +37,10 @@ const msg = (n: number, over: Partial<ChatMessage>): ChatMessage => ({
 
 const enc = encodeURIComponent(ROOM.id);
 
-function setup(messages: ChatMessage[], older: ChatMessage[] = [], room: ChatRoom = ROOM, chatLayout?: string) {
+function setup(messages: ChatMessage[], older: ChatMessage[] = [], room: ChatRoom = ROOM, chatLayout?: string, capabilities?: string[]) {
   const timeline = [...messages];
   const fetchMock = stubChatServer({
+    ...(capabilities ? { "GET /health": () => json(200, { status: "ok", capabilities }) } : {}),
     ...(chatLayout ? { "GET /settings/display": () => json(200, { chat_layout: chatLayout }) } : {}),
     [`GET /chat/rooms/${enc}/timeline?back=50`]: () => json(200, { messages: timeline, utd: 0, prev_available: older.length > 0 }),
     [`GET /chat/rooms/${enc}/timeline?back=100`]: () => json(200, { messages: [...older, ...timeline], utd: 0, prev_available: false }),
@@ -373,6 +374,29 @@ describe("RoomView", () => {
     expect(box.querySelector("img")?.getAttribute("src")).toBe(`${base}%24e1`);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByTestId("chat-lightbox")).toBeNull());
+  });
+
+  it("a video the browser cannot decode plays as the server's conversion, else says so", async () => {
+    const media = { msgtype: "m.video", mimetype: "video/quicktime", size: 1000, width: 1920, height: 1080, duration: null, mxc: "mxc://chat.example.com/v", encrypted: true, thumbnail: null };
+    const { client } = setup([msg(2, { kind: "media", msgtype: "m.video", filename: "IMG_1.MOV", body: null, media })], [], ROOM, undefined, ["video_transcode"]);
+    const base = `/api/chat/rooms/${enc}/media/`;
+    const original = (await screen.findByTestId("chat-video")) as HTMLVideoElement;
+    expect(original.getAttribute("src")).toBe(`${base}%24e2`);
+    // The capability comes with the health answer.
+    await waitFor(() => expect(client.getQueryData(["health"])).toBeTruthy());
+    Object.defineProperty(original, "error", { value: { code: 4 }, configurable: true });
+    fireEvent.error(original);
+    const converted = screen.getByTestId("chat-video") as HTMLVideoElement;
+    expect(converted.getAttribute("src")).toBe(`${base}%24e2/video.mp4`);
+    expect(converted.autoplay).toBe(true);
+    expect(screen.getByTestId("chat-video-converting").textContent).toContain("Converting the video");
+    fireEvent.loadedData(converted);
+    expect(screen.queryByTestId("chat-video-converting")).toBeNull();
+    // The conversion failing too: the card with the download.
+    Object.defineProperty(converted, "error", { value: { code: 4 }, configurable: true });
+    fireEvent.error(converted);
+    expect(screen.getByTestId("chat-video-unplayable")).toBeTruthy();
+    expect(screen.queryByTestId("chat-video")).toBeNull();
   });
 
   it("sends picked and pasted files, one request each, and refuses what the network does not take", async () => {

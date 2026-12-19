@@ -21,6 +21,11 @@ export function chatMediaUrl(room: string, eventId: string, opts: MediaOpts = {}
   return apiLinkUrl(chatMediaPath(room, eventId, opts));
 }
 
+/** A video message's file converted to H.264 by the server, for when the browser cannot play it (capability `video_transcode`). */
+export function chatVideoUrl(room: string, eventId: string): string {
+  return apiLinkUrl(`/chat/rooms/${encodeURIComponent(room)}/media/${encodeURIComponent(eventId)}/video.mp4`);
+}
+
 /** The API path of a message's file, its thumbnail, or a download of it (no account). */
 export function chatMediaPath(room: string, eventId: string, opts: MediaOpts = {}): string {
   const q =

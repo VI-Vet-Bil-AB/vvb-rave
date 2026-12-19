@@ -99,6 +99,11 @@ The ☰ above the chat list (the **+** beside *Chat* on a wide screen) has two e
   wheel to zoom, drag to pan, double tap or click to switch between fit and actual size. Files
   download under their own name; photos that arrive without one (WhatsApp, Telegram) get a name
   with an extension, the way WhatsApp's app names them.
+- A video from a phone in a format the browser cannot play (HEVC, often 10-bit HDR, in Chrome or
+  Firefox on Linux) plays as the server's H.264 conversion of it when you press play: it starts
+  within seconds while it is converted, and is kept for the next view. Where the server cannot
+  convert (no ffmpeg) or the conversion fails, the video shows its picture, a note and the
+  download (and *Save to Files*). See [Files](files.md) for the limits.
 - Link previews that the bridges send (Slack unfurls, WhatsApp and Signal previews) show as cards.
   Rave never fetches the links itself.
 - Cards from Slack apps (GitLab, Jira, ...) keep their table of fields and footer, without their

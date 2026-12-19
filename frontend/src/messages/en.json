@@ -3089,7 +3089,9 @@
       "saveToFiles": "Save to Files",
       "saveToFilesName": "Save {name} to Files",
       "textCut": "Showing the first {size}. Download for the full file.",
-      "tooLargeToPreview": "This file is too large to preview here. Download it to open it."
+      "tooLargeToPreview": "This file is too large to preview here. Download it to open it.",
+      "videoUnplayable": "This video's format can't be played in this browser (phones often record in HEVC). Download it to watch.",
+      "videoConverting": "Converting the video for this browser…"
     },
     "remote": {
       "blocked": "To protect your privacy, remote resources have been blocked.",
@@ -5389,6 +5391,7 @@
     "sendFileFailed": "Could not send {name}: {error}",
     "openPicture": "Open {name}",
     "videoUnplayable": "This video's format can't be played in this browser (phones often record in HEVC). Download it to watch.",
+    "videoConverting": "Converting the video for this browser…",
     "invites": "Invitations",
     "invitedBy": "From {name}",
     "inviteAccept": "Join",

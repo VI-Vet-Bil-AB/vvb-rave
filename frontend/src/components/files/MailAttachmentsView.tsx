@@ -335,6 +335,7 @@ export function MailAttachmentsView({ isMobile, query }: { isMobile: boolean; qu
   const typeLabel = useFileTypeLabel();
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
+  const videoTranscode = useServerCapability("video_transcode", false);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const fetchOn = useServerCapability("fetch_accounts", false);
   const accounts = useFetchAccounts({ enabled: fetchOn, poll: false }).data?.accounts ?? [];
@@ -476,10 +477,12 @@ export function MailAttachmentsView({ isMobile, query }: { isMobile: boolean; qu
           urlOf={grouped ? undefined : () => apiLinkUrl(`${messagePath(p.folder_id, p.uid)}/${encodeURIComponent(p.attachment_id)}`)}
           officeUrlOf={grouped ? undefined : () => apiLinkUrl(`${messagePath(p.folder_id, p.uid)}/${encodeURIComponent(p.attachment_id)}/preview.pdf`)}
           heicUrlOf={grouped ? undefined : () => apiLinkUrl(`${messagePath(p.folder_id, p.uid)}/${encodeURIComponent(p.attachment_id)}/preview.jpg`)}
+          videoUrlOf={grouped ? undefined : () => apiLinkUrl(`${messagePath(p.folder_id, p.uid)}/${encodeURIComponent(p.attachment_id)}/video.mp4`)}
           initialIndex={grouped ? preview.index : 0}
           onClose={() => setPreview(null)}
           officePreview={officePreview}
           heicPreview={heicPreview}
+          videoTranscode={videoTranscode}
           imageEdit={(att) => {
             const a = preview.items.find((x) => x.attachment_id === att.id && x.uid === p.uid) ?? p;
             if (!isEditableImage(a.content_type, a.filename)) return null;

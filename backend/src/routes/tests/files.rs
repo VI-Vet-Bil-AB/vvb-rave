@@ -2115,3 +2115,45 @@ async fn text_in_a_picture_is_found_through_the_ocr() {
     assert_eq!(names(&found), ["IMG_0001.png"], "{found}");
     assert!(highlighted(&found["items"][0]).iter().any(|h| h.to_lowercase() == "årsmöte"));
 }
+
+#[tokio::test]
+async fn videos_are_converted_for_the_browser_where_ffmpeg_can() {
+    let e = env(|_| {});
+    let (_, body) = e.upload("", &[("file", Some("notes.txt"), b"hello")]).await;
+    let text = body["files"][0]["id"].as_i64().unwrap();
+    let Some((_dir, clip)) = crate::ocr::video::tests::clip("mp4", 2) else {
+        let (status, _, bytes) = e.raw("GET", &format!("/api/files/{text}/video.mp4"), &[], Body::empty()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{}", String::from_utf8_lossy(&bytes));
+        return;
+    };
+    let (_, body) = e.upload("", &[("file", Some("clip.mp4"), &std::fs::read(&clip).unwrap())]).await;
+    let video = body["files"][0]["id"].as_i64().unwrap();
+    if !crate::video_transcode::available() {
+        let (status, _, bytes) = e.raw("GET", &format!("/api/files/{video}/video.mp4"), &[], Body::empty()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(String::from_utf8_lossy(&bytes).contains("VIDEO_TRANSCODE_UNAVAILABLE"));
+        return;
+    }
+    let (status, _, _) = e.raw("GET", &format!("/api/files/{text}/video.mp4"), &[], Body::empty()).await;
+    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    // The first view: the MP4 as it is made, never kept by the browser.
+    let (status, h, live) = e.raw("GET", &format!("/api/files/{video}/video.mp4"), &[("range", "bytes=0-")], Body::empty()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!((h["content-type"].to_str().unwrap(), h["cache-control"].to_str().unwrap(), h["accept-ranges"].to_str().unwrap()), ("video/mp4", "no-store", "none"));
+    assert_eq!(h["x-content-type-options"], "nosniff");
+    assert_eq!(&live[4..8], b"ftyp");
+    // Then from the cache, with ranges.
+    let (status, h, part) = e.raw("GET", &format!("/api/files/{video}/video.mp4"), &[("range", "bytes=0-99")], Body::empty()).await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(h["content-type"], "video/mp4");
+    assert_eq!(part, live[..100]);
+    // Another user's file: not found.
+    let bob = setup_test_account(&e.services.store, "bob@example.com");
+    provision_user_db(&e.data, &crate::auth::user_data::hash_email("bob@example.com"));
+    let mut req = Request::builder().method("GET").uri(format!("/api/files/{video}/video.mp4")).header("x-requested-with", "XMLHttpRequest");
+    for (name, value) in auth_headers(&bob.0, &bob.1, &bob.2) {
+        req = req.header(name, value);
+    }
+    let res = e.app.clone().oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}

@@ -90,6 +90,7 @@ pub mod google_calendar;
 pub mod task_comments;
 pub mod task_seen;
 pub mod tasks;
+pub mod video_preview;
 pub mod task_marks;
 pub mod send;
 pub mod share_target;
@@ -875,6 +876,8 @@ pub fn create_router(svc: AppServices) -> Router {
             "/messages/{folder}/{uid}/attachments/{attachment_id}/preview.jpg",
             get(messages::heic_preview::preview_jpg),
         )
+        // A video the browser cannot play, as H.264 (capability video_transcode).
+        .route("/messages/{folder}/{uid}/attachments/{attachment_id}/video.mp4", get(video_preview::attachment))
         // A picture's, HEIC photo's or PDF's thumbnail (Files → Mail attachments, #115).
         .route(
             "/messages/{folder}/{uid}/attachments/{attachment_id}/thumb",
@@ -1295,6 +1298,7 @@ pub fn create_router(svc: AppServices) -> Router {
         .route("/files/{id}/content", get(files::content).put(files::put_content).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/files/{id}/preview.pdf", get(files::preview_pdf))
         .route("/files/{id}/preview.jpg", get(files::preview_jpg))
+        .route("/files/{id}/video.mp4", get(video_preview::file))
         .route("/files/{id}/thumb", get(files::thumb))
         .route("/files/{id}/image-edit", post(files::image_edit).layer(axum::extract::DefaultBodyLimit::max(crate::files::image_edit::REQUEST_LIMIT)))
         .route("/files/{id}/restore", post(files::restore))
@@ -1463,6 +1467,7 @@ pub fn create_router(svc: AppServices) -> Router {
             .route("/chat/rooms/{id}/members/{user}", get(chat_profile::profile))
             .route("/chat/rooms/{id}/media/{event_id}", get(chat_media::media))
             .route("/chat/rooms/{id}/media/{event_id}/preview.pdf", get(chat_media::preview_pdf))
+            .route("/chat/rooms/{id}/media/{event_id}/video.mp4", get(video_preview::chat))
             .route("/chat/avatar", get(chat_media::avatar))
             .route(
                 "/chat/rooms/{id}/attachments",

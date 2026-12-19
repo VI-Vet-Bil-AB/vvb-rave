@@ -376,9 +376,9 @@ impl<W: Write> Archive<W> {
                 let path = format!("{dst}/{file_name}");
                 // Symlinks are not followed (nothing outside the directory).
                 let Ok(t) = e.file_type() else { continue };
-                // Converted office previews and mail attachments' thumbnails:
-                // derived data, made again on view.
-                if t.is_dir() && src == dir && (file_name == crate::office_preview::CACHE_DIR || file_name == crate::files::mail_thumbs::DIR) {
+                // Converted office previews, mail attachments' thumbnails and
+                // videos converted for the browser: derived data, made again on view.
+                if t.is_dir() && src == dir && (file_name == crate::office_preview::CACHE_DIR || file_name == crate::files::mail_thumbs::DIR || file_name == crate::video_transcode::DIR) {
                     continue;
                 }
                 // The store is exported from FILES_DIR (an old `files/` left in
