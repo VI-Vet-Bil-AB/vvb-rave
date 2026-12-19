@@ -6,6 +6,7 @@
 //! - [`csv`]: contacts as CSV (Google, Outlook and spreadsheet layouts).
 //! - [`address_books`]: an account's books, their sync and the contacts made
 //!   from them (the account itself is `calendar::caldav_accounts`).
+//! - [`books`]: writes to the book a contact is kept in, Google's or CardDAV's.
 //! - [`duplicates`]: likely duplicate contacts (Contacts → Duplicates).
 //! - [`merge`]: merging contacts of Rave's own, the merge log and undo.
 //! - [`people`]: contacts of different address books linked as one person.
@@ -16,6 +17,7 @@
 //! Contacts themselves are stored by `db::contacts`.
 
 pub mod address_books;
+pub mod books;
 pub mod carddav;
 pub mod chat_suggest;
 pub mod csv;
