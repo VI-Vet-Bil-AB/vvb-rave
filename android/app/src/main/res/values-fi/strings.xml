@@ -94,6 +94,7 @@
     <string name="badge_tip_later">Ei nyt</string>
     <string name="bridge_login_title">Kirjaudu: %1$s</string>
     <string name="bridge_login_hint">Kirjaudu tavalliseen tapaan, Rave hoitaa loput.</string>
+    <string name="bridge_login_confirm">Chatpalvelin pyysi Ravea avaamaan tämän sivuston ja saa kirjautumisesi siltä. Tämän sivuston yläverkkotunnuksen evästeet sisältyvät mukaan. Jatka vain, jos luotat siihen.</string>
     <string name="bridge_login_progress">Löytyi %1$d/%2$d</string>
     <string name="bridge_login_done">Valmis</string>
     <string name="push_offer_title">Haluatko ilmoituksia?</string>

@@ -94,6 +94,7 @@
     <string name="badge_tip_later">Ikke nu</string>
     <string name="bridge_login_title">Log ind på %1$s</string>
     <string name="bridge_login_hint">Log ind som normalt, så klarer Rave resten.</string>
+    <string name="bridge_login_confirm">Chatserveren bad Rave åbne dette websted og modtager dine loginoplysninger fra det. Cookies for et overordnet domæne til dette websted er inkluderet. Fortsæt kun, hvis du stoler på det.</string>
     <string name="bridge_login_progress">Fundet %1$d af %2$d</string>
     <string name="bridge_login_done">Færdig</string>
     <string name="push_offer_title">Vil du have notifikationer?</string>
