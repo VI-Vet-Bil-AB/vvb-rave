@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Copy, Download, ExternalLink, File, Film, Image as ImageIcon, Music, Pencil, WrapText, FileCode } from "lucide-react";
 import { dragOutHandler } from "@/lib/dragOut";
-import { chatDownloadName, chatMediaPath, chatMediaUrl, fitBox, isInlineImage, previewSiteLabel } from "@/lib/chatMedia";
+import { chatDownloadName, chatMediaPath, chatMediaUrl, chatVideoUrl, fitBox, isInlineImage, previewSiteLabel } from "@/lib/chatMedia";
 import { networkName } from "@/lib/chat";
 import { apiBytes } from "@/lib/api";
 import { decodeSnippet, guessSnippetLanguage, isSnippetFile, snippetGuessOf, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
@@ -20,6 +20,8 @@ import { useToolbarSlot } from "./MessageToolbar";
 import { ImageViewer } from "@/components/shared/ImageViewer";
 import { SaveToFilesDialog } from "@/components/files/SaveToFilesDialog";
 import { useFilesEnabled } from "@/hooks/useFiles";
+import { useServerCapability } from "@/hooks/usePgp";
+import { usePlayableVideo } from "@/hooks/usePlayableVideo";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import type { ChatLinkPreview, ChatMedia as Media, ChatMessage, ChatRoomsResponse } from "@/types/chat";
@@ -383,8 +385,9 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
   const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
-  const [unplayable, setUnplayable] = useState(false);
   const [saving, setSaving] = useState(false);
+  const transcode = useServerCapability("video_transcode", false);
+  const video = usePlayableVideo(transcode && m.event_id && m.media?.msgtype === "m.video" ? chatVideoUrl(room, m.event_id) : null);
   const filesOn = useFilesEnabled();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<SnippetDraft | null>(null);
@@ -438,7 +441,7 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
     );
   }
 
-  if (media.msgtype === "m.video" && unplayable) {
+  if (media.msgtype === "m.video" && video.stage === "unplayable") {
     return (
       <>
         <UnplayableVideo
@@ -453,27 +456,38 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
     );
   }
 
-  if (media.msgtype === "m.video" && !broken) {
+  if (media.msgtype === "m.video" && video.stage !== "broken") {
     const box = fitBox(media.width, media.height, 360);
     return (
-      <video
-        controls
-        preload="none"
-        poster={media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true }) : undefined}
-        src={url}
-        // A format the browser cannot decode (an iPhone's or Samsung's HEVC,
-        // often 10-bit HDR, in Chrome or Firefox on Linux) says so, with the
-        // download beside it; any other failure is the plain file card.
-        onError={(e) => {
-          const code = e.currentTarget.error?.code;
-          if (code === 3 || code === 4) setUnplayable(true);
-          else setBroken(true);
-        }}
-        className="max-h-96 max-w-full rounded-lg bg-black"
-        style={box ? { width: box.width, aspectRatio: `${box.width} / ${box.height}` } : undefined}
-        data-testid="chat-video"
-        aria-label={name}
-      />
+      <div className="relative max-w-full" style={box ? { width: box.width } : undefined}>
+        <video
+          // A new element for the conversion: it plays at once (the original failed on Play).
+          key={video.isConverted ? "converted" : "original"}
+          controls
+          preload={video.isConverted ? "auto" : "none"}
+          autoPlay={video.isConverted}
+          poster={media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true }) : undefined}
+          src={video.isConverted ? chatVideoUrl(room, m.event_id) : url}
+          // A format the browser cannot decode (an iPhone's or Samsung's HEVC, often 10-bit HDR,
+          // in Chrome or Firefox on Linux) plays as the server's H.264 of it where the server
+          // converts; else, or when that fails too, it says so with the download beside it. Any
+          // other failure is the plain file card.
+          onError={video.onError}
+          onLoadedMetadata={video.onLoadedMetadata}
+          onLoadedData={video.onReady}
+          className="block max-h-96 max-w-full rounded-lg bg-black"
+          style={box ? { width: box.width, aspectRatio: `${box.width} / ${box.height}` } : undefined}
+          data-testid="chat-video"
+          data-converted={video.isConverted ? "1" : undefined}
+          aria-label={name}
+          aria-busy={video.converting || undefined}
+        />
+        {video.converting && (
+          <p className="pointer-events-none absolute inset-x-0 top-0 rounded-t-lg bg-black/60 px-2 py-1 text-xs text-white" role="status" data-testid="chat-video-converting">
+            {t("videoConverting")}
+          </p>
+        )}
+      </div>
     );
   }
 

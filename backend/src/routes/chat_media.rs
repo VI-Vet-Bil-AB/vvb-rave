@@ -560,6 +560,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
     Routes::new()
         .route("/chat/rooms/{id}/media/{event_id}", get(media))
         .route("/chat/rooms/{id}/media/{event_id}/preview.pdf", get(preview_pdf))
+        .route("/chat/rooms/{id}/media/{event_id}/video.mp4", get(super::video_preview::chat))
         .route("/chat/avatar", get(avatar))
         .route(
             "/chat/rooms/{id}/attachments",

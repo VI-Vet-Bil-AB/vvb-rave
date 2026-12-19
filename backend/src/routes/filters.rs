@@ -978,7 +978,8 @@ mod tests {
 
     #[tokio::test]
     async fn the_forward_guard_stops_loops() {
-        let pool = db::pool::DbPoolManager::new("/tmp/rav-test-forward".into(), 1, std::time::Duration::from_secs(60), 10);
+        let data = tempfile::TempDir::new().unwrap();
+        let pool = db::pool::DbPoolManager::new(data.path().to_str().unwrap().into(), 1, std::time::Duration::from_secs(60), 10);
         let imap = crate::imap::client::mock::MockImapClient::new();
         let creds = ImapCredentials { host: "imap.example.com".into(), port: 993, tls: true, email: "alex@example.com".into(), password: "x".into() };
         let mut config = crate::config::AppConfig::test_defaults();

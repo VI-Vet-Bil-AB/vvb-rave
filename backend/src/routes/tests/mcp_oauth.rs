@@ -24,34 +24,15 @@ struct Env {
     admin: Arc<crate::routes::admin::AdminState>,
     account_id: String,
     session: Vec<(&'static str, String)>,
-    _data: TempDir,
-    _static: TempDir,
+    t: TestEnv,
 }
 
 async fn env_with(config: fn(&mut AppConfig)) -> Env {
-    let static_dir = setup_static_dir();
-    let data_dir = TempDir::new().unwrap();
-    let data = data_dir.path().to_str().unwrap().to_string();
-    let mut cfg = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data)).clone();
-    cfg.webauthn_rp_origin = Some(ORIGIN.into());
-    config(&mut cfg);
-    provision_user_db(&data, &crate::auth::user_data::hash_email(LOGIN));
-    let store = test_store();
-    let (browser_id, account_id, token) = setup_test_account(&store, LOGIN);
-    let server_db = Arc::new(crate::db::server::ServerDb::open_in_memory());
-    let admin = Arc::new(crate::routes::admin::AdminState::default());
-    let app = create_router(AppServices {
-        config: Arc::new(cfg),
-        store,
-        search_engine: test_search_engine(&data),
-        db_pool_manager: test_db_pool_manager(&data),
-        server_db: server_db.clone(),
-        admin: admin.clone(),
-        mcp: Arc::new(crate::mcp::McpState::new(Arc::new(|_: &str| None))),
-        ..test_services("/tmp")
-    });
-    let session = auth_headers(&browser_id, &account_id, &token);
-    Env { app, server_db, admin, account_id: account_id.to_string(), session, _data: data_dir, _static: static_dir }
+    let mut t = TestEnv::builder(LOGIN).config(|c| c.webauthn_rp_origin = Some(ORIGIN.into())).config(config).build();
+    t.services.mcp = Arc::new(crate::mcp::McpState::new(Arc::new(|_: &str| None)));
+    let app = create_router(t.services.clone());
+    let (server_db, admin) = (t.services.server_db.clone(), t.services.admin.clone());
+    Env { app, server_db, admin, account_id: t.auth.1.clone(), session: t.auth_headers(), t }
 }
 
 async fn env() -> Env {
@@ -936,17 +917,9 @@ async fn issued_tokens_stop_when_oauth_is_turned_off() {
     let on = env().await;
     let client_id = public_client(&on).await;
     let (access, _) = connect(&on, &client_id, &["mail.read"]).await;
-    let static_dir = setup_static_dir();
-    let mut cfg = (*test_config_with_imap(static_dir.path().to_str().unwrap(), on._data.path().to_str().unwrap())).clone();
-    cfg.webauthn_rp_origin = Some(ORIGIN.into());
+    let mut cfg = (*on.t.services.config).clone();
     cfg.mcp_oauth_enabled = false;
-    let off = create_router(AppServices {
-        config: Arc::new(cfg),
-        db_pool_manager: test_db_pool_manager(on._data.path().to_str().unwrap()),
-        server_db: on.server_db.clone(),
-        mcp: Arc::new(crate::mcp::McpState::new(Arc::new(|_: &str| None))),
-        ..test_services("/tmp")
-    });
+    let off = create_router(AppServices { config: Arc::new(cfg), ..on.t.services.clone() });
     let req = Request::builder()
         .method("POST")
         .uri("/api/mcp")

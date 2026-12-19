@@ -151,6 +151,7 @@ POST /api/calendar/subscriptions/{id}/refresh | restore_sessions csrf auth | rat
 [matrix] POST /api/chat/rooms/{id}/leave | restore_sessions csrf auth slow_requests | rate - | demo refused
 [matrix] GET /api/chat/rooms/{id}/media/{event_id} | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] GET /api/chat/rooms/{id}/media/{event_id}/preview.pdf | restore_sessions csrf auth slow_requests | rate - | demo read
+[matrix] GET /api/chat/rooms/{id}/media/{event_id}/video.mp4 | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] GET /api/chat/rooms/{id}/members | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] GET /api/chat/rooms/{id}/members/{user} | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] POST /api/chat/rooms/{id}/messages | restore_sessions csrf auth slow_requests | rate - | demo chat
@@ -288,6 +289,7 @@ GET /api/files/{id}/thumb | restore_sessions csrf auth files | rate - | demo rea
 GET /api/files/{id}/versions | restore_sessions csrf auth files | rate - | demo read
 PUT /api/files/{id}/versions/{v}/pin | restore_sessions csrf auth files | rate - | demo write
 POST /api/files/{id}/versions/{v}/restore | restore_sessions csrf auth files | rate - | demo write cap file_versions 500
+GET /api/files/{id}/video.mp4 | restore_sessions csrf auth files | rate - | demo read
 GET /api/filters | restore_sessions csrf auth | rate - | demo read
 POST /api/filters | restore_sessions csrf auth | rate - | demo write cap filter_rules 20
 POST /api/filters/apply | restore_sessions csrf auth | rate - | demo write
@@ -346,6 +348,7 @@ GET /api/messages/{folder}/{uid}/attachments/{attachment_id}/preview.jpg | resto
 GET /api/messages/{folder}/{uid}/attachments/{attachment_id}/preview.pdf | restore_sessions csrf auth | rate - | demo read
 POST /api/messages/{folder}/{uid}/attachments/{attachment_id}/save-to-files | restore_sessions csrf auth | rate - | demo refused
 GET /api/messages/{folder}/{uid}/attachments/{attachment_id}/thumb | restore_sessions csrf auth | rate - | demo read
+GET /api/messages/{folder}/{uid}/attachments/{attachment_id}/video.mp4 | restore_sessions csrf auth | rate - | demo read
 PATCH /api/messages/{folder}/{uid}/flags | restore_sessions csrf auth | rate - | demo write
 POST /api/messages/{folder}/{uid}/images/save-to-files | restore_sessions csrf auth | rate - | demo refused
 GET /api/messages/{folder}/{uid}/invite | restore_sessions csrf auth | rate - | demo read

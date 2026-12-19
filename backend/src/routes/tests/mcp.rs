@@ -19,15 +19,15 @@ struct Env {
     smtp: Arc<crate::smtp::client::mock::MockSmtpClient>,
     pool: Arc<crate::db::pool::DbPoolManager>,
     engine: Arc<crate::search::engine::SearchEngine>,
-    data: TempDir,
-    _static: TempDir,
     user_hash: String,
     draft_locks: Arc<crate::routes::drafts::DraftLocks>,
+    /// The directories, the session and the services the router was built from.
+    t: TestEnv,
 }
 
 impl Env {
     fn data(&self) -> &str {
-        self.data.path().to_str().unwrap()
+        &self.t.data
     }
 
     fn db(&self) -> rusqlite::Connection {
@@ -96,16 +96,11 @@ fn folder(conn: &rusqlite::Connection, name: &str, flags: &str) {
 /// A user with INBOX (three messages), Drafts, Archive and Work, two
 /// identities (the default and support@), a tag, a contact; and a token.
 async fn env(setup: Setup) -> Env {
-    let static_dir = setup_static_dir();
-    let data_dir = TempDir::new().unwrap();
-    let data = data_dir.path().to_str().unwrap().to_string();
-    let mut config = (*test_config_with_imap(static_dir.path().to_str().unwrap(), &data)).clone();
-    config.files_enabled = true;
-    (setup.config)(&mut config);
-    let user_hash = crate::auth::user_data::hash_email(LOGIN);
-    provision_user_db(&data, &user_hash);
+    let mock = Arc::new(setup.mock);
+    let mut t = TestEnv::builder(LOGIN).config(|c| c.files_enabled = true).config(setup.config).imap(mock.clone()).build();
+    let user_hash = t.hash.clone();
     {
-        let conn = test_open_db(&data, &user_hash);
+        let conn = test_open_db(&t.data, &user_hash);
         folder(&conn, "INBOX", "");
         folder(&conn, "Drafts", "\\Drafts");
         folder(&conn, "Archive", "\\Archive");
@@ -130,7 +125,7 @@ async fn env(setup: Setup) -> Env {
         crate::db::contacts::upsert_contact(&conn, &phone_only).unwrap();
     }
 
-    let server_db = Arc::new(crate::db::server::ServerDb::open_in_memory());
+    let server_db = t.services.server_db.clone();
     let token = mint(&server_db, &user_hash, setup.scopes).await;
     let (login_kept, kept_host) = (setup.login_kept, setup.kept_host);
     let mcp = McpState::new(Arc::new(move |_: &str| {
@@ -143,25 +138,22 @@ async fn env(setup: Setup) -> Env {
         })
     }))
     .with_limits(setup.limits);
-    let mock = Arc::new(setup.mock);
-    let imap_client: Arc<dyn ImapClient> = mock.clone();
     let smtp = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
-    let pool = test_db_pool_manager(&data);
-    let engine = test_search_engine(&data);
-    let smtp_client: Arc<dyn crate::smtp::client::SmtpClient> = smtp.clone();
-    let draft_locks = Arc::new(crate::routes::drafts::DraftLocks::new());
-    let app = create_router(AppServices {
-        draft_locks: draft_locks.clone(),
-        config: Arc::new(config),
-        imap_client,
-        smtp_client,
-        search_engine: engine.clone(),
-        db_pool_manager: pool.clone(),
-        server_db: server_db.clone(),
-        mcp: Arc::new(mcp),
-        ..test_services("/tmp")
-    });
-    Env { app, token, server_db, mock, smtp, pool, engine, data: data_dir, _static: static_dir, user_hash, draft_locks }
+    t.services.smtp_client = smtp.clone();
+    t.services.mcp = Arc::new(mcp);
+    let app = create_router(t.services.clone());
+    Env {
+        app,
+        token,
+        server_db,
+        mock,
+        smtp,
+        pool: t.services.db_pool_manager.clone(),
+        engine: t.services.search_engine.clone(),
+        draft_locks: t.services.draft_locks.clone(),
+        user_hash,
+        t,
+    }
 }
 
 async fn mint(server_db: &crate::db::server::ServerDb, user_hash: &str, scope: &str) -> String {
@@ -390,19 +382,11 @@ async fn every_call_is_audited_without_bodies() {
     assert!(rows[1].3.contains("[15 chars]"));
 
     // Settings → AI agents reads it with the session.
-    let store = test_store();
-    let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-    let app = create_router(AppServices {
-        config: test_config_with_imap("/tmp", e.data()),
-        store,
-        db_pool_manager: test_db_pool_manager(e.data()),
-        ..test_services("/tmp")
-    });
     let mut req = Request::builder().uri("/api/mcp/audit").header("x-requested-with", "XMLHttpRequest");
-    for (k, v) in auth_headers(&browser_id, &account_id, &session_token) {
+    for (k, v) in e.t.auth_headers() {
         req = req.header(k, v);
     }
-    let resp = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+    let resp = e.app.clone().oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
     let v: Value = serde_json::from_slice(&resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(v["entries"][0]["tool"], "create_draft");
@@ -1471,22 +1455,20 @@ async fn create_token(app: &Router, store_headers: &[(&'static str, String)], bo
     (status, serde_json::from_slice(&resp.into_body().collect().await.unwrap().to_bytes()).unwrap_or(Value::Null))
 }
 
+/// A router for the web app's token routes: the user signed in, the
+/// configuration changed by `change`. Returns the setup, the router and the
+/// session's headers.
+fn token_app(change: impl FnOnce(&mut AppConfig)) -> (TestEnv, Router, Vec<(&'static str, String)>) {
+    let t = TestEnv::builder(LOGIN).config(change).build();
+    let app = create_router(t.services.clone());
+    let headers = t.auth_headers();
+    (t, app, headers)
+}
+
 #[tokio::test]
 async fn mcp_tokens_are_made_with_scopes_and_never_mixed() {
     for enabled in [true, false] {
-        let store = test_store();
-        let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-        let data = TempDir::new().unwrap();
-        provision_user_db(data.path().to_str().unwrap(), &crate::auth::user_data::hash_email(LOGIN));
-        let mut config = (*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone();
-        config.mcp_enabled = enabled;
-        let app = create_router(AppServices {
-            config: Arc::new(config),
-            store,
-            db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-            ..test_services("/tmp")
-        });
-        let headers = auth_headers(&browser_id, &account_id, &session_token);
+        let (_t, app, headers) = token_app(|c| c.mcp_enabled = enabled);
         let (status, v) = create_token(&app, &headers, json!({ "name": "Claude", "scopes": ["calendar.read", "mail.read"] })).await;
         if !enabled {
             assert_eq!(status, StatusCode::NOT_FOUND, "{v}");
@@ -1531,21 +1513,8 @@ async fn stored_scope(server_db: &crate::db::server::ServerDb, id: &str) -> Stri
 
 #[tokio::test]
 async fn a_token_that_changes_files_is_made_only_after_reauth() {
-    let store = test_store();
-    let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-    let data = TempDir::new().unwrap();
-    provision_user_db(data.path().to_str().unwrap(), &crate::auth::user_data::hash_email(LOGIN));
-    let mut config = (*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone();
-    config.files_enabled = true;
-    let admin = Arc::new(crate::routes::admin::AdminState::default());
-    let app = create_router(AppServices {
-        config: Arc::new(config),
-        store,
-        db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-        admin: admin.clone(),
-        ..test_services("/tmp")
-    });
-    let headers = auth_headers(&browser_id, &account_id, &session_token);
+    let (t, app, headers) = token_app(|c| c.files_enabled = true);
+    let (admin, account_id) = (t.services.admin.clone(), t.auth.1.clone());
     // Reading files needs nothing more.
     let (status, v) = create_token(&app, &headers, json!({ "name": "Reader", "scopes": ["files.read"] })).await;
     assert_eq!(status, StatusCode::CREATED, "{v}");
@@ -1563,22 +1532,9 @@ async fn a_token_that_changes_files_is_made_only_after_reauth() {
 
 #[tokio::test]
 async fn token_scopes_are_changed_by_their_owner_and_widened_only_after_reauth() {
-    let store = test_store();
-    let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-    let data = TempDir::new().unwrap();
-    let user_hash = crate::auth::user_data::hash_email(LOGIN);
-    provision_user_db(data.path().to_str().unwrap(), &user_hash);
-    let server_db = Arc::new(crate::db::server::ServerDb::open_in_memory());
-    let admin = Arc::new(crate::routes::admin::AdminState::default());
-    let app = create_router(AppServices {
-        config: Arc::new((*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone()),
-        store,
-        db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-        server_db: server_db.clone(),
-        admin: admin.clone(),
-        ..test_services("/tmp")
-    });
-    let headers = auth_headers(&browser_id, &account_id, &session_token);
+    let (t, app, headers) = token_app(|_| {});
+    let (server_db, admin) = (t.services.server_db.clone(), t.services.admin.clone());
+    let (account_id, user_hash) = (t.auth.1.clone(), t.hash.clone());
     let id_of = |t: &str| tokens::parse(t).unwrap().0.to_string();
     let agent = mint(&server_db, &user_hash, "mail.read mail.draft").await;
     let badge = mint(&server_db, &user_hash, "unread:read").await;
@@ -1590,7 +1546,7 @@ async fn token_scopes_are_changed_by_their_owner_and_widened_only_after_reauth()
     assert_eq!(status, StatusCode::OK, "{v}");
     assert_eq!(v["scope"], "mail.read");
     assert_eq!(stored_scope(&server_db, &agent_id).await, "mail.read");
-    let conn = test_open_db(data.path().to_str().unwrap(), &user_hash);
+    let conn = test_open_db(&t.data, &user_hash);
     let (tool, summary): (String, String) =
         conn.query_row("SELECT tool, args_summary FROM mcp_audit ORDER BY id DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!(tool, "scopes_changed");
@@ -1897,7 +1853,7 @@ async fn a_token_without_user_data_creates_no_database() {
     let (status, _, v) = post(&e.app, Some(&token), json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "list_folders", "arguments": {} } }), &[]).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{v}");
     assert_eq!(v["error"]["code"], "NO_USER_DATA");
-    assert!(!e.data.path().join(&nobody).exists(), "no directory or database made");
+    assert!(!std::path::Path::new(e.data()).join(&nobody).exists(), "no directory or database made");
 }
 
 #[tokio::test]
@@ -2745,18 +2701,7 @@ async fn task_text_from_elsewhere_stays_inside_the_wrapper() {
 
 #[tokio::test]
 async fn task_scopes_are_offered_for_tokens() {
-    let store = test_store();
-    let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-    let data = TempDir::new().unwrap();
-    provision_user_db(data.path().to_str().unwrap(), &crate::auth::user_data::hash_email(LOGIN));
-    let config = (*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone();
-    let app = create_router(AppServices {
-        config: Arc::new(config),
-        store,
-        db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-        ..test_services("/tmp")
-    });
-    let headers = auth_headers(&browser_id, &account_id, &session_token);
+    let (_t, app, headers) = token_app(|_| {});
     let (status, v) = create_token(&app, &headers, json!({ "name": "Agent", "scopes": ["tasks.write", "tasks.read", "calendar.read"] })).await;
     assert_eq!(status, StatusCode::CREATED, "{v}");
     assert_eq!(v["scope"], "calendar.read tasks.read tasks.write");
@@ -3549,18 +3494,7 @@ async fn filters_written_by_the_web_are_never_an_agents() {
 
 #[tokio::test]
 async fn new_scopes_are_offered_for_tokens() {
-    let store = test_store();
-    let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-    let data = TempDir::new().unwrap();
-    provision_user_db(data.path().to_str().unwrap(), &crate::auth::user_data::hash_email(LOGIN));
-    let config = (*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone();
-    let app = create_router(AppServices {
-        config: Arc::new(config),
-        store,
-        db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-        ..test_services("/tmp")
-    });
-    let headers = auth_headers(&browser_id, &account_id, &session_token);
+    let (_t, app, headers) = token_app(|_| {});
     let (status, v) = create_token(&app, &headers, json!({ "name": "Agent", "scopes": ["settings.read", "contacts.write", "contacts.read", "mail.read"] })).await;
     assert_eq!(status, StatusCode::CREATED, "{v}");
     assert_eq!(v["scope"], "mail.read contacts.read contacts.write settings.read");
@@ -3646,18 +3580,7 @@ async fn chat_sends_are_rate_limited_per_token() {
 #[cfg(feature = "matrix")]
 #[tokio::test]
 async fn chat_scopes_are_refused_where_chat_is_not_set_up() {
-    let store = test_store();
-    let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-    let data = TempDir::new().unwrap();
-    provision_user_db(data.path().to_str().unwrap(), &crate::auth::user_data::hash_email(LOGIN));
-    let config = (*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone();
-    let app = create_router(AppServices {
-        config: Arc::new(config),
-        store,
-        db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-        ..test_services("/tmp")
-    });
-    let headers = auth_headers(&browser_id, &account_id, &session_token);
+    let (_t, app, headers) = token_app(|_| {});
     // No Matrix manager here: chat is not offered.
     for scopes in [json!(["chat.read"]), json!(["mail.read", "chat.send"])] {
         let (status, v) = create_token(&app, &headers, json!({ "name": "Agent", "scopes": scopes })).await;
@@ -3738,19 +3661,7 @@ async fn files_tools_need_files_read_and_files_on() {
 #[tokio::test]
 async fn files_scope_is_offered_for_tokens_only_with_files_on() {
     for on in [true, false] {
-        let store = test_store();
-        let (browser_id, account_id, session_token) = setup_test_account(&store, LOGIN);
-        let data = TempDir::new().unwrap();
-        provision_user_db(data.path().to_str().unwrap(), &crate::auth::user_data::hash_email(LOGIN));
-        let mut config = (*test_config_with_imap("/tmp", data.path().to_str().unwrap())).clone();
-        config.files_enabled = on;
-        let app = create_router(AppServices {
-            config: Arc::new(config),
-            store,
-            db_pool_manager: test_db_pool_manager(data.path().to_str().unwrap()),
-            ..test_services("/tmp")
-        });
-        let headers = auth_headers(&browser_id, &account_id, &session_token);
+        let (_t, app, headers) = token_app(|c| c.files_enabled = on);
         let (status, v) = create_token(&app, &headers, json!({ "name": "Agent", "scopes": ["files.read", "mail.read"] })).await;
         if on {
             assert_eq!(status, StatusCode::CREATED, "{v}");

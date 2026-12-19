@@ -377,21 +377,8 @@ impl WorkerRun {
 /// over `limit` bytes: then it is stopped).
 pub(crate) async fn run_limited(program: &Path, args: &[std::ffi::OsString], data: &[u8], limits: &WorkerLimits, limit: usize) -> Result<WorkerRun, OcrError> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let mut cmd = tokio::process::Command::new(program);
-    cmd.args(args)
-        // Nothing of Rave's environment (secrets) reaches the worker.
-        .env_clear()
-        .env("OMP_THREAD_LIMIT", "1")
-        .env("MALLOC_ARENA_MAX", "2")
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .kill_on_drop(true);
-    let (memory, cpu) = (limits.memory_bytes, limits.timeout.as_secs() + 5);
-    // SAFETY: only async-signal-safe system calls between fork and exec.
-    unsafe {
-        cmd.pre_exec(move || limit_child(memory, cpu));
-    }
+    let mut cmd = limited_command(program, args, limits.memory_bytes, limits.timeout.as_secs() + 5);
+    cmd.stdin(std::process::Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| OcrError::Failed(format!("starting the OCR worker: {e}")))?;
     let mut stdin = child.stdin.take().expect("piped");
     let mut stdout = child.stdout.take().expect("piped");
@@ -436,6 +423,37 @@ pub(crate) async fn run_limited(program: &Path, args: &[std::ffi::OsString], dat
     };
     let diag = tokio::time::timeout(Duration::from_secs(1), diag).await.ok().and_then(Result::ok).unwrap_or_default();
     Ok(WorkerRun { out, status, diag })
+}
+
+/// `program args` as a worker: nothing of Rave's environment, stdout and
+/// stderr piped (stdin closed unless the caller pipes it), killed when
+/// dropped, and under [`limit_child`]'s limits: `memory` bytes of address
+/// space and `cpu_secs` of CPU time.
+fn limited_command(program: &Path, args: &[std::ffi::OsString], memory: u64, cpu_secs: u64) -> tokio::process::Command {
+    let mut cmd = tokio::process::Command::new(program);
+    cmd.args(args)
+        // Nothing of Rave's environment (secrets) reaches the worker.
+        .env_clear()
+        .env("OMP_THREAD_LIMIT", "1")
+        .env("MALLOC_ARENA_MAX", "2")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    // SAFETY: only async-signal-safe system calls between fork and exec.
+    unsafe {
+        cmd.pre_exec(move || limit_child(memory, cpu_secs));
+    }
+    cmd
+}
+
+/// Start `program args` under the same limits as [`run_limited`] (no
+/// environment, memory, `cpu_secs` of CPU time over all its threads, no
+/// files written, no network where the kernel allows), for a caller that
+/// reads its stdout as it comes (`crate::video_transcode`). Stdin is closed;
+/// the caller keeps the wall time.
+pub(crate) fn spawn_limited(program: &Path, args: &[std::ffi::OsString], memory: u64, cpu_secs: u64) -> Result<tokio::process::Child, OcrError> {
+    limited_command(program, args, memory, cpu_secs).spawn().map_err(|e| OcrError::Failed(format!("starting {}: {e}", program.display())))
 }
 
 /// Run in the worker between fork and exec: memory (address space), CPU

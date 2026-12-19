@@ -93,6 +93,7 @@ pub mod google_calendar;
 pub mod task_comments;
 pub mod task_seen;
 pub mod tasks;
+pub mod video_preview;
 pub mod task_marks;
 pub mod send;
 pub mod share_target;

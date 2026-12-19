@@ -107,6 +107,11 @@ pub fn capabilities(config: &AppConfig, fetch: bool, office_preview: bool) -> Ve
     if crate::ocr::video::available() {
         capabilities.push("video_thumbs");
     }
+    // Videos browsers cannot play (HEVC, 10-bit, HDR) converted to H.264 when
+    // viewed (ffmpeg with ffprobe, x264 and zscale: the Rave images).
+    if crate::video_transcode::available() {
+        capabilities.push("video_transcode");
+    }
     // Photoshop files (PSD/PSB) previewed as JPEG: their composite image, in every build.
     capabilities.push("psd_preview");
     // JPEG 2000 files (JP2/J2K) previewed as JPEG, in every build.
@@ -375,6 +380,9 @@ mod tests {
         // Video frames where ffmpeg is installed (CI runners have it).
         if crate::ocr::video::available() {
             expected.push("video_thumbs");
+        }
+        if crate::video_transcode::available() {
+            expected.push("video_transcode");
         }
         // PSD previews come from the picture's composite in every build.
         expected.push("psd_preview");

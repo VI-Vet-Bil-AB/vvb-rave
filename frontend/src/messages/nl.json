@@ -3089,7 +3089,9 @@
       "saveToFiles": "Opslaan in Bestanden",
       "saveToFilesName": "{name} opslaan in Bestanden",
       "textCut": "De eerste {size} worden getoond. Download het hele bestand.",
-      "tooLargeToPreview": "Dit bestand is te groot om hier te bekijken. Download het om het te openen."
+      "tooLargeToPreview": "Dit bestand is te groot om hier te bekijken. Download het om het te openen.",
+      "videoUnplayable": "Het formaat van deze video kan niet in deze browser worden afgespeeld (telefoons nemen vaak op in HEVC). Download hem om te kijken.",
+      "videoConverting": "De video wordt omgezet voor deze browser…"
     },
     "remote": {
       "blocked": "Externe inhoud is geblokkeerd om je privacy te beschermen.",
@@ -5389,6 +5391,7 @@
     "sendFileFailed": "Kon {name} niet versturen: {error}",
     "openPicture": "{name} openen",
     "videoUnplayable": "Het formaat van deze video kan niet in deze browser worden afgespeeld (telefoons nemen vaak op in HEVC). Download hem om te kijken.",
+    "videoConverting": "De video wordt omgezet voor deze browser…",
     "invites": "Uitnodigingen",
     "invitedBy": "Van {name}",
     "inviteAccept": "Deelnemen",

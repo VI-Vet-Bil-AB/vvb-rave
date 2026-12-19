@@ -2618,6 +2618,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/{id}/content", get(content).put(put_content).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/files/{id}/preview.pdf", get(preview_pdf))
         .route("/files/{id}/preview.jpg", get(preview_jpg))
+        .route("/files/{id}/video.mp4", get(super::video_preview::file))
         .route("/files/{id}/thumb", get(thumb))
         .route("/files/{id}/image-edit", post(image_edit).layer(axum::extract::DefaultBodyLimit::max(crate::files::image_edit::REQUEST_LIMIT)))
         .route("/files/{id}/restore", post(restore))

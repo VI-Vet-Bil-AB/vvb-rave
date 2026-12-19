@@ -73,6 +73,11 @@ export function filePreviewUrl(id: number): string {
   return apiLinkUrl(`/files/${id}/preview.pdf`);
 }
 
+/** A video the browser cannot play, converted to H.264 by the server (capability `video_transcode`). */
+export function fileVideoUrl(id: number): string {
+  return apiLinkUrl(`/files/${id}/video.mp4`);
+}
+
 /** A HEIC/HEIF picture as JPEG for the preview (#102). */
 export function fileHeicPreviewUrl(id: number): string {
   return apiLinkUrl(`/files/${id}/preview.jpg`);

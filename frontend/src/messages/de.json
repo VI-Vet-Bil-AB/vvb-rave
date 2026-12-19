@@ -3089,7 +3089,9 @@
       "saveToFiles": "In Dateien speichern",
       "saveToFilesName": "{name} in Dateien speichern",
       "textCut": "Die ersten {size} werden angezeigt. Lade die Datei herunter, um sie ganz zu sehen.",
-      "tooLargeToPreview": "Die Datei ist zu groß für eine Vorschau. Lade sie herunter, um sie zu öffnen."
+      "tooLargeToPreview": "Die Datei ist zu groß für eine Vorschau. Lade sie herunter, um sie zu öffnen.",
+      "videoUnplayable": "Das Format dieses Videos kann in diesem Browser nicht abgespielt werden (Handys nehmen oft in HEVC auf). Lade es herunter, um es anzusehen.",
+      "videoConverting": "Das Video wird für diesen Browser umgewandelt…"
     },
     "remote": {
       "blocked": "Zum Schutz deiner Privatsphäre wurden externe Inhalte blockiert.",
@@ -5389,6 +5391,7 @@
     "sendFileFailed": "{name} konnte nicht gesendet werden: {error}",
     "openPicture": "{name} öffnen",
     "videoUnplayable": "Das Format dieses Videos kann in diesem Browser nicht abgespielt werden (Handys nehmen oft in HEVC auf). Lade es herunter, um es anzusehen.",
+    "videoConverting": "Das Video wird für diesen Browser umgewandelt…",
     "invites": "Einladungen",
     "invitedBy": "Von {name}",
     "inviteAccept": "Beitreten",

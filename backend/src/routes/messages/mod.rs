@@ -2121,6 +2121,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
             "/messages/{folder}/{uid}/attachments/{attachment_id}/preview.jpg",
             get(heic_preview::preview_jpg),
         )
+        // A video the browser cannot play, as H.264 (capability video_transcode).
+        .route("/messages/{folder}/{uid}/attachments/{attachment_id}/video.mp4", get(super::video_preview::attachment))
         // A picture's, HEIC photo's or PDF's thumbnail (Files → Mail attachments, #115).
         .route(
             "/messages/{folder}/{uid}/attachments/{attachment_id}/thumb",

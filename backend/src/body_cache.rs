@@ -503,6 +503,8 @@ pub fn spawn_maintenance(db_pool_manager: Arc<db::pool::DbPoolManager>, data_dir
                 maintain(&db_pool_manager, &data_dir, &user, policy, hour).await;
                 // The Activity log's entries past the user's retention.
                 crate::activity_log::expire(&db_pool_manager, &user).await;
+                // Videos converted for the browser: old ones, leftovers, the size limit.
+                crate::video_transcode::maintain(std::path::Path::new(&data_dir), &user).await;
             }
         }
     });
