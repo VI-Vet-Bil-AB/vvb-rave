@@ -387,6 +387,54 @@ async fn contacts_of_two_books_are_linked_listed_once_unlinked_and_undone_throug
     assert_eq!((stored(google), stored(shared)), before);
 }
 
+#[tokio::test]
+async fn a_link_that_writes_never_moves_into_a_read_only_book_and_only_partial_links_are_finished() {
+    let data_dir = TempDir::new().unwrap();
+    let (app, _folder_id, browser_id, account_id, token, user_hash) = setup_bulk_test_messages(&data_dir, "INBOX");
+    let auth = (browser_id.as_str(), account_id.as_str(), token.as_str());
+    let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
+    conn.execute_batch("PRAGMA foreign_keys=OFF;").unwrap();
+    conn.execute("INSERT INTO card_books (google_id, remote_id, name, can_write) VALUES (1, 'g', 'Google', 1)", []).unwrap();
+    let google = conn.last_insert_rowid();
+    conn.execute("INSERT INTO card_books (source_id, remote_id, name, can_write) VALUES (1, 'c', 'Shared', 0)", []).unwrap();
+    let shared = conn.last_insert_rowid();
+    let card = |book: i64, href: &str, email: &str| {
+        let raw = format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{href}\r\nFN:Bertil Ek\r\nEMAIL:{email}\r\nTEL:+46 70 000 00 02\r\nEND:VCARD\r\n");
+        conn.execute("INSERT INTO card_objects (book_id, href, url_path, raw) VALUES (?1, ?2, ?2, ?3)", rusqlite::params![book, href, raw]).unwrap();
+        crate::contacts::address_books::apply_card(&conn, book, href, crate::contacts::vcard::parse(&raw).as_ref()).unwrap();
+        crate::contacts::address_books::contact_of_card(&conn, book, href).unwrap().unwrap()
+    };
+    let g = card(google, "people/c1", "bertil@example.com");
+    let s = card(shared, "b.vcf", "bertil@example.org");
+    let (_, v) = send_json(app.clone(), "GET", "/api/contacts/duplicates", None, auth).await;
+    let group = v["groups"][0].clone();
+    let members = json!([g.id, s.id]);
+
+    // Into the read-only book: refused before anything is linked or written.
+    let body = json!({ "members": members, "primary": s.id, "token": group["token"], "write": "move" });
+    let (status, v) = send_json(app.clone(), "POST", "/api/contacts/link", Some(body.to_string()), auth).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
+    let (_, v) = send_json(app.clone(), "GET", "/api/contacts/merges", None, auth).await;
+    assert_eq!(v["merges"].as_array().map(Vec::len), Some(0), "{v}");
+    // Only fill and move are writes.
+    let body = json!({ "members": members, "primary": g.id, "token": group["token"], "write": "delete" });
+    let (status, _) = send_json(app.clone(), "POST", "/api/contacts/link", Some(body.to_string()), auth).await;
+    assert!(status.is_client_error());
+
+    // A plain link has nothing to finish; its undo needs no address book.
+    let body = json!({ "members": members, "primary": g.id, "token": group["token"] });
+    let (status, v) = send_json(app.clone(), "POST", "/api/contacts/link", Some(body.to_string()), auth).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let id = v["id"].as_i64().unwrap();
+    assert!(v.get("write").is_none(), "{v}");
+    let (status, v) = send_json(app.clone(), "POST", &format!("/api/contacts/merges/{id}/finish"), None, auth).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{v}");
+    let (status, _) = send_json(app.clone(), "POST", "/api/contacts/merges/999/finish", None, auth).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, v) = send_json(app.clone(), "POST", &format!("/api/contacts/merges/{id}/undo"), None, auth).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+}
+
 /// `POST /api/contacts/import` with a file (and a column mapping).
 async fn upload(app: axum::Router, auth: (&str, &str, &str), filename: &str, data: &[u8], mapping: Option<serde_json::Value>) -> (StatusCode, serde_json::Value) {
     let boundary = "XyZboundary";

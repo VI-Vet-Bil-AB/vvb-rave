@@ -3903,7 +3903,9 @@
       "notebookConflict": "Notatet er endret et annet sted",
       "notebookTooLarge": "Det er for stort",
       "notebookImportBusy": "En import pågår allerede",
-      "ssoSession": "Dette er ikke tilgjengelig mens du er pålogget med enkeltpålogging. Logg på med passordet ditt for å endre det."
+      "ssoSession": "Dette er ikke tilgjengelig mens du er pålogget med enkeltpålogging. Logg på med passordet ditt for å endre det.",
+      "contactWriteBusy": "Kontakter skrives til adressebøkene sine. Vent til det er ferdig.",
+      "contactWritePartial": "Ikke alle adressebøker kunne endres tilbake ({detail}). Ingenting ble koblet fra; prøv Angre igjen."
     }
   },
   "compose": {
@@ -4360,7 +4362,25 @@
         "readOnly": "skrivebeskyttet",
         "hint": "Personen står én gang i listen, med alle adresser og numre på kortet. Fjern kobling på kortet, eller Angre under Siste sammenslåinger, viser dem hver for seg igjen.",
         "link": "Koble sammen",
-        "linking": "Kobler sammen…"
+        "linking": "Kobler sammen…",
+        "explainWrite": "Disse kontaktene ligger på forskjellige steder ({places}). Rave viser dem som én person og skriver til adressebøkene slik du velger nedenfor.",
+        "books": "Adressebøker",
+        "writeNone": "Bare koble sammen: ingenting endres i adressebøkene",
+        "fill": "Fyll ut begge",
+        "fillHint": "Hver adressebok får e-postadressene, telefonnumrene og postadressene den mangler, og navn, firma eller bursdag der den ikke har noe. Ingenting fjernes eller overskrives; skrivebeskyttede adressebøker blir som de er. Angre fjerner nøyaktig det som ble lagt til.",
+        "move": "Flytt til én adressebok",
+        "moveHint": "Kontakten du valgte ovenfor får det de andre har, leses tilbake fra serveren sin, og først da slettes de andre fra adressebøkene sine. Det slettes aldri fra skrivebeskyttede adressebøker. Angre legger dem tilbake i 30 dager.",
+        "moveInto": "Flytt til",
+        "willDelete": "Blir slettet: {names}",
+        "moveNext": "Flytt…",
+        "moveTitle": "Flytte til {name} ({book})?",
+        "deletedFrom": "Slettet fra {book}: {name}",
+        "staysLinked": "Blir i {book}, koblet sammen: {name}",
+        "moveKept": "Hver slettet kontakt tas vare på i 30 dager: Angre under Siste sammenslåinger legger den tilbake i adresseboken sin.",
+        "moveConfirm": "{count, plural, one {Slett # og flytt} other {Slett # og flytt}}",
+        "back": "Tilbake",
+        "linkFill": "Koble sammen og fyll ut",
+        "moving": "Flytter…"
       },
       "linked": "Koblet sammen som én person: {name}",
       "linkAllDone": "{count, plural, one {# gruppe koblet sammen} other {# grupper koblet sammen}}",
@@ -4368,7 +4388,17 @@
       "reviewLink": "Gå gjennom og koble sammen",
       "linkable": "I forskjellige adressebøker: kobles sammen som én person i Rave; ingenting endres i adressebøkene.",
       "bulkLinkHint": "Kontakter i forskjellige adressebøker kobles sammen som én person i stedet for å slås sammen: ingenting endres i adressebøkene.",
-      "willLink": "kobles sammen"
+      "willLink": "kobles sammen",
+      "write": {
+        "partial": "Koblet sammen, men ikke alt ble skrevet: {names}. Fullfør eller angre under Siste sammenslåinger.",
+        "moved": "{count, plural, one {Flyttet til {name}: # kontakt slettet fra adresseboken sin} other {Flyttet til {name}: # kontakter slettet fra adressebøkene sine}}",
+        "filled": "{count, plural, =0 {Koblet sammen som én person: {name}. Begge adressebøkene hadde alt fra før} one {Koblet sammen og fylt ut: {name}, # verdi lagt til} other {Koblet sammen og fylt ut: {name}, # verdier lagt til}}",
+        "left": "Blir som de er (adresseboken er skrivebeskyttet nå): {names}",
+        "finish": "Fullfør",
+        "notFinished": "Ikke fullført: {names}",
+        "filledRow": "fylt ut"
+      },
+      "movedRow": "{removed} flyttet til {survivor}"
     },
     "mergeWith": {
       "action": "Slå sammen med…",

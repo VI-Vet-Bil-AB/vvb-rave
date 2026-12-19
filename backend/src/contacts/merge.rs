@@ -413,8 +413,10 @@ fn google_book(conn: &Connection, book: i64) -> Result<bool, String> {
     Ok(matches!(super::address_books::book_owner(conn, book)?, Some(super::address_books::BookOwner::Google(_))))
 }
 
-/// Log rows older than the undo window and beyond the last few hundred go.
+/// Log rows older than the undo window and beyond the last few hundred go;
+/// the cards a move deleted are kept for the undo window only.
 pub(crate) fn prune_log(conn: &Connection, now: i64) -> Result<(), String> {
+    super::book_merge::forget_old_cards(conn, now - KEEP_SECS)?;
     conn.execute(
         "DELETE FROM contact_merges WHERE created_at < ?1 AND id NOT IN (SELECT id FROM contact_merges ORDER BY id DESC LIMIT ?2)",
         params![now - KEEP_SECS, KEEP_AT_LEAST],
@@ -457,6 +459,9 @@ pub enum UndoError {
     /// place: undoing this one first would leave the people (contacts
     /// linked as one) unlike the log says. That one is undone first.
     Later(i64),
+    /// A link that wrote to the address books (filled in, or moved into one
+    /// book): undone with [`super::book_merge::undo`], which changes them back.
+    NeedsBooks,
     Db(String),
 }
 
@@ -492,6 +497,10 @@ fn row_addresses(row: &Map<String, Value>) -> Vec<String> {
 pub fn undo(conn: &Connection, id: i64, mode: UndoMode, now: i64) -> Result<Undone, UndoError> {
     // A link of contacts of different address books: unlinked.
     let kind: Option<String> = conn.query_row("SELECT kind FROM contact_merges WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(sql)?;
+    // Writes to the address books are undone there first (book_merge::undo).
+    if super::book_merge::needs_books(conn, id)? {
+        return Err(UndoError::NeedsBooks);
+    }
     if kind.as_deref() == Some("link") {
         return super::people::undo_link(conn, id, now);
     }
@@ -638,7 +647,7 @@ fn finish_undo(tx: rusqlite::Transaction<'_>, id: i64, survivor: &str, removed: 
     Ok(Undone { survivor, restored })
 }
 
-/// The first log row after `id`, merge or link, still done, that involves
+/// The first log row after `id`, merge or link, still in place, that involves
 /// any of `contacts` (`None`: none). A later merge counts when it touched
 /// people (its snapshot has memberships) or `any_merge` is set (this row's
 /// own undo puts people back). Undoing `id` before it would put people back
@@ -647,10 +656,10 @@ fn finish_undo(tx: rusqlite::Transaction<'_>, id: i64, survivor: &str, removed: 
 pub(crate) fn later_change(conn: &Connection, id: i64, contacts: &[String], any_merge: bool) -> Result<Option<i64>, String> {
     let ids = Value::from(contacts.to_vec()).to_string();
     conn.query_row(
-        "SELECT id FROM contact_merges WHERE id > ?1 AND state = 'done' AND (
+        "SELECT id FROM contact_merges WHERE id > ?1 AND state IN ('done', 'partial') AND (
            (kind = 'merge' AND (?3 OR COALESCE(json_array_length(before, '$.people'), 0) > 0)
               AND EXISTS (SELECT 1 FROM json_each(before, '$.members') m WHERE json_extract(m.value, '$.row.id') IN (SELECT value FROM json_each(?2))))
-           OR (kind = 'link' AND (
+           OR (kind IN ('link', 'move') AND (
               EXISTS (SELECT 1 FROM json_each(before, '$.involved') m WHERE m.value IN (SELECT value FROM json_each(?2)))
               OR EXISTS (SELECT 1 FROM json_each(after, '$.members') m WHERE m.value IN (SELECT value FROM json_each(?2))))))
          ORDER BY id LIMIT 1",
@@ -701,16 +710,22 @@ pub struct MergeView {
     pub id: i64,
     pub created_at: i64,
     pub batch: Option<String>,
-    /// `merge`, or `link` (contacts of different address books linked as
-    /// one person: `survivor` is the one shown, `removed` the others).
+    /// `merge`, `link` (contacts of different address books linked as
+    /// one person: `survivor` is the one shown, `removed` the others), or
+    /// `move` (linked and moved into `survivor`'s address book: `removed`
+    /// the contacts deleted from theirs).
     pub kind: String,
-    /// `done` or `undone`.
+    /// `done`, `partial` (a link's writes to the address books not all
+    /// made: finish or undo) or `undone`.
     pub state: String,
     /// The contact that stayed (its name now, else as merged).
     pub survivor: MemberView,
     /// The contacts merged into it, as they were.
     pub removed: Vec<MemberView>,
     pub can_undo: bool,
+    /// A link's writes to the address books (fill in both, move into one).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub write: Option<super::book_merge::WriteView>,
 }
 
 /// A log row as read: id, created_at, batch, state, survivor, before, after, kind.
@@ -730,15 +745,18 @@ pub fn recent(conn: &Connection, now: i64) -> Result<Vec<MergeView>, String> {
     let view = |row: &Map<String, Value>| MemberView { id: str_of(row, "id").into(), name: str_of(row, "name").into(), email: str_of(row, "email").into() };
     let mut out = Vec::new();
     for (id, created_at, batch, state, survivor, before, after, kind) in rows {
-        if kind == "link" {
+        if kind == "link" || kind == "move" {
+            let write = super::book_merge::view(&after);
             let now_view = |id: &str| -> Result<MemberView, String> {
                 Ok(match db::contacts::get_contact(conn, id)? {
                     Some(c) => MemberView { id: c.id, name: c.name, email: c.email },
-                    None => MemberView { id: id.to_string(), name: String::new(), email: String::new() },
+                    // Deleted from its book by the move: as it was.
+                    None => MemberView { id: id.to_string(), name: write.as_ref().and_then(|w| w.name_of(id)).unwrap_or_default(), email: String::new() },
                 })
             };
             let others = super::people::logged_members(&after).into_iter().filter(|m| *m != survivor).map(|m| now_view(&m)).collect::<Result<_, _>>()?;
-            out.push(MergeView { id, created_at, batch, kind, can_undo: state == "done", state, survivor: now_view(&survivor)?, removed: others });
+            let can_undo = state == "done" || state == "partial";
+            out.push(MergeView { id, created_at, batch, kind, can_undo, state, survivor: now_view(&survivor)?, removed: others, write });
             continue;
         }
         let snap: Snapshot = serde_json::from_str(&before).map_err(|e| e.to_string())?;
@@ -748,7 +766,7 @@ pub fn recent(conn: &Connection, now: i64) -> Result<Vec<MergeView>, String> {
             None => view(&after),
         };
         let removed = snap.members.iter().filter(|m| str_of(&m.row, "id") != survivor).map(|m| view(&m.row)).collect();
-        out.push(MergeView { id, created_at, batch, kind, can_undo: state == "done", state, survivor: survivor_view, removed });
+        out.push(MergeView { id, created_at, batch, kind, can_undo: state == "done", state, survivor: survivor_view, removed, write: None });
     }
     Ok(out)
 }

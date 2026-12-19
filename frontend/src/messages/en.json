@@ -3903,7 +3903,9 @@
       "notebookConflict": "The note was changed somewhere else",
       "notebookTooLarge": "That is too large",
       "notebookImportBusy": "An import is already running",
-      "ssoSession": "This is not available while signed in with single sign-on. Sign in with your password to change it."
+      "ssoSession": "This is not available while signed in with single sign-on. Sign in with your password to change it.",
+      "contactWriteBusy": "Contacts are being written to their address books. Wait until that is done.",
+      "contactWritePartial": "Not every address book could be changed back ({detail}). Nothing was unlinked; try Undo again."
     }
   },
   "compose": {
@@ -4360,7 +4362,25 @@
         "readOnly": "read-only",
         "hint": "The person is listed once, with all their addresses and numbers on the card. Unlink on the card, or Undo under Recent merges, shows them apart again.",
         "link": "Link",
-        "linking": "Linking…"
+        "linking": "Linking…",
+        "explainWrite": "These contacts are kept in different places ({places}). Rave shows them as one person, and writes to the address books as chosen below.",
+        "books": "Address books",
+        "writeNone": "Only link: nothing is changed in the address books",
+        "fill": "Fill in both",
+        "fillHint": "Each address book gets the email addresses, phone numbers and postal addresses it lacks, and a name, company or birthday where it has none. Nothing is removed or overwritten; read-only books are left as they are. Undo takes out exactly what was added.",
+        "move": "Move into one book",
+        "moveHint": "The contact chosen above gets what the others have, is read back from its server, and only then are the others deleted from their books. Read-only books are never deleted from. Undo puts them back for 30 days.",
+        "moveInto": "Move into",
+        "willDelete": "Will be deleted: {names}",
+        "moveNext": "Move…",
+        "moveTitle": "Move into {name} ({book})?",
+        "deletedFrom": "Deleted from {book}: {name}",
+        "staysLinked": "Stays in {book}, linked: {name}",
+        "moveKept": "Each deleted contact is kept for 30 days: Undo under Recent merges puts it back in its address book.",
+        "moveConfirm": "{count, plural, one {Delete # and move} other {Delete # and move}}",
+        "back": "Back",
+        "linkFill": "Link and fill in",
+        "moving": "Moving…"
       },
       "linked": "Linked as one person: {name}",
       "linkAllDone": "{count, plural, one {Linked # group} other {Linked # groups}}",
@@ -4368,7 +4388,17 @@
       "reviewLink": "Review and link",
       "linkable": "In different address books: linked as one person in Rave; nothing is changed in the address books.",
       "bulkLinkHint": "Contacts in different address books are linked as one person instead of merged: nothing is changed in the address books.",
-      "willLink": "linked"
+      "willLink": "linked",
+      "write": {
+        "partial": "Linked, but not everything was written: {names}. Finish or undo it under Recent merges.",
+        "moved": "{count, plural, one {Moved into {name}: # contact deleted from its address book} other {Moved into {name}: # contacts deleted from their address books}}",
+        "filled": "{count, plural, =0 {Linked as one person: {name}. Both address books had everything already} one {Linked and filled in: {name}, # value added} other {Linked and filled in: {name}, # values added}}",
+        "left": "Left as they are (the address book is read-only now): {names}",
+        "finish": "Finish",
+        "notFinished": "Not finished: {names}",
+        "filledRow": "filled in"
+      },
+      "movedRow": "{removed} moved into {survivor}"
     },
     "mergeWith": {
       "action": "Merge with…",

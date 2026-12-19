@@ -3903,7 +3903,9 @@
       "notebookConflict": "Noten er ændret et andet sted",
       "notebookTooLarge": "Det er for stort",
       "notebookImportBusy": "En import kører allerede",
-      "ssoSession": "Dette er ikke tilgængeligt, når du er logget ind med enkelt login. Log ind med din adgangskode for at ændre det."
+      "ssoSession": "Dette er ikke tilgængeligt, når du er logget ind med enkelt login. Log ind med din adgangskode for at ændre det.",
+      "contactWriteBusy": "Kontakter skrives til deres adressebøger. Vent, til det er færdigt.",
+      "contactWritePartial": "Ikke alle adressebøger kunne ændres tilbage ({detail}). Intet blev koblet fra; prøv Fortryd igen."
     }
   },
   "compose": {
@@ -4360,7 +4362,25 @@
         "readOnly": "skrivebeskyttet",
         "hint": "Personen står én gang på listen, med alle adresser og numre på kortet. Fjern sammenkædning på kortet, eller Fortryd under Seneste fletninger, viser dem hver for sig igen.",
         "link": "Kæd sammen",
-        "linking": "Kæder sammen…"
+        "linking": "Kæder sammen…",
+        "explainWrite": "Disse kontakter ligger forskellige steder ({places}). Rave viser dem som én person og skriver til adressebøgerne som valgt nedenfor.",
+        "books": "Adressebøger",
+        "writeNone": "Kun kæd sammen: intet ændres i adressebøgerne",
+        "fill": "Udfyld begge",
+        "fillHint": "Hver adressebog får de e-mailadresser, telefonnumre og postadresser, den mangler, og navn, firma eller fødselsdag, hvor den ikke har noget. Intet fjernes eller overskrives; skrivebeskyttede adressebøger forbliver som de er. Fortryd fjerner præcis det, der blev tilføjet.",
+        "move": "Flyt til én adressebog",
+        "moveHint": "Kontakten valgt ovenfor får det, de andre har, læses tilbage fra sin server, og først derefter slettes de andre fra deres adressebøger. Der slettes aldrig fra skrivebeskyttede adressebøger. Fortryd lægger dem tilbage i 30 dage.",
+        "moveInto": "Flyt til",
+        "willDelete": "Bliver slettet: {names}",
+        "moveNext": "Flyt…",
+        "moveTitle": "Flyt til {name} ({book})?",
+        "deletedFrom": "Slettet fra {book}: {name}",
+        "staysLinked": "Bliver i {book}, kædet sammen: {name}",
+        "moveKept": "Hver slettet kontakt gemmes i 30 dage: Fortryd under Seneste fletninger lægger den tilbage i sin adressebog.",
+        "moveConfirm": "{count, plural, one {Slet # og flyt} other {Slet # og flyt}}",
+        "back": "Tilbage",
+        "linkFill": "Kæd sammen og udfyld",
+        "moving": "Flytter…"
       },
       "linked": "Kædet sammen som én person: {name}",
       "linkAllDone": "{count, plural, one {# gruppe kædet sammen} other {# grupper kædet sammen}}",
@@ -4368,7 +4388,17 @@
       "reviewLink": "Gennemse og kæd sammen",
       "linkable": "I forskellige adressebøger: kædes sammen som én person i Rave; intet ændres i adressebøgerne.",
       "bulkLinkHint": "Kontakter i forskellige adressebøger kædes sammen som én person i stedet for at blive flettet: intet ændres i adressebøgerne.",
-      "willLink": "kædes sammen"
+      "willLink": "kædes sammen",
+      "write": {
+        "partial": "Kædet sammen, men ikke alt blev skrevet: {names}. Gør det færdigt eller fortryd under Seneste fletninger.",
+        "moved": "{count, plural, one {Flyttet til {name}: # kontakt slettet fra sin adressebog} other {Flyttet til {name}: # kontakter slettet fra deres adressebøger}}",
+        "filled": "{count, plural, =0 {Kædet sammen som én person: {name}. Begge adressebøger havde allerede alt} one {Kædet sammen og udfyldt: {name}, # værdi tilføjet} other {Kædet sammen og udfyldt: {name}, # værdier tilføjet}}",
+        "left": "Forbliver som de er (adressebogen er skrivebeskyttet nu): {names}",
+        "finish": "Gør færdig",
+        "notFinished": "Ikke færdig: {names}",
+        "filledRow": "udfyldt"
+      },
+      "movedRow": "{removed} flyttet til {survivor}"
     },
     "mergeWith": {
       "action": "Flet med…",

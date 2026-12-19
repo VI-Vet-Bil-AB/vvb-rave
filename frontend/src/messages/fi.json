@@ -3903,7 +3903,9 @@
       "notebookConflict": "Muistiinpanoa on muutettu muualla",
       "notebookTooLarge": "Se on liian suuri",
       "notebookImportBusy": "Tuonti on jo käynnissä",
-      "ssoSession": "Tämä ei ole käytettävissä, kun olet kirjautunut kertakirjautumisella. Vaihda se kirjautumalla salasanallasi."
+      "ssoSession": "Tämä ei ole käytettävissä, kun olet kirjautunut kertakirjautumisella. Vaihda se kirjautumalla salasanallasi.",
+      "contactWriteBusy": "Yhteystietoja kirjoitetaan osoitekirjoihinsa. Odota, kunnes se on valmis.",
+      "contactWritePartial": "Kaikkia osoitekirjoja ei voitu palauttaa ({detail}). Mitään ei irrotettu; yritä Kumoa uudelleen."
     }
   },
   "compose": {
@@ -4360,7 +4362,25 @@
         "readOnly": "vain luku",
         "hint": "Henkilö näkyy luettelossa kerran, ja kortilla ovat kaikki osoitteet ja numerot. Poista linkitys kortilta tai Kumoa kohdassa Viimeisimmät yhdistämiset, niin ne näkyvät taas erikseen.",
         "link": "Linkitä",
-        "linking": "Linkitetään…"
+        "linking": "Linkitetään…",
+        "explainWrite": "Nämä yhteystiedot ovat eri paikoissa ({places}). Rave näyttää ne yhtenä henkilönä ja kirjoittaa osoitekirjoihin alla valitulla tavalla.",
+        "books": "Osoitekirjat",
+        "writeNone": "Vain linkitys: osoitekirjoihin ei muuteta mitään",
+        "fill": "Täydennä molemmat",
+        "fillHint": "Kukin osoitekirja saa puuttuvat sähköpostiosoitteet, puhelinnumerot ja postiosoitteet sekä nimen, yrityksen tai syntymäpäivän, jos sillä ei ole niitä. Mitään ei poisteta eikä korvata; vain luku -osoitekirjat jätetään ennalleen. Kumoa poistaa täsmälleen sen, mitä lisättiin.",
+        "move": "Siirrä yhteen osoitekirjaan",
+        "moveHint": "Yllä valittu yhteystieto saa sen, mitä muilla on, se luetaan takaisin palvelimelta, ja vasta sitten muut poistetaan osoitekirjoistaan. Vain luku -osoitekirjoista ei koskaan poisteta mitään. Kumoa palauttaa ne 30 päivän ajan.",
+        "moveInto": "Siirrä kohteeseen",
+        "willDelete": "Poistetaan: {names}",
+        "moveNext": "Siirrä…",
+        "moveTitle": "Siirretäänkö kohteeseen {name} ({book})?",
+        "deletedFrom": "Poistettu osoitekirjasta {book}: {name}",
+        "staysLinked": "Jää osoitekirjaan {book}, linkitettynä: {name}",
+        "moveKept": "Jokainen poistettu yhteystieto säilytetään 30 päivää: Kumoa kohdassa Viimeisimmät yhdistämiset palauttaa sen osoitekirjaansa.",
+        "moveConfirm": "{count, plural, one {Poista # ja siirrä} other {Poista # ja siirrä}}",
+        "back": "Takaisin",
+        "linkFill": "Linkitä ja täydennä",
+        "moving": "Siirretään…"
       },
       "linked": "Linkitetty yhdeksi henkilöksi: {name}",
       "linkAllDone": "{count, plural, one {# ryhmä linkitetty} other {# ryhmää linkitetty}}",
@@ -4368,7 +4388,17 @@
       "reviewLink": "Tarkista ja linkitä",
       "linkable": "Eri osoitekirjoissa: linkitetään Ravessa yhdeksi henkilöksi; osoitekirjoissa mikään ei muutu.",
       "bulkLinkHint": "Eri osoitekirjojen yhteystiedot linkitetään yhdeksi henkilöksi yhdistämisen sijaan: osoitekirjoissa mikään ei muutu.",
-      "willLink": "linkitetään"
+      "willLink": "linkitetään",
+      "write": {
+        "partial": "Linkitetty, mutta kaikkea ei kirjoitettu: {names}. Viimeistele tai kumoa kohdassa Viimeisimmät yhdistämiset.",
+        "moved": "{count, plural, one {Siirretty kohteeseen {name}: # yhteystieto poistettu osoitekirjastaan} other {Siirretty kohteeseen {name}: # yhteystietoa poistettu osoitekirjoistaan}}",
+        "filled": "{count, plural, =0 {Linkitetty yhdeksi henkilöksi: {name}. Molemmissa osoitekirjoissa oli jo kaikki} one {Linkitetty ja täydennetty: {name}, # arvo lisätty} other {Linkitetty ja täydennetty: {name}, # arvoa lisätty}}",
+        "left": "Jätetty ennalleen (osoitekirja on nyt vain luku): {names}",
+        "finish": "Viimeistele",
+        "notFinished": "Kesken: {names}",
+        "filledRow": "täydennetty"
+      },
+      "movedRow": "{removed} siirretty kohteeseen {survivor}"
     },
     "mergeWith": {
       "action": "Yhdistä…",

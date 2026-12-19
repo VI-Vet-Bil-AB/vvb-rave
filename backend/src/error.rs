@@ -399,6 +399,12 @@ pub mod codes {
     /// Contacts to link as one person are not of two or more address books
     /// (contacts of one place are merged instead).
     pub const CONTACT_LINK_NOT_LINKABLE: &str = "CONTACT_LINK_NOT_LINKABLE";
+    /// Linking with writes to the address books (fill in both, move into
+    /// one book), its finish or its undo is already running for the user.
+    pub const CONTACT_WRITE_BUSY: &str = "CONTACT_WRITE_BUSY";
+    /// An undo of a link's writes could not change every address book back
+    /// (`detail`: the contacts, by name); nothing was unlinked. Try again.
+    pub const CONTACT_WRITE_PARTIAL: &str = "CONTACT_WRITE_PARTIAL";
     /// A suggested chat link: the person was linked to a contact since.
     pub const CHAT_LINK_LINKED: &str = "CHAT_LINK_LINKED";
     /// Undoing a suggested chat link: the user linked the person to another

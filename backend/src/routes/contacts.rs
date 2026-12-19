@@ -12,6 +12,7 @@ use crate::contacts::vcard::Fields;
 use crate::db::contacts::{Entry, Kind};
 use crate::db::contacts::Contact;
 use crate::contacts::address_books::BookOwner;
+use crate::contacts::books::Books;
 use crate::error::AppError;
 
 // ---------------------------------------------------------------------------
@@ -306,11 +307,8 @@ pub async fn save_contact(
         let google = matches!(owner_of(&db_pool_manager, &session.user_hash, have.book_id).await?, Some(BookOwner::Google(_)));
         let mut contact = if had == wanted {
             have.clone()
-        } else if google {
-            google_contacts()?.update_contact(&db_pool_manager, &session.user_hash, &have.id, &wanted).await.map_err(contact_refusal)?
         } else {
-            let service = crate::routes::calendar::caldav_service()?;
-            service.update_contact(&session.user_hash, &have.id, &wanted).await.map_err(contact_refusal)?
+            Books::global(&db_pool_manager).update(&session.user_hash, &have.id, &wanted).await.map_err(contact_refusal)?
         };
         if let Some(kept) = kept {
             let id = contact.id.clone();
@@ -331,16 +329,10 @@ pub async fn save_contact(
         return save_local(&db_pool_manager, &session.user_hash, contact).await;
     }
     if let (None, Some(book)) = (&existing, body.book_id) {
-        let mut contact = match owner_of(&db_pool_manager, &session.user_hash, Some(book)).await? {
-            Some(BookOwner::Google(_)) => {
-                let made = google_contacts()?.create_contact(&db_pool_manager, &session.user_hash, book, &wanted).await.map_err(contact_refusal)?;
-                if is_favorite {
-                    google_contacts()?.set_starred(&db_pool_manager, &session.user_hash, &made.id, true).await.map_err(contact_refusal)?;
-                }
-                made
-            }
-            _ => crate::routes::calendar::caldav_service()?.create_contact(&session.user_hash, book, &wanted).await.map_err(contact_refusal)?,
-        };
+        let mut contact = Books::global(&db_pool_manager).create(&session.user_hash, book, &wanted).await.map_err(contact_refusal)?;
+        if is_favorite && matches!(owner_of(&db_pool_manager, &session.user_hash, Some(book)).await?, Some(BookOwner::Google(_))) {
+            google_contacts()?.set_starred(&db_pool_manager, &session.user_hash, &contact.id, true).await.map_err(contact_refusal)?;
+        }
         contact.is_favorite = is_favorite;
         return save_local(&db_pool_manager, &session.user_hash, contact).await;
     }
@@ -712,11 +704,8 @@ pub async fn delete_contact_handler(
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
     .and_then(|c| c.book_id);
-    if let Some(book) = linked {
-        match owner_of(&db_pool_manager, &session.user_hash, Some(book)).await? {
-            Some(BookOwner::Google(_)) => google_contacts()?.delete_contact(&db_pool_manager, &session.user_hash, &id).await.map_err(contact_refusal)?,
-            _ => crate::routes::calendar::caldav_service()?.delete_contact(&session.user_hash, &id).await.map_err(contact_refusal)?,
-        }
+    if linked.is_some() {
+        Books::global(&db_pool_manager).delete(&session.user_hash, &id).await.map_err(contact_refusal)?;
         return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
     }
     let deleted = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {

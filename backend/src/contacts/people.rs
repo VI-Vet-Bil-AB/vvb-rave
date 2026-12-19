@@ -208,27 +208,50 @@ pub fn link(conn: &Connection, input: &LinkInput, batch: Option<&str>, now: i64)
     Ok(Linked { id, person, primary: shown, members: involved })
 }
 
-/// Undo link `id` (called by [`merge::undo`] for a log row of kind 'link'):
+/// Whether link `id` (its `before`, `state` and time) can be undone now:
+/// its memberships as they were, else why not.
+fn undoable(conn: &Connection, id: i64, before: &str, state: &str, created_at: i64, now: i64) -> Result<Before, UndoError> {
+    // A link whose writes to the address books did not all happen
+    // (`partial`, [`super::book_merge`]) can be undone too.
+    if !matches!(state, "done" | "partial") || created_at < now - KEEP_SECS {
+        return Err(UndoError::Gone);
+    }
+    let before: Before = serde_json::from_str(before).map_err(|e| UndoError::Db(e.to_string()))?;
+    // A later link or merge of these contacts is undone first (this undo
+    // puts their memberships back as they were before this link).
+    if let Some(later) = merge::later_change(conn, id, &before.involved, true)? {
+        return Err(UndoError::Later(later));
+    }
+    Ok(before)
+}
+
+/// Whether link (or move) `id` can be undone now, checked before an undo
+/// changes the address books ([`super::book_merge::undo`]); nothing changes.
+pub(crate) fn check_undo(conn: &Connection, id: i64, now: i64) -> Result<(), UndoError> {
+    let (before, state, created_at): (String, String, i64) = conn
+        .query_row("SELECT before, state, created_at FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move')", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()
+        .map_err(sql)?
+        .ok_or(UndoError::NotFound)?;
+    undoable(conn, id, &before, &state, created_at, now).map(|_| ())
+}
+
+/// Undo link `id` (called by [`merge::undo`] for a log row of kind 'link',
+/// by [`super::book_merge::undo`] for one with writes, after them):
 /// the contacts it touched back in the people they were in (or none). The
 /// address books were never written to, so nothing else changes.
 pub(crate) fn undo_link(conn: &Connection, id: i64, now: i64) -> Result<Undone, UndoError> {
     let tx = crate::db::write_tx(conn).map_err(sql)?;
     let (primary, before, state, created_at): (String, String, String, i64) = tx
-        .query_row("SELECT survivor, before, state, created_at FROM contact_merges WHERE id = ?1 AND kind = 'link'", [id], |r| {
+        .query_row("SELECT survivor, before, state, created_at FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move')", [id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
         })
         .optional()
         .map_err(sql)?
         .ok_or(UndoError::NotFound)?;
-    if state != "done" || created_at < now - KEEP_SECS {
-        return Err(UndoError::Gone);
-    }
-    let before: Before = serde_json::from_str(&before).map_err(|e| UndoError::Db(e.to_string()))?;
-    // A later link or merge of these contacts is undone first (this undo
-    // puts their memberships back as they were before this link).
-    if let Some(later) = merge::later_change(&tx, id, &before.involved, true)? {
-        return Err(UndoError::Later(later));
-    }
+    let before = undoable(&tx, id, &before, &state, created_at, now)?;
     restore(&tx, &before.involved, &before.rows, now)?;
     tx.execute("UPDATE contact_merges SET state = 'undone' WHERE id = ?1", [id]).map_err(sql)?;
     let survivor = db::contacts::get_contact(&tx, &primary)?;

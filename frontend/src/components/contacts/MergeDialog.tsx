@@ -7,7 +7,7 @@ import { displayName } from "@/hooks/useAllContacts";
 import { useContactBooks } from "@/hooks/useContacts";
 import { SourceBadge, bookLabel } from "@/components/contacts/ContactSource";
 import { useTranslations } from "@/lib/i18n";
-import type { Contact, ContactBook, ContactEntry, DuplicateGroup, MergeFields, PostalAddress } from "@/types/contact";
+import type { Contact, ContactBook, ContactEntry, DuplicateGroup, LinkWrite, MergeFields, PostalAddress } from "@/types/contact";
 
 /** One line of a postal address. */
 function addressLine(a: PostalAddress): string {
@@ -24,8 +24,8 @@ function choices(members: Contact[], pick: (c: Contact) => string): string[] {
   return out;
 }
 
-/** What the dialog starts with: the suggested merge. */
-export type MergeChoice = { survivor: string; fields: MergeFields };
+/** What the dialog starts with: the suggested merge. A link may also write to the books (`write`). */
+export type MergeChoice = { survivor: string; fields: MergeFields; write?: LinkWrite };
 
 /** The merged contact from the choices: kept entries in their order, the main address first. */
 export function mergedFields(
@@ -114,63 +114,143 @@ function Frame({ title, onClose, children, buttons }: { title: React.ReactNode; 
 }
 
 /**
+ * What a move into `into`'s book does with each of the others: deleted from its book (`moved`),
+ * or left as it is and linked (`stays`: a read-only book, the same book, Rave's own).
+ */
+export function movePlan(members: Contact[], into: Contact, bookOf: (c: Contact) => ContactBook | undefined) {
+  const writable = (c: Contact) => !!bookOf(c)?.can_write;
+  const others = members.filter((m) => m.id !== into.id);
+  const moved = others.filter((m) => writable(m) && m.book_id !== into.book_id);
+  return { moved, stays: others.filter((m) => !moved.includes(m)) };
+}
+
+/**
  * Link as one person: contacts of different address books (Google, CardDAV
- * accounts) shown as one in Rave, each kept and edited where it is; nothing
- * is written to or deleted from any book (read-only ones included). The
- * choice is the contact whose name and photo the person shows.
+ * accounts) shown as one in Rave, each kept and edited where it is. The
+ * choice is the contact whose name and photo the person shows, and whether
+ * to write to the address books too: nothing (the default), fill in both
+ * (each writable book gets what it lacks, add only), or move into the chosen
+ * contact's book (the others deleted from theirs, after a confirmation that
+ * names each; read-only books are never written to or deleted from).
  */
 function LinkDialog({ group, onClose, onMerge, isPending, position, onSkip }: DialogProps) {
   const t = useTranslations("contacts.duplicates");
   const tc = useTranslations("common");
   const { data: books = [] } = useContactBooks();
   const bookOf = (c: Contact): ContactBook | undefined => (c.book_id != null ? books.find((b) => b.id === c.book_id) : undefined);
+  const writable = (c: Contact) => !!bookOf(c)?.can_write;
+  const placeOf = (c: Contact) => {
+    const b = bookOf(c);
+    return b ? bookLabel(b) : t("link.rave");
+  };
   const [primary, setPrimary] = useState(group.members[0].id);
-  const places = [...new Set(group.members.map((m) => { const b = bookOf(m); return b ? bookLabel(b) : t("link.rave"); }))];
+  const [write, setWrite] = useState<LinkWrite | "none">("none");
+  const [confirming, setConfirming] = useState(false);
+  const places = [...new Set(group.members.map(placeOf))];
+  // Contacts a move can go into: of a writable book, with another contact to move in.
+  const intoChoices = group.members.filter((m) => writable(m) && movePlan(group.members, m, bookOf).moved.length > 0);
+  const canFill = group.members.some(writable);
+  const moving = write === "move";
+  const into = group.members.find((m) => m.id === primary) ?? group.members[0];
+  const plan = movePlan(group.members, into, bookOf);
+  const choose = (w: LinkWrite | "none") => {
+    setWrite(w);
+    setConfirming(false);
+    // A move goes into a contact of a writable book.
+    if (w === "move" && !intoChoices.some((m) => m.id === primary) && intoChoices[0]) setPrimary(intoChoices[0].id);
+  };
+  const submit = () => onMerge({ survivor: primary, fields: group.defaults, ...(write === "none" ? {} : { write }) });
   const title = (
     <>
       {position && position.index > 1 ? t("dialog.next", position) : t("link.title")}
       {position && position.index === 1 && <span className="ml-2 text-sm font-normal text-muted-foreground">{t("dialog.position", position)}</span>}
     </>
   );
+  const busy = isPending ? (moving ? t("link.moving") : t("link.linking")) : null;
   return (
     <Frame
       title={title}
       onClose={onClose}
       buttons={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            {position ? tc("done") : tc("cancel")}
+          <Button type="button" variant="outline" size="sm" onClick={confirming ? () => setConfirming(false) : onClose}>
+            {confirming ? t("link.back") : position ? tc("done") : tc("cancel")}
           </Button>
-          {onSkip && (
+          {onSkip && !confirming && (
             <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={onSkip}>
               {t("dialog.skip")}
             </Button>
           )}
-          <Button type="button" size="sm" disabled={isPending} onClick={() => onMerge({ survivor: primary, fields: group.defaults })}>
-            {isPending ? t("link.linking") : t("link.link")}
-          </Button>
+          {moving && !confirming ? (
+            <Button type="button" size="sm" disabled={isPending || plan.moved.length === 0} onClick={() => setConfirming(true)}>
+              {t("link.moveNext")}
+            </Button>
+          ) : (
+            <Button type="button" size="sm" variant={confirming ? "destructive" : "default"} disabled={isPending} onClick={submit}>
+              {busy ?? (confirming ? t("link.moveConfirm", { count: plan.moved.length }) : write === "fill" ? t("link.linkFill") : t("link.link"))}
+            </Button>
+          )}
         </>
       }
     >
-      <p className="pb-3 text-sm text-foreground">{t("link.explain", { places: places.join(", ") })}</p>
-      <Row label={t("link.showAs")}>
-        {group.members.map((m) => {
-          const book = bookOf(m);
-          const lines = [m.email, ...(m.emails ?? []).map((e) => e.value), ...(m.phones ?? []).map((p) => p.value)].filter(Boolean);
-          return (
-            <Pick key={m.id} name="link-primary" value={m.id} checked={primary === m.id} onChange={() => setPrimary(m.id)}>
-              <span className="flex items-center gap-1.5">
-                <span className="font-medium">{displayName(m)}</span>
-                {book && <SourceBadge book={book} />}
-                <span className="text-xs text-muted-foreground">{book ? bookLabel(book) : t("link.rave")}</span>
-                {book && !book.can_write && <span className="text-xs text-muted-foreground">({t("link.readOnly")})</span>}
-              </span>
-              {lines.length > 0 && <span className="block text-xs text-muted-foreground">{lines.join(" · ")}</span>}
+      {confirming ? (
+        <div role="alert" aria-labelledby="link-move-title" className="py-1 text-sm text-foreground">
+          <p id="link-move-title" className="font-semibold">{t("link.moveTitle", { name: displayName(into), book: placeOf(into) })}</p>
+          <ul className="mt-2 list-inside list-disc">
+            {plan.moved.map((m) => (
+              <li key={m.id}>{t("link.deletedFrom", { book: placeOf(m), name: displayName(m) })}</li>
+            ))}
+          </ul>
+          {plan.stays.length > 0 && (
+            <ul className="mt-2 list-inside list-disc text-muted-foreground">
+              {plan.stays.map((m) => (
+                <li key={m.id}>{t("link.staysLinked", { book: placeOf(m), name: displayName(m) })}</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">{t("link.moveKept")}</p>
+        </div>
+      ) : (
+        <>
+          <p className="pb-3 text-sm text-foreground">{write === "none" ? t("link.explain", { places: places.join(", ") }) : t("link.explainWrite", { places: places.join(", ") })}</p>
+          <Row label={moving ? t("link.moveInto") : t("link.showAs")}>
+            {group.members.map((m) => {
+              const book = bookOf(m);
+              const lines = [m.email, ...(m.emails ?? []).map((e) => e.value), ...(m.phones ?? []).map((p) => p.value)].filter(Boolean);
+              return (
+                <Pick key={m.id} name="link-primary" value={m.id} checked={primary === m.id} disabled={moving && !intoChoices.some((c) => c.id === m.id)} onChange={() => setPrimary(m.id)}>
+                  <span className="flex items-center gap-1.5">
+                    <span className="font-medium">{displayName(m)}</span>
+                    {book && <SourceBadge book={book} />}
+                    <span className="text-xs text-muted-foreground">{placeOf(m)}</span>
+                    {book && !book.can_write && <span className="text-xs text-muted-foreground">({t("link.readOnly")})</span>}
+                  </span>
+                  {lines.length > 0 && <span className="block text-xs text-muted-foreground">{lines.join(" · ")}</span>}
+                </Pick>
+              );
+            })}
+          </Row>
+          <Row label={t("link.books")}>
+            <Pick name="link-write" value="none" checked={write === "none"} onChange={() => choose("none")}>
+              {t("link.writeNone")}
             </Pick>
-          );
-        })}
-      </Row>
-      <p className="border-t border-border py-3 text-xs text-muted-foreground">{t("link.hint")}</p>
+            <Pick name="link-write" value="fill" checked={write === "fill"} disabled={!canFill} onChange={() => choose("fill")}>
+              {t("link.fill")}
+              <span className="block text-xs text-muted-foreground">{t("link.fillHint")}</span>
+            </Pick>
+            <Pick name="link-write" value="move" checked={moving} disabled={intoChoices.length === 0} onChange={() => choose("move")}>
+              {t("link.move")}
+              <span className="block text-xs text-muted-foreground">{t("link.moveHint")}</span>
+            </Pick>
+          </Row>
+          {moving && plan.moved.length > 0 && (
+            <p className="border-t border-border py-3 text-xs text-muted-foreground">
+              {t("link.willDelete", { names: plan.moved.map((m) => `${displayName(m)} (${placeOf(m)})`).join(", ") })}
+            </p>
+          )}
+          {write === "none" && <p className="border-t border-border py-3 text-xs text-muted-foreground">{t("link.hint")}</p>}
+        </>
+      )}
     </Frame>
   );
 }

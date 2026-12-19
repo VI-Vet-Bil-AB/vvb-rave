@@ -150,6 +150,8 @@ export const SERVER_ERROR_KEYS = {
   CONTACT_MERGE_CHANGED: "contactMergeChanged",
   CONTACT_MERGE_LATER: "contactMergeLater",
   CONTACT_UNDO_LATER: "contactUndoLater",
+  CONTACT_WRITE_BUSY: "contactWriteBusy",
+  CONTACT_WRITE_PARTIAL: "contactWritePartial",
   CONTACT_LINK_NOT_LINKABLE: "contactLinkNotLinkable",
   CHAT_LINK_LINKED: "chatLinkLinked",
   CHAT_LINK_CHANGED: "chatLinkChanged",

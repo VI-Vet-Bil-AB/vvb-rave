@@ -3903,7 +3903,9 @@
       "notebookConflict": "Die Notiz wurde anderswo geändert",
       "notebookTooLarge": "Das ist zu groß",
       "notebookImportBusy": "Es läuft bereits ein Import",
-      "ssoSession": "Dies ist nicht verfügbar, während du mit Single Sign-on angemeldet bist. Melde dich mit deinem Passwort an, um es zu ändern."
+      "ssoSession": "Dies ist nicht verfügbar, während du mit Single Sign-on angemeldet bist. Melde dich mit deinem Passwort an, um es zu ändern.",
+      "contactWriteBusy": "Kontakte werden gerade in ihre Adressbücher geschrieben. Warte, bis das fertig ist.",
+      "contactWritePartial": "Nicht jedes Adressbuch konnte zurückgeändert werden ({detail}). Nichts wurde getrennt; versuche Rückgängig noch einmal."
     }
   },
   "compose": {
@@ -4360,7 +4362,25 @@
         "readOnly": "schreibgeschützt",
         "hint": "Die Person steht einmal in der Liste, mit allen Adressen und Nummern auf der Karte. Verknüpfung lösen auf der Karte oder Rückgängig unter Letzte Zusammenführungen zeigt sie wieder getrennt.",
         "link": "Verknüpfen",
-        "linking": "Wird verknüpft…"
+        "linking": "Wird verknüpft…",
+        "explainWrite": "Diese Kontakte liegen an verschiedenen Orten ({places}). Rave zeigt sie als eine Person und schreibt in die Adressbücher, wie unten gewählt.",
+        "books": "Adressbücher",
+        "writeNone": "Nur verknüpfen: In den Adressbüchern wird nichts geändert",
+        "fill": "Beide ergänzen",
+        "fillHint": "Jedes Adressbuch bekommt die E-Mail-Adressen, Telefonnummern und Postanschriften, die ihm fehlen, und Name, Firma oder Geburtstag, wo es keine hat. Nichts wird entfernt oder überschrieben; schreibgeschützte Adressbücher bleiben, wie sie sind. Rückgängig nimmt genau das Hinzugefügte wieder heraus.",
+        "move": "In ein Adressbuch verschieben",
+        "moveHint": "Der oben gewählte Kontakt bekommt, was die anderen haben, wird von seinem Server zurückgelesen, und erst dann werden die anderen aus ihren Adressbüchern gelöscht. Aus schreibgeschützten Adressbüchern wird nie gelöscht. Rückgängig stellt sie 30 Tage lang wieder her.",
+        "moveInto": "Verschieben nach",
+        "willDelete": "Wird gelöscht: {names}",
+        "moveNext": "Verschieben…",
+        "moveTitle": "Nach {name} ({book}) verschieben?",
+        "deletedFrom": "Gelöscht aus {book}: {name}",
+        "staysLinked": "Bleibt in {book}, verknüpft: {name}",
+        "moveKept": "Jeder gelöschte Kontakt wird 30 Tage aufbewahrt: Rückgängig unter Letzte Zusammenführungen legt ihn wieder in sein Adressbuch.",
+        "moveConfirm": "{count, plural, one {# löschen und verschieben} other {# löschen und verschieben}}",
+        "back": "Zurück",
+        "linkFill": "Verknüpfen und ergänzen",
+        "moving": "Wird verschoben…"
       },
       "linked": "Als eine Person verknüpft: {name}",
       "linkAllDone": "{count, plural, one {# Gruppe verknüpft} other {# Gruppen verknüpft}}",
@@ -4368,7 +4388,17 @@
       "reviewLink": "Prüfen und verknüpfen",
       "linkable": "In verschiedenen Adressbüchern: in Rave als eine Person verknüpft; in den Adressbüchern ändert sich nichts.",
       "bulkLinkHint": "Kontakte in verschiedenen Adressbüchern werden als eine Person verknüpft statt zusammengeführt: In den Adressbüchern ändert sich nichts.",
-      "willLink": "verknüpft"
+      "willLink": "verknüpft",
+      "write": {
+        "partial": "Verknüpft, aber nicht alles wurde geschrieben: {names}. Unter Letzte Zusammenführungen abschließen oder rückgängig machen.",
+        "moved": "{count, plural, one {Nach {name} verschoben: # Kontakt aus seinem Adressbuch gelöscht} other {Nach {name} verschoben: # Kontakte aus ihren Adressbüchern gelöscht}}",
+        "filled": "{count, plural, =0 {Als eine Person verknüpft: {name}. Beide Adressbücher hatten schon alles} one {Verknüpft und ergänzt: {name}, # Wert hinzugefügt} other {Verknüpft und ergänzt: {name}, # Werte hinzugefügt}}",
+        "left": "Bleiben, wie sie sind (das Adressbuch ist jetzt schreibgeschützt): {names}",
+        "finish": "Abschließen",
+        "notFinished": "Nicht abgeschlossen: {names}",
+        "filledRow": "ergänzt"
+      },
+      "movedRow": "{removed} nach {survivor} verschoben"
     },
     "mergeWith": {
       "action": "Zusammenführen mit…",
