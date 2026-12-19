@@ -77,7 +77,8 @@ of duplicates.
   contact in it) and its card the other contacts with their book, *Show as this* to choose the one
   whose name and photo it shows, *Unlink*, and editing each where it is kept. Senders' photos go
   by the person's. Links are listed under *Recent merges* with Undo (a later link or merge of the
-  same contacts is undone first), and outlive a book switched off and on. Two contacts of one address book are listed with why and merged there in a later
+  same contacts is undone first), and outlive a book switched off and on. The link dialog can also
+  write to the address books: see [Linked contacts in the address books](#linked-contacts-in-the-address-books). Two contacts of one address book are listed with why and merged there in a later
   release. The same view suggests links for people in
   chats who look like a contact (a WhatsApp number that is a contact's, or a similar name): *Link*,
   *Link all certain* (each undoable on its own) and *Not the same* (see [chat](chat.md)).
@@ -88,6 +89,40 @@ of duplicates.
   With an address book's contact, the other goes into it whichever way it was dragged; contacts of
   two different address books are linked as one person instead; two of one address book are not
   merged yet.
+
+## Linked contacts in the address books
+
+Linking writes nothing to the address books unless you choose so in the link dialog (*Review and
+link*, or after dragging one contact onto another), under *Address books*:
+
+- **Only link** (the default): nothing is changed in or deleted from any book.
+- **Fill in both**: each writable book's contact gets the email addresses, phone numbers and postal
+  addresses the others have and it lacks (an address in another case, or a number written another
+  way, counts as the same), and their name, company or birthday where it has none. Add only:
+  nothing is removed or overwritten, notes are not copied, read-only books (and books of a service
+  not set up on the server) are left as they are, and each contact is read back from its server
+  afterwards; only what the server kept counts as added.
+- **Move into one book**: the contact chosen (in a book Rave can write to) gets what the others
+  have and it lacks, as above, is read back from its server, and only when everything is there are
+  the others deleted from their books. A confirmation first names what goes where (*Deleted from
+  Google: Alice Example*). A contact of a read-only book, of the same book, or of Rave's own is
+  never deleted: it stays linked. Where both have a name, company or birthday, the one moved into
+  keeps its own. Groups, chat links, the star (not onto a Google contact, whose star is Google's)
+  and the larger count go to the contact moved into. Works between Google and CardDAV accounts and
+  between two CardDAV accounts.
+
+The link stands either way. If a server refuses a write (or the connection fails), the message
+says which contact, *Recent merges* marks the link *Not finished*, and **Finish** goes on from where
+it stopped: what is added is worked out again from the cards as they are, so nothing is added
+twice, and nothing already deleted is deleted again.
+
+**Undo** under *Recent merges*, for 30 days: takes out of each card exactly what was added (only
+what is still there; a change made since stays), puts each deleted contact back in its book (a
+CardDAV card at its old place as it was; a Google contact as a new contact at Google, without its
+photo, which Rave does not write, but the same contact in Rave with its groups, chat links, star
+and counts), then unlinks. A book that has become read-only keeps what was added, and Undo says
+so. If a server refuses, nothing is unlinked and Undo can be tried again. The deleted contacts are
+kept for the 30 days only. *Unlink* on the card only unlinks: what was filled in stays.
 
 ## Address books
 

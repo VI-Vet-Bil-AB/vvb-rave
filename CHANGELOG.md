@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Added
+
+- **Linked contacts can fill in both address books, or move into one.** When you link a Google contact and a CardDAV contact (or two CardDAV accounts' contacts) as one person, the link dialog now has two choices, both off unless picked. *Fill in both* gives each address book the email addresses, phone numbers and postal addresses it lacks (and a name, company or birthday where it has none): nothing is removed or overwritten, read-only books are left as they are, and each change is read back from the server. *Move into one book* writes what the others have into the contact you choose, reads it back, and only then deletes the others from their books, after a confirmation that names each contact and book (*Deleted from Google: Alice Example*); read-only books are never deleted from, those contacts stay linked. Undo under *Recent merges* takes out exactly what was added and, for 30 days, puts deleted contacts back in their books with their groups, chat links and star (a Google contact comes back under a new Google id, the same contact in Rave). If a server refuses a write, Rave says which contact, keeps the link, and *Finish* goes on later without adding anything twice. See [Contacts](docs/contacts.md#linked-contacts-in-the-address-books).
+
 ## [0.22.0] – 2026-12-19
 
 ### Added
