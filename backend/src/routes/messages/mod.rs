@@ -71,7 +71,7 @@ fn validate_flags(flags: &[String]) -> Result<(), AppError> {
     Ok(())
 }
 
-fn cipher_for(session: &SessionState) -> crate::folder_cipher::FolderCipher {
+pub(crate) fn cipher_for(session: &SessionState) -> crate::folder_cipher::FolderCipher {
     crate::folder_cipher::FolderCipher::new(&session.folder_key)
 }
 

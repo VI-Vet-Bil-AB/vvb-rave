@@ -2147,6 +2147,11 @@ async fn videos_are_converted_for_the_browser_where_ffmpeg_can() {
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(h["content-type"], "video/mp4");
     assert_eq!(part, live[..100]);
+    // Validated by its content key (its time changes on every view): 304.
+    let etag = h["etag"].to_str().unwrap().to_string();
+    assert!(etag.starts_with('"') && h.get("last-modified").is_none(), "{etag}");
+    let (status, h, empty) = e.raw("GET", &format!("/api/files/{video}/video.mp4"), &[("if-none-match", etag.as_str())], Body::empty()).await;
+    assert_eq!((status, h["etag"].to_str().unwrap(), empty.len()), (StatusCode::NOT_MODIFIED, etag.as_str(), 0));
     // Another user's file: not found.
     let bob = setup_test_account(&e.services.store, "bob@example.com");
     provision_user_db(&e.data, &crate::auth::user_data::hash_email("bob@example.com"));
