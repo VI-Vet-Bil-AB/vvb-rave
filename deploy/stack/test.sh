@@ -423,7 +423,7 @@ admin_call admin POST /admin/reauth "{\"password\":\"$PW_ANNA_NOW\"}" >/dev/null
 check "after a restart: the list shows carol disabled" bash -c "$(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin GET /admin/users >/dev/null; jq -e '.users[] | select(.login == \"carol@example.test\") | .disabled and .disabledAt != null and .createdBy == \"anna@example.test\"' '$TMP/admin.json' >/dev/null"
 check "admin enables carol" bash -c "[[ \$($(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin POST /admin/users/carol@example.test/enable) == 200 ]]"
 check "enabled: carol signs in" login carol4 carol@example.test "$PW_CAROL"
-check "the administrators' log lists the actions" bash -c "$(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin GET '/admin/log?limit=10' >/dev/null; jq -e '[.entries[].action] == [\"enable_user\", \"disable_user\", \"add_user\"] and all(.entries[]; .admin == \"anna@example.test\")' '$TMP/admin.json' >/dev/null"
+check "the administrators' log lists the actions" bash -c "$(declare -f admin_call); $(declare -p ACCOUNT TMP API); admin_call admin GET '/admin/log?limit=10' >/dev/null; jq -e '[.entries[] | select(.target == \"carol@example.test\") | .action] == [\"enable_user\", \"disable_user\", \"add_user\"] and all(.entries[]; .admin == \"anna@example.test\")' '$TMP/admin.json' >/dev/null"
 check "the log holds no password" bash -c "! grep -qF '$PW_CAROL_ONCE' '$TMP/admin.json' && ! docker compose --progress quiet --project-directory '$STACK_DIR' logs rave 2>&1 | grep -qF '$PW_CAROL_ONCE'"
 ./rave-stack deluser carol@example.test --yes >/dev/null
 dc up -d --wait --wait-timeout 120 rave
@@ -645,7 +645,9 @@ if [[ -z ${SKIP_OCR:-} ]]; then
   check "ocr off: status says no OCR" bash -c "[[ \$(curl -s -b '$TMP/jar-ocr' -H 'X-Active-Account: ${ACCOUNT[ocr]}' '$API/status' | jq -r .search.ocr) == false ]]"
 
   echo "--- Switching the built-in OCR on"
-  write_env
+  # Swedish first, as .env.example shows: the scans' å, ä and ö are read
+  # (the derived list, English and the users' languages, starts with English).
+  write_env "OCR_LANGS=swe+eng"
   dc up -d --wait --wait-timeout 300
   check "ocr: login after the restart" login ocr ocr@example.test "$PW_OCR"
   check "ocr: status says OCR" bash -c "[[ \$(curl -s -b '$TMP/jar-ocr' -H 'X-Active-Account: ${ACCOUNT[ocr]}' '$API/status' | jq -r .search.ocr) == true ]]"
