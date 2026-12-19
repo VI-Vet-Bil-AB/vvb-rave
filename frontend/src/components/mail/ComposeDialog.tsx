@@ -80,6 +80,7 @@ import { RecipientInput } from "./ComposeDialog/RecipientInput";
 import { DemoLocked, LOCKED_CLASS } from "@/components/shared/DemoLocked";
 import dynamic from "next/dynamic";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { stripRemoteResources } from "@/lib/remoteResources";
 import { outgoingHtml } from "@/lib/email-utils";
 import { translate, useTranslations } from "@/lib/i18n";
 import { useFilesEnabled } from "@/hooks/useFiles";
@@ -301,7 +302,10 @@ export function ComposeDialog() {
   const motionTokens = useMemo(() => getMotionTokens(effectiveAnimationMode), [effectiveAnimationMode]);
   // The quoted original is mail HTML shown in the app's own document: sanitize it.
   // One object per quote: React 19 writes the HTML again for a new object, dropping a selection in it.
-  const quoteInner = useMemo(() => ({ __html: quotedHtml ? sanitizeHtml(quotedHtml) : "" }), [quotedHtml]);
+  const quoteInner = useMemo(
+    () => ({ __html: quotedHtml ? sanitizeHtml(stripRemoteResources(quotedHtml).cleaned) : "" }),
+    [quotedHtml],
+  );
   const overlayMotionProps = useMemo(() => createFadeSlideVariants(effectiveAnimationMode, "y"), [effectiveAnimationMode]);
   const contentMotionProps = useMemo(() => createScaleFadeVariants(effectiveAnimationMode), [effectiveAnimationMode]);
   const sendFeedbackMotionProps = useMemo(() => createFadeSlideVariants(effectiveAnimationMode, "y"), [effectiveAnimationMode]);
