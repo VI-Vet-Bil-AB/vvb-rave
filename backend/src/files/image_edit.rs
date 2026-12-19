@@ -21,7 +21,7 @@
 //! its first frame), as a new file next to the original.
 
 use std::io::Cursor;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use base64::Engine;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage};
@@ -49,7 +49,43 @@ pub const JPEG_QUALITY: u8 = 90;
 /// Edits decoding at once on the server.
 pub const MAX_RUNNING: usize = 2;
 
-static RUNNING: LazyLock<tokio::sync::Semaphore> = LazyLock::new(|| tokio::sync::Semaphore::new(MAX_RUNNING));
+static RUNNING: LazyLock<Arc<tokio::sync::Semaphore>> = LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(MAX_RUNNING)));
+
+/// Why [`in_turn`] did not run its work.
+#[derive(Debug)]
+pub(crate) enum TurnError {
+    Closed,
+    Panicked(String),
+}
+
+impl std::fmt::Display for TurnError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TurnError::Closed => f.write_str("the decoding turns are closed"),
+            TurnError::Panicked(e) => f.write_str(e),
+        }
+    }
+}
+
+impl std::error::Error for TurnError {}
+
+/// Run blocking work in one of `turns`' permits. The permit is moved into
+/// the blocking closure: a request dropped while it waits for the result
+/// (the client went away) does not free the turn while the work still runs
+/// on the blocking pool.
+pub(crate) async fn in_turn<T, F>(turns: &Arc<tokio::sync::Semaphore>, work: F) -> Result<T, TurnError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    let permit = Arc::clone(turns).acquire_owned().await.map_err(|_| TurnError::Closed)?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    })
+    .await
+    .map_err(|e| TurnError::Panicked(e.to_string()))
+}
 
 /// One step, applied in order to the result of the one before.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -418,8 +454,7 @@ pub fn edit(data: &[u8], ops: &[ImageOp]) -> Result<Edited, EditError> {
 /// [`edit`] on a blocking thread, [`MAX_RUNNING`] at once on the server.
 pub async fn edit_guarded(data: Vec<u8>, ops: Vec<ImageOp>) -> Result<Edited, EditError> {
     check_ops(&ops)?;
-    let _permit = RUNNING.acquire().await.map_err(|e| EditError::Failed(e.to_string()))?;
-    tokio::task::spawn_blocking(move || edit(&data, &ops)).await.map_err(|e| EditError::Failed(e.to_string()))?
+    in_turn(&RUNNING, move || edit(&data, &ops)).await.map_err(|e| EditError::Failed(e.to_string()))?
 }
 
 /// The name of an edit saved in another format: `photo.gif` → `photo.png`.
@@ -727,6 +762,36 @@ pub(crate) mod tests {
         // Small enough already: only turned.
         let (img, _, original) = decode_fitting(&data, 1000).unwrap();
         assert_eq!((original, img.dimensions()), ((40, 80), (40, 80)));
+    }
+
+    #[tokio::test]
+    async fn a_dropped_request_keeps_its_turn_until_the_work_ends() {
+        let turns = Arc::new(tokio::sync::Semaphore::new(2));
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        let task = tokio::spawn({
+            let turns = Arc::clone(&turns);
+            async move { in_turn(&turns, move || wait.recv().is_ok()).await }
+        });
+        for _ in 0..200 {
+            if turns.available_permits() == 1 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert_eq!(turns.available_permits(), 1, "the work holds a turn");
+        task.abort();
+        let _ = task.await;
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        assert_eq!(turns.available_permits(), 1, "still held while the blocking work runs");
+        release.send(()).unwrap();
+        for _ in 0..200 {
+            if turns.available_permits() == 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert_eq!(turns.available_permits(), 2, "given back when the work ends");
+        assert_eq!(in_turn(&turns, || 7).await.unwrap(), 7);
     }
 
     #[test]
