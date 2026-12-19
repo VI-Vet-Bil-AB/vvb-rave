@@ -12,15 +12,16 @@ export function escapeHtml(text: string): string {
 
 /**
  * Mail HTML (or anything else from outside) made safe to put into the app's own
- * document: no scripts, event handlers, javascript: URLs, forms or frames, and no
- * <style>/<link>, whose rules would restyle the whole app. Inline style
- * attributes stay. Use only where a sandboxed iframe (EmailRenderer) is not an
- * option.
+ * document: no scripts, event handlers, javascript: URLs, forms or frames, no
+ * <style>/<link>, whose rules would restyle the whole app, and no id/class that
+ * would pick up the app's own styles. Inline style attributes stay, limited to
+ * QUOTED_CSS (no positioning, overlays or url() references). Use only where a
+ * sandboxed iframe (EmailRenderer) is not an option.
  */
 export function sanitizeHtml(html: string): string {
-  return DOMPurify.sanitize(html, {
-    FORBID_TAGS: ["style", "link", "form", "input", "button", "textarea", "select", "iframe", "object", "embed", "base", "meta"],
-    FORBID_ATTR: ["srcset"],
+  return getSanitizePurifier().sanitize(html, {
+    FORBID_TAGS: ["style", "link", "form", "input", "button", "textarea", "select", "iframe", "object", "embed", "base", "meta", "video", "audio", "source", "track"],
+    FORBID_ATTR: ["srcset", "id", "class", "name", "background", "poster", "autoplay"],
     ALLOW_DATA_ATTR: false,
   });
 }
@@ -48,25 +49,70 @@ export const SIGNATURE_CSS = new Set([
 /** CSS functions a value may use (colours and sizes); any other (url(), expression(), var()) drops the declaration. */
 const CSS_FUNCTIONS = new Set(["rgb", "rgba", "hsl", "hsla", "calc"]);
 
-/**
- * A style attribute with only the declarations a signature may keep
- * (SIGNATURE_CSS, plain values), "" when none is left. No escapes,
- * comments, angle brackets or functions other than colours and calc().
- */
-export function signatureStyle(style: string): string {
+/** Inline styles a quoted reply kept in the app's own document may use: mail formatting, never positioning or overlays. */
+const QUOTED_CSS = new Set([
+  ...SIGNATURE_CSS,
+  "background", "direction", "display", "opacity", "overflow", "overflow-wrap",
+  "table-layout", "text-indent", "text-overflow", "word-break", "word-wrap", "box-sizing",
+]);
+
+function filterStyle(style: string, allowed: Set<string>): string {
   const kept: string[] = [];
   for (const decl of style.split(";")) {
     const colon = decl.indexOf(":");
     if (colon < 0) continue;
     const prop = decl.slice(0, colon).trim().toLowerCase();
     const value = decl.slice(colon + 1).trim();
-    if (!SIGNATURE_CSS.has(prop) || !value) continue;
+    if (!allowed.has(prop) || !value) continue;
     if (/[\\<>]|\/\*/.test(value)) continue;
     const fns = Array.from(value.matchAll(/([a-z-]*)\s*\(/gi), (m) => m[1].toLowerCase());
     if (fns.some((f) => !CSS_FUNCTIONS.has(f))) continue;
     kept.push(`${prop}: ${value}`);
   }
   return kept.join("; ");
+}
+
+/**
+ * A style attribute with only the declarations a signature may keep
+ * (SIGNATURE_CSS, plain values), "" when none is left. No escapes,
+ * comments, angle brackets or functions other than colours and calc().
+ */
+export function signatureStyle(style: string): string {
+  return filterStyle(style, SIGNATURE_CSS);
+}
+
+let sanitizePurifier: ReturnType<typeof DOMPurify> | null = null;
+
+/** Its own DOMPurify instance: the quoted-reply style allowlist never touches other HTML. */
+/** A quoted reply may show inline `cid:`/`data:` images and same-origin URLs, never remote ones. */
+function quoteSrcAllowed(src: string): boolean {
+  const value = src.trim();
+  if (!value) return false;
+  if (/^(?:cid:|data:)/i.test(value)) return true;
+  try {
+    const url = new URL(value, window.location.origin);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function getSanitizePurifier(): ReturnType<typeof DOMPurify> {
+  if (sanitizePurifier) return sanitizePurifier;
+  const p = DOMPurify(window);
+  p.addHook("uponSanitizeAttribute", (_node, data) => {
+    if (data.attrName !== "style") return;
+    data.attrValue = filterStyle(data.attrValue, QUOTED_CSS);
+    if (!data.attrValue) data.keepAttr = false;
+  });
+  p.addHook("afterSanitizeAttributes", (node) => {
+    const el = node as Element;
+    if (!el.hasAttribute?.("src")) return;
+    const src = el.getAttribute("src") ?? "";
+    if (!quoteSrcAllowed(src)) el.removeAttribute("src");
+  });
+  sanitizePurifier = p;
+  return p;
 }
 
 /** Tags a signature keeps: text formatting, links, images, lists and simple tables. */

@@ -7,7 +7,7 @@ import { useTranslations } from "@/lib/i18n";
 import { useUiStore } from "@/stores/useUiStore";
 import { useServerCapability } from "@/hooks/usePgp";
 import type { EmailTheme } from "@/types/message";
-import { stripRemoteResources } from "@/lib/remoteResources";
+import { stripMetaRefresh, stripRemoteResources } from "@/lib/remoteResources";
 import { markSearchTerms, searchTermPattern } from "@/lib/highlight";
 import { isWebcalHref } from "@/lib/webcal";
 import { useSubscriptionDialog } from "@/hooks/useCalendarSubscriptions";
@@ -373,9 +373,10 @@ export function EmailRenderer({
         }
         return wrapperStyle ? `<div style="${wrapperStyle}">` : '<div>';
       })
-      .replace(/<\/body>/gi, '</div>')
-      // Finally, prevent base hijacking the frame
-      .replace(/<base\b[^>]*>/gi, '') ;
+      .replace(/<\/body>/gi, '</div>');
+    // Last, after every tag-removal above: strip all <meta>/<base> tags, so
+    // removals cannot stitch a new meta refresh or base tag together.
+    cleanedHtml = stripMetaRefresh(cleanedHtml);
 
     // For adaptive emails, we can't rely on @media(prefers-color-scheme:dark)
     // because browsers evaluate it against OS preference, not the iframe's

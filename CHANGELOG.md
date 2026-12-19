@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Security
+
+- Mail HTML drops `meta refresh` on every render path, including when remote images are allowed, and quoted replies shown in the compose window keep only safe inline styles and identifiers.
+
 ## [0.22.0] – 2026-12-19
 
 ### Added
