@@ -5,10 +5,6 @@
 #   rave      the webmail, from the GitHub release (/opt/rave/<version>)
 #   dovecot   the mail store (Debian's Dovecot 2.4): IMAP, LMTP, ManageSieve
 #             and the doveadm HTTP API, on localhost only
-#   tika      optional (RAVE_TIKA=1): Apache Tika server (Java), a second
-#             reader of attachment text. Rave 0.18 and later reads PDF, Office
-#             and OpenDocument files itself; Tika only adds xlsb and Word/Excel
-#             95 files (rave-admin tika install|remove later)
 #   rave-office  Office previews (RAVE_OFFICE=1, the default on new installs):
 #             Rave's rave-office-convert with ArtCraft's command-line tools:
 #             Word, Excel, PowerPoint, OpenDocument text and spreadsheet,
@@ -36,9 +32,8 @@
 #                        default the private ranges)
 #   RAVE_OCR             1: Debian's Tesseract language packages (Rave's 12
 #                        interface languages and RAVE_OCR_LANGS) for Rave's
-#                        OCR, and OCR in Tika (RAVE_TIKA=1) for releases before 0.18
-#                        (default 0; Rave 0.18 and later read scans in its
-#                        interface languages either way, with its own data)
+#                        OCR (default 0; Rave reads scans in its interface
+#                        languages either way, with its own data)
 #   RAVE_OCR_LANGS       Tesseract languages joined with '+' (swe+eng); other
 #                        than swe+eng it also fixes Rave's OCR_LANGS
 #   RAVE_IMAPS           1: IMAPS on port 993 for native mail apps (default 0)
@@ -47,12 +42,6 @@
 #   RAVE_ADMIN_USER      login (e-mail address) of a first user, made an administrator
 #   RAVE_ADMIN_PASSWORD  their password (default: a random one, printed at the end)
 #   RAVE_ADMIN_REQUIRE_2FA  true (default) or false
-#   RAVE_TIKA            1: Apache Tika as well, for xlsb and Word 95
-#                        attachments (Java, up to 1.5 GB of memory). Default 0
-#                        on a new install: Rave 0.18 and later reads attachment
-#                        text itself. A re-run keeps a Tika that is installed;
-#                        RAVE_TIKA=0 then stops it (rave-admin tika remove
-#                        also removes it and Java)
 #   RAVE_OFFICE          1: previews of Word, Excel, PowerPoint, OpenDocument
 #                        and RTF files (ArtCraft's tools, ~230 MB; Rave 0.19
 #                        and later). Default 1 on a new install; a re-run keeps
@@ -106,7 +95,7 @@ die() {
 # Values from the environment win; what is not set comes from install.conf.
 declare -A FROM_ENV=()
 for v in RAVE_DOMAIN RAVE_HTTPS RAVE_VERSION RAVE_PORT RAVE_TRUSTED_PROXIES RAVE_OCR RAVE_OCR_LANGS \
-  RAVE_IMAPS RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_TIKA RAVE_OFFICE RAVE_RELEASE_BASE; do
+  RAVE_IMAPS RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_OFFICE RAVE_RELEASE_BASE; do
   [[ -n ${!v:-} ]] && FROM_ENV[$v]=${!v}
 done
 FIRST_RUN=1
@@ -127,18 +116,6 @@ ask() { # ask VAR "question" default
     printf -v "$var" '%s' "${a:-$def}"
   elif [[ -z ${!var:-} ]]; then
     printf -v "$var" '%s' "$def"
-  fi
-}
-
-# Tika: off on a new install (Rave 0.18 and later reads attachment text
-# itself). Unless RAVE_TIKA is given or remembered, one set up here (by an
-# earlier install.sh, which had it on by default, or rave-admin tika install)
-# is kept: a changed default never takes it away.
-tika_default() {
-  if [[ -f /etc/systemd/system/tika.service ]] || systemctl is-enabled -q tika 2>/dev/null; then
-    echo 1
-  else
-    echo 0
   fi
 }
 
@@ -186,9 +163,6 @@ if ((INTERACTIVE && FIRST_RUN)); then
     echo "  pol, por, jpn, chi_sim … (list: apt-cache search tesseract-ocr-). More languages = slower OCR."
     ask RAVE_OCR_LANGS "OCR languages" swe+eng
   fi
-  echo "  Rave reads PDF, Office and OpenDocument attachments itself. Apache Tika (Java, up to"
-  echo "  1.5 GB of memory) also reads xlsb and Word 95 files; rave-admin tika install adds it later."
-  ask RAVE_TIKA "Apache Tika for those rare formats? 0/1" "$(tika_default)"
   echo "  Previews of Word, Excel, PowerPoint, OpenDocument and RTF files: ArtCraft's tools"
   echo "  (~230 MB), run by a sandboxed service on localhost; rave-admin office remove takes them away."
   ask RAVE_OFFICE "Office previews? 0/1" "$(office_default)"
@@ -205,7 +179,6 @@ RAVE_OCR_LANGS=${RAVE_OCR_LANGS:-swe+eng}
 RAVE_IMAPS=${RAVE_IMAPS:-0}
 RAVE_IMAPS_CERT=${RAVE_IMAPS_CERT:-}
 RAVE_IMAPS_KEY=${RAVE_IMAPS_KEY:-}
-RAVE_TIKA=${RAVE_TIKA:-$(tika_default)}
 RAVE_OFFICE=${RAVE_OFFICE:-$(office_default)}
 RAVE_ADMIN_REQUIRE_2FA=${RAVE_ADMIN_REQUIRE_2FA:-true}
 RAVE_TRUSTED_PROXIES=${RAVE_TRUSTED_PROXIES:-}
@@ -218,7 +191,6 @@ RAVE_ADMIN_USER=${RAVE_ADMIN_USER,,}
 [[ $RAVE_PORT =~ ^[0-9]+$ && $RAVE_PORT -ge 1 && $RAVE_PORT -le 65535 ]] || die "RAVE_PORT must be a port number"
 [[ $RAVE_OCR =~ ^[01]$ ]] || die "RAVE_OCR must be 0 or 1"
 [[ $RAVE_IMAPS =~ ^[01]$ ]] || die "RAVE_IMAPS must be 0 or 1"
-[[ $RAVE_TIKA =~ ^[01]$ ]] || die "RAVE_TIKA must be 0 or 1"
 [[ $RAVE_OFFICE =~ ^[01]$ ]] || die "RAVE_OFFICE must be 0 or 1"
 [[ $RAVE_ADMIN_REQUIRE_2FA =~ ^(true|false)$ ]] || die "RAVE_ADMIN_REQUIRE_2FA must be true or false"
 [[ $RAVE_OCR_LANGS =~ ^[a-z0-9_]+(\+[a-z0-9_]+)*$ ]] || die "RAVE_OCR_LANGS must be Tesseract codes joined with '+' (swe+eng)"
@@ -255,7 +227,6 @@ msg "Installing packages"
 export DEBIAN_FRONTEND=noninteractive
 packages=(ca-certificates curl jq sqlite3 openssl tar gzip iproute2
   dovecot-core dovecot-imapd dovecot-lmtpd dovecot-sieve dovecot-managesieved)
-[[ $RAVE_TIKA == 1 ]] && packages+=(default-jre-headless)
 if [[ $RAVE_OCR == 1 ]]; then
   packages+=(tesseract-ocr)
   # Rave's interface languages (what its OCR picks from), then RAVE_OCR_LANGS.
@@ -599,19 +570,23 @@ ok "/usr/local/sbin/rave-admin"
 
 # --- Settings files ---------------------------------------------------------------
 msg "Settings"
-# As rave-admin tika install|remove write them (tika_env).
-TIKA_LINES="TIKA_URL=http://127.0.0.1:9998"
-[[ $RAVE_TIKA == 1 && $RAVE_OCR == 1 ]] && TIKA_LINES+=$'\nTIKA_OCR=true\nTIKA_TIMEOUT_SECS=60'
-[[ $RAVE_TIKA == 1 ]] || TIKA_LINES="# TIKA_URL: Tika is not installed (rave-admin tika install adds it)"
+# Rave 0.22 no longer uses Tika: no Tika lines on a new install. A re-run
+# keeps the ones an earlier install.sh wrote in this block, as the Tika they
+# point at is left as it is (rave-admin tika remove takes both away).
+TIKA_LINES=""
+if [[ -f $RAVE_ENV ]]; then
+  TIKA_LINES=$(sed -n '/^# ---- BEGIN managed by install.sh/,/^# ---- END managed by install.sh/p' "$RAVE_ENV" |
+    grep -E '^(TIKA_URL|TIKA_OCR|TIKA_TIMEOUT_SECS)=' || true)
+fi
 # As rave-admin office install|remove write it (office_env); set once the
 # converter runs (rave-admin office setup, below).
 OFFICE_LINES="# OFFICE_CLI_URL: Office previews are off (rave-admin office install turns them on)"
 [[ $RAVE_OFFICE == 1 && -f /etc/systemd/system/rave-office.service ]] && OFFICE_LINES="OFFICE_CLI_URL=http://127.0.0.1:3000"
+[[ -n $TIKA_LINES ]] && OFFICE_LINES=$TIKA_LINES$'\n'$OFFICE_LINES
 OCR_LINES=""
 if [[ $RAVE_OCR == 1 ]]; then
-  # Rave's built-in OCR (0.18 and later) reads with Debian's language data,
-  # which is tessdata_fast as Rave ships it; TIKA_OCR (above) is for older
-  # releases with Tika.
+  # Rave's built-in OCR reads with Debian's language data, which is
+  # tessdata_fast as Rave ships it.
   OCR_LINES='OCR_TESSDATA=/usr/share/tesseract-ocr/5/tessdata'
   # Unset, Rave picks English and its users' interface languages itself.
   [[ $RAVE_OCR_LANGS == swe+eng ]] || OCR_LINES+=$'\nOCR_LANGS='"$RAVE_OCR_LANGS"
@@ -648,7 +623,6 @@ SIEVE_SCRIPT=active
 LMTP_HOST=127.0.0.1
 LMTP_PORT=24
 LMTP_RECIPIENT={login}
-$TIKA_LINES
 $OFFICE_LINES
 $OCR_LINES
 SERVER_SEARCH=off
@@ -742,7 +716,7 @@ tmp=$(mktemp "$CONF_DIR/.install.conf.XXXXXX")
 {
   echo "# Answers of the last install.sh run; environment variables override them."
   for v in RAVE_DOMAIN RAVE_HTTPS RAVE_PORT RAVE_TRUSTED_PROXIES RAVE_OCR RAVE_OCR_LANGS RAVE_IMAPS \
-    RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_TIKA RAVE_OFFICE RAVE_RELEASE_BASE; do
+    RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_OFFICE RAVE_RELEASE_BASE; do
     printf '%s=%q\n' "$v" "${!v}"
   done
 } >"$tmp"
@@ -750,18 +724,11 @@ chmod 0600 "$tmp"
 mv "$tmp" "$INSTALL_CONF"
 ok "$RAVE_ENV (Rave's settings) and $INSTALL_CONF (these answers)"
 
-# --- Tika (optional) -------------------------------------------------------------
-# rave-admin sets it up (as rave-admin tika install does later), from the
-# answers just written; it is started with Rave below.
-TIKA_LEFT=0
-if [[ $RAVE_TIKA == 1 ]]; then
-  msg "Apache Tika"
-  /usr/local/sbin/rave-admin tika setup
-elif [[ -f /etc/systemd/system/tika.service ]]; then
-  systemctl disable -q --now tika-proxy.socket tika-proxy.service tika 2>/dev/null || true
-  TIKA_LEFT=1
-  warn "Tika stopped (RAVE_TIKA=0); rave-admin tika remove also removes it and Java"
-fi
+# --- Tika (no longer used since 0.22) ------------------------------------------------
+# Not set up any more. One an earlier install.sh set up is left as it is
+# (rave.service still starts after it); rave-admin tika remove takes it away.
+TIKA_HERE=0
+[[ -f /etc/systemd/system/tika.service ]] && TIKA_HERE=1
 
 # --- systemd units for Rave ----------------------------------------------------------
 cat >/etc/systemd/system/rave.service <<EOF
@@ -924,16 +891,6 @@ EOF
   }
 }
 
-if [[ $RAVE_TIKA == 1 ]]; then
-  # Rave's side of Tika's own network namespace (rave-admin tika setup).
-  # Stopped first: one set up before had port 9998 itself.
-  systemctl stop tika-proxy.service tika.service 2>/dev/null || true
-  systemctl enable -q tika-proxy.socket
-  systemctl restart tika-proxy.socket || die "tika-proxy.socket cannot listen on 127.0.0.1:9998 (ss -ltnp)"
-  start_unit tika.service
-  # Stopped when systemd ran it with the container's network (rave-admin says why).
-  /usr/local/sbin/rave-admin tika netns || warn "Tika stopped: no network namespace of its own here (above)"
-fi
 systemctl enable -q --now rave-mailhomes.path
 
 # --- Rave itself: download, check, install (rave-admin does updates the same way) ---
@@ -1030,10 +987,8 @@ echo "  Settings:    $RAVE_ENV  (then: systemctl restart rave)"
 echo "  Status:      rave-admin status"
 echo "  Update:      rave-admin update   (keeps the previous version: rave-admin rollback)"
 echo "  Backup:      rave-admin backup /path/to/dir"
-if [[ $RAVE_TIKA == 1 ]]; then
-  echo "  Tika:        on, for xlsb and Word 95 attachments (optional: rave-admin tika remove)"
-elif ((TIKA_LEFT)); then
-  echo "  Tika:        stopped; rave-admin tika remove removes it and Java, tika install starts it again"
+if ((TIKA_HERE)); then
+  echo "  Tika:        no longer used by Rave 0.22; you can remove it to free memory: rave-admin tika remove"
 fi
 [[ -n $OFFICE_NOTE ]] && echo "  Office:      $OFFICE_NOTE"
 echo "  Data:        mail $MAIL_ROOT, users $PASSWD, Rave $DATA_DIR"

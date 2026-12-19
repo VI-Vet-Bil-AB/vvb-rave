@@ -2,11 +2,9 @@
 # See docs/synology.md.
 #
 #   rave   the all-in-one image: Rave, its mailbox store (Dovecot) and its
-#          chat (off until RAVE_CHAT is "on")
-#   tika   optional, off by default and rarely needed: Rave reads the text
-#          of PDF, Office and OpenDocument attachments and files itself,
-#          with OCR for scans and photos; Tika only adds rare formats (xlsb,
-#          Word 95) for about 1.5 GB more memory (see below)
+#          chat (off until RAVE_CHAT is "on"). Rave reads the text of PDF,
+#          Office and OpenDocument attachments and files itself, with OCR
+#          for scans and photos.
 #
 # Files is on (each user's own files with versions, thumbnails and search
 # inside them; FILES_ENABLED=false in .env hides it).
@@ -14,7 +12,7 @@
 # Office previews of Word, Excel, PowerPoint, OpenDocument and RTF files are
 # built in (RAVE_OFFICE_PREVIEWS=off in .env turns them off). The
 # rave-aio:full image instead of :latest has every chat bridge: change the
-# image line. Neither image has Tika or LibreOffice inside since 0.19.
+# image line.
 #
 # Before you create the project: make the folders /docker/rave and
 # /docker/rave/data in File Station (Container Manager does not create a
@@ -115,10 +113,6 @@ services:
       FILES_ENABLED: ${FILES_ENABLED:-}
       FILES_QUOTA_MB: ${FILES_QUOTA_MB:-}
       FILES_MAX_UPLOAD_MB: ${FILES_MAX_UPLOAD_MB:-}
-      # Rave reads PDF, Office and OpenDocument text and does OCR itself.
-      # Optional, for rare formats (xlsb, Word 95): http://tika:9998
-      # once the tika service below is on.
-      TIKA_URL: ${TIKA_URL:-}
       # Office previews (Word, Excel, PowerPoint, OpenDocument text and
       # spreadsheets, RTF): on unless RAVE_OFFICE_PREVIEWS=off.
       # OFFICE_CONVERTER_URL: an optional Gotenberg for xls and odp previews
@@ -136,30 +130,9 @@ services:
       FETCH_ALLOW_PRIVATE_HOSTS: ${FETCH_ALLOW_PRIVATE_HOSTS:-}
       CALENDAR_ALLOWED_PRIVATE_HOSTS: ${CALENDAR_ALLOWED_PRIVATE_HOSTS:-}
     networks:
-      - rave-internal
       - rave-edge
 
-  # Optional reader of rare attachment formats (xlsb, Word 95), off by
-  # default (Rave reads PDF, Office and OpenDocument text and does OCR
-  # itself): Tika takes a few hundred MB idle and up to 1.5 GB while it
-  # reads a file, too much for a NAS with 2 GB. To
-  # turn it on, delete the `profiles` line, set TIKA_URL above to
-  # http://tika:9998 and build the project again.
-  tika:
-    image: apache/tika:3.4.0.0
-    profiles: ["tika"]
-    restart: unless-stopped
-    environment:
-      JAVA_TOOL_OPTIONS: -Xmx256m
-    mem_limit: 1536m
-    # No ports and no internet: it parses untrusted files.
-    networks:
-      - rave-internal
-
 networks:
-  # Rave and Tika; no way out.
-  rave-internal:
-    internal: true
   # Rave's way out (fetching your accounts, sending) and the web port. A
   # fixed subnet, so that DSM's reverse proxy always arrives from the same
   # address (172.31.211.1, the gateway) for TRUSTED_PROXIES. If the build

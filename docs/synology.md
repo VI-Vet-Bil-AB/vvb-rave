@@ -213,7 +213,16 @@ machine of its own) see [Running Rave behind a reverse proxy](reverse-proxy.md).
 ## Attachment search
 
 Rave reads the text inside PDF, Word, Excel, PowerPoint, OpenDocument and RTF attachments itself
-([attachment search](search.md)), with OCR for scans and photos: nothing to set up.
+([attachment search](search.md)), with OCR for scans and photos: nothing to set up. A few rare
+formats are not read ([which](search.md#formats-rave-doesnt-read)); they still download and their
+names are searched.
+
+Rave 0.22 and later no longer use Apache Tika (it is ignored; updating the image does not remove
+it). If you turned on the `tika` service of an older
+project file: replace the YAML with the new
+[compose.yaml](https://raw.githubusercontent.com/henrikekblad/rave/main/deploy/synology/compose.yaml)
+(or delete the `tika` service from it), delete `TIKA_URL` from
+`.env`, and build the project again. Then *Image* → `apache/tika` → *Delete*.
 
 ## Office previews
 
@@ -226,16 +235,10 @@ Old Excel files (xls) and OpenDocument presentations (odp) download
 
 ## Optional: older formats
 
-Up to 0.18 `rave-aio:full` had Apache Tika and LibreOffice inside; since 0.19 neither image has
-([configuration](configuration.md) has the settings):
-
-- **Gotenberg** beside the container (`OFFICE_CONVERTER_URL`,
-  [the AIO README](../deploy/aio/README.md#optional-older-formats)) is the only way to preview xls
-  and odp files.
-- **Apache Tika** reads xlsb and Word 95 files in 0.19; Rave stops using it in 0.20. The YAML has
-  it as a service, off by default: delete the line `profiles: ["tika"]` under `tika`, set
-  `TIKA_URL=http://tika:9998` in `.env` and build the project again (it pulls `apache/tika`,
-  about 450 MB, and needs up to 1.5 GB of memory; internal network with Rave only).
+Up to 0.18 `rave-aio:full` had LibreOffice inside; since 0.19 neither image has. **Gotenberg**
+beside the container (`OFFICE_CONVERTER_URL`,
+[the AIO README](../deploy/aio/README.md#optional-older-formats); [configuration](configuration.md)
+has the setting) is the only way to preview xls and odp files.
 
 ## Other mail apps (IMAPS)
 
@@ -307,7 +310,7 @@ place of its services.
 1. Container Manager → *Project* → *rave* → *Action* → *Stop*, then *Action* → *Delete*. That
    removes the container, the project's networks and its image, not the folder (despite the
    warning that the data will be lost).
-2. If `ghcr.io/henrikekblad/rave-aio` (or `apache/tika`, if you added it) is still under *Image*: *Delete*.
+2. If `ghcr.io/henrikekblad/rave-aio` is still under *Image*: *Delete*.
 3. File Station → `docker` → delete `rave`. This deletes all mail and settings.
 4. If you made them: the reverse proxy rule (Login Portal → *Advanced* → *Reverse Proxy*), its
    certificate (Security → *Certificate*), and the firewall rule.

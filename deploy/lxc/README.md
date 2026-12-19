@@ -9,7 +9,7 @@ script that makes the container and runs the installer in it:
 | File | |
 |---|---|
 | `install.sh` | Runs as root inside a fresh Debian 13 (trixie) container or VM and installs everything. Safe to run again. |
-| `rave-admin` | Users, administrators, export, backup, update and rollback, chat and Office previews; installed as `/usr/local/sbin/rave-admin`. The counterpart of the stack's `rave-stack`. |
+| `rave-admin` | Users, administrators, export, backup, update and rollback, chat, Office previews and removing an old Tika; installed as `/usr/local/sbin/rave-admin`. The counterpart of the stack's `rave-stack`. |
 | `proxmox-rave.sh` | Runs on a Proxmox VE 8/9 host: creates the LXC container and runs `install.sh` in it. |
 | `PORTING.md` | Notes for porting it to community-scripts.org's framework. |
 
@@ -30,11 +30,10 @@ environment (the list is at the top of `install.sh`):
 | `RAVE_DOMAIN` | (asked) | The host name in the browser. Passkeys and the OAuth redirect addresses are made from it. |
 | `RAVE_HTTPS` | `proxy` | `proxy`: your reverse proxy elsewhere forwards to port 3001. `caddy`: Debian's Caddy here, with a Let's Encrypt certificate (DNS pointing here, ports 80 and 443 open). `none`: plain http on the LAN, for a test only. |
 | `RAVE_VERSION` | latest release | e.g. `0.6.0`. |
-| `RAVE_OCR`, `RAVE_OCR_LANGS` | `0`, `swe+eng` | Rave (0.18 and later) reads scanned PDFs and photos itself ([built-in OCR](../../docs/search.md#built-in-ocr)), in English and its users' interface languages, with the language data in the release. `1` installs Debian's `tesseract-ocr-<code>` packages for Rave's 12 interface languages and those in `RAVE_OCR_LANGS`, and points Rave at them (`OCR_TESSDATA`); a `RAVE_OCR_LANGS` other than `swe+eng` also fixes Rave's `OCR_LANGS`. With `RAVE_TIKA=1`, Tika's OCR is set up as well, for releases before 0.18. |
+| `RAVE_OCR`, `RAVE_OCR_LANGS` | `0`, `swe+eng` | Rave (0.18 and later) reads scanned PDFs and photos itself ([built-in OCR](../../docs/search.md#built-in-ocr)), in English and its users' interface languages, with the language data in the release. `1` installs Debian's `tesseract-ocr-<code>` packages for Rave's 12 interface languages and those in `RAVE_OCR_LANGS`, and points Rave at them (`OCR_TESSDATA`); a `RAVE_OCR_LANGS` other than `swe+eng` also fixes Rave's `OCR_LANGS`. |
 | `RAVE_IMAPS` | `0` | IMAPS on port 993 for Thunderbird, Apple Mail or a phone. `RAVE_IMAPS_CERT`/`RAVE_IMAPS_KEY` give the certificate; otherwise a self-signed one is made. |
 | `RAVE_ADMIN_USER`, `RAVE_ADMIN_PASSWORD` | none | A first user who is an administrator. Without a password a random one is printed once. |
 | `RAVE_ADMIN_REQUIRE_2FA` | `true` | Administrators need two-step verification before Administration opens. |
-| `RAVE_TIKA` | `0` | `1` adds Apache Tika, not used from Rave 0.20 ([older formats](#optional-older-formats)). Running `install.sh` again keeps a Tika that is installed unless you give `RAVE_TIKA=0`, which stops it. |
 | `RAVE_OFFICE` | `1` | [Office previews](#office-previews): Word, Excel, PowerPoint, OpenDocument text and spreadsheet, and RTF attachments and files shown as PDF, by Rave's converter with ArtCraft's command-line tools (about 230 MB; Rave 0.19 and later). With an older `RAVE_VERSION` it is set up by the update to 0.19. Running `install.sh` again keeps what is there: an install made before 0.19 gets it with `rave-admin office install`. `0` stops it; `rave-admin office remove` also removes it. |
 | `RAVE_CHAT` | none | `1` (WhatsApp and Signal) or a list of bridges (`whatsapp,signal,slack`): turns on [chat with the bridges](#chat) at the end, with `rave-admin chat enable`. Not remembered: later it is `rave-admin chat enable` / `disable`. |
 | `RAVE_PORT`, `RAVE_TRUSTED_PROXIES` | `3001`, private ranges | Rave's port, and whose `X-Forwarded-For` it believes. Set it to your proxy's address (`10.0.0.5/32`): anything listed may claim any client address, so with all private ranges a LAN machine that reaches Rave directly can escape the per-source sign-in limits. |
@@ -207,8 +206,8 @@ nothing. Rave connects to `rave-office-proxy.socket` on `127.0.0.1:3000`, which 
 (`IPAddressDeny=` alone would not do here: an unprivileged Proxmox container usually cannot load
 the BPF programs behind it, and systemd then ignores it.)
 Where a container may not create network namespaces, systemd starts such a unit anyway, with
-the container's network ("proceeding without"). So the converter's unit (and Tika's, if installed) fails a start in which their network
-namespace is the container's (their main process checks that it sees only a loopback before it starts, at boot too, and exits 79, which `RestartPreventExitStatus=` keeps from looping), and after each start (`office install`, the
+the container's network ("proceeding without"). So the converter's unit fails a start in which its network
+namespace is the container's (its main process checks that it sees only a loopback before it starts, at boot too, and exits 79, which `RestartPreventExitStatus=` keeps from looping), and after each start (`office install`, the
 update) `rave-admin` compares the service's network namespace with the container's
 (`/proc/<pid>/ns/net` against PID 1's): if they are the same, it stops and disables the service
 and says how to allow namespaces. `rave-admin status` shows which one each service runs in.
@@ -234,34 +233,38 @@ data (GridCraft reads its values, not its formatting). Old Excel files (xls) and
 presentations (odp) are not converted by the tools and download
 ([older formats](#optional-older-formats)).
 
-<a id="tika-optional"></a>
-
 ## Optional: older formats
 
-- **Gotenberg** (LibreOffice) is still the only way to preview old Excel files (xls) and
-  OpenDocument presentations (odp), and ods with its formatting. It is only published as a
-  Docker image: run it elsewhere, on a network of its own as the stack's `compose.office.yml`
-  does, and set `OFFICE_CONVERTER_URL=http://<host>:3000` in `rave.env`. Rave asks its own
-  converter first.
-- **Apache Tika** still works in 0.19 for the few formats Rave does not read itself (xlsb,
-  Word 95), but **Rave stops using it in 0.20**. New installs leave it out; one installed before
-  0.18 (when Tika read all attachment text) is kept. It costs Java and up to 1.5 GB of memory,
-  and like the converter it runs in a network namespace of its own with only a loopback, reached
-  through `tika-proxy.socket` on `127.0.0.1:9998` (`rave-admin update` rewrites the units of a
-  Tika set up before 0.19, which relied on `IPAddressDeny=` alone).
+**Gotenberg** (LibreOffice) is still the only way to preview old Excel files (xls) and
+OpenDocument presentations (odp), and ods with its formatting. It is only published as a Docker
+image: run it elsewhere, on a network of its own as the stack's `compose.office.yml` does, and set
+`OFFICE_CONVERTER_URL=http://<host>:3000` in `rave.env`. Rave asks its own converter first.
+
+<a id="tika-optional"></a>
+
+## Tika (no longer used)
+
+Rave reads the text of every attachment type itself: PDF, Office (docx, xlsx, xlsb, pptx and the
+old doc, xls, ppt, including Word 6/95 and Excel 5/95), OpenDocument, RTF and text, and scanned
+pages and photos with its built-in OCR ([docs/search.md](../../docs/search.md)). Apache Tika,
+optional up to 0.21, is no longer used: Rave 0.22 ignores `TIKA_URL` and logs once that Tika is
+no longer used. Word 2.0, Excel 2–4 and East Asian Word 6/95 files are not searchable; they still
+download. New installs have no Tika (`RAVE_TIKA` and `rave-admin tika install` are gone).
+
+A Tika set up before is left as it is: `rave-admin update` and `install.sh` run again do not stop
+or remove it (a re-run keeps its lines in `rave.env`, which Rave ignores), and the first update
+to each release from 0.22 on says once that you can remove it. To free its memory (Java and
+about 0.5–1 GB):
 
 ```bash
-rave-admin tika status     # installed?, running?, what Rave uses (TIKA_URL)
-rave-admin tika remove     # stop it, remove its unit, files and user, and Java if nothing else needs it
-rave-admin tika install    # set it up again (the same as RAVE_TIKA=1)
+rave-admin tika status     # installed?, running?, its memory
+rave-admin tika remove     # stop it, remove its units, files and user, and Java if nothing else needs it
 ```
 
-`remove` asks first (`--yes` skips that), sets `RAVE_TIKA=0` in `install.conf`, takes `TIKA_URL`
-(and `TIKA_OCR`) out of the managed block of `rave.env` (one of your own for this machine's Tika
-is commented out, one for a Tika elsewhere is kept), removes Java only if nothing else needs it,
-and restarts Rave (`--no-restart` leaves it). Text Tika read stays in the search index. Tika is
-pinned in `rave-admin` (`TIKA_VERSION`, `TIKA_SHA512`). See [configuration](../../docs/configuration.md)
-for `TIKA_*` and `OFFICE_CONVERTER_URL`.
+`remove` asks first (`--yes` skips that). It takes Tika's lines out of the managed block of
+`rave.env` and comments out a `TIKA_URL` for this machine's Tika among your own settings. Java
+goes only if apt's autoremove would take it with no package depending on it; what else
+autoremove would take is left alone. Then Rave restarts (`--no-restart` leaves it).
 
 ## Updating
 
@@ -334,7 +337,9 @@ you add `--yes`.
 Debian's packages (Dovecot, Caddy, ffmpeg, the fonts) update with `apt upgrade` as usual.
 The Office converter comes with each release and its tools follow the release's pins
 ([Office previews](#office-previews)); an install made before 0.19 is told once, after the
-update, how to turn the previews on (`rave-admin office install`). With chat
+update, how to turn the previews on (`rave-admin office install`). With a Tika from before
+0.22 installed, the first `rave-admin update` to each release from 0.22 on says once that it is
+no longer used and how to remove it ([Tika](#tika-optional)). With chat
 on, the homeserver and bridges are pinned in `rave-admin` and updated with Rave
 ([Chat](#chat)).
 
@@ -397,7 +402,7 @@ rave-admin chat enable
 Tested on a `debian:trixie` container with systemd as PID 1 and a release tarball made with
 `scripts/package-release.sh`: install with each HTTPS mode, OCR and IMAPS; sign-in over the API;
 a filter saved over ManageSieve; mail delivered over LMTP, filed by Sieve and listed by Rave;
-Tika text and OCR (Swedish) extraction; web password change; a user added in the web getting
+OCR (Swedish) extraction; web password change; a user added in the web getting
 a group-readable home; export in the web and with `rave-admin`; backup; `deluser`; update,
 a refused tarball with a wrong checksum, rollback with the databases restored; and re-running
 `install.sh`. `./test.sh` (offline, no root) checks the configuration changes against a scratch
@@ -405,8 +410,8 @@ directory: added once, nothing else in an edited `dovecot.conf` changed, the old
 Dovecot refuses it, and `update` replacing `rave-admin` with the release's and running it; and
 that `install.sh` and `rave-admin` write the same block and script; and `rave-admin tika
 remove` against a scratch directory with stand-ins for apt (only Java's packages go, and only
-when nothing needs them; the managed block and your own settings), and the once-per-version hint
-after an update. The chat part was tested in an unprivileged Proxmox container with nesting, amd64: a fresh
+when nothing needs them; the managed block and your own settings), and the once-per-version note
+after an update (which leaves Tika as it is). The chat part was tested in an unprivileged Proxmox container with nesting, amd64: a fresh
 install, then `chat enable` with WhatsApp, Signal and Slack (each bridge's bot answers in a
 management room; Settings → Chat turns chat on and lists the bridges; WhatsApp's sign-in shows its
 QR code, Slack's its token form), restarts and a reboot, `backup`, an `update --file` that brought

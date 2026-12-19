@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerStatus } from "@/hooks/useStatus";
-import { StatusSettings, RELEASES_URL, TIKA_OPTIONAL_DOCS_URL } from "../StatusSettings";
+import { StatusSettings, RELEASES_URL } from "../StatusSettings";
 import { answerConfirm } from "@/test/confirm";
 import { useUiStore } from "@/stores/useUiStore";
 
@@ -108,10 +108,13 @@ describe("StatusSettings", () => {
   it("shows attachment indexing and whether the mail server is still searched", () => {
     h.status = {
       ...status(),
+      sign_in: [],
       search: {
-        tika: "connected",
+        builtin_text: true,
         attachments: { messages: 400, done: 150, failed: 2, retrying: 1, attachments: 230 },
         ocr: true,
+        builtin_ocr: true,
+        ocr_langs: "eng+swe",
         recheck: { checked: 120, requeued: 7 },
         files_text: { files: 120, pending: 35, with_text: 80 },
         server_search: "auto",
@@ -119,19 +122,22 @@ describe("StatusSettings", () => {
       },
     };
     const { unmount } = renderIt();
+    expect(screen.getByText("Read by Rave")).toBeDefined();
+    expect(screen.getByText(/read by Rave itself\..*read by Rave itself \(built-in OCR\)\./)).toBeDefined();
+    expect(screen.getByText(/OCR languages: eng, swe\./)).toBeDefined();
     expect(screen.getByText(/Files: 35 of 120 files are waiting to have their text read for search\./)).toBeDefined();
-    expect(screen.getByText(/Scanned pages and images are read too \(OCR\)\./)).toBeDefined();
     expect(screen.getByText(/looking for attachments to read again \(120 of 400 messages checked, 7 queued\)/)).toBeDefined();
-    expect(screen.getByText("Tika connected")).toBeDefined();
     expect(screen.getByText(/150 of 400 messages with attachments read, 230 attachments indexed/)).toBeDefined();
     expect(screen.getByText(/2 could not be read\. 1 will be tried again\./)).toBeDefined();
     expect(screen.getByText("Also asked until Rave's own index covers the mailbox")).toBeDefined();
+    // Tika is gone: nothing about it, not even for administrators.
+    expect(screen.queryByText(/Tika/)).toBeNull();
     unmount();
 
     h.status = {
       ...status(),
       search: {
-        tika: "unreachable",
+        builtin_text: true,
         attachments: { messages: 400, done: 400, failed: 0, retrying: 0, attachments: 512 },
         files_text: { files: 9, pending: 0, with_text: 7 },
         server_search: "auto",
@@ -140,103 +146,32 @@ describe("StatusSettings", () => {
     };
     const second = renderIt();
     expect(screen.getByText(/Files: all 9 files have been read, 7 of them with text that search finds\./)).toBeDefined();
-    expect(screen.getByText("Tika unreachable")).toBeDefined();
     expect(screen.getByText(/All 400 messages with attachments read, 512 attachments indexed/)).toBeDefined();
+    expect(screen.queryByText(/Scanned pages and images/)).toBeNull();
     expect(screen.getByText("Not needed")).toBeDefined();
     second.unmount();
 
-    // Rave's own readers and the built-in OCR, no TIKA_URL: nothing missing.
+    // Only the built-in OCR reads attachments.
     h.status = {
       ...status(),
       search: {
-        tika: "off",
-        builtin_text: true,
-        attachments: { messages: 40, done: 10, failed: 0, retrying: 0, attachments: 12 },
+        builtin_text: false,
+        attachments: { messages: 40, done: 40, failed: 0, retrying: 0, attachments: 12 },
         ocr: true,
         builtin_ocr: true,
-        ocr_langs: "eng+swe",
-        server_search: "auto",
-        index_complete: false,
-      },
-    };
-    const third = renderIt();
-    expect(screen.getByText("Read by Rave")).toBeDefined();
-    expect(screen.getByText(/OCR languages: eng, swe\./)).toBeDefined();
-    expect(screen.getByText(/read by Rave itself\..*read by Rave itself \(built-in OCR\)\./)).toBeDefined();
-    expect(screen.queryByText(/TIKA_URL/)).toBeNull();
-    third.unmount();
-
-    // With Tika as well: it reads the rest.
-    h.status = {
-      ...status(),
-      search: {
-        tika: "connected",
-        builtin_text: true,
-        attachments: { messages: 40, done: 40, failed: 0, retrying: 0, attachments: 12 },
         server_search: "auto",
         index_complete: true,
       },
     };
-    const fourth = renderIt();
-    expect(screen.getByText("Read by Rave")).toBeDefined();
-    expect(screen.getByText(/Tika \(TIKA_URL\) reads the other types/)).toBeDefined();
-    fourth.unmount();
+    const third = renderIt();
+    expect(screen.getByText("Built-in OCR")).toBeDefined();
+    expect(screen.queryByText("Read by Rave")).toBeNull();
+    third.unmount();
 
-    h.status = { ...status(), search: { tika: "off", attachments: null, server_search: "off", index_complete: false } };
+    h.status = { ...status(), search: { attachments: null, server_search: "off", index_complete: false } };
     renderIt();
     expect(screen.getByText(/Attachment contents are not read on this server/)).toBeDefined();
     expect(screen.getByText("Not used (SERVER_SEARCH=off)")).toBeDefined();
-  });
-
-  it("tells administrators that Tika is optional when Rave reads attachments itself", () => {
-    const search = (over: Partial<NonNullable<ServerStatus["search"]>> = {}): NonNullable<ServerStatus["search"]> => ({
-      tika: "connected",
-      builtin_text: true,
-      ocr: true,
-      builtin_ocr: true,
-      attachments: { messages: 40, done: 40, failed: 0, retrying: 0, attachments: 12 },
-      server_search: "auto",
-      index_complete: true,
-      ...over,
-    });
-    const note = /Tika is optional since 0\.18: Rave reads attachment text itself\. Tika only adds xlsb and Word 95 files\./;
-
-    // An administrator (sign_in is sent to them only) with Tika set up.
-    h.status = { ...status(), sign_in: [], search: search() };
-    const first = renderIt();
-    expect(screen.getByText(note)).toBeDefined();
-    expect(screen.getByRole("link", { name: /When you can do without it/ }).getAttribute("href")).toBe(TIKA_OPTIONAL_DOCS_URL);
-    expect(TIKA_OPTIONAL_DOCS_URL).toMatch(/docs\/search\.md#tika-optional$/);
-    first.unmount();
-
-    // Unreachable is still set up.
-    h.status = { ...status(), sign_in: [], search: search({ tika: "unreachable" }) };
-    const second = renderIt();
-    expect(screen.getByText(note)).toBeDefined();
-    second.unmount();
-
-    // Not for other users.
-    h.status = { ...status(), sign_in: null, search: search() };
-    const third = renderIt();
-    expect(screen.queryByText(note)).toBeNull();
-    third.unmount();
-
-    // No Tika: nothing to say.
-    h.status = { ...status(), sign_in: [], search: search({ tika: "off" }) };
-    const fourth = renderIt();
-    expect(screen.queryByText(note)).toBeNull();
-    fourth.unmount();
-
-    // A Rave that does not read documents itself: Tika is what reads them.
-    h.status = { ...status(), sign_in: [], search: search({ builtin_text: false }) };
-    const fifth = renderIt();
-    expect(screen.queryByText(note)).toBeNull();
-    fifth.unmount();
-
-    // Tika does the OCR (TIKA_OCR, built-in OCR off): it does more than that.
-    h.status = { ...status(), sign_in: [], search: search({ builtin_ocr: false }) };
-    renderIt();
-    expect(screen.queryByText(note)).toBeNull();
   });
 
   it("shows the body cache and reclaims space after confirming", async () => {

@@ -1861,7 +1861,7 @@ impl Env {
     }
 
     /// The index brought up to date and everything due read, with Rave's own
-    /// readers (no OCR, no Tika).
+    /// readers (no OCR).
     async fn settle(&self) {
         self.settle_with(crate::search::extract::tests::builtin()).await;
     }
@@ -1873,7 +1873,7 @@ impl Env {
     }
 
     async fn settle_with(&self, builtin: Arc<crate::search::builtin::Builtin>) {
-        let x = crate::search::extract::Extractor::new(Some(builtin), None, None);
+        let x = crate::search::extract::Extractor::new(Some(builtin), None);
         self.indexer().settle(&self.hash, &x).await;
     }
 
@@ -2027,7 +2027,7 @@ async fn the_backfill_resumes_and_reads_each_content_once() {
     // Files from before: queued, with the copy sharing its original's read.
     let r = e.indexer().sync(&e.hash, crate::search::files::PRIO_BACKFILL).await.unwrap();
     assert_eq!((r.added, r.queued), (4, 4));
-    let x = crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None, None);
+    let x = crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None);
     assert_eq!(e.indexer().read_turn(&e.hash, &x, 1).await.unwrap(), crate::files::text::Turn::Read(1));
     let left = e.files_index().progress().unwrap().pending;
     assert!(left == 2 || left == 3, "{left}");
@@ -2109,7 +2109,7 @@ async fn text_in_a_picture_is_found_through_the_ocr() {
     e.upload("", &[("file", Some("IMG_0001.png"), &testdata("ocr/letter.png"))]).await;
     let config: AppConfig = figment::Figment::new().merge(("ocr_min_image_bytes", 1)).extract().unwrap();
     let ocr = Arc::new(crate::ocr::Ocr::new(bin, vec![], tessdata.into(), "swe+eng".into(), &config));
-    let x = crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None, Some(ocr));
+    let x = crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), Some(ocr));
     e.indexer().settle(&e.hash, &x).await;
     let found = e.search("årsmöte").await;
     assert_eq!(names(&found), ["IMG_0001.png"], "{found}");

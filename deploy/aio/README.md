@@ -84,9 +84,15 @@ Dockhand, which always writes `.env`; on Synology, remember the file when you re
 
 ### Attachment search
 
-Rave reads the text inside PDF, Office (docx, xlsx, pptx, doc, xls, ppt), OpenDocument, RTF,
-text and HTML attachments itself, in both images
-([attachment search](../../docs/search.md)), with OCR for scanned pages and photos.
+Rave reads the text inside PDF, Office (docx, xlsx, xlsb, pptx and the old doc, xls, ppt,
+including Word 6/95 and Excel 5/95), OpenDocument, RTF, text and HTML attachments itself, in both
+images ([attachment search](../../docs/search.md)), with OCR for scanned pages and photos.
+Word 2.0, Excel 2–4 and East Asian Word 6/95 files are not searchable; they still download.
+
+Apache Tika, an optional container beside this one up to 0.21, is no longer used: Rave 0.22
+ignores `TIKA_URL` and the other `TIKA_*` settings, and the log names them once at start. You
+can remove them from the container's settings, and a Tika container beside it, to free memory;
+the text Tika read before stays in the search index.
 
 ### Office previews
 
@@ -201,7 +207,7 @@ Rave reads every variable in [docs/configuration.md](../../docs/configuration.md
 | `RAVE_OFFICE_CONVERT_MAX_MB`, `RAVE_OFFICE_CONVERT_CONCURRENCY`, `OFFICE_PREVIEW_TIMEOUT_SECS` | `30`, `2`, `60` | The converter's largest file, conversions at a time and time per conversion, as in the stack's `compose.convert.yml` |
 | `RAVE_OFFICE_CONVERT_MEMORY` | `2g` | Address space per converter process (`k`, `m`, `g`) |
 | `OFFICE_CLI_URL` | the built-in converter | Another `rave-office` converter (`http://<converter>:3000`) to use instead |
-| `OFFICE_CONVERTER_URL`, `TIKA_URL` | none | Only for [older formats](#optional-older-formats) |
+| `OFFICE_CONVERTER_URL` | none | Only for [older formats](#optional-older-formats): a Gotenberg beside the container |
 | `MAIL_UID`, `MAIL_GID` | `1000` | Owner of the files in `/data/mail` (Unraid's template uses 99:100, TrueNAS 568:568, Synology 1026:100). A new mail folder is handed to them; an existing one keeps its owner |
 | `RAVE_IMAPS_NAME` | `rave` | Host name in the self-signed IMAPS certificate made on the first start |
 | `ENVIRONMENT` | `production` | |
@@ -359,8 +365,8 @@ labels `se.sensnology.rave.version`, `se.sensnology.rave.dovecot-version` and
 
 ## Optional: older formats
 
-Neither image needs anything beside it. Two older services still work when you run them next to
-the container (their settings: [configuration](../../docs/configuration.md)):
+Neither image needs anything beside it. One older service still works when you run it next to
+the container (its settings: [configuration](../../docs/configuration.md)):
 
 - **Gotenberg** (`OFFICE_CONVERTER_URL`) is the only way to preview old Excel files (xls) and
   OpenDocument presentations (odp), and previews an ods with its formatting. Run the
@@ -385,8 +391,6 @@ the container (their settings: [configuration](../../docs/configuration.md)):
   and set `OFFICE_CONVERTER_URL=http://rave-gotenberg:3000` on Rave's container. The built-in
   converter keeps its formats except ods, which goes to Gotenberg first; Gotenberg gets the rest
   and any file the converter fails on.
-- **Apache Tika** (`TIKA_URL`, e.g. the stock `apache/tika:3.4.0.0` on a shared network) still
-  reads the rare formats Rave does not (xlsb, Word 95) in 0.19. Rave stops using it in 0.20.
 
 ## Upgrading from 0.18's `full`
 
@@ -399,12 +403,11 @@ needs changing to upgrade:
   of its data, without LibreOffice's formatting. Old Excel files (xls) and OpenDocument
   presentations (odp) download instead, unless you run Gotenberg beside the container
   ([Optional: older formats](#optional-older-formats)).
-- Attachment search keeps working: Rave reads PDF, Office, OpenDocument, RTF, text and HTML
-  itself. Only the rare formats (xlsb, Word 95) need a Tika beside the container, until 0.20
-  ([Optional: older formats](#optional-older-formats)).
-- The old settings are read once and left: a `TIKA_URL` or `OFFICE_CONVERTER_URL` naming the
-  built-in ones (`127.0.0.1:9998`, `127.0.0.1:3000`) is ignored, `RAVE_BUILTIN_TIKA` and
-  `RAVE_BUILTIN_OFFICE` are ignored, each with a line in the log, except that
+- Attachment search keeps working: Rave reads every attachment type itself
+  ([Attachment search](#attachment-search)).
+- The old settings are read once and left: `TIKA_URL`, `RAVE_BUILTIN_TIKA` and an
+  `OFFICE_CONVERTER_URL` naming the built-in Gotenberg (`127.0.0.1:3000`) are ignored, and so is
+  `RAVE_BUILTIN_OFFICE`, each with a line in the log, except that
   `RAVE_BUILTIN_OFFICE=off` turns the new previews off too (as `RAVE_OFFICE_PREVIEWS=off`). The
   `GOTENBERG_*` settings do nothing. Remove them from the form when convenient.
 - The memory a `full` container needs drops by Tika's few hundred MB idle and LibreOffice's up to
@@ -432,13 +435,13 @@ release workflow passes the release's tag), nor has `OFFICE_IMAGE` (the same rel
 `rave-office`); Dovecot is pinned as `tag@sha256:digest`, the tag the stack's.
 
 `test.sh` runs the image as Unraid does (one bind-mounted folder, empty fields as `VAR=""`), with a
-fake mail provider and a stock `apache/tika`: a fresh start and the first-run setup, users from
+fake mail provider: a fresh start and the first-run setup, users from
 the console and the web, fetching and LMTP delivery, IMAPS, Word, Excel and ods attachments' previews from the
 built-in converter (its own user, its limits, `127.0.0.1` only, started again when killed; no
-Java, Tika, Gotenberg or LibreOffice in the image), a restart and a recreate with Tika added (the
-old attachment becomes searchable), the chat (off by default;
+Java, Tika, Gotenberg or LibreOffice in the image), a restart and a recreate (the old
+attachment stays searchable), the chat (off by default;
 on, the homeserver and the bridges run as their own users on `127.0.0.1`, a user turns chat on
 and every bridge answers with its sign-in methods, a killed bridge comes back without Rave
 restarting, a restart keeps the tokens, off again keeps the data), a killed Dovecot,
-`docker stop`, Rave alone in front of another IMAP server, and 0.18's `full` settings for Tika and
-Gotenberg.
+`docker stop`, Rave alone in front of another IMAP server, and the old settings for Tika and
+Gotenberg (named in the log, not passed to Rave).

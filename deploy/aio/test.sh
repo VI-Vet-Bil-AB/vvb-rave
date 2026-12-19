@@ -2,7 +2,7 @@
 # End-to-end test of the Rave all-in-one image (deploy/aio). Runs it the way
 # Unraid and TrueNAS do (docker run, one host folder on /data, settings as
 # environment variables, empty fields passed as VAR=""), next to a fake mail
-# provider and a stock apache/tika, and removes everything again.
+# provider, and removes everything again.
 #
 #   ./test.sh                               build Rave, rave-office and the AIO from this checkout
 #   RAVE_TEST_IMAGE=img:tag ./test.sh       build the AIO on an existing Rave image
@@ -35,9 +35,9 @@
 #   (Rave as root) left it is handed to Rave's user, the export reads mail
 #   Dovecot had made private, a user added with rave-aio changes their
 #   password in the web; recreating the container
-#   with TIKA_URL pointing at a stock apache/tika (as a changed form field
-#   does) keeps everything, Rave reports Tika connected, and the old PDF's
-#   text stays searchable.
+#   with TIKA_URL and TIKA_TIMEOUT_SECS still set from 0.21 (as a form
+#   field left in place does) keeps everything, names them once in the log
+#   and passes neither to Rave, and the old PDF's text stays searchable.
 # Phase 2b, chat: off by default (no homeserver, no /data/chat); recreated
 #   with RAVE_CHAT=on the homeserver (on 127.0.0.1 only) and the chosen
 #   bridges start as their own users, Telegram without its API keys and a
@@ -56,7 +56,7 @@
 #   signs in there, with FILES_ENABLED=false turning Files off; the full
 #   image's Tika and Gotenberg settings from 0.18 (TIKA_URL and
 #   OFFICE_CONVERTER_URL naming the built-in ones, RAVE_BUILTIN_TIKA=on,
-#   RAVE_BUILTIN_OFFICE=off) are dropped with a note each, and the last turns
+#   RAVE_BUILTIN_OFFICE=off) are dropped with a note, and the last turns
 #   the Office previews off; RAVE_BUILTIN_IMAP=off without IMAP_HOST, =on
 #   with it and a bad RAVE_OFFICE_PREVIEWS stop at start with a clear message.
 set -euo pipefail
@@ -76,7 +76,6 @@ TMP=$(mktemp -d)
 NET="$P-net"
 AIO="$P-aio"
 PROVIDER_IMAGE=${PROVIDER_IMAGE:-dovecot/dovecot:2.4.5}
-TIKA_IMAGE=${TIKA_IMAGE:-apache/tika:3.4.0.0}
 BUILT=()
 PASS=0
 FAIL=0
@@ -97,11 +96,11 @@ cleanup() {
   local rc=$?
   if [[ -n ${KEEP:-} ]]; then
     echo "KEEP set: $AIO left running on http://127.0.0.1:$PORT (data: $TMP)."
-    echo "Remove with: docker rm -f $AIO $P-provider $P-tika; docker network rm $NET"
+    echo "Remove with: docker rm -f $AIO $P-provider; docker network rm $NET"
     exit "$rc"
   fi
   echo "--- Cleaning up $P"
-  docker rm -f "$AIO" "$P-provider" "$P-tika" "$P-once" >/dev/null 2>&1 || true
+  docker rm -f "$AIO" "$P-provider" "$P-once" >/dev/null 2>&1 || true
   # The data folders hold files of root and the mail user.
   if [[ -d $TMP ]]; then
     docker run --rm -v "$TMP:/t" --entrypoint /bin/sh "${IMAGE:-$PROVIDER_IMAGE}" -c 'rm -rf /t/*' >/dev/null 2>&1 || true
@@ -286,7 +285,6 @@ setup_post() {
 }
 # The setup code from the log: the field of the JSON log entry.
 setup_code() { logs | grep -o '"setup_code":"[^"]*"' | tail -1 | cut -d'"' -f4; }
-tika_status() { api "$1" "$API/status" | jq -r '.search.tika'; }
 dove_count() { x doveadm mailbox status -u "$1" messages "$2" 2>/dev/null | sed -n 's/.*messages=\([0-9]*\).*/\1/p'; }
 mailbox_has() { [[ $(dove_count "$1" "$2") == "$3" ]]; }
 provider_mail() {
@@ -447,12 +445,11 @@ check "only 3001 and 993 are published" bash -c "[[ \$(docker port '$AIO' | cut 
 PW_ANNA=$PW_ANNA2
 login anna anna@example.com "$PW_ANNA" || true
 
-# No Tika: Rave reads the PDF's text itself
+# Rave reads the PDF's text itself.
 api anna -X PUT -d '{"deep_index": true}' "$API/settings/display" >/dev/null
 pdf_mail anna@example.com "Invoice with a PDF"
 check "Rave lists the PDF mail" wait_for 60 has_subject anna INBOX "Invoice with a PDF"
-check "without Tika: Rave reports no Tika" bash -c "[[ \$($(declare -f api tika_status); $(declare -p ACCOUNT TMP API); tika_status anna) != connected ]]"
-check "without Tika: the PDF's text is found (Rave reads it itself)" wait_for 300 finds anna xylofon text.pdf
+check "the PDF's text is found (Rave reads it itself)" wait_for 300 finds anna xylofon text.pdf
 
 # Office previews: the built-in converter (rave-office-convert and ArtCraft's
 # tools), no Gotenberg.
@@ -546,10 +543,9 @@ check "  ... Rave's helper rewrites the list rave-aio wrote" jq -e '.status == "
 check "  ... and it stays Rave's" bash -c "[[ \$(docker exec '$AIO' stat -c '%a %u' /data/auth/passwd) == '600 61000' ]]"
 check "  ... dave's home group-readable from the start" wait_for 20 bash -c "[[ \$(docker exec '$AIO' stat -c '%a' /data/mail/example.com/dave /data/mail/example.com/dave/Maildir | tr '\n' ' ') == '2750 2750 ' ]]"
 
-echo "--- Starting a stock $TIKA_IMAGE and recreating the container with TIKA_URL"
-docker run -d --name "$P-tika" --network "$NET" --network-alias tika "$TIKA_IMAGE" >/dev/null
-wait_for 120 docker exec "$P-provider" sh -c 'curl -sf http://tika:9998/version >/dev/null' || true
-TIKA_ARGS=(-e TIKA_URL=http://tika:9998)
+echo "--- Recreating the container with 0.21's Tika settings still in place"
+# A form field from 0.21 left in place: named once, not passed to Rave.
+TIKA_ARGS=(-e TIKA_URL=http://tika:9998 -e TIKA_TIMEOUT_SECS=60)
 # With a tmpfs for /run/rave-aio, as the README suggests.
 run_aio "$DATA" "${TIKA_ARGS[@]}" --tmpfs /run/rave-aio:size=512m
 check "recreate: healthy" wait_healthy 180
@@ -557,8 +553,8 @@ check "recreate: the converter's documents in memory (/run/rave-aio is a tmpfs)"
 check "recreate: ... its directory on that tmpfs" bash -c "$(declare -f convert_dir x); AIO='$AIO'; d=\$(convert_dir); [[ \$d == /run/rave-aio/* && \$(docker exec '$AIO' stat -f -c %T \"\$d/tmp\") == tmpfs ]]"
 check "recreate: no setup page, no code" bash -c "$(declare -f setup_closed); $(declare -p API); setup_closed && ! docker logs '$AIO' 2>&1 | grep -q 'first-run setup'"
 check "recreate: anna signs in" login anna anna@example.com "$PW_ANNA"
-tika_connected() { [[ $(tika_status anna) == connected ]]; }
-check "recreate: Rave reports Tika connected" wait_for 120 tika_connected
+check "recreate: the Tika settings named once in the log" bash -c "[[ \$(docker logs '$AIO' 2>&1 | grep -c 'rave-aio: Tika is no longer used by Rave 0.22') == 1 ]] && docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used' | grep -q 'TIKA_TIMEOUT_SECS' && docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used' | grep -q 'TIKA_URL'"
+check "recreate: Rave has no TIKA_* setting" bash -c "$(declare -f rave_env x); AIO='$AIO'; e=\$(rave_env); [[ -n \$e ]] && ! grep -q '^TIKA_' <<<\"\$e\""
 check "recreate: the old PDF is still found" wait_for 300 finds anna xylofon text.pdf
 check "recreate: mail, users and admin kept" bash -c "$(declare -f api); $(declare -p ACCOUNT TMP API); api anna '$API/auth/accounts' | jq -e '.accounts[0].isAdmin == true' >/dev/null && [[ \$(docker exec '$AIO' rave-aio users | jq '.users | length') == 4 ]]"
 
@@ -722,9 +718,8 @@ check "FILES_ENABLED=false: Files off (log and capabilities)" bash -c "$(declare
 check "IMAP_HOST set: signs in at the external server" login ext anna-ext@provider.test provider-pass
 check "IMAP_HOST set: its folders" bash -c "$(declare -f api); $(declare -p ACCOUNT TMP API); api ext '$API/folders' | jq -e '[.folders[].name] | index(\"INBOX\") != null' >/dev/null"
 # This container has the full image's settings from 0.18 (run_aio below).
-check "0.18 settings: TIKA_URL of the built-in Tika dropped with a note" bash -c "docker logs '$AIO' 2>&1 | grep -q 'rave-aio: TIKA_URL=http://127.0.0.1:9998 was the full image.s built-in Tika'"
+check "0.18 settings: TIKA_URL and RAVE_BUILTIN_TIKA dropped with a note" bash -c "docker logs '$AIO' 2>&1 | grep 'rave-aio: Tika is no longer used by Rave 0.22' | grep -q 'RAVE_BUILTIN_TIKA TIKA_URL ignored'"
 check "0.18 settings: OFFICE_CONVERTER_URL of the built-in Gotenberg dropped with a note" bash -c "docker logs '$AIO' 2>&1 | grep -q 'rave-aio: OFFICE_CONVERTER_URL=http://localhost:3000/ was the full image.s built-in Gotenberg'"
-check "0.18 settings: RAVE_BUILTIN_TIKA=on ignored with a note" bash -c "docker logs '$AIO' 2>&1 | grep -q 'rave-aio: RAVE_BUILTIN_TIKA=on: ignored'"
 check "0.18 settings: RAVE_BUILTIN_OFFICE=off turns the Office previews off" bash -c "docker logs '$AIO' 2>&1 | grep -q 'RAVE_BUILTIN_OFFICE=off read as RAVE_OFFICE_PREVIEWS=off' && docker logs '$AIO' 2>&1 | grep -q 'rave-aio: Office previews: off' && [[ -z \$($(declare -f convert_pid x); AIO='$AIO'; convert_pid) ]]"
 check "0.18 settings: Rave has no TIKA_URL, OFFICE_CONVERTER_URL or OFFICE_CLI_URL" bash -c "$(declare -f rave_env x); AIO='$AIO'; e=\$(rave_env); [[ -n \$e ]] && ! grep -qE '^(TIKA_URL|OFFICE_CONVERTER_URL|OFFICE_CLI_URL)=' <<<\"\$e\""
 check "0.18 settings: no Office previews" refused office_capability

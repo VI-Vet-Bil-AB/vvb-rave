@@ -33,7 +33,7 @@ namespace inbox {
 }
 ```
 
-### Full-text search (flatcurve), with attachments through Apache Tika
+### Full-text search (flatcurve)
 
 Optional with Rave: Rave indexes attachment contents itself and stops asking
 the server once its own index covers the mailbox (`SERVER_SEARCH=auto`).
@@ -56,13 +56,6 @@ language_filters = normalizer-icu snowball stopwords
 
 fts flatcurve {
 }
-
-# Optional: text from PDFs, Office documents etc. (a Tika server, e.g. the
-# apache/tika Docker image on port 9998)
-fts_decoder_driver = tika
-fts_decoder_tika {
-  url = http://tika.example.internal:9998/tika/
-}
 ```
 
 Build the index for existing mail once (it then stays up to date by itself):
@@ -71,7 +64,7 @@ Build the index for existing mail once (it then stays up to date by itself):
 doveadm index -A -q '*'
 ```
 
-To rebuild after adding Tika, remove the old index first: `doveadm fts flatcurve remove -A '*'`.
+To rebuild it from scratch, remove the old index first: `doveadm fts flatcurve remove -A '*'`.
 
 ### ManageSieve
 

@@ -474,7 +474,7 @@ pub struct AppConfig {
 
     /// Largest attachment (decoded bytes) whose text Rave reads itself (PDF,
     /// Office, OpenDocument, RTF, ...; `search::builtin`). Unset:
-    /// `TIKA_MAX_BYTES`.
+    /// 20 MB.
     #[serde(default)]
     pub extract_max_bytes: Option<u64>,
 
@@ -483,48 +483,10 @@ pub struct AppConfig {
     #[serde(default)]
     pub extract_timeout_secs: Option<u64>,
 
-    /// Optional Apache Tika server (e.g. `http://tika:9998`). Rave reads PDF,
-    /// Office, OpenDocument, RTF, text and HTML attachments itself; Tika
-    /// reads the types Rave does not (Excel 95, xlsb, ...) and the files
-    /// Rave's readers fail on.
-    #[serde(default)]
-    pub tika_url: Option<String>,
-
-    /// Largest attachment (decoded bytes) sent to Tika.
-    #[serde(default = "default_tika_max_bytes")]
-    pub tika_max_bytes: u64,
-
-    /// Seconds Tika may take for one attachment. Unset: 30, or 60 with
-    /// `TIKA_OCR` (a scanned page takes Tesseract about 2 s).
-    #[serde(default)]
-    pub tika_timeout_secs: Option<u64>,
-
-    /// Content types sent to Tika, comma-separated; `type/prefix*` matches a
-    /// prefix. Unset: PDF, MS Office and OOXML, OpenDocument, RTF, plain text,
-    /// CSV, HTML and attached messages (see `search::tika::DEFAULT_TYPES`).
-    #[serde(default)]
-    pub tika_content_types: Option<String>,
-
-    /// The Tika server runs OCR (Tesseract): scanned PDF pages are read, and
-    /// images (JPEG, PNG, TIFF) of at least `TIKA_MIN_IMAGE_BYTES` are
-    /// sent too. Off: Rave asks Tika to skip OCR and never sends images.
-    #[serde(default)]
-    pub tika_ocr: bool,
-
-    /// Images smaller than this (decoded bytes) are not sent to Tika: logos,
-    /// icons and signature images, which rarely hold text worth searching.
-    #[serde(default = "default_tika_min_image_bytes")]
-    pub tika_min_image_bytes: u64,
-
-    /// Bump to have every attachment that gave no text read again (after a
-    /// change on the Tika server Rave cannot see, such as new OCR languages).
-    #[serde(default)]
-    pub tika_generation: u32,
-
     /// Built-in OCR (images and scanned PDF pages read by Tesseract inside
     /// Rave, in a worker process; builds with the `ocr` feature, as the
     /// published image and release tarballs). On by default there; `false`
-    /// turns it off (then `TIKA_OCR` decides, as before).
+    /// turns it off: images and scanned pages are then not read.
     #[serde(default = "default_true")]
     pub ocr_enabled: bool,
 
@@ -561,12 +523,12 @@ pub struct AppConfig {
     pub ocr_max_pages: u32,
 
     /// Largest file (decoded bytes) read by OCR.
-    #[serde(default = "default_tika_max_bytes")]
+    #[serde(default = "default_extract_max_bytes")]
     pub ocr_max_bytes: u64,
 
     /// JPEG, PNG and WebP images smaller than this are not read (logos,
     /// signature images). TIFFs are always read.
-    #[serde(default = "default_tika_min_image_bytes")]
+    #[serde(default = "default_ocr_min_image_bytes")]
     pub ocr_min_image_bytes: u64,
 
     /// Gotenberg server (e.g. `http://gotenberg:3000`) that turns Office and
@@ -681,8 +643,8 @@ pub struct AppConfig {
     pub notes_enabled: bool,
 
     /// When search also asks the IMAP server (Dovecot FTS) for body matches:
-    /// `auto` (default) until Rave's own index covers the mailbox (bodies and,
-    /// with TIKA_URL, attachments), `always`, or `off`.
+    /// `auto` (default) until Rave's own index covers the mailbox (bodies and
+    /// attachments), `always`, or `off`.
     #[serde(default = "default_server_search")]
     pub server_search: String,
 
@@ -992,7 +954,7 @@ fn default_body_cache_vacuum_hours() -> String {
     "2-5".to_string()
 }
 
-fn default_tika_max_bytes() -> u64 {
+fn default_extract_max_bytes() -> u64 {
     20 * 1024 * 1024
 }
 
@@ -1028,7 +990,7 @@ fn default_office_preview_concurrency() -> usize {
     2
 }
 
-fn default_tika_min_image_bytes() -> u64 {
+fn default_ocr_min_image_bytes() -> u64 {
     30 * 1024
 }
 
@@ -1182,14 +1144,9 @@ fn default_ocr_max_pages() -> u32 {
 }
 
 impl AppConfig {
-    /// `EXTRACT_MAX_BYTES`, or `TIKA_MAX_BYTES`.
+    /// `EXTRACT_MAX_BYTES`, or 20 MB.
     pub fn extract_max_bytes(&self) -> u64 {
-        self.extract_max_bytes.unwrap_or(self.tika_max_bytes)
-    }
-
-    /// `TIKA_TIMEOUT_SECS`, or its default: 30 s, 60 s with `TIKA_OCR`.
-    pub fn tika_timeout(&self) -> u64 {
-        self.tika_timeout_secs.unwrap_or(if self.tika_ocr { 60 } else { 30 }).max(1)
+        self.extract_max_bytes.unwrap_or_else(default_extract_max_bytes)
     }
 }
 
@@ -1569,11 +1526,8 @@ mod tests {
         assert!(config.lmtp_host.is_none());
         assert_eq!(config.lmtp_port, 24);
         assert_eq!(config.lmtp_recipient, "{login}");
-        assert!(config.tika_url.is_none());
-        assert_eq!(config.tika_max_bytes, 20 * 1024 * 1024);
-        assert_eq!(config.tika_timeout(), 30);
-        assert!(!config.tika_ocr);
-        assert_eq!((config.tika_min_image_bytes, config.tika_generation), (30 * 1024, 0));
+        assert_eq!(config.extract_max_bytes(), 20 * 1024 * 1024);
+        assert_eq!(config.ocr_min_image_bytes, 30 * 1024);
         assert!(config.office_converter_url.is_none());
         assert_eq!((config.office_preview_max_mb, config.office_preview_timeout_secs), (25, 60));
         assert_eq!((config.office_preview_cache_mb, config.office_preview_concurrency), (500, 2));
@@ -1587,18 +1541,6 @@ mod tests {
         assert!(!config.files_public_links, "public links are off unless an administrator turns them on");
         assert!(config.files_sharing, "sharing between users is on with Files");
         assert!(!config.lower_logins() && config.check_login_case().is_ok());
-    }
-
-    #[test]
-    fn tika_timeout_defaults_to_60_with_ocr() {
-        let plain: AppConfig = Figment::new().extract().unwrap();
-        assert_eq!(plain.tika_timeout(), 30);
-        let ocr: AppConfig = Figment::new().merge(("tika_ocr", true)).extract().unwrap();
-        assert_eq!(ocr.tika_timeout(), 60);
-        let set: AppConfig = Figment::new().merge(("tika_ocr", true)).merge(("tika_timeout_secs", 90)).extract().unwrap();
-        assert_eq!(set.tika_timeout(), 90);
-        let zero: AppConfig = Figment::new().merge(("tika_timeout_secs", 0)).extract().unwrap();
-        assert_eq!(zero.tika_timeout(), 1);
     }
 
     #[test]

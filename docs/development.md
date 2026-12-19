@@ -14,12 +14,11 @@ Named volumes retain `frontend/node_modules`,
 
 Choose optional services in the `dockerComposeFile` list in
 [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json). Keep `compose.yml`
-first, then add or remove either file and run **Dev Containers: Rebuild Container**.
+first, then add or remove the file and run **Dev Containers: Rebuild Container**.
 
 | File | Service | Selected |
 |---|---|---|
 | `compose.chat.yml` | Private Matrix server and the Rust `matrix` feature | No |
-| `compose.tika.yml` | Optional Apache Tika (Rave reads attachment text itself) | No |
 
 The container limits Cargo to four parallel jobs and uses mold for linking. Terminal builds
 omit debug information in the dev and test profiles to save memory and disk space. For tighter
@@ -107,6 +106,32 @@ OCR_TESSDATA=$HOME/.local/rave-ocr/tessdata PKG_CONFIG_PATH=$HOME/.local/rave-oc
 
 `rav-email-server ocr-worker --kind image|pdf --tessdata DIR --langs swe+eng < file` prints what
 the server would index for a file.
+
+## craft-libs readers and the corpus check
+
+The `.xlsb` reader and the second try at `.doc`/`.ppt` files come from
+[craft-libs](https://github.com/storytold/craft-libs) (`backend/src/search/builtin/craft.rs`),
+which is not on crates.io: `backend/Cargo.toml` pins it by `rev`. Bump the `rev` on purpose (once
+per release cycle at most) and check it against a corpus of old Office files first: upstream
+moves fast, and its document models are an editor's, not a stable reading API.
+
+The hidden `text-probe` command reads files in this process, without the worker's limits (for
+checks only):
+
+```bash
+# One file: its text on stdout, {"ms","rss_kb","status"} on stderr.
+#   own: Rave's own reader; craft: the craft-libs reader alone;
+#   full: what Rave does (its reader, then craft-libs for a doc/ppt it gives up on).
+rav-email-server text-probe full doc old-letter.doc
+# Random mutations of a set of files: a summary and any panics on stdout.
+rav-email-server text-probe fuzz craft xlsb 5000 42 corpus/*.xlsb
+```
+
+Run every file of a corpus (Apache POI's `test-data` has hundreds of doc, ppt, xls and xlsb files;
+keep it out of the repository) through `own` and `full` before and after a bump, compare the
+word recall against a reference extractor, and run `fuzz` on the craft readers: no panics, and
+no file much slower than before. `backend/testdata/extract/make-binary-fixtures.py` writes the
+small `sample.xlsb` and `word95.doc` the unit tests use.
 
 ## Building on modest hardware
 

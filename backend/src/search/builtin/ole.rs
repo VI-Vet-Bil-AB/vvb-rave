@@ -7,7 +7,8 @@
 //!   results.
 //! - .ppt: the text atoms of the slides and notes (masters left out).
 //!
-//! Encrypted files are not read. Unread files go to Tika when it is set up.
+//! Encrypted files are not read. Word and PowerPoint files read here give
+//! up on get a second try with craft-libs, in the worker (`super::craft`).
 
 use std::io::{Cursor, Read};
 
@@ -89,8 +90,11 @@ impl WordText<'_> {
 pub fn doc(data: &[u8], out: &mut Out) -> Result<(), Fail> {
     let mut file = open(data)?;
     let word = stream(&mut file, "WordDocument")?.ok_or_else(|| Fail::bad("no WordDocument stream"))?;
-    if u16_at(&word, 0) != Some(0xA5EC) {
-        return Err(Fail::bad("not a Word document"));
+    match u16_at(&word, 0) {
+        Some(0xA5EC) => {}
+        // Word 6/95's magic: read in the worker with craft-libs.
+        Some(0xA5DC) => return Err(Fail::bad("Word 6/95 document")),
+        _ => return Err(Fail::bad("not a Word document")),
     }
     let flags = u16_at(&word, 0x0A).unwrap_or(0);
     if flags & 0x0100 != 0 {

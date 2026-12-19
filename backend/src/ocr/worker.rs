@@ -10,11 +10,13 @@
 //! damaged, encrypted), `EXIT_CONFIG` when Tesseract cannot start (language
 //! data missing). Diagnostics go to stderr, never document text.
 //!
-//! `--kind pdf-text --limit BYTES --budget-ms N`: the text layer of the PDF
-//! on stdin (`crate::search::builtin::pdf_text`), at most `BYTES` of it, on
-//! stdout. Exit status: 0 with the text (what was read when the budget ran
-//! out with text in hand included), `EXIT_UNREADABLE` (encrypted, damaged,
-//! not a PDF), `EXIT_TIMEOUT` (out of time with no text). Over the memory
+//! `--kind pdf-text|doc-text|ppt-text --limit BYTES --budget-ms N`: the text
+//! layer of the PDF on stdin, or the text of the Word or PowerPoint file
+//! (craft-libs, for those Rave's own readers give up on;
+//! `crate::search::builtin::worker_text`), at most `BYTES` of it, on stdout.
+//! Exit status: 0 with the text (what was read when the budget ran out with
+//! text in hand included), `EXIT_UNREADABLE` (encrypted, damaged, not that
+//! kind of file), `EXIT_TIMEOUT` (out of time with no text). Over the memory
 //! limit (`RLIMIT_AS`) an allocation fails and the worker aborts (SIGABRT);
 //! over the CPU limit the kernel ends it (SIGXCPU, SIGKILL).
 //!
@@ -28,10 +30,10 @@ use super::gray::Gray;
 use super::pdf;
 
 pub const EXIT_UNREADABLE: i32 = 65;
-/// Out of time (`--kind pdf-text`), nothing read.
+/// Out of time (`--kind pdf-text|doc-text|ppt-text`), nothing read.
 pub const EXIT_TIMEOUT: i32 = 75;
 pub const EXIT_CONFIG: i32 = 78;
-/// Text a `pdf-text` worker writes, at most, whatever is asked.
+/// Text a `pdf-text` (or `doc-text`, `ppt-text`) worker writes, at most, whatever is asked.
 const MAX_TEXT_LIMIT: usize = 16 << 20;
 
 /// Reads the text of a page (Tesseract; a fake in tests).
@@ -141,10 +143,10 @@ pub fn run(args: &[String]) -> i32 {
         let quality = arg("--quality").and_then(|v| v.parse().ok()).unwrap_or(super::render::PREVIEW_QUALITY);
         return run_jpeg(kind == "pdf-jpeg", max_side, quality);
     }
-    if arg("--kind") == Some("pdf-text") {
+    if let Some(kind) = arg("--kind").and_then(crate::search::builtin::WorkerKind::from_arg) {
         let limit = arg("--limit").and_then(|v| v.parse().ok()).unwrap_or(1 << 20);
         let budget = Duration::from_millis(arg("--budget-ms").and_then(|v| v.parse().ok()).unwrap_or(30_000));
-        return run_pdf_text(limit, budget);
+        return run_text(kind, limit, budget);
     }
     let kind = match arg("--kind") {
         Some("pdf") => Kind::Pdf,
@@ -177,8 +179,8 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
-/// `--kind pdf-text`: a PDF on stdin, its text layer on stdout.
-fn run_pdf_text(limit: usize, budget: Duration) -> i32 {
+/// `--kind pdf-text|doc-text|ppt-text`: a file on stdin, its text on stdout.
+fn run_text(kind: crate::search::builtin::WorkerKind, limit: usize, budget: Duration) -> i32 {
     use crate::search::builtin::{self, Fail};
     // The reader stops at the deadline by unwinding: not worth a message.
     let hook = std::panic::take_hook();
@@ -193,7 +195,7 @@ fn run_pdf_text(limit: usize, budget: Duration) -> i32 {
         return 1;
     }
     let deadline = Instant::now() + budget;
-    match builtin::pdf_text(&data, limit.min(MAX_TEXT_LIMIT), deadline) {
+    match builtin::worker_text(kind, &data, limit.min(MAX_TEXT_LIMIT), deadline) {
         Ok(text) => match std::io::stdout().lock().write_all(text.as_bytes()) {
             Ok(()) => 0,
             Err(e) => {
@@ -350,7 +352,7 @@ pub(crate) mod tests {
             dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 640, "Height" => 400, "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8 },
             bars(640, 400).data,
         );
-        let pdf = pdf_with_images(vec![img], Some("Offert: this PDF has its own text layer, Tika reads it."));
+        let pdf = pdf_with_images(vec![img], Some("Offert: this PDF has its own text layer, Rave reads it."));
         let mut out = Vec::new();
         let served = serve(&pdf, &opts(Kind::Pdf), || -> Result<Fake, String> { panic!("no page to read") }, &mut out);
         assert_eq!(served, Served::Pages(0));

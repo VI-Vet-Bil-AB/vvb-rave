@@ -128,6 +128,18 @@ quick-xml = "0.42"
 cfb = "0.17"
 hayro-syntax = "0.10"
 hayro-interpret = "0.10"
+# Readers from craft-libs (src/search/builtin/craft.rs) for what Rave's own
+# readers do not take: .xlsb (craft-xlsx) and, run in the worker process,
+# the Word and PowerPoint files Rave's doc/ppt readers give up on (Word 6/95
+# among them). Pure Rust, MIT OR Apache-2.0, unsafe code forbidden; not on
+# crates.io, so pinned to a commit of main: bump on purpose, with the corpus
+# run in docs/development.md as the check.
+craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-ppt-binary = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-pptx = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
 # First-page thumbnails of PDFs in Files (src/ocr/pdf_thumb.rs), rendered in
 # the OCR worker process only: hayro, the renderer on top of
 # hayro-interpret (vello_cpu for the rasterising). Pure Rust, MIT/Apache.

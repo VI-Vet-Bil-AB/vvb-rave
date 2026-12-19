@@ -88,7 +88,9 @@ It downloads the newest release, checks its SHA-256 checksum, copies Rave's data
 to the new version and starts it, and goes back by itself if the new version does not start.
 It also brings the release's `rave-admin` and applies the configuration changes the release needs
 (for example in Dovecot's configuration), leaving the rest of a configuration you edited alone
-([details](../deploy/lxc/README.md#updating)).
+([details](../deploy/lxc/README.md#updating)). From 0.22 Rave no longer uses Apache Tika. An
+update leaves a Tika that an older install added (and Java) in place; `rave-admin tika remove`
+removes them to free the memory. New installs have no Tika.
 `rave-admin rollback` returns to the previous version later. Debian's packages update with
 `apt update && apt upgrade` in the container.
 
@@ -125,10 +127,10 @@ account logins.
 ## Optional: older formats
 
 Old Excel files (xls) and OpenDocument presentations (odp) preview only with a Gotenberg running
-elsewhere (`OFFICE_CONVERTER_URL` in `rave.env`). Apache Tika (`RAVE_TIKA=1`) still works in
-0.19 for xlsb and Word 95 files, but Rave stops using it in 0.20. See
+elsewhere (`OFFICE_CONVERTER_URL` in `rave.env`). See
 [older formats](../deploy/lxc/README.md#optional-older-formats) and
-[configuration](configuration.md).
+[configuration](configuration.md). Apache Tika is no longer used
+([Tika](../deploy/lxc/README.md#tika-optional)).
 
 ## Without Proxmox
 

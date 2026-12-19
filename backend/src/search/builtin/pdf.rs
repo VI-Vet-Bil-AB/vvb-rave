@@ -10,12 +10,12 @@
 //! (`crate::ocr::pdf`).
 //!
 //! Runs only in the worker process (`ocr-worker --kind pdf-text`, see
-//! `super::PdfWorker`), never in the server: hayro has no limit on the bytes
+//! `super::Worker`), never in the server: hayro has no limit on the bytes
 //! it inflates (hayro-syntax 0.10 has no hook for one) nor on the operators a
 //! page runs, so the worker's memory and CPU limits and the server's kill on
 //! timeout are what bound a hostile file. On top of those, every callback of
 //! the device looks at the deadline and unwinds the interpreter once it has
-//! passed ([`DeadlinePassed`], caught by `super::pdf_text`).
+//! passed ([`DeadlinePassed`], caught by `super::worker_text`).
 
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::BfString;

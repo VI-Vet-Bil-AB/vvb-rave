@@ -1,7 +1,7 @@
 //! The text inside files, for the Files search: keeps each user's Files
 //! index (`crate::search::files`) in step with their files and reads the
 //! text of new contents with the attachment readers
-//! (`crate::search::extract`: Rave's own readers, the built-in OCR, Tika),
+//! (`crate::search::extract`: Rave's own readers, the built-in OCR),
 //! with their type rules and size limits.
 //!
 //! - Every change to My files ([`changed`], from the routes' and the
@@ -18,7 +18,7 @@
 //!   than one OCR worker. A content is read once, whatever number of files
 //!   have it, and its text is kept while its blob is (trash, old versions).
 //!   Failures are tried again after 15 min, 1 h, 4 h, then given up, as
-//!   mail attachments; Tika down or the OCR busy pause the reader.
+//!   mail attachments; every reader slot taken pauses the reader.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
@@ -41,7 +41,7 @@ const PAUSE: Duration = Duration::from_millis(250);
 const PAUSE: Duration = Duration::ZERO;
 /// Look again for retries that came due.
 const SWEEP: Duration = Duration::from_secs(300);
-/// After Tika was down or the OCR busy.
+/// After every reader slot was taken.
 const BACK_OFF: Duration = Duration::from_secs(60);
 /// Wait after start before the backfill: the server comes up first.
 const START_DELAY: Duration = Duration::from_secs(30);
@@ -131,7 +131,7 @@ pub enum Turn {
     Idle,
     /// Contents read (or recorded as unreadable, or failed).
     Read(usize),
-    /// The readers cannot go on now (Tika down, OCR busy): wait.
+    /// The readers cannot go on now (every reader slot taken): wait.
     Paused,
 }
 
@@ -261,9 +261,6 @@ impl Indexer {
         if self.pools.gate().is_deleted(user) {
             return Ok(Turn::Idle);
         }
-        if x.paused() {
-            return Ok(Turn::Paused);
-        }
         let (engine, u) = (self.engine.clone(), user.to_string());
         let ix = tokio::task::spawn_blocking(move || engine.open_files_index(&u)).await.map_err(|e| e.to_string())??;
         let ix2 = ix.clone();
@@ -283,7 +280,7 @@ impl Indexer {
             if !seen.insert(d.sha.clone()) {
                 continue;
             }
-            let ct = crate::search::tika::effective_type(&d.mime, Some(&d.name));
+            let ct = crate::search::mime::effective_type(&d.mime, Some(&d.name));
             let outcome = if !x.allows(&ct, d.size.max(0) as u64) {
                 Outcome::Nothing
             } else {
@@ -301,7 +298,7 @@ impl Indexer {
                             Ok(text) => Outcome::Text(text),
                             Err(ExtractError::Unreadable(_)) => Outcome::Nothing,
                             // Not the file's fault: nothing recorded, later.
-                            Err(ExtractError::Down(_) | ExtractError::Busy) => return Ok(if read > 0 { Turn::Read(read) } else { Turn::Paused }),
+                            Err(ExtractError::Busy) => return Ok(if read > 0 { Turn::Read(read) } else { Turn::Paused }),
                             Err(e) => {
                                 tracing::info!(error = %e, "Files search: reading a file's text failed; will retry");
                                 Outcome::Failed { now: now(), max_attempts: crate::db::attachment_index::MAX_ATTEMPTS as u64 }

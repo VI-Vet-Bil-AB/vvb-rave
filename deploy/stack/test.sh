@@ -15,7 +15,7 @@
 #   Dovecot; a filter saved through ManageSieve; mail fetched from a fake
 #   provider (a second Dovecot, playing Gmail) and delivered over LMTP with the
 #   user's Sieve rule applied; each user sees only their own mail; Rave reads
-#   attachment text itself (no Tika in the stack); sending without a Send
+#   attachment text itself; sending without a Send
 #   through server is refused clearly; `passwd`; a password change in the web
 #   (Rave's built-in user directory helper) for Rave and IMAP,
 #   `disable`/`enable` through the helper and `passwd` after it; `export`;
@@ -275,8 +275,8 @@ check "Rave shows anna the filed invoice, starred" wait_for 30 bash -c "$(declar
 check "anna does not see bob's mail" bash -c "$(declare -f api folder_id subjects); $(declare -p ACCOUNT TMP API); ! subjects anna INBOX | grep -q 'Hello bob'"
 check "Rave shows bob his mail, and only his" bash -c "$(declare -f api folder_id subjects); $(declare -p ACCOUNT TMP API); [[ \$(subjects bob INBOX) == 'Hello bob' ]] && [[ -z \$(subjects bob Bills) ]]"
 
-check "no Tika in the stack" bash -c "! docker compose --progress quiet --project-directory '$STACK_DIR' ps --services | grep -qx tika"
-check "Rave reads attachment text itself, Tika not needed" bash -c "[[ \$(curl -s -b '$TMP/jar-anna' -H 'X-Active-Account: ${ACCOUNT[anna]}' '$API/status' | jq -r '[.search.builtin_text, .search.tika] | @tsv') == \$'true\toff' ]]"
+check "no tika service in the stack" bash -c "! docker compose --progress quiet --project-directory '$STACK_DIR' ps --services | grep -qx tika"
+check "Rave reads attachment text itself" bash -c "[[ \$(curl -s -b '$TMP/jar-anna' -H 'X-Active-Account: ${ACCOUNT[anna]}' '$API/status' | jq -r '.search.builtin_text') == true ]]"
 check "sending without a Send through server is refused with a reason" bash -c "curl -s -b '$TMP/jar-anna' -H 'X-Active-Account: ${ACCOUNT[anna]}' -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' -d '{\"to\":[\"x@example.org\"],\"subject\":\"t\",\"text_body\":\"t\"}' '$API/outbox' | jq -e '.error.status == 503 and (.error.message | test(\"Send through\"))' >/dev/null"
 
 # passwd

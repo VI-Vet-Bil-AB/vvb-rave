@@ -84,7 +84,7 @@ pub fn message(data: &[u8], out: &mut Out, depth: u8) -> Result<(), Fail> {
             Some(sub) => format!("{}/{}", ct.ctype(), sub),
             None => ct.ctype().to_string(),
         });
-        let ct = crate::search::tika::effective_type(ct.as_deref().unwrap_or(""), part.attachment_name());
+        let ct = crate::search::mime::effective_type(ct.as_deref().unwrap_or(""), part.attachment_name());
         let Some(kind) = kind_of(&ct) else { continue };
         let room = out.cap.saturating_sub(out.buf.len());
         if room < 64 {

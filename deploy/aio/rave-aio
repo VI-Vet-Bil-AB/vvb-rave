@@ -50,11 +50,11 @@
 # with ArtCraft's command-line tools turns Word, Excel, PowerPoint,
 # OpenDocument text and spreadsheet, and RTF attachments into PDFs, on
 # 127.0.0.1 as Rave's OFFICE_CLI_URL, unless OFFICE_CLI_URL names another
-# converter; off runs none. Gotenberg (xls, OpenDocument presentations) and
-# Tika (attachment search in
-# older formats) are not in the image: OFFICE_CONVERTER_URL and TIKA_URL can
-# name ones beside it. Up to 0.18 the full image had both inside; their
-# settings from then are read as described at legacy_converters.
+# converter; off runs none. Gotenberg (xls, OpenDocument presentations) is
+# not in the image: OFFICE_CONVERTER_URL can name one beside it. Up to 0.18
+# the full image had it and Tika inside; their settings from then are read
+# as described at legacy_converters. Rave reads every attachment type itself
+# and no longer uses Tika (0.22).
 #
 # Rave runs as the user rave (uid 61000), without capabilities, with
 # MAIL_GID as an extra group so that it can read the mail for an export.
@@ -663,27 +663,27 @@ office_mode() {
   esac
 }
 
-# Settings for the Tika and Gotenberg the full image had up to 0.18. A
-# TIKA_URL or OFFICE_CONVERTER_URL naming the built-in one (127.0.0.1:9998,
-# 127.0.0.1:3000) is dropped, as nothing answers there now; one beside the
-# container still works. RAVE_BUILTIN_TIKA and RAVE_BUILTIN_OFFICE are read
-# no more, but RAVE_BUILTIN_OFFICE=off (no built-in Office previews) stands
-# for RAVE_OFFICE_PREVIEWS=off when that is not set. One line each.
+# Settings for the Tika and Gotenberg the full image had up to 0.18, and
+# Tika's beside it up to 0.21. Rave no longer uses Tika (0.22): TIKA_URL,
+# the other TIKA_* and RAVE_BUILTIN_TIKA are named once and not passed on.
+# An OFFICE_CONVERTER_URL naming the built-in Gotenberg (127.0.0.1:3000) is
+# dropped, as nothing answers there now; one beside the container still
+# works. RAVE_BUILTIN_OFFICE is read no more, but RAVE_BUILTIN_OFFICE=off
+# (no built-in Office previews) stands for RAVE_OFFICE_PREVIEWS=off when
+# that is not set. One line each.
 legacy_converters() {
-  local local_url='^https?://(127\.0\.0\.1|localhost|\[::1\])'
-  if [[ ${TIKA_URL:-} =~ ${local_url}:9998(/.*)?$ ]]; then
-    say "TIKA_URL=$TIKA_URL was the full image's built-in Tika, which is gone since 0.19: ignored (Rave reads PDFs and text itself; for older formats run Tika beside the container and set TIKA_URL to it)"
-    unset TIKA_URL
+  local local_url='^https?://(127\.0\.0\.1|localhost|\[::1\])' v tika=()
+  for v in $(compgen -e); do
+    [[ $v == TIKA_* || $v == RAVE_BUILTIN_TIKA ]] || continue
+    [[ -n ${!v} ]] && tika+=("$v")
+    unset "$v"
+  done
+  if ((${#tika[@]})); then
+    say "Tika is no longer used by Rave 0.22 (it reads every attachment type itself): ${tika[*]} ignored; you can remove them from the container's settings, and a Tika container beside it, to free memory"
   fi
   if [[ ${OFFICE_CONVERTER_URL:-} =~ ${local_url}:3000(/.*)?$ ]]; then
     say "OFFICE_CONVERTER_URL=$OFFICE_CONVERTER_URL was the full image's built-in Gotenberg, which is gone since 0.19: ignored (the built-in converter previews Word, Excel, PowerPoint, OpenDocument text and spreadsheets, and RTF)"
     unset OFFICE_CONVERTER_URL
-  fi
-  if [[ -n ${RAVE_BUILTIN_TIKA:-} ]]; then
-    case ${RAVE_BUILTIN_TIKA,,} in
-      off | false | no | 0) ;;
-      *) say "RAVE_BUILTIN_TIKA=$RAVE_BUILTIN_TIKA: ignored, the image has no Tika since 0.19 (TIKA_URL can name one beside it)" ;;
-    esac
   fi
   if [[ -n ${RAVE_BUILTIN_OFFICE:-} ]]; then
     case ${RAVE_BUILTIN_OFFICE,,} in
@@ -973,7 +973,7 @@ start() {
   [[ $builtin != 1 ]] || groups="$groups,$MAIL_GID"
   (
     cd /app
-    exec env -u RAVE_BUILTIN_IMAP -u RAVE_BUILTIN_TIKA -u RAVE_BUILTIN_OFFICE -u RAVE_CHAT -u CHAT_BRIDGES \
+    exec env -u RAVE_BUILTIN_IMAP -u RAVE_BUILTIN_OFFICE -u RAVE_CHAT -u CHAT_BRIDGES \
       -u RAVE_OFFICE_PREVIEWS -u RAVE_OFFICE_CONVERT_MAX_MB -u RAVE_OFFICE_CONVERT_CONCURRENCY -u RAVE_OFFICE_CONVERT_MEMORY \
       -u MAIL_PROXY_PASSWORD -u MAIL_UID -u MAIL_GID -u MAIL_HOME -u TELEGRAM_API_ID -u TELEGRAM_API_HASH \
       HOME="$DATA/rave" USER="$RAVE_USER" LOGNAME="$RAVE_USER" \

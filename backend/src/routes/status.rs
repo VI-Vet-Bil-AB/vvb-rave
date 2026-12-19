@@ -83,10 +83,6 @@ pub fn read_mail_backup(data_dir: &Path, login: &str) -> Option<MailBackupStatus
 
 #[derive(Debug, Serialize)]
 pub struct SearchStatus {
-    /// The optional Tika server: "off" (no TIKA_URL: nothing missing, Rave
-    /// reads documents itself), "connected" or "unreachable" (only the few
-    /// types Rave does not read wait for it).
-    pub tika: &'static str,
     /// Rave reads documents (PDF, Office, OpenDocument, RTF, text) itself.
     pub builtin_text: bool,
     /// How far attachment indexing has come; `None` when nothing reads
@@ -96,13 +92,13 @@ pub struct SearchStatus {
     /// still to be read for the Files search; `None` without Files, without
     /// readers or before the first file.
     pub files_text: Option<crate::search::files::Progress>,
-    /// Scanned pages and images are read (built-in OCR, or TIKA_OCR).
+    /// Scanned pages and images are read (the built-in OCR).
     pub ocr: bool,
-    /// By Rave itself (the built-in OCR), not Tika.
+    /// The same as `ocr` (kept for clients from when Tika could do the OCR).
     pub builtin_ocr: bool,
     /// The built-in OCR's languages (Tesseract codes, `eng+swe`).
     pub ocr_langs: Option<String>,
-    /// After the Tika setup changed: messages checked for attachments to
+    /// After the readers changed: messages checked for attachments to
     /// read again, while that runs.
     pub recheck: Option<db::attachment_index::RecheckProgress>,
     /// SERVER_SEARCH: "auto", "always" or "off".
@@ -317,11 +313,6 @@ pub async fn get_status(
     let indexed = search_engine.open_user_index(&user).map(|ix| ix.num_docs()).unwrap_or(0);
 
     let extractor = crate::search::extract::global();
-    let tika_state = match extractor.and_then(|x| x.tika.as_ref()) {
-        None => "off",
-        Some(t) if t.reachable().await => "connected",
-        Some(_) => "unreachable",
-    };
     let (attachments, recheck) = match extractor {
         Some(_) => {
             let uh = user.clone();
@@ -340,7 +331,6 @@ pub async fn get_status(
         _ => None,
     };
     let search = SearchStatus {
-        tika: tika_state,
         builtin_text: extractor.is_some_and(|x| x.builtin.is_some()),
         attachments,
         files_text,

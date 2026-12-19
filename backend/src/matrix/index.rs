@@ -19,11 +19,11 @@
 //!   Once its history is read, a room whose activity is newer than what was
 //!   read is read again from its newest event down to there (every 30 s at
 //!   most, [`CATCH_UP_PAGES`] pages).
-//! - **Files:** files whose type and size Rave's readers, the built-in OCR or Tika take
+//! - **Files:** files whose type and size Rave's readers or the built-in OCR take
 //!   (the mail attachment rules, `search::extract`; images only with OCR)
 //!   are noted in `chat_index_files`, downloaded (and decrypted) and read one
-//!   at a time, with the same backoff as mail attachments; while Tika is
-//!   down, those only Tika reads wait.
+//!   at a time, with the same backoff as mail attachments; while every
+//!   reader slot is taken, they wait.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, OnceLock};
@@ -180,7 +180,7 @@ pub struct Message {
     pub body: String,
     pub filename: String,
     pub is_edit: bool,
-    /// A file for Tika: (mimetype, size).
+    /// A file for the readers: (mimetype, size).
     pub file: Option<(String, u64)>,
     /// A file message's content (JSON), noted in case it is deleted (see
     /// `db::chat_kept`).
@@ -595,13 +595,13 @@ impl Indexer {
     }
 
     /// Write changes to the index, then note undecrypted messages and files
-    /// for Tika (a message indexed now is no longer undecrypted). Nothing is
+    /// for the readers (a message indexed now is no longer undecrypted). Nothing is
     /// written once the account was forgotten.
     async fn write(&self, ops: Vec<Op>) -> Result<(), String> {
         if ops.is_empty() {
             return Ok(());
         }
-        let tika = crate::search::extract::global().cloned();
+        let readers = crate::search::extract::global().cloned();
         let _guard = history_lock(&self.user, self.acct()).await;
         let hidden = removed_or_empty(&self.user, &self.client).await;
         let events = ops.iter().flat_map(|op| match op {
@@ -652,8 +652,8 @@ impl Indexer {
                     {
                         noted.push((doc.room.clone(), doc.event_id.clone(), doc.ts, m));
                     }
-                    if let (Some(t), Some((mime, size))) = (&tika, &file) {
-                        let ct = crate::search::tika::effective_type(mime, Some(&doc.filename));
+                    if let (Some(t), Some((mime, size))) = (&readers, &file) {
+                        let ct = crate::search::mime::effective_type(mime, Some(&doc.filename));
                         if t.allows(&ct, *size) {
                             files.push((doc.room.clone(), doc.event_id.clone(), doc.ts));
                         }
@@ -1097,14 +1097,11 @@ impl Indexer {
                 _ = self.files_wake.notified() => {}
                 _ = tokio::time::sleep(RETRY_SWEEP) => {}
             }
-            let Some(tika) = crate::search::extract::global().cloned() else { continue };
+            let Some(readers) = crate::search::extract::global().cloned() else { continue };
             if !heic_checked {
-                heic_checked = self.queue_old_heic(&tika).await;
+                heic_checked = self.queue_old_heic(&readers).await;
             }
             loop {
-                if tika.paused() {
-                    break;
-                }
                 let due = db::pool::with_user_db(&self.db, &self.user, move |c| chat_index::files_due(c, account, now_secs(), 20)).await;
                 let Ok(due) = due else { break };
                 if due.is_empty() {
@@ -1112,7 +1109,7 @@ impl Indexer {
                 }
                 let mut stop = false;
                 for (room_id, event_id) in due {
-                    let outcome = self.read_file(&tika, &room_id, &event_id).await;
+                    let outcome = self.read_file(&readers, &room_id, &event_id).await;
                     let ev = event_id.clone();
                     let now = now_secs();
                     let _ = db::pool::with_user_db(&self.db, &self.user, move |c| match outcome {
@@ -1138,9 +1135,9 @@ impl Indexer {
     /// queue those indexed before it, which were left unread then. Done
     /// when `user_meta` has [`HEIC_QUEUED`] for the account. True when
     /// there is nothing more to do (done now or before, or not wanted).
-    async fn queue_old_heic(&self, tika: &crate::search::extract::Extractor) -> bool {
+    async fn queue_old_heic(&self, readers: &crate::search::extract::Extractor) -> bool {
         use rusqlite::OptionalExtension;
-        if !crate::ocr::render::available() || !tika.allows("image/heic", 1 << 20) {
+        if !crate::ocr::render::available() || !readers.allows("image/heic", 1 << 20) {
             return true;
         }
         let account = self.acct();
@@ -1190,9 +1187,9 @@ impl Indexer {
     }
 
     /// Download (and decrypt) one file and index its text.
-    async fn read_file(&self, tika: &crate::search::extract::Extractor, room_id: &str, event_id: &str) -> FileOutcome {
+    async fn read_file(&self, readers: &crate::search::extract::Extractor, room_id: &str, event_id: &str) -> FileOutcome {
         use crate::search::extract::ExtractError;
-        use crate::search::tika::effective_type;
+        use crate::search::mime::effective_type;
         let (Ok(rid), Ok(eid)) = (<&RoomId>::try_from(room_id), <&EventId>::try_from(event_id)) else { return FileOutcome::Done };
         let Some(room) = self.client.get_room(rid) else { return FileOutcome::Done };
         let ev = match tokio::time::timeout(REQUEST_TIMEOUT, room.load_or_fetch_event(eid, None)).await {
@@ -1205,14 +1202,14 @@ impl Indexer {
         let Parsed::Message(m) = parse_event(&v) else { return FileOutcome::Done };
         let Some((mime, size)) = m.file else { return FileOutcome::Done };
         let ct = effective_type(&mime, Some(&m.filename));
-        if !tika.allows(&ct, size) {
+        if !readers.allows(&ct, size) {
             return FileOutcome::Done;
         }
         let Some(source) = super::media::source(&v["content"]) else { return FileOutcome::Done };
         // `info.size` is the sender's word: ask the homeserver before
-        // downloading a file larger than Tika takes.
+        // downloading a file larger than the readers take.
         match tokio::time::timeout(DOWNLOAD_TIMEOUT, super::media::served_size(&self.client, &source, super::media::max_serve_bytes())).await {
-            Ok(Ok(n)) if tika.allows(&ct, n) => {}
+            Ok(Ok(n)) if readers.allows(&ct, n) => {}
             Ok(Ok(_)) => return FileOutcome::Done,
             Ok(Err(e)) => {
                 tracing::info!(user = %short(&self.user), error = %e, "Chat index: could not check a file's size");
@@ -1229,10 +1226,10 @@ impl Indexer {
             }
             Err(_) => return FileOutcome::Retry,
         };
-        if !tika.allows(&ct, data.len() as u64) {
+        if !readers.allows(&ct, data.len() as u64) {
             return FileOutcome::Done;
         }
-        match tika.extract(&data, &ct, crate::search::attachments::MAX_TEXT_PER_MESSAGE).await {
+        match readers.extract(&data, &ct, crate::search::attachments::MAX_TEXT_PER_MESSAGE).await {
             Ok(text) => {
                 if text.trim().is_empty() {
                     return FileOutcome::Done;
@@ -1243,9 +1240,9 @@ impl Indexer {
                     _ => FileOutcome::Retry,
                 }
             }
-            // Not the file's fault (Tika down, every reader slot taken):
+            // Not the file's fault (every reader slot taken):
             // nothing recorded, later.
-            Err(ExtractError::Down(_) | ExtractError::Busy) => FileOutcome::Later,
+            Err(ExtractError::Busy) => FileOutcome::Later,
             Err(ExtractError::Unreadable(_)) => FileOutcome::Done,
             Err(e) => {
                 tracing::info!(user = %short(&self.user), error = %e, "Chat index: file text extraction failed; will retry");
@@ -1288,7 +1285,7 @@ fn too_many_empty(empty: &mut HashMap<String, u32>, room: &str, count: i64) -> b
 enum FileOutcome {
     Done,
     Retry,
-    /// Tika is down: not the file's fault, nothing recorded.
+    /// Every reader slot was taken: not the file's fault, nothing recorded.
     Later,
 }
 

@@ -189,8 +189,8 @@ pub(crate) async fn run_sync(ctx: SyncCtx<'_>) -> Result<(), String> {
     }
 
     // ── Deep index phase: fetch & index bodies if enabled ────────────
-    let tika = crate::search::extract::global().map(|t| t.as_ref());
-    match index_message_bodies(user_hash, creds, imap_client, search_engine, db_pool_manager, tika).await {
+    let readers = crate::search::extract::global().map(|t| t.as_ref());
+    match index_message_bodies(user_hash, creds, imap_client, search_engine, db_pool_manager, readers).await {
         Ok(true) => event_bus.publish(user_hash, MailEvent::FolderUpdated { folder: None }).await,
         Ok(false) => {}
         Err(e) => tracing::debug!(error = %e, "Deep index phase skipped or failed"),
@@ -324,7 +324,7 @@ fn now_epoch() -> i64 {
 
 /// If the `deep_index` preference is enabled, fetch bodies for messages that
 /// don't have a cached body yet, cache them, and re-index with body text and,
-/// with Tika, attachment text. When no body is left, attachments of messages
+/// with readers, attachment text. When no body is left, attachments of messages
 /// cached before (or that failed) are filled in (`index_attachments`).
 /// True when list previews of recent mail changed (open lists should refresh).
 async fn index_message_bodies(
@@ -333,7 +333,7 @@ async fn index_message_bodies(
     imap_client: &dyn ImapClient,
     search_engine: &SearchEngine,
     db_pool_manager: &db::pool::DbPoolManager,
-    tika: Option<&Extractor>,
+    readers: Option<&Extractor>,
 ) -> Result<bool, String> {
     let enabled = db::pool::with_user_db(db_pool_manager, user_hash, |conn| {
         Ok(db::display_preferences::get_preferences(conn)?.deep_index)
@@ -401,7 +401,7 @@ async fn index_message_bodies(
                 flush_index(user_index, &mut pending, &mut updates, &mut done, user_hash, db_pool_manager).await;
                 return Ok(recent_previews);
             }
-            let fetched = BodyFetch { user_hash, creds, imap_client, db_pool_manager, tika, attachment_deadline };
+            let fetched = BodyFetch { user_hash, creds, imap_client, db_pool_manager, readers, attachment_deadline };
             match index_one_body(fetched, folder, *uid, &mut pending, &mut updates).await? {
                 Some(date_epoch) => {
                     done.push((folder.clone(), *uid));
@@ -422,10 +422,10 @@ async fn index_message_bodies(
 
     // At low priority: only once every body is in, and not while new mail waits.
     if drained
-        && let Some(tika) = tika
+        && let Some(readers) = readers
         && !crate::realtime::worker::wake_pending(user_hash)
     {
-        index_attachments(BodyFetch { user_hash, creds, imap_client, db_pool_manager, tika: Some(tika), attachment_deadline }, search_engine, tika).await;
+        index_attachments(BodyFetch { user_hash, creds, imap_client, db_pool_manager, readers: Some(readers), attachment_deadline }, search_engine, readers).await;
     }
 
     let backfilled = backfill_snippets(user_hash, db_pool_manager).await?;
@@ -594,13 +594,13 @@ struct BodyFetch<'a> {
     creds: &'a ImapCredentials,
     imap_client: &'a dyn ImapClient,
     db_pool_manager: &'a db::pool::DbPoolManager,
-    tika: Option<&'a Extractor>,
+    readers: Option<&'a Extractor>,
     /// Attachments are not read past this (left to the backfill).
     attachment_deadline: std::time::Instant,
 }
 
-/// Fetch, cache and index one message body (with its attachments when Tika
-/// is configured). Returns the message date, or `Ok(None)` when the body
+/// Fetch, cache and index one message body (with its attachments when they
+/// are read). Returns the message date, or `Ok(None)` when the body
 /// could not be fetched (the message stays uncached and is retried in a
 /// later cycle).
 /// Whether the user's remote image setting lets the sync prefetch the images
@@ -619,7 +619,7 @@ async fn index_one_body(
     pending: &mut Vec<IndexableMessage>,
     updates: &mut Vec<AttachmentUpdate>,
 ) -> Result<Option<i64>, String> {
-    let BodyFetch { user_hash, creds, imap_client, db_pool_manager, tika, attachment_deadline } = ctx;
+    let BodyFetch { user_hash, creds, imap_client, db_pool_manager, readers, attachment_deadline } = ctx;
     let uid = &uid;
     let date_epoch = {
         let body = match imap_client.fetch_body(creds, folder, *uid).await {
@@ -699,9 +699,8 @@ async fn index_one_body(
 
         let date_epoch = msg.as_ref().map_or(0, |m| m.date_epoch);
 
-        // Attachments: names always, text when they are read (Tika, when
-        // only it reads one, must be up).
-        let (attachments, outcome) = match tika {
+        // Attachments: names always, text when they are read (by Rave's readers).
+        let (attachments, outcome) = match readers {
             Some(t) if body.attachments.iter().any(|a| attachments::wanted(t, &a.content_type, a.filename.as_deref(), a.data.len() as u64)) => {
                 attachments::extract(t, &body.attachments, attachment_deadline).await
             }
@@ -740,21 +739,21 @@ const ATTACHMENT_BATCH: u32 = 20;
 const ATTACHMENT_BUDGET: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// The attachment backfill: messages whose body is indexed but whose
-/// attachments are not in the index yet (indexed before Tika was set up, or
+/// attachments are not in the index yet (indexed before they were read, or
 /// failed before and due again) get their attachment text added, newest
 /// first, a few per cycle. Progress is in the database (V068), so it resumes
-/// after a restart. Only the parts Tika reads are fetched from the server,
+/// after a restart. Only the parts Rave reads are fetched from the server,
 /// with the body when it is no longer cached (the index document is written
 /// anew, body text included). Returns how many messages were done.
-async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, tika: &Extractor) -> usize {
+async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, readers: &Extractor) -> usize {
     let BodyFetch { user_hash, creds, imap_client, db_pool_manager, .. } = ctx;
     // A rebuild starts the backfill over when it is done.
-    if tika.paused() || crate::search::rebuild::progress(user_hash).is_some() {
+    if crate::search::rebuild::progress(user_hash).is_some() {
         return 0;
     }
     let Ok(user_index) = search_engine.open_user_index(user_hash) else { return 0 };
     let started = std::time::Instant::now();
-    recheck_attachments(user_hash, db_pool_manager, tika).await;
+    recheck_attachments(user_hash, db_pool_manager, readers).await;
     let budget_end = started + ATTACHMENT_BUDGET;
     let mut first = true;
     let mut done = 0usize;
@@ -778,15 +777,15 @@ async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, tik
         let mut pending: Vec<IndexableMessage> = Vec::new();
         let mut updates: Vec<AttachmentUpdate> = Vec::new();
         for (folder, uid) in batch {
-            if std::time::Instant::now() >= budget_end || tika.paused() || crate::realtime::worker::wake_pending(user_hash) {
+            if std::time::Instant::now() >= budget_end || crate::realtime::worker::wake_pending(user_hash) {
                 stop = true;
                 break;
             }
-            // The first message gets Tika's full timeout, so that a slow one
+            // The first message gets the readers' full timeout, so that a slow one
             // at the head of the queue fails (and backs off) instead of being
             // put off for ever; the rest share what is left of the budget.
-            let deadline = if first { std::time::Instant::now() + tika.timeout() + std::time::Duration::from_secs(5) } else { budget_end };
-            // Read before (queued again after the Tika setup changed): what
+            let deadline = if first { std::time::Instant::now() + readers.timeout() + std::time::Duration::from_secs(5) } else { budget_end };
+            // Read before (queued again after the readers changed): what
             // gave text is kept and not sent again.
             let kept = {
                 let (ix, f) = (user_index.clone(), folder.clone());
@@ -794,7 +793,7 @@ async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, tik
             };
             let skip = attachments::names_with_text(&kept);
             let fresh = |name: Option<&str>| name.is_none_or(|n| !skip.contains(n));
-            let want = |ct: &str, name: Option<&str>, size: u64| fresh(name) && attachments::wanted(tika, ct, name, size);
+            let want = |ct: &str, name: Option<&str>, size: u64| fresh(name) && attachments::wanted(readers, ct, name, size);
             let (f, u) = (folder.clone(), uid);
             let row = match db::pool::with_user_db(db_pool_manager, user_hash, move |conn| db::messages::index_row_of(conn, &f, u)).await {
                 Ok(Some(row)) => row,
@@ -833,7 +832,7 @@ async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, tik
                     continue;
                 }
             };
-            let (mut fields, mut outcome) = attachments::extract(tika, &parts, deadline).await;
+            let (mut fields, mut outcome) = attachments::extract(readers, &parts, deadline).await;
             if !kept.is_empty()
                 && let Some(new) = fields.texts.take()
             {
@@ -853,10 +852,6 @@ async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, tik
                 break;
             }
             if outcome == Outcome::Deferred {
-                if tika.tika_paused() {
-                    stop = true;
-                    break;
-                }
                 if !first {
                     // Out of time: the rest waits for the next cycle.
                     stop = true;
@@ -878,14 +873,14 @@ async fn index_attachments(ctx: BodyFetch<'_>, search_engine: &SearchEngine, tik
 }
 
 /// After the setup changed (`Extractor::extractor_key`: OCR switched on or
-/// built in, `OCR_LANGS` or `TIKA_GENERATION` changed, ...), queue the
+/// built in, `OCR_LANGS` changed, a Rave that reads more, ...), queue the
 /// messages whose attachments gave no text, or were not sent, for the
 /// backfill again: one step per cycle, from the database alone (no IMAP, no
-/// Tika), resumable after a restart.
-async fn recheck_attachments(user_hash: &str, db_pool_manager: &db::pool::DbPoolManager, tika: &Extractor) {
-    let (key, legacy) = (tika.extractor_key(), tika.legacy_extractor_key());
+/// reading), resumable after a restart.
+async fn recheck_attachments(user_hash: &str, db_pool_manager: &db::pool::DbPoolManager, readers: &Extractor) {
+    let (key, legacy) = (readers.extractor_key(), readers.legacy_extractor_key());
     let uh = user_hash.to_string();
-    let ocr = tika.ocr.clone();
+    let ocr = readers.ocr.clone();
     let rows = db::pool::with_user_db(db_pool_manager, user_hash, move |conn| {
         // An upgrade to a build that reads HEIC/HEIF photos: only messages
         // with one are read again, not every attachment that gave no text.
@@ -916,7 +911,7 @@ async fn recheck_attachments(user_hash: &str, db_pool_manager: &db::pool::DbPool
     let requeue: Vec<i64> = rows
         .iter()
         .filter(|r| matches!(r.state, 1 | db::attachment_index::GAVE_UP))
-        .filter(|r| attachments::worth_reading_again(tika, r.state == db::attachment_index::GAVE_UP, r.with_text, r.attachments_json.as_deref()))
+        .filter(|r| attachments::worth_reading_again(readers, r.state == db::attachment_index::GAVE_UP, r.with_text, r.attachments_json.as_deref()))
         .map(|r| r.rowid)
         .collect();
     let (checked, queued) = (rows.len(), requeue.len());
@@ -2657,7 +2652,7 @@ mod tests {
     // ── Attachments ──────────────────────────────────────────────────
 
     use crate::imap::types::{ImapAttachment, ImapMessageBody};
-    use crate::search::tika::tests::{FakeTika, dead_url, fake_tika};
+    use crate::search::extract::tests::{Fake, FakeReader};
 
     fn body_with_pdf(uid: u32, word: &str) -> ImapMessageBody {
         ImapMessageBody {
@@ -2710,17 +2705,17 @@ mod tests {
         let (user, db) = seed_attachments(data_dir.path(), 1, false).await;
         let mock = MockImapClient::new().with_bodies(vec![body_with_pdf(1, "xylophone")]);
         let engine = SearchEngine::new(data_dir.path().to_path_buf());
-        let (url, hits) = fake_tika(FakeTika::Echo).await;
-        let tika = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&url));
+        let reader = FakeReader::new(Fake::Echo, 10);
+        let (readers, hits) = (&reader.x, || reader.hits());
 
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(readers)).await.unwrap();
 
         let results = search(&engine, &user, "xylophone");
         assert_eq!(results.len(), 1);
         let hit = results[0].attachment.as_ref().expect("reported as an attachment match");
         assert_eq!(hit.name, "offert-1.pdf");
         assert!(hit.snippet.contains("xylophone"));
-        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1, "the photo is not sent");
+        assert_eq!(hits(), 1, "the photo is not sent");
         assert_eq!(search(&engine, &user, "photo").len(), 1, "names are searchable");
         assert_eq!(progress(&db, &user).await, db::attachment_index::Progress { messages: 1, done: 1, attachments: 1, ..Default::default() });
     }
@@ -2735,21 +2730,21 @@ mod tests {
         let mock = MockImapClient::new().with_bodies(vec![body]);
         let engine = SearchEngine::new(data_dir.path().to_path_buf());
 
-        // Read without OCR: the PDF gives text, the scan is not sent.
-        let (url, hits) = fake_tika(FakeTika::Echo).await;
-        let plain = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&url));
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&plain)).await.unwrap();
-        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Read without images: the PDF gives text, the scan is not read.
+        let plain_reader = FakeReader::new(Fake::Echo, 1 << 30);
+        let (plain, hits) = (&plain_reader.x, || plain_reader.hits());
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(plain)).await.unwrap();
+        assert_eq!(hits(), 1);
         assert!(search(&engine, &user, "räksmörgås").is_empty());
         // Later cycles with the same setup send nothing more.
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&plain)).await.unwrap();
-        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(plain)).await.unwrap();
+        assert_eq!(hits(), 1);
 
-        // OCR on: the message is queued again and only the scan goes to Tika.
-        let (url, ocr_hits) = fake_tika(FakeTika::Echo).await;
-        let ocr = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&url).with_ocr(true, 10, 0));
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&ocr)).await.unwrap();
-        assert_eq!(ocr_hits.load(std::sync::atomic::Ordering::SeqCst), 1, "the PDF that gave text is not sent again");
+        // Images read too: the message is queued again and only the scan is read.
+        let ocr_reader = FakeReader::new(Fake::Echo, 10);
+        let (ocr, ocr_hits) = (&ocr_reader.x, || ocr_reader.hits());
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(ocr)).await.unwrap();
+        assert_eq!(ocr_hits(), 1, "the PDF that gave text is not sent again");
         let results = search(&engine, &user, "räksmörgås");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].attachment.as_ref().unwrap().name, "scan.jpg");
@@ -2759,29 +2754,8 @@ mod tests {
         assert!(recheck.is_none(), "the re-check is through");
 
         // Idempotent: another cycle reads nothing again.
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&ocr)).await.unwrap();
-        assert_eq!(ocr_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
-    }
-
-    #[tokio::test]
-    async fn tika_down_does_not_block_body_indexing() {
-        let data_dir = TempDir::new().unwrap();
-        let (user, db) = seed_attachments(data_dir.path(), 2, false).await;
-        let mock = MockImapClient::new().with_bodies(vec![body_with_pdf(1, "xylophone"), body_with_pdf(2, "marimba")]);
-        let engine = SearchEngine::new(data_dir.path().to_path_buf());
-        let tika = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&dead_url().await));
-
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
-
-        assert_eq!(search(&engine, &user, "attached").len(), 2, "bodies are indexed");
-        assert_eq!(search(&engine, &user, "offert").len(), 2, "and attachment names");
-        assert!(search(&engine, &user, "xylophone").is_empty());
-        assert!(tika.paused());
-        // Nothing recorded: the backfill picks them up once Tika is back.
-        let p = progress(&db, &user).await;
-        assert_eq!((p.messages, p.done, p.retrying), (2, 0, 0));
-        let pending = db::pool::with_user_db(&db, &user, |c| db::attachment_index::pending(c, 10, 0)).await.unwrap();
-        assert_eq!(pending.len(), 2);
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(ocr)).await.unwrap();
+        assert_eq!(ocr_hits(), 1);
     }
 
     #[tokio::test]
@@ -2790,16 +2764,22 @@ mod tests {
         let (user, db) = seed_attachments(data_dir.path(), 3, true).await;
         let mock = MockImapClient::new().with_bodies((1..=3).map(|u| body_with_pdf(u, &format!("word{u}"))).collect());
         let engine = SearchEngine::new(data_dir.path().to_path_buf());
-        let (url, hits) = fake_tika(FakeTika::Echo).await;
-        let tika = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&url));
-        // One done before a restart.
-        db::pool::with_user_db(&db, &user, |c| db::attachment_index::mark_done(c, "INBOX", 3, 0)).await.unwrap();
+        let reader = FakeReader::new(Fake::Echo, 10);
+        let (readers, hits) = (&reader.x, || reader.hits());
+        // One done before a restart, with the same readers (no re-check).
+        let key = readers.extractor_key();
+        db::pool::with_user_db(&db, &user, move |c| {
+            db::attachment_index::start_recheck_unless(c, &key, &key, |_| false)?;
+            db::attachment_index::mark_done(c, "INBOX", 3, 0)
+        })
+        .await
+        .unwrap();
         assert_eq!(progress(&db, &user).await.done, 1);
 
         // A cycle with nothing left for the body indexer runs the backfill.
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(readers)).await.unwrap();
 
-        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2, "only the two not done");
+        assert_eq!(hits(), 2, "only the two not done");
         let results = search(&engine, &user, "word2");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].attachment.as_ref().unwrap().name, "offert-2.pdf");
@@ -2807,8 +2787,8 @@ mod tests {
         assert_eq!(progress(&db, &user).await, db::attachment_index::Progress { messages: 3, done: 3, attachments: 2, ..Default::default() });
 
         // Nothing left: the next cycle sends nothing.
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
-        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2);
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(readers)).await.unwrap();
+        assert_eq!(hits(), 2);
     }
 
     async fn cached_and_indexed(db: &db::pool::DbPoolManager, user: &str, uid: u32) -> (bool, bool, String) {
@@ -2852,10 +2832,10 @@ mod tests {
         db::pool::with_user_db(&db, &user, |c| db::messages::mark_indexed(c, &[("INBOX".to_string(), 1)])).await.unwrap();
         let mock = MockImapClient::new().with_bodies(vec![body_with_pdf(1, "vibraphone")]);
         let engine = SearchEngine::new(data_dir.path().to_path_buf());
-        let (url, _hits) = fake_tika(FakeTika::Echo).await;
-        let tika = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&url));
+        let reader = FakeReader::new(Fake::Echo, 10);
+        let readers = &reader.x;
 
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(readers)).await.unwrap();
 
         assert_eq!(search(&engine, &user, "vibraphone").len(), 1);
         assert_eq!(search(&engine, &user, "attached").len(), 1, "the body text is indexed with it");
@@ -2916,17 +2896,17 @@ mod tests {
         let (user, db) = seed_attachments(data_dir.path(), 1, true).await;
         let mock = MockImapClient::new().with_bodies(vec![body_with_pdf(1, "x")]);
         let engine = SearchEngine::new(data_dir.path().to_path_buf());
-        let (url, hits) = fake_tika(FakeTika::Status(500)).await;
-        let tika = crate::search::extract::tests::tika_only(crate::search::tika::tests::tika(&url));
+        let reader = FakeReader::new(Fake::Fail, 10);
+        let (readers, hits) = (&reader.x, || reader.hits());
 
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(readers)).await.unwrap();
         assert_eq!(progress(&db, &user).await.retrying, 1);
         assert_eq!(search(&engine, &user, "offert").len(), 1, "names are indexed meanwhile");
         // Not again before the backoff is over.
-        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(&tika)).await.unwrap();
-        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        index_message_bodies(&user, &test_creds(), &mock, &engine, &db, Some(readers)).await.unwrap();
+        assert_eq!(hits(), 1);
 
-        // Without Tika there is no backfill at all.
+        // Without readers there is no backfill at all.
         db::pool::with_user_db(&db, &user, db::attachment_index::reset_all).await.unwrap();
         index_message_bodies(&user, &test_creds(), &mock, &engine, &db, None).await.unwrap();
         assert_eq!(progress(&db, &user).await.done, 0);

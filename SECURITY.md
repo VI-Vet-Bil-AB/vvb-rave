@@ -29,7 +29,7 @@ Rave reads the text of attachments (PDF, Office, OpenDocument, RTF, ...) for sea
 process, within limits (size, time, zip entries and inflated size, no XML entities): a file that
 gets past those is in scope.
 
-Out of scope: problems in third-party software Rave runs next to (Dovecot, Apache Tika,
+Out of scope: problems in third-party software Rave runs next to (Dovecot,
 Gotenberg, your reverse proxy), unless Rave's configuration or use of it causes them; please report
 those upstream.
 

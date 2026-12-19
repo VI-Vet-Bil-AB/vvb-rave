@@ -1,9 +1,7 @@
-# Deprecated: this file does nothing and goes away in Rave 0.19.
+# Deprecated: this file does nothing and will be removed.
 #
-# Up to 0.17 it gave Tika OCR (Tesseract) for scanned PDFs and images. Since
-# 0.18 Rave reads them itself (built-in OCR, docs/search.md), so
-# Tika needs no OCR image and no extra memory. `./rave-stack update` takes
+# Up to 0.17 it added OCR for scanned PDFs and images. Since 0.18 Rave reads
+# them itself (built-in OCR, docs/search.md). `./rave-stack update` takes
 # compose.ocr.yml out of COMPOSE_FILE in .env by itself; until then it is
-# harmless. TIKA_OCR_LANGS in .env is no longer used either (Rave's
-# languages: OCR_LANGS).
+# harmless. Rave's OCR languages: OCR_LANGS.
 services: {}

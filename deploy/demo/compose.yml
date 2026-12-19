@@ -5,8 +5,6 @@
 #   dovecot  the demo mailbox: IMAP for Rave, LMTP for the demo's "sent" mail
 #   matrix   the demo's own chat server (Continuwuity): not federated, no
 #            bridges, reached by Rave only; chat-init writes its config
-#   tika     optional (--profile tika): a second reader of attachment text
-#            (Rave reads PDF and Office attachments itself)
 #   gotenberg  only while `demo.sh seed` runs (--profile seed): converts the
 #            seed's office attachments into Rave's preview cache once; the
 #            demo itself serves those previews from the cache only
@@ -88,7 +86,6 @@ services:
       # sink in Rave); nothing else is ever sent.
       LMTP_HOST: dovecot
       LMTP_PORT: "24"
-      TIKA_URL: ${TIKA_URL:-}
       # Office previews from the cache only: the PDFs `demo.sh seed`
       # pre-converted; no converter runs (DEMO_MODE never uses one).
       OFFICE_PREVIEW_CACHE_ONLY: ${DEMO_OFFICE_PREVIEWS:-true}
@@ -296,27 +293,6 @@ services:
       weight: 100
     networks:
       - chat
-
-  tika:
-    <<: *hardening
-    profiles: ["tika"]
-    image: ${TIKA_IMAGE:-apache/tika:3.4.0.0}
-    command: ["-c", "/tika-config.xml"]
-    volumes:
-      - ../stack/tika/tika-config.xml:/tika-config.xml:ro
-    environment:
-      JAVA_TOOL_OPTIONS: -Xmx256m
-    read_only: true
-    tmpfs:
-      - /tmp:size=256m
-    cap_drop:
-      - ALL
-    mem_limit: ${TIKA_MEMORY:-1g}
-    memswap_limit: ${TIKA_MEMORY:-1g}
-    cpus: ${TIKA_CPUS:-1.0}
-    pids_limit: 256
-    networks:
-      - demo
 
   # Only while seeding (demo.sh seed starts it with --profile seed and
   # removes it, with its network, before the demo starts): the same

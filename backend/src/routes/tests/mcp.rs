@@ -3791,7 +3791,7 @@ impl Env {
     /// The Files index brought up to date and every file read (Rave's own readers).
     async fn read_files(&self) {
         let ix = crate::files::text::Indexer::new(self.engine.clone(), self.pool.clone(), self.data().to_string(), None);
-        let x = crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None, None);
+        let x = crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None);
         ix.settle(&self.user_hash, &x).await;
     }
 }
