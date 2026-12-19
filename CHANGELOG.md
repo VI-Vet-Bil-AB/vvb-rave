@@ -6,7 +6,7 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
-## [0.22.1] – TBD
+## [0.22.1] – 2026-12-20
 
 ### Fixed
 
