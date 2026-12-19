@@ -257,9 +257,17 @@ UID.
     reach the agent. Plain pictures are decoded in the server under the limits of Files'
     thumbnails (50 megapixels, two at a time); HEIC, Photoshop and JPEG 2000 files in the OCR
     worker process, as their previews are.
-  - **Other files** come back as an embedded `resource` (base64, with the file's type and a
-    `rave://mail/...` URI that only names it), up to 5 MB; a larger file is refused, and the
-    agent is told to use `get_attachment_text` for a document's text.
+  - **Other files** come back as an embedded `resource` (base64, with the file's type when it is
+    a plain `type/subtype`, else `application/octet-stream`, and a `rave://mail/...` URI that
+    only names it, as `attachment-<id>.<ending>`: the sender's file name is only in the
+    untrusted text), up to 5 MB; a larger file is refused, and the agent is told to use
+    `get_attachment_text` for a document's text. An attachment the message lists as over 64 MB,
+    or over 5 MB when its type and name both say it is not a picture, is refused before Rave
+    fetches it from the mail server.
+  - **Files go out byte for byte**, metadata included: a file that is not converted keeps its
+    EXIF and other metadata (such as where a photo was taken). That is the case for other files,
+    and for pictures sent as files: HEIC/HEIF on a server built without HEIC support, a
+    Photoshop file without a composite picture, and any picture kind Rave does not read.
   - A text before the picture or file gives its name, type, size and, for a picture, its own
     width and height, inside the untrusted-data markers. What a picture shows, text in it
     included, comes from the mail as well.

@@ -14,7 +14,12 @@
 //!   lists them as `inline_images` with their ids.
 //! - Other files come back as an embedded `resource` (base64), up to
 //!   [`MAX_FILE_BYTES`]; a larger one is refused with a pointer to
-//!   `get_attachment_text`.
+//!   `get_attachment_text`. They go out byte for byte, metadata (EXIF)
+//!   included: so do pictures this server does not convert (HEIC without
+//!   the `heic` feature, a Photoshop file without a composite).
+//! - An attachment the message lists as over [`MAX_FETCH_BYTES`], or over
+//!   [`MAX_FILE_BYTES`] when its type and name say it is no picture, is
+//!   refused before it is fetched.
 //!
 //! The text before the picture or file says what it is, wrapped as
 //! untrusted data like every other mail content.
@@ -58,7 +63,9 @@ pub(super) const GET_ATTACHMENT: ToolDef = ToolDef {
 WebP, TIFF, HEIC from iPhones, ...) come back as an image, at most 1600 pixels on the long side, after a text with the \
 file's name, type, size and the picture's own size; the pictures shown in the HTML body are get_message's inline_images \
 and are read the same way. Other files come back as an embedded resource (base64) up to 5 MB; for a larger document use \
-get_attachment_text, which gives its text. attachment_id is the id get_message lists (attachments or inline_images); \
+get_attachment_text, which gives its text; an attachment over 64 MB is refused. A file that is not converted (HEIC on a \
+server without HEIC support, a Photoshop file without a composite picture, any other kind) is sent byte for byte, with any \
+EXIF or other metadata in it (such as where a photo was taken). attachment_id is the id get_message lists (attachments or inline_images); \
 filename picks by name instead; without either, the message's only attachment is read. What a picture shows (its text \
 included) comes from the mail like the rest of it.",
     schema: || {
