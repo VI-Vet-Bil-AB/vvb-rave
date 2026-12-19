@@ -25,6 +25,7 @@ pub struct NewEntry {
     pub kind: String,
     pub trigger: String,
     pub outcome: String,
+    /// `None`: no folder (stored as '').
     pub folder: Option<String>,
     pub summary: String,
     pub changes: u32,
@@ -33,6 +34,13 @@ pub struct NewEntry {
     pub error: Option<String>,
     pub retry_at: Option<i64>,
     pub details: serde_json::Value,
+}
+
+impl NewEntry {
+    /// The folder as stored: '' for none.
+    fn folder_key(&self) -> &str {
+        self.folder.as_deref().unwrap_or("")
+    }
 }
 
 /// A message an entry changed (or tried to) at the source.
@@ -112,7 +120,7 @@ pub fn insert(conn: &Connection, e: &NewEntry, at: i64) -> Result<i64, String> {
             e.kind,
             e.trigger,
             e.outcome,
-            e.folder,
+            e.folder_key(),
             e.summary,
             e.changes,
             e.checks.max(1),
@@ -197,9 +205,9 @@ pub fn note_failure(conn: &Connection, e: &NewEntry, at: i64) -> Result<i64, Str
     let last: Option<(i64, String, String, Option<String>)> = conn
         .query_row(
             "SELECT id, kind, outcome, error_code FROM activity_log
-             WHERE source = ?1 AND source_id = ?2 AND folder IS ?3 AND kind IN (?4, 'quiet')
+             WHERE source = ?1 AND source_id = ?2 AND folder = ?3 AND kind IN (?4, 'quiet')
              ORDER BY at DESC, id DESC LIMIT 1",
-            params![e.source, e.source_id, e.folder, e.kind],
+            params![e.source, e.source_id, e.folder_key(), e.kind],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()
@@ -235,7 +243,7 @@ fn entry(r: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
         kind: r.get(6)?,
         trigger: r.get(7)?,
         outcome: r.get(8)?,
-        folder: r.get(9)?,
+        folder: Some(r.get::<_, String>(9)?).filter(|f| !f.is_empty()),
         summary: r.get(10)?,
         changes: r.get(11)?,
         checks: r.get(12)?,
@@ -302,7 +310,8 @@ pub fn list(conn: &Connection, f: &Filter) -> Result<Page, String> {
     if let Some((at, id)) = f.before {
         let a = arg(at.into(), &mut args);
         let i = arg(id.into(), &mut args);
-        sql.push_str(&format!(" AND (l.at < {a} OR (l.at = {a} AND l.id < {i}))"));
+        // A row value: a range on `activity_log_at` / `activity_log_source`.
+        sql.push_str(&format!(" AND (l.at, l.id) < ({a}, {i})"));
     }
     let limit = f.limit.clamp(1, 200);
     sql.push_str(&format!(" ORDER BY l.at DESC, l.id DESC LIMIT {}", limit + 1));

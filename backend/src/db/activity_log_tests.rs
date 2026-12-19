@@ -199,3 +199,64 @@ fn filters_and_cursor() {
     let text = |t: &str| list(&conn, &Filter { text: Some(t.into()), limit: 10, ..Filter::default() }).unwrap().entries.len();
     assert_eq!((text("100%"), text("1_0"), text("OFF")), (1, 0, 1));
 }
+
+/// Entry ids are never handed out again after a delete (later phases refer
+/// to entries by id).
+#[test]
+fn entry_ids_are_not_reused() {
+    let conn = open_test_db();
+    let a = insert(&conn, &entry("1", "fetch", "ok"), HOUR).unwrap();
+    let b = insert(&conn, &entry("1", "fetch", "ok"), HOUR + 1).unwrap();
+    assert_eq!(expire(&conn, HOUR + 10).unwrap(), 2);
+    let c = insert(&conn, &entry("1", "fetch", "ok"), HOUR + 20).unwrap();
+    assert!(c > a.max(b), "{c} after {a}, {b}");
+}
+
+/// A source without folders (an agent, a webhook) has its quiet checks
+/// folded too: no folder is '' in the table and none in the API.
+#[test]
+fn quiet_checks_without_a_folder_fold_too() {
+    let conn = open_test_db();
+    for i in 0..3 {
+        note_quiet(&conn, "mcp", "7", "Agent", "", &serde_json::json!({}), HOUR + i).unwrap();
+    }
+    let rows = all(&conn, true);
+    assert_eq!((rows.len(), rows[0].checks, rows[0].folder.as_deref()), (1, 3, None));
+    insert(&conn, &entry("1", "fetch", "ok"), HOUR).unwrap();
+    assert!(all(&conn, false).iter().all(|e| e.folder.is_none()));
+}
+
+/// The log's pages and one source's log read their indexes in order: no
+/// sort of the whole log for a page.
+#[test]
+fn pages_read_the_index_in_order() {
+    let conn = open_test_db();
+    let plan = |f: &Filter| -> String {
+        // The SQL `list` builds, as EXPLAIN QUERY PLAN sees it.
+        let mut sql = String::from("EXPLAIN QUERY PLAN SELECT l.id FROM activity_log l WHERE l.kind <> 'quiet'");
+        if f.source.is_some() {
+            sql.push_str(" AND l.source = 'account' AND l.source_id = '1'");
+        }
+        if f.before.is_some() {
+            sql.push_str(" AND (l.at, l.id) < (5, 5)");
+        }
+        sql.push_str(" ORDER BY l.at DESC, l.id DESC LIMIT 51");
+        let mut st = conn.prepare(&sql).unwrap();
+        st.query_map([], |r| r.get::<_, String>(3)).unwrap().map(Result::unwrap).collect::<Vec<_>>().join("; ")
+    };
+    let source = Some(("account".to_string(), "1".to_string()));
+    for (f, index) in [
+        (Filter::default(), "activity_log_at"),
+        (Filter { before: Some((5, 5)), ..Filter::default() }, "activity_log_at"),
+        (Filter { source: source.clone(), ..Filter::default() }, "activity_log_source"),
+        (Filter { source, before: Some((5, 5)), ..Filter::default() }, "activity_log_source"),
+    ] {
+        let p = plan(&f);
+        assert!(p.contains(index) && !p.contains("TEMP B-TREE"), "{p}");
+    }
+    let expiry: String = conn.query_row("EXPLAIN QUERY PLAN DELETE FROM activity_log WHERE last_at < 5", [], |r| r.get(3)).unwrap();
+    assert!(expiry.contains("activity_log_last_at"), "{expiry}");
+    let stale: String =
+        conn.query_row("EXPLAIN QUERY PLAN UPDATE activity_log SET outcome = 'interrupted' WHERE outcome = 'running' AND last_at < 5", [], |r| r.get(3)).unwrap();
+    assert!(stale.contains("activity_log_running"), "{stale}");
+}
