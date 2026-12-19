@@ -100,12 +100,18 @@ RUN touch src/main.rs && cargo build --release --locked --features "$CARGO_FEATU
 # phones) as H.264, HDR tone mapped to SDR (docs/files.md). Built from the
 # runtime's Debian's own source, without network protocols, devices or
 # hardware acceleration (deploy/ffmpeg/build.sh; the all-in-one image builds
-# the same). Only rebuilt when the script changes.
+# the same). Rebuilt when the script changes or FFMPEG_REFRESH does: the
+# layer cache would otherwise keep an ffmpeg (and the libraries copied with
+# it) without Debian's later security fixes. Release candidates in CI pass
+# the ISO week (e.g. 2026-W51), so a release's ffmpeg is built from Debian's
+# source of that week at the latest; set it to anything new to force a
+# rebuild by hand (`--build-arg FFMPEG_REFRESH=$(date +%s)`).
 # ---------------------------------------------------------------------------
 FROM debian:bookworm-slim AS ffmpeg
 
+ARG FFMPEG_REFRESH=
 COPY deploy/ffmpeg/build.sh /tmp/build-ffmpeg.sh
-RUN sh /tmp/build-ffmpeg.sh /opt/ffmpeg
+RUN echo "ffmpeg build ${FFMPEG_REFRESH:-(cached)}" && sh /tmp/build-ffmpeg.sh /opt/ffmpeg
 
 # ---------------------------------------------------------------------------
 # rave-office-convert (deploy/office/convert): the Word/PowerPoint converter
