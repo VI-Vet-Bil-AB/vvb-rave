@@ -146,7 +146,7 @@ fn check_content_type(ct: Option<&str>) -> Result<String, ToolError> {
 
 /// The name a file from mail gets on the draft: as the download names it
 /// (no control characters), without any folder part.
-fn mail_filename(raw: Option<&str>, index: usize) -> String {
+pub(super) fn mail_filename(raw: Option<&str>, index: usize) -> String {
     let name: String = raw.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
     let name = name.rsplit(['/', '\\']).next().unwrap_or("").trim().to_string();
     if name.is_empty() || name == "." || name == ".." { format!("attachment_{index}") } else { name }

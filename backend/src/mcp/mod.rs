@@ -455,6 +455,12 @@ pub fn tool_count() -> usize {
     tools::TOOLS.len()
 }
 
+/// The largest file `get_attachment` returns (not a picture).
+#[cfg(test)]
+pub fn max_attachment_file_bytes() -> usize {
+    tools::max_attachment_file_bytes()
+}
+
 #[cfg(test)]
 pub fn tool_scope(name: &str) -> Option<&'static str> {
     tools::find(name).map(|t| t.scope)
@@ -473,6 +479,20 @@ pub struct ToolOutput {
     pub count: Option<i64>,
     /// For the audit log: what a send or an invitation answer went to.
     pub detail: Option<Value>,
+}
+
+/// A tool's answer as the agent gets it: its text first, then any content
+/// that is not text (a picture, a file: `tools/call`'s `image` and
+/// `resource` blocks), which only `get_attachment` gives.
+pub struct ToolReply {
+    pub out: ToolOutput,
+    pub blocks: Vec<Value>,
+}
+
+impl From<ToolOutput> for ToolReply {
+    fn from(out: ToolOutput) -> Self {
+        ToolReply { out, blocks: Vec::new() }
+    }
 }
 
 /// A tool's refusal or failure, shown to the agent (`isError`): `message`
@@ -698,18 +718,22 @@ async fn call(services: &AppServices, token: &VerifiedToken, name: &str, args: V
         Some(def) => run_checked(services, token, def, &args).await,
     };
     let row = match &outcome {
-        Ok(out) => AuditRow { tool: name, args: &args, outcome: "ok", count: out.count, error: None, detail: out.detail.as_ref().map(Value::to_string) },
+        Ok(r) => AuditRow { tool: name, args: &args, outcome: "ok", count: r.out.count, error: None, detail: r.out.detail.as_ref().map(Value::to_string) },
         Err(e) => AuditRow { tool: name, args: &args, outcome: "error", count: None, error: Some(e.audit_text()), detail: None },
     };
     audit(services, token, row, started).await;
     def?;
     Some(match outcome {
-        Ok(out) => json!({ "content": [{ "type": "text", "text": tools::cap_text(out.text) }], "isError": false }),
+        Ok(r) => {
+            let mut content = vec![json!({ "type": "text", "text": tools::cap_text(r.out.text) })];
+            content.extend(r.blocks);
+            json!({ "content": content, "isError": false })
+        }
         Err(e) => json!({ "content": [{ "type": "text", "text": tools::cap_text(e.text()) }], "isError": true }),
     })
 }
 
-async fn run_checked(services: &AppServices, token: &VerifiedToken, def: &'static tools::ToolDef, args: &Value) -> Result<ToolOutput, ToolError> {
+async fn run_checked(services: &AppServices, token: &VerifiedToken, def: &'static tools::ToolDef, args: &Value) -> Result<ToolReply, ToolError> {
     if !app_tokens::has_scope(&token.scope, def.scope) {
         return Err(format!(
             "This token does not have the scope {}. The user can create a token with it in Rave under Settings → AI agents.",
