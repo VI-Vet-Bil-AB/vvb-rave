@@ -63,8 +63,10 @@ impl FetchService {
         let lock = self.account_lock(user_hash, id);
         let _one = lock.lock().await;
         let account = self.load_fetchable(user_hash, id).await?;
-        // The Activity log: written when something is about to move.
+        // The Activity log: written when something is about to move; shown
+        // as interrupted if this is dropped before it is finished.
         let mut entry: Option<i64> = None;
+        let mut watch: Option<alog::Watch> = None;
         let mut moved = 0u32;
         let connected = match self.login_for(user_hash, &account).await {
             Ok(login) => self.connector.connect(&login).await,
@@ -123,6 +125,7 @@ impl FetchService {
                     let mut e = alog::account_entry(&account, kind::SPAM, trigger::LOCAL_MOVE, outcome::RUNNING);
                     e.details = serde_json::json!({ "policy": { "spam_folder": spam, "inbox": inbox } });
                     entry = alog::record(&self.db, user_hash, e).await;
+                    watch = Some(alog::Watch::new(&self.db, user_hash, entry));
                 }
                 let place = match found {
                     // Already there (e.g. moved back at the source too).
@@ -140,7 +143,7 @@ impl FetchService {
                             None => alog::message(st, Some(folder.as_str()), Some(target.as_str()), "", "", "", Some(&c.message_id)),
                         };
                         if let Err(e) = session.move_to(&uids, target).await {
-                            alog::add_messages(&self.db, user_hash, entry, vec![row(status::UNCONFIRMED)]).await;
+                            alog::add_messages(&self.db, user_hash, entry, vec![row(alog::move_failed(&e))]).await;
                             return Err(e);
                         }
                         alog::add_messages(&self.db, user_hash, entry, vec![row(status::MOVED)]).await;
@@ -172,7 +175,12 @@ impl FetchService {
         if entry.is_some() {
             let details = serde_json::json!({ "counts": { "moved": moved, "reported": changes.len() } });
             let f = alog::finish_from(result.as_ref().map(|_| ()), moved > 0, details);
-            alog::finish(&self.db, user_hash, entry, f).await;
+            // Tried again every minute while it fails: a failure like the
+            // last one adds to its entry instead of a new one each time.
+            alog::finish_folded(&self.db, user_hash, entry, f).await;
+            if let Some(w) = watch.as_mut() {
+                w.done();
+            }
         } else if let Err(e) = &result {
             let e2 = alog::failed(alog::account_entry(&account, kind::SPAM, trigger::LOCAL_MOVE, ""), e);
             alog::record_failure(&self.db, user_hash, e2).await;

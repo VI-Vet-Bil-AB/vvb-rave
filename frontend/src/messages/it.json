@@ -2840,6 +2840,7 @@
       "statuses": {
         "moved": "Spostato",
         "unconfirmed": "Non confermato",
+        "failed": "Non spostato",
         "gone": "Già sparito",
         "different": "Messaggio diverso",
         "ambiguous": "Più corrispondenze",

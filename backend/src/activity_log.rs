@@ -13,21 +13,28 @@
 //!   for jobs that change mail at the source the messages (subject, sender,
 //!   Date, Message-ID: enough to find one after it left the folder; never a
 //!   body). A move is "moved" only once the server confirmed it;
-//!   a batch cut off during its move is "unconfirmed", and a message already
-//!   missing at the source is "gone", never a move by Rave. Previews are not
-//!   logged.
+//!   a batch cut off by a dropped connection during its move is
+//!   "unconfirmed", one the server refused is "failed" (not moved, not a
+//!   change at the source), and a message already missing at the source is
+//!   "gone", never a move by Rave. Previews are not logged.
 //! - Quiet: an automatic check that found nothing is folded into one row per
 //!   account, folder and hour (the number of checks, the first and last),
 //!   hidden unless asked for. Manual checks, errors and retries always get a
-//!   row; a failure that repeats adds to the row of the last one.
+//!   row; a failure that repeats adds to the row of the last one, across a
+//!   retry that only got back in (`db::activity_log::note_repeat`), for a
+//!   day at most and only with the same trigger. A run that failed the same
+//!   way as the last (a spam move refused every minute) folds into it too.
 //! - A dropped connection (`is_dropped_connection`) that the next try picks
 //!   up again within `RECOVER_WINDOW` is one `recovered` row (the retry, with
 //!   the dropped connection's error in `details.dropped`), not a failure and a
 //!   retry: servers reset idle connections now and then. When that try fails
 //!   too, or comes later, the failure is logged as usual.
 //! - Long jobs write their row as `running` first and add the messages after
-//!   each confirmed batch; a restart marks what was still running as
-//!   `interrupted`, keeping the batches done.
+//!   each confirmed batch; a job dropped mid-run (its task aborted, its
+//!   request gone) marks it `interrupted` through its `Watch`, keeping the
+//!   batches done; the maintenance pass does the same for rows left running
+//!   without an update for `STALE_RUNNING`, a restart for all of them.
+//! - A job still under way when its account is removed writes nothing more.
 //! - Errors are sanitized: a code the app translates and Rave's own text,
 //!   never the other server's raw answer, credentials or message content.
 //! - Kept for the user's retention (14 days by default, `user_meta`), expired
@@ -133,6 +140,8 @@ pub mod status {
     pub const MOVED: &str = "moved";
     /// The move was sent but not confirmed (the connection broke).
     pub const UNCONFIRMED: &str = "unconfirmed";
+    /// The server refused the move (a tagged NO, an answer out of step): not moved.
+    pub const FAILED: &str = "failed";
     /// Already missing at the source: nothing was moved.
     pub const GONE: &str = "gone";
     /// Another message with that Message-ID: left there.
@@ -141,6 +150,17 @@ pub mod status {
     pub const AMBIGUOUS: &str = "ambiguous";
     /// Already where it was to go.
     pub const UNCHANGED: &str = "unchanged";
+}
+
+/// The status of messages whose move ended in `e`: unconfirmed only when
+/// the connection dropped (the server may have moved them before its
+/// answer was lost); a refusal or any other answer means they were not moved.
+pub fn move_failed(e: &FetchError) -> &'static str {
+    if is_dropped_connection(e) {
+        status::UNCONFIRMED
+    } else {
+        status::FAILED
+    }
 }
 
 /// Longest subject, sender or error text kept.
@@ -225,11 +245,35 @@ fn warn(e: &str) {
     tracing::warn!(error = %e, "Activity log: could not record");
 }
 
-/// Write an entry; its id, or `None` when that failed (warned).
+/// Whether the entry's source is still there: a job that was under way
+/// when its account was removed must not log anything after the account's
+/// entries were cleared. Sources other than accounts always are.
+fn source_exists(conn: &rusqlite::Connection, entry: &NewEntry) -> Result<bool, String> {
+    if entry.source != source::ACCOUNT {
+        return Ok(true);
+    }
+    let Ok(id) = entry.source_id.parse::<i64>() else { return Ok(false) };
+    account_exists(conn, id)
+}
+
+fn account_exists(conn: &rusqlite::Connection, id: i64) -> Result<bool, String> {
+    conn.query_row("SELECT EXISTS(SELECT 1 FROM fetch_accounts WHERE id = ?1)", [id], |r| r.get(0))
+        .map_err(|e| format!("Activity log: source: {e}"))
+}
+
+/// Write an entry; its id, or `None` when that failed (warned) or its
+/// account is gone.
 pub async fn record(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) -> Option<i64> {
     let at = crate::fetch::now();
-    match db::pool::with_user_db(dbm, user, move |c| db::activity_log::insert(c, &entry, at)).await {
-        Ok(id) => Some(id),
+    let written = db::pool::with_user_db(dbm, user, move |c| {
+        if !source_exists(c, &entry)? {
+            return Ok(None);
+        }
+        db::activity_log::insert(c, &entry, at).map(Some)
+    })
+    .await;
+    match written {
+        Ok(id) => id,
         Err(e) => {
             warn(&e);
             None
@@ -237,24 +281,85 @@ pub async fn record(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) 
     }
 }
 
-/// A failed automatic attempt (see `db::activity_log::note_failure`).
+/// A failed automatic attempt (see `db::activity_log::note_repeat`).
 pub async fn record_failure(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry) {
-    record_failure_at(dbm, user, entry, crate::fetch::now()).await;
+    record_repeat_at(dbm, user, entry, crate::fetch::now()).await;
 }
 
-/// `record_failure` of an attempt made at `at` (one held back until its retry).
-pub async fn record_failure_at(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry, at: i64) {
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_failure(c, &entry, at)).await {
+/// Something that may repeat what was logged last (a failed attempt, a
+/// retry that only got back in), made at `at` (an attempt held back until
+/// its retry keeps its own time): folded into its row by
+/// `db::activity_log::note_repeat`.
+pub async fn record_repeat_at(dbm: &db::pool::DbPoolManager, user: &str, entry: NewEntry, at: i64) {
+    let written = db::pool::with_user_db(dbm, user, move |c| {
+        if source_exists(c, &entry)? {
+            db::activity_log::note_repeat(c, &entry, at)?;
+        }
+        Ok(())
+    })
+    .await;
+    if let Err(e) = written {
         warn(&e);
     }
 }
 
 /// An uneventful automatic check of an account's folder.
 pub async fn record_quiet(dbm: &db::pool::DbPoolManager, user: &str, account: &FetchAccount, folder: &str) {
-    let (id, name, folder, at) = (account.id.to_string(), account.name.clone(), folder.to_string(), crate::fetch::now());
+    let (id, name, folder, at) = (account.id, account.name.clone(), folder.to_string(), crate::fetch::now());
     let details = serde_json::json!({});
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::note_quiet(c, source::ACCOUNT, &id, &name, &folder, &details, at)).await {
+    let written = db::pool::with_user_db(dbm, user, move |c| {
+        if !account_exists(c, id)? {
+            return Ok(());
+        }
+        db::activity_log::note_quiet(c, source::ACCOUNT, &id.to_string(), &name, &folder, &details, at)
+    })
+    .await;
+    if let Err(e) = written {
         warn(&e);
+    }
+}
+
+/// A `running` entry's watch: dropped before `done` (the job's future was
+/// dropped mid-run: its account's settings changed, the user's tasks
+/// stopped, a batch restarted), it ends the entry as `interrupted`, keeping
+/// the batches confirmed so far. Only an entry still running is changed, so
+/// one finished without `done` is left as it is. The maintenance pass
+/// catches what this misses (`mark_stale_interrupted`).
+pub struct Watch {
+    dbm: std::sync::Arc<db::pool::DbPoolManager>,
+    user: String,
+    entry: Option<i64>,
+}
+
+impl Watch {
+    pub fn new(dbm: &std::sync::Arc<db::pool::DbPoolManager>, user: &str, entry: Option<i64>) -> Self {
+        Watch { dbm: std::sync::Arc::clone(dbm), user: user.to_string(), entry }
+    }
+
+    /// The entry was finished: nothing to do on drop.
+    pub fn done(&mut self) {
+        self.entry = None;
+    }
+}
+
+impl std::fmt::Debug for Watch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Watch").field("entry", &self.entry).finish()
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let Some(id) = self.entry.take() else { return };
+        // Without a runtime (shutting down) the next start marks it.
+        let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
+        let (dbm, user) = (std::sync::Arc::clone(&self.dbm), std::mem::take(&mut self.user));
+        rt.spawn(async move {
+            let at = crate::fetch::now();
+            if let Err(e) = db::pool::with_user_db(&dbm, &user, move |c| db::activity_log::interrupt(c, id, at)).await {
+                warn(&e);
+            }
+        });
     }
 }
 
@@ -266,6 +371,16 @@ pub async fn add_messages(dbm: &db::pool::DbPoolManager, user: &str, entry: Opti
     }
     let at = crate::fetch::now();
     if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::add_messages(c, id, &rows, at)).await {
+        warn(&e);
+    }
+}
+
+/// `finish`, folding a failure that changed nothing into the previous
+/// entry of the job when it repeats it (`db::activity_log::finish_folded`).
+pub async fn finish_folded(dbm: &db::pool::DbPoolManager, user: &str, entry: Option<i64>, f: Finish) {
+    let Some(id) = entry else { return };
+    let at = crate::fetch::now();
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::finish_folded(c, id, &f, at)).await {
         warn(&e);
     }
 }
@@ -315,8 +430,23 @@ pub async fn expire(dbm: &db::pool::DbPoolManager, user: &str) {
 /// After a restart: what was still running was cut off.
 pub async fn mark_interrupted(dbm: &db::pool::DbPoolManager, user: &str) {
     let at = crate::fetch::now();
-    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, at)).await {
+    if let Err(e) = db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, i64::MAX, at)).await {
         warn(&e);
+    }
+}
+
+/// A running entry not updated for this long was left behind by its job
+/// (each confirmed batch updates it).
+pub const STALE_RUNNING: i64 = 15 * 60;
+
+/// The maintenance pass's backstop for `Watch`: entries running without an
+/// update for `STALE_RUNNING` are shown as interrupted.
+pub async fn mark_stale_interrupted(dbm: &db::pool::DbPoolManager, user: &str) {
+    let at = crate::fetch::now();
+    match db::pool::with_user_db(dbm, user, move |c| db::activity_log::mark_interrupted(c, at - STALE_RUNNING, at)).await {
+        Ok(0) => {}
+        Ok(n) => tracing::debug!(entries = n, "Activity log: entries left running marked interrupted"),
+        Err(e) => warn(&e),
     }
 }
 

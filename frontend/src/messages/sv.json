@@ -2840,6 +2840,7 @@
       "statuses": {
         "moved": "Flyttat",
         "unconfirmed": "Inte bekräftat",
+        "failed": "Inte flyttat",
         "gone": "Redan borta",
         "different": "Annat meddelande",
         "ambiguous": "Flera träffar",

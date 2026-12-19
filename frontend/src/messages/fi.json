@@ -2840,6 +2840,7 @@
       "statuses": {
         "moved": "Siirretty",
         "unconfirmed": "Ei vahvistettu",
+        "failed": "Ei siirretty",
         "gone": "Jo poissa",
         "different": "Eri viesti",
         "ambiguous": "Useita osumia",

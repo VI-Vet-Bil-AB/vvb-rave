@@ -110,6 +110,16 @@ struct RunLog {
     moved: u32,
     gone: u32,
     skipped: u32,
+    /// Ends the entry as interrupted if the run is dropped before it is finished.
+    watch: Option<crate::activity_log::Watch>,
+}
+
+impl RunLog {
+    fn finished(&mut self) {
+        if let Some(w) = self.watch.as_mut() {
+            w.done();
+        }
+    }
 }
 
 /// `run_once`, started by `trigger` (the Activity log).
@@ -132,6 +142,7 @@ pub async fn run_once_as(svc: &FetchService, user: &str, id: i64, stop: &AtomicB
                 Outcome::Wait(at) => finish(out::WAITING, None, Some(*at)),
             };
             alog::finish(&svc.db, user, log.entry, f).await;
+            log.finished();
             return o;
         }
         Err(e) => e,
@@ -142,6 +153,7 @@ pub async fn run_once_as(svc: &FetchService, user: &str, id: i64, stop: &AtomicB
         let text = e.to_string();
         let _ = dbq(svc, user, move |c| ic::finish(c, id, state::ERROR, Some(&text), at)).await;
         log_error(svc, user, id, trigger, &log, finish(if log.moved > 0 { out::INTERRUPTED } else { out::FAILED }, Some(&e), None)).await;
+        log.finished();
         return Outcome::Failed(e);
     }
     let wait = if is_lockout(&e) {
@@ -156,6 +168,7 @@ pub async fn run_once_as(svc: &FetchService, user: &str, id: i64, stop: &AtomicB
     // Cut off partway: what was moved stays listed; it goes on later.
     let outcome = if log.moved > 0 { out::INTERRUPTED } else { out::FAILED };
     log_error(svc, user, id, trigger, &log, finish(outcome, Some(&e), Some(at + wait))).await;
+    log.finished();
     Outcome::Wait(at + wait)
 }
 
@@ -190,6 +203,7 @@ async fn run(svc: &FetchService, user: &str, id: i64, stop: &AtomicBool, trigger
             "batch": { "total": batch.total, "moved": batch.moved, "gone": batch.gone, "skipped": batch.skipped, "remaining": batch.remaining },
         });
         log.entry = alog::record(&svc.db, user, entry).await;
+        log.watch = Some(alog::Watch::new(&svc.db, user, log.entry));
     }
     let result = go(svc, user, &account, session.as_mut(), stop, log).await;
     session.logout().await;
@@ -330,7 +344,7 @@ async fn go(svc: &FetchService, user: &str, account: &FetchAccount, session: &mu
                             .collect()
                     };
                     if let Err(e) = session.move_to(&uids, &trash).await {
-                        crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::status::UNCONFIRMED)).await;
+                        crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::move_failed(&e))).await;
                         return Err(e);
                     }
                     crate::activity_log::add_messages(&svc.db, user, log.entry, rows(crate::activity_log::status::MOVED)).await;

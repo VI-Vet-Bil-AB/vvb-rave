@@ -11,7 +11,9 @@
 -- attachments or raw protocol traffic.
 
 CREATE TABLE activity_log (
-    id           INTEGER PRIMARY KEY,
+    -- Never reused after a delete (expiry, a removed account): later phases
+    -- refer to entries by id.
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
     -- When it started (for a quiet-check summary: the first check of its hour).
     at           INTEGER NOT NULL,
     -- When it ended or was last updated (the last check of a summary).
@@ -27,10 +29,12 @@ CREATE TABLE activity_log (
     kind         TEXT NOT NULL,
     -- What started it: auto, manual, schedule, retry, resume, local_move.
     trigger      TEXT NOT NULL,
-    -- running, ok, failed, interrupted, stopped, waiting, blocked.
+    -- running, ok, recovered, failed, interrupted, stopped, waiting, blocked.
     outcome      TEXT NOT NULL,
-    -- The folder it ran on, when one (the remote folder of a fetch).
-    folder       TEXT,
+    -- The folder it ran on (the remote folder of a fetch); '' when none, so
+    -- the quiet summaries' unique index also holds for sources without
+    -- folders (a NULL would make every row distinct).
+    folder       TEXT NOT NULL DEFAULT '',
     -- A short English line for sources the app has no text of its own for.
     summary      TEXT NOT NULL DEFAULT '',
     -- Messages changed at the source (confirmed moves): "Changes at source".
@@ -49,9 +53,16 @@ CREATE TABLE activity_log (
     details      TEXT NOT NULL DEFAULT '{}'
 );
 
+-- The log newest first, and its next page ((at, id) < cursor).
 CREATE INDEX activity_log_at ON activity_log (at DESC, id DESC);
-CREATE INDEX activity_log_source ON activity_log (source, source_id, at DESC);
+-- One source's log in the same order, its latest entries (folding a repeated
+-- failure into its row), and clearing a removed account's.
+CREATE INDEX activity_log_source ON activity_log (source, source_id, at DESC, id DESC);
+-- Expiry by the time an entry was last updated.
 CREATE INDEX activity_log_last_at ON activity_log (last_at);
+-- Entries still running that were cut off (a restart, a job dropped).
+CREATE INDEX activity_log_running ON activity_log (last_at) WHERE outcome = 'running';
+-- One quiet-check summary per source, folder and hour (the upsert's target).
 CREATE UNIQUE INDEX activity_log_quiet ON activity_log (source, source_id, folder, bucket) WHERE kind = 'quiet';
 
 -- The messages a job changed (or tried to) at the source: enough to find a
@@ -60,8 +71,9 @@ CREATE TABLE activity_log_messages (
     id           INTEGER PRIMARY KEY,
     entry_id     INTEGER NOT NULL REFERENCES activity_log (id) ON DELETE CASCADE,
     -- moved (confirmed), unconfirmed (the connection broke during the move),
-    -- gone (already missing at the source: not a move by Rave), different,
-    -- ambiguous, unchanged (already where it should be).
+    -- failed (the server refused the move: not moved), gone (already missing
+    -- at the source: not a move by Rave), different, ambiguous, unchanged
+    -- (already where it should be).
     status       TEXT NOT NULL,
     from_folder  TEXT,
     to_folder    TEXT,

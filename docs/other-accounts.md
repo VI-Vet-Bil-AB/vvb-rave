@@ -253,19 +253,26 @@ sees only their own activity.
 - Each entry shows what started it (automatically, by you, on schedule, a retry, a resumed job, a
   message you moved, a changed setting) apart from the job itself, the counts (delivered, already
   here, not delivered, too large; moved, kept), the settings in effect at the time, and how it
-  ended. A job cut short (a dropped connection, a restart) keeps the batches it finished and says
-  *Interrupted*; a failed deletion at the source is an entry of its own with the time it is tried
-  again.
+  ended. A job cut short (a dropped connection, a restart, the account's settings changed while it
+  ran) keeps the batches it finished and says *Interrupted*; a failed deletion at the source is an
+  entry of its own with the time it is tried again. *Clean up now* goes on if you close the page
+  while it moves mail.
 - Changes made at the source can be opened to list the messages: folder, subject, sender, date and
   Message-ID, never the text. A move is *Moved* only when the other server confirmed it; a batch
-  cut off on the way is *Not confirmed*, and a message already gone there is listed as such, not as
-  moved. A preview of a cleanup is never logged.
+  cut off on the way by a dropped connection is *Not confirmed*, one the server refused is *Not
+  moved* (and not counted as a change at the source), and a message already gone there is listed
+  as such, not as moved. A preview of a cleanup is never logged.
 - Automatic checks that find nothing are folded into one entry per account, folder and hour, with
   the number of checks and the first and last time. They are hidden unless *Show quiet checks* is
-  on. A repeated error is one entry with the number of attempts and the next try.
+  on. A repeated error is one entry with the number of attempts and the next try, also when a
+  retry got in between (a server that lets Rave in and fails right after is one failure and one
+  retry entry, each counting the rounds); after a day of the same error a new entry starts, so a
+  long outage shows again near its end. An error of a job you started is not counted into the
+  automatic ones. A spam report the other server keeps refusing is one entry, not one a minute.
 - A dropped connection (reset, lost, the server not answering in time) that the next try picks up
   again within five minutes is one neutral *Reconnected* entry, the retry, with the error it
-  recovered from in its details: servers such as Gmail reset idle connections now and then. Only
+  recovered from in its details: servers such as Gmail reset idle connections now and then; when it
+  keeps happening the entry counts the reconnects. Only
   when the retry fails too, or comes later, is it shown as *Failed*. A rejected login or another
   error is shown as *Failed* at once.
 - Filter by account, kind of job, result, dates, *Changes at source* only, or search the summaries

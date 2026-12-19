@@ -2002,3 +2002,140 @@ async fn a_late_recovery_shows_the_failure_and_the_retry() {
     let outcomes: Vec<(&str, &str)> = log.iter().map(|e| (e.trigger.as_str(), e.outcome.as_str())).collect();
     assert_eq!(outcomes, vec![("retry", "ok"), ("auto", "failed")]);
 }
+
+// ---------------------------------------------------------------------------
+// Activity log review fixes (#113)
+// ---------------------------------------------------------------------------
+
+/// A move the other server refuses (a tagged NO, the session still up) did
+/// not happen: listed as failed, not unconfirmed, and not under "Changes at
+/// source". A dropped connection during the move stays unconfirmed.
+#[tokio::test]
+async fn a_refused_move_is_failed_not_unconfirmed() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let svc = service(Arc::clone(&e.db), remote.clone(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let account = mirror_level(&svc, account.id, fa::mirror::DELETED, now() - 60).await;
+    let uid = remote.add("[Gmail]/All Mail", Some("<m@x>"), "Holiday photos", 2, &[]);
+    ledger_row(&svc, &remote, account.id, "[Gmail]/All Mail", uid, "<m@x>", "append").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", uid, "INBOX", 1, "<m@x>").await;
+    delete_for_good(&svc, "INBOX", 1, now()).await;
+    remote.state.lock().unwrap().refuse_moves = 1;
+
+    run_account(&svc, USER, &account).await.unwrap();
+    assert!(moves(&remote).is_empty());
+    let log = activity(&svc).await;
+    let mirror = log.iter().find(|e| e.kind == "mirror").unwrap();
+    assert_eq!((mirror.outcome.as_str(), mirror.changes), ("failed", 0));
+    let m = activity_messages(&svc, mirror.id).await;
+    assert_eq!((m.len(), m[0].status.as_str()), (1, "failed"));
+    let changes = db::activity_log::Filter { changes: true, limit: 50, ..Default::default() };
+    assert!(db::pool::with_user_db(&svc.db, USER, move |c| db::activity_log::list(c, &changes)).await.unwrap().entries.is_empty(), "not a change at the source");
+    assert_eq!(crate::activity_log::move_failed(&dropped_connection()), "unconfirmed");
+}
+
+/// A spam move the other server refuses is tried every minute: one entry
+/// counting the attempts, not one a minute.
+#[tokio::test]
+async fn a_spam_move_refused_every_minute_is_one_entry() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let local = Arc::new(MockImapClient::new());
+    let svc = service_with(Arc::clone(&e.db), remote.clone(), None, local.clone());
+    svc.note_session(USER, local_creds());
+    let account = add_account(&svc, fields(true, None)).await;
+    run_account(&svc, USER, &account).await.unwrap();
+    remote.add("INBOX", Some("<s@x>"), "Buy now", 0, &[]);
+    run_account(&svc, USER, &account).await.unwrap();
+    cache(&svc, "INBOX", 7, "<s@x>").await;
+    svc.report_spam_changes(USER).await;
+    db::pool::with_user_db(&svc.db, USER, |c| db::messages::delete_message(c, "INBOX", 7)).await.unwrap();
+    cache(&svc, "Junk", 3, "<s@x>").await;
+    remote.state.lock().unwrap().refuse_moves = 3;
+    for _ in 0..3 {
+        svc.report_spam_changes(USER).await;
+    }
+    let spam: Vec<_> = activity(&svc).await.into_iter().filter(|e| e.kind == "spam").collect();
+    assert_eq!(spam.len(), 1, "{spam:?}");
+    assert_eq!((spam[0].outcome.as_str(), spam[0].checks, spam[0].changes), ("failed", 3, 0));
+    let m = activity_messages(&svc, spam[0].id).await;
+    assert_eq!((m.len(), m[0].status.as_str(), m[0].subject.as_str()), (1, "failed", "Buy now"));
+    // The server takes it again: an entry of its own, with the move.
+    svc.report_spam_changes(USER).await;
+    let spam: Vec<_> = activity(&svc).await.into_iter().filter(|e| e.kind == "spam").collect();
+    assert_eq!((spam.len(), spam[0].outcome.as_str(), spam[0].changes), (2, "ok", 1));
+}
+
+/// A server that lets Rave in and fails right after, round after round:
+/// the failure and its retry are one row each, counting the rounds; a
+/// connection that keeps dropping is one row of reconnects.
+#[tokio::test]
+async fn a_server_failing_right_after_login_is_two_rows_not_two_a_round() {
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    let refused = || FetchError::new(codes::PROTOCOL, "The other server answered something unexpected");
+    for _ in 0..4 {
+        svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(refused(), 5), &mut state).await;
+        svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    }
+    let log = activity(&svc).await;
+    let got: Vec<(&str, &str, u32)> = log.iter().map(|e| (e.trigger.as_str(), e.outcome.as_str(), e.checks)).collect();
+    assert!(got.contains(&("auto", "failed", 4)) && got.contains(&("retry", "ok", 4)) && got.len() == 2, "{got:?}");
+
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let mut state = RetryState::default();
+    for _ in 0..4 {
+        svc.note_fetch_failure(USER, account.id, Role::Inbox, attempt(dropped_connection(), 5), &mut state).await;
+        svc.log_retry(USER, &account, Role::Inbox, &Ok(quiet_run()), "INBOX", &mut state).await;
+    }
+    let log = activity(&svc).await;
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!((log[0].outcome.as_str(), log[0].checks), ("recovered", 4));
+}
+
+/// A job dropped mid-run (its task aborted, the request gone): the entry it
+/// left running ends as interrupted; one finished first is left alone.
+#[tokio::test]
+async fn a_dropped_job_leaves_its_entry_interrupted() {
+    use crate::activity_log::{self as alog, kind, outcome, trigger, Watch};
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let running = alog::record(&svc.db, USER, alog::account_entry(&account, kind::CLEANUP, trigger::MANUAL, outcome::RUNNING)).await;
+    let finished = alog::record(&svc.db, USER, alog::account_entry(&account, kind::MIRROR, trigger::AUTO, outcome::RUNNING)).await;
+    drop(Watch::new(&svc.db, USER, running));
+    alog::finish(&svc.db, USER, finished, db::activity_log::Finish { outcome: outcome::OK.into(), ..Default::default() }).await;
+    let mut watch = Watch::new(&svc.db, USER, finished);
+    watch.done();
+    drop(watch);
+    let outcome_of = |log: &[db::activity_log::Entry], id: Option<i64>| log.iter().find(|e| Some(e.id) == id).unwrap().outcome.clone();
+    for _ in 0..100 {
+        if outcome_of(&activity(&svc).await, running) == "interrupted" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let log = activity(&svc).await;
+    assert_eq!((outcome_of(&log, running).as_str(), outcome_of(&log, finished).as_str()), ("interrupted", "ok"));
+}
+
+/// A job still under way when its account is removed writes nothing after
+/// the account's entries were cleared.
+#[tokio::test]
+async fn nothing_is_logged_for_a_removed_account() {
+    use crate::activity_log::{self as alog, kind, outcome, trigger};
+    let e = env();
+    let svc = service(Arc::clone(&e.db), FakeRemote::gmail(), None);
+    let account = add_account(&svc, fields(false, None)).await;
+    let id = account.id;
+    db::pool::with_user_db(&svc.db, USER, move |c| fa::delete_account(c, id)).await.unwrap();
+    assert_eq!(alog::record(&svc.db, USER, alog::account_entry(&account, kind::FETCH, trigger::AUTO, outcome::OK)).await, None);
+    alog::record_failure(&svc.db, USER, alog::account_entry(&account, kind::MIRROR, trigger::AUTO, outcome::FAILED)).await;
+    alog::record_quiet(&svc.db, USER, &account, "INBOX").await;
+    assert!(activity(&svc).await.is_empty());
+}

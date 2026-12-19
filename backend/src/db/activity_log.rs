@@ -15,6 +15,10 @@ pub const DEFAULT_RETENTION_DAYS: u32 = 14;
 pub const MAX_RETENTION_DAYS: u32 = 365;
 /// Messages kept per entry (a cleanup moves at most 2000 a run).
 pub const MAX_MESSAGES_PER_ENTRY: i64 = 5000;
+/// How long a row takes the repeats of what it records (`note_repeat`):
+/// an outage longer than this starts a new row, so the log, ordered by when
+/// an entry started, shows it again near its end.
+pub const FOLD_SPAN: i64 = 86_400;
 
 /// A new entry.
 #[derive(Debug, Clone, Default)]
@@ -25,6 +29,7 @@ pub struct NewEntry {
     pub kind: String,
     pub trigger: String,
     pub outcome: String,
+    /// `None`: no folder (stored as '').
     pub folder: Option<String>,
     pub summary: String,
     pub changes: u32,
@@ -33,6 +38,18 @@ pub struct NewEntry {
     pub error: Option<String>,
     pub retry_at: Option<i64>,
     pub details: serde_json::Value,
+}
+
+impl NewEntry {
+    /// The folder as stored: '' for none.
+    fn folder_key(&self) -> &str {
+        self.folder.as_deref().unwrap_or("")
+    }
+
+    /// Changes nothing and counts nothing above zero (see `Latest::bare`).
+    fn bare(&self) -> bool {
+        self.changes == 0 && self.details.get("counts").and_then(|c| c.as_object()).is_none_or(|c| c.values().all(|v| v.as_f64().is_none_or(|n| n <= 0.0)))
+    }
 }
 
 /// A message an entry changed (or tried to) at the source.
@@ -112,7 +129,7 @@ pub fn insert(conn: &Connection, e: &NewEntry, at: i64) -> Result<i64, String> {
             e.kind,
             e.trigger,
             e.outcome,
-            e.folder,
+            e.folder_key(),
             e.summary,
             e.changes,
             e.checks.max(1),
@@ -154,9 +171,16 @@ pub fn add_messages(conn: &Connection, entry_id: i64, rows: &[MessageRow], at: i
     if rows.is_empty() {
         return Ok(());
     }
-    let have: i64 = conn
-        .query_row("SELECT COUNT(*) FROM activity_log_messages WHERE entry_id = ?1", [entry_id], |r| r.get(0))
+    // Gone meanwhile (its account removed): nothing to list them under.
+    let have: Option<i64> = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM activity_log_messages WHERE entry_id = ?1) FROM activity_log WHERE id = ?1",
+            [entry_id],
+            |r| r.get(0),
+        )
+        .optional()
         .map_err(err("count messages"))?;
+    let Some(have) = have else { return Ok(()) };
     let room = (MAX_MESSAGES_PER_ENTRY - have).max(0) as usize;
     let moved = rows.iter().filter(|m| m.status == "moved").count() as i64;
     crate::db::write_atomic(conn, |tx| {
@@ -190,33 +214,152 @@ pub fn note_quiet(conn: &Connection, source: &str, source_id: &str, source_name:
     .map_err(err("note quiet check"))
 }
 
-/// A failed automatic attempt: the source's last entry for the folder takes
-/// it when that is the same failure (one row for a server that stays down,
-/// counting the attempts); else a new row. Returns the entry's id.
-pub fn note_failure(conn: &Connection, e: &NewEntry, at: i64) -> Result<i64, String> {
-    let last: Option<(i64, String, String, Option<String>)> = conn
-        .query_row(
-            "SELECT id, kind, outcome, error_code FROM activity_log
-             WHERE source = ?1 AND source_id = ?2 AND folder IS ?3 AND kind IN (?4, 'quiet')
-             ORDER BY at DESC, id DESC LIMIT 1",
-            params![e.source, e.source_id, e.folder, e.kind],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-        )
-        .optional()
-        .map_err(err("note failure"))?;
-    if let Some((id, kind, outcome, code)) = last
-        && kind == e.kind
-        && outcome == e.outcome
-        && code == e.error_code
-    {
-        conn.execute(
-            "UPDATE activity_log SET checks = checks + 1, last_at = ?2, retry_at = ?3, error = ?4 WHERE id = ?1",
-            params![id, at, e.retry_at, e.error],
-        )
-        .map_err(err("note failure"))?;
-        return Ok(id);
+/// The latest entries of a source's folder and job, newest first: what a
+/// repeat is folded into (`note_repeat`, `finish_folded`).
+#[derive(Debug)]
+struct Latest {
+    id: i64,
+    at: i64,
+    kind: String,
+    trigger: String,
+    outcome: String,
+    error_code: Option<String>,
+    /// Nothing changed at the source.
+    unchanged: bool,
+    /// No counts above zero either (nothing fetched, moved, ...): a row that
+    /// only says the same thing happened again.
+    bare: bool,
+}
+
+const LATEST: &str = "SELECT id, at, kind, trigger, outcome, error_code, changes = 0,
+            NOT EXISTS (SELECT 1 FROM json_each(details, '$.counts') WHERE typeof(value) IN ('integer', 'real') AND value > 0)
+     FROM activity_log
+     WHERE source = ?1 AND source_id = ?2 AND folder = ?3 AND kind IN (?4, 'quiet') AND id <> ?5";
+
+fn latest(conn: &Connection, e: &NewEntry, not: i64, limit: u32) -> Result<Vec<Latest>, String> {
+    let mut st = conn.prepare_cached(&format!("{LATEST} ORDER BY at DESC, id DESC LIMIT {limit}")).map_err(err("latest"))?;
+    let rows = st
+        .query_map(params![e.source, e.source_id, e.folder_key(), e.kind, not], |r| {
+            let unchanged: bool = r.get(6)?;
+            Ok(Latest {
+                id: r.get(0)?,
+                at: r.get(1)?,
+                kind: r.get(2)?,
+                trigger: r.get(3)?,
+                outcome: r.get(4)?,
+                error_code: r.get(5)?,
+                unchanged,
+                bare: unchanged && r.get::<_, bool>(7)?,
+            })
+        })
+        .map_err(err("latest"))?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(err("latest"))
+}
+
+impl Latest {
+    /// Records the same as `e` (job, what started it, outcome, error),
+    /// changed nothing at the source and started less than `FOLD_SPAN`
+    /// before `at`.
+    fn same(&self, e: &NewEntry, at: i64) -> bool {
+        self.unchanged && self.kind == e.kind && self.trigger == e.trigger && self.outcome == e.outcome && self.error_code == e.error_code && self.at >= at - FOLD_SPAN
     }
-    insert(conn, e, at)
+
+    /// A row a repeat may be folded across: an automatic attempt or retry
+    /// of the same job that only says it failed or worked again (a server
+    /// that lets Rave in and fails at once alternates a failure and a retry).
+    fn between(&self, e: &NewEntry) -> bool {
+        self.bare && self.kind == e.kind && matches!(self.trigger.as_str(), "auto" | "retry") && matches!(self.outcome.as_str(), "failed" | "ok" | "recovered")
+    }
+}
+
+/// A repeat of what the source's folder last logged for the job (a failed
+/// automatic attempt, a retry that only got back in): the row that recorded
+/// it takes it (the number of attempts, the last time, the next retry), one
+/// row for a server that stays down or keeps dropping the connection. The
+/// row is the latest of the folder and job, or the one before it when the
+/// latest is the other half of the same back-and-forth (a failure and its
+/// retry); it must have the same trigger, outcome and error, nothing
+/// changed or counted (nor may `e`), and have started within `FOLD_SPAN`.
+/// A quiet check or anything else in between means it worked meanwhile: a
+/// new row.
+/// Returns the entry's id.
+pub fn note_repeat(conn: &Connection, e: &NewEntry, at: i64) -> Result<i64, String> {
+    let rows = if e.bare() { latest(conn, e, 0, 2)? } else { Vec::new() };
+    let into = match rows.as_slice() {
+        [last, ..] if last.bare && last.same(e, at) => Some(last.id),
+        [last, before] if last.between(e) && before.bare && before.same(e, at) => Some(before.id),
+        _ => None,
+    };
+    let Some(id) = into else { return insert(conn, e, at) };
+    conn.execute(
+        "UPDATE activity_log SET checks = checks + 1, last_at = MAX(last_at, ?2), retry_at = ?3, error = ?4, source_name = ?5,
+                details = json_patch(details, ?6)
+         WHERE id = ?1",
+        params![id, at, e.retry_at, e.error, e.source_name, e.details.to_string()],
+    )
+    .map_err(err("note repeat"))?;
+    Ok(id)
+}
+
+/// `finish` an entry that was started; when it failed without changing
+/// anything and repeats the source's previous entry of the job
+/// (`note_repeat`'s rules, folded only into the latest), that entry takes
+/// it (its listed messages included, once) and this one goes. A move the
+/// other server refuses every minute is one row. Returns the entry's id.
+pub fn finish_folded(conn: &Connection, id: i64, f: &Finish, at: i64) -> Result<i64, String> {
+    finish(conn, id, f, at)?;
+    crate::db::write_atomic(conn, |tx| {
+        let this = tx
+            .query_row(
+                "SELECT source, source_id, folder, kind, trigger, outcome, error_code, error, retry_at, changes, at, source_name FROM activity_log WHERE id = ?1",
+                [id],
+                |r| {
+                    let folder: String = r.get(2)?;
+                    Ok((
+                        NewEntry {
+                            source: r.get(0)?,
+                            source_id: r.get(1)?,
+                            folder: (!folder.is_empty()).then_some(folder),
+                            kind: r.get(3)?,
+                            trigger: r.get(4)?,
+                            outcome: r.get(5)?,
+                            error_code: r.get(6)?,
+                            error: r.get(7)?,
+                            retry_at: r.get(8)?,
+                            changes: r.get(9)?,
+                            source_name: r.get(11)?,
+                            ..NewEntry::default()
+                        },
+                        r.get::<_, i64>(10)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(err("fold"))?;
+        let Some((e, started)) = this else { return Ok(id) };
+        if e.changes > 0 || e.outcome != "failed" {
+            return Ok(id);
+        }
+        let Some(prev) = latest(tx, &e, id, 1)?.into_iter().next().filter(|p| p.same(&e, started) && (p.at, p.id) < (started, id)) else {
+            return Ok(id);
+        };
+        tx.execute(
+            "INSERT INTO activity_log_messages (entry_id, status, from_folder, to_folder, subject, sender, date, message_id)
+             SELECT ?1, m.status, m.from_folder, m.to_folder, m.subject, m.sender, m.date, m.message_id FROM activity_log_messages m
+             WHERE m.entry_id = ?2 AND NOT EXISTS (SELECT 1 FROM activity_log_messages p WHERE p.entry_id = ?1 AND p.status = m.status
+                   AND p.message_id IS m.message_id AND p.from_folder IS m.from_folder AND p.to_folder IS m.to_folder)
+             ORDER BY m.id LIMIT MAX(0, ?3 - (SELECT COUNT(*) FROM activity_log_messages WHERE entry_id = ?1))",
+            params![prev.id, id, MAX_MESSAGES_PER_ENTRY],
+        )
+        .map_err(err("fold"))?;
+        tx.execute(
+            "UPDATE activity_log SET checks = checks + 1, last_at = MAX(last_at, ?2), retry_at = ?3, error = ?4, source_name = ?5 WHERE id = ?1",
+            params![prev.id, at, e.retry_at, e.error, e.source_name],
+        )
+        .map_err(err("fold"))?;
+        tx.execute("DELETE FROM activity_log WHERE id = ?1", [id]).map_err(err("fold"))?;
+        Ok(prev.id)
+    })
 }
 
 const COLUMNS: &str = "l.id, l.at, l.last_at, l.source, l.source_id, l.source_name, l.kind, l.trigger, l.outcome, l.folder, l.summary,
@@ -235,7 +378,7 @@ fn entry(r: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
         kind: r.get(6)?,
         trigger: r.get(7)?,
         outcome: r.get(8)?,
-        folder: r.get(9)?,
+        folder: Some(r.get::<_, String>(9)?).filter(|f| !f.is_empty()),
         summary: r.get(10)?,
         changes: r.get(11)?,
         checks: r.get(12)?,
@@ -302,7 +445,8 @@ pub fn list(conn: &Connection, f: &Filter) -> Result<Page, String> {
     if let Some((at, id)) = f.before {
         let a = arg(at.into(), &mut args);
         let i = arg(id.into(), &mut args);
-        sql.push_str(&format!(" AND (l.at < {a} OR (l.at = {a} AND l.id < {i}))"));
+        // A row value: a range on `activity_log_at` / `activity_log_source`.
+        sql.push_str(&format!(" AND (l.at, l.id) < ({a}, {i})"));
     }
     let limit = f.limit.clamp(1, 200);
     sql.push_str(&format!(" ORDER BY l.at DESC, l.id DESC LIMIT {}", limit + 1));
@@ -378,10 +522,23 @@ pub fn clear_source(conn: &Connection, source: &str, source_id: &str) -> Result<
     conn.execute("DELETE FROM activity_log WHERE source = ?1 AND source_id = ?2", params![source, source_id]).map_err(err("clear source"))
 }
 
-/// After a restart: entries still running were cut off.
-pub fn mark_interrupted(conn: &Connection, at: i64) -> Result<usize, String> {
-    conn.execute("UPDATE activity_log SET outcome = 'interrupted', last_at = MAX(last_at, ?1) WHERE outcome = 'running'", [at])
-        .map_err(err("mark interrupted"))
+/// Entries still running that were last updated before `before` were cut
+/// off: after a restart (all of them), or left behind by a job that ended
+/// without finishing its entry. A job that is still going on finishes its
+/// entry as usual (`finish` sets the outcome).
+pub fn mark_interrupted(conn: &Connection, before: i64, at: i64) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE activity_log SET outcome = 'interrupted', last_at = MAX(last_at, ?2) WHERE outcome = 'running' AND last_at < ?1",
+        params![before, at],
+    )
+    .map_err(err("mark interrupted"))
+}
+
+/// One entry, if it is still running: cut off (its job was dropped).
+pub fn interrupt(conn: &Connection, id: i64, at: i64) -> Result<(), String> {
+    conn.execute("UPDATE activity_log SET outcome = 'interrupted', last_at = MAX(last_at, ?2) WHERE id = ?1 AND outcome = 'running'", params![id, at])
+        .map(|_| ())
+        .map_err(err("interrupt"))
 }
 
 pub fn retention_days(conn: &Connection) -> Result<u32, String> {

@@ -14,7 +14,7 @@ type Kind = (typeof ACTIVITY_KINDS)[number];
 type Outcome = (typeof ACTIVITY_OUTCOMES)[number];
 const TRIGGERS = ["auto", "manual", "schedule", "retry", "resume", "local_move", "settings"] as const;
 type Trigger = (typeof TRIGGERS)[number];
-const STATUSES = ["moved", "unconfirmed", "gone", "different", "ambiguous", "unchanged"] as const;
+const STATUSES = ["moved", "unconfirmed", "failed", "gone", "different", "ambiguous", "unchanged"] as const;
 type Status = (typeof STATUSES)[number];
 
 const isKind = (k: string): k is Kind => (ACTIVITY_KINDS as readonly string[]).includes(k);
@@ -209,7 +209,13 @@ function MessageTable({ rows }: { rows: ActivityMessage[] }) {
         <tbody>
           {rows.map((m, i) => (
             <tr key={i} className="border-t border-border align-top">
-              <td className={cn("py-1 pr-2", m.status === "unconfirmed" && "text-amber-700 dark:text-amber-400")}>
+              <td
+                className={cn(
+                  "py-1 pr-2",
+                  m.status === "unconfirmed" && "text-amber-700 dark:text-amber-400",
+                  m.status === "failed" && "text-destructive",
+                )}
+              >
                 {isStatus(m.status) ? t(`statuses.${m.status}`) : m.status}
               </td>
               <td className="py-1 pr-2" title={m.message_id ?? undefined}>
