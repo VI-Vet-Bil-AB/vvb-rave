@@ -15,6 +15,10 @@ version may change configuration or behaviour. Details of each change are in
 
 - **Scans and photos are read in their own language first.** Tesseract leans on the first of its languages, and the built-in OCR read English first: a Swedish receipt's *blåbärssylt* came out as *blabarssylt*. Now each file decides: a mail's attachments are read with the mail's own language first (from its subject and text, when that is clearly one of the OCR's languages), a PDF's scanned pages with the language of its text layer, and anything else (Files, chat files, a mail with too little text) is read once more with its language first when the first reading turns out to be in another of the languages. The languages read stay the same (`OCR_LANGS`, or English and your users' languages); the order in `OCR_LANGS` now only counts when the content does not tell. Text read before the update is kept as it was. See [attachment search](docs/search.md#languages).
 
+### Fixed
+
+- **Google Messages: no more "botguard_token" field.** When Google asks for an extra security check during the Google account sign-in, the bridge sends a step that only an app with a built-in browser can run; Rave showed it as a field to fill in, which no one could. Rave now tells the bridge the check can't run in a browser and says so in plain words, with a button to pair with a QR code instead (or try the Google account sign-in again later). Other sign-in steps that only an app's built-in browser can do now cancel the sign-in with a note, instead of asking for a value ([#149](https://github.com/henrikekblad/rave/issues/149)). See [Chat](docs/chat.md).
+
 ## [0.22.0] – 2026-12-19
 
 ### Added

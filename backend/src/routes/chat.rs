@@ -1135,11 +1135,15 @@ pub(crate) fn login_error(e: LoginError) -> AppError {
         LoginError::UnknownBridge => AppError::NotFound("No such bridge".to_string()),
         LoginError::NoLogin => AppError::NotFound("No such login in progress".to_string()),
         LoginError::WrongStep => AppError::BadRequest("This login step takes no input".to_string()),
-        LoginError::Bridge(p) if p.is_client_error() => AppError::Status {
-            status: StatusCode::BAD_REQUEST,
-            code: CHAT_BRIDGE_FAILED,
-            message: p.message,
-        },
+        // The bridge's own errcode goes along as the detail, so the browser
+        // can put its own text on the ones it knows.
+        LoginError::Bridge(p) if p.is_client_error() => {
+            let refused = AppError::Status { status: StatusCode::BAD_REQUEST, code: CHAT_BRIDGE_FAILED, message: p.message };
+            match p.errcode {
+                Some(errcode) => refused.with_code(CHAT_BRIDGE_FAILED).with_detail(errcode),
+                None => refused,
+            }
+        }
         LoginError::Bridge(p) => {
             tracing::warn!(error = %p, "Bridge call failed");
             AppError::Status { status: StatusCode::BAD_GATEWAY, code: CHAT_BRIDGE_FAILED, message: p.message }
@@ -1247,6 +1251,8 @@ pub async fn bridge_login_current(
 
 /// `POST /api/chat/bridges/{id}/login/{login_id}/input`: the answer to a
 /// `user_input` or `cookies` step (field id → value), passed to the bridge.
+/// A refusal is a 400 `CHAT_BRIDGE_FAILED` with the bridge's message and,
+/// when it gave one, its errcode as `detail`.
 pub async fn bridge_login_input(
     Extension(session): Extension<SessionState>,
     Path((id, login_id)): Path<(String, String)>,
@@ -1355,6 +1361,27 @@ pub(crate) fn routes() -> crate::routes::Routes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_login_step_carries_the_bridge_errcode_as_detail() {
+        use crate::matrix::bridges::ProvisionError;
+        let refused = |errcode: Option<&str>, status| {
+            login_error(LoginError::Bridge(ProvisionError {
+                status: Some(status),
+                errcode: errcode.map(str::to_string),
+                message: "Google asked for an extra security check".into(),
+            }))
+        };
+        let coded = refused(Some("FI.MAU.GMESSAGES.PAIR_ATTESTATION_REQUIRED"), 400);
+        assert_eq!((coded.status_code(), coded.error_code()), (StatusCode::BAD_REQUEST, CHAT_BRIDGE_FAILED));
+        assert!(matches!(coded, AppError::Coded { detail: Some(ref d), .. } if d == "FI.MAU.GMESSAGES.PAIR_ATTESTATION_REQUIRED"));
+        assert_eq!(coded.message(), "Google asked for an extra security check");
+        // No errcode: as before, no detail.
+        assert!(matches!(refused(None, 400), AppError::Status { .. }));
+        // A failing bridge (5xx) is a bad gateway whatever its errcode.
+        let failed = refused(Some("M_UNKNOWN"), 500);
+        assert_eq!((failed.status_code(), failed.error_code()), (StatusCode::BAD_GATEWAY, CHAT_BRIDGE_FAILED));
+    }
 
     #[test]
     fn connect_tries_are_limited_per_window() {

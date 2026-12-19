@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BridgeLoginDialog } from "../BridgeLoginDialog";
+import { cookieStepNeedsWebview } from "../bridgeNetworks";
 import { callsTo, json, stubChatServer } from "@/test/chatServer";
 import { installFakeBridge, type FakeBridge } from "@/test/fakeNativeBridge";
 import { onAppMessage, resetAppCapabilities } from "@/lib/nativeBridge";
@@ -347,6 +348,111 @@ describe("BridgeLoginDialog", () => {
     expect(JSON.parse(String(callsTo(fetchMock, "POST", "/chat/bridges/gmessages/login")[0][1]?.body))).toEqual({ flow: "qr" });
   });
 
+  it("Google Messages' BotGuard check: no field, answered with the bridge's client error, then QR pairing offered", async () => {
+    // As mautrix-gmessages sends it when Google asks for attestation.
+    const botguard: BridgeStep = {
+      type: "cookies",
+      step_id: "fi.mau.gmessages.botguard",
+      instructions: "Running a security check",
+      cookies: {
+        url: "https://messages.example.com/web/config",
+        hidden: true,
+        js_required: true,
+        extract_js: "new Promise(() => {})",
+        fields: [{ id: "botguard_token", required: true, sources: [{ type: "special", name: "fi.mau.gmessages.botguard_token" }] }],
+      },
+    };
+    let current: BridgeLoginStatus | null = null;
+    const base = "/chat/bridges/gmessages/login";
+    const fetchMock = stubChatServer({
+      [`POST ${base}`]: (body) => {
+        const step: BridgeStep =
+          (body as { flow: string }).flow === "qr"
+            ? { type: "display_and_wait", step_id: "fi.mau.gmessages.qr", display_and_wait: { type: "qr", data: "https://qr.example.com/abc" } }
+            : botguard;
+        current = { login_id: "login-1", step };
+        return json(200, { ...step, login_id: "login-1" });
+      },
+      [`GET ${base}`]: () => json(200, current),
+      // The bridge's answer to {"error": …}; it ends the login on its side.
+      [`POST ${base}/login-1/input`]: () =>
+        json(400, {
+          error: {
+            code: "CHAT_BRIDGE_FAILED",
+            message: "Google asked for an extra security check that can't be completed here for this account right now.",
+            status: 400,
+            detail: "FI.MAU.GMESSAGES.PAIR_ATTESTATION_REQUIRED",
+          },
+        }),
+      [`DELETE ${base}/login-1`]: () => {
+        current = { login_id: "login-1", finished: { result: "cancelled", step: null } };
+        return json(200, { status: "ok" });
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <BridgeLoginDialog bridge={bridge("gmessages", [{ id: "google", name: "Google Account" }])} onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Google Account/ }));
+
+    const blocked = await screen.findByTestId("bridge-login-blocked");
+    expect(blocked.dataset.reason).toBe("botguard");
+    // Never asked for as a field.
+    expect(screen.queryByTestId("bridge-cookies-step")).toBeNull();
+    expect(screen.queryByLabelText(/botguard_token/)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    // Sent once, as the bridge's "the client could not do it".
+    const sent = callsTo(fetchMock, "POST", `${base}/login-1/input`);
+    expect(sent).toHaveLength(1);
+    const value = JSON.parse(String(sent[0][1]?.body)).botguard_token;
+    expect(Object.keys(JSON.parse(value))).toEqual(["error"]);
+    expect(JSON.parse(value).error).toBeTruthy();
+    // Rave's own words, not the bridge's; the login is cleared.
+    expect(within(blocked).getByRole("alert").textContent).toMatch(/extra security check that a web browser can't complete/);
+    await waitFor(() => expect(callsTo(fetchMock, "DELETE", `${base}/login-1`)).toHaveLength(1));
+
+    fireEvent.click(within(blocked).getByRole("button", { name: "Pair with QR code" }));
+    expect((await screen.findByTestId("bridge-qr")).dataset.value).toBe("https://qr.example.com/abc");
+    expect(JSON.parse(String(callsTo(fetchMock, "POST", base).at(-1)?.[1]?.body))).toEqual({ flow: "qr" });
+    expect(screen.queryByTestId("bridge-login-blocked")).toBeNull();
+  });
+
+  it("says the bridge's attestation error in Rave's words when a login ends with it", async () => {
+    setup(bridge("gmessages", [{ id: "google", name: "Google Account" }]), {
+      type: "error",
+      errcode: "FI.MAU.GMESSAGES.PAIR_ATTESTATION_REQUIRED",
+      error: "Google asked for an extra security check that can't be completed here.",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Google Account/ }));
+    const failed = await screen.findByTestId("bridge-login-failed");
+    expect(within(failed).getByRole("alert").textContent).toMatch(/Pair with a QR code instead/);
+  });
+
+  it("cancels an unknown step only a webview can do, and says so", async () => {
+    const fetchMock = setup(bridge("twitter", [{ id: "web", name: "Web sign-in" }]), {
+      type: "cookies",
+      step_id: "com.example.bridge.check",
+      cookies: {
+        url: "https://x.example.com/check",
+        hidden: true,
+        fields: [{ id: "check_token", required: true, sources: [{ type: "special", name: "com.example.check_token" }] }],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Web sign-in/ }));
+    const blocked = await screen.findByTestId("bridge-login-blocked");
+    expect(blocked.dataset.reason).toBe("webview");
+    expect(within(blocked).getByRole("alert").textContent).toMatch(/X asked for a sign-in step that only an app with a built-in browser can complete/);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(callsTo(fetchMock, "POST", "/chat/bridges/twitter/login/login-1/input")).toHaveLength(0);
+    expect(callsTo(fetchMock, "DELETE", "/chat/bridges/twitter/login/login-1")).toHaveLength(1);
+    expect(within(blocked).queryByRole("button", { name: "Pair with QR code" })).toBeNull();
+
+    fireEvent.click(within(blocked).getByRole("button", { name: "Use another method" }));
+    expect(await screen.findByRole("button", { name: /Web sign-in/ })).toBeTruthy();
+  });
+
   it("notes Slack's captcha and bot methods, and stops at the captcha with another method offered", async () => {
     setup(
       bridge("slack", [
@@ -413,6 +519,26 @@ describe("BridgeLoginDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Username & password/ }));
     expect(((await screen.findByLabelText("Server")) as HTMLInputElement).value).toBe("bsky.social");
+  });
+});
+
+describe("cookieStepNeedsWebview", () => {
+  const special = { id: "sso_response", required: true, sources: [{ type: "special", name: "com.example.sso" }] };
+  it("leaves steps a paste can fill to the cookie dialog", () => {
+    expect(cookieStepNeedsWebview(MESSENGER_COOKIES.type === "cookies" ? MESSENGER_COOKIES.cookies : undefined, false)).toBe(false);
+    // Slack's token also comes from a copied request.
+    expect(cookieStepNeedsWebview(SLACK_TOKEN_STEP.type === "cookies" ? SLACK_TOKEN_STEP.cookies : undefined, false)).toBe(false);
+    expect(cookieStepNeedsWebview(undefined, false)).toBe(false);
+  });
+  it("flags hidden steps, script-only fields and js_required in a browser", () => {
+    expect(cookieStepNeedsWebview({ url: "https://example.com/", fields: [special] }, false)).toBe(true);
+    expect(cookieStepNeedsWebview({ url: "https://example.com/", js_required: true, fields: [] }, false)).toBe(true);
+    expect(cookieStepNeedsWebview({ url: "https://example.com/", hidden: true, fields: [] }, false)).toBe(true);
+  });
+  it("lets the app run a visible step's script, but not a hidden one", () => {
+    expect(cookieStepNeedsWebview({ url: "https://example.com/", extract_js: "x", js_required: true, fields: [special] }, true)).toBe(false);
+    expect(cookieStepNeedsWebview({ url: "https://example.com/", extract_js: "x", hidden: true, fields: [special] }, true)).toBe(true);
+    expect(cookieStepNeedsWebview({ url: "https://example.com/", fields: [special] }, true)).toBe(true);
   });
 });
 
