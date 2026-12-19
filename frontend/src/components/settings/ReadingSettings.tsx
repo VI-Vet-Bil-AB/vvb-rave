@@ -21,6 +21,7 @@ import {
 } from "@/lib/senderImages";
 import { useServerCapability } from "@/hooks/usePgp";
 import { RemoteImagesSection } from "./RemoteImagesSection";
+import { ShortcutKeysEditor } from "./ShortcutKeysEditor";
 
 /** Mark-as-read choices: seconds, 0 = when opened, -1 = never. */
 const MARK_READ_SECONDS = [2, 5, 10];
@@ -74,6 +75,7 @@ export function ReadingSettings() {
   if (isLoading) return <SettingsLoading label={t("loading")} />;
   if (!prefs) return null;
 
+  const shortcutPreset = isShortcutPreset(prefs.keyboard_shortcuts) ? prefs.keyboard_shortcuts : DEFAULT_SHORTCUT_PRESET;
   // One setting: no chips = the row off; switched on again, all of them.
   const quickFilters = parseQuickFilterSetting(prefs.quick_filters);
   const quickFilterLabels = { unread: tm("filterUnread"), flagged: tm("filterStarred"), attachments: tm("filterAttachments") };
@@ -285,7 +287,7 @@ export function ReadingSettings() {
         <SettingsRow id="setting-shortcut-set" label={t("shortcutSet")} description={t("shortcutSetDescription")}>
           <select
             aria-label={t("shortcutSet")}
-            value={isShortcutPreset(prefs.keyboard_shortcuts) ? prefs.keyboard_shortcuts : DEFAULT_SHORTCUT_PRESET}
+            value={shortcutPreset}
             onChange={(e) => {
               if (isShortcutPreset(e.target.value)) setShortcutPreset(e.target.value);
             }}
@@ -298,6 +300,7 @@ export function ReadingSettings() {
             ))}
           </select>
         </SettingsRow>
+        {shortcutPreset !== "off" && <ShortcutKeysEditor preset={shortcutPreset} />}
         <SettingsRow id="setting-shortcuts" label={t("shortcuts")} description={t("shortcutsDescription")}>
           <Button variant="outline" size="sm" onClick={() => useUiStore.getState().setShortcutsOpen(true)}>
             <Keyboard className="size-4" /> {tc("show")}

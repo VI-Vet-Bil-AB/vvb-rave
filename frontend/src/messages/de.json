@@ -1474,6 +1474,11 @@
         "description": "Tasten wie in Gmail, Outlook oder Thunderbird, oder aus",
         "keywords": "Tastenkürzel, Tastatur, Tasten, Hotkeys, thunderbird, aus"
       },
+      "shortcutKeys": {
+        "label": "Eigene Tasten",
+        "description": "Einzelne Tastenkürzel ändern",
+        "keywords": "anpassen, ändern, umbelegen, Tastenkürzel, Tasten, Hotkeys, Tastatur"
+      },
       "shortcuts": {
         "label": "Tastenkombinationen",
         "keywords": "Tastenkürzel, Tasten, Tastatur, Hotkeys"
@@ -3466,6 +3471,7 @@
     "title": "Tastenkombinationen",
     "description": "Verfügbare Tastenkombinationen zum Navigieren und Bearbeiten von E-Mails.",
     "activeSet": "Satz: {name}",
+    "activeSetOwnKeys": "Satz: {name}, mit deinen eigenen Tasten",
     "changeSet": "Ändern",
     "offTitle": "Tastenkombinationen sind ausgeschaltet.",
     "offHint": "Einschalten unter Einstellungen → Lesen → Tastenkombinationen: Gmail, Outlook oder Thunderbird wählen.",
@@ -3547,6 +3553,28 @@
       "milestone": "Meilenstein",
       "due": "Fälligkeitsdatum",
       "close": "Aufgabe schließen"
+    },
+    "custom": {
+      "title": "Eigene Tasten",
+      "description": "Ändere einzelne Tasten des Satzes {name}. Jeder Satz behält seine eigenen Änderungen, gespeichert mit deinem Konto.",
+      "changedCount": "{count, plural, one {# geändert} other {# geändert}}",
+      "customize": "Anpassen",
+      "howTo": "Klicke auf eine Taste, um an ihrer Stelle eine neue aufzunehmen, × entfernt sie, + fügt eine weitere hinzu. Zwei nacheinander gedrückte Tasten ergeben eine Folge (etwa G, dann I). Esc bricht ab. Tasten, die der Browser oder das System behält (etwa Strg+W, Strg+T, Strg+C, Strg+V und Tab), sind nicht möglich.",
+      "changed": "Geändert",
+      "noKey": "Keine Taste",
+      "pressKey": "Taste drücken …",
+      "waitingForSecond": "… oder eine zweite Taste",
+      "reserved": "{key} gehört dem Browser oder dem System. Wähle eine andere Taste.",
+      "recordFor": "Neue Taste für {action}: jetzt drücken",
+      "changeKey": "{key} ändern ({action})",
+      "removeKey": "{key} von {action} entfernen",
+      "addKey": "Taste für {action} hinzufügen",
+      "resetAction": "{action}: zurück zu den Tasten von {name}",
+      "resetAll": "Alle zurücksetzen",
+      "resetAllConfirm": "Alle Tasten so zurücksetzen, wie sie im Satz {name} sind?",
+      "conflictTitle": "Taste schon belegt",
+      "conflict": "{keys} ist schon für {actions} belegt. Stattdessen für {action} verwenden? Dort wird sie entfernt.",
+      "moveKey": "Hier verwenden"
     }
   },
   "shell": {

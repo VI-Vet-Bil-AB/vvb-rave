@@ -21,6 +21,7 @@ const { mockUiState, mockSearchData, mockMessages, updateFlags } = vi.hoisted(()
     viewMode: "mail" as "mail" | "settings" | "notes",
     setSettingsTab: vi.fn(),
     shortcutPreset: "gmail" as "gmail" | "outlook" | "thunderbird" | "off",
+    shortcutOverrides: {} as Record<string, Record<string, string[]>>,
     selectedMessageUids: [] as number[],
     shortcutsOpen: false,
     commandPaletteOpen: false,
@@ -601,6 +602,43 @@ describe("useKeyboardShortcuts", () => {
       renderHook(() => useKeyboardShortcuts());
       press("m");
       expect(updateFlags).toHaveBeenLastCalledWith({ folder: "INBOX", uid: 7, flags: ["\\Seen"], add: true });
+    });
+
+    it("the user's own key replaces the set's: y archives, e no longer does, and y in a draft is just a letter", () => {
+      const archive = vi.fn();
+      renderHook(() => useShortcutHandlers("reader", { archive }));
+      mockUiState.shortcutOverrides = { gmail: { archive: ["y"] } };
+      try {
+        renderHook(() => useKeyboardShortcuts());
+        press("y");
+        expect(archive).toHaveBeenCalledTimes(1);
+        press("e");
+        expect(archive).toHaveBeenCalledTimes(1);
+        const draft = document.createElement("textarea");
+        document.body.appendChild(draft);
+        draft.focus();
+        press("y");
+        expect(archive).toHaveBeenCalledTimes(1);
+        draft.remove();
+      } finally {
+        mockUiState.shortcutOverrides = {};
+      }
+    });
+
+    it("own keys belong to their set: in another set its own keys work", () => {
+      const archive = vi.fn();
+      renderHook(() => useShortcutHandlers("reader", { archive }));
+      mockUiState.shortcutOverrides = { gmail: { archive: ["y"] } };
+      mockUiState.shortcutPreset = "thunderbird";
+      try {
+        renderHook(() => useKeyboardShortcuts());
+        press("y");
+        expect(archive).not.toHaveBeenCalled();
+        press("a");
+        expect(archive).toHaveBeenCalledTimes(1);
+      } finally {
+        mockUiState.shortcutOverrides = {};
+      }
     });
 
     it("Off: no keys at all", () => {

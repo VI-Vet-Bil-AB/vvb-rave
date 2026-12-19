@@ -1474,6 +1474,11 @@
         "description": "Tasti di Gmail, Outlook o Thunderbird, oppure disattivate",
         "keywords": "scorciatoie, tasti rapidi, tastiera, tasti, thunderbird, disattiva"
       },
+      "shortcutKeys": {
+        "label": "I tuoi tasti",
+        "description": "Cambiare singole scorciatoie da tastiera",
+        "keywords": "personalizzare, cambiare, riassegnare, scorciatoie, tasti, tastiera"
+      },
       "shortcuts": {
         "label": "Scorciatoie da tastiera",
         "keywords": "tasti rapidi, tasti, tastiera"
@@ -3466,6 +3471,7 @@
     "title": "Scorciatoie da tastiera",
     "description": "Scorciatoie da tastiera disponibili per navigare e gestire la posta.",
     "activeSet": "Set: {name}",
+    "activeSetOwnKeys": "Set: {name}, con i tuoi tasti",
     "changeSet": "Cambia",
     "offTitle": "Le scorciatoie da tastiera sono disattivate.",
     "offHint": "Attivale in Impostazioni → Lettura → Set di scorciatoie: scegli Gmail, Outlook o Thunderbird.",
@@ -3547,6 +3553,28 @@
       "milestone": "Traguardo",
       "due": "Scadenza",
       "close": "Chiudi l’attività"
+    },
+    "custom": {
+      "title": "I tuoi tasti",
+      "description": "Cambia singoli tasti del set {name}. Ogni set conserva le proprie modifiche, salvate con il tuo account.",
+      "changedCount": "{count, plural, one {# modificato} other {# modificati}}",
+      "customize": "Personalizza",
+      "howTo": "Fai clic su un tasto per registrarne uno nuovo al suo posto, × lo toglie, + ne aggiunge un altro. Due tasti premuti uno dopo l'altro formano una sequenza (come G e poi I). Esc annulla. I tasti che il browser o il sistema riservano (come Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V e Tab) non si possono usare.",
+      "changed": "Modificato",
+      "noKey": "Nessun tasto",
+      "pressKey": "Premi un tasto…",
+      "waitingForSecond": "… o un secondo tasto",
+      "reserved": "{key} appartiene al browser o al sistema. Scegli un altro tasto.",
+      "recordFor": "Nuovo tasto per {action}: premilo ora",
+      "changeKey": "Cambia {key} ({action})",
+      "removeKey": "Togli {key} da {action}",
+      "addKey": "Aggiungi un tasto per {action}",
+      "resetAction": "{action}: torna ai tasti di {name}",
+      "resetAll": "Ripristina tutto",
+      "resetAllConfirm": "Riportare tutti i tasti come nel set {name}?",
+      "conflictTitle": "Tasto già in uso",
+      "conflict": "{keys} è già usato per {actions}. Usarlo invece per {action}? Verrà tolto da lì.",
+      "moveKey": "Usalo qui"
     }
   },
   "shell": {

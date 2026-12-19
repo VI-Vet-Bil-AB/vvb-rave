@@ -4,29 +4,10 @@ import { Fragment, useMemo } from "react";
 import { Dialog, DialogClose } from "@/components/ui/Dialog";
 import { useUiStore } from "@/stores/useUiStore";
 import { useTranslations } from "@/lib/i18n";
-import { formatBinding, isMacPlatform } from "@/lib/shortcuts/engine";
-import { DEFAULT_SHORTCUT_PRESET, SHORTCUT_GROUPS, resolveBindings } from "@/lib/shortcuts/presets";
-
-function Keys({ binding, mac, then }: { binding: string; mac: boolean; then: string }) {
-  const chords = formatBinding(binding, mac);
-  return (
-    <span className="inline-flex items-center gap-1">
-      {chords.map((caps, i) => (
-        <Fragment key={i}>
-          {i > 0 && <span className="text-xs text-muted-foreground">{then}</span>}
-          {caps.map((cap, j) => (
-            <kbd
-              key={j}
-              className="inline-flex min-w-[24px] items-center justify-center rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
-            >
-              {cap}
-            </kbd>
-          ))}
-        </Fragment>
-      ))}
-    </span>
-  );
-}
+import { isMacPlatform } from "@/lib/shortcuts/engine";
+import { DEFAULT_SHORTCUT_PRESET, SHORTCUT_GROUPS } from "@/lib/shortcuts/presets";
+import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
+import { ShortcutKeys } from "./ShortcutKeys";
 
 /** The open task's own keys (TaskDetail), the same in every set: shown in the Tasks view. */
 const TASK_PANEL_KEYS = [
@@ -58,7 +39,7 @@ function TaskPanelKeys() {
   );
 }
 
-/** The ? dialog: the keys of the shortcut set in use, grouped like Gmail's list. */
+/** The ? dialog: the keys in use (the set with the user's own keys), grouped like Gmail's list. */
 export function KeyboardShortcuts() {
   const t = useTranslations("shortcuts");
   const tc = useTranslations("common");
@@ -66,7 +47,8 @@ export function KeyboardShortcuts() {
   const setOpen = useUiStore((s) => s.setShortcutsOpen);
   const preset = useUiStore((s) => s.shortcutPreset) ?? DEFAULT_SHORTCUT_PRESET;
   const viewMode = useUiStore((s) => s.viewMode);
-  const bindings = useMemo(() => resolveBindings(preset), [preset]);
+  const bindings = useShortcutBindings();
+  const ownKeys = useUiStore((s) => Object.keys(s.shortcutOverrides[s.shortcutPreset] ?? {}).length > 0);
   const mac = useMemo(() => isMacPlatform(), []);
   // The note tabs' keys only in Notes, where they work.
   const groups = SHORTCUT_GROUPS.filter((g) => g.id !== "notes" || viewMode === "notes")
@@ -98,7 +80,7 @@ export function KeyboardShortcuts() {
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span data-testid="shortcut-set-name">{t("activeSet", { name: t(`presets.${preset}`) })}</span>
+        <span data-testid="shortcut-set-name">{t(ownKeys && preset !== "off" ? "activeSetOwnKeys" : "activeSet", { name: t(`presets.${preset}`) })}</span>
         <button type="button" onClick={changeSet} className="text-primary underline-offset-2 hover:underline">
           {t("changeSet")}
         </button>
@@ -128,7 +110,7 @@ export function KeyboardShortcuts() {
                     {(bindings[action] ?? []).map((b, i) => (
                       <Fragment key={b}>
                         {i > 0 && <span className="px-0.5 text-xs text-muted-foreground">{t("or")}</span>}
-                        <Keys binding={b} mac={mac} then={t("then")} />
+                        <ShortcutKeys binding={b} mac={mac} then={t("then")} />
                       </Fragment>
                     ))}
                   </span>

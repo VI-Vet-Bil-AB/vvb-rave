@@ -7,7 +7,8 @@ import { useServerCapability } from "@/hooks/usePgp";
 import type { AnimationMode } from "@/lib/motion/config";
 import type { AfterDelete, ReadingPanePosition } from "@/stores/useUiStore";
 import type { ReaderSwipeAction, SwipeAction } from "@/lib/swipe";
-import type { ShortcutPresetId } from "@/lib/shortcuts/presets";
+import { parseShortcutOverrides, type ShortcutPresetId } from "@/lib/shortcuts/presets";
+import { withShortcutChange, type ShortcutChange } from "@/lib/shortcuts/customize";
 import type { ChatLayoutPref, ChatMediaRetention } from "@/lib/chat";
 
 /** Settings → Appearance → Reading pane buttons. */
@@ -59,6 +60,8 @@ export interface DisplayPreferences {
   light_emails_dark?: "dim" | "invert" | "show";
   /** Keyboard shortcut set: gmail (default), outlook, thunderbird or off. */
   keyboard_shortcuts?: ShortcutPresetId;
+  /** The user's own keys per set: set → action → keys ([] = no key). Sets without changes are left out. */
+  keyboard_shortcut_overrides?: Record<string, Record<string, string[]>>;
   /** Quick filter chips shown above the list (lib/quickFilters.ts): null = all, "" = none, else a comma list. */
   quick_filters?: string | null;
   /** Where sender images come from (lib/senderImages.ts): a comma list, "" = none. */
@@ -78,6 +81,14 @@ export interface DisplayPreferences {
   chat_send_typing?: boolean;
   /** Task lists whose tasks the calendar leaves out (none by default, so new lists show). */
   calendar_hidden_task_lists?: number[];
+}
+
+/** The stored own keys after one change (what the server does with it). */
+function shortcutOverridesAfter(
+  stored: DisplayPreferences["keyboard_shortcut_overrides"],
+  change: ShortcutChange,
+): Record<string, Record<string, string[]>> {
+  return withShortcutChange(parseShortcutOverrides(stored), change) as Record<string, Record<string, string[]>>;
 }
 
 /** One task list to show in the calendar or hide from it; other lists are left as they are. */
@@ -129,6 +140,8 @@ interface UpdateDisplayPreferences {
   /** Automatic email theme, light-designed mail in the dark app theme: dim (default), invert or show. */
   light_emails_dark?: "dim" | "invert" | "show";
   keyboard_shortcuts?: ShortcutPresetId;
+  /** Changes one set's keys; other sets and actions are left as they are. */
+  shortcut_overrides?: ShortcutChange;
   /** null goes back to the default (all chips). */
   quick_filters?: string | null;
   sender_images?: string;
@@ -258,7 +271,7 @@ export function useUpdateDisplayPreferences() {
       const current = queryClient.getQueryData<DisplayPreferences>(["display-preferences"]);
       if (demo && current) {
         try {
-          const { folder_pin, calendar_task_list, ...rest } = data;
+          const { folder_pin, calendar_task_list, shortcut_overrides, ...rest } = data;
           const overrides = { ...demoOverrides(), ...(rest as Partial<DisplayPreferences>) };
           if (folder_pin) {
             const pins = new Set(overrides.pinned_folders ?? current.pinned_folders);
@@ -270,6 +283,12 @@ export function useUpdateDisplayPreferences() {
             overrides.calendar_hidden_task_lists = withCalendarTaskList(
               overrides.calendar_hidden_task_lists ?? current.calendar_hidden_task_lists,
               calendar_task_list,
+            );
+          }
+          if (shortcut_overrides) {
+            overrides.keyboard_shortcut_overrides = shortcutOverridesAfter(
+              overrides.keyboard_shortcut_overrides ?? current.keyboard_shortcut_overrides,
+              shortcut_overrides,
             );
           }
           localStorage.setItem(DEMO_KEY, JSON.stringify(overrides));
@@ -284,16 +303,21 @@ export function useUpdateDisplayPreferences() {
         data as Record<string, unknown>,
       );
     },
-    // A list shown or hidden in the calendar follows the switch at once.
+    // A list shown or hidden in the calendar, and a changed key, follow at once.
     onMutate: (data) => {
       const choice = data.calendar_task_list;
-      if (demo || !choice) return;
-      queryClient.setQueryData<DisplayPreferences>(["display-preferences"], (prev) =>
-        prev ? { ...prev, calendar_hidden_task_lists: withCalendarTaskList(prev.calendar_hidden_task_lists, choice) } : prev,
-      );
+      const keys = data.shortcut_overrides;
+      if (demo || (!choice && !keys)) return;
+      queryClient.setQueryData<DisplayPreferences>(["display-preferences"], (prev) => {
+        if (!prev) return prev;
+        let next = prev;
+        if (choice) next = { ...next, calendar_hidden_task_lists: withCalendarTaskList(next.calendar_hidden_task_lists, choice) };
+        if (keys) next = { ...next, keyboard_shortcut_overrides: shortcutOverridesAfter(next.keyboard_shortcut_overrides, keys) };
+        return next;
+      });
     },
     onError: (_err, data) => {
-      if (data.calendar_task_list) void queryClient.invalidateQueries({ queryKey: ["display-preferences"] });
+      if (data.calendar_task_list || data.shortcut_overrides) void queryClient.invalidateQueries({ queryKey: ["display-preferences"] });
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["display-preferences"], result);

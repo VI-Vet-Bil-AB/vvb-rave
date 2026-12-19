@@ -5,18 +5,16 @@ use axum::{Extension, Json};
 
 use crate::auth::session::SessionState;
 use crate::db;
-use crate::db::display_preferences::UpdateDisplayPreferences;
+use crate::db::display_preferences::{PrefsError, UpdateDisplayPreferences};
 use crate::error::AppError;
 
-fn map_update_error(message: String) -> AppError {
-    // Every validation error of update_preferences starts with "Invalid <field>:";
-    // database failures start with "Failed".
-    if let Some(rest) = message.strip_prefix("Invalid ") {
-        // "Invalid <field>: <value>": the field goes along for the translated text.
-        let field = rest.split(':').next().unwrap_or_default().trim().to_string();
-        AppError::BadRequest(message).with_code(crate::error::codes::INVALID_SETTING).with_detail(field)
-    } else {
-        AppError::InternalError(message)
+fn map_update_error(err: PrefsError) -> AppError {
+    match err {
+        // The field goes along for the translated text.
+        PrefsError::Invalid { field, message } => {
+            AppError::BadRequest(message).with_code(crate::error::codes::INVALID_SETTING).with_detail(field.to_string())
+        }
+        PrefsError::Db(message) => AppError::InternalError(message),
     }
 }
 
@@ -53,9 +51,10 @@ pub async fn update_display_preferences(
     #[cfg(feature = "matrix")]
     let media_retention = data.chat_media_retention.is_some();
     let prefs = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        db::write_atomic(conn, |conn| db::display_preferences::update_preferences(conn, &data))
+        Ok(db::write_atomic_typed(conn, |conn| db::display_preferences::update_preferences(conn, &data)))
     })
     .await
+    .map_err(AppError::InternalError)?
     .map_err(map_update_error)?;
 
     // Chat's media cache follows "Keep media" at once.
@@ -170,7 +169,7 @@ mod tests {
 
     #[test]
     fn test_map_update_error_invalid_animation_mode_returns_bad_request() {
-        let err = map_update_error("Invalid animation_mode: ultra".to_string());
+        let err = map_update_error(PrefsError::Invalid { field: "animation_mode", message: "Invalid animation_mode: ultra".to_string() });
 
         assert_eq!(err.error_code(), "INVALID_SETTING");
         assert!(matches!(err, AppError::Coded { detail: Some(ref d), .. } if d == "animation_mode"));

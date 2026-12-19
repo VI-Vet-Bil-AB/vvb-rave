@@ -1474,6 +1474,11 @@
         "description": "Toetsen van Gmail, Outlook of Thunderbird, of uit",
         "keywords": "sneltoetsen, toetsenbord, toetsen, thunderbird, uit"
       },
+      "shortcutKeys": {
+        "label": "Eigen toetsen",
+        "description": "Losse sneltoetsen wijzigen",
+        "keywords": "aanpassen, wijzigen, toewijzen, sneltoetsen, toetsen, hotkeys, toetsenbord"
+      },
       "shortcuts": {
         "label": "Sneltoetsen",
         "keywords": "sneltoetsen, toetsen, toetsenbord"
@@ -3466,6 +3471,7 @@
     "title": "Sneltoetsen",
     "description": "Beschikbare sneltoetsen om te navigeren en met e-mail te werken.",
     "activeSet": "Set: {name}",
+    "activeSetOwnKeys": "Set: {name}, met je eigen toetsen",
     "changeSet": "Wijzigen",
     "offTitle": "Sneltoetsen staan uit.",
     "offHint": "Zet ze aan in Instellingen → Lezen → Sneltoetsenset: kies Gmail, Outlook of Thunderbird.",
@@ -3547,6 +3553,28 @@
       "milestone": "Mijlpaal",
       "due": "Vervaldatum",
       "close": "Taak sluiten"
+    },
+    "custom": {
+      "title": "Eigen toetsen",
+      "description": "Wijzig losse toetsen van de set {name}. Elke set houdt zijn eigen wijzigingen, opgeslagen bij je account.",
+      "changedCount": "{count, plural, one {# gewijzigd} other {# gewijzigd}}",
+      "customize": "Aanpassen",
+      "howTo": "Klik op een toets om er een nieuwe voor op te nemen, × verwijdert hem, + voegt er een toe. Twee toetsen na elkaar vormen een reeks (zoals G en dan I). Esc annuleert. Toetsen die de browser of het systeem houdt (zoals Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V en Tab) kunnen niet.",
+      "changed": "Gewijzigd",
+      "noKey": "Geen toets",
+      "pressKey": "Druk op een toets…",
+      "waitingForSecond": "… of een tweede toets",
+      "reserved": "{key} is van de browser of het systeem. Kies een andere toets.",
+      "recordFor": "Nieuwe toets voor {action}: druk er nu op",
+      "changeKey": "{key} wijzigen ({action})",
+      "removeKey": "{key} verwijderen bij {action}",
+      "addKey": "Toets toevoegen voor {action}",
+      "resetAction": "{action}: terug naar de toetsen van {name}",
+      "resetAll": "Alles herstellen",
+      "resetAllConfirm": "Alle toetsen terugzetten zoals ze in de set {name} zijn?",
+      "conflictTitle": "Toets al in gebruik",
+      "conflict": "{keys} wordt al gebruikt voor {actions}. In plaats daarvan gebruiken voor {action}? Daar wordt hij weggehaald.",
+      "moveKey": "Hier gebruiken"
     }
   },
   "shell": {

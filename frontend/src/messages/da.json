@@ -1474,6 +1474,11 @@
         "description": "Taster som i Gmail, Outlook eller Thunderbird, eller fra",
         "keywords": "genveje, tastaturgenveje, tastatur, taster, thunderbird, fra"
       },
+      "shortcutKeys": {
+        "label": "Dine egne taster",
+        "description": "Skift enkelte tastaturgenveje",
+        "keywords": "tilpas, ændre, skifte, genveje, taster, genvejstaster, tastatur"
+      },
       "shortcuts": {
         "label": "Tastaturgenveje",
         "keywords": "genvejstaster, taster, tastatur"
@@ -3466,6 +3471,7 @@
     "title": "Tastaturgenveje",
     "description": "Tastaturgenveje til at navigere og håndtere mail.",
     "activeSet": "Sæt: {name}",
+    "activeSetOwnKeys": "Sæt: {name}, med dine egne taster",
     "changeSet": "Skift",
     "offTitle": "Tastaturgenvejene er slået fra.",
     "offHint": "Slå dem til under Indstillinger → Læsning → Genvejssæt: vælg Gmail, Outlook eller Thunderbird.",
@@ -3547,6 +3553,28 @@
       "milestone": "Milepæl",
       "due": "Forfaldsdato",
       "close": "Luk opgaven"
+    },
+    "custom": {
+      "title": "Dine egne taster",
+      "description": "Skift enkelte taster i {name}-sættet. Hvert sæt beholder sine egne ændringer, gemt med din konto.",
+      "changedCount": "{count, plural, one {# ændret} other {# ændret}}",
+      "customize": "Tilpas",
+      "howTo": "Klik på en tast for at optage en ny i stedet, × fjerner den, + tilføjer en mere. To taster trykket efter hinanden bliver en sekvens (som G og så I). Esc annullerer. Taster, som browseren eller systemet beholder (som Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V og Tab), kan ikke bruges.",
+      "changed": "Ændret",
+      "noKey": "Ingen tast",
+      "pressKey": "Tryk på en tast …",
+      "waitingForSecond": "… eller en tast mere",
+      "reserved": "{key} tilhører browseren eller systemet. Vælg en anden tast.",
+      "recordFor": "Ny tast til {action}: tryk på den nu",
+      "changeKey": "Skift {key} ({action})",
+      "removeKey": "Fjern {key} fra {action}",
+      "addKey": "Tilføj en tast til {action}",
+      "resetAction": "{action}: tilbage til tasterne i {name}",
+      "resetAll": "Nulstil alle",
+      "resetAllConfirm": "Sæt alle taster tilbage, som de er i {name}-sættet?",
+      "conflictTitle": "Tasten er allerede i brug",
+      "conflict": "{keys} bruges allerede til {actions}. Brug den til {action} i stedet? Den fjernes derfra.",
+      "moveKey": "Brug den her"
     }
   },
   "shell": {

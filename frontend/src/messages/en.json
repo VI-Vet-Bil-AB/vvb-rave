@@ -1474,6 +1474,11 @@
         "description": "Gmail, Outlook or Thunderbird keys, or off",
         "keywords": "shortcuts, keyboard, keys, hotkeys, thunderbird, off"
       },
+      "shortcutKeys": {
+        "label": "Your own keys",
+        "description": "Change single keyboard shortcuts",
+        "keywords": "customize, remap, rebind, change, shortcuts, keys, hotkeys, keyboard"
+      },
       "shortcuts": {
         "label": "Keyboard shortcuts",
         "keywords": "hotkeys, keys, keyboard"
@@ -3466,6 +3471,7 @@
     "title": "Keyboard Shortcuts",
     "description": "Available keyboard shortcuts for navigating and acting on mail.",
     "activeSet": "Shortcut set: {name}",
+    "activeSetOwnKeys": "Shortcut set: {name}, with your own keys",
     "changeSet": "Change",
     "offTitle": "Keyboard shortcuts are off.",
     "offHint": "Turn them on in Settings → Reading → Shortcut set: choose Gmail, Outlook or Thunderbird.",
@@ -3547,6 +3553,28 @@
       "milestone": "Milestone",
       "due": "Due date",
       "close": "Close the task"
+    },
+    "custom": {
+      "title": "Your own keys",
+      "description": "Change single keys of the {name} set. Each set keeps its own changes, saved with your account.",
+      "changedCount": "{count, plural, one {# changed} other {# changed}}",
+      "customize": "Customize",
+      "howTo": "Click a key to record a new one in its place, × removes it, + adds another. Two keys pressed one after the other make a sequence (such as G then I). Esc cancels. Keys the browser or the system keeps (such as Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V and Tab) cannot be used.",
+      "changed": "Changed",
+      "noKey": "No key",
+      "pressKey": "Press a key…",
+      "waitingForSecond": "… or a second key",
+      "reserved": "{key} belongs to the browser or the system. Choose another key.",
+      "recordFor": "New key for {action}: press it now",
+      "changeKey": "Change {key} ({action})",
+      "removeKey": "Remove {key} from {action}",
+      "addKey": "Add a key for {action}",
+      "resetAction": "{action}: back to the {name} keys",
+      "resetAll": "Reset all",
+      "resetAllConfirm": "Put all keys back as they are in the {name} set?",
+      "conflictTitle": "Key already in use",
+      "conflict": "{keys} is already used for {actions}. Use it for {action} instead? It is taken away from there.",
+      "moveKey": "Use it here"
     }
   },
   "shell": {

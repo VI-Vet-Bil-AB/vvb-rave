@@ -62,6 +62,7 @@ const {
   mockDeleteMutate,
 } = vi.hoisted(() => ({
   mockUiState: {
+    shortcutOverrides: {},
     effectiveAnimationMode: "medium" as "rich" | "medium" | "subtle" | "off",
     commandPaletteOpen: false,
     activeFolder: "INBOX",

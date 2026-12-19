@@ -17,6 +17,7 @@ vi.mock("framer-motion", async () => {
 
 const { mockUiState } = vi.hoisted(() => ({
   mockUiState: {
+    shortcutOverrides: {},
     shortcutsOpen: true,
     effectiveAnimationMode: "medium" as "rich" | "medium" | "subtle" | "off",
     setShortcutsOpen: vi.fn(),

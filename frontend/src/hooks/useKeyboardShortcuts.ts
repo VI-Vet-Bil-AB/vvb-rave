@@ -11,8 +11,9 @@ import { useReplyToOpenMessage } from "@/hooks/useReplyToOpenMessage";
 import { isValidCommittedSearch, normalizeSearchQuery } from "@/lib/search-parser";
 import type { MessageHeader } from "@/types/message";
 import { useComposeStore } from "@/stores/useComposeStore";
-import { createMatcher, isMacPlatform, isTypingTarget } from "@/lib/shortcuts/engine";
-import { ALLOWED_WHILE_TYPING, NOTES_ONLY, resolveBindings, type ShortcutAction } from "@/lib/shortcuts/presets";
+import { createMatcher, eventMatchesAny, isMacPlatform, isTypingTarget } from "@/lib/shortcuts/engine";
+import { ALLOWED_WHILE_TYPING, NOTES_ONLY, type ShortcutAction } from "@/lib/shortcuts/presets";
+import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 import { runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
 import { focusMailSearch } from "@/lib/crossView";
@@ -59,7 +60,7 @@ type Target = { folder: string; uid: number };
  * an action bar does run that bar's own code (lib/shortcuts/handlers.ts).
  */
 export function useKeyboardShortcuts() {
-  const preset = useUiStore((s) => s.shortcutPreset);
+  const bindings = useShortcutBindings();
   const activeFolder = useUiStore((s) => s.activeFolder);
   const scope = useListScope();
   const activeTagId = useUiStore((s) => s.activeTagId);
@@ -177,8 +178,8 @@ export function useKeyboardShortcuts() {
   });
 
   const matcher = useMemo(
-    () => createMatcher(resolveBindings(preset), { allowWhileTyping: ALLOWED_WHILE_TYPING }),
-    [preset],
+    () => createMatcher(bindings, { allowWhileTyping: ALLOWED_WHILE_TYPING }),
+    [bindings],
   );
 
   useEffect(() => {
@@ -411,9 +412,10 @@ export function useKeyboardShortcuts() {
       }
 
       // Ctrl/⌘+A in search results selects the search text (Rave's own), unless
-      // the shortcut set selects all with it (Outlook, Thunderbird): then it
-      // selects the results, as in a folder, outside the search field.
-      const ctrlASelectsAll = !inSearchField && !!resolveBindings(ui.shortcutPreset).selectAll?.includes("Ctrl+a");
+      // the keys in use select all with it (Outlook, Thunderbird, or the
+      // user's own key): then it selects the results, as in a folder,
+      // outside the search field.
+      const ctrlASelectsAll = !inSearchField && eventMatchesAny(bindings.selectAll, e);
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === "a" && ui.searchActive && searchInput && !ctrlASelectsAll) {
         e.preventDefault();
         searchInput.focus();
@@ -443,5 +445,5 @@ export function useKeyboardShortcuts() {
       document.removeEventListener("keydown", handleKeyDown);
       matcher.reset();
     };
-  }, [matcher]);
+  }, [matcher, bindings]);
 }

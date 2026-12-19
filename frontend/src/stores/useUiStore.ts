@@ -6,7 +6,7 @@ import type { MessageSelectionKey } from "@/lib/messageSelection";
 import type { AnimationMode } from "@/lib/motion/config";
 import { isPhoneLayout } from "@/lib/layout";
 import { QUICK_FILTERS, type QuickFilter } from "@/lib/quickFilters";
-import { DEFAULT_SHORTCUT_PRESET, type ShortcutPresetId } from "@/lib/shortcuts/presets";
+import { DEFAULT_SHORTCUT_PRESET, type ShortcutOverridesBySet, type ShortcutPresetId } from "@/lib/shortcuts/presets";
 import type { SharedContacts } from "@/lib/vcardShare";
 
 const STORAGE_KEY = "rav-ui-settings";
@@ -264,6 +264,8 @@ export interface UiState {
   tagMenuOpen: boolean;
   /** The keyboard shortcut set (Settings → Reading, saved with the account). */
   shortcutPreset: ShortcutPresetId;
+  /** The user's own keys per set (Settings → Reading → Customize keys, saved with the account). */
+  shortcutOverrides: ShortcutOverridesBySet;
   /** The sidebar's Outbox panel is open (also opened by clicking a scheduled draft). */
   outboxOpen: boolean;
   commandPaletteOpen: boolean;
@@ -356,6 +358,7 @@ export interface UiState {
   setMoveMenuOpen: (open: boolean) => void;
   setTagMenuOpen: (open: boolean) => void;
   setShortcutPreset: (preset: ShortcutPresetId) => void;
+  setShortcutOverrides: (overrides: ShortcutOverridesBySet) => void;
   setOutboxOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setKeyboardNav: (active: boolean) => void;
@@ -440,6 +443,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   moveMenuOpen: false,
   tagMenuOpen: false,
   shortcutPreset: DEFAULT_SHORTCUT_PRESET,
+  shortcutOverrides: {},
   outboxOpen: false,
   commandPaletteOpen: false,
   keyboardNav: false,
@@ -642,6 +646,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setMoveMenuOpen: (open) => set({ moveMenuOpen: open }),
   setTagMenuOpen: (open) => set({ tagMenuOpen: open }),
   setShortcutPreset: (preset) => set({ shortcutPreset: preset }),
+  setShortcutOverrides: (overrides) => set({ shortcutOverrides: overrides }),
   setOutboxOpen: (open) => set({ outboxOpen: open }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setKeyboardNav: (active) => set({ keyboardNav: active }),

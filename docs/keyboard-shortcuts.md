@@ -2,8 +2,9 @@
 
 Rave has three sets of keyboard shortcuts, like Outlook on the web: **Gmail** (the default),
 **Outlook** and **Thunderbird**, or **Off**. Choose one in Settings → Reading → *Shortcut set*; the
-choice is saved with your account, so every browser and device you sign in on follows it. Press
-`?` to see the keys of the set in use (the list has a *Change* link to the setting).
+choice is saved with your account, so every browser and device you sign in on follows it. You can
+also [change single keys](#your-own-keys) of a set. Press `?` to see the keys in use, your own
+included (the list has a *Change* link to the setting).
 
 Ctrl+K (⌘K on a Mac) and `/` open the [global search](search.md) in every set but *Off*:
 mail, chats, files, contacts, calendar and tasks at once, with *Show all in …* for a product's
@@ -22,6 +23,35 @@ read/unread, move, tags, snooze and mute act on the selection instead of the ope
 <p align="center">
   <img src="screenshots/desktop-shortcuts.webp" alt="The keyboard shortcut reference opened with ? over the inbox: the Gmail set's keys for composing, navigation, actions and selection, with a Change link to the setting" width="100%">
 </p>
+
+## Your own keys
+
+Settings → Reading → *Your own keys* → *Customize* lists every action of the set in use with its
+keys:
+
+- **Click a key** and press the new one: it takes the old key's place. **+** adds a key (up to
+  four per action), **×** takes one away (an action can be left without a key).
+- A key with Ctrl, ⌘ or Alt is taken at once. A plain key waits a moment for a second one, so two
+  keys pressed one after the other make a sequence like Gmail's `g` then `i`. Esc cancels (so Esc
+  itself cannot be recorded; *Reset* gives an action its Esc back).
+- **A key another action already has** is not taken silently: Rave says which action has it and
+  moves it only if you say so. A single key that starts another action's sequence (`g` in the
+  Gmail set) counts as taken too, as does a sequence that starts with another action's key.
+- **↺** next to a changed action gives it the set's keys again; **Reset all** does that for the
+  whole set.
+
+Your keys are saved with your account and belong to the set they were made in: switching to
+another set uses that set's keys (with your changes to it), and switching back brings yours back.
+*Off* stays off. The `?` list, the command palette and the tooltips show the keys in use. As with
+the sets, single keys without Ctrl, ⌘ or Alt do nothing while you type, so a letter you chose types
+that letter in a draft. The *Reset* button at the end of Settings → Reading leaves your own keys
+alone.
+
+Some keys cannot be used, because the browser or the system keeps them or they must keep their
+usual job: Tab and Shift+Tab, Ctrl+C, Ctrl+X and Ctrl+V, Ctrl+N, Ctrl+T, Ctrl+W (with or without
+Shift), Ctrl+Tab and Ctrl+Shift+Tab, Ctrl+Space, Alt+Tab, Alt+F4, F5, F11, F12,
+Ctrl+Shift+I and Ctrl+Shift+J; on a Mac the same with ⌘, and also ⌘Q, ⌘H and ⌘M. A key recorded with ⌘
+on a Mac is Ctrl on Windows and Linux (and the other way round), so it works on all your devices.
 
 ## Gmail (default)
 
@@ -166,4 +196,4 @@ when marks would be lost) instead of closing the preview.
 ## Off
 
 No shortcuts at all, also not `?`, Esc in the message list or Ctrl+Enter in compose. Turn them
-back on in Settings → Reading.
+back on in Settings → Reading; your own keys of the other sets are kept.

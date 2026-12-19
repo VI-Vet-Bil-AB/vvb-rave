@@ -1474,6 +1474,11 @@
         "description": "Tangenter som i Gmail, Outlook eller Thunderbird, eller av",
         "keywords": "kortkommandon, snabbkommandon, tangentbord, tangenter, thunderbird, av"
       },
+      "shortcutKeys": {
+        "label": "Egna tangenter",
+        "description": "Byt enstaka kortkommandon",
+        "keywords": "anpassa, ändra, byta, kortkommandon, tangenter, snabbtangenter, tangentbord"
+      },
       "shortcuts": {
         "label": "Kortkommandon",
         "keywords": "snabbkommandon, tangenter, tangentbord"
@@ -3466,6 +3471,7 @@
     "title": "Kortkommandon",
     "description": "Kortkommandon för att navigera och hantera e-post.",
     "activeSet": "Uppsättning: {name}",
+    "activeSetOwnKeys": "Uppsättning: {name}, med dina egna tangenter",
     "changeSet": "Ändra",
     "offTitle": "Kortkommandona är avstängda.",
     "offHint": "Slå på dem i Inställningar → Läsning → Kortkommandon: välj Gmail, Outlook eller Thunderbird.",
@@ -3547,6 +3553,28 @@
       "milestone": "Milstolpe",
       "due": "Förfallodatum",
       "close": "Stäng uppgiften"
+    },
+    "custom": {
+      "title": "Egna tangenter",
+      "description": "Byt enstaka tangenter i {name}-uppsättningen. Varje uppsättning behåller sina egna ändringar, sparade med ditt konto.",
+      "changedCount": "{count, plural, one {# ändrad} other {# ändrade}}",
+      "customize": "Anpassa",
+      "howTo": "Klicka på en tangent för att spela in en ny i dess ställe, × tar bort den, + lägger till en till. Två tangenter tryckta efter varandra blir en följd (som G och sedan I). Esc avbryter. Tangenter som webbläsaren eller systemet behåller (som Ctrl+W, Ctrl+T, Ctrl+C, Ctrl+V och Tab) går inte att använda.",
+      "changed": "Ändrad",
+      "noKey": "Ingen tangent",
+      "pressKey": "Tryck en tangent …",
+      "waitingForSecond": "… eller en andra tangent",
+      "reserved": "{key} tillhör webbläsaren eller systemet. Välj en annan tangent.",
+      "recordFor": "Ny tangent för {action}: tryck den nu",
+      "changeKey": "Byt {key} ({action})",
+      "removeKey": "Ta bort {key} från {action}",
+      "addKey": "Lägg till en tangent för {action}",
+      "resetAction": "{action}: tillbaka till tangenterna i {name}",
+      "resetAll": "Återställ alla",
+      "resetAllConfirm": "Sätta tillbaka alla tangenter som de är i {name}-uppsättningen?",
+      "conflictTitle": "Tangenten används redan",
+      "conflict": "{keys} används redan för {actions}. Använda den för {action} i stället? Den tas bort därifrån.",
+      "moveKey": "Använd den här"
     }
   },
   "shell": {

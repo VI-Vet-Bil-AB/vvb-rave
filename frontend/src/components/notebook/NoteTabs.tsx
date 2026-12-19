@@ -9,9 +9,9 @@ import { ApiRequestError } from "@/lib/apiErrors";
 import type { NoteTab } from "@/lib/noteTabs";
 import { useTranslations } from "@/lib/i18n";
 import { formatBinding, isMacPlatform } from "@/lib/shortcuts/engine";
-import { DEFAULT_SHORTCUT_PRESET, resolveBindings, type ShortcutAction } from "@/lib/shortcuts/presets";
+import type { ShortcutAction } from "@/lib/shortcuts/presets";
+import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/useUiStore";
 import { useNoteTabsStore } from "@/stores/useNoteTabsStore";
 import { menuItem } from "./NoteEditor";
 import { NoteIcon, noteKindIcon } from "./NoteIcon";
@@ -26,10 +26,9 @@ export interface NoteTabActions {
   show: (key: string) => void;
 }
 
-/** The key of a tab action in the shortcut set in use, beside its menu item (none when shortcuts are off). */
+/** The key of a tab action in the keys in use, beside its menu item (none when shortcuts are off). */
 function Kbd({ action }: { action: ShortcutAction }) {
-  const preset = useUiStore((s) => s.shortcutPreset) ?? DEFAULT_SHORTCUT_PRESET;
-  const binding = resolveBindings(preset)[action]?.[0];
+  const binding = useShortcutBindings()[action]?.[0];
   if (!binding) return null;
   const mac = isMacPlatform();
   return <kbd className="ml-auto pl-4 text-xs text-muted-foreground">{formatBinding(binding, mac).map((c) => c.join(mac ? "" : "+")).join(" ")}</kbd>;

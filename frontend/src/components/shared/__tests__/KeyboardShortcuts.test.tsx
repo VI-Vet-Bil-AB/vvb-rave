@@ -7,6 +7,7 @@ const { mockUiState } = vi.hoisted(() => ({
     shortcutsOpen: true,
     effectiveAnimationMode: "off" as const,
     shortcutPreset: "gmail" as "gmail" | "outlook" | "thunderbird" | "off",
+    shortcutOverrides: {} as Record<string, Record<string, string[]>>,
     viewMode: "mail" as "mail" | "tasks" | "notes",
     setShortcutsOpen: vi.fn(),
     setViewMode: vi.fn(),
@@ -95,6 +96,20 @@ describe("KeyboardShortcuts dialog", () => {
     expect(keysOf("markRead")).toEqual(["Q", "Ctrl", "Q"]);
     expect(row("select")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Selection" })).toBeTruthy();
+  });
+
+  it("shows the user's own keys in place of the set's", () => {
+    mockUiState.shortcutOverrides = { gmail: { archive: ["y"], spam: [] } };
+    try {
+      render(<KeyboardShortcuts />);
+      expect(screen.getByTestId("shortcut-set-name").textContent).toBe("Shortcut set: Gmail, with your own keys");
+      expect(keysOf("archive")).toEqual(["Y"]);
+      // An action whose keys were all taken away is not listed.
+      expect(row("spam")).toBeNull();
+      expect(keysOf("reply")).toEqual(["R"]);
+    } finally {
+      mockUiState.shortcutOverrides = {};
+    }
   });
 
   it("says when shortcuts are off and how to turn them on", () => {
