@@ -41,6 +41,9 @@ pub const QUALITY: u8 = 85;
 pub const MAX_IMAGE_BYTES: usize = 1_100_000;
 /// Largest other file an agent gets (its base64 is a third more).
 pub const MAX_FILE_BYTES: usize = 5 * 1024 * 1024;
+/// Largest attachment fetched from the mail server at all, by the size the
+/// message lists (a picture up to this is made smaller).
+pub const MAX_FETCH_BYTES: usize = 64 * 1024 * 1024;
 /// The long side and quality a worker's JPEG is made again at when it is
 /// over [`MAX_IMAGE_BYTES`].
 const SMALLER: (u32, u8) = (1024, 70);
@@ -81,6 +84,10 @@ struct Listed {
     filename: Option<String>,
     inline: bool,
     content_id: Option<String>,
+    /// The type and size the message lists (from its structure, before the
+    /// attachment is fetched).
+    content_type: String,
+    size: usize,
 }
 
 fn listed(detail: &Value) -> Vec<Listed> {
@@ -93,6 +100,8 @@ fn listed(detail: &Value) -> Vec<Listed> {
                     filename: x["filename"].as_str().map(str::to_string),
                     inline: x["inline"].as_bool().unwrap_or(false),
                     content_id: x["content_id"].as_str().map(str::to_string),
+                    content_type: x["content_type"].as_str().unwrap_or("").to_string(),
+                    size: x["size"].as_u64().map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX)),
                 })
                 .collect()
         })
@@ -144,6 +153,35 @@ fn pick<'a>(all: &'a [Listed], a: &Args) -> Result<&'a Listed, ToolError> {
             json!({ "attachments": choices(all) }),
         )),
     }
+}
+
+/// File name endings of the pictures `get_attachment` shows.
+const PICTURE_EXTENSIONS: &[&str] = &[
+    "jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "tif", "tiff", "heic", "heif", "hif", "avif", "psd", "psb", "jp2",
+    "j2k", "jpf", "jpx", "jpm", "bmp",
+];
+
+/// Whether the listed type and name both say the attachment is no picture
+/// (a type that says nothing, such as application/octet-stream, says no
+/// such thing: the bytes decide then).
+fn clearly_not_a_picture(content_type: &str, name: Option<&str>) -> bool {
+    let ct = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let type_unknown = ct.is_empty() || matches!(ct.as_str(), "application/octet-stream" | "binary/octet-stream" | "application/unknown");
+    let type_picture = ct.starts_with("image/") || ct.contains("photoshop") || ct.contains("psd");
+    let name_picture = name
+        .and_then(|n| n.rsplit_once('.'))
+        .is_some_and(|(_, ext)| PICTURE_EXTENSIONS.contains(&ext.trim().to_ascii_lowercase().as_str()));
+    !type_unknown && !type_picture && !name_picture
+}
+
+/// Refused before the attachment is fetched, by the size the message lists:
+/// over [`MAX_FETCH_BYTES`], or over [`MAX_FILE_BYTES`] when it is clearly
+/// not a picture (a file is never sent above that).
+fn too_large_to_fetch(l: &Listed) -> Option<usize> {
+    if l.size > MAX_FETCH_BYTES {
+        return Some(MAX_FETCH_BYTES);
+    }
+    (l.size > MAX_FILE_BYTES && clearly_not_a_picture(&l.content_type, l.filename.as_deref())).then_some(MAX_FILE_BYTES)
 }
 
 /// A picture ready for the agent.
@@ -250,6 +288,15 @@ pub(super) async fn get_attachment(ctx: &ToolCtx, a: Args) -> Result<ToolReply, 
     let detail = message_detail(ctx, &a.folder, a.uid).await?;
     let all = listed(&detail);
     let chosen = pick(&all, &a)?;
+    if let Some(limit) = too_large_to_fetch(chosen) {
+        return Err(ToolError::quoting(
+            format!(
+                "The attachment is over {} MB, too large to return. get_attachment_text gives the text of documents (PDF, Office, ...). The attachment:",
+                limit / (1024 * 1024)
+            ),
+            json!({ "id": chosen.id, "filename": chosen.filename, "content_type": chosen.content_type, "size": chosen.size }),
+        ));
+    }
     let s = &ctx.services;
     let (index, att) = routes::messages::fetch_attachment(&ctx.session, &s.imap_client, &s.db_pool_manager, &fid(ctx, &a.folder), a.uid, &chosen.id)
         .await
@@ -310,6 +357,28 @@ pub(super) async fn get_attachment(ctx: &ToolCtx, a: Args) -> Result<ToolReply, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn listed_as(content_type: &str, name: &str, size: usize) -> Listed {
+        Listed { id: "0".into(), filename: Some(name.into()), inline: false, content_id: None, content_type: content_type.into(), size }
+    }
+
+    #[test]
+    fn large_attachments_are_refused_before_they_are_fetched() {
+        const MB: usize = 1024 * 1024;
+        // Any attachment over 64 MB.
+        assert_eq!(too_large_to_fetch(&listed_as("image/jpeg", "photo.jpg", 65 * MB)), Some(MAX_FETCH_BYTES));
+        // A large picture is fetched and made smaller.
+        assert_eq!(too_large_to_fetch(&listed_as("image/jpeg", "photo.jpg", 20 * MB)), None);
+        assert_eq!(too_large_to_fetch(&listed_as("application/octet-stream", "IMG_0001.HEIC", 20 * MB)), None);
+        assert_eq!(too_large_to_fetch(&listed_as("application/pdf", "scan.psd", 20 * MB)), None, "the name says picture");
+        assert_eq!(too_large_to_fetch(&listed_as("image/vnd.adobe.photoshop", "layers", 20 * MB)), None, "the type says picture");
+        // A type that says nothing: the bytes decide after fetching.
+        assert_eq!(too_large_to_fetch(&listed_as("application/octet-stream", "data.bin", 20 * MB)), None);
+        // Clearly a document, over 5 MB.
+        assert_eq!(too_large_to_fetch(&listed_as("application/pdf", "report.pdf", 6 * MB)), Some(MAX_FILE_BYTES));
+        assert_eq!(too_large_to_fetch(&listed_as("application/zip", "photos.zip", 6 * MB)), Some(MAX_FILE_BYTES));
+        assert_eq!(too_large_to_fetch(&listed_as("application/pdf", "report.pdf", 4 * MB)), None);
+    }
 
     #[test]
     fn resource_uris_escape_folder_and_name() {
