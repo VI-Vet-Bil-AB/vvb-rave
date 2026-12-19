@@ -2220,7 +2220,7 @@
       "scopesLabel": "O que o agente pode fazer",
       "scopes": {
         "mailRead": "Ler e-mails",
-        "mailReadHint": "Pesquisar e ler mensagens, texto de anexos, pastas, seus endereços e contatos",
+        "mailReadHint": "Pesquisar e ler mensagens, anexos (imagens, arquivos e seu texto), pastas, seus endereços e contatos",
         "mailDraft": "Escrever rascunhos",
         "mailDraftHint": "Criar rascunhos novos e de resposta em Rascunhos; nunca envia",
         "mailOrganize": "Organizar e-mails",

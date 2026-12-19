@@ -2220,7 +2220,7 @@
       "scopesLabel": "Vad agenten får göra",
       "scopes": {
         "mailRead": "Läsa post",
-        "mailReadHint": "Söka och läsa meddelanden, text i bilagor, mappar, dina adresser och kontakter",
+        "mailReadHint": "Söka och läsa meddelanden, bilagor (bilder, filer och deras text), mappar, dina adresser och kontakter",
         "mailDraft": "Skriva utkast",
         "mailDraftHint": "Skapa nya utkast och svarsutkast i Utkast; skickar aldrig",
         "mailOrganize": "Ordna post",

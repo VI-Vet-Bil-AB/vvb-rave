@@ -2220,7 +2220,7 @@
       "scopesLabel": "Ce que l’agent peut faire",
       "scopes": {
         "mailRead": "Lire les e-mails",
-        "mailReadHint": "Chercher et lire les messages, le texte des pièces jointes, les dossiers, vos adresses et vos contacts",
+        "mailReadHint": "Chercher et lire les messages, les pièces jointes (images, fichiers et leur texte), les dossiers, vos adresses et vos contacts",
         "mailDraft": "Rédiger des brouillons",
         "mailDraftHint": "Créer des brouillons et des brouillons de réponse dans Brouillons ; n’envoie jamais",
         "mailOrganize": "Ranger les e-mails",

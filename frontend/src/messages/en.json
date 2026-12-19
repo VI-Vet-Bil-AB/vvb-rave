@@ -2220,7 +2220,7 @@
       "scopesLabel": "What the agent may do",
       "scopes": {
         "mailRead": "Read mail",
-        "mailReadHint": "Search and read messages, attachment text, folders, your addresses and contacts",
+        "mailReadHint": "Search and read messages, attachments (pictures, files and their text), folders, your addresses and contacts",
         "mailDraft": "Write drafts",
         "mailDraftHint": "Create new drafts and reply drafts in Drafts; never sends",
         "mailOrganize": "Organise mail",

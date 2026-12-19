@@ -2220,7 +2220,7 @@
       "scopesLabel": "Wat de agent mag",
       "scopes": {
         "mailRead": "Mail lezen",
-        "mailReadHint": "Berichten, tekst in bijlagen, mappen, je adressen en contacten zoeken en lezen",
+        "mailReadHint": "Berichten, bijlagen (afbeeldingen, bestanden en hun tekst), mappen, je adressen en contacten zoeken en lezen",
         "mailDraft": "Concepten schrijven",
         "mailDraftHint": "Nieuwe concepten en antwoordconcepten maken in Concepten; verstuurt nooit",
         "mailOrganize": "Mail ordenen",

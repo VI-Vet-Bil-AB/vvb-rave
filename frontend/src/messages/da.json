@@ -2220,7 +2220,7 @@
       "scopesLabel": "Hvad agenten må",
       "scopes": {
         "mailRead": "Læse post",
-        "mailReadHint": "Søge og læse beskeder, tekst i vedhæftninger, mapper, dine adresser og kontakter",
+        "mailReadHint": "Søge og læse beskeder, vedhæftninger (billeder, filer og deres tekst), mapper, dine adresser og kontakter",
         "mailDraft": "Skrive kladder",
         "mailDraftHint": "Oprette nye kladder og svarkladder i Kladder; sender aldrig",
         "mailOrganize": "Ordne post",

@@ -2220,7 +2220,7 @@
       "scopesLabel": "Was der Agent darf",
       "scopes": {
         "mailRead": "E-Mails lesen",
-        "mailReadHint": "Nachrichten, Text in Anhängen, Ordner, deine Adressen und Kontakte durchsuchen und lesen",
+        "mailReadHint": "Nachrichten, Anhänge (Bilder, Dateien und ihren Text), Ordner, deine Adressen und Kontakte durchsuchen und lesen",
         "mailDraft": "Entwürfe schreiben",
         "mailDraftHint": "Neue Entwürfe und Antwortentwürfe in Entwürfe anlegen; sendet nie",
         "mailOrganize": "E-Mails ordnen",

@@ -537,6 +537,172 @@ async fn attachment_text_without_a_name_reads_the_only_one_or_asks() {
     assert!(err && text.contains("no extracted text"), "{text}");
 }
 
+/// A tool call: (isError, every content block).
+async fn tool_blocks(e: &Env, name: &str, args: Value) -> (bool, Vec<Value>) {
+    let v = rpc(e, "tools/call", json!({ "name": name, "arguments": args })).await;
+    let r = &v["result"];
+    (r["isError"].as_bool().unwrap(), r["content"].as_array().unwrap().clone())
+}
+
+/// A picture of `w` x `h` (noise, so it does not compress to nothing).
+fn photo(w: u32, h: u32, format: image::ImageFormat) -> Vec<u8> {
+    let img = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x * 7 + y * 3) as u8, (x ^ y) as u8, (y * 5) as u8]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img).write_to(&mut out, format).unwrap();
+    out.into_inner()
+}
+
+fn unb64(s: &Value) -> Vec<u8> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.decode(s.as_str().unwrap()).unwrap()
+}
+
+/// INBOX 1 with a large photo, a logo the HTML shows (cid:), a PDF and a
+/// file over the size limit.
+fn mail_with_pictures() -> MockImapClient {
+    let file = |name: &str, ct: &str, data: Vec<u8>, cid: Option<&str>| ImapAttachment {
+        filename: Some(name.into()),
+        content_type: ct.into(),
+        size: data.len(),
+        data,
+        content_id: cid.map(str::to_string),
+    };
+    let logo = {
+        let img = image::RgbaImage::from_pixel(120, 40, image::Rgba([0, 80, 160, 128]));
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(img).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    };
+    MockImapClient::new().with_bodies(vec![ImapMessageBody {
+        uid: 1,
+        text_plain: None,
+        text_html: Some(r#"<p>The receipt is attached.</p><img src="cid:logo@example.com">"#.into()),
+        attachments: vec![
+            file("photo.jpg", "image/jpeg", photo(3200, 2400, image::ImageFormat::Jpeg), None),
+            file("logo.png", "image/png", logo, Some("logo@example.com")),
+            file("report.pdf", "application/pdf", b"%PDF-1.4 report".to_vec(), None),
+            file("archive.zip", "application/zip", vec![0u8; crate::mcp::max_attachment_file_bytes() + 1], None),
+        ],
+        raw_headers: "Message-ID: <receipt@example.com>\r\nSubject: Receipt\r\n".into(),
+        pgp_status: None,
+    }])
+}
+
+#[tokio::test]
+async fn get_attachment_is_a_mail_read_tool() {
+    assert_eq!(crate::mcp::tool_scope("get_attachment"), Some("mail.read"));
+    let e = env(Setup { scopes: "calendar.read mail.draft", mock: mail_with_pictures(), ..Default::default() }).await;
+    let tools = rpc(&e, "tools/list", json!({})).await;
+    assert!(!tools["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "get_attachment"));
+    let (err, text) = tool(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "attachment_id": "0" })).await;
+    assert!(err && text.contains("mail.read"), "{text}");
+    assert!(e.mock.body_fetches.lock().unwrap().is_empty(), "nothing read from the mail server");
+    assert_eq!(audit_rows(&e).iter().map(|r| (r.0.as_str(), r.1.as_str())).collect::<Vec<_>>(), [("get_attachment", "error")]);
+
+    let e = env(Setup { scopes: "mail.read", ..Default::default() }).await;
+    let tools = rpc(&e, "tools/list", json!({})).await;
+    let def = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "get_attachment").unwrap().clone();
+    assert_eq!(def["annotations"]["readOnlyHint"], true);
+    assert!(def["description"].as_str().unwrap().contains("Scope: mail.read"), "{def}");
+    let get_message = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "get_message").unwrap().clone();
+    assert!(get_message["description"].as_str().unwrap().contains("get_attachment "), "get_message points at it");
+}
+
+#[tokio::test]
+async fn get_attachment_shows_pictures_smaller() {
+    let e = env(Setup { mock: mail_with_pictures(), ..Default::default() }).await;
+    // get_message lists the attachments and, apart, the pictures in the body.
+    let (_, text) = tool(&e, "get_message", json!({ "folder": "INBOX", "uid": 1 })).await;
+    let d = data_of(&text);
+    let names: Vec<&str> = d["attachments"].as_array().unwrap().iter().map(|a| a["filename"].as_str().unwrap()).collect();
+    assert_eq!(names, ["photo.jpg", "report.pdf", "archive.zip"]);
+    assert_eq!(d["inline_images"], json!([{ "id": "1", "content_id": "logo@example.com", "filename": "logo.png", "content_type": "image/png", "size": d["inline_images"][0]["size"] }]));
+
+    // A photo: an image block, the long side at 1600, the text before it untrusted.
+    let (err, blocks) = tool_blocks(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "attachment_id": "0" })).await;
+    assert!(!err, "{blocks:?}");
+    assert_eq!(blocks.len(), 2);
+    let about = data_of(blocks[0]["text"].as_str().unwrap());
+    assert_eq!((about["filename"].clone(), about["width"].clone(), about["height"].clone()), (json!("photo.jpg"), json!(3200), json!(2400)));
+    assert_eq!(about["sent_as"]["width"], 1600);
+    assert_eq!(blocks[1]["type"], "image");
+    assert_eq!(blocks[1]["mimeType"], "image/jpeg");
+    assert!(blocks[1]["data"].as_str().unwrap().len() < 1_500_000);
+    let img = image::load_from_memory(&unb64(&blocks[1]["data"])).unwrap();
+    assert_eq!((img.width(), img.height()), (1600, 1200));
+
+    // The logo in the body, by its id; transparency stays PNG, its size kept.
+    let (err, blocks) = tool_blocks(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "attachment_id": 1 })).await;
+    assert!(!err, "{blocks:?}");
+    let about = data_of(blocks[0]["text"].as_str().unwrap());
+    assert_eq!((about["inline_image"].clone(), about["content_id"].clone()), (json!(true), json!("logo@example.com")));
+    assert_eq!(blocks[1]["mimeType"], "image/png");
+    let img = image::load_from_memory(&unb64(&blocks[1]["data"])).unwrap();
+    assert_eq!((img.width(), img.height()), (120, 40));
+
+    // By name, in any case.
+    let (err, blocks) = tool_blocks(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "filename": "PHOTO.JPG" })).await;
+    assert!(!err && blocks[1]["type"] == "image", "{blocks:?}");
+
+    // Each call is audited, the picture not.
+    let rows = audit_rows(&e);
+    let ours: Vec<_> = rows.iter().filter(|r| r.0 == "get_attachment").collect();
+    assert_eq!(ours.len(), 3);
+    assert!(ours.iter().all(|r| r.1 == "ok" && r.2 == Some(1)), "{ours:?}");
+    assert!(ours[0].3.contains("INBOX") && ours[0].3.len() < 200, "{}", ours[0].3);
+}
+
+#[tokio::test]
+async fn get_attachment_gives_other_files_up_to_a_limit() {
+    let e = env(Setup { mock: mail_with_pictures(), ..Default::default() }).await;
+    let (err, blocks) = tool_blocks(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "filename": "report.pdf" })).await;
+    assert!(!err, "{blocks:?}");
+    assert_eq!(blocks[1]["type"], "resource");
+    let r = &blocks[1]["resource"];
+    assert_eq!(r["mimeType"], "application/pdf");
+    assert_eq!(r["uri"], "rave://mail/INBOX/1/attachments/2/report.pdf");
+    assert_eq!(unb64(&r["blob"]), b"%PDF-1.4 report");
+    assert!(blocks[0]["text"].as_str().unwrap().contains("<<<UNTRUSTED_DATA id="), "{}", blocks[0]);
+
+    // Over the limit: refused, pointing at the text instead.
+    let (err, text) = tool(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "attachment_id": "3" })).await;
+    assert!(err && text.contains("get_attachment_text"), "{text}");
+
+    // Several attachments and none picked, an unknown id or name: the choices, as untrusted data.
+    for (args, says) in [
+        (json!({ "folder": "INBOX", "uid": 1 }), "several attachments"),
+        (json!({ "folder": "INBOX", "uid": 1, "attachment_id": "9" }), "No attachment with that id"),
+        (json!({ "folder": "INBOX", "uid": 1, "filename": "missing.doc" }), "no attachment of that name"),
+        (json!({ "folder": "INBOX", "uid": 1, "attachment_id": true }), "attachment_id"),
+    ] {
+        let (err, text) = tool(&e, "get_attachment", args.clone()).await;
+        assert!(err && text.contains(says), "{args}: {text}");
+    }
+    let (_, text) = tool(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1 })).await;
+    assert_eq!(data_of(&text)["attachments"][1]["filename"], "logo.png");
+}
+
+#[tokio::test]
+async fn get_attachment_reads_only_the_tokens_own_mail() {
+    let e = env(Setup { mock: mail_with_pictures(), ..Default::default() }).await;
+    // Bob's mail on the same server: his folder is not one of Alice's.
+    let bob = "b0b0b0b0b0b0b0b0";
+    provision_user_db(e.data(), bob);
+    folder(&test_open_db(e.data(), bob), "Bob private", "");
+    let (err, text) = tool(&e, "get_attachment", json!({ "folder": "Bob private", "uid": 1, "attachment_id": "0" })).await;
+    assert!(err && text.contains("No folder"), "{text}");
+    // What it reads, it reads with Alice's own login.
+    let (err, _) = tool(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 1, "attachment_id": "2" })).await;
+    assert!(!err);
+    {
+        let logins = e.mock.logins.lock().unwrap();
+        assert!(!logins.is_empty() && logins.iter().all(|c| c.email == LOGIN), "only Alice's login");
+    }
+    // No message there: an error, not another message's file.
+    let (err, _) = tool(&e, "get_attachment", json!({ "folder": "INBOX", "uid": 77, "attachment_id": "0" })).await;
+    assert!(err);
+}
+
 #[tokio::test]
 async fn folders_accounts_and_contacts() {
     let e = env(Setup::default()).await;
