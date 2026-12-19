@@ -486,8 +486,10 @@ Rave picks out the cookies the bridge needs; the values are shown, and missing o
 in. In Chrome and Edge, first turn on *Allow to generate HAR with sensitive data* in the developer
 tools' settings, or the cookies are left out; Firefox includes them. For Google Messages use
 Firefox anyway: Chrome and Edge bind Google's cookies to the device, and the sign-in soon stops
-working in the bridge. Close the private window afterwards without signing out, which would end
-the bridge's session too. For Slack the request to `…slack.com/api/` carries both the token
+working in the bridge. Sometimes Google asks for an extra security check after the paste, which
+only an app with a built-in browser can do: Rave then stops and offers *Pair with QR code* (if
+your Messages still has the scanner under Device pairing), or try the Google account again later.
+Close the private window afterwards without signing out, which would end the bridge's session too. For Slack the request to `…slack.com/api/` carries both the token
 (`xoxc-…`) and the `d` cookie (`xoxd-…`); Rave also explains how to copy them by hand.
 
 **In the Android app** this is easier: *Sign in in the app* opens the network's sign-in page

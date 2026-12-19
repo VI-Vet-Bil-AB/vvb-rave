@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Google Messages: no more "botguard_token" field.** When Google asks for an extra security check during the Google account sign-in, the bridge sends a step that only an app with a built-in browser can run; Rave showed it as a field to fill in, which no one could. Rave now tells the bridge the check can't run in a browser and says so in plain words, with a button to pair with a QR code instead (or try the Google account sign-in again later). Other sign-in steps that only an app's built-in browser can do now cancel the sign-in with a note, instead of asking for a value ([#149](https://github.com/henrikekblad/rave/issues/149)). See [Chat](docs/chat.md).
+
 ## [0.22.0] – 2026-12-19
 
 ### Added
