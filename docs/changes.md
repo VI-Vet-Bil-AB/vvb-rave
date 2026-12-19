@@ -283,8 +283,9 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
 - **OCR language order per file** ([search.md](search.md#languages), issue #161): the OCR's
   languages stay `OCR_LANGS` or the derived list, but which comes first is chosen per file from
   its content (`ocr::order`, whatlang limited to those languages): a mail's subject and text for
-  its attachments, a PDF's text layer for its scanned pages, else one more reading with the
-  language of the first reading first. `Ocr::key` keeps the configured list, and a change that
+  its attachments, a PDF's text layer for its scanned pages, else the configured order; then one
+  more reading when the first reading is clearly in another of the languages (also after a
+  mail's text chose the order: the page itself decides). `Ocr::key` keeps the configured list, and a change that
   only drops or reorders languages reads nothing again (mail and Files).
 
 *In the app*
