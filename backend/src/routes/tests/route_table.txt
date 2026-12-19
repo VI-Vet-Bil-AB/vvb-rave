@@ -199,6 +199,7 @@ POST /api/contacts/merge | restore_sessions csrf auth | rate - | demo write
 POST /api/contacts/merge/all | restore_sessions csrf auth | rate - | demo write
 GET /api/contacts/merge/preview | restore_sessions csrf auth | rate - | demo read
 GET /api/contacts/merges | restore_sessions csrf auth | rate - | demo read
+POST /api/contacts/merges/{id}/finish | restore_sessions csrf auth | rate - | demo write
 POST /api/contacts/merges/{id}/undo | restore_sessions csrf auth | rate - | demo write
 DELETE /api/contacts/people/{id} | restore_sessions csrf auth | rate - | demo write
 PUT /api/contacts/people/{id}/primary | restore_sessions csrf auth | rate - | demo write

@@ -20,6 +20,16 @@
 //!   is written to the address books. Logged with the merges (`kind`
 //!   `link`) and undone the same way. `CONTACT_MERGE_STALE` as for a merge,
 //!   `CONTACT_LINK_NOT_LINKABLE` for contacts not of two or more places.
+//!   With `write`: `"fill"` (fill in both: each writable book's contact
+//!   gets what the others have and it lacks, add only) or `"move"` (move
+//!   into `primary`'s book: it gets what the others have, is read back, and
+//!   the others of writable books are then deleted from theirs), the link is
+//!   made and the writes after it ([`crate::contacts::book_merge`]); the
+//!   answer adds `write: {id, kind, state, parts}` (`state` `partial`: some
+//!   writes failed, each part says why; the link stands).
+//!   `CONTACT_WRITE_BUSY` while another such run is going for the user.
+//! - `POST /api/contacts/merges/{id}/finish`: go on with a `partial` link's
+//!   writes → `{id, kind, state, parts}`.
 //! - `DELETE /api/contacts/people/{id}`: unlink a person (its contacts shown
 //!   on their own again); `PUT /api/contacts/people/{id}/primary`
 //!   `{member}`: show the person as that contact.
@@ -42,7 +52,11 @@
 //!   was changed after the merge (the user chooses); `CONTACT_MERGE_LATER`
 //!   when it was merged again (that merge is undone first);
 //!   `CONTACT_UNDO_LATER` (`detail`: that log row's id) when a later merge
-//!   or link of the same contacts is still in place (undone first).
+//!   or link of the same contacts is still in place (undone first). A link
+//!   with writes takes out what it added and puts deleted contacts back in
+//!   their books first (→ also `left`: contacts whose additions stay because
+//!   their book is read-only now); 502 `CONTACT_WRITE_PARTIAL` when not
+//!   every book could be changed back (nothing unlinked; undo again).
 //! - `GET /api/contacts/chat-suggestions` → `{available, suggestions,
 //!   dismissed, links}` ([`crate::contacts::chat_suggest`]): people in chats
 //!   who look like a contact; `available` is false without chat (feature
@@ -71,6 +85,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::auth::session::SessionState;
+use crate::contacts::book_merge::{self, UndoFail, WriteError, WriteKind};
+use crate::contacts::books::Books;
 use crate::contacts::chat_suggest::{self, ChatPerson, LinkError, UndoLinkError};
 use crate::contacts::duplicates;
 use crate::contacts::merge::{self, MergeError, MergeInput, UndoError, UndoMode};
@@ -204,22 +220,63 @@ fn link_error_code(e: &PersonLinkError) -> &'static str {
     }
 }
 
+fn write_refusal(e: WriteError) -> AppError {
+    match e {
+        WriteError::Link(e) => link_refusal(e),
+        WriteError::Busy => conflict(codes::CONTACT_WRITE_BUSY, "Contacts are being written to their address books; wait until that is done"),
+        WriteError::NotFound => AppError::NotFound("No such link".to_string()),
+        WriteError::Gone => conflict(codes::CONTACT_MERGE_GONE, "Nothing left to finish, or too old"),
+        WriteError::Invalid(m) => AppError::BadRequest(m),
+        WriteError::Db(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct LinkBody {
+    #[serde(flatten)]
+    pub input: LinkInput,
+    /// Writes to the address books after linking (none: only linked).
+    #[serde(default)]
+    pub write: Option<WriteKind>,
+}
+
 /// `POST /api/contacts/link`.
 pub async fn link_handler(
     Extension(session): Extension<SessionState>,
     Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
-    Json(body): Json<LinkInput>,
+    Json(body): Json<LinkBody>,
 ) -> Result<Response, AppError> {
-    checked_members(&body.members)?;
-    if body.primary.len() > 100 {
+    let LinkBody { input, write } = body;
+    checked_members(&input.members)?;
+    if input.primary.len() > 100 {
         return Err(AppError::BadRequest("Give a contact to show the person as".to_string()));
     }
-    let done = db::pool::with_user_db(&pool, &session.user_hash, move |c| Ok(people::link(c, &body, None, now())))
-        .await
-        .map_err(internal)?
-        .map_err(link_refusal)?;
+    let Some(kind) = write else {
+        let done = db::pool::with_user_db(&pool, &session.user_hash, move |c| Ok(people::link(c, &input, None, now())))
+            .await
+            .map_err(internal)?
+            .map_err(link_refusal)?;
+        forget_chat_names(&session.user_hash).await;
+        return Ok(Json(done).into_response());
+    };
+    let books = Books::global(&pool);
+    let (linked, report) = book_merge::link_and_write(&books, &pool, &session.user_hash, input, kind, now()).await.map_err(write_refusal)?;
     forget_chat_names(&session.user_hash).await;
-    Ok(Json(done).into_response())
+    let mut answer = serde_json::to_value(&linked).map_err(|e| internal(e.to_string()))?;
+    answer["write"] = serde_json::to_value(&report).map_err(|e| internal(e.to_string()))?;
+    Ok(Json(answer).into_response())
+}
+
+/// `POST /api/contacts/merges/{id}/finish`.
+pub async fn finish_handler(
+    Extension(session): Extension<SessionState>,
+    Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
+    Path(id): Path<i64>,
+) -> Result<Response, AppError> {
+    let books = Books::global(&pool);
+    let report = book_merge::finish(&books, &pool, &session.user_hash, id, now()).await.map_err(write_refusal)?;
+    forget_chat_names(&session.user_hash).await;
+    Ok(Json(report).into_response())
 }
 
 /// `DELETE /api/contacts/people/{id}`.
@@ -403,20 +460,52 @@ pub async fn undo_handler(
     } else {
         serde_json::from_slice::<UndoBody>(&body).map_err(|e| AppError::BadRequest(format!("Invalid body: {e}")))?.mode
     };
+    // A link that wrote to the address books: changed back there first.
+    if db::pool::with_user_db(&pool, &session.user_hash, move |c| book_merge::needs_books(c, id)).await.map_err(internal)? {
+        let books = Books::global(&pool);
+        let done = book_merge::undo(&books, &pool, &session.user_hash, id, now()).await;
+        forget_chat_names(&session.user_hash).await;
+        return match done {
+            Ok((undone, left)) => {
+                let mut answer = serde_json::to_value(&undone).map_err(|e| internal(e.to_string()))?;
+                answer["left"] = json!(left);
+                Ok(Json(answer).into_response())
+            }
+            Err(UndoFail::Busy) => Err(write_refusal(WriteError::Busy)),
+            Err(UndoFail::Partial(report)) => {
+                let names: Vec<String> = report.parts.iter().filter(|p| !p.error.is_empty()).map(|p| p.name.clone()).collect();
+                Err(AppError::Status {
+                    status: StatusCode::BAD_GATEWAY,
+                    code: codes::CONTACT_WRITE_PARTIAL,
+                    message: "Not every address book could be changed back; try Undo again".to_string(),
+                }
+                .with_code(codes::CONTACT_WRITE_PARTIAL)
+                .with_detail(names.join(", ")))
+            }
+            Err(UndoFail::Undo(e)) => Err(undo_refusal(e)),
+        };
+    }
     let done = db::pool::with_user_db(&pool, &session.user_hash, move |c| Ok(merge::undo(c, id, mode, now()))).await.map_err(internal)?;
     match done {
         Ok(undone) => Ok(Json(undone).into_response()),
-        Err(UndoError::NotFound) => Err(AppError::NotFound("No such merge".to_string())),
-        Err(UndoError::Gone) => Err(conflict(codes::CONTACT_MERGE_GONE, "This merge was undone already or is too old to undo")),
-        Err(UndoError::Changed) => Err(conflict(codes::CONTACT_MERGE_CHANGED, "The contact was changed after the merge")),
-        Err(UndoError::SurvivorGone(into)) => Err(conflict(codes::CONTACT_MERGE_LATER, "The contact was merged again or deleted; undo that first")
+        Err(e) => Err(undo_refusal(e)),
+    }
+}
+
+fn undo_refusal(e: UndoError) -> AppError {
+    match e {
+        UndoError::NotFound => AppError::NotFound("No such merge".to_string()),
+        UndoError::Gone => conflict(codes::CONTACT_MERGE_GONE, "This merge was undone already or is too old to undo"),
+        UndoError::Changed => conflict(codes::CONTACT_MERGE_CHANGED, "The contact was changed after the merge"),
+        UndoError::SurvivorGone(into) => conflict(codes::CONTACT_MERGE_LATER, "The contact was merged again or deleted; undo that first")
             .with_code(codes::CONTACT_MERGE_LATER)
-            .with_detail(into.unwrap_or_default())),
-        Err(UndoError::AddressTaken) => Err(conflict(codes::CONTACT_ADDRESS_TAKEN, "Another contact has the address of a contact to restore")),
-        Err(UndoError::Later(later)) => Err(conflict(codes::CONTACT_UNDO_LATER, "A later merge or link of these contacts is still in place; undo that first")
+            .with_detail(into.unwrap_or_default()),
+        UndoError::AddressTaken => conflict(codes::CONTACT_ADDRESS_TAKEN, "Another contact has the address of a contact to restore"),
+        UndoError::Later(later) => conflict(codes::CONTACT_UNDO_LATER, "A later merge or link of these contacts is still in place; undo that first")
             .with_code(codes::CONTACT_UNDO_LATER)
-            .with_detail(later.to_string())),
-        Err(UndoError::Db(e)) => Err(internal(e)),
+            .with_detail(later.to_string()),
+        UndoError::NeedsBooks => internal("This link wrote to the address books".to_string()),
+        UndoError::Db(e) => internal(e),
     }
 }
 
@@ -626,6 +715,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/contacts/merge/preview", get(preview_handler))
         .route("/contacts/merges", get(merges_handler))
         .route("/contacts/merges/{id}/undo", post(undo_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/contacts/merges/{id}/finish", post(finish_handler))
         .demo(Method::POST, Demo::Write)
         .route("/contacts/settings", get(settings_handler).put(put_settings_handler))
         .demo(Method::PUT, Demo::Write)
