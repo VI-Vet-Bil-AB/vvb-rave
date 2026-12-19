@@ -250,13 +250,12 @@ no script anyway. Logos are not
 rasterised: that would need an SVG renderer in the server for little gain once they are rebuilt
 this way.
 
-**Caveat (spoofing).** Rave does not yet read `Authentication-Results`, so the logo is chosen by
-the From address alone, not by whether that message passed DMARC. Requiring an enforcing DMARC
-policy means a forged message from such a domain is rejected or sent to spam by a receiving server
-that checks DMARC; if yours does not, a forgery that reaches the inbox would show the real
-domain's logo. Verified Mark Certificates (`a=`) are not checked either, so a logo only says what
-the domain's owner chose to publish, like a website's icon: a look-alike domain can publish a
-look-alike logo.
+**Caveat (spoofing).** The logo is chosen by the From address and the domain's published BIMI/DMARC
+records, not by whether that message passed DMARC. Requiring an enforcing DMARC policy means a
+forged message from such a domain is rejected or sent to spam by a receiving server that checks
+DMARC; if yours does not, a forgery that reaches the inbox would show the real domain's logo.
+Verified Mark Certificates (`a=`) are not checked either, so a logo only says what the domain's
+owner chose to publish, like a website's icon: a look-alike domain can publish a look-alike logo.
 
 ## Two-step verification and passkeys
 
