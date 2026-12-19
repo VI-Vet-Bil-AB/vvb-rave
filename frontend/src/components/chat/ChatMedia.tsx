@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Copy, Download, ExternalLink, File, Film, Image as ImageIcon, Music, Pencil, WrapText, FileCode } from "lucide-react";
 import { dragOutHandler } from "@/lib/dragOut";
-import { chatDownloadName, chatMediaPath, chatMediaUrl, chatVideoUrl, fitBox, isInlineImage, previewSiteLabel } from "@/lib/chatMedia";
+import { chatDownloadName, chatMediaPath, chatMediaUrl, chatVideoUrl, fitBox, isInlineImage, previewSiteLabel, videoBox, videoRatio } from "@/lib/chatMedia";
 import { networkName } from "@/lib/chat";
 import { apiBytes } from "@/lib/api";
 import { decodeSnippet, guessSnippetLanguage, isSnippetFile, snippetGuessOf, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
@@ -21,7 +21,7 @@ import { ImageViewer } from "@/components/shared/ImageViewer";
 import { SaveToFilesDialog } from "@/components/files/SaveToFilesDialog";
 import { useFilesEnabled } from "@/hooks/useFiles";
 import { useServerCapability } from "@/hooks/usePgp";
-import { usePlayableVideo } from "@/hooks/usePlayableVideo";
+import { usePlayableVideo, useVideoAspect } from "@/hooks/usePlayableVideo";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import type { ChatLinkPreview, ChatMedia as Media, ChatMessage, ChatRoomsResponse } from "@/types/chat";
@@ -328,18 +328,21 @@ function UnplayableVideo({
   media,
   name,
   poster,
+  ratio,
   href,
   onSaveToFiles,
 }: {
   media: Media;
   name: string;
   poster: string | null;
+  /** The picture's shape when the message does not say (the poster's or the video's). */
+  ratio: number | null;
   href: string;
   onSaveToFiles: (() => void) | null;
 }) {
   const t = useTranslations("chat");
   const tf = useTranslations("files");
-  const box = fitBox(media.width ?? media.thumbnail?.width, media.height ?? media.thumbnail?.height, 360);
+  const box = videoBox(media, ratio);
   return (
     <div className="flex max-w-[360px] flex-col overflow-hidden rounded-lg bg-black/5 dark:bg-white/10" data-testid="chat-video-unplayable">
       {poster && (
@@ -388,6 +391,15 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
   const [saving, setSaving] = useState(false);
   const transcode = useServerCapability("video_transcode", false);
   const video = usePlayableVideo(transcode && m.event_id && m.media?.msgtype === "m.video" ? chatVideoUrl(room, m.event_id) : null);
+  // The picture before Play: the sender's thumbnail, else a frame the server takes.
+  const videoThumbs = useServerCapability("video_thumbs", false);
+  const isVideo = m.media?.msgtype === "m.video" && !!m.event_id;
+  const poster =
+    !isVideo || !m.event_id || !m.media ? null
+    : m.media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true })
+    : videoThumbs ? chatMediaUrl(room, m.event_id, { frame: true })
+    : null;
+  const aspect = useVideoAspect(isVideo && m.media ? videoRatio(m.media) : null, poster);
   const filesOn = useFilesEnabled();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<SnippetDraft | null>(null);
@@ -447,7 +459,8 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
         <UnplayableVideo
           media={media}
           name={name}
-          poster={media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true }) : null}
+          poster={poster}
+          ratio={aspect.ratio}
           href={download}
           onSaveToFiles={filesOn ? () => setSaving(true) : null}
         />
@@ -457,7 +470,9 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
   }
 
   if (media.msgtype === "m.video" && video.stage !== "broken") {
-    const box = fitBox(media.width, media.height, 360);
+    // Sized before it plays (the poster alone would be its size until then), and kept through
+    // Play and the switch to the conversion.
+    const box = videoBox(media, aspect.ratio);
     return (
       <div className="relative max-w-full" style={box ? { width: box.width } : undefined}>
         <video
@@ -466,14 +481,17 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
           controls
           preload={video.isConverted ? "auto" : "none"}
           autoPlay={video.isConverted}
-          poster={media.thumbnail ? chatMediaUrl(room, m.event_id, { thumbnail: true }) : undefined}
+          poster={poster ?? undefined}
           src={video.isConverted ? chatVideoUrl(room, m.event_id) : url}
           // A format the browser cannot decode (an iPhone's or Samsung's HEVC, often 10-bit HDR,
           // in Chrome or Firefox on Linux) plays as the server's H.264 of it where the server
           // converts; else, or when that fails too, it says so with the download beside it. Any
           // other failure is the plain file card.
           onError={video.onError}
-          onLoadedMetadata={video.onLoadedMetadata}
+          onLoadedMetadata={(e) => {
+            aspect.onLoadedMetadata(e);
+            video.onLoadedMetadata(e);
+          }}
           onLoadedData={video.onReady}
           className="block max-h-96 max-w-full rounded-lg bg-black"
           style={box ? { width: box.width, aspectRatio: `${box.width} / ${box.height}` } : undefined}

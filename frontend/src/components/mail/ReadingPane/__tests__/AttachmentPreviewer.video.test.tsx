@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttachmentPreviewer } from "../AttachmentPreviewer";
 import type { Attachment } from "@/types/message";
 
@@ -67,5 +67,66 @@ describe("videos in the previewer", () => {
     render(<AttachmentPreviewer attachments={[clip]} baseUrl="" accountId={null} initialIndex={0} onClose={() => {}} urlOf={() => "/api/files/7/content"} videoUrlOf={() => "/api/files/7/video.mp4"} videoTranscode />);
     fail(screen.getByTestId("attachment-video") as HTMLVideoElement, 3);
     expect((screen.getByTestId("attachment-video") as HTMLVideoElement).getAttribute("src")).toBe("/api/files/7/video.mp4");
+  });
+
+  describe("posters", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** Images that load at once with this size (jsdom loads none). */
+    function stubImages(width: number, height: number) {
+      class Loaded {
+        naturalWidth = width;
+        naturalHeight = height;
+        onload: (() => void) | null = null;
+        set src(_: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      }
+      vi.stubGlobal("Image", Loaded);
+    }
+
+    it("show a mail attachment's thumbnail before Play and size the player from it", async () => {
+      stubImages(144, 256);
+      render(<AttachmentPreviewer attachments={[clip]} baseUrl="/api/f" accountId="a1" initialIndex={0} onClose={() => {}} videoTranscode videoThumbs />);
+      const video = screen.getByTestId("attachment-video") as HTMLVideoElement;
+      expect(video.getAttribute("poster")).toBe("/api/f/0/thumb?account_id=a1");
+      await act(async () => {});
+      expect(video.style.aspectRatio).toBe(`${144 / 256} / 1`);
+      expect(video.style.getPropertyValue("--video-ratio")).toBe(String(144 / 256));
+      expect(video.className).toContain("w-[min(100cqw,calc(var(--video-ratio)*100cqh))]");
+      // Play's metadata says nothing new: the box stays.
+      Object.defineProperty(video, "videoWidth", { value: 1080 });
+      Object.defineProperty(video, "videoHeight", { value: 1920 });
+      act(() => {
+        fireEvent.loadedMetadata(video);
+      });
+      expect(video.style.getPropertyValue("--video-ratio")).toBe(String(144 / 256));
+      // The conversion keeps the size and the poster.
+      fail(video, 4);
+      const converted = screen.getByTestId("attachment-video") as HTMLVideoElement;
+      expect(converted.dataset.converted).toBe("1");
+      expect(converted.style.getPropertyValue("--video-ratio")).toBe(String(144 / 256));
+      expect(converted.getAttribute("poster")).toBe("/api/f/0/thumb?account_id=a1");
+    });
+
+    it("use the caller's thumbnail (Files) and none without video thumbnails", () => {
+      const { unmount } = render(
+        <AttachmentPreviewer attachments={[clip]} baseUrl="" accountId={null} initialIndex={0} onClose={() => {}} urlOf={() => "/api/files/7/content"} posterUrlOf={() => "/api/files/7/thumb?v=e1"} />,
+      );
+      expect(screen.getByTestId("attachment-video").getAttribute("poster")).toBe("/api/files/7/thumb?v=e1");
+      unmount();
+      render(<AttachmentPreviewer attachments={[clip]} baseUrl="/api/f" accountId={null} initialIndex={0} onClose={() => {}} />);
+      const video = screen.getByTestId("attachment-video") as HTMLVideoElement;
+      expect(video.getAttribute("poster")).toBeNull();
+      // Without a poster the video's own size, once known, is kept from then on.
+      Object.defineProperty(video, "videoWidth", { value: 1920 });
+      Object.defineProperty(video, "videoHeight", { value: 1080 });
+      act(() => {
+        fireEvent.loadedMetadata(video);
+      });
+      expect(video.style.aspectRatio).toBe(`${1920 / 1080} / 1`);
+    });
   });
 });

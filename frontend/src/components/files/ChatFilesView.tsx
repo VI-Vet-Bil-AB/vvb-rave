@@ -322,6 +322,7 @@ export function ChatFilesView({ isMobile, query }: { isMobile: boolean; query: s
   const typeLabel = useFileTypeLabel();
   const officePreview = useServerCapability("office_preview", false);
   const videoTranscode = useServerCapability("video_transcode", false);
+  const videoThumbs = useServerCapability("video_thumbs", false);
   const [grouped, setGrouped] = useState(true);
   const [type, setType] = useState("");
   const [sender, setSender] = useState("");
@@ -487,6 +488,11 @@ export function ChatFilesView({ isMobile, query }: { isMobile: boolean; query: s
           urlOf={(att) => apiLinkUrl(mediaPath(byId(att.id) ?? preview.items[preview.index]))}
           officeUrlOf={(att) => apiLinkUrl(`${mediaPath(byId(att.id) ?? preview.items[preview.index])}/preview.pdf`)}
           videoUrlOf={(att) => apiLinkUrl(`${mediaPath(byId(att.id) ?? preview.items[preview.index])}/video.mp4`)}
+          // The sender's thumbnail, else a frame the server takes.
+          posterUrlOf={(att) => {
+            const f = byId(att.id) ?? preview.items[preview.index];
+            return f.thumbnail || videoThumbs ? apiLinkUrl(`${mediaPath(f)}?thumbnail=frame`) : null;
+          }}
           initialIndex={preview.index}
           onClose={() => setPreview(null)}
           officePreview={officePreview}

@@ -376,6 +376,36 @@ describe("RoomView", () => {
     await waitFor(() => expect(screen.queryByTestId("chat-lightbox")).toBeNull());
   });
 
+  it("a video shows its poster and keeps its size before Play and through the conversion", async () => {
+    // The sender's thumbnail, and the size as shown (a phone video given as stored, landscape,
+    // while its thumbnail is upright: the thumbnail's shape wins).
+    const upright = { msgtype: "m.video", mimetype: "video/quicktime", size: 1000, width: 1920, height: 1080, duration: null, mxc: "mxc://chat.example.com/v", encrypted: true, thumbnail: { mimetype: "image/jpeg", width: 180, height: 320 } };
+    // No thumbnail: the server's frame, where it makes video thumbnails.
+    const plain = { ...upright, mxc: "mxc://chat.example.com/w", width: 1280, height: 720, thumbnail: null };
+    setup(
+      [msg(2, { kind: "media", msgtype: "m.video", filename: "IMG_1.MOV", body: null, media: upright }), msg(3, { kind: "media", msgtype: "m.video", filename: "clip.mp4", body: null, media: plain })],
+      [],
+      ROOM,
+      undefined,
+      ["video_transcode", "video_thumbs"],
+    );
+    const base = `/api/chat/rooms/${enc}/media/`;
+    await screen.findAllByTestId("chat-video");
+    await waitFor(() => expect((screen.getAllByTestId("chat-video")[1] as HTMLVideoElement).getAttribute("poster")).toBe(`${base}%24e3?thumbnail=frame`));
+    const [first, second] = screen.getAllByTestId("chat-video") as HTMLVideoElement[];
+    expect(first.getAttribute("poster")).toBe(`${base}%24e2?thumbnail=1`);
+    expect(first.style.aspectRatio).toBe("203 / 360");
+    expect(first.style.width).toBe("203px");
+    expect(second.style.aspectRatio).toBe("360 / 203");
+    // The conversion is a new element of the same size.
+    Object.defineProperty(first, "error", { value: { code: 4 }, configurable: true });
+    fireEvent.error(first);
+    const converted = screen.getAllByTestId("chat-video")[0] as HTMLVideoElement;
+    expect(converted.dataset.converted).toBe("1");
+    expect(converted.style.aspectRatio).toBe("203 / 360");
+    expect(converted.getAttribute("poster")).toBe(`${base}%24e2?thumbnail=1`);
+  });
+
   it("a video the browser cannot decode plays as the server's conversion, else says so", async () => {
     const media = { msgtype: "m.video", mimetype: "video/quicktime", size: 1000, width: 1920, height: 1080, duration: null, mxc: "mxc://chat.example.com/v", encrypted: true, thumbnail: null };
     const { client } = setup([msg(2, { kind: "media", msgtype: "m.video", filename: "IMG_1.MOV", body: null, media })], [], ROOM, undefined, ["video_transcode"]);

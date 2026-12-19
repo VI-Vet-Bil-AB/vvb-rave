@@ -345,6 +345,7 @@ export function ReadingPane() {
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
   const videoTranscode = useServerCapability("video_transcode", false);
+  const videoThumbs = useServerCapability("video_thumbs", false);
   // Phones start with the one-line summary: screen space is scarce.
   const [headerMode, setHeaderMode] = useState<HeaderMode>(() =>
     isPhoneLayout() ? "summary" : "details",
@@ -759,6 +760,7 @@ export function ReadingPane() {
           officePreview={officePreview}
           heicPreview={heicPreview}
           videoTranscode={videoTranscode}
+          videoThumbs={videoThumbs}
           imageEdit={
             filesOn
               ? (att) =>

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AttachmentPreviewer } from "@/components/mail/ReadingPane/AttachmentPreviewer";
-import { editImageFile, fileContentUrl, fileHeicPreviewUrl, filePreviewUrl, fileVideoUrl, invalidateFiles } from "@/hooks/useFiles";
+import { editImageFile, fileContentUrl, fileHeicPreviewUrl, filePreviewUrl, fileThumbUrl, fileVideoUrl, invalidateFiles } from "@/hooks/useFiles";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { isEditableImage } from "@/lib/imageEdit";
 import { useTranslations } from "@/lib/i18n";
@@ -25,6 +25,7 @@ export function FilePreview({ files, initial, onClose }: { files: FileEntry[]; i
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
   const videoTranscode = useServerCapability("video_transcode", false);
+  const videoThumbs = useServerCapability("video_thumbs", false);
   const { editorOf, edit } = useEditFile();
   const t = useTranslations("reader.image");
   const qc = useQueryClient();
@@ -56,6 +57,11 @@ export function FilePreview({ files, initial, onClose }: { files: FileEntry[]; i
       }}
       officeUrlOf={(a) => filePreviewUrl(Number(a.id))}
       videoUrlOf={(a) => fileVideoUrl(Number(a.id))}
+      // A video's thumbnail is its poster (and gives the player its shape before Play).
+      posterUrlOf={(a) => {
+        const file = fileOf(a);
+        return file && videoThumbs ? fileThumbUrl(file) : null;
+      }}
       heicUrlOf={(a) => {
         const etag = fileOf(a)?.etag;
         const url = fileHeicPreviewUrl(Number(a.id));

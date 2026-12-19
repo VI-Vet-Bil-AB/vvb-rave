@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 
 /**
@@ -74,4 +74,49 @@ export function usePlayableVideo(converted: string | null) {
     onLoadedMetadata,
     onReady,
   };
+}
+
+/** Width over height, or null when not a usable size. */
+export function ratioOf(width: number | null | undefined, height: number | null | undefined): number | null {
+  return width && height && width > 0 && height > 0 ? width / height : null;
+}
+
+/**
+ * The shape of a video's picture (width over height) before it plays, so its player keeps one
+ * size from the start: through Play, and through the switch to the server's conversion (a new
+ * element). From `known` (the sender's size: a chat message's `info.w`/`info.h`), else the
+ * poster's own size once it has loaded (the server's frame, upright as the video is shown),
+ * else the video's (`videoWidth`/`videoHeight`, which browsers give upright) once its metadata
+ * is in. The first one known stays: a later answer never resizes the box.
+ */
+export function useVideoAspect(known: number | null, poster: string | null | undefined) {
+  const [fromPoster, setFromPoster] = useState<number | null>(null);
+  const [fromVideo, setFromVideo] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (known || !poster) return;
+    let live = true;
+    const img = new Image();
+    img.onload = () => {
+      const r = ratioOf(img.naturalWidth, img.naturalHeight);
+      if (live && r) setFromPoster(r);
+    };
+    img.src = poster;
+    return () => {
+      live = false;
+      img.onload = null;
+    };
+  }, [known, poster]);
+
+  const ratio = known ?? fromPoster ?? fromVideo;
+
+  const onLoadedMetadata = useCallback(
+    (e: SyntheticEvent<HTMLVideoElement>) => {
+      const r = ratioOf(e.currentTarget.videoWidth, e.currentTarget.videoHeight);
+      if (r && !ratio) setFromVideo(r);
+    },
+    [ratio],
+  );
+
+  return { ratio, onLoadedMetadata };
 }

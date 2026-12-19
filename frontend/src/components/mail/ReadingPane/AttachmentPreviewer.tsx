@@ -25,7 +25,7 @@ import { useTranslations } from "@/lib/i18n";
 import { IcsPreview } from "./IcsPreview";
 import type { Attachment } from "@/types/message";
 import { officeKind } from "@/lib/officeTypes";
-import { usePlayableVideo } from "@/hooks/usePlayableVideo";
+import { usePlayableVideo, useVideoAspect } from "@/hooks/usePlayableVideo";
 
 /** HEIC/HEIF (iPhone photos), by type or name: only Safari shows them, so the server converts them to JPEG (capability `heic_preview`). */
 export function isHeic(contentType: string, filename?: string | null): boolean {
@@ -209,29 +209,40 @@ function DownloadFallback({ url, filename, message }: { url: string; filename: s
 
 /**
  * A video: the file itself, else (a phone's HEVC, often 10-bit HDR, that this browser cannot
- * decode) the server's H.264 of it when `converted` is given, else the download.
+ * decode) the server's H.264 of it when `converted` is given, else the download. With `poster`
+ * (the server's thumbnail of it) a picture shows before Play, and its shape sizes the player to
+ * the space there is from the start, so nothing jumps on Play or on the switch to the conversion.
  */
-function VideoPreview({ url, converted, filename }: { url: string; converted: string | null; filename: string | null | undefined }) {
+function VideoPreview({ url, converted, poster, filename }: { url: string; converted: string | null; poster: string | null; filename: string | null | undefined }) {
   const t = useTranslations("reader.attachments");
   const video = usePlayableVideo(converted);
+  const aspect = useVideoAspect(null, poster);
   if (video.stage === "unplayable" || video.stage === "broken") {
     return <DownloadFallback url={url} filename={filename} message={t(video.stage === "unplayable" ? "videoUnplayable" : "previewFailed")} />;
   }
+  const ratio = aspect.ratio;
   return (
-    <div className="flex max-h-full max-w-full flex-col items-center gap-2">
+    // A size container: the player is as large as fits it at the video's shape.
+    <div className="relative flex size-full items-center justify-center [container-type:size]" data-testid="attachment-video-box">
       <video
         key={video.isConverted ? "converted" : "original"}
         src={video.isConverted && converted ? converted : url}
+        poster={poster ?? undefined}
         controls
         onError={video.onError}
-        onLoadedMetadata={video.onLoadedMetadata}
+        onLoadedMetadata={(e) => {
+          aspect.onLoadedMetadata(e);
+          video.onLoadedMetadata(e);
+        }}
         onLoadedData={video.onReady}
-        className="max-h-full max-w-full rounded-md"
+        // As wide as fits at that shape: the box's width, or its height times the ratio.
+        className={cn("rounded-md", ratio ? "w-[min(100cqw,calc(var(--video-ratio)*100cqh))]" : "max-h-full max-w-full")}
+        style={ratio ? ({ aspectRatio: String(ratio), "--video-ratio": String(ratio) } as React.CSSProperties) : undefined}
         data-testid="attachment-video"
         data-converted={video.isConverted ? "1" : undefined}
       />
       {video.converting && (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-sm text-muted-foreground" role="status">
           {t("videoConverting")}
         </p>
       )}
@@ -268,6 +279,13 @@ interface AttachmentPreviewerProps {
    * (Files, chat files); without `urlOf` it is the attachment's `/video.mp4`.
    */
   videoUrlOf?: (att: Attachment) => string;
+  /** The server makes thumbnails of videos (capability `video_thumbs`): a mail attachment's is its poster. */
+  videoThumbs?: boolean;
+  /**
+   * A video's poster (its thumbnail), with `urlOf` (Files, chat files); null for none. Without
+   * `urlOf` it is the attachment's `/thumb` where the server makes video thumbnails.
+   */
+  posterUrlOf?: (att: Attachment) => string | null;
   /** More buttons in the header for the file shown (Save to Files). */
   actions?: (att: Attachment) => React.ReactNode;
   /** Quick edits of a picture (#107): where Save goes, or null for none. */
@@ -287,6 +305,8 @@ export function AttachmentPreviewer({
   heicUrlOf,
   videoTranscode = false,
   videoUrlOf,
+  videoThumbs = false,
+  posterUrlOf,
   actions,
   imageEdit,
 }: AttachmentPreviewerProps) {
@@ -319,6 +339,12 @@ export function AttachmentPreviewer({
     : videoUrlOf ? videoUrlOf(att)
     : urlOf ? null
     : buildUrl(att.id, "/video.mp4");
+  // The picture a video shows before it plays (and its shape).
+  const videoPoster =
+    !isVideoType(att.content_type) ? null
+    : posterUrlOf ? posterUrlOf(att)
+    : urlOf || !videoThumbs ? null
+    : buildUrl(att.id, "/thumb");
 
   const goPrev = useCallback(() => {
     if (!editing) setIndex((i) => Math.max(0, i - 1));
@@ -532,7 +558,7 @@ export function AttachmentPreviewer({
           ) : isTextType(att.content_type) || isPgpType(att.content_type) ? (
             <TextPreview key={url} url={url} />
           ) : isVideoType(att.content_type) ? (
-            <VideoPreview key={url} url={url} converted={convertedVideo} filename={att.filename} />
+            <VideoPreview key={url} url={url} converted={convertedVideo} poster={videoPoster} filename={att.filename} />
           ) : isAudioType(att.content_type) ? (
             <audio src={url} controls className="w-full max-w-md" />
           ) : (
