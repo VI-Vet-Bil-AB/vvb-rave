@@ -279,7 +279,10 @@ export function UsersSettings() {
     if (filesEnabled) items.push({ key: "quota", label: t("filesQuota"), icon: <HardDrive className="size-4" />, onSelect: () => setQuotaFor(u) });
     if (mailAccess) items.push({ key: "export", label: t("export"), icon: <Download className="size-4" />, onSelect: () => void exportMailbox(u) });
     if (protectedUser) return items;
-    if (inviteAvailable && !u.disabled) items.push({ key: "invite", label: t("inviteUser"), icon: <UserPlus className="size-4" />, onSelect: () => setInviting({ login: u.login }) });
+    // The server only invites accounts that never signed in and have no data;
+    // the others link SSO themselves from Settings → Security.
+    const neverUsed = !u.lastLoginAt && u.dataBytes == null;
+    if (inviteAvailable && !u.disabled && neverUsed) items.push({ key: "invite", label: t("inviteUser"), icon: <UserPlus className="size-4" />, onSelect: () => setInviting({ login: u.login }) });
     if (!ssoOnly) items.push({ key: "reset", label: t("resetPassword"), icon: <KeyRound className="size-4" />, onSelect: () => void resetPassword(u) });
     if (u.twoStep) items.push({ key: "two-step", label: t("resetTwoStep"), icon: <ShieldOff className="size-4" />, onSelect: () => void removeTwoStep(u) });
     if ((u.ssoLinks ?? 0) > 0) items.push({ key: "sso-links", label: t("ssoLinks"), icon: <Link2Off className="size-4" />, onSelect: () => setSsoLinksFor(u.login) });

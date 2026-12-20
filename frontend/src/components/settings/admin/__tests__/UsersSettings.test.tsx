@@ -50,6 +50,7 @@ function stubServer({
   inviteProviders = INVITE_PROVIDERS,
   invitePending = false,
   keepUsedUser = false,
+  extraUsers = [] as Record<string, unknown>[],
 }: {
   reauthed: boolean;
   twoStepRequired?: boolean;
@@ -60,6 +61,7 @@ function stubServer({
   inviteProviders?: { id: string; displayName: string }[];
   invitePending?: boolean;
   keepUsedUser?: boolean;
+  extraUsers?: Record<string, unknown>[];
 }) {
   const state = { reauthed };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -79,7 +81,7 @@ function stubServer({
     }
     if (!state.reauthed) return reauthRequired();
     if (path === "/admin/users" && method === "GET") {
-      const users = [{ ...USERS[0], invitePending: false }, { ...USERS[1], invitePending }];
+      const users = [{ ...USERS[0], invitePending: false }, { ...USERS[1], invitePending }, ...extraUsers];
       if (!files) return json(200, { users, ssoOnly, inviteAvailable, inviteProviders });
       return json(200, {
         users: [{ ...users[0], filesBytes: 3 * 1024 * 1024, filesQuotaMb: null }, { ...users[1], filesBytes: 0, filesQuotaMb: 100 }],
@@ -266,6 +268,22 @@ describe("UsersSettings", () => {
     await screen.findByRole("dialog", { name: "Invitation created" });
     const post = fetchMock.mock.calls.find(([i, init]) => String(i).endsWith("/api/admin/invitations") && init?.method === "POST");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ login: "carol@example.com", providerId: "other" });
+  });
+
+  it("offers Invite only for accounts that never signed in and have no data", async () => {
+    const base = { isAdmin: false, disabled: false, disabledAt: null, createdAt: null, createdBy: null, mustChangePassword: false, twoStep: false };
+    stubServer({
+      reauthed: true,
+      extraUsers: [
+        { ...base, login: "bob@example.com", lastLoginAt: 1700000000, dataBytes: 4096 },
+        { ...base, login: "erin@example.com", lastLoginAt: null, dataBytes: 1024 },
+      ],
+    });
+    renderUsers();
+    await screen.findByText("bob@example.com", { selector: "div" });
+    expect(actionNames(rowOf("carol@example.com"))).toContain("Invite user");
+    expect(actionNames(rowOf("bob@example.com"))).not.toContain("Invite user");
+    expect(actionNames(rowOf("erin@example.com"))).not.toContain("Invite user");
   });
 
   it("marks users with an unaccepted invitation in the users list", async () => {
