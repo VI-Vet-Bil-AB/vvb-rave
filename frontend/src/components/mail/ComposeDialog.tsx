@@ -1539,8 +1539,13 @@ export function ComposeDialog() {
               </div>
             )}
 
-            {/* Footer */}
-            <div className="flex items-center justify-between border-t border-border px-4 py-3">
+            {/* Footer: on phones a row that scrolls sideways (no bar), so
+                Discard and the buttons before it stay reachable on narrow
+                screens instead of being cut off. */}
+            <div
+              data-testid="compose-footer"
+              className="flex items-center justify-between gap-2 border-t border-border px-4 py-3 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
+            >
               <div className="flex items-center gap-2">
                 <div className="inline-flex items-stretch">
                 <button
