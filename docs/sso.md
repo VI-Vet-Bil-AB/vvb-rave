@@ -281,8 +281,9 @@ For recovery when the identity provider is unavailable, start Rave with
 `DISABLE_SSO_ONLY=true`: the stored setting is ignored, the normal login page
 and local sign-in work again, and the stored setting is not changed. Enabling
 the stored policy while this override is active does not sign local sessions
-out. Remove the variable and restart to restore the stored policy. Rave logs
-a warning at start while the override is active.
+out, in memory or saved for restarts. Remove the variable and restart to
+restore the stored policy. Rave logs a warning at start while the override is
+active.
 
 ## Sign in
 

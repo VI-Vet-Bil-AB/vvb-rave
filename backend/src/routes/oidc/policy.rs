@@ -397,8 +397,11 @@ pub(crate) async fn put_policy(
     }
     let at = now();
     let (by, enabled) = (session.email.clone(), body.sso_only);
+    // Under DISABLE_SSO_ONLY enabling only stores the setting: local sessions
+    // stay, in memory and on disk alike.
+    let revoke_local = enabled && !services.config.disable_sso_only;
     let updated = db::server::with_server_db(&services.server_db, move |c| {
-        db::server::set_sso_only(c, enabled, &by, at)
+        db::server::set_sso_only(c, enabled, revoke_local, &by, at)
     })
     .await;
     if let Err(e) = updated {

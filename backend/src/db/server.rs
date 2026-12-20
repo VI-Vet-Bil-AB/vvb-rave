@@ -900,11 +900,15 @@ pub fn sso_only(c: &Connection) -> Result<bool, String> {
         .map_err(|e| format!("DB error: {e}"))
 }
 
-/// When SSO-only was last enabled: persisted local sessions last active at or
-/// before this second stay revoked even if the policy is later turned off.
+/// When SSO-only last took effect on enabling (Unix milliseconds): persisted
+/// local sessions created at or before this time stay revoked even if the
+/// policy is later turned off.
 pub const LOCAL_SESSIONS_REVOKED_META: &str = "sso_only_local_sessions_revoked_at";
 
-pub fn set_sso_only(c: &Connection, enabled: bool, by: &str, now: i64) -> Result<(), String> {
+/// Store the SSO-only setting. `revoke_local_sessions` (enabling while the
+/// policy takes effect, not under DISABLE_SSO_ONLY) also moves the local
+/// session revocation cutoff to now, as the sessions in memory are signed out.
+pub fn set_sso_only(c: &Connection, enabled: bool, revoke_local_sessions: bool, by: &str, now: i64) -> Result<(), String> {
     let tx = c.unchecked_transaction().map_err(|e| format!("DB error: {e}"))?;
     tx.execute(
         "INSERT INTO auth_settings (id, sso_only, updated_at, updated_by) VALUES (1, ?1, ?2, ?3)
@@ -912,7 +916,7 @@ pub fn set_sso_only(c: &Connection, enabled: bool, by: &str, now: i64) -> Result
         params![enabled as i64, now, by],
     )
     .map_err(|e| format!("DB error: {e}"))?;
-    if enabled {
+    if enabled && revoke_local_sessions {
         tx.execute(
             "INSERT INTO server_meta (key, value) VALUES (?1, ?2)
              ON CONFLICT (key) DO UPDATE SET value = CASE

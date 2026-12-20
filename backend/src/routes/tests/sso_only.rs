@@ -280,7 +280,7 @@ async fn sso_only_allows_unlinked_administrators_but_keeps_a_linked_one() {
 
 #[tokio::test]
 async fn disable_sso_only_override_allows_local_login_and_enabling_skips_session_revocation() {
-    let env = Env::with(|c| {
+    let mut env = Env::with(|c| {
         c.disable_sso_only = true;
         c.rave_admin_require_2fa = false;
         c.sso_introspect_bind = Some("127.0.0.1:0".into());
@@ -316,9 +316,17 @@ async fn disable_sso_only_override_allows_local_login_and_enabling_skips_session
     assert!(env.services.store.get_session_for_account(&local.1).is_some(), "local session survived with the override on");
     let stored = crate::db::server::with_server_db(&env.services.server_db, crate::db::server::sso_only).await.unwrap();
     assert!(stored, "the stored setting stays on; removing the environment variable restores it");
+    let cutoff = crate::db::server::with_server_db(&env.services.server_db, crate::db::server::local_sessions_revoked_at)
+        .await
+        .unwrap();
+    assert_eq!(cutoff, None, "enabling under the override does not revoke persisted local sessions either");
 
     let (status, body) = env.send("GET", "/api/auth/session", Some(&local), None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
+    // The same session restored from disk after a restart (override still on).
+    env.restart().await;
+    let (status, body) = env.send("GET", "/api/auth/session", Some(&local), None).await;
+    assert_eq!(status, StatusCode::OK, "a persisted local session survives enabling under the override: {body}");
     let (status, body) = env.login(USER, PASSWORD, json!({})).await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
 }
