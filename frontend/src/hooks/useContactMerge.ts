@@ -82,7 +82,8 @@ export function useDismissDuplicates() {
 }
 
 export type MergeRequest = { members: string[]; survivor: string; token: string; fields?: MergeFields };
-export type MergeResult = { id: number; survivor: Contact; removed: string[] };
+/** `write`: a merge inside one address book (the others deleted from it; "partial": not all yet). */
+export type MergeResult = { id: number; survivor: Contact; removed: string[]; write?: LinkWriteReport };
 
 export function useMergeContacts() {
   const reload = useReload();

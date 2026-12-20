@@ -96,8 +96,11 @@ type DialogProps = {
  * contacts of Rave's own folded into one address book's contact
  * (`into_card`): the card stays as it is (its fields and entries are not
  * choices), the entries the others bring are kept on it in Rave only.
- * Contacts of different address books (`linkable`): linked as one person
- * instead ([`LinkBody`]), nothing to choose but the contact it is shown as.
+ * Contacts of one address book Rave can write to (`in_book`): merged there,
+ * after a confirmation that names what is deleted from the book (the card
+ * keeps its photo). Contacts of different address books (`linkable`): linked
+ * as one person instead ([`LinkBody`]), nothing to choose but the contact it
+ * is shown as.
  */
 export function MergeDialog(props: DialogProps) {
   return props.group.linkable ? <LinkDialog {...props} /> : <MergeFieldsDialog {...props} />;
@@ -269,7 +272,11 @@ function MergeFieldsDialog({
   const members = group.members;
   const d = group.defaults;
   const card = group.into_card ? members[0] : null;
-  const bookName = card ? (books.find((b) => b.id === card.book_id)?.name ?? "") : "";
+  // Contacts of one address book: merged there; one of its cards stays.
+  const inBook = !!group.in_book;
+  const theBook = books.find((b) => b.id === (card ?? (inBook ? members[0] : null))?.book_id);
+  const bookName = theBook ? (inBook ? bookLabel(theBook) : theBook.name) : "";
+  const [confirming, setConfirming] = useState(false);
   // The card's own entries (and what it keeps in Rave only already): always kept.
   const onCard = useMemo(() => {
     if (!card) return null;
@@ -313,8 +320,12 @@ function MergeFieldsDialog({
   const names = choices(pickFrom, (m) => m.name);
   const companies = choices(pickFrom, (m) => m.company);
   const birthdays = choices(pickFrom, (m) => m.birthday ?? "");
-  const photos = card ? [] : members.filter((m) => m.photo);
+  // A card keeps its own photo (Rave does not write photos to a book).
+  const photos = card || inBook ? [] : members.filter((m) => m.photo);
   const going = members.filter((m) => m.id !== survivor);
+  const keeping = members.find((m) => m.id === survivor) ?? members[0];
+  const goingCards = going.filter((m) => inBook && m.book_id === keeping.book_id);
+  const goingOwn = going.filter((m) => !goingCards.includes(m));
   const fields = mergedFields(group, { name, company, birthday, notes, photo, main, emails, phones, addresses });
   const blank = !fields.name && fields.emails.length === 0 && fields.phones.length === 0 && !fields.company;
 
@@ -341,20 +352,48 @@ function MergeFieldsDialog({
       onClose={onClose}
       buttons={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            {position ? tc("done") : tc("cancel")}
-          </Button>
-          {onSkip && (
+          {confirming ? (
+            <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={() => setConfirming(false)}>
+              {t("link.back")}
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>
+              {position ? tc("done") : tc("cancel")}
+            </Button>
+          )}
+          {onSkip && !confirming && (
             <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={onSkip}>
               {t("dialog.skip")}
             </Button>
           )}
-          <Button type="button" size="sm" disabled={isPending || blank} onClick={() => onMerge({ survivor, fields })}>
-            {isPending ? t("dialog.merging") : t("dialog.merge")}
+          <Button
+            type="button"
+            size="sm"
+            variant={confirming ? "destructive" : "default"}
+            disabled={isPending || blank}
+            // Merged inside a book: what is deleted from it is confirmed first.
+            onClick={() => (inBook && !confirming ? setConfirming(true) : onMerge({ survivor, fields }))}
+          >
+            {isPending ? t("dialog.merging") : confirming ? t("dialog.mergeAndDelete") : inBook ? t("dialog.mergeNext") : t("dialog.merge")}
           </Button>
         </>
       }
     >
+          {confirming ? (
+            <div role="alert" data-testid="merge-in-book-confirm" className="flex flex-col gap-2 py-2">
+              <p className="text-sm font-semibold text-foreground">{t("dialog.inBookConfirmTitle", { book: bookName })}</p>
+              <p className="text-sm text-foreground">
+                {t(theBook?.kind === "google" ? "dialog.inBookConfirmGoogle" : "dialog.inBookConfirmBook", {
+                  name: displayName(keeping),
+                  names: goingCards.map(displayName).join(", "),
+                  count: goingCards.length,
+                  book: bookName,
+                })}
+              </p>
+              {goingOwn.length > 0 && <p className="text-xs text-muted-foreground">{t("dialog.willDelete", { names: goingOwn.map(displayName).join(", ") })}</p>}
+            </div>
+          ) : (
+          <>
           <Row label={t("dialog.keep")}>
             {card ? (
               <>
@@ -369,13 +408,21 @@ function MergeFieldsDialog({
               onChange={(e) => setSurvivor(e.target.value)}
               className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 dark:bg-input/30"
             >
-              {members.map((m) => (
+              {/* Merged inside a book: one of its cards stays. */}
+              {members.filter((m) => !inBook || m.book_id === members[0].book_id).map((m) => (
                 <option key={m.id} value={m.id}>
                   {[displayName(m), m.email].filter(Boolean).join(" · ")}
                 </option>
               ))}
             </select>
-            <p className="text-xs text-muted-foreground">{t("dialog.willDelete", { names: going.map(displayName).join(", ") })}</p>
+            {inBook ? (
+              <>
+                <p className="text-xs text-muted-foreground">{t("dialog.inBookDelete", { book: bookName, names: goingCards.map(displayName).join(", ") })}</p>
+                {goingOwn.length > 0 && <p className="text-xs text-muted-foreground">{t("dialog.willDelete", { names: goingOwn.map(displayName).join(", ") })}</p>}
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t("dialog.willDelete", { names: going.map(displayName).join(", ") })}</p>
+            )}
             </>
             )}
           </Row>
@@ -458,6 +505,9 @@ function MergeFieldsDialog({
             </Row>
           )}
           {card && <p className="border-t border-border py-3 text-xs text-muted-foreground">{t("dialog.cardFields", { book: bookName })}</p>}
+          {inBook && <p className="border-t border-border py-3 text-xs text-muted-foreground">{t("dialog.inBookPhoto", { name: displayName(keeping), book: bookName })}</p>}
+          </>
+          )}
     </Frame>
   );
 }

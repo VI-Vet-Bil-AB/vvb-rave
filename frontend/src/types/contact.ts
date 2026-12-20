@@ -124,13 +124,17 @@ export type DuplicateGroup = {
   reasons: DuplicateReason[];
   /** The members as they are now; a merge with an older token is refused. */
   token: string;
-  /** Can be merged: all Rave's own, or one address book's contact and contacts of Rave's own. */
+  /** Can be merged: all Rave's own, one address book's contact and contacts of Rave's own, or
+   * contacts of one address book Rave can write to (`in_book`). */
   mergeable: boolean;
   /** The first member is an address book's contact the others are folded into: the card stays as
    * it is, what they bring is kept on it in Rave only. */
   into_card?: boolean;
-  /** Why it cannot be merged in Rave yet: two contacts of one address book, or of different ones. */
-  blocked?: "same_book" | "books";
+  /** Two or more contacts of one address book Rave can write to: merged there (the first member
+   * is one of them; it is updated in the book, the others are deleted from it, undone for 30 days). */
+  in_book?: boolean;
+  /** Why it cannot be merged in Rave: contacts of one read-only address book, or of different ones. */
+  blocked?: "read_only" | "books";
   /** Contacts of different address books (`blocked` "books"): linked as one person instead, nothing
    * written to the books; the first member is the one suggested to show it as. */
   linkable?: boolean;
@@ -169,8 +173,9 @@ export type LinkWritePart = {
   error?: string;
 };
 
-/** What a link with writes did; "partial": not everything (Finish goes on). */
-export type LinkWriteReport = { id: number; kind: LinkWrite; state: "done" | "partial"; parts: LinkWritePart[] };
+/** What a link with writes did, or ("merge") a merge inside one address book; "partial": not
+ * everything (Finish goes on). */
+export type LinkWriteReport = { id: number; kind: LinkWrite | "merge"; state: "done" | "partial"; parts: LinkWritePart[] };
 
 /** A merge in the log (GET /api/contacts/merges). */
 export type ContactMerge = {
@@ -181,13 +186,13 @@ export type ContactMerge = {
    * is shown as, `removed` the others, still there); "move": linked and moved into `survivor`'s
    * book (`removed` deleted from theirs). */
   kind?: "merge" | "link" | "move";
-  /** "partial": a link's writes to the address books not all made (finish or undo). */
+  /** "partial": a link's writes to the address books, or a merge inside one, not all made (finish or undo). */
   state: "done" | "partial" | "undone";
   survivor: { id: string; name: string; email: string };
   removed: { id: string; name: string; email: string }[];
   can_undo: boolean;
-  /** A link's writes to the address books. */
-  write?: { kind: LinkWrite; parts: LinkWritePart[] };
+  /** A link's writes to the address books, or ("merge") a merge's inside one. */
+  write?: { kind: LinkWrite | "merge"; parts: LinkWritePart[] };
 };
 
 /** A person of a direct chat (Contacts → Duplicates, people in chats). */

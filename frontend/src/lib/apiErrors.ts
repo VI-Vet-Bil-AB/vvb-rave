@@ -145,6 +145,8 @@ export const SERVER_ERROR_KEYS = {
   CONTACT_ADDRESS_TAKEN: "contactAddressTaken",
   CONTACT_MERGE_STALE: "contactMergeStale",
   CONTACT_MERGE_NOT_OWN: "contactMergeNotOwn",
+  CONTACT_MERGE_READ_ONLY: "contactMergeReadOnly",
+  CONTACT_MERGE_WRITE: "contactMergeWrite",
   CONTACT_MERGE_CONFLICT: "contactMergeConflict",
   CONTACT_MERGE_GONE: "contactMergeGone",
   CONTACT_MERGE_CHANGED: "contactMergeChanged",
