@@ -16,6 +16,10 @@ version may change configuration or behaviour. Details of each change are in
 - **"On open" marks a message read at once.** With Settings → Reading → *Mark as read* set to *On open*, a message you click, open with Enter, or reach from a search, a notification or a link is marked read straight away instead of after a second and a half. Only stepping through the list with `j`/`k` or the arrow keys (and the next message shown after a delete or archive) still waits a moment, so the messages you pass stay unread. See [Keyboard shortcuts](docs/keyboard-shortcuts.md#navigation).
 - **Scans and photos are read in their own language first.** Tesseract leans on the first of its languages, and the built-in OCR read English first: a Swedish receipt's *blåbärssylt* came out as *blabarssylt*. Now each file decides: a mail's attachments are read with the mail's own language first (from its subject and text, when that is clearly one of the OCR's languages), a PDF's scanned pages with the language of its text layer, and anything else (Files, chat files, a mail with too little text) is read once more with its language first when the first reading turns out to be in another of the languages. The languages read stay the same (`OCR_LANGS`, or English and your users' languages); the order in `OCR_LANGS` now only counts when the content does not tell. Text read before the update is kept as it was. See [attachment search](docs/search.md#languages).
 
+### Fixed
+
+- **No notifications for old messages in cleared chats after a restart** ([#92](https://github.com/henrikekblad/rave/issues/92)). Messages that arrived in a chat you had removed from your history while Rave was down are caught up as in other chats: they show in the timeline and search without push notifications or webhook calls.
+
 ## [0.22.1] – 2026-12-20
 
 ### Fixed
