@@ -42,6 +42,41 @@ export function subscriptionCalendarId(id: string): number | null {
 /** Reminder options in minutes before the event (null: none). */
 export const REMINDER_OPTIONS = [null, 5, 15, 30, 60, 1440] as const;
 
+/** The palette's colours as RGB (Tailwind 500 shades, as the server's `calendar::store::PALETTE`). */
+const PALETTE_RGB: ReadonlyArray<readonly [string, number, number, number]> = [
+  ["blue", 0x3b, 0x82, 0xf6],
+  ["red", 0xef, 0x44, 0x44],
+  ["green", 0x22, 0xc5, 0x5e],
+  ["yellow", 0xea, 0xb3, 0x08],
+  ["purple", 0xa8, 0x55, 0xf7],
+  ["pink", 0xec, 0x48, 0x99],
+  ["orange", 0xf9, 0x73, 0x16],
+  ["teal", 0x14, 0xb8, 0xa6],
+];
+
+/**
+ * A palette colour name as it is, or the palette colour nearest to a
+ * `#rrggbb` calendar colour (as the server colours a Google calendar's
+ * events); "blue" for anything else.
+ */
+export function nearestEventColor(color: string | null | undefined): string {
+  if (!color) return "blue";
+  if (PALETTE_RGB.some(([name]) => name === color)) return color;
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (!m) return "blue";
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16));
+  let best = "blue";
+  let bestDistance = Infinity;
+  for (const [name, pr, pg, pb] of PALETTE_RGB) {
+    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
+    if (d < bestDistance) {
+      best = name;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
 /** Get the color classes for an event by its color value. */
 export function getEventColorClasses(color: string | null): {
   bg: string;
