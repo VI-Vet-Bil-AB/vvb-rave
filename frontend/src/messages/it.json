@@ -1216,6 +1216,10 @@
       "themeSystem": "Sistema",
       "colours": "Colori",
       "coloursDescription": "Una tavolozza con una variante chiara e una scura",
+      "textContrast": "Contrasto del testo",
+      "textContrastDescription": "Alto rende tutto il testo più leggibile (WCAG AAA), con qualsiasi tavolozza",
+      "textContrastStandard": "Standard",
+      "textContrastHigh": "Alto",
       "layoutSection": "Layout e animazioni",
       "density": "Densità",
       "densityDescription": "Spaziatura dell'elenco dei messaggi",
@@ -1281,6 +1285,11 @@
         "label": "Colori",
         "description": "Una tavolozza per il tema chiaro e scuro",
         "keywords": "colori, tavolozza, accento, contrasto elevato, colore personalizzato"
+      },
+      "textContrast": {
+        "label": "Contrasto del testo",
+        "description": "Più contrasto per tutto il testo, con qualsiasi tavolozza",
+        "keywords": "alto contrasto, leggibilità, accessibilità, wcag, aaa, testo sbiadito, ipovisione"
       },
       "density": {
         "label": "Densità",

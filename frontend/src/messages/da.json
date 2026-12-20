@@ -1216,6 +1216,10 @@
       "themeSystem": "System",
       "colours": "Farver",
       "coloursDescription": "En palet med en lys og en mørk variant",
+      "textContrast": "Tekstkontrast",
+      "textContrastDescription": "Høj gør al tekst lettere at læse (WCAG AAA), med enhver palet",
+      "textContrastStandard": "Standard",
+      "textContrastHigh": "Høj",
       "layoutSection": "Layout og bevægelse",
       "density": "Tæthed",
       "densityDescription": "Afstand i beskedlisten",
@@ -1281,6 +1285,11 @@
         "label": "Farver",
         "description": "En palet til lys og mørk tilstand",
         "keywords": "farver, palet, accent, høj kontrast, egen farve"
+      },
+      "textContrast": {
+        "label": "Tekstkontrast",
+        "description": "Højere kontrast for al tekst, med enhver palet",
+        "keywords": "høj kontrast, læsbarhed, tilgængelighed, wcag, aaa, bleg tekst, nedsat syn"
       },
       "density": {
         "label": "Tæthed",

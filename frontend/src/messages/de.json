@@ -1216,6 +1216,10 @@
       "themeSystem": "System",
       "colours": "Farben",
       "coloursDescription": "Eine Palette mit einer hellen und einer dunklen Variante",
+      "textContrast": "Textkontrast",
+      "textContrastDescription": "Hoch macht jeden Text leichter lesbar (WCAG AAA), mit jeder Palette",
+      "textContrastStandard": "Standard",
+      "textContrastHigh": "Hoch",
       "layoutSection": "Layout und Bewegung",
       "density": "Dichte",
       "densityDescription": "Abstände in der Nachrichtenliste",
@@ -1281,6 +1285,11 @@
         "label": "Farben",
         "description": "Eine Palette für hellen und dunklen Modus",
         "keywords": "Farben, Palette, Akzent, hoher Kontrast, eigene Farbe"
+      },
+      "textContrast": {
+        "label": "Textkontrast",
+        "description": "Höherer Kontrast für allen Text, mit jeder Palette",
+        "keywords": "hoher Kontrast, Lesbarkeit, Barrierefreiheit, wcag, aaa, blasser Text, Sehschwäche"
       },
       "density": {
         "label": "Dichte",

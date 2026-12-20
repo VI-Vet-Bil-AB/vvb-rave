@@ -10,6 +10,7 @@ import type { ReaderSwipeAction, SwipeAction } from "@/lib/swipe";
 import { parseShortcutOverrides, type ShortcutPresetId } from "@/lib/shortcuts/presets";
 import { withShortcutChange, type ShortcutChange } from "@/lib/shortcuts/customize";
 import type { ChatLayoutPref, ChatMediaRetention } from "@/lib/chat";
+import type { TextContrast } from "@/lib/palette";
 
 /** Settings → Appearance → Reading pane buttons. */
 export type ReadingPaneButtons = "auto" | "text" | "icons";
@@ -39,6 +40,8 @@ export interface DisplayPreferences {
   palette?: string;
   custom_accent?: string;
   custom_tint?: string;
+  /** Text contrast: "standard", or "high" (AAA 7:1 for all text meant to be read, any palette). */
+  text_contrast?: TextContrast;
   /** Layout: where the reading pane sits, conversations in the list, and
    *  when an opened message is marked read (0 = when opened, -1 = never). */
   reading_pane?: ReadingPanePosition;
@@ -123,6 +126,7 @@ interface UpdateDisplayPreferences {
   palette?: string;
   custom_accent?: string;
   custom_tint?: string;
+  text_contrast?: TextContrast;
   reading_pane?: ReadingPanePosition;
   conversation_view?: boolean;
   mark_read_delay?: number;
