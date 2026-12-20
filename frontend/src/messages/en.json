@@ -3844,6 +3844,8 @@
       "webhookUrlRefused": "This address cannot be used for a webhook",
       "contactMergeStale": "These contacts changed since they were shown. Review them again.",
       "contactMergeNotOwn": "Two contacts of address books are not merged in Rave; contacts of different address books are linked as one person instead.",
+      "contactMergeReadOnly": "Rave cannot change this address book, so these contacts are not merged here. Merge them where they are kept; Rave picks it up on the next sync.",
+      "contactMergeWrite": "The address book refused the change, so nothing was deleted: {detail, select, conflict {the contact was changed there meanwhile. Review it again} read_only {Rave may not change contacts in it} not_kept {it did not keep everything chosen} gone {the contact is gone there} other {{detail}}}.",
       "contactMergeConflict": "These contacts disagree on a field. Review them.",
       "contactMergeGone": "This merge was undone already or is too old to undo.",
       "contactMergeChanged": "The contact was changed after the merge.",
@@ -4328,7 +4330,14 @@
         "keepCard": "{name} in {book}",
         "foldInto": "{names} will be merged into it and removed from Rave. Nothing changes in {book}.",
         "localOnly": "in Rave only",
-        "cardFields": "Name, company, birthday, notes and photo stay as the card in {book} has them. Addresses and numbers it does not have are kept in Rave only."
+        "cardFields": "Name, company, birthday, notes and photo stay as the card in {book} has them. Addresses and numbers it does not have are kept in Rave only.",
+        "inBookDelete": "Will be deleted from {book}: {names}",
+        "inBookPhoto": "The photo stays as {name}'s card in {book} has it.",
+        "inBookConfirmTitle": "Merge in {book}?",
+        "inBookConfirmGoogle": "{name} is updated in Google Contacts with what you chose, and {names} {count, plural, one {is} other {are}} removed from the Google account. Undo under Recent merges puts {count, plural, one {it} other {them}} back for 30 days, as new Google contacts.",
+        "inBookConfirmBook": "{name} is updated in {book} with what you chose, and {names} {count, plural, one {is} other {are}} deleted from {book}. Undo under Recent merges puts {count, plural, one {it} other {them}} back for 30 days.",
+        "mergeAndDelete": "Merge and delete",
+        "mergeNext": "Merge…"
       },
       "chat": {
         "title": "People in chats who look like a contact ({count})",
@@ -4356,8 +4365,9 @@
       "mergeSelected": "Merge selected ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Merge # selected group?} other {Merge # selected groups?}}",
       "mergeSelectedHint": "Each is merged on its own with the suggested values (where the contacts differ, the ones Review and merge starts with) and can be undone later under Recent merges.",
-      "blocked": "{why, select, same_book {Both are in the same address book: merging them there comes in a later version.} other {They are in different address books: link them as one person.}}",
+      "blocked": "{why, select, read_only {Both are in an address book Rave cannot change: merge them where they are kept (in Google Contacts: Merge & fix), and Rave picks it up on the next sync.} other {They are in different address books: link them as one person.}}",
       "intoCard": "Merged into the contact in {book}: the card stays as it is there; the others' addresses and numbers are kept on it in Rave only.",
+      "inBook": "Both are in {book}: merged there. The contact that stays is updated in {book} and the others are deleted from it; Undo puts them back for 30 days.",
       "link": {
         "title": "Link as one person",
         "explain": "These contacts are kept in different places ({places}). Rave shows them as one person: nothing is changed in or deleted from any address book, and each stays editable where it is kept.",
@@ -4400,7 +4410,9 @@
         "left": "Left as they are (the address book is read-only now): {names}",
         "finish": "Finish",
         "notFinished": "Not finished: {names}",
-        "filledRow": "filled in"
+        "filledRow": "filled in",
+        "inBookPartial": "Merged into {name}, but not deleted from the address book yet: {names}. Finish or undo it under Recent merges.",
+        "inBookRow": "in {book}"
       },
       "movedRow": "{removed} moved into {survivor}"
     },
@@ -4411,8 +4423,8 @@
       "search": "Search contacts",
       "results": "Contacts",
       "none": "No contacts found.",
-      "notOwn": "Two contacts of one address book cannot be merged in Rave yet.",
-      "cardHint": "An address book's contact can be merged with contacts of Rave's own (they are folded into it), or linked as one person with a contact of another address book."
+      "notOwn": "Two contacts of a read-only address book cannot be merged in Rave.",
+      "cardHint": "An address book's contact can be merged with contacts of Rave's own (they are folded into it) or with another contact of the same book (merged there), or linked as one person with a contact of another address book."
     },
     "person": {
       "title": "{count, plural, one {Also in another address book (linked)} other {Also in # other address books (linked)}}",

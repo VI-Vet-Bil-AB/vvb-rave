@@ -3844,6 +3844,8 @@
       "webhookUrlRefused": "Esta dirección no se puede usar para un webhook",
       "contactMergeStale": "Estos contactos cambiaron desde que se mostraron. Revísalos de nuevo.",
       "contactMergeNotOwn": "Dos contactos de libretas de direcciones no se combinan en Rave; los de libretas distintas se vinculan como una persona.",
+      "contactMergeReadOnly": "Rave no puede modificar esta libreta de direcciones, así que estos contactos no se combinan aquí. Combínalos donde están guardados; Rave lo recogerá en la próxima sincronización.",
+      "contactMergeWrite": "La libreta de direcciones rechazó el cambio, así que no se eliminó nada: {detail, select, conflict {el contacto se modificó allí mientras tanto. Revísalo de nuevo} read_only {Rave no puede modificar contactos en ella} not_kept {no conservó todo lo elegido} gone {el contacto ya no existe allí} other {{detail}}}.",
       "contactMergeConflict": "Estos contactos difieren en un campo. Revísalos.",
       "contactMergeGone": "Esta combinación ya se deshizo o es demasiado antigua para deshacerla.",
       "contactMergeChanged": "El contacto se modificó después de la combinación.",
@@ -4328,7 +4330,14 @@
         "keepCard": "{name} en {book}",
         "foldInto": "{names} se combinará en él y se quitará de Rave. Nada cambia en {book}.",
         "localOnly": "solo en Rave",
-        "cardFields": "El nombre, la empresa, el cumpleaños, las notas y la foto quedan como los tiene la ficha en {book}. Las direcciones y números que no tiene se guardan solo en Rave."
+        "cardFields": "El nombre, la empresa, el cumpleaños, las notas y la foto quedan como los tiene la ficha en {book}. Las direcciones y números que no tiene se guardan solo en Rave.",
+        "inBookDelete": "Se eliminará de {book}: {names}",
+        "inBookPhoto": "La foto queda como la tiene la ficha de {name} en {book}.",
+        "inBookConfirmTitle": "¿Combinar en {book}?",
+        "inBookConfirmGoogle": "{name} se actualiza en Google Contactos con lo que elegiste, y {names} {count, plural, one {se elimina} other {se eliminan}} de la cuenta de Google. Deshacer en Combinaciones recientes {count, plural, one {lo devuelve} other {los devuelve}} durante 30 días, como contactos nuevos de Google.",
+        "inBookConfirmBook": "{name} se actualiza en {book} con lo que elegiste, y {names} {count, plural, one {se elimina} other {se eliminan}} de {book}. Deshacer en Combinaciones recientes {count, plural, one {lo devuelve} other {los devuelve}} durante 30 días.",
+        "mergeAndDelete": "Combinar y eliminar",
+        "mergeNext": "Combinar…"
       },
       "chat": {
         "title": "Personas en chats que parecen un contacto ({count})",
@@ -4356,8 +4365,9 @@
       "mergeSelected": "Combinar seleccionados ({count})",
       "mergeSelectedConfirm": "{count, plural, one {¿Combinar # grupo seleccionado?} other {¿Combinar # grupos seleccionados?}}",
       "mergeSelectedHint": "Cada uno se combina por separado con los valores sugeridos (donde los contactos difieren: los que muestra al empezar Revisar y combinar) y se puede deshacer más tarde en Combinaciones recientes.",
-      "blocked": "{why, select, same_book {Ambos están en la misma libreta de direcciones: combinarlos allí llegará en una versión posterior.} other {Están en libretas de direcciones distintas: vincúlalos como una persona.}}",
+      "blocked": "{why, select, read_only {Ambos están en una libreta de direcciones que Rave no puede modificar: combínalos donde están guardados (en Google Contactos: Combinar y corregir) y Rave lo recogerá en la próxima sincronización.} other {Están en libretas de direcciones distintas: vincúlalos como una sola persona.}}",
       "intoCard": "Se combina en el contacto de {book}: la ficha queda como está allí; las direcciones y números de los demás se guardan en ella solo en Rave.",
+      "inBook": "Ambos están en {book}: se combinan allí. El contacto que se queda se actualiza en {book} y los demás se eliminan de ella; Deshacer los devuelve durante 30 días.",
       "link": {
         "title": "Vincular como una persona",
         "explain": "Estos contactos se guardan en lugares distintos ({places}). Rave los muestra como una sola persona: no se cambia ni se borra nada en ninguna libreta de direcciones, y cada uno se sigue editando donde está.",
@@ -4400,7 +4410,9 @@
         "left": "Se quedan como están (la libreta ahora es de solo lectura): {names}",
         "finish": "Terminar",
         "notFinished": "Sin terminar: {names}",
-        "filledRow": "completados"
+        "filledRow": "completados",
+        "inBookPartial": "Combinado en {name}, pero aún no eliminado de la libreta de direcciones: {names}. Termínalo o deshazlo en Combinaciones recientes.",
+        "inBookRow": "en {book}"
       },
       "movedRow": "{removed} movido a {survivor}"
     },
@@ -4411,8 +4423,8 @@
       "search": "Buscar contactos",
       "results": "Contactos",
       "none": "No se encontraron contactos.",
-      "notOwn": "Dos contactos de la misma libreta de direcciones aún no se pueden combinar en Rave.",
-      "cardHint": "Un contacto de una libreta de direcciones se puede combinar con contactos propios de Rave (se integran en él) o vincular como una persona con un contacto de otra libreta."
+      "notOwn": "Dos contactos de una libreta de direcciones de solo lectura no se pueden combinar en Rave.",
+      "cardHint": "Un contacto de una libreta de direcciones puede combinarse con contactos propios de Rave (se integran en él) o con otro contacto de la misma libreta (combinados allí), o vincularse como una sola persona con un contacto de otra libreta."
     },
     "person": {
       "title": "{count, plural, one {También en otra libreta de direcciones (vinculado)} other {También en # libretas de direcciones más (vinculado)}}",

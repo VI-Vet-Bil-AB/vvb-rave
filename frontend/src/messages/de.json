@@ -3844,6 +3844,8 @@
       "webhookUrlRefused": "Diese Adresse kann nicht für einen Webhook verwendet werden",
       "contactMergeStale": "Diese Kontakte wurden geändert, seit sie angezeigt wurden. Bitte erneut prüfen.",
       "contactMergeNotOwn": "Zwei Kontakte aus Adressbüchern werden in Rave nicht zusammengeführt; Kontakte aus verschiedenen Adressbüchern werden stattdessen als eine Person verknüpft.",
+      "contactMergeReadOnly": "Rave kann dieses Adressbuch nicht ändern, daher werden diese Kontakte hier nicht zusammengeführt. Führe sie dort zusammen, wo sie gespeichert sind; Rave übernimmt das bei der nächsten Synchronisierung.",
+      "contactMergeWrite": "Das Adressbuch hat die Änderung abgelehnt, daher wurde nichts gelöscht: {detail, select, conflict {der Kontakt wurde dort inzwischen geändert. Bitte erneut prüfen} read_only {Rave darf dort keine Kontakte ändern} not_kept {es hat nicht alles Ausgewählte behalten} gone {den Kontakt gibt es dort nicht mehr} other {{detail}}}.",
       "contactMergeConflict": "Diese Kontakte unterscheiden sich in einem Feld. Bitte prüfen.",
       "contactMergeGone": "Diese Zusammenführung wurde bereits rückgängig gemacht oder ist zu alt dafür.",
       "contactMergeChanged": "Der Kontakt wurde nach der Zusammenführung geändert.",
@@ -4328,7 +4330,14 @@
         "keepCard": "{name} in {book}",
         "foldInto": "{names} wird damit zusammengeführt und aus Rave entfernt. In {book} ändert sich nichts.",
         "localOnly": "nur in Rave",
-        "cardFields": "Name, Firma, Geburtstag, Notizen und Foto bleiben, wie die Karte in {book} sie hat. Adressen und Nummern, die sie nicht hat, bleiben nur in Rave."
+        "cardFields": "Name, Firma, Geburtstag, Notizen und Foto bleiben, wie die Karte in {book} sie hat. Adressen und Nummern, die sie nicht hat, bleiben nur in Rave.",
+        "inBookDelete": "Wird aus {book} gelöscht: {names}",
+        "inBookPhoto": "Das Foto bleibt so, wie {name}s Karte in {book} es hat.",
+        "inBookConfirmTitle": "In {book} zusammenführen?",
+        "inBookConfirmGoogle": "{name} wird in Google Kontakte mit deiner Auswahl aktualisiert, und {names} {count, plural, one {wird} other {werden}} aus dem Google-Konto entfernt. Rückgängig unter Letzte Zusammenführungen legt {count, plural, one {ihn} other {sie}} 30 Tage lang als neue Google-Kontakte zurück.",
+        "inBookConfirmBook": "{name} wird in {book} mit deiner Auswahl aktualisiert, und {names} {count, plural, one {wird} other {werden}} aus {book} gelöscht. Rückgängig unter Letzte Zusammenführungen legt {count, plural, one {ihn} other {sie}} 30 Tage lang zurück.",
+        "mergeAndDelete": "Zusammenführen und löschen",
+        "mergeNext": "Zusammenführen…"
       },
       "chat": {
         "title": "Personen in Chats, die einem Kontakt ähneln ({count})",
@@ -4356,8 +4365,9 @@
       "mergeSelected": "Ausgewählte zusammenführen ({count})",
       "mergeSelectedConfirm": "{count, plural, one {# ausgewählte Gruppe zusammenführen?} other {# ausgewählte Gruppen zusammenführen?}}",
       "mergeSelectedHint": "Jede wird für sich mit den vorgeschlagenen Werten zusammengeführt (wo sich die Kontakte unterscheiden: die, mit denen Prüfen und zusammenführen beginnt) und kann später unter Letzte Zusammenführungen rückgängig gemacht werden.",
-      "blocked": "{why, select, same_book {Beide sind im selben Adressbuch: sie dort zusammenzuführen kommt in einer späteren Version.} other {Sie sind in verschiedenen Adressbüchern: verknüpfe sie als eine Person.}}",
+      "blocked": "{why, select, read_only {Beide sind in einem Adressbuch, das Rave nicht ändern kann: führe sie dort zusammen, wo sie gespeichert sind (in Google Kontakte: Zusammenführen und korrigieren); Rave übernimmt das bei der nächsten Synchronisierung.} other {Sie sind in verschiedenen Adressbüchern: verknüpfe sie als eine Person.}}",
       "intoCard": "Wird in den Kontakt in {book} zusammengeführt: die Karte bleibt dort, wie sie ist; die Adressen und Nummern der anderen bleiben an ihr nur in Rave.",
+      "inBook": "Beide sind in {book}: sie werden dort zusammengeführt. Der verbleibende Kontakt wird in {book} aktualisiert, die anderen werden dort gelöscht; Rückgängig legt sie 30 Tage lang wieder zurück.",
       "link": {
         "title": "Als eine Person verknüpfen",
         "explain": "Diese Kontakte liegen an verschiedenen Orten ({places}). Rave zeigt sie als eine Person: In keinem Adressbuch wird etwas geändert oder gelöscht, und jeder bleibt dort bearbeitbar, wo er liegt.",
@@ -4400,7 +4410,9 @@
         "left": "Bleiben, wie sie sind (das Adressbuch ist jetzt schreibgeschützt): {names}",
         "finish": "Abschließen",
         "notFinished": "Nicht abgeschlossen: {names}",
-        "filledRow": "ergänzt"
+        "filledRow": "ergänzt",
+        "inBookPartial": "Mit {name} zusammengeführt, aber noch nicht aus dem Adressbuch gelöscht: {names}. Unter Letzte Zusammenführungen abschließen oder rückgängig machen.",
+        "inBookRow": "in {book}"
       },
       "movedRow": "{removed} nach {survivor} verschoben"
     },
@@ -4411,8 +4423,8 @@
       "search": "Kontakte durchsuchen",
       "results": "Kontakte",
       "none": "Keine Kontakte gefunden.",
-      "notOwn": "Zwei Kontakte desselben Adressbuchs können in Rave noch nicht zusammengeführt werden.",
-      "cardHint": "Ein Kontakt aus einem Adressbuch kann mit Raves eigenen Kontakten zusammengeführt werden (sie gehen in ihm auf) oder mit einem Kontakt aus einem anderen Adressbuch als eine Person verknüpft werden."
+      "notOwn": "Zwei Kontakte eines schreibgeschützten Adressbuchs können in Rave nicht zusammengeführt werden.",
+      "cardHint": "Ein Adressbuchkontakt kann mit Raves eigenen Kontakten zusammengeführt werden (sie gehen in ihm auf) oder mit einem anderen Kontakt desselben Adressbuchs (dort zusammengeführt), oder als eine Person mit einem Kontakt eines anderen Adressbuchs verknüpft werden."
     },
     "person": {
       "title": "{count, plural, one {Auch in einem anderen Adressbuch (verknüpft)} other {Auch in # anderen Adressbüchern (verknüpft)}}",

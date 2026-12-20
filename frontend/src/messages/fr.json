@@ -3844,6 +3844,8 @@
       "webhookUrlRefused": "Cette adresse ne peut pas être utilisée pour un webhook",
       "contactMergeStale": "Ces contacts ont changé depuis leur affichage. Examinez-les à nouveau.",
       "contactMergeNotOwn": "Deux contacts de carnets d'adresses ne sont pas fusionnés dans Rave ; les contacts de carnets différents sont liés comme une seule personne.",
+      "contactMergeReadOnly": "Rave ne peut pas modifier ce carnet d'adresses, ces contacts ne sont donc pas fusionnés ici. Fusionnez-les là où ils sont enregistrés ; Rave le reprend à la prochaine synchronisation.",
+      "contactMergeWrite": "Le carnet d'adresses a refusé la modification, rien n'a donc été supprimé : {detail, select, conflict {le contact y a été modifié entre-temps. Vérifiez-le à nouveau} read_only {Rave n'a pas le droit d'y modifier des contacts} not_kept {il n'a pas conservé tout ce qui était choisi} gone {le contact n'y existe plus} other {{detail}}}.",
       "contactMergeConflict": "Ces contacts diffèrent sur un champ. Examinez-les.",
       "contactMergeGone": "Cette fusion a déjà été annulée ou est trop ancienne pour l’être.",
       "contactMergeChanged": "Le contact a été modifié après la fusion.",
@@ -4328,7 +4330,14 @@
         "keepCard": "{name} dans {book}",
         "foldInto": "{names} y sera fusionné et retiré de Rave. Rien ne change dans {book}.",
         "localOnly": "dans Rave seulement",
-        "cardFields": "Le nom, la société, l'anniversaire, les notes et la photo restent ceux de la fiche dans {book}. Les adresses et numéros qu'elle n'a pas sont conservés dans Rave seulement."
+        "cardFields": "Le nom, la société, l'anniversaire, les notes et la photo restent ceux de la fiche dans {book}. Les adresses et numéros qu'elle n'a pas sont conservés dans Rave seulement.",
+        "inBookDelete": "Sera supprimé de {book} : {names}",
+        "inBookPhoto": "La photo reste celle de la fiche de {name} dans {book}.",
+        "inBookConfirmTitle": "Fusionner dans {book} ?",
+        "inBookConfirmGoogle": "{name} est mis à jour dans Google Contacts avec vos choix, et {names} {count, plural, one {est retiré} other {sont retirés}} du compte Google. Annuler dans Fusions récentes {count, plural, one {le remet} other {les remet}} pendant 30 jours, comme nouveaux contacts Google.",
+        "inBookConfirmBook": "{name} est mis à jour dans {book} avec vos choix, et {names} {count, plural, one {est supprimé} other {sont supprimés}} de {book}. Annuler dans Fusions récentes {count, plural, one {le remet} other {les remet}} pendant 30 jours.",
+        "mergeAndDelete": "Fusionner et supprimer",
+        "mergeNext": "Fusionner…"
       },
       "chat": {
         "title": "Personnes des discussions qui ressemblent à un contact ({count})",
@@ -4356,8 +4365,9 @@
       "mergeSelected": "Fusionner la sélection ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Fusionner # groupe sélectionné ?} other {Fusionner # groupes sélectionnés ?}}",
       "mergeSelectedHint": "Chacun est fusionné séparément avec les valeurs proposées (là où les contacts diffèrent : celles par lesquelles commence Examiner et fusionner) et peut être annulé plus tard sous Fusions récentes.",
-      "blocked": "{why, select, same_book {Les deux sont dans le même carnet d'adresses : les y fusionner arrivera dans une version ultérieure.} other {Ils sont dans des carnets d'adresses différents : liez-les comme une seule personne.}}",
+      "blocked": "{why, select, read_only {Les deux sont dans un carnet d'adresses que Rave ne peut pas modifier : fusionnez-les là où ils sont enregistrés (dans Google Contacts : Fusionner et corriger) ; Rave le reprend à la prochaine synchronisation.} other {Ils sont dans des carnets d'adresses différents : liez-les comme une seule personne.}}",
       "intoCard": "Fusionné dans le contact de {book} : la fiche y reste telle quelle ; les adresses et numéros des autres y sont conservés dans Rave seulement.",
+      "inBook": "Les deux sont dans {book} : ils y sont fusionnés. Le contact conservé est mis à jour dans {book} et les autres y sont supprimés ; Annuler les remet pendant 30 jours.",
       "link": {
         "title": "Lier comme une seule personne",
         "explain": "Ces contacts sont conservés à des endroits différents ({places}). Rave les affiche comme une seule personne : rien n'est modifié ni supprimé dans aucun carnet d'adresses, et chacun reste modifiable là où il se trouve.",
@@ -4400,7 +4410,9 @@
         "left": "Laissés tels quels (le carnet d'adresses est maintenant en lecture seule) : {names}",
         "finish": "Terminer",
         "notFinished": "Pas terminé : {names}",
-        "filledRow": "complétés"
+        "filledRow": "complétés",
+        "inBookPartial": "Fusionné dans {name}, mais pas encore supprimé du carnet d'adresses : {names}. Terminez ou annulez dans Fusions récentes.",
+        "inBookRow": "dans {book}"
       },
       "movedRow": "{removed} déplacé dans {survivor}"
     },
@@ -4411,8 +4423,8 @@
       "search": "Rechercher des contacts",
       "results": "Contacts",
       "none": "Aucun contact trouvé.",
-      "notOwn": "Deux contacts d'un même carnet d'adresses ne peuvent pas encore être fusionnés dans Rave.",
-      "cardHint": "Un contact d'un carnet d'adresses peut être fusionné avec les contacts propres à Rave (ils y sont intégrés), ou lié comme une seule personne à un contact d'un autre carnet d'adresses."
+      "notOwn": "Deux contacts d'un carnet d'adresses en lecture seule ne peuvent pas être fusionnés dans Rave.",
+      "cardHint": "Un contact de carnet d'adresses peut être fusionné avec les contacts propres à Rave (ils y sont intégrés) ou avec un autre contact du même carnet (fusionnés dans celui-ci), ou lié comme une seule personne à un contact d'un autre carnet d'adresses."
     },
     "person": {
       "title": "{count, plural, one {Aussi dans un autre carnet d'adresses (lié)} other {Aussi dans # autres carnets d'adresses (lié)}}",
