@@ -108,16 +108,28 @@ groups, a star (set at Google for a Google contact), the larger count and their 
 people move to the contact that stays. Contacts of Rave's own in the same group are folded in and
 removed from Rave as in any merge.
 
+What Rave does not show of a contact that is deleted is not lost with it: a Google contact's
+websites, nicknames, relations, events, custom fields, IM handles, occupations and the like, and its
+labels, are added to the contact that stays where it lacks them; a CardDAV card's other lines
+(nicknames, URLs, categories, related people...) are added to the card that stays. A card is
+deleted only as it was read: one changed at its server since it was shown is left as it is (*changed
+in the address book since*), never deleted with the change.
+
 If a delete is refused after the update, the merge is listed under *Recent merges* as *Not
 finished*: **Finish** deletes what is left (the contact that stays is not written again), or Undo
-takes it back.
+takes it back. Finish never writes over or deletes a card changed at its server since; undo the
+merge and merge again to include the change.
 
 **Undo** under *Recent merges*, for 30 days: writes the contact that stays back as it was, and puts
 each deleted contact back in the book (a CardDAV card at its old place, as it was; a Google contact
 as a new contact at Google with a new id, without its photo, but the same contact in Rave with its
 groups, chat links, star and counts). If the contact that stays was changed after the merge, Undo
 asks first: keep the changes (only the addresses and numbers the others brought are taken out of
-it) or restore it as it was. Nothing is written before you choose.
+it) or restore it as it was. Nothing is written before you choose. What the others brought that Rave
+does not show (above) is taken out of it too, and a deleted Google contact is made again whole, with
+its websites, relations, labels and the rest. An undo that stops half-way (a contact that cannot be
+put back yet) is listed as *Undo not finished*: undo again to put the rest back, also after the 30
+days.
 
 A read-only address book (or a kind of book not set up on the server) is not written to: its
 contacts are listed with why, and are merged where they are kept (in Google Contacts, *Merge &
@@ -142,7 +154,10 @@ link*, or after dragging one contact onto another), under *Address books*:
   never deleted: it stays linked. Where both have a name, company or birthday, the one moved into
   keeps its own. Groups, chat links, the star (not onto a Google contact, whose star is Google's)
   and the larger count go to the contact moved into. Works between Google and CardDAV accounts and
-  between two CardDAV accounts.
+  between two CardDAV accounts. Between two CardDAV books (or within one Google account) what Rave
+  does not show of a deleted card (other vCard lines; a Google contact's websites, relations,
+  labels...) is added to the one moved into too. A card changed at its server after it was read is
+  not deleted (the part reports a conflict).
 
 The link stands either way. If a server refuses a write (or the connection fails), the message
 says which contact, *Recent merges* marks the link *Not finished*, and **Finish** goes on from where
