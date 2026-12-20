@@ -5023,7 +5023,18 @@
       "needsConsent": "O acesso à agenda não foi concedido (ou foi retirado). Entre novamente para permitir; uma conta de trabalho pode precisar da aprovação de um administrador.",
       "confirmOff": "Desativar a agenda de {email}? As agendas somem do Rave; nada muda no Outlook."
     },
-    "moreTasks": "+{count} {count, plural, one {tarefa} other {tarefas}}"
+    "moreTasks": "+{count} {count, plural, one {tarefa} other {tarefas}}",
+    "quickList": {
+      "button": "Calendários",
+      "buttonHidden": "Calendários ({count} ocultos)",
+      "myCalendars": "Meus calendários",
+      "raveCalendar": "Rave",
+      "subscriptions": "Assinaturas",
+      "tasks": "Tarefas",
+      "more": "Mais para {name}",
+      "showOnly": "Mostrar só este",
+      "showAll": "Mostrar todos"
+    }
   },
   "demo": {
     "banner": "Demonstração: e-mails fictícios, redefinidos a cada hora, nada sai deste servidor",

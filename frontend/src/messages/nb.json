@@ -5023,7 +5023,18 @@
       "needsConsent": "Tilgang til kalenderen er ikke gitt (eller er trukket tilbake). Logg på igjen for å tillate den; en jobbkonto kan trenge godkjenning fra en administrator.",
       "confirmOff": "Slå av kalenderen for {email}? Kalenderne forsvinner fra Rave; ingenting endres i Outlook."
     },
-    "moreTasks": "+{count} {count, plural, one {oppgave} other {oppgaver}}"
+    "moreTasks": "+{count} {count, plural, one {oppgave} other {oppgaver}}",
+    "quickList": {
+      "button": "Kalendere",
+      "buttonHidden": "Kalendere ({count} skjult)",
+      "myCalendars": "Mine kalendere",
+      "raveCalendar": "Rave",
+      "subscriptions": "Abonnementer",
+      "tasks": "Oppgaver",
+      "more": "Mer for {name}",
+      "showOnly": "Vis bare denne",
+      "showAll": "Vis alle"
+    }
   },
   "demo": {
     "banner": "Demo: oppdiktet e-post, tilbakestilles hver time, ingenting forlater denne serveren",

@@ -42,6 +42,7 @@ vi.mock("@/hooks/useCalendarTaskLists", async (importOriginal) => ({
   useHiddenCalendarTaskLists: () => new Set<number>(),
 }));
 vi.mock("@/hooks/useCalDavAccounts", () => ({ useCalDavAccounts: () => ({ data: undefined }) }));
+vi.mock("../CalendarQuickList", () => ({ CalendarQuickList: () => null, CalendarQuickListButton: () => null }));
 vi.mock("@/hooks/useCalendarQuickList", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/hooks/useCalendarQuickList")>();
   return {
