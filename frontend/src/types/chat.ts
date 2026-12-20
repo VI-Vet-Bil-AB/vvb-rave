@@ -171,6 +171,8 @@ export interface ChatRoom {
   logins?: string[];
   /** Tagged low priority: left out of the Chat icon's count. */
   low_priority?: boolean;
+  /** A network's status updates (WhatsApp's status broadcast, #152): only listed while the user shows them. */
+  status_broadcast?: boolean;
   /** When the last message was sent, ms; null when the room has none. */
   ts: number | null;
   last: ChatLast | null;

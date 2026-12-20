@@ -838,6 +838,12 @@ impl WebPush {
             tracing::debug!(network = source.network.unwrap_or("matrix"), "Chat push: off in the settings");
             return Ok(());
         }
+        if source.status_broadcast
+            && !db::pool::with_user_db(&self.db_pool_manager, user_hash, db::display_preferences::chat_status_updates).await.unwrap_or(false)
+        {
+            tracing::debug!("Chat push: status updates hidden");
+            return Ok(());
+        }
         let sign = |t: &crate::push_images::Target| crate::push_images::sign(user_hash, t);
         let mut payload = chat_payload(msg, prefs.pictures, &sign);
         payload.unread = self.unread(user_hash).await;
@@ -1172,6 +1178,9 @@ pub struct ChatPush<'a> {
 pub struct ChatSource<'a> {
     pub network: Option<&'a str>,
     pub logins: &'a [String],
+    /// A status update room (WhatsApp's status broadcast, #152): only
+    /// while the user shows status updates.
+    pub status_broadcast: bool,
 }
 
 /// Longest sender or room name in a chat notification's title: names come

@@ -1707,6 +1707,11 @@
         "description": "Montrer aux autres participants que vous écrivez",
         "keywords": "chat, écrire, saisie, indicateur, confidentialité, typing"
       },
+      "chatStatusUpdates": {
+        "label": "Statuts",
+        "description": "Afficher les statuts WhatsApp dans la liste des discussions",
+        "keywords": "chat, whatsapp, statut, stories, mises à jour, masquer"
+      },
       "chatNotifications": {
         "label": "Notifications de chat",
         "description": "Notifications des nouveaux messages de chat, par réseau",
@@ -2689,6 +2694,8 @@
       "layoutCompact": "Compacte",
       "sendTyping": "Montrer quand j'écris",
       "sendTypingDescription": "Les autres participants voient que vous écrivez, sur les réseaux qui l'affichent",
+      "statusUpdates": "Statuts",
+      "statusUpdatesDescription": "Afficher les statuts WhatsApp (les stories de vos contacts) comme une discussion",
       "mediaRetention": "Conserver les médias",
       "mediaRetentionDescription": "Les images et fichiers ouverts dans le chat sont gardés un moment sur ce serveur pour s'ouvrir plus vite la fois suivante. Ceux qui n'ont pas été ouverts depuis cette durée sont retirés du cache ; la discussion les garde.",
       "retention30": "30 jours",

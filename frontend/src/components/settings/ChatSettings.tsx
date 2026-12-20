@@ -263,12 +263,14 @@ function MoreNetworks({ have }: { have: string[] }) {
 /**
  * How messages are laid out: per network (bubbles for phone networks, compact
  * for Slack and Matrix), or always one way; whether the others see the user
- * typing; and how long opened media stay in the server's cache.
+ * typing; whether status updates are listed; and how long opened media stay
+ * in the server's cache.
  */
 function LayoutSetting() {
   const t = useTranslations("settings.chat");
   const { data: prefs } = useDisplayPreferences();
   const save = useSavePrefs();
+  const qc = useQueryClient();
   return (
     <SettingsSection>
       <SettingsRow id="setting-chat-layout" label={t("layout")} description={t("layoutDescription")}>
@@ -288,6 +290,13 @@ function LayoutSetting() {
           aria-label={t("sendTyping")}
           checked={prefs?.chat_send_typing !== false}
           onChange={(chat_send_typing) => save({ chat_send_typing })}
+        />
+      </SettingsRow>
+      <SettingsRow id="setting-chat-status-updates" label={t("statusUpdates")} description={t("statusUpdatesDescription")}>
+        <Switch
+          aria-label={t("statusUpdates")}
+          checked={prefs?.chat_status_updates === true}
+          onChange={(chat_status_updates) => save({ chat_status_updates }, () => qc.invalidateQueries({ queryKey: CHAT_ROOMS_KEY }))}
         />
       </SettingsRow>
       <SettingsRow id="setting-chat-media-retention" label={t("mediaRetention")} description={t("mediaRetentionDescription")}>

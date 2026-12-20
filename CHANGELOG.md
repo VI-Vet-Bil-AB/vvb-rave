@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Added
+
+- **Hide WhatsApp status updates** ([#152](https://github.com/henrikekblad/rave/issues/152)). The WhatsApp bridge puts your contacts' status updates (their stories) into one *Status Broadcast* chat. It is now left out of the chat list, its unread count and push notifications unless you turn on Settings → Chat → *Status updates*. Each user chooses for themselves; other chats are not affected.
+
 ## [0.23.0] – 2026-12-20
 
 ### Added

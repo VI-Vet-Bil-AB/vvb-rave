@@ -1707,6 +1707,11 @@
         "description": "Mostrar aos outros no chat que está a escrever",
         "keywords": "chat, escrever, indicador, privacidade, typing"
       },
+      "chatStatusUpdates": {
+        "label": "Atualizações de status",
+        "description": "Mostrar as atualizações de status do WhatsApp na lista de conversas",
+        "keywords": "chat, whatsapp, status, histórias, atualizações, ocultar"
+      },
       "chatNotifications": {
         "label": "Notificações de chat",
         "description": "Notificações de novas mensagens de chat, por rede",
@@ -2689,6 +2694,8 @@
       "layoutCompact": "Compacto",
       "sendTyping": "Mostrar quando estou a escrever",
       "sendTypingDescription": "Os outros no chat veem que está a escrever, nas redes que o mostram",
+      "statusUpdates": "Atualizações de status",
+      "statusUpdatesDescription": "Mostrar as atualizações de status do WhatsApp (as histórias dos seus contactos) como uma conversa",
       "mediaRetention": "Manter multimédia",
       "mediaRetentionDescription": "As imagens e ficheiros que abre no chat ficam algum tempo neste servidor para abrirem mais depressa da próxima vez. Os que não forem abertos durante este tempo saem da cache; a conversa mantém-nos.",
       "retention30": "30 dias",

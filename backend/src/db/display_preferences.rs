@@ -110,6 +110,9 @@ const META_INBOX_BY_ACCOUNT: &str = "display.inbox_by_account";
 /// Whether the people in a chat see that the user is typing (Settings →
 /// Chat, default on). In `user_meta`.
 const META_CHAT_SEND_TYPING: &str = "display.chat_send_typing";
+/// Whether WhatsApp's status updates (its "Status Broadcast" room) are in the
+/// chat list (Settings → Chat, default off; issue #152). In `user_meta`.
+const META_CHAT_STATUS_UPDATES: &str = "display.chat_status_updates";
 /// The colour of the mailbox's own mail's dot where the inbox mixes accounts
 /// (issue #85): a `fetch_accounts::colour` setting, "auto" by default. The
 /// connected accounts keep theirs in `display.account_colours` (see
@@ -327,6 +330,7 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
     prefs.pinned_folders = folder_pins(conn)?;
     prefs.inbox_by_account = meta_get(conn, META_INBOX_BY_ACCOUNT)?.is_none_or(|v| v != "0");
     prefs.chat_send_typing = chat_send_typing(conn)?;
+    prefs.chat_status_updates = chat_status_updates(conn)?;
     prefs.mailbox_colour = meta_get(conn, META_MAILBOX_COLOUR)?
         .filter(|v| crate::db::fetch_accounts::colour::valid(v))
         .unwrap_or_else(|| crate::db::fetch_accounts::colour::AUTO.to_string());
@@ -346,6 +350,12 @@ pub fn chat_media_retention(conn: &Connection) -> Result<String, String> {
 /// Whether the user's typing is shown to the people in a chat (default on).
 pub fn chat_send_typing(conn: &Connection) -> Result<bool, String> {
     Ok(meta_get(conn, META_CHAT_SEND_TYPING)?.is_none_or(|v| v != "0"))
+}
+
+/// Whether status update rooms (WhatsApp's status broadcast) are shown
+/// (default off).
+pub fn chat_status_updates(conn: &Connection) -> Result<bool, String> {
+    Ok(meta_get(conn, META_CHAT_STATUS_UPDATES)?.is_some_and(|v| v == "1"))
 }
 
 /// The sender image sources chosen (see SENDER_IMAGE_SOURCES).
@@ -441,6 +451,9 @@ pub struct DisplayPreferences {
     pub inbox_by_account: bool,
     /// The people in a chat see that the user is typing (default on).
     pub chat_send_typing: bool,
+    /// Status update rooms (WhatsApp's status broadcast) are in the chat
+    /// list (default off).
+    pub chat_status_updates: bool,
     /// The colour of the dot on the mailbox's own mail where the inbox mixes
     /// accounts ("auto", "none" or a colour name, see `fetch_accounts::colour`).
     pub mailbox_colour: String,
@@ -546,6 +559,8 @@ pub struct UpdateDisplayPreferences {
     #[serde(default)]
     pub chat_send_typing: Option<bool>,
     #[serde(default)]
+    pub chat_status_updates: Option<bool>,
+    #[serde(default)]
     pub mailbox_colour: Option<String>,
     #[serde(default)]
     pub account_dots: Option<bool>,
@@ -645,6 +660,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 pinned_folders: Vec::new(),
                 inbox_by_account: true,
                 chat_send_typing: true,
+                chat_status_updates: false,
                 mailbox_colour: String::new(),
                 account_dots: true,
                 calendar_hidden_task_lists: Vec::new(),
@@ -695,6 +711,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             pinned_folders: Vec::new(),
             inbox_by_account: true,
             chat_send_typing: true,
+            chat_status_updates: false,
             mailbox_colour: String::new(),
             account_dots: true,
             calendar_hidden_task_lists: Vec::new(),
@@ -948,6 +965,7 @@ pub fn update_preferences(
         (META_LIST_AVATARS_WIDE, data.list_avatars_wide),
         (META_INBOX_BY_ACCOUNT, data.inbox_by_account),
         (META_CHAT_SEND_TYPING, data.chat_send_typing),
+        (META_CHAT_STATUS_UPDATES, data.chat_status_updates),
         (META_ACCOUNT_DOTS, data.account_dots),
     ] {
         if let Some(on) = value {
@@ -1952,6 +1970,19 @@ mod tests {
         assert_eq!(get_preferences(&conn).unwrap().chat_layout, "compact", "a rejected value changes nothing");
         assert_eq!(set("bubbles").unwrap().chat_layout, "bubbles");
         assert_eq!(set("auto").unwrap().chat_layout, "auto");
+    }
+
+    #[test]
+    fn chat_status_updates_default_to_hidden_and_are_kept_in_user_meta() {
+        let conn = crate::db::pool::open_test_db();
+        assert!(!get_preferences(&conn).unwrap().chat_status_updates, "hidden by default");
+        assert!(!chat_status_updates(&conn).unwrap());
+        let set = |on: bool| update_preferences(&conn, &UpdateDisplayPreferences { chat_status_updates: Some(on), ..Default::default() });
+        assert!(set(true).unwrap().chat_status_updates);
+        let prefs = update_preferences(&conn, &UpdateDisplayPreferences { theme: Some("dark".into()), ..Default::default() }).unwrap();
+        assert!(prefs.chat_status_updates, "other updates leave it alone");
+        assert!(chat_status_updates(&conn).unwrap());
+        assert!(!set(false).unwrap().chat_status_updates);
     }
 
     #[test]

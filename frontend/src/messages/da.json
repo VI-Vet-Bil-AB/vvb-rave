@@ -1707,6 +1707,11 @@
         "description": "Vis de andre i chatten, at du skriver",
         "keywords": "chat, skriver, indikator, privatliv, typing"
       },
+      "chatStatusUpdates": {
+        "label": "Statusopdateringer",
+        "description": "Vis WhatsApp-statusopdateringer i chatlisten",
+        "keywords": "chat, whatsapp, status, stories, opdateringer, skjul"
+      },
       "chatNotifications": {
         "label": "Chatnotifikationer",
         "description": "Notifikationer om nye chatbeskeder, pr. netværk",
@@ -2689,6 +2694,8 @@
       "layoutCompact": "Kompakt",
       "sendTyping": "Vis når jeg skriver",
       "sendTypingDescription": "De andre i chatten kan se, at du skriver, på de netværk der viser det",
+      "statusUpdates": "Statusopdateringer",
+      "statusUpdatesDescription": "Vis WhatsApp-statusopdateringer (dine kontakters stories) som en chat",
       "mediaRetention": "Behold medier",
       "mediaRetentionDescription": "Billeder og filer, du åbner i chatten, gemmes et stykke tid på denne server, så de åbner hurtigere næste gang. Filer, der ikke er åbnet så længe, fjernes fra cachen; chatten har dem stadig.",
       "retention30": "30 dage",

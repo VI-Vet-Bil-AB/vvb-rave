@@ -79,6 +79,7 @@ export interface DisplayPreferences {
   chat_media_retention?: ChatMediaRetention;
   /** The people in a chat see that the user is typing (default on). */
   chat_send_typing?: boolean;
+  chat_status_updates?: boolean;
   /** Task lists whose tasks the calendar leaves out (none by default, so new lists show). */
   calendar_hidden_task_lists?: number[];
 }
@@ -152,6 +153,7 @@ interface UpdateDisplayPreferences {
   chat_layout?: ChatLayoutPref;
   chat_media_retention?: ChatMediaRetention;
   chat_send_typing?: boolean;
+  chat_status_updates?: boolean;
   calendar_task_list?: CalendarTaskListChoice;
 }
 

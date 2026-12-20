@@ -55,6 +55,36 @@ describe("applyChatEvent ChatRoomGone", () => {
   });
 });
 
+describe("status update rooms (#152)", () => {
+  const STATUS: ChatRoom = { ...ROOM, id: "!status:chat.example.com", name: "WhatsApp Status Broadcast", is_group: true, direct: false, status_broadcast: true };
+  const ids = (qc: QueryClient) => qc.getQueryData<ChatRoomsResponse>(CHAT_ROOMS_KEY)!.rooms.map((r) => r.id);
+
+  it("are not added by an update while hidden (the default)", () => {
+    const qc = client();
+    applyChatEvent(qc, { type: "ChatRoomUpdate", data: { room: STATUS } });
+    expect(ids(qc)).toEqual([ROOM.id]);
+    qc.setQueryData(["display-preferences"], { chat_status_updates: false });
+    applyChatEvent(qc, { type: "ChatRoomUpdate", data: { room: STATUS } });
+    expect(ids(qc)).toEqual([ROOM.id]);
+  });
+
+  it("are listed when the user shows them, and leave when hidden again", () => {
+    const qc = client();
+    qc.setQueryData(["display-preferences"], { chat_status_updates: true });
+    applyChatEvent(qc, { type: "ChatRoomUpdate", data: { room: { ...STATUS, ts: 5000 } } });
+    expect(ids(qc)).toEqual([STATUS.id, ROOM.id]);
+    qc.setQueryData(["display-preferences"], { chat_status_updates: false });
+    applyChatEvent(qc, { type: "ChatRoomUpdate", data: { room: STATUS } });
+    expect(ids(qc)).toEqual([ROOM.id]);
+  });
+
+  it("leave other rooms alone", () => {
+    const qc = client();
+    applyChatEvent(qc, { type: "ChatRoomUpdate", data: { room: { ...ROOM, id: "!carol:chat.example.com", ts: 3000 } } });
+    expect(ids(qc)).toEqual(["!carol:chat.example.com", ROOM.id]);
+  });
+});
+
 describe("bridge management rooms", () => {
   const BOT_ROOM: ChatRoom = { ...ROOM, id: "!wabot:chat.example.com", name: "WhatsApp bridge bot", network: null, bridge_room: "whatsapp" };
 

@@ -1707,6 +1707,11 @@
         "description": "De anderen in de chat laten zien dat je typt",
         "keywords": "chat, typen, indicator, privacy, typing"
       },
+      "chatStatusUpdates": {
+        "label": "Statusupdates",
+        "description": "WhatsApp-statusupdates in de chatlijst tonen",
+        "keywords": "chat, whatsapp, status, verhalen, updates, verbergen"
+      },
       "chatNotifications": {
         "label": "Chatmeldingen",
         "description": "Meldingen voor nieuwe chatberichten, per netwerk",
@@ -2689,6 +2694,8 @@
       "layoutCompact": "Compact",
       "sendTyping": "Laten zien wanneer ik typ",
       "sendTypingDescription": "De anderen in de chat zien dat je typt, op de netwerken die dat tonen",
+      "statusUpdates": "Statusupdates",
+      "statusUpdatesDescription": "WhatsApp-statusupdates (de verhalen van je contacten) als chat tonen",
       "mediaRetention": "Media bewaren",
       "mediaRetentionDescription": "Afbeeldingen en bestanden die je in de chat opent, blijven een tijd op deze server zodat ze de volgende keer sneller openen. Bestanden die zo lang niet zijn geopend, worden uit de cache verwijderd; de chat houdt ze.",
       "retention30": "30 dagen",

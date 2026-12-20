@@ -226,6 +226,10 @@ someone in the chat is writing, on the networks whose bridge passes it on (Whats
 Telegram among them) and on Matrix. The others see the same when you type; Settings → Chat →
 *Show when I'm typing* turns that off.
 
+**WhatsApp status updates** (your contacts' stories) arrive in one *Status Broadcast* chat. Rave
+leaves it out of the chat list, the unread count and notifications unless you turn on Settings →
+Chat → *Status updates*. Each user chooses for themselves.
+
 **Your own messages** appear as yours. When you write on your phone, the bridge posts the
 message as your Matrix account (double puppeting), not as a stranger with your phone number, and
 in a bridged chat Rave shows your name and picture on that network.

@@ -1707,6 +1707,11 @@
         "description": "Näytä keskustelun muille, että kirjoitat",
         "keywords": "chat, kirjoittaa, ilmaisin, yksityisyys, typing"
       },
+      "chatStatusUpdates": {
+        "label": "Tilapäivitykset",
+        "description": "Näytä WhatsAppin tilapäivitykset keskusteluluettelossa",
+        "keywords": "chat, whatsapp, tila, tarinat, päivitykset, piilota"
+      },
       "chatNotifications": {
         "label": "Chat-ilmoitukset",
         "description": "Ilmoitukset uusista chat-viesteistä verkoittain",
@@ -2689,6 +2694,8 @@
       "layoutCompact": "Tiivis",
       "sendTyping": "Näytä, kun kirjoitan",
       "sendTypingDescription": "Keskustelun muut näkevät, että kirjoitat, verkoissa jotka näyttävät sen",
+      "statusUpdates": "Tilapäivitykset",
+      "statusUpdatesDescription": "Näytä WhatsAppin tilapäivitykset (yhteystietojesi tarinat) keskusteluna",
       "mediaRetention": "Säilytä media",
       "mediaRetentionDescription": "Keskustelussa avaamasi kuvat ja tiedostot säilytetään jonkin aikaa tällä palvelimella, jotta ne avautuvat seuraavalla kerralla nopeammin. Tiedostot, joita ei ole avattu näin pitkään aikaan, poistetaan välimuistista; keskustelussa ne säilyvät.",
       "retention30": "30 päivää",
