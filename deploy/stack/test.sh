@@ -448,10 +448,14 @@ imap_as() {
       printf "z LOGOUT\r\n"; } | nc -q 3 127.0.0.1 143' </dev/null | tr -d '\r'
 }
 # imap_tag <tag> <OK|NO> <user> <password> <commands...>: the command tagged <tag> got that answer.
+# The whole session is read before grep looks at it: grep -q stops at its match, and
+# a tr still writing into it (uutils tr, as on Ubuntu 26.04, writes as it reads and
+# exits 1 on the broken pipe) would fail the check under pipefail.
 imap_tag() {
-  local tag=$1 want=$2
+  local tag=$1 want=$2 out
   shift 2
-  imap_as "$@" | grep -q "^$tag $want"
+  out=$(imap_as "$@")
+  grep -q "^$tag $want" <<<"$out"
 }
 admin_status() { [[ $(admin_call "$@") == "$STATUS" ]]; }
 shared_folder() { api "$1" "$API/folders" | jq -e --arg n "$2" --arg r "$3" '.folders[] | select(.name == $n and .shared.rights == $r)' >/dev/null; }
@@ -459,7 +463,7 @@ no_shared_folders() { api "$1" "$API/folders" | jq -e '[.folders[] | select(.nam
 api_code() { api "$1" -X POST -d "$3" "$API$2" | jq -e --arg c "$4" '.error.code == $c' >/dev/null; }
 not_listed() { admin_call admin GET /admin/users >/dev/null && jq -e --arg l "$1" '[.users[].login] | index($l) == null' "$TMP/admin.json" >/dev/null; }
 no_shared_identity() { api "$1" "$API/identities" | jq -e '[(.identities? // .)[] | select(.shared_mailbox_id != null)] | length == 0' >/dev/null; }
-seen_by_anna() { imap_as anna@example.test "$PW_ANNA_NOW" "b EXAMINE \"$TEAM_INBOX\"" 'c FETCH 1 FLAGS' | grep -q '\\Seen'; }
+seen_by_anna() { local out; out=$(imap_as anna@example.test "$PW_ANNA_NOW" "b EXAMINE \"$TEAM_INBOX\"" 'c FETCH 1 FLAGS'); grep -q '\\Seen' <<<"$out"; }
 log_has() { admin_call admin GET '/admin/log?limit=20' >/dev/null && jq -e --arg t "$TEAM" --arg a "$1" '[.entries[] | select(.target == $t) | .action] | index($a) != null' "$TMP/admin.json" >/dev/null; }
 
 admin_call admin POST /admin/reauth "{\"password\":\"$PW_ANNA_NOW\"}" >/dev/null
@@ -496,7 +500,7 @@ STATUS=200 check "shared: delete it" admin_status admin POST "/admin/shared-mail
 check "shared: deleted: anna loses it" wait_for 60 no_shared_folders admin
 # A folder of a user's own named shared (made before the namespace was on):
 # the namespace would hide it, so Dovecot starts without it and says why.
-shared_ns() { dove doveconf -n | grep -q '^namespace shared'; }
+shared_ns() { grep -q '^namespace shared' <<<"$(dove doveconf -n)"; }
 restart_dovecot() { dc restart dovecot >/dev/null && dc up -d --wait --wait-timeout 120 dovecot >/dev/null; }
 dove mkdir -p /srv/vmail/example.test/anna/Maildir/.shared.Projects/cur
 restart_dovecot
