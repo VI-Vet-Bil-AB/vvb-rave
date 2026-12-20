@@ -195,15 +195,22 @@ pub fn role_in(login: &str, folder: &str) -> Result<Option<Role>, ()> {
 }
 
 fn role_when(loaded: bool, login: &str, folder: &str) -> Result<Option<Role>, ()> {
-    let Some(owner) = owner_segment(folder) else { return Ok(None) };
+    let Some(segment) = owner_segment(folder) else { return Ok(None) };
     if !loaded {
         return Err(());
     }
-    if !OWNERS.read().unwrap_or_else(|e| e.into_inner()).contains_key(owner) {
+    // Owner logins are lower case, and the mail server lower-cases the name
+    // it is given: `shared/Team@…` opens the same mailbox. Only the one
+    // spelling Rave uses is served; every other one is refused.
+    let owner = segment.to_lowercase();
+    if !OWNERS.read().unwrap_or_else(|e| e.into_inner()).contains_key(&owner) {
         return Ok(None);
     }
+    if segment != owner {
+        return Err(());
+    }
     let members = MEMBERS.read().unwrap_or_else(|e| e.into_inner());
-    members.get(owner).and_then(|m| m.get(&login.to_lowercase())).copied().map(Some).ok_or(())
+    members.get(&owner).and_then(|m| m.get(&login.to_lowercase())).copied().map(Some).ok_or(())
 }
 
 /// Whether Rave serves `folder` to `login`: any folder outside the shared
@@ -227,11 +234,13 @@ pub fn may_change(login: &str, folder: &str) -> bool {
 /// The shared mailbox `folder` is in, when it is in one Rave manages.
 /// Folders another mail server shares (a namespace of its own) are `None`
 /// and stay what they were.
+/// Any spelling of a known owner counts (see [`role_in`]); the root is the
+/// one Rave uses.
 pub fn root_of(folder: &str) -> Option<SharedRoot> {
-    let owner = owner_segment(folder)?;
+    let owner = owner_segment(folder)?.to_lowercase();
     let owners = OWNERS.read().unwrap_or_else(|e| e.into_inner());
-    let o = owners.get(owner)?;
-    Some(SharedRoot { mailbox_id: o.id, owner: owner.to_string(), name: o.name.clone() })
+    let o = owners.get(&owner)?;
+    Some(SharedRoot { mailbox_id: o.id, owner, name: o.name.clone() })
 }
 
 /// The root of active mailbox `id`, when Rave knows it.
@@ -307,6 +316,21 @@ mod tests {
         assert!(!may_open("alice@example.com", "shared/names-open@example.com/Sent"));
         forget_owner("names-open@example.com");
         assert!(may_open("alice@example.com", "shared/names-open@example.com/Sent"));
+    }
+
+    #[test]
+    fn another_spelling_of_an_owner_is_refused() {
+        note_owner("names-case@example.com", 8, "Case");
+        note_member("names-case@example.com", "alice@example.com", Some(Role::Send));
+        assert!(may_open("alice@example.com", "shared/names-case@example.com"));
+        for f in ["shared/Names-Case@example.com", "shared/NAMES-CASE@EXAMPLE.COM/Sent"] {
+            assert!(!may_open("alice@example.com", f), "{f}");
+            assert!(!may_change("alice@example.com", f), "{f}");
+            assert!(is_shared(f), "personal features and agents leave {f} alone");
+            assert_eq!(root_of(f).map(|r| r.owner).as_deref(), Some("names-case@example.com"));
+        }
+        assert!(!may_open("bob@example.com", "shared/Names-Case@example.com"));
+        forget_owner("names-case@example.com");
     }
 
     #[test]
