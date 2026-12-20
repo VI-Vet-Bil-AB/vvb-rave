@@ -1626,30 +1626,28 @@ impl CalDavAccounts {
 
     /// Before a move or a merge deletes contact `from`'s card: what Rave
     /// does not read of it ([`vcard::unread_lines`]: a URL, a nickname,
-    /// categories...) carried to contact `into`'s card where it lacks it (a
-    /// PUT with `If-Match`). Returns the lines added.
-    pub async fn carry_lines(&self, user: &str, from: &str, into: &str) -> Result<Vec<String>, EditError> {
+    /// categories...) that contact `into`'s card lacks. Reads only: the plan
+    /// is kept before [`Self::add_lines`] writes it.
+    pub async fn plan_lines(&self, user: &str, from: &str, into: &str) -> Result<Vec<Vec<String>>, EditError> {
         let Located { raw: from_raw, .. } = self.locate_contact(user, from).await?;
         let items = vcard::unread_lines(&from_raw);
         if items.is_empty() {
             return Ok(Vec::new());
         }
-        let added = std::sync::Mutex::new(Vec::new());
-        self.change_card(user, into, |raw| {
-            let made = vcard::with_lines(raw, &items);
-            if let Ok(mut a) = added.lock() {
-                *a = made.as_ref().map(|m| m.1.clone()).unwrap_or_default();
-            }
-            Ok(made.map(|m| m.0))
-        })
-        .await?;
-        Ok(added.into_inner().unwrap_or_default())
+        let Located { raw, .. } = self.locate_contact(user, into).await?;
+        Ok(vcard::lacking_lines(&raw, &items))
     }
 
-    /// Take the lines [`Self::carry_lines`] added out of contact `into`'s
-    /// card again (those still there).
-    pub async fn drop_lines(&self, user: &str, into: &str, lines: &[String]) -> Result<(), EditError> {
-        self.change_card(user, into, |raw| Ok(vcard::without_lines(raw, lines))).await
+    /// Add to contact `into`'s card those of `items` it lacks (a PUT with
+    /// `If-Match`; nothing when it has them all).
+    pub async fn add_lines(&self, user: &str, into: &str, items: &[Vec<String>]) -> Result<(), EditError> {
+        self.change_card(user, into, |raw| Ok(vcard::with_lines(raw, items))).await
+    }
+
+    /// Take `items` ([`Self::add_lines`]) out of contact `into`'s card again
+    /// (those still there, by what they hold).
+    pub async fn drop_lines(&self, user: &str, into: &str, items: &[Vec<String>]) -> Result<(), EditError> {
+        self.change_card(user, into, |raw| Ok(vcard::without_lines(raw, items))).await
     }
 
     /// Write contact `id`'s card as `plan` changes it (see [`Self::write_card`]).

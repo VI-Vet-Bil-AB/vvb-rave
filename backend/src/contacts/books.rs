@@ -35,14 +35,15 @@ pub struct Carried {
     /// A Google person's labels (`contactGroups/...`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
-    /// A vCard's content lines.
+    /// A vCard's properties, each with its group's lines (matched by what
+    /// they hold, whatever the group is called on the card).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub lines: Vec<String>,
+    pub items: Vec<Vec<String>>,
 }
 
 impl Carried {
     pub fn is_empty(&self) -> bool {
-        self.fields.is_empty() && self.labels.is_empty() && self.lines.is_empty()
+        self.fields.is_empty() && self.labels.is_empty() && self.items.is_empty()
     }
 }
 
@@ -205,31 +206,45 @@ impl<'a> Books<'a> {
         }
     }
 
-    /// Before a move or a merge deletes contact `from`: what Rave does not
-    /// read of its card carried to `into` (the contact it goes to) where the
-    /// two are of one kind (one Google account, or CardDAV books), and a
-    /// Google person kept whole (to make it again on an undo).
-    pub async fn carry(&self, user: &str, from: &str, into: &str) -> Result<(Carried, Option<Value>), EditError> {
+    /// Before a move or a merge deletes contact `from`: what of what Rave
+    /// does not read of its card `into` (the contact it goes to) lacks, where
+    /// the two are of one kind (one Google account, or CardDAV books), and a
+    /// Google person kept whole (to make it again on an undo). Reads only:
+    /// the caller keeps the plan, then [`Books::apply_carry`] writes it.
+    pub async fn plan_carry(&self, user: &str, from: &str, into: &str) -> Result<(Carried, Option<Value>), EditError> {
         let (f, i) = (self.owner_of(user, from).await?, self.owner_of(user, into).await?);
         match (f, i) {
             (BookOwner::Google(_), BookOwner::Google(_)) => {
-                let (person, fields, labels) = self.google()?.carry_extras(self.pool, user, from, Some(into)).await?;
+                let (person, fields, labels) = self.google()?.plan_extras(self.pool, user, from, Some(into)).await?;
                 Ok((Carried { fields, labels, ..Carried::default() }, Some(person)))
             }
-            (BookOwner::Google(_), _) => Ok((Carried::default(), Some(self.google()?.carry_extras(self.pool, user, from, None).await?.0))),
-            (BookOwner::CalDav(_), BookOwner::CalDav(_)) => Ok((Carried { lines: self.dav()?.carry_lines(user, from, into).await?, ..Carried::default() }, None)),
+            (BookOwner::Google(_), _) => Ok((Carried::default(), Some(self.google()?.plan_extras(self.pool, user, from, None).await?.0))),
+            (BookOwner::CalDav(_), BookOwner::CalDav(_)) => Ok((Carried { items: self.dav()?.plan_lines(user, from, into).await?, ..Carried::default() }, None)),
             _ => Ok((Carried::default(), None)),
         }
     }
 
-    /// Take what [`Books::carry`] carried to `into` out of it again.
+    /// Write a plan of [`Books::plan_carry`] to `into`: what of it `into`
+    /// lacks now (a try again adds nothing twice).
+    pub async fn apply_carry(&self, user: &str, into: &str, c: &Carried) -> Result<(), EditError> {
+        if c.is_empty() {
+            return Ok(());
+        }
+        match self.owner_of(user, into).await? {
+            BookOwner::Google(_) => self.google()?.apply_extras(self.pool, user, into, &c.fields, &c.labels).await,
+            BookOwner::CalDav(_) => self.dav()?.add_lines(user, into, &c.items).await,
+        }
+    }
+
+    /// Take what [`Books::apply_carry`] carried to `into` out of it again
+    /// (by the plan: also what a write that failed half-way may have added).
     pub async fn drop_carried(&self, user: &str, into: &str, c: &Carried) -> Result<(), EditError> {
         if c.is_empty() {
             return Ok(());
         }
         match self.owner_of(user, into).await? {
             BookOwner::Google(_) => self.google()?.drop_extras(self.pool, user, into, &c.fields, &c.labels).await,
-            BookOwner::CalDav(_) => self.dav()?.drop_lines(user, into, &c.lines).await,
+            BookOwner::CalDav(_) => self.dav()?.drop_lines(user, into, &c.items).await,
         }
     }
 

@@ -843,27 +843,34 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
 }
 
 /// Before contact `r.parts[n]` is deleted: what Rave does not read of its
-/// card carried to `into` (and a Google person kept whole), once.
-/// `false`: it could not be (the part's error says why; not deleted).
+/// card carried to `into` (and a Google person kept whole). The plan is
+/// saved before anything is written, so an undo takes out all of it also
+/// when the write stopped half-way; a try again writes only what is
+/// missing. `false`: it could not be (the part's error says why; not deleted).
 async fn carry_over(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, into: &str) -> Result<bool, String> {
-    if r.parts[n].carried.is_some() {
-        return Ok(true);
-    }
-    match books.carry(user, &r.parts[n].id, into).await {
-        Ok((carried, person)) => {
-            r.parts[n].carried = Some(carried);
-            if let Some(k) = &mut r.parts[n].card {
-                k.person = person;
+    if r.parts[n].carried.is_none() {
+        match books.plan_carry(user, &r.parts[n].id, into).await {
+            Ok((carried, person)) => {
+                r.parts[n].carried = Some(carried);
+                if let Some(k) = &mut r.parts[n].card {
+                    k.person = person;
+                }
+                save(pool, user, id, r).await?;
             }
-            save(pool, user, id, r).await?;
-            Ok(true)
-        }
-        Err(e) => {
-            r.parts[n].error = code(&e);
-            save(pool, user, id, r).await?;
-            Ok(false)
+            Err(e) => {
+                r.parts[n].error = code(&e);
+                save(pool, user, id, r).await?;
+                return Ok(false);
+            }
         }
     }
+    let plan = r.parts[n].carried.clone().unwrap_or_default();
+    if let Err(e) = books.apply_carry(user, into, &plan).await {
+        r.parts[n].error = code(&e);
+        save(pool, user, id, r).await?;
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 /// Undo: what was carried to `into` from the contacts deleted taken out of

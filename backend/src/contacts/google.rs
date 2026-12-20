@@ -1705,11 +1705,10 @@ impl<'a> GoogleContacts<'a> {
     /// Before a move or a merge deletes contact `from` (a Google person):
     /// the person as Google has it, whole (made again from it on an undo),
     /// and when `into` (the contact it goes to) is a person of the same
-    /// account, what Rave does not read of `from` carried to it: the
-    /// entries of [`CARRIED_FIELDS`] it lacks (one `updateContact` with its
-    /// etag; a newer copy is [`EditError::Conflict`]) and the user's labels
-    /// it is not in. Returns the person, the entries and the labels added.
-    pub async fn carry_extras(&self, pool: &db::pool::DbPoolManager, user: &str, from: &str, into: Option<&str>) -> Result<(Value, Map<String, Value>, Vec<String>), EditError> {
+    /// account, what of what Rave does not read of `from` it lacks: the
+    /// contact's own entries of [`CARRIED_FIELDS`] and the user's labels.
+    /// Reads only: the plan is kept before [`Self::apply_extras`] writes it.
+    pub async fn plan_extras(&self, pool: &db::pool::DbPoolManager, user: &str, from: &str, into: Option<&str>) -> Result<(Value, Map<String, Value>, Vec<String>), EditError> {
         let id = from.to_string();
         let lf = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
         Self::needs_scope(pool, user, lf.account).await?;
@@ -1722,33 +1721,49 @@ impl<'a> GoogleContacts<'a> {
             return Ok((whole, Map::new(), Vec::new()));
         }
         let target = self.get_whole(&token, &li.href).await?;
+        let theirs = labels(&target);
+        let groups: Vec<String> = labels(&whole).into_iter().filter(|g| !theirs.contains(g)).collect();
         let add = lacking(&whole, &target);
+        Ok((whole, add, groups))
+    }
+
+    /// Write a plan of [`Self::plan_extras`] to contact `into`: of `fields`'
+    /// entries those it lacks now (one `updateContact` with its etag, the
+    /// contact's own entries and these; a newer copy is
+    /// [`EditError::Conflict`]), and the labels it is not in. Writes nothing
+    /// it has already, so a try again after a failure adds nothing twice.
+    pub async fn apply_extras(&self, pool: &db::pool::DbPoolManager, user: &str, into: &str, fields: &Map<String, Value>, groups: &[String]) -> Result<(), EditError> {
+        let id = into.to_string();
+        let li = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+        Self::needs_scope(pool, user, li.account).await?;
+        let token = self.token(pool, user, li.account).await?;
+        let target = self.get_whole(&token, &li.href).await?;
+        let add = lacking(&Value::Object(fields.clone()), &target);
         if !add.is_empty() {
             let mut body = Map::new();
             body.insert("etag".into(), target.get("etag").cloned().unwrap_or(Value::Null));
             for (f, entries) in &add {
-                let mut list: Vec<Value> = target.get(f.as_str()).and_then(Value::as_array).into_iter().flatten().map(bare).collect();
+                let mut list = own_entries(&target, f);
                 list.extend(entries.as_array().into_iter().flatten().cloned());
                 body.insert(f.clone(), Value::Array(list));
             }
-            let fields: Vec<&str> = add.keys().map(String::as_str).collect();
+            let names: Vec<&str> = add.keys().map(String::as_str).collect();
             let req = self
                 .g
                 .http()
                 .patch(format!("{}/{}:updateContact", self.api, li.href))
                 .bearer_auth(&token)
-                .query(&[("updatePersonFields", fields.join(",").as_str()), ("personFields", PERSON_FIELDS)])
+                .query(&[("updatePersonFields", names.join(",").as_str()), ("personFields", PERSON_FIELDS)])
                 .json(&Value::Object(body));
             let p = self.send(req, "Google contact update").await?.ok_or_else(|| GError::Google("Google contact update: no answer".into()))?;
             self.keep_person(pool, user, li.account, li.book, p).await?;
         }
         let theirs = labels(&target);
-        let groups: Vec<String> = labels(&whole).into_iter().filter(|g| !theirs.contains(g)).collect();
-        self.label(&token, &li.href, &groups, true).await?;
-        Ok((whole, add, groups))
+        let missing: Vec<String> = groups.iter().filter(|g| !theirs.contains(g)).cloned().collect();
+        self.label(&token, &li.href, &missing, true).await
     }
 
-    /// Take out of contact `into` what [`Self::carry_extras`] carried to it
+    /// Take out of contact `into` what [`Self::apply_extras`] carried to it
     /// (`fields`' entries, `groups`' labels), what of it is still there.
     pub async fn drop_extras(&self, pool: &db::pool::DbPoolManager, user: &str, into: &str, fields: &Map<String, Value>, groups: &[String]) -> Result<(), EditError> {
         let id = into.to_string();

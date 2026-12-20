@@ -50,6 +50,8 @@ pub(crate) struct Mock {
     pub(crate) refuse_create: bool,
     /// Creates made but answered 500 (the answer lost).
     pub(crate) fail_after_create: bool,
+    /// Changes of the user's labels (not the star) answered 403.
+    pub(crate) refuse_labels: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<Mock>>;
@@ -233,6 +235,8 @@ async fn group_members(State(st): State<Shared>, headers: HeaderMap, AxPath(rest
                 missing.push(name);
             } else if group == "starred" {
                 st.star(&id, on, true);
+            } else if st.refuse_labels {
+                return (StatusCode::FORBIDDEN, r#"{"error":{"code":403,"status":"PERMISSION_DENIED","message":"The caller does not have permission"}}"#).into_response();
             } else {
                 // A label of the user's.
                 let full = format!("contactGroups/{group}");

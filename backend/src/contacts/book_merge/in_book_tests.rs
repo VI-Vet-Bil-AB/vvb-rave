@@ -459,6 +459,35 @@ async fn an_undo_whose_create_answer_was_lost_does_not_make_the_person_twice() {
     assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
 }
 
+#[tokio::test]
+async fn a_carry_that_stops_half_way_is_finished_without_doubles_and_undone_in_full() {
+    let mut other = alice_at_google();
+    other["urls"] = json!([{ "value": "https://alice.example" }]);
+    other["memberships"] = json!([{ "contactGroupMembership": { "contactGroupId": "friends", "contactGroupResourceName": "contactGroups/friends" } }]);
+    let f = Fx::new(&[("g1", alice_home()), ("g2", other)]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    // The websites are written, then the label is refused.
+    f.google.lock().unwrap().refuse_labels = true;
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert!(f.google.lock().unwrap().people.contains_key("g2"), "not deleted");
+    assert_eq!(values(&f.person("g1"), "urls"), ["https://alice.example"]);
+
+    f.google.lock().unwrap().refuse_labels = false;
+    let fin = super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.unwrap();
+    assert_eq!(fin.state, "done", "{fin:?}");
+    let p = f.person("g1");
+    assert_eq!(values(&p, "urls"), ["https://alice.example"], "not twice");
+    assert!(p["memberships"].as_array().unwrap().iter().any(|m| m["contactGroupMembership"]["contactGroupResourceName"] == "contactGroups/friends"));
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    let p = f.person("g1");
+    assert!(p.get("urls").is_none(), "all of the plan taken out: {p}");
+    assert!(p["memberships"].as_array().is_none_or(|a| a.iter().all(|m| m["contactGroupMembership"]["contactGroupResourceName"] != "contactGroups/friends")));
+}
+
 // ---------------------------------------------------------------------------
 // CardDAV
 // ---------------------------------------------------------------------------
