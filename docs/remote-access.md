@@ -19,7 +19,7 @@ itself. A LAN address such as `http://192.168.1.10:3011` is not one.
 | Feature | Plain http on the LAN | https |
 |---|---|---|
 | Reading, searching, writing and sending mail, calendar, contacts, settings | ✓ | ✓ |
-| Sign-in and two-step verification with an authenticator app (TOTP) | ✓ (`COOKIE_SECURE=auto`, [cookies](configuration.md#cookies-over-http-and-https)) | ✓ |
+| Sign-in and two-step verification with an authenticator app (TOTP) | ✓ (`COOKIE_SECURE=auto`, [cookies](configuration.md#cookies-over-http-and-https); the Docker stack always sets an https `WEBAUTHN_RP_ORIGIN`, so there set `RAVE_COOKIE_SECURE=false` in `.env` for plain http) | ✓ |
 | Installing Rave as an app (PWA), *Share to Rave*, opening `mailto:` links | – (needs a service worker) | ✓ |
 | Notifications while Rave is closed (Web Push) | – (needs a service worker) | ✓ |
 | Unread count on the app icon (Badging API) | – | ✓ |
