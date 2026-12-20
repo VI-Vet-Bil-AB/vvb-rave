@@ -33,7 +33,9 @@ pub async fn unsubscribe(
     services: AppServices,
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
-    let folder = super::folder_for(&session, &folder_id)?;
+    // Unsubscribing takes the folder's address off a list: in a shared
+    // mailbox only a member who may send as it does that.
+    let folder = super::folder_to_change(&session, &folder_id)?;
 
     let (raw, excluded, default_identity) = {
         let folder = folder.clone();

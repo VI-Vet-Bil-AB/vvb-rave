@@ -60,6 +60,8 @@ async fn setup(data_dir: &TempDir, owner: &str, id: i64, role: Option<Role>) -> 
         case("POST", "/api/messages/move".into(), Some(format!(r#"{{"from_folder":"{inbox_id}","to_folder":"{f}","uid":1}}"#)), Need::Change),
         case("POST", "/api/messages/move/bulk".into(), Some(format!(r#"{{"from_folder":"{f}","to_folder":"{inbox_id}","uids":[1]}}"#)), Need::Change),
         case("POST", format!("/api/messages/{f}/1/report-spam"), None, Need::Read),
+        // Takes the mailbox's address off a list: a change.
+        case("POST", format!("/api/messages/{f}/1/unsubscribe"), None, Need::Change),
         case("POST", "/api/bulk-jobs/count".into(), Some(format!(r#"{{"folder":"{f}"}}"#)), Need::Read),
         case("POST", "/api/bulk-jobs".into(), Some(format!(r#"{{"set":{{"folder":"{f}"}},"action":"star"}}"#)), Need::Change),
         case("POST", "/api/bulk-jobs".into(), Some(format!(r#"{{"set":{{"folder":"{f}"}},"action":"trash","to":"{inbox_id}"}}"#)), Need::Change),
