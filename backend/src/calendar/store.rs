@@ -114,15 +114,52 @@ fn row_to_event(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Option<String>, db::
             guest_copy: r.get::<_, i64>(21)? != 0,
             exdates: None,
             my_response: r.get(23)?,
+            calendars: Vec::new(),
         },
     ))
+}
+
+/// The quick-list keys (`google:<account>:<calendar>`) of the shown Google
+/// calendars each Google event overlapping `[start, end)` is in, by event id
+/// (`google:<account>:<event>`; the view does not carry the calendar).
+fn google_calendar_keys(conn: &Connection, start: &str, end: &str) -> Result<std::collections::HashMap<String, Vec<String>>, String> {
+    let mut st = conn
+        .prepare(
+            "SELECT e.account_id, e.event_id, e.calendar_id FROM google_events e
+             JOIN google_calendars c ON c.account_id = e.account_id AND c.calendar_id = e.calendar_id
+             WHERE c.selected = 1 AND e.start_time < ?2 AND e.end_time > ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = st
+        .query_map(params![start, end], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+        .map_err(|e| e.to_string())?;
+    let mut out: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for row in rows {
+        let (account, event, calendar) = row.map_err(|e| e.to_string())?;
+        let keys = out.entry(format!("google:{account}:{event}")).or_default();
+        let key = format!("google:{account}:{calendar}");
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    Ok(out)
+}
+
+/// The quick-list keys of the calendars an event of the view is in.
+fn calendar_keys(id: &str, google: &std::collections::HashMap<String, Vec<String>>) -> Vec<String> {
+    if let Some((cal, _)) = parse_cal_id(id) {
+        return vec![format!("cal:{cal}")];
+    }
+    google.get(id).cloned().unwrap_or_default()
 }
 
 /// Events of the shown calendars overlapping `[start, end)`. The same
 /// meeting seen through two calendars (two Google accounts, or a calendar
 /// also subscribed to as a feed) is listed once: Google's primary and owned
-/// calendars first.
+/// calendars first. Each event names the calendars it is in (`calendars`),
+/// so the calendar's quick list can hide it with all of them.
 pub fn events_in_range(conn: &Connection, start: &str, end: &str) -> Result<Vec<db::calendar::CalendarEvent>, String> {
+    let google = google_calendar_keys(conn, start, end)?;
     let mut st = conn
         .prepare(&format!(
             "SELECT {COLS} FROM remote_events
@@ -131,15 +168,24 @@ pub fn events_in_range(conn: &Connection, start: &str, end: &str) -> Result<Vec<
         ))
         .map_err(|e| e.to_string())?;
     let rows = st.query_map(params![start, end], row_to_event).map_err(|e| e.to_string())?;
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut out: Vec<db::calendar::CalendarEvent> = Vec::new();
     for row in rows {
-        let (key, event) = row.map_err(|e| e.to_string())?;
-        if let Some(k) = key
-            && !seen.insert(k)
-        {
-            continue;
+        let (key, mut event) = row.map_err(|e| e.to_string())?;
+        let keys = calendar_keys(&event.id, &google);
+        if let Some(k) = key {
+            if let Some(&at) = seen.get(&k) {
+                let kept = &mut out[at].calendars;
+                for c in keys {
+                    if !kept.contains(&c) {
+                        kept.push(c);
+                    }
+                }
+                continue;
+            }
+            seen.insert(k, out.len());
         }
+        event.calendars = keys;
         out.push(event);
     }
     Ok(out)
@@ -351,6 +397,8 @@ mod tests {
         assert_eq!((cup.start_time.as_str(), cup.end_time.as_str()), ("2026-12-05T00:00:00", "2026-12-05T23:59:59"));
         let standup = events.iter().find(|e| e.title == "Standup").unwrap();
         assert_eq!((standup.source.as_str(), standup.color.as_deref()), ("google", Some("blue")));
+        assert_eq!(standup.calendars, ["google:1:a@example.com", "cal:3"], "the subscribed copy's calendar is named too");
+        assert_eq!(home.calendars, ["cal:3"]);
         assert_eq!(get_event(&conn, "cal:3:k1").unwrap().unwrap().title, "Home match");
         assert_eq!(get_event(&conn, "google:1:e2").unwrap().unwrap().title, "Lunch");
         assert!(get_event(&conn, "cal:3:nope").unwrap().is_none());
@@ -359,6 +407,21 @@ mod tests {
         conn.execute("UPDATE cal_calendars SET visible = 0", []).unwrap();
         let events = events_in_range(&conn, "2026-12-01T00:00:00", "2026-12-08T00:00:00").unwrap();
         assert!(!events.iter().any(|e| e.source == "subscription"));
+    }
+
+    #[test]
+    fn calendars_turned_off_are_gone_from_the_view_search_and_reminders() {
+        let conn = db::pool::open_test_db();
+        google_fixture(&conn);
+        feed_fixture(&conn, Some(15));
+        let range = || events_in_range(&conn, "2026-12-01T00:00:00", "2026-12-08T00:00:00").unwrap();
+        assert!(!search_events(&conn, "match", 10).unwrap().is_empty());
+        conn.execute("UPDATE cal_calendars SET visible = 0", []).unwrap();
+        conn.execute("UPDATE google_calendars SET selected = 0", []).unwrap();
+        assert!(range().is_empty(), "{:?}", range().iter().map(|e| &e.title).collect::<Vec<_>>());
+        assert!(search_events(&conn, "match", 10).unwrap().is_empty());
+        assert!(search_events(&conn, "standup", 10).unwrap().is_empty());
+        assert!(due_reminders(&conn, at("2026-12-03T00:00:00Z"), at("2026-12-04T00:00:00Z")).unwrap().is_empty());
     }
 
     #[test]

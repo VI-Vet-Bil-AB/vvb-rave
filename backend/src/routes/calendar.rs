@@ -55,14 +55,32 @@ pub async fn list_events(
 ) -> Result<Response, AppError> {
     let events = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
         let mut events = db::calendar::list_events(conn, &params.start, &params.end)?;
+        for e in &mut events {
+            e.calendars = vec!["rave:1".to_string()];
+        }
         // Other calendars' events (Google, subscriptions), minus meetings
-        // already in Rave's own calendar.
-        let own: std::collections::HashSet<String> =
-            events.iter().filter_map(|e| e.source_uid.as_ref().map(|u| format!("{u}|{}", e.start_time))).collect();
+        // already in Rave's own calendar; those name the other calendars
+        // too, so hiding Rave's in the quick list leaves them shown.
+        let own: std::collections::HashMap<String, usize> = events
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| e.source_uid.as_ref().map(|u| (format!("{u}|{}", e.start_time), i)))
+            .collect();
         let remote = crate::calendar::store::events_in_range(conn, &params.start, &params.end).unwrap_or_default();
-        events.extend(remote.into_iter().filter(|g| {
-            g.source_uid.as_ref().is_none_or(|u| !own.contains(&format!("{u}|{}", g.start_time)))
-        }));
+        let mut shown = Vec::with_capacity(remote.len());
+        for g in remote {
+            match g.source_uid.as_ref().and_then(|u| own.get(&format!("{u}|{}", g.start_time))) {
+                Some(&at) => {
+                    for c in g.calendars {
+                        if !events[at].calendars.contains(&c) {
+                            events[at].calendars.push(c);
+                        }
+                    }
+                }
+                None => shown.push(g),
+            }
+        }
+        events.extend(shown);
         Ok(events)
     })
     .await
