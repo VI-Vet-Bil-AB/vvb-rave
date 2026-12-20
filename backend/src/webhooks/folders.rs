@@ -64,7 +64,8 @@ fn leaf(folder: &str) -> String {
 /// (by special-use flag or common name), Gmail's virtual folders, an outbox
 /// or templates folder, Rave's Snoozed folder, and the folders of shared
 /// mailboxes (every member's hook would announce the same mail). Picking it
-/// still works.
+/// still works, except for a shared mailbox's folders: webhooks never see
+/// those (see [`Webhooks::folder_mail_received`]).
 pub fn excluded_from_all(folder: &str, flags_csv: &str) -> bool {
     crate::shared_mailbox::is_shared(folder)
         || has_flag(flags_csv, EXCLUDED_FLAGS)
@@ -231,7 +232,9 @@ impl Webhooks {
     /// per message for each hook that covers the folder, for mail that
     /// arrived since the hook's `mail_since`.
     pub async fn folder_mail_received(&self, user: &str, login: &str, folder: &str, messages: Vec<MailMeta>) {
-        if messages.is_empty() || is_inbox(folder) || !self.wants_mail(user).await {
+        // A shared mailbox's mail is other people's: never sent out, also
+        // not for a hook picked before the folder was one.
+        if messages.is_empty() || is_inbox(folder) || crate::shared_mailbox::is_shared(folder) || !self.wants_mail(user).await {
             return;
         }
         let (login, folder) = (login.to_string(), folder.to_string());

@@ -56,6 +56,12 @@ fn picked_folders_are_checked() {
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     assert!(opts(MailFolders::Picked, &many).normalized().is_err());
     assert!(opts(MailFolders::All, &["Receipts"]).normalized().unwrap().mail_folder_list.is_empty());
+    // A shared mailbox's folders are never a hook's, in any spelling.
+    crate::shared_mailbox::names::note_owner("hooks-team@example.com", 9601, "Team");
+    for f in ["shared/hooks-team@example.com", "shared/hooks-team@example.com/Sent", "shared/Hooks-Team@example.com"] {
+        assert!(opts(MailFolders::Picked, &["Receipts", f]).normalized().is_err(), "{f}");
+    }
+    crate::shared_mailbox::names::forget_owner("hooks-team@example.com");
     // Older hooks have no folder fields: the inbox.
     let old = HookOptions::parse(r#"{"chat_filter":"notify","chat_accounts":["main"]}"#);
     assert_eq!(old.mail_folders, MailFolders::Inbox);
