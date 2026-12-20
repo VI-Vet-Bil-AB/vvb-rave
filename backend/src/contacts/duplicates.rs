@@ -530,8 +530,13 @@ pub struct Group {
     /// folded into: it stays as its server has it, what they bring is kept
     /// on it in Rave only.
     pub into_card: bool,
-    /// Why it cannot be merged in Rave (yet): `same_book` (two contacts of
-    /// one address book), `books` (of different address books or accounts).
+    /// Two or more contacts of one address book Rave can write to: merged
+    /// there (the contact that stays written, the others deleted from the
+    /// book; [`super::book_merge::in_book`]). The first member is one of them.
+    pub in_book: bool,
+    /// Why it cannot be merged in Rave: `read_only` (contacts of one address
+    /// book Rave cannot write to), `books` (of different address books or
+    /// accounts: linked instead). `same_book` only before [`settle`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blocked: Option<&'static str>,
     /// Contacts of different address books (`blocked` is `books`): linked
@@ -622,7 +627,7 @@ pub(crate) fn groups(contacts: &[Contact], country: Option<&str>, dismissed: &Ha
             let (blocked, into_card) = plan(&members);
             let defaults = default_fields(&members, &survivor);
             let conflicts = conflicts(&members);
-            Group { members, score, likely, reasons: reasons.into_iter().collect(), token, mergeable: blocked.is_none(), into_card, linkable: blocked == Some("books"), blocked, defaults, conflicts }
+            Group { members, score, likely, reasons: reasons.into_iter().collect(), token, mergeable: blocked.is_none(), into_card, in_book: false, linkable: blocked == Some("books"), blocked, defaults, conflicts }
         })
         .collect();
     out.sort_by(|a, b| b.likely.cmp(&a.likely).then(b.score.cmp(&a.score)).then_with(|| a.members[0].name.to_lowercase().cmp(&b.members[0].name.to_lowercase())));
@@ -685,14 +690,16 @@ pub struct MergeFields {
 }
 
 /// The member that stays by default: the one address-book contact (the
-/// others are folded into it); else the one with the most filled in, then
-/// the most recently changed, then the oldest id.
+/// others are folded into it); else the one with the most filled in (of
+/// contacts of one address book, one of its cards), then the most recently
+/// changed, then the oldest id.
 pub fn default_survivor(members: &[Contact]) -> String {
-    if let (_, true) = plan(members)
-        && let Some(card) = members.iter().find(|c| c.book_id.is_some())
-    {
+    let (blocked, into_card) = plan(members);
+    if into_card && let Some(card) = members.iter().find(|c| c.book_id.is_some()) {
         return card.id.clone();
     }
+    // Contacts of one address book: one of its cards stays (merged there).
+    let same_book = blocked == Some("same_book");
     let filled = |c: &Contact| {
         [!c.name.is_empty(), !c.email.is_empty(), !c.company.is_empty(), !c.notes.is_empty(), !c.birthday.is_empty(), !c.photo.is_empty()]
             .iter()
@@ -704,6 +711,7 @@ pub fn default_survivor(members: &[Contact]) -> String {
     };
     members
         .iter()
+        .filter(|c| !same_book || c.book_id.is_some())
         .max_by(|a, b| filled(a).cmp(&filled(b)).then(a.updated_at.cmp(&b.updated_at)).then(b.id.cmp(&a.id)))
         .map(|c| c.id.clone())
         .unwrap_or_default()
@@ -949,7 +957,10 @@ pub fn view(conn: &Connection) -> Result<DuplicatesView, String> {
     // Contacts linked as one person are not duplicates of each other.
     let mut skip = dismissed(conn)?;
     skip.extend(super::people::linked_pairs(conn)?);
-    let groups = groups(&contacts, phone_country.effective(), &skip);
+    let mut groups = groups(&contacts, phone_country.effective(), &skip);
+    for g in &mut groups {
+        settle(conn, g)?;
+    }
     Ok(DuplicatesView { groups, dismissed: dismissed_pairs(conn)?, phone_country })
 }
 
@@ -976,19 +987,40 @@ pub fn preview(conn: &Connection, survivor: &str, other: &str) -> Result<Option<
         members.sort_by_key(|c| c.book_id.is_none());
     }
     let survivor = members[0].id.clone();
-    Ok(Some(Group {
+    let mut group = Group {
         score: score.max(0),
         likely: score >= LIKELY,
         reasons: reasons.into_iter().collect(),
         token: token(&members),
         mergeable: blocked.is_none(),
         into_card,
+        in_book: false,
         linkable: blocked == Some("books"),
         blocked,
         defaults: default_fields(&members, &survivor),
         conflicts: conflicts(&members),
         members,
-    }))
+    };
+    settle(conn, &mut group)?;
+    Ok(Some(group))
+}
+
+/// Contacts of one address book (`same_book`): merged there when Rave can
+/// write to the book (`in_book`), else `read_only`.
+pub(crate) fn settle(conn: &Connection, g: &mut Group) -> Result<(), String> {
+    if g.blocked != Some("same_book") {
+        return Ok(());
+    }
+    let book = g.members.iter().find_map(|c| c.book_id);
+    let writable: bool = conn
+        .query_row("SELECT EXISTS(SELECT 1 FROM card_books WHERE id = ?1 AND can_write = 1 AND enabled = 1)", [book], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    if writable {
+        (g.blocked, g.mergeable, g.in_book) = (None, true, true);
+    } else {
+        g.blocked = Some("read_only");
+    }
+    Ok(())
 }
 
 #[cfg(test)]

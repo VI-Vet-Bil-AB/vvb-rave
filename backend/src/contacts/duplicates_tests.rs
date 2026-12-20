@@ -272,12 +272,18 @@ fn any_two_contacts_can_be_previewed_for_a_merge_the_one_dropped_on_kept() {
     assert!(g.mergeable && g.into_card && g.blocked.is_none());
     assert_eq!((g.members[0].id.as_str(), g.defaults.name.as_str()), ("k", "Kim Lind"));
     assert_eq!(g.defaults.emails.len(), 2);
-    // Two cards: of one book, or of two, not merged in Rave (yet).
+    // Two cards of one book: merged there when Rave can write to it, else
+    // said why (no book row here: not writable); of two books, linked.
     let mut card2 = c("k2", "Kim Lind", "kim@example.net", &[]);
     card2.book_id = Some(3);
     crate::db::contacts::upsert_contact(&conn, &card2).unwrap();
     let g = preview(&conn, "k", "k2").unwrap().unwrap();
-    assert_eq!((g.mergeable, g.blocked), (false, Some("same_book")));
+    assert_eq!((g.mergeable, g.in_book, g.blocked), (false, false, Some("read_only")));
+    conn.execute_batch("PRAGMA foreign_keys=OFF;").unwrap();
+    conn.execute("INSERT INTO card_books (id, source_id, remote_id, name, can_write) VALUES (3, 1, 'book', 'Book', 1)", []).unwrap();
+    let g = preview(&conn, "k", "k2").unwrap().unwrap();
+    assert_eq!((g.mergeable, g.in_book, g.blocked), (true, true, None));
+    assert_eq!(g.members[0].id, "k", "a card of the book stays");
     card2.book_id = Some(4);
     crate::db::contacts::upsert_contact(&conn, &card2).unwrap();
     assert_eq!(preview(&conn, "k2", "k").unwrap().unwrap().blocked, Some("books"));
