@@ -272,6 +272,66 @@ async fn a_google_delete_made_whose_answer_was_lost_is_put_back_by_undo() {
 }
 
 #[tokio::test]
+async fn a_write_google_merged_with_its_own_change_is_not_written_again_and_undo_asks() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    // The name is changed at Google just as Rave writes another one: Google's
+    // name is kept, the rest written, and the update ends in a conflict.
+    f.google.lock().unwrap().change_before_update = Some(json!({ "names": [{ "displayName": "Alice Q. Example", "givenName": "Alice Q.", "familyName": "Example" }] }));
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice M. Example"))).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert_eq!(part(&rep, &a.id).error, "conflict");
+    assert!(f.google.lock().unwrap().people.contains_key("g2"), "nothing deleted");
+    let p = f.person("g1");
+    assert_eq!(values(&p, "emailAddresses"), ["alice@example.com", "alice@work.example"], "written");
+    assert_eq!(p["names"][0]["displayName"], "Alice Q. Example");
+
+    // Finishing does not write the merged card over Google's change.
+    let patches = f.google.lock().unwrap().calls_of("PATCH").len();
+    let fin = super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.unwrap();
+    assert_eq!(part(&fin, &a.id).error, "changed", "{fin:?}");
+    assert_eq!(f.google.lock().unwrap().calls_of("PATCH").len(), patches);
+    // Undo asks first: the card is not only this merge's write.
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Undo(UndoError::Changed))));
+    assert_eq!(f.google.lock().unwrap().calls_of("PATCH").len(), patches);
+    f.undo_in_book(done.id, UndoMode::Keep).await.unwrap();
+    let p = f.person("g1");
+    assert_eq!(values(&p, "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(p["names"][0]["displayName"], "Alice Q. Example", "kept");
+}
+
+#[tokio::test]
+async fn an_undo_that_stopped_half_way_can_be_finished_after_the_undo_window() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    let (done, _) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+
+    // The one that stays is changed back, then Google refuses to make the other again.
+    f.google.lock().unwrap().refuse_create = true;
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Partial(_))));
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(f.google.lock().unwrap().people.len(), 1);
+    // Finishing the merge is refused while its undo is half-way.
+    let fin = super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await;
+    assert!(matches!(fin, Err(super::super::WriteError::Invalid(_))), "{fin:?}");
+    assert_eq!(f.google.lock().unwrap().people.len(), 1);
+
+    let later = now() + 31 * 86_400;
+    f.db(move |c| merge::prune_log(c, later)).await;
+    let listed = f.db(move |c| recent(c, later)).await;
+    let row = listed.iter().find(|m| m.id == done.id).expect("still listed");
+    assert!(row.can_undo && row.write.as_ref().is_some_and(|w| w.undoing), "{row:?}");
+    f.google.lock().unwrap().refuse_create = false;
+    undo(&f.books(), &f.pool, USER, done.id, UndoMode::Ask, later).await.unwrap();
+    assert_eq!(f.google.lock().unwrap().people.len(), 2);
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
+#[tokio::test]
 async fn undo_asks_about_a_change_since_and_keeps_it_without_what_the_other_brought() {
     let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
     f.google_on().await;

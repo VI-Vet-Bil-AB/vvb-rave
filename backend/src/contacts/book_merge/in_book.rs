@@ -260,7 +260,7 @@ pub(super) async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user:
     }
     let Some(into_n) = r.parts.iter().position(|p| p.role == "write") else { return Ok(()) };
     // An undo that stopped half-way is undone again, not finished.
-    if r.parts.iter().any(|p| p.state == "restored") {
+    if r.undoing || r.parts.iter().any(|p| p.state == "restored") {
         r.parts[into_n].error = "undoing".into();
         return save(pool, user, id, r).await;
     }
@@ -466,7 +466,9 @@ fn load_row(conn: &Connection, id: i64, now: i64) -> Result<Result<Loaded, UndoE
         .map_err(sql)?;
     let Some((survivor, before, after, state, created_at)) = row else { return Ok(Err(UndoError::NotFound)) };
     let Some(record) = record_of(&after).filter(|r| r.kind == WriteKind::Merge) else { return Ok(Err(UndoError::NotFound)) };
-    if !(state == "done" || state == "partial") || created_at < now - merge::KEEP_SECS {
+    // An undo that did not finish can be finished also after the window
+    // (the row and its cards are kept for it).
+    if !(state == "done" || state == "partial") || (created_at < now - merge::KEEP_SECS && !record.undoing) {
         return Ok(Err(UndoError::Gone));
     }
     let snap: Snapshot = serde_json::from_str(&before).map_err(|e| e.to_string())?;
@@ -522,10 +524,19 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         };
         let now_fields = place.fields();
         if now_fields != old {
-            let written = raw_fields(&w.after);
-            let changed = written.is_some_and(|f| f != now_fields);
+            // Changed since the merge wrote it; or the merge's write did not
+            // end with a read-back (Google merged it with a change made there
+            // meanwhile, or the answer was lost): not known to be this
+            // merge's alone, so asked about too.
+            let changed = raw_fields(&w.after).is_none_or(|f| f != now_fields);
             if changed && mode == UndoMode::Ask {
                 return Err(UndoFail::Undo(UndoError::Changed));
+            }
+            // Something is changed back now: the row and its cards are
+            // kept until this undo finishes.
+            if !r.undoing {
+                r.undoing = true;
+                save(pool, user, id, &r).await?;
             }
             let target = if changed && mode == UndoMode::Keep { without(&now_fields, &brought(&old, &r, &snap, &survivor, country), country) } else { old };
             if target != now_fields {
@@ -546,6 +557,7 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
             }
         }
         r.parts[n].state = "restored".into();
+        r.undoing = true;
         save(pool, user, id, &r).await?;
     }
 

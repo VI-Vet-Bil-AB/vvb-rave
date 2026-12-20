@@ -43,6 +43,13 @@ pub(crate) struct Mock {
     pub(crate) refuse_delete: bool,
     /// Deletes made but answered 500 (the answer lost).
     pub(crate) fail_after_delete: bool,
+    /// The next update finds the person changed at Google first (these
+    /// fields set, a new etag): answered as a stale etag.
+    pub(crate) change_before_update: Option<Value>,
+    /// Creates answered 500, nothing made.
+    pub(crate) refuse_create: bool,
+    /// Creates made but answered 500 (the answer lost).
+    pub(crate) fail_after_create: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<Mock>>;
@@ -137,8 +144,14 @@ async fn create(State(st): State<Shared>, headers: HeaderMap, AxQuery(q): AxQuer
         return r;
     }
     st.calls.push(("POST".into(), "/people:createContact".into(), q, body.clone()));
+    if st.refuse_create {
+        return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
+    }
     let id = format!("c{}", st.seq + 100);
     st.put(&id, body);
+    if st.fail_after_create {
+        return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
+    }
     Json(st.person(&id)).into_response()
 }
 
@@ -162,6 +175,13 @@ async fn one(State(st): State<Shared>, headers: HeaderMap, method: Method, AxPat
                 return (StatusCode::BAD_REQUEST, json!({ "error": { "code": 400, "status": "FAILED_PRECONDITION", "message": m } }).to_string()).into_response();
             }
             let mut p = st.person(&id);
+            if let Some(change) = st.change_before_update.take() {
+                for (k, v) in change.as_object().cloned().unwrap_or_default() {
+                    p[k.as_str()] = v;
+                }
+                st.put(&id, p.clone());
+                p = st.person(&id);
+            }
             if body["etag"] != p["etag"] {
                 return (
                     StatusCode::BAD_REQUEST,
