@@ -41,6 +41,8 @@ pub(crate) struct Mock {
     pub(crate) refuse_update: Option<String>,
     /// Deletes answered 403 PERMISSION_DENIED.
     pub(crate) refuse_delete: bool,
+    /// Deletes made but answered 500 (the answer lost).
+    pub(crate) fail_after_delete: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<Mock>>;
@@ -183,6 +185,9 @@ async fn one(State(st): State<Shared>, headers: HeaderMap, method: Method, AxPat
         }
         ("DELETE", "deleteContact") => {
             st.remove(&id);
+            if st.fail_after_delete {
+                return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
+            }
             Json(json!({})).into_response()
         }
         _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),

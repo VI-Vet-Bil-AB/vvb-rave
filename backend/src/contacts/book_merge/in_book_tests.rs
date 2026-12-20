@@ -201,7 +201,7 @@ async fn a_delete_refused_after_the_write_is_partial_finish_goes_on_and_undo_tak
     let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
     assert_eq!(rep.state, "partial", "{rep:?}");
     assert!(!part(&rep, &w.id).error.is_empty());
-    assert_eq!(part(&rep, &w.id).state, "pending");
+    assert_eq!(part(&rep, &w.id).state, "deleting");
     assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com", "alice@work.example"]);
     assert!(f.google.lock().unwrap().people.contains_key("g2"));
     let m = &f.merges().await[0];
@@ -217,6 +217,58 @@ async fn a_delete_refused_after_the_write_is_partial_finish_goes_on_and_undo_tak
     f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
     assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com"]);
     assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
+#[tokio::test]
+async fn a_card_changed_at_google_before_finish_is_not_deleted() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    f.google.lock().unwrap().refuse_delete = true;
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "partial");
+    // A number added to the other at Google after the merge: not in the merged card.
+    {
+        let mut m = f.google.lock().unwrap();
+        m.refuse_delete = false;
+        let mut p = m.person("g2");
+        p["phoneNumbers"] = json!([{ "value": "+46 8 222 22 22", "type": "work" }, { "value": "+46 31 333 33 33" }]);
+        m.put("g2", p);
+    }
+    let fin = super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.unwrap();
+    assert_eq!(fin.state, "partial", "{fin:?}");
+    assert_eq!(part(&fin, &w.id).error, "changed");
+    assert!(f.google.lock().unwrap().people.contains_key("g2"), "not deleted");
+    assert_eq!(f.google.lock().unwrap().calls_of("DELETE").len(), 1, "only the refused one");
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(values(&f.person("g2"), "phoneNumbers").len(), 2, "its change kept");
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
+#[tokio::test]
+async fn a_google_delete_made_whose_answer_was_lost_is_put_back_by_undo() {
+    for finish_first in [true, false] {
+        let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+        f.google_on().await;
+        let a = f.by_email("alice@example.com").await.unwrap();
+        let w = f.by_email("alice@work.example").await.unwrap();
+        f.google.lock().unwrap().fail_after_delete = true;
+        let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+        assert_eq!((rep.state.as_str(), part(&rep, &w.id).state.as_str()), ("partial", "deleting"), "{rep:?}");
+        assert!(!f.google.lock().unwrap().people.contains_key("g2"), "deleted at Google all the same");
+        f.google.lock().unwrap().fail_after_delete = false;
+        if finish_first {
+            let fin = super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.unwrap();
+            assert_eq!((fin.state.as_str(), part(&fin, &w.id).state.as_str()), ("done", "deleted"), "{fin:?}");
+        }
+        let undone = f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+        assert_eq!(undone.restored, [w.id.clone()]);
+        assert_eq!(f.google.lock().unwrap().people.len(), 2, "made again (finished first: {finish_first})");
+        assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+    }
 }
 
 #[tokio::test]
@@ -375,4 +427,46 @@ async fn a_carddav_delete_refused_leaves_the_other_card_and_its_chat_people_go_b
     let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
     assert_eq!(link.as_deref(), Some(a.id.as_str()));
     assert!(f.by_id(&a.id).await.is_some());
+}
+
+#[tokio::test]
+async fn a_carddav_card_changed_right_before_its_delete_is_kept() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE), ("alice-work.vcf", ALICE_WORK)], true).await;
+    let f = Fx::new(&[]).await;
+    f.add_dav(&base).await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    let changed = ALICE_WORK.replace("END:VCARD", "NOTE:New desk\r\nEND:VCARD");
+    dav.lock().unwrap().change_before_delete = Some(changed.clone());
+
+    let (_, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert_eq!((part(&rep, &w.id).state.as_str(), part(&rep, &w.id).error.as_str()), ("deleting", "conflict"));
+    assert_eq!(dav.lock().unwrap().writes.iter().filter(|w| w.0 == "DELETE").count(), 1, "not tried again with the newer etag");
+    assert_eq!(card(&dav, "alice-work.vcf").unwrap(), changed);
+}
+
+#[tokio::test]
+async fn a_carddav_pair_sharing_an_address_both_come_back_on_undo() {
+    // The second card has an address of its own first, then the first card's.
+    let twin = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice-twin\r\nFN:Alice Example\r\nEMAIL:alice@home.example\r\nEMAIL:alice@example.com\r\nTEL:+46 8 222 22 22\r\nEND:VCARD\r\n";
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE), ("alice-twin.vcf", twin)], true).await;
+    let f = Fx::new(&[]).await;
+    f.add_dav(&base).await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let t = f.by_email("alice@home.example").await.unwrap();
+    assert_ne!(a.id, t.id);
+
+    let mut fields = both("Alice Example");
+    fields.emails = entries(&["alice@example.com", "alice@home.example"]);
+    fields.company = String::new();
+    let (done, rep) = f.merge_in_book(&[&a.id, &t.id], &a.id, Some(fields)).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+    assert!(card(&dav, "alice-twin.vcf").is_none());
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(card(&dav, "alice-twin.vcf").unwrap(), twin);
+    assert!(!card(&dav, "alice.vcf").unwrap().contains("home.example"));
+    assert_eq!(f.by_email("alice@home.example").await.unwrap().id, t.id);
+    assert_eq!(f.by_email("alice@example.com").await.unwrap().id, a.id);
 }

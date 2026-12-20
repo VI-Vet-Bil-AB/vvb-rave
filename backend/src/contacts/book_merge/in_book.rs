@@ -40,7 +40,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{book_name, code, stored_card, hand_over, kept, load, missing, put_back, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
+use super::{absent, bring_back, book_name, code, delete_as_read, stored_card, hand_over, kept, load, missing, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
 use crate::contacts::address_books::{self, BookOwner};
 use crate::contacts::books::{card_place, Books};
 use crate::contacts::duplicates::{self, MergeFields};
@@ -160,7 +160,7 @@ fn prepare(conn: &Connection, input: &MergeInput, serves: (bool, bool)) -> Resul
             return Err(MergeError::ReadOnly);
         }
         let (etag, raw) = stored_card(conn, &c.id)?.ok_or(MergeError::Stale)?;
-        cards.push((c.id.clone(), etag, raw));
+        cards.push((c.id.clone(), etag.clone(), raw.clone()));
         let stays = c.id == input.survivor;
         let mut p = Part {
             id: c.id.clone(),
@@ -169,6 +169,7 @@ fn prepare(conn: &Connection, input: &MergeInput, serves: (bool, bool)) -> Resul
             book_name: book_name(conn, place.book)?,
             role: if stays { "write" } else { "move" }.into(),
             state: "pending".into(),
+            shown: Some((etag, raw)),
             ..Part::default()
         };
         if stays {
@@ -264,7 +265,14 @@ pub(super) async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user:
         return save(pool, user, id, r).await;
     }
     if r.parts[into_n].state == "pending" {
-        write_survivor(books, pool, user, id, r, into_n).await?;
+        // Not written over when changed at its server since it was shown
+        // (unless by this merge's own write that was not all kept).
+        let ours = r.in_book.as_ref().map(|w| w.after.clone()).unwrap_or_default();
+        match as_shown(books, pool, user, &r.parts[into_n], &ours).await {
+            Ok(true) => write_survivor(books, pool, user, id, r, into_n).await?,
+            Ok(false) => r.parts[into_n].error = "changed".into(),
+            Err(e) => r.parts[into_n].error = e,
+        }
     }
     if r.parts[into_n].state != "written" {
         return save(pool, user, id, r).await;
@@ -272,20 +280,26 @@ pub(super) async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user:
     let into = r.parts[into_n].id.clone();
     let google_into = r.parts[into_n].card.as_ref().is_some_and(|k| k.google);
     for n in 0..r.parts.len() {
-        if r.parts[n].role != "move" || r.parts[n].state != "pending" {
+        if r.parts[n].role != "move" || !matches!(r.parts[n].state.as_str(), "pending" | "deleting") {
             continue;
         }
         let m = r.parts[n].id.clone();
-        match books.reread(user, &m).await {
-            Ok(Some(_)) => {}
-            // Deleted at its server meanwhile: nothing to delete.
-            Ok(None) => {
-                r.parts[n].state = "gone".into();
+        match as_shown(books, pool, user, &r.parts[n], "").await {
+            Ok(true) => {}
+            // Changed since it was shown: its change is not in the merged
+            // card, so it is not deleted (undo the merge and merge again).
+            Ok(false) => {
+                r.parts[n].error = "changed".into();
+                save(pool, user, id, r).await?;
+                continue;
+            }
+            Err(e) if e == "gone" => {
+                r.parts[n].state = absent(&r.parts[n]).into();
                 save(pool, user, id, r).await?;
                 continue;
             }
             Err(e) => {
-                r.parts[n].error = code(&e);
+                r.parts[n].error = e;
                 save(pool, user, id, r).await?;
                 continue;
             }
@@ -294,15 +308,38 @@ pub(super) async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user:
         let (card, snap) = db::pool::with_user_db(pool, user, move |c| hand_over(c, &mid, &target, prev, snap, google_into)).await?;
         r.target = snap;
         r.parts[n].card = card;
-        // Kept before the delete: an undo can put it back whatever happens next.
+        // Kept before the delete: an undo can put it back whatever happens
+        // next, also a delete made whose answer was lost.
+        r.parts[n].state = "deleting".into();
         save(pool, user, id, r).await?;
-        match books.delete(user, &m).await {
+        match delete_as_read(books, pool, user, &m).await {
             Ok(()) => r.parts[n].state = "deleted".into(),
             Err(e) => r.parts[n].error = code(&e),
         }
         save(pool, user, id, r).await?;
     }
     save(pool, user, id, r).await
+}
+
+/// Read part `p`'s card from its server again: whether it is as the user
+/// saw it (the same etag, or vCard when there is none), or as this merge
+/// wrote it (`ours`, a vCard read back). `Err`: the part's error (`gone`:
+/// not at its server).
+async fn as_shown(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, p: &Part, ours: &str) -> Result<bool, String> {
+    match books.reread(user, &p.id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return Err("gone".into()),
+        Err(e) => return Err(code(&e)),
+    }
+    let id = p.id.clone();
+    let Some((etag, raw)) = db::pool::with_user_db(pool, user, move |c| stored_card(c, &id)).await? else { return Err("gone".into()) };
+    let same = match &p.shown {
+        Some((Some(a), _)) if etag.is_some() => etag.as_deref() == Some(a.as_str()),
+        Some((_, shown)) => *shown == raw,
+        // A row from before the etag was kept: nothing to compare with.
+        None => true,
+    };
+    Ok(same || (!ours.is_empty() && raw_fields(ours).is_some_and(|f| Some(f) == raw_fields(&raw))))
 }
 
 /// Write the merged card to the contact that stays, read it back, and when
@@ -513,56 +550,13 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     }
 
     // The deleted cards back in the book, with their ids in Rave.
-    let mut restored = Vec::new();
     for m in 0..r.parts.len() {
-        if r.parts[m].role != "move" {
+        if r.parts[m].role != "move" || r.parts[m].state == "restored" {
             continue;
         }
-        let pid = r.parts[m].id.clone();
-        let card = r.parts[m].card.clone();
-        match (r.parts[m].state.as_str(), card) {
-            ("deleted", Some(card)) => {
-                let Some(book) = r.parts[m].book else { continue };
-                if card.raw.is_empty() {
-                    r.parts[m].error = "expired".into();
-                    continue;
-                }
-                let href = match books.recreate(user, book, &card.path, &card.raw).await {
-                    Ok(h) => h,
-                    Err(e) => {
-                        r.parts[m].error = code(&e);
-                        save(pool, user, id, &r).await?;
-                        continue;
-                    }
-                };
-                let (p, target, k) = (pid.clone(), survivor.clone(), card.clone());
-                db::pool::with_user_db(pool, user, move |c| put_back(c, book, &href, &p, &target, &k)).await?;
-                if card.google && card.favourite
-                    && let Err(e) = books.star(user, &pid, true).await
-                {
-                    tracing::warn!(error = ?e, "Contact put back at Google, its star not");
-                }
-            }
-            // Not deleted (a delete refused), or gone meanwhile: its chat
-            // people back to it if it is there.
-            (_, Some(card)) => {
-                let (p, target) = (pid.clone(), survivor.clone());
-                db::pool::with_user_db(pool, user, move |c| {
-                    if db::contacts::get_contact(c, &p)?.is_some() {
-                        for l in &card.links {
-                            c.execute("UPDATE chat_contact_links SET contact_id = ?3 WHERE user_id = ?1 AND contact_id = ?2", params![l, target, p]).map_err(sql)?;
-                        }
-                    }
-                    Ok(())
-                })
-                .await?;
-            }
-            _ => {}
-        }
-        r.parts[m].state = "restored".into();
-        restored.push(pid);
-        save(pool, user, id, &r).await?;
+        bring_back(books, pool, user, id, &mut r, m, &survivor, true).await?;
     }
+    let mut restored: Vec<String> = r.parts.iter().filter(|p| p.role == "move" && p.state == "restored").map(|p| p.id.clone()).collect();
     if r.parts.iter().any(|p| !p.error.is_empty()) {
         return Err(UndoFail::Partial(report(id, &r)));
     }

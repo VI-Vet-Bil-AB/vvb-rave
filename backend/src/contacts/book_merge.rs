@@ -316,6 +316,11 @@ struct Part {
     /// `move`: the card as it was before it was deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     card: Option<KeptCard>,
+    /// A merge inside one book: the card's etag and vCard as the user saw
+    /// them. One changed at its server since is not written over or
+    /// deleted (its `error` is `changed`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shown: Option<(Option<String>, String)>,
     /// Why the last try did not do this part (`conflict`, `read_only`,
     /// `not_found`, `gone`, `not_kept`, `too_many`, `server:<code>`...).
     #[serde(default, skip_serializing_if = "String::is_empty")]
