@@ -41,6 +41,10 @@ pub struct PersistedSession {
     /// `auth_method` so the SSO session marker and checks remain active.
     #[serde(default)]
     pub local_step_up: Option<crate::auth::session::AuthMethod>,
+    /// When the session was created (Unix milliseconds), inside the sealed
+    /// copy so it survives restarts and file copies.
+    #[serde(default)]
+    pub created_at: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -192,6 +196,7 @@ mod tests {
             smtp_tls: true,
             auth_method: Default::default(),
             local_step_up: None,
+            created_at: 100,
         }
     }
 

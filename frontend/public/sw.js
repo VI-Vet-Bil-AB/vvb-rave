@@ -43,11 +43,14 @@ function isPage(request, path) {
   // API responses (an attachment opened in a frame or tab is a navigation too)
   // are never cached here, and are left to the network and the app shell.
   if (rest.startsWith("/api/")) return false;
-  // A public link's page (/s/<token>): never kept, so no token stays in this cache.
+  // A public link's page (/s/<token>) and the SSO onboarding page (whose
+  // address carries an invitation token): never kept, so no token stays in
+  // this cache.
   if (rest.startsWith("/s/")) return false;
   // WebDAV files and well-known responses are not app shells.
   if (rest === "/dav" || rest.startsWith("/dav/")) return false;
   if (rest.startsWith("/.well-known/")) return false;
+  if (rest === "/onboarding" || rest === "/onboarding.html" || rest === "/onboarding.txt" || rest.startsWith("/onboarding/")) return false;
   if (request.mode === "navigate") return true;
   // Next's static export: page HTML and the .txt payloads client navigation loads.
   return !rest.startsWith("/api/") && !rest.startsWith("/_next/") && (/\.(html|txt)$/.test(rest) || rest === "/manifest.webmanifest");

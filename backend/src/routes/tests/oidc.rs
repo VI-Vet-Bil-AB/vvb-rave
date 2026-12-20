@@ -6,6 +6,7 @@ use super::*;
 use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
+use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 
@@ -17,12 +18,13 @@ struct Env {
     account_id: String,
     db_pool_manager: Arc<crate::db::pool::DbPoolManager>,
     admin: Arc<crate::routes::admin::AdminState>,
+    smtp: Arc<MockSmtpClient>,
     session: Vec<(&'static str, String)>,
     t: TestEnv,
 }
 
 async fn env_full(config: fn(&mut AppConfig), reauth: bool, admin: bool) -> Env {
-    let t = TestEnv::builder("alice@example.com")
+    let mut t = TestEnv::builder("alice@example.com")
         .config(|c| {
             c.user_directory_command = Some("true".into());
             c.allow_custom_mail_servers = false;
@@ -39,11 +41,13 @@ async fn env_full(config: fn(&mut AppConfig), reauth: bool, admin: bool) -> Env 
     if reauth {
         t.services.admin.stamp_ago(&account_id, std::time::Duration::from_secs(1));
     }
+    let smtp = Arc::new(MockSmtpClient::new());
+    t.services.smtp_client = smtp.clone();
     let app = create_router(t.services.clone());
     let s = &t.services;
     let (config, server_db, store, db_pool_manager, admin) =
         (s.config.clone(), s.server_db.clone(), s.store.clone(), s.db_pool_manager.clone(), s.admin.clone());
-    Env { app, config, server_db, store, account_id, db_pool_manager, admin, session: t.auth_headers(), t }
+    Env { app, config, server_db, store, account_id, db_pool_manager, admin, smtp, session: t.auth_headers(), t }
 }
 
 async fn env_with(config: fn(&mut AppConfig)) -> Env {
@@ -347,6 +351,7 @@ async fn admin_provider_issuer_change_clears_links_and_delete_removes_provider()
         login: "alice@example.com".into(),
         email: Some("alice@example.com".into()),
         refresh_sealed: None,
+        last_login_at: None,
     };
     crate::db::server::with_server_db(&e.server_db, { let link = link.clone(); move |c| crate::db::server::save_oidc_link(c, &link, 1) })
         .await
@@ -665,6 +670,7 @@ async fn seed_session_link(e: &Env, login: &str, provider_id: &str, issuer: &str
         login: login.into(),
         email: Some(login.into()),
         refresh_sealed: Some(crate::auth::oidc::seal_refresh("refresh-0").unwrap()),
+        last_login_at: None,
     };
     crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_link(c, &link, 1))
         .await
@@ -830,6 +836,7 @@ async fn callback_signs_in_a_linked_identity_without_creating_an_account() {
         login: "alice@example.com".into(),
         email: Some("alice@example.com".into()),
         refresh_sealed: Some(crate::auth::oidc::seal_refresh("refresh-0").unwrap()),
+        last_login_at: None,
     };
     crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_provider(c, &provider))
         .await
@@ -888,6 +895,7 @@ async fn callback_signs_in_a_linked_identity_without_creating_an_account() {
     .unwrap()
     .unwrap();
     assert_eq!(crate::auth::oidc::open_refresh(updated.refresh_sealed.as_deref().unwrap()).as_deref(), Some("refresh-1"));
+    assert!(updated.last_login_at.is_some(), "a successful SSO sign-in is recorded on the link");
 }
 
 /// A mailbox-SSO environment with the mock provider configured as "example"
@@ -1165,6 +1173,7 @@ async fn oidc_reauth_starts_a_provider_flow_and_callback_stamps_the_session() {
         login: "alice@example.com".into(),
         email: Some("alice@example.com".into()),
         refresh_sealed: Some(crate::auth::oidc::seal_refresh("refresh-0").unwrap()),
+        last_login_at: None,
     };
     crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::save_oidc_provider(c, &provider))
         .await
@@ -1537,4 +1546,1143 @@ async fn a_disabled_provider_rejects_its_existing_browser_sessions() {
     let session = call(&e.app, "GET", "/api/auth/session", &oidc_session, None).await;
     assert_eq!(session.status, StatusCode::UNAUTHORIZED);
     assert!(e.store.get_session_for_account(&account_id).is_none());
+}
+
+// ---- Invitations -----------------------------------------------------------
+
+/// A small persistent user-directory helper for invitation tests: `list`,
+/// `add`, `disable`, `enable` and `delete` against `<data>/users.txt`.
+fn invitation_dir_config(c: &mut AppConfig) {
+    let data = c.data_dir.clone();
+    let helper = format!("{data}/user-directory.sh");
+    let script = r#"#!/bin/sh
+data="__DATA__"
+file="$data/users.txt"
+touch "$file"
+input=$(cat)
+op=$(printf '%s' "$input" | sed -n 's/.*"op":"\([^"]*\)".*/\1/p')
+user=$(printf '%s' "$input" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p')
+case "$op" in
+  list)
+    printf '{"users":['
+    sep=""
+    while IFS='|' read -r name disabled; do
+      [ -z "$name" ] && continue
+      printf '%s{"username":"%s","disabled":%s}' "$sep" "$name" "${disabled:-false}"
+      sep=","
+    done < "$file"
+    printf ']}\n'
+    ;;
+  add)
+    if grep -qx "$user|true" "$file" || grep -qx "$user|false" "$file"; then exit 4; fi
+    printf '%s|false\n' "$user" >> "$file"
+    ;;
+  disable)
+    tmp="$file.tmp"
+    : > "$tmp"
+    while IFS='|' read -r name disabled; do
+      [ -z "$name" ] && continue
+      if [ "$name" = "$user" ]; then
+        printf '%s|true\n' "$name" >> "$tmp"
+      else
+        printf '%s|%s\n' "$name" "${disabled:-false}" >> "$tmp"
+      fi
+    done < "$file"
+    mv "$tmp" "$file"
+    ;;
+  enable)
+    tmp="$file.tmp"
+    : > "$tmp"
+    while IFS='|' read -r name disabled; do
+      [ -z "$name" ] && continue
+      if [ "$name" = "$user" ]; then
+        printf '%s|false\n' "$name" >> "$tmp"
+      else
+        printf '%s|%s\n' "$name" "${disabled:-false}" >> "$tmp"
+      fi
+    done < "$file"
+    mv "$tmp" "$file"
+    ;;
+  delete)
+    tmp="$file.tmp"
+    grep -v "^$user|" "$file" > "$tmp" || true
+    mv "$tmp" "$file"
+    ;;
+  set_password) ;;
+esac
+exit 0
+"#
+    .replace("__DATA__", &data);
+    std::fs::write(&helper, script).unwrap();
+    std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
+    c.user_directory_command = Some(helper);
+    c.webauthn_rp_origin = Some("https://mail.example.com".into());
+    c.sso_introspect_bind = Some("127.0.0.1:0".into());
+    c.sso_introspect_secret_file = Some(format!("{data}/sso-introspect.key"));
+}
+
+fn seed_directory_users(e: &Env, users: &[(&str, bool)]) {
+    let mut out = String::new();
+    for (login, disabled) in users {
+        out.push_str(&format!("{login}|{disabled}\n"));
+    }
+    std::fs::write(std::path::Path::new(&e.t.data).join("users.txt"), out).unwrap();
+}
+
+fn invitation_token(url: &str) -> String {
+    query_param(url, "token").expect("invite URL has a token")
+}
+
+async fn start_invitation_with_query(e: &Env, token: &str, query: &str, idp: &MockIdp) -> Flow {
+    let started = call(
+        &e.app,
+        "GET",
+        &format!("/api/auth/invitations/{token}/start{query}"),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER, "{}", started.json);
+    let url = started.headers.get("location").unwrap().to_str().unwrap().to_string();
+    let state = query_param(&url, "state").expect("state in authorization URL");
+    let nonce = query_param(&url, "nonce").expect("nonce in authorization URL");
+    assert!(url.starts_with(&idp.issuer), "{url}");
+    assert!(url.contains("login_hint="), "{url}");
+    idp.set_nonce(&nonce);
+    let cookie = header_cookie(&started.headers).expect("flow cookie");
+    Flow { state, cookie }
+}
+
+async fn start_invitation(e: &Env, token: &str, idp: &MockIdp) -> Flow {
+    start_invitation_with_query(e, token, "?provider=example", idp).await
+}
+
+fn location_query_param(location: &str, name: &str) -> Option<String> {
+    query_param(&format!("https://mail.example.com{location}"), name)
+}
+
+fn start_invitation_error_location(location: &str) -> Option<String> {
+    location_query_param(location, "error")
+}
+
+async fn assert_no_invitation_link(e: &Env, issuer: &str) {
+    let issuer = issuer.to_string();
+    let link = crate::db::server::with_server_db(&e.server_db, move |c| {
+        crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "new-subject")
+    })
+    .await
+    .unwrap();
+    assert!(link.is_none(), "an invitation failure must not create a link");
+}
+
+#[tokio::test]
+async fn invitations_are_created_resent_revoked_and_only_the_hash_is_stored() {
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "New@Example.com" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["sent"], false, "no SMTP server is configured in the test");
+    let url = created.json["inviteUrl"].as_str().unwrap();
+    assert!(url.starts_with("https://mail.example.com/onboarding?token="), "{url}");
+    let token = invitation_token(url);
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    let created_at = created.json["invitation"]["createdAt"].as_i64().unwrap();
+    let expires_at = created.json["invitation"]["expiresAt"].as_i64().unwrap();
+    assert_eq!(expires_at - created_at, 7 * 24 * 3600, "invitations last 7 days");
+    assert_eq!(created.json["invitation"]["login"], "new@example.com");
+    let directory = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap();
+    assert_eq!(directory.trim(), "new@example.com|false", "a new user was added to the directory");
+
+    let stored = crate::db::server::with_server_db(&e.server_db, {
+        let id = id.clone();
+        move |c| crate::db::server::find_sso_invitation_by_id(c, &id)
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(stored.token_sha256.len(), 64);
+    assert_ne!(stored.token_sha256, token, "only the token hash is stored");
+    assert!(!stored.token_sha256.contains(&token));
+
+    let status = call(&e.app, "GET", &format!("/api/auth/invitations/{token}"), &[], None).await;
+    assert_eq!(status.status, StatusCode::OK);
+    assert_eq!((status.json["valid"].as_bool(), status.json["login"].as_str()), (Some(true), Some("new@example.com")));
+    assert_eq!(status.headers.get("cache-control").unwrap(), "no-store");
+    assert_eq!(status.headers.get("referrer-policy").unwrap(), "no-referrer");
+
+    let listed = call(&e.app, "GET", "/api/admin/invitations", &e.session, None).await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.json);
+    assert_eq!(listed.json["invitations"].as_array().unwrap().len(), 1);
+    assert_eq!(listed.json["invitations"][0]["expired"], false);
+
+    let resent = call(
+        &e.app,
+        "POST",
+        &format!("/api/admin/invitations/{id}/resend"),
+        &e.session,
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(resent.status, StatusCode::OK, "{}", resent.json);
+    assert_eq!(resent.json["sent"], false);
+    let new_url = resent.json["inviteUrl"].as_str().unwrap();
+    let new_token = invitation_token(new_url);
+    assert_ne!(new_token, token, "resending rotates the token");
+    let resent_at = resent.json["invitation"]["lastSentAt"].as_i64().unwrap();
+    let resent_expires = resent.json["invitation"]["expiresAt"].as_i64().unwrap();
+    assert_eq!(resent_expires - resent_at, 7 * 24 * 3600);
+    let old = call(&e.app, "GET", &format!("/api/auth/invitations/{token}"), &[], None).await;
+    assert_eq!(old.json["valid"], false);
+    assert!(old.json["login"].is_null(), "a rotated link does not reveal the login: {}", old.json);
+    let current = call(&e.app, "GET", &format!("/api/auth/invitations/{new_token}"), &[], None).await;
+    assert_eq!(current.json["valid"], true, "{}", current.json);
+    assert_eq!(current.json["login"], "new@example.com");
+    assert_eq!(current.json["provider"]["id"], "example");
+    let users = call(&e.app, "GET", "/api/admin/users", &e.session, None).await;
+    let invited = users.json["users"].as_array().unwrap().iter().find(|u| u["login"] == "new@example.com").unwrap();
+    assert_eq!(invited["invitePending"], true, "{}", invited);
+    assert_eq!(users.json["inviteProviders"][0]["id"], "example");
+
+    let revoked = call(&e.app, "DELETE", &format!("/api/admin/invitations/{id}"), &e.session, None).await;
+    assert_eq!((revoked.status, revoked.json["removed"].as_bool()), (StatusCode::OK, Some(true)));
+    let after = call(&e.app, "GET", &format!("/api/auth/invitations/{new_token}"), &[], None).await;
+    assert_eq!((after.json["valid"].as_bool(), after.json["reason"].as_str()), (Some(false), Some("revoked")));
+    assert!(after.json["login"].is_null(), "a revoked link does not reveal the login: {}", after.json);
+    let users = call(&e.app, "GET", "/api/admin/users", &e.session, None).await;
+    let invited = users.json["users"].as_array().unwrap().iter().find(|u| u["login"] == "new@example.com").unwrap();
+    assert_eq!(invited["invitePending"], false, "{}", invited);
+
+    let log = call(&e.app, "GET", "/api/admin/log?limit=20", &e.session, None).await;
+    let actions: Vec<&str> = log.json["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entry| entry["action"].as_str())
+        .collect();
+    for expected in ["invite_user", "resend_invitation", "revoke_invitation"] {
+        assert!(actions.contains(&expected), "{expected} missing from {actions:?}");
+    }
+}
+
+#[tokio::test]
+async fn invitation_rejects_missing_public_url_disabled_users_and_bad_logins() {
+    let e = env().await;
+    let missing = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com" })),
+    )
+    .await;
+    assert_eq!(
+        (missing.status, missing.json["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("SSO_PRECONDITION")),
+        "{}",
+        missing.json
+    );
+
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let protected = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "alice@example.com" })),
+    )
+    .await;
+    assert_eq!(
+        (protected.status, protected.json["error"]["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("ADMIN_PROTECTED")),
+        "{}",
+        protected.json
+    );
+    seed_directory_users(&e, &[("existing@example.com", true)]);
+    let disabled = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "existing@example.com" })),
+    )
+    .await;
+    assert_eq!(
+        (disabled.status, disabled.json["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("ACCOUNT_DISABLED")),
+        "{}",
+        disabled.json
+    );
+    let not_email = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "not-an-address" })),
+    )
+    .await;
+    assert_eq!(
+        (not_email.status, not_email.json["error"]["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("INVALID_LOGIN")),
+        "{}",
+        not_email.json
+    );
+}
+
+#[tokio::test]
+async fn invitation_without_an_enabled_provider_does_not_create_a_user() {
+    let e = env_with(invitation_dir_config).await;
+    let answer = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com" })),
+    )
+    .await;
+    assert_eq!(
+        (answer.status, answer.json["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("SSO_PRECONDITION")),
+        "{}",
+        answer.json
+    );
+    let users = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap_or_default();
+    assert!(!users.contains("new@example.com"), "no directory user was created: {users}");
+}
+
+#[tokio::test]
+async fn invitation_email_is_sent_when_smtp_is_configured() {
+    let e = env_with(|c| {
+        invitation_dir_config(c);
+        c.smtp_host = Some("smtp.example.com".into());
+    })
+    .await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["sent"], true, "{}", created.json);
+    assert_eq!(e.smtp.sent_count(), 1);
+    let message = e.smtp.last_sent().unwrap();
+    assert_eq!(message.from, "alice@example.com");
+    assert_eq!(message.to, vec!["new@example.com"]);
+    assert!(message.text_body.contains(created.json["inviteUrl"].as_str().unwrap()), "{}", message.text_body);
+}
+
+#[tokio::test]
+async fn an_invitation_links_only_the_verified_matching_email_and_signs_the_user_in() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+
+    // The provider's email must match the invitation, not another address.
+    idp.set_extra(json!({ "sub": "new-subject", "email": "other@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "error").as_deref(), Some("email_mismatch"), "{location}");
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "token").as_deref(), Some(token.as_str()), "{location}");
+    assert!(
+        !answer.headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).any(|c| c.starts_with("rav_session_")),
+        "a mismatch does not sign the user in"
+    );
+    assert_no_invitation_link(&e, &idp.issuer).await;
+
+    // The email must also be verified by the provider.
+    idp.set_extra(json!({ "sub": "new-subject", "email": "new@example.com", "email_verified": false }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "error").as_deref(), Some("email_unverified"), "{location}");
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "token").as_deref(), Some(token.as_str()), "{location}");
+    assert_no_invitation_link(&e, &idp.issuer).await;
+
+    // The earlier failures did not consume the invitation: a verified match succeeds.
+    idp.set_extra(json!({ "sub": "new-subject", "email": "new@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    assert_eq!(answer.headers.get("location").unwrap(), "/mail");
+    let cookies: Vec<String> = answer
+        .headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok().map(str::to_string))
+        .collect();
+    assert!(cookies.iter().any(|c| c.starts_with("rav_session_")), "{cookies:?}");
+    assert!(cookies.iter().any(|c| c.starts_with("rav_browser=")), "{cookies:?}");
+
+    let account_id = cookies
+        .iter()
+        .find_map(|c| c.strip_prefix("rav_session_").and_then(|c| c.split('=').next()))
+        .unwrap()
+        .to_string();
+    let session = call(
+        &e.app,
+        "GET",
+        "/api/auth/session",
+        &[("cookie", cookies.join("; ")), ("x-active-account", account_id.clone())],
+        None,
+    )
+    .await;
+    assert_eq!(session.status, StatusCode::OK, "{}", session.json);
+    assert_eq!(session.json["user"]["email"], "new@example.com");
+    assert_eq!(session.json["user"]["ssoProvider"], "example");
+    assert_eq!(
+        e.store.auth_method_of(&account_id),
+        Some(crate::auth::session::AuthMethod::Oidc),
+        "the onboarding session is an SSO session"
+    );
+
+    let link = crate::db::server::with_server_db(&e.server_db, {
+        let issuer = idp.issuer.clone();
+        move |c| crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "new-subject")
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(link.login, "new@example.com");
+    assert_eq!(link.email.as_deref(), Some("new@example.com"));
+    assert_eq!(
+        crate::auth::oidc::open_refresh(link.refresh_sealed.as_deref().unwrap()).as_deref(),
+        Some("refresh-1")
+    );
+    assert!(link.last_login_at.is_some(), "accepting an invitation signs the user in through SSO");
+
+    let used = call(&e.app, "GET", &format!("/api/auth/invitations/{token}"), &[], None).await;
+    assert_eq!((used.json["valid"].as_bool(), used.json["reason"].as_str()), (Some(false), Some("used")));
+    assert!(used.json["login"].is_null(), "a used link does not reveal the login: {}", used.json);
+    let listed = call(&e.app, "GET", "/api/admin/invitations", &e.session, None).await;
+    assert!(listed.json["invitations"].as_array().unwrap().is_empty());
+    let log = call(&e.app, "GET", "/api/admin/log?limit=20", &e.session, None).await;
+    let accepted_entry = log.json["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["action"] == "accept_invitation")
+        .unwrap_or_else(|| panic!("accept_invitation missing from {}", log.json));
+    assert_eq!(accepted_entry["target"], "new@example.com");
+    let detail = accepted_entry["detail"].as_str().unwrap();
+    assert!(detail.contains("provider=example"), "{detail}");
+    assert!(detail.contains("subject=new-subject"), "{detail}");
+    let again = call(&e.app, "GET", &format!("/api/auth/invitations/{token}/start?provider=example"), &[], None).await;
+    assert_eq!(again.status, StatusCode::SEE_OTHER);
+    assert_eq!(again.headers.get("location").unwrap(), "/onboarding?error=used");
+}
+
+#[tokio::test]
+async fn an_invitation_links_a_directory_user_that_never_signed_in() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    seed_directory_users(&e, &[("Existing@Example.com", false)]);
+
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "existing@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["invitation"]["createdUser"], false);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    idp.set_extra(json!({ "sub": "existing-subject", "email": "existing@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    assert_eq!(answer.headers.get("location").unwrap(), "/mail");
+
+    let link = crate::db::server::with_server_db(&e.server_db, {
+        let issuer = idp.issuer.clone();
+        move |c| crate::db::server::find_oidc_link_by_subject(c, "example", &issuer, "existing-subject")
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(link.login.to_lowercase(), "existing@example.com");
+    assert_eq!(link.user_hash, crate::auth::user_data::hash_email("existing@example.com"));
+}
+
+#[tokio::test]
+async fn an_invitation_rejects_an_account_that_has_signed_in() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    seed_directory_users(&e, &[("Existing@Example.com", false), ("signed@example.com", false)]);
+    let hash = crate::auth::user_data::hash_email("Existing@Example.com");
+    provision_user_db(std::path::Path::new(&e.t.data).to_str().unwrap(), &hash);
+    let signed_hash = e.config.user_hash("signed@example.com");
+    crate::db::server::with_server_db(&e.server_db, move |c| {
+        crate::db::server::record_login(c, "signed@example.com", &signed_hash, 123)
+    })
+    .await
+    .unwrap();
+
+    for login in ["existing@example.com", "signed@example.com"] {
+        let rejected = call(
+            &e.app,
+            "POST",
+            "/api/admin/invitations",
+            &e.session,
+            Some(json!({ "login": login, "providerId": "example" })),
+        )
+        .await;
+        assert_eq!(
+            (rejected.status, rejected.json["error"]["code"].as_str()),
+            (StatusCode::CONFLICT, Some("INVITATION_EXISTING_ACCOUNT")),
+            "{login}: {}",
+            rejected.json
+        );
+    }
+    let listed = call(&e.app, "GET", "/api/admin/invitations", &e.session, None).await;
+    assert!(listed.json["invitations"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_invitation_cannot_be_used_after_the_account_signed_in_meanwhile() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    seed_directory_users(&e, &[("bob@example.com", false)]);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "bob@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    idp.set_extra(json!({ "sub": "new-subject", "email": "bob@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+
+    // Bob signs in with his password while the invitation is pending.
+    let hash = e.config.user_hash("bob@example.com");
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::record_login(c, "bob@example.com", &hash, 123))
+        .await
+        .unwrap();
+
+    // Resending is refused.
+    let resent = call(&e.app, "POST", &format!("/api/admin/invitations/{id}/resend"), &e.session, Some(json!({}))).await;
+    assert_eq!(
+        (resent.status, resent.json["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("INVITATION_EXISTING_ACCOUNT")),
+        "{}",
+        resent.json
+    );
+    // Starting the flow again does not send the user to the provider.
+    let started = call(&e.app, "GET", &format!("/api/auth/invitations/{token}/start?provider=example"), &[], None).await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER);
+    let location = started.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("account_used"), "{location}");
+    // A flow started before the sign-in does not link the account.
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("account_used"), "{location}");
+    assert!(!answer.headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).any(|c| c.starts_with("rav_session_")));
+    assert_no_invitation_link(&e, &idp.issuer).await;
+}
+
+#[tokio::test]
+async fn an_invitation_is_pinned_to_its_provider() {
+    let first_idp = mock_idp().await;
+    let second_idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    seed_directory_users(
+        &e,
+        &[("pinned@example.com", false), ("pinned2@example.com", false), ("pinned3@example.com", false)],
+    );
+    let first = create_provider(&e, "example", &first_idp.issuer).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.json);
+    let second = call(
+        &e.app,
+        "POST",
+        "/api/admin/sso/providers",
+        &e.session,
+        Some(provider_payload("other", "Other", &second_idp.issuer, "secret")),
+    )
+    .await;
+    assert_eq!(second.status, StatusCode::OK, "{}", second.json);
+
+    // With two providers the administrator must choose one.
+    let no_choice = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "pinned@example.com" })),
+    )
+    .await;
+    assert_eq!(
+        (no_choice.status, no_choice.json["error"]["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("SSO_PRECONDITION")),
+        "{}",
+        no_choice.json
+    );
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "pinned@example.com", "providerId": "other" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["invitation"]["providerId"], "other");
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    second_idp.set_extra(json!({ "sub": "pinned-subject", "email": "pinned@example.com", "email_verified": true }));
+
+    // A different ?provider= is refused, and the invitation still works without one.
+    let wrong = call(
+        &e.app,
+        "GET",
+        &format!("/api/auth/invitations/{token}/start?provider=example"),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(wrong.status, StatusCode::SEE_OTHER);
+    let location = wrong.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("provider"), "{location}");
+    assert_eq!(location_query_param(location, "token").as_deref(), Some(token.as_str()), "{location}");
+
+    let flow = start_invitation_with_query(&e, &token, "", &second_idp).await;
+    let answer = callback(&e, "other", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    assert_eq!(answer.headers.get("location").unwrap(), "/mail", "{}", answer.json);
+    let link = crate::db::server::with_server_db(&e.server_db, {
+        let issuer = second_idp.issuer.clone();
+        move |c| crate::db::server::find_oidc_link_by_subject(c, "other", &issuer, "pinned-subject")
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(link.login, "pinned@example.com");
+
+    // A matching ?provider= also works; a callback cannot use another provider.
+    let second_created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "pinned2@example.com", "providerId": "other" })),
+    )
+    .await;
+    assert_eq!(second_created.status, StatusCode::CREATED, "{}", second_created.json);
+    let second_token = invitation_token(second_created.json["inviteUrl"].as_str().unwrap());
+    second_idp.set_extra(json!({ "sub": "pinned2-subject", "email": "pinned2@example.com", "email_verified": true }));
+    let matching = start_invitation_with_query(&e, &second_token, "?provider=other", &second_idp).await;
+    let answer = callback(&e, "other", &matching, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    assert_eq!(answer.headers.get("location").unwrap(), "/mail");
+
+    let third_created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "pinned3@example.com", "providerId": "other" })),
+    )
+    .await;
+    assert_eq!(third_created.status, StatusCode::CREATED, "{}", third_created.json);
+    let third_token = invitation_token(third_created.json["inviteUrl"].as_str().unwrap());
+    let third_id = third_created.json["invitation"]["id"].as_str().unwrap().to_string();
+    second_idp.set_extra(json!({ "sub": "pinned3-subject", "email": "pinned3@example.com", "email_verified": true }));
+    let other_flow = start_invitation_with_query(&e, &third_token, "?provider=other", &second_idp).await;
+    // Even if the stored invitation's provider changes after the flow started,
+    // the callback refuses the mismatch and does not consume it.
+    crate::db::server::with_server_db(&e.server_db, move |c| {
+        c.execute("UPDATE sso_invitations SET provider_id = 'example' WHERE id = ?1", [third_id])
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let forged = callback(&e, "other", &other_flow, &[]).await;
+    assert_eq!(forged.status, StatusCode::SEE_OTHER);
+    let location = forged.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("provider"), "{location}");
+    assert_eq!(location_query_param(location, "token").as_deref(), Some(third_token.as_str()), "{location}");
+    assert!(!forged.headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).any(|c| c.starts_with("rav_session_")));
+    let link = crate::db::server::with_server_db(&e.server_db, {
+        let issuer = second_idp.issuer.clone();
+        move |c| crate::db::server::find_oidc_link_by_subject(c, "other", &issuer, "pinned3-subject")
+    })
+    .await
+    .unwrap();
+    assert!(link.is_none());
+}
+
+#[tokio::test]
+async fn an_invitation_rejects_an_identity_already_linked_to_another_account() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let existing = crate::db::server::OidcLink {
+        provider_id: "example".into(),
+        issuer: idp.issuer.clone(),
+        subject: "shared-subject".into(),
+        user_hash: "other-account-hash".into(),
+        login: "other@example.com".into(),
+        email: Some("other@example.com".into()),
+        refresh_sealed: None,
+        last_login_at: None,
+    };
+    crate::db::server::with_server_db(&e.server_db, { let link = existing.clone(); move |c| crate::db::server::save_oidc_link(c, &link, 10) })
+        .await
+        .unwrap();
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    idp.set_extra(json!({ "sub": "shared-subject", "email": "new@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("linked_elsewhere"), "{location}");
+    assert!(!answer.headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).any(|c| c.starts_with("rav_session_")));
+    let links = crate::db::server::with_server_db(&e.server_db, |c| crate::db::server::list_oidc_links_by_provider(c, "example"))
+        .await
+        .unwrap();
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0].login, "other@example.com");
+    let status = call(&e.app, "GET", &format!("/api/auth/invitations/{token}"), &[], None).await;
+    assert_eq!(status.json["valid"], true, "a refused identity does not consume the invitation: {}", status.json);
+}
+
+#[tokio::test]
+async fn an_expired_invitation_cannot_be_accepted_at_the_callback() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    idp.set_extra(json!({ "sub": "new-subject", "email": "new@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    crate::db::server::with_server_db(&e.server_db, move |c| {
+        c.execute("UPDATE sso_invitations SET expires_at = 1 WHERE id = ?1", [id])
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("expired"), "{location}");
+    assert_eq!(location_query_param(location, "token").as_deref(), Some(token.as_str()), "{location}");
+    assert!(!answer.headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).any(|c| c.starts_with("rav_session_")));
+    assert_no_invitation_link(&e, &idp.issuer).await;
+    let status = call(&e.app, "GET", &format!("/api/auth/invitations/{token}"), &[], None).await;
+    assert_eq!((status.json["valid"].as_bool(), status.json["reason"].as_str()), (Some(false), Some("expired")));
+    assert!(status.json["login"].is_null(), "an expired link does not reveal the login: {}", status.json);
+}
+
+#[tokio::test]
+async fn revoking_an_invitation_can_remove_the_user_it_created() {
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["invitation"]["createdUser"], true);
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    let before = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap();
+    assert!(before.contains("new@example.com"), "{before}");
+    let revoked = call(
+        &e.app,
+        "DELETE",
+        &format!("/api/admin/invitations/{id}?removeUser=true"),
+        &e.session,
+        None,
+    )
+    .await;
+    assert_eq!(revoked.status, StatusCode::OK, "{}", revoked.json);
+    assert_eq!(revoked.json["removed"], true);
+    assert_eq!(revoked.json["userRemoved"], true, "{}", revoked.json);
+    let after = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap();
+    assert!(!after.contains("new@example.com"), "the created directory user was removed: {after}");
+
+    // An invitation for an existing user never removes that account.
+    seed_directory_users(&e, &[("existing@example.com", false)]);
+    let existing = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "existing@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(existing.status, StatusCode::CREATED, "{}", existing.json);
+    assert_eq!(existing.json["invitation"]["createdUser"], false);
+    let existing_id = existing.json["invitation"]["id"].as_str().unwrap().to_string();
+    let revoked = call(
+        &e.app,
+        "DELETE",
+        &format!("/api/admin/invitations/{existing_id}?removeUser=true"),
+        &e.session,
+        None,
+    )
+    .await;
+    assert_eq!(revoked.status, StatusCode::OK, "{}", revoked.json);
+    assert_eq!(revoked.json["removed"], true);
+    assert_eq!(revoked.json["userRemoved"], false);
+    let after = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap();
+    assert!(after.contains("existing@example.com"), "{after}");
+}
+
+#[tokio::test]
+async fn revoking_keeps_an_invite_created_user_who_has_signed_in() {
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    for (login, how) in [("bob@example.com", "signed in"), ("carol@example.com", "has data")] {
+        let created = call(
+            &e.app,
+            "POST",
+            "/api/admin/invitations",
+            &e.session,
+            Some(json!({ "login": login, "providerId": "example" })),
+        )
+        .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+        assert_eq!(created.json["invitation"]["createdUser"], true);
+        let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+        // An administrator reset the password and the user signed in (or
+        // has a data directory) before the invitation was revoked.
+        let hash = e.config.user_hash(login);
+        if how == "signed in" {
+            let l = login.to_string();
+            crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::record_login(c, &l, &hash, 123))
+                .await
+                .unwrap();
+        } else {
+            provision_user_db(std::path::Path::new(&e.t.data).to_str().unwrap(), &hash);
+        }
+        let revoked = call(
+            &e.app,
+            "DELETE",
+            &format!("/api/admin/invitations/{id}?removeUser=true"),
+            &e.session,
+            None,
+        )
+        .await;
+        assert_eq!(revoked.status, StatusCode::OK, "{}", revoked.json);
+        assert_eq!(
+            (revoked.json["removed"].as_bool(), revoked.json["userRemoved"].as_bool(), revoked.json["userKept"].as_str()),
+            (Some(true), Some(false), Some("used")),
+            "{how}: {}",
+            revoked.json
+        );
+        let after = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap();
+        assert!(after.contains(login), "{how}: the used account stays in the directory: {after}");
+        let listed = call(&e.app, "GET", "/api/admin/invitations", &e.session, None).await;
+        assert!(listed.json["invitations"].as_array().unwrap().is_empty(), "the invitation itself is revoked");
+    }
+}
+
+#[tokio::test]
+async fn invitation_actions_are_hidden_when_only_a_provider_without_verified_email_is_enabled() {
+    let e = env_with(invitation_dir_config).await;
+    let microsoft = create_provider(&e, "microsoft", "https://login.microsoftonline.com/common/v2.0").await;
+    assert_eq!(microsoft.status, StatusCode::OK, "{}", microsoft.json);
+    let users = call(&e.app, "GET", "/api/admin/users", &e.session, None).await;
+    assert_eq!(users.status, StatusCode::OK, "{}", users.json);
+    assert_eq!(users.json["inviteAvailable"], false, "{}", users.json);
+    assert!(users.json["inviteProviders"].as_array().unwrap().is_empty(), "{}", users.json);
+    let refused = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com" })),
+    )
+    .await;
+    assert_eq!(
+        (refused.status, refused.json["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("SSO_PRECONDITION")),
+        "{}",
+        refused.json
+    );
+    let directory = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap_or_default();
+    assert!(!directory.contains("new@example.com"), "{directory}");
+
+    let example = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(example.status, StatusCode::OK, "{}", example.json);
+    let users = call(&e.app, "GET", "/api/admin/users", &e.session, None).await;
+    assert_eq!(users.json["inviteAvailable"], true, "{}", users.json);
+    let ids: Vec<&str> = users.json["inviteProviders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, vec!["example"], "{}", users.json);
+}
+
+#[tokio::test]
+async fn an_in_flight_invitation_flow_is_invalidated_by_resend_and_revoke_and_disabling_the_user() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com" })),
+    )
+    .await;
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    idp.set_extra(json!({ "sub": "new-subject", "email": "new@example.com", "email_verified": true }));
+
+    // Resending invalidates a flow started with the old link.
+    let old_flow = start_invitation(&e, &token, &idp).await;
+    let resent = call(
+        &e.app,
+        "POST",
+        &format!("/api/admin/invitations/{id}/resend"),
+        &e.session,
+        Some(json!({})),
+    )
+    .await;
+    let new_token = invitation_token(resent.json["inviteUrl"].as_str().unwrap());
+    let answer = callback(&e, "example", &old_flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "error").as_deref(), Some("invalid"), "{location}");
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "token").as_deref(), Some(token.as_str()), "{location}");
+
+    // Revoking rejects a flow started before the revocation.
+    let flow = start_invitation(&e, &new_token, &idp).await;
+    let revoked = call(&e.app, "DELETE", &format!("/api/admin/invitations/{id}"), &e.session, None).await;
+    assert_eq!(revoked.status, StatusCode::OK);
+    let answer = callback(&e, "example", &flow, &[]).await;
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "error").as_deref(), Some("revoked"), "{location}");
+    assert_eq!(query_param(&format!("https://mail.example.com{location}"), "token").as_deref(), Some(new_token.as_str()), "{location}");
+
+    // Disabling an existing user revokes their pending invitation too.
+    seed_directory_users(&e, &[("existing@example.com", false)]);
+    let existing = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "existing@example.com" })),
+    )
+    .await;
+    assert_eq!(existing.status, StatusCode::CREATED, "{}", existing.json);
+    let disabled = call(
+        &e.app,
+        "POST",
+        "/api/admin/users/existing%40example.com/disable",
+        &e.session,
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(disabled.status, StatusCode::OK, "{}", disabled.json);
+    let listed = call(&e.app, "GET", "/api/admin/invitations", &e.session, None).await;
+    assert!(listed.json["invitations"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_invitation_joins_the_browser_that_started_it() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    idp.set_extra(json!({ "sub": "browser-subject", "email": "new@example.com", "email_verified": true }));
+    let started = call(
+        &e.app,
+        "GET",
+        &format!("/api/auth/invitations/{token}/start?provider=example"),
+        &e.session,
+        None,
+    )
+    .await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER, "{}", started.json);
+    let url = started.headers.get("location").unwrap().to_str().unwrap().to_string();
+    let nonce = query_param(&url, "nonce").unwrap();
+    idp.set_nonce(&nonce);
+    let flow = Flow { state: query_param(&url, "state").unwrap(), cookie: header_cookie(&started.headers).unwrap() };
+    let browser_id = e.t.auth.0.clone();
+
+    // The provider's redirect back is cross-site: no SameSite=Strict cookies.
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER, "{}", answer.json);
+    assert_eq!(answer.headers.get("location").unwrap(), "/mail");
+    let cookies = set_cookies(&answer.headers);
+    assert!(cookies.iter().any(|c| c.starts_with(&format!("rav_browser={browser_id};"))), "{cookies:?}");
+    let emails: Vec<String> = e.store.get_browser_accounts(&browser_id).into_iter().map(|a| a.email).collect();
+    assert!(
+        emails.contains(&"alice@example.com".to_string()) && emails.contains(&"new@example.com".to_string()),
+        "{emails:?}"
+    );
+    assert!(e.store.get_session_for_account(&e.account_id).is_some(), "Alice stays signed in");
+}
+
+static NOTIFY_LMTP_PORT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+
+fn notification_dir_config(c: &mut AppConfig) {
+    invitation_dir_config(c);
+    c.lmtp_host = Some("127.0.0.1".into());
+    c.lmtp_port = NOTIFY_LMTP_PORT.load(std::sync::atomic::Ordering::SeqCst);
+    c.lmtp_recipient = "{login}".into();
+}
+
+#[tokio::test]
+async fn accepting_an_invitation_notifies_the_user_by_mail() {
+    let (port, mut deliveries) = crate::fetch::lmtp::tests::fake_server("250 2.0.0 OK\r\n").await;
+    NOTIFY_LMTP_PORT.store(port, std::sync::atomic::Ordering::SeqCst);
+    let idp = mock_idp().await;
+    let e = env_with(notification_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    idp.set_extra(json!({ "sub": "notify-subject", "email": "new@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    assert_eq!(answer.headers.get("location").unwrap(), "/mail");
+
+    let (commands, data) = tokio::time::timeout(std::time::Duration::from_secs(5), deliveries.recv())
+        .await
+        .expect("notification delivery timed out")
+        .expect("notification delivered");
+    assert!(commands.iter().any(|c| c == "RCPT TO:<new@example.com>"), "{commands:?}");
+    let message = String::from_utf8_lossy(&data);
+    assert!(message.contains("Subject: Your Rave account was linked to single sign-on"), "{message}");
+    assert!(message.contains("new@example.com"), "{message}");
+}
+
+#[tokio::test]
+async fn invitation_preconditions_are_checked_before_the_rate_limit() {
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    for _ in 0..30 {
+        let bad = call(
+            &e.app,
+            "POST",
+            "/api/admin/invitations",
+            &e.session,
+            Some(json!({ "login": "not-an-address", "providerId": "example" })),
+        )
+        .await;
+        assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{}", bad.json);
+    }
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "new@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    for _ in 0..30 {
+        let missing = call(
+            &e.app,
+            "POST",
+            "/api/admin/invitations/does-not-exist/resend",
+            &e.session,
+            Some(json!({})),
+        )
+        .await;
+        assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.json);
+    }
+    let resent = call(
+        &e.app,
+        "POST",
+        &format!("/api/admin/invitations/{id}/resend"),
+        &e.session,
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(resent.status, StatusCode::OK, "{}", resent.json);
 }

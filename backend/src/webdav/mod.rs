@@ -213,6 +213,7 @@ fn session_for(token: &VerifiedToken, config: &crate::config::AppConfig) -> Sess
         smtp_host: config.smtp_host.clone().unwrap_or_default(),
         smtp_port: config.smtp_port,
         smtp_tls: config.tls_enabled,
+        created_at: chrono::Utc::now().timestamp_millis(),
         last_accessed: Instant::now(),
         timeout_override: None,
         // Folder names of mail are never shown here.

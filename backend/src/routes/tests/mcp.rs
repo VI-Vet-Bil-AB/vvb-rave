@@ -563,6 +563,7 @@ async fn agents_neither_read_attachments_of_nor_write_as_a_shared_mailbox() {
         folder_key: [0; 32],
         auth_method: crate::auth::session::AuthMethod::Password,
         local_step_up: None,
+        created_at: chrono::Utc::now().timestamp_millis(),
     };
     let agent = session(format!("{}tok", crate::auth::session::AGENT_ACCOUNT_PREFIX));
     let err = crate::routes::send::refuse_shared_for_agent(&agent, &e.pool, Some(team)).await.unwrap_err();

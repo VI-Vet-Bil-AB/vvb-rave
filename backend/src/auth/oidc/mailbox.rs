@@ -296,6 +296,58 @@ pub async fn save_oidc_link_locked(
     Ok(())
 }
 
+/// Accept an SSO invitation and save its link under the link's lock, clearing
+/// any cached provider token for that identity after it is saved.
+pub async fn accept_invitation_with_link_locked(
+    server_db: &ServerDb,
+    invitation_id: &str,
+    token_hash: &str,
+    link: OidcLink,
+    now: i64,
+) -> Result<crate::db::server::AcceptInvitation, String> {
+    let key = link_lock_key(&link.issuer, &link.subject);
+    let lock = link_lock(&link.issuer, &link.subject);
+    let _guard = lock.lock().await;
+    let outcome = crate::db::server::with_server_db(server_db, {
+        let invitation_id = invitation_id.to_string();
+        let token_hash = token_hash.to_string();
+        move |c| {
+            crate::db::server::accept_sso_invitation_with_link(c, &invitation_id, &token_hash, &link, now)
+        }
+    })
+    .await?;
+    if outcome == crate::db::server::AcceptInvitation::Accepted {
+        REFRESH_CACHE.remove(&key);
+    }
+    Ok(outcome)
+}
+
+/// Record a completed OIDC sign-in on the link (and rotate the refresh token
+/// when one was returned), under the link's lock. Returns false when the link
+/// was removed meanwhile.
+pub async fn record_link_login(
+    server_db: &ServerDb,
+    provider_id: &str,
+    issuer: &str,
+    subject: &str,
+    sealed: Option<Vec<u8>>,
+    now: i64,
+) -> Result<bool, String> {
+    let lock = link_lock(issuer, subject);
+    let _guard = lock.lock().await;
+    let updated = crate::db::server::with_server_db(server_db, {
+        let provider_id = provider_id.to_string();
+        let issuer = issuer.to_string();
+        let subject = subject.to_string();
+        move |c| crate::db::server::record_oidc_link_login(c, &provider_id, &issuer, &subject, sealed.as_deref(), now)
+    })
+    .await?;
+    if updated {
+        REFRESH_CACHE.remove(&link_lock_key(issuer, subject));
+    }
+    Ok(updated)
+}
+
 /// Store a refresh token returned by a sign-in (or any other writer) under
 /// the link's lock, dropping any cached refresh stamp with it.
 pub async fn store_link_refresh_token(

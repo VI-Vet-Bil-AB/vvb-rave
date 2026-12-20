@@ -386,6 +386,7 @@ mod tests {
             smtp_host: "smtp.example.com".to_string(),
             smtp_port: 587,
             smtp_tls: true,
+            created_at: chrono::Utc::now().timestamp_millis(),
             last_accessed: std::time::Instant::now(),
             timeout_override: None,
             folder_key: [0u8; 32],

@@ -121,6 +121,7 @@ pub async fn admin_create(
     }
     let policy = policy_or_error(&services)?;
     validate_payload(&payload, &policy).map_err(|m| admin_error(StatusCode::BAD_REQUEST, m))?;
+    let _policy_guard = super::policy::exclusive(&services.admin).await;
     let saved = save_admin_provider(&services, &id, payload, None).await?;
     crate::routes::admin::log_action(&services, &session.email, "add_sso_provider", &id).await;
     Ok(saved)
@@ -137,6 +138,7 @@ pub async fn admin_update(
     }
     let policy = policy_or_error(&services)?;
     validate_payload(&payload, &policy).map_err(|m| admin_error(StatusCode::BAD_REQUEST, m))?;
+    let _policy_guard = super::policy::exclusive(&services.admin).await;
     let existing = db::server::with_server_db(&services.server_db, {
         let id = id.clone();
         move |c| db::server::get_oidc_provider(c, &id)
@@ -180,6 +182,9 @@ async fn save_admin_provider(
     let disabled_now = existing
         .as_ref()
         .is_some_and(|old| old.enabled && !payload.enabled);
+    if issuer_changed || disabled_now {
+        super::policy::ensure_not_locked_out(services, super::policy::Exclude::Provider(id)).await?;
+    }
     if issuer_changed {
         revoke_provider_links(services, id).await;
     }
@@ -258,6 +263,8 @@ pub async fn admin_delete(
     Extension(session): Extension<SessionState>,
     services: AppServices,
 ) -> Result<Json<serde_json::Value>, Response> {
+    let _policy_guard = super::policy::exclusive(&services.admin).await;
+    super::policy::ensure_not_locked_out(&services, super::policy::Exclude::Provider(&id)).await?;
     revoke_provider_links(&services, &id).await;
     let removed = db::server::with_server_db(&services.server_db, {
         let id = id.clone();
@@ -283,6 +290,7 @@ pub async fn admin_delete(
 /// resets the user's password or two-step verification, or removes a link.
 /// Returns the providers whose link went.
 pub(crate) async fn remove_user_links(services: &AppServices, login: &str, provider: Option<&str>) -> Result<Vec<String>, String> {
+    let _policy_guard = super::policy::exclusive(&services.admin).await;
     let links = db::server::with_server_db(&services.server_db, {
         let login = login.to_string();
         move |c| db::server::list_oidc_links_by_login(c, &login)

@@ -69,6 +69,14 @@ pub async fn begin(services: &crate::routes::AppServices, login: &str) -> Result
     server::with_server_db(&services.server_db, move |c| server::mark_deletion(c, &l, &hash, now))
         .await
         .map_err(BeginError::Mark)?;
+    let l = login.to_string();
+    if let Err(e) = server::with_server_db(&services.server_db, move |c| {
+        server::revoke_sso_invitations_for_login(c, &l, now)
+    })
+    .await
+    {
+        tracing::warn!(error = %e, "Could not revoke the deleted user's pending SSO invitations");
+    }
     services.db_pool_manager.flags().set_disabled(login, true);
     // The first-run page's administrator, deleted: never one again by that
     // login (someone else may get it later).

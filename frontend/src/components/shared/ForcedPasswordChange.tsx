@@ -68,7 +68,7 @@ export function ForcedPasswordChange() {
     }
     setAccounts([]);
     queryClient.clear();
-    router.push("/");
+    router.push("/?signed_out=1");
   }
 
   return (

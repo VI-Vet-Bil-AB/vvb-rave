@@ -12,9 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslations } from "@/lib/i18n";
-import type { OneTimePassword } from "@/types/admin";
+import type { InviteProvider, OneTimePassword } from "@/types/admin";
 import { LOGIN_INPUT_PROPS } from "@/lib/loginInput";
 import { copyText } from "@/lib/clipboard";
+import { selectClass } from "../SettingsUi";
 
 /**
  * Asked for when an admin call answers REAUTH_REQUIRED (see `adminCall`):
@@ -38,23 +39,32 @@ export function ReauthDialog() {
 export function AddUserDialog({
   onAdd,
   onClose,
+  invite = false,
+  providers = [],
+  initialLogin = "",
 }: {
-  onAdd: (login: string) => Promise<void>;
+  onAdd: (login: string, providerId?: string) => Promise<void>;
   onClose: () => void;
+  /** Invite to SSO instead of making a one-time password. */
+  invite?: boolean;
+  /** Providers that can complete an invitation; the administrator picks one. */
+  providers?: InviteProvider[];
+  initialLogin?: string;
 }) {
   const t = useTranslations("settings.admin");
   const tc = useTranslations("common");
-  const [login, setLogin] = useState("");
+  const [login, setLogin] = useState(initialLogin);
+  const [providerId, setProviderId] = useState(providers[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!login.trim() || busy) return;
+    if (!login.trim() || busy || (invite && !providerId)) return;
     setBusy(true);
     setError(null);
     try {
-      await onAdd(login.trim().toLowerCase());
+      await onAdd(login.trim().toLowerCase(), invite ? providerId : undefined);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -63,8 +73,8 @@ export function AddUserDialog({
 
   return (
     <Dialog
-      title={t("addTitle")}
-      description={t("addDescription")}
+      title={t(invite ? "inviteTitle" : "addTitle")}
+      description={t(invite ? "inviteDescription" : "addDescription")}
       onClose={onClose}
       size="sm"
       footer={
@@ -72,9 +82,9 @@ export function AddUserDialog({
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy}>
             {tc("cancel")}
           </Button>
-          <Button type="submit" form="admin-add-form" size="sm" disabled={!login.trim() || busy}>
+          <Button type="submit" form="admin-add-form" size="sm" disabled={!login.trim() || busy || (invite && !providerId)}>
             {busy && <Loader2 className="size-3.5 animate-spin" />}
-            {t("addUser")}
+            {t(invite ? "inviteUser" : "addUser")}
           </Button>
         </>
       }
@@ -93,6 +103,24 @@ export function AddUserDialog({
             disabled={busy}
           />
         </div>
+        {invite && (
+          <div className="space-y-1.5">
+            <Label htmlFor="admin-invite-provider">{t("inviteProvider")}</Label>
+            <select
+              id="admin-invite-provider"
+              className={selectClass}
+              value={providerId}
+              onChange={(e) => setProviderId(e.target.value)}
+              disabled={busy || providers.length <= 1}
+            >
+              {providers.map((provider) => (
+                <option key={provider.id} value={provider.id}>
+                  {provider.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-xs text-destructive">
             {error}
@@ -142,6 +170,57 @@ export function OneTimePasswordDialog({ otp, onClose }: { otp: OneTimePassword; 
         <p role="note" className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
           {t("oneTimeNote")}
         </p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** An invitation was created: whether the email went out, and the link to copy. */
+export function InvitationSentDialog({
+  result,
+  onClose,
+}: {
+  result: { login: string; sent: boolean; inviteUrl: string };
+  onClose: () => void;
+}) {
+  const t = useTranslations("settings.admin");
+  const tc = useTranslations("common");
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    if (await copyText(result.inviteUrl)) setCopied(true);
+  }
+
+  return (
+    <Dialog
+      title={t(result.sent ? "invitationSentTitle" : "invitationNotSentTitle")}
+      description={t(result.sent ? "invitationSentDescription" : "invitationNotSentDescription", { login: result.login })}
+      onClose={onClose}
+      size="sm"
+      footer={
+        <Button size="sm" onClick={onClose}>
+          {tc("done")}
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <code
+            data-testid="invitation-url"
+            className="min-w-0 flex-1 select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs"
+          >
+            {result.inviteUrl}
+          </code>
+          <Button variant="outline" size="sm" onClick={copy} aria-label={tc("copy")}>
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copied ? tc("copied") : tc("copy")}
+          </Button>
+        </div>
+        {!result.sent && (
+          <p role="note" className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+            {t("invitationCopyNote")}
+          </p>
+        )}
       </div>
     </Dialog>
   );
