@@ -128,6 +128,16 @@ pub fn bridge_info(event_json: &str) -> Option<BridgeInfo> {
     })
 }
 
+/// WhatsApp's channel for its contacts' status updates (stories): the
+/// bridge puts them all in one "Status Broadcast" room.
+const WHATSAPP_STATUS_CHANNEL: &str = "status@broadcast";
+
+/// Whether a portal is a network's status update room (issue #152): hidden
+/// from the chat list unless the user shows status updates.
+pub fn is_status_broadcast(info: &BridgeInfo) -> bool {
+    info.network == "whatsapp" && info.channel.as_deref() == Some(WHATSAPP_STATUS_CHANNEL)
+}
+
 fn features(event_json: &str) -> Option<Value> {
     let v: Value = serde_json::from_str(event_json).ok()?;
     (v["type"] == FEATURES_STATE_TYPE).then(|| v["content"].clone()).filter(|c| c.is_object())
@@ -980,6 +990,11 @@ impl RoomMeta {
         }
     }
 
+    /// Whether the room is a status update room ([`is_status_broadcast`]).
+    pub async fn is_status_broadcast(&self, room: &Room) -> bool {
+        self.bridge(room).await.info.as_ref().is_some_and(is_status_broadcast)
+    }
+
     /// The room's bridge state, from the synced state, else (internal mode)
     /// from the homeserver; remembered for the run.
     async fn bridge(&self, room: &Room) -> RoomBridge {
@@ -1312,6 +1327,9 @@ impl RoomMeta {
             "logins": self.logins(room).await,
             "history_receiver": bridge.info.as_ref().and_then(|i| i.receiver.as_deref()),
             "low_priority": room.is_low_priority(),
+            // A network's status updates (WhatsApp's status broadcast):
+            // left out of the list unless the user shows them (#152).
+            "status_broadcast": bridge.info.as_ref().is_some_and(is_status_broadcast),
             // Marked unread by the user (here or in another client).
             "marked_unread": room.is_marked_unread(),
             // When the last message was sent (see `last`); null without one.
@@ -1486,6 +1504,11 @@ mod tests {
         }
         // bridgev2: the login a portal belongs to.
         let dm = r#"{"type":"m.bridge","content":{"protocol":{"id":"whatsapp"},"channel":{"id":"46700000002@s.whatsapp.net","fi.mau.receiver":"46700000001"}}}"#;
+        assert!(!is_status_broadcast(&bridge_info(dm).unwrap()), "a WhatsApp chat is not status updates");
+        let status = r#"{"type":"m.bridge","content":{"protocol":{"id":"whatsapp"},"channel":{"id":"status@broadcast"}}}"#;
+        assert!(is_status_broadcast(&bridge_info(status).unwrap()));
+        let other = r#"{"type":"m.bridge","content":{"protocol":{"id":"signal"},"channel":{"id":"status@broadcast"}}}"#;
+        assert!(!is_status_broadcast(&bridge_info(other).unwrap()), "only WhatsApp's channel");
         assert_eq!(bridge_info(dm).unwrap().receiver.as_deref(), Some("46700000001"));
         assert_eq!(bridge_info(r#"{"type":"m.room.name","content":{"protocol":{"id":"x"}}}"#), None);
         assert_eq!(bridge_info(r#"{"type":"m.bridge","content":{}}"#), None);

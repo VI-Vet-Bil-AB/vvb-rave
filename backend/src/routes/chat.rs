@@ -659,6 +659,10 @@ pub async fn rooms(Extension(session): Extension<SessionState>) -> Result<Respon
         }
     }
     rooms.sort_by_key(|r| std::cmp::Reverse(r["ts"].as_u64().unwrap_or(0)));
+    // Status updates (WhatsApp's status broadcast) only when the user shows them (#152).
+    if !manager()?.shows_status_updates(&session.user_hash).await {
+        rooms.retain(|r| r["status_broadcast"] != true);
+    }
     // The bridges' management rooms (their bots' notices) are not chats.
     let (bridge_rooms, rooms): (Vec<_>, Vec<_>) = rooms.into_iter().partition(|r| r["bridge_room"].is_string());
     Ok(Json(json!({ "rooms": rooms, "invites": invite_list.len(), "invite_list": invite_list, "bridge_rooms": bridge_rooms })).into_response())

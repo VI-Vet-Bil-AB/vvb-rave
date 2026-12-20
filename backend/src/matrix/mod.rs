@@ -357,6 +357,12 @@ pub(crate) fn now_ms() -> u64 {
 }
 
 impl MatrixManager {
+    /// Whether the user shows status update rooms in the chat list
+    /// (Settings → Chat, default off; #152). Off when it cannot be read.
+    pub async fn shows_status_updates(&self, user: &str) -> bool {
+        crate::db::pool::with_user_db(&self.db, user, crate::db::display_preferences::chat_status_updates).await.unwrap_or(false)
+    }
+
     /// The name the user's chat secrets are bound to: the directory's name,
     /// or the one it had before it was moved (`users::shutdown::CHAT_OWNER_FILE`).
     fn key_name(&self, user: &str) -> String {
@@ -550,12 +556,14 @@ impl MatrixManager {
 
     /// Unread chat messages for the app badge, as the Chat icon counts them
     /// (`crate::unread_badge::chat_room_badge`): rooms of all the user's
-    /// accounts, by their notification level, not low priority, not on a
-    /// network or login whose notifications are off; and the ids of the
-    /// rooms that count.
+    /// accounts, by their notification level, not low priority, not status
+    /// updates the user hides, not on a network or login whose notifications
+    /// are off; and the ids of the rooms that count.
     pub async fn badge_rooms(&self, user: &str, muted_networks: &[String], muted_logins: &[String]) -> (u64, Vec<String>) {
         let mut n = 0;
         let mut ids = Vec::new();
+        // Read once, and only when a status update room has unread messages.
+        let mut shows_status: Option<bool> = None;
         for c in self.all(user).await {
             let histories = match history::rooms(user, &c.client, None).await {
                 Ok(histories) => histories,
@@ -575,6 +583,16 @@ impl MatrixManager {
                 }
                 if histories.get(room.room_id().as_str()).is_some_and(|h| h.latest.is_none()) {
                     continue;
+                }
+                // Status updates count only while they are listed (#152).
+                if c.meta.is_status_broadcast(&room).await {
+                    let shown = match shows_status {
+                        Some(shown) => shown,
+                        None => *shows_status.insert(self.shows_status_updates(user).await),
+                    };
+                    if !shown {
+                        continue;
+                    }
                 }
                 let (level, _) = c.meta.mute.level(&room).await;
                 let network = c.meta.network(&room).await;
@@ -1901,7 +1919,8 @@ async fn push_event(
             avatar: meta.sender_avatar_mxc(&room, ev.sender().as_str()).await.map(|m| (meta.account(), m)),
             picture: picture.then_some(event_id.as_str()),
         };
-        if let Err(e) = push.push_chat(user, &msg, crate::web_push::ChatSource { network: network.as_deref(), logins: &logins }).await {
+        let status_broadcast = meta.is_status_broadcast(&room).await;
+        if let Err(e) = push.push_chat(user, &msg, crate::web_push::ChatSource { network: network.as_deref(), logins: &logins, status_broadcast }).await {
             tracing::warn!(error = %e, "Chat push failed");
         }
     }
