@@ -78,8 +78,8 @@ of duplicates.
   whose name and photo it shows, *Unlink*, and editing each where it is kept. Senders' photos go
   by the person's. Links are listed under *Recent merges* with Undo (a later link or merge of the
   same contacts is undone first), and outlive a book switched off and on. The link dialog can also
-  write to the address books: see [Linked contacts in the address books](#linked-contacts-in-the-address-books). Two contacts of one address book are listed with why and merged there in a later
-  release. The same view suggests links for people in
+  write to the address books: see [Linked contacts in the address books](#linked-contacts-in-the-address-books). Two or more contacts of one address book are merged in that book:
+  see [Merging inside one address book](#merging-inside-one-address-book). The same view suggests links for people in
   chats who look like a contact (a WhatsApp number that is a contact's, or a similar name): *Link*,
   *Link all certain* (each undoable on its own) and *Not the same* (see [chat](chat.md)).
 - Merge any two contacts yourself: drag one onto another in the contact list (the one you drop on
@@ -87,8 +87,41 @@ of duplicates.
   hold, or the button on its card) and pick the other with a search. The same merge dialog opens,
   whether or not the two were suggested, and the merge is listed under *Recent merges* with Undo.
   With an address book's contact, the other goes into it whichever way it was dragged; contacts of
-  two different address books are linked as one person instead; two of one address book are not
-  merged yet.
+  two different address books are linked as one person instead; two of one address book are merged
+  in that book (below), unless Rave cannot write to it.
+
+## Merging inside one address book
+
+Two or more contacts of the same Google account, or of the same CardDAV address book that Rave can
+write to, are merged in that book (*Review and merge*, a drag, or *Merge with…*). The dialog is the
+usual one: choose the contact that stays (one of the book's) and the name, addresses, numbers,
+company, birthday and notes it ends up with; the card keeps its own photo. *Merge…* then asks for a
+confirmation that says what happens in the book: for Google, *the others are removed from the
+Google account*. Such groups are never part of *Merge all likely* or *Merge selected*.
+
+Rave first reads each card again; if one was changed at its server since it was shown, nothing is
+written and the group is reviewed again. Then the contact that stays is updated (Google: with its
+etag; CardDAV: `If-Match`) and read back, and only when everything chosen is on it are the others
+deleted from the book. If the update is refused (the contact was changed meanwhile, no permission),
+nothing is deleted or changed and the message says why. Chat people linked to the others, their
+groups, a star (set at Google for a Google contact), the larger count and their places in linked
+people move to the contact that stays. Contacts of Rave's own in the same group are folded in and
+removed from Rave as in any merge.
+
+If a delete is refused after the update, the merge is listed under *Recent merges* as *Not
+finished*: **Finish** deletes what is left (the contact that stays is not written again), or Undo
+takes it back.
+
+**Undo** under *Recent merges*, for 30 days: writes the contact that stays back as it was, and puts
+each deleted contact back in the book (a CardDAV card at its old place, as it was; a Google contact
+as a new contact at Google with a new id, without its photo, but the same contact in Rave with its
+groups, chat links, star and counts). If the contact that stays was changed after the merge, Undo
+asks first: keep the changes (only the addresses and numbers the others brought are taken out of
+it) or restore it as it was. Nothing is written before you choose.
+
+A read-only address book (or a kind of book not set up on the server) is not written to: its
+contacts are listed with why, and are merged where they are kept (in Google Contacts, *Merge &
+fix*); Rave picks that up on the next sync.
 
 ## Linked contacts in the address books
 
