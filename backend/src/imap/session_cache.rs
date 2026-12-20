@@ -116,9 +116,8 @@ impl SessionCache {
     /// in use now are closed when they are done, not kept.
     pub fn forget(&self, email: &str) {
         *self.epochs.lock().unwrap().entry(email.to_lowercase()).or_default() += 1;
-        let prefix = format!("{email}@");
-        self.slots.lock().unwrap().retain(|k, _| !k.starts_with(&prefix));
-        self.connect_limits.lock().unwrap().retain(|k, _| !k.starts_with(&prefix));
+        self.slots.lock().unwrap().retain(|k, _| !is_of(k, email));
+        self.connect_limits.lock().unwrap().retain(|k, _| !is_of(k, email));
     }
 
     /// Return a healthy session to the cache after a successful operation.
@@ -130,5 +129,30 @@ impl SessionCache {
         let key = Self::key(creds);
         let mut slots = self.slots.lock().unwrap();
         slots.insert(key, (session, Instant::now()));
+    }
+}
+
+/// Whether a cache key (`<email>@<host>`) is `email`'s, in any case: the
+/// sign-in name keeps the case it was typed in, while the logins that
+/// forget an account (shared mailbox members) are lower case.
+fn is_of(key: &str, email: &str) -> bool {
+    key.len() > email.len()
+        && key.as_bytes()[email.len()] == b'@'
+        && key.get(..email.len()).is_some_and(|k| k.eq_ignore_ascii_case(email))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_of;
+
+    #[test]
+    fn keys_of_an_account_in_any_case() {
+        assert!(is_of("alice@example.com@imap.example.com", "alice@example.com"));
+        assert!(is_of("Alice@Example.com@imap.example.com", "alice@example.com"));
+        assert!(is_of("alice@example.com@imap.example.com", "ALICE@example.com"));
+        assert!(!is_of("alice@example.com.evil@imap.example.com", "alice@example.com"));
+        assert!(!is_of("malice@example.com@imap.example.com", "alice@example.com"));
+        assert!(!is_of("alice@example.com", "alice@example.com"));
+        assert!(!is_of("ålice@example.com@h", "alice@example.com"));
     }
 }
