@@ -16,6 +16,31 @@ GET /api/activity/{id}/messages | restore_sessions csrf auth | rate - | demo rea
 GET /api/admin/exports/{token} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 GET /api/admin/log | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/reauth | restore_sessions csrf auth admin | rate 4 | demo refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/autoconfig | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/oauth/{provider}/start | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/test | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/cleanup | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/colour | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/fetch | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import/estimate | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import/source-cleanup | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import/source-cleanup/start | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import/source-cleanup/stop | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import/start | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/import/stop | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/send | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/trash-folder | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+ANY /api/admin/shared-mailbox-accounts/fetch-accounts/{id}/trash-folders | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused / changes refused
+GET /api/admin/shared-mailboxes | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+POST /api/admin/shared-mailboxes | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+PUT /api/admin/shared-mailboxes/{id} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+GET /api/admin/shared-mailboxes/{id}/activity | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+POST /api/admin/shared-mailboxes/{id}/delete | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+DELETE /api/admin/shared-mailboxes/{id}/members/{login} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+PUT /api/admin/shared-mailboxes/{id}/members/{login} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 GET /api/admin/sso/providers | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/sso/providers | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 DELETE /api/admin/sso/providers/{id} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused

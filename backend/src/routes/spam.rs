@@ -26,6 +26,7 @@ pub async fn report_spam_handler(
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    crate::routes::messages::may_read(&session, &folder)?;
     let trained = learn_message(&session, &config, &imap_client, &http_client, &folder, uid, "learnspam").await?;
     Ok(Json(serde_json::json!({ "trained": trained })).into_response())
 }
@@ -42,6 +43,7 @@ pub async fn report_ham_handler(
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
+    crate::routes::messages::may_read(&session, &folder)?;
     let trained = learn_message(&session, &config, &imap_client, &http_client, &folder, uid, "learnham").await?;
     Ok(Json(serde_json::json!({ "trained": trained })).into_response())
 }

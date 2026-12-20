@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useExportNotice } from "@/hooks/useAdmin";
 import { useCalDavAccounts, useCalDavDialog } from "@/hooks/useCalDavAccounts";
-import { useFetchAccounts } from "@/hooks/useFetchAccounts";
+import { SHARED_OAUTH_KEY, useFetchAccounts } from "@/hooks/useFetchAccounts";
+import { useUiStore } from "@/stores/useUiStore";
 import { useGoogleCalendars } from "@/hooks/useGoogleCalendars";
 import { useIdentities } from "@/hooks/useIdentities";
 import { useImmichAccount } from "@/hooks/useImmich";
@@ -138,6 +139,12 @@ export function AccountsSettings() {
   useEffect(() => {
     const outcome = announceOutcome();
     if (!outcome) return;
+    // A shared mailbox's sign-in (Administration → Shared mailboxes): back there.
+    if (outcome === "mail" && sessionStorage.getItem(SHARED_OAUTH_KEY)) {
+      sessionStorage.removeItem(SHARED_OAUTH_KEY);
+      useUiStore.getState().setSettingsTab("users");
+      return;
+    }
     oauthReturn.current = outcome;
     // A first calendar sync runs in the background; show its calendars when they arrive.
     const t1 = setTimeout(() => void refetchCalendars(), 3000);

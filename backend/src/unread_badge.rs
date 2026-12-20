@@ -1,7 +1,8 @@
 //! The unread count on the app badge, as the web app counts it for the tab,
 //! favicon and app icon (`frontend/src/lib/unreadBadge.ts`): every subscribed
 //! folder except spam and trash, by special-use attribute or, for servers
-//! without one, by name, and except drafts and sent (by special-use attribute). Both are tested against the same cases
+//! without one, by name, and except drafts and sent (by special-use attribute),
+//! and except shared mailboxes' folders. Both are tested against the same cases
 //! (`frontend/src/lib/__tests__/unreadBadge.cases.json`).
 
 use crate::db::folders::CachedFolder;
@@ -11,7 +12,8 @@ const SKIP_NAMES: [&str; 3] = ["spam", "junk", "trash"];
 
 /// Whether the folder's unread mail counts (and "mark all as read" marks it).
 pub fn counts(f: &CachedFolder) -> bool {
-    if !f.is_subscribed {
+    // A shared mailbox's mail is not the member's own (off by default).
+    if !f.is_subscribed || crate::shared_mailbox::is_shared(&f.name) {
         return false;
     }
     // `flags` is the attributes list the folder API splits on ','.
@@ -194,6 +196,9 @@ mod tests {
         attributes: Vec<String>,
         is_subscribed: bool,
         unread_count: u32,
+        /// A shared mailbox's folder (`/api/folders`' `shared`).
+        #[serde(default)]
+        shared: Option<serde_json::Value>,
     }
 
     #[derive(Deserialize)]
@@ -270,7 +275,13 @@ mod tests {
                 .folders
                 .into_iter()
                 .map(|f| CachedFolder {
-                    name: f.name,
+                    name: {
+                        if f.shared.is_some() {
+                            let owner = crate::shared_mailbox::names::owner_segment(&f.name).expect("a shared folder's name");
+                            crate::shared_mailbox::names::note_owner(owner, 1, "Shared");
+                        }
+                        f.name
+                    },
                     delimiter: f.delimiter,
                     parent: None,
                     flags: f.attributes.join(","),

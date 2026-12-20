@@ -559,10 +559,13 @@ pub async fn move_with(b: &Backends<'_>, pool: &db::pool::DbPoolManager, user: &
 }
 
 /// Where the mail a task was made from is now: by its Message-ID (it may
-/// have moved since), else the folder and UID it was in.
-pub fn find_mail(conn: &rusqlite::Connection, task: &TaskView) -> Result<Option<(String, u32)>, String> {
+/// have moved since), else the folder and UID it was in. Only in folders
+/// `readable` lets through.
+pub fn find_mail(conn: &rusqlite::Connection, task: &TaskView, readable: impl Fn(&str) -> bool) -> Result<Option<(String, u32)>, String> {
     let Some(m) = &task.mail else { return Ok(None) };
-    if let (Some(folder), Some(uid)) = (&m.folder, m.uid) {
+    if let (Some(folder), Some(uid)) = (&m.folder, m.uid)
+        && readable(folder)
+    {
         let there = db::messages::get_single_message(conn, folder, uid)?;
         let same = there.as_ref().is_some_and(|msg| m.message_id.is_none() || msg.message_id.as_deref().map(str::trim) == m.message_id.as_deref().map(str::trim));
         if same {
@@ -570,7 +573,7 @@ pub fn find_mail(conn: &rusqlite::Connection, task: &TaskView) -> Result<Option<
         }
     }
     match &m.message_id {
-        Some(id) if !id.is_empty() => db::messages::find_by_message_id(conn, id),
+        Some(id) if !id.is_empty() => db::messages::find_by_message_id_in(conn, id, readable),
         _ => Ok(None),
     }
 }

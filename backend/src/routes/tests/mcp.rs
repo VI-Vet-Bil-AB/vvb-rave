@@ -457,6 +457,120 @@ async fn search_mail_uses_the_web_syntax_and_caps_rows() {
 }
 
 #[tokio::test]
+async fn search_mail_counts_only_what_the_agent_may_see() {
+    use crate::db::shared_mailboxes::Role;
+    let owner = "mcp-team@example.com";
+    let shared = format!("shared/{owner}");
+    crate::shared_mailbox::names::note_owner(owner, 9301, "Team");
+    crate::shared_mailbox::names::note_member(owner, LOGIN, Some(Role::Send));
+    let e = env(Setup::default()).await;
+    {
+        let conn = test_open_db(e.data(), &e.user_hash);
+        folder(&conn, &shared, "");
+        for uid in 1..=3 {
+            message(&conn, &shared, uid, "Budget for the team", "bob@example.com", "[]", None);
+        }
+    }
+    index(&e, 1, "Budget 2027", "numbers", None);
+    let engine = test_search_engine(e.data());
+    let index = engine.open_user_index(&e.user_hash).unwrap();
+    for uid in 1..=3 {
+        index
+            .index_message(&crate::search::engine::IndexableMessage {
+                uid,
+                folder: shared.clone(),
+                subject: "Budget for the team".into(),
+                from_address: "bob@example.com".into(),
+                from_name: "Bob Sender".into(),
+                to_addresses: "[]".into(),
+                body_text: "numbers".into(),
+                date_epoch: 1_793_000_100 + i64::from(uid),
+                has_attachments: false,
+                attachments: None,
+            })
+            .unwrap();
+    }
+    let (err, text) = tool(&e, "search_mail", json!({ "query": "budget" })).await;
+    assert!(!err, "{text}");
+    let d = data_of(&text);
+    let folders: Vec<&str> = d["results"].as_array().unwrap().iter().map(|r| r["folder"].as_str().unwrap()).collect();
+    assert_eq!(folders, ["INBOX"], "{d}");
+    assert_eq!(d["total"], 1, "the shared mailbox's matches are not counted: {d}");
+    assert_eq!(d["next_offset"], Value::Null);
+}
+
+#[tokio::test]
+async fn agents_neither_read_attachments_of_nor_write_as_a_shared_mailbox() {
+    use crate::db::shared_mailboxes::Role;
+    let owner = "mcp-shared-send@example.com";
+    let shared = format!("shared/{owner}");
+    crate::shared_mailbox::names::note_owner(owner, 9302, "Team");
+    crate::shared_mailbox::names::note_member(owner, LOGIN, Some(Role::Send));
+    let e = env(Setup::default()).await;
+    let team = {
+        let conn = e.db();
+        folder(&conn, &shared, "");
+        message(&conn, &shared, 1, "Contract", "bob@example.com", "[]", None);
+        crate::db::identities::ensure_shared_identity(&conn, 9302, owner, "Team").unwrap()
+    };
+    let engine = test_search_engine(e.data());
+    engine
+        .open_user_index(&e.user_hash)
+        .unwrap()
+        .index_message(&crate::search::engine::IndexableMessage {
+            uid: 1,
+            folder: shared.clone(),
+            subject: "Contract".into(),
+            from_address: "bob@example.com".into(),
+            from_name: "Bob Sender".into(),
+            to_addresses: "[]".into(),
+            body_text: "attached".into(),
+            date_epoch: 1_793_000_100,
+            has_attachments: true,
+            attachments: Some(crate::search::engine::AttachmentFields {
+                names: vec!["contract.pdf".into()],
+                texts: Some(vec![crate::search::engine::AttachmentText { name: "contract.pdf".into(), text: "Secret terms".into() }]),
+            }),
+        })
+        .unwrap();
+
+    let (err, text) = tool(&e, "get_attachment_text", json!({ "folder": shared, "uid": 1, "filename": "contract.pdf" })).await;
+    assert!(err && !text.contains("Secret terms"), "{text}");
+
+    let (_, text) = tool(&e, "list_accounts", json!({})).await;
+    let ids: Vec<i64> = data_of(&text)["identities"].as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect();
+    assert_eq!(ids.len(), 2, "{text}");
+    assert!(!ids.contains(&team), "the shared mailbox's address is not offered: {text}");
+
+    let (err, text) = tool(&e, "create_draft", json!({ "to": ["bob@example.com"], "subject": "Hi", "body": "x", "from_identity_id": team })).await;
+    assert!(err && text.contains("shared mailbox"), "{text}");
+    assert!(e.mock.appended.lock().unwrap().is_empty(), "nothing saved");
+
+    // The send routes refuse it for an agent's session, not the member's own.
+    let session = |account_id: String| crate::auth::session::AccountSession {
+        account_id,
+        email: LOGIN.into(),
+        password: String::new(),
+        user_hash: e.user_hash.clone(),
+        imap_host: String::new(),
+        imap_port: 993,
+        imap_tls: true,
+        smtp_host: String::new(),
+        smtp_port: 587,
+        smtp_tls: true,
+        last_accessed: std::time::Instant::now(),
+        timeout_override: None,
+        folder_key: [0; 32],
+        auth_method: crate::auth::session::AuthMethod::Password,
+        local_step_up: None,
+    };
+    let agent = session(format!("{}tok", crate::auth::session::AGENT_ACCOUNT_PREFIX));
+    let err = crate::routes::send::refuse_shared_for_agent(&agent, &e.pool, Some(team)).await.unwrap_err();
+    assert_eq!(axum::response::IntoResponse::into_response(err).status(), StatusCode::FORBIDDEN);
+    crate::routes::send::refuse_shared_for_agent(&session("acct".into()), &e.pool, Some(team)).await.unwrap();
+}
+
+#[tokio::test]
 async fn get_message_gives_text_headers_and_attachments_capped() {
     let long = format!("Hello Alice,\n{}", "lorem ipsum ".repeat(100));
     let mock = MockImapClient::new().with_bodies(vec![ImapMessageBody {

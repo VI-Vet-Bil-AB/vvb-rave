@@ -41,6 +41,7 @@ import { ArchiveAsTagsDialog } from "@/components/mail/ArchiveAsTagsDialog";
 import { SavedSearchSection } from "@/components/mail/SavedSearchSection";
 import { OutboxFolderRow } from "@/components/shared/OutboxFolderRow";
 import type { Folder as FolderType } from "@/types/folder";
+import { buildFolderTree, filterFolderTree, isDraftsFolder, splitShared, type SharedGroup, type TreeNode } from "@/components/mail/folderTreeModel";
 import { translate, useTranslations } from "@/lib/i18n";
 import { useSnoozedFolder } from "@/hooks/useSnooze";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
@@ -85,51 +86,7 @@ function specialFolderKey(name: string): "inbox" | "drafts" | "sent" | "trash" |
   return null;
 }
 
-/** Returns true when the folder name refers to the Drafts mailbox. */
-export function isDraftsFolder(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower === "drafts" || lower === "[gmail]/drafts";
-}
-
-// ---------------------------------------------------------------------------
-// Folder tree builder
-// ---------------------------------------------------------------------------
-
-/** Sort priority for well-known folders — lower value sorts higher. */
-function folderSortOrder(folder: FolderType, displayName: string): number {
-  if (folder.name.toLowerCase() === "inbox") return 0;
-  // Use IMAP special-use attributes first — more reliable than name matching.
-  const attrs = folder.attributes.map((a) => a.toLowerCase());
-  if (attrs.includes("\\drafts")) return 1;
-  if (attrs.includes("\\sent")) return 2;
-  if (attrs.includes("\\junk")) return 3;
-  if (attrs.includes("\\trash")) return 4;
-  if (attrs.includes("\\archive") || attrs.includes("\\all")) return 5;
-  // Name-based fallback for servers that don't set special-use attributes.
-  const lower = displayName.toLowerCase();
-  if (lower === "drafts" || lower === "draft") return 1;
-  if (lower === "sent" || lower === "sent mail" || lower === "sent items") return 2;
-  if (lower === "junk" || lower === "spam") return 3;
-  if (lower === "trash" || lower === "deleted" || lower === "deleted items") return 4;
-  if (lower === "archive" || lower === "all mail") return 5;
-  // Snoozed mail, right after Inbox and Drafts.
-  if (lower === "snoozed") return 1.5;
-  return 6;
-}
-
-type TreeNode = {
-  folder: FolderType;
-  /** Last path segment shown in the sidebar (e.g. "Work" for "Projects/Work"). */
-  displayName: string;
-  /**
-   * Parent path prefix *including* the trailing delimiter (e.g. "Projects/").
-   * Empty string for top-level folders.
-   */
-  parentPath: string;
-  /** 0-based nesting depth. */
-  depth: number;
-  children: TreeNode[];
-};
+export { isDraftsFolder } from "@/components/mail/folderTreeModel";
 
 const SidebarContext = createContext<{
   filtered: boolean;
@@ -157,78 +114,6 @@ export function alwaysPinnedFolders(folders: FolderType[]): Set<string> {
   const trash = findSpecialFolder(folders, "trash");
   if (trash) names.add(trash);
   return names;
-}
-
-function filterFolderTree(nodes: TreeNode[], pins: ReadonlySet<string>, active: string): TreeNode[] {
-  return nodes.flatMap((node) => {
-    const children = filterFolderTree(node.children, pins, active);
-    const { name, unread_count, total_count } = node.folder;
-    // Drafts counts its drafts, not unread mail (drafts are always read): one waiting shows it too.
-    const waiting = unread_count > 0 || (isDraftsFolder(name) && total_count > 0);
-    return children.length || waiting || name === active || pins.has(name)
-      ? [{ ...node, children }] : [];
-  });
-}
-
-/**
- * Converts a flat Folder[] (as returned by GET /api/folders) into a sorted tree.
- *
- * The tree respects the IMAP delimiter character (usually "/") stored on each
- * folder.  Folders without a matching parent in the list are treated as roots —
- * this handles edge cases where Dovecot doesn't emit a \Noselect ancestor.
- */
-function buildFolderTree(folders: FolderType[]): TreeNode[] {
-  if (folders.length === 0) return [];
-
-  // Use the first non-null delimiter found; fall back to "/".
-  const delimiter = folders.find((f) => f.delimiter)?.delimiter ?? "/";
-
-  // Build a node for every folder.
-  const nodeMap = new Map<string, TreeNode>();
-  for (const folder of folders) {
-    const parts = folder.name.split(delimiter);
-    const displayName = decodeImapUtf7(parts[parts.length - 1]);
-    const parentPath =
-      parts.length > 1 ? parts.slice(0, -1).join(delimiter) + delimiter : "";
-    nodeMap.set(folder.name, {
-      folder,
-      displayName,
-      parentPath,
-      depth: parts.length - 1,
-      children: [],
-    });
-  }
-
-  // Link each node to its parent, or add it as a root.
-  const roots: TreeNode[] = [];
-  for (const folder of folders) {
-    const delimIdx = folder.name.lastIndexOf(delimiter);
-    if (delimIdx === -1) {
-      roots.push(nodeMap.get(folder.name)!);
-    } else {
-      const parentName = folder.name.slice(0, delimIdx);
-      const parent = nodeMap.get(parentName);
-      if (parent) {
-        parent.children.push(nodeMap.get(folder.name)!);
-      } else {
-        // Parent not in list — treat as a root (shouldn't normally happen with Dovecot).
-        roots.push(nodeMap.get(folder.name)!);
-      }
-    }
-  }
-
-  // Sort all levels: well-known order first, then alphabetically within siblings.
-  function sortNodes(nodes: TreeNode[]): TreeNode[] {
-    return nodes
-      .sort(
-        (a, b) =>
-          folderSortOrder(a.folder, a.displayName) - folderSortOrder(b.folder, b.displayName) ||
-          a.displayName.localeCompare(b.displayName),
-      )
-      .map((n) => ({ ...n, children: sortNodes(n.children) }));
-  }
-
-  return sortNodes(roots);
 }
 
 // ---------------------------------------------------------------------------
@@ -439,6 +324,8 @@ function FolderItem({
   const isNoSelect = folder.attributes.some(
     (a) => a.toLowerCase() === "\\noselect",
   );
+  // A shared mailbox the user may only read: no menus, nothing dropped in.
+  const readOnly = folder.shared?.rights === "read";
 
   // Subfolders need the server's delimiter, and none under a \NoInferiors folder.
   const canHaveSubfolders =
@@ -506,7 +393,7 @@ function FolderItem({
       >
         {/* Same-width spacer as the chevron so the icon aligns with the normal state. */}
         <span className="size-6 shrink-0" aria-hidden />
-        {getFolderIcon(folder.name, pinned ? t("pinned") : undefined)}
+        {getFolderIcon(folder.shared?.kind === "inbox" ? "inbox" : folder.name, pinned ? t("pinned") : undefined)}
         <InlineRenameInput
           currentName={folder.name}
           displayName={displayName}
@@ -571,7 +458,7 @@ function FolderItem({
               : "font-medium text-sidebar-foreground",
         )}
       >
-        {getFolderIcon(folder.name, pinned ? t("pinned") : undefined)}
+        {getFolderIcon(folder.shared?.kind === "inbox" ? "inbox" : folder.name, pinned ? t("pinned") : undefined)}
         <span className="flex-1 truncate text-left">
           {/*
            * Use formatFolderName on the full IMAP name first — this handles nested
@@ -587,7 +474,7 @@ function FolderItem({
           <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
         ) : null}
       </button>
-      {!isNoSelect && (
+      {!isNoSelect && !readOnly && (
         <FolderRowMenu
           onOpen={(pos) => openMenuRef.current?.(pos)}
         />
@@ -595,8 +482,9 @@ function FolderItem({
     </div>
   );
 
-  // \Noselect folders cannot receive drag-drops and have no context menu.
-  if (isNoSelect) return row;
+  // \Noselect folders (and a shared mailbox's the user only reads) cannot
+  // receive drag-drops and have no context menu.
+  if (isNoSelect || readOnly) return row;
 
   return (
     <FolderContextMenu
@@ -1100,11 +988,12 @@ export function FolderTree() {
     });
   }, []);
 
-  // Build the folder tree only when the API data changes.
-  const tree = useMemo(
-    () => (data ? buildFolderTree(data.folders) : []),
-    [data],
-  );
+  // Build the folder tree only when the API data changes: the user's own
+  // folders, then each shared mailbox's under its name.
+  const { tree, sharedGroups } = useMemo(() => {
+    const { own, shared } = splitShared(data?.folders ?? []);
+    return { tree: buildFolderTree(own), sharedGroups: shared };
+  }, [data]);
 
   const active = useUiStore((s) => s.activeFolder);
   const save = useSavePrefs();
@@ -1114,6 +1003,12 @@ export function FolderTree() {
   const visible = useMemo(
     () => filtered ? filterFolderTree(tree, new Set([...pins, ...alwaysPinned]), active) : tree,
     [tree, filtered, pins, alwaysPinned, active]);
+  const visibleShared = useMemo(
+    () =>
+      sharedGroups
+        .map((g) => ({ ...g, nodes: filtered ? filterFolderTree(g.nodes, pins, active) : g.nodes }))
+        .filter((g) => g.nodes.length > 0),
+    [sharedGroups, filtered, pins, active]);
   const sidebar = { filtered, pins, alwaysPinned, togglePin: (name: string) =>
     save({ folder_pin: { name, pinned: !pins.has(name) } }) };
 
@@ -1173,6 +1068,31 @@ export function FolderTree() {
                   onToggleSources={toggleSourcesOpen}
                   emptyKinds={emptyKinds}
                 />
+              ))}
+              {visibleShared.map((g: SharedGroup) => (
+                <div key={g.mailboxId} role="group" aria-label={t("sharedMailbox", { name: g.name })} data-testid="shared-mailbox-tree" className="mt-2 flex flex-col gap-0.5">
+                  <div className="flex items-center gap-1.5 px-2 pb-0.5 text-xs font-medium text-muted-foreground">
+                    <span className="truncate">{g.name}</span>
+                    {g.readOnly && <span className="shrink-0 font-normal">· {t("readOnly")}</span>}
+                  </div>
+                  {g.nodes.map((node: TreeNode) => (
+                    <FolderTreeNodeItem
+                      key={node.folder.name}
+                      node={node}
+                      renamingFolder={renamingFolder}
+                      setRenamingFolder={setRenamingFolder}
+                      collapsed={collapsed}
+                      onToggle={toggleCollapsed}
+                      yearsFolder={null}
+                      yearsOpen={false}
+                      onToggleYears={toggleYearsOpen}
+                      sourcesFolder={null}
+                      sourcesOpen={false}
+                      onToggleSources={toggleSourcesOpen}
+                      emptyKinds={emptyKinds}
+                    />
+                  ))}
+                </div>
               ))}
             </SidebarContext.Provider>
           </div>

@@ -108,6 +108,7 @@ pub async fn mute_conversations(
         return Err(AppError::BadRequest("Nothing to mute".to_string()));
     }
     let folder = FolderCipher::new(&session.folder_key).decrypt(&body.folder_id)?;
+    crate::shared_mailbox::personal_only(&folder)?;
     let now = chrono::Utc::now().timestamp();
 
     // Each row's conversation, muted; and in the inbox, its messages there.
@@ -162,6 +163,9 @@ pub async fn unmute_conversations(
     Json(body): Json<UnmuteRequest>,
 ) -> Result<Response, AppError> {
     let folder = body.folder_id.as_ref().map(|f| FolderCipher::new(&session.folder_key).decrypt(f)).transpose()?;
+    if let Some(f) = &folder {
+        crate::shared_mailbox::personal_only(f)?;
+    }
     let restore = body.restore_message_ids;
     let (unmuted, archive) = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
         let folder = folder.clone();

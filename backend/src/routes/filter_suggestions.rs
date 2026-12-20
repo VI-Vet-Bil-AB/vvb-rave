@@ -29,9 +29,11 @@ fn now() -> i64 {
 pub(crate) async fn senders_of(
     session: &SessionState,
     db_pool_manager: &db::pool::DbPoolManager,
-    messages: Vec<(u32, String)>,
+    mut messages: Vec<(u32, String)>,
     without_tag: Option<String>,
 ) -> Vec<String> {
+    // A shared mailbox's mail never meets the member's own filters.
+    messages.retain(|(_, folder)| !crate::shared_mailbox::is_shared(folder));
     if session.is_agent() || messages.is_empty() {
         return Vec::new();
     }

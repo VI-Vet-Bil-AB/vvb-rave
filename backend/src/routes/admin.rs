@@ -47,7 +47,7 @@ use crate::routes::auth::json_error;
 use crate::users::deletion::{self, PurgeCtx};
 use crate::users::doveadm::{Doveadm, DoveadmError};
 use crate::users::export::{self, ExportPlan};
-use crate::users::shutdown::{UserServices, delete_user_data, shutdown_user};
+use crate::users::shutdown::{UserServices, shutdown_user};
 
 /// How long a re-authentication lasts.
 pub const REAUTH_TTL: Duration = Duration::from_secs(10 * 60);
@@ -118,7 +118,7 @@ impl AdminState {
     }
 
     /// Count one addition, reset or deletion for `admin`; false when over the limit.
-    fn take(&self, admin: &str) -> bool {
+    pub(crate) fn take(&self, admin: &str) -> bool {
         self.take_kind(admin, "change", RATE_LIMIT)
     }
 
@@ -617,6 +617,12 @@ pub async fn list_users(services: AppServices) -> Response {
     }
     let rows = by_login;
 
+    // Shared mailboxes' owners are listed under Shared mailboxes, not here.
+    let owners: std::collections::HashSet<String> =
+        db::server::with_server_db_as(&services.server_db, db::shared_mailboxes::list)
+            .await
+            .map(|all| all.into_iter().map(|m| m.login).collect())
+            .unwrap_or_default();
     let quotas = server::with_server_db(&services.server_db, server::files_quotas).await.unwrap_or_default();
     let sso_links = server::with_server_db(&services.server_db, server::count_oidc_links_by_login).await.unwrap_or_default();
     let gate = services.db_pool_manager.gate().clone();
@@ -625,6 +631,7 @@ pub async fn list_users(services: AppServices) -> Response {
         listed
             .users
             .into_iter()
+            .filter(|u| !owners.contains(&u.username.to_lowercase()))
             .map(|u| {
                 let login = u.username.to_lowercase();
                 let row = rows.get(&login);
@@ -678,7 +685,7 @@ pub(crate) async fn log_action(services: &AppServices, admin: &str, action: &'st
     log_action_detail(services, admin, action, target, None).await;
 }
 
-async fn log_action_detail(services: &AppServices, admin: &str, action: &'static str, target: &str, detail: Option<String>) {
+pub(crate) async fn log_action_detail(services: &AppServices, admin: &str, action: &'static str, target: &str, detail: Option<String>) {
     let (admin, target) = (admin.to_string(), target.to_string());
     let now = chrono::Utc::now().timestamp();
     let logged = server::with_server_db(&services.server_db, move |c| {
@@ -700,6 +707,18 @@ pub(crate) fn clean_login(raw: &str) -> Result<String, Box<Response>> {
     Ok(login)
 }
 
+/// Not on a shared mailbox's owner (Administration → Shared mailboxes manages it).
+async fn check_not_shared(services: &AppServices, login: &str) -> Result<(), Box<Response>> {
+    match crate::routes::auth::is_shared_mailbox(services, login).await {
+        Ok(false) => Ok(()),
+        Ok(true) => Err(Box::new(json_error(StatusCode::NOT_FOUND, codes::USER_NOT_FOUND, "No such user"))),
+        Err(e) => {
+            tracing::error!(error = %e, "Admin: could not read the server database");
+            Err(Box::new(json_error(StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Try again later")))
+        }
+    }
+}
+
 /// Not on oneself or another administrator (the command line can).
 fn check_target(config: &AppConfig, session: &SessionState, login: &str) -> Result<(), Box<Response>> {
     if login == session.email.trim().to_lowercase() || config.is_admin(login) {
@@ -718,17 +737,18 @@ fn rate_limited() -> Response {
 
 /// The user's data directories: the one LOGIN_CASE gives first, then those
 /// of other spellings the server database has seen.
-async fn user_hashes(services: &AppServices, login: &str) -> Vec<String> {
+pub(crate) async fn user_hashes(services: &AppServices, login: &str) -> Vec<String> {
+    hashes_of(&services.config, &services.server_db, login).await
+}
+
+/// [`user_hashes`] with only the configuration and the server database.
+pub(crate) async fn hashes_of(config: &crate::config::AppConfig, server_db: &server::ServerDb, login: &str) -> Vec<String> {
     let l = login.to_string();
-    let known = server::with_server_db(&services.server_db, move |c| server::hashes_for_login(c, &l))
-        .await
-        .unwrap_or_default();
+    let known = server::with_server_db(server_db, move |c| server::hashes_for_login(c, &l)).await.unwrap_or_default();
     // Every directory on disk that could be the login's (another spelling's
     // too), so deleting the user leaves none for a later user of the login.
-    let on_disk = crate::users::login_case::existing_dirs(&services.config, &services.server_db, login)
-        .await
-        .unwrap_or_default();
-    let mut hashes = vec![services.config.user_hash(login)];
+    let on_disk = crate::users::login_case::existing_dirs(config, server_db, login).await.unwrap_or_default();
+    let mut hashes = vec![config.user_hash(login)];
     for h in known.into_iter().chain(on_disk) {
         if !hashes.contains(&h) {
             hashes.push(h);
@@ -802,6 +822,9 @@ pub async fn reset_password(
         Ok(l) => l,
         Err(r) => return *r,
     };
+    if let Err(r) = check_not_shared(&services, &login).await {
+        return *r;
+    }
     if let Err(r) = check_target(&services.config, &session, &login) {
         return *r;
     }
@@ -858,6 +881,9 @@ pub async fn reset_two_step(
         Ok(l) => l,
         Err(r) => return *r,
     };
+    if let Err(r) = check_not_shared(&services, &login).await {
+        return *r;
+    }
     if let Err(r) = check_target(&services.config, &session, &login) {
         return *r;
     }
@@ -984,6 +1010,9 @@ pub async fn disable_user(
         Ok(l) => l,
         Err(r) => return *r,
     };
+    if let Err(r) = check_not_shared(&services, &login).await {
+        return *r;
+    }
     if let Err(r) = check_target(&services.config, &session, &login) {
         return *r;
     }
@@ -996,6 +1025,8 @@ pub async fn disable_user(
     }
     services.db_pool_manager.flags().set_disabled(&login, true);
     sign_out_user(&services, &login).await;
+    // No longer a member of any shared mailbox (re-enabling does not bring that back).
+    crate::shared_mailbox::remove_memberships(&crate::shared_mailbox::Ctx::from_app(&services), &login).await;
     log_action(&services, &session.email, "disable_user", &login).await;
     tracing::info!(admin = %session.email, user = %login, "Administrator disabled a user");
     (StatusCode::OK, Json(serde_json::json!({ "status": "disabled" }))).into_response()
@@ -1011,6 +1042,9 @@ pub async fn enable_user(
         Ok(l) => l,
         Err(r) => return *r,
     };
+    if let Err(r) = check_not_shared(&services, &login).await {
+        return *r;
+    }
     if let Err(e) = directory(&services.config, serde_json::json!({ "op": "enable", "username": login })).await {
         return directory_error(e);
     }
@@ -1183,6 +1217,9 @@ pub async fn delete_user(
         Ok(l) => l,
         Err(r) => return *r,
     };
+    if let Err(r) = check_not_shared(&services, &login).await {
+        return *r;
+    }
     if let Err(r) = check_target(&services.config, &session, &login).and_then(|_| check_confirm(&login, &body)) {
         return *r;
     }
@@ -1198,25 +1235,15 @@ pub async fn delete_user(
     if !state.take(&session.email) {
         return rate_limited();
     }
-    if let Err(e) = directory(&services.config, serde_json::json!({ "op": "disable", "username": login })).await {
-        return directory_error(e);
-    }
-    let (l, hash, now) = (login.clone(), services.config.user_hash(&login), chrono::Utc::now().timestamp());
-    if let Err(e) = server::with_server_db(&services.server_db, move |c| server::mark_deletion(c, &l, &hash, now)).await {
-        // Sign-in is off in the directory; without the mark there is no purge.
-        tracing::error!(error = %e, "Could not mark the user for deletion");
-        return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
-    }
-    services.db_pool_manager.flags().set_disabled(&login, true);
-    // The first-run page's administrator, deleted: never one again by that
-    // login (someone else may get it later).
-    crate::routes::setup::forget_admin(&services.config, &login);
-    let ctx = UserServices::from_app(&services);
-    for hash in user_hashes(&services, &login).await {
-        if let Err(e) = delete_user_data(&ctx, &hash).await {
-            tracing::error!(error = %e, "Could not remove a deleted user's Rave data");
+    let now = match deletion::begin(&services, &login).await {
+        Ok(now) => now,
+        Err(deletion::BeginError::Directory(e)) => return directory_error(e),
+        Err(deletion::BeginError::Mark(e)) => {
+            tracing::error!(error = %e, "Could not mark the user for deletion");
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
         }
-    }
+    };
+    crate::shared_mailbox::remove_memberships(&crate::shared_mailbox::Ctx::from_app(&services), &login).await;
     let purge_at = deletion::purge_at(&services.config, now);
     let detail = format!("mail kept until {}", chrono::DateTime::from_timestamp(purge_at, 0).unwrap_or_default().format("%Y-%m-%d"));
     log_action_detail(&services, &session.email, "delete_user", &login, Some(detail)).await;
@@ -1237,6 +1264,9 @@ pub async fn restore_user(
         Ok(l) => l,
         Err(r) => return *r,
     };
+    if let Err(r) = check_not_shared(&services, &login).await {
+        return *r;
+    }
     match pending_since(&services, &login).await {
         Ok(Some(_)) => {}
         Ok(None) => return json_error(StatusCode::CONFLICT, codes::NOT_PENDING, "This user is not waiting for deletion"),
@@ -1365,6 +1395,7 @@ pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Route
         .demo_hidden()
         .route("/sso/providers/{id}", put(oidc::admin_update).delete(oidc::admin_delete))
         .demo_hidden()
+        .merge(super::shared_mailboxes::admin_routes())
         .layer(middleware::from_fn(require_recent_auth))
         .layer(middleware::from_fn(require_two_step_session))
         .layer(middleware::from_fn(admin_guard))

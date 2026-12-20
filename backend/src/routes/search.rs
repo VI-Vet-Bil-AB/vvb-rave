@@ -476,6 +476,9 @@ pub async fn search_messages(
         .map(|id| cipher.decrypt(id))
         .transpose()?;
     let folder = ui_folder.or(parsed.folder.clone());
+    if let Some(f) = &folder {
+        crate::routes::messages::may_read(&session, f)?;
+    }
     let from = params.from.or(parsed.from.clone());
     let to = params.to.or(parsed.to.clone());
     let date_from = params.date_from.or(parsed.date_from);
@@ -742,6 +745,10 @@ pub async fn search_messages(
             });
         }
     }
+
+    // Only mail the user may read: not a shared mailbox's they left (or an
+    // agent's session in any shared mailbox).
+    results.retain(|r| crate::routes::messages::may_read(&session, &r.folder_name).is_ok());
 
     // Sort results by date.
     let sort_asc = sort_order == "date_asc";

@@ -176,6 +176,22 @@ pub(crate) async fn perform_send(
     send_and_keep(config, transport, smtp_client, imap_client, db_pool_manager, creds, job).await.map(|s| s.message_id)
 }
 
+/// An AI agent (MCP) never sends as a shared mailbox's address: refused
+/// (403 `SHARED_MAILBOX_READ_ONLY`) before anything is sent or queued.
+pub(crate) async fn refuse_shared_for_agent(session: &SessionState, db_pool_manager: &db::pool::DbPoolManager, identity_id: Option<i64>) -> Result<(), AppError> {
+    let Some(id) = identity_id.filter(|_| session.is_agent()) else { return Ok(()) };
+    let identity = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| db::identities::get_identity(conn, id))
+        .await
+        .map_err(AppError::InternalError)?;
+    if identity.is_some_and(|i| i.shared_mailbox_id.is_some()) {
+        return Err(crate::shared_mailbox::forbidden(
+            crate::error::codes::SHARED_MAILBOX_READ_ONLY,
+            "AI agents cannot send as a shared mailbox",
+        ));
+    }
+    Ok(())
+}
+
 /// A message sent: its Message-ID, and where its copy in the Sent folder
 /// went when the server said (APPENDUID).
 pub(crate) struct Sent {
@@ -193,35 +209,45 @@ pub(crate) async fn send_and_keep(
     creds: &SendCredentials,
     job: SendJob,
 ) -> Result<Sent, AppError> {
-    // The transport of the From identity (Settings → Identities → Send
-    // through), else the configured server with the user's own login.
-    let identity_creds = crate::smtp::identity::credentials(
-        db_pool_manager,
-        &creds.user_hash,
-        job.from_identity_id,
-        &creds.email,
-        config,
-        crate::fetch::global().map(|f| f.as_ref()),
-    )
-    .await?;
-    let smtp_creds = match identity_creds {
-        Some(c) => c,
-        // Never the configured server for a login to another one.
-        None => transport
-            .smtp_login(config, &creds.imap, creds.smtp.as_ref(), &creds.email, &creds.password)
-            .await?
-            .ok_or_else(|| AppError::ServiceUnavailable("SMTP server not configured".to_string()))?,
+    let identity = match job.from_identity_id {
+        Some(identity_id) => Some(
+            db::pool::with_user_db(db_pool_manager, &creds.user_hash, move |conn| db::identities::get_identity(conn, identity_id))
+                .await
+                .map_err(AppError::InternalError)?
+                .ok_or_else(|| AppError::NotFound("Identity not found".to_string()))?,
+        ),
+        None => None,
+    };
+    // A shared mailbox's address: only for a member who may send now,
+    // through the mailbox's own account (never the member's login).
+    let shared = identity.as_ref().and_then(|i| i.shared_mailbox_id.map(|id| (id, i.email.clone())));
+    let smtp_creds = if let Some((mailbox_id, email)) = &shared {
+        crate::shared_mailbox::send_credentials_now(db_pool_manager, config, *mailbox_id, &creds.email, email).await?
+    } else {
+        // The transport of the From identity (Settings → Identities → Send
+        // through), else the configured server with the user's own login.
+        let identity_creds = crate::smtp::identity::credentials(
+            db_pool_manager,
+            &creds.user_hash,
+            job.from_identity_id,
+            &creds.email,
+            config,
+            crate::fetch::global().map(|f| f.as_ref()),
+        )
+        .await?;
+        match identity_creds {
+            Some(c) => c,
+            // Never the configured server for a login to another one.
+            None => transport
+                .smtp_login(config, &creds.imap, creds.smtp.as_ref(), &creds.email, &creds.password)
+                .await?
+                .ok_or_else(|| AppError::ServiceUnavailable("SMTP server not configured".to_string()))?,
+        }
     };
 
     // Resolve the From address: use identity if specified, else session email.
     let mut reply_to = None;
-    let from_address = if let Some(identity_id) = job.from_identity_id {
-        let identity = db::pool::with_user_db(db_pool_manager, &creds.user_hash, move |conn| {
-            db::identities::get_identity(conn, identity_id)
-        })
-        .await
-        .map_err(AppError::InternalError)?
-        .ok_or_else(|| AppError::NotFound("Identity not found".to_string()))?;
+    let from_address = if let Some(identity) = identity {
         reply_to = Some(identity.reply_to.trim().to_string()).filter(|r| !r.is_empty());
         if identity.display_name.is_empty() {
             identity.email
@@ -264,6 +290,9 @@ pub(crate) async fn send_and_keep(
         .await
         .map_err(send_error)?;
     db_pool_manager.stats().sent_message(&creds.user_hash, &message);
+    if let Some((mailbox_id, _)) = &shared {
+        crate::shared_mailbox::record_send_now(db_pool_manager, *mailbox_id, &creds.email, &message.subject).await;
+    }
 
     // Best-effort: append a copy to the Sent folder via IMAP.
     // Don't fail the send if this fails.
@@ -278,13 +307,21 @@ pub(crate) async fn send_and_keep(
             Ok(rfc822_bytes) => {
                 // Look up the actual Sent folder name from the cached folder list.
                 // Hardcoding "Sent" fails when the server uses a different name.
-                let sent_folder = db::pool::with_user_db(db_pool_manager, &creds.user_hash, |conn| {
-                    Ok(db::folders::find_folder_by_attribute(conn, "\\Sent").ok().flatten())
-                })
-                .await
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| "Sent".to_string());
+                // A shared mailbox's send: its own Sent.
+                let shared_sent = shared
+                    .as_ref()
+                    .and_then(|(id, _)| crate::shared_mailbox::names::root_by_id(*id))
+                    .map(|root| root.special(crate::shared_mailbox::Kind::Sent));
+                let sent_folder = match shared_sent {
+                    Some(folder) => folder,
+                    None => db::pool::with_user_db(db_pool_manager, &creds.user_hash, |conn| {
+                        Ok(db::folders::find_folder_by_attribute(conn, "\\Sent").ok().flatten())
+                    })
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| "Sent".to_string()),
+                };
 
                 match imap_client
                     .append_located(&imap_creds, &sent_folder, &rfc822_bytes, &["\\Seen"])
@@ -433,6 +470,7 @@ pub async fn send_message_handler(
 ) -> Result<Response, AppError> {
     clean_recipients(&mut req);
     validate_send_request(&req)?;
+    refuse_shared_for_agent(&session, &db_pool_manager, req.from_identity_id).await?;
     let draft_id = normalize_optional_draft_id(req.draft_id.as_deref())?;
 
     let pgp = req.pgp.take().map(resolve_pgp_params).transpose()?;

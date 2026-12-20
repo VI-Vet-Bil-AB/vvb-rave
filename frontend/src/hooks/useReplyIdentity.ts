@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useFetchAccounts } from "@/hooks/useFetchAccounts";
+import { useFolders } from "@/hooks/useFolders";
 import { useIdentities } from "@/hooks/useIdentities";
 import { useServerCapability } from "@/hooks/usePgp";
 import { replyIdentityId, type ReplySource } from "@/lib/replyIdentity";
@@ -18,8 +19,10 @@ export function useReplyIdentity(): (message: ReplySource) => number | null {
   const accounts = fetchEnabled ? fetchData?.accounts : undefined;
   const folder = useUiStore((s) => s.activeFolder);
   const source = useUiStore((s) => s.activeSource);
+  const { data: folders } = useFolders();
+  const sharedMailboxId = folders?.folders.find((f) => f.name === folder)?.shared?.mailbox_id ?? null;
   return useCallback(
-    (message: ReplySource) => replyIdentityId(message, identities, accounts ?? [], { folder, source }),
-    [identities, accounts, folder, source],
+    (message: ReplySource) => replyIdentityId(message, identities, accounts ?? [], { folder, source, sharedMailboxId }),
+    [identities, accounts, folder, source, sharedMailboxId],
   );
 }

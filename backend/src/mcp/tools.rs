@@ -1356,8 +1356,12 @@ where
         })
 }
 
+/// The user's folders an agent sees: shared mailboxes are left out (they
+/// are other people's mail too; an opt-in per token may come later).
 async fn folders(ctx: &ToolCtx) -> Result<Vec<db::folders::CachedFolder>, ToolError> {
-    user_db(ctx, db::folders::get_all_folders).await
+    let mut all = user_db(ctx, db::folders::get_all_folders).await?;
+    all.retain(|f| !crate::shared_mailbox::is_shared(&f.name));
+    Ok(all)
 }
 
 async fn require_folder(ctx: &ToolCtx, name: &str) -> Result<(), ToolError> {
@@ -1486,6 +1490,7 @@ async fn search_mail(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolErr
         .as_array()
         .map(|r| {
             r.iter()
+                .filter(|m| !crate::shared_mailbox::is_shared(m["folder_name"].as_str().unwrap_or("")))
                 .take(limit)
                 .map(|m| {
                     let flags = flag_list(&m["flags"]);
@@ -1629,6 +1634,8 @@ struct AttachmentArgs {
 }
 
 async fn get_attachment_text(ctx: &ToolCtx, a: AttachmentArgs) -> Result<ToolOutput, ToolError> {
+    // Only a folder the agent may see (never a shared mailbox's).
+    require_folder(ctx, &a.folder).await?;
     let max = a.max_chars.unwrap_or(20_000).clamp(100, MAX_ATTACHMENT_CHARS);
     let engine = ctx.services.search_engine.clone();
     let user_hash = ctx.session.user_hash.clone();
@@ -1687,6 +1694,7 @@ async fn list_folders(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let rows: Vec<Value> = folders
         .iter()
         .filter(|f| !f.flags.to_ascii_lowercase().contains("\\noselect"))
+        .filter(|f| !crate::shared_mailbox::is_shared(&f.name))
         .map(|f| {
             let special = special_use(f).or_else(|| (archive.as_deref() == Some(f.name.as_str())).then_some("archive"));
             json!({ "name": f.name, "special_use": special, "unread": f.unread_count, "total": f.total_count, "subscribed": f.is_subscribed })
@@ -1699,8 +1707,10 @@ async fn list_folders(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
 }
 
 async fn list_accounts(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
-    let (identities, accounts) =
+    let (mut identities, accounts) =
         user_db(ctx, |c| Ok((db::identities::list_identities(c)?, db::fetch_accounts::list_accounts(c)?))).await?;
+    // A shared mailbox's addresses are not the agent's to send as.
+    identities.retain(|i| i.shared_mailbox_id.is_none());
     let names: std::collections::HashMap<i64, String> = accounts.iter().map(|a| (a.id, a.name.clone())).collect();
     let ids: Vec<Value> = identities
         .iter()
@@ -1792,10 +1802,22 @@ enum Target {
     Existing { id: uuid::Uuid, drop_files: Vec<db::drafts::DraftAttachment>, read_uid: u32 },
 }
 
+/// An identity an agent may write as: the user's own, never a shared
+/// mailbox's (those are for the members themselves).
+async fn personal_identity(ctx: &ToolCtx, id: Option<i64>) -> Result<(), ToolError> {
+    let Some(id) = id else { return Ok(()) };
+    match user_db(ctx, move |c| db::identities::get_identity(c, id)).await? {
+        Some(i) if i.shared_mailbox_id.is_none() => Ok(()),
+        Some(_) => Err("That address is a shared mailbox's; AI agents cannot write as it. list_accounts gives the user's own addresses.".into()),
+        None => Err("No identity with that id; list_accounts gives the ids".into()),
+    }
+}
+
 /// Save through `POST /api/drafts/{uuid}`, as the compose window's autosave
 /// does (the new version appended, the old one removed); the draft id and
 /// Drafts folder.
 async fn save_draft(ctx: &ToolCtx, d: NewDraft, target: Target) -> Result<(String, Value), ToolError> {
+    personal_identity(ctx, d.identity).await?;
     check_addresses(&d.to)?;
     check_addresses(&d.cc)?;
     check_addresses(&d.bcc)?;
@@ -2041,7 +2063,9 @@ async fn draft_reply(ctx: &ToolCtx, a: ReplyArgs) -> Result<ToolOutput, ToolErro
     let mut recipients = to_list.clone();
     recipients.extend(cc_list.iter().cloned());
     let accounts: Vec<ReplyAccount> = accounts.into_iter().map(|a| ReplyAccount { id: a.id, name: a.name, username: a.username }).collect();
-    let picked = reply_identity_id(&recipients, Some(&raw), detail["fetched_from"].as_str(), &identities, &accounts);
+    // Never a shared mailbox's address: an agent does not write as one.
+    let personal: Vec<_> = identities.iter().filter(|i| i.shared_mailbox_id.is_none()).cloned().collect();
+    let picked = reply_identity_id(&recipients, Some(&raw), detail["fetched_from"].as_str(), &personal, &accounts);
     let identity = a.from_identity_id.or(picked);
 
     // Reply all: everyone else in To and Cc, without the user's own addresses or the sender.
@@ -2207,11 +2231,16 @@ is from ({} refused). Leave those out, or ask the user to change them in Rave.",
         return Err("The draft's In-Reply-To or References header is malformed; the user can change it in Rave".into());
     }
     // From: the identity named, else the one the draft is from.
+    personal_identity(ctx, a.from_identity_id).await?;
     let identity = match a.from_identity_id {
         Some(id) => Some(id),
         None => {
             let from = detail["from_address"].as_str().unwrap_or("").to_lowercase();
-            user_db(ctx, db::identities::list_identities).await?.into_iter().find(|i| i.email.to_lowercase() == from).map(|i| i.id)
+            user_db(ctx, db::identities::list_identities)
+                .await?
+                .into_iter()
+                .find(|i| i.shared_mailbox_id.is_none() && i.email.to_lowercase() == from)
+                .map(|i| i.id)
         }
     };
 
@@ -2597,7 +2626,7 @@ the user sends their own drafts from Rave."
     let raw = stored.raw_headers.as_str();
     let html = stored.text_html.as_deref().filter(|h| !h.trim().is_empty());
     let from = detail["from_address"].as_str().unwrap_or("").to_lowercase();
-    let identity = identities.iter().find(|i| i.email.to_lowercase() == from).map(|i| i.id);
+    let identity = identities.iter().find(|i| i.shared_mailbox_id.is_none() && i.email.to_lowercase() == from).map(|i| i.id);
     let bcc = stored_bcc(raw);
     let (to, cc) = (address_list(&detail["to_addresses"]), address_list(&detail["cc_addresses"]));
     let text = stored.text_plain.clone().unwrap_or_else(|| crate::snippet::body_text(None, html));

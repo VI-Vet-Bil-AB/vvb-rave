@@ -58,6 +58,7 @@ mod mcp;
 mod log_filter;
 #[cfg(feature = "matrix")]
 mod matrix;
+mod shared_mailbox;
 mod shutdown;
 mod signature;
 mod snooze;
@@ -494,6 +495,13 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!(error = %e, "Background mail watch disabled");
     }
 
+    // Shared mailboxes: the key their owners' passwords are sealed with.
+    if config.user_directory_command.is_some()
+        && let Err(e) = shared_mailbox::init(&config.data_dir)
+    {
+        tracing::warn!(error = %e, "Shared mailboxes cannot be used (no key)");
+    }
+
     // Sending through another server per identity: the key for custom SMTP passwords.
     if config.identity_smtp_enabled
         && let Err(e) = smtp::identity::init(&config.data_dir)
@@ -596,7 +604,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     let admin: Arc<routes::admin::AdminState> = Default::default();
     // No users yet: the setup code for the first administrator, in the log.
     routes::setup::spawn_check(config.clone(), admin.clone());
-    let app = routes::create_router(AppServices {
+    let services = AppServices {
         config: config.clone(),
         transport,
         store,
@@ -618,7 +626,18 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         admin,
         office_preview,
         mcp: Default::default(),
-    });
+    };
+    // Shared mailboxes: the owners into memory, the hourly pass over their rights.
+    shared_mailbox::start(shared_mailbox::Ctx::from_app(&services)).await;
+    if let Some(fetch) = services.fetch.clone() {
+        let ctx = shared_mailbox::Ctx::from_app(&services);
+        tokio::spawn(async move {
+            for (user_hash, creds) in shared_mailbox::owner_logins(&ctx).await {
+                fetch.note_session(&user_hash, creds);
+            }
+        });
+    }
+    let app = routes::create_router(services);
 
     // Bind to the configured host and port.
     let bind_addr = format!("{}:{}", config.host, config.port);

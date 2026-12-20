@@ -470,7 +470,51 @@ service doveadm {
 # MAIL_PROXY_* in rave.env, written by rave-admin mail-proxy: one login whose
 # mailbox is on another IMAP server.
 !include_try /etc/dovecot/rave-proxy.conf
+
+# Shared mailboxes (Administration → Shared mailboxes).
+!include_try /etc/dovecot/rave-shared.conf
 EOF
+cat >/etc/dovecot/rave-shared.conf <<EOF
+# Written by Rave (deploy/lxc: install.sh, rave-admin update); both rewrite this file.
+# Shared mailboxes: a mailbox nobody signs in as, which its members see under
+# shared/<mailbox>/ with their own login and the rights Rave gives them through
+# the doveadm API (no IMAP SETACL, so nobody shares folders from a mail app).
+mail_plugins {
+  acl = yes
+}
+acl_driver = vfile
+namespace shared {
+  type = shared
+  separator = /
+  prefix = shared/\$user/
+  mail_path = %{owner_home}/Maildir
+  subscriptions = no
+  list = children
+}
+# Who may see whose mailbox, so a LIST does not open every user's.
+acl_sharing_map {
+  dict file {
+    path = /srv/vmail/.rave/acl-sharing.db
+  }
+}
+# A member's IMAP process looks up the mailbox's home; with the mail user's
+# uid in the answer, it is allowed to.
+userdb passwd-file {
+  fields {
+    uid = $VMAIL_UID
+    gid = $VMAIL_GID
+  }
+}
+EOF
+# Not over a folder of a user's own named shared (rerun on existing mail):
+# the namespace would hide it. Empty, rave-admin migrate writes it later.
+for d in "$MAIL_ROOT"/*/*/Maildir; do
+  if [ -d "$d/.shared" ] || compgen -G "$d/.shared.*" >/dev/null; then
+    warn "Shared mailboxes stay off: $d has a folder named shared, which they would hide. Rename it, then run: rave-admin migrate"
+    : >/etc/dovecot/rave-shared.conf
+    break
+  fi
+done
 (umask 077 && cat >/etc/dovecot/rave-secrets.conf <<EOF
 doveadm_api_key = $DOVEADM_KEY
 # OIDC SSO mailbox sign-in (managed by Rave)

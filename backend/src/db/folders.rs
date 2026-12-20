@@ -404,8 +404,13 @@ pub fn find_folder_by_attribute(conn: &Connection, attribute: &str) -> Result<Op
 
 /// Whether mail in this folder was sent by the user, received, or is junk/trash
 /// (special-use flags from the cached folder list, else the folder's name).
+/// A shared mailbox's mail is neither: its correspondents are not the
+/// member's own (nor for agents' contact lookups, nor kept after removal).
 pub fn mail_direction(conn: &Connection, folder: &str) -> crate::db::contacts::MailDirection {
     use crate::db::contacts::MailDirection;
+    if crate::shared_mailbox::is_shared(folder) {
+        return MailDirection::Ignored;
+    }
     let flags: String = conn
         .query_row("SELECT flags FROM folders WHERE name = ?1", [folder], |r| r.get(0))
         .unwrap_or_default();
@@ -446,6 +451,18 @@ mod tests {
 
         assert_eq!(folders[1].name, "Sent");
         assert_eq!(folders[1].highest_modseq, 300);
+    }
+
+    #[test]
+    fn a_shared_mailbox_teaches_no_addresses() {
+        use crate::db::contacts::MailDirection;
+        let conn = open_test_db();
+        crate::shared_mailbox::names::note_owner("dir-team@example.com", 9701, "Team");
+        assert!(mail_direction(&conn, "INBOX") == MailDirection::Received, "INBOX");
+        assert!(mail_direction(&conn, "Sent") == MailDirection::Sent, "Sent");
+        assert!(mail_direction(&conn, "shared/dir-team@example.com") == MailDirection::Ignored, "shared/dir-team@example.com");
+        assert!(mail_direction(&conn, "shared/dir-team@example.com/Sent") == MailDirection::Ignored, "shared/dir-team@example.com/Sent");
+        crate::shared_mailbox::names::forget_owner("dir-team@example.com");
     }
 
     #[test]

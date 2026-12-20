@@ -367,7 +367,11 @@ pub fn deliver_folder(given: Option<&str>) -> Option<Option<String>> {
     if f.is_empty() || f.eq_ignore_ascii_case("INBOX") {
         return Some(None);
     }
-    let ok = f.chars().count() <= 200 && !f.chars().any(|c| c.is_control() || c == '*' || c == '%') && !f.starts_with(['/', '.']);
+    // Never a shared mailbox's folder: an account's mail is the user's own.
+    let ok = f.chars().count() <= 200
+        && !f.chars().any(|c| c.is_control() || c == '*' || c == '%')
+        && !f.starts_with(['/', '.'])
+        && !crate::shared_mailbox::is_shared(f);
     ok.then(|| Some(f.to_string()))
 }
 
@@ -1276,7 +1280,12 @@ pub async fn oauth_finish(
     let (Some(code), Some(state)) = (q.code, q.state) else { return back("failed") };
     let Some((st, verifier)) = svc.oauth_verify_state(&state, cookie.as_deref()) else { return back("expired") };
     match connect_oauth(&svc, &st, &code, &verifier).await {
-        Ok(()) => back("connected"),
+        Ok(()) => {
+            // A shared mailbox's account (an administrator acting as it):
+            // its members may send as the address now.
+            crate::shared_mailbox::account_connected(&st.login).await;
+            back("connected")
+        }
         Err(e) => {
             tracing::warn!(provider = %st.provider, error = %e, "Other accounts: OAuth sign-in failed");
             back(match e.code {
@@ -1423,12 +1432,22 @@ pub async fn oauth_callback(
 /// This module's routes (`routes::registry`): signed in, with CSRF;
 /// Microsoft's redirect back without either.
 pub(crate) fn routes() -> crate::routes::Routes {
-    use crate::routes::{Demo, Routes};
-    use axum::http::Method;
-    use axum::routing::{get, post, put};
+    use crate::routes::Routes;
+    use axum::routing::get;
 
     // Microsoft returns the browser here after "Sign in with Microsoft".
     let microsoft = Routes::new().route("/fetch-accounts/oauth/microsoft/callback", get(oauth_callback)).demo_hidden();
+
+    account_routes().authed().merge(microsoft)
+}
+
+/// The connected-account routes without their layers: the user's own
+/// (`routes`), and a shared mailbox's for administrators
+/// (`routes::shared_mailboxes`, acting as the mailbox).
+pub(crate) fn account_routes() -> crate::routes::Routes {
+    use crate::routes::{Demo, Routes};
+    use axum::http::Method;
+    use axum::routing::{get, post, put};
 
     Routes::new()
         .route("/fetch-accounts", get(list).post(create))
@@ -1469,8 +1488,6 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo_hidden()
         .route("/fetch-accounts/{id}/import/source-cleanup/stop", post(source_cleanup_stop))
         .demo_hidden()
-        .authed()
-        .merge(microsoft)
 }
 
 #[cfg(test)]

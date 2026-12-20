@@ -137,3 +137,26 @@ describe("the identity a reply is sent from", () => {
     expect(replyIdentityId(message(["someone@gmail.com"]), gmails, acc)).toBeNull();
   });
 });
+
+describe("the identity a reply is sent from, with a shared mailbox", () => {
+  const withShared = [
+    ...identities,
+    identity(10, "team@example.com", { shared_mailbox_id: 3 }),
+    identity(11, "help@example.com", { shared_mailbox_id: 3 }),
+    identity(12, "family@example.com", { shared_mailbox_id: 4 }),
+  ];
+
+  it("is the shared address in the shared mailbox: the one written to, else its first", () => {
+    expect(replyIdentityId(message(["help@example.com"]), withShared, accounts, { sharedMailboxId: 3 })).toBe(11);
+    expect(replyIdentityId(message(["anna@example.com"]), withShared, accounts, { sharedMailboxId: 3 })).toBe(10);
+  });
+
+  it("is never a shared address outside the shared mailbox, even when written to", () => {
+    expect(replyIdentityId(message(["team@example.com"]), withShared, accounts)).toBe(1);
+    expect(replyIdentityId(message(["family@example.com"]), withShared, accounts, { folder: "INBOX" })).toBe(1);
+  });
+
+  it("falls back to the user's own when they may not send as the shared mailbox", () => {
+    expect(replyIdentityId(message(["info@example.com"]), identities, accounts, { sharedMailboxId: 3 })).toBe(2);
+  });
+});

@@ -32,6 +32,8 @@ export interface ReplyAccount {
 /** Where the message is read: the folder, and the one account's mail shown in it. */
 export interface ReplyView {
   folder?: string | null;
+  /** The shared mailbox the folder is in: its address answers (when the user may send as it). */
+  sharedMailboxId?: number | null;
   /** An account's id (as a string), "direct" for the mailbox's own mail, or null. */
   source?: string | null;
 }
@@ -122,6 +124,10 @@ function headerAddresses(rawHeaders: string | null | undefined, name: string): s
  *    account delivers into (`view`); "direct" mail takes the mailbox's own;
  * 7. any identity on the same domain as an address in To or Cc;
  * 8. null: the compose window takes the default identity.
+ *
+ * Before all of them: in a shared mailbox's folder, that mailbox's address
+ * (when the user may send as it); a shared mailbox's address is never picked
+ * for mail elsewhere.
  */
 export function replyIdentityId(
   message: ReplySource,
@@ -130,7 +136,18 @@ export function replyIdentityId(
   view: ReplyView = {},
 ): number | null {
   if (!identities || identities.length === 0) return null;
-  const recipients = [...message.to_addresses, ...message.cc_addresses].map((a) => a.address.trim().toLowerCase());
+  const recipientsOf = () => [...message.to_addresses, ...message.cc_addresses].map((a) => a.address.trim().toLowerCase());
+  // 0. In a shared mailbox: its address (the one written to, else its first);
+  //    elsewhere never a shared mailbox's.
+  if (view.sharedMailboxId != null) {
+    const own = identities.filter((i) => i.shared_mailbox_id === view.sharedMailboxId);
+    const to = recipientsOf();
+    const hit = own.find((i) => to.includes(i.email.trim().toLowerCase())) ?? own[0];
+    if (hit) return hit.id;
+  }
+  identities = identities.filter((i) => i.shared_mailbox_id == null);
+  if (identities.length === 0) return null;
+  const recipients = recipientsOf();
   const email = (i: Identity) => i.email.trim().toLowerCase();
 
   const exact = identities.find((i) => recipients.includes(email(i)));

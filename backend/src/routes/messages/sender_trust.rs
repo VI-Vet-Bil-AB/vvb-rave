@@ -10,7 +10,7 @@ use axum::extract::Path;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 
-use super::{build_creds, cipher_for};
+use super::build_creds;
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
@@ -32,7 +32,7 @@ async fn change(
     Path((folder_id, uid)): Path<(FolderId, u32)>,
     trust: bool,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = super::folder_for(&session, &folder_id)?;
     let (msg, raw) = {
         let folder = folder.clone();
         db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {

@@ -96,6 +96,7 @@ pub mod tasks;
 pub mod video_preview;
 pub mod task_marks;
 pub mod send;
+pub mod shared_mailboxes;
 pub mod share_target;
 pub mod sessions;
 pub mod setup;

@@ -266,6 +266,8 @@ async fn server_folders(ctx: &JobCtx) -> Result<Vec<crate::imap::client::ImapFol
         .into_iter()
         .filter(|f| {
             !f.attributes.iter().any(|a| a.eq_ignore_ascii_case("\\Noselect") || a.eq_ignore_ascii_case("\\NonExistent"))
+                // Tags are the user's own: a shared mailbox's keywords are not theirs to rewrite.
+                && !crate::shared_mailbox::is_shared(&f.name)
         })
         .collect())
 }
@@ -638,6 +640,7 @@ pub fn is_special_folder(name: &str, flags: &str, archive: Option<&str>) -> bool
         || Some(name) == archive
         || flags.split([',', ' ']).any(|f| SPECIAL_USE.iter().any(|s| s.eq_ignore_ascii_case(f)))
         || crate::folder_kind::is_junk_or_trash_name(name)
+        || crate::shared_mailbox::is_shared(name)
 }
 
 /// `folder` and the folders below it (by the delimiter), in name order.

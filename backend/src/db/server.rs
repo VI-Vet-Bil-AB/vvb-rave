@@ -124,6 +124,27 @@ where
     .map_err(|e| format!("Blocking task panicked: {e}"))?
 }
 
+/// The server database could not be reached (the pool, or the blocking task).
+#[derive(Debug)]
+pub struct ServerDbUnavailable(pub String);
+
+/// As [`with_server_db`], for code with a typed error that says when the
+/// database itself could not be reached.
+pub async fn with_server_db_as<F, T, E>(db: &ServerDb, f: F) -> Result<T, E>
+where
+    F: FnOnce(&Connection) -> Result<T, E> + Send + 'static,
+    T: Send + 'static,
+    E: From<ServerDbUnavailable> + Send + 'static,
+{
+    let pool = db.pool.clone();
+    tokio::task::spawn_blocking(move || {
+        let conn = pool.get().map_err(|e| E::from(ServerDbUnavailable(format!("Failed to get pooled connection: {e}"))))?;
+        f(&conn)
+    })
+    .await
+    .map_err(|e| E::from(ServerDbUnavailable(format!("Blocking task panicked: {e}"))))?
+}
+
 fn sql(e: rusqlite::Error) -> String {
     e.to_string()
 }

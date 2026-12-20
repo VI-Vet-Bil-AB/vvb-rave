@@ -26,6 +26,7 @@ import type { AdminUser, OneTimePassword } from "@/types/admin";
 import { formatAgo, formatDate, formatDateTime, formatSize } from "../format";
 import { SettingsCard, SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "../SettingsUi";
 import { AddUserDialog, DeleteUserDialog, FilesQuotaDialog, OneTimePasswordDialog, ReauthDialog, SsoLinksDialog } from "./AdminDialogs";
+import { SharedMailboxes } from "./SharedMailboxes";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PointMenu, type PointMenuItem } from "@/components/shared/PointMenu";
 
@@ -45,6 +46,12 @@ const ACTIONS = {
   update_sso_provider: "updateSsoProvider",
   delete_sso_provider: "deleteSsoProvider",
   remove_sso_link: "removeSsoLink",
+  add_shared_mailbox: "addSharedMailbox",
+  rename_shared_mailbox: "renameSharedMailbox",
+  delete_shared_mailbox: "deleteSharedMailbox",
+  set_shared_member: "setSharedMember",
+  remove_shared_member: "removeSharedMember",
+  shared_mailbox_accounts: "sharedMailboxAccounts",
 } as const;
 
 /**
@@ -348,6 +355,8 @@ export function UsersSettings() {
           </SettingsCard>
         )}
       </SettingsSection>
+
+      <SharedMailboxes users={active} graceDays={graceDays} />
 
       {pending.length > 0 && (
         <SettingsSection id="setting-admin-pending" title={t("pending")} description={t("pendingDescription")}>

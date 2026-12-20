@@ -236,7 +236,9 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   // Delete moves to the trash, as the reading pane does; only mail already in
   // the trash (or an account without one) is deleted for good, after asking.
   const handleDelete = () => {
-    const trash = findSpecialFolder(folders, "trash");
+    // The trash of the folder's own mailbox (a shared mailbox has its own).
+    const trashOf = (folder: string) => findSpecialFolder(folders, "trash", folder);
+    const trash = trashOf(activeFolder);
     if (allMatching && matchingSet) {
       // The whole trash (or an account without one): for good, after asking.
       // Anything else goes to the trash. A search never shows the trash.
@@ -253,17 +255,21 @@ export function useBulkActions(openers: BulkMenuOpeners) {
       // A conversation's row: all of its messages here (counted for the question too).
       const selection = await resolved();
       if (!selection) return;
-      const forever = present(selection).reduce((n, [folder, uids]) => (!trash || folder === trash ? n + uids.length : n), 0);
+      const forever = present(selection).reduce((n, [folder, uids]) => {
+        const to = trashOf(folder);
+        return !to || folder === to ? n + uids.length : n;
+      }, 0);
       if (forever > 0) {
         const ok = await confirmDialog({ message: t("confirmDeleteForever", { count: forever }), confirmLabel: t("delete"), destructive: true });
         if (!ok) return;
       }
       closeOpenIfSelected(trash ?? undefined, selection);
-      await runOn(selection, (folder, uids) =>
-        trash && folder !== trash
-          ? bulkMoveMessages.mutateAsync({ fromFolder: folder, toFolder: trash, uids })
-          : bulkDeleteMessages.mutateAsync({ folder, uids }),
-      );
+      await runOn(selection, (folder, uids) => {
+        const to = trashOf(folder);
+        return to && folder !== to
+          ? bulkMoveMessages.mutateAsync({ fromFolder: folder, toFolder: to, uids })
+          : bulkDeleteMessages.mutateAsync({ folder, uids });
+      });
     })();
   };
 
@@ -285,7 +291,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     void moveTo(targetFolder);
   };
 
-  const archiveFolder = findSpecialFolder(folders, "archive");
+  const archiveFolder = findSpecialFolder(folders, "archive", activeFolder);
   const canArchive = !!archiveFolder && selectedMessages.some(({ folder }) => folder !== archiveFolder);
   const handleArchive = () => {
     if (!archiveFolder || !canArchive) return;
@@ -295,7 +301,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
 
   // Spam: into the spam folder, telling the spam filter (as a single
   // message's Spam does; for all matching the move alone).
-  const spamFolder = findSpecialFolder(folders, "spam");
+  const spamFolder = findSpecialFolder(folders, "spam", activeFolder);
   const canSpam = !!spamFolder && selectedMessages.some(({ folder }) => folder !== spamFolder);
   const handleSpam = () => {
     if (!spamFolder || !canSpam) return;

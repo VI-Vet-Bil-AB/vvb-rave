@@ -75,6 +75,51 @@ pub(crate) fn cipher_for(session: &SessionState) -> crate::folder_cipher::Folder
     crate::folder_cipher::FolderCipher::new(&session.folder_key)
 }
 
+/// The folder a request names: its id decrypted, refused (404) when it is a
+/// shared mailbox's the user is not a member of (any more), or an agent's
+/// session asks for a shared mailbox's.
+pub(crate) fn folder_for(session: &SessionState, folder_id: &crate::folder_cipher::FolderId) -> Result<String, AppError> {
+    let folder = cipher_for(session).decrypt(folder_id)?;
+    may_read(session, &folder)?;
+    Ok(folder)
+}
+
+/// [`folder_for`] for a change to the folder: a shared mailbox's needs the
+/// right to change it (`shared_mailbox::guard_change`).
+pub(crate) fn folder_to_change(session: &SessionState, folder_id: &crate::folder_cipher::FolderId) -> Result<String, AppError> {
+    let folder = cipher_for(session).decrypt(folder_id)?;
+    may_change(session, &folder)?;
+    Ok(folder)
+}
+
+/// Whether the session may read `folder` (a name, not an id): refused (404)
+/// in a shared mailbox the user is not a member of (any more), or for an
+/// agent's session in any shared mailbox (agents do not reach them in phase 1).
+pub(crate) fn may_read(session: &SessionState, folder: &str) -> Result<(), AppError> {
+    crate::shared_mailbox::guard(&session.email, folder)?;
+    if session.is_agent() && crate::shared_mailbox::is_shared(folder) {
+        return Err(AppError::NotFound("Folder not found".into()));
+    }
+    Ok(())
+}
+
+/// Flags on mail in `folder`: `\Seen` alone is reading (every member of a
+/// shared mailbox may), any other flag a change.
+pub(crate) fn may_set_flags(session: &SessionState, folder: &str, flags: &[String]) -> Result<(), AppError> {
+    if flags.iter().all(|f| f.eq_ignore_ascii_case("\\Seen")) {
+        may_read(session, folder)
+    } else {
+        may_change(session, folder)
+    }
+}
+
+/// [`may_read`], and the right to change a shared mailbox's folder (403
+/// `SHARED_MAILBOX_READ_ONLY` for a member who only reads).
+pub(crate) fn may_change(session: &SessionState, folder: &str) -> Result<(), AppError> {
+    may_read(session, folder)?;
+    crate::shared_mailbox::guard_change(&session.email, folder)
+}
+
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
@@ -123,7 +168,7 @@ pub async fn list_messages(
         db_pool_manager,
         ..
     } = services;
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let range = query.date_range()?;
     let source = query.list_source()?;
     let quick = (query.unread, query.flagged, query.has_attachment);
@@ -429,7 +474,7 @@ pub async fn list_folder_years(
     Path(folder_id): Path<FolderId>,
     Query(query): Query<FolderYearsQuery>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let tz = validate_tz_offset(query.tz_offset)?;
     let response = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         let years = db::messages::count_by_year(conn, &folder, tz)?;
@@ -461,7 +506,7 @@ pub async fn list_folder_sources(
     services: super::AppServices,
     Path(folder_id): Path<FolderId>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let response = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         let (unread, unknown) = db::messages::unread_by_source(conn, &folder)?;
         let accounts = db::fetch_accounts::list_accounts(conn)?
@@ -657,8 +702,9 @@ pub async fn get_message_by_message_id(
     Json(body): Json<ByMessageIdRequest>,
 ) -> Result<Response, AppError> {
     let message_id = body.message_id.clone();
+    let reader = session.0.clone();
     let (folder, uid) = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        db::messages::find_by_message_id(conn, &message_id)
+        db::messages::find_by_message_id_in(conn, &message_id, |f| may_read(&reader, f).is_ok())
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
@@ -723,7 +769,7 @@ pub async fn get_thread(
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Json<ThreadResponse>, AppError> {
     let cipher = cipher_for(&session);
-    let folder = cipher.decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let members = {
         let folder = folder.clone();
         db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| thread_members(conn, &folder, uid))
@@ -731,7 +777,9 @@ pub async fn get_thread(
         .map_err(AppError::InternalError)?
     };
     let members = members.ok_or_else(|| AppError::NotFound(format!("Message UID {uid} not found in folder {folder}")))?;
-    Ok(Json(ThreadResponse { thread: members.into_iter().map(|m| thread_message(&cipher, m)).collect() }))
+    // Only messages in folders the user may read (a shared mailbox's need membership).
+    let thread = members.into_iter().filter(|m| may_read(&session, &m.folder).is_ok()).map(|m| thread_message(&cipher, m)).collect();
+    Ok(Json(ThreadResponse { thread }))
 }
 
 /// `POST /api/messages/{folder}/conversations`: the messages the selected
@@ -746,7 +794,7 @@ pub async fn conversation_uids(
     Path(folder_id): Path<FolderId>,
     Json(body): Json<ConversationUidsRequest>,
 ) -> Result<Json<ConversationUidsResponse>, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let query = crate::routes::bulk_jobs::parse_list(&body.list)?;
     let (uids, missing) = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
         match crate::routes::bulk_jobs::list_filter(conn, &query)? {
@@ -776,7 +824,7 @@ pub async fn get_message(
     link_proxy: Option<Extension<Arc<crate::link_proxy::LinkProxySecret>>>,
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let creds = build_creds(&session);
 
     // Check SQLite cache first. If it's usable, resolve fully here (sync-only,
@@ -1000,7 +1048,11 @@ pub async fn get_message(
     }
 
     let resp_cipher = cipher_for(&session);
-    let thread: Vec<ThreadMessage> = thread_messages.into_iter().map(|m| thread_message(&resp_cipher, m)).collect();
+    let thread: Vec<ThreadMessage> = thread_messages
+        .into_iter()
+        .filter(|m| may_read(&session, &m.folder).is_ok())
+        .map(|m| thread_message(&resp_cipher, m))
+        .collect();
 
     // If link proxy is enabled, rewrite all http(s) hrefs in the HTML body.
     // We do this at response time (not cache time) so toggling the feature
@@ -1141,6 +1193,7 @@ pub async fn update_flags(
 ) -> Result<Response, AppError> {
     let folder = cipher_for(&session).decrypt(&folder_id)?;
     validate_flags(&body.flags)?;
+    may_set_flags(&session, &folder, &body.flags)?;
 
     let creds = build_creds(&session);
 
@@ -1212,6 +1265,7 @@ pub async fn bulk_update_flags(
 ) -> Result<Response, AppError> {
     let folder = cipher_for(&session).decrypt(&folder_id)?;
     validate_flags(&body.flags)?;
+    may_set_flags(&session, &folder, &body.flags)?;
 
     if body.uids.is_empty() {
         return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
@@ -1327,9 +1381,8 @@ pub async fn move_message_handler(
     Extension(search_engine): Extension<Arc<SearchEngine>>,
     Json(body): Json<MoveMessageRequest>,
 ) -> Result<Response, AppError> {
-    let cipher = cipher_for(&session);
-    let from_folder = cipher.decrypt(&body.from_folder)?;
-    let to_folder = cipher.decrypt(&body.to_folder)?;
+    let from_folder = folder_to_change(&session, &body.from_folder)?;
+    let to_folder = folder_to_change(&session, &body.to_folder)?;
     let creds = build_creds(&session);
 
     // Filed by hand: counted for filter suggestions (#89), read before the
@@ -1434,9 +1487,8 @@ pub async fn bulk_move_messages(
     Extension(search_engine): Extension<Arc<SearchEngine>>,
     Json(body): Json<BulkMoveMessagesRequest>,
 ) -> Result<Response, AppError> {
-    let cipher = cipher_for(&session);
-    let from_folder = cipher.decrypt(&body.from_folder)?;
-    let to_folder = cipher.decrypt(&body.to_folder)?;
+    let from_folder = folder_to_change(&session, &body.from_folder)?;
+    let to_folder = folder_to_change(&session, &body.to_folder)?;
 
     if body.uids.is_empty() {
         return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
@@ -1621,7 +1673,7 @@ pub(crate) async fn fetch_attachment(
     uid: u32,
     attachment_id: &str,
 ) -> Result<(usize, crate::imap::client::ImapAttachment), AppError> {
-    let folder = cipher_for(session).decrypt(folder_id)?;
+    let folder = folder_for(session, folder_id)?;
     let creds = build_creds(session);
 
     // Parse the attachment index.
@@ -1747,7 +1799,7 @@ pub async fn delete_message_handler(
     Extension(search_engine): Extension<Arc<SearchEngine>>,
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_to_change(&session, &folder_id)?;
     let creds = build_creds(&session);
 
     // Expunge on IMAP server.
@@ -1789,7 +1841,7 @@ pub async fn bulk_delete_messages(
     Path(folder_id): Path<FolderId>,
     Json(body): Json<BulkDeleteMessagesRequest>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_to_change(&session, &folder_id)?;
 
     if body.uids.is_empty() {
         return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
@@ -1848,7 +1900,7 @@ pub async fn empty_folder(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(folder_id): Path<FolderId>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_to_change(&session, &folder_id)?;
     // Only the trash or spam folder: by its special-use flag, or by its whole
     // name when no folder has that flag (as the web app decides).
     let folders: Vec<(String, String)> = db::pool::with_user_db(&db_pool_manager, &session.user_hash, |conn| {
@@ -1911,7 +1963,7 @@ pub async fn mark_all_read(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(folder_id): Path<FolderId>,
 ) -> Result<Response, AppError> {
-    let folder = cipher_for(&session).decrypt(&folder_id)?;
+    let folder = folder_for(&session, &folder_id)?;
     let creds = build_creds(&session);
 
     imap_client
