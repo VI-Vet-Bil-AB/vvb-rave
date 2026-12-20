@@ -254,7 +254,7 @@ export function SenderTrustMark({ message }: { message: MessageDetail }) {
             </div>
           )}
 
-          <p className="mt-2 text-[11px] text-muted-foreground/80">{t("neverBlocked")}</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">{t("neverBlocked")}</p>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

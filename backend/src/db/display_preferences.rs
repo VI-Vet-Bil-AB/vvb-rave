@@ -98,6 +98,12 @@ const META_READING_PANE_BUTTONS: &str = "display.reading_pane_buttons";
 pub const CHAT_LAYOUT_CHOICES: &[&str] = &["auto", "bubbles", "compact"];
 pub const DEFAULT_CHAT_LAYOUT: &str = "auto";
 const META_CHAT_LAYOUT: &str = "display.chat_layout";
+/// Text contrast (Settings → Appearance, issue #153): "standard", or "high",
+/// which takes all text meant to be read to WCAG AAA (7:1) with any palette.
+/// In `user_meta`.
+pub const TEXT_CONTRAST_CHOICES: &[&str] = &["standard", "high"];
+pub const DEFAULT_TEXT_CONTRAST: &str = "standard";
+const META_TEXT_CONTRAST: &str = "display.text_contrast";
 /// How long chat media stay in the server's cache after they were last
 /// opened (Settings → Chat): 30, 90 or 365 days, or "forever" (only the
 /// cache's size cap applies). In `user_meta`.
@@ -325,6 +331,9 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
     prefs.chat_layout = meta_get(conn, META_CHAT_LAYOUT)?
         .filter(|v| CHAT_LAYOUT_CHOICES.contains(&v.as_str()))
         .unwrap_or_else(|| DEFAULT_CHAT_LAYOUT.to_string());
+    prefs.text_contrast = meta_get(conn, META_TEXT_CONTRAST)?
+        .filter(|v| TEXT_CONTRAST_CHOICES.contains(&v.as_str()))
+        .unwrap_or_else(|| DEFAULT_TEXT_CONTRAST.to_string());
     prefs.chat_media_retention = chat_media_retention(conn)?;
     prefs.folder_view = meta_get(conn, META_FOLDER_VIEW)?.unwrap_or_else(|| "all".into());
     prefs.pinned_folders = folder_pins(conn)?;
@@ -409,6 +418,8 @@ pub struct DisplayPreferences {
     /// Accent of the custom palette (#rrggbb) and its background tone (warm/neutral/cool).
     pub custom_accent: String,
     pub custom_tint: String,
+    /// Text contrast, "standard" or "high" (see TEXT_CONTRAST_CHOICES).
+    pub text_contrast: String,
     /// Layout (V057): reading pane right, bottom or off; conversations in the
     /// list on/off; mark read after N seconds (0 = when opened, -1 = never).
     pub reading_pane: String,
@@ -518,6 +529,8 @@ pub struct UpdateDisplayPreferences {
     pub custom_accent: Option<String>,
     #[serde(default)]
     pub custom_tint: Option<String>,
+    #[serde(default)]
+    pub text_contrast: Option<String>,
     #[serde(default)]
     pub reading_pane: Option<String>,
     #[serde(default)]
@@ -655,6 +668,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 after_delete: String::new(),
                 reading_pane_buttons: String::new(),
                 chat_layout: String::new(),
+                text_contrast: String::new(),
                 chat_media_retention: String::new(),
                 folder_view: "all".into(),
                 pinned_folders: Vec::new(),
@@ -706,6 +720,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             after_delete: String::new(),
             reading_pane_buttons: String::new(),
             chat_layout: String::new(),
+            text_contrast: String::new(),
             chat_media_retention: String::new(),
             folder_view: "all".into(),
             pinned_folders: Vec::new(),
@@ -944,6 +959,12 @@ pub fn update_preferences(
             return Err(PrefsError::invalid("chat_layout", v));
         }
         meta_set(conn, META_CHAT_LAYOUT, v)?;
+    }
+    if let Some(v) = data.text_contrast.as_deref() {
+        if !TEXT_CONTRAST_CHOICES.contains(&v) {
+            return Err(PrefsError::invalid("text_contrast", v));
+        }
+        meta_set(conn, META_TEXT_CONTRAST, v)?;
     }
     if let Some(v) = data.mailbox_colour.as_deref() {
         if !crate::db::fetch_accounts::colour::valid(v) {
@@ -1970,6 +1991,19 @@ mod tests {
         assert_eq!(get_preferences(&conn).unwrap().chat_layout, "compact", "a rejected value changes nothing");
         assert_eq!(set("bubbles").unwrap().chat_layout, "bubbles");
         assert_eq!(set("auto").unwrap().chat_layout, "auto");
+    }
+
+    #[test]
+    fn text_contrast_defaults_to_standard_and_is_kept_in_user_meta() {
+        let conn = crate::db::pool::open_test_db();
+        assert_eq!(get_preferences(&conn).unwrap().text_contrast, "standard");
+        let set = |v: &str| update_preferences(&conn, &UpdateDisplayPreferences { text_contrast: Some(v.into()), ..Default::default() });
+        assert_eq!(set("high").unwrap().text_contrast, "high");
+        let prefs = update_preferences(&conn, &UpdateDisplayPreferences { palette: Some("forest".into()), ..Default::default() }).unwrap();
+        assert_eq!(prefs.text_contrast, "high", "a palette change keeps it");
+        assert!(set("max").is_err());
+        assert_eq!(get_preferences(&conn).unwrap().text_contrast, "high", "a rejected value changes nothing");
+        assert_eq!(set("standard").unwrap().text_contrast, "standard");
     }
 
     #[test]

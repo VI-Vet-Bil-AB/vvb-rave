@@ -169,7 +169,7 @@ function MiniCard({ contact, book, onClick }: { contact: Contact; book?: Contact
           )}
         </div>
       )}
-      {contact.notes && <p className="line-clamp-3 text-xs text-muted-foreground/80">{contact.notes}</p>}
+      {contact.notes && <p className="line-clamp-3 text-xs text-muted-foreground">{contact.notes}</p>}
     </button>
   );
 }

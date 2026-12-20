@@ -1216,6 +1216,10 @@
       "themeSystem": "System",
       "colours": "Colours",
       "coloursDescription": "A palette with a light and a dark variant",
+      "textContrast": "Text contrast",
+      "textContrastDescription": "High makes all text easier to read (WCAG AAA), with any palette",
+      "textContrastStandard": "Standard",
+      "textContrastHigh": "High",
       "layoutSection": "Layout and motion",
       "density": "Density",
       "densityDescription": "Spacing of the message list",
@@ -1281,6 +1285,11 @@
         "label": "Colours",
         "description": "A palette for light and dark mode",
         "keywords": "colors, palette, accent, high contrast, custom colour"
+      },
+      "textContrast": {
+        "label": "Text contrast",
+        "description": "Higher contrast for all text, with any palette",
+        "keywords": "high contrast, readability, accessibility, wcag, aaa, faded text, low vision"
       },
       "density": {
         "label": "Density",

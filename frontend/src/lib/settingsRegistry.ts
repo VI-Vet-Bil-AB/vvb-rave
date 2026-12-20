@@ -205,6 +205,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   // Appearance
   { tab: "appearance", id: "setting-theme", key: "theme" },
   { tab: "appearance", id: "setting-palette", key: "palette" },
+  { tab: "appearance", id: "setting-text-contrast", key: "textContrast" },
   { tab: "appearance", id: "setting-density", key: "density" },
   { tab: "appearance", id: "setting-reading-buttons", key: "readingButtons" },
   { tab: "appearance", id: "setting-animations", key: "animations" },

@@ -42,7 +42,7 @@ function KindIcon({ types, plain, className }: { types: string[] | undefined; pl
  * (so both share a baseline); nothing when it has none. */
 function KindTag({ text }: { text: string }) {
   if (!text) return null;
-  return <span className="ml-1.5 whitespace-nowrap text-xs text-muted-foreground/70">{text}</span>;
+  return <span className="ml-1.5 whitespace-nowrap text-xs text-muted-foreground">{text}</span>;
 }
 
 function formatDate(dateStr: string): string {
@@ -646,7 +646,7 @@ export function ContactCard({
               </div>
             )}
 
-            <div className="space-y-1 text-xs text-muted-foreground/70">
+            <div className="space-y-1 text-xs text-muted-foreground">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="flex items-center gap-1">
                   <Clock className="size-3" />

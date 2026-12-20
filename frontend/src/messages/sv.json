@@ -1216,6 +1216,10 @@
       "themeSystem": "System",
       "colours": "Färger",
       "coloursDescription": "En palett med en ljus och en mörk variant",
+      "textContrast": "Textkontrast",
+      "textContrastDescription": "Hög gör all text lättare att läsa (WCAG AAA), med vilken palett som helst",
+      "textContrastStandard": "Standard",
+      "textContrastHigh": "Hög",
       "layoutSection": "Layout och rörelse",
       "density": "Täthet",
       "densityDescription": "Avståndet mellan raderna i meddelandelistan",
@@ -1281,6 +1285,11 @@
         "label": "Färger",
         "description": "En palett för ljust och mörkt läge",
         "keywords": "färg, palett, accentfärg, hög kontrast, egen färg"
+      },
+      "textContrast": {
+        "label": "Textkontrast",
+        "description": "Högre kontrast för all text, med vilken palett som helst",
+        "keywords": "hög kontrast, läsbarhet, tillgänglighet, wcag, aaa, blek text, synnedsättning"
       },
       "density": {
         "label": "Täthet",

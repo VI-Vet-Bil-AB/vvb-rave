@@ -91,6 +91,9 @@
  *
  * Light palette: warm neutrals with copper accent hsl(20, 70%, 50%)
  * Dark palette: deep warm charcoal with lighter copper accent
+ *
+ * Kept equal to RAVE_VARS in lib/palette.ts (a test checks it), which also
+ * holds the contrast each text colour must reach on these surfaces.
  */
 
 :root {
@@ -106,7 +109,7 @@
   --secondary: hsl(30 10% 96%);
   --secondary-foreground: hsl(20 15% 10%);
   --muted: hsl(30 10% 96%);
-  --muted-foreground: hsl(20 5% 46%);
+  --muted-foreground: hsl(20 5% 37%);
   --accent: hsl(25 30% 88%);
   --accent-foreground: hsl(20 15% 10%);
   --destructive: hsl(0 84% 60%);
@@ -141,7 +144,7 @@
   --secondary: hsl(20 8% 12%);
   --secondary-foreground: hsl(30 15% 95%);
   --muted: hsl(20 8% 12%);
-  --muted-foreground: hsl(20 5% 63%);
+  --muted-foreground: hsl(20 5% 66%);
   --accent: hsl(25 15% 22%);
   --accent-foreground: hsl(30 15% 95%);
   --destructive: hsl(0 84% 60%);
@@ -162,6 +165,29 @@
   --sidebar-accent-foreground: hsl(30 15% 95%);
   --sidebar-border: hsl(20 6% 20%);
   --sidebar-ring: hsl(20 75% 55%);
+}
+
+/*
+ * Text contrast: High (issue #153). The palette variables are already moved to
+ * AAA (lib/palette.ts); here text faded with an opacity modifier reads at its
+ * full colour. /30 and /40 are left: disabled items, icons and decoration.
+ * Outside any layer, so it wins over the utilities.
+ */
+html[data-contrast="high"] :is(
+    .text-muted-foreground\/50, .text-muted-foreground\/60, .text-muted-foreground\/70, .text-muted-foreground\/80, .text-muted-foreground\/90
+  ) {
+  color: var(--muted-foreground);
+}
+html[data-contrast="high"] :is(
+    .text-foreground\/50, .text-foreground\/60, .text-foreground\/70, .text-foreground\/80, .text-foreground\/85, .text-foreground\/90
+  ) {
+  color: var(--foreground);
+}
+html[data-contrast="high"] :is(.text-sidebar-foreground\/50, .text-sidebar-foreground\/60, .text-sidebar-foreground\/70, .text-sidebar-foreground\/80) {
+  color: var(--sidebar-foreground);
+}
+html[data-contrast="high"] :is(.placeholder\:text-muted-foreground\/50, .placeholder\:text-muted-foreground\/60)::placeholder {
+  color: var(--muted-foreground);
 }
 
 @layer base {

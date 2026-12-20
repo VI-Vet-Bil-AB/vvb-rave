@@ -1216,6 +1216,10 @@
       "themeSystem": "Systeem",
       "colours": "Kleuren",
       "coloursDescription": "Een palet met een lichte en een donkere variant",
+      "textContrast": "Tekstcontrast",
+      "textContrastDescription": "Hoog maakt alle tekst makkelijker leesbaar (WCAG AAA), met elk palet",
+      "textContrastStandard": "Standaard",
+      "textContrastHigh": "Hoog",
       "layoutSection": "Indeling en beweging",
       "density": "Dichtheid",
       "densityDescription": "Ruimte in de berichtenlijst",
@@ -1281,6 +1285,11 @@
         "label": "Kleuren",
         "description": "Een palet voor lichte en donkere modus",
         "keywords": "kleuren, palet, accent, hoog contrast, eigen kleur"
+      },
+      "textContrast": {
+        "label": "Tekstcontrast",
+        "description": "Meer contrast voor alle tekst, met elk palet",
+        "keywords": "hoog contrast, leesbaarheid, toegankelijkheid, wcag, aaa, vage tekst, slechtziend"
       },
       "density": {
         "label": "Dichtheid",

@@ -1216,6 +1216,10 @@
       "themeSystem": "Système",
       "colours": "Couleurs",
       "coloursDescription": "Une palette avec une variante claire et une variante sombre",
+      "textContrast": "Contraste du texte",
+      "textContrastDescription": "Élevé rend tout le texte plus lisible (WCAG AAA), avec n’importe quelle palette",
+      "textContrastStandard": "Standard",
+      "textContrastHigh": "Élevé",
       "layoutSection": "Mise en page et animations",
       "density": "Densité",
       "densityDescription": "Espacement de la liste des messages",
@@ -1281,6 +1285,11 @@
         "label": "Couleurs",
         "description": "Une palette pour les modes clair et sombre",
         "keywords": "couleurs, palette, accent, contraste élevé, couleur personnalisée"
+      },
+      "textContrast": {
+        "label": "Contraste du texte",
+        "description": "Plus de contraste pour tout le texte, avec n’importe quelle palette",
+        "keywords": "contraste élevé, lisibilité, accessibilité, wcag, aaa, texte pâle, malvoyance"
       },
       "density": {
         "label": "Densité",

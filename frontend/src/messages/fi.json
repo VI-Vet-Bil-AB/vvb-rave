@@ -1216,6 +1216,10 @@
       "themeSystem": "Järjestelmä",
       "colours": "Värit",
       "coloursDescription": "Paletti, jossa on vaalea ja tumma versio",
+      "textContrast": "Tekstin kontrasti",
+      "textContrastDescription": "Korkea tekee kaikesta tekstistä helpommin luettavaa (WCAG AAA) millä tahansa paletilla",
+      "textContrastStandard": "Tavallinen",
+      "textContrastHigh": "Korkea",
       "layoutSection": "Asettelu ja liike",
       "density": "Tiiviys",
       "densityDescription": "Viestiluettelon välistys",
@@ -1281,6 +1285,11 @@
         "label": "Värit",
         "description": "Paletti vaaleaan ja tummaan tilaan",
         "keywords": "värit, paletti, korostus, suuri kontrasti, oma väri"
+      },
+      "textContrast": {
+        "label": "Tekstin kontrasti",
+        "description": "Suurempi kontrasti kaikelle tekstille millä tahansa paletilla",
+        "keywords": "korkea kontrasti, luettavuus, saavutettavuus, wcag, aaa, haalea teksti, heikkonäköisyys"
       },
       "density": {
         "label": "Tiiviys",

@@ -155,6 +155,10 @@ The view and pins follow your mailbox across browsers and the Android app.
   [your own keys](keyboard-shortcuts.md#your-own-keys) on top. `?` shows the keys in use.
 - Light and dark themes in seven colour palettes (Rave, Nordic, Forest, Ocean, Rosé, Graphite and
   High contrast), or a custom one from your own accent colour and a warm, neutral or cool tone.
+  Secondary text (dates, read senders, descriptions) passes WCAG AA in every palette. Settings →
+  Appearance → *Text contrast: High* takes all text meant to be read to AAA (7:1) with any palette,
+  keeping its colours' hues: secondary and faded text get darker (lighter in the dark theme), and
+  the accent is deepened where it is text or carries text, such as links and buttons.
 
 <p align="center">
   <img src="screenshots/desktop-thread.webp" alt="A conversation of five messages shown as a tree above the open message" width="49%">
