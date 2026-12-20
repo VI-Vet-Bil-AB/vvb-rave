@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, useEditorState, EditorContent, type AnyExtension, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
@@ -277,43 +277,47 @@ export function RichTextEditor({
   });
   // Notes' form is chosen when the editor is made; it does not change while it lives.
   const [notesForm] = useState(() => (notes ? { extensions: notes.extensions, isAllowedUri: notes.isAllowedUri, pasteHtml: notes.pasteHtml } : null));
-  const editor = useEditor({
-    immediatelyRender: true,
-    extensions: [
-      StarterKit.configure({
-        heading: notesForm ? { levels: [1, 2, 3, 4, 5, 6] } : false,
-        link: false,
-        underline: false,
-        // Notes bring their own (code that may also be bold or a link; code blocks with Mermaid).
-        ...(notesForm ? { code: false, codeBlock: false } : {}),
-      }),
-      Link.configure({
-        openOnClick: false,
-        ...(notesForm ? { autolink: false, isAllowedUri: (url: string) => notesForm.isAllowedUri(url) } : {}),
-        HTMLAttributes: {
-          class: "text-primary underline",
-        },
-      }),
-      SizedImage.configure({
-        inline: true,
-        allowBase64: true,
-      }),
-      Placeholder.configure({
-        placeholder: placeholder ?? tCompose("bodyPlaceholder"),
-      }),
-      ...(notesForm ? notesForm.extensions : [Underline, SignatureNode, HtmlSignatureNode]),
-    ],
-    content,
-    onUpdate: ({ editor }) => {
-      const html = editor.getHTML();
-      emitted.current.push(html);
-      if (emitted.current.length > 50) emitted.current.shift();
-      onChange(html);
-      onDocRef.current?.(editor.getJSON());
-    },
-    editorProps: {
+  // The editor's options stay the same objects from render to render. Tiptap
+  // compares them on each render and, when any differs (new extension
+  // objects, a new `content`, new editorProps), calls setOptions, which makes
+  // ProseMirror put the screen's caret back where its state has it. On
+  // Android the keyboard writes a letter into the page and moves the caret
+  // before ProseMirror reads it, so a re-render in that moment (compose
+  // re-renders for each change) moved the caret back one letter and the next
+  // one went in before it: typed text came out backwards (#104). Content
+  // after the first reaches the editor through the sync effect below, not
+  // these options.
+  // (The placeholder is the one the editor was made with.)
+  const placeholderText = placeholder ?? tCompose("bodyPlaceholder");
+  const [initialContent] = useState(content);
+  const [extensions] = useState<AnyExtension[]>(() => [
+    StarterKit.configure({
+      heading: notesForm ? { levels: [1, 2, 3, 4, 5, 6] } : false,
+      link: false,
+      underline: false,
+      // Notes bring their own (code that may also be bold or a link; code blocks with Mermaid).
+      ...(notesForm ? { code: false, codeBlock: false } : {}),
+    }),
+    Link.configure({
+      openOnClick: false,
+      ...(notesForm ? { autolink: false, isAllowedUri: (url: string) => notesForm.isAllowedUri(url) } : {}),
+      HTMLAttributes: {
+        class: "text-primary underline",
+      },
+    }),
+    SizedImage.configure({
+      inline: true,
+      allowBase64: true,
+    }),
+    Placeholder.configure({
+      placeholder: placeholderText,
+    }),
+    ...(notesForm ? notesForm.extensions : [Underline, SignatureNode, HtmlSignatureNode]),
+  ]);
+  const editorProps = useMemo(
+    () => ({
       ...(notesForm?.pasteHtml ? { transformPastedHTML: notesForm.pasteHtml } : {}),
-      handlePaste: (_view, event) => {
+      handlePaste: (_view: unknown, event: ClipboardEvent) => {
         const html = event.clipboardData?.getData("text/html");
         if (html && onPasteHtmlRef.current?.(html)) {
           event.preventDefault();
@@ -323,7 +327,7 @@ export function RichTextEditor({
         event.preventDefault();
         return true;
       },
-      handleDrop: (_view, event) => {
+      handleDrop: (_view: unknown, event: Event) => {
         if (!takeImageFiles((event as DragEvent).dataTransfer)) return false;
         event.preventDefault();
         return true;
@@ -334,7 +338,22 @@ export function RichTextEditor({
             ? "note-body text-sm min-h-[200px] outline-none px-4 py-3"
             : `mail-rich prose prose-sm dark:prose-invert max-w-none ${compact ? "min-h-[100px]" : "min-h-[200px]"} outline-none px-4 py-3`,
       },
+    }),
+    // takeImageFiles only reads refs, so the first one serves.
+    [compact, notesForm],
+  );
+  const editor = useEditor({
+    immediatelyRender: true,
+    extensions,
+    content: initialContent,
+    onUpdate: ({ editor }) => {
+      const html = editor.getHTML();
+      emitted.current.push(html);
+      if (emitted.current.length > 50) emitted.current.shift();
+      onChange(html);
+      onDocRef.current?.(editor.getJSON());
     },
+    editorProps,
   });
 
   const onEditorRef = useRef(notes?.onEditor);
