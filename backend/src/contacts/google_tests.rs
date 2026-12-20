@@ -52,6 +52,10 @@ pub(crate) struct Mock {
     pub(crate) fail_after_create: bool,
     /// Changes of the user's labels (not the star) answered 403.
     pub(crate) refuse_labels: bool,
+    /// The next this many listings leave out persons made by a create (Google's lags).
+    pub(crate) list_lag: u32,
+    /// Persons made by a create.
+    created: Vec<String>,
 }
 
 pub(crate) type Shared = Arc<Mutex<Mock>>;
@@ -124,7 +128,16 @@ async fn connections(State(st): State<Shared>, headers: HeaderMap, AxQuery(q): A
         Some(t) => Some(t.trim_start_matches('s').parse().unwrap()),
         None => None,
     };
-    let mut all: Vec<Value> = st.people.values().filter(|(_, at)| since.is_none_or(|s| *at > s)).map(|(p, _)| p.clone()).collect();
+    let lagging = st.list_lag > 0;
+    if lagging {
+        st.list_lag -= 1;
+    }
+    let mut all: Vec<Value> = st
+        .people
+        .iter()
+        .filter(|(id, (_, at))| since.is_none_or(|s| *at > s) && !(lagging && st.created.contains(id)))
+        .map(|(_, (p, _))| p.clone())
+        .collect();
     if let Some(s) = since {
         all.extend(st.deleted.iter().filter(|(_, at)| **at > s).map(|(id, _)| json!({ "resourceName": format!("people/{id}"), "metadata": { "deleted": true } })));
     }
@@ -151,6 +164,7 @@ async fn create(State(st): State<Shared>, headers: HeaderMap, AxQuery(q): AxQuer
     }
     let id = format!("c{}", st.seq + 100);
     st.put(&id, body);
+    st.created.push(id.clone());
     if st.fail_after_create {
         return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
     }

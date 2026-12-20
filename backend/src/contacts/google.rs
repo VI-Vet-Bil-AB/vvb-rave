@@ -1476,28 +1476,43 @@ impl<'a> GoogleContacts<'a> {
     }
 
     /// The person an earlier try of an undo made (marked `marker`), stored
-    /// again; `None`: there is none.
+    /// again; `None`: there is none. Google's listing can lag behind a
+    /// create for a while, so it is read a few times (waits of 1, 2 and 4
+    /// seconds) before there is taken to be none.
     pub async fn find_made(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, marker: &str) -> Result<Option<String>, EditError> {
         let account = Self::account_of(pool, user, book).await?;
         Self::needs_scope(pool, user, account).await?;
         let token = self.token(pool, user, account).await?;
+        for attempt in 0..4u32 {
+            if attempt > 0 {
+                tokio::time::sleep(self.backoff * 2u32.pow(attempt - 1)).await;
+            }
+            if let Some(href) = self.marked_person(&token, marker).await? {
+                let p = self.get_person(&token, &href).await?;
+                self.keep_person(pool, user, account, book, p).await?;
+                return Ok(Some(href));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The resource name of the person of the book marked `marker`, if listed.
+    async fn marked_person(&self, token: &str, marker: &str) -> Result<Option<String>, EditError> {
         let mut page: Option<String> = None;
         for _ in 0..MAX_PAGES {
             let mut req = self
                 .g
                 .http()
                 .get(format!("{}/people/me/connections", self.api))
-                .bearer_auth(&token)
+                .bearer_auth(token)
                 .query(&[("personFields", "clientData"), ("pageSize", PAGE_SIZE)]);
             if let Some(p) = &page {
                 req = req.query(&[("pageToken", p.as_str())]);
             }
             let answer = self.send(req, "Google contacts").await?.unwrap_or_else(|| json!({}));
             let found = answer.get("connections").and_then(Value::as_array).into_iter().flatten().find(|p| marked(p, marker)).and_then(resource_name).map(str::to_string);
-            if let Some(href) = found {
-                let p = self.get_person(&token, &href).await?;
-                self.keep_person(pool, user, account, book, p).await?;
-                return Ok(Some(href));
+            if found.is_some() {
+                return Ok(found);
             }
             match answer.get("nextPageToken").and_then(Value::as_str) {
                 Some(next) if !next.is_empty() => page = Some(next.to_string()),

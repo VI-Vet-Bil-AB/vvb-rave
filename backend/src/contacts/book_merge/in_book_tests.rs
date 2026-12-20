@@ -512,6 +512,26 @@ async fn an_undo_that_cannot_finish_can_be_given_up() {
     assert!(super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.is_err());
 }
 
+#[tokio::test]
+async fn a_person_made_again_that_google_does_not_list_yet_is_waited_for() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    let (done, _) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    f.google.lock().unwrap().fail_after_create = true;
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Partial(_))));
+    // Google lists it only from the third listing on.
+    {
+        let mut m = f.google.lock().unwrap();
+        m.fail_after_create = false;
+        m.list_lag = 2;
+    }
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(f.google.lock().unwrap().people.len(), 2, "not made twice");
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
 // ---------------------------------------------------------------------------
 // CardDAV
 // ---------------------------------------------------------------------------
