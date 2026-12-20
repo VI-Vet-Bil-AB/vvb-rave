@@ -7002,6 +7002,24 @@
         const MAILGUN: &str = r#"{"mode":"custom","host":"smtp.eu.mailgun.org","port":587,"security":"starttls","username":"postmaster@company.example","password":"mg-secret"}"#;
 
         #[tokio::test]
+        async fn a_shared_mailbox_address_has_no_route_or_test_of_its_own() {
+            let s = setup(MockSmtpClient::new(), true);
+            let user = crate::auth::user_data::hash_email("bob@family.example");
+            let id = crate::db::pool::with_user_db(&s.pool, &user, |c| {
+                crate::db::identities::ensure_shared_identity(c, 9801, "team@company.example", "Team").map_err(|e| e.to_string())
+            })
+            .await
+            .unwrap();
+            let (status, res) = call(s.app.clone(), "PUT", &format!("/api/identities/{id}/smtp"), a(&s), MAILGUN).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{res}");
+            assert_eq!(res["error"]["code"], "IDENTITY_SHARED_MAILBOX");
+            let body = format!(r#"{{"identity_id":{id},"send":true,"mode":"custom","host":"smtp.eu.mailgun.org","port":587,"security":"starttls","username":"postmaster@company.example","password":"mg-secret"}}"#);
+            let (status, res) = call(s.app.clone(), "POST", "/api/identities/smtp/test", a(&s), &body).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{res}");
+            assert_eq!(s.smtp.sent_count(), 0, "nothing sent as the shared address");
+        }
+
+        #[tokio::test]
         async fn custom_server_is_saved_tested_and_used_for_sending() {
             let s = setup(MockSmtpClient::new(), true);
             let id = identity(&s, "anna@company.example").await;
