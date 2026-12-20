@@ -580,10 +580,7 @@ mod tests {
 
     fn server() -> Connection {
         let mut c = Connection::open_in_memory().unwrap();
-        c.create_scalar_function("rave_lower", 1, rusqlite::functions::FunctionFlags::SQLITE_UTF8, |ctx| {
-            Ok(ctx.get::<Option<String>>(0)?.map(|s| s.to_lowercase()))
-        })
-        .unwrap();
+        crate::db::server::register_functions(&c).unwrap();
         crate::db::server::run_migrations_for_tests(&mut c);
         c
     }

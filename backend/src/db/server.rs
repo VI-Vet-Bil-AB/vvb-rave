@@ -90,21 +90,28 @@ pub fn run_migrations_for_tests(conn: &mut Connection) {
     embedded::migrations::runner().run(conn).expect("server migrations");
 }
 
-/// The user databases' pragmas, and `rave_lower(text)`: Unicode lower case as
-/// Rust has it (SQLite's `lower()` only knows ASCII, so `Örjan@` and
-/// `örjan@` would be two logins to it but one to the rest of Rave).
+/// The SQL functions the server database's queries use, on a connection:
+/// `rave_lower(text)`, Unicode lower case as Rust has it (SQLite's `lower()`
+/// only knows ASCII, so `Örjan@` and `örjan@` would be two logins to it but
+/// one to the rest of Rave). Every connection to `server.sqlite` needs them,
+/// the pool's and those other processes (the user-directory helper) open.
+pub fn register_functions(conn: &Connection) -> rusqlite::Result<()> {
+    conn.create_scalar_function(
+        "rave_lower",
+        1,
+        rusqlite::functions::FunctionFlags::SQLITE_UTF8 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| Ok(ctx.get::<Option<String>>(0)?.map(|s| s.to_lowercase())),
+    )
+}
+
+/// The user databases' pragmas, and [`register_functions`].
 #[derive(Debug)]
 struct ServerCustomizer;
 
 impl r2d2::CustomizeConnection<Connection, rusqlite::Error> for ServerCustomizer {
     fn on_acquire(&self, conn: &mut Connection) -> Result<(), rusqlite::Error> {
         r2d2::CustomizeConnection::on_acquire(&super::pool::PragmaCustomizer, conn)?;
-        conn.create_scalar_function(
-            "rave_lower",
-            1,
-            rusqlite::functions::FunctionFlags::SQLITE_UTF8 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
-            |ctx| Ok(ctx.get::<Option<String>>(0)?.map(|s| s.to_lowercase())),
-        )
+        register_functions(conn)
     }
 }
 
