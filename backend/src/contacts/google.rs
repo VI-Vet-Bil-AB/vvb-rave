@@ -1442,7 +1442,7 @@ impl<'a> GoogleContacts<'a> {
     /// when another contact of the book has all its addresses (duplicates
     /// in one book often share one; the card gets a contact as a sync would
     /// make it). Returns its resource name.
-    pub async fn make_again(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields, person: Option<&Value>, marker: &str, any_address: bool) -> Result<String, EditError> {
+    pub async fn make_again(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields, (person, marker): (Option<&Value>, &str), any_address: bool) -> Result<String, EditError> {
         let body = match person {
             Some(p) => made_again(p, marker),
             None => {

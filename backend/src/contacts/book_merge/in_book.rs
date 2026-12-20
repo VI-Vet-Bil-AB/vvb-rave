@@ -579,7 +579,7 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         if r.parts[m].role != "move" || r.parts[m].state == "restored" {
             continue;
         }
-        bring_back(books, pool, user, id, &mut r, m, &survivor, true).await?;
+        bring_back(books, pool, user, id, &mut r, m, (&survivor, true)).await?;
     }
     let mut restored: Vec<String> = r.parts.iter().filter(|p| p.role == "move" && p.state == "restored").map(|p| p.id.clone()).collect();
     if r.parts.iter().any(|p| !p.error.is_empty()) {

@@ -189,7 +189,7 @@ impl<'a> Books<'a> {
         match self.owner(user, book).await? {
             BookOwner::Google(_) => {
                 let fields = vcard::parse(back.raw).map(|c| c.fields.cleaned()).ok_or_else(|| EditError::Invalid("The kept card cannot be read".into()))?;
-                self.google()?.make_again(self.pool, user, book, &fields, back.person, back.marker, any_address).await
+                self.google()?.make_again(self.pool, user, book, &fields, (back.person, back.marker), any_address).await
             }
             BookOwner::CalDav(_) => self.dav()?.restore_card(user, book, back.path, back.raw).await,
         }

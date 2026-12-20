@@ -845,7 +845,6 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
 /// Before contact `r.parts[n]` is deleted: what Rave does not read of its
 /// card carried to `into` (and a Google person kept whole), once.
 /// `false`: it could not be (the part's error says why; not deleted).
-#[allow(clippy::too_many_arguments)]
 async fn carry_over(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, into: &str) -> Result<bool, String> {
     if r.parts[n].carried.is_some() {
         return Ok(true);
@@ -1050,7 +1049,7 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         if r.parts[n].role != "move" || r.parts[n].state == "restored" {
             continue;
         }
-        bring_back(books, pool, user, id, &mut r, n, &into, false).await?;
+        bring_back(books, pool, user, id, &mut r, n, (&into, false)).await?;
     }
     if r.parts.iter().any(|p| !p.error.is_empty()) {
         return Err(UndoFail::Partial(report(id, &r)));
@@ -1079,13 +1078,12 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
 
 /// Undo for contact `r.parts[n]` that a move or a merge was to delete from
 /// its book (`into`: the contact it went to). Deleted (or its DELETE sent,
-/// and not there now): put back in its book with its old id (`recreate`: a
+/// and not there now): put back in its book with its old id (`any_address`: a
 /// Google person also when another contact has all its addresses, as a
 /// merge inside one book needs). There still (a delete refused): its chat
 /// people back to it. Never handed over: nothing to do. Its `error` says
 /// why when it could not be done; `restored` otherwise.
-#[allow(clippy::too_many_arguments)]
-async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, into: &str, recreate: bool) -> Result<(), String> {
+async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, (into, any_address): (&str, bool)) -> Result<(), String> {
     let pid = r.parts[n].id.clone();
     let Some(card) = r.parts[n].card.clone() else {
         if r.parts[n].state == "deleted" {
@@ -1151,7 +1149,7 @@ async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
                     save(pool, user, id, r).await?;
                 }
                 let back = Back { path: &card.path, raw: &card.raw, person: card.person.as_ref(), marker: if card.google { &marker } else { "" } };
-                match books.restore(user, book, &back, recreate).await {
+                match books.restore(user, book, &back, any_address).await {
                     Ok(h) => h,
                     Err(e) => {
                         r.parts[n].error = code(&e);

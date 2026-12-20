@@ -108,7 +108,7 @@ async fn google_merge_updates_the_one_that_stays_deletes_the_other_and_undo_make
 
     let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
     assert_eq!(rep.state, "done", "{rep:?}");
-    assert_eq!(done.removed, [w.id.clone()]);
+    assert_eq!(done.removed, std::slice::from_ref(&w.id));
     assert_eq!(part(&rep, &w.id).state, "deleted");
     // Google: the one that stays updated with its etag, the other deleted.
     let p = f.person("g1");
@@ -133,7 +133,7 @@ async fn google_merge_updates_the_one_that_stays_deletes_the_other_and_undo_make
     assert_eq!(f.db(move |c| merge::merged_into(c, &wid)).await.as_deref(), Some(a.id.as_str()));
 
     let undone = f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
-    assert_eq!(undone.restored, [w.id.clone()]);
+    assert_eq!(undone.restored, std::slice::from_ref(&w.id));
     // The one that stays as it was at Google, unstarred.
     let p = f.person("g1");
     assert_eq!(values(&p, "emailAddresses"), ["alice@example.com"]);
@@ -265,7 +265,7 @@ async fn a_google_delete_made_whose_answer_was_lost_is_put_back_by_undo() {
             assert_eq!((fin.state.as_str(), part(&fin, &w.id).state.as_str()), ("done", "deleted"), "{fin:?}");
         }
         let undone = f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
-        assert_eq!(undone.restored, [w.id.clone()]);
+        assert_eq!(undone.restored, std::slice::from_ref(&w.id));
         assert_eq!(f.google.lock().unwrap().people.len(), 2, "made again (finished first: {finish_first})");
         assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
     }
@@ -448,7 +448,7 @@ async fn an_undo_whose_create_answer_was_lost_does_not_make_the_person_twice() {
     f.google.lock().unwrap().fail_after_create = false;
 
     let undone = f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
-    assert_eq!(undone.restored, [w.id.clone()]);
+    assert_eq!(undone.restored, std::slice::from_ref(&w.id));
     assert_eq!(f.google.lock().unwrap().people.len(), 2, "the one made before is found, not made again");
     assert_eq!(f.google.lock().unwrap().calls_of("POST").iter().filter(|c| c.0.contains("createContact")).count(), 1);
     assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
