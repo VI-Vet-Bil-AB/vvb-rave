@@ -65,6 +65,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   apiGet.mockReset();
   assign.mockReset();
@@ -89,6 +90,31 @@ describe("SSO-only sign-in page", () => {
     renderWithIntl(<Home />, { wrapper });
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/api/auth/oidc/idp/start"));
     expect(screen.queryByLabelText("Email address")).toBeNull();
+  });
+
+  it("shows the normal sign-in when the providers answer is slow, and still redirects when it arrives", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal("location", { ...window.location, assign });
+    let answer: (value: unknown) => void = () => {};
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/health") return Promise.resolve({ capabilities: [] });
+      if (path === "/auth/providers") return new Promise((resolve) => (answer = resolve));
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    renderWithIntl(<Home />, { wrapper });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByLabelText("Email address")).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(await screen.findByLabelText("Email address")).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+    await act(async () => {
+      answer({ providers: [{ id: "idp", display_name: "Example IdP" }], ssoOnly: true });
+    });
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/api/auth/oidc/idp/start"));
   });
 
   it("shows only a provider choice when several are enabled", async () => {

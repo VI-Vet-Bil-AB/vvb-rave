@@ -77,6 +77,10 @@ function clearSsoRedirectAttempts() {
   }
 }
 
+/** How long the sign-in page waits for `/auth/providers` before it shows the
+ *  normal sign-in; an SSO-only answer that comes later still switches over. */
+const PROVIDERS_WAIT_MS = 3000;
+
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
@@ -169,6 +173,11 @@ function HomeContent() {
 
   useEffect(() => {
     let cancelled = false;
+    // A slow answer must not hold the page: after a short wait the normal
+    // sign-in shows, and an SSO-only answer arriving later still redirects.
+    const waited = setTimeout(() => {
+      if (!cancelled) setSsoLoaded(true);
+    }, PROVIDERS_WAIT_MS);
     apiGet<{
       providers?: Array<{ id: string; display_name: string }>;
       ssoOnly?: boolean;
@@ -180,10 +189,12 @@ function HomeContent() {
       })
       .catch(() => {})
       .finally(() => {
+        clearTimeout(waited);
         if (!cancelled) setSsoLoaded(true);
       });
     return () => {
       cancelled = true;
+      clearTimeout(waited);
     };
   }, []);
 

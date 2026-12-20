@@ -247,7 +247,9 @@ in while SSO-only is on. While it is on:
 
 - Only interactive sign-in is restricted. Unauthenticated visits go straight
   to the identity provider, or show only a provider choice when several are
-  enabled. Password, passkey, authenticator and MFA sign-in are refused
+  enabled (if the server takes more than about 3 seconds to say so, the
+  normal sign-in page shows meanwhile and switches over when the answer
+  arrives). Password, passkey, authenticator and MFA sign-in are refused
   (`SSO_REQUIRED`), and existing non-SSO sessions are signed out (including
   persisted sessions restored after a restart). Local sessions created before
   enabling stay revoked when the policy is later turned off.
