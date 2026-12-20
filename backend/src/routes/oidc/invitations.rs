@@ -143,6 +143,8 @@ async fn send_invite_email(
                 &session.email,
                 &session.password,
             )
+            .await
+            .map_err(|e| e.to_string())?
             .ok_or_else(|| "SMTP server is not configured".to_string())?,
     };
     let until = chrono::DateTime::from_timestamp(expires_at, 0).unwrap_or_default().format("%Y-%m-%d %H:%M UTC");
