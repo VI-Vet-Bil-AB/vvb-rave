@@ -36,7 +36,7 @@ export function useSignOut() {
     }
     setAccounts([]);
     queryClient.clear();
-    router.push("/");
+    router.push("/?signed_out=1");
   };
 
   return { signOut, signingOut };

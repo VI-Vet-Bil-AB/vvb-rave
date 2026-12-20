@@ -133,7 +133,7 @@ export function AccountSwitcher({ openUp = false }: { openUp?: boolean } = {}) {
     }
     setAccounts([]);
     queryClient.clear();
-    router.push("/");
+    router.push("/?signed_out=1");
     setLoggingOut(null);
   };
 

@@ -254,6 +254,7 @@ pub fn run_cli(args: &[String]) -> i32 {
             0
         }
         Ok(Outcome::Changed) => {
+            revoke_invitations_for_directory_change(&input);
             // Dovecot checks the file again at most once a second; wait so
             // the change is in effect when we report success.
             std::thread::sleep(std::time::Duration::from_millis(1100));
@@ -267,6 +268,33 @@ pub fn run_cli(args: &[String]) -> i32 {
             }
             e.exit_code()
         }
+    }
+}
+
+/// A CLI `disable` or `delete` of a user revokes their pending SSO
+/// invitations in `DATA_DIR/server.sqlite` when that database is there (the
+/// web routes do the same). The other operations leave invitations alone.
+fn revoke_invitations_for_directory_change(input: &[u8]) {
+    let Ok(request) = serde_json::from_slice::<serde_json::Value>(input) else { return };
+    let op = request.get("op").and_then(|v| v.as_str()).unwrap_or("");
+    if !matches!(op, "disable" | "delete") {
+        return;
+    }
+    let Some(login) = request.get("username").and_then(|v| v.as_str()) else { return };
+    let Some(data_dir) = std::env::var_os("DATA_DIR") else { return };
+    let path = Path::new(&data_dir).join("server.sqlite");
+    if !path.is_file() {
+        return;
+    }
+    let now = chrono::Utc::now().timestamp();
+    match rusqlite::Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE) {
+        Ok(conn) => {
+            let _ = conn.busy_timeout(std::time::Duration::from_millis(500));
+            if let Err(e) = crate::db::server::revoke_sso_invitations_for_login(&conn, login, now) {
+                eprintln!("user-directory: could not revoke pending SSO invitations: {e}");
+            }
+        }
+        Err(e) => eprintln!("user-directory: could not open the server database: {e}"),
     }
 }
 

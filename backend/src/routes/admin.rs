@@ -117,8 +117,8 @@ impl AdminState {
         self.recently_authenticated(&session.account_id)
     }
 
-    /// Count one addition, reset or deletion for `admin`; false when over the limit.
-    fn take(&self, admin: &str) -> bool {
+    /// Count one addition, reset, invitation or deletion for `admin`; false when over the limit.
+    pub(crate) fn take(&self, admin: &str) -> bool {
         self.take_kind(admin, "change", RATE_LIMIT)
     }
 
@@ -531,6 +531,8 @@ pub struct AdminUser {
     files_quota_mb: Option<u64>,
     /// How many single sign-on providers the account is linked to.
     sso_links: usize,
+    /// An SSO invitation for this login is waiting to be accepted.
+    invite_pending: bool,
 }
 
 fn helper_timeout(config: &AppConfig) -> Duration {
@@ -619,6 +621,12 @@ pub async fn list_users(services: AppServices) -> Response {
 
     let quotas = server::with_server_db(&services.server_db, server::files_quotas).await.unwrap_or_default();
     let sso_links = server::with_server_db(&services.server_db, server::count_oidc_links_by_login).await.unwrap_or_default();
+    let invite_pending: std::collections::HashSet<String> = server::with_server_db(&services.server_db, server::list_sso_invitations)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| i.login.to_lowercase())
+        .collect();
     let gate = services.db_pool_manager.gate().clone();
     let data_dir = config.data_dir.clone();
     let users = tokio::task::spawn_blocking(move || {
@@ -646,6 +654,7 @@ pub async fn list_users(services: AppServices) -> Response {
                     files_bytes: files_bytes.filter(|_| config.files_enabled),
                     files_quota_mb: quotas.get(&login).copied(),
                     sso_links: sso_links.get(&login).copied().unwrap_or(0),
+                    invite_pending: invite_pending.contains(&login),
                     login,
                 }
             })
@@ -653,8 +662,18 @@ pub async fn list_users(services: AppServices) -> Response {
     })
     .await
     .unwrap_or_default();
+    let sso_only = super::oidc::policy::active(&services.config, &services.server_db).await.unwrap_or(false);
+    let invite_providers: Vec<serde_json::Value> = super::oidc::invite_providers(&services)
+        .await
+        .into_iter()
+        .map(|p| serde_json::json!({ "id": p.id, "displayName": p.display_name }))
+        .collect();
+    let invite_available = !invite_providers.is_empty();
     let body = serde_json::json!({
         "users": users,
+        "ssoOnly": sso_only,
+        "inviteAvailable": invite_available,
+        "inviteProviders": invite_providers,
         // Export and deletion need the doveadm API.
         "mailAccess": Doveadm::from_config(&services.config).is_some(),
         "deleteGraceDays": services.config.user_delete_grace_days,
@@ -678,7 +697,7 @@ pub(crate) async fn log_action(services: &AppServices, admin: &str, action: &'st
     log_action_detail(services, admin, action, target, None).await;
 }
 
-async fn log_action_detail(services: &AppServices, admin: &str, action: &'static str, target: &str, detail: Option<String>) {
+pub(crate) async fn log_action_detail(services: &AppServices, admin: &str, action: &'static str, target: &str, detail: Option<String>) {
     let (admin, target) = (admin.to_string(), target.to_string());
     let now = chrono::Utc::now().timestamp();
     let logged = server::with_server_db(&services.server_db, move |c| {
@@ -701,7 +720,7 @@ pub(crate) fn clean_login(raw: &str) -> Result<String, Box<Response>> {
 }
 
 /// Not on oneself or another administrator (the command line can).
-fn check_target(config: &AppConfig, session: &SessionState, login: &str) -> Result<(), Box<Response>> {
+pub(crate) fn check_target(config: &AppConfig, session: &SessionState, login: &str) -> Result<(), Box<Response>> {
     if login == session.email.trim().to_lowercase() || config.is_admin(login) {
         return Err(Box::new(json_error(
             StatusCode::FORBIDDEN,
@@ -804,6 +823,14 @@ pub async fn reset_password(
     };
     if let Err(r) = check_target(&services.config, &session, &login) {
         return *r;
+    }
+    match super::oidc::policy::active(&services.config, &services.server_db).await {
+        Ok(true) => return super::oidc::policy::sso_required_response(),
+        Ok(false) => {}
+        Err(e) => {
+            tracing::error!(error = %e, "Could not read the SSO-only policy");
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
+        }
     }
     if !state.take(&session.email) {
         return rate_limited();
@@ -993,6 +1020,14 @@ pub async fn disable_user(
     let (l, hash, now) = (login.clone(), services.config.user_hash(&login), chrono::Utc::now().timestamp());
     if let Err(e) = server::with_server_db(&services.server_db, move |c| server::set_disabled(c, &l, &hash, Some(now))).await {
         tracing::error!(error = %e, "Could not record the disabled user in the server database");
+    }
+    let l = login.clone();
+    if let Err(e) = server::with_server_db(&services.server_db, move |c| {
+        server::revoke_sso_invitations_for_login(c, &l, now)
+    })
+    .await
+    {
+        tracing::warn!(error = %e, "Could not revoke the disabled user's pending SSO invitations");
     }
     services.db_pool_manager.flags().set_disabled(&login, true);
     sign_out_user(&services, &login).await;
@@ -1207,6 +1242,14 @@ pub async fn delete_user(
         tracing::error!(error = %e, "Could not mark the user for deletion");
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
     }
+    let l = login.clone();
+    if let Err(e) = server::with_server_db(&services.server_db, move |c| {
+        server::revoke_sso_invitations_for_login(c, &l, now)
+    })
+    .await
+    {
+        tracing::warn!(error = %e, "Could not revoke the deleted user's pending SSO invitations");
+    }
     services.db_pool_manager.flags().set_disabled(&login, true);
     // The first-run page's administrator, deleted: never one again by that
     // login (someone else may get it later).
@@ -1364,6 +1407,14 @@ pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Route
         .route("/sso/providers", get(oidc::admin_list).post(oidc::admin_create))
         .demo_hidden()
         .route("/sso/providers/{id}", put(oidc::admin_update).delete(oidc::admin_delete))
+        .demo_hidden()
+        .route("/sso/policy", get(oidc::get_policy).put(oidc::put_policy))
+        .demo_hidden()
+        .route("/invitations", get(oidc::admin_list_invitations).post(oidc::admin_create_invitation))
+        .demo_hidden()
+        .route("/invitations/{id}/resend", post(oidc::admin_resend_invitation))
+        .demo_hidden()
+        .route("/invitations/{id}", delete(oidc::admin_revoke_invitation))
         .demo_hidden()
         .layer(middleware::from_fn(require_recent_auth))
         .layer(middleware::from_fn(require_two_step_session))

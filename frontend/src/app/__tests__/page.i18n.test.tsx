@@ -7,7 +7,7 @@ import { ApiRequestError } from "@/lib/apiErrors";
 
 const { apiPost } = vi.hoisted(() => ({ apiPost: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock("@/lib/api", () => ({
   apiPost,
   apiGet: vi.fn(async () => ({ capabilities: [], providers: [] })),

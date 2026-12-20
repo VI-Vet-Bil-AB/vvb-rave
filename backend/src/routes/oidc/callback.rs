@@ -14,7 +14,11 @@ pub async fn providers(services: AppServices) -> Json<serde_json::Value> {
     } else {
         Vec::new()
     };
-    Json(serde_json::json!({ "providers": list }))
+    let sso_only = super::policy::active(&services.config, &services.server_db).await.unwrap_or(false);
+    Json(serde_json::json!({
+        "providers": list,
+        "ssoOnly": sso_only,
+    }))
 }
 
 /// Start a sign-in with an enabled provider. The browser's id is read here,
@@ -123,6 +127,11 @@ async fn callback_for(
         .filter(|o| o.provider == provider_id)
         .map(|o| o.purpose.clone())
         .unwrap_or_default();
+    let invite_token = opened
+        .as_ref()
+        .filter(|o| o.purpose == "invite")
+        .and_then(|o| serde_json::from_str::<super::invitations::InvitationState>(&o.extra).ok())
+        .map(|s| s.token);
     let link_failed = |reason: &str| {
         tracing::warn!(provider = provider_id, reason, "OIDC link did not complete");
         redirect(&format!("{base}/mail?sso=link_failed&provider={encoded_provider}#/settings/security"), vec![clear.clone()])
@@ -131,6 +140,14 @@ async fn callback_for(
         tracing::warn!(provider = provider_id, reason, "OIDC re-confirmation did not complete");
         redirect(&format!("{base}/mail?sso=reauth_failed&provider={encoded_provider}#/settings/security"), vec![clear.clone()])
     };
+    let invitation_failed = |reason: &str| {
+        tracing::warn!(provider = provider_id, reason, "OIDC invitation did not complete");
+        let query = match invite_token.as_deref() {
+            Some(token) => format!("token={}&error={reason}", query_value(token)),
+            None => format!("error={reason}"),
+        };
+        redirect(&format!("{base}/onboarding?{query}"), vec![clear.clone()])
+    };
     let login_failed = |reason: &str, login: Option<&str>| {
         crate::routes::auth::log_failed_login(client_ip, login.unwrap_or(provider_id), reason);
         redirect(&format!("{base}/?sso_login={reason}&provider={encoded_provider}"), vec![clear.clone()])
@@ -138,6 +155,7 @@ async fn callback_for(
     let fail = |reason: &str| match purpose.as_str() {
         "link" => link_failed(reason),
         "reauth" => reauth_failed(reason),
+        "invite" => invitation_failed(reason),
         _ => login_failed(reason, None),
     };
     let provider = match oidc::provider_from_db(&services.server_db, provider_id).await {
@@ -150,7 +168,7 @@ async fn callback_for(
     let Some(code) = q.code.as_deref() else { return fail("failed") };
     let Some(opened) = opened else { return fail("expired") };
     if opened.provider != provider.id
-        || !matches!(opened.purpose.as_str(), "link" | "login" | "reauth")
+        || !matches!(opened.purpose.as_str(), "link" | "login" | "reauth" | "invite")
     {
         return fail("expired");
     }
@@ -218,6 +236,7 @@ async fn callback_for(
             finish_link(&ctx, user, tokens, session).await
         }
         "reauth" => finish_reauth(&ctx, user, tokens, &opened).await,
+        "invite" => finish_invitation(&ctx, user, tokens, &opened, &client, &headers, secure).await,
         _ => finish_login(&ctx, user, tokens, &client, (&opened.extra, &headers), secure).await,
     }
 }
@@ -260,6 +279,7 @@ async fn finish_link(
         login: session.email.clone(),
         email: user.email.filter(|e| !e.is_empty()),
         refresh_sealed: Some(sealed),
+        last_login_at: None,
     };
     let connected = link.email.clone().unwrap_or_else(|| link.login.clone());
     match oidc::save_oidc_link_locked(&services.server_db, link, oidc::now()).await {
@@ -405,6 +425,55 @@ async fn finish_login(
     } else if link.refresh_sealed.as_deref().and_then(oidc::open_refresh).is_none() {
         return fail("failed", Some(&link.login));
     }
+    let browser_id = signin_browser(&services.store, state_browser, headers);
+    match finish_oidc_sign_in(ctx, &link, browser_id, client, secure).await {
+        Ok(response) => response,
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e.detail(), "OIDC sign-in session was not created");
+            fail(e.login_reason(), Some(&link.login))
+        }
+    }
+}
+
+enum SessionStartError {
+    Unavailable(String),
+    Unlinked(String),
+    Failed(String),
+}
+
+impl SessionStartError {
+    fn detail(&self) -> &str {
+        match self {
+            SessionStartError::Unavailable(m) | SessionStartError::Unlinked(m) | SessionStartError::Failed(m) => m,
+        }
+    }
+    fn login_reason(&self) -> &'static str {
+        match self {
+            SessionStartError::Unavailable(_) => "unavailable",
+            SessionStartError::Unlinked(_) => "unlinked",
+            SessionStartError::Failed(_) => "failed",
+        }
+    }
+    fn invitation_reason(&self) -> &'static str {
+        match self {
+            SessionStartError::Unavailable(_) => "unavailable",
+            SessionStartError::Unlinked(_) | SessionStartError::Failed(_) => "failed",
+        }
+    }
+}
+
+/// Build the login request, resolve the account's data directory, create the
+/// SSO session and redirect into Mail. Shared by SSO sign-in and invitation
+/// acceptance.
+async fn finish_oidc_sign_in(
+    ctx: &CallbackContext<'_>,
+    link: &db::server::OidcLink,
+    browser_id: Option<String>,
+    client: &crate::routes::sessions::Client,
+    secure: bool,
+) -> Result<Response, SessionStartError> {
+    let (services, config, provider, base, clear) =
+        (ctx.services, ctx.config.as_ref(), ctx.provider, ctx.base, ctx.clear);
     let body = crate::routes::auth::LoginRequest {
         email: link.login.clone(),
         password: String::new(),
@@ -415,41 +484,28 @@ async fn finish_login(
         smtp_host: None,
         smtp_port: None,
         smtp_tls: None,
-        browser_id: signin_browser(&services.store, state_browser, headers),
+        browser_id,
         totp_code: None,
         passkey_assertion: None,
     };
-    let server = match crate::routes::auth::EffectiveServerConfig::build(&body, config) {
-        Ok(s) => s,
-        Err((_, e)) => {
-            tracing::warn!(provider = %provider.id, error = %e, "OIDC sign-in mail server configuration failed");
-            return fail("unavailable", Some(&link.login));
-        }
-    };
-    let resolved = match crate::users::login_case::resolve(
+    let server = crate::routes::auth::EffectiveServerConfig::build(&body, config)
+        .map_err(|(_, e)| SessionStartError::Unavailable(e))?;
+    let resolved = crate::users::login_case::resolve(
         config,
         &services.server_db,
         &link.login,
         crate::users::login_case::Scope::Configured,
     )
     .await
-    {
-        Ok(r) => r,
-        Err(e) => {
-            tracing::warn!(provider = %provider.id, error = %e, "OIDC sign-in account resolution failed");
-            return fail("unavailable", Some(&link.login));
-        }
-    };
+    .map_err(|e| SessionStartError::Unavailable(e.to_string()))?;
     // The link must name the data directory the login resolves to now;
     // otherwise the session would open another directory than the one
     // linked (one made from a custom-server session, or moved since).
     if resolved.hash != link.user_hash {
-        tracing::warn!(provider = %provider.id, "OIDC sign-in link does not match the account's data directory");
-        return fail("unlinked", Some(&link.login));
+        return Err(SessionStartError::Unlinked("the link does not match the account's data directory".into()));
     }
-    let Some(mail_secret) = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject) else {
-        return fail("failed", Some(&link.login));
-    };
+    let mail_secret = oidc::encode_mail_secret(&provider.id, &link.issuer, &link.subject)
+        .ok_or_else(|| SessionStartError::Failed("could not encode the SSO session marker".into()))?;
     let created = crate::routes::auth::create_login_session(
         body,
         server,
@@ -462,11 +518,15 @@ async fn finish_login(
     .await;
     if created.status() == StatusCode::CONFLICT {
         // This account is already signed in in this browser: nothing to add.
-        return redirect(&format!("{base}/mail"), vec![clear.to_string()]);
+        return Ok(redirect(&format!("{base}/mail"), vec![clear.to_string()]));
     }
     if created.status() != StatusCode::CREATED {
-        tracing::warn!(provider = %provider.id, status = %created.status(), "OIDC sign-in session was not created");
-        return fail("failed", Some(&link.login));
+        return Err(SessionStartError::Failed(format!("sign-in session returned {}", created.status())));
+    }
+    match oidc::record_link_login(&services.server_db, &link.provider_id, &link.issuer, &link.subject, None, oidc::now()).await {
+        Ok(true) => {}
+        Ok(false) => tracing::warn!(provider = %provider.id, "OIDC link disappeared after sign-in"),
+        Err(e) => tracing::warn!(provider = %provider.id, error = %e, "Could not record the OIDC link login"),
     }
     let mut cookies: Vec<String> = created
         .headers()
@@ -475,7 +535,7 @@ async fn finish_login(
         .filter_map(|v| v.to_str().ok().map(str::to_string))
         .collect();
     cookies.push(clear.to_string());
-    redirect(&format!("{base}/mail"), cookies)
+    Ok(redirect(&format!("{base}/mail"), cookies))
 }
 
 /// The browser a sign-in joins: the one named in the sealed state (read at
@@ -487,6 +547,198 @@ fn signin_browser(store: &crate::auth::session::SessionStore, state_browser: &st
         return Some(state_browser.to_string());
     }
     crate::routes::auth::extract_browser_id(headers).filter(|id| known(id))
+}
+
+/// Do not revoke a refresh token we did not use when a link for the same
+/// provider identity exists now: Google treats it as the same grant and would
+/// sign the account out.
+async fn revoke_unused_refresh(
+    services: &AppServices,
+    provider: &oidc::Provider,
+    issuer: &str,
+    subject: &str,
+    refresh: &str,
+) {
+    let linked = db::server::with_server_db(&services.server_db, {
+        let provider_id = provider.id.clone();
+        let issuer = issuer.to_string();
+        let subject = subject.to_string();
+        move |c| db::server::find_oidc_link_by_subject(c, &provider_id, &issuer, &subject)
+    })
+    .await;
+    match linked {
+        Ok(Some(_)) => {}
+        Ok(None) => oidc::revoke(provider, refresh).await,
+        Err(e) => tracing::warn!(provider = %provider.id, error = %e, "Could not check the OIDC link before revoking"),
+    }
+}
+
+/// Finish an invitation: require the provider's verified email to match the
+/// invited login, consume the invitation and save the link in one transaction,
+/// then create the SSO login session and enter the app.
+async fn finish_invitation(
+    ctx: &CallbackContext<'_>,
+    user: oidc::Identity,
+    tokens: oidc::Tokens,
+    opened: &oidc::OpenedState,
+    client: &crate::routes::sessions::Client,
+    headers: &HeaderMap,
+    secure: bool,
+) -> Response {
+    let (services, config, provider, base, clear) =
+        (ctx.services, ctx.config.as_ref(), ctx.provider, ctx.base, ctx.clear);
+    let state = serde_json::from_str::<super::invitations::InvitationState>(&opened.extra).ok();
+    let invite_token = state.as_ref().map(|s| s.token.clone()).filter(|t| !t.is_empty());
+    let fail = |reason: &str| {
+        tracing::warn!(provider = %provider.id, reason, "OIDC invitation did not complete");
+        let query = match invite_token.as_deref() {
+            Some(token) => format!("?token={}&error={reason}", query_value(token)),
+            None => format!("?error={reason}"),
+        };
+        failed_redirect(base, "/onboarding", &query, clear)
+    };
+    if !oidc::mailbox_available(config) || config.demo.mode {
+        return fail("unavailable");
+    }
+    let Some(state) = state else { return fail("failed") };
+    if state.invitation_id.is_empty() || state.token_hash.is_empty() {
+        return fail("failed");
+    }
+    let found = db::server::with_server_db(&services.server_db, {
+        let token_hash = state.token_hash.clone();
+        move |c| db::server::find_sso_invitation_by_token_hash(c, &token_hash)
+    })
+    .await;
+    let invitation = match found {
+        Ok(Some(i)) if i.id == state.invitation_id => i,
+        Ok(_) => return fail("invalid"),
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e, "Could not read the SSO invitation");
+            return fail("failed");
+        }
+    };
+    if invitation.revoked_at.is_some() {
+        return fail("revoked");
+    }
+    if invitation.accepted_at.is_some() {
+        return fail("used");
+    }
+    if invitation.expires_at <= oidc::now() {
+        return fail("expired");
+    }
+    if invitation.provider_id != provider.id || !super::invitations::provider_can_invite(provider) {
+        tracing::warn!(provider = %provider.id, invited_provider = %invitation.provider_id, "OIDC invitation provider did not match");
+        return fail("provider");
+    }
+    if !user.email_verified {
+        tracing::warn!(provider = %provider.id, user = %invitation.login, "OIDC invitation email is not verified");
+        return fail("email_unverified");
+    }
+    let Some(email) = user.email.as_deref().map(str::trim).filter(|e| !e.is_empty()).map(str::to_string) else {
+        tracing::warn!(provider = %provider.id, user = %invitation.login, "OIDC invitation had no verified email");
+        return fail("email_unverified");
+    };
+    if !email.eq_ignore_ascii_case(&invitation.login) {
+        tracing::warn!(provider = %provider.id, user = %invitation.login, "OIDC invitation email did not match");
+        return fail("email_mismatch");
+    }
+    let login = match super::invitations::active_invited_login(services, &invitation.login).await {
+        Ok(login) => login,
+        Err(reason) => return fail(reason),
+    };
+    let Some(refresh) = tokens.refresh_token else {
+        tracing::warn!(provider = %provider.id, "OIDC provider returned no refresh token for invitation");
+        return fail("failed");
+    };
+    let Some(sealed) = oidc::seal_refresh(&refresh) else { return fail("failed") };
+    let resolved = match crate::users::login_case::resolve(
+        config,
+        &services.server_db,
+        &login,
+        crate::users::login_case::Scope::Configured,
+    )
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC invitation account resolution failed");
+            return fail("unavailable");
+        }
+    };
+    // The session uses the settled directory hash: the lower-case login hash
+    // with LOGIN_CASE=lower, otherwise the hash resolve picked.
+    let user_hash = if config.lower_logins() { config.user_hash(&login) } else { resolved.hash.clone() };
+    // Keep the link's login spelling consistent with the directory hash it
+    // points at (and with the mailbox check in `auth::oidc::mailbox`).
+    let link_login = if crate::auth::user_data::hash_email(&login) == user_hash {
+        login.clone()
+    } else if crate::auth::user_data::hash_email(&login.to_lowercase()) == user_hash {
+        login.to_lowercase()
+    } else {
+        login.clone()
+    };
+    let link = db::server::OidcLink {
+        provider_id: provider.id.clone(),
+        issuer: user.issuer.clone(),
+        subject: user.subject.clone(),
+        user_hash,
+        login: link_login,
+        email: Some(email),
+        refresh_sealed: Some(sealed),
+        last_login_at: None,
+    };
+    // Consume the invitation and save the link before creating the session:
+    // an expired, revoked or already-used invitation must not provision the
+    // user's data directory or leave side effects behind.
+    let accepted = oidc::accept_invitation_with_link_locked(
+        &services.server_db,
+        &state.invitation_id,
+        &state.token_hash,
+        link.clone(),
+        oidc::now(),
+    )
+    .await;
+    let outcome = match accepted {
+        Ok(outcome) => outcome,
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC invitation could not be accepted");
+            revoke_unused_refresh(services, provider, &link.issuer, &link.subject, &refresh).await;
+            return fail("failed");
+        }
+    };
+    match outcome {
+        db::server::AcceptInvitation::Accepted => {}
+        db::server::AcceptInvitation::Invalid => {
+            revoke_unused_refresh(services, provider, &link.issuer, &link.subject, &refresh).await;
+            return fail("used");
+        }
+        db::server::AcceptInvitation::AlreadyLinked => {
+            revoke_unused_refresh(services, provider, &link.issuer, &link.subject, &refresh).await;
+            return fail("already_linked");
+        }
+        db::server::AcceptInvitation::IdentityLinked => {
+            // The provider identity belongs to another Rave account; never
+            // revoke the grant that account is using.
+            return fail("linked_elsewhere");
+        }
+    }
+    crate::routes::admin::log_action_detail(
+        services,
+        &invitation.login,
+        "accept_invitation",
+        &invitation.login,
+        Some(format!("provider={} subject={}", provider.id, link.subject)),
+    )
+    .await;
+    super::invitations::notify_invitation_accepted(config, &invitation.login, &provider.display_name).await;
+    let browser_id = signin_browser(&services.store, &state.browser_id, headers);
+    match finish_oidc_sign_in(ctx, &link, browser_id, client, secure).await {
+        Ok(response) => response,
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e.detail(), "OIDC invitation session was not created");
+            fail(e.invitation_reason())
+        }
+    }
 }
 
 pub async fn status(
@@ -648,6 +900,7 @@ async fn unlink_for(
     session: SessionState,
     services: AppServices,
 ) -> Response {
+    let _policy_guard = super::policy::lock().await;
     let existing = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();
@@ -656,6 +909,15 @@ async fn unlink_for(
     .await
     .ok()
     .flatten();
+    if existing.is_some()
+        && let Err(response) = super::policy::ensure_not_locked_out(
+            &services,
+            super::policy::Exclude::Link { user_hash: &session.user_hash, provider_id },
+        )
+        .await
+    {
+        return response;
+    }
     let removed = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();

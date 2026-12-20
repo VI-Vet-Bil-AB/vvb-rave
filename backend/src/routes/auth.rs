@@ -386,6 +386,16 @@ pub(crate) async fn login_with_browser(
         services.mfa_crypto.clone(),
         services.db_pool_manager.clone(),
     );
+    if !config.demo.mode {
+        match super::oidc::policy::active(&config, &services.server_db).await {
+            Ok(true) => return super::oidc::policy::sso_required_response(),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::error!(error = %e, "Sign-in refused: could not read the SSO-only policy");
+                return sign_in_unavailable();
+            }
+        }
+    }
     // The login as typed, without the spaces around it: the one sent to the
     // mail server and keyed by everywhere below.
     body.email = body.email.trim().to_string();
@@ -810,6 +820,23 @@ pub(super) async fn create_login_session(
 ) -> Response {
     let (method, oauth_session_secret) = auth;
     let AppServices { store, config, db_pool_manager, server_db, .. } = services;
+    // Re-check the SSO-only policy under the policy lock right before creating
+    // a local session: an in-flight login that passed the initial check before
+    // the policy was enabled must not survive the enable/revoke.
+    let _policy_guard = if method != AuthMethod::Oidc {
+        let guard = super::oidc::policy::lock().await;
+        match super::oidc::policy::active(config, server_db).await {
+            Ok(true) => return super::oidc::policy::sso_required_response(),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::error!(error = %e, "Sign-in refused: could not read the SSO-only policy");
+                return sign_in_unavailable();
+            }
+        }
+        Some(guard)
+    } else {
+        None
+    };
     // Disabled by an administrator (the server database decides, also when
     // the mail server would let them in). Checked only after the password,
     // so this answer does not tell a guesser that the login exists.

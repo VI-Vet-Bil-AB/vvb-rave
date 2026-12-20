@@ -447,6 +447,14 @@ pub async fn passkey_login_begin(
     super::ClientIp(client_ip): super::ClientIp,
     Json(mut body): Json<PasskeyLoginBeginRequest>,
 ) -> Response {
+    match super::oidc::policy::active(&config, &server_db).await {
+        Ok(true) => return super::oidc::policy::sso_required_response(),
+        Ok(false) => {}
+        Err(e) => {
+            tracing::error!(error = %e, "passkey/login/begin: could not read the SSO-only policy");
+            return service_unavailable("Signing in is not possible right now; try again later");
+        }
+    }
     if pk_svc.webauthn.is_none() {
         return service_unavailable("Passkeys are not configured on this server");
     }
@@ -554,6 +562,14 @@ pub async fn passkey_login_complete(
 ) -> Response {
     let ctx = crate::users::shutdown::UserServices::from_app(&services);
     let super::AppServices { store, config, db_pool_manager, transport, passkey_service: pk_svc, server_db, .. } = services;
+    match super::oidc::policy::active(&config, &server_db).await {
+        Ok(true) => return super::oidc::policy::sso_required_response(),
+        Ok(false) => {}
+        Err(e) => {
+            tracing::error!(error = %e, "passkey/login/complete: could not read the SSO-only policy");
+            return service_unavailable("Signing in is not possible right now; try again later");
+        }
+    }
     if pk_svc.webauthn.is_none() {
         return service_unavailable("Passkeys are not configured on this server");
     }
@@ -682,6 +698,18 @@ pub async fn passkey_login_complete(
         }
     }
 
+    // Re-check the SSO-only policy under the shared lock right before creating
+    // the session, so a login that started before the policy was enabled
+    // cannot slip past the enable/revoke.
+    let _policy_guard = super::oidc::policy::lock().await;
+    match super::oidc::policy::active(&config, &server_db).await {
+        Ok(true) => return super::oidc::policy::sso_required_response(),
+        Ok(false) => {}
+        Err(e) => {
+            tracing::error!(error = %e, "passkey/login/complete: could not read the SSO-only policy");
+            return service_unavailable("Signing in is not possible right now; try again later");
+        }
+    }
     // Provision user data and create session (mirrors create_login_session in auth.rs).
     if db_pool_manager.flags().is_disabled(&email) {
         tracing::warn!(email = %email, "Passkey login refused: account disabled");

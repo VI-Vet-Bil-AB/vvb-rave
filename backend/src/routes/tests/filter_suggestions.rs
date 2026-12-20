@@ -119,6 +119,7 @@ async fn standard_folders_and_agents_are_not_counted() {
         smtp_host: String::new(),
         smtp_port: 587,
         smtp_tls: true,
+        created_at: chrono::Utc::now().timestamp_millis(),
         last_accessed: std::time::Instant::now(),
         timeout_override: None,
         folder_key: [0; 32],
