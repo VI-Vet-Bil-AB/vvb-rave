@@ -144,19 +144,21 @@ async fn with_a_user_directory_only_listed_logins_sign_in() {
 /// administration even for an address in RAVE_ADMINS.
 #[tokio::test]
 async fn a_custom_mail_server_never_opens_the_configured_servers_data() {
-    let env = Env::with(|c| {
+    let attacker_port = fake_imap(Arc::new(Mutex::new(vec!["anything".to_string()]))).await;
+    let env = Env::with(move |c| {
         c.user_directory_command = None;
         c.allow_custom_mail_servers = true;
         c.custom_servers_allow_plain_imap = true;
+        c.fetch_allow_private_hosts = true;
+        c.fetch_allowed_ports = attacker_port.to_string();
     })
     .await;
     let victim = hash_email(USER);
     enrol_totp(&env, &victim);
-    let attacker_port = fake_imap(Arc::new(Mutex::new(vec!["anything".to_string()]))).await;
     let body = serde_json::json!({
         "email": USER, "password": "anything",
         "imap_host": "127.0.0.1", "imap_port": attacker_port, "imap_tls": false,
-        "smtp_host": "127.0.0.1", "smtp_port": 25, "smtp_tls": false,
+        "smtp_host": "127.0.0.1", "smtp_port": 587, "smtp_tls": true,
     });
     let (status, answer) = env.send("POST", "/api/auth/login", None, Some(body.clone())).await;
     assert_eq!(status, StatusCode::CREATED, "{answer}");
@@ -382,7 +384,10 @@ async fn unknown_challenges_and_an_unreachable_server_are_not_counted() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let mut config = (*env.services.config).clone();
     config.imap_port = closed;
-    env.services.config = Arc::new(config);
+    config.imap_connect_host = Some("127.0.0.1".to_string());
+    config.tls_enabled = false;
+    env.services.config = Arc::new(config.clone());
+    env.services.transport = Arc::new(crate::mail_transport::MailTransport::from_config(&config));
     env.fresh();
     let first_body = serde_json::json!({
         "email": USER, "password": PASSWORD, "imap_host": "imap.example.com", "imap_port": closed, "imap_tls": false,
@@ -725,25 +730,55 @@ async fn parallel_wrong_codes_are_compared_at_most_five_times() {
 /// address. Now host, port and TLS must all match.
 #[tokio::test]
 async fn another_port_of_the_configured_host_is_another_server() {
-    let env = Env::with(|c| {
+    let port = fake_imap(Arc::new(Mutex::new(vec!["anything".to_string()]))).await;
+    let env = Env::with(move |c| {
         c.user_directory_command = None;
         c.allow_custom_mail_servers = true;
         c.custom_servers_allow_plain_imap = true;
+        c.fetch_allow_private_hosts = true;
+        c.fetch_allowed_ports = port.to_string();
+        // The configured host is localhost; the sign-in spells it LOCALHOST
+        // on another port, which is a different server.
+        c.imap_host = Some("localhost".to_string());
     })
     .await;
-    let port = fake_imap(Arc::new(Mutex::new(vec!["anything".to_string()]))).await;
     let body = |login: &str| {
         serde_json::json!({
-            "email": login, "password": "anything", "imap_host": "IMAP.example.com", "imap_port": port, "imap_tls": false,
+            "email": login, "password": "anything", "imap_host": "LOCALHOST", "imap_port": port, "imap_tls": false,
+            "smtp_tls": true,
         })
     };
     let (status, answer) = env.send("POST", "/api/auth/login", None, Some(body(USER))).await;
     assert_eq!(status, StatusCode::CREATED, "{answer}");
     assert!(env.services.store.user_sessions(&hash_email(USER)).is_empty(), "not Erik's directory");
-    let own = crate::users::login_case::custom_host_hash(USER, &crate::users::login_case::CustomServer::new("imap.example.com", port, false));
+    let own = crate::users::login_case::custom_host_hash(USER, &crate::users::login_case::CustomServer::new("LOCALHOST", port, false));
     assert_eq!(env.services.store.user_sessions(&own).len(), 1);
     let (_, answer) = env.send("POST", "/api/auth/login", None, Some(body(ADMIN))).await;
     assert_eq!(answer["account"]["isAdmin"], false, "{answer}");
+}
+
+/// A custom server on a private address is refused unless the operator
+/// allows private hosts (and the port is allowed), on the login probe and on
+/// later IMAP/SMTP connections.
+#[tokio::test]
+async fn custom_server_private_address_is_refused_unless_allowed() {
+    let port = fake_imap(Arc::new(Mutex::new(vec!["anything".to_string()]))).await;
+    let env = Env::with(move |c| {
+        c.user_directory_command = None;
+        c.allow_custom_mail_servers = true;
+        c.custom_servers_allow_plain_imap = true;
+        c.fetch_allowed_ports = port.to_string();
+    })
+    .await;
+    let body = serde_json::json!({
+        "email": USER, "password": "anything", "imap_host": "127.0.0.1", "imap_port": port, "imap_tls": false,
+        "smtp_tls": true,
+    });
+    let (status, answer) = env.send("POST", "/api/auth/login", None, Some(body)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
+    assert!(env.services.store.user_sessions(&hash_email(USER)).is_empty());
+    let custom = crate::users::login_case::custom_host_hash(USER, &crate::users::login_case::CustomServer::new("127.0.0.1", port, false));
+    assert!(env.services.store.user_sessions(&custom).is_empty());
 }
 
 /// A custom mail server over plain IMAP would get the password in the clear:

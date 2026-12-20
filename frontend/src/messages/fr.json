@@ -3710,6 +3710,7 @@
     "addAccount": "Ajouter un compte",
     "signOut": "Se déconnecter",
     "signOutAccount": "Déconnecter ce compte",
+    "signOutServerUnreachable": "Déconnecté ici, mais le serveur est injoignable. La session peut encore être active sur le serveur.",
     "signOutAll": "Déconnecter tous les comptes"
   },
   "errors": {

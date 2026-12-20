@@ -185,7 +185,7 @@ impl ImageProxy {
             for url in urls.into_iter().take(MAX_PREFETCH_PER_MESSAGE) {
                 let Ok(_permit) = this.prefetch_slots.acquire().await else { return };
                 if let Err(e) = this.get(&user_hash, &url).await {
-                    tracing::debug!(url = %url, error = %e, "Image prefetch failed");
+                    tracing::debug!(error = %e, "Image prefetch failed");
                 }
             }
         });

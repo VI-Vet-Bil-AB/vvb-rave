@@ -3710,6 +3710,7 @@
     "addAccount": "Lägg till konto",
     "signOut": "Logga ut",
     "signOutAccount": "Logga ut det här kontot",
+    "signOutServerUnreachable": "Utloggad här, men servern kunde inte nås. Sessionen kan fortfarande vara aktiv på servern.",
     "signOutAll": "Logga ut alla konton"
   },
   "errors": {

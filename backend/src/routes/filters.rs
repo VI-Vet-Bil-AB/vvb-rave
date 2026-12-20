@@ -732,13 +732,15 @@ pub async fn apply_filters_handler(
 
     let creds = session.imap_creds();
 
-    let smtp_creds_opt: Option<SmtpCredentials> = transport.smtp_login(
-        &config,
-        &session.imap_endpoint(),
-        Some(&session.smtp_endpoint()),
-        &session.email,
-        &session.password,
-    );
+    let smtp_creds_opt: Option<SmtpCredentials> = transport
+        .smtp_login(
+            &config,
+            &session.imap_endpoint(),
+            Some(&session.smtp_endpoint()),
+            &session.email,
+            &session.password,
+        )
+        .await?;
 
     let server_rules: Option<Vec<FilterRule>> = if server_mode(&config) {
         let s = open_script(&config, &session).await?;

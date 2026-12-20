@@ -43,7 +43,7 @@
 
 services:
 #[casaos]   rave:
-#[casaos]     image: ghcr.io/henrikekblad/rave:0.22.0
+#[casaos]     image: ghcr.io/henrikekblad/rave:0.22.1
 #[casaos]     container_name: rave
 #[casaos]     restart: unless-stopped
 #[umbrel]   app_proxy:
@@ -63,7 +63,7 @@ services:
 #[umbrel]       PROXY_AUTH_WHITELIST: "/manifest.webmanifest,/icon*,/apple-touch-icon.png,/notification-icon.svg"
 #[umbrel]
 #[umbrel]   web:
-#[umbrel]     image: ghcr.io/henrikekblad/rave:0.22.0@sha256:64c9d126a7528408997168946f9d4e3ae953946da160117476b573b0441fe2c1
+#[umbrel]     image: ghcr.io/henrikekblad/rave:0.22.1@sha256:2e2c0f7654a9654ca14a786666c222aae1e9876d5573e7bcc36223bad6dfe2b2
 #[umbrel]     restart: on-failure
     depends_on:
 #[casaos]       rave-dovecot:
@@ -280,13 +280,13 @@ services:
     # command-line tools (deploy/stack/compose.convert.yml): only the
     # converter, not the document editors. The rave-office image of the
 #[casaos]     # same release as rave above.
-#[casaos]     image: ghcr.io/henrikekblad/rave-office:0.22.0
+#[casaos]     image: ghcr.io/henrikekblad/rave-office:0.22.1
 #[casaos]     container_name: rave-office-convert
 #[casaos]     restart: unless-stopped
 #[umbrel]     # same release as web above.
 #[umbrel]     # TODO at release: pin by digest like web (tag@sha256:...), the
 #[umbrel]     # manifest list's digest of ghcr.io/henrikekblad/rave-office.
-#[umbrel]     image: ghcr.io/henrikekblad/rave-office:0.22.0@sha256:6196e190ee3477f98b063bf71e03548e378a59a9ea371cb01a9cc5270925842f
+#[umbrel]     image: ghcr.io/henrikekblad/rave-office:0.22.1@sha256:38352c3434e31c3efa93c3bd903df7e3791b3063a0b8ffd1bd1983bd368dc50c
 #[umbrel]     restart: on-failure
     command: ["convert"]
     environment:
@@ -590,7 +590,7 @@ configs:
 #[casaos]   repo: https://github.com/henrikekblad/rave
 #[casaos]   docs: https://rave.sensnology.se/docs/casaos
 #[casaos]   support: https://github.com/henrikekblad/rave/issues
-#[casaos]   version: "0.22.0"
-#[casaos]   update_at: "2026-12-19"
+#[casaos]   version: "0.22.1"
+#[casaos]   update_at: "2026-12-20"
 #[casaos]   release_notes:
 #[casaos]     en_US: First version in the App Store.

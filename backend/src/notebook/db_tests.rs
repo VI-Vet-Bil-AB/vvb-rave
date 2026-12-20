@@ -872,6 +872,21 @@ fn zip_of(dir: &std::path::Path, entries: &[(&str, &[u8])]) -> std::path::PathBu
     path
 }
 
+#[test]
+fn trilium_archive_limits_are_checked_before_opening_the_zip() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = zip_of(dir.path(), &[("a", b"one"), ("b", b"two")]);
+    let open = || std::fs::File::open(&path).unwrap();
+    assert!(super::trilium::open_bounded_zip(open(), 1, u64::MAX).unwrap_err().contains("more than 1"));
+    assert!(super::trilium::open_bounded_zip(open(), u64::MAX, 1).unwrap_err().contains("too large"));
+    assert!(super::trilium::open_bounded_zip(open(), 10, u64::MAX).is_ok());
+    // Not a zip at all is refused with the same message as before.
+    let junk = dir.path().join("junk.zip");
+    std::fs::write(&junk, b"not a zip").unwrap();
+    let err = super::trilium::open_bounded_zip(std::fs::File::open(&junk).unwrap(), 10, u64::MAX).unwrap_err();
+    assert_eq!(err, "This is not a zip archive");
+}
+
 /// Two notes naming the same file: read once (the first note's); two
 /// notes' attachments on the same path no longer collide on one id.
 #[test]

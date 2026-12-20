@@ -16,9 +16,26 @@ version may change configuration or behaviour. Details of each change are in
 - **"On open" marks a message read at once.** With Settings → Reading → *Mark as read* set to *On open*, a message you click, open with Enter, or reach from a search, a notification or a link is marked read straight away instead of after a second and a half. Only stepping through the list with `j`/`k` or the arrow keys (and the next message shown after a delete or archive) still waits a moment, so the messages you pass stay unread. See [Keyboard shortcuts](docs/keyboard-shortcuts.md#navigation).
 - **Scans and photos are read in their own language first.** Tesseract leans on the first of its languages, and the built-in OCR read English first: a Swedish receipt's *blåbärssylt* came out as *blabarssylt*. Now each file decides: a mail's attachments are read with the mail's own language first (from its subject and text, when that is clearly one of the OCR's languages), a PDF's scanned pages with the language of its text layer, and anything else (Files, chat files, a mail with too little text) is read once more with its language first when the first reading turns out to be in another of the languages. The languages read stay the same (`OCR_LANGS`, or English and your users' languages); the order in `OCR_LANGS` now only counts when the content does not tell. Text read before the update is kept as it was. See [attachment search](docs/search.md#languages).
 
+## [0.22.1] – 2026-12-20
+
 ### Fixed
 
 - **Google Messages: no more "botguard_token" field.** When Google asks for an extra security check during the Google account sign-in, the bridge sends a step that only an app with a built-in browser can run; Rave showed it as a field to fill in, which no one could. Rave now tells the bridge the check can't run in a browser and says so in plain words, with a button to pair with a QR code instead (or try the Google account sign-in again later). Other sign-in steps that only an app's built-in browser can do now cancel the sign-in with a note, instead of asking for a value ([#149](https://github.com/henrikekblad/rave/issues/149)). See [Chat](docs/chat.md).
+
+### Security
+
+- PGP key lookup only contacts plain HTTPS hostnames: internationalised domains are punycoded, while IP literals, single-label hosts such as `localhost`, odd ports and URL syntax are refused.
+- Web push subscriptions only contact plain HTTPS hostnames (no IP literals, odd ports or URL syntax), push requests follow no redirects, and error logs no longer include full unsubscribe, image-proxy or push URLs that may carry tokens.
+- Mail HTML drops `meta refresh` on every render path, including when remote images are allowed, and quoted replies shown in the compose window keep only safe inline styles and identifiers.
+- The service worker caches app pages by pathname only (never query strings such as share or OAuth data) and keeps the cache bounded; signing out clears saved mail and browser caches even if the logout request fails.
+- Secret key files are created exclusively with their restrictive permissions from the start (`.mfa_key` at `0640`, signing keys at `0600`), and debug output of credential structs redacts passwords, tokens and keys.
+- Trilium imports check the archive's entry count and directory size before opening the zip, using the same limits as the Takeout import.
+- Custom mail-server sign-in validates the host, port and TLS (encrypted SMTP only), checks private addresses and allowed ports on every IMAP and SMTP connection, and connects only to the checked addresses. **Upgrade note:** with `ALLOW_CUSTOM_MAIL_SERVERS=true`, a server on a LAN or on another port is now refused until `FETCH_ALLOW_PRIVATE_HOSTS` and `FETCH_ALLOWED_PORTS` (and `FETCH_SMTP_ALLOWED_PORTS` for sending) allow it; existing persisted sessions and passkeys for such a server fail to connect and need signing in again once it is allowed. Passwordless passkeys still work only for the configured server.
+- The browser-session cookie is HttpOnly, and listing signed-in accounts is bound to the presented browser session.
+- The Android app follows up to five redirects for downloads and health checks without sending the WebView's cookies across origins, and bridge sign-in only reads scripts, cookies and headers from the sign-in site.
+- Further hardening of the mail HTML cleanup and of quoted replies in the compose window. Sending through a custom mail server tries the server's next address only when the connection could not be opened, so a message is not sent twice.
+
+Thanks to @mwiarda for the security review and fixes, and to everyone who reported #149.
 
 ## [0.22.0] – 2026-12-19
 

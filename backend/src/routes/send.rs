@@ -209,6 +209,7 @@ pub(crate) async fn send_and_keep(
         // Never the configured server for a login to another one.
         None => transport
             .smtp_login(config, &creds.imap, creds.smtp.as_ref(), &creds.email, &creds.password)
+            .await?
             .ok_or_else(|| AppError::ServiceUnavailable("SMTP server not configured".to_string()))?,
     };
 

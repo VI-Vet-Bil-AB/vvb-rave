@@ -106,6 +106,34 @@ fn build_transport(
     Ok(builder.build())
 }
 
+/// The pinned addresses to try for these credentials, else the single connect host.
+fn connect_hosts(creds: &SmtpCredentials) -> Vec<String> {
+    if creds.connect_hosts.is_empty() {
+        vec![creds.connect_host.clone()]
+    } else {
+        creds.connect_hosts.clone()
+    }
+}
+
+/// Whether a login check can be retried against the next checked address.
+fn should_try_next(e: &SmtpError) -> bool {
+    matches!(
+        e,
+        SmtpError::ConnectionFailed(ConnectError::Timeout | ConnectError::Unreachable | ConnectError::ConnectionRefused)
+    )
+}
+
+/// Whether lettre failed while opening the connection (TCP connect or TLS
+/// setup), before any of the message was handed over: only then may a send
+/// move on to the next checked address. A timeout or a dropped connection
+/// later on may come after the server took the message, and trying the next
+/// address would send it twice. lettre has no accessor for this error kind, so
+/// its message is read; `connect_failure_is_recognised` keeps that in step
+/// with the lettre version in use.
+fn connection_not_opened(e: &lettre::transport::smtp::Error) -> bool {
+    e.to_string().starts_with("Connection error")
+}
+
 /// Classify a lettre error.
 fn map_send_error(e: lettre::transport::smtp::Error, host: &str) -> SmtpError {
     if e.is_tls() {
@@ -436,13 +464,28 @@ pub struct RealSmtpClient;
 #[async_trait]
 impl SmtpClient for RealSmtpClient {
     async fn test_login(&self, creds: &SmtpCredentials) -> Result<(), SmtpError> {
-        let creds = &resolved_credentials(creds).await?;
-        let transport = build_transport(creds)?;
-        match transport.test_connection().await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(SmtpError::ConnectionFailed(ConnectError::BadServerResponse)),
-            Err(e) => Err(map_send_error(e, &creds.host)),
+        let creds = resolved_credentials(creds).await?;
+        let hosts = connect_hosts(&creds);
+        let last = hosts.len().saturating_sub(1);
+        let mut last_err = None;
+        for (i, host) in hosts.into_iter().enumerate() {
+            let mut c = creds.clone();
+            c.connect_host = host;
+            let transport = build_transport(&c)?;
+            match transport.test_connection().await {
+                Ok(true) => return Ok(()),
+                Ok(false) => return Err(SmtpError::ConnectionFailed(ConnectError::BadServerResponse)),
+                Err(e) => {
+                    let mapped = map_send_error(e, &creds.host);
+                    if i < last && should_try_next(&mapped) {
+                        last_err = Some(mapped);
+                        continue;
+                    }
+                    return Err(mapped);
+                }
+            }
         }
+        Err(last_err.unwrap_or(SmtpError::ConnectionFailed(ConnectError::Unreachable)))
     }
 
     async fn send_message(
@@ -450,7 +493,7 @@ impl SmtpClient for RealSmtpClient {
         creds: &SmtpCredentials,
         message: &SendableMessage,
     ) -> Result<String, SmtpError> {
-        let creds = &resolved_credentials(creds).await?;
+        let creds = resolved_credentials(creds).await?;
         use lettre::message::{
             header::ContentType, Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart,
         };
@@ -535,13 +578,28 @@ impl SmtpClient for RealSmtpClient {
             let email = builder
                 .multipart(pgp_headers_only(pgp, &message.text_body))
                 .map_err(|e| SmtpError::SendFailed(e.to_string()))?;
-            let transport = build_transport(creds)?;
             let pgp_bytes = wrap_pgp_mime(&email.formatted(), pgp).map_err(SmtpError::SendFailed)?;
-            transport
-                .send_raw(email.envelope(), &pgp_bytes)
-                .await
-                .map_err(|e| map_send_error(e, &creds.host))?;
-            return Ok(message_id);
+            let hosts = connect_hosts(&creds);
+            let last = hosts.len().saturating_sub(1);
+            let mut last_err = None;
+            for (i, host) in hosts.into_iter().enumerate() {
+                let mut c = creds.clone();
+                c.connect_host = host;
+                let transport = build_transport(&c)?;
+                match transport.send_raw(email.envelope(), &pgp_bytes).await {
+                    Ok(_) => return Ok(message_id),
+                    Err(e) => {
+                        let not_opened = connection_not_opened(&e);
+                        let mapped = map_send_error(e, &creds.host);
+                        if i < last && not_opened {
+                            last_err = Some(mapped);
+                            continue;
+                        }
+                        return Err(mapped);
+                    }
+                }
+            }
+            return Err(last_err.unwrap_or(SmtpError::ConnectionFailed(ConnectError::Unreachable)));
         }
 
         // Separate inline images (those with content_id referenced in HTML)
@@ -623,11 +681,27 @@ impl SmtpClient for RealSmtpClient {
                 .map_err(|e| SmtpError::SendFailed(e.to_string()))?
         };
 
-        let transport = build_transport(creds)?;
-
-        transport.send(email).await.map_err(|e| map_send_error(e, &creds.host))?;
-
-        Ok(message_id)
+        let hosts = connect_hosts(&creds);
+        let last = hosts.len().saturating_sub(1);
+        let mut last_err = None;
+        for (i, host) in hosts.into_iter().enumerate() {
+            let mut c = creds.clone();
+            c.connect_host = host;
+            let transport = build_transport(&c)?;
+            match transport.send(email.clone()).await {
+                Ok(_) => return Ok(message_id),
+                Err(e) => {
+                    let not_opened = connection_not_opened(&e);
+                    let mapped = map_send_error(e, &creds.host);
+                    if i < last && not_opened {
+                        last_err = Some(mapped);
+                        continue;
+                    }
+                    return Err(mapped);
+                }
+            }
+        }
+        Err(last_err.unwrap_or(SmtpError::ConnectionFailed(ConnectError::Unreachable)))
     }
 }
 
@@ -862,6 +936,7 @@ mod auth_tests {
         SmtpCredentials {
             host: "127.0.0.1".into(),
             connect_host: "127.0.0.1".into(),
+            connect_hosts: Vec::new(),
             port,
             tls: false,
             email: "user".into(),
@@ -1047,6 +1122,7 @@ mod pgp_send_tests {
         SmtpCredentials {
             host: "127.0.0.1".into(),
             connect_host: "127.0.0.1".into(),
+            connect_hosts: Vec::new(),
             port,
             tls: false,
             email: "user".into(),
@@ -1131,5 +1207,128 @@ mod pgp_send_tests {
         assert!(first.starts_with("Content-Type: text/plain") && first.contains("Hallo"), "{data}");
         assert!(data.contains("-----BEGIN PGP SIGNATURE-----"), "{data}");
         assert!(!data.contains("Bericht.pdf") && !data.contains("<p>Hallo</p>"), "{data}");
+    }
+}
+
+#[cfg(test)]
+mod send_retry_tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    /// A fake SMTP server (no TLS, any login) on `listener`. It counts the
+    /// connections it accepts; with `drop_after_data` it takes the whole
+    /// message and then closes the connection without answering, as when a
+    /// connection breaks after the server got the mail.
+    fn serve(listener: tokio::net::TcpListener, drop_after_data: bool) -> Arc<AtomicUsize> {
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let count = accepted.clone();
+        tokio::spawn(async move {
+            while let Ok((sock, _)) = listener.accept().await {
+                count.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let (r, mut w) = tokio::io::split(sock);
+                    let mut lines = BufReader::new(r).lines();
+                    w.write_all(b"220 fake ESMTP\r\n").await.unwrap();
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let upper = line.to_ascii_uppercase();
+                        if upper.starts_with("EHLO") {
+                            w.write_all(b"250-fake\r\n250-8BITMIME\r\n250 AUTH PLAIN\r\n").await.unwrap();
+                        } else if upper.starts_with("AUTH") {
+                            w.write_all(b"235 2.7.0 Accepted\r\n").await.unwrap();
+                        } else if upper == "DATA" {
+                            w.write_all(b"354 go on\r\n").await.unwrap();
+                            while let Ok(Some(l)) = lines.next_line().await {
+                                if l == "." {
+                                    break;
+                                }
+                            }
+                            if drop_after_data {
+                                return;
+                            }
+                            w.write_all(b"250 queued\r\n").await.unwrap();
+                        } else if upper.starts_with("QUIT") {
+                            let _ = w.write_all(b"221 bye\r\n").await;
+                            break;
+                        } else {
+                            w.write_all(b"250 OK\r\n").await.unwrap();
+                        }
+                    }
+                });
+            }
+        });
+        accepted
+    }
+
+    fn creds(port: u16, hosts: &[&str]) -> SmtpCredentials {
+        SmtpCredentials {
+            host: "localhost".into(),
+            connect_host: hosts[0].into(),
+            connect_hosts: hosts.iter().map(|h| h.to_string()).collect(),
+            port,
+            tls: false,
+            email: "user".into(),
+            password: "pass".into(),
+            tls_params: None,
+            starttls: None,
+            xoauth2: false,
+        }
+    }
+
+    fn message() -> SendableMessage {
+        SendableMessage {
+            from: "alice@example.com".into(),
+            to: vec!["bob@example.com".into()],
+            cc: vec![],
+            bcc: vec![],
+            subject: "Hello".into(),
+            text_body: "Hello".into(),
+            html_body: None,
+            in_reply_to: None,
+            reply_to: None,
+            references: None,
+            attachments: vec![],
+            auto_submitted: false,
+            filter_forward: false,
+            pgp: None,
+            calendar: None,
+        }
+    }
+
+    /// A port nothing listens on at 127.0.0.1.
+    async fn closed_port() -> u16 {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        l.local_addr().unwrap().port()
+    }
+
+    #[tokio::test]
+    async fn connect_failure_is_recognised() {
+        let port = closed_port().await;
+        let transport = build_transport(&creds(port, &["127.0.0.1"])).unwrap();
+        let e = transport.test_connection().await.unwrap_err();
+        assert!(connection_not_opened(&e), "{e}");
+    }
+
+    #[tokio::test]
+    async fn an_address_that_refuses_the_connection_moves_on_to_the_next() {
+        let second = tokio::net::TcpListener::bind("127.0.0.2:0").await.unwrap();
+        let port = second.local_addr().unwrap().port();
+        assert!(tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_err(), "port {port} is taken on 127.0.0.1");
+        let accepted = serve(second, false);
+        RealSmtpClient.send_message(&creds(port, &["127.0.0.1", "127.0.0.2"]), &message()).await.unwrap();
+        assert_eq!(accepted.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn a_connection_lost_after_the_message_is_not_sent_again_elsewhere() {
+        let first = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = first.local_addr().unwrap().port();
+        let second = tokio::net::TcpListener::bind(("127.0.0.2", port)).await.unwrap();
+        let first_count = serve(first, true);
+        let second_count = serve(second, false);
+        let err = RealSmtpClient.send_message(&creds(port, &["127.0.0.1", "127.0.0.2"]), &message()).await.unwrap_err();
+        assert_eq!(first_count.load(Ordering::SeqCst), 1, "{err}");
+        assert_eq!(second_count.load(Ordering::SeqCst), 0, "sent to a second address after a lost connection: {err}");
     }
 }

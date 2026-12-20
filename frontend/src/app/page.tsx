@@ -43,12 +43,6 @@ import {
 // Misc
 // ---------------------------------------------------------------------------
 
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
-  return match ? match[2] : null;
-}
-
 type LoginStep = "email" | "password" | "totp" | "passkey";
 
 // ---------------------------------------------------------------------------
@@ -167,8 +161,7 @@ export default function Home() {
     const signIn = async () => {
       const existing = await fetchAccounts();
       if (existing.accounts.length > 0) return existing.accounts[0].id;
-      const browserId = getCookie("rav_browser");
-      const success = await apiPost<LoginSuccess>("/auth/demo", browserId ? { browser_id: browserId } : {});
+      const success = await apiPost<LoginSuccess>("/auth/demo", {});
       return success.account.id;
     };
     try {
@@ -225,7 +218,6 @@ export default function Home() {
         return;
       }
 
-      const browserId = getCookie("rav_browser");
       const serialized = serializeAssertion(cred);
 
       const response = await apiPost<LoginSuccess>(
@@ -234,7 +226,6 @@ export default function Home() {
           nonce: begin.nonce,
           credential: serialized as unknown as Record<string, unknown>,
           remember,
-          ...(browserId ? { browser_id: browserId } : {}),
         },
       );
 
@@ -266,10 +257,7 @@ export default function Home() {
   }
 
   function loginPayload(): Record<string, unknown> {
-    const browserId = getCookie("rav_browser");
-    const payload: Record<string, unknown> = { email, password, remember };
-    if (browserId) payload.browser_id = browserId;
-    return payload;
+    return { email, password, remember };
   }
 
   async function finishSignIn(success: LoginSuccess) {

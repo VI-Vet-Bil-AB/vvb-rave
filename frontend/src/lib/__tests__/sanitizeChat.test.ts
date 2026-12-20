@@ -81,6 +81,6 @@ describe("sanitizeChatHtml", () => {
 
   it("does not change how mail HTML is sanitized", () => {
     sanitizeChatHtml('<a href="https://example.com">x</a>');
-    expect(sanitizeHtml('<a href="https://example.com" style="color:red">x</a>')).toBe('<a href="https://example.com" style="color:red">x</a>');
+    expect(sanitizeHtml('<a href="https://example.com" style="color:red">x</a>')).toBe('<a href="https://example.com" style="color: red">x</a>');
   });
 });

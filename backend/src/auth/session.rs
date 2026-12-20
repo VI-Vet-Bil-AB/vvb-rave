@@ -60,7 +60,7 @@ pub struct ServerEndpoint {
     pub tls: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AccountSession {
     pub account_id: AccountId,
     pub email: String,
@@ -91,6 +91,25 @@ pub struct AccountSession {
 /// (MCP, `crate::mcp`). A `:` never occurs in a signed-in session's id
 /// (URL-safe base64).
 pub const AGENT_ACCOUNT_PREFIX: &str = "mcp:";
+
+impl std::fmt::Debug for AccountSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AccountSession")
+            .field("account_id", &self.account_id)
+            .field("email", &self.email)
+            .field("password", &"<redacted>")
+            .field("user_hash", &self.user_hash)
+            .field("imap_host", &self.imap_host)
+            .field("imap_port", &self.imap_port)
+            .field("imap_tls", &self.imap_tls)
+            .field("smtp_host", &self.smtp_host)
+            .field("smtp_port", &self.smtp_port)
+            .field("smtp_tls", &self.smtp_tls)
+            .field("auth_method", &self.auth_method)
+            .field("folder_key", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
 
 impl AccountSession {
     /// Whether the session itself has gone through two-step verification:

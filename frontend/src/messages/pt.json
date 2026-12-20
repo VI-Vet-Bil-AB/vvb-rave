@@ -3710,6 +3710,7 @@
     "addAccount": "Adicionar conta",
     "signOut": "Sair",
     "signOutAccount": "Sair desta conta",
+    "signOutServerUnreachable": "Sessão terminada aqui, mas não foi possível contactar o servidor. A sessão pode continuar ativa no servidor.",
     "signOutAll": "Sair de todas as contas"
   },
   "errors": {
