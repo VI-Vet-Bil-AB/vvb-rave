@@ -492,10 +492,28 @@ pub async fn start_handler(
     services: AppServices,
     Json(body): Json<BulkStartBody>,
 ) -> Result<Response, AppError> {
+    let cipher = FolderCipher::new(&session.folder_key);
+    // A shared mailbox's mail: marking read is every member's, anything
+    // else (flags, moves, tags as keywords, deleting) needs the right to change it.
+    let reads_only = matches!(body.action, BulkActionKind::Read | BulkActionKind::Unread);
+    // The folders named are checked first: one the user may not use is
+    // refused as such, also while another job runs.
+    if let Some(id) = &body.set.folder {
+        let folder = cipher.decrypt(id)?;
+        if reads_only {
+            crate::routes::messages::may_read(&session, &folder)?;
+        } else {
+            crate::routes::messages::may_change(&session, &folder)?;
+        }
+    }
+    if body.action.moves()
+        && let Some(id) = &body.to
+    {
+        crate::routes::messages::may_change(&session, &cipher.decrypt(id)?)?;
+    }
     if tag_jobs::running(&session.user_hash).is_some() {
         return Err(bulk_busy());
     }
-    let cipher = FolderCipher::new(&session.folder_key);
     let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
         .await
         .map_err(db_err)?;
@@ -582,9 +600,6 @@ pub async fn start_handler(
         .with_detail(found.to_string()));
     }
 
-    // A shared mailbox's mail: marking read is every member's, anything
-    // else (flags, moves, tags as keywords, deleting) needs the right to change it.
-    let reads_only = matches!(body.action, BulkActionKind::Read | BulkActionKind::Unread);
     if let Some(id) = &set.folder {
         let folder = cipher.decrypt(id)?;
         if !reads_only {
