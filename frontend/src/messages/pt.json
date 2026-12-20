@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Cada um é juntado separadamente com os valores sugeridos (onde os contactos diferem: aqueles com que Rever e juntar começa) e pode ser anulado mais tarde em Junções recentes.",
       "blocked": "{why, select, read_only {Ambos estão num livro de endereços que o Rave não pode alterar: junte-os onde estão guardados (no Google Contactos: Juntar e corrigir) e o Rave recebe a alteração na próxima sincronização.} other {Estão em livros de endereços diferentes: ligue-os como uma só pessoa.}}",
       "intoCard": "Juntado ao contacto em {book}: a ficha fica como está lá; os endereços e números dos outros ficam guardados nela só no Rave.",
-      "inBook": "Ambos estão em {book}: são juntados lá. O contacto que fica é atualizado em {book} e os outros são eliminados dele; Anular repõe-nos durante 30 dias.",
+      "inBook": "{count, plural, =2 {Ambos estão em {book}} other {Os # estão em {book}}}: são juntados lá. O contacto que fica é atualizado em {book} e os outros são eliminados dele; Anular repõe-nos durante 30 dias.",
       "link": {
         "title": "Ligar como uma pessoa",
         "explain": "Estes contactos estão guardados em sítios diferentes ({places}). O Rave mostra-os como uma só pessoa: nada é alterado nem apagado em nenhum livro de endereços, e cada um continua editável onde está.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Por terminar: {names}",
         "filledRow": "completados",
         "inBookPartial": "Juntado em {name}, mas ainda não eliminado do livro de endereços: {names}. Termine ou anule em Junções recentes.",
-        "inBookRow": "em {book}"
+        "inBookRow": "em {book}",
+        "undoing": "Anulação por terminar: anule de novo para repor o resto.",
+        "changed": "Alterado no livro de endereços entretanto, por isso ficou como está: {names}. Anule e junte de novo para incluir a alteração."
       },
       "movedRow": "{removed} movido para {survivor}"
     },

@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Hver flettes for sig med de foreslåede værdier (hvor kontakterne er forskellige: dem Gennemgå og flet starter med) og kan fortrydes senere under Seneste fletninger.",
       "blocked": "{why, select, read_only {Begge er i en adressebog, som Rave ikke kan ændre: flet dem dér, hvor de ligger (i Google Kontakter: Flet og ret), så henter Rave det ved næste synkronisering.} other {De er i forskellige adressebøger: forbind dem som én person.}}",
       "intoCard": "Flettes ind i kontakten i {book}: kortet forbliver som det er der; de andres adresser og numre gemmes på det kun i Rave.",
-      "inBook": "Begge er i {book}: de flettes dér. Kontakten, der bliver, opdateres i {book}, og de andre slettes derfra; Fortryd lægger dem tilbage i 30 dage.",
+      "inBook": "{count, plural, =2 {Begge er i {book}} other {Alle # er i {book}}}: de flettes dér. Kontakten, der bliver, opdateres i {book}, og de andre slettes derfra; Fortryd lægger dem tilbage i 30 dage.",
       "link": {
         "title": "Kæd sammen som én person",
         "explain": "Disse kontakter ligger forskellige steder ({places}). Rave viser dem som én person: intet ændres i eller slettes fra nogen adressebog, og hver kan stadig redigeres, hvor den ligger.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Ikke færdig: {names}",
         "filledRow": "udfyldt",
         "inBookPartial": "Flettet ind i {name}, men endnu ikke slettet fra adressebogen: {names}. Afslut eller fortryd under Seneste fletninger.",
-        "inBookRow": "i {book}"
+        "inBookRow": "i {book}",
+        "undoing": "Fortryd er ikke færdig: fortryd igen for at lægge resten tilbage.",
+        "changed": "Ændret i adressebogen siden, så den er ladt, som den er: {names}. Fortryd og flet igen for at få ændringen med."
       },
       "movedRow": "{removed} flyttet til {survivor}"
     },

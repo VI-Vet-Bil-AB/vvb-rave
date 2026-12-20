@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Chacun est fusionné séparément avec les valeurs proposées (là où les contacts diffèrent : celles par lesquelles commence Examiner et fusionner) et peut être annulé plus tard sous Fusions récentes.",
       "blocked": "{why, select, read_only {Les deux sont dans un carnet d'adresses que Rave ne peut pas modifier : fusionnez-les là où ils sont enregistrés (dans Google Contacts : Fusionner et corriger) ; Rave le reprend à la prochaine synchronisation.} other {Ils sont dans des carnets d'adresses différents : liez-les comme une seule personne.}}",
       "intoCard": "Fusionné dans le contact de {book} : la fiche y reste telle quelle ; les adresses et numéros des autres y sont conservés dans Rave seulement.",
-      "inBook": "Les deux sont dans {book} : ils y sont fusionnés. Le contact conservé est mis à jour dans {book} et les autres y sont supprimés ; Annuler les remet pendant 30 jours.",
+      "inBook": "{count, plural, =2 {Les deux sont dans {book}} other {Les # sont dans {book}}} : ils y sont fusionnés. Le contact conservé est mis à jour dans {book} et les autres y sont supprimés ; Annuler les remet pendant 30 jours.",
       "link": {
         "title": "Lier comme une seule personne",
         "explain": "Ces contacts sont conservés à des endroits différents ({places}). Rave les affiche comme une seule personne : rien n'est modifié ni supprimé dans aucun carnet d'adresses, et chacun reste modifiable là où il se trouve.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Pas terminé : {names}",
         "filledRow": "complétés",
         "inBookPartial": "Fusionné dans {name}, mais pas encore supprimé du carnet d'adresses : {names}. Terminez ou annulez dans Fusions récentes.",
-        "inBookRow": "dans {book}"
+        "inBookRow": "dans {book}",
+        "undoing": "Annulation inachevée : annulez à nouveau pour remettre le reste.",
+        "changed": "Modifié dans le carnet d'adresses depuis, donc laissé tel quel : {names}. Annulez et fusionnez à nouveau pour inclure la modification."
       },
       "movedRow": "{removed} déplacé dans {survivor}"
     },

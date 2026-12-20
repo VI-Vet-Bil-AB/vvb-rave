@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Jede wird für sich mit den vorgeschlagenen Werten zusammengeführt (wo sich die Kontakte unterscheiden: die, mit denen Prüfen und zusammenführen beginnt) und kann später unter Letzte Zusammenführungen rückgängig gemacht werden.",
       "blocked": "{why, select, read_only {Beide sind in einem Adressbuch, das Rave nicht ändern kann: führe sie dort zusammen, wo sie gespeichert sind (in Google Kontakte: Zusammenführen und korrigieren); Rave übernimmt das bei der nächsten Synchronisierung.} other {Sie sind in verschiedenen Adressbüchern: verknüpfe sie als eine Person.}}",
       "intoCard": "Wird in den Kontakt in {book} zusammengeführt: die Karte bleibt dort, wie sie ist; die Adressen und Nummern der anderen bleiben an ihr nur in Rave.",
-      "inBook": "Beide sind in {book}: sie werden dort zusammengeführt. Der verbleibende Kontakt wird in {book} aktualisiert, die anderen werden dort gelöscht; Rückgängig legt sie 30 Tage lang wieder zurück.",
+      "inBook": "{count, plural, =2 {Beide sind in {book}} other {Alle # sind in {book}}}: sie werden dort zusammengeführt. Der verbleibende Kontakt wird in {book} aktualisiert, die anderen werden dort gelöscht; Rückgängig legt sie 30 Tage lang wieder zurück.",
       "link": {
         "title": "Als eine Person verknüpfen",
         "explain": "Diese Kontakte liegen an verschiedenen Orten ({places}). Rave zeigt sie als eine Person: In keinem Adressbuch wird etwas geändert oder gelöscht, und jeder bleibt dort bearbeitbar, wo er liegt.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Nicht abgeschlossen: {names}",
         "filledRow": "ergänzt",
         "inBookPartial": "Mit {name} zusammengeführt, aber noch nicht aus dem Adressbuch gelöscht: {names}. Unter Letzte Zusammenführungen abschließen oder rückgängig machen.",
-        "inBookRow": "in {book}"
+        "inBookRow": "in {book}",
+        "undoing": "Rückgängig nicht abgeschlossen: erneut rückgängig machen, um den Rest zurückzulegen.",
+        "changed": "Seitdem im Adressbuch geändert, daher unverändert gelassen: {names}. Rückgängig machen und erneut zusammenführen, um die Änderung zu übernehmen."
       },
       "movedRow": "{removed} nach {survivor} verschoben"
     },

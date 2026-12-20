@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Jokainen yhdistetään erikseen ehdotetuilla arvoilla (kun yhteystiedot eroavat: ne, joilla Tarkista ja yhdistä alkaa) ja sen voi perua myöhemmin kohdassa Viimeisimmät yhdistämiset.",
       "blocked": "{why, select, read_only {Molemmat ovat osoitekirjassa, jota Rave ei voi muuttaa: yhdistä ne siellä, missä ne ovat (Google-yhteystiedoissa: Yhdistä ja korjaa), niin Rave hakee muutoksen seuraavassa synkronoinnissa.} other {Ne ovat eri osoitekirjoissa: linkitä ne yhdeksi henkilöksi.}}",
       "intoCard": "Yhdistetään osoitekirjan {book} yhteystietoon: kortti pysyy siellä ennallaan; muiden osoitteet ja numerot tallennetaan siihen vain Raveen.",
-      "inBook": "Molemmat ovat kohteessa {book}: ne yhdistetään siellä. Jäävä yhteystieto päivitetään kohteessa {book} ja muut poistetaan sieltä; Kumoa palauttaa ne 30 päivän ajan.",
+      "inBook": "{count, plural, =2 {Molemmat ovat kohteessa {book}} other {Kaikki # ovat kohteessa {book}}}: ne yhdistetään siellä. Jäävä yhteystieto päivitetään kohteessa {book} ja muut poistetaan sieltä; Kumoa palauttaa ne 30 päivän ajan.",
       "link": {
         "title": "Linkitä yhdeksi henkilöksi",
         "explain": "Nämä yhteystiedot ovat eri paikoissa ({places}). Rave näyttää ne yhtenä henkilönä: mitään ei muuteta eikä poisteta mistään osoitekirjasta, ja kutakin voi yhä muokata siellä, missä se on.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Kesken: {names}",
         "filledRow": "täydennetty",
         "inBookPartial": "Yhdistetty yhteystietoon {name}, mutta ei vielä poistettu osoitekirjasta: {names}. Viimeistele tai kumoa kohdassa Viimeisimmät yhdistämiset.",
-        "inBookRow": "kohteessa {book}"
+        "inBookRow": "kohteessa {book}",
+        "undoing": "Kumoaminen on kesken: kumoa uudelleen palauttaaksesi loput.",
+        "changed": "Muutettu osoitekirjassa sen jälkeen, joten jätetty ennalleen: {names}. Kumoa ja yhdistä uudelleen, jotta muutos tulee mukaan."
       },
       "movedRow": "{removed} siirretty kohteeseen {survivor}"
     },

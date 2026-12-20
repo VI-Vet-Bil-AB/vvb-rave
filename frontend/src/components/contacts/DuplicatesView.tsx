@@ -284,7 +284,11 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
           <p className="mt-2 text-xs text-muted-foreground">{t("intoCard", { book: bookName(g.members[0].book_id) })}</p>
         )}
         {g.linkable && <p className="mt-2 text-xs text-muted-foreground">{t("linkable")}</p>}
-        {g.in_book && <p className="mt-2 text-xs text-muted-foreground">{t("inBook", { book: bookLabelOf(g.members[0].book_id) })}</p>}
+        {g.in_book && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t("inBook", { book: bookLabelOf(g.members.find((m) => m.book_id != null)?.book_id ?? null), count: g.members.filter((m) => m.book_id != null).length })}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           {!actionable(g) && <span className="mr-auto text-xs text-muted-foreground">{t("blocked", { why: g.blocked ?? "books" })}</span>}
           <Button variant="outline" size="sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ members: ids(g.members), on: true })}>
@@ -407,7 +411,7 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
                       <span className="ml-1 text-xs text-muted-foreground">({t("write.inBookRow", { book: m.write.parts[0]?.book_name ?? "" })})</span>
                     )}
                   </span>
-                  {m.state === "partial" && (
+                  {m.state === "partial" && !m.write?.undoing && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -433,8 +437,19 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
                     <span className="text-xs text-muted-foreground">{t("undoneRow")}</span>
                   )}
                 </div>
-                {m.state === "partial" && m.write && (
+                {m.state === "partial" && m.write?.undoing && <p className="text-xs text-destructive">{t("write.undoing")}</p>}
+                {m.state === "partial" && m.write && !m.write.undoing && (
                   <p className="text-xs text-destructive">{t("write.notFinished", { names: unfinished(m.write.parts).map((p) => p.name).join(", ") })}</p>
+                )}
+                {m.state === "partial" && m.write && !m.write.undoing && m.write.parts.some((p) => p.error === "changed") && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("write.changed", {
+                      names: m.write.parts
+                        .filter((p) => p.error === "changed")
+                        .map((p) => p.name)
+                        .join(", "),
+                    })}
+                  </p>
                 )}
                 {asking === m.id && (
                   <div role="alert" className="rounded-md border border-border bg-muted/40 p-2">

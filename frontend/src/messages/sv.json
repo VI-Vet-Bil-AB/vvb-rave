@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Var och en slås ihop för sig med de föreslagna värdena (där kontakterna skiljer sig: de som Granska och slå ihop börjar med) och kan ångras senare under Senaste sammanslagningar.",
       "blocked": "{why, select, read_only {Båda finns i en adressbok som Rave inte kan ändra: slå ihop dem där de finns (i Google Kontakter: Slå ihop och åtgärda), så hämtar Rave det vid nästa synk.} other {De finns i olika adressböcker: länka dem som en person.}}",
       "intoCard": "Slås ihop med kontakten i {book}: kortet förblir som det är där; de andras adresser och nummer sparas på det bara i Rave.",
-      "inBook": "Båda finns i {book}: de slås ihop där. Kontakten som blir kvar uppdateras i {book} och de andra tas bort därifrån; Ångra lägger tillbaka dem i 30 dagar.",
+      "inBook": "{count, plural, =2 {Båda finns i {book}} other {Alla # finns i {book}}}: de slås ihop där. Kontakten som blir kvar uppdateras i {book} och de andra tas bort därifrån; Ångra lägger tillbaka dem i 30 dagar.",
       "link": {
         "title": "Länka som en person",
         "explain": "De här kontakterna finns på olika ställen ({places}). Rave visar dem som en person: ingenting ändras i eller tas bort från någon adressbok, och var och en kan fortfarande redigeras där den finns.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Inte klart: {names}",
         "filledRow": "ifyllda",
         "inBookPartial": "Ihopslagen med {name}, men ännu inte borttagen ur adressboken: {names}. Slutför eller ångra under Senaste sammanslagningar.",
-        "inBookRow": "i {book}"
+        "inBookRow": "i {book}",
+        "undoing": "Ångra är inte klart: ångra igen för att lägga tillbaka resten.",
+        "changed": "Ändrad i adressboken sedan dess och därför lämnad som den är: {names}. Ångra och slå ihop igen för att få med ändringen."
       },
       "movedRow": "{removed} flyttad till {survivor}"
     },

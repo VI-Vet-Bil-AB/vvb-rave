@@ -528,6 +528,27 @@ describe("DuplicatesView: contacts of one address book merged there", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("not deleted from the address book yet: Sara Ek"), expect.anything()));
   });
 
+  it("names all the cards of a larger group, and shows an undo not finished or a card changed since", async () => {
+    const three = [...sara, contact("s3", "Sara Ek", { book_id: 5, source: "google", email: "sara@home.example" })];
+    state.view = { ...state.view, groups: [group(three, { in_book: true, conflicts: [] })], dismissed: [] };
+    const row = (id: number, s2: Record<string, unknown>, undoing: boolean) => ({
+      id, created_at: 1, batch: null, kind: "merge", state: "partial", can_undo: true,
+      survivor: { id: "s1", name: "Sara Ek", email: "" }, removed: [{ id: "s2", name: "Sara E", email: "" }],
+      write: { kind: "merge", undoing, parts: [{ id: "s1", name: "Sara Ek", book: 5, book_name: "Contacts", role: "write", added: 0, state: "written" }, { id: "s2", name: "Sara E", book: 5, book_name: "Contacts", role: "move", added: 0, ...s2 }] },
+    });
+    state.merges = [row(31, { state: "restored" }, true), row(30, { state: "pending", error: "changed" }, false)];
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    const g = (await screen.findAllByTestId("duplicate-group"))[0];
+    expect(within(g).getByText(/All 3 are in Google · alice@example.com: merged there/)).toBeTruthy();
+    fireEvent.click(await screen.findByText("Recent merges (2)"));
+    const [undoing, changed] = screen.getAllByTestId("contact-merge");
+    expect(within(undoing).getByText("Undo not finished: undo again to put the rest back.")).toBeTruthy();
+    expect(within(undoing).queryByText("Finish")).toBeNull();
+    expect(within(undoing).getByText("Undo")).toBeTruthy();
+    expect(within(changed).getByText("Finish")).toBeTruthy();
+    expect(within(changed).getByText(/Changed in the address book since, so left as it is: Sara E\./)).toBeTruthy();
+  });
+
   it("goes back from the confirmation to the choices", async () => {
     state.view = { ...state.view, groups: [inBook()], dismissed: [] };
     render(<DuplicatesView onBack={() => {}} />, { wrapper });

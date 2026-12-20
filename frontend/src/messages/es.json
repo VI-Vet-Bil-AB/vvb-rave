@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Cada uno se combina por separado con los valores sugeridos (donde los contactos difieren: los que muestra al empezar Revisar y combinar) y se puede deshacer más tarde en Combinaciones recientes.",
       "blocked": "{why, select, read_only {Ambos están en una libreta de direcciones que Rave no puede modificar: combínalos donde están guardados (en Google Contactos: Combinar y corregir) y Rave lo recogerá en la próxima sincronización.} other {Están en libretas de direcciones distintas: vincúlalos como una sola persona.}}",
       "intoCard": "Se combina en el contacto de {book}: la ficha queda como está allí; las direcciones y números de los demás se guardan en ella solo en Rave.",
-      "inBook": "Ambos están en {book}: se combinan allí. El contacto que se queda se actualiza en {book} y los demás se eliminan de ella; Deshacer los devuelve durante 30 días.",
+      "inBook": "{count, plural, =2 {Ambos están en {book}} other {Los # están en {book}}}: se combinan allí. El contacto que se queda se actualiza en {book} y los demás se eliminan de ella; Deshacer los devuelve durante 30 días.",
       "link": {
         "title": "Vincular como una persona",
         "explain": "Estos contactos se guardan en lugares distintos ({places}). Rave los muestra como una sola persona: no se cambia ni se borra nada en ninguna libreta de direcciones, y cada uno se sigue editando donde está.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Sin terminar: {names}",
         "filledRow": "completados",
         "inBookPartial": "Combinado en {name}, pero aún no eliminado de la libreta de direcciones: {names}. Termínalo o deshazlo en Combinaciones recientes.",
-        "inBookRow": "en {book}"
+        "inBookRow": "en {book}",
+        "undoing": "Deshacer no ha terminado: deshaz de nuevo para devolver el resto.",
+        "changed": "Cambiado en la libreta de direcciones desde entonces, así que se deja como está: {names}. Deshaz y combina de nuevo para incluir el cambio."
       },
       "movedRow": "{removed} movido a {survivor}"
     },

@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Elke groep wordt apart samengevoegd met de voorgestelde waarden (waar de contacten verschillen: die waarmee Bekijken en samenvoegen begint) en kan later onder Recent samengevoegd ongedaan worden gemaakt.",
       "blocked": "{why, select, read_only {Beide staan in een adresboek dat Rave niet kan wijzigen: voeg ze samen waar ze staan (in Google Contacten: Samenvoegen en corrigeren), dan neemt Rave het over bij de volgende synchronisatie.} other {Ze staan in verschillende adresboeken: koppel ze als één persoon.}}",
       "intoCard": "Samengevoegd met het contact in {book}: de kaart blijft daar zoals ze is; de adressen en nummers van de andere worden er alleen in Rave bij bewaard.",
-      "inBook": "Beide staan in {book}: ze worden daar samengevoegd. Het contact dat blijft wordt bijgewerkt in {book} en de andere worden daaruit verwijderd; Ongedaan maken zet ze 30 dagen lang terug.",
+      "inBook": "{count, plural, =2 {Beide staan in {book}} other {Alle # staan in {book}}}: ze worden daar samengevoegd. Het contact dat blijft wordt bijgewerkt in {book} en de andere worden daaruit verwijderd; Ongedaan maken zet ze 30 dagen lang terug.",
       "link": {
         "title": "Koppelen als één persoon",
         "explain": "Deze contacten staan op verschillende plekken ({places}). Rave toont ze als één persoon: er wordt niets gewijzigd in of verwijderd uit een adresboek, en elk blijft te bewerken waar het staat.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Niet afgerond: {names}",
         "filledRow": "aangevuld",
         "inBookPartial": "Samengevoegd met {name}, maar nog niet uit het adresboek verwijderd: {names}. Voltooi of maak het ongedaan onder Recente samenvoegingen.",
-        "inBookRow": "in {book}"
+        "inBookRow": "in {book}",
+        "undoing": "Ongedaan maken niet afgerond: maak opnieuw ongedaan om de rest terug te zetten.",
+        "changed": "Sindsdien gewijzigd in het adresboek, dus gelaten zoals het is: {names}. Maak ongedaan en voeg opnieuw samen om de wijziging mee te nemen."
       },
       "movedRow": "{removed} verplaatst naar {survivor}"
     },

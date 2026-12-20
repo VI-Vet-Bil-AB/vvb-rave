@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Hver slås sammen for seg med de foreslåtte verdiene (der kontaktene er ulike: de Se gjennom og slå sammen starter med) og kan angres senere under Siste sammenslåinger.",
       "blocked": "{why, select, read_only {Begge er i en adressebok Rave ikke kan endre: slå dem sammen der de ligger (i Google Kontakter: Slå sammen og fiks), så henter Rave det ved neste synkronisering.} other {De er i forskjellige adressebøker: koble dem som én person.}}",
       "intoCard": "Slås sammen med kontakten i {book}: kortet forblir som det er der; de andres adresser og numre lagres på det bare i Rave.",
-      "inBook": "Begge er i {book}: de slås sammen der. Kontakten som blir værende, oppdateres i {book}, og de andre slettes derfra; Angre legger dem tilbake i 30 dager.",
+      "inBook": "{count, plural, =2 {Begge er i {book}} other {Alle # er i {book}}}: de slås sammen der. Kontakten som blir værende, oppdateres i {book}, og de andre slettes derfra; Angre legger dem tilbake i 30 dager.",
       "link": {
         "title": "Koble sammen som én person",
         "explain": "Disse kontaktene ligger på forskjellige steder ({places}). Rave viser dem som én person: ingenting endres i eller slettes fra noen adressebok, og hver kan fortsatt redigeres der den ligger.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Ikke fullført: {names}",
         "filledRow": "fylt ut",
         "inBookPartial": "Slått sammen med {name}, men ennå ikke slettet fra adresseboken: {names}. Fullfør eller angre under Nylige sammenslåinger.",
-        "inBookRow": "i {book}"
+        "inBookRow": "i {book}",
+        "undoing": "Angre er ikke fullført: angre igjen for å legge tilbake resten.",
+        "changed": "Endret i adresseboken siden, så den er latt være: {names}. Angre og slå sammen på nytt for å få med endringen."
       },
       "movedRow": "{removed} flyttet til {survivor}"
     },

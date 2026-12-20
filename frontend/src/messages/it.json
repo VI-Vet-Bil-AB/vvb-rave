@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Ognuno viene unito a sé con i valori suggeriti (dove i contatti differiscono: quelli con cui inizia Rivedi e unisci) e può essere annullato più tardi in Unioni recenti.",
       "blocked": "{why, select, read_only {Entrambi sono in una rubrica che Rave non può modificare: uniscili dove sono salvati (in Google Contatti: Unisci e correggi) e Rave lo recepirà alla prossima sincronizzazione.} other {Sono in rubriche diverse: collegali come un'unica persona.}}",
       "intoCard": "Unito al contatto in {book}: la scheda resta com'è lì; indirizzi e numeri degli altri sono conservati su di essa solo in Rave.",
-      "inBook": "Entrambi sono in {book}: vengono uniti lì. Il contatto che resta viene aggiornato in {book} e gli altri vengono eliminati; Annulla li ripristina per 30 giorni.",
+      "inBook": "{count, plural, =2 {Entrambi sono in {book}} other {Tutti e # sono in {book}}}: vengono uniti lì. Il contatto che resta viene aggiornato in {book} e gli altri vengono eliminati; Annulla li ripristina per 30 giorni.",
       "link": {
         "title": "Collega come una persona",
         "explain": "Questi contatti sono conservati in posti diversi ({places}). Rave li mostra come una sola persona: nulla viene modificato o eliminato in nessuna rubrica, e ognuno resta modificabile dove si trova.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Non completato: {names}",
         "filledRow": "completati",
         "inBookPartial": "Unito in {name}, ma non ancora eliminato dalla rubrica: {names}. Completa o annulla in Unioni recenti.",
-        "inBookRow": "in {book}"
+        "inBookRow": "in {book}",
+        "undoing": "Annullamento non completato: annulla di nuovo per ripristinare il resto.",
+        "changed": "Modificato nella rubrica nel frattempo, quindi lasciato com'è: {names}. Annulla e unisci di nuovo per includere la modifica."
       },
       "movedRow": "{removed} spostato in {survivor}"
     },

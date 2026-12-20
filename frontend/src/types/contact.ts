@@ -167,9 +167,11 @@ export type LinkWritePart = {
   why?: string;
   /** Values added to its card (taken out again by Undo). */
   added: number;
-  /** A moved contact: "pending", "deleted", "restored" or "gone". */
+  /** A moved contact: "pending", "deleting" (its delete sent, not known to be made), "deleted",
+   * "restored" or "gone". */
   state?: string;
-  /** Why the last try did not do this part ("conflict", "read_only", "not_kept", "server:…"). */
+  /** Why the last try did not do this part ("conflict", "changed" (at its server since it was
+   * shown), "read_only", "not_kept", "server:…"). */
   error?: string;
 };
 
@@ -192,7 +194,8 @@ export type ContactMerge = {
   removed: { id: string; name: string; email: string }[];
   can_undo: boolean;
   /** A link's writes to the address books, or ("merge") a merge's inside one. */
-  write?: { kind: LinkWrite | "merge"; parts: LinkWritePart[] };
+  /** `undoing`: an undo was started and did not finish (undo again; Finish is refused). */
+  write?: { kind: LinkWrite | "merge"; parts: LinkWritePart[]; undoing?: boolean };
 };
 
 /** A person of a direct chat (Contacts → Duplicates, people in chats). */

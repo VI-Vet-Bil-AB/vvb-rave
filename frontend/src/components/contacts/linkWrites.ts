@@ -5,7 +5,7 @@ import type { LinkWritePart, LinkWriteReport } from "@/types/contact";
 
 /** The contacts a link's writes did not get to (an error, or still to be deleted). */
 export function unfinished(parts: LinkWritePart[]): LinkWritePart[] {
-  return parts.filter((p) => !!p.error || (p.role === "move" && p.state === "pending"));
+  return parts.filter((p) => !!p.error || (p.role === "move" && (p.state === "pending" || p.state === "deleting")));
 }
 
 /**

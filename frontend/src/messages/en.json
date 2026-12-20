@@ -4367,7 +4367,7 @@
       "mergeSelectedHint": "Each is merged on its own with the suggested values (where the contacts differ, the ones Review and merge starts with) and can be undone later under Recent merges.",
       "blocked": "{why, select, read_only {Both are in an address book Rave cannot change: merge them where they are kept (in Google Contacts: Merge & fix), and Rave picks it up on the next sync.} other {They are in different address books: link them as one person.}}",
       "intoCard": "Merged into the contact in {book}: the card stays as it is there; the others' addresses and numbers are kept on it in Rave only.",
-      "inBook": "Both are in {book}: merged there. The contact that stays is updated in {book} and the others are deleted from it; Undo puts them back for 30 days.",
+      "inBook": "{count, plural, =2 {Both are in {book}} other {All # are in {book}}}: merged there. The contact that stays is updated in {book} and the others are deleted from it; Undo puts them back for 30 days.",
       "link": {
         "title": "Link as one person",
         "explain": "These contacts are kept in different places ({places}). Rave shows them as one person: nothing is changed in or deleted from any address book, and each stays editable where it is kept.",
@@ -4412,7 +4412,9 @@
         "notFinished": "Not finished: {names}",
         "filledRow": "filled in",
         "inBookPartial": "Merged into {name}, but not deleted from the address book yet: {names}. Finish or undo it under Recent merges.",
-        "inBookRow": "in {book}"
+        "inBookRow": "in {book}",
+        "undoing": "Undo not finished: undo again to put the rest back.",
+        "changed": "Changed in the address book since, so left as it is: {names}. Undo and merge again to include the change."
       },
       "movedRow": "{removed} moved into {survivor}"
     },
