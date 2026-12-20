@@ -44,7 +44,7 @@ describe("useSignOut", () => {
     expect(unsubscribeThisBrowser).toHaveBeenCalled();
     expect(setAccounts).toHaveBeenCalledWith([]);
     expect(queryClear).toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith("/");
+    expect(routerPush).toHaveBeenCalledWith("/?signed_out=1");
     expect(toastError).toHaveBeenCalledWith("signOutServerUnreachable");
   });
 });

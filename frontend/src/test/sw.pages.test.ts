@@ -16,11 +16,12 @@ function worker() {
   const pages = new Map<string, unknown>();
   const deleted: string[] = [];
   const pageCache = {
-    async match(req: { url: string }) {
-      return pages.get(req.url);
+    // The worker keys pages by a URL string (pathname only) or a request.
+    async match(req: string | { url: string }) {
+      return pages.get(typeof req === "string" ? req : req.url);
     },
-    async put(req: { url: string }, res: unknown) {
-      pages.set(req.url, res);
+    async put(req: string | { url: string }, res: unknown) {
+      pages.set(typeof req === "string" ? req : req.url, res);
     },
     async keys() {
       return [...pages.keys()].map((url) => ({ url }));
