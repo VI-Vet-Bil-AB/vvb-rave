@@ -391,14 +391,18 @@ async fn duplicates_sharing_an_address_come_back_on_undo() {
 #[tokio::test]
 async fn what_rave_does_not_read_of_a_google_duplicate_goes_to_the_one_that_stays_and_back_on_undo() {
     let mut other = alice_at_google();
-    other["urls"] = json!([{ "value": "https://alice.example", "type": "homePage", "formattedType": "Home Page" }]);
+    // The second one comes from her Google profile: not the contact's own.
+    other["urls"] = json!([
+        { "value": "https://alice.example", "type": "homePage", "formattedType": "Home Page" },
+        { "value": "https://profile.example/alice", "metadata": { "source": { "type": "PROFILE", "id": "1" } } }
+    ]);
     other["nicknames"] = json!([{ "value": "Ali" }]);
     other["relations"] = json!([{ "person": "Bob Example", "type": "spouse" }]);
     other["userDefined"] = json!([{ "key": "Locker", "value": "12" }]);
     other["occupations"] = json!([{ "value": "Engineer" }]);
     other["memberships"] = json!([{ "contactGroupMembership": { "contactGroupId": "friends", "contactGroupResourceName": "contactGroups/friends" } }]);
     let mut stays = alice_home();
-    stays["urls"] = json!([{ "value": "https://blog.example" }]);
+    stays["urls"] = json!([{ "value": "https://blog.example" }, { "value": "https://profile.example/a", "metadata": { "source": { "type": "PROFILE", "id": "2" } } }]);
     let f = Fx::new(&[("g1", stays), ("g2", other)]).await;
     f.google_on().await;
     let a = f.by_email("alice@example.com").await.unwrap();
@@ -407,6 +411,7 @@ async fn what_rave_does_not_read_of_a_google_duplicate_goes_to_the_one_that_stay
     let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
     assert_eq!(rep.state, "done", "{rep:?}");
     assert!(!f.google.lock().unwrap().people.contains_key("g2"));
+    // Written with the contact's own entries only (the mock keeps what is sent).
     let p = f.person("g1");
     assert_eq!(values(&p, "urls"), ["https://blog.example", "https://alice.example"]);
     assert_eq!(values(&p, "nicknames"), ["Ali"]);
@@ -423,7 +428,7 @@ async fn what_rave_does_not_read_of_a_google_duplicate_goes_to_the_one_that_stay
     // The other made again whole: what Rave does not read, its label too.
     let again: Vec<String> = f.google.lock().unwrap().people.keys().filter(|k| *k != "g1").cloned().collect();
     let q = f.person(&again[0]);
-    assert_eq!(values(&q, "urls"), ["https://alice.example"]);
+    assert_eq!(values(&q, "urls"), ["https://alice.example"], "not the profile's");
     assert_eq!(values(&q, "nicknames"), ["Ali"]);
     assert_eq!(q["relations"][0]["type"], "spouse");
     assert_eq!(values(&q, "occupations"), ["Engineer"]);

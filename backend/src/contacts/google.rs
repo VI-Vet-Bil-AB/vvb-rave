@@ -396,6 +396,23 @@ fn bare(v: &Value) -> Value {
     v
 }
 
+/// Whether a person's entry is the contact's own (not from the person's
+/// Google profile or their organisation's directory, which Google shows
+/// with it but which are not the contact's to copy or write).
+fn own_entry(e: &Value) -> bool {
+    e.pointer("/metadata/source/type").and_then(Value::as_str).is_none_or(|t| t == "CONTACT")
+}
+
+/// A person's own entries of field `f` ([`own_entry`]), without what Google makes of them.
+fn own_entries(p: &Value, f: &str) -> Vec<Value> {
+    p.get(f).and_then(Value::as_array).into_iter().flatten().filter(|e| own_entry(e)).map(bare).collect()
+}
+
+/// All entries of field `f` (also a profile's), as compared.
+fn bare_entries(p: &Value, f: &str) -> Vec<Value> {
+    p.get(f).and_then(Value::as_array).into_iter().flatten().map(bare).collect()
+}
+
 /// The user's own labels a person is in (not the star, not "My Contacts").
 fn labels(p: &Value) -> Vec<String> {
     p.get("memberships")
@@ -414,8 +431,9 @@ fn labels(p: &Value) -> Vec<String> {
 pub fn made_again(p: &Value, marker: &str) -> Value {
     let mut out = Map::new();
     for f in MADE_FIELDS.iter().filter(|f| **f != "memberships") {
-        if let Some(list) = p.get(*f).and_then(Value::as_array) {
-            out.insert(f.to_string(), Value::Array(list.iter().map(bare).collect()));
+        let list = own_entries(p, f);
+        if !list.is_empty() {
+            out.insert(f.to_string(), Value::Array(list));
         }
     }
     let groups: Vec<Value> = labels(p).into_iter().map(|g| json!({ "contactGroupMembership": { "contactGroupResourceName": g } })).collect();
@@ -445,12 +463,13 @@ fn marked(p: &Value, marker: &str) -> bool {
     })
 }
 
-/// Entries of each of [`CARRIED_FIELDS`] in `from` that `into` lacks.
+/// The contact's own entries of each of [`CARRIED_FIELDS`] in `from` that
+/// `into` lacks (`from` a person, or such a map).
 fn lacking(from: &Value, into: &Value) -> Map<String, Value> {
     let mut out = Map::new();
     for f in CARRIED_FIELDS {
-        let have: Vec<Value> = into.get(*f).and_then(Value::as_array).into_iter().flatten().map(bare).collect();
-        let add: Vec<Value> = from.get(*f).and_then(Value::as_array).into_iter().flatten().map(bare).filter(|e| !have.contains(e)).collect();
+        let have = bare_entries(into, f);
+        let add: Vec<Value> = own_entries(from, f).into_iter().filter(|e| !have.contains(e)).collect();
         if !add.is_empty() {
             out.insert(f.to_string(), Value::Array(add));
         }
@@ -1740,7 +1759,7 @@ impl<'a> GoogleContacts<'a> {
         let mut body = Map::new();
         for (f, entries) in fields {
             let carried: Vec<Value> = entries.as_array().into_iter().flatten().map(bare).collect();
-            let had: Vec<Value> = target.get(f.as_str()).and_then(Value::as_array).into_iter().flatten().map(bare).collect();
+            let had = own_entries(&target, f);
             let left: Vec<Value> = had.iter().filter(|e| !carried.contains(e)).cloned().collect();
             if left.len() != had.len() {
                 body.insert(f.clone(), Value::Array(left));
