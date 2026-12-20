@@ -294,8 +294,9 @@ struct Part {
     /// `write`: what was added to its card.
     #[serde(default, skip_serializing_if = "Added::is_empty")]
     added: Added,
-    /// `move`: `pending`, `deleted`, `restored` or `gone` (deleted at its
-    /// server meanwhile: nothing to move or put back).
+    /// `move`: `pending`, `deleting` (its DELETE sent: whether it was made
+    /// is known when the card is read again), `deleted`, `restored` or
+    /// `gone` (deleted at its server meanwhile: nothing to move or put back).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     state: String,
     /// `move`: the card as it was before it was deleted.
@@ -340,7 +341,7 @@ struct TargetSnap {
 impl Record {
     fn failed(&self) -> bool {
         // A merge inside one book: the contact that stays not written yet.
-        self.parts.iter().any(|p| !p.error.is_empty() || (matches!(p.role.as_str(), "move" | "write") && p.state == "pending"))
+        self.parts.iter().any(|p| !p.error.is_empty() || (matches!(p.role.as_str(), "move" | "write") && matches!(p.state.as_str(), "pending" | "deleting")))
     }
 
     fn write_part(&self) -> Option<&Part> {
@@ -723,7 +724,7 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     let Some(into) = r.write_part().map(|p| p.id.clone()) else { return Ok(()) };
     let at = |r: &Record, id: &str| r.parts.iter().position(|p| p.id == id).unwrap_or_default();
     let into_n = at(r, &into);
-    let pending: Vec<String> = r.parts.iter().filter(|p| p.role == "move" && p.state == "pending").map(|p| p.id.clone()).collect();
+    let pending: Vec<String> = r.parts.iter().filter(|p| p.role == "move" && matches!(p.state.as_str(), "pending" | "deleting")).map(|p| p.id.clone()).collect();
     if pending.is_empty() {
         return Ok(());
     }
@@ -744,8 +745,7 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         let n = at(r, m);
         match books.reread(user, m).await {
             Ok(Some(_)) => active.push(m.clone()),
-            // Deleted at its server meanwhile: nothing to move.
-            Ok(None) => r.parts[n].state = "gone".into(),
+            Ok(None) => r.parts[n].state = absent(&r.parts[n]).into(),
             Err(e) => r.parts[n].error = code(&e),
         }
     }
@@ -788,7 +788,9 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         let (card, snap) = db::pool::with_user_db(pool, user, move |c| hand_over(c, &mid, &target, prev, snap, google_into)).await?;
         r.target = snap;
         r.parts[n].card = card;
-        // Kept before the delete: an undo can put it back whatever happens next.
+        // Kept before the delete: an undo can put it back whatever happens
+        // next, also a delete made whose answer was lost.
+        r.parts[n].state = "deleting".into();
         save(pool, user, id, r).await?;
         match delete_as_read(books, pool, user, &m).await {
             Ok(()) => r.parts[n].state = "deleted".into(),
@@ -797,6 +799,14 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         save(pool, user, id, r).await?;
     }
     Ok(())
+}
+
+/// The state of a contact to delete found gone at its server: `deleted`
+/// once its card was kept for a delete (a DELETE made whose answer was lost,
+/// or a stop before it was saved: an undo puts it back), else `gone`
+/// (deleted there by someone else; nothing to put back).
+fn absent(p: &Part) -> &'static str {
+    if p.card.is_some() { "deleted" } else { "gone" }
 }
 
 /// The card of contact `id` as stored: its etag and vCard.
@@ -947,31 +957,10 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     // The deleted contacts back in their books, with their ids.
     let into = r.write_part().map(|p| p.id.clone()).unwrap_or_default();
     for n in 0..r.parts.len() {
-        if r.parts[n].role != "move" || r.parts[n].state != "deleted" {
+        if r.parts[n].role != "move" || r.parts[n].state == "restored" {
             continue;
         }
-        let (Some(book), Some(card)) = (r.parts[n].book, r.parts[n].card.clone()) else { continue };
-        if card.raw.is_empty() {
-            r.parts[n].error = "expired".into();
-            continue;
-        }
-        let href = match books.restore(user, book, &card.path, &card.raw).await {
-            Ok(h) => h,
-            Err(e) => {
-                r.parts[n].error = code(&e);
-                save(pool, user, id, &r).await?;
-                continue;
-            }
-        };
-        let (pid, target, kept_card) = (r.parts[n].id.clone(), into.clone(), card.clone());
-        db::pool::with_user_db(pool, user, move |c| put_back(c, book, &href, &pid, &target, &kept_card)).await?;
-        if card.google && card.favourite
-            && let Err(e) = books.star(user, &r.parts[n].id, true).await
-        {
-            tracing::warn!(error = ?e, "Contact put back at Google, its star not");
-        }
-        r.parts[n].state = "restored".into();
-        save(pool, user, id, &r).await?;
+        bring_back(books, pool, user, id, &mut r, n, &into, false).await?;
     }
     if r.parts.iter().any(|p| !p.error.is_empty()) {
         return Err(UndoFail::Partial(report(id, &r)));
@@ -996,6 +985,77 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     let undone = done.map_err(UndoFail::Undo)?;
     tracing::info!(link = id, "Contact link with writes undone");
     Ok((undone, left))
+}
+
+/// Undo for contact `r.parts[n]` that a move or a merge was to delete from
+/// its book (`into`: the contact it went to). Deleted (or its DELETE sent,
+/// and not there now): put back in its book with its old id (`recreate`: a
+/// Google person also when another contact has all its addresses, as a
+/// merge inside one book needs). There still (a delete refused): its chat
+/// people back to it. Never handed over: nothing to do. Its `error` says
+/// why when it could not be done; `restored` otherwise.
+#[allow(clippy::too_many_arguments)]
+async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, into: &str, recreate: bool) -> Result<(), String> {
+    let pid = r.parts[n].id.clone();
+    let Some(card) = r.parts[n].card.clone() else {
+        if r.parts[n].state == "deleted" {
+            r.parts[n].error = "invalid".into();
+        } else {
+            r.parts[n].state = "restored".into();
+        }
+        return save(pool, user, id, r).await;
+    };
+    let Some(book) = r.parts[n].book else {
+        r.parts[n].error = "invalid".into();
+        return save(pool, user, id, r).await;
+    };
+    let mut there = false;
+    if r.parts[n].state != "deleted" {
+        let cid = pid.clone();
+        let known = db::pool::with_user_db(pool, user, move |c| db::contacts::get_contact(c, &cid)).await?.is_some();
+        if known {
+            match books.reread(user, &pid).await {
+                Ok(Some(_)) => there = true,
+                Ok(None) => {}
+                Err(e) => {
+                    r.parts[n].error = code(&e);
+                    return save(pool, user, id, r).await;
+                }
+            }
+        }
+    }
+    if there {
+        let (p, target) = (pid.clone(), into.to_string());
+        db::pool::with_user_db(pool, user, move |c| {
+            for l in &card.links {
+                c.execute("UPDATE chat_contact_links SET contact_id = ?3 WHERE user_id = ?1 AND contact_id = ?2", params![l, target, p]).map_err(sql)?;
+            }
+            Ok(())
+        })
+        .await?;
+    } else {
+        if card.raw.is_empty() {
+            r.parts[n].error = "expired".into();
+            return save(pool, user, id, r).await;
+        }
+        let made = if recreate { books.recreate(user, book, &card.path, &card.raw).await } else { books.restore(user, book, &card.path, &card.raw).await };
+        let href = match made {
+            Ok(h) => h,
+            Err(e) => {
+                r.parts[n].error = code(&e);
+                return save(pool, user, id, r).await;
+            }
+        };
+        let (p, target, k) = (pid.clone(), into.to_string(), card.clone());
+        db::pool::with_user_db(pool, user, move |c| put_back(c, book, &href, &p, &target, &k)).await?;
+        if card.google && card.favourite
+            && let Err(e) = books.star(user, &pid, true).await
+        {
+            tracing::warn!(error = ?e, "Contact put back at Google, its star not");
+        }
+    }
+    r.parts[n].state = "restored".into();
+    save(pool, user, id, r).await
 }
 
 /// A deleted contact put back in its book (`href`): the contact made from

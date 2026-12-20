@@ -411,7 +411,7 @@ async fn a_delete_that_fails_is_reported_and_finishing_adds_nothing_twice() {
     let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
     assert_eq!(rep.state, "partial");
     assert!(!part(&rep, &a.id).error.is_empty(), "{rep:?}");
-    assert_eq!(part(&rep, &a.id).state, "pending");
+    assert_eq!(part(&rep, &a.id).state, "deleting");
     assert!(card(&dav, "alice.vcf").is_some());
     assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example", "alice@example.com"]);
     let patches = f.google.lock().unwrap().calls_of("PATCH").len();
@@ -441,11 +441,82 @@ async fn a_card_changed_at_its_server_right_before_the_delete_is_not_deleted() {
 
     let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
     assert_eq!(rep.state, "partial", "{rep:?}");
-    assert_eq!((part(&rep, &a.id).state.as_str(), part(&rep, &a.id).error.as_str()), ("pending", "conflict"));
+    assert_eq!((part(&rep, &a.id).state.as_str(), part(&rep, &a.id).error.as_str()), ("deleting", "conflict"));
     // One DELETE with the etag read, not tried again with the newer one.
     assert_eq!(dav.lock().unwrap().writes.iter().filter(|w| w.0 == "DELETE").count(), 1);
     assert_eq!(card(&dav, "alice.vcf").unwrap(), changed);
     assert!(f.by_id(&a.id).await.is_some());
+}
+
+#[tokio::test]
+async fn a_delete_made_whose_answer_was_lost_is_known_as_deleted_and_put_back_by_undo() {
+    for finish_first in [true, false] {
+        let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+        let f = Fx::new(&[("g1", alice_at_google())]).await;
+        f.add_dav(&base).await;
+        f.google_on().await;
+        let a = f.by_email("alice@example.com").await.unwrap();
+        let g = f.by_email("alice@work.example").await.unwrap();
+        // The server deletes the card but its answer is an error.
+        dav.lock().unwrap().fail_after_delete = true;
+
+        let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+        assert_eq!(rep.state, "partial", "{rep:?}");
+        assert_eq!(part(&rep, &a.id).state, "deleting");
+        assert!(!part(&rep, &a.id).error.is_empty());
+        assert!(card(&dav, "alice.vcf").is_none(), "deleted at the server all the same");
+        dav.lock().unwrap().fail_after_delete = false;
+
+        if finish_first {
+            // Finishing finds it gone: deleted by the move, not by someone else.
+            let done = finish(&f.books(), &f.pool, USER, rep.id, now()).await.unwrap();
+            assert_eq!((done.state.as_str(), part(&done, &a.id).state.as_str()), ("done", "deleted"), "{done:?}");
+        }
+        f.undo(rep.id).await.unwrap();
+        assert_eq!(card(&dav, "alice.vcf").unwrap(), ALICE, "put back (finished first: {finish_first})");
+        assert_eq!(f.by_email("alice@example.com").await.unwrap().id, a.id);
+        assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example"]);
+    }
+}
+
+#[tokio::test]
+async fn undo_of_a_refused_delete_gives_the_chat_people_back_and_a_deleted_part_without_its_book_is_an_error() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+    let f = Fx::new(&[("g1", alice_at_google())]).await;
+    f.add_dav(&base).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let g = f.by_email("alice@work.example").await.unwrap();
+    let aid = a.id.clone();
+    f.db(move |c| {
+        c.execute("INSERT INTO chat_contact_links (user_id, contact_id, created_at) VALUES ('@alice:example.com', ?1, 1)", [&aid]).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await;
+    dav.lock().unwrap().refuse_delete = true;
+    let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+    assert_eq!(part(&rep, &a.id).state, "deleting");
+    assert!(card(&dav, "alice.vcf").is_some());
+    let link = || f.db(|c| c.query_row("SELECT contact_id FROM chat_contact_links WHERE user_id = '@alice:example.com'", [], |r| r.get::<_, String>(0)).map_err(|e| e.to_string()));
+    assert_eq!(link().await, g.id);
+
+    // A record whose deleted part lost its book is not undone as if all were back.
+    let rid = rep.id;
+    let saved = f.db(move |c| c.query_row("SELECT after FROM contact_merges WHERE id = ?1", [rid], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())).await;
+    let broken = {
+        let mut rec = record_of(&saved).unwrap();
+        let n = rec.parts.iter().position(|p| p.role == "move").unwrap();
+        (rec.parts[n].state, rec.parts[n].book) = ("deleted".into(), None);
+        rec
+    };
+    f.db(move |c| store(c, rid, &broken)).await;
+    assert!(matches!(f.undo(rep.id).await, Err(UndoFail::Partial(_))));
+    let back = record_of(&saved).unwrap();
+    f.db(move |c| store(c, rid, &back)).await;
+
+    f.undo(rep.id).await.unwrap();
+    assert_eq!(link().await, a.id, "the chat person is the card's again");
+    assert_eq!(card(&dav, "alice.vcf").unwrap(), ALICE);
 }
 
 #[tokio::test]

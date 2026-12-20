@@ -1676,8 +1676,9 @@ impl CalDavAccounts {
     }
 
     /// Put a deleted card back in `book` at its old path, as it was (`raw`),
-    /// with `If-None-Match: *`: a card there already (put back by an earlier
-    /// try) is kept as the server has it. Returns its href.
+    /// with `If-None-Match: *`: a card there already with the same values
+    /// (put back by an earlier try) is kept as the server has it; another
+    /// card at the path is a conflict. Returns its href.
     pub async fn restore_card(&self, user: &str, book: i64, path: &str, raw: &str) -> Result<String, EditError> {
         let (source, remote, can_write) = db::pool::with_user_db(&self.pool, user, move |c| {
             c.query_row(
@@ -1704,9 +1705,11 @@ impl CalDavAccounts {
         let r = async {
             match carddav::put(&session, &t.url, raw, Precondition::Create).await? {
                 Written::Done { etag } => self.after_card_put(user, &session, &t, etag, raw).await,
+                // A card there already: put back by an earlier try only if
+                // it is this one (another card at the path is not taken for it).
                 Written::Conflict => match self.refetch_card(user, &session, &t).await? {
-                    Some(_) => Ok(()),
-                    None => Err(EditError::Conflict),
+                    Some((now, _)) if now == raw || vcard::parse(&now).map(|c| c.fields.cleaned()) == vcard::parse(raw).map(|c| c.fields.cleaned()) => Ok(()),
+                    _ => Err(EditError::Conflict),
                 },
                 Written::Gone => Err(EditError::Conflict),
             }
