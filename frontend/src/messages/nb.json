@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "En import pågår allerede",
       "ssoSession": "Dette er ikke tilgjengelig mens du er pålogget med enkeltpålogging. Logg på med passordet ditt for å endre det.",
       "contactWriteBusy": "Kontakter skrives til adressebøkene sine. Vent til det er ferdig.",
-      "contactWritePartial": "Ikke alle adressebøker kunne endres tilbake ({detail}). Ingenting ble koblet fra; prøv Angre igjen."
+      "contactWritePartial": "Ikke alle adressebøker kunne endres tilbake ({detail}). Ingenting ble koblet fra; prøv Angre igjen. Hvis en Google-kontakt holdt på å bli lagt tilbake, vent et minutt først."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Slått sammen med {name}, men ennå ikke slettet fra adresseboken: {names}. Fullfør eller angre under Nylige sammenslåinger.",
         "inBookRow": "i {book}",
         "undoing": "Angre er ikke fullført: angre igjen for å legge tilbake resten.",
-        "changed": "Endret i adresseboken siden, så den er latt være: {names}. Angre og slå sammen på nytt for å få med endringen."
+        "changed": "Endret i adresseboken siden, så den er latt være: {names}. Angre og slå sammen på nytt for å få med endringen.",
+        "abandon": "Gi opp",
+        "abandonTitle": "Gi opp denne angringen?",
+        "abandonConfirm": "Det som ble lagt tilbake, blir liggende. Resten blir som sammenslåingen etterlot det, og kan ikke lenger angres.",
+        "abandonedRow": "Angring gitt opp"
       },
       "movedRow": "{removed} flyttet til {survivor}"
     },

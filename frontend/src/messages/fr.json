@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "Une importation est déjà en cours",
       "ssoSession": "Indisponible lorsque vous êtes connecté avec l’authentification unique. Connectez-vous avec votre mot de passe pour le modifier.",
       "contactWriteBusy": "Des contacts sont en cours d'écriture dans leurs carnets d'adresses. Attendez la fin.",
-      "contactWritePartial": "Tous les carnets d'adresses n'ont pas pu être rétablis ({detail}). Rien n'a été délié ; réessayez Annuler."
+      "contactWritePartial": "Tous les carnets d'adresses n'ont pas pu être rétablis ({detail}). Rien n'a été délié ; réessayez Annuler. Si un contact Google était en cours de rétablissement, attendez d'abord une minute."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Fusionné dans {name}, mais pas encore supprimé du carnet d'adresses : {names}. Terminez ou annulez dans Fusions récentes.",
         "inBookRow": "dans {book}",
         "undoing": "Annulation inachevée : annulez à nouveau pour remettre le reste.",
-        "changed": "Modifié dans le carnet d'adresses depuis, donc laissé tel quel : {names}. Annulez et fusionnez à nouveau pour inclure la modification."
+        "changed": "Modifié dans le carnet d'adresses depuis, donc laissé tel quel : {names}. Annulez et fusionnez à nouveau pour inclure la modification.",
+        "abandon": "Abandonner",
+        "abandonTitle": "Abandonner cette annulation ?",
+        "abandonConfirm": "Ce qui a été remis le reste. Le reste demeure tel que la fusion l'a laissé et ne peut plus être annulé.",
+        "abandonedRow": "Annulation abandonnée"
       },
       "movedRow": "{removed} déplacé dans {survivor}"
     },

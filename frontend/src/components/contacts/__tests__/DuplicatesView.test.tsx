@@ -536,17 +536,27 @@ describe("DuplicatesView: contacts of one address book merged there", () => {
       survivor: { id: "s1", name: "Sara Ek", email: "" }, removed: [{ id: "s2", name: "Sara E", email: "" }],
       write: { kind: "merge", undoing, parts: [{ id: "s1", name: "Sara Ek", book: 5, book_name: "Contacts", role: "write", added: 0, state: "written" }, { id: "s2", name: "Sara E", book: 5, book_name: "Contacts", role: "move", added: 0, ...s2 }] },
     });
-    state.merges = [row(31, { state: "restored" }, true), row(30, { state: "pending", error: "changed" }, false)];
+    state.merges = [row(31, { state: "restored" }, true), row(30, { state: "pending", error: "changed" }, false), { ...row(29, { state: "restored" }, false), state: "abandoned", can_undo: false }];
     render(<DuplicatesView onBack={() => {}} />, { wrapper });
     const g = (await screen.findAllByTestId("duplicate-group"))[0];
     expect(within(g).getByText(/All 3 are in Google · alice@example.com: merged there/)).toBeTruthy();
-    fireEvent.click(await screen.findByText("Recent merges (2)"));
-    const [undoing, changed] = screen.getAllByTestId("contact-merge");
+    fireEvent.click(await screen.findByText("Recent merges (3)"));
+    const [undoing, changed, abandoned] = screen.getAllByTestId("contact-merge");
+    expect(within(abandoned).getByText("Undo given up")).toBeTruthy();
+    expect(within(changed).queryByText("Give up")).toBeNull();
     expect(within(undoing).getByText("Undo not finished: undo again to put the rest back.")).toBeTruthy();
     expect(within(undoing).queryByText("Finish")).toBeNull();
     expect(within(undoing).getByText("Undo")).toBeTruthy();
     expect(within(changed).getByText("Finish")).toBeTruthy();
     expect(within(changed).getByText(/Changed in the address book since, so left as it is: Sara E\./)).toBeTruthy();
+    // Giving the undo up asks first.
+    fireEvent.click(within(undoing).getByText("Give up"));
+    const { useConfirmStore, answer } = await import("@/components/shared/confirmStore");
+    await waitFor(() => expect(useConfirmStore.getState().queue.length).toBe(1));
+    expect(useConfirmStore.getState().queue[0].options.message).toMatch(/can no longer be undone/);
+    expect(api.apiPost).not.toHaveBeenCalledWith("/contacts/merges/31/abandon", {});
+    answer(useConfirmStore.getState().queue[0].id, true);
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith("/contacts/merges/31/abandon", {}));
   });
 
   it("goes back from the confirmation to the choices", async () => {

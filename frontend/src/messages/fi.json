@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "Tuonti on jo käynnissä",
       "ssoSession": "Tämä ei ole käytettävissä, kun olet kirjautunut kertakirjautumisella. Vaihda se kirjautumalla salasanallasi.",
       "contactWriteBusy": "Yhteystietoja kirjoitetaan osoitekirjoihinsa. Odota, kunnes se on valmis.",
-      "contactWritePartial": "Kaikkia osoitekirjoja ei voitu palauttaa ({detail}). Mitään ei irrotettu; yritä Kumoa uudelleen."
+      "contactWritePartial": "Kaikkia osoitekirjoja ei voitu palauttaa ({detail}). Mitään ei irrotettu; yritä Kumoa uudelleen. Jos Google-yhteystietoa oltiin palauttamassa, odota ensin minuutti."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Yhdistetty yhteystietoon {name}, mutta ei vielä poistettu osoitekirjasta: {names}. Viimeistele tai kumoa kohdassa Viimeisimmät yhdistämiset.",
         "inBookRow": "kohteessa {book}",
         "undoing": "Kumoaminen on kesken: kumoa uudelleen palauttaaksesi loput.",
-        "changed": "Muutettu osoitekirjassa sen jälkeen, joten jätetty ennalleen: {names}. Kumoa ja yhdistä uudelleen, jotta muutos tulee mukaan."
+        "changed": "Muutettu osoitekirjassa sen jälkeen, joten jätetty ennalleen: {names}. Kumoa ja yhdistä uudelleen, jotta muutos tulee mukaan.",
+        "abandon": "Luovu",
+        "abandonTitle": "Luovutaanko tästä kumoamisesta?",
+        "abandonConfirm": "Se, mikä palautettiin, jää palautetuksi. Loput jäävät sellaisiksi kuin yhdistäminen ne jätti, eikä niitä voi enää kumota.",
+        "abandonedRow": "Kumoamisesta luovuttu"
       },
       "movedRow": "{removed} siirretty kohteeseen {survivor}"
     },

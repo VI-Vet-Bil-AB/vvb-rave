@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "C'è già un'importazione in corso",
       "ssoSession": "Non è disponibile mentre sei connesso con l'accesso singolo. Accedi con la password per cambiarlo.",
       "contactWriteBusy": "I contatti vengono scritti nelle loro rubriche. Attendi che finisca.",
-      "contactWritePartial": "Non tutte le rubriche sono state ripristinate ({detail}). Nulla è stato scollegato; riprova Annulla."
+      "contactWritePartial": "Non tutte le rubriche sono state ripristinate ({detail}). Nulla è stato scollegato; riprova Annulla. Se si stava ripristinando un contatto Google, attendi prima un minuto."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Unito in {name}, ma non ancora eliminato dalla rubrica: {names}. Completa o annulla in Unioni recenti.",
         "inBookRow": "in {book}",
         "undoing": "Annullamento non completato: annulla di nuovo per ripristinare il resto.",
-        "changed": "Modificato nella rubrica nel frattempo, quindi lasciato com'è: {names}. Annulla e unisci di nuovo per includere la modifica."
+        "changed": "Modificato nella rubrica nel frattempo, quindi lasciato com'è: {names}. Annulla e unisci di nuovo per includere la modifica.",
+        "abandon": "Rinuncia",
+        "abandonTitle": "Rinunciare a questo annullamento?",
+        "abandonConfirm": "Ciò che è stato ripristinato resta. Il resto rimane come l'ha lasciato l'unione e non può più essere annullato.",
+        "abandonedRow": "Annullamento abbandonato"
       },
       "movedRow": "{removed} spostato in {survivor}"
     },

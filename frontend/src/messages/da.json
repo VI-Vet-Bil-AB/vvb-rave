@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "En import kører allerede",
       "ssoSession": "Dette er ikke tilgængeligt, når du er logget ind med enkelt login. Log ind med din adgangskode for at ændre det.",
       "contactWriteBusy": "Kontakter skrives til deres adressebøger. Vent, til det er færdigt.",
-      "contactWritePartial": "Ikke alle adressebøger kunne ændres tilbage ({detail}). Intet blev koblet fra; prøv Fortryd igen."
+      "contactWritePartial": "Ikke alle adressebøger kunne ændres tilbage ({detail}). Intet blev koblet fra; prøv Fortryd igen. Hvis en Google-kontakt var ved at blive lagt tilbage, så vent et minut først."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Flettet ind i {name}, men endnu ikke slettet fra adressebogen: {names}. Afslut eller fortryd under Seneste fletninger.",
         "inBookRow": "i {book}",
         "undoing": "Fortryd er ikke færdig: fortryd igen for at lægge resten tilbage.",
-        "changed": "Ændret i adressebogen siden, så den er ladt, som den er: {names}. Fortryd og flet igen for at få ændringen med."
+        "changed": "Ændret i adressebogen siden, så den er ladt, som den er: {names}. Fortryd og flet igen for at få ændringen med.",
+        "abandon": "Opgiv",
+        "abandonTitle": "Opgive denne fortrydelse?",
+        "abandonConfirm": "Det, der blev lagt tilbage, bliver liggende. Resten forbliver, som fletningen efterlod det, og kan ikke længere fortrydes.",
+        "abandonedRow": "Fortrydelse opgivet"
       },
       "movedRow": "{removed} flyttet til {survivor}"
     },

@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "Ya hay una importación en curso",
       "ssoSession": "No está disponible mientras has iniciado sesión con inicio de sesión único. Inicia sesión con tu contraseña para cambiarlo.",
       "contactWriteBusy": "Se están escribiendo contactos en sus libretas de direcciones. Espera a que termine.",
-      "contactWritePartial": "No se pudieron restaurar todas las libretas ({detail}). No se desvinculó nada; vuelve a intentar Deshacer."
+      "contactWritePartial": "No se pudieron restaurar todas las libretas ({detail}). No se desvinculó nada; vuelve a intentar Deshacer. Si se estaba devolviendo un contacto de Google, espera un minuto antes."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Combinado en {name}, pero aún no eliminado de la libreta de direcciones: {names}. Termínalo o deshazlo en Combinaciones recientes.",
         "inBookRow": "en {book}",
         "undoing": "Deshacer no ha terminado: deshaz de nuevo para devolver el resto.",
-        "changed": "Cambiado en la libreta de direcciones desde entonces, así que se deja como está: {names}. Deshaz y combina de nuevo para incluir el cambio."
+        "changed": "Cambiado en la libreta de direcciones desde entonces, así que se deja como está: {names}. Deshaz y combina de nuevo para incluir el cambio.",
+        "abandon": "Abandonar",
+        "abandonTitle": "¿Abandonar este deshacer?",
+        "abandonConfirm": "Lo que se devolvió se queda. El resto se queda como lo dejó la combinación y ya no se puede deshacer.",
+        "abandonedRow": "Deshacer abandonado"
       },
       "movedRow": "{removed} movido a {survivor}"
     },

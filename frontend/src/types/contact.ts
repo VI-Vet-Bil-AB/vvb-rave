@@ -189,7 +189,8 @@ export type ContactMerge = {
    * book (`removed` deleted from theirs). */
   kind?: "merge" | "link" | "move";
   /** "partial": a link's writes to the address books, or a merge inside one, not all made (finish or undo). */
-  state: "done" | "partial" | "undone";
+  /** "abandoned": its undo did not finish and was given up. */
+  state: "done" | "partial" | "undone" | "abandoned";
   survivor: { id: string; name: string; email: string };
   removed: { id: string; name: string; email: string }[];
   can_undo: boolean;

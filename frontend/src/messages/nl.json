@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "Er loopt al een import",
       "ssoSession": "Dit is niet beschikbaar terwijl je bent ingelogd met single sign-on. Log in met je wachtwoord om het te wijzigen.",
       "contactWriteBusy": "Er worden contacten naar hun adresboeken geschreven. Wacht tot dat klaar is.",
-      "contactWritePartial": "Niet elk adresboek kon worden teruggezet ({detail}). Er is niets ontkoppeld; probeer Ongedaan maken opnieuw."
+      "contactWritePartial": "Niet elk adresboek kon worden teruggezet ({detail}). Er is niets ontkoppeld; probeer Ongedaan maken opnieuw. Werd er een Google-contact teruggezet, wacht dan eerst een minuut."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Samengevoegd met {name}, maar nog niet uit het adresboek verwijderd: {names}. Voltooi of maak het ongedaan onder Recente samenvoegingen.",
         "inBookRow": "in {book}",
         "undoing": "Ongedaan maken niet afgerond: maak opnieuw ongedaan om de rest terug te zetten.",
-        "changed": "Sindsdien gewijzigd in het adresboek, dus gelaten zoals het is: {names}. Maak ongedaan en voeg opnieuw samen om de wijziging mee te nemen."
+        "changed": "Sindsdien gewijzigd in het adresboek, dus gelaten zoals het is: {names}. Maak ongedaan en voeg opnieuw samen om de wijziging mee te nemen.",
+        "abandon": "Opgeven",
+        "abandonTitle": "Dit ongedaan maken opgeven?",
+        "abandonConfirm": "Wat is teruggezet, blijft teruggezet. De rest blijft zoals het samenvoegen het achterliet en kan niet meer ongedaan worden gemaakt.",
+        "abandonedRow": "Ongedaan maken opgegeven"
       },
       "movedRow": "{removed} verplaatst naar {survivor}"
     },

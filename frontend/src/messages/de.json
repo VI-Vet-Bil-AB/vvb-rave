@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "Es läuft bereits ein Import",
       "ssoSession": "Dies ist nicht verfügbar, während du mit Single Sign-on angemeldet bist. Melde dich mit deinem Passwort an, um es zu ändern.",
       "contactWriteBusy": "Kontakte werden gerade in ihre Adressbücher geschrieben. Warte, bis das fertig ist.",
-      "contactWritePartial": "Nicht jedes Adressbuch konnte zurückgeändert werden ({detail}). Nichts wurde getrennt; versuche Rückgängig noch einmal."
+      "contactWritePartial": "Nicht jedes Adressbuch konnte zurückgeändert werden ({detail}). Nichts wurde getrennt; versuche Rückgängig noch einmal. Wurde ein Google-Kontakt zurückgelegt, warte zuerst eine Minute."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Mit {name} zusammengeführt, aber noch nicht aus dem Adressbuch gelöscht: {names}. Unter Letzte Zusammenführungen abschließen oder rückgängig machen.",
         "inBookRow": "in {book}",
         "undoing": "Rückgängig nicht abgeschlossen: erneut rückgängig machen, um den Rest zurückzulegen.",
-        "changed": "Seitdem im Adressbuch geändert, daher unverändert gelassen: {names}. Rückgängig machen und erneut zusammenführen, um die Änderung zu übernehmen."
+        "changed": "Seitdem im Adressbuch geändert, daher unverändert gelassen: {names}. Rückgängig machen und erneut zusammenführen, um die Änderung zu übernehmen.",
+        "abandon": "Aufgeben",
+        "abandonTitle": "Dieses Rückgängigmachen aufgeben?",
+        "abandonConfirm": "Was zurückgelegt wurde, bleibt. Der Rest bleibt, wie die Zusammenführung ihn hinterlassen hat, und kann nicht mehr rückgängig gemacht werden.",
+        "abandonedRow": "Rückgängig aufgegeben"
       },
       "movedRow": "{removed} nach {survivor} verschoben"
     },

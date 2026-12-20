@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "Já há uma importação em curso",
       "ssoSession": "Isso não está disponível enquanto você estiver conectado com login único. Entre com sua senha para alterá-lo.",
       "contactWriteBusy": "Estão a ser escritos contactos nos seus livros de endereços. Aguarde até terminar.",
-      "contactWritePartial": "Nem todos os livros de endereços puderam ser repostos ({detail}). Nada foi desligado; tente Anular de novo."
+      "contactWritePartial": "Nem todos os livros de endereços puderam ser repostos ({detail}). Nada foi desligado; tente Anular de novo. Se estava a ser reposto um contacto Google, espere primeiro um minuto."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Juntado em {name}, mas ainda não eliminado do livro de endereços: {names}. Termine ou anule em Junções recentes.",
         "inBookRow": "em {book}",
         "undoing": "Anulação por terminar: anule de novo para repor o resto.",
-        "changed": "Alterado no livro de endereços entretanto, por isso ficou como está: {names}. Anule e junte de novo para incluir a alteração."
+        "changed": "Alterado no livro de endereços entretanto, por isso ficou como está: {names}. Anule e junte de novo para incluir a alteração.",
+        "abandon": "Desistir",
+        "abandonTitle": "Desistir desta anulação?",
+        "abandonConfirm": "O que foi reposto fica reposto. O resto fica como a junção o deixou e já não pode ser anulado.",
+        "abandonedRow": "Anulação abandonada"
       },
       "movedRow": "{removed} movido para {survivor}"
     },

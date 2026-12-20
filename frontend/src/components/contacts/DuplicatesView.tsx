@@ -11,7 +11,8 @@ import { MergeDialog, type MergeChoice } from "@/components/contacts/MergeDialog
 import { ChatSuggestions } from "@/components/contacts/ChatSuggestions";
 import { displayName } from "@/hooks/useAllContacts";
 import { useContactBooks } from "@/hooks/useContacts";
-import { useChatSuggestions, useContactMerges, useDismissDuplicates, useDuplicates, useFinishLinkWrites, useLinkContacts, useMergeAll, useMergeContacts, useUndoMerge } from "@/hooks/useContactMerge";
+import { useChatSuggestions, useContactMerges, useDismissDuplicates, useDuplicates, useAbandonUndo, useFinishLinkWrites, useLinkContacts, useMergeAll, useMergeContacts, useUndoMerge } from "@/hooks/useContactMerge";
+import { useConfirm } from "@/components/ui/AlertDialog";
 import { unfinished, useLinkMessage } from "@/components/contacts/linkWrites";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
@@ -119,6 +120,12 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
   const link = useLinkContacts();
   const mergeAll = useMergeAll();
   const undoMerge = useUndoMerge();
+  const abandonUndo = useAbandonUndo();
+  const confirm = useConfirm();
+  const giveUp = async (id: number) => {
+    if (!(await confirm({ title: t("write.abandonTitle"), message: t("write.abandonConfirm"), confirmLabel: t("write.abandon"), destructive: true }))) return;
+    abandonUndo.mutate(id, { onError: (err) => toast.error(errorMessage(err)) });
+  };
   const finishWrites = useFinishLinkWrites();
   const linkMessage = useLinkMessage();
   const [reviewing, setReviewing] = useState<DuplicateGroup | null>(null);
@@ -429,12 +436,17 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
                       {t("write.finish")}
                     </Button>
                   )}
+                  {m.write?.undoing && (
+                    <Button variant="ghost" size="sm" disabled={abandonUndo.isPending} onClick={() => void giveUp(m.id)}>
+                      {t("write.abandon")}
+                    </Button>
+                  )}
                   {m.can_undo ? (
                     <Button variant="ghost" size="sm" disabled={undoMerge.isPending} onClick={() => undo(m.id)}>
                       {tc("undo")}
                     </Button>
                   ) : (
-                    <span className="text-xs text-muted-foreground">{t("undoneRow")}</span>
+                    <span className="text-xs text-muted-foreground">{m.state === "abandoned" ? t("write.abandonedRow") : t("undoneRow")}</span>
                   )}
                 </div>
                 {m.state === "partial" && m.write?.undoing && <p className="text-xs text-destructive">{t("write.undoing")}</p>}

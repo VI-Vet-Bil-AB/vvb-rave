@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "An import is already running",
       "ssoSession": "This is not available while signed in with single sign-on. Sign in with your password to change it.",
       "contactWriteBusy": "Contacts are being written to their address books. Wait until that is done.",
-      "contactWritePartial": "Not every address book could be changed back ({detail}). Nothing was unlinked; try Undo again."
+      "contactWritePartial": "Not every address book could be changed back ({detail}). Nothing was unlinked; try Undo again. If a Google contact was being put back, wait a minute first."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Merged into {name}, but not deleted from the address book yet: {names}. Finish or undo it under Recent merges.",
         "inBookRow": "in {book}",
         "undoing": "Undo not finished: undo again to put the rest back.",
-        "changed": "Changed in the address book since, so left as it is: {names}. Undo and merge again to include the change."
+        "changed": "Changed in the address book since, so left as it is: {names}. Undo and merge again to include the change.",
+        "abandon": "Give up",
+        "abandonTitle": "Give up this undo?",
+        "abandonConfirm": "What was put back stays put back. The rest stays as the merge left it and can no longer be undone.",
+        "abandonedRow": "Undo given up"
       },
       "movedRow": "{removed} moved into {survivor}"
     },

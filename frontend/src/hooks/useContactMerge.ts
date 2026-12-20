@@ -159,6 +159,15 @@ export function useUndoMerge() {
   });
 }
 
+/** Give up an undo that did not finish: what it put back stays, the rest can no longer be undone. */
+export function useAbandonUndo() {
+  const reload = useReload();
+  return useMutation({
+    mutationFn: (id: number) => apiPost(`/contacts/merges/${id}/abandon`, {}),
+    onSettled: reload,
+  });
+}
+
 /** Go on with a link's writes that did not all happen (a "partial" one under Recent merges). */
 export function useFinishLinkWrites() {
   const reload = useReload();

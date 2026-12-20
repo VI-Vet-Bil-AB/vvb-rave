@@ -3911,7 +3911,7 @@
       "notebookImportBusy": "En import pågår redan",
       "ssoSession": "Detta är inte tillgängligt när du är inloggad med enkel inloggning. Logga in med ditt lösenord för att ändra det.",
       "contactWriteBusy": "Kontakter skrivs till sina adressböcker. Vänta tills det är klart.",
-      "contactWritePartial": "Alla adressböcker kunde inte ändras tillbaka ({detail}). Ingenting avlänkades; försök Ångra igen."
+      "contactWritePartial": "Alla adressböcker kunde inte ändras tillbaka ({detail}). Ingenting avlänkades; försök Ångra igen. Om en Google-kontakt höll på att läggas tillbaka, vänta en minut först."
     }
   },
   "compose": {
@@ -4414,7 +4414,11 @@
         "inBookPartial": "Ihopslagen med {name}, men ännu inte borttagen ur adressboken: {names}. Slutför eller ångra under Senaste sammanslagningar.",
         "inBookRow": "i {book}",
         "undoing": "Ångra är inte klart: ångra igen för att lägga tillbaka resten.",
-        "changed": "Ändrad i adressboken sedan dess och därför lämnad som den är: {names}. Ångra och slå ihop igen för att få med ändringen."
+        "changed": "Ändrad i adressboken sedan dess och därför lämnad som den är: {names}. Ångra och slå ihop igen för att få med ändringen.",
+        "abandon": "Ge upp",
+        "abandonTitle": "Ge upp den här ångringen?",
+        "abandonConfirm": "Det som lades tillbaka ligger kvar. Resten blir som sammanslagningen lämnade det och kan inte längre ångras.",
+        "abandonedRow": "Ångring uppgiven"
       },
       "movedRow": "{removed} flyttad till {survivor}"
     },
