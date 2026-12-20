@@ -50,7 +50,9 @@ get no menus or drag and drop there.
   Inbox, within about 30 s); the unread badge counts only your own mail.
 - Snooze, mute, follow-up reminders, filters, filter suggestions and *Empty trash
   automatically* apply only to your own mailbox. AI agents (MCP) and webhooks do not see shared
-  mailboxes.
+  mailboxes, and addresses in them are not suggested as your own contacts.
+- **Unsubscribe** takes the shared address off a mailing list, so only members with *Read and
+  send* can use it there.
 
 ## Connected accounts
 
