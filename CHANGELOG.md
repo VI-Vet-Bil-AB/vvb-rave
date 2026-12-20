@@ -9,11 +9,13 @@ version may change configuration or behaviour. Details of each change are in
 ### Added
 
 - **Hide WhatsApp status updates** ([#152](https://github.com/henrikekblad/rave/issues/152)). The WhatsApp bridge puts your contacts' status updates (their stories) into one *Status Broadcast* chat. It is now left out of the chat list, its unread count and push notifications unless you turn on Settings → Chat → *Status updates*. Each user chooses for themselves; other chats are not affected.
+- **Text contrast: High** ([#153](https://github.com/henrikekblad/rave/issues/153)). Settings → Appearance → *Text contrast* has a *High* choice that works with any palette, your own included: all text meant to be read reaches WCAG AAA (7:1) on every surface, hover and selected rows too. Secondary text gets darker (lighter in the dark theme), text that was faded further reads at its full colour, and the accent keeps its hue but is deepened where it is text or carries text, such as links and buttons. Saved with your account and applied before the first paint, like the palette. See [Mail](docs/mail.md).
 
 ### Fixed
 
 - **Typing in the mail body came out backwards again in the Android app** ([#104](https://github.com/henrikekblad/rave/issues/104)). Since 0.22 the page re-rendering between a keyboard's letter and the editor reading it put the cursor back one letter, so the next one went in before it. The editor now keeps the cursor where the keyboard put it.
 - **The keyboard no longer covers the mail you are writing on a phone** ([#104](https://github.com/henrikekblad/rave/issues/104)). Compose opened as a half-height sheet, and with the keyboard up there was no room left for the body, and the buttons below it (Send, the rich/plain text switch, Discard) were cut off. The row of buttons under the mail also scrolls sideways on narrow phones, so none of them is cut off. Compose now goes full screen as soon as you tap a field; *Collapse* still makes it a sheet again.
+- **Secondary text is easier to read** ([#153](https://github.com/henrikekblad/rave/issues/153)). Dates, read senders, settings labels and descriptions were only 4.6:1 in the default light theme and 4.2:1 on panels such as Settings, below WCAG AA. Every palette now places its secondary text so it reaches at least 5.3:1 on backgrounds and panels and 4.8:1 on hover and selected rows, in light and dark, and a few notes, hints and error texts that were faded further use the normal secondary colour.
 
 ## [0.23.0] – 2026-12-20
 
