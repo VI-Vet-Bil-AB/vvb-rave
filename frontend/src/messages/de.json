@@ -2204,7 +2204,9 @@
       "inviteProvider": "SSO-Anbieter",
       "confirmRevokeInvitationRemove": "Einladung für {login} widerrufen? Du kannst auch das von der Einladung erstellte Konto entfernen.",
       "revokeAndRemoveUser": "Widerrufen und Benutzer entfernen",
-      "invitationRevokedUserRemoved": "Einladung für {login} widerrufen und Benutzerkonto entfernt."
+      "invitationRevokedUserRemoved": "Einladung für {login} widerrufen und Benutzerkonto entfernt.",
+      "invitationRevokedUserKept": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil es bereits verwendet wurde (angemeldet oder mit Daten).",
+      "invitationRevokedUserKeptUnchecked": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil Rave nicht prüfen konnte, ob es bereits verwendet wurde."
     },
     "appTokens": {
       "title": "App-Tokens",

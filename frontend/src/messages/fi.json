@@ -2204,7 +2204,9 @@
       "inviteProvider": "SSO-tarjoaja",
       "confirmRevokeInvitationRemove": "Perutaanko käyttäjän {login} kutsu? Voit myös poistaa kutsun luoman tilin.",
       "revokeAndRemoveUser": "Peru ja poista käyttäjä",
-      "invitationRevokedUserRemoved": "Käyttäjän {login} kutsu peruttu ja käyttäjätili poistettu."
+      "invitationRevokedUserRemoved": "Käyttäjän {login} kutsu peruttu ja käyttäjätili poistettu.",
+      "invitationRevokedUserKept": "Käyttäjän {login} kutsu peruttu. Käyttäjätili säilytettiin, koska sitä on jo käytetty (kirjauduttu sisään tai siinä on tietoja).",
+      "invitationRevokedUserKeptUnchecked": "Käyttäjän {login} kutsu peruttu. Käyttäjätili säilytettiin, koska Rave ei voinut tarkistaa, onko sitä käytetty."
     },
     "appTokens": {
       "title": "Sovellustunnukset",

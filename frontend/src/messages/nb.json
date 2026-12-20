@@ -2204,7 +2204,9 @@
       "inviteProvider": "SSO-leverandør",
       "confirmRevokeInvitationRemove": "Tilbakekalle invitasjonen til {login}? Du kan også fjerne kontoen invitasjonen opprettet.",
       "revokeAndRemoveUser": "Tilbakekall og fjern bruker",
-      "invitationRevokedUserRemoved": "Invitasjonen til {login} er tilbakekalt og brukerkontoen fjernet."
+      "invitationRevokedUserRemoved": "Invitasjonen til {login} er tilbakekalt og brukerkontoen fjernet.",
+      "invitationRevokedUserKept": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi den har vært i bruk (logget inn eller har data).",
+      "invitationRevokedUserKeptUnchecked": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi Rave ikke kunne sjekke om den har vært i bruk."
     },
     "appTokens": {
       "title": "App-tokener",

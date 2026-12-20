@@ -150,11 +150,20 @@ export function UsersSettings() {
     setBusyInvitation(i.id);
     try {
       const result = await revokeInvite.mutateAsync({ id: i.id, removeUser });
-      toast.success(
-        result.userRemoved
-          ? t("invitationRevokedUserRemoved", { login: i.login })
-          : t("invitationRevoked", { login: i.login }),
-      );
+      if (removeUser && !result.userRemoved && result.userKept) {
+        // The server keeps an account that has been used since it was invited.
+        toast.warning(
+          result.userKept === "used"
+            ? t("invitationRevokedUserKept", { login: i.login })
+            : t("invitationRevokedUserKeptUnchecked", { login: i.login }),
+        );
+      } else {
+        toast.success(
+          result.userRemoved
+            ? t("invitationRevokedUserRemoved", { login: i.login })
+            : t("invitationRevoked", { login: i.login }),
+        );
+      }
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

@@ -2394,6 +2394,56 @@ async fn revoking_an_invitation_can_remove_the_user_it_created() {
 }
 
 #[tokio::test]
+async fn revoking_keeps_an_invite_created_user_who_has_signed_in() {
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    for (login, how) in [("bob@example.com", "signed in"), ("carol@example.com", "has data")] {
+        let created = call(
+            &e.app,
+            "POST",
+            "/api/admin/invitations",
+            &e.session,
+            Some(json!({ "login": login, "providerId": "example" })),
+        )
+        .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+        assert_eq!(created.json["invitation"]["createdUser"], true);
+        let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+        // An administrator reset the password and the user signed in (or
+        // has a data directory) before the invitation was revoked.
+        let hash = e.config.user_hash(login);
+        if how == "signed in" {
+            let l = login.to_string();
+            crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::record_login(c, &l, &hash, 123))
+                .await
+                .unwrap();
+        } else {
+            provision_user_db(std::path::Path::new(&e.t.data).to_str().unwrap(), &hash);
+        }
+        let revoked = call(
+            &e.app,
+            "DELETE",
+            &format!("/api/admin/invitations/{id}?removeUser=true"),
+            &e.session,
+            None,
+        )
+        .await;
+        assert_eq!(revoked.status, StatusCode::OK, "{}", revoked.json);
+        assert_eq!(
+            (revoked.json["removed"].as_bool(), revoked.json["userRemoved"].as_bool(), revoked.json["userKept"].as_str()),
+            (Some(true), Some(false), Some("used")),
+            "{how}: {}",
+            revoked.json
+        );
+        let after = std::fs::read_to_string(std::path::Path::new(&e.t.data).join("users.txt")).unwrap();
+        assert!(after.contains(login), "{how}: the used account stays in the directory: {after}");
+        let listed = call(&e.app, "GET", "/api/admin/invitations", &e.session, None).await;
+        assert!(listed.json["invitations"].as_array().unwrap().is_empty(), "the invitation itself is revoked");
+    }
+}
+
+#[tokio::test]
 async fn invitation_actions_are_hidden_when_only_a_provider_without_verified_email_is_enabled() {
     let e = env_with(invitation_dir_config).await;
     let microsoft = create_provider(&e, "microsoft", "https://login.microsoftonline.com/common/v2.0").await;

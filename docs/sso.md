@@ -215,7 +215,9 @@ with an invitation waiting to be accepted is marked **Invited** in the users
 list. **Resend** rotates the token (the previous link stops working) and
 extends the expiry by 7 days; **Revoke** invalidates the link immediately and,
 when the invitation created the directory user and it was never accepted,
-offers to remove that user account too. Creating a new invitation for the same
+offers to remove that user account too. The account is removed only while it
+has still never signed in and has no data; otherwise only the invitation is
+revoked and the administrator is told the account was kept. Creating a new invitation for the same
 login revokes the previous pending one, and disabling or deleting a user
 revokes their pending invitations (from the web administration and the
 command-line tools). When the invitation email cannot be sent (no SMTP

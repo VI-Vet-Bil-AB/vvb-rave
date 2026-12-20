@@ -588,7 +588,9 @@ async fn remove_invited_user(services: &AppServices, login: &str) -> bool {
 
 /// `DELETE /api/admin/invitations/{id}`: revoke a pending invitation; with
 /// `?removeUser=true`, also remove a directory user the invitation created
-/// when it was never accepted.
+/// when it was never accepted and the account was never used (signed in or
+/// has data). Otherwise only the invitation is revoked and `userKept` says
+/// why (`used`, or `unavailable` when that could not be checked).
 pub(crate) async fn admin_revoke_invitation(
     Extension(session): Extension<SessionState>,
     services: AppServices,
@@ -620,15 +622,28 @@ pub(crate) async fn admin_revoke_invitation(
         }
     };
     let mut user_removed = false;
+    let mut user_kept: Option<&str> = None;
     if removed
         && let Some(i) = existing
     {
         admin::log_action(&services, &session.email, "revoke_invitation", &i.login).await;
         if q.remove_user && i.created_user {
-            user_removed = remove_invited_user(&services, &i.login).await;
+            // Someone may have reset the password and the user signed in
+            // meanwhile: never remove an account that has been used.
+            match account_used(&services, &[i.login.as_str()]).await {
+                Ok(false) => user_removed = remove_invited_user(&services, &i.login).await,
+                Ok(true) => {
+                    tracing::info!(admin = %session.email, user = %i.login, "Invitation revoked; the account has been used, so it was kept");
+                    user_kept = Some("used");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, user = %i.login, "Invitation revoked; could not check whether the account was used, so it was kept");
+                    user_kept = Some("unavailable");
+                }
+            }
         }
     }
-    Json(serde_json::json!({ "removed": removed, "userRemoved": user_removed })).into_response()
+    Json(serde_json::json!({ "removed": removed, "userRemoved": user_removed, "userKept": user_kept })).into_response()
 }
 
 // ---- Public invitation info and start --------------------------------------

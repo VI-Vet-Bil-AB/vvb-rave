@@ -6,7 +6,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { UsersSettings } from "../UsersSettings";
 import { answerConfirm } from "@/test/confirm";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 const ANNA = { id: "acc-1", email: "anna@example.com", imapHost: "imap", smtpHost: "smtp", isAdmin: true };
 const OTP = "abcd-efgh-jkmn-pqrs-tuvw-xyz2";
@@ -49,6 +49,7 @@ function stubServer({
   inviteAvailable = true,
   inviteProviders = INVITE_PROVIDERS,
   invitePending = false,
+  keepUsedUser = false,
 }: {
   reauthed: boolean;
   twoStepRequired?: boolean;
@@ -58,6 +59,7 @@ function stubServer({
   inviteAvailable?: boolean;
   inviteProviders?: { id: string; displayName: string }[];
   invitePending?: boolean;
+  keepUsedUser?: boolean;
 }) {
   const state = { reauthed };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -130,7 +132,9 @@ function stubServer({
       });
     }
     if (path.startsWith("/admin/invitations/inv-1") && method === "DELETE") {
-      return json(200, { removed: true, userRemoved: path.includes("removeUser=true") });
+      const removeUser = path.includes("removeUser=true");
+      if (removeUser && keepUsedUser) return json(200, { removed: true, userRemoved: false, userKept: "used" });
+      return json(200, { removed: true, userRemoved: removeUser, userKept: null });
     }
     return json(404, { error: { code: "NOT_FOUND", message: path, status: 404 } });
   });
@@ -327,6 +331,32 @@ describe("UsersSettings", () => {
           ([i, init]) => String(i).endsWith("/api/admin/invitations/inv-1?removeUser=true") && init?.method === "DELETE",
         ),
       ).toBe(true),
+    );
+  });
+
+  it("says so when the server kept an invite-created user who has signed in meanwhile", async () => {
+    const { toast } = await import("sonner");
+    const pending = {
+      id: "inv-1",
+      login: "dave@example.com",
+      providerId: "idp",
+      providerName: "Example IdP",
+      createdBy: "anna@example.com",
+      createdAt: 1700000000,
+      expiresAt: 1700604800,
+      lastSentAt: 1700000000,
+      expired: false,
+      createdUser: true,
+    };
+    stubServer({ reauthed: true, invitations: [pending], keepUsedUser: true });
+    renderUsers();
+    const row = await screen.findByTestId("pending-invitation");
+    fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    await answerConfirm("Revoke and remove user");
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        "Invitation for dave@example.com revoked. The user account was kept because it has been used (signed in or has data).",
+      ),
     );
   });
 

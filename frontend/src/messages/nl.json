@@ -2204,7 +2204,9 @@
       "inviteProvider": "SSO-provider",
       "confirmRevokeInvitationRemove": "De uitnodiging voor {login} intrekken? Je kunt ook het account verwijderen dat de uitnodiging heeft aangemaakt.",
       "revokeAndRemoveUser": "Intrekken en gebruiker verwijderen",
-      "invitationRevokedUserRemoved": "Uitnodiging voor {login} ingetrokken en gebruikersaccount verwijderd."
+      "invitationRevokedUserRemoved": "Uitnodiging voor {login} ingetrokken en gebruikersaccount verwijderd.",
+      "invitationRevokedUserKept": "Uitnodiging voor {login} ingetrokken. Het gebruikersaccount is behouden omdat het al gebruikt is (aangemeld of heeft gegevens).",
+      "invitationRevokedUserKeptUnchecked": "Uitnodiging voor {login} ingetrokken. Het gebruikersaccount is behouden omdat Rave niet kon controleren of het al gebruikt is."
     },
     "appTokens": {
       "title": "App-tokens",

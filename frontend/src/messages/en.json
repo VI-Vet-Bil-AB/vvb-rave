@@ -2204,7 +2204,9 @@
       "inviteProvider": "SSO provider",
       "confirmRevokeInvitationRemove": "Revoke the invitation for {login}? You can also remove the account this invitation created.",
       "revokeAndRemoveUser": "Revoke and remove user",
-      "invitationRevokedUserRemoved": "Invitation for {login} revoked and the user account removed."
+      "invitationRevokedUserRemoved": "Invitation for {login} revoked and the user account removed.",
+      "invitationRevokedUserKept": "Invitation for {login} revoked. The user account was kept because it has been used (signed in or has data).",
+      "invitationRevokedUserKeptUnchecked": "Invitation for {login} revoked. The user account was kept because Rave could not check whether it has been used."
     },
     "appTokens": {
       "title": "App tokens",

@@ -68,7 +68,9 @@ export const useResendInvitation = () =>
   useAdminMutation((id: string) => apiPost<InvitationResult>(`/admin/invitations/${encodeURIComponent(id)}/resend`, {}));
 export const useRevokeInvitation = () =>
   useAdminMutation(({ id, removeUser }: { id: string; removeUser?: boolean }) =>
-    apiDelete<{ removed: boolean; userRemoved?: boolean }>(
+    /** `userKept`: removing the user was asked for but the account was kept,
+     *  because it has been used (`used`) or that could not be checked. */
+    apiDelete<{ removed: boolean; userRemoved?: boolean; userKept?: "used" | "unavailable" | null }>(
       `/admin/invitations/${encodeURIComponent(id)}${removeUser ? "?removeUser=true" : ""}`,
     ),
   );
