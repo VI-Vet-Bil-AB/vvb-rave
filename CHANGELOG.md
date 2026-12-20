@@ -6,6 +6,11 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Typing in the mail body came out backwards again in the Android app** ([#104](https://github.com/henrikekblad/rave/issues/104)). Since 0.22 the page re-rendering between a keyboard's letter and the editor reading it put the cursor back one letter, so the next one went in before it. The editor now keeps the cursor where the keyboard put it.
+- **The keyboard no longer covers the mail you are writing on a phone** ([#104](https://github.com/henrikekblad/rave/issues/104)). Compose opened as a half-height sheet, and with the keyboard up there was no room left for the body, and the buttons below it (Send, the rich/plain text switch, Discard) were cut off. Compose now goes full screen as soon as you tap a field; *Collapse* still makes it a sheet again.
+
 ## [0.23.0] – 2026-12-20
 
 ### Added
