@@ -409,6 +409,13 @@ pub mod codes {
     pub const CONTACT_MERGE_STALE: &str = "CONTACT_MERGE_STALE";
     /// A contact of an address book: not merged in Rave (yet).
     pub const CONTACT_MERGE_NOT_OWN: &str = "CONTACT_MERGE_NOT_OWN";
+    /// Contacts of one address book that Rave cannot write to (read-only,
+    /// or its service not set up here): merged where they are kept.
+    pub const CONTACT_MERGE_READ_ONLY: &str = "CONTACT_MERGE_READ_ONLY";
+    /// Merging contacts of one address book: the book refused the change of
+    /// the contact that stays (`detail`: `conflict`, `read_only`,
+    /// `not_kept`, `server:<code>`...). Nothing was deleted or changed.
+    pub const CONTACT_MERGE_WRITE: &str = "CONTACT_MERGE_WRITE";
     /// *Merge all likely*: the contacts disagree on a field; left for review.
     pub const CONTACT_MERGE_CONFLICT: &str = "CONTACT_MERGE_CONFLICT";
     /// A merge undone already, or older than the undo window.

@@ -3908,6 +3908,8 @@
       "webhookUrlRefused": "Denne adresse kan ikke bruges til en webhook",
       "contactMergeStale": "Kontakterne er ændret, siden de blev vist. Gennemgå dem igen.",
       "contactMergeNotOwn": "To kontakter fra adressebøger flettes ikke i Rave; kontakter fra forskellige adressebøger kædes i stedet sammen som én person.",
+      "contactMergeReadOnly": "Rave kan ikke ændre denne adressebog, så kontakterne flettes ikke her. Flet dem dér, hvor de ligger; Rave henter det ved næste synkronisering.",
+      "contactMergeWrite": "Adressebogen afviste ændringen, så intet blev slettet: {detail, select, conflict {kontakten er ændret dér i mellemtiden. Gennemgå den igen} read_only {Rave må ikke ændre kontakter i den} not_kept {den beholdt ikke alt det valgte} gone {kontakten findes ikke længere dér} other {{detail}}}.",
       "contactMergeConflict": "Kontakterne er uenige om et felt. Gennemgå dem.",
       "contactMergeGone": "Fletningen er allerede fortrudt eller for gammel til at fortryde.",
       "contactMergeChanged": "Kontakten er ændret efter fletningen.",
@@ -3973,7 +3975,7 @@
       "notebookImportBusy": "En import kører allerede",
       "ssoSession": "Dette er ikke tilgængeligt, når du er logget ind med enkelt login. Log ind med din adgangskode for at ændre det.",
       "contactWriteBusy": "Kontakter skrives til deres adressebøger. Vent, til det er færdigt.",
-      "contactWritePartial": "Ikke alle adressebøger kunne ændres tilbage ({detail}). Intet blev koblet fra; prøv Fortryd igen.",
+      "contactWritePartial": "Ikke alle adressebøger kunne ændres tilbage ({detail}). Intet blev koblet fra; prøv Fortryd igen. Hvis en Google-kontakt var ved at blive lagt tilbage, så vent et minut først.",
       "sharedMailboxUnavailable": "Delte postkasser kræver Raves egen mailserver",
       "sharedMailboxNotFound": "Den delte postkasse findes ikke (længere)",
       "sharedMailboxName": "Giv den delte postkasse et navn (højst 60 tegn)",
@@ -4402,7 +4404,14 @@
         "keepCard": "{name} i {book}",
         "foldInto": "{names} flettes ind i den og fjernes fra Rave. Intet ændres i {book}.",
         "localOnly": "kun i Rave",
-        "cardFields": "Navn, firma, fødselsdag, noter og billede forbliver som kortet i {book} har dem. Adresser og numre, det ikke har, gemmes kun i Rave."
+        "cardFields": "Navn, firma, fødselsdag, noter og billede forbliver som kortet i {book} har dem. Adresser og numre, det ikke har, gemmes kun i Rave.",
+        "inBookDelete": "Slettes fra {book}: {names}",
+        "inBookPhoto": "Billedet forbliver, som {name}s kort i {book} har det.",
+        "inBookConfirmTitle": "Flet i {book}?",
+        "inBookConfirmGoogle": "{name} opdateres i Google Kontakter med det, du har valgt, og {names} fjernes fra Google-kontoen. Fortryd under Seneste fletninger lægger {count, plural, one {den} other {dem}} tilbage i 30 dage, som nye Google-kontakter.",
+        "inBookConfirmBook": "{name} opdateres i {book} med det, du har valgt, og {names} slettes fra {book}. Fortryd under Seneste fletninger lægger {count, plural, one {den} other {dem}} tilbage i 30 dage.",
+        "mergeAndDelete": "Flet og slet",
+        "mergeNext": "Flet…"
       },
       "chat": {
         "title": "Personer i chats, der ligner en kontakt ({count})",
@@ -4430,8 +4439,9 @@
       "mergeSelected": "Flet valgte ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Flet # valgt gruppe?} other {Flet # valgte grupper?}}",
       "mergeSelectedHint": "Hver flettes for sig med de foreslåede værdier (hvor kontakterne er forskellige: dem Gennemgå og flet starter med) og kan fortrydes senere under Seneste fletninger.",
-      "blocked": "{why, select, same_book {Begge er i samme adressebog: at flette dem dér kommer i en senere version.} other {De er i forskellige adressebøger: kæd dem sammen som én person.}}",
+      "blocked": "{why, select, read_only {Begge er i en adressebog, som Rave ikke kan ændre: flet dem dér, hvor de ligger (i Google Kontakter: Flet og ret), så henter Rave det ved næste synkronisering.} other {De er i forskellige adressebøger: forbind dem som én person.}}",
       "intoCard": "Flettes ind i kontakten i {book}: kortet forbliver som det er der; de andres adresser og numre gemmes på det kun i Rave.",
+      "inBook": "{count, plural, =2 {Begge er i {book}} other {Alle # er i {book}}}: de flettes dér. Kontakten, der bliver, opdateres i {book}, og de andre slettes derfra; Fortryd lægger dem tilbage i 30 dage.",
       "link": {
         "title": "Kæd sammen som én person",
         "explain": "Disse kontakter ligger forskellige steder ({places}). Rave viser dem som én person: intet ændres i eller slettes fra nogen adressebog, og hver kan stadig redigeres, hvor den ligger.",
@@ -4474,7 +4484,15 @@
         "left": "Forbliver som de er (adressebogen er skrivebeskyttet nu): {names}",
         "finish": "Gør færdig",
         "notFinished": "Ikke færdig: {names}",
-        "filledRow": "udfyldt"
+        "filledRow": "udfyldt",
+        "inBookPartial": "Flettet ind i {name}, men endnu ikke slettet fra adressebogen: {names}. Afslut eller fortryd under Seneste fletninger.",
+        "inBookRow": "i {book}",
+        "undoing": "Fortryd er ikke færdig: fortryd igen for at lægge resten tilbage.",
+        "changed": "Ændret i adressebogen siden, så den er ladt, som den er: {names}. Fortryd og flet igen for at få ændringen med.",
+        "abandon": "Opgiv",
+        "abandonTitle": "Opgive denne fortrydelse?",
+        "abandonConfirm": "Det, der blev lagt tilbage, bliver liggende. Resten forbliver, som fletningen efterlod det, og kan ikke længere fortrydes.",
+        "abandonedRow": "Fortrydelse opgivet"
       },
       "movedRow": "{removed} flyttet til {survivor}"
     },
@@ -4485,8 +4503,8 @@
       "search": "Søg i kontakter",
       "results": "Kontakter",
       "none": "Ingen kontakter fundet.",
-      "notOwn": "To kontakter fra samme adressebog kan endnu ikke flettes i Rave.",
-      "cardHint": "En kontakt fra en adressebog kan flettes med Raves egne kontakter (de lægges ind i den) eller kædes sammen som én person med en kontakt fra en anden adressebog."
+      "notOwn": "To kontakter fra en skrivebeskyttet adressebog kan ikke flettes i Rave.",
+      "cardHint": "En adressebogskontakt kan flettes med Raves egne kontakter (de foldes ind i den) eller med en anden kontakt i samme adressebog (flettet dér), eller forbindes som én person med en kontakt i en anden adressebog."
     },
     "person": {
       "title": "{count, plural, one {Også i en anden adressebog (sammenkædet)} other {Også i # andre adressebøger (sammenkædet)}}",

@@ -3908,6 +3908,8 @@
       "webhookUrlRefused": "Den här adressen kan inte användas för en webhook",
       "contactMergeStale": "Kontakterna har ändrats sedan de visades. Granska dem igen.",
       "contactMergeNotOwn": "Två kontakter från adressböcker slås inte ihop i Rave; kontakter från olika adressböcker länkas i stället som en person.",
+      "contactMergeReadOnly": "Rave kan inte ändra den här adressboken, så kontakterna slås inte ihop här. Slå ihop dem där de finns; Rave hämtar det vid nästa synk.",
+      "contactMergeWrite": "Adressboken avvisade ändringen, så inget togs bort: {detail, select, conflict {kontakten har ändrats där under tiden. Granska den igen} read_only {Rave får inte ändra kontakter i den} not_kept {den behöll inte allt som valdes} gone {kontakten finns inte längre där} other {{detail}}}.",
       "contactMergeConflict": "Kontakterna skiljer sig i något fält. Granska dem.",
       "contactMergeGone": "Sammanslagningen är redan ångrad eller för gammal för att ångras.",
       "contactMergeChanged": "Kontakten har ändrats efter sammanslagningen.",
@@ -3973,7 +3975,7 @@
       "notebookImportBusy": "En import pågår redan",
       "ssoSession": "Detta är inte tillgängligt när du är inloggad med enkel inloggning. Logga in med ditt lösenord för att ändra det.",
       "contactWriteBusy": "Kontakter skrivs till sina adressböcker. Vänta tills det är klart.",
-      "contactWritePartial": "Alla adressböcker kunde inte ändras tillbaka ({detail}). Ingenting avlänkades; försök Ångra igen.",
+      "contactWritePartial": "Alla adressböcker kunde inte ändras tillbaka ({detail}). Ingenting avlänkades; försök Ångra igen. Om en Google-kontakt höll på att läggas tillbaka, vänta en minut först.",
       "sharedMailboxUnavailable": "Delade brevlådor kräver Raves egen e-postserver",
       "sharedMailboxNotFound": "Den delade brevlådan finns inte (längre)",
       "sharedMailboxName": "Ge den delade brevlådan ett namn (högst 60 tecken)",
@@ -4402,7 +4404,14 @@
         "keepCard": "{name} i {book}",
         "foldInto": "{names} slås ihop med den och tas bort ur Rave. Inget ändras i {book}.",
         "localOnly": "bara i Rave",
-        "cardFields": "Namn, företag, födelsedag, anteckningar och bild förblir som kortet i {book} har dem. Adresser och nummer som det saknar sparas bara i Rave."
+        "cardFields": "Namn, företag, födelsedag, anteckningar och bild förblir som kortet i {book} har dem. Adresser och nummer som det saknar sparas bara i Rave.",
+        "inBookDelete": "Tas bort från {book}: {names}",
+        "inBookPhoto": "Fotot blir som {name}s kort i {book} har det.",
+        "inBookConfirmTitle": "Slå ihop i {book}?",
+        "inBookConfirmGoogle": "{name} uppdateras i Google Kontakter med det du valt, och {names} tas bort från Google-kontot. Ångra under Senaste sammanslagningar lägger tillbaka {count, plural, one {den} other {dem}} i 30 dagar, som nya Google-kontakter.",
+        "inBookConfirmBook": "{name} uppdateras i {book} med det du valt, och {names} tas bort från {book}. Ångra under Senaste sammanslagningar lägger tillbaka {count, plural, one {den} other {dem}} i 30 dagar.",
+        "mergeAndDelete": "Slå ihop och ta bort",
+        "mergeNext": "Slå ihop…"
       },
       "chat": {
         "title": "Personer i chattar som liknar en kontakt ({count})",
@@ -4430,8 +4439,9 @@
       "mergeSelected": "Slå ihop valda ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Slå ihop # vald grupp?} other {Slå ihop # valda grupper?}}",
       "mergeSelectedHint": "Var och en slås ihop för sig med de föreslagna värdena (där kontakterna skiljer sig: de som Granska och slå ihop börjar med) och kan ångras senare under Senaste sammanslagningar.",
-      "blocked": "{why, select, same_book {Båda finns i samma adressbok: att slå ihop dem där kommer i en senare version.} other {De finns i olika adressböcker: länka dem som en person.}}",
+      "blocked": "{why, select, read_only {Båda finns i en adressbok som Rave inte kan ändra: slå ihop dem där de finns (i Google Kontakter: Slå ihop och åtgärda), så hämtar Rave det vid nästa synk.} other {De finns i olika adressböcker: länka dem som en person.}}",
       "intoCard": "Slås ihop med kontakten i {book}: kortet förblir som det är där; de andras adresser och nummer sparas på det bara i Rave.",
+      "inBook": "{count, plural, =2 {Båda finns i {book}} other {Alla # finns i {book}}}: de slås ihop där. Kontakten som blir kvar uppdateras i {book} och de andra tas bort därifrån; Ångra lägger tillbaka dem i 30 dagar.",
       "link": {
         "title": "Länka som en person",
         "explain": "De här kontakterna finns på olika ställen ({places}). Rave visar dem som en person: ingenting ändras i eller tas bort från någon adressbok, och var och en kan fortfarande redigeras där den finns.",
@@ -4474,7 +4484,15 @@
         "left": "Lämnas som de är (adressboken är skrivskyddad nu): {names}",
         "finish": "Slutför",
         "notFinished": "Inte klart: {names}",
-        "filledRow": "ifyllda"
+        "filledRow": "ifyllda",
+        "inBookPartial": "Ihopslagen med {name}, men ännu inte borttagen ur adressboken: {names}. Slutför eller ångra under Senaste sammanslagningar.",
+        "inBookRow": "i {book}",
+        "undoing": "Ångra är inte klart: ångra igen för att lägga tillbaka resten.",
+        "changed": "Ändrad i adressboken sedan dess och därför lämnad som den är: {names}. Ångra och slå ihop igen för att få med ändringen.",
+        "abandon": "Ge upp",
+        "abandonTitle": "Ge upp den här ångringen?",
+        "abandonConfirm": "Det som lades tillbaka ligger kvar. Resten blir som sammanslagningen lämnade det och kan inte längre ångras.",
+        "abandonedRow": "Ångring uppgiven"
       },
       "movedRow": "{removed} flyttad till {survivor}"
     },
@@ -4485,8 +4503,8 @@
       "search": "Sök kontakter",
       "results": "Kontakter",
       "none": "Inga kontakter hittades.",
-      "notOwn": "Två kontakter från samma adressbok kan inte slås ihop i Rave än.",
-      "cardHint": "En kontakt från en adressbok kan slås ihop med Raves egna kontakter (de läggs in i den) eller länkas som en person med en kontakt från en annan adressbok."
+      "notOwn": "Två kontakter från en skrivskyddad adressbok kan inte slås ihop i Rave.",
+      "cardHint": "En adressbokskontakt kan slås ihop med Raves egna kontakter (de viks in i den) eller med en annan kontakt i samma adressbok (ihopslagna där), eller länkas som en person med en kontakt i en annan adressbok."
     },
     "person": {
       "title": "{count, plural, one {Finns även i en annan adressbok (länkad)} other {Finns även i # andra adressböcker (länkad)}}",

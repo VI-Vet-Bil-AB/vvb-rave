@@ -39,7 +39,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::address_books::{self, BookOwner};
-use super::books::{card_place, Books, CardPlace};
+use super::books::{card_place, Back, Books, CardPlace, Carried};
 use super::duplicates;
 use super::merge::{UndoError, Undone};
 use super::people::{self, LinkError, LinkInput, Linked};
@@ -48,12 +48,14 @@ use crate::calendar::caldav_accounts::edit::EditError;
 use crate::db;
 use crate::db::contacts::{Contact, Entry, LocalExtra, PostalAddress};
 
-/// Which writes a link makes.
+/// Which writes a link makes, or (`Merge`) a merge inside one address
+/// book made ([`in_book`]; not a choice of a link).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WriteKind {
     Fill,
     Move,
+    Merge,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -269,6 +271,23 @@ pub(crate) struct Record {
     /// What a move changed of the contact moved into, in Rave.
     #[serde(default)]
     target: TargetSnap,
+    /// A merge inside one address book: the merged card and how far it got.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    in_book: Option<in_book::Written>,
+    /// An undo started and did not finish: some of it is changed back
+    /// already. The row and its kept cards stay (also past the undo window)
+    /// until the undo is tried again and finishes; it is not finished.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    undoing: bool,
+}
+
+/// SQL: whether a log row's writes have an undo that did not finish
+/// ([`Record::undoing`]).
+pub(crate) const UNDOING_SQL: &str = "COALESCE(CASE WHEN json_valid(after) THEN json_extract(after, '$.write.undoing') END, 0) = 1";
+
+/// Whether a log row's `after` has an undo that did not finish.
+pub(crate) fn undoing(after: &str) -> bool {
+    record_of(after).is_some_and(|r| r.undoing)
 }
 
 /// A member of the link and what happened to it.
@@ -289,13 +308,23 @@ struct Part {
     /// `write`: what was added to its card.
     #[serde(default, skip_serializing_if = "Added::is_empty")]
     added: Added,
-    /// `move`: `pending`, `deleted`, `restored` or `gone` (deleted at its
-    /// server meanwhile: nothing to move or put back).
+    /// `move`: `pending`, `deleting` (its DELETE sent: whether it was made
+    /// is known when the card is read again), `deleted`, `restored` or
+    /// `gone` (deleted at its server meanwhile: nothing to move or put back).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     state: String,
     /// `move`: the card as it was before it was deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     card: Option<KeptCard>,
+    /// A merge inside one book: the card's etag and vCard as the user saw
+    /// them. One changed at its server since is not written over or
+    /// deleted (its `error` is `changed`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shown: Option<(Option<String>, String)>,
+    /// `move`: what Rave does not read of its card, carried to the contact
+    /// it went to before it was deleted (taken out again by an undo).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    carried: Option<Carried>,
     /// Why the last try did not do this part (`conflict`, `read_only`,
     /// `not_found`, `gone`, `not_kept`, `too_many`, `server:<code>`...).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -317,6 +346,14 @@ struct KeptCard {
     count: i64,
     last_contacted: Option<String>,
     local_extra: Option<String>,
+    /// A Google person as it was, whole (made again from it on an undo);
+    /// emptied with `raw`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    person: Option<Value>,
+    /// An undo is making it again under this mark (a Google person): a try
+    /// again looks for the one made before making another.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    making: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -334,7 +371,8 @@ struct TargetSnap {
 
 impl Record {
     fn failed(&self) -> bool {
-        self.parts.iter().any(|p| !p.error.is_empty() || (p.role == "move" && p.state == "pending"))
+        // A merge inside one book: the contact that stays not written yet.
+        self.parts.iter().any(|p| !p.error.is_empty() || (matches!(p.role.as_str(), "move" | "write") && matches!(p.state.as_str(), "pending" | "deleting")))
     }
 
     fn write_part(&self) -> Option<&Part> {
@@ -365,6 +403,9 @@ pub struct PartView {
 pub struct WriteView {
     pub kind: WriteKind,
     pub parts: Vec<PartView>,
+    /// An undo was started and did not finish (undo again).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub undoing: bool,
 }
 
 impl WriteView {
@@ -411,7 +452,7 @@ fn record_of(after: &str) -> Option<Record> {
 
 /// A link log row's writes, for Recent merges (`None`: a plain link).
 pub fn view(after: &str) -> Option<WriteView> {
-    record_of(after).map(|r| WriteView { kind: r.kind, parts: part_views(&r) })
+    record_of(after).map(|r| WriteView { kind: r.kind, parts: part_views(&r), undoing: r.undoing })
 }
 
 /// Whether log row `id` wrote to the address books (undone with [`undo`]).
@@ -420,25 +461,26 @@ pub(crate) fn needs_books(conn: &Connection, id: i64) -> Result<bool, String> {
         conn.query_row("SELECT kind, after FROM contact_merges WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(|e| e.to_string())?;
     Ok(match row {
         Some((kind, _)) if kind == "move" => true,
-        Some((_, after)) => record_of(&after).is_some_and(|r| r.parts.iter().any(|p| !p.added.is_empty())),
+        Some((_, after)) => record_of(&after).is_some_and(|r| r.kind == WriteKind::Merge || r.parts.iter().any(|p| !p.added.is_empty())),
         None => false,
     })
 }
 
 /// The cards moves deleted before `before` (older than the undo window)
-/// are forgotten.
+/// are forgotten, except those of a row whose undo did not finish.
 pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), String> {
     let rows: Vec<(i64, String)> = {
         let mut st = conn
-            .prepare("SELECT id, after FROM contact_merges WHERE kind = 'move' AND created_at < ?1 AND after LIKE '%\"raw\":\"_%'")
+            .prepare("SELECT id, after FROM contact_merges WHERE kind IN ('move', 'merge') AND created_at < ?1 AND after LIKE '%\"raw\":\"_%'")
             .map_err(|e| e.to_string())?;
         st.query_map([before], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
     for (id, after) in rows {
-        let Some(mut r) = record_of(&after) else { continue };
+        let Some(mut r) = record_of(&after).filter(|r| !r.undoing) else { continue };
         for p in &mut r.parts {
             if let Some(c) = &mut p.card {
                 c.raw.clear();
+                c.person = None;
             }
         }
         store(conn, id, &r)?;
@@ -450,7 +492,7 @@ pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), Str
 fn store(conn: &Connection, id: i64, r: &Record) -> Result<(), String> {
     let state = if r.failed() { "partial" } else { "done" };
     conn.execute(
-        "UPDATE contact_merges SET after = json_set(after, '$.write', json(?2)), state = CASE WHEN state = 'undone' THEN state ELSE ?3 END WHERE id = ?1",
+        "UPDATE contact_merges SET after = json_set(after, '$.write', json(?2)), state = CASE WHEN state IN ('undone', 'abandoned') THEN state ELSE ?3 END WHERE id = ?1",
         params![id, serde_json::to_string(r).map_err(|e| e.to_string())?, state],
     )
     .map(|_| ())
@@ -552,6 +594,7 @@ fn plan(conn: &Connection, ids: &[String], primary: &str, kind: WriteKind, serve
                 p.role = if p.why.is_empty() { "write" } else { "link" }.into();
             }
         }
+        WriteKind::Merge => return Ok(Err(WriteError::Invalid("Contacts of one address book are merged, not linked".into()))),
         WriteKind::Move => {
             let Some(i) = parts.iter().position(|p| p.id == primary) else { return Ok(Err(WriteError::Invalid("Choose one of these contacts".into()))) };
             if !parts[i].why.is_empty() {
@@ -571,7 +614,7 @@ fn plan(conn: &Connection, ids: &[String], primary: &str, kind: WriteKind, serve
             }
         }
     }
-    Ok(Ok((Record { kind, parts, target: TargetSnap::default() }, primary)))
+    Ok(Ok((Record { kind, parts, target: TargetSnap::default(), in_book: None, undoing: false }, primary)))
 }
 
 /// Link contacts of different address books (as [`people::link`]) and make
@@ -597,11 +640,47 @@ pub async fn link_and_write(books: &Books<'_>, pool: &db::pool::DbPoolManager, u
     Ok((linked, report(id, &record)))
 }
 
+/// Give up an undo that did not finish (the user chose so, under Recent
+/// merges): what it changed back stays changed back, what it did not stays
+/// as the merge or move left it. The kept cards are forgotten and the row is
+/// `abandoned` (listed, not undone or finished any more; pruned with the
+/// others). Only a row whose undo did not finish.
+pub async fn abandon(pool: &db::pool::DbPoolManager, user: &str, id: i64) -> Result<(), WriteError> {
+    let _running = running(pool, user).ok_or(WriteError::Busy)?;
+    db::pool::with_user_db(pool, user, move |c| {
+        let tx = db::write_tx(c).map_err(sql)?;
+        let after: Option<String> = tx
+            .query_row("SELECT after FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move', 'merge') AND state = 'partial'", [id], |r| r.get(0))
+            .optional()
+            .map_err(sql)?;
+        let Some(mut r) = after.as_deref().and_then(record_of) else { return Ok(Err(WriteError::NotFound)) };
+        if !r.undoing {
+            return Ok(Err(WriteError::Invalid("Only an undo that did not finish can be given up".into())));
+        }
+        r.undoing = false;
+        for p in &mut r.parts {
+            p.shown = None;
+            if let Some(k) = &mut p.card {
+                k.raw.clear();
+                k.person = None;
+            }
+        }
+        if let Some(w) = &mut r.in_book {
+            w.forget_cards();
+        }
+        store(&tx, id, &r)?;
+        tx.execute("UPDATE contact_merges SET state = 'abandoned' WHERE id = ?1", [id]).map_err(sql)?;
+        tx.commit().map_err(sql)?;
+        Ok(Ok(()))
+    })
+    .await?
+}
+
 /// Go on with a link's writes that did not all happen (a `partial` row).
 pub async fn finish(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, now: i64) -> Result<Report, WriteError> {
     let _running = running(pool, user).ok_or(WriteError::Busy)?;
     let row: Option<(String, i64, String)> = db::pool::with_user_db(pool, user, move |c| {
-        c.query_row("SELECT state, created_at, after FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move')", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        c.query_row("SELECT state, created_at, after FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move', 'merge')", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .optional()
             .map_err(sql)
     })
@@ -611,7 +690,14 @@ pub async fn finish(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
     if state != "partial" || created_at < now - super::merge::KEEP_SECS {
         return Err(WriteError::Gone);
     }
-    run(books, pool, user, id, &mut record).await?;
+    if record.undoing {
+        return Err(WriteError::Invalid("An undo of this was started: undo it again to finish".into()));
+    }
+    if record.kind == WriteKind::Merge {
+        in_book::run(books, pool, user, id, &mut record).await?;
+    } else {
+        run(books, pool, user, id, &mut record).await?;
+    }
     Ok(report(id, &record))
 }
 
@@ -622,6 +708,7 @@ async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: 
     match r.kind {
         WriteKind::Fill => run_fill(books, pool, user, id, r).await?,
         WriteKind::Move => run_move(books, pool, user, id, r).await?,
+        WriteKind::Merge => return in_book::run(books, pool, user, id, r).await,
     }
     save(pool, user, id, r).await?;
     tracing::info!(link = id, failed = r.failed(), "Contacts linked with writes to their address books");
@@ -711,7 +798,7 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     let Some(into) = r.write_part().map(|p| p.id.clone()) else { return Ok(()) };
     let at = |r: &Record, id: &str| r.parts.iter().position(|p| p.id == id).unwrap_or_default();
     let into_n = at(r, &into);
-    let pending: Vec<String> = r.parts.iter().filter(|p| p.role == "move" && p.state == "pending").map(|p| p.id.clone()).collect();
+    let pending: Vec<String> = r.parts.iter().filter(|p| p.role == "move" && matches!(p.state.as_str(), "pending" | "deleting")).map(|p| p.id.clone()).collect();
     if pending.is_empty() {
         return Ok(());
     }
@@ -732,8 +819,7 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         let n = at(r, m);
         match books.reread(user, m).await {
             Ok(Some(_)) => active.push(m.clone()),
-            // Deleted at its server meanwhile: nothing to move.
-            Ok(None) => r.parts[n].state = "gone".into(),
+            Ok(None) => r.parts[n].state = absent(&r.parts[n]).into(),
             Err(e) => r.parts[n].error = code(&e),
         }
     }
@@ -776,15 +862,106 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         let (card, snap) = db::pool::with_user_db(pool, user, move |c| hand_over(c, &mid, &target, prev, snap, google_into)).await?;
         r.target = snap;
         r.parts[n].card = card;
-        // Kept before the delete: an undo can put it back whatever happens next.
+        if !carry_over(books, pool, user, id, r, n, &into).await? {
+            continue;
+        }
+        // Kept before the delete: an undo can put it back whatever happens
+        // next, also a delete made whose answer was lost.
+        r.parts[n].state = "deleting".into();
         save(pool, user, id, r).await?;
-        match books.delete(user, &m).await {
+        match delete_as_read(books, pool, user, &m).await {
             Ok(()) => r.parts[n].state = "deleted".into(),
             Err(e) => r.parts[n].error = code(&e),
         }
         save(pool, user, id, r).await?;
     }
     Ok(())
+}
+
+/// Before contact `r.parts[n]` is deleted: what Rave does not read of its
+/// card carried to `into` (and a Google person kept whole). The plan is
+/// saved before anything is written, so an undo takes out all of it also
+/// when the write stopped half-way; a try again writes only what is
+/// missing. `false`: it could not be (the part's error says why; not deleted).
+async fn carry_over(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, into: &str) -> Result<bool, String> {
+    if r.parts[n].carried.is_none() {
+        match books.plan_carry(user, &r.parts[n].id, into).await {
+            Ok((carried, person)) => {
+                r.parts[n].carried = Some(carried);
+                if let Some(k) = &mut r.parts[n].card {
+                    k.person = person;
+                }
+                save(pool, user, id, r).await?;
+            }
+            Err(e) => {
+                r.parts[n].error = code(&e);
+                save(pool, user, id, r).await?;
+                return Ok(false);
+            }
+        }
+    }
+    let plan = r.parts[n].carried.clone().unwrap_or_default();
+    if let Err(e) = books.apply_carry(user, into, &plan).await {
+        r.parts[n].error = code(&e);
+        save(pool, user, id, r).await?;
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+/// Before an undo changes anything at a server: the record marked as
+/// undoing (its row and cards kept until the undo finishes).
+async fn mark_undoing(pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record) -> Result<(), String> {
+    if r.undoing {
+        return Ok(());
+    }
+    r.undoing = true;
+    save(pool, user, id, r).await
+}
+
+/// Undo: what was carried to `into` from the contacts deleted taken out of
+/// it again. `false`: it could not be (the part's error says why).
+async fn drop_carried(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, into: &str) -> Result<bool, String> {
+    for n in 0..r.parts.len() {
+        let Some(c) = r.parts[n].carried.clone().filter(|c| !c.is_empty()) else { continue };
+        mark_undoing(pool, user, id, r).await?;
+        if let Err(e) = books.drop_carried(user, into, &c).await {
+            r.parts[n].error = code(&e);
+            save(pool, user, id, r).await?;
+            return Ok(false);
+        }
+        r.parts[n].carried = Some(Carried::default());
+        save(pool, user, id, r).await?;
+    }
+    Ok(true)
+}
+
+/// The state of a contact to delete found gone at its server: `deleted`
+/// once its card was kept for a delete (a DELETE made whose answer was lost,
+/// or a stop before it was saved: an undo puts it back), else `gone`
+/// (deleted there by someone else; nothing to put back).
+fn absent(p: &Part) -> &'static str {
+    if p.card.is_some() { "deleted" } else { "gone" }
+}
+
+/// The card of contact `id` as stored: its etag and vCard.
+fn stored_card(conn: &Connection, id: &str) -> Result<Option<(Option<String>, String)>, String> {
+    conn.query_row(
+        "SELECT o.etag, o.raw FROM contacts c JOIN card_objects o ON o.book_id = c.book_id AND o.href = c.card_href WHERE c.id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()
+    .map_err(sql)
+}
+
+/// Delete contact `id` from its book only as its card is stored (read
+/// from its server just before): a newer copy there is not deleted
+/// ([`EditError::Conflict`], never tried again with the newer etag).
+async fn delete_as_read(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: &str) -> Result<(), EditError> {
+    let cid = id.to_string();
+    let (etag, raw) = db::pool::with_user_db(pool, user, move |c| stored_card(c, &cid)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+    books.delete_exact(user, id, etag.as_deref(), &raw).await
 }
 
 fn strings(conn: &Connection, sql_text: &str, id: &str) -> Result<Vec<String>, String> {
@@ -867,6 +1044,7 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     for p in r.parts.iter_mut() {
         p.error.clear();
     }
+
     // What was added, taken out (only what is still there).
     for n in 0..r.parts.len() {
         if r.parts[n].added.is_empty() {
@@ -884,6 +1062,8 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
                 let had = place.fields();
                 let want = without(&had, &r.parts[n].added, country);
                 if want != had {
+                    // From here on the row and its cards are kept until this undo finishes.
+                    mark_undoing(pool, user, id, &mut r).await?;
                     if let Err(e) = books.update(user, &pid, &want).await {
                         r.parts[n].error = code(&e);
                         save(pool, user, id, &r).await?;
@@ -912,34 +1092,17 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         save(pool, user, id, &r).await?;
         return Err(UndoFail::Partial(report(id, &r)));
     }
-    // The deleted contacts back in their books, with their ids.
+    // The deleted contacts back in their books, with their ids; first what
+    // they carried to the contact moved into taken out of it.
     let into = r.write_part().map(|p| p.id.clone()).unwrap_or_default();
+    if !drop_carried(books, pool, user, id, &mut r, &into).await? {
+        return Err(UndoFail::Partial(report(id, &r)));
+    }
     for n in 0..r.parts.len() {
-        if r.parts[n].role != "move" || r.parts[n].state != "deleted" {
+        if r.parts[n].role != "move" || r.parts[n].state == "restored" {
             continue;
         }
-        let (Some(book), Some(card)) = (r.parts[n].book, r.parts[n].card.clone()) else { continue };
-        if card.raw.is_empty() {
-            r.parts[n].error = "expired".into();
-            continue;
-        }
-        let href = match books.restore(user, book, &card.path, &card.raw).await {
-            Ok(h) => h,
-            Err(e) => {
-                r.parts[n].error = code(&e);
-                save(pool, user, id, &r).await?;
-                continue;
-            }
-        };
-        let (pid, target, kept_card) = (r.parts[n].id.clone(), into.clone(), card.clone());
-        db::pool::with_user_db(pool, user, move |c| put_back(c, book, &href, &pid, &target, &kept_card)).await?;
-        if card.google && card.favourite
-            && let Err(e) = books.star(user, &r.parts[n].id, true).await
-        {
-            tracing::warn!(error = ?e, "Contact put back at Google, its star not");
-        }
-        r.parts[n].state = "restored".into();
-        save(pool, user, id, &r).await?;
+        bring_back(books, pool, user, id, &mut r, n, (&into, false)).await?;
     }
     if r.parts.iter().any(|p| !p.error.is_empty()) {
         return Err(UndoFail::Partial(report(id, &r)));
@@ -964,6 +1127,104 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     let undone = done.map_err(UndoFail::Undo)?;
     tracing::info!(link = id, "Contact link with writes undone");
     Ok((undone, left))
+}
+
+/// Undo for contact `r.parts[n]` that a move or a merge was to delete from
+/// its book (`into`: the contact it went to). Deleted (or its DELETE sent,
+/// and not there now): put back in its book with its old id (`any_address`: a
+/// Google person also when another contact has all its addresses, as a
+/// merge inside one book needs). There still (a delete refused): its chat
+/// people back to it. Never handed over: nothing to do. Its `error` says
+/// why when it could not be done; `restored` otherwise.
+async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, (into, any_address): (&str, bool)) -> Result<(), String> {
+    let pid = r.parts[n].id.clone();
+    let Some(card) = r.parts[n].card.clone() else {
+        if r.parts[n].state == "deleted" {
+            r.parts[n].error = "invalid".into();
+        } else {
+            r.parts[n].state = "restored".into();
+        }
+        return save(pool, user, id, r).await;
+    };
+    let Some(book) = r.parts[n].book else {
+        r.parts[n].error = "invalid".into();
+        return save(pool, user, id, r).await;
+    };
+    let mut there = false;
+    if r.parts[n].state != "deleted" {
+        let cid = pid.clone();
+        let known = db::pool::with_user_db(pool, user, move |c| db::contacts::get_contact(c, &cid)).await?.is_some();
+        if known {
+            match books.reread(user, &pid).await {
+                Ok(Some(_)) => there = true,
+                Ok(None) => {}
+                Err(e) => {
+                    r.parts[n].error = code(&e);
+                    return save(pool, user, id, r).await;
+                }
+            }
+        }
+    }
+    if there {
+        let (p, target) = (pid.clone(), into.to_string());
+        db::pool::with_user_db(pool, user, move |c| {
+            for l in &card.links {
+                c.execute("UPDATE chat_contact_links SET contact_id = ?3 WHERE user_id = ?1 AND contact_id = ?2", params![l, target, p]).map_err(sql)?;
+            }
+            Ok(())
+        })
+        .await?;
+    } else {
+        if card.raw.is_empty() {
+            r.parts[n].error = "expired".into();
+            return save(pool, user, id, r).await;
+        }
+        // A Google person made again carries a mark, saved first: a try
+        // whose answer was lost is found on the next try, not made twice.
+        let marker = format!("rave-{id}-{pid}");
+        let mut found = None;
+        if card.google && card.making == marker {
+            match books.find_restored(user, book, &marker).await {
+                Ok(f) => found = f,
+                Err(e) => {
+                    r.parts[n].error = code(&e);
+                    return save(pool, user, id, r).await;
+                }
+            }
+        }
+        let href = match found {
+            Some(h) => h,
+            None => {
+                mark_undoing(pool, user, id, r).await?;
+                if card.google
+                    && let Some(k) = &mut r.parts[n].card
+                {
+                    k.making = marker.clone();
+                    save(pool, user, id, r).await?;
+                }
+                let back = Back { path: &card.path, raw: &card.raw, person: card.person.as_ref(), marker: if card.google { &marker } else { "" } };
+                match books.restore(user, book, &back, any_address).await {
+                    Ok(h) => h,
+                    Err(e) => {
+                        r.parts[n].error = code(&e);
+                        return save(pool, user, id, r).await;
+                    }
+                }
+            }
+        };
+        let (p, target, k) = (pid.clone(), into.to_string(), card.clone());
+        db::pool::with_user_db(pool, user, move |c| put_back(c, book, &href, &p, &target, &k)).await?;
+        if card.google && card.favourite
+            && let Err(e) = books.star(user, &pid, true).await
+        {
+            tracing::warn!(error = ?e, "Contact put back at Google, its star not");
+        }
+    }
+    r.parts[n].state = "restored".into();
+    if let Some(k) = &mut r.parts[n].card {
+        k.making.clear();
+    }
+    save(pool, user, id, r).await
 }
 
 /// A deleted contact put back in its book (`href`): the contact made from
@@ -1000,6 +1261,8 @@ fn put_back(conn: &Connection, book: i64, href: &str, old: &str, into: &str, car
     }
     tx.commit().map_err(sql)
 }
+
+pub mod in_book;
 
 #[cfg(test)]
 #[path = "book_merge_tests.rs"]

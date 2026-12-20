@@ -82,7 +82,8 @@ export function useDismissDuplicates() {
 }
 
 export type MergeRequest = { members: string[]; survivor: string; token: string; fields?: MergeFields };
-export type MergeResult = { id: number; survivor: Contact; removed: string[] };
+/** `write`: a merge inside one address book (the others deleted from it; "partial": not all yet). */
+export type MergeResult = { id: number; survivor: Contact; removed: string[]; write?: LinkWriteReport };
 
 export function useMergeContacts() {
   const reload = useReload();
@@ -154,6 +155,15 @@ export function useUndoMerge() {
   return useMutation({
     mutationFn: ({ id, mode }: { id: number; mode?: "keep" | "restore" }) =>
       apiPost<{ survivor: Contact | null; restored: string[]; left?: string[] }>(`/contacts/merges/${id}/undo`, mode ? { mode } : {}),
+    onSettled: reload,
+  });
+}
+
+/** Give up an undo that did not finish: what it put back stays, the rest can no longer be undone. */
+export function useAbandonUndo() {
+  const reload = useReload();
+  return useMutation({
+    mutationFn: (id: number) => apiPost(`/contacts/merges/${id}/abandon`, {}),
     onSettled: reload,
   });
 }

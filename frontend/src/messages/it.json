@@ -3908,6 +3908,8 @@
       "webhookUrlRefused": "Questo indirizzo non può essere usato per un webhook",
       "contactMergeStale": "Questi contatti sono cambiati da quando sono stati mostrati. Rivedili.",
       "contactMergeNotOwn": "Due contatti di rubriche non vengono uniti in Rave; i contatti di rubriche diverse vengono invece collegati come una persona.",
+      "contactMergeReadOnly": "Rave non può modificare questa rubrica, quindi questi contatti non vengono uniti qui. Uniscili dove sono salvati; Rave lo recepirà alla prossima sincronizzazione.",
+      "contactMergeWrite": "La rubrica ha rifiutato la modifica, quindi non è stato eliminato nulla: {detail, select, conflict {il contatto è stato modificato lì nel frattempo. Controllalo di nuovo} read_only {Rave non può modificare contatti in essa} not_kept {non ha conservato tutto ciò che era stato scelto} gone {il contatto non esiste più lì} other {{detail}}}.",
       "contactMergeConflict": "Questi contatti differiscono in un campo. Rivedili.",
       "contactMergeGone": "Questa unione è già stata annullata o è troppo vecchia per annullarla.",
       "contactMergeChanged": "Il contatto è stato modificato dopo l’unione.",
@@ -3973,7 +3975,7 @@
       "notebookImportBusy": "C'è già un'importazione in corso",
       "ssoSession": "Non è disponibile mentre sei connesso con l'accesso singolo. Accedi con la password per cambiarlo.",
       "contactWriteBusy": "I contatti vengono scritti nelle loro rubriche. Attendi che finisca.",
-      "contactWritePartial": "Non tutte le rubriche sono state ripristinate ({detail}). Nulla è stato scollegato; riprova Annulla.",
+      "contactWritePartial": "Non tutte le rubriche sono state ripristinate ({detail}). Nulla è stato scollegato; riprova Annulla. Se si stava ripristinando un contatto Google, attendi prima un minuto.",
       "sharedMailboxUnavailable": "Le caselle condivise richiedono il server di posta di Rave",
       "sharedMailboxNotFound": "Questa casella condivisa non esiste (più)",
       "sharedMailboxName": "Dai un nome alla casella condivisa (al massimo 60 caratteri)",
@@ -4402,7 +4404,14 @@
         "keepCard": "{name} in {book}",
         "foldInto": "{names} verrà unito a esso e rimosso da Rave. In {book} non cambia nulla.",
         "localOnly": "solo in Rave",
-        "cardFields": "Nome, azienda, compleanno, note e foto restano come li ha la scheda in {book}. Indirizzi e numeri che non ha sono conservati solo in Rave."
+        "cardFields": "Nome, azienda, compleanno, note e foto restano come li ha la scheda in {book}. Indirizzi e numeri che non ha sono conservati solo in Rave.",
+        "inBookDelete": "Verrà eliminato da {book}: {names}",
+        "inBookPhoto": "La foto resta quella della scheda di {name} in {book}.",
+        "inBookConfirmTitle": "Unire in {book}?",
+        "inBookConfirmGoogle": "{name} viene aggiornato in Google Contatti con ciò che hai scelto, e {names} {count, plural, one {viene rimosso} other {vengono rimossi}} dall'account Google. Annulla in Unioni recenti {count, plural, one {lo ripristina} other {li ripristina}} per 30 giorni, come nuovi contatti Google.",
+        "inBookConfirmBook": "{name} viene aggiornato in {book} con ciò che hai scelto, e {names} {count, plural, one {viene eliminato} other {vengono eliminati}} da {book}. Annulla in Unioni recenti {count, plural, one {lo ripristina} other {li ripristina}} per 30 giorni.",
+        "mergeAndDelete": "Unisci ed elimina",
+        "mergeNext": "Unisci…"
       },
       "chat": {
         "title": "Persone nelle chat che somigliano a un contatto ({count})",
@@ -4430,8 +4439,9 @@
       "mergeSelected": "Unisci selezionati ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Unire # gruppo selezionato?} other {Unire # gruppi selezionati?}}",
       "mergeSelectedHint": "Ognuno viene unito a sé con i valori suggeriti (dove i contatti differiscono: quelli con cui inizia Rivedi e unisci) e può essere annullato più tardi in Unioni recenti.",
-      "blocked": "{why, select, same_book {Sono entrambi nella stessa rubrica: unirli lì arriverà in una versione successiva.} other {Sono in rubriche diverse: collegali come una persona.}}",
+      "blocked": "{why, select, read_only {Entrambi sono in una rubrica che Rave non può modificare: uniscili dove sono salvati (in Google Contatti: Unisci e correggi) e Rave lo recepirà alla prossima sincronizzazione.} other {Sono in rubriche diverse: collegali come un'unica persona.}}",
       "intoCard": "Unito al contatto in {book}: la scheda resta com'è lì; indirizzi e numeri degli altri sono conservati su di essa solo in Rave.",
+      "inBook": "{count, plural, =2 {Entrambi sono in {book}} other {Tutti e # sono in {book}}}: vengono uniti lì. Il contatto che resta viene aggiornato in {book} e gli altri vengono eliminati; Annulla li ripristina per 30 giorni.",
       "link": {
         "title": "Collega come una persona",
         "explain": "Questi contatti sono conservati in posti diversi ({places}). Rave li mostra come una sola persona: nulla viene modificato o eliminato in nessuna rubrica, e ognuno resta modificabile dove si trova.",
@@ -4474,7 +4484,15 @@
         "left": "Lasciati come sono (la rubrica ora è in sola lettura): {names}",
         "finish": "Completa",
         "notFinished": "Non completato: {names}",
-        "filledRow": "completati"
+        "filledRow": "completati",
+        "inBookPartial": "Unito in {name}, ma non ancora eliminato dalla rubrica: {names}. Completa o annulla in Unioni recenti.",
+        "inBookRow": "in {book}",
+        "undoing": "Annullamento non completato: annulla di nuovo per ripristinare il resto.",
+        "changed": "Modificato nella rubrica nel frattempo, quindi lasciato com'è: {names}. Annulla e unisci di nuovo per includere la modifica.",
+        "abandon": "Rinuncia",
+        "abandonTitle": "Rinunciare a questo annullamento?",
+        "abandonConfirm": "Ciò che è stato ripristinato resta. Il resto rimane come l'ha lasciato l'unione e non può più essere annullato.",
+        "abandonedRow": "Annullamento abbandonato"
       },
       "movedRow": "{removed} spostato in {survivor}"
     },
@@ -4485,8 +4503,8 @@
       "search": "Cerca contatti",
       "results": "Contatti",
       "none": "Nessun contatto trovato.",
-      "notOwn": "Due contatti della stessa rubrica non si possono ancora unire in Rave.",
-      "cardHint": "Un contatto di una rubrica può essere unito ai contatti propri di Rave (vi confluiscono) o collegato come una persona a un contatto di un'altra rubrica."
+      "notOwn": "Due contatti di una rubrica di sola lettura non possono essere uniti in Rave.",
+      "cardHint": "Un contatto di una rubrica può essere unito ai contatti propri di Rave (vi confluiscono) o a un altro contatto della stessa rubrica (uniti lì), oppure collegato come un'unica persona a un contatto di un'altra rubrica."
     },
     "person": {
       "title": "{count, plural, one {Anche in un'altra rubrica (collegato)} other {Anche in altre # rubriche (collegato)}}",

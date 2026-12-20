@@ -47,6 +47,12 @@ pub(crate) struct Fake {
     /// The next conditional PUT is refused once with 412 after the card was
     /// changed "elsewhere" to this.
     change_before_put: Option<String>,
+    /// DELETEs refused (403), PUTs not.
+    pub(crate) refuse_delete: bool,
+    /// The next DELETE finds the card changed "elsewhere" to this first.
+    pub(crate) change_before_delete: Option<String>,
+    /// DELETEs are made but answered 500 (the answer lost).
+    pub(crate) fail_after_delete: bool,
 }
 
 impl Fake {
@@ -144,11 +150,16 @@ async fn handle(State(st): State<Shared>, method: Method, uri: Uri, headers: Hea
             let if_none = headers.get("if-none-match").and_then(|v| v.to_str().ok()).map(str::to_string);
             if m == "PUT" || m == "DELETE" {
                 st.writes.push((m.to_string(), name.clone(), if_match.clone(), if_none.clone()));
-                if !st.writable {
+                if !st.writable || (m == "DELETE" && st.refuse_delete) {
                     return StatusCode::FORBIDDEN.into_response();
                 }
                 if m == "PUT"
                     && let Some(changed) = st.change_before_put.take()
+                {
+                    st.put(&name, &changed);
+                }
+                if m == "DELETE"
+                    && let Some(changed) = st.change_before_delete.take()
                 {
                     st.put(&name, &changed);
                 }
@@ -176,7 +187,7 @@ async fn handle(State(st): State<Shared>, method: Method, uri: Uri, headers: Hea
                 "DELETE" => {
                     st.cards.remove(&name);
                     st.ctag += 1;
-                    StatusCode::NO_CONTENT.into_response()
+                    if st.fail_after_delete { StatusCode::INTERNAL_SERVER_ERROR.into_response() } else { StatusCode::NO_CONTENT.into_response() }
                 }
                 _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),
             }
@@ -186,7 +197,7 @@ async fn handle(State(st): State<Shared>, method: Method, uri: Uri, headers: Hea
 }
 
 pub(crate) async fn serve() -> (String, Shared) {
-    let mut fake = Fake { cards: BTreeMap::new(), ctag: 1, writable: true, writes: Vec::new(), no_books: false, change_before_put: None };
+    let mut fake = Fake { cards: BTreeMap::new(), ctag: 1, writable: true, writes: Vec::new(), no_books: false, change_before_put: None, refuse_delete: false, change_before_delete: None, fail_after_delete: false };
     fake.put("anna.vcf", ANNA);
     fake.put("bo.vcf", BO);
     fake.put("plumber.vcf", NO_MAIL);

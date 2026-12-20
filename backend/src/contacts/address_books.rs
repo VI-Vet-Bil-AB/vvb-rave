@@ -1624,6 +1624,81 @@ impl CalDavAccounts {
         r
     }
 
+    /// Before a move or a merge deletes contact `from`'s card: what Rave
+    /// does not read of it ([`vcard::unread_lines`]: a URL, a nickname,
+    /// categories...) that contact `into`'s card lacks. Reads only: the plan
+    /// is kept before [`Self::add_lines`] writes it.
+    pub async fn plan_lines(&self, user: &str, from: &str, into: &str) -> Result<Vec<Vec<String>>, EditError> {
+        let Located { raw: from_raw, .. } = self.locate_contact(user, from).await?;
+        let items = vcard::unread_lines(&from_raw);
+        if items.is_empty() {
+            return Ok(Vec::new());
+        }
+        let Located { raw, .. } = self.locate_contact(user, into).await?;
+        Ok(vcard::lacking_lines(&raw, &items))
+    }
+
+    /// Add to contact `into`'s card those of `items` it lacks (a PUT with
+    /// `If-Match`; nothing when it has them all).
+    pub async fn add_lines(&self, user: &str, into: &str, items: &[Vec<String>]) -> Result<(), EditError> {
+        self.change_card(user, into, |raw| Ok(vcard::with_lines(raw, items))).await
+    }
+
+    /// Take `items` ([`Self::add_lines`]) out of contact `into`'s card again
+    /// (those still there, by what they hold).
+    pub async fn drop_lines(&self, user: &str, into: &str, items: &[Vec<String>]) -> Result<(), EditError> {
+        self.change_card(user, into, |raw| Ok(vcard::without_lines(raw, items))).await
+    }
+
+    /// Write contact `id`'s card as `plan` changes it (see [`Self::write_card`]).
+    async fn change_card(&self, user: &str, id: &str, plan: impl Fn(&str) -> Result<Option<String>, EditError>) -> Result<(), EditError> {
+        let Located { target: t, raw, etag, .. } = self.locate_contact(user, id).await?;
+        let (row, password) = self.edit_session(user, t.source).await?;
+        let session = self.session_for(&row, &password);
+        let r = self.write_card(user, &session, &t, raw, etag, plan).await;
+        if let Err(e) = &r {
+            self.note_failure(user, t.source, &row, e).await;
+        }
+        r
+    }
+
+    /// Delete a contact's card only as it was read: `If-Match` with `etag`
+    /// (none known: the card is fetched and must still be `raw`), and a
+    /// newer copy at the server (412) is not deleted but refused
+    /// ([`EditError::Conflict`]), never tried again with the newer etag. For
+    /// the deletes of a move or a merge, whose values were taken from the
+    /// card as it was read.
+    pub async fn delete_contact_exact(&self, user: &str, contact_id: &str, etag: Option<&str>, raw: &str) -> Result<(), EditError> {
+        let Located { target: t, .. } = self.locate_contact(user, contact_id).await?;
+        let (row, password) = self.edit_session(user, t.source).await?;
+        let session = self.session_for(&row, &password);
+        let r = async {
+            let e = match etag {
+                Some(e) => e.to_string(),
+                None => match self.refetch_card(user, &session, &t).await? {
+                    Some((now, Some(e))) if now == raw => e,
+                    Some(_) => return Err(EditError::Conflict),
+                    None => return Ok(()),
+                },
+            };
+            match caldav::delete(&session, &t.url, &e).await? {
+                Written::Done { .. } | Written::Gone => {
+                    self.forget_card(user, &t).await?;
+                    let id = contact_id.to_string();
+                    db::pool::with_user_db(&self.pool, user, move |c| crate::db::contacts::delete_contact(c, &id).map(|_| ()))
+                        .await
+                        .map_err(internal)
+                }
+                Written::Conflict => Err(EditError::Conflict),
+            }
+        }
+        .await;
+        if let Err(e) = &r {
+            self.note_failure(user, t.source, &row, e).await;
+        }
+        r
+    }
+
     /// Read a contact's card from its server again and store it (a read-only
     /// book's too). `false`: the card is gone there (forgotten here too).
     pub async fn reread_contact(&self, user: &str, contact_id: &str) -> Result<bool, EditError> {
@@ -1639,8 +1714,9 @@ impl CalDavAccounts {
     }
 
     /// Put a deleted card back in `book` at its old path, as it was (`raw`),
-    /// with `If-None-Match: *`: a card there already (put back by an earlier
-    /// try) is kept as the server has it. Returns its href.
+    /// with `If-None-Match: *`: a card there already with the same values
+    /// (put back by an earlier try) is kept as the server has it; another
+    /// card at the path is a conflict. Returns its href.
     pub async fn restore_card(&self, user: &str, book: i64, path: &str, raw: &str) -> Result<String, EditError> {
         let (source, remote, can_write) = db::pool::with_user_db(&self.pool, user, move |c| {
             c.query_row(
@@ -1667,9 +1743,11 @@ impl CalDavAccounts {
         let r = async {
             match carddav::put(&session, &t.url, raw, Precondition::Create).await? {
                 Written::Done { etag } => self.after_card_put(user, &session, &t, etag, raw).await,
+                // A card there already: put back by an earlier try only if
+                // it is this one (another card at the path is not taken for it).
                 Written::Conflict => match self.refetch_card(user, &session, &t).await? {
-                    Some(_) => Ok(()),
-                    None => Err(EditError::Conflict),
+                    Some((now, _)) if now == raw || vcard::parse(&now).map(|c| c.fields.cleaned()) == vcard::parse(raw).map(|c| c.fields.cleaned()) => Ok(()),
+                    _ => Err(EditError::Conflict),
                 },
                 Written::Gone => Err(EditError::Conflict),
             }

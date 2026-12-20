@@ -73,7 +73,7 @@ beforeEach(() => {
     groups: [
       group(anna),
       group(bo, { conflicts: ["company"] }),
-      group(card, { mergeable: false, blocked: "same_book" }),
+      group(card, { mergeable: false, blocked: "read_only" }),
       group(cecilia, { likely: false, score: 50, reasons: ["same_name"] }),
       group(gunnar, {
         likely: false,
@@ -98,7 +98,7 @@ beforeEach(() => {
     if (path === "/contacts/duplicates") return state.view;
     if (path === "/contacts/merges") return { merges: state.merges };
     if (path === "/contacts/chat-suggestions") return state.chat;
-    if (path === "/contacts/books") return { books: [{ id: 3, name: "Nextcloud", account: "Cloud", can_write: true }, { id: 4, name: "Google", account: "Google", can_write: true }] };
+    if (path === "/contacts/books") return { books: [{ id: 3, name: "Nextcloud", account: "Cloud", can_write: true }, { id: 4, name: "Google", account: "Google", can_write: true }, { id: 5, name: "Contacts", account: "alice@example.com", can_write: true, kind: "google" }] };
     return {};
   });
 });
@@ -111,8 +111,8 @@ describe("DuplicatesView", () => {
     expect(groups).toHaveLength(3);
     expect(within(groups[0]).getByText("Same address")).toBeTruthy();
     expect(within(groups[0]).getByText("Same name")).toBeTruthy();
-    // Two contacts of one address book: not merged in Rave yet (said why), only Not duplicates.
-    expect(within(groups[2]).getByText(/Both are in the same address book/)).toBeTruthy();
+    // Two contacts of a read-only address book: not merged in Rave (said why and where), only Not duplicates.
+    expect(within(groups[2]).getByText(/Both are in an address book Rave cannot change/)).toBeTruthy();
     expect(within(groups[2]).queryByText("Review and merge")).toBeNull();
     expect(within(groups[2]).queryByRole("checkbox")).toBeNull();
     // Possible: folded until opened.
@@ -491,5 +491,106 @@ describe("mergedFields", () => {
     expect(f.emails.map((e) => e.value)).toEqual(["anna@example.org", "a@example.com"]);
     expect(f.phones.map((p) => p.value)).toEqual(["08-1"]);
     expect(f.addresses).toEqual([]);
+  });
+});
+
+describe("DuplicatesView: contacts of one address book merged there", () => {
+  const sara = [contact("s1", "Sara Ek", { book_id: 5, source: "google" }), contact("s2", "Sara Ek", { book_id: 5, source: "google", email: "sara@work.example" })];
+  const inBook = () => group(sara, { in_book: true, conflicts: [] });
+
+  it("is reviewed one at a time, never in a bulk merge, and confirmed before anything is deleted", async () => {
+    state.view = { ...state.view, groups: [inBook()], dismissed: [] };
+    expect(bulkGroups(state.view.groups)).toEqual([]);
+    api.apiPost.mockResolvedValueOnce({
+      id: 12,
+      survivor: sara[0],
+      removed: ["s2"],
+      write: { id: 12, kind: "merge", state: "partial", parts: [{ id: "s1", name: "Sara Ek", book: 4, book_name: "Contacts", role: "write", added: 0, state: "written" }, { id: "s2", name: "Sara Ek", book: 4, book_name: "Contacts", role: "move", added: 0, state: "pending", error: "server:denied" }] },
+    });
+    const { toast } = await import("sonner");
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    const g = (await screen.findAllByTestId("duplicate-group"))[0];
+    expect(within(g).getByText(/Both are in Google · alice@example.com: merged there/)).toBeTruthy();
+    expect(within(g).queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/Merge all likely/)).toBeNull();
+    fireEvent.click(within(g).getByText("Review and merge"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Will be deleted from Google · alice@example.com: Sara Ek")).toBeTruthy();
+    expect(within(dialog).queryByText("Photo")).toBeNull();
+    // First the confirmation: nothing sent yet.
+    fireEvent.click(within(dialog).getByText("Merge…"));
+    const confirm = within(dialog).getByTestId("merge-in-book-confirm");
+    expect(within(confirm).getByText(/Sara Ek is removed from the Google account/)).toBeTruthy();
+    expect(api.apiPost).not.toHaveBeenCalledWith("/contacts/merge", expect.anything());
+    fireEvent.click(within(dialog).getByText("Merge and delete"));
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith("/contacts/merge", expect.objectContaining({ members: ["s1", "s2"], survivor: "s1" })));
+    // The other was not deleted yet: said so, Finish or Undo under Recent merges.
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("not deleted from the address book yet: Sara Ek"), expect.anything()));
+  });
+
+  it("names all the cards of a larger group, and shows an undo not finished or a card changed since", async () => {
+    const three = [...sara, contact("s3", "Sara Ek", { book_id: 5, source: "google", email: "sara@home.example" })];
+    state.view = { ...state.view, groups: [group(three, { in_book: true, conflicts: [] })], dismissed: [] };
+    const row = (id: number, s2: Record<string, unknown>, undoing: boolean) => ({
+      id, created_at: 1, batch: null, kind: "merge", state: "partial", can_undo: true,
+      survivor: { id: "s1", name: "Sara Ek", email: "" }, removed: [{ id: "s2", name: "Sara E", email: "" }],
+      write: { kind: "merge", undoing, parts: [{ id: "s1", name: "Sara Ek", book: 5, book_name: "Contacts", role: "write", added: 0, state: "written" }, { id: "s2", name: "Sara E", book: 5, book_name: "Contacts", role: "move", added: 0, ...s2 }] },
+    });
+    state.merges = [row(31, { state: "restored" }, true), row(30, { state: "pending", error: "changed" }, false), { ...row(29, { state: "restored" }, false), state: "abandoned", can_undo: false }];
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    const g = (await screen.findAllByTestId("duplicate-group"))[0];
+    expect(within(g).getByText(/All 3 are in Google · alice@example.com: merged there/)).toBeTruthy();
+    fireEvent.click(await screen.findByText("Recent merges (3)"));
+    const [undoing, changed, abandoned] = screen.getAllByTestId("contact-merge");
+    expect(within(abandoned).getByText("Undo given up")).toBeTruthy();
+    expect(within(changed).queryByText("Give up")).toBeNull();
+    expect(within(undoing).getByText("Undo not finished: undo again to put the rest back.")).toBeTruthy();
+    expect(within(undoing).queryByText("Finish")).toBeNull();
+    expect(within(undoing).getByText("Undo")).toBeTruthy();
+    expect(within(changed).getByText("Finish")).toBeTruthy();
+    expect(within(changed).getByText(/Changed in the address book since, so left as it is: Sara E\./)).toBeTruthy();
+    // Giving the undo up asks first.
+    fireEvent.click(within(undoing).getByText("Give up"));
+    const { useConfirmStore, answer } = await import("@/components/shared/confirmStore");
+    await waitFor(() => expect(useConfirmStore.getState().queue.length).toBe(1));
+    expect(useConfirmStore.getState().queue[0].options.message).toMatch(/can no longer be undone/);
+    expect(api.apiPost).not.toHaveBeenCalledWith("/contacts/merges/31/abandon", {});
+    answer(useConfirmStore.getState().queue[0].id, true);
+    await waitFor(() => expect(api.apiPost).toHaveBeenCalledWith("/contacts/merges/31/abandon", {}));
+  });
+
+  it("goes back from the confirmation to the choices", async () => {
+    state.view = { ...state.view, groups: [inBook()], dismissed: [] };
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    fireEvent.click(within((await screen.findAllByTestId("duplicate-group"))[0]).getByText("Review and merge"));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByText("Merge…"));
+    fireEvent.click(within(dialog).getByText("Back"));
+    expect(within(dialog).queryByTestId("merge-in-book-confirm")).toBeNull();
+    expect(within(dialog).getByText("Merge…")).toBeTruthy();
+  });
+
+  it("offers the merge from the chat hint, and says why for a read-only book", async () => {
+    const person = { user_id: "@signal_1:chat.example.com", name: "Sara Ek", network: "signal" };
+    state.chat = {
+      available: true,
+      suggestions: [
+        { person, contact: { id: "s1", name: "Sara Ek", email: "s1@example.com" }, score: 50, certain: false, reasons: ["same_name"] },
+        { person, contact: { id: "s2", name: "Sara Ek", email: "sara@work.example" }, score: 50, certain: false, reasons: ["same_name"] },
+      ],
+      dismissed: [],
+      links: [],
+    };
+    state.view = { ...state.view, groups: [inBook()], dismissed: [] };
+    const { unmount } = render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    let hint = await screen.findByTestId("chat-suggestion-duplicates");
+    expect(within(hint).getByText("Review and merge")).toBeTruthy();
+    unmount();
+
+    state.view = { ...state.view, groups: [group(sara, { mergeable: false, blocked: "read_only" })], dismissed: [] };
+    render(<DuplicatesView onBack={() => {}} />, { wrapper });
+    hint = await screen.findByTestId("chat-suggestion-duplicates");
+    expect(within(hint).queryByText("Review and merge")).toBeNull();
+    expect(within(hint).getByText(/merge them where they are kept/)).toBeTruthy();
   });
 });

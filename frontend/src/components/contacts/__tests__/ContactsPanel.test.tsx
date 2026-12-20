@@ -723,9 +723,9 @@ describe("ContactsPanel: merging two contacts chosen by hand", () => {
     fireEvent.dragStart(row("Kim Lind"), { dataTransfer: dt });
     fireEvent.dragOver(row("Lo Lind"), { dataTransfer: dt });
     expect(row("Lo Lind").className).not.toContain("ring-primary");
-    expect(within(row("Lo Lind")).getByText("Two contacts of one address book cannot be merged in Rave yet.")).toBeTruthy();
+    expect(within(row("Lo Lind")).getByText("Two contacts of a read-only address book cannot be merged in Rave.")).toBeTruthy();
     fireEvent.dragEnd(row("Kim Lind"), { dataTransfer: dt });
-    expect(screen.queryByText("Two contacts of one address book cannot be merged in Rave yet.")).toBeNull();
+    expect(screen.queryByText("Two contacts of a read-only address book cannot be merged in Rave.")).toBeNull();
     // Merge with… on a card: Rave's own contacts only.
     fireEvent.contextMenu(row("Kim Lind"), { clientX: 10, clientY: 10 });
     const item = screen.getByRole("menuitem");
@@ -737,6 +737,19 @@ describe("ContactsPanel: merging two contacts chosen by hand", () => {
     expect(within(picker).getByText("No contacts found.")).toBeTruthy();
     fireEvent.change(search, { target: { value: "bertil" } });
     expect(within(picker).getByText("Bertil Berg")).toBeTruthy();
+  });
+
+  it("merges two cards of one writable address book there: dropping one on the other opens the merge", async () => {
+    const { apiGet } = await import("@/lib/api");
+    state.books = [{ id: 3, account: "alice@example.com", name: "Contacts", can_write: true, kind: "google" }];
+    state.contacts = [...people, contact("k", "Kim Lind", { book_id: 3, source: "google" }), contact("l", "Lo Lind", { book_id: 3, source: "google" })];
+    render(<ContactsPanel />, { wrapper });
+    const dt = dataTransfer();
+    fireEvent.dragStart(row("Kim Lind"), { dataTransfer: dt });
+    fireEvent.dragOver(row("Lo Lind"), { dataTransfer: dt });
+    expect(row("Lo Lind").className).toContain("ring-primary");
+    fireEvent.drop(row("Lo Lind"), { dataTransfer: dt });
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/contacts/merge/preview?survivor=l&other=k"));
   });
 
   it("links a card dropped on a card of another address book as one person, writing nothing to either", async () => {

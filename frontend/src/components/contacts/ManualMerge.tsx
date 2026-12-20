@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { displayName, filterContacts, indexContacts, secondLine, useAllContacts } from "@/hooks/useAllContacts";
 import { useLinkMessage } from "@/components/contacts/linkWrites";
 import { useLinkContacts, useMergeContacts, useMergePreview, useUndoMerge } from "@/hooks/useContactMerge";
+import { useContactBooks } from "@/hooks/useContacts";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import type { Contact } from "@/types/contact";
@@ -19,10 +20,11 @@ export const isCard = (c: Pick<Contact, "book_id">) => c.book_id != null;
 
 /**
  * Whether two contacts can be merged or linked: Rave's own into Rave's own, Rave's own folded into
- * an address book's contact, or two contacts of different address books linked as one person; two
- * of one address book not yet (a later release).
+ * an address book's contact, two contacts of different address books linked as one person, or two
+ * of one address book Rave can write to (`writable`: merged there); not two of a read-only book.
  */
-export const canMergePair = (a: Pick<Contact, "book_id">, b: Pick<Contact, "book_id">) => !(isCard(a) && isCard(b) && a.book_id === b.book_id);
+export const canMergePair = (a: Pick<Contact, "book_id">, b: Pick<Contact, "book_id">, writable: (book: number) => boolean = () => false) =>
+  !(isCard(a) && isCard(b) && a.book_id === b.book_id && !writable(a.book_id as number));
 
 /**
  * Two contacts the user chose to merge (one dragged onto the other, or
@@ -44,7 +46,7 @@ export function ManualMerge({ survivor, other, onClose }: { survivor: string; ot
     toast.error(errorMessage(error));
     onClose();
   }, [error, onClose]);
-  // Two contacts of one address book: said why, nothing to merge.
+  // Two contacts of a read-only address book: said why, nothing to merge.
   const usable = !!group && (group.mergeable || !!group.linkable);
   useEffect(() => {
     if (!group || usable) return;
@@ -80,7 +82,9 @@ export function ManualMerge({ survivor, other, onClose }: { survivor: string; ot
       { members: group.members.map((m) => m.id), survivor: choice.survivor, token: group.token, fields: choice.fields },
       {
         onSuccess: (done) => {
-          toast.success(t("merged", { name: displayName(done.survivor) }), { action: undoAction(done.id) });
+          // Merged inside an address book: some contacts may not be deleted from it yet.
+          const said = done.write ? linkMessage(displayName(done.survivor), done.write) : { ok: true, text: t("merged", { name: displayName(done.survivor) }) };
+          (said.ok ? toast.success : toast.error)(said.text, { action: undoAction(done.id) });
           onClose();
         },
         onError: (err) => {
@@ -102,9 +106,13 @@ export function ManualMerge({ survivor, other, onClose }: { survivor: string; ot
 export function MergeWithPicker({ contact, onPick, onClose }: { contact: Contact; onPick: (other: Contact) => void; onClose: () => void }) {
   const t = useTranslations("contacts.mergeWith");
   const { data: all = [], isLoading } = useAllContacts();
+  const { data: books = [] } = useContactBooks();
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const rows = useMemo(() => indexContacts(all.filter((c) => c.id !== contact.id && canMergePair(c, contact))), [all, contact]);
+  const rows = useMemo(() => {
+    const writable = (id: number) => !!books.find((b) => b.id === id)?.can_write;
+    return indexContacts(all.filter((c) => c.id !== contact.id && canMergePair(c, contact, writable)));
+  }, [all, contact, books]);
   const hits = useMemo(() => filterContacts(rows, query).slice(0, 50), [rows, query]);
 
   return (

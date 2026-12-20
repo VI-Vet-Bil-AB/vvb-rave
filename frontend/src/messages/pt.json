@@ -3908,6 +3908,8 @@
       "webhookUrlRefused": "Este endereço não pode ser usado em um webhook",
       "contactMergeStale": "Estes contactos mudaram desde que foram mostrados. Reveja-os de novo.",
       "contactMergeNotOwn": "Dois contactos de livros de endereços não são juntados no Rave; contactos de livros diferentes são ligados como uma pessoa.",
+      "contactMergeReadOnly": "O Rave não pode alterar este livro de endereços, por isso estes contactos não são juntados aqui. Junte-os onde estão guardados; o Rave recebe a alteração na próxima sincronização.",
+      "contactMergeWrite": "O livro de endereços recusou a alteração, por isso nada foi eliminado: {detail, select, conflict {o contacto foi alterado lá entretanto. Reveja-o de novo} read_only {o Rave não pode alterar contactos nele} not_kept {não guardou tudo o que foi escolhido} gone {o contacto já não existe lá} other {{detail}}}.",
       "contactMergeConflict": "Estes contactos diferem num campo. Reveja-os.",
       "contactMergeGone": "Esta junção já foi anulada ou é demasiado antiga para anular.",
       "contactMergeChanged": "O contacto foi alterado depois da junção.",
@@ -3973,7 +3975,7 @@
       "notebookImportBusy": "Já há uma importação em curso",
       "ssoSession": "Isso não está disponível enquanto você estiver conectado com login único. Entre com sua senha para alterá-lo.",
       "contactWriteBusy": "Estão a ser escritos contactos nos seus livros de endereços. Aguarde até terminar.",
-      "contactWritePartial": "Nem todos os livros de endereços puderam ser repostos ({detail}). Nada foi desligado; tente Anular de novo.",
+      "contactWritePartial": "Nem todos os livros de endereços puderam ser repostos ({detail}). Nada foi desligado; tente Anular de novo. Se estava a ser reposto um contacto Google, espere primeiro um minuto.",
       "sharedMailboxUnavailable": "As caixas partilhadas precisam do servidor de correio do próprio Rave",
       "sharedMailboxNotFound": "Essa caixa partilhada não existe (já)",
       "sharedMailboxName": "Dê um nome à caixa partilhada (no máximo 60 caracteres)",
@@ -4402,7 +4404,14 @@
         "keepCard": "{name} em {book}",
         "foldInto": "{names} será juntado a ele e removido do Rave. Nada muda em {book}.",
         "localOnly": "só no Rave",
-        "cardFields": "O nome, a empresa, o aniversário, as notas e a foto ficam como estão na ficha em {book}. Os endereços e números que ela não tem ficam guardados só no Rave."
+        "cardFields": "O nome, a empresa, o aniversário, as notas e a foto ficam como estão na ficha em {book}. Os endereços e números que ela não tem ficam guardados só no Rave.",
+        "inBookDelete": "Será eliminado de {book}: {names}",
+        "inBookPhoto": "A foto fica como a ficha de {name} em {book} a tem.",
+        "inBookConfirmTitle": "Juntar em {book}?",
+        "inBookConfirmGoogle": "{name} é atualizado no Google Contactos com o que escolheu, e {names} {count, plural, one {é removido} other {são removidos}} da conta Google. Anular em Junções recentes {count, plural, one {repõe-no} other {repõe-nos}} durante 30 dias, como novos contactos Google.",
+        "inBookConfirmBook": "{name} é atualizado em {book} com o que escolheu, e {names} {count, plural, one {é eliminado} other {são eliminados}} de {book}. Anular em Junções recentes {count, plural, one {repõe-no} other {repõe-nos}} durante 30 dias.",
+        "mergeAndDelete": "Juntar e eliminar",
+        "mergeNext": "Juntar…"
       },
       "chat": {
         "title": "Pessoas em conversas que parecem um contacto ({count})",
@@ -4430,8 +4439,9 @@
       "mergeSelected": "Juntar selecionados ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Juntar # grupo selecionado?} other {Juntar # grupos selecionados?}}",
       "mergeSelectedHint": "Cada um é juntado separadamente com os valores sugeridos (onde os contactos diferem: aqueles com que Rever e juntar começa) e pode ser anulado mais tarde em Junções recentes.",
-      "blocked": "{why, select, same_book {Ambos estão no mesmo livro de endereços: juntá-los lá chega numa versão posterior.} other {Estão em livros de endereços diferentes: ligue-os como uma pessoa.}}",
+      "blocked": "{why, select, read_only {Ambos estão num livro de endereços que o Rave não pode alterar: junte-os onde estão guardados (no Google Contactos: Juntar e corrigir) e o Rave recebe a alteração na próxima sincronização.} other {Estão em livros de endereços diferentes: ligue-os como uma só pessoa.}}",
       "intoCard": "Juntado ao contacto em {book}: a ficha fica como está lá; os endereços e números dos outros ficam guardados nela só no Rave.",
+      "inBook": "{count, plural, =2 {Ambos estão em {book}} other {Os # estão em {book}}}: são juntados lá. O contacto que fica é atualizado em {book} e os outros são eliminados dele; Anular repõe-nos durante 30 dias.",
       "link": {
         "title": "Ligar como uma pessoa",
         "explain": "Estes contactos estão guardados em sítios diferentes ({places}). O Rave mostra-os como uma só pessoa: nada é alterado nem apagado em nenhum livro de endereços, e cada um continua editável onde está.",
@@ -4474,7 +4484,15 @@
         "left": "Ficam como estão (o livro de endereços é agora só de leitura): {names}",
         "finish": "Terminar",
         "notFinished": "Por terminar: {names}",
-        "filledRow": "completados"
+        "filledRow": "completados",
+        "inBookPartial": "Juntado em {name}, mas ainda não eliminado do livro de endereços: {names}. Termine ou anule em Junções recentes.",
+        "inBookRow": "em {book}",
+        "undoing": "Anulação por terminar: anule de novo para repor o resto.",
+        "changed": "Alterado no livro de endereços entretanto, por isso ficou como está: {names}. Anule e junte de novo para incluir a alteração.",
+        "abandon": "Desistir",
+        "abandonTitle": "Desistir desta anulação?",
+        "abandonConfirm": "O que foi reposto fica reposto. O resto fica como a junção o deixou e já não pode ser anulado.",
+        "abandonedRow": "Anulação abandonada"
       },
       "movedRow": "{removed} movido para {survivor}"
     },
@@ -4485,8 +4503,8 @@
       "search": "Pesquisar contactos",
       "results": "Contactos",
       "none": "Nenhum contacto encontrado.",
-      "notOwn": "Dois contactos do mesmo livro de endereços ainda não podem ser juntados no Rave.",
-      "cardHint": "Um contacto de um livro de endereços pode ser juntado com contactos próprios do Rave (integram-se nele) ou ligado como uma pessoa a um contacto de outro livro de endereços."
+      "notOwn": "Dois contactos de um livro de endereços só de leitura não podem ser juntados no Rave.",
+      "cardHint": "Um contacto de um livro de endereços pode ser juntado com contactos próprios do Rave (são integrados nele) ou com outro contacto do mesmo livro (juntados lá), ou ligado como uma só pessoa a um contacto de outro livro de endereços."
     },
     "person": {
       "title": "{count, plural, one {Também noutro livro de endereços (ligado)} other {Também em mais # livros de endereços (ligado)}}",

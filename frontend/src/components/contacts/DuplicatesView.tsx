@@ -6,12 +6,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
 import { InitialsAvatar, photoOf } from "@/components/contacts/ContactCard";
-import { SourceBadge } from "@/components/contacts/ContactSource";
+import { SourceBadge, bookLabel } from "@/components/contacts/ContactSource";
 import { MergeDialog, type MergeChoice } from "@/components/contacts/MergeDialog";
 import { ChatSuggestions } from "@/components/contacts/ChatSuggestions";
 import { displayName } from "@/hooks/useAllContacts";
 import { useContactBooks } from "@/hooks/useContacts";
-import { useChatSuggestions, useContactMerges, useDismissDuplicates, useDuplicates, useFinishLinkWrites, useLinkContacts, useMergeAll, useMergeContacts, useUndoMerge } from "@/hooks/useContactMerge";
+import { useChatSuggestions, useContactMerges, useDismissDuplicates, useDuplicates, useAbandonUndo, useFinishLinkWrites, useLinkContacts, useMergeAll, useMergeContacts, useUndoMerge } from "@/hooks/useContactMerge";
+import { useConfirm } from "@/components/ui/AlertDialog";
 import { unfinished, useLinkMessage } from "@/components/contacts/linkWrites";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
@@ -23,11 +24,17 @@ const ids = (members: Contact[]) => members.map((m) => m.id);
 export const actionable = (g: DuplicateGroup) => g.mergeable || !!g.linkable;
 
 /**
+ * A group that can be selected for a bulk merge: not one merged inside an address book (that deletes
+ * from the book, so each is reviewed and confirmed on its own).
+ */
+export const selectable = (g: DuplicateGroup) => actionable(g) && !g.in_book;
+
+/**
  * Groups *Merge all likely* takes: likely, and mergeable with no choice to make, or linkable (a link
- * changes no contact, so there is nothing to choose).
+ * changes no contact, so there is nothing to choose); never one merged inside an address book.
  */
 export function bulkGroups(groups: DuplicateGroup[]): DuplicateGroup[] {
-  return groups.filter((g) => g.likely && ((g.mergeable && g.conflicts.length === 0) || g.linkable));
+  return groups.filter((g) => g.likely && !g.in_book && ((g.mergeable && g.conflicts.length === 0) || g.linkable));
 }
 
 function Section({ title, open, onToggle, actions, children }: { title: string; open: boolean; onToggle: () => void; actions?: React.ReactNode; children: React.ReactNode }) {
@@ -49,7 +56,7 @@ function Section({ title, open, onToggle, actions, children }: { title: string; 
 /** Select all / None for the mergeable groups of a section. */
 function SelectButtons({ groups, selected, onChange }: { groups: DuplicateGroup[]; selected: Set<string>; onChange: (next: Set<string>) => void }) {
   const t = useTranslations("contacts.duplicates");
-  const tokens = groups.filter(actionable).map((g) => g.token);
+  const tokens = groups.filter(selectable).map((g) => g.token);
   if (tokens.length === 0) return null;
   const set = (on: boolean) => {
     const next = new Set(selected);
@@ -113,6 +120,12 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
   const link = useLinkContacts();
   const mergeAll = useMergeAll();
   const undoMerge = useUndoMerge();
+  const abandonUndo = useAbandonUndo();
+  const confirm = useConfirm();
+  const giveUp = async (id: number) => {
+    if (!(await confirm({ title: t("write.abandonTitle"), message: t("write.abandonConfirm"), confirmLabel: t("write.abandon"), destructive: true }))) return;
+    abandonUndo.mutate(id, { onError: (err) => toast.error(errorMessage(err)) });
+  };
   const finishWrites = useFinishLinkWrites();
   const linkMessage = useLinkMessage();
   const [reviewing, setReviewing] = useState<DuplicateGroup | null>(null);
@@ -132,11 +145,15 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
   const possible = groups.filter((g) => !g.likely);
   const bulk = bulkGroups(groups);
   // The selected groups that are still there (a merge or a reload drops the others).
-  const selectedGroups = groups.filter((g) => actionable(g) && picked.has(g.token));
+  const selectedGroups = groups.filter((g) => selectable(g) && picked.has(g.token));
   const selected = new Set(selectedGroups.map((g) => g.token));
   const confirmGroups = confirming === "selected" ? selectedGroups : bulk;
   const dismissed = data?.dismissed ?? [];
   const bookName = (id?: number | null) => (id != null ? bookById.get(id)?.name : undefined) ?? "";
+  const bookLabelOf = (id?: number | null) => {
+    const b = id != null ? bookById.get(id) : undefined;
+    return b ? bookLabel(b) : "";
+  };
 
   const undo = (id: number, mode?: "keep" | "restore") =>
     undoMerge.mutate(
@@ -180,7 +197,10 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
       { members: ids(group.members), survivor: choice.survivor, token: group.token, fields: choice.fields },
       {
         onSuccess: (done) => {
-          toast.success(t("merged", { name: displayName(done.survivor) }), { action: { label: tc("undo"), onClick: () => undo(done.id) } });
+          // Merged inside an address book: some contacts may not be deleted from it yet.
+          const said = done.write ? linkMessage(displayName(done.survivor), done.write) : { ok: true, text: t("merged", { name: displayName(done.survivor) }) };
+          (said.ok ? toast.success : toast.error)(said.text, { action: { label: tc("undo"), onClick: () => undo(done.id) } });
+          if (!said.ok) setOpen((o) => ({ ...o, recent: true }));
           // On to the next group, if any.
           const removed = group.members.map((m) => m.id).filter((id) => id !== done.survivor.id);
           step(group, { ...walk, stepped: walk.stepped + 1, removed: new Set([...walk.removed, ...removed]) });
@@ -243,7 +263,7 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
     const names = new Set(g.members.map((m) => m.name.trim()).filter(Boolean));
     return (
       <div key={g.token} data-testid="duplicate-group" className={`rounded-lg border bg-card p-3 ${selected.has(g.token) ? "border-primary" : "border-border"}`}>
-        {actionable(g) && (
+        {selectable(g) && (
           <label className="mb-2 flex w-fit items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -271,6 +291,11 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
           <p className="mt-2 text-xs text-muted-foreground">{t("intoCard", { book: bookName(g.members[0].book_id) })}</p>
         )}
         {g.linkable && <p className="mt-2 text-xs text-muted-foreground">{t("linkable")}</p>}
+        {g.in_book && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t("inBook", { book: bookLabelOf(g.members.find((m) => m.book_id != null)?.book_id ?? null), count: g.members.filter((m) => m.book_id != null).length })}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           {!actionable(g) && <span className="mr-auto text-xs text-muted-foreground">{t("blocked", { why: g.blocked ?? "books" })}</span>}
           <Button variant="outline" size="sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ members: ids(g.members), on: true })}>
@@ -389,8 +414,11 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
                         ? t("linkedRow", { others: m.removed.map((r) => r.name || r.email).join(", "), shown: m.survivor.name || m.survivor.email })
                         : t("mergedRow", { removed: m.removed.map((r) => r.name || r.email).join(", "), survivor: m.survivor.name || m.survivor.email })}
                     {m.write?.kind === "fill" && <span className="ml-1 text-xs text-muted-foreground">({t("write.filledRow")})</span>}
+                    {m.write?.kind === "merge" && (
+                      <span className="ml-1 text-xs text-muted-foreground">({t("write.inBookRow", { book: m.write.parts[0]?.book_name ?? "" })})</span>
+                    )}
                   </span>
-                  {m.state === "partial" && (
+                  {m.state === "partial" && !m.write?.undoing && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -408,16 +436,32 @@ export function DuplicatesView({ onBack }: { onBack: () => void }) {
                       {t("write.finish")}
                     </Button>
                   )}
+                  {m.write?.undoing && (
+                    <Button variant="ghost" size="sm" disabled={abandonUndo.isPending} onClick={() => void giveUp(m.id)}>
+                      {t("write.abandon")}
+                    </Button>
+                  )}
                   {m.can_undo ? (
                     <Button variant="ghost" size="sm" disabled={undoMerge.isPending} onClick={() => undo(m.id)}>
                       {tc("undo")}
                     </Button>
                   ) : (
-                    <span className="text-xs text-muted-foreground">{t("undoneRow")}</span>
+                    <span className="text-xs text-muted-foreground">{m.state === "abandoned" ? t("write.abandonedRow") : t("undoneRow")}</span>
                   )}
                 </div>
-                {m.state === "partial" && m.write && (
+                {m.state === "partial" && m.write?.undoing && <p className="text-xs text-destructive">{t("write.undoing")}</p>}
+                {m.state === "partial" && m.write && !m.write.undoing && (
                   <p className="text-xs text-destructive">{t("write.notFinished", { names: unfinished(m.write.parts).map((p) => p.name).join(", ") })}</p>
+                )}
+                {m.state === "partial" && m.write && !m.write.undoing && m.write.parts.some((p) => p.error === "changed") && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("write.changed", {
+                      names: m.write.parts
+                        .filter((p) => p.error === "changed")
+                        .map((p) => p.name)
+                        .join(", "),
+                    })}
+                  </p>
                 )}
                 {asking === m.id && (
                   <div role="alert" className="rounded-md border border-border bg-muted/40 p-2">

@@ -20,7 +20,7 @@ use crate::contacts::google::{GoogleContacts, Photos};
 use crate::db::contacts::Kind;
 use crate::secret_box::SecretBox;
 
-const USER: &str = dav_fake::USER;
+pub(super) const USER: &str = dav_fake::USER;
 const ALL_SCOPES: &str = "openid email https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts";
 
 const ALICE: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n\
@@ -28,7 +28,7 @@ EMAIL;TYPE=INTERNET:alice@example.com\r\nTEL;TYPE=CELL:+46 70 111 11 11\r\nEND:V
 const ALICE_WORK: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice-work\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n\
 EMAIL;TYPE=INTERNET;TYPE=WORK:alice@work.example\r\nTEL;TYPE=WORK:+46 8 222 22 22\r\nORG:Example AB\r\nEND:VCARD\r\n";
 
-fn alice_at_google() -> serde_json::Value {
+pub(super) fn alice_at_google() -> serde_json::Value {
     json!({
         "names": [{ "displayName": "Alice Example", "givenName": "Alice", "familyName": "Example", "metadata": { "primary": true } }],
         "emailAddresses": [{ "value": "alice@work.example", "type": "work" }],
@@ -38,12 +38,12 @@ fn alice_at_google() -> serde_json::Value {
     })
 }
 
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     crate::calendar::subscriptions::now()
 }
 
 /// A CardDAV fake with these cards only.
-async fn dav_with(cards: &[(&str, &str)], writable: bool) -> (String, dav_fake::Shared) {
+pub(super) async fn dav_with(cards: &[(&str, &str)], writable: bool) -> (String, dav_fake::Shared) {
     let (base, fake) = dav_fake::serve().await;
     {
         let mut s = fake.lock().unwrap();
@@ -56,18 +56,18 @@ async fn dav_with(cards: &[(&str, &str)], writable: bool) -> (String, dav_fake::
     (base, fake)
 }
 
-struct Fx {
+pub(super) struct Fx {
     _tmp: tempfile::TempDir,
-    pool: Arc<db::pool::DbPoolManager>,
+    pub(super) pool: Arc<db::pool::DbPoolManager>,
     svc: Arc<CalDavAccounts>,
     g: GoogleCalendar,
     api: String,
-    google: google_fake::Shared,
+    pub(super) google: google_fake::Shared,
     photos: Arc<Mutex<HashMap<String, Vec<u8>>>>,
 }
 
 impl Fx {
-    async fn new(people: &[(&str, serde_json::Value)]) -> Fx {
+    pub(super) async fn new(people: &[(&str, serde_json::Value)]) -> Fx {
         let mut mock = google_fake::Mock::default();
         for (id, p) in people {
             mock.put(id, p.clone());
@@ -92,20 +92,20 @@ impl Fx {
         Fx { _tmp: tmp, pool, svc, g, api, google, photos: Arc::new(Mutex::new(HashMap::new())) }
     }
 
-    fn people(&self) -> GoogleContacts<'_> {
+    pub(super) fn people(&self) -> GoogleContacts<'_> {
         GoogleContacts::with_api(&self.g, &self.api, Photos::Map(Arc::clone(&self.photos)))
     }
 
-    fn books(&self) -> Books<'_> {
+    pub(super) fn books(&self) -> Books<'_> {
         Books::new(&self.pool, Some(self.people()), Some(&self.svc))
     }
 
-    async fn google_on(&self) {
+    pub(super) async fn google_on(&self) {
         assert!(!self.people().set_enabled(&self.pool, USER, 1, true, true).await.unwrap());
         self.people().sync_account(&self.pool, USER, 1).await.unwrap();
     }
 
-    async fn add_dav(&self, base: &str) -> i64 {
+    pub(super) async fn add_dav(&self, base: &str) -> i64 {
         let input = AddInput {
             url: base.into(),
             username: dav_fake::LOGIN.into(),
@@ -122,23 +122,23 @@ impl Fx {
         id
     }
 
-    async fn sync_dav(&self, id: i64) {
+    pub(super) async fn sync_dav(&self, id: i64) {
         assert!(self.svc.claim(USER, id));
         let r = self.svc.sync_claimed(USER, id).await;
         self.svc.release(USER, id);
         r.unwrap();
     }
 
-    async fn db<T: Send + 'static>(&self, f: impl FnOnce(&Connection) -> Result<T, String> + Send + 'static) -> T {
+    pub(super) async fn db<T: Send + 'static>(&self, f: impl FnOnce(&Connection) -> Result<T, String> + Send + 'static) -> T {
         db::pool::with_user_db(&self.pool, USER, f).await.unwrap()
     }
 
-    async fn by_email(&self, email: &str) -> Option<Contact> {
+    pub(super) async fn by_email(&self, email: &str) -> Option<Contact> {
         let email = email.to_string();
         self.db(move |c| db::contacts::get_contact_by_email(c, &email)).await
     }
 
-    async fn by_id(&self, id: &str) -> Option<Contact> {
+    pub(super) async fn by_id(&self, id: &str) -> Option<Contact> {
         let id = id.to_string();
         self.db(move |c| db::contacts::get_contact(c, &id)).await
     }
@@ -163,12 +163,12 @@ impl Fx {
         undo(&self.books(), &self.pool, USER, id, now()).await
     }
 
-    fn person(&self, id: &str) -> serde_json::Value {
+    pub(super) fn person(&self, id: &str) -> serde_json::Value {
         self.google.lock().unwrap().person(id)
     }
 }
 
-fn values(p: &serde_json::Value, field: &str) -> Vec<String> {
+pub(super) fn values(p: &serde_json::Value, field: &str) -> Vec<String> {
     p[field].as_array().map(|a| a.iter().filter_map(|v| v["value"].as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
@@ -176,7 +176,7 @@ fn part<'a>(r: &'a Report, id: &str) -> &'a PartView {
     r.parts.iter().find(|p| p.id == id).unwrap()
 }
 
-fn card(fake: &dav_fake::Shared, name: &str) -> Option<String> {
+pub(super) fn card(fake: &dav_fake::Shared, name: &str) -> Option<String> {
     fake.lock().unwrap().cards.get(name).map(|c| c.data.clone())
 }
 
@@ -411,7 +411,7 @@ async fn a_delete_that_fails_is_reported_and_finishing_adds_nothing_twice() {
     let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
     assert_eq!(rep.state, "partial");
     assert!(!part(&rep, &a.id).error.is_empty(), "{rep:?}");
-    assert_eq!(part(&rep, &a.id).state, "pending");
+    assert_eq!(part(&rep, &a.id).state, "deleting");
     assert!(card(&dav, "alice.vcf").is_some());
     assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example", "alice@example.com"]);
     let patches = f.google.lock().unwrap().calls_of("PATCH").len();
@@ -425,6 +425,129 @@ async fn a_delete_that_fails_is_reported_and_finishing_adds_nothing_twice() {
     assert_eq!(f.google.lock().unwrap().calls_of("PATCH").len(), patches, "nothing written twice");
     assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example", "alice@example.com"]);
     assert_eq!(finish(&f.books(), &f.pool, USER, rep.id, now()).await.err(), Some(WriteError::Gone));
+}
+
+#[tokio::test]
+async fn a_card_changed_at_its_server_right_before_the_delete_is_not_deleted() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+    let f = Fx::new(&[("g1", alice_at_google())]).await;
+    f.add_dav(&base).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let g = f.by_email("alice@work.example").await.unwrap();
+    // Someone adds a note at the CardDAV server between Rave's read and its DELETE.
+    let changed = ALICE.replace("END:VCARD", "NOTE:Call after five\r\nEND:VCARD");
+    dav.lock().unwrap().change_before_delete = Some(changed.clone());
+
+    let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert_eq!((part(&rep, &a.id).state.as_str(), part(&rep, &a.id).error.as_str()), ("deleting", "conflict"));
+    // One DELETE with the etag read, not tried again with the newer one.
+    assert_eq!(dav.lock().unwrap().writes.iter().filter(|w| w.0 == "DELETE").count(), 1);
+    assert_eq!(card(&dav, "alice.vcf").unwrap(), changed);
+    assert!(f.by_id(&a.id).await.is_some());
+}
+
+#[tokio::test]
+async fn a_delete_made_whose_answer_was_lost_is_known_as_deleted_and_put_back_by_undo() {
+    for finish_first in [true, false] {
+        let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+        let f = Fx::new(&[("g1", alice_at_google())]).await;
+        f.add_dav(&base).await;
+        f.google_on().await;
+        let a = f.by_email("alice@example.com").await.unwrap();
+        let g = f.by_email("alice@work.example").await.unwrap();
+        // The server deletes the card but its answer is an error.
+        dav.lock().unwrap().fail_after_delete = true;
+
+        let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+        assert_eq!(rep.state, "partial", "{rep:?}");
+        assert_eq!(part(&rep, &a.id).state, "deleting");
+        assert!(!part(&rep, &a.id).error.is_empty());
+        assert!(card(&dav, "alice.vcf").is_none(), "deleted at the server all the same");
+        dav.lock().unwrap().fail_after_delete = false;
+
+        if finish_first {
+            // Finishing finds it gone: deleted by the move, not by someone else.
+            let done = finish(&f.books(), &f.pool, USER, rep.id, now()).await.unwrap();
+            assert_eq!((done.state.as_str(), part(&done, &a.id).state.as_str()), ("done", "deleted"), "{done:?}");
+        }
+        f.undo(rep.id).await.unwrap();
+        assert_eq!(card(&dav, "alice.vcf").unwrap(), ALICE, "put back (finished first: {finish_first})");
+        assert_eq!(f.by_email("alice@example.com").await.unwrap().id, a.id);
+        assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example"]);
+    }
+}
+
+#[tokio::test]
+async fn undo_of_a_refused_delete_gives_the_chat_people_back_and_a_deleted_part_without_its_book_is_an_error() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+    let f = Fx::new(&[("g1", alice_at_google())]).await;
+    f.add_dav(&base).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let g = f.by_email("alice@work.example").await.unwrap();
+    let aid = a.id.clone();
+    f.db(move |c| {
+        c.execute("INSERT INTO chat_contact_links (user_id, contact_id, created_at) VALUES ('@alice:example.com', ?1, 1)", [&aid]).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await;
+    dav.lock().unwrap().refuse_delete = true;
+    let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+    assert_eq!(part(&rep, &a.id).state, "deleting");
+    assert!(card(&dav, "alice.vcf").is_some());
+    let link = || f.db(|c| c.query_row("SELECT contact_id FROM chat_contact_links WHERE user_id = '@alice:example.com'", [], |r| r.get::<_, String>(0)).map_err(|e| e.to_string()));
+    assert_eq!(link().await, g.id);
+
+    // A record whose deleted part lost its book is not undone as if all were back.
+    let rid = rep.id;
+    let saved = f.db(move |c| c.query_row("SELECT after FROM contact_merges WHERE id = ?1", [rid], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())).await;
+    let broken = {
+        let mut rec = record_of(&saved).unwrap();
+        let n = rec.parts.iter().position(|p| p.role == "move").unwrap();
+        (rec.parts[n].state, rec.parts[n].book) = ("deleted".into(), None);
+        rec
+    };
+    f.db(move |c| store(c, rid, &broken)).await;
+    assert!(matches!(f.undo(rep.id).await, Err(UndoFail::Partial(_))));
+    let back = record_of(&saved).unwrap();
+    f.db(move |c| store(c, rid, &back)).await;
+
+    f.undo(rep.id).await.unwrap();
+    assert_eq!(link().await, a.id, "the chat person is the card's again");
+    assert_eq!(card(&dav, "alice.vcf").unwrap(), ALICE);
+}
+
+#[tokio::test]
+async fn an_undo_that_stopped_half_way_keeps_its_row_and_cards_past_the_undo_window() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+    let f = Fx::new(&[("g1", alice_at_google())]).await;
+    f.add_dav(&base).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let g = f.by_email("alice@work.example").await.unwrap();
+    let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+
+    // The undo takes the additions out, then cannot put the card back.
+    dav.lock().unwrap().writable = false;
+    assert!(matches!(f.undo(rep.id).await, Err(UndoFail::Partial(_))));
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example"]);
+    assert!(card(&dav, "alice.vcf").is_none());
+    // Finishing the move again is refused: the undo is to be finished.
+    assert!(matches!(finish(&f.books(), &f.pool, USER, rep.id, now()).await, Err(WriteError::Invalid(_))));
+
+    // 31 days later, after the log was pruned: the row and its card are still there.
+    let later = now() + 31 * 86_400;
+    f.db(move |c| merge::prune_log(c, later)).await;
+    let listed = f.db(move |c| merge::recent(c, later)).await;
+    let row = listed.iter().find(|m| m.id == rep.id).expect("listed while its undo is unfinished");
+    assert!(row.write.as_ref().is_some_and(|w| w.undoing));
+    dav.lock().unwrap().writable = true;
+    undo(&f.books(), &f.pool, USER, rep.id, later).await.unwrap();
+    assert_eq!(card(&dav, "alice.vcf").unwrap(), ALICE);
+    assert_eq!(f.by_email("alice@example.com").await.unwrap().id, a.id);
 }
 
 #[tokio::test]

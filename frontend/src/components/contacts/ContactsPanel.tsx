@@ -364,9 +364,10 @@ export function ContactsPanel() {
   const [menu, setMenu] = useState<{ contact: Contact; x: number; y: number } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropId, setDropId] = useState<string | null>(null);
-  // Dragging an address book's contact: another of the same book is no target (said why on it).
+  // Dragging an address book's contact: another of the same read-only book is no target (said
+  // why on it); of a writable book they are merged there.
   const [dragBook, setDragBook] = useState<number | null>(null);
-  const sameBook = (c: Contact) => dragBook !== null && c.book_id === dragBook;
+  const sameBook = (c: Contact) => dragBook !== null && c.book_id === dragBook && !bookById.get(dragBook)?.can_write;
   const [blockedId, setBlockedId] = useState<string | null>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressed = useRef(false);

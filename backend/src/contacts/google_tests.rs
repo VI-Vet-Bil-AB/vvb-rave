@@ -38,7 +38,24 @@ pub(crate) struct Mock {
     /// The next this many calls answered 429.
     rate_limited: u32,
     /// Updates answered 400 FAILED_PRECONDITION with this message.
-    refuse_update: Option<String>,
+    pub(crate) refuse_update: Option<String>,
+    /// Deletes answered 403 PERMISSION_DENIED.
+    pub(crate) refuse_delete: bool,
+    /// Deletes made but answered 500 (the answer lost).
+    pub(crate) fail_after_delete: bool,
+    /// The next update finds the person changed at Google first (these
+    /// fields set, a new etag): answered as a stale etag.
+    pub(crate) change_before_update: Option<Value>,
+    /// Creates answered 500, nothing made.
+    pub(crate) refuse_create: bool,
+    /// Creates made but answered 500 (the answer lost).
+    pub(crate) fail_after_create: bool,
+    /// Changes of the user's labels (not the star) answered 403.
+    pub(crate) refuse_labels: bool,
+    /// The next this many listings leave out persons made by a create (Google's lags).
+    pub(crate) list_lag: u32,
+    /// Persons made by a create.
+    created: Vec<String>,
 }
 
 pub(crate) type Shared = Arc<Mutex<Mock>>;
@@ -111,7 +128,16 @@ async fn connections(State(st): State<Shared>, headers: HeaderMap, AxQuery(q): A
         Some(t) => Some(t.trim_start_matches('s').parse().unwrap()),
         None => None,
     };
-    let mut all: Vec<Value> = st.people.values().filter(|(_, at)| since.is_none_or(|s| *at > s)).map(|(p, _)| p.clone()).collect();
+    let lagging = st.list_lag > 0;
+    if lagging {
+        st.list_lag -= 1;
+    }
+    let mut all: Vec<Value> = st
+        .people
+        .iter()
+        .filter(|(id, (_, at))| since.is_none_or(|s| *at > s) && !(lagging && st.created.contains(id)))
+        .map(|(_, (p, _))| p.clone())
+        .collect();
     if let Some(s) = since {
         all.extend(st.deleted.iter().filter(|(_, at)| **at > s).map(|(id, _)| json!({ "resourceName": format!("people/{id}"), "metadata": { "deleted": true } })));
     }
@@ -133,8 +159,15 @@ async fn create(State(st): State<Shared>, headers: HeaderMap, AxQuery(q): AxQuer
         return r;
     }
     st.calls.push(("POST".into(), "/people:createContact".into(), q, body.clone()));
+    if st.refuse_create {
+        return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
+    }
     let id = format!("c{}", st.seq + 100);
     st.put(&id, body);
+    st.created.push(id.clone());
+    if st.fail_after_create {
+        return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
+    }
     Json(st.person(&id)).into_response()
 }
 
@@ -158,6 +191,13 @@ async fn one(State(st): State<Shared>, headers: HeaderMap, method: Method, AxPat
                 return (StatusCode::BAD_REQUEST, json!({ "error": { "code": 400, "status": "FAILED_PRECONDITION", "message": m } }).to_string()).into_response();
             }
             let mut p = st.person(&id);
+            if let Some(change) = st.change_before_update.take() {
+                for (k, v) in change.as_object().cloned().unwrap_or_default() {
+                    p[k.as_str()] = v;
+                }
+                st.put(&id, p.clone());
+                p = st.person(&id);
+            }
             if body["etag"] != p["etag"] {
                 return (
                     StatusCode::BAD_REQUEST,
@@ -176,32 +216,52 @@ async fn one(State(st): State<Shared>, headers: HeaderMap, method: Method, AxPat
             st.put(&id, p);
             Json(st.person(&id)).into_response()
         }
+        ("DELETE", "deleteContact") if st.refuse_delete => {
+            (StatusCode::FORBIDDEN, r#"{"error":{"code":403,"status":"PERMISSION_DENIED","message":"The caller does not have permission"}}"#).into_response()
+        }
         ("DELETE", "deleteContact") => {
             st.remove(&id);
+            if st.fail_after_delete {
+                return (StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":{"code":500,"status":"INTERNAL"}}"#).into_response();
+            }
             Json(json!({})).into_response()
         }
         _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),
     }
 }
 
-/// `contactGroups/starred/members:modify`: a change of the persons named (as Google's is).
+/// `contactGroups/{group}/members:modify` (the starred group or a label):
+/// a change of the persons named (as Google's is).
 async fn group_members(State(st): State<Shared>, headers: HeaderMap, AxPath(rest): AxPath<String>, Json(body): Json<Value>) -> Response {
     let mut st = st.lock().unwrap();
     if let Some(r) = refuse(&mut st, &headers) {
         return r;
     }
     st.calls.push(("POST".into(), format!("/contactGroups/{rest}"), HashMap::new(), body.clone()));
-    if rest != "starred:members:modify" && rest != "starred/members:modify" {
+    let Some(group) = rest.strip_suffix("/members:modify").or_else(|| rest.strip_suffix(":members:modify")).map(str::to_string) else {
         return StatusCode::NOT_FOUND.into_response();
-    }
+    };
     let mut missing = Vec::new();
     for (key, on) in [("resourceNamesToAdd", true), ("resourceNamesToRemove", false)] {
         for name in body[key].as_array().cloned().unwrap_or_default() {
             let id = name.as_str().unwrap().trim_start_matches("people/").to_string();
-            if st.people.contains_key(&id) {
-                st.star(&id, on, true);
-            } else {
+            if !st.people.contains_key(&id) {
                 missing.push(name);
+            } else if group == "starred" {
+                st.star(&id, on, true);
+            } else if st.refuse_labels {
+                return (StatusCode::FORBIDDEN, r#"{"error":{"code":403,"status":"PERMISSION_DENIED","message":"The caller does not have permission"}}"#).into_response();
+            } else {
+                // A label of the user's.
+                let full = format!("contactGroups/{group}");
+                let mut p = st.person(&id);
+                let mut list: Vec<Value> = p.get("memberships").and_then(Value::as_array).cloned().unwrap_or_default();
+                list.retain(|m| m["contactGroupMembership"]["contactGroupResourceName"] != full.as_str());
+                if on {
+                    list.push(json!({ "contactGroupMembership": { "contactGroupId": group, "contactGroupResourceName": full } }));
+                }
+                p["memberships"] = Value::Array(list);
+                st.put(&id, p);
             }
         }
     }
@@ -1065,4 +1125,30 @@ async fn a_star_survives_contacts_switched_off_and_on() {
     mock.lock().unwrap().star("c1", false, true);
     f.on().await;
     assert!(!favourite(&f, "anna@work.example").await, "unstarred at Google meanwhile");
+}
+
+#[tokio::test]
+async fn an_exact_delete_keeps_a_person_changed_at_google_since_it_was_read() {
+    let (f, mock) = fixture(standard(), Some(ALL_SCOPES)).await;
+    f.on().await;
+    let a = f.contact("anna@work.example").await.unwrap();
+    let read = f.db(|c| c.query_row("SELECT etag FROM card_objects WHERE href = 'people/c1'", [], |r| r.get::<_, String>(0)).map_err(sql)).await;
+    // Changed at Google after Rave read it.
+    {
+        let mut m = mock.lock().unwrap();
+        let mut p = m.person("c1");
+        p["urls"] = json!([{ "value": "https://anna.example" }]);
+        p["biographies"] = json!([{ "value": "Met at the fair, and again", "contentType": "TEXT_PLAIN" }]);
+        m.put("c1", p);
+    }
+    assert_eq!(f.people().delete_contact_exact(&f.pool, USER, &a.id, &read).await, Err(EditError::Conflict));
+    assert!(mock.lock().unwrap().people.contains_key("c1"), "not deleted");
+    assert!(mock.lock().unwrap().calls_of("DELETE").is_empty());
+    // Rave keeps Google's copy now.
+    assert_eq!(f.contact("anna@work.example").await.unwrap().notes, "Met at the fair, and again");
+    // As read: deleted.
+    let now = f.db(|c| c.query_row("SELECT etag FROM card_objects WHERE href = 'people/c1'", [], |r| r.get::<_, String>(0)).map_err(sql)).await;
+    f.people().delete_contact_exact(&f.pool, USER, &a.id, &now).await.unwrap();
+    assert!(!mock.lock().unwrap().people.contains_key("c1"));
+    assert!(f.contact("anna@work.example").await.is_none());
 }

@@ -76,6 +76,23 @@ pub const API: &str = "https://people.googleapis.com/v1";
 pub const PERSON_FIELDS: &str = "names,emailAddresses,phoneNumbers,addresses,organizations,biographies,birthdays,photos,memberships,metadata";
 /// Google's system group of starred contacts (favourites).
 pub const STARRED_GROUP: &str = "contactGroups/starred";
+/// Google's group every contact of the book is in.
+const MY_CONTACTS_GROUP: &str = "contactGroups/myContacts";
+/// Everything of a person, as a merge or a move that deletes it keeps it
+/// (to make it again whole on an undo).
+const ALL_FIELDS: &str = "addresses,biographies,birthdays,calendarUrls,clientData,emailAddresses,events,externalIds,genders,imClients,interests,locales,locations,\
+memberships,miscKeywords,names,nicknames,occupations,organizations,phoneNumbers,relations,sipAddresses,urls,userDefined,photos,metadata";
+/// The fields a person is made with (`people.createContact`).
+const MADE_FIELDS: &[&str] = &[
+    "addresses", "biographies", "birthdays", "calendarUrls", "clientData", "emailAddresses", "events", "externalIds", "genders", "imClients", "interests", "locales", "locations",
+    "memberships", "miscKeywords", "names", "nicknames", "occupations", "organizations", "phoneNumbers", "relations", "sipAddresses", "urls", "userDefined",
+];
+/// Fields Rave does not read that a merge carries from a person it deletes
+/// to the one that stays (the entries that one lacks).
+const CARRIED_FIELDS: &[&str] = &["urls", "relations", "events", "nicknames", "imClients", "userDefined", "occupations", "sipAddresses", "calendarUrls", "externalIds", "interests", "locations", "miscKeywords"];
+/// The `clientData` key marking a person made again by an undo (its value
+/// names the undo's part): a try whose answer was lost is found by it.
+const MADE_AGAIN_KEY: &str = "rave.restore";
 /// `user_meta` key (with the book's id) set once a full listing read the
 /// persons' memberships: until then a sync lists the book in full (a sync
 /// token only brings persons changed since, so stars made at Google before
@@ -365,6 +382,99 @@ fn trimmed(p: &Value) -> Value {
     }
     out.entry("memberships").or_insert_with(|| json!([]));
     Value::Object(out)
+}
+
+/// A person's entry without what Google makes of it (its metadata and
+/// formatted forms): compared, and sent back.
+fn bare(v: &Value) -> Value {
+    let mut v = v.clone();
+    if let Some(o) = v.as_object_mut() {
+        for k in ["metadata", "formattedType", "formattedProtocol", "canonicalForm"] {
+            o.remove(k);
+        }
+    }
+    v
+}
+
+/// Whether a person's entry is the contact's own (not from the person's
+/// Google profile or their organisation's directory, which Google shows
+/// with it but which are not the contact's to copy or write).
+fn own_entry(e: &Value) -> bool {
+    e.pointer("/metadata/source/type").and_then(Value::as_str).is_none_or(|t| t == "CONTACT")
+}
+
+/// A person's own entries of field `f` ([`own_entry`]), without what Google makes of them.
+fn own_entries(p: &Value, f: &str) -> Vec<Value> {
+    p.get(f).and_then(Value::as_array).into_iter().flatten().filter(|e| own_entry(e)).map(bare).collect()
+}
+
+/// All entries of field `f` (also a profile's), as compared.
+fn bare_entries(p: &Value, f: &str) -> Vec<Value> {
+    p.get(f).and_then(Value::as_array).into_iter().flatten().map(bare).collect()
+}
+
+/// The user's own labels a person is in (not the star, not "My Contacts").
+fn labels(p: &Value) -> Vec<String> {
+    p.get("memberships")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m.pointer("/contactGroupMembership/contactGroupResourceName").and_then(Value::as_str))
+        .filter(|g| g.starts_with("contactGroups/") && *g != STARRED_GROUP && *g != MY_CONTACTS_GROUP)
+        .map(str::to_string)
+        .collect()
+}
+
+/// A person kept whole as a body for `people.createContact`: the fields a
+/// person is made with, without Google's metadata, with the user's labels
+/// (the star is set after), marked with `marker` ([`MADE_AGAIN_KEY`]).
+pub fn made_again(p: &Value, marker: &str) -> Value {
+    let mut out = Map::new();
+    for f in MADE_FIELDS.iter().filter(|f| **f != "memberships") {
+        let list = own_entries(p, f);
+        if !list.is_empty() {
+            out.insert(f.to_string(), Value::Array(list));
+        }
+    }
+    let groups: Vec<Value> = labels(p).into_iter().map(|g| json!({ "contactGroupMembership": { "contactGroupResourceName": g } })).collect();
+    if !groups.is_empty() {
+        out.insert("memberships".into(), Value::Array(groups));
+    }
+    mark(&mut out, marker);
+    Value::Object(out)
+}
+
+/// `body` (a person to make) marked with `marker` in its `clientData`.
+fn mark(body: &mut Map<String, Value>, marker: &str) {
+    if marker.is_empty() {
+        return;
+    }
+    let list = body.entry("clientData").or_insert_with(|| json!([]));
+    if let Some(a) = list.as_array_mut() {
+        a.retain(|d| d.get("key").and_then(Value::as_str) != Some(MADE_AGAIN_KEY));
+        a.push(json!({ "key": MADE_AGAIN_KEY, "value": marker }));
+    }
+}
+
+/// Whether a person carries the undo's mark `marker`.
+fn marked(p: &Value, marker: &str) -> bool {
+    p.get("clientData").and_then(Value::as_array).is_some_and(|a| {
+        a.iter().any(|d| d.get("key").and_then(Value::as_str) == Some(MADE_AGAIN_KEY) && d.get("value").and_then(Value::as_str) == Some(marker))
+    })
+}
+
+/// The contact's own entries of each of [`CARRIED_FIELDS`] in `from` that
+/// `into` lacks (`from` a person, or such a map).
+fn lacking(from: &Value, into: &Value) -> Map<String, Value> {
+    let mut out = Map::new();
+    for f in CARRIED_FIELDS {
+        let have = bare_entries(into, f);
+        let add: Vec<Value> = own_entries(from, f).into_iter().filter(|e| !have.contains(e)).collect();
+        if !add.is_empty() {
+            out.insert(f.to_string(), Value::Array(add));
+        }
+    }
+    out
 }
 
 /// Whether a person is in Google's starred group (a favourite).
@@ -1341,11 +1451,79 @@ impl<'a> GoogleContacts<'a> {
     /// Create a person in an account's book and store it. Returns its
     /// resource name (the card's href).
     pub async fn create_person(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields) -> Result<String, EditError> {
-        let fields = fields.clone().cleaned();
-        if fields.is_blank() {
-            return Err(EditError::Invalid("A contact needs a name, an address, a phone number or a company".into()));
+        self.make_person(pool, user, book, fields, None, true).await
+    }
+
+    /// Make a person again that a move or a merge deleted (its undo), under
+    /// a new resource name: `person` whole when it was kept, else `fields`,
+    /// marked with `marker` so that a try whose answer was lost is found
+    /// ([`Self::find_made`]) and not made twice. `any_address`: made also
+    /// when another contact of the book has all its addresses (duplicates
+    /// in one book often share one; the card gets a contact as a sync would
+    /// make it). Returns its resource name.
+    pub async fn make_again(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields, (person, marker): (Option<&Value>, &str), any_address: bool) -> Result<String, EditError> {
+        let body = match person {
+            Some(p) => made_again(p, marker),
+            None => {
+                let mut b = new_person(&fields.clone().cleaned());
+                if let Some(o) = b.as_object_mut() {
+                    mark(o, marker);
+                }
+                b
+            }
+        };
+        self.make_person(pool, user, book, fields, Some(body), !any_address).await
+    }
+
+    /// The person an earlier try of an undo made (marked `marker`), stored
+    /// again; `None`: there is none. Google's listing can lag behind a
+    /// create for a while, so it is read a few times (waits of 1, 2 and 4
+    /// seconds) before there is taken to be none.
+    pub async fn find_made(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, marker: &str) -> Result<Option<String>, EditError> {
+        let account = Self::account_of(pool, user, book).await?;
+        Self::needs_scope(pool, user, account).await?;
+        let token = self.token(pool, user, account).await?;
+        for attempt in 0..4u32 {
+            if attempt > 0 {
+                tokio::time::sleep(self.backoff * 2u32.pow(attempt - 1)).await;
+            }
+            if let Some(href) = self.marked_person(&token, marker).await? {
+                let p = self.get_person(&token, &href).await?;
+                self.keep_person(pool, user, account, book, p).await?;
+                return Ok(Some(href));
+            }
         }
-        let account = db::pool::with_user_db(pool, user, move |c| {
+        Ok(None)
+    }
+
+    /// The resource name of the person of the book marked `marker`, if listed.
+    async fn marked_person(&self, token: &str, marker: &str) -> Result<Option<String>, EditError> {
+        let mut page: Option<String> = None;
+        for _ in 0..MAX_PAGES {
+            let mut req = self
+                .g
+                .http()
+                .get(format!("{}/people/me/connections", self.api))
+                .bearer_auth(token)
+                .query(&[("personFields", "clientData"), ("pageSize", PAGE_SIZE)]);
+            if let Some(p) = &page {
+                req = req.query(&[("pageToken", p.as_str())]);
+            }
+            let answer = self.send(req, "Google contacts").await?.unwrap_or_else(|| json!({}));
+            let found = answer.get("connections").and_then(Value::as_array).into_iter().flatten().find(|p| marked(p, marker)).and_then(resource_name).map(str::to_string);
+            if found.is_some() {
+                return Ok(found);
+            }
+            match answer.get("nextPageToken").and_then(Value::as_str) {
+                Some(next) if !next.is_empty() => page = Some(next.to_string()),
+                _ => return Ok(None),
+            }
+        }
+        Ok(None)
+    }
+
+    async fn account_of(pool: &db::pool::DbPoolManager, user: &str, book: i64) -> Result<i64, EditError> {
+        db::pool::with_user_db(pool, user, move |c| {
             c.query_row(
                 "SELECT g.id FROM card_books b JOIN google_accounts g ON g.id = b.google_id WHERE b.id = ?1 AND g.contacts = 1 AND b.enabled = 1",
                 [book],
@@ -1356,16 +1534,24 @@ impl<'a> GoogleContacts<'a> {
         })
         .await
         .map_err(EditError::Internal)?
-        .ok_or(EditError::NotFound)?;
+        .ok_or(EditError::NotFound)
+    }
+
+    async fn make_person(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields, body: Option<Value>, check_address: bool) -> Result<String, EditError> {
+        let fields = fields.clone().cleaned();
+        if fields.is_blank() {
+            return Err(EditError::Invalid("A contact needs a name, an address, a phone number or a company".into()));
+        }
+        let account = Self::account_of(pool, user, book).await?;
         Self::needs_scope(pool, user, account).await?;
         // Refused before anything is written: a person left at Google would
         // come back as a second one when the user tries again.
         let check = fields.clone();
-        if !db::pool::with_user_db(pool, user, move |c| address_books::would_get_contact(c, book, &check)).await.map_err(EditError::Internal)? {
+        if check_address && !db::pool::with_user_db(pool, user, move |c| address_books::would_get_contact(c, book, &check)).await.map_err(EditError::Internal)? {
             return Err(EditError::Invalid("Another contact already has this address".into()));
         }
         let token = self.token(pool, user, account).await?;
-        let req = self.g.http().post(format!("{}/people:createContact", self.api)).bearer_auth(&token).query(&[("personFields", PERSON_FIELDS)]).json(&new_person(&fields));
+        let req = self.g.http().post(format!("{}/people:createContact", self.api)).bearer_auth(&token).query(&[("personFields", PERSON_FIELDS)]).json(&body.unwrap_or_else(|| new_person(&fields)));
         let p = self.send(req, "Google contact create").await?.ok_or_else(|| GError::Google("Google contact create: no answer".into()))?;
         let href = resource_name(&p).ok_or_else(|| GError::Google("Google contact create: no resource name".into()))?.to_string();
         self.keep_person(pool, user, account, book, p).await?;
@@ -1513,12 +1699,149 @@ impl<'a> GoogleContacts<'a> {
         .map_err(EditError::Internal)
     }
 
+    async fn get_whole(&self, token: &str, href: &str) -> Result<Value, GError> {
+        let req = self.g.http().get(format!("{}/{href}", self.api)).bearer_auth(token).query(&[("personFields", ALL_FIELDS)]);
+        self.send(req, "Google contact").await?.ok_or_else(|| GError::Google("Google contact: no answer".into()))
+    }
+
+    /// Add `href` to or take it out of the user's labels `groups`.
+    async fn label(&self, token: &str, href: &str, groups: &[String], add: bool) -> Result<(), EditError> {
+        let list = if add { "resourceNamesToAdd" } else { "resourceNamesToRemove" };
+        for g in groups {
+            let req = self.g.http().post(format!("{}/{g}/members:modify", self.api)).bearer_auth(token).json(&Value::Object(Map::from_iter([(list.to_string(), json!([href]))])));
+            let answer = self.send(req, "Google contact label").await?.unwrap_or_else(|| json!({}));
+            if answer.get("notFoundResourceNames").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+                return Err(EditError::Conflict);
+            }
+        }
+        Ok(())
+    }
+
+    /// Before a move or a merge deletes contact `from` (a Google person):
+    /// the person as Google has it, whole (made again from it on an undo),
+    /// and when `into` (the contact it goes to) is a person of the same
+    /// account, what of what Rave does not read of `from` it lacks: the
+    /// contact's own entries of [`CARRIED_FIELDS`] and the user's labels.
+    /// Reads only: the plan is kept before [`Self::apply_extras`] writes it.
+    pub async fn plan_extras(&self, pool: &db::pool::DbPoolManager, user: &str, from: &str, into: Option<&str>) -> Result<(Value, Map<String, Value>, Vec<String>), EditError> {
+        let id = from.to_string();
+        let lf = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+        Self::needs_scope(pool, user, lf.account).await?;
+        let token = self.token(pool, user, lf.account).await?;
+        let whole = self.get_whole(&token, &lf.href).await?;
+        let Some(into) = into else { return Ok((whole, Map::new(), Vec::new())) };
+        let id = into.to_string();
+        let li = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+        if li.account != lf.account {
+            return Ok((whole, Map::new(), Vec::new()));
+        }
+        let target = self.get_whole(&token, &li.href).await?;
+        let theirs = labels(&target);
+        let groups: Vec<String> = labels(&whole).into_iter().filter(|g| !theirs.contains(g)).collect();
+        let add = lacking(&whole, &target);
+        Ok((whole, add, groups))
+    }
+
+    /// Write a plan of [`Self::plan_extras`] to contact `into`: of `fields`'
+    /// entries those it lacks now (one `updateContact` with its etag, the
+    /// contact's own entries and these; a newer copy is
+    /// [`EditError::Conflict`]), and the labels it is not in. Writes nothing
+    /// it has already, so a try again after a failure adds nothing twice.
+    pub async fn apply_extras(&self, pool: &db::pool::DbPoolManager, user: &str, into: &str, fields: &Map<String, Value>, groups: &[String]) -> Result<(), EditError> {
+        let id = into.to_string();
+        let li = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+        Self::needs_scope(pool, user, li.account).await?;
+        let token = self.token(pool, user, li.account).await?;
+        let target = self.get_whole(&token, &li.href).await?;
+        let add = lacking(&Value::Object(fields.clone()), &target);
+        if !add.is_empty() {
+            let mut body = Map::new();
+            body.insert("etag".into(), target.get("etag").cloned().unwrap_or(Value::Null));
+            for (f, entries) in &add {
+                let mut list = own_entries(&target, f);
+                list.extend(entries.as_array().into_iter().flatten().cloned());
+                body.insert(f.clone(), Value::Array(list));
+            }
+            let names: Vec<&str> = add.keys().map(String::as_str).collect();
+            let req = self
+                .g
+                .http()
+                .patch(format!("{}/{}:updateContact", self.api, li.href))
+                .bearer_auth(&token)
+                .query(&[("updatePersonFields", names.join(",").as_str()), ("personFields", PERSON_FIELDS)])
+                .json(&Value::Object(body));
+            let p = self.send(req, "Google contact update").await?.ok_or_else(|| GError::Google("Google contact update: no answer".into()))?;
+            self.keep_person(pool, user, li.account, li.book, p).await?;
+        }
+        let theirs = labels(&target);
+        let missing: Vec<String> = groups.iter().filter(|g| !theirs.contains(g)).cloned().collect();
+        self.label(&token, &li.href, &missing, true).await
+    }
+
+    /// Take out of contact `into` what [`Self::apply_extras`] carried to it
+    /// (`fields`' entries, `groups`' labels), what of it is still there.
+    pub async fn drop_extras(&self, pool: &db::pool::DbPoolManager, user: &str, into: &str, fields: &Map<String, Value>, groups: &[String]) -> Result<(), EditError> {
+        let id = into.to_string();
+        let li = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+        Self::needs_scope(pool, user, li.account).await?;
+        let token = self.token(pool, user, li.account).await?;
+        let target = self.get_whole(&token, &li.href).await?;
+        let mut body = Map::new();
+        for (f, entries) in fields {
+            let carried: Vec<Value> = entries.as_array().into_iter().flatten().map(bare).collect();
+            let had = own_entries(&target, f);
+            let left: Vec<Value> = had.iter().filter(|e| !carried.contains(e)).cloned().collect();
+            if left.len() != had.len() {
+                body.insert(f.clone(), Value::Array(left));
+            }
+        }
+        if !body.is_empty() {
+            let fields: Vec<String> = body.keys().cloned().collect();
+            body.insert("etag".into(), target.get("etag").cloned().unwrap_or(Value::Null));
+            let req = self
+                .g
+                .http()
+                .patch(format!("{}/{}:updateContact", self.api, li.href))
+                .bearer_auth(&token)
+                .query(&[("updatePersonFields", fields.join(",").as_str()), ("personFields", PERSON_FIELDS)])
+                .json(&Value::Object(body));
+            let p = self.send(req, "Google contact update").await?.ok_or_else(|| GError::Google("Google contact update: no answer".into()))?;
+            self.keep_person(pool, user, li.account, li.book, p).await?;
+        }
+        let theirs = labels(&target);
+        let groups: Vec<String> = groups.iter().filter(|g| theirs.contains(g)).cloned().collect();
+        self.label(&token, &li.href, &groups, false).await
+    }
+
     /// Delete a contact that comes from Google, at Google too.
     pub async fn delete_contact(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str) -> Result<(), EditError> {
+        self.delete_person(pool, user, contact_id, None).await
+    }
+
+    /// Delete a contact that comes from Google only as it was read: the
+    /// person is read again right before (`people.deleteContact` takes no
+    /// etag), and one whose etag is no longer `etag` is kept as Google has
+    /// it now and not deleted ([`EditError::Conflict`]). For the deletes of
+    /// a move or a merge, whose values were taken from the person as read.
+    pub async fn delete_contact_exact(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str, etag: &str) -> Result<(), EditError> {
+        self.delete_person(pool, user, contact_id, Some(etag)).await
+    }
+
+    async fn delete_person(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str, etag: Option<&str>) -> Result<(), EditError> {
         let id = contact_id.to_string();
         let loc = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
         Self::needs_scope(pool, user, loc.account).await?;
         let token = self.token(pool, user, loc.account).await?;
+        if let Some(etag) = etag {
+            match self.get_person(&token, &loc.href).await {
+                Ok(p) if p.get("etag").and_then(Value::as_str) != Some(etag) => {
+                    self.keep_person(pool, user, loc.account, loc.book, p).await?;
+                    return Err(EditError::Conflict);
+                }
+                Ok(_) | Err(GError::Gone) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
         let req = self.g.http().delete(format!("{}/{}:deleteContact", self.api, loc.href)).bearer_auth(&token);
         match self.send(req, "Google contact delete").await {
             Ok(_) | Err(GError::Gone) => {}

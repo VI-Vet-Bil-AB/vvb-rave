@@ -123,6 +123,8 @@ export function ChatSuggestions({ view, groups = [], onReview }: { view: ChatSug
                   <div className="min-w-0 flex-1">
                     <div className="text-sm text-foreground">{all.filter(inDup).map((s) => contactName(s.contact)).join(" · ")}</div>
                     <div className="text-xs text-muted-foreground">{t("mergeFirst")}</div>
+                    {/* Contacts of a read-only address book: why there is no merge here, and where to do it. */}
+                    {dup.blocked === "read_only" && <div className="text-xs text-muted-foreground">{td("blocked", { why: "read_only" })}</div>}
                   </div>
                   {dup.mergeable && onReview && (
                     <Button size="sm" variant="outline" onClick={() => onReview(dup)}>

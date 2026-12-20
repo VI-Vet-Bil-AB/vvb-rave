@@ -3908,6 +3908,8 @@
       "webhookUrlRefused": "Tätä osoitetta ei voi käyttää webhookissa",
       "contactMergeStale": "Yhteystiedot ovat muuttuneet sen jälkeen, kun ne näytettiin. Tarkista ne uudelleen.",
       "contactMergeNotOwn": "Osoitekirjojen yhteystietoja ei yhdistetä Ravessa; eri osoitekirjojen yhteystiedot linkitetään sen sijaan yhdeksi henkilöksi.",
+      "contactMergeReadOnly": "Rave ei voi muuttaa tätä osoitekirjaa, joten näitä yhteystietoja ei yhdistetä täällä. Yhdistä ne siellä, missä ne ovat; Rave hakee muutoksen seuraavassa synkronoinnissa.",
+      "contactMergeWrite": "Osoitekirja hylkäsi muutoksen, joten mitään ei poistettu: {detail, select, conflict {yhteystietoa on muutettu siellä sillä välin. Tarkista se uudelleen} read_only {Rave ei saa muuttaa siinä yhteystietoja} not_kept {se ei säilyttänyt kaikkea valittua} gone {yhteystietoa ei enää ole siellä} other {{detail}}}.",
       "contactMergeConflict": "Yhteystiedot eroavat jonkin kentän osalta. Tarkista ne.",
       "contactMergeGone": "Yhdistäminen on jo peruttu tai liian vanha peruttavaksi.",
       "contactMergeChanged": "Yhteystietoa on muutettu yhdistämisen jälkeen.",
@@ -3973,7 +3975,7 @@
       "notebookImportBusy": "Tuonti on jo käynnissä",
       "ssoSession": "Tämä ei ole käytettävissä, kun olet kirjautunut kertakirjautumisella. Vaihda se kirjautumalla salasanallasi.",
       "contactWriteBusy": "Yhteystietoja kirjoitetaan osoitekirjoihinsa. Odota, kunnes se on valmis.",
-      "contactWritePartial": "Kaikkia osoitekirjoja ei voitu palauttaa ({detail}). Mitään ei irrotettu; yritä Kumoa uudelleen.",
+      "contactWritePartial": "Kaikkia osoitekirjoja ei voitu palauttaa ({detail}). Mitään ei irrotettu; yritä Kumoa uudelleen. Jos Google-yhteystietoa oltiin palauttamassa, odota ensin minuutti.",
       "sharedMailboxUnavailable": "Jaetut postilaatikot vaativat Raven oman sähköpostipalvelimen",
       "sharedMailboxNotFound": "Jaettua postilaatikkoa ei ole (enää)",
       "sharedMailboxName": "Anna jaetulle postilaatikolle nimi (enintään 60 merkkiä)",
@@ -4402,7 +4404,14 @@
         "keepCard": "{name} – {book}",
         "foldInto": "{names} yhdistetään siihen ja poistetaan Ravesta. Osoitekirjassa {book} mikään ei muutu.",
         "localOnly": "vain Ravessa",
-        "cardFields": "Nimi, yritys, syntymäpäivä, muistiinpanot ja kuva pysyvät sellaisina kuin ne ovat kortissa ({book}). Osoitteet ja numerot, joita siinä ei ole, tallennetaan vain Raveen."
+        "cardFields": "Nimi, yritys, syntymäpäivä, muistiinpanot ja kuva pysyvät sellaisina kuin ne ovat kortissa ({book}). Osoitteet ja numerot, joita siinä ei ole, tallennetaan vain Raveen.",
+        "inBookDelete": "Poistetaan kohteesta {book}: {names}",
+        "inBookPhoto": "Kuva pysyy sellaisena kuin se on yhteystiedon {name} kortilla kohteessa {book}.",
+        "inBookConfirmTitle": "Yhdistetäänkö kohteessa {book}?",
+        "inBookConfirmGoogle": "{name} päivitetään Google-yhteystietoihin valintojesi mukaan, ja {names} poistetaan Google-tililtä. Kumoa kohdassa Viimeisimmät yhdistämiset palauttaa {count, plural, one {sen} other {ne}} 30 päivän ajan uusina Google-yhteystietoina.",
+        "inBookConfirmBook": "{name} päivitetään kohteeseen {book} valintojesi mukaan, ja {names} poistetaan kohteesta {book}. Kumoa kohdassa Viimeisimmät yhdistämiset palauttaa {count, plural, one {sen} other {ne}} 30 päivän ajan.",
+        "mergeAndDelete": "Yhdistä ja poista",
+        "mergeNext": "Yhdistä…"
       },
       "chat": {
         "title": "Keskustelujen henkilöt, jotka muistuttavat yhteystietoa ({count})",
@@ -4430,8 +4439,9 @@
       "mergeSelected": "Yhdistä valitut ({count})",
       "mergeSelectedConfirm": "{count, plural, one {Yhdistetäänkö # valittu ryhmä?} other {Yhdistetäänkö # valittua ryhmää?}}",
       "mergeSelectedHint": "Jokainen yhdistetään erikseen ehdotetuilla arvoilla (kun yhteystiedot eroavat: ne, joilla Tarkista ja yhdistä alkaa) ja sen voi perua myöhemmin kohdassa Viimeisimmät yhdistämiset.",
-      "blocked": "{why, select, same_book {Molemmat ovat samassa osoitekirjassa: niiden yhdistäminen siellä tulee myöhemmässä versiossa.} other {Ne ovat eri osoitekirjoissa: linkitä ne yhdeksi henkilöksi.}}",
+      "blocked": "{why, select, read_only {Molemmat ovat osoitekirjassa, jota Rave ei voi muuttaa: yhdistä ne siellä, missä ne ovat (Google-yhteystiedoissa: Yhdistä ja korjaa), niin Rave hakee muutoksen seuraavassa synkronoinnissa.} other {Ne ovat eri osoitekirjoissa: linkitä ne yhdeksi henkilöksi.}}",
       "intoCard": "Yhdistetään osoitekirjan {book} yhteystietoon: kortti pysyy siellä ennallaan; muiden osoitteet ja numerot tallennetaan siihen vain Raveen.",
+      "inBook": "{count, plural, =2 {Molemmat ovat kohteessa {book}} other {Kaikki # ovat kohteessa {book}}}: ne yhdistetään siellä. Jäävä yhteystieto päivitetään kohteessa {book} ja muut poistetaan sieltä; Kumoa palauttaa ne 30 päivän ajan.",
       "link": {
         "title": "Linkitä yhdeksi henkilöksi",
         "explain": "Nämä yhteystiedot ovat eri paikoissa ({places}). Rave näyttää ne yhtenä henkilönä: mitään ei muuteta eikä poisteta mistään osoitekirjasta, ja kutakin voi yhä muokata siellä, missä se on.",
@@ -4474,7 +4484,15 @@
         "left": "Jätetty ennalleen (osoitekirja on nyt vain luku): {names}",
         "finish": "Viimeistele",
         "notFinished": "Kesken: {names}",
-        "filledRow": "täydennetty"
+        "filledRow": "täydennetty",
+        "inBookPartial": "Yhdistetty yhteystietoon {name}, mutta ei vielä poistettu osoitekirjasta: {names}. Viimeistele tai kumoa kohdassa Viimeisimmät yhdistämiset.",
+        "inBookRow": "kohteessa {book}",
+        "undoing": "Kumoaminen on kesken: kumoa uudelleen palauttaaksesi loput.",
+        "changed": "Muutettu osoitekirjassa sen jälkeen, joten jätetty ennalleen: {names}. Kumoa ja yhdistä uudelleen, jotta muutos tulee mukaan.",
+        "abandon": "Luovu",
+        "abandonTitle": "Luovutaanko tästä kumoamisesta?",
+        "abandonConfirm": "Se, mikä palautettiin, jää palautetuksi. Loput jäävät sellaisiksi kuin yhdistäminen ne jätti, eikä niitä voi enää kumota.",
+        "abandonedRow": "Kumoamisesta luovuttu"
       },
       "movedRow": "{removed} siirretty kohteeseen {survivor}"
     },
@@ -4485,8 +4503,8 @@
       "search": "Hae yhteystietoja",
       "results": "Yhteystiedot",
       "none": "Yhteystietoja ei löytynyt.",
-      "notOwn": "Saman osoitekirjan kahta yhteystietoa ei voi vielä yhdistää Ravessa.",
-      "cardHint": "Osoitekirjan yhteystiedon voi yhdistää Raven omiin yhteystietoihin (ne liitetään siihen) tai linkittää yhdeksi henkilöksi toisen osoitekirjan yhteystiedon kanssa."
+      "notOwn": "Kahta vain luku -osoitekirjan yhteystietoa ei voi yhdistää Ravessa.",
+      "cardHint": "Osoitekirjan yhteystiedon voi yhdistää Raven omiin yhteystietoihin (ne sulautetaan siihen) tai toiseen saman osoitekirjan yhteystietoon (yhdistetään siellä), tai linkittää yhdeksi henkilöksi toisen osoitekirjan yhteystiedon kanssa."
     },
     "person": {
       "title": "{count, plural, one {Myös toisessa osoitekirjassa (linkitetty)} other {Myös # muussa osoitekirjassa (linkitetty)}}",

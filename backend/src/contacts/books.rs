@@ -8,6 +8,8 @@
 //! [`EditError::ReadOnly`].
 
 use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use super::address_books::{self, BookOwner};
 use super::google::GoogleContacts;
@@ -21,6 +23,40 @@ pub struct Books<'a> {
     pool: &'a db::pool::DbPoolManager,
     google: Option<GoogleContacts<'a>>,
     dav: Option<&'a CalDavAccounts>,
+}
+
+/// What a move or a merge carried from a contact it deleted to the contact
+/// it went to, of what Rave does not read (taken out again by an undo).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Carried {
+    /// A Google person's entries, by field (`urls`, `relations`...).
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub fields: Map<String, Value>,
+    /// A Google person's labels (`contactGroups/...`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
+    /// A vCard's properties, each with its group's lines (matched by what
+    /// they hold, whatever the group is called on the card).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Vec<String>>,
+}
+
+impl Carried {
+    pub fn is_empty(&self) -> bool {
+        self.fields.is_empty() && self.labels.is_empty() && self.items.is_empty()
+    }
+}
+
+/// A deleted card to put back in its book.
+pub struct Back<'a> {
+    /// Its path (CardDAV: it goes back there).
+    pub path: &'a str,
+    /// Its vCard as it was.
+    pub raw: &'a str,
+    /// A Google person as it was, whole (`None`: made from `raw`'s fields).
+    pub person: Option<&'a Value>,
+    /// Marks a Google person made again ([`Books::find_restored`]).
+    pub marker: &'a str,
 }
 
 /// Where a contact's card is kept and what the book lets Rave do.
@@ -121,6 +157,16 @@ impl<'a> Books<'a> {
         }
     }
 
+    /// Delete an address book's contact only as it was read (`etag`, and
+    /// `raw` when there is none): a newer copy at its server is not deleted
+    /// ([`EditError::Conflict`]; the deletes of a move or a merge).
+    pub async fn delete_exact(&self, user: &str, contact: &str, etag: Option<&str>, raw: &str) -> Result<(), EditError> {
+        match self.owner_of(user, contact).await? {
+            BookOwner::Google(_) => self.google()?.delete_contact_exact(self.pool, user, contact, etag.ok_or(EditError::Conflict)?).await,
+            BookOwner::CalDav(_) => self.dav()?.delete_contact_exact(user, contact, etag, raw).await,
+        }
+    }
+
     /// Read a contact's card from its server again (stored as a sync
     /// would); its place as it is now (`None`: gone at its server).
     pub async fn reread(&self, user: &str, contact: &str) -> Result<Option<CardPlace>, EditError> {
@@ -135,16 +181,70 @@ impl<'a> Books<'a> {
         db::pool::with_user_db(self.pool, user, move |c| card_place(c, &id)).await.map_err(EditError::Internal)
     }
 
-    /// Put a deleted card back in `book` (CardDAV: at its old `path`, as
-    /// `raw` was; Google: a new person with `raw`'s fields, under a new
-    /// resource name). Returns the card's href.
-    pub async fn restore(&self, user: &str, book: i64, path: &str, raw: &str) -> Result<String, EditError> {
+    /// Put a deleted card back in `book` (CardDAV: at its old path, as it
+    /// was; Google: a new person made from the person kept whole, or from
+    /// the vCard's fields, under a new resource name). `any_address`: a
+    /// Google person is made also when another contact of the book has all
+    /// its addresses (duplicates in one book). Returns the card's href.
+    pub async fn restore(&self, user: &str, book: i64, back: &Back<'_>, any_address: bool) -> Result<String, EditError> {
         match self.owner(user, book).await? {
             BookOwner::Google(_) => {
-                let fields = vcard::parse(raw).map(|c| c.fields.cleaned()).ok_or_else(|| EditError::Invalid("The kept card cannot be read".into()))?;
-                self.google()?.create_person(self.pool, user, book, &fields).await
+                let fields = vcard::parse(back.raw).map(|c| c.fields.cleaned()).ok_or_else(|| EditError::Invalid("The kept card cannot be read".into()))?;
+                self.google()?.make_again(self.pool, user, book, &fields, (back.person, back.marker), any_address).await
             }
-            BookOwner::CalDav(_) => self.dav()?.restore_card(user, book, path, raw).await,
+            BookOwner::CalDav(_) => self.dav()?.restore_card(user, book, back.path, back.raw).await,
+        }
+    }
+
+    /// The card an earlier try of [`Books::restore`] made with `marker`
+    /// (its answer lost), when there is one: a Google person (a CardDAV card
+    /// goes back to its own path, so a try again finds it there).
+    pub async fn find_restored(&self, user: &str, book: i64, marker: &str) -> Result<Option<String>, EditError> {
+        match self.owner(user, book).await? {
+            BookOwner::Google(_) => self.google()?.find_made(self.pool, user, book, marker).await,
+            BookOwner::CalDav(_) => Ok(None),
+        }
+    }
+
+    /// Before a move or a merge deletes contact `from`: what of what Rave
+    /// does not read of its card `into` (the contact it goes to) lacks, where
+    /// the two are of one kind (one Google account, or CardDAV books), and a
+    /// Google person kept whole (to make it again on an undo). Reads only:
+    /// the caller keeps the plan, then [`Books::apply_carry`] writes it.
+    pub async fn plan_carry(&self, user: &str, from: &str, into: &str) -> Result<(Carried, Option<Value>), EditError> {
+        let (f, i) = (self.owner_of(user, from).await?, self.owner_of(user, into).await?);
+        match (f, i) {
+            (BookOwner::Google(_), BookOwner::Google(_)) => {
+                let (person, fields, labels) = self.google()?.plan_extras(self.pool, user, from, Some(into)).await?;
+                Ok((Carried { fields, labels, ..Carried::default() }, Some(person)))
+            }
+            (BookOwner::Google(_), _) => Ok((Carried::default(), Some(self.google()?.plan_extras(self.pool, user, from, None).await?.0))),
+            (BookOwner::CalDav(_), BookOwner::CalDav(_)) => Ok((Carried { items: self.dav()?.plan_lines(user, from, into).await?, ..Carried::default() }, None)),
+            _ => Ok((Carried::default(), None)),
+        }
+    }
+
+    /// Write a plan of [`Books::plan_carry`] to `into`: what of it `into`
+    /// lacks now (a try again adds nothing twice).
+    pub async fn apply_carry(&self, user: &str, into: &str, c: &Carried) -> Result<(), EditError> {
+        if c.is_empty() {
+            return Ok(());
+        }
+        match self.owner_of(user, into).await? {
+            BookOwner::Google(_) => self.google()?.apply_extras(self.pool, user, into, &c.fields, &c.labels).await,
+            BookOwner::CalDav(_) => self.dav()?.add_lines(user, into, &c.items).await,
+        }
+    }
+
+    /// Take what [`Books::apply_carry`] carried to `into` out of it again
+    /// (by the plan: also what a write that failed half-way may have added).
+    pub async fn drop_carried(&self, user: &str, into: &str, c: &Carried) -> Result<(), EditError> {
+        if c.is_empty() {
+            return Ok(());
+        }
+        match self.owner_of(user, into).await? {
+            BookOwner::Google(_) => self.google()?.drop_extras(self.pool, user, into, &c.fields, &c.labels).await,
+            BookOwner::CalDav(_) => self.dav()?.drop_lines(user, into, &c.items).await,
         }
     }
 

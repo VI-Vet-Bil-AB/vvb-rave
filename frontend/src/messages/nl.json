@@ -3908,6 +3908,8 @@
       "webhookUrlRefused": "Dit adres kan niet voor een webhook worden gebruikt",
       "contactMergeStale": "Deze contacten zijn gewijzigd sinds ze werden getoond. Bekijk ze opnieuw.",
       "contactMergeNotOwn": "Twee contacten uit adresboeken worden in Rave niet samengevoegd; contacten uit verschillende adresboeken worden in plaats daarvan als één persoon gekoppeld.",
+      "contactMergeReadOnly": "Rave kan dit adresboek niet wijzigen, dus deze contacten worden hier niet samengevoegd. Voeg ze samen waar ze staan; Rave neemt het over bij de volgende synchronisatie.",
+      "contactMergeWrite": "Het adresboek weigerde de wijziging, dus er is niets verwijderd: {detail, select, conflict {het contact is daar intussen gewijzigd. Bekijk het opnieuw} read_only {Rave mag daar geen contacten wijzigen} not_kept {het heeft niet alles bewaard wat gekozen was} gone {het contact bestaat daar niet meer} other {{detail}}}.",
       "contactMergeConflict": "Deze contacten verschillen in een veld. Bekijk ze.",
       "contactMergeGone": "Dit samenvoegen is al ongedaan gemaakt of te oud om ongedaan te maken.",
       "contactMergeChanged": "Het contact is na het samenvoegen gewijzigd.",
@@ -3973,7 +3975,7 @@
       "notebookImportBusy": "Er loopt al een import",
       "ssoSession": "Dit is niet beschikbaar terwijl je bent ingelogd met single sign-on. Log in met je wachtwoord om het te wijzigen.",
       "contactWriteBusy": "Er worden contacten naar hun adresboeken geschreven. Wacht tot dat klaar is.",
-      "contactWritePartial": "Niet elk adresboek kon worden teruggezet ({detail}). Er is niets ontkoppeld; probeer Ongedaan maken opnieuw.",
+      "contactWritePartial": "Niet elk adresboek kon worden teruggezet ({detail}). Er is niets ontkoppeld; probeer Ongedaan maken opnieuw. Werd er een Google-contact teruggezet, wacht dan eerst een minuut.",
       "sharedMailboxUnavailable": "Gedeelde mailboxen hebben de eigen mailserver van Rave nodig",
       "sharedMailboxNotFound": "Die gedeelde mailbox bestaat niet (meer)",
       "sharedMailboxName": "Geef de gedeelde mailbox een naam (hoogstens 60 tekens)",
@@ -4402,7 +4404,14 @@
         "keepCard": "{name} in {book}",
         "foldInto": "{names} wordt ermee samengevoegd en uit Rave verwijderd. In {book} verandert niets.",
         "localOnly": "alleen in Rave",
-        "cardFields": "Naam, bedrijf, verjaardag, notities en foto blijven zoals de kaart in {book} ze heeft. Adressen en nummers die ze niet heeft, worden alleen in Rave bewaard."
+        "cardFields": "Naam, bedrijf, verjaardag, notities en foto blijven zoals de kaart in {book} ze heeft. Adressen en nummers die ze niet heeft, worden alleen in Rave bewaard.",
+        "inBookDelete": "Wordt verwijderd uit {book}: {names}",
+        "inBookPhoto": "De foto blijft zoals de kaart van {name} in {book} die heeft.",
+        "inBookConfirmTitle": "Samenvoegen in {book}?",
+        "inBookConfirmGoogle": "{name} wordt in Google Contacten bijgewerkt met wat je hebt gekozen, en {names} {count, plural, one {wordt} other {worden}} verwijderd uit het Google-account. Ongedaan maken onder Recente samenvoegingen zet {count, plural, one {het} other {ze}} 30 dagen lang terug, als nieuwe Google-contacten.",
+        "inBookConfirmBook": "{name} wordt in {book} bijgewerkt met wat je hebt gekozen, en {names} {count, plural, one {wordt} other {worden}} verwijderd uit {book}. Ongedaan maken onder Recente samenvoegingen zet {count, plural, one {het} other {ze}} 30 dagen lang terug.",
+        "mergeAndDelete": "Samenvoegen en verwijderen",
+        "mergeNext": "Samenvoegen…"
       },
       "chat": {
         "title": "Mensen in chats die op een contact lijken ({count})",
@@ -4430,8 +4439,9 @@
       "mergeSelected": "Geselecteerde samenvoegen ({count})",
       "mergeSelectedConfirm": "{count, plural, one {# geselecteerde groep samenvoegen?} other {# geselecteerde groepen samenvoegen?}}",
       "mergeSelectedHint": "Elke groep wordt apart samengevoegd met de voorgestelde waarden (waar de contacten verschillen: die waarmee Bekijken en samenvoegen begint) en kan later onder Recent samengevoegd ongedaan worden gemaakt.",
-      "blocked": "{why, select, same_book {Beide staan in hetzelfde adresboek: ze daar samenvoegen komt in een latere versie.} other {Ze staan in verschillende adresboeken: koppel ze als één persoon.}}",
+      "blocked": "{why, select, read_only {Beide staan in een adresboek dat Rave niet kan wijzigen: voeg ze samen waar ze staan (in Google Contacten: Samenvoegen en corrigeren), dan neemt Rave het over bij de volgende synchronisatie.} other {Ze staan in verschillende adresboeken: koppel ze als één persoon.}}",
       "intoCard": "Samengevoegd met het contact in {book}: de kaart blijft daar zoals ze is; de adressen en nummers van de andere worden er alleen in Rave bij bewaard.",
+      "inBook": "{count, plural, =2 {Beide staan in {book}} other {Alle # staan in {book}}}: ze worden daar samengevoegd. Het contact dat blijft wordt bijgewerkt in {book} en de andere worden daaruit verwijderd; Ongedaan maken zet ze 30 dagen lang terug.",
       "link": {
         "title": "Koppelen als één persoon",
         "explain": "Deze contacten staan op verschillende plekken ({places}). Rave toont ze als één persoon: er wordt niets gewijzigd in of verwijderd uit een adresboek, en elk blijft te bewerken waar het staat.",
@@ -4474,7 +4484,15 @@
         "left": "Blijven zoals ze zijn (het adresboek is nu alleen-lezen): {names}",
         "finish": "Afronden",
         "notFinished": "Niet afgerond: {names}",
-        "filledRow": "aangevuld"
+        "filledRow": "aangevuld",
+        "inBookPartial": "Samengevoegd met {name}, maar nog niet uit het adresboek verwijderd: {names}. Voltooi of maak het ongedaan onder Recente samenvoegingen.",
+        "inBookRow": "in {book}",
+        "undoing": "Ongedaan maken niet afgerond: maak opnieuw ongedaan om de rest terug te zetten.",
+        "changed": "Sindsdien gewijzigd in het adresboek, dus gelaten zoals het is: {names}. Maak ongedaan en voeg opnieuw samen om de wijziging mee te nemen.",
+        "abandon": "Opgeven",
+        "abandonTitle": "Dit ongedaan maken opgeven?",
+        "abandonConfirm": "Wat is teruggezet, blijft teruggezet. De rest blijft zoals het samenvoegen het achterliet en kan niet meer ongedaan worden gemaakt.",
+        "abandonedRow": "Ongedaan maken opgegeven"
       },
       "movedRow": "{removed} verplaatst naar {survivor}"
     },
@@ -4485,8 +4503,8 @@
       "search": "Contacten zoeken",
       "results": "Contacten",
       "none": "Geen contacten gevonden.",
-      "notOwn": "Twee contacten uit hetzelfde adresboek kunnen in Rave nog niet worden samengevoegd.",
-      "cardHint": "Een contact uit een adresboek kan worden samengevoegd met Raves eigen contacten (die gaan erin op), of als één persoon worden gekoppeld aan een contact uit een ander adresboek."
+      "notOwn": "Twee contacten uit een alleen-lezen adresboek kunnen niet in Rave worden samengevoegd.",
+      "cardHint": "Een adresboekcontact kan worden samengevoegd met Raves eigen contacten (die gaan erin op) of met een ander contact uit hetzelfde adresboek (daar samengevoegd), of als één persoon worden gekoppeld aan een contact uit een ander adresboek."
     },
     "person": {
       "title": "{count, plural, one {Ook in een ander adresboek (gekoppeld)} other {Ook in # andere adresboeken (gekoppeld)}}",
