@@ -436,11 +436,15 @@ fn google_book(conn: &Connection, book: i64) -> Result<bool, String> {
 }
 
 /// Log rows older than the undo window and beyond the last few hundred go;
-/// the cards a move deleted are kept for the undo window only.
+/// the cards a move deleted are kept for the undo window only. A row whose
+/// undo was started and did not finish stays, with its cards.
 pub(crate) fn prune_log(conn: &Connection, now: i64) -> Result<(), String> {
     super::book_merge::forget_old_cards(conn, now - KEEP_SECS)?;
     conn.execute(
-        "DELETE FROM contact_merges WHERE created_at < ?1 AND id NOT IN (SELECT id FROM contact_merges ORDER BY id DESC LIMIT ?2)",
+        &format!(
+            "DELETE FROM contact_merges WHERE created_at < ?1 AND id NOT IN (SELECT id FROM contact_merges ORDER BY id DESC LIMIT ?2) AND NOT ({})",
+            super::book_merge::UNDOING_SQL
+        ),
         params![now - KEEP_SECS, KEEP_AT_LEAST],
     )
     .map(|_| ())
@@ -759,11 +763,15 @@ pub struct MergeView {
 /// A log row as read: id, created_at, batch, state, survivor, before, after, kind.
 type LogRow = (i64, i64, Option<String>, String, String, String, String, String);
 
-/// The merges of the last 30 days, newest first.
+/// The merges of the last 30 days (and older ones whose undo did not
+/// finish), newest first.
 pub fn recent(conn: &Connection, now: i64) -> Result<Vec<MergeView>, String> {
     let rows: Vec<LogRow> = {
         let mut st = conn
-            .prepare("SELECT id, created_at, batch, state, survivor, before, after, kind FROM contact_merges WHERE created_at >= ?1 ORDER BY id DESC")
+            .prepare(&format!(
+                "SELECT id, created_at, batch, state, survivor, before, after, kind FROM contact_merges WHERE created_at >= ?1 OR {} ORDER BY id DESC",
+                super::book_merge::UNDOING_SQL
+            ))
             .map_err(sql)?;
         st.query_map([now - KEEP_SECS], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))
             .map_err(sql)?

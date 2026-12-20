@@ -520,6 +520,37 @@ async fn undo_of_a_refused_delete_gives_the_chat_people_back_and_a_deleted_part_
 }
 
 #[tokio::test]
+async fn an_undo_that_stopped_half_way_keeps_its_row_and_cards_past_the_undo_window() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+    let f = Fx::new(&[("g1", alice_at_google())]).await;
+    f.add_dav(&base).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let g = f.by_email("alice@work.example").await.unwrap();
+    let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+
+    // The undo takes the additions out, then cannot put the card back.
+    dav.lock().unwrap().writable = false;
+    assert!(matches!(f.undo(rep.id).await, Err(UndoFail::Partial(_))));
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example"]);
+    assert!(card(&dav, "alice.vcf").is_none());
+    // Finishing the move again is refused: the undo is to be finished.
+    assert!(matches!(finish(&f.books(), &f.pool, USER, rep.id, now()).await, Err(WriteError::Invalid(_))));
+
+    // 31 days later, after the log was pruned: the row and its card are still there.
+    let later = now() + 31 * 86_400;
+    f.db(move |c| merge::prune_log(c, later)).await;
+    let listed = f.db(move |c| merge::recent(c, later)).await;
+    let row = listed.iter().find(|m| m.id == rep.id).expect("listed while its undo is unfinished");
+    assert!(row.write.as_ref().is_some_and(|w| w.undoing));
+    dav.lock().unwrap().writable = true;
+    undo(&f.books(), &f.pool, USER, rep.id, later).await.unwrap();
+    assert_eq!(card(&dav, "alice.vcf").unwrap(), ALICE);
+    assert_eq!(f.by_email("alice@example.com").await.unwrap().id, a.id);
+}
+
+#[tokio::test]
 async fn read_only_books_are_never_moved_out_of_or_into_and_carddav_to_carddav_moves() {
     let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
     let (other_base, other) = dav_with(&[("alice-work.vcf", ALICE_WORK)], true).await;

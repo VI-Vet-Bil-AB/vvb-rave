@@ -274,6 +274,20 @@ pub(crate) struct Record {
     /// A merge inside one address book: the merged card and how far it got.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     in_book: Option<in_book::Written>,
+    /// An undo started and did not finish: some of it is changed back
+    /// already. The row and its kept cards stay (also past the undo window)
+    /// until the undo is tried again and finishes; it is not finished.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    undoing: bool,
+}
+
+/// SQL: whether a log row's writes have an undo that did not finish
+/// ([`Record::undoing`]).
+pub(crate) const UNDOING_SQL: &str = "COALESCE(CASE WHEN json_valid(after) THEN json_extract(after, '$.write.undoing') END, 0) = 1";
+
+/// Whether a log row's `after` has an undo that did not finish.
+pub(crate) fn undoing(after: &str) -> bool {
+    record_of(after).is_some_and(|r| r.undoing)
 }
 
 /// A member of the link and what happened to it.
@@ -372,6 +386,9 @@ pub struct PartView {
 pub struct WriteView {
     pub kind: WriteKind,
     pub parts: Vec<PartView>,
+    /// An undo was started and did not finish (undo again).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub undoing: bool,
 }
 
 impl WriteView {
@@ -418,7 +435,7 @@ fn record_of(after: &str) -> Option<Record> {
 
 /// A link log row's writes, for Recent merges (`None`: a plain link).
 pub fn view(after: &str) -> Option<WriteView> {
-    record_of(after).map(|r| WriteView { kind: r.kind, parts: part_views(&r) })
+    record_of(after).map(|r| WriteView { kind: r.kind, parts: part_views(&r), undoing: r.undoing })
 }
 
 /// Whether log row `id` wrote to the address books (undone with [`undo`]).
@@ -433,7 +450,7 @@ pub(crate) fn needs_books(conn: &Connection, id: i64) -> Result<bool, String> {
 }
 
 /// The cards moves deleted before `before` (older than the undo window)
-/// are forgotten.
+/// are forgotten, except those of a row whose undo did not finish.
 pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), String> {
     let rows: Vec<(i64, String)> = {
         let mut st = conn
@@ -442,7 +459,7 @@ pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), Str
         st.query_map([before], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
     for (id, after) in rows {
-        let Some(mut r) = record_of(&after) else { continue };
+        let Some(mut r) = record_of(&after).filter(|r| !r.undoing) else { continue };
         for p in &mut r.parts {
             if let Some(c) = &mut p.card {
                 c.raw.clear();
@@ -579,7 +596,7 @@ fn plan(conn: &Connection, ids: &[String], primary: &str, kind: WriteKind, serve
             }
         }
     }
-    Ok(Ok((Record { kind, parts, target: TargetSnap::default(), in_book: None }, primary)))
+    Ok(Ok((Record { kind, parts, target: TargetSnap::default(), in_book: None, undoing: false }, primary)))
 }
 
 /// Link contacts of different address books (as [`people::link`]) and make
@@ -618,6 +635,9 @@ pub async fn finish(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
     let mut record = record_of(&after).ok_or(WriteError::NotFound)?;
     if state != "partial" || created_at < now - super::merge::KEEP_SECS {
         return Err(WriteError::Gone);
+    }
+    if record.undoing {
+        return Err(WriteError::Invalid("An undo of this was started: undo it again to finish".into()));
     }
     if record.kind == WriteKind::Merge {
         in_book::run(books, pool, user, id, &mut record).await?;
@@ -909,6 +929,10 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     for p in r.parts.iter_mut() {
         p.error.clear();
     }
+    // Before anything is changed back: the row and its cards are kept
+    // until this undo finishes, however long that takes.
+    r.undoing = true;
+    save(pool, user, id, &r).await?;
     // What was added, taken out (only what is still there).
     for n in 0..r.parts.len() {
         if r.parts[n].added.is_empty() {

@@ -180,7 +180,7 @@ fn prepare(conn: &Connection, input: &MergeInput, serves: (bool, bool)) -> Resul
     let (snap, photos) = merge::snapshot(conn, &ids)?;
     let after = merge::row_map(conn, &input.survivor)?.ok_or(MergeError::Stale)?;
     let in_book = Written { fields, ..Written::default() };
-    let record = Record { kind: WriteKind::Merge, parts, target: TargetSnap::default(), in_book: Some(in_book) };
+    let record = Record { kind: WriteKind::Merge, parts, target: TargetSnap::default(), in_book: Some(in_book), undoing: false };
     Ok(Plan { survivor: input.survivor.clone(), snap, photos, record, cards, after })
 }
 
