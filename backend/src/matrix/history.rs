@@ -653,9 +653,13 @@ pub async fn known(user: &str, room: &Room, event: &str) -> Result<bool, String>
         .is_none_or(|p| p.observed_at.is_some()))
 }
 
-/// Preserve the startup notification gate for ordinary rooms. For a cleared
-/// room use the time the event was verified, even when its sender clock is
-/// old. [`Deliveries`] verifies a cleared room before its deliveries run.
+/// The startup notification gate: an event is live only when it was sent
+/// after this connection started, so the backlog a restart catches up shows
+/// in the timeline and search without notifying or firing webhooks. A cleared
+/// room applies the same gate and also needs the event verified as newer than
+/// the removal; verification happens while the backlog is delivered, so it
+/// alone would let that backlog through (#92). [`Deliveries`] verifies a
+/// cleared room before its deliveries run.
 pub(super) async fn live(user: &str, room: &Room, event: &str, sent_at: u64, started_at: u64) -> bool {
     let decision = match index::history_db() {
         Ok(db) => live_with_db(db, user, room, event, sent_at, started_at).await,
@@ -670,8 +674,11 @@ pub(super) async fn live(user: &str, room: &Room, event: &str, sent_at: u64, sta
 async fn live_with_db(
     db: &db::pool::DbPoolManager, user: &str, room: &Room, event: &str, sent_at: u64, started_at: u64,
 ) -> Result<bool, String> {
+    if sent_at < started_at {
+        return Ok(false);
+    }
     let Some(p) = position(db, user, room.own_user_id().as_str(), room.room_id().as_str(), Some(event)).await? else {
-        return Ok(sent_at >= started_at);
+        return Ok(true);
     };
     // Not verified: from before the removal, or the room was cleared after
     // this delivery was dispatched (the indexer still picks the event up).
@@ -826,7 +833,12 @@ mod tests {
 
         hs.send([message("$late", 2)]);
         assert!(refresh_with_db(&db, USER, &room, "main", Some("$late")).await.unwrap());
-        assert!(live_with_db(&db, USER, &room, "$late", 2, 10).await.unwrap());
+        // Verified as newer than the removal, so it is shown and live for a
+        // connection that started before it was sent...
+        assert!(live_with_db(&db, USER, &room, "$late", 2, 1).await.unwrap());
+        // ...but backlog for one that started later: a restart's catch-up
+        // neither notifies nor fires webhooks in a cleared room (#92).
+        assert!(!live_with_db(&db, USER, &room, "$late", 2, 10).await.unwrap());
         assert!(!refresh_with_db(&db, USER, &room, "main", Some("$future")).await.unwrap());
         assert!(!live_with_db(&db, USER, &room, "$future", 9000, 10).await.unwrap());
         let rooms = db::pool::with_user_db(&db, USER, |conn| read_rooms(conn, ALICE, None, None)).await.unwrap();
