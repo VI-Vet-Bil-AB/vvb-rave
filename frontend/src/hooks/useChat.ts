@@ -607,10 +607,20 @@ export function useBridgeLoginStatus(bridge: string, active: boolean) {
   });
 }
 
+/**
+ * Whether a room is left out of the list: a network's status updates
+ * (WhatsApp's status broadcast, #152) unless the user shows them. The
+ * server leaves them out of `/chat/rooms` the same way.
+ */
+export function statusRoomHidden(qc: QueryClient, room: Pick<ChatRoom, "status_broadcast">): boolean {
+  return !!room.status_broadcast && qc.getQueryData<{ chat_status_updates?: boolean }>(["display-preferences"])?.chat_status_updates !== true;
+}
+
 function upsertRoom(qc: QueryClient, room: ChatRoom) {
   qc.setQueryData<ChatRoomsResponse>(CHAT_ROOMS_KEY, (old) => {
     if (!old) return old;
     const rest = old.rooms.filter((r) => r.id !== room.id);
+    if (statusRoomHidden(qc, room)) return { ...old, rooms: rest };
     const bridgeRest = (old.bridge_rooms ?? []).filter((r) => r.id !== room.id);
     // A bridge's management room is kept apart from the chats.
     if (room.bridge_room) return { ...old, rooms: rest, bridge_rooms: [room, ...bridgeRest] };

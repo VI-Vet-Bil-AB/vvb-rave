@@ -1707,6 +1707,11 @@
         "description": "Show the people in a chat that you are typing",
         "keywords": "chat, typing, indicator, privacy, writing"
       },
+      "chatStatusUpdates": {
+        "label": "Status updates",
+        "description": "Show WhatsApp status updates in the chat list",
+        "keywords": "chat, whatsapp, status, stories, updates, broadcast, hide"
+      },
       "chatNotifications": {
         "label": "Chat notifications",
         "description": "Notifications for new chat messages, per network",
@@ -2689,6 +2694,8 @@
       "layoutCompact": "Compact",
       "sendTyping": "Show when I'm typing",
       "sendTypingDescription": "The people in a chat see that you are typing, on the networks that show it",
+      "statusUpdates": "Status updates",
+      "statusUpdatesDescription": "Show WhatsApp status updates (your contacts' stories) as a chat",
       "mediaRetention": "Keep media",
       "mediaRetentionDescription": "Pictures and files you open in chat are kept on this server for a while so they open faster next time. Files not opened for this long are removed from the cache; the chat itself keeps them.",
       "retention30": "30 days",
