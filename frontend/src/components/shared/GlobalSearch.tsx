@@ -221,7 +221,7 @@ function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
             <div key={section.key} role="group" aria-labelledby={headingId} className="pb-1" data-testid={`global-search-group-${section.key}`}>
               <div id={headingId} className="flex items-baseline gap-2 px-2.5 pb-1 pt-2 text-xs font-semibold text-muted-foreground">
                 <span>{section.label}</span>
-                {section.note && <span className="font-normal text-muted-foreground/80">{section.note}</span>}
+                {section.note && <span className="font-normal text-muted-foreground">{section.note}</span>}
               </div>
               {section.rows.map((row) => {
                 const i = index++;

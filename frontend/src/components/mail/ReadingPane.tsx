@@ -505,7 +505,7 @@ export function ReadingPane() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-4 py-8 text-center w-full">
         <p className="text-sm text-muted-foreground">{t("failedToLoad")}</p>
-        <p className="max-w-md text-xs text-muted-foreground/60">{errMsg}</p>
+        <p className="max-w-md text-xs text-muted-foreground">{errMsg}</p>
         <Button variant="outline" size="sm" onClick={() => refetch()}>
           {tc("retry")}
         </Button>

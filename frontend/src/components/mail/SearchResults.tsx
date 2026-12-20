@@ -593,7 +593,7 @@ export function SearchResults() {
           <SearchX className="size-10 text-muted-foreground/40" strokeWidth={1.25} />
           <div>
             <p className="text-sm font-medium text-muted-foreground">{t("noResults")}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground/70">{t("noResultsHint")}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("noResultsHint")}</p>
           </div>
         </div>
       )}

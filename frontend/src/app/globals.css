@@ -167,6 +167,29 @@
   --sidebar-ring: hsl(20 75% 55%);
 }
 
+/*
+ * Text contrast: High (issue #153). The palette variables are already moved to
+ * AAA (lib/palette.ts); here text faded with an opacity modifier reads at its
+ * full colour. /30 and /40 are left: disabled items, icons and decoration.
+ * Outside any layer, so it wins over the utilities.
+ */
+html[data-contrast="high"] :is(
+    .text-muted-foreground\/50, .text-muted-foreground\/60, .text-muted-foreground\/70, .text-muted-foreground\/80, .text-muted-foreground\/90
+  ) {
+  color: var(--muted-foreground);
+}
+html[data-contrast="high"] :is(
+    .text-foreground\/50, .text-foreground\/60, .text-foreground\/70, .text-foreground\/80, .text-foreground\/85, .text-foreground\/90
+  ) {
+  color: var(--foreground);
+}
+html[data-contrast="high"] :is(.text-sidebar-foreground\/50, .text-sidebar-foreground\/60, .text-sidebar-foreground\/70, .text-sidebar-foreground\/80) {
+  color: var(--sidebar-foreground);
+}
+html[data-contrast="high"] :is(.placeholder\:text-muted-foreground\/50, .placeholder\:text-muted-foreground\/60)::placeholder {
+  color: var(--muted-foreground);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

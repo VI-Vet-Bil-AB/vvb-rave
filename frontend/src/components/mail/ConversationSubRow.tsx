@@ -113,7 +113,7 @@ export const ConversationSubRow = memo(function ConversationSubRow({
           <span className="ml-1.5 rounded bg-muted px-1 text-[10px] text-muted-foreground">{otherFolder}</span>
         )}
         {message.snippet && (
-          <span className={subdued ? "text-muted-foreground/70" : "text-muted-foreground"}> &mdash; {message.snippet}</span>
+          <span className="text-muted-foreground"> &mdash; {message.snippet}</span>
         )}
       </span>
       {message.has_attachments && <Paperclip className="size-3 shrink-0 text-muted-foreground" />}
