@@ -8,9 +8,13 @@
 //! - a mail's attachment: the language of the mail's own text, when it is
 //!   clear and one of the languages read;
 //! - otherwise (a file in Files, a chat file, a mail with too little text):
-//!   the configured order first, then the language of what was read; when
-//!   that is clearly another of the languages, the file is read once more
-//!   with it first (`Ocr::extract_by`).
+//!   the configured order.
+//!
+//! Either way the language of what was read then has the last word: when
+//! it is clearly another of the languages than the one read first, the file
+//! is read once more with it first (`Ocr::extract_by`). A mail's text only
+//! guesses at its attachments' language ("See the attachments." above a
+//! Swedish receipt); the page itself, once read, says for sure.
 //!
 //! Detection is `whatlang` (offline trigram profiles), limited to the
 //! languages read, so that it only ever picks among them.
@@ -100,13 +104,12 @@ pub fn with_first(langs: &str, first: &str) -> String {
 }
 
 /// The order to read a document in first: the language of `context` (the
-/// mail's text) first when it is clear, else `langs` as configured. The
-/// second value says whether the order came from the context (then there is
-/// no second reading).
-pub fn for_context(langs: &str, context: Option<&str>) -> (String, bool) {
+/// mail's text) first when it is clear, else `langs` as configured. What
+/// is read in it may still be read again (`second_reading`).
+pub fn for_context(langs: &str, context: Option<&str>) -> String {
     match context.and_then(|c| detect(c, langs, MIN_CONTEXT_LETTERS)) {
-        Some(first) => (with_first(langs, first), true),
-        None => (langs.to_string(), false),
+        Some(first) => with_first(langs, first),
+        None => langs.to_string(),
     }
 }
 
@@ -154,29 +157,29 @@ mod tests {
 
     #[test]
     fn the_mails_language_comes_first() {
-        assert_eq!(for_context("eng+swe", Some(SWEDISH_MAIL)), ("swe+eng".into(), true));
-        assert_eq!(for_context("eng+swe", Some(ENGLISH_MAIL)), ("eng+swe".into(), true));
-        assert_eq!(for_context("swe+eng", Some(ENGLISH_MAIL)), ("eng+swe".into(), true));
-        assert_eq!(for_context("eng+deu+swe", Some(SWEDISH_MAIL)), ("swe+eng+deu".into(), true), "the rest keep their order");
-        assert_eq!(for_context("eng+swe", Some("Hej, här kommer fakturan för december.")), ("swe+eng".into(), true), "a short mail is enough");
+        assert_eq!(for_context("eng+swe", Some(SWEDISH_MAIL)), "swe+eng");
+        assert_eq!(for_context("eng+swe", Some(ENGLISH_MAIL)), "eng+swe");
+        assert_eq!(for_context("swe+eng", Some(ENGLISH_MAIL)), "eng+swe");
+        assert_eq!(for_context("eng+deu+swe", Some(SWEDISH_MAIL)), "swe+eng+deu", "the rest keep their order");
+        assert_eq!(for_context("eng+swe", Some("Hej, här kommer fakturan för december.")), "swe+eng", "a short mail is enough");
         assert_eq!(
             for_context("eng+deu", Some("Anbei die Rechnung für den letzten Monat. Viele Grüße")),
-            ("deu+eng".into(), true)
+            "deu+eng"
         );
     }
 
     #[test]
     fn unclear_mail_keeps_the_configured_order() {
-        assert_eq!(for_context("eng+swe", None), ("eng+swe".into(), false));
-        assert_eq!(for_context("eng+swe", Some("")), ("eng+swe".into(), false));
-        assert_eq!(for_context("eng+swe", Some("/Anna")), ("eng+swe".into(), false), "too short");
-        assert_eq!(for_context("eng+swe", Some("Se bifogad faktura.")), ("eng+swe".into(), false), "too short to be sure");
-        assert_eq!(for_context("eng+swe", Some("12345 67890 2026-12-19 14:00")), ("eng+swe".into(), false), "no words");
-        assert_eq!(for_context("swe", Some(ENGLISH_MAIL)), ("swe".into(), false), "one language: nothing to choose");
+        assert_eq!(for_context("eng+swe", None), "eng+swe");
+        assert_eq!(for_context("eng+swe", Some("")), "eng+swe");
+        assert_eq!(for_context("eng+swe", Some("/Anna")), "eng+swe", "too short");
+        assert_eq!(for_context("eng+swe", Some("Se bifogad faktura.")), "eng+swe", "too short to be sure");
+        assert_eq!(for_context("eng+swe", Some("12345 67890 2026-12-19 14:00")), "eng+swe", "no words");
+        assert_eq!(for_context("swe", Some(ENGLISH_MAIL)), "swe", "one language: nothing to choose");
         // A link or a quoted earlier mail does not decide.
         assert_eq!(
             for_context("eng+swe", Some("https://example.com/the-invoice-for-this-month-is-attached\n> Please find the invoice attached, thank you")),
-            ("eng+swe".into(), false)
+            "eng+swe"
         );
     }
 
@@ -191,6 +194,10 @@ mod tests {
         assert_eq!(second_reading("eng+swe", english), None);
         assert_eq!(second_reading("eng+swe", "Summa 214,40 kr\n39,90 120,00 54,50"), None, "too little text");
         assert_eq!(second_reading("eng", read), None);
+        // The stack test's receipt photo, read with English first because
+        // its mail said "See the attachments." (#161): Swedish enough.
+        let receipt = "Faktura blabarssylt 456\nExempelgatan 1\n\nAtt betala 120,00 kr\n";
+        assert_eq!(second_reading("eng+swe", receipt).as_deref(), Some("swe+eng"));
     }
 
     #[test]

@@ -339,11 +339,14 @@ mail is common):
   text, quoted earlier messages and links left out), when that is clearly one of the languages
   read (a sentence or two is usually enough; a bare *Se bifogad faktura.* is not).
 - **A PDF's scanned pages** go by the PDF's own text layer when it has some words.
-- **Anything else** (files in Files, chat files, a mail with too little text to tell): the file is
-  read in the configured order, and when what came out is clearly in another of the languages,
-  it is read once more with that one first and the second reading is kept (unless it lost much of
-  the text). That costs one extra reading, only when the first gave enough text to tell, and only
-  within the file's `OCR_TIMEOUT_SECS`.
+- **Anything else** (files in Files, chat files, a mail with too little text to tell): the
+  configured order.
+
+Then the file has the last word: when what came out is clearly in another of the languages than
+the one read first, it is read once more with that one first and the second reading is kept
+(unless it lost much of the text). So a Swedish receipt sent with an English *See the
+attachments.* still keeps its å, ä and ö. That costs one extra reading, only when the first gave
+enough text to tell, and only within the file's `OCR_TIMEOUT_SECS`.
 
 The language is told by [whatlang](https://github.com/greyblake/whatlang-rs), in Rave, offline,
 and only among the languages read. Text read before this is kept as it was read; changing the
