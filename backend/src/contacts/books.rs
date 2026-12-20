@@ -121,6 +121,16 @@ impl<'a> Books<'a> {
         }
     }
 
+    /// Delete an address book's contact only as it was read (`etag`, and
+    /// `raw` when there is none): a newer copy at its server is not deleted
+    /// ([`EditError::Conflict`]; the deletes of a move or a merge).
+    pub async fn delete_exact(&self, user: &str, contact: &str, etag: Option<&str>, raw: &str) -> Result<(), EditError> {
+        match self.owner_of(user, contact).await? {
+            BookOwner::Google(_) => self.google()?.delete_contact_exact(self.pool, user, contact, etag.ok_or(EditError::Conflict)?).await,
+            BookOwner::CalDav(_) => self.dav()?.delete_contact_exact(user, contact, etag, raw).await,
+        }
+    }
+
     /// Read a contact's card from its server again (stored as a sync
     /// would); its place as it is now (`None`: gone at its server).
     pub async fn reread(&self, user: &str, contact: &str) -> Result<Option<CardPlace>, EditError> {

@@ -1624,6 +1624,43 @@ impl CalDavAccounts {
         r
     }
 
+    /// Delete a contact's card only as it was read: `If-Match` with `etag`
+    /// (none known: the card is fetched and must still be `raw`), and a
+    /// newer copy at the server (412) is not deleted but refused
+    /// ([`EditError::Conflict`]), never tried again with the newer etag. For
+    /// the deletes of a move or a merge, whose values were taken from the
+    /// card as it was read.
+    pub async fn delete_contact_exact(&self, user: &str, contact_id: &str, etag: Option<&str>, raw: &str) -> Result<(), EditError> {
+        let Located { target: t, .. } = self.locate_contact(user, contact_id).await?;
+        let (row, password) = self.edit_session(user, t.source).await?;
+        let session = self.session_for(&row, &password);
+        let r = async {
+            let e = match etag {
+                Some(e) => e.to_string(),
+                None => match self.refetch_card(user, &session, &t).await? {
+                    Some((now, Some(e))) if now == raw => e,
+                    Some(_) => return Err(EditError::Conflict),
+                    None => return Ok(()),
+                },
+            };
+            match caldav::delete(&session, &t.url, &e).await? {
+                Written::Done { .. } | Written::Gone => {
+                    self.forget_card(user, &t).await?;
+                    let id = contact_id.to_string();
+                    db::pool::with_user_db(&self.pool, user, move |c| crate::db::contacts::delete_contact(c, &id).map(|_| ()))
+                        .await
+                        .map_err(internal)
+                }
+                Written::Conflict => Err(EditError::Conflict),
+            }
+        }
+        .await;
+        if let Err(e) = &r {
+            self.note_failure(user, t.source, &row, e).await;
+        }
+        r
+    }
+
     /// Read a contact's card from its server again and store it (a read-only
     /// book's too). `false`: the card is gone there (forgotten here too).
     pub async fn reread_contact(&self, user: &str, contact_id: &str) -> Result<bool, EditError> {

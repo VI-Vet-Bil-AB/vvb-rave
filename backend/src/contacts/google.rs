@@ -1527,10 +1527,33 @@ impl<'a> GoogleContacts<'a> {
 
     /// Delete a contact that comes from Google, at Google too.
     pub async fn delete_contact(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str) -> Result<(), EditError> {
+        self.delete_person(pool, user, contact_id, None).await
+    }
+
+    /// Delete a contact that comes from Google only as it was read: the
+    /// person is read again right before (`people.deleteContact` takes no
+    /// etag), and one whose etag is no longer `etag` is kept as Google has
+    /// it now and not deleted ([`EditError::Conflict`]). For the deletes of
+    /// a move or a merge, whose values were taken from the person as read.
+    pub async fn delete_contact_exact(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str, etag: &str) -> Result<(), EditError> {
+        self.delete_person(pool, user, contact_id, Some(etag)).await
+    }
+
+    async fn delete_person(&self, pool: &db::pool::DbPoolManager, user: &str, contact_id: &str, etag: Option<&str>) -> Result<(), EditError> {
         let id = contact_id.to_string();
         let loc = db::pool::with_user_db(pool, user, move |c| locate(c, &id)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
         Self::needs_scope(pool, user, loc.account).await?;
         let token = self.token(pool, user, loc.account).await?;
+        if let Some(etag) = etag {
+            match self.get_person(&token, &loc.href).await {
+                Ok(p) if p.get("etag").and_then(Value::as_str) != Some(etag) => {
+                    self.keep_person(pool, user, loc.account, loc.book, p).await?;
+                    return Err(EditError::Conflict);
+                }
+                Ok(_) | Err(GError::Gone) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
         let req = self.g.http().delete(format!("{}/{}:deleteContact", self.api, loc.href)).bearer_auth(&token);
         match self.send(req, "Google contact delete").await {
             Ok(_) | Err(GError::Gone) => {}

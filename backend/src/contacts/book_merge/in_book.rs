@@ -40,7 +40,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{book_name, code, hand_over, kept, load, missing, put_back, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
+use super::{book_name, code, stored_card, hand_over, kept, load, missing, put_back, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
 use crate::contacts::address_books::{self, BookOwner};
 use crate::contacts::books::{card_place, Books};
 use crate::contacts::duplicates::{self, MergeFields};
@@ -105,17 +105,6 @@ struct Plan {
     cards: Vec<(String, Option<String>, String)>,
     /// The row of the contact that stays (the log row's `after`).
     after: serde_json::Map<String, Value>,
-}
-
-/// The card of contact `id` as stored: its etag and vCard.
-fn stored_card(conn: &Connection, id: &str) -> Result<Option<(Option<String>, String)>, String> {
-    conn.query_row(
-        "SELECT o.etag, o.raw FROM contacts c JOIN card_objects o ON o.book_id = c.book_id AND o.href = c.card_href WHERE c.id = ?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )
-    .optional()
-    .map_err(sql)
 }
 
 fn prepare(conn: &Connection, input: &MergeInput, serves: (bool, bool)) -> Result<Plan, MergeError> {

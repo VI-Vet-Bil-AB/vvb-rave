@@ -1071,3 +1071,29 @@ async fn a_star_survives_contacts_switched_off_and_on() {
     f.on().await;
     assert!(!favourite(&f, "anna@work.example").await, "unstarred at Google meanwhile");
 }
+
+#[tokio::test]
+async fn an_exact_delete_keeps_a_person_changed_at_google_since_it_was_read() {
+    let (f, mock) = fixture(standard(), Some(ALL_SCOPES)).await;
+    f.on().await;
+    let a = f.contact("anna@work.example").await.unwrap();
+    let read = f.db(|c| c.query_row("SELECT etag FROM card_objects WHERE href = 'people/c1'", [], |r| r.get::<_, String>(0)).map_err(sql)).await;
+    // Changed at Google after Rave read it.
+    {
+        let mut m = mock.lock().unwrap();
+        let mut p = m.person("c1");
+        p["urls"] = json!([{ "value": "https://anna.example" }]);
+        p["biographies"] = json!([{ "value": "Met at the fair, and again", "contentType": "TEXT_PLAIN" }]);
+        m.put("c1", p);
+    }
+    assert_eq!(f.people().delete_contact_exact(&f.pool, USER, &a.id, &read).await, Err(EditError::Conflict));
+    assert!(mock.lock().unwrap().people.contains_key("c1"), "not deleted");
+    assert!(mock.lock().unwrap().calls_of("DELETE").is_empty());
+    // Rave keeps Google's copy now.
+    assert_eq!(f.contact("anna@work.example").await.unwrap().notes, "Met at the fair, and again");
+    // As read: deleted.
+    let now = f.db(|c| c.query_row("SELECT etag FROM card_objects WHERE href = 'people/c1'", [], |r| r.get::<_, String>(0)).map_err(sql)).await;
+    f.people().delete_contact_exact(&f.pool, USER, &a.id, &now).await.unwrap();
+    assert!(!mock.lock().unwrap().people.contains_key("c1"));
+    assert!(f.contact("anna@work.example").await.is_none());
+}

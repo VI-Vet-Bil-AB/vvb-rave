@@ -428,6 +428,27 @@ async fn a_delete_that_fails_is_reported_and_finishing_adds_nothing_twice() {
 }
 
 #[tokio::test]
+async fn a_card_changed_at_its_server_right_before_the_delete_is_not_deleted() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
+    let f = Fx::new(&[("g1", alice_at_google())]).await;
+    f.add_dav(&base).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let g = f.by_email("alice@work.example").await.unwrap();
+    // Someone adds a note at the CardDAV server between Rave's read and its DELETE.
+    let changed = ALICE.replace("END:VCARD", "NOTE:Call after five\r\nEND:VCARD");
+    dav.lock().unwrap().change_before_delete = Some(changed.clone());
+
+    let (_, rep) = f.link(&[&a.id, &g.id], &g.id, WriteKind::Move).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert_eq!((part(&rep, &a.id).state.as_str(), part(&rep, &a.id).error.as_str()), ("pending", "conflict"));
+    // One DELETE with the etag read, not tried again with the newer one.
+    assert_eq!(dav.lock().unwrap().writes.iter().filter(|w| w.0 == "DELETE").count(), 1);
+    assert_eq!(card(&dav, "alice.vcf").unwrap(), changed);
+    assert!(f.by_id(&a.id).await.is_some());
+}
+
+#[tokio::test]
 async fn read_only_books_are_never_moved_out_of_or_into_and_carddav_to_carddav_moves() {
     let (base, dav) = dav_with(&[("alice.vcf", ALICE)], true).await;
     let (other_base, other) = dav_with(&[("alice-work.vcf", ALICE_WORK)], true).await;

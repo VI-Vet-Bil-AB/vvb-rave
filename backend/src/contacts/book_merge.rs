@@ -790,13 +790,33 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         r.parts[n].card = card;
         // Kept before the delete: an undo can put it back whatever happens next.
         save(pool, user, id, r).await?;
-        match books.delete(user, &m).await {
+        match delete_as_read(books, pool, user, &m).await {
             Ok(()) => r.parts[n].state = "deleted".into(),
             Err(e) => r.parts[n].error = code(&e),
         }
         save(pool, user, id, r).await?;
     }
     Ok(())
+}
+
+/// The card of contact `id` as stored: its etag and vCard.
+fn stored_card(conn: &Connection, id: &str) -> Result<Option<(Option<String>, String)>, String> {
+    conn.query_row(
+        "SELECT o.etag, o.raw FROM contacts c JOIN card_objects o ON o.book_id = c.book_id AND o.href = c.card_href WHERE c.id = ?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()
+    .map_err(sql)
+}
+
+/// Delete contact `id` from its book only as its card is stored (read
+/// from its server just before): a newer copy there is not deleted
+/// ([`EditError::Conflict`], never tried again with the newer etag).
+async fn delete_as_read(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: &str) -> Result<(), EditError> {
+    let cid = id.to_string();
+    let (etag, raw) = db::pool::with_user_db(pool, user, move |c| stored_card(c, &cid)).await.map_err(EditError::Internal)?.ok_or(EditError::NotFound)?;
+    books.delete_exact(user, id, etag.as_deref(), &raw).await
 }
 
 fn strings(conn: &Connection, sql_text: &str, id: &str) -> Result<Vec<String>, String> {
