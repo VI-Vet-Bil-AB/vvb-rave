@@ -822,6 +822,108 @@ pub fn new_card(uid: &str, fields: &Fields, now: chrono::DateTime<chrono::Utc>) 
     join(&lines)
 }
 
+/// Properties Rave reads or writes itself, or that make a card the card it
+/// is: a merge does not carry them from one card to another.
+const READ_PROPS: &[&str] = &[
+    "BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "NOTE", "BDAY", "ADR", "PHOTO", "KIND", "X-ADDRESSBOOKSERVER-KIND",
+    "X-ADDRESSBOOKSERVER-MEMBER", "LABEL", "X-ABLABEL", "X-ABSHOWAS", "X-ABUID",
+];
+
+/// A line's text without its group (`URL:…` of `item1.URL:…`).
+fn ungrouped(l: &Line) -> &str {
+    if l.group.is_empty() { &l.text } else { &l.text[l.group.len() + 1..] }
+}
+
+/// The body of the first vCard in `raw`: all its lines, and where it starts and ends.
+fn card_lines(raw: &str) -> Option<(Vec<Line>, usize, usize)> {
+    let lines: Vec<Line> = unfold(raw).iter().map(|l| read_line(l)).collect();
+    let (start, end) = first_card(&lines)?;
+    Some((lines, start, end))
+}
+
+/// What Rave does not read of `raw`'s first vCard (a URL, a nickname, an
+/// IM handle, categories, a related person, a job title...), one item per
+/// property: its line, or the lines of its group (`item1.URL` and its
+/// `item1.X-ABLabel`). A group with something Rave reads (an address's
+/// label) is not one of them.
+pub fn unread_lines(raw: &str) -> Vec<Vec<String>> {
+    let Some((lines, start, end)) = card_lines(raw) else { return Vec::new() };
+    let body = &lines[start + 1..end];
+    let mut out: Vec<Vec<String>> = Vec::new();
+    let mut groups: Vec<&str> = Vec::new();
+    for l in body {
+        if l.name.is_empty() {
+            continue;
+        }
+        if l.group.is_empty() {
+            if !READ_PROPS.contains(&l.name.as_str()) {
+                out.push(vec![l.text.clone()]);
+            }
+            continue;
+        }
+        if groups.contains(&l.group.as_str()) {
+            continue;
+        }
+        groups.push(&l.group);
+        let members: Vec<&Line> = body.iter().filter(|m| m.group == l.group).collect();
+        let read = members.iter().any(|m| m.name != "X-ABLABEL" && READ_PROPS.contains(&m.name.as_str()));
+        if !read && members.iter().any(|m| m.name != "X-ABLABEL") {
+            out.push(members.iter().map(|m| m.text.clone()).collect());
+        }
+    }
+    out
+}
+
+/// An item of [`unread_lines`] as compared: its lines without their group.
+fn item_key(item: &[String]) -> Vec<String> {
+    let mut k: Vec<String> = item.iter().map(|t| ungrouped(&read_line(t)).to_string()).collect();
+    k.sort();
+    k
+}
+
+/// `raw` with the `items` (another card's [`unread_lines`]) it does not
+/// have yet, each group under a free `itemN`. Gives the new vCard and the
+/// lines added; `None` when it has them all.
+pub fn with_lines(raw: &str, items: &[Vec<String>]) -> Option<(String, Vec<String>)> {
+    let (lines, start, end) = card_lines(raw)?;
+    let mut have: Vec<Vec<String>> = unread_lines(raw).iter().map(|i| item_key(i)).collect();
+    let mut next = free_item(&lines[start + 1..end]);
+    let mut added = Vec::new();
+    for item in items {
+        let key = item_key(item);
+        if key.is_empty() || have.contains(&key) {
+            continue;
+        }
+        have.push(key);
+        let parsed: Vec<Line> = item.iter().map(|t| read_line(t)).collect();
+        if parsed.iter().any(|l| !l.group.is_empty()) {
+            added.extend(parsed.iter().map(|l| format!("item{next}.{}", ungrouped(l))));
+            next += 1;
+        } else {
+            added.extend(item.iter().cloned());
+        }
+    }
+    if added.is_empty() {
+        return None;
+    }
+    let mut out: Vec<String> = lines[..end].iter().map(|l| l.text.clone()).collect();
+    out.extend(added.iter().cloned());
+    out.extend(lines[end..].iter().map(|l| l.text.clone()));
+    Some((join(&out), added))
+}
+
+/// `raw` without the content lines `lines` (as [`with_lines`] added them);
+/// `None` when it has none of them.
+pub fn without_lines(raw: &str, lines: &[String]) -> Option<String> {
+    let (all, start, end) = card_lines(raw)?;
+    let gone = |n: usize| n > start && n < end && lines.contains(&all[n].text);
+    if !(0..all.len()).any(gone) {
+        return None;
+    }
+    let out: Vec<String> = (0..all.len()).filter(|n| !gone(*n)).map(|n| all[n].text.clone()).collect();
+    Some(join(&out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1182,5 +1284,31 @@ item1.X-ABADR:se\r\nADR;TYPE=WORK:PO Box 7;;Kungsgatan 3;Uppsala;Uppland;753 21;
         assert!(out.contains("ADR;TYPE=WORK:;;PO Box 7\\nKungsgatan 3;Gävle;Uppland;753 21;\r\nADR:;;Ny väg 5\\; uppg. B;Lund;;;\r\n"), "{out}");
         assert_eq!(parse(&out).unwrap().fields.addresses, want.clone().cleaned().addresses);
         assert!(new_card("u", &want, now()).contains("ADR;TYPE=HOME:;;Apt 2\\nStorgatan 1\\nBack door;Stockholm;;111 22;Sweden\r\n"));
+    }
+
+    #[test]
+    fn what_rave_does_not_read_is_carried_in_groups_and_taken_out_again() {
+        let from = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Alice Example\r\nEMAIL:alice@example.com\r\nNICKNAME:Ali\r\nitem1.URL:https://alice.example\r\n\
+item1.X-ABLabel:_$!<HomePage>!$_\r\nitem2.ADR:;;Storgatan 1;Stockholm;;;\r\nitem2.X-ABLabel:Summer\r\nCATEGORIES:Friends\r\nX-SOCIALPROFILE;TYPE=mastodon:https://social.example/@alice\r\nEND:VCARD\r\n";
+        let items = unread_lines(from);
+        assert_eq!(
+            items,
+            vec![
+                vec!["NICKNAME:Ali".to_string()],
+                vec!["item1.URL:https://alice.example".to_string(), "item1.X-ABLabel:_$!<HomePage>!$_".to_string()],
+                vec!["CATEGORIES:Friends".to_string()],
+                vec!["X-SOCIALPROFILE;TYPE=mastodon:https://social.example/@alice".to_string()],
+            ],
+            "an address's group is Rave's"
+        );
+        // The card that stays has a group of its own and the categories already.
+        let into = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Alice Example\r\nitem1.TEL:+46 70 111 11 11\r\nitem1.X-ABLabel:Boat\r\nCATEGORIES:Friends\r\nEND:VCARD\r\n";
+        let (merged, added) = with_lines(into, &items).unwrap();
+        assert_eq!(added, ["NICKNAME:Ali", "item2.URL:https://alice.example", "item2.X-ABLabel:_$!<HomePage>!$_", "X-SOCIALPROFILE;TYPE=mastodon:https://social.example/@alice"]);
+        assert!(merged.ends_with("X-SOCIALPROFILE;TYPE=mastodon:https://social.example/@alice\r\nEND:VCARD\r\n"), "{merged}");
+        assert_eq!(parse(&merged).unwrap().fields, parse(into).unwrap().fields, "what Rave reads is as it was");
+        assert!(with_lines(&merged, &items).is_none(), "nothing twice");
+        assert_eq!(without_lines(&merged, &added).unwrap(), into);
+        assert!(without_lines(into, &added).is_none());
     }
 }

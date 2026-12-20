@@ -1624,6 +1624,46 @@ impl CalDavAccounts {
         r
     }
 
+    /// Before a move or a merge deletes contact `from`'s card: what Rave
+    /// does not read of it ([`vcard::unread_lines`]: a URL, a nickname,
+    /// categories...) carried to contact `into`'s card where it lacks it (a
+    /// PUT with `If-Match`). Returns the lines added.
+    pub async fn carry_lines(&self, user: &str, from: &str, into: &str) -> Result<Vec<String>, EditError> {
+        let Located { raw: from_raw, .. } = self.locate_contact(user, from).await?;
+        let items = vcard::unread_lines(&from_raw);
+        if items.is_empty() {
+            return Ok(Vec::new());
+        }
+        let added = std::sync::Mutex::new(Vec::new());
+        self.change_card(user, into, |raw| {
+            let made = vcard::with_lines(raw, &items);
+            if let Ok(mut a) = added.lock() {
+                *a = made.as_ref().map(|m| m.1.clone()).unwrap_or_default();
+            }
+            Ok(made.map(|m| m.0))
+        })
+        .await?;
+        Ok(added.into_inner().unwrap_or_default())
+    }
+
+    /// Take the lines [`Self::carry_lines`] added out of contact `into`'s
+    /// card again (those still there).
+    pub async fn drop_lines(&self, user: &str, into: &str, lines: &[String]) -> Result<(), EditError> {
+        self.change_card(user, into, |raw| Ok(vcard::without_lines(raw, lines))).await
+    }
+
+    /// Write contact `id`'s card as `plan` changes it (see [`Self::write_card`]).
+    async fn change_card(&self, user: &str, id: &str, plan: impl Fn(&str) -> Result<Option<String>, EditError>) -> Result<(), EditError> {
+        let Located { target: t, raw, etag, .. } = self.locate_contact(user, id).await?;
+        let (row, password) = self.edit_session(user, t.source).await?;
+        let session = self.session_for(&row, &password);
+        let r = self.write_card(user, &session, &t, raw, etag, plan).await;
+        if let Err(e) = &r {
+            self.note_failure(user, t.source, &row, e).await;
+        }
+        r
+    }
+
     /// Delete a contact's card only as it was read: `If-Match` with `etag`
     /// (none known: the card is fetched and must still be `raw`), and a
     /// newer copy at the server (412) is not deleted but refused

@@ -40,7 +40,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{absent, bring_back, book_name, code, delete_as_read, stored_card, hand_over, kept, load, missing, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
+use super::{absent, bring_back, carry_over, drop_carried, book_name, code, delete_as_read, stored_card, hand_over, kept, load, missing, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
 use crate::contacts::address_books::{self, BookOwner};
 use crate::contacts::books::{card_place, Books};
 use crate::contacts::duplicates::{self, MergeFields};
@@ -308,6 +308,12 @@ pub(super) async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user:
         let (card, snap) = db::pool::with_user_db(pool, user, move |c| hand_over(c, &mid, &target, prev, snap, google_into)).await?;
         r.target = snap;
         r.parts[n].card = card;
+        // What Rave does not read of it (a Google person's websites,
+        // relations, labels...; a vCard's other lines) to the contact that
+        // stays, so the delete loses none of it.
+        if !carry_over(books, pool, user, id, r, n, &into).await? {
+            continue;
+        }
         // Kept before the delete: an undo can put it back whatever happens
         // next, also a delete made whose answer was lost.
         r.parts[n].state = "deleting".into();
@@ -556,8 +562,15 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
                 }
             }
         }
+        // What the others carried to it (of what Rave does not read) out again.
+        if !r.undoing {
+            r.undoing = true;
+            save(pool, user, id, &r).await?;
+        }
+        if !drop_carried(books, pool, user, id, &mut r, &survivor).await? {
+            return Err(UndoFail::Partial(report(id, &r)));
+        }
         r.parts[n].state = "restored".into();
-        r.undoing = true;
         save(pool, user, id, &r).await?;
     }
 

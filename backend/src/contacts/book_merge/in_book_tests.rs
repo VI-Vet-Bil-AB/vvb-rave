@@ -388,6 +388,72 @@ async fn duplicates_sharing_an_address_come_back_on_undo() {
     assert_eq!(back.id, t.id);
 }
 
+#[tokio::test]
+async fn what_rave_does_not_read_of_a_google_duplicate_goes_to_the_one_that_stays_and_back_on_undo() {
+    let mut other = alice_at_google();
+    other["urls"] = json!([{ "value": "https://alice.example", "type": "homePage", "formattedType": "Home Page" }]);
+    other["nicknames"] = json!([{ "value": "Ali" }]);
+    other["relations"] = json!([{ "person": "Bob Example", "type": "spouse" }]);
+    other["userDefined"] = json!([{ "key": "Locker", "value": "12" }]);
+    other["occupations"] = json!([{ "value": "Engineer" }]);
+    other["memberships"] = json!([{ "contactGroupMembership": { "contactGroupId": "friends", "contactGroupResourceName": "contactGroups/friends" } }]);
+    let mut stays = alice_home();
+    stays["urls"] = json!([{ "value": "https://blog.example" }]);
+    let f = Fx::new(&[("g1", stays), ("g2", other)]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+    assert!(!f.google.lock().unwrap().people.contains_key("g2"));
+    let p = f.person("g1");
+    assert_eq!(values(&p, "urls"), ["https://blog.example", "https://alice.example"]);
+    assert_eq!(values(&p, "nicknames"), ["Ali"]);
+    assert_eq!(p["relations"][0]["person"], "Bob Example");
+    assert_eq!(p["userDefined"][0]["value"], "12");
+    assert_eq!(values(&p, "occupations"), ["Engineer"]);
+    assert!(p["memberships"].as_array().unwrap().iter().any(|m| m["contactGroupMembership"]["contactGroupResourceName"] == "contactGroups/friends"), "{p}");
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    let p = f.person("g1");
+    assert_eq!(values(&p, "urls"), ["https://blog.example"]);
+    assert!(p.get("nicknames").is_none() && p.get("relations").is_none() && p.get("userDefined").is_none() && p.get("occupations").is_none(), "{p}");
+    assert!(p["memberships"].as_array().is_none_or(|a| a.iter().all(|m| m["contactGroupMembership"]["contactGroupResourceName"] != "contactGroups/friends")), "{p}");
+    // The other made again whole: what Rave does not read, its label too.
+    let again: Vec<String> = f.google.lock().unwrap().people.keys().filter(|k| *k != "g1").cloned().collect();
+    let q = f.person(&again[0]);
+    assert_eq!(values(&q, "urls"), ["https://alice.example"]);
+    assert_eq!(values(&q, "nicknames"), ["Ali"]);
+    assert_eq!(q["relations"][0]["type"], "spouse");
+    assert_eq!(values(&q, "occupations"), ["Engineer"]);
+    assert!(q["memberships"].as_array().unwrap().iter().any(|m| m["contactGroupMembership"]["contactGroupResourceName"] == "contactGroups/friends"), "{q}");
+    let made = f.google.lock().unwrap().calls_of("POST").into_iter().find(|c| c.0.contains("createContact")).unwrap().2;
+    assert!(made.get("metadata").is_none() && made["urls"][0].get("formattedType").is_none(), "made without what Google makes: {made}");
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
+#[tokio::test]
+async fn an_undo_whose_create_answer_was_lost_does_not_make_the_person_twice() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    let (done, _) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+
+    // Google makes the person but its answer is lost.
+    f.google.lock().unwrap().fail_after_create = true;
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Partial(_))));
+    assert_eq!(f.google.lock().unwrap().people.len(), 2, "made all the same");
+    f.google.lock().unwrap().fail_after_create = false;
+
+    let undone = f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(undone.restored, [w.id.clone()]);
+    assert_eq!(f.google.lock().unwrap().people.len(), 2, "the one made before is found, not made again");
+    assert_eq!(f.google.lock().unwrap().calls_of("POST").iter().filter(|c| c.0.contains("createContact")).count(), 1);
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
 // ---------------------------------------------------------------------------
 // CardDAV
 // ---------------------------------------------------------------------------
@@ -529,4 +595,25 @@ async fn a_carddav_pair_sharing_an_address_both_come_back_on_undo() {
     assert!(!card(&dav, "alice.vcf").unwrap().contains("home.example"));
     assert_eq!(f.by_email("alice@home.example").await.unwrap().id, t.id);
     assert_eq!(f.by_email("alice@example.com").await.unwrap().id, a.id);
+}
+
+#[tokio::test]
+async fn what_rave_does_not_read_of_a_carddav_duplicate_goes_to_the_one_that_stays_and_back_on_undo() {
+    let work = ALICE_WORK.replace("END:VCARD", "NICKNAME:Ali\r\nitem1.URL:https://alice.example\r\nitem1.X-ABLabel:_$!<HomePage>!$_\r\nCATEGORIES:Friends\r\nEND:VCARD");
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE), ("alice-work.vcf", &work)], true).await;
+    let f = Fx::new(&[]).await;
+    f.add_dav(&base).await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+    let c = card(&dav, "alice.vcf").unwrap();
+    assert!(c.contains("NICKNAME:Ali") && c.contains("item1.URL:https://alice.example") && c.contains("CATEGORIES:Friends"), "{c}");
+    assert!(card(&dav, "alice-work.vcf").is_none());
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    let c = card(&dav, "alice.vcf").unwrap();
+    assert!(!c.contains("NICKNAME") && !c.contains("URL") && !c.contains("CATEGORIES") && !c.contains("work.example"), "{c}");
+    assert_eq!(card(&dav, "alice-work.vcf").unwrap(), work, "put back as it was");
 }

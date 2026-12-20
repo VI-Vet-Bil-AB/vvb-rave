@@ -39,7 +39,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::address_books::{self, BookOwner};
-use super::books::{card_place, Books, CardPlace};
+use super::books::{card_place, Back, Books, CardPlace, Carried};
 use super::duplicates;
 use super::merge::{UndoError, Undone};
 use super::people::{self, LinkError, LinkInput, Linked};
@@ -321,6 +321,10 @@ struct Part {
     /// deleted (its `error` is `changed`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shown: Option<(Option<String>, String)>,
+    /// `move`: what Rave does not read of its card, carried to the contact
+    /// it went to before it was deleted (taken out again by an undo).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    carried: Option<Carried>,
     /// Why the last try did not do this part (`conflict`, `read_only`,
     /// `not_found`, `gone`, `not_kept`, `too_many`, `server:<code>`...).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -342,6 +346,14 @@ struct KeptCard {
     count: i64,
     last_contacted: Option<String>,
     local_extra: Option<String>,
+    /// A Google person as it was, whole (made again from it on an undo);
+    /// emptied with `raw`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    person: Option<Value>,
+    /// An undo is making it again under this mark (a Google person): a try
+    /// again looks for the one made before making another.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    making: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -468,6 +480,7 @@ pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), Str
         for p in &mut r.parts {
             if let Some(c) = &mut p.card {
                 c.raw.clear();
+                c.person = None;
             }
         }
         store(conn, id, &r)?;
@@ -813,6 +826,9 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         let (card, snap) = db::pool::with_user_db(pool, user, move |c| hand_over(c, &mid, &target, prev, snap, google_into)).await?;
         r.target = snap;
         r.parts[n].card = card;
+        if !carry_over(books, pool, user, id, r, n, &into).await? {
+            continue;
+        }
         // Kept before the delete: an undo can put it back whatever happens
         // next, also a delete made whose answer was lost.
         r.parts[n].state = "deleting".into();
@@ -824,6 +840,47 @@ async fn run_move(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         save(pool, user, id, r).await?;
     }
     Ok(())
+}
+
+/// Before contact `r.parts[n]` is deleted: what Rave does not read of its
+/// card carried to `into` (and a Google person kept whole), once.
+/// `false`: it could not be (the part's error says why; not deleted).
+#[allow(clippy::too_many_arguments)]
+async fn carry_over(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, n: usize, into: &str) -> Result<bool, String> {
+    if r.parts[n].carried.is_some() {
+        return Ok(true);
+    }
+    match books.carry(user, &r.parts[n].id, into).await {
+        Ok((carried, person)) => {
+            r.parts[n].carried = Some(carried);
+            if let Some(k) = &mut r.parts[n].card {
+                k.person = person;
+            }
+            save(pool, user, id, r).await?;
+            Ok(true)
+        }
+        Err(e) => {
+            r.parts[n].error = code(&e);
+            save(pool, user, id, r).await?;
+            Ok(false)
+        }
+    }
+}
+
+/// Undo: what was carried to `into` from the contacts deleted taken out of
+/// it again. `false`: it could not be (the part's error says why).
+async fn drop_carried(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, into: &str) -> Result<bool, String> {
+    for n in 0..r.parts.len() {
+        let Some(c) = r.parts[n].carried.clone().filter(|c| !c.is_empty()) else { continue };
+        if let Err(e) = books.drop_carried(user, into, &c).await {
+            r.parts[n].error = code(&e);
+            save(pool, user, id, r).await?;
+            return Ok(false);
+        }
+        r.parts[n].carried = Some(Carried::default());
+        save(pool, user, id, r).await?;
+    }
+    Ok(true)
 }
 
 /// The state of a contact to delete found gone at its server: `deleted`
@@ -983,8 +1040,12 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
         save(pool, user, id, &r).await?;
         return Err(UndoFail::Partial(report(id, &r)));
     }
-    // The deleted contacts back in their books, with their ids.
+    // The deleted contacts back in their books, with their ids; first what
+    // they carried to the contact moved into taken out of it.
     let into = r.write_part().map(|p| p.id.clone()).unwrap_or_default();
+    if !drop_carried(books, pool, user, id, &mut r, &into).await? {
+        return Err(UndoFail::Partial(report(id, &r)));
+    }
     for n in 0..r.parts.len() {
         if r.parts[n].role != "move" || r.parts[n].state == "restored" {
             continue;
@@ -1067,12 +1128,36 @@ async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
             r.parts[n].error = "expired".into();
             return save(pool, user, id, r).await;
         }
-        let made = if recreate { books.recreate(user, book, &card.path, &card.raw).await } else { books.restore(user, book, &card.path, &card.raw).await };
-        let href = match made {
-            Ok(h) => h,
-            Err(e) => {
-                r.parts[n].error = code(&e);
-                return save(pool, user, id, r).await;
+        // A Google person made again carries a mark, saved first: a try
+        // whose answer was lost is found on the next try, not made twice.
+        let marker = format!("rave-{id}-{pid}");
+        let mut found = None;
+        if card.google && card.making == marker {
+            match books.find_restored(user, book, &marker).await {
+                Ok(f) => found = f,
+                Err(e) => {
+                    r.parts[n].error = code(&e);
+                    return save(pool, user, id, r).await;
+                }
+            }
+        }
+        let href = match found {
+            Some(h) => h,
+            None => {
+                if card.google
+                    && let Some(k) = &mut r.parts[n].card
+                {
+                    k.making = marker.clone();
+                    save(pool, user, id, r).await?;
+                }
+                let back = Back { path: &card.path, raw: &card.raw, person: card.person.as_ref(), marker: if card.google { &marker } else { "" } };
+                match books.restore(user, book, &back, recreate).await {
+                    Ok(h) => h,
+                    Err(e) => {
+                        r.parts[n].error = code(&e);
+                        return save(pool, user, id, r).await;
+                    }
+                }
             }
         };
         let (p, target, k) = (pid.clone(), into.to_string(), card.clone());
@@ -1084,6 +1169,9 @@ async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
         }
     }
     r.parts[n].state = "restored".into();
+    if let Some(k) = &mut r.parts[n].card {
+        k.making.clear();
+    }
     save(pool, user, id, r).await
 }
 

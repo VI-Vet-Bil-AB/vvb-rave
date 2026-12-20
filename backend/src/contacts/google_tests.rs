@@ -214,24 +214,36 @@ async fn one(State(st): State<Shared>, headers: HeaderMap, method: Method, AxPat
     }
 }
 
-/// `contactGroups/starred/members:modify`: a change of the persons named (as Google's is).
+/// `contactGroups/{group}/members:modify` (the starred group or a label):
+/// a change of the persons named (as Google's is).
 async fn group_members(State(st): State<Shared>, headers: HeaderMap, AxPath(rest): AxPath<String>, Json(body): Json<Value>) -> Response {
     let mut st = st.lock().unwrap();
     if let Some(r) = refuse(&mut st, &headers) {
         return r;
     }
     st.calls.push(("POST".into(), format!("/contactGroups/{rest}"), HashMap::new(), body.clone()));
-    if rest != "starred:members:modify" && rest != "starred/members:modify" {
+    let Some(group) = rest.strip_suffix("/members:modify").or_else(|| rest.strip_suffix(":members:modify")).map(str::to_string) else {
         return StatusCode::NOT_FOUND.into_response();
-    }
+    };
     let mut missing = Vec::new();
     for (key, on) in [("resourceNamesToAdd", true), ("resourceNamesToRemove", false)] {
         for name in body[key].as_array().cloned().unwrap_or_default() {
             let id = name.as_str().unwrap().trim_start_matches("people/").to_string();
-            if st.people.contains_key(&id) {
+            if !st.people.contains_key(&id) {
+                missing.push(name);
+            } else if group == "starred" {
                 st.star(&id, on, true);
             } else {
-                missing.push(name);
+                // A label of the user's.
+                let full = format!("contactGroups/{group}");
+                let mut p = st.person(&id);
+                let mut list: Vec<Value> = p.get("memberships").and_then(Value::as_array).cloned().unwrap_or_default();
+                list.retain(|m| m["contactGroupMembership"]["contactGroupResourceName"] != full.as_str());
+                if on {
+                    list.push(json!({ "contactGroupMembership": { "contactGroupId": group, "contactGroupResourceName": full } }));
+                }
+                p["memberships"] = Value::Array(list);
+                st.put(&id, p);
             }
         }
     }
