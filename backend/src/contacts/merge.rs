@@ -14,8 +14,9 @@
 //! the addresses, phone numbers and postal addresses the others bring are
 //! kept on it in Rave only (`contacts.local_extra`, shown after the card's
 //! own each time it is read, kept while its book is switched off and on).
-//! Two address-book contacts are not merged here: that writes to their
-//! servers (docs/design/contact-merge.md, phases 2 and 3).
+//! Two or more contacts of one address book are merged there, written to
+//! its server ([`super::book_merge::in_book`]); contacts of different
+//! address books are linked as one person instead ([`super::people`]).
 
 use rusqlite::types::{Value as SqlValue, ValueRef};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -39,12 +40,22 @@ pub enum MergeError {
     /// A member changed or went since the preview (or the token is not
     /// theirs): review again.
     Stale,
-    /// Two or more members are in address books (merged there later, not in Rave).
+    /// Two or more members are in address books (merged in their book by
+    /// [`super::book_merge::in_book`], or linked: not here).
     NotOwn,
     /// *Merge all likely*: the members disagree on a field (a choice to make).
     Conflict,
     /// Another contact has the merged contact's main address.
     AddressTaken,
+    /// Contacts of one address book that Rave cannot write to (read-only,
+    /// or its service is not set up here): merged where they are kept.
+    ReadOnly,
+    /// Another write to the address books is running for the user.
+    Busy,
+    /// The address book refused the change of the contact that stays
+    /// (`conflict`, `read_only`, `not_kept`, `server:<code>`...): nothing
+    /// was deleted, nothing was changed.
+    Write(String),
     Invalid(String),
     Db(String),
 }
@@ -76,21 +87,21 @@ pub struct Merged {
 
 /// A member as it was before a merge.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct MemberSnap {
+pub(super) struct MemberSnap {
     /// Every column of its `contacts` row.
-    row: Map<String, Value>,
-    groups: Vec<String>,
+    pub(super) row: Map<String, Value>,
+    pub(super) groups: Vec<String>,
     /// Chat links to it: (Matrix ID, created_at).
-    links: Vec<(String, i64)>,
+    pub(super) links: Vec<(String, i64)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct Snapshot {
-    members: Vec<MemberSnap>,
+pub(super) struct Snapshot {
+    pub(super) members: Vec<MemberSnap>,
     /// The members' places in people (contacts of other address books
     /// linked with them), as they were.
     #[serde(default)]
-    people: Vec<super::people::Row>,
+    pub(super) people: Vec<super::people::Row>,
 }
 
 fn sql(e: rusqlite::Error) -> String {
@@ -99,7 +110,7 @@ fn sql(e: rusqlite::Error) -> String {
 
 /// A contact's row, every column (also those `Contact` leaves out:
 /// `local_fields`, `card_read`), as JSON.
-fn row_map(conn: &Connection, id: &str) -> Result<Option<Map<String, Value>>, String> {
+pub(super) fn row_map(conn: &Connection, id: &str) -> Result<Option<Map<String, Value>>, String> {
     let mut st = conn.prepare("SELECT * FROM contacts WHERE id = ?1").map_err(sql)?;
     let names: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
     st.query_row([id], |r| {
@@ -152,12 +163,12 @@ fn write_row(conn: &Connection, row: &Map<String, Value>, insert: bool) -> Resul
     conn.execute(&sql, rusqlite::params_from_iter(values)).map(|_| ())
 }
 
-fn groups_of(conn: &Connection, id: &str) -> Result<Vec<String>, String> {
+pub(super) fn groups_of(conn: &Connection, id: &str) -> Result<Vec<String>, String> {
     let mut st = conn.prepare("SELECT group_id FROM contact_group_members WHERE contact_id = ?1 ORDER BY group_id").map_err(sql)?;
     st.query_map([id], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)
 }
 
-fn links_of(conn: &Connection, id: &str) -> Result<Vec<(String, i64)>, String> {
+pub(super) fn links_of(conn: &Connection, id: &str) -> Result<Vec<(String, i64)>, String> {
     let mut st = conn.prepare("SELECT user_id, created_at FROM chat_contact_links WHERE contact_id = ?1 ORDER BY user_id").map_err(sql)?;
     st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)
 }
@@ -169,7 +180,7 @@ fn is_unique_violation(e: &rusqlite::Error) -> bool {
 /// The chosen fields, cleaned and checked: addresses only of the members,
 /// within the caps a card has (refused, not clipped), something to know the
 /// contact by.
-fn checked(f: MergeFields, members: &[Contact]) -> Result<MergeFields, MergeError> {
+pub(super) fn checked(f: MergeFields, members: &[Contact]) -> Result<MergeFields, MergeError> {
     let fields = vcard::Fields {
         name: f.name,
         emails: f.emails,
@@ -313,22 +324,7 @@ pub fn merge(conn: &Connection, input: &MergeInput, batch: Option<&str>, now: i6
     }
 
     // The snapshot, before anything changes.
-    let mut snap = Snapshot { members: Vec::new(), people: super::people::memberships(&tx, &ids)? };
-    for id in &ids {
-        let row = row_map(&tx, id)?.ok_or(MergeError::Stale)?;
-        snap.members.push(MemberSnap { row, groups: groups_of(&tx, id)?, links: links_of(&tx, id)? });
-    }
-    let photos: Vec<(String, String, Vec<u8>, String)> = {
-        let mut out = Vec::new();
-        for id in &ids {
-            let p: Option<(String, Vec<u8>, String)> = tx
-                .query_row("SELECT mime, data, version FROM contact_photos WHERE contact_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-                .optional()
-                .map_err(sql)?;
-            out.extend(p.map(|(m, d, v)| (id.clone(), m, d, v)));
-        }
-        out
-    };
+    let (snap, photos) = snapshot(&tx, &ids)?;
 
     let survivor_id = input.survivor.clone();
     // A Google contact's star is Google's (its starred group): the others'
@@ -397,14 +393,40 @@ pub fn merge(conn: &Connection, input: &MergeInput, batch: Option<&str>, now: i6
     )
     .map_err(sql)?;
     let id = tx.last_insert_rowid();
-    for (contact, mime, data, version) in photos {
-        tx.execute("INSERT INTO contact_merge_photos (merge_id, contact_id, mime, data, version) VALUES (?1, ?2, ?3, ?4, ?5)", params![id, contact, mime, data, version])
-            .map_err(sql)?;
-    }
+    keep_photos(&tx, id, photos)?;
     prune_log(&tx, now)?;
     tx.commit().map_err(sql)?;
     tracing::info!(merge = id, members = ids.len(), "Contacts merged");
     Ok(Merged { id, survivor: target, removed: others.iter().map(|c| c.id.clone()).collect() })
+}
+
+/// Photos of Rave's own of a merge's members: (contact, mime, data, version).
+pub(super) type Photos = Vec<(String, String, Vec<u8>, String)>;
+
+/// The members `ids` as they are, before a merge changes anything: every
+/// column, groups, chat links, places in people, and photos of Rave's own.
+pub(super) fn snapshot(conn: &Connection, ids: &[String]) -> Result<(Snapshot, Photos), MergeError> {
+    let mut snap = Snapshot { members: Vec::new(), people: super::people::memberships(conn, ids)? };
+    let mut photos = Vec::new();
+    for id in ids {
+        let row = row_map(conn, id)?.ok_or(MergeError::Stale)?;
+        snap.members.push(MemberSnap { row, groups: groups_of(conn, id)?, links: links_of(conn, id)? });
+        let p: Option<(String, Vec<u8>, String)> = conn
+            .query_row("SELECT mime, data, version FROM contact_photos WHERE contact_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()
+            .map_err(sql)?;
+        photos.extend(p.map(|(m, d, v)| (id.clone(), m, d, v)));
+    }
+    Ok((snap, photos))
+}
+
+/// The members' photos kept with log row `id`, for its undo.
+pub(super) fn keep_photos(conn: &Connection, id: i64, photos: Photos) -> Result<(), String> {
+    for (contact, mime, data, version) in photos {
+        conn.execute("INSERT INTO contact_merge_photos (merge_id, contact_id, mime, data, version) VALUES (?1, ?2, ?3, ?4, ?5)", params![id, contact, mime, data, version])
+            .map_err(sql)?;
+    }
+    Ok(())
 }
 
 /// Whether book `book` is a Google account's (its contacts' stars are
@@ -481,12 +503,12 @@ pub struct Undone {
 /// a merge is asked about before an undo puts them back).
 const USER_FIELDS: &[&str] = &["name", "email", "email_kind", "emails", "phones", "company", "notes", "birthday", "addresses", "photo", "is_favorite"];
 
-fn str_of<'a>(row: &'a Map<String, Value>, key: &str) -> &'a str {
+pub(super) fn str_of<'a>(row: &'a Map<String, Value>, key: &str) -> &'a str {
     row.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
 /// The addresses of a snapshot row (its main one and the others).
-fn row_addresses(row: &Map<String, Value>) -> Vec<String> {
+pub(super) fn row_addresses(row: &Map<String, Value>) -> Vec<String> {
     let more: Vec<Entry> = serde_json::from_str(str_of(row, "emails")).unwrap_or_default();
     std::iter::once(str_of(row, "email").to_string()).chain(more.into_iter().map(|e| e.value)).filter(|a| !a.is_empty()).collect()
 }
@@ -622,21 +644,7 @@ pub fn undo(conn: &Connection, id: i64, mode: UndoMode, now: i64) -> Result<Undo
 fn finish_undo(tx: rusqlite::Transaction<'_>, id: i64, survivor: &str, removed: &[&MemberSnap], snap: &Snapshot, now: i64) -> Result<Undone, UndoError> {
     let mut restored = Vec::new();
     for m in removed {
-        let mid = str_of(&m.row, "id").to_string();
-        write_row(&tx, &m.row, true).map_err(|e| if is_unique_violation(&e) { UndoError::AddressTaken } else { UndoError::Db(e.to_string()) })?;
-        for g in &m.groups {
-            tx.execute("INSERT OR IGNORE INTO contact_group_members (group_id, contact_id) SELECT id, ?2 FROM contact_groups WHERE id = ?1", params![g, mid]).map_err(sql)?;
-        }
-        tx.execute(
-            "INSERT OR REPLACE INTO contact_photos (contact_id, mime, data, version) SELECT contact_id, mime, data, version FROM contact_merge_photos WHERE merge_id = ?1 AND contact_id = ?2",
-            params![id, mid],
-        )
-        .map_err(sql)?;
-        // Its people in chats back to it, unless linked elsewhere since.
-        for (user, _) in &m.links {
-            tx.execute("UPDATE chat_contact_links SET contact_id = ?3 WHERE user_id = ?1 AND contact_id = ?2", params![user, survivor, mid]).map_err(sql)?;
-        }
-        restored.push(mid);
+        restored.push(put_back_removed(&tx, id, survivor, m)?);
     }
     let all: Vec<String> = snap.members.iter().map(|m| str_of(&m.row, "id").to_string()).collect();
     super::people::unmerged(&tx, &all, &snap.people, now)?;
@@ -645,6 +653,26 @@ fn finish_undo(tx: rusqlite::Transaction<'_>, id: i64, survivor: &str, removed: 
     tx.commit().map_err(sql)?;
     tracing::info!(merge = id, restored = restored.len(), "Contact merge undone");
     Ok(Undone { survivor, restored })
+}
+
+/// A contact of Rave's own that merge `id` removed, back with its id,
+/// groups, photo and chat links (those still linked to `survivor`). Its id.
+pub(super) fn put_back_removed(tx: &Connection, id: i64, survivor: &str, m: &MemberSnap) -> Result<String, UndoError> {
+    let mid = str_of(&m.row, "id").to_string();
+    write_row(tx, &m.row, true).map_err(|e| if is_unique_violation(&e) { UndoError::AddressTaken } else { UndoError::Db(e.to_string()) })?;
+    for g in &m.groups {
+        tx.execute("INSERT OR IGNORE INTO contact_group_members (group_id, contact_id) SELECT id, ?2 FROM contact_groups WHERE id = ?1", params![g, mid]).map_err(sql)?;
+    }
+    tx.execute(
+        "INSERT OR REPLACE INTO contact_photos (contact_id, mime, data, version) SELECT contact_id, mime, data, version FROM contact_merge_photos WHERE merge_id = ?1 AND contact_id = ?2",
+        params![id, mid],
+    )
+    .map_err(sql)?;
+    // Its people in chats back to it, unless linked elsewhere since.
+    for (user, _) in &m.links {
+        tx.execute("UPDATE chat_contact_links SET contact_id = ?3 WHERE user_id = ?1 AND contact_id = ?2", params![user, survivor, mid]).map_err(sql)?;
+    }
+    Ok(mid)
 }
 
 /// The first log row after `id`, merge or link, still in place, that involves
@@ -760,13 +788,17 @@ pub fn recent(conn: &Connection, now: i64) -> Result<Vec<MergeView>, String> {
             continue;
         }
         let snap: Snapshot = serde_json::from_str(&before).map_err(|e| e.to_string())?;
-        let after: Map<String, Value> = serde_json::from_str(&after).map_err(|e| e.to_string())?;
+        let after_text = after;
+        let after: Map<String, Value> = serde_json::from_str(&after_text).map_err(|e| e.to_string())?;
         let survivor_view = match db::contacts::get_contact(conn, &survivor)? {
             Some(c) => MemberView { id: c.id, name: c.name, email: c.email },
             None => view(&after),
         };
         let removed = snap.members.iter().filter(|m| str_of(&m.row, "id") != survivor).map(|m| view(&m.row)).collect();
-        out.push(MergeView { id, created_at, batch, kind, can_undo: state == "done", state, survivor: survivor_view, removed, write: None });
+        // Merged inside one address book: its writes there (a partial one is undone too).
+        let write = super::book_merge::view(&after_text);
+        let can_undo = state == "done" || (state == "partial" && write.is_some());
+        out.push(MergeView { id, created_at, batch, kind, can_undo, state, survivor: survivor_view, removed, write });
     }
     Ok(out)
 }

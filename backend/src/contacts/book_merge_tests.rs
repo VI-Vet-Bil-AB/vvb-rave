@@ -20,7 +20,7 @@ use crate::contacts::google::{GoogleContacts, Photos};
 use crate::db::contacts::Kind;
 use crate::secret_box::SecretBox;
 
-const USER: &str = dav_fake::USER;
+pub(super) const USER: &str = dav_fake::USER;
 const ALL_SCOPES: &str = "openid email https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts";
 
 const ALICE: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n\
@@ -28,7 +28,7 @@ EMAIL;TYPE=INTERNET:alice@example.com\r\nTEL;TYPE=CELL:+46 70 111 11 11\r\nEND:V
 const ALICE_WORK: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice-work\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n\
 EMAIL;TYPE=INTERNET;TYPE=WORK:alice@work.example\r\nTEL;TYPE=WORK:+46 8 222 22 22\r\nORG:Example AB\r\nEND:VCARD\r\n";
 
-fn alice_at_google() -> serde_json::Value {
+pub(super) fn alice_at_google() -> serde_json::Value {
     json!({
         "names": [{ "displayName": "Alice Example", "givenName": "Alice", "familyName": "Example", "metadata": { "primary": true } }],
         "emailAddresses": [{ "value": "alice@work.example", "type": "work" }],
@@ -38,12 +38,12 @@ fn alice_at_google() -> serde_json::Value {
     })
 }
 
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     crate::calendar::subscriptions::now()
 }
 
 /// A CardDAV fake with these cards only.
-async fn dav_with(cards: &[(&str, &str)], writable: bool) -> (String, dav_fake::Shared) {
+pub(super) async fn dav_with(cards: &[(&str, &str)], writable: bool) -> (String, dav_fake::Shared) {
     let (base, fake) = dav_fake::serve().await;
     {
         let mut s = fake.lock().unwrap();
@@ -56,18 +56,18 @@ async fn dav_with(cards: &[(&str, &str)], writable: bool) -> (String, dav_fake::
     (base, fake)
 }
 
-struct Fx {
+pub(super) struct Fx {
     _tmp: tempfile::TempDir,
-    pool: Arc<db::pool::DbPoolManager>,
+    pub(super) pool: Arc<db::pool::DbPoolManager>,
     svc: Arc<CalDavAccounts>,
     g: GoogleCalendar,
     api: String,
-    google: google_fake::Shared,
+    pub(super) google: google_fake::Shared,
     photos: Arc<Mutex<HashMap<String, Vec<u8>>>>,
 }
 
 impl Fx {
-    async fn new(people: &[(&str, serde_json::Value)]) -> Fx {
+    pub(super) async fn new(people: &[(&str, serde_json::Value)]) -> Fx {
         let mut mock = google_fake::Mock::default();
         for (id, p) in people {
             mock.put(id, p.clone());
@@ -92,20 +92,20 @@ impl Fx {
         Fx { _tmp: tmp, pool, svc, g, api, google, photos: Arc::new(Mutex::new(HashMap::new())) }
     }
 
-    fn people(&self) -> GoogleContacts<'_> {
+    pub(super) fn people(&self) -> GoogleContacts<'_> {
         GoogleContacts::with_api(&self.g, &self.api, Photos::Map(Arc::clone(&self.photos)))
     }
 
-    fn books(&self) -> Books<'_> {
+    pub(super) fn books(&self) -> Books<'_> {
         Books::new(&self.pool, Some(self.people()), Some(&self.svc))
     }
 
-    async fn google_on(&self) {
+    pub(super) async fn google_on(&self) {
         assert!(!self.people().set_enabled(&self.pool, USER, 1, true, true).await.unwrap());
         self.people().sync_account(&self.pool, USER, 1).await.unwrap();
     }
 
-    async fn add_dav(&self, base: &str) -> i64 {
+    pub(super) async fn add_dav(&self, base: &str) -> i64 {
         let input = AddInput {
             url: base.into(),
             username: dav_fake::LOGIN.into(),
@@ -122,23 +122,23 @@ impl Fx {
         id
     }
 
-    async fn sync_dav(&self, id: i64) {
+    pub(super) async fn sync_dav(&self, id: i64) {
         assert!(self.svc.claim(USER, id));
         let r = self.svc.sync_claimed(USER, id).await;
         self.svc.release(USER, id);
         r.unwrap();
     }
 
-    async fn db<T: Send + 'static>(&self, f: impl FnOnce(&Connection) -> Result<T, String> + Send + 'static) -> T {
+    pub(super) async fn db<T: Send + 'static>(&self, f: impl FnOnce(&Connection) -> Result<T, String> + Send + 'static) -> T {
         db::pool::with_user_db(&self.pool, USER, f).await.unwrap()
     }
 
-    async fn by_email(&self, email: &str) -> Option<Contact> {
+    pub(super) async fn by_email(&self, email: &str) -> Option<Contact> {
         let email = email.to_string();
         self.db(move |c| db::contacts::get_contact_by_email(c, &email)).await
     }
 
-    async fn by_id(&self, id: &str) -> Option<Contact> {
+    pub(super) async fn by_id(&self, id: &str) -> Option<Contact> {
         let id = id.to_string();
         self.db(move |c| db::contacts::get_contact(c, &id)).await
     }
@@ -163,12 +163,12 @@ impl Fx {
         undo(&self.books(), &self.pool, USER, id, now()).await
     }
 
-    fn person(&self, id: &str) -> serde_json::Value {
+    pub(super) fn person(&self, id: &str) -> serde_json::Value {
         self.google.lock().unwrap().person(id)
     }
 }
 
-fn values(p: &serde_json::Value, field: &str) -> Vec<String> {
+pub(super) fn values(p: &serde_json::Value, field: &str) -> Vec<String> {
     p[field].as_array().map(|a| a.iter().filter_map(|v| v["value"].as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
@@ -176,7 +176,7 @@ fn part<'a>(r: &'a Report, id: &str) -> &'a PartView {
     r.parts.iter().find(|p| p.id == id).unwrap()
 }
 
-fn card(fake: &dav_fake::Shared, name: &str) -> Option<String> {
+pub(super) fn card(fake: &dav_fake::Shared, name: &str) -> Option<String> {
     fake.lock().unwrap().cards.get(name).map(|c| c.data.clone())
 }
 

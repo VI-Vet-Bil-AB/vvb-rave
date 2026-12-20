@@ -38,7 +38,9 @@ pub(crate) struct Mock {
     /// The next this many calls answered 429.
     rate_limited: u32,
     /// Updates answered 400 FAILED_PRECONDITION with this message.
-    refuse_update: Option<String>,
+    pub(crate) refuse_update: Option<String>,
+    /// Deletes answered 403 PERMISSION_DENIED.
+    pub(crate) refuse_delete: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<Mock>>;
@@ -175,6 +177,9 @@ async fn one(State(st): State<Shared>, headers: HeaderMap, method: Method, AxPat
             }
             st.put(&id, p);
             Json(st.person(&id)).into_response()
+        }
+        ("DELETE", "deleteContact") if st.refuse_delete => {
+            (StatusCode::FORBIDDEN, r#"{"error":{"code":403,"status":"PERMISSION_DENIED","message":"The caller does not have permission"}}"#).into_response()
         }
         ("DELETE", "deleteContact") => {
             st.remove(&id);

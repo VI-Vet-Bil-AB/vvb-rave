@@ -148,6 +148,19 @@ impl<'a> Books<'a> {
         }
     }
 
+    /// Put a card that a merge inside its book deleted back (its undo): as
+    /// [`Books::restore`], but a Google person is made also when the
+    /// contact that stayed has all its addresses (duplicates share them).
+    pub async fn recreate(&self, user: &str, book: i64, path: &str, raw: &str) -> Result<String, EditError> {
+        match self.owner(user, book).await? {
+            BookOwner::Google(_) => {
+                let fields = vcard::parse(raw).map(|c| c.fields.cleaned()).ok_or_else(|| EditError::Invalid("The kept card cannot be read".into()))?;
+                self.google()?.recreate_person(self.pool, user, book, &fields).await
+            }
+            BookOwner::CalDav(_) => self.dav()?.restore_card(user, book, path, raw).await,
+        }
+    }
+
     /// Whether Rave can write to a book of this kind here (its service is set up).
     pub fn serves(&self, owner: BookOwner) -> bool {
         match owner {

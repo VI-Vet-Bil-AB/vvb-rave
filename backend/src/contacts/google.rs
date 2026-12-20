@@ -1341,6 +1341,18 @@ impl<'a> GoogleContacts<'a> {
     /// Create a person in an account's book and store it. Returns its
     /// resource name (the card's href).
     pub async fn create_person(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields) -> Result<String, EditError> {
+        self.make_person(pool, user, book, fields, true).await
+    }
+
+    /// Create a person again that a merge inside the book deleted (its
+    /// undo): made also when another contact of the book has all its
+    /// addresses (duplicates often share one; the card gets a contact as a
+    /// sync would make it). Returns its resource name.
+    pub async fn recreate_person(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields) -> Result<String, EditError> {
+        self.make_person(pool, user, book, fields, false).await
+    }
+
+    async fn make_person(&self, pool: &db::pool::DbPoolManager, user: &str, book: i64, fields: &Fields, check_address: bool) -> Result<String, EditError> {
         let fields = fields.clone().cleaned();
         if fields.is_blank() {
             return Err(EditError::Invalid("A contact needs a name, an address, a phone number or a company".into()));
@@ -1361,7 +1373,7 @@ impl<'a> GoogleContacts<'a> {
         // Refused before anything is written: a person left at Google would
         // come back as a second one when the user tries again.
         let check = fields.clone();
-        if !db::pool::with_user_db(pool, user, move |c| address_books::would_get_contact(c, book, &check)).await.map_err(EditError::Internal)? {
+        if check_address && !db::pool::with_user_db(pool, user, move |c| address_books::would_get_contact(c, book, &check)).await.map_err(EditError::Internal)? {
             return Err(EditError::Invalid("Another contact already has this address".into()));
         }
         let token = self.token(pool, user, account).await?;

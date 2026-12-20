@@ -48,12 +48,14 @@ use crate::calendar::caldav_accounts::edit::EditError;
 use crate::db;
 use crate::db::contacts::{Contact, Entry, LocalExtra, PostalAddress};
 
-/// Which writes a link makes.
+/// Which writes a link makes, or (`Merge`) a merge inside one address
+/// book made ([`in_book`]; not a choice of a link).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WriteKind {
     Fill,
     Move,
+    Merge,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -269,6 +271,9 @@ pub(crate) struct Record {
     /// What a move changed of the contact moved into, in Rave.
     #[serde(default)]
     target: TargetSnap,
+    /// A merge inside one address book: the merged card and how far it got.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    in_book: Option<in_book::Written>,
 }
 
 /// A member of the link and what happened to it.
@@ -334,7 +339,8 @@ struct TargetSnap {
 
 impl Record {
     fn failed(&self) -> bool {
-        self.parts.iter().any(|p| !p.error.is_empty() || (p.role == "move" && p.state == "pending"))
+        // A merge inside one book: the contact that stays not written yet.
+        self.parts.iter().any(|p| !p.error.is_empty() || (matches!(p.role.as_str(), "move" | "write") && p.state == "pending"))
     }
 
     fn write_part(&self) -> Option<&Part> {
@@ -420,7 +426,7 @@ pub(crate) fn needs_books(conn: &Connection, id: i64) -> Result<bool, String> {
         conn.query_row("SELECT kind, after FROM contact_merges WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(|e| e.to_string())?;
     Ok(match row {
         Some((kind, _)) if kind == "move" => true,
-        Some((_, after)) => record_of(&after).is_some_and(|r| r.parts.iter().any(|p| !p.added.is_empty())),
+        Some((_, after)) => record_of(&after).is_some_and(|r| r.kind == WriteKind::Merge || r.parts.iter().any(|p| !p.added.is_empty())),
         None => false,
     })
 }
@@ -430,7 +436,7 @@ pub(crate) fn needs_books(conn: &Connection, id: i64) -> Result<bool, String> {
 pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), String> {
     let rows: Vec<(i64, String)> = {
         let mut st = conn
-            .prepare("SELECT id, after FROM contact_merges WHERE kind = 'move' AND created_at < ?1 AND after LIKE '%\"raw\":\"_%'")
+            .prepare("SELECT id, after FROM contact_merges WHERE kind IN ('move', 'merge') AND created_at < ?1 AND after LIKE '%\"raw\":\"_%'")
             .map_err(|e| e.to_string())?;
         st.query_map([before], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
@@ -552,6 +558,7 @@ fn plan(conn: &Connection, ids: &[String], primary: &str, kind: WriteKind, serve
                 p.role = if p.why.is_empty() { "write" } else { "link" }.into();
             }
         }
+        WriteKind::Merge => return Ok(Err(WriteError::Invalid("Contacts of one address book are merged, not linked".into()))),
         WriteKind::Move => {
             let Some(i) = parts.iter().position(|p| p.id == primary) else { return Ok(Err(WriteError::Invalid("Choose one of these contacts".into()))) };
             if !parts[i].why.is_empty() {
@@ -571,7 +578,7 @@ fn plan(conn: &Connection, ids: &[String], primary: &str, kind: WriteKind, serve
             }
         }
     }
-    Ok(Ok((Record { kind, parts, target: TargetSnap::default() }, primary)))
+    Ok(Ok((Record { kind, parts, target: TargetSnap::default(), in_book: None }, primary)))
 }
 
 /// Link contacts of different address books (as [`people::link`]) and make
@@ -601,7 +608,7 @@ pub async fn link_and_write(books: &Books<'_>, pool: &db::pool::DbPoolManager, u
 pub async fn finish(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, now: i64) -> Result<Report, WriteError> {
     let _running = running(pool, user).ok_or(WriteError::Busy)?;
     let row: Option<(String, i64, String)> = db::pool::with_user_db(pool, user, move |c| {
-        c.query_row("SELECT state, created_at, after FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move')", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        c.query_row("SELECT state, created_at, after FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move', 'merge')", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .optional()
             .map_err(sql)
     })
@@ -611,7 +618,11 @@ pub async fn finish(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
     if state != "partial" || created_at < now - super::merge::KEEP_SECS {
         return Err(WriteError::Gone);
     }
-    run(books, pool, user, id, &mut record).await?;
+    if record.kind == WriteKind::Merge {
+        in_book::run(books, pool, user, id, &mut record).await?;
+    } else {
+        run(books, pool, user, id, &mut record).await?;
+    }
     Ok(report(id, &record))
 }
 
@@ -622,6 +633,7 @@ async fn run(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: 
     match r.kind {
         WriteKind::Fill => run_fill(books, pool, user, id, r).await?,
         WriteKind::Move => run_move(books, pool, user, id, r).await?,
+        WriteKind::Merge => return in_book::run(books, pool, user, id, r).await,
     }
     save(pool, user, id, r).await?;
     tracing::info!(link = id, failed = r.failed(), "Contacts linked with writes to their address books");
@@ -1000,6 +1012,8 @@ fn put_back(conn: &Connection, book: i64, href: &str, old: &str, into: &str, car
     }
     tx.commit().map_err(sql)
 }
+
+pub mod in_book;
 
 #[cfg(test)]
 #[path = "book_merge_tests.rs"]

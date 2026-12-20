@@ -7,13 +7,21 @@
 //!   duplicates (every pair remembered); `DELETE` with the same body undoes it.
 //! - `POST /api/contacts/merge` `{members, survivor, token, fields?}` →
 //!   `{id, survivor, removed}`. 409 `CONTACT_MERGE_STALE` when a member
-//!   changed since the preview (`token`), `CONTACT_MERGE_NOT_OWN` for two
-//!   or more contacts of address books (not merged in Rave yet),
+//!   changed since the preview (`token`), `CONTACT_MERGE_NOT_OWN` for
+//!   contacts of different address books (linked instead),
 //!   `CONTACT_ADDRESS_TAKEN` when another contact has the main address. With
 //!   one address-book contact, it is the `survivor` and the others are
 //!   folded into it: the card is not changed at its server, the addresses,
 //!   phone numbers and postal addresses chosen of theirs are kept on it in
-//!   Rave only (`local_extra` of the contact).
+//!   Rave only (`local_extra` of the contact). Two or more contacts of one
+//!   address book (a group with `in_book`) are merged in that book
+//!   ([`crate::contacts::book_merge::in_book`]): the `survivor` (one of its
+//!   cards) is written and read back, then the others are deleted from the
+//!   book; the answer adds `write: {id, kind: "merge", state, parts}`
+//!   (`partial`: a delete was refused; Finish or Undo). 409
+//!   `CONTACT_MERGE_READ_ONLY` for a book Rave cannot write to, 502
+//!   `CONTACT_MERGE_WRITE` (`detail`: why) when the book refused the
+//!   survivor's change (nothing deleted, not logged), `CONTACT_WRITE_BUSY`.
 //! - `POST /api/contacts/link` `{members, primary?, token}` → `{id, person,
 //!   primary, members}`: contacts of different address books (a group with
 //!   `linkable`) linked as one person ([`crate::contacts::people`]); nothing
@@ -29,7 +37,7 @@
 //!   writes failed, each part says why; the link stands).
 //!   `CONTACT_WRITE_BUSY` while another such run is going for the user.
 //! - `POST /api/contacts/merges/{id}/finish`: go on with a `partial` link's
-//!   writes → `{id, kind, state, parts}`.
+//!   writes, or a merge inside one address book → `{id, kind, state, parts}`.
 //! - `DELETE /api/contacts/people/{id}`: unlink a person (its contacts shown
 //!   on their own again); `PUT /api/contacts/people/{id}/primary`
 //!   `{member}`: show the person as that contact.
@@ -85,7 +93,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::auth::session::SessionState;
-use crate::contacts::book_merge::{self, UndoFail, WriteError, WriteKind};
+use crate::contacts::book_merge::{self, in_book, UndoFail, WriteError, WriteKind};
 use crate::contacts::books::Books;
 use crate::contacts::chat_suggest::{self, ChatPerson, LinkError, UndoLinkError};
 use crate::contacts::duplicates;
@@ -112,6 +120,15 @@ fn merge_refusal(e: MergeError) -> AppError {
         MergeError::NotOwn => conflict(codes::CONTACT_MERGE_NOT_OWN, "Two contacts of address books cannot be merged in Rave yet"),
         MergeError::Conflict => conflict(codes::CONTACT_MERGE_CONFLICT, "These contacts disagree on a field; review them"),
         MergeError::AddressTaken => conflict(codes::CONTACT_ADDRESS_TAKEN, "Another contact has that address"),
+        MergeError::ReadOnly => conflict(codes::CONTACT_MERGE_READ_ONLY, "Rave cannot write to this address book; merge them where they are kept"),
+        MergeError::Busy => write_refusal(WriteError::Busy),
+        MergeError::Write(why) => AppError::Status {
+            status: StatusCode::BAD_GATEWAY,
+            code: codes::CONTACT_MERGE_WRITE,
+            message: "The address book refused the change; nothing was deleted".to_string(),
+        }
+        .with_code(codes::CONTACT_MERGE_WRITE)
+        .with_detail(why),
         MergeError::Invalid(m) => AppError::BadRequest(m),
         MergeError::Db(e) => internal(e),
     }
@@ -123,6 +140,9 @@ fn error_code(e: &MergeError) -> &'static str {
         MergeError::NotOwn => codes::CONTACT_MERGE_NOT_OWN,
         MergeError::Conflict => codes::CONTACT_MERGE_CONFLICT,
         MergeError::AddressTaken => codes::CONTACT_ADDRESS_TAKEN,
+        MergeError::ReadOnly => codes::CONTACT_MERGE_READ_ONLY,
+        MergeError::Busy => codes::CONTACT_WRITE_BUSY,
+        MergeError::Write(_) => codes::CONTACT_MERGE_WRITE,
         MergeError::Invalid(_) => "BAD_REQUEST",
         MergeError::Db(_) => "INTERNAL_ERROR",
     }
@@ -194,6 +214,26 @@ pub async fn merge_handler(
     Json(body): Json<MergeInput>,
 ) -> Result<Response, AppError> {
     checked_members(&body.members)?;
+    // Two or more contacts of one address book: merged there.
+    let ids = body.members.clone();
+    let in_book = db::pool::with_user_db(&pool, &session.user_hash, move |c| {
+        let mut members = Vec::new();
+        for id in &ids {
+            members.extend(db::contacts::get_contact(c, id)?);
+        }
+        Ok(in_book::applies(&members))
+    })
+    .await
+    .map_err(internal)?;
+    if in_book {
+        let books = Books::global(&pool);
+        let (done, report) = in_book::merge(&books, &pool, &session.user_hash, body, now()).await.map_err(merge_refusal)?;
+        pool.stats().bump(&session.user_hash, crate::internal_stats::Key::ContactsMerged);
+        forget_chat_names(&session.user_hash).await;
+        let mut answer = serde_json::to_value(&done).map_err(|e| internal(e.to_string()))?;
+        answer["write"] = serde_json::to_value(&report).map_err(|e| internal(e.to_string()))?;
+        return Ok(Json(answer).into_response());
+    }
     let done = db::pool::with_user_db(&pool, &session.user_hash, move |c| Ok(merge::merge(c, &body, None, now(), false)))
         .await
         .map_err(internal)?
@@ -460,10 +500,14 @@ pub async fn undo_handler(
     } else {
         serde_json::from_slice::<UndoBody>(&body).map_err(|e| AppError::BadRequest(format!("Invalid body: {e}")))?.mode
     };
-    // A link that wrote to the address books: changed back there first.
+    // A link that wrote to the address books, or a merge inside one: changed back there first.
     if db::pool::with_user_db(&pool, &session.user_hash, move |c| book_merge::needs_books(c, id)).await.map_err(internal)? {
         let books = Books::global(&pool);
-        let done = book_merge::undo(&books, &pool, &session.user_hash, id, now()).await;
+        let done = if db::pool::with_user_db(&pool, &session.user_hash, move |c| in_book::is_in_book(c, id)).await.map_err(internal)? {
+            in_book::undo(&books, &pool, &session.user_hash, id, mode, now()).await.map(|u| (u, Vec::new()))
+        } else {
+            book_merge::undo(&books, &pool, &session.user_hash, id, now()).await
+        };
         forget_chat_names(&session.user_hash).await;
         return match done {
             Ok((undone, left)) => {

@@ -1,0 +1,378 @@
+//! Merging contacts of one address book there, against the in-process fakes
+//! of Google's People API and a CardDAV server (the fixture of
+//! [`super::super::tests`]): the write and the delete, refusals that change
+//! nothing, a delete refused after the write and finished later, chat
+//! people, groups and stars following the contact that stays, and undo.
+
+use serde_json::json;
+
+use super::super::tests::{alice_at_google, card, dav_with, now, values, Fx, USER};
+use super::*;
+use crate::contacts::merge::recent;
+
+const STARRED: &str = "contactGroups/starred";
+
+fn alice_home() -> Value {
+    json!({
+        "names": [{ "displayName": "Alice Example", "givenName": "Alice", "familyName": "Example", "metadata": { "primary": true } }],
+        "emailAddresses": [{ "value": "alice@example.com", "type": "home" }],
+        "phoneNumbers": [{ "value": "+46 70 111 11 11", "type": "mobile" }]
+    })
+}
+
+fn starred(mut p: Value) -> Value {
+    p["memberships"] = json!([{ "contactGroupMembership": { "contactGroupId": "starred", "contactGroupResourceName": STARRED } }]);
+    p
+}
+
+fn is_starred(p: &Value) -> bool {
+    p["memberships"].as_array().is_some_and(|a| a.iter().any(|m| m["contactGroupMembership"]["contactGroupResourceName"] == STARRED))
+}
+
+fn entries(v: &[&str]) -> Vec<Entry> {
+    v.iter().map(|e| Entry::from(*e)).collect()
+}
+
+/// Both Alices as one: both addresses, both numbers, the company.
+fn both(name: &str) -> MergeFields {
+    MergeFields {
+        name: name.into(),
+        emails: entries(&["alice@example.com", "alice@work.example"]),
+        phones: entries(&["+46 70 111 11 11", "+46 8 222 22 22"]),
+        company: "Example AB".into(),
+        ..MergeFields::default()
+    }
+}
+
+impl Fx {
+    async fn token(&self, ids: &[&str]) -> String {
+        let lookup: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+        self.db(move |c| {
+            let mut all = Vec::new();
+            for id in &lookup {
+                all.push(db::contacts::get_contact(c, id)?.unwrap());
+            }
+            Ok(duplicates::token(&all))
+        })
+        .await
+    }
+
+    async fn merge_in_book(&self, ids: &[&str], survivor: &str, fields: Option<MergeFields>) -> Result<(Merged, Report), MergeError> {
+        let input = MergeInput { members: ids.iter().map(|s| s.to_string()).collect(), survivor: survivor.into(), token: self.token(ids).await, fields };
+        merge(&self.books(), &self.pool, USER, input, now()).await
+    }
+
+    async fn undo_in_book(&self, id: i64, mode: UndoMode) -> Result<Undone, UndoFail> {
+        undo(&self.books(), &self.pool, USER, id, mode, now()).await
+    }
+
+    async fn sql_text(&self, q: &'static str, arg: String) -> Option<String> {
+        self.db(move |c| c.query_row(q, [&arg], |r| r.get(0)).optional().map_err(|e| e.to_string())).await
+    }
+
+    async fn merges(&self) -> Vec<merge::MergeView> {
+        self.db(|c| recent(c, now())).await
+    }
+}
+
+fn part<'a>(r: &'a Report, id: &str) -> &'a super::super::PartView {
+    r.parts.iter().find(|p| p.id == id).unwrap()
+}
+
+// ---------------------------------------------------------------------------
+// Google
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn google_merge_updates_the_one_that_stays_deletes_the_other_and_undo_makes_it_again() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", starred(alice_at_google()))]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    assert_eq!(a.book_id, w.book_id);
+    assert!(w.is_favorite && !a.is_favorite);
+    // The other is in a group and linked to a chat person.
+    let wid = w.id.clone();
+    f.db(move |c| {
+        c.execute("INSERT INTO contact_groups (id, name) VALUES ('g-friends', 'Friends')", []).map_err(|e| e.to_string())?;
+        c.execute("INSERT INTO contact_group_members (group_id, contact_id) VALUES ('g-friends', ?1)", [&wid]).map_err(|e| e.to_string())?;
+        c.execute("INSERT INTO chat_contact_links (user_id, contact_id, created_at) VALUES ('@alice:example.com', ?1, 1)", [&wid]).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await;
+
+    // Duplicates offers the merge inside the book.
+    let view = f.db(duplicates::view).await;
+    let g = view.groups.iter().find(|g| g.members.iter().any(|m| m.id == a.id)).expect("a group");
+    assert!(g.in_book && g.mergeable && g.blocked.is_none(), "{g:?}");
+
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+    assert_eq!(done.removed, [w.id.clone()]);
+    assert_eq!(part(&rep, &w.id).state, "deleted");
+    // Google: the one that stays updated with its etag, the other deleted.
+    let p = f.person("g1");
+    assert_eq!(values(&p, "emailAddresses"), ["alice@example.com", "alice@work.example"]);
+    assert_eq!(values(&p, "phoneNumbers").len(), 2);
+    assert_eq!(p["organizations"][0]["name"], "Example AB");
+    assert!(!f.google.lock().unwrap().people.contains_key("g2"));
+    let patch = f.google.lock().unwrap().calls_of("PATCH")[0].2.clone();
+    assert!(patch["etag"].is_string(), "sent with the etag: {patch}");
+    // The star follows to Google; Rave's side follows the contact that stays.
+    assert!(is_starred(&f.person("g1")));
+    assert!(f.by_id(&w.id).await.is_none());
+    let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
+    assert_eq!(link.as_deref(), Some(a.id.as_str()));
+    let group = f.sql_text("SELECT group_id FROM contact_group_members WHERE contact_id = ?1", a.id.clone()).await;
+    assert_eq!(group.as_deref(), Some("g-friends"));
+    let merges = f.merges().await;
+    assert_eq!((merges[0].kind.as_str(), merges[0].state.as_str(), merges[0].can_undo), ("merge", "done", true));
+    assert_eq!(merges[0].write.as_ref().map(|w| w.kind), Some(WriteKind::Merge));
+    // The removed contact names the one it went into (chat names follow it).
+    let wid = w.id.clone();
+    assert_eq!(f.db(move |c| merge::merged_into(c, &wid)).await.as_deref(), Some(a.id.as_str()));
+
+    let undone = f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(undone.restored, [w.id.clone()]);
+    // The one that stays as it was at Google, unstarred.
+    let p = f.person("g1");
+    assert_eq!(values(&p, "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(values(&p, "phoneNumbers"), ["+46 70 111 11 11"]);
+    assert!(p.get("organizations").is_none() && !is_starred(&p), "{p}");
+    // The other made again (a new resource name), with its old id in Rave.
+    let again: Vec<String> = f.google.lock().unwrap().people.keys().filter(|k| *k != "g1").cloned().collect();
+    assert_eq!(again.len(), 1);
+    assert_ne!(again[0], "g2");
+    assert_eq!(values(&f.person(&again[0]), "emailAddresses"), ["alice@work.example"]);
+    assert!(is_starred(&f.person(&again[0])));
+    let back = f.by_email("alice@work.example").await.unwrap();
+    assert_eq!(back.id, w.id);
+    let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
+    assert_eq!(link.as_deref(), Some(w.id.as_str()));
+    let groups = f.sql_text("SELECT group_concat(contact_id) FROM contact_group_members WHERE group_id = ?1", "g-friends".into()).await;
+    assert_eq!(groups.as_deref(), Some(w.id.as_str()));
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Undo(UndoError::Gone))));
+}
+
+#[tokio::test]
+async fn a_stale_etag_or_no_permission_deletes_nothing_and_logs_nothing() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+
+    // Google keeps refusing the etag (the person changes there all the time).
+    f.google.lock().unwrap().refuse_update = Some("Request person.etag is different than the current person.etag. Clear local cache and get the latest person.".into());
+    let r = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await;
+    assert_eq!(r.err(), Some(MergeError::Write("conflict".into())));
+    // No permission to change it.
+    f.google.lock().unwrap().refuse_update = Some("Contact is read-only.".into());
+    let r = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await;
+    assert!(matches!(r, Err(MergeError::Write(ref why)) if !why.is_empty() && why != "conflict"), "{r:?}");
+    f.google.lock().unwrap().refuse_update = None;
+
+    assert!(f.google.lock().unwrap().calls_of("DELETE").is_empty(), "nothing deleted");
+    assert!(f.google.lock().unwrap().people.contains_key("g2"));
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com"]);
+    assert!(f.by_id(&w.id).await.is_some());
+    assert!(f.merges().await.is_empty(), "nothing to undo: not logged");
+
+    // Changed at Google since it was shown: reviewed again, nothing written.
+    let patches = f.google.lock().unwrap().calls_of("PATCH").len();
+    {
+        let mut m = f.google.lock().unwrap();
+        let mut p = m.person("g2");
+        p["biographies"] = json!([{ "value": "Met at the fair" }]);
+        m.put("g2", p);
+    }
+    let r = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await;
+    assert_eq!(r.err(), Some(MergeError::Stale));
+    assert_eq!(f.google.lock().unwrap().calls_of("PATCH").len(), patches);
+}
+
+#[tokio::test]
+async fn a_delete_refused_after_the_write_is_partial_finish_goes_on_and_undo_takes_it_back() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    f.google.lock().unwrap().refuse_delete = true;
+
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert!(!part(&rep, &w.id).error.is_empty());
+    assert_eq!(part(&rep, &w.id).state, "pending");
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com", "alice@work.example"]);
+    assert!(f.google.lock().unwrap().people.contains_key("g2"));
+    let m = &f.merges().await[0];
+    assert_eq!((m.state.as_str(), m.can_undo), ("partial", true));
+
+    f.google.lock().unwrap().refuse_delete = false;
+    let patches = f.google.lock().unwrap().calls_of("PATCH").len();
+    let fin = super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.unwrap();
+    assert_eq!(fin.state, "done", "{fin:?}");
+    assert!(!f.google.lock().unwrap().people.contains_key("g2"));
+    assert_eq!(f.google.lock().unwrap().calls_of("PATCH").len(), patches, "the one that stays not written twice");
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
+#[tokio::test]
+async fn undo_asks_about_a_change_since_and_keeps_it_without_what_the_other_brought() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    let (done, _) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    // Changed at Google after the merge.
+    {
+        let mut m = f.google.lock().unwrap();
+        let mut p = m.person("g1");
+        p["biographies"] = json!([{ "value": "Met at the fair" }]);
+        m.put("g1", p);
+    }
+    let patches = f.google.lock().unwrap().calls_of("PATCH").len();
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Undo(UndoError::Changed))));
+    assert_eq!(f.google.lock().unwrap().calls_of("PATCH").len(), patches, "nothing written before the user chooses");
+    assert!(f.google.lock().unwrap().calls_of("POST").iter().all(|c| !c.0.contains("createContact")));
+
+    f.undo_in_book(done.id, UndoMode::Keep).await.unwrap();
+    let p = f.person("g1");
+    // The note made since stays; what the other brought goes back to it.
+    assert_eq!(p["biographies"][0]["value"], "Met at the fair");
+    assert_eq!(values(&p, "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(values(&p, "phoneNumbers"), ["+46 70 111 11 11"]);
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+}
+
+#[tokio::test]
+async fn duplicates_sharing_an_address_come_back_on_undo() {
+    // One person entered twice: the same address, the second also with one of its own and a number.
+    let mut twin = alice_home();
+    twin["emailAddresses"] = json!([{ "value": "alice@example.com" }, { "value": "alice@home.example" }]);
+    twin["phoneNumbers"] = json!([{ "value": "+46 8 222 22 22", "type": "work" }]);
+    let f = Fx::new(&[("g1", alice_home()), ("g2", twin)]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let t = f.by_email("alice@home.example").await.unwrap();
+    assert_ne!(a.id, t.id);
+    assert_eq!(a.book_id, t.book_id);
+
+    let mut fields = both("Alice Example");
+    fields.emails = entries(&["alice@example.com", "alice@home.example"]);
+    fields.company = String::new();
+    let (done, rep) = f.merge_in_book(&[&a.id, &t.id], &a.id, Some(fields)).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+    assert_eq!(f.google.lock().unwrap().people.len(), 1);
+    assert_eq!(values(&f.person("g1"), "phoneNumbers").len(), 2);
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(f.google.lock().unwrap().people.len(), 2, "made again, sharing the address");
+    assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@example.com"]);
+    assert_eq!(values(&f.person("g1"), "phoneNumbers"), ["+46 70 111 11 11"]);
+    let back = f.by_email("alice@home.example").await.unwrap();
+    assert_eq!(back.id, t.id);
+}
+
+// ---------------------------------------------------------------------------
+// CardDAV
+// ---------------------------------------------------------------------------
+
+const ALICE: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n\
+EMAIL;TYPE=INTERNET:alice@example.com\r\nTEL;TYPE=CELL:+46 70 111 11 11\r\nEND:VCARD\r\n";
+const ALICE_WORK: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice-work\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n\
+EMAIL;TYPE=INTERNET;TYPE=WORK:alice@work.example\r\nTEL;TYPE=WORK:+46 8 222 22 22\r\nORG:Example AB\r\nEND:VCARD\r\n";
+
+#[tokio::test]
+async fn carddav_merge_puts_with_if_match_deletes_and_undo_puts_both_back_as_they_were() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE), ("alice-work.vcf", ALICE_WORK)], true).await;
+    let f = Fx::new(&[]).await;
+    f.add_dav(&base).await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    // A contact of Rave's own in the group too: folded into the card.
+    f.db(|c| {
+        let own = Contact { id: "own-alice".into(), name: "Alice Example".into(), email: "alice@home.example".into(), ..Contact::default() };
+        db::contacts::upsert_contact(c, &own)?;
+        c.execute("INSERT INTO chat_contact_links (user_id, contact_id, created_at) VALUES ('@alice:example.com', 'own-alice', 1)", []).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await;
+    let mut fields = both("Alice Example");
+    fields.emails.push(Entry::from("alice@home.example"));
+
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id, "own-alice"], &a.id, Some(fields)).await.unwrap();
+    assert_eq!(rep.state, "done", "{rep:?}");
+    let c = card(&dav, "alice.vcf").unwrap();
+    assert!(c.contains("alice@work.example") && c.contains("alice@home.example") && c.contains("ORG:Example AB"), "{c}");
+    assert!(card(&dav, "alice-work.vcf").is_none());
+    let writes = dav.lock().unwrap().writes.clone();
+    assert!(writes.iter().any(|w| w.0 == "PUT" && w.1 == "alice.vcf" && w.2.is_some()), "PUT with If-Match: {writes:?}");
+    assert!(writes.iter().any(|w| w.0 == "DELETE" && w.1 == "alice-work.vcf" && w.2.is_some()), "DELETE with If-Match: {writes:?}");
+    assert!(f.by_id("own-alice").await.is_none());
+    let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
+    assert_eq!(link.as_deref(), Some(a.id.as_str()));
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(card(&dav, "alice-work.vcf").unwrap(), ALICE_WORK);
+    let c = card(&dav, "alice.vcf").unwrap();
+    assert!(!c.contains("work.example") && !c.contains("home.example") && !c.contains("ORG"), "{c}");
+    assert_eq!(f.by_email("alice@work.example").await.unwrap().id, w.id);
+    assert_eq!(f.by_email("alice@home.example").await.unwrap().id, "own-alice");
+    let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
+    assert_eq!(link.as_deref(), Some("own-alice"));
+}
+
+#[tokio::test]
+async fn a_read_only_carddav_book_stays_blocked_and_nothing_is_written() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE), ("alice-work.vcf", ALICE_WORK)], false).await;
+    let f = Fx::new(&[]).await;
+    f.add_dav(&base).await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+
+    let view = f.db(duplicates::view).await;
+    let g = view.groups.iter().find(|g| g.members.iter().any(|m| m.id == a.id)).expect("a group");
+    assert!(!g.in_book && !g.mergeable && g.blocked == Some("read_only"), "{g:?}");
+    let (aid, wid) = (a.id.clone(), w.id.clone());
+    let preview = f.db(move |c| duplicates::preview(c, &aid, &wid)).await.unwrap();
+    assert_eq!(preview.blocked, Some("read_only"));
+
+    assert_eq!(f.merge_in_book(&[&a.id, &w.id], &a.id, None).await.err(), Some(MergeError::ReadOnly));
+    assert!(dav.lock().unwrap().writes.is_empty());
+    // A merge of Rave's own refuses them as before.
+    let input = MergeInput { members: vec![a.id.clone(), w.id.clone()], survivor: a.id.clone(), token: f.token(&[&a.id, &w.id]).await, fields: None };
+    assert_eq!(f.db(move |c| Ok(merge::merge(c, &input, None, now(), false))).await.err(), Some(MergeError::NotOwn));
+}
+
+#[tokio::test]
+async fn a_carddav_delete_refused_leaves_the_other_card_and_its_chat_people_go_back_on_undo() {
+    let (base, dav) = dav_with(&[("alice.vcf", ALICE), ("alice-work.vcf", ALICE_WORK)], true).await;
+    let f = Fx::new(&[]).await;
+    f.add_dav(&base).await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    // The one to be deleted is linked to a chat person.
+    let aid = a.id.clone();
+    f.db(move |c| {
+        c.execute("INSERT INTO chat_contact_links (user_id, contact_id, created_at) VALUES ('@alice:example.com', ?1, 1)", [&aid]).map_err(|e| e.to_string()).map(|_| ())
+    })
+    .await;
+    dav.lock().unwrap().refuse_delete = true;
+
+    let (done, rep) = f.merge_in_book(&[&a.id, &w.id], &w.id, Some(both("Alice Example"))).await.unwrap();
+    assert_eq!(rep.state, "partial", "{rep:?}");
+    assert!(card(&dav, "alice.vcf").is_some());
+    assert!(card(&dav, "alice-work.vcf").unwrap().contains("alice@example.com"));
+    // Handed over before the delete was tried.
+    let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
+    assert_eq!(link.as_deref(), Some(w.id.as_str()));
+
+    f.undo_in_book(done.id, UndoMode::Ask).await.unwrap();
+    assert_eq!(card(&dav, "alice-work.vcf").unwrap().matches("EMAIL").count(), 1);
+    let link = f.sql_text("SELECT contact_id FROM chat_contact_links WHERE user_id = ?1", "@alice:example.com".into()).await;
+    assert_eq!(link.as_deref(), Some(a.id.as_str()));
+    assert!(f.by_id(&a.id).await.is_some());
+}
