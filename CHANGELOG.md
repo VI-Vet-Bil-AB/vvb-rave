@@ -35,6 +35,8 @@ version may change configuration or behaviour. Details of each change are in
 - The Android app follows up to five redirects for downloads and health checks without sending the WebView's cookies across origins, and bridge sign-in only reads scripts, cookies and headers from the sign-in site.
 - Further hardening of the mail HTML cleanup and of quoted replies in the compose window. Sending through a custom mail server tries the server's next address only when the connection could not be opened, so a message is not sent twice.
 
+These fixes are described in the security advisory [GHSA-xpx2-4f78-q3xh](https://github.com/henrikekblad/rave/security/advisories/GHSA-xpx2-4f78-q3xh) (affects 0.22.0 and earlier).
+
 Thanks to @mwiarda for the security review and fixes, and to everyone who reported #149.
 
 ## [0.22.0] – 2026-12-19
