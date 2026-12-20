@@ -91,6 +91,9 @@
  *
  * Light palette: warm neutrals with copper accent hsl(20, 70%, 50%)
  * Dark palette: deep warm charcoal with lighter copper accent
+ *
+ * Kept equal to RAVE_VARS in lib/palette.ts (a test checks it), which also
+ * holds the contrast each text colour must reach on these surfaces.
  */
 
 :root {
@@ -106,7 +109,7 @@
   --secondary: hsl(30 10% 96%);
   --secondary-foreground: hsl(20 15% 10%);
   --muted: hsl(30 10% 96%);
-  --muted-foreground: hsl(20 5% 46%);
+  --muted-foreground: hsl(20 5% 37%);
   --accent: hsl(25 30% 88%);
   --accent-foreground: hsl(20 15% 10%);
   --destructive: hsl(0 84% 60%);
@@ -141,7 +144,7 @@
   --secondary: hsl(20 8% 12%);
   --secondary-foreground: hsl(30 15% 95%);
   --muted: hsl(20 8% 12%);
-  --muted-foreground: hsl(20 5% 63%);
+  --muted-foreground: hsl(20 5% 66%);
   --accent: hsl(25 15% 22%);
   --accent-foreground: hsl(30 15% 95%);
   --destructive: hsl(0 84% 60%);
