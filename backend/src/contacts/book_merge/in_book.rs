@@ -40,7 +40,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{absent, bring_back, carry_over, drop_carried, book_name, code, delete_as_read, stored_card, hand_over, kept, load, missing, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
+use super::{absent, bring_back, carry_over, drop_carried, mark_undoing, book_name, code, delete_as_read, stored_card, hand_over, kept, load, missing, record_of, report, running, save, store, without, Added, KeptCard, Part, Record, Report, TargetSnap, UndoFail, WriteKind};
 use crate::contacts::address_books::{self, BookOwner};
 use crate::contacts::books::{card_place, Books};
 use crate::contacts::duplicates::{self, MergeFields};
@@ -66,6 +66,13 @@ pub(crate) struct Written {
     /// Starred at Google by the merge (another of them was).
     #[serde(default)]
     starred: bool,
+}
+
+impl Written {
+    /// The card read back forgotten (an undo given up).
+    pub(super) fn forget_cards(&mut self) {
+        self.after.clear();
+    }
 }
 
 fn sql(e: rusqlite::Error) -> String {
@@ -538,14 +545,10 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
             if changed && mode == UndoMode::Ask {
                 return Err(UndoFail::Undo(UndoError::Changed));
             }
-            // Something is changed back now: the row and its cards are
-            // kept until this undo finishes.
-            if !r.undoing {
-                r.undoing = true;
-                save(pool, user, id, &r).await?;
-            }
             let target = if changed && mode == UndoMode::Keep { without(&now_fields, &brought(&old, &r, &snap, &survivor, country), country) } else { old };
             if target != now_fields {
+                // From here on the row and its cards are kept until this undo finishes.
+                mark_undoing(pool, user, id, &mut r).await?;
                 if let Err(e) = books.update(user, &survivor, &target).await {
                     r.parts[n].error = code(&e);
                     save(pool, user, id, &r).await?;
@@ -563,10 +566,6 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
             }
         }
         // What the others carried to it (of what Rave does not read) out again.
-        if !r.undoing {
-            r.undoing = true;
-            save(pool, user, id, &r).await?;
-        }
         if !drop_carried(books, pool, user, id, &mut r, &survivor).await? {
             return Err(UndoFail::Partial(report(id, &r)));
         }

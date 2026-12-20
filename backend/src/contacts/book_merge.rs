@@ -492,7 +492,7 @@ pub(crate) fn forget_old_cards(conn: &Connection, before: i64) -> Result<(), Str
 fn store(conn: &Connection, id: i64, r: &Record) -> Result<(), String> {
     let state = if r.failed() { "partial" } else { "done" };
     conn.execute(
-        "UPDATE contact_merges SET after = json_set(after, '$.write', json(?2)), state = CASE WHEN state = 'undone' THEN state ELSE ?3 END WHERE id = ?1",
+        "UPDATE contact_merges SET after = json_set(after, '$.write', json(?2)), state = CASE WHEN state IN ('undone', 'abandoned') THEN state ELSE ?3 END WHERE id = ?1",
         params![id, serde_json::to_string(r).map_err(|e| e.to_string())?, state],
     )
     .map(|_| ())
@@ -638,6 +638,42 @@ pub async fn link_and_write(books: &Books<'_>, pool: &db::pool::DbPoolManager, u
     .await?;
     run(books, pool, user, id, &mut record).await?;
     Ok((linked, report(id, &record)))
+}
+
+/// Give up an undo that did not finish (the user chose so, under Recent
+/// merges): what it changed back stays changed back, what it did not stays
+/// as the merge or move left it. The kept cards are forgotten and the row is
+/// `abandoned` (listed, not undone or finished any more; pruned with the
+/// others). Only a row whose undo did not finish.
+pub async fn abandon(pool: &db::pool::DbPoolManager, user: &str, id: i64) -> Result<(), WriteError> {
+    let _running = running(pool, user).ok_or(WriteError::Busy)?;
+    db::pool::with_user_db(pool, user, move |c| {
+        let tx = db::write_tx(c).map_err(sql)?;
+        let after: Option<String> = tx
+            .query_row("SELECT after FROM contact_merges WHERE id = ?1 AND kind IN ('link', 'move', 'merge') AND state = 'partial'", [id], |r| r.get(0))
+            .optional()
+            .map_err(sql)?;
+        let Some(mut r) = after.as_deref().and_then(record_of) else { return Ok(Err(WriteError::NotFound)) };
+        if !r.undoing {
+            return Ok(Err(WriteError::Invalid("Only an undo that did not finish can be given up".into())));
+        }
+        r.undoing = false;
+        for p in &mut r.parts {
+            p.shown = None;
+            if let Some(k) = &mut p.card {
+                k.raw.clear();
+                k.person = None;
+            }
+        }
+        if let Some(w) = &mut r.in_book {
+            w.forget_cards();
+        }
+        store(&tx, id, &r)?;
+        tx.execute("UPDATE contact_merges SET state = 'abandoned' WHERE id = ?1", [id]).map_err(sql)?;
+        tx.commit().map_err(sql)?;
+        Ok(Ok(()))
+    })
+    .await?
 }
 
 /// Go on with a link's writes that did not all happen (a `partial` row).
@@ -873,11 +909,22 @@ async fn carry_over(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
     Ok(true)
 }
 
+/// Before an undo changes anything at a server: the record marked as
+/// undoing (its row and cards kept until the undo finishes).
+async fn mark_undoing(pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record) -> Result<(), String> {
+    if r.undoing {
+        return Ok(());
+    }
+    r.undoing = true;
+    save(pool, user, id, r).await
+}
+
 /// Undo: what was carried to `into` from the contacts deleted taken out of
 /// it again. `false`: it could not be (the part's error says why).
 async fn drop_carried(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str, id: i64, r: &mut Record, into: &str) -> Result<bool, String> {
     for n in 0..r.parts.len() {
         let Some(c) = r.parts[n].carried.clone().filter(|c| !c.is_empty()) else { continue };
+        mark_undoing(pool, user, id, r).await?;
         if let Err(e) = books.drop_carried(user, into, &c).await {
             r.parts[n].error = code(&e);
             save(pool, user, id, r).await?;
@@ -997,10 +1044,7 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
     for p in r.parts.iter_mut() {
         p.error.clear();
     }
-    // Before anything is changed back: the row and its cards are kept
-    // until this undo finishes, however long that takes.
-    r.undoing = true;
-    save(pool, user, id, &r).await?;
+
     // What was added, taken out (only what is still there).
     for n in 0..r.parts.len() {
         if r.parts[n].added.is_empty() {
@@ -1018,6 +1062,8 @@ pub async fn undo(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &str,
                 let had = place.fields();
                 let want = without(&had, &r.parts[n].added, country);
                 if want != had {
+                    // From here on the row and its cards are kept until this undo finishes.
+                    mark_undoing(pool, user, id, &mut r).await?;
                     if let Err(e) = books.update(user, &pid, &want).await {
                         r.parts[n].error = code(&e);
                         save(pool, user, id, &r).await?;
@@ -1149,6 +1195,7 @@ async fn bring_back(books: &Books<'_>, pool: &db::pool::DbPoolManager, user: &st
         let href = match found {
             Some(h) => h,
             None => {
+                mark_undoing(pool, user, id, r).await?;
                 if card.google
                     && let Some(k) = &mut r.parts[n].card
                 {

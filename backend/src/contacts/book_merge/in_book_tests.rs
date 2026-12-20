@@ -488,6 +488,30 @@ async fn a_carry_that_stops_half_way_is_finished_without_doubles_and_undone_in_f
     assert!(p["memberships"].as_array().is_none_or(|a| a.iter().all(|m| m["contactGroupMembership"]["contactGroupResourceName"] != "contactGroups/friends")));
 }
 
+#[tokio::test]
+async fn an_undo_that_cannot_finish_can_be_given_up() {
+    let f = Fx::new(&[("g1", alice_home()), ("g2", alice_at_google())]).await;
+    f.google_on().await;
+    let a = f.by_email("alice@example.com").await.unwrap();
+    let w = f.by_email("alice@work.example").await.unwrap();
+    let (done, _) = f.merge_in_book(&[&a.id, &w.id], &a.id, Some(both("Alice Example"))).await.unwrap();
+    // Not to be given up while no undo is under way.
+    assert!(matches!(super::super::abandon(&f.pool, USER, done.id).await, Err(super::super::WriteError::NotFound | super::super::WriteError::Invalid(_))));
+
+    f.google.lock().unwrap().refuse_create = true;
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Partial(_))));
+    super::super::abandon(&f.pool, USER, done.id).await.unwrap();
+    let row = f.merges().await.into_iter().find(|m| m.id == done.id).unwrap();
+    assert_eq!((row.state.as_str(), row.can_undo), ("abandoned", false));
+    assert!(!row.write.as_ref().unwrap().undoing);
+    let did = done.id;
+    let after = f.db(move |c| c.query_row("SELECT after FROM contact_merges WHERE id = ?1", [did], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())).await;
+    assert!(!after.contains("BEGIN:VCARD") && !after.contains("\"person\""), "the kept cards are forgotten: {after}");
+    f.google.lock().unwrap().refuse_create = false;
+    assert!(matches!(f.undo_in_book(done.id, UndoMode::Ask).await, Err(UndoFail::Undo(UndoError::Gone))));
+    assert!(super::super::finish(&f.books(), &f.pool, USER, done.id, now()).await.is_err());
+}
+
 // ---------------------------------------------------------------------------
 // CardDAV
 // ---------------------------------------------------------------------------

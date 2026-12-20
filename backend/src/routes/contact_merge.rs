@@ -319,6 +319,16 @@ pub async fn finish_handler(
     Ok(Json(report).into_response())
 }
 
+/// `POST /api/contacts/merges/{id}/abandon`: give up an undo that did not finish.
+pub async fn abandon_handler(
+    Extension(session): Extension<SessionState>,
+    Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
+    Path(id): Path<i64>,
+) -> Result<Response, AppError> {
+    book_merge::abandon(&pool, &session.user_hash, id).await.map_err(write_refusal)?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
 /// `DELETE /api/contacts/people/{id}`.
 pub async fn unlink_handler(
     Extension(session): Extension<SessionState>,
@@ -761,6 +771,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/contacts/merges/{id}/undo", post(undo_handler))
         .demo(Method::POST, Demo::Write)
         .route("/contacts/merges/{id}/finish", post(finish_handler))
+        .demo(Method::POST, Demo::Write)
+        .route("/contacts/merges/{id}/abandon", post(abandon_handler))
         .demo(Method::POST, Demo::Write)
         .route("/contacts/settings", get(settings_handler).put(put_settings_handler))
         .demo(Method::PUT, Demo::Write)
