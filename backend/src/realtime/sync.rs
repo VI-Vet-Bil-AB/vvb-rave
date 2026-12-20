@@ -56,6 +56,10 @@ pub(crate) async fn run_sync(ctx: SyncCtx<'_>) -> Result<(), String> {
     })
     .await
     .map_err(|e| format!("DB error: {e}"))?;
+    // A shared mailbox the user is no member of (any more) is not synced,
+    // even while its copy is still cached or the mail server still lets
+    // them in: no new mail of it, nor news of it for push or webhooks.
+    folder_snapshots.retain(|f| crate::shared_mailbox::names::may_open(&creds.email, &f.name));
     // INBOX first: new mail does not wait behind "Archive" and "Drafts".
     folder_snapshots.sort_by_key(|f| !f.name.eq_ignore_ascii_case("INBOX"));
 
@@ -2485,6 +2489,40 @@ mod tests {
             }
         }
         assert!(saw_real_new_messages, "expected a FolderStateChanged event for the new message");
+    }
+
+    /// A shared mailbox's cached folder is only synced for a member: a
+    /// removed one gets no new mail of it (nor news for push or webhooks),
+    /// even while the mail server still lets them in.
+    #[tokio::test]
+    async fn a_shared_mailbox_is_synced_only_for_its_members() {
+        use crate::db::shared_mailboxes::Role;
+        use crate::shared_mailbox::names;
+        let data_dir = TempDir::new().unwrap();
+        let user_hash = seed_user_with_one_message(data_dir.path(), 0).await;
+        let db_pool_manager = test_db_pool_manager(data_dir.path());
+        let shared = "shared/sync-team@example.com";
+        db::pool::with_user_db(&db_pool_manager, &user_hash, move |conn| {
+            db::folders::upsert_folder(conn, UpsertFolderParams { name: shared, delimiter: None, parent: None, flags_csv: "", is_subscribed: true, total_count: 0, unread_count: 0, uid_validity: 1, highest_modseq: 0 })
+        })
+        .await
+        .unwrap();
+        names::note_owner("sync-team@example.com", 9901, "Team");
+        names::note_member("sync-team@example.com", "bob@example.com", Some(Role::Send));
+        let mock = MockImapClient::new().with_headers(vec![new_header(1, "Existing", "Carol"), new_header(2, "New", "Dave")]);
+        let search_engine = Arc::new(crate::search::engine::SearchEngine::new(data_dir.path().to_path_buf()));
+        let (creds, event_bus) = (test_creds(), EventBus::new());
+        let sync = || run_sync(SyncCtx { user_hash: &user_hash, creds: &creds, imap_client: &mock, event_bus: &event_bus, search_engine: &search_engine, db_pool_manager: &db_pool_manager });
+        let count = |folder: &'static str| db::pool::with_user_db(&db_pool_manager, &user_hash, move |c| Ok(db::messages::count_messages(c, folder).unwrap_or(0)));
+
+        sync().await.unwrap();
+        assert_eq!(count("INBOX").await.unwrap(), 2, "the user's own mail syncs");
+        assert_eq!(count(shared).await.unwrap(), 0, "not a member: nothing of the mailbox");
+
+        names::note_member("sync-team@example.com", "alice@example.com", Some(Role::Read));
+        sync().await.unwrap();
+        assert_eq!(count(shared).await.unwrap(), 2, "a member's copy syncs");
+        names::forget_owner("sync-team@example.com");
     }
 
     /// Sender images of new mail are looked up as it arrives (only recent
