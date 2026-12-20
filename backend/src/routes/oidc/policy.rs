@@ -9,7 +9,6 @@
 //! stored row, so removing it and restarting restores the stored policy.
 
 use std::collections::HashSet;
-use std::sync::LazyLock;
 
 use axum::Extension;
 use crate::auth::oidc;
@@ -27,13 +26,18 @@ use crate::routes::AppServices;
 use crate::routes::admin;
 use crate::routes::auth::json_error;
 
-/// Serialises changes that can affect SSO-only sign-in and the last
-/// administrator who can sign in (policy, providers, links, and the final
-/// policy check when a local sign-in creates its session).
-static MUTATION_LOCK: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
+/// Local sign-ins hold the policy lock shared from their final SSO-only
+/// check until their session exists, so any number of them run at once.
+pub(crate) async fn shared(admin: &admin::AdminState) -> tokio::sync::RwLockReadGuard<'_, ()> {
+    admin.sso_policy.read().await
+}
 
-pub(crate) async fn lock() -> tokio::sync::MutexGuard<'static, ()> {
-    MUTATION_LOCK.lock().await
+/// Changes that can affect SSO-only sign-in and the last administrator who
+/// can sign in (the policy, providers and links) hold the policy lock alone
+/// around their check and write: they wait for local sign-ins in flight, and
+/// sign-ins that start meanwhile wait for them.
+pub(crate) async fn exclusive(admin: &admin::AdminState) -> tokio::sync::RwLockWriteGuard<'_, ()> {
+    admin.sso_policy.write().await
 }
 
 fn now() -> i64 {
@@ -183,8 +187,8 @@ pub(crate) async fn would_lock_out(services: &AppServices, exclude: Exclude<'_>)
 }
 
 /// Refuse a provider/link change that would leave SSO-only sign-in without an
-/// administrator who can sign in. Callers hold [`lock`] around the check and
-/// the change.
+/// administrator who can sign in. Callers hold [`exclusive`] around the check
+/// and the change.
 pub(crate) async fn ensure_not_locked_out(services: &AppServices, exclude: Exclude<'_>) -> Result<(), Response> {
     match stored(&services.server_db).await {
         Ok(true) => match would_lock_out(services, exclude).await {
@@ -333,7 +337,7 @@ pub(crate) async fn put_policy(
     services: AppServices,
     Json(body): Json<PolicyBody>,
 ) -> Response {
-    let _guard = lock().await;
+    let _guard = exclusive(&services.admin).await;
     let stored = match db::server::with_server_db(&services.server_db, db::server::sso_only).await {
         Ok(v) => v,
         Err(e) => {

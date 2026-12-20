@@ -561,6 +561,7 @@ pub async fn passkey_login_complete(
     Json(body): Json<PasskeyLoginCompleteRequest>,
 ) -> Response {
     let ctx = crate::users::shutdown::UserServices::from_app(&services);
+    let admin = services.admin.clone();
     let super::AppServices { store, config, db_pool_manager, transport, passkey_service: pk_svc, server_db, .. } = services;
     match super::oidc::policy::active(&config, &server_db).await {
         Ok(true) => return super::oidc::policy::sso_required_response(),
@@ -698,10 +699,10 @@ pub async fn passkey_login_complete(
         }
     }
 
-    // Re-check the SSO-only policy under the shared lock right before creating
-    // the session, so a login that started before the policy was enabled
-    // cannot slip past the enable/revoke.
-    let _policy_guard = super::oidc::policy::lock().await;
+    // Re-check the SSO-only policy under the policy lock (shared with other
+    // sign-ins) right before creating the session, so a login that started
+    // before the policy was enabled cannot slip past the enable/revoke.
+    let _policy_guard = super::oidc::policy::shared(&admin).await;
     match super::oidc::policy::active(&config, &server_db).await {
         Ok(true) => return super::oidc::policy::sso_required_response(),
         Ok(false) => {}

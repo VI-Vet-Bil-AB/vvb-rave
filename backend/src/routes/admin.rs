@@ -73,6 +73,9 @@ pub struct AdminState {
     exports: ExportTickets,
     /// The first-run page (`routes::setup`).
     pub first_run: crate::routes::setup::FirstRun,
+    /// The SSO-only policy lock (`routes::oidc::policy::shared` and
+    /// `exclusive`), one per server.
+    pub(crate) sso_policy: tokio::sync::RwLock<()>,
 }
 
 /// Exports prepared by `start_export`, waiting for the browser to fetch

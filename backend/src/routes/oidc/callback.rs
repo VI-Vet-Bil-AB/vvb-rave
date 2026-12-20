@@ -914,7 +914,7 @@ async fn unlink_for(
     session: SessionState,
     services: AppServices,
 ) -> Response {
-    let _policy_guard = super::policy::lock().await;
+    let _policy_guard = super::policy::exclusive(&services.admin).await;
     let existing = db::server::with_server_db(&services.server_db, {
         let user_hash = session.user_hash.clone();
         let id = provider_id.to_string();

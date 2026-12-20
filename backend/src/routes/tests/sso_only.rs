@@ -693,3 +693,40 @@ async fn create_login_session_rechecks_sso_only_before_creating_a_local_session(
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert!(env.services.store.user_sessions(&hash_email(USER)).is_empty());
 }
+
+#[tokio::test]
+async fn local_sign_ins_share_the_policy_lock_and_policy_changes_wait_for_them() {
+    let env = Env::with(|c| {
+        c.rave_admin_require_2fa = false;
+        c.rave_admins = ADMIN.to_string();
+        c.sso_introspect_bind = Some("127.0.0.1:0".into());
+        c.sso_introspect_secret_file = Some(format!("{}/sso-introspect.key", c.data_dir));
+        crate::auth::oidc::init(c).unwrap();
+    })
+    .await;
+    seed_provider(&env).await;
+    let now = chrono::Utc::now().timestamp();
+    seed_link(&env, Some(now)).await;
+    let admin = oidc_auth(&env);
+
+    // A local sign-in in flight holds the policy lock shared until its
+    // session exists; another sign-in does not wait for it.
+    let in_flight = crate::routes::oidc::policy::shared(&env.services.admin).await;
+    let (status, body) = tokio::time::timeout(Duration::from_secs(30), env.login(USER, PASSWORD, json!({})))
+        .await
+        .expect("a local sign-in must not wait for another sign-in in flight");
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+
+    // Enabling SSO-only waits for the sign-in in flight, then goes through.
+    let enable = env.send("PUT", "/api/admin/sso/policy", Some(&admin), Some(json!({ "ssoOnly": true })));
+    tokio::pin!(enable);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(300), &mut enable).await.is_err(),
+        "a policy change must wait for local sign-ins in flight"
+    );
+    drop(in_flight);
+    let (status, body) = tokio::time::timeout(Duration::from_secs(30), enable).await.expect("the policy change completes");
+    assert_eq!((status, body["active"].as_bool()), (StatusCode::OK, Some(true)), "{body}");
+    // The session created before enabling was signed out by it.
+    assert!(env.services.store.user_sessions(&hash_email(USER)).is_empty());
+}

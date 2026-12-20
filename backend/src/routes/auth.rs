@@ -820,11 +820,12 @@ pub(super) async fn create_login_session(
 ) -> Response {
     let (method, oauth_session_secret) = auth;
     let AppServices { store, config, db_pool_manager, server_db, .. } = services;
-    // Re-check the SSO-only policy under the policy lock right before creating
-    // a local session: an in-flight login that passed the initial check before
-    // the policy was enabled must not survive the enable/revoke.
+    // Re-check the SSO-only policy under the policy lock (shared with other
+    // sign-ins) right before creating a local session: an in-flight login that
+    // passed the initial check before the policy was enabled must not survive
+    // the enable/revoke.
     let _policy_guard = if method != AuthMethod::Oidc {
-        let guard = super::oidc::policy::lock().await;
+        let guard = super::oidc::policy::shared(&services.admin).await;
         match super::oidc::policy::active(config, server_db).await {
             Ok(true) => return super::oidc::policy::sso_required_response(),
             Ok(false) => {}
