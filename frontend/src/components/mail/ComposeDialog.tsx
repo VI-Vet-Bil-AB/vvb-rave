@@ -57,6 +57,7 @@ import { useFloatingWindow } from "@/hooks/useFloatingWindow";
 import { getComposePlacement, useComposeAnchor, useElementRect } from "@/lib/composePlacement";
 import { useUiStore } from "@/stores/useUiStore";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { isTextEntry } from "@/hooks/useSoftKeyboardOpen";
 import { createFadeSlideVariants, createScaleFadeVariants } from "@/lib/motion/variants";
 import { getMotionTokens } from "@/lib/motion/config";
 import {
@@ -1191,7 +1192,7 @@ export function ComposeDialog() {
                             ? "inset-4 rounded-xl sm:left-14"
                             : "rounded-xl"
                     )}
-                    data-placement={isMobile ? "sheet" : pane ? "pane" : expanded ? "full" : "window"}
+                    data-placement={isMobile ? (expanded ? "full" : "sheet") : pane ? "pane" : expanded ? "full" : "window"}
                     style={
                       isMobile
                         ? { paddingBottom: "env(safe-area-inset-bottom)" }
@@ -1200,6 +1201,18 @@ export function ComposeDialog() {
                           : windowed
                             ? floating.style
                             : undefined
+                    }
+                    // Phones: typing in the half-height sheet left no room once the
+                    // keyboard was up (the window shrinks to above it in the app, the
+                    // sheet with it): the body went to nothing and the footer was cut
+                    // off. A field taking focus opens compose full screen; the
+                    // collapse button still makes it a sheet again (#104).
+                    onFocus={
+                      isMobile && !expanded
+                        ? (e) => {
+                            if (isTextEntry(e.target as Element)) setExpanded(true);
+                          }
+                        : undefined
                     }
                     onKeyDown={handleKeyDown}
                     onDragEnter={handleDragEnter}
