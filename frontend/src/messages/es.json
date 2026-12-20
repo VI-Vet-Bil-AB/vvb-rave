@@ -4552,7 +4552,8 @@
       "linkedElsewhere": "Esta cuenta de SSO ya está vinculada a otra cuenta de Rave. Contacta con tu administrador.",
       "failed": "No se completó el inicio de sesión. Inténtalo de nuevo o contacta con tu administrador.",
       "emailUnverified": "El proveedor de identidad no confirmó tu dirección de correo. Pide ayuda a tu administrador.",
-      "alreadyLinked": "Esta cuenta de Rave ya está vinculada a este proveedor de SSO. Elimina primero el vínculo existente en Ajustes → Seguridad."
+      "alreadyLinked": "Esta cuenta de Rave ya está vinculada a este proveedor de SSO. Elimina primero el vínculo existente en Ajustes → Seguridad.",
+      "accountUsed": "Esta cuenta ya se ha usado, así que la invitación ya no puede vincularla. Inicia sesión como de costumbre y vincula tu cuenta de SSO en Ajustes → Seguridad, o pregunta a tu administrador."
     },
     "ssoRetry": "Reintentar con SSO",
     "ssoOnlyTitle": "Iniciar sesión con inicio de sesión único",

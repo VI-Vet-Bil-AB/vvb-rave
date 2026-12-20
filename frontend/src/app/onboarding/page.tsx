@@ -68,7 +68,7 @@ export default function OnboardingPage() {
 
   const errorKey = (
     reason: string | null | undefined,
-  ): "expired" | "used" | "invalid" | "emailMismatch" | "emailUnverified" | "disabled" | "unavailable" | "noProvider" | "linkedElsewhere" | "alreadyLinked" | "failed" => {
+  ): "expired" | "used" | "invalid" | "emailMismatch" | "emailUnverified" | "disabled" | "unavailable" | "noProvider" | "linkedElsewhere" | "alreadyLinked" | "accountUsed" | "failed" => {
     switch (reason) {
       case "expired":
         return "expired";
@@ -91,6 +91,8 @@ export default function OnboardingPage() {
         return "linkedElsewhere";
       case "already_linked":
         return "alreadyLinked";
+      case "account_used":
+        return "accountUsed";
       default:
         return "failed";
     }

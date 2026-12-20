@@ -69,6 +69,12 @@ describe("SSO onboarding page", () => {
     expect(await screen.findByText(/already linked to this SSO provider/i)).toBeTruthy();
   });
 
+  it("explains that an account used since the invitation cannot be linked by it", async () => {
+    window.history.replaceState(null, "", "/onboarding?error=account_used");
+    renderWithIntl(<OnboardingPage />);
+    expect(await screen.findByText(/already been used, so this invitation can no longer link it/i)).toBeTruthy();
+  });
+
   it("explains when the pinned provider is unavailable", async () => {
     window.history.replaceState(null, "", "/onboarding?token=abc");
     apiGet.mockImplementation(async (path: string) => {

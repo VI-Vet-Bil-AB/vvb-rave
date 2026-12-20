@@ -4552,7 +4552,8 @@
       "linkedElsewhere": "Dit SSO-account is al gekoppeld aan een ander Rave-account. Neem contact op met je beheerder.",
       "failed": "Aanmelden is niet voltooid. Probeer het opnieuw of neem contact op met je beheerder.",
       "emailUnverified": "De identiteitsprovider heeft je e-mailadres niet bevestigd. Vraag je beheerder om hulp.",
-      "alreadyLinked": "Dit Rave-account is al gekoppeld aan deze SSO-provider. Verwijder eerst de bestaande koppeling in Instellingen → Beveiliging."
+      "alreadyLinked": "Dit Rave-account is al gekoppeld aan deze SSO-provider. Verwijder eerst de bestaande koppeling in Instellingen → Beveiliging.",
+      "accountUsed": "Dit account is al gebruikt, dus de uitnodiging kan het niet meer koppelen. Meld je zoals gewoonlijk aan en koppel je SSO-account in Instellingen → Beveiliging, of vraag het je beheerder."
     },
     "ssoRetry": "Opnieuw proberen met SSO",
     "ssoOnlyTitle": "Aanmelden met single sign-on",

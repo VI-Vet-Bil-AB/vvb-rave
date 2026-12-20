@@ -192,6 +192,16 @@ pub fn get_user_ci(conn: &Connection, login: &str) -> Result<Option<ServerUser>,
     .map_err(sql)
 }
 
+/// Whether any spelling of the login has signed in to Rave.
+pub fn login_signed_in(conn: &Connection, login: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM users WHERE rave_lower(login) = rave_lower(?1) AND last_login_at IS NOT NULL)",
+        [login],
+        |r| r.get(0),
+    )
+    .map_err(sql)
+}
+
 /// The logins Rave has seen with this data directory (normally one).
 pub fn logins_for_hash(conn: &Connection, user_hash: &str) -> Result<Vec<String>, String> {
     let mut stmt = conn.prepare("SELECT login FROM users WHERE user_hash = ?1").map_err(sql)?;
@@ -1078,10 +1088,14 @@ pub enum AcceptInvitation {
     AlreadyLinked,
     /// The provider identity is already linked to another Rave account.
     IdentityLinked,
+    /// The account signed in to Rave after the invitation was sent:
+    /// invitations only link accounts that never have.
+    AccountUsed,
 }
 
 /// Accept an invitation and save the OIDC link in one transaction. Refuses
-/// to replace an existing link for the account or provider identity. Returns
+/// to replace an existing link for the account or provider identity, and to
+/// link an account that has signed in meanwhile (`AccountUsed`). Returns
 /// `Invalid` without changing anything when the invitation is no longer usable
 /// (already accepted, revoked, expired, token rotated, wrong provider or
 /// another login's).
@@ -1114,6 +1128,11 @@ pub fn accept_sso_invitation_with_link(
         || !invitation.login.eq_ignore_ascii_case(&link.login)
     {
         return Ok(AcceptInvitation::Invalid);
+    }
+    // Checked when the invitation was created, and again here: a password
+    // sign-in while the invitation was pending makes it unusable.
+    if login_signed_in(&tx, &invitation.login)? {
+        return Ok(AcceptInvitation::AccountUsed);
     }
     let has_link: bool = tx
         .query_row(
@@ -1488,6 +1507,37 @@ mod tests {
         assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "old-hash", "example")).await.unwrap().is_none());
         let moved = with_server_db(&db, |c| find_oidc_link_by_user(c, "new-hash", "example")).await.unwrap().unwrap();
         assert_eq!(moved.subject, "alice-sub");
+    }
+
+    #[tokio::test]
+    async fn an_invitation_cannot_link_an_account_that_signed_in_meanwhile() {
+        let db = ServerDb::open_in_memory();
+        with_server_db(&db, |c| {
+            create_sso_invitation(c, NewSsoInvitation { id: "i1".into(), token_sha256: "h1".into(), login: "bob@example.com".into(), provider_id: "idp".into(), created_by: "admin@example.com".into(), created_at: 100, expires_at: 200, created_user: false })
+        })
+        .await
+        .unwrap();
+        assert!(!with_server_db(&db, |c| login_signed_in(c, "bob@example.com")).await.unwrap());
+        // Bob signs in with his password (another spelling) while the invitation is pending.
+        with_server_db(&db, |c| record_login(c, "Bob@example.com", "bob-hash", 150)).await.unwrap();
+        assert!(with_server_db(&db, |c| login_signed_in(c, "bob@example.com")).await.unwrap());
+        let link = OidcLink {
+            provider_id: "idp".into(),
+            issuer: "https://idp.example".into(),
+            subject: "sub-bob".into(),
+            user_hash: "bob-hash".into(),
+            login: "bob@example.com".into(),
+            email: Some("bob@example.com".into()),
+            refresh_sealed: None,
+            last_login_at: None,
+        };
+        assert_eq!(
+            with_server_db(&db, move |c| accept_sso_invitation_with_link(c, "i1", "h1", &link, 160)).await.unwrap(),
+            AcceptInvitation::AccountUsed
+        );
+        assert!(with_server_db(&db, |c| find_oidc_link_by_user(c, "bob-hash", "idp")).await.unwrap().is_none());
+        let i = with_server_db(&db, |c| find_sso_invitation_by_id(c, "i1")).await.unwrap().unwrap();
+        assert!(i.accepted_at.is_none(), "the invitation is not consumed");
     }
 
     #[tokio::test]

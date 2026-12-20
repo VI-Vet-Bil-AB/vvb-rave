@@ -4552,7 +4552,8 @@
       "linkedElsewhere": "Denne SSO-kontoen er allerede koblet til en annen Rave-konto. Kontakt administratoren.",
       "failed": "Innloggingen ble ikke fullført. Prøv igjen eller kontakt administratoren.",
       "emailUnverified": "Identitetsleverandøren bekreftet ikke e-postadressen din. Be administratoren om hjelp.",
-      "alreadyLinked": "Denne Rave-kontoen er allerede koblet til denne SSO-leverandøren. Fjern den eksisterende koblingen i Innstillinger → Sikkerhet først."
+      "alreadyLinked": "Denne Rave-kontoen er allerede koblet til denne SSO-leverandøren. Fjern den eksisterende koblingen i Innstillinger → Sikkerhet først.",
+      "accountUsed": "Denne kontoen er allerede brukt, så invitasjonen kan ikke lenger koble den. Logg inn som vanlig og koble SSO-kontoen din i Innstillinger → Sikkerhet, eller spør administratoren din."
     },
     "ssoRetry": "Prøv igjen med SSO",
     "ssoOnlyTitle": "Logg inn med enkelt pålogging",

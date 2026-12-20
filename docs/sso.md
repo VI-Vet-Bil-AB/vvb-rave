@@ -178,7 +178,10 @@ the account to the user directory and sends no usable temporary password (the
 user signs in through SSO; an administrator can reset a password later if
 needed). Accounts that have already signed in cannot be invited: an invitation
 link alone must not take over an established account, so those users link SSO
-from **Settings → Security** after confirming their current sign-in.
+from **Settings → Security** after confirming their current sign-in. This is
+checked again when the invitation is resent, started and accepted: if the user
+signs in (for example with a password) while the invitation is pending, the
+link can no longer be used.
 
 Rave sends an email with a one-time link to the onboarding page at
 `/onboarding?token=…`. The invitation is pinned to the provider the
@@ -187,7 +190,8 @@ callback from another provider is refused (and the start link refuses a
 mismatching `?provider=`). The callback accepts the invitation only when the
 provider reports a **verified** email address that matches the invited login
 (case-insensitively), the invited account is still active, the invitation is
-still pending and for that provider, the account has no existing link for that
+still pending and for that provider, the account has still never signed in,
+the account has no existing link for that
 provider (an existing link is never replaced), and the provider identity is
 not linked to another Rave account. Rave then saves the SSO link, marks the
 invitation accepted and signs the user in. Only one concurrent acceptance can

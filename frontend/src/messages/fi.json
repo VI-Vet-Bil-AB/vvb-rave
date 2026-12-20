@@ -4552,7 +4552,8 @@
       "linkedElsewhere": "Tämä SSO-tili on jo yhdistetty toiseen Rave-tiliin. Ota yhteyttä ylläpitäjään.",
       "failed": "Kirjautuminen ei valmistunut. Yritä uudelleen tai ota yhteyttä ylläpitäjään.",
       "emailUnverified": "Identiteetintarjoaja ei vahvistanut sähköpostiosoitettasi. Pyydä apua ylläpitäjältä.",
-      "alreadyLinked": "Tämä Rave-tili on jo yhdistetty tähän SSO-tarjoajaan. Poista olemassa oleva yhteys ensin kohdasta Asetukset → Tietoturva."
+      "alreadyLinked": "Tämä Rave-tili on jo yhdistetty tähän SSO-tarjoajaan. Poista olemassa oleva yhteys ensin kohdasta Asetukset → Tietoturva.",
+      "accountUsed": "Tätä tiliä on jo käytetty, joten kutsu ei voi enää yhdistää sitä. Kirjaudu sisään tavalliseen tapaan ja yhdistä SSO-tilisi kohdassa Asetukset → Tietoturva, tai kysy ylläpitäjältäsi."
     },
     "ssoRetry": "Yritä uudelleen SSO:lla",
     "ssoOnlyTitle": "Kirjaudu kertakirjautumisella",

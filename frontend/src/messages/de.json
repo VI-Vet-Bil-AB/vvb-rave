@@ -4552,7 +4552,8 @@
       "linkedElsewhere": "Dieses SSO-Konto ist bereits mit einem anderen Rave-Konto verknüpft. Wenden Sie sich an Ihren Administrator.",
       "failed": "Die Anmeldung wurde nicht abgeschlossen. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
       "emailUnverified": "Der Identitätsanbieter hat Ihre E-Mail-Adresse nicht bestätigt. Wenden Sie sich an Ihren Administrator.",
-      "alreadyLinked": "Dieses Rave-Konto ist bereits mit diesem SSO-Anbieter verknüpft. Entferne zuerst die bestehende Verknüpfung unter Einstellungen → Sicherheit."
+      "alreadyLinked": "Dieses Rave-Konto ist bereits mit diesem SSO-Anbieter verknüpft. Entferne zuerst die bestehende Verknüpfung unter Einstellungen → Sicherheit.",
+      "accountUsed": "Dieses Konto wurde bereits verwendet, daher kann die Einladung es nicht mehr verknüpfen. Melde dich wie gewohnt an und verknüpfe dein SSO-Konto unter Einstellungen → Sicherheit, oder wende dich an deinen Administrator."
     },
     "ssoRetry": "Erneut mit SSO versuchen",
     "ssoOnlyTitle": "Mit Single Sign-on anmelden",

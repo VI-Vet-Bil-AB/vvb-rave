@@ -112,6 +112,31 @@ pub(super) async fn directory_users(services: &AppServices) -> Result<Vec<(Strin
         .collect())
 }
 
+/// Whether the account has been used: some spelling of the login signed in to
+/// Rave, or it has a data directory. Invitations only link accounts that
+/// never have; the others link SSO from Settings → Security themselves.
+/// `spellings` are the login and, when it differs, the directory's spelling.
+pub(super) async fn account_used(services: &AppServices, spellings: &[&str]) -> Result<bool, String> {
+    for login in spellings {
+        let l = login.to_string();
+        if db::server::with_server_db(&services.server_db, move |c| db::server::login_signed_in(c, &l)).await? {
+            return Ok(true);
+        }
+        if !crate::users::login_case::existing_dirs(&services.config, &services.server_db, login).await?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn account_used_response() -> Response {
+    json_error(
+        StatusCode::CONFLICT,
+        codes::INVITATION_EXISTING_ACCOUNT,
+        "This account has signed in before; ask the user to link SSO from Settings → Security",
+    )
+}
+
 async fn send_invite_email(
     services: &AppServices,
     session: &SessionState,
@@ -277,18 +302,16 @@ pub(crate) async fn admin_create_invitation(
         }
     };
     if let Some((_, _, listed)) = existing {
-        let mut dirs = crate::users::login_case::existing_dirs(&services.config, &services.server_db, &login)
-            .await
-            .unwrap_or_default();
-        if let Ok(more) = crate::users::login_case::existing_dirs(&services.config, &services.server_db, listed).await {
-            dirs.extend(more);
+        if row.as_ref().is_some_and(|r| r.last_login_at.is_some()) {
+            return account_used_response();
         }
-        if row.as_ref().is_some_and(|r| r.last_login_at.is_some()) || !dirs.is_empty() {
-            return json_error(
-                StatusCode::CONFLICT,
-                codes::INVITATION_EXISTING_ACCOUNT,
-                "This account has signed in before; ask the user to link SSO from Settings → Security",
-            );
+        match account_used(&services, &[login.as_str(), listed.as_str()]).await {
+            Ok(false) => {}
+            Ok(true) => return account_used_response(),
+            Err(e) => {
+                tracing::error!(error = %e, "Could not check whether an invited account was used");
+                return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
+            }
         }
     }
     if !state.take(&session.email) {
@@ -459,6 +482,22 @@ pub(crate) async fn admin_resend_invitation(
     };
     if let Err(r) = admin::check_target(&services.config, &session, &existing.login) {
         return *r;
+    }
+    // The account may have signed in with a password since the invitation
+    // was created: then it cannot be accepted, so do not send it again.
+    match account_used(&services, &[existing.login.as_str()]).await {
+        Ok(false) => {}
+        Ok(true) => {
+            return json_error(
+                StatusCode::CONFLICT,
+                codes::INVITATION_EXISTING_ACCOUNT,
+                "This account has signed in since it was invited; revoke the invitation and ask the user to link SSO from Settings → Security",
+            );
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "Could not check whether an invited account was used");
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An internal error occurred");
+        }
     }
     let provider = match oidc::provider_from_db(&services.server_db, &existing.provider_id).await {
         Ok(Some(p)) if p.enabled && provider_can_invite(&p) => p,
@@ -710,6 +749,16 @@ pub(crate) async fn invitation_start(
             &format!("{base}/onboarding?token={encoded_token}&error=provider"),
             vec![],
         );
+    }
+    // Checked again when the provider sends the user back (in the accept
+    // transaction); here so the user is not sent to the provider for nothing.
+    match account_used(&services, &[invitation.login.as_str()]).await {
+        Ok(false) => {}
+        Ok(true) => return redirect(&format!("{base}/onboarding?token={encoded_token}&error=account_used"), vec![]),
+        Err(e) => {
+            tracing::warn!(error = %e, "OIDC invitation: could not check whether the account was used");
+            return redirect(&format!("{base}/onboarding?token={encoded_token}&error=unavailable"), vec![]);
+        }
     }
     let discovery = match oidc::discovery(&provider).await {
         Ok(d) => d,

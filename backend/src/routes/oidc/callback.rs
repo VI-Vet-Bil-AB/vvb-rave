@@ -646,6 +646,16 @@ async fn finish_invitation(
         Ok(login) => login,
         Err(reason) => return fail(reason),
     };
+    // The account must still be unused (no sign-in, no data). The sign-in
+    // part is checked once more inside the accept transaction below.
+    match super::invitations::account_used(services, &[invitation.login.as_str(), login.as_str()]).await {
+        Ok(false) => {}
+        Ok(true) => return fail("account_used"),
+        Err(e) => {
+            tracing::warn!(provider = %provider.id, error = %e, "OIDC invitation: could not check whether the account was used");
+            return fail("unavailable");
+        }
+    }
     let Some(refresh) = tokens.refresh_token else {
         tracing::warn!(provider = %provider.id, "OIDC provider returned no refresh token for invitation");
         return fail("failed");
@@ -715,6 +725,10 @@ async fn finish_invitation(
         db::server::AcceptInvitation::AlreadyLinked => {
             revoke_unused_refresh(services, provider, &link.issuer, &link.subject, &refresh).await;
             return fail("already_linked");
+        }
+        db::server::AcceptInvitation::AccountUsed => {
+            revoke_unused_refresh(services, provider, &link.issuer, &link.subject, &refresh).await;
+            return fail("account_used");
         }
         db::server::AcceptInvitation::IdentityLinked => {
             // The provider identity belongs to another Rave account; never

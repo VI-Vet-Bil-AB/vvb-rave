@@ -2072,6 +2072,55 @@ async fn an_invitation_rejects_an_account_that_has_signed_in() {
 }
 
 #[tokio::test]
+async fn an_invitation_cannot_be_used_after_the_account_signed_in_meanwhile() {
+    let idp = mock_idp().await;
+    let e = env_with(invitation_dir_config).await;
+    let provider = create_provider(&e, "example", &idp.issuer).await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+    seed_directory_users(&e, &[("bob@example.com", false)]);
+    let created = call(
+        &e.app,
+        "POST",
+        "/api/admin/invitations",
+        &e.session,
+        Some(json!({ "login": "bob@example.com", "providerId": "example" })),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    let token = invitation_token(created.json["inviteUrl"].as_str().unwrap());
+    let id = created.json["invitation"]["id"].as_str().unwrap().to_string();
+    idp.set_extra(json!({ "sub": "new-subject", "email": "bob@example.com", "email_verified": true }));
+    let flow = start_invitation(&e, &token, &idp).await;
+
+    // Bob signs in with his password while the invitation is pending.
+    let hash = e.config.user_hash("bob@example.com");
+    crate::db::server::with_server_db(&e.server_db, move |c| crate::db::server::record_login(c, "bob@example.com", &hash, 123))
+        .await
+        .unwrap();
+
+    // Resending is refused.
+    let resent = call(&e.app, "POST", &format!("/api/admin/invitations/{id}/resend"), &e.session, Some(json!({}))).await;
+    assert_eq!(
+        (resent.status, resent.json["error"]["code"].as_str()),
+        (StatusCode::CONFLICT, Some("INVITATION_EXISTING_ACCOUNT")),
+        "{}",
+        resent.json
+    );
+    // Starting the flow again does not send the user to the provider.
+    let started = call(&e.app, "GET", &format!("/api/auth/invitations/{token}/start?provider=example"), &[], None).await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER);
+    let location = started.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("account_used"), "{location}");
+    // A flow started before the sign-in does not link the account.
+    let answer = callback(&e, "example", &flow, &[]).await;
+    assert_eq!(answer.status, StatusCode::SEE_OTHER);
+    let location = answer.headers.get("location").unwrap().to_str().unwrap();
+    assert_eq!(start_invitation_error_location(location).as_deref(), Some("account_used"), "{location}");
+    assert!(!answer.headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).any(|c| c.starts_with("rav_session_")));
+    assert_no_invitation_link(&e, &idp.issuer).await;
+}
+
+#[tokio::test]
 async fn an_invitation_is_pinned_to_its_provider() {
     let first_idp = mock_idp().await;
     let second_idp = mock_idp().await;

@@ -4552,7 +4552,8 @@
       "linkedElsewhere": "This SSO account is already linked to another Rave account. Contact your administrator.",
       "failed": "Sign-in did not complete. Try again or contact your administrator.",
       "emailUnverified": "The identity provider did not confirm your email address. Ask your administrator for help.",
-      "alreadyLinked": "This Rave account is already linked to this SSO provider. Remove the existing link in Settings → Security first."
+      "alreadyLinked": "This Rave account is already linked to this SSO provider. Remove the existing link in Settings → Security first.",
+      "accountUsed": "This account has already been used, so this invitation can no longer link it. Sign in as usual and link your SSO account in Settings → Security, or ask your administrator."
     },
     "ssoRetry": "Try again with SSO",
     "ssoOnlyTitle": "Sign in with single sign-on",
