@@ -1,21 +1,19 @@
-//! Contact tools (`contacts.read`, `contacts.write`): they run the contacts
-//! routes, so a contact of an address book (CardDAV, Google) is written to
+//! Contact tools (`contacts.read`, `contacts.write`): they save through
+//! `crate::contacts::write`, as the web's contact form does, so a contact of an address book (CardDAV, Google) is written to
 //! its server first and a clash with a change made there is a conflict, as
 //! in the web's contact form. Contact details come from other people's
 //! cards and address books: results are wrapped as untrusted data.
 
-use axum::Extension;
-use axum::extract::Path;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_db, MAX_CONTACTS};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, untrusted, user_db, MAX_CONTACTS};
 use crate::auth::app_tokens::{SCOPE_CONTACTS_READ, SCOPE_CONTACTS_WRITE};
 use crate::contacts::address_books::ContactBook;
+use crate::contacts::write::{self, ContactInput, Replacing};
 use crate::contacts::vcard::Fields;
 use crate::db;
 use crate::db::contacts::{Contact, Entry, PostalAddress};
-use crate::routes;
 
 pub(super) const SEARCH_CONTACTS: ToolDef = ToolDef {
     name: "search_contacts",
@@ -282,40 +280,40 @@ fn check(a: &ContactArgs) -> Result<(), ToolError> {
     Ok(())
 }
 
-/// Save through `POST /api/contacts` (the contact form's route): the whole
-/// contact, `body` as the route takes it.
-async fn save(ctx: &ToolCtx, body: Value) -> Result<Value, ToolError> {
-    let body: routes::contacts::CreateContactBody = serde_json::from_value(body).map_err(|e| ToolError::from(format!("Invalid arguments: {e}")))?;
+/// Save as the contact form does (`POST /api/contacts`): the whole contact.
+async fn save(ctx: &ToolCtx, input: ContactInput) -> Result<Contact, ToolError> {
     // Never removes another contact that has the address: refused instead.
-    answer(routes::contacts::save_contact(&ctx.session, &ctx.services.db_pool_manager, body, routes::contacts::Replacing::Never).await).await
+    outcome(write::save_contact(&ctx.session.user_hash, &ctx.services.db_pool_manager, input, Replacing::Never).await).await
 }
 
-/// The route's body for a contact: the main address apart from the others.
-fn body_of(c: &Contact, emails: Vec<Entry>) -> Value {
+/// The whole contact to save: the main address apart from the others.
+fn input_of(c: &Contact, emails: Vec<Entry>) -> ContactInput {
     let mut emails = emails.into_iter();
     let main = emails.next().unwrap_or_default();
-    json!({
-        "id": c.id,
-        "email": main.value.trim(),
-        "email_kind": main.kind,
-        "emails": emails.collect::<Vec<_>>(),
-        "name": c.name,
-        "company": c.company,
-        "notes": c.notes,
-        "birthday": c.birthday,
-        "addresses": c.addresses,
-        "phones": c.phones,
-        "is_favorite": c.is_favorite,
-        "last_contacted": c.last_contacted,
-        "contact_count": c.contact_count,
-        "source": c.source,
-        "created_at": c.created_at,
-    })
+    ContactInput {
+        id: Some(c.id.clone()),
+        email: main.value.trim().to_string(),
+        email_kind: main.kind,
+        emails: emails.collect(),
+        name: c.name.clone(),
+        company: c.company.clone(),
+        notes: c.notes.clone(),
+        birthday: c.birthday.clone(),
+        addresses: c.addresses.clone(),
+        phones: c.phones.clone(),
+        is_favorite: Some(c.is_favorite),
+        last_contacted: c.last_contacted.clone(),
+        contact_count: c.contact_count,
+        source: c.source.clone(),
+        created_at: c.created_at.clone(),
+        updated_at: String::new(),
+        book_id: None,
+    }
 }
 
-fn saved_output(what: &str, v: &Value) -> ToolOutput {
-    let data = json!({ "id": v["id"], "name": v["name"], "email": v["email"], "address_book_id": v["book_id"] });
-    ToolOutput { text: untrusted(what, &data), count: Some(1), detail: Some(json!({ "contact_id": v["id"] })) }
+fn saved_output(what: &str, c: &Contact) -> ToolOutput {
+    let data = json!({ "id": c.id, "name": c.name, "email": c.email, "address_book_id": c.book_id });
+    ToolOutput { text: untrusted(what, &data), count: Some(1), detail: Some(json!({ "contact_id": c.id })) }
 }
 
 pub(super) async fn create_contact(ctx: &ToolCtx, a: ContactArgs) -> Result<ToolOutput, ToolError> {
@@ -341,11 +339,9 @@ pub(super) async fn create_contact(ctx: &ToolCtx, a: ContactArgs) -> Result<Tool
         source: "manual".into(),
         ..Default::default()
     };
-    let mut body = body_of(&contact, a.emails.unwrap_or_default());
-    body["id"] = Value::Null;
-    body["book_id"] = json!(a.address_book_id);
-    let v = save(ctx, body).await?;
-    Ok(saved_output("Contact created.", &v))
+    let input = ContactInput { id: None, book_id: a.address_book_id, ..input_of(&contact, a.emails.unwrap_or_default()) };
+    let c = save(ctx, input).await?;
+    Ok(saved_output("Contact created.", &c))
 }
 
 pub(super) async fn update_contact(ctx: &ToolCtx, a: ContactArgs) -> Result<ToolOutput, ToolError> {
@@ -379,8 +375,8 @@ pub(super) async fn update_contact(ctx: &ToolCtx, a: ContactArgs) -> Result<Tool
     if let Some(v) = a.favorite {
         c.is_favorite = v;
     }
-    let v = save(ctx, body_of(&c, emails)).await?;
-    Ok(saved_output("Contact changed.", &v))
+    let c = save(ctx, input_of(&c, emails)).await?;
+    Ok(saved_output("Contact changed.", &c))
 }
 
 #[derive(Deserialize)]
@@ -391,8 +387,7 @@ pub(super) struct DeleteArgs {
 pub(super) async fn delete_contact(ctx: &ToolCtx, a: DeleteArgs) -> Result<ToolOutput, ToolError> {
     let c = find(ctx, Some(a.contact_id.clone()), None).await?;
     writable(&c, &books(ctx).await?)?;
-    answer(routes::contacts::delete_contact_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(c.id.clone())).await)
-        .await?;
+    outcome(write::delete_contact(&ctx.services.db_pool_manager, &ctx.session.user_hash, &c.id).await).await?;
     // The audit log names who was deleted (shortened), besides the id.
     let name = Fields { name: c.name.clone(), emails: all_emails(&c), phones: c.phones.clone(), company: c.company.clone(), ..Fields::default() }.shown_name();
     let detail = json!({ "contact_id": c.id, "name": cut(&name, super::AUDIT_NAME_CHARS).0 });

@@ -9,10 +9,10 @@ use uuid::Uuid;
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::contacts::vcard::Fields;
-use crate::db::contacts::{Entry, Kind};
+use crate::db::contacts::Entry;
 use crate::db::contacts::Contact;
 use crate::contacts::address_books::BookOwner;
-use crate::contacts::books::Books;
+use crate::contacts::write::{self, ContactInput, Replacing, contact_refusal, google_contacts, owner_of, save_local};
 use crate::error::AppError;
 
 // ---------------------------------------------------------------------------
@@ -42,71 +42,12 @@ pub struct AutocompleteParams {
     pub limit: u32,
 }
 
-/// JSON body for `POST /api/contacts`.
-///
-/// With the `id` of an existing contact this is a full replace, not a patch:
-/// a field left out is its default (empty), so leaving out `phones`,
-/// `emails`, `addresses`, `birthday`, `company` or `notes` clears them on the
-/// contact (and on its card in an address book). Send the whole contact as
-/// `GET /api/contacts/{id}` returns it, changed where wanted; the web
-/// interface always does.
-///
-/// `email` may be empty (or left out): a contact needs a name, an address, a
-/// phone number or a company.
-#[derive(Deserialize)]
-pub struct CreateContactBody {
-    pub id: Option<String>,
-    #[serde(default)]
-    pub email: String,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub company: String,
-    #[serde(default)]
-    pub notes: String,
-    /// The star; left out: unchanged (a new contact: none). An edit that does
-    /// not send it must not unstar the contact (at Google too).
-    #[serde(default)]
-    pub is_favorite: Option<bool>,
-    pub last_contacted: Option<String>,
-    #[serde(default)]
-    pub contact_count: i64,
-    #[serde(default = "default_source")]
-    pub source: String,
-    #[serde(default)]
-    pub created_at: String,
-    #[serde(default)]
-    pub updated_at: String,
-    /// What kind of address `email` is.
-    #[serde(default)]
-    pub email_kind: Kind,
-    /// `YYYY-MM-DD`, or `--MM-DD` without the year; anything else is none.
-    #[serde(default)]
-    pub birthday: String,
-    /// Postal addresses, with their kinds.
-    #[serde(default)]
-    pub addresses: Vec<crate::db::contacts::PostalAddress>,
-    /// Phones, and the addresses after `email`, with their kinds (plain
-    /// strings are read as entries without one).
-    #[serde(default)]
-    pub phones: Vec<Entry>,
-    #[serde(default)]
-    pub emails: Vec<Entry>,
-    /// A new contact: the address book (of a calendar & contacts account) to
-    /// create it in; none keeps it in Rave only.
-    pub book_id: Option<i64>,
-}
-
 fn default_limit() -> u32 {
     50
 }
 
 fn default_autocomplete_limit() -> u32 {
     10
-}
-
-fn default_source() -> String {
-    "manual".to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -189,219 +130,18 @@ pub async fn list_contacts_handler(
 ///
 /// Creates or updates a contact. Generates a UUID for `id` if not provided.
 /// An update replaces the whole contact: fields left out of the body are
-/// cleared (see [`CreateContactBody`]).
+/// cleared (see [`ContactInput`]).
 pub async fn create_contact_handler(
     Extension(session): Extension<SessionState>,
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Json(body): Json<CreateContactBody>,
+    Json(body): Json<ContactInput>,
 ) -> Result<Response, AppError> {
     let new = body.id.is_none();
-    let saved = save_contact(&session, &db_pool_manager, body, Replacing::Form).await;
+    let saved = write::save_contact(&session.user_hash, &db_pool_manager, body, Replacing::Form).await;
     if new && saved.is_ok() {
         db_pool_manager.stats().bump(&session.user_hash, crate::internal_stats::Key::ContactsAdded);
     }
-    saved
-}
-
-/// Whether a save may remove another contact that has its main address.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Replacing {
-    /// The contact form: the user typed the address, so another of Rave's
-    /// own contacts with it gives way; one of an address book never does.
-    Form,
-    /// An AI agent: never; the save is refused.
-    Never,
-}
-
-/// The refusal when another contact has the address.
-fn address_taken() -> AppError {
-    AppError::Status {
-        status: axum::http::StatusCode::CONFLICT,
-        code: crate::error::codes::CONTACT_ADDRESS_TAKEN,
-        message: "A contact with that address exists; update that one".to_string(),
-    }
-}
-
-/// [`create_contact_handler`] with the choice of [`Replacing`].
-pub async fn save_contact(
-    session: &SessionState,
-    db_pool_manager: &Arc<db::pool::DbPoolManager>,
-    body: CreateContactBody,
-    replacing: Replacing,
-) -> Result<Response, AppError> {
-    let db_pool_manager = Arc::clone(db_pool_manager);
-    let existing = match body.id.clone() {
-        Some(id) => db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| db::contacts::get_contact(conn, &id))
-            .await
-            .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?,
-        None => None,
-    };
-    let is_favorite = body.is_favorite.unwrap_or_else(|| existing.as_ref().is_some_and(|c| c.is_favorite));
-    let mut wanted = Fields {
-        name: body.name.clone(),
-        emails: std::iter::once(Entry { value: body.email.clone(), kind: body.email_kind.clone() }).chain(body.emails.iter().cloned()).collect(),
-        phones: body.phones.clone(),
-        company: body.company.clone(),
-        notes: body.notes.clone(),
-        birthday: body.birthday.clone(),
-        addresses: body.addresses.clone(),
-    }
-    .cleaned();
-    if wanted.is_blank() {
-        return Err(AppError::BadRequest("A contact needs a name, an address, a phone number or a company".to_string())
-            .with_code(crate::error::codes::CONTACT_EMPTY));
-    }
-    // A new address: no line breaks or other control characters in any (they
-    // would end a vCard line), and the ones after the first plausible. One the
-    // contact already has stays as it is.
-    let had: std::collections::HashSet<String> = existing
-        .iter()
-        .flat_map(|c| std::iter::once(c.email.to_lowercase()).chain(c.emails.iter().map(|e| e.value.to_lowercase())))
-        .collect();
-    for (i, e) in wanted.emails.iter().enumerate() {
-        if had.contains(&e.value.to_lowercase()) {
-            continue;
-        }
-        if e.value.chars().any(char::is_control) || (i > 0 && !db::contacts::is_plausible_address(&e.value)) {
-            return Err(AppError::BadRequest(format!("Not an email address: {}", e.value.escape_debug())));
-        }
-    }
-
-    // Another contact with the main address (exactly, as the unique index
-    // and the replacing upsert compare it): only one of Rave's own gives way,
-    // and only to the contact form.
-    if let Some(main) = wanted.emails.first().map(|e| e.value.clone()).filter(|v| !v.is_empty()) {
-        let me = body.id.clone().unwrap_or_default();
-        let holder = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| db::contacts::address_holder(conn, &main, &me))
-            .await
-            .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-        if let Some(in_book) = holder
-            && (replacing == Replacing::Never || in_book)
-        {
-            return Err(address_taken());
-        }
-    }
-
-    // A contact of an address book: the change goes to the server first.
-    let linked = existing.as_ref().filter(|c| c.book_id.is_some());
-    if let Some(have) = linked {
-        let had = Fields {
-            name: have.name.clone(),
-            emails: std::iter::once(Entry { value: have.email.clone(), kind: have.email_kind.clone() }).chain(have.emails.iter().cloned()).collect(),
-            phones: have.phones.clone(),
-            company: have.company.clone(),
-            notes: have.notes.clone(),
-            birthday: have.birthday.clone(),
-            addresses: have.addresses.clone(),
-        }
-        .cleaned();
-        // What contacts merged into it brought is kept in Rave only, never
-        // written to the card: those of its entries still in the form stay
-        // so, those taken out go.
-        let (mut had, mut wanted, mut kept) = (had, wanted, None);
-        if let Some(x) = &have.local_extra {
-            kept = Some(x.kept_in(&wanted.emails, &wanted.phones, &wanted.addresses)).filter(|k| k != x);
-            x.strip(&mut had.emails, &mut had.phones, &mut had.addresses);
-            x.strip(&mut wanted.emails, &mut wanted.phones, &mut wanted.addresses);
-        }
-        let google = matches!(owner_of(&db_pool_manager, &session.user_hash, have.book_id).await?, Some(BookOwner::Google(_)));
-        let mut contact = if had == wanted {
-            have.clone()
-        } else {
-            Books::global(&db_pool_manager).update(&session.user_hash, &have.id, &wanted).await.map_err(contact_refusal)?
-        };
-        if let Some(kept) = kept {
-            let id = contact.id.clone();
-            contact = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-                crate::contacts::address_books::set_local_extra(conn, &id, Some(&kept))?;
-                db::contacts::get_contact(conn, &id)?.ok_or_else(|| "The contact went".to_string())
-            })
-            .await
-            .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-        }
-        // The star: Google's starred group for Google's contacts; in Rave
-        // only for any other book's (CardDAV has no favourite of its own,
-        // and a read-only book's contacts can still be starred).
-        if google && is_favorite != have.is_favorite {
-            google_contacts()?.set_starred(&db_pool_manager, &session.user_hash, &have.id, is_favorite).await.map_err(contact_refusal)?;
-        }
-        contact.is_favorite = is_favorite;
-        return save_local(&db_pool_manager, &session.user_hash, contact).await;
-    }
-    if let (None, Some(book)) = (&existing, body.book_id) {
-        let mut contact = Books::global(&db_pool_manager).create(&session.user_hash, book, &wanted).await.map_err(contact_refusal)?;
-        if is_favorite && matches!(owner_of(&db_pool_manager, &session.user_hash, Some(book)).await?, Some(BookOwner::Google(_))) {
-            google_contacts()?.set_starred(&db_pool_manager, &session.user_hash, &contact.id, true).await.map_err(contact_refusal)?;
-        }
-        contact.is_favorite = is_favorite;
-        return save_local(&db_pool_manager, &session.user_hash, contact).await;
-    }
-
-    // Without an address: `email` empty.
-    let first = if wanted.emails.is_empty() { Entry::default() } else { wanted.emails.remove(0) };
-    let contact = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        let now: String = conn
-            .query_row("SELECT datetime('now')", [], |row| row.get(0))
-            .map_err(|e| format!("Database error: {e}"))?;
-        let id = body.id.unwrap_or_else(|| Uuid::new_v4().to_string());
-
-        let contact = Contact {
-            id,
-            email: first.value,
-            email_kind: first.kind,
-            name: wanted.name,
-            company: wanted.company,
-            notes: wanted.notes,
-            is_favorite,
-            last_contacted: body.last_contacted,
-            contact_count: body.contact_count,
-            source: body.source,
-            created_at: if body.created_at.is_empty() {
-                now.clone()
-            } else {
-                body.created_at
-            },
-            updated_at: if body.updated_at.is_empty() {
-                now
-            } else {
-                body.updated_at
-            },
-            book_id: None,
-            card_href: None,
-            phones: wanted.phones,
-            emails: wanted.emails,
-            // A photo of its own (kept from a Google book) stays.
-            photo: existing.as_ref().filter(|c| c.book_id.is_none()).map(|c| c.photo.clone()).unwrap_or_default(),
-            birthday: wanted.birthday,
-            addresses: wanted.addresses,
-            local_extra: None,
-            person: None,
-        };
-
-        // The user saved this address: another contact with it gives way
-        // (never one without an address).
-        db::contacts::upsert_contact_replacing(conn, &contact)?;
-
-        Ok(contact)
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-
-    Ok(Json(contact).into_response())
-}
-
-/// Who keeps the address book `book`.
-async fn owner_of(pool: &db::pool::DbPoolManager, user: &str, book: Option<i64>) -> Result<Option<BookOwner>, AppError> {
-    let Some(book) = book else { return Ok(None) };
-    db::pool::with_user_db(pool, user, move |c| crate::contacts::address_books::book_owner(c, book))
-        .await
-        .map_err(|e| AppError::InternalError(format!("Database error: {e}")))
-}
-
-fn google_contacts() -> Result<crate::contacts::google::GoogleContacts<'static>, AppError> {
-    crate::calendar::google::global()
-        .map(|g| crate::contacts::google::GoogleContacts::new(g))
-        .ok_or_else(|| AppError::ServiceUnavailable("Google is not set up on this server".to_string()))
+    Ok(Json(saved?).into_response())
 }
 
 #[derive(Deserialize)]
@@ -431,34 +171,7 @@ pub async fn favorite_handler(
         google_contacts()?.set_starred(&db_pool_manager, &session.user_hash, &id, body.is_favorite).await.map_err(contact_refusal)?;
     }
     contact.is_favorite = body.is_favorite;
-    save_local(&db_pool_manager, &session.user_hash, contact).await
-}
-
-/// Store what stays in Rave only (the favourite mark) of a contact the
-/// address book's server has written.
-async fn save_local(pool: &db::pool::DbPoolManager, user: &str, contact: Contact) -> Result<Response, AppError> {
-    let contact = db::pool::with_user_db(pool, user, move |conn| {
-        conn.execute("UPDATE contacts SET is_favorite = ?2 WHERE id = ?1", rusqlite::params![contact.id, contact.is_favorite])
-            .map_err(|e| e.to_string())?;
-        Ok(contact)
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-    Ok(Json(contact).into_response())
-}
-
-/// A write to an address book that did not happen, as an API error.
-fn contact_refusal(e: crate::calendar::caldav_accounts::edit::EditError) -> AppError {
-    use crate::calendar::caldav_accounts::edit::EditError;
-    match e {
-        EditError::NotFound => AppError::NotFound("Contact or address book not found".to_string()),
-        EditError::Conflict => AppError::Status {
-            status: axum::http::StatusCode::CONFLICT,
-            code: crate::error::codes::CONTACT_CONFLICT,
-            message: "The contact was changed elsewhere and has been reloaded".to_string(),
-        },
-        other => crate::routes::calendar::caldav_refusal(other),
-    }
+    Ok(Json(save_local(&db_pool_manager, &session.user_hash, contact).await?).into_response())
 }
 
 /// `GET /api/contacts/books`: the address books contacts come from (those
@@ -697,29 +410,8 @@ pub async fn delete_contact_handler(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(id): Path<String>,
 ) -> Result<Response, AppError> {
-    let linked = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-        let id = id.clone();
-        move |conn| db::contacts::get_contact(conn, &id)
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
-    .and_then(|c| c.book_id);
-    if linked.is_some() {
-        Books::global(&db_pool_manager).delete(&session.user_hash, &id).await.map_err(contact_refusal)?;
-        return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
-    }
-    let deleted = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-        let id = id.clone();
-        move |conn| db::contacts::delete_contact(conn, &id)
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-
-    if deleted {
-        Ok(Json(serde_json::json!({ "status": "deleted" })).into_response())
-    } else {
-        Err(AppError::NotFound(format!("Contact '{id}' not found")))
-    }
+    write::delete_contact(&db_pool_manager, &session.user_hash, &id).await?;
+    Ok(Json(serde_json::json!({ "status": "deleted" })).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -1383,7 +1075,7 @@ pub const MAX_IMPORT_CARDS: usize = 500;
 /// (shared to Rave, read in the browser), each as the contact form sends one.
 #[derive(Deserialize)]
 pub struct ImportCardsBody {
-    pub cards: Vec<CreateContactBody>,
+    pub cards: Vec<ContactInput>,
 }
 
 /// `POST /api/contacts/import-cards`: add chosen cards to Rave's own
@@ -1410,7 +1102,7 @@ pub async fn import_cards_handler(
 /// A card as the import keeps it: cleaned, and no address with a line break
 /// or other control character (it would end a vCard line), the ones after
 /// the first only when plausible.
-fn card_fields(b: CreateContactBody) -> Fields {
+fn card_fields(b: ContactInput) -> Fields {
     let mut f = Fields {
         name: b.name,
         emails: std::iter::once(Entry { value: b.email, kind: b.email_kind }).chain(b.emails).collect(),
