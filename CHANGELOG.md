@@ -12,6 +12,7 @@ version may change configuration or behaviour. Details of each change are in
 
 ### Fixed
 
+- **A call answered on the phone no longer leaves the chat unread**. The bridges post a line in the chat for each incoming call (WhatsApp's "Incoming call. Use the WhatsApp app to answer.") but send nothing when you answer it on your phone, so the chat stayed unread and you got a notification for it. Such call lines now stay in the chat without making it unread, counting on the Chat icon or the app badge, or sending a notification. Calls the network reports as missed or rejected still do, and other new messages in the chat count as before.
 - **Activity's From and To dates follow the Date format setting**: with ISO they are typed as 2026-12-21, like the calendar's fields, instead of in the browser's date field and language.
 
 ## [0.24.0] – 2026-12-21

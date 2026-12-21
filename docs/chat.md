@@ -110,7 +110,8 @@ The ☰ above the chat list (the **+** beside *Chat* on a wide screen) has two e
   colour.
 - Messages from bots and webhooks show with the bot's own name and picture. Calls the networks
   report show as call lines (missed ones in red), with "answer in the app on your phone": calls
-  are not bridged. Polls and contact cards show as cards (**Add to contacts** saves a contact
+  are not bridged. Since the bridges never say when a call was answered on the phone, a call line
+  does not make the chat unread or send a notification; a missed or rejected call does. Polls and contact cards show as cards (**Add to contacts** saves a contact
   card in Rave's contacts); system notices (disappearing messages, changed security codes, pins)
   as small centred lines.
 - **Message status** appears beside your outgoing messages. A clock means sending, a red
