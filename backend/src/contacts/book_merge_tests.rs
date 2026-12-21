@@ -269,7 +269,7 @@ async fn fill_in_both_adds_each_books_missing_values_and_undo_takes_out_exactly_
     assert!(left.is_empty());
     assert!(undone.survivor.is_some());
     let c = card(&dav, "alice.vcf").unwrap();
-    assert!(!c.contains("alice@work.example") && !c.contains("222") && !c.contains("ORG"), "{c}");
+    assert!(!c.contains("alice@work.example") && !c.contains("+46 8 222 22 22") && !c.contains("ORG"), "{c}");
     assert!(c.contains("alice@example.com") && c.contains("+46 70 111 11 11") && c.contains("NOTE:Met at the fair"), "{c}");
     assert_eq!(values(&f.person("g1"), "emailAddresses"), ["alice@work.example"]);
     // Unlinked, and the log row undone.
