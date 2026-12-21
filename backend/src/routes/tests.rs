@@ -474,6 +474,65 @@
         assert!(html.contains("SPA"));
     }
 
+    /// GET `uri` from a router over `dir`, with BASE_PATH `base` (if any).
+    async fn get_static(dir: &TempDir, base: Option<&str>, uri: &str) -> (StatusCode, Option<String>, String) {
+        let config = Arc::new(AppConfig {
+            base_path: base.map(str::to_string),
+            ..base_test_config(dir.path().to_str().unwrap(), shared_data_dir())
+        });
+        let app = create_router(AppServices { config, store: test_store(), ..test_services("/tmp") });
+        let response = app.oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap()).await.unwrap();
+        let status = response.status();
+        let cache = response
+            .headers()
+            .get(header::CACHE_CONTROL)
+            .map(|v| v.to_str().unwrap().to_string());
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        (status, cache, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn missing_build_file_is_404_not_the_app_page() {
+        let dir = setup_static_dir();
+        fs::create_dir_all(dir.path().join("_next/static/chunks")).unwrap();
+        fs::write(dir.path().join("_next/static/chunks/present.js"), "console.log(1)").unwrap();
+        for base in [None, Some("/rave")] {
+            let p = base.unwrap_or("");
+            // A chunk an older build asked for: 404, and not kept as immutable.
+            let (status, cache, body) = get_static(&dir, base, &format!("{p}/_next/static/chunks/missing.js")).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "base {base:?}");
+            assert!(!body.contains("SPA"));
+            assert_ne!(cache.as_deref(), Some("public, max-age=31536000, immutable"));
+            // Other assets, and anything else below /_next/.
+            for path in ["/_next/static/css/gone.css", "/_next/data/x", "/icon-gone.png", "/gone.txt"] {
+                let (status, _, _) = get_static(&dir, base, &format!("{p}{path}")).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{path} with base {base:?}");
+            }
+            // A build file that is there is still served for good.
+            let (status, cache, _) = get_static(&dir, base, &format!("{p}/_next/static/chunks/present.js")).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(cache.as_deref(), Some("public, max-age=31536000, immutable"));
+            // A page route the app handles still gets the app.
+            // (BASE_PATH's own root is the nesting's business, not the fallback's.)
+            let start: &[&str] = if base.is_some() { &[] } else { &["/"] };
+            for path in ["/settings", "/some/view"].iter().chain(start) {
+                let (status, _, body) = get_static(&dir, base, &format!("{p}{path}")).await;
+                assert_eq!(status, StatusCode::OK, "{path} with base {base:?}");
+                assert!(body.contains("SPA"), "{path} with base {base:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn asset_paths() {
+        for p in ["/_next/static/chunks/a.js", "/_next/x", "/a/b.CSS", "/x.js.map", "/manifest.webmanifest", "/f.woff2"] {
+            assert!(is_asset_path(p), "{p}");
+        }
+        for p in ["/", "/mail", "/settings/", "/onboarding.html", "/s/abc", "/contacts/a.b"] {
+            assert!(!is_asset_path(p), "{p}");
+        }
+    }
+
     #[tokio::test]
     async fn static_file_is_served_directly() {
         let dir = setup_static_dir();
