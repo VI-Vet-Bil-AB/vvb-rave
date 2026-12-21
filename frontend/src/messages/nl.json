@@ -3287,7 +3287,14 @@
       "noKey": "Geen sleutel om de handtekening te controleren",
       "verifying": "PGP-ondertekend - controleren...",
       "keyViaWkd": "sleutel via WKD",
-      "keyFromServer": "sleutel van {server}"
+      "keyFromServer": "sleutel van {server}",
+      "notSigned": "Niet ondertekend",
+      "decryptFailed": "Ontsleutelen mislukt. Controleer de wachtwoordzin; het bericht is misschien niet voor jouw sleutel versleuteld.",
+      "encryptedParts": "Een deel van dit bericht is met PGP versleuteld",
+      "encryptedFiles": "{count, plural, one {Een bijlage is met PGP versleuteld} other {# bijlagen zijn met PGP versleuteld}}",
+      "notProtected": "Niet ondertekend of versleuteld: iedereen kan deze tekst geschreven of gewijzigd hebben",
+      "encryptedPart": "Versleuteld deel",
+      "decryptedPart": "Ontsleuteld deel (niet ondertekend)"
     },
     "recipients": {
       "title": "{count, plural, one {# ontvanger} other {# ontvangers}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Handtekening toevoegen",
     "removeSignature": "Handtekening verwijderen",
     "pgpMode": "{mode, select, sign {Alleen ondertekenen} encrypt {Versleutelen en ondertekenen} other {Versleuteling uit}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {Inline PGP: de tekst wordt ondertekend of versleuteld zoals hij is, elke bijlage apart. Klik voor PGP/MIME} other {PGP/MIME: het hele bericht wordt als geheel ondertekend of versleuteld. Klik voor inline PGP}}",
+    "pgpInlineNotice": "{mode, select, encrypt {Inline PGP: de tekst gaat als versleuteld blok platte tekst, en elke bijlage als eigen versleuteld .pgp-bestand.} other {Inline PGP: de tekst gaat als platte tekst met een cleartext-handtekening, en elke bijlage met een eigen .sig-handtekeningbestand.}} {html, select, yes {Opmaak blijft niet behouden, en afbeeldingen in de tekst gaan als bijlagen mee.} other {}}",
     "dropFiles": "Zet bestanden hier neer om ze bij te voegen",
     "dropFilesHint": "Bestanden worden als bijlagen geüpload",
     "sendAnyway": "Toch verzenden",

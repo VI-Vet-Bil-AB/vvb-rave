@@ -3287,7 +3287,14 @@
       "noKey": "Ingen nøgle til at bekræfte signaturen",
       "verifying": "PGP-signeret – bekræfter…",
       "keyViaWkd": "nøgle via WKD",
-      "keyFromServer": "nøgle fra {server}"
+      "keyFromServer": "nøgle fra {server}",
+      "notSigned": "Ikke signeret",
+      "decryptFailed": "Kunne ikke dekryptere. Tjek adgangsfrasen; beskeden er måske ikke krypteret til din nøgle.",
+      "encryptedParts": "En del af beskeden er PGP-krypteret",
+      "encryptedFiles": "{count, plural, one {En vedhæftet fil er PGP-krypteret} other {# vedhæftede filer er PGP-krypterede}}",
+      "notProtected": "Ikke signeret eller krypteret: hvem som helst kan have skrevet eller ændret denne tekst",
+      "encryptedPart": "Krypteret del",
+      "decryptedPart": "Dekrypteret del (ikke signeret)"
     },
     "recipients": {
       "title": "{count, plural, one {# modtager} other {# modtagere}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Tilføj signatur",
     "removeSignature": "Fjern signatur",
     "pgpMode": "{mode, select, sign {Kun signering} encrypt {Kryptér og signér} other {Kryptering fra}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {Inline PGP: teksten signeres eller krypteres, som den er, hver vedhæftet fil for sig. Klik for PGP/MIME} other {PGP/MIME: hele beskeden signeres eller krypteres samlet. Klik for inline PGP}}",
+    "pgpInlineNotice": "{mode, select, encrypt {Inline PGP: teksten sendes som en krypteret blok almindelig tekst og hver vedhæftet fil som sin egen krypterede .pgp-fil.} other {Inline PGP: teksten sendes som almindelig tekst med en klartekstsignatur og hver vedhæftet fil med sin egen .sig-signaturfil.}} {html, select, yes {Formateringen bevares ikke, og billeder i teksten sendes som vedhæftede filer.} other {}}",
     "dropFiles": "Slip filer for at vedhæfte dem",
     "dropFilesHint": "Filerne uploades som vedhæftede filer",
     "sendAnyway": "Send alligevel",

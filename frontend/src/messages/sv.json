@@ -3287,7 +3287,14 @@
       "noKey": "Ingen nyckel att verifiera signaturen med",
       "verifying": "PGP-signerat – verifierar…",
       "keyViaWkd": "nyckel via WKD",
-      "keyFromServer": "nyckel från {server}"
+      "keyFromServer": "nyckel från {server}",
+      "notSigned": "Inte signerat",
+      "decryptFailed": "Kunde inte dekryptera. Kontrollera lösenfrasen; meddelandet kanske inte är krypterat för din nyckel.",
+      "encryptedParts": "En del av meddelandet är PGP-krypterad",
+      "encryptedFiles": "{count, plural, one {En bilaga är PGP-krypterad} other {# bilagor är PGP-krypterade}}",
+      "notProtected": "Inte signerat eller krypterat: vem som helst kan ha skrivit eller ändrat den här texten",
+      "encryptedPart": "Krypterad del",
+      "decryptedPart": "Dekrypterad del (inte signerad)"
     },
     "recipients": {
       "title": "{count, plural, one {# mottagare} other {# mottagare}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Lägg till signatur",
     "removeSignature": "Ta bort signatur",
     "pgpMode": "{mode, select, sign {Endast signera} encrypt {Kryptera och signera} other {Kryptering av}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {Inline PGP: texten signeras eller krypteras som den är, varje bilaga för sig. Klicka för PGP/MIME} other {PGP/MIME: hela meddelandet signeras eller krypteras som en helhet. Klicka för inline PGP}}",
+    "pgpInlineNotice": "{mode, select, encrypt {Inline PGP: texten skickas som ett krypterat block i vanlig text och varje bilaga som en egen krypterad .pgp-fil.} other {Inline PGP: texten skickas som vanlig text med en klartextsignatur och varje bilaga med en egen .sig-signaturfil.}} {html, select, yes {Formateringen behålls inte, och bilder i texten skickas som bilagor.} other {}}",
     "dropFiles": "Släpp filer för att bifoga dem",
     "dropFilesHint": "Filerna laddas upp som bilagor",
     "sendAnyway": "Skicka ändå",

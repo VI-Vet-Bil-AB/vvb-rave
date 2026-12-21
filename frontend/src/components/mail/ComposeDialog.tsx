@@ -49,6 +49,8 @@ import {
 import { useIdentities } from "@/hooks/useIdentities";
 import { usePgpKeys, useServerCapability } from "@/hooks/usePgp";
 import { signContent, encryptMessage } from "@/lib/pgp/client";
+import { buildInlinePgp } from "@/lib/pgp/inlineSend";
+import { draftPgpValue } from "@/lib/pgp/draftPgp";
 import { lookupPublicKey } from "@/lib/pgp/lookup";
 import type { PgpKeyRecord, PgpSendRequest } from "@/types/pgp";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
@@ -201,6 +203,8 @@ export function ComposeDialog() {
     reset,
     pgpMode,
     setPgpMode,
+    pgpInline,
+    setPgpInline,
     followUpDays,
     setFollowUpDays,
   } = useComposeStore();
@@ -376,9 +380,10 @@ export function ComposeDialog() {
   }, [isOpen, mode]);
 
   // Compute a simple hash of compose fields for dirty tracking
+  const draftPgp = draftPgpValue(pgpMode, pgpInline);
   const computeHash = useCallback(() => {
-    return `${to}|${cc}|${bcc}|${subject}|${body}`;
-  }, [to, cc, bcc, subject, body]);
+    return `${to}|${cc}|${bcc}|${subject}|${body}|${draftPgp ?? ""}`;
+  }, [to, cc, bcc, subject, body, draftPgp]);
 
   // Save draft function. When force=true, skip the hash guard (used for explicit save/close).
   // closing: compose is being closed; a failure brings it back (see onCloseSaveFailed).
@@ -407,7 +412,7 @@ export function ComposeDialog() {
       const draftTextBody = isHtml ? stripHtml(body) : body;
       // Reopening right after closing shows this, not the version the server
       // is still replacing.
-      rememberDraft(currentDraftId, { to, cc, bcc, subject, body, isHtml });
+      rememberDraft(currentDraftId, { to, cc, bcc, subject, body, isHtml, pgp: draftPgp });
       // Show the new subject and text in the Drafts list at once; the server
       // replaces the draft (under a new UID) a moment later and the list reloads.
       const source = useComposeStore.getState().draftSource;
@@ -438,6 +443,8 @@ export function ComposeDialog() {
         references: references,
         // Kept in the draft (its From), so reopening it keeps the identity.
         fromIdentityId,
+        // And its OpenPGP choice (X-Rave-Pgp).
+        pgp: draftPgp,
       };
       // mutateAsync, not mutate: mutate's callbacks only run for the latest
       // call, and a failed save must never go unnoticed.
@@ -474,6 +481,7 @@ export function ComposeDialog() {
       inReplyTo,
       references,
       fromIdentityId,
+      draftPgp,
       saveDraftMutation,
       queryClient,
       closeSaveFailed,
@@ -564,7 +572,7 @@ export function ComposeDialog() {
       if (!sendAt) return draftId;
       const id = draftId ?? generateId();
       if (!draftId) setDraftId(id);
-      rememberDraft(id, { to, cc, bcc, subject, body, isHtml });
+      rememberDraft(id, { to, cc, bcc, subject, body, isHtml, pgp: draftPgp });
       await saveDraftMutation.mutateAsync({
         uuid: id,
         to,
@@ -576,6 +584,7 @@ export function ComposeDialog() {
         inReplyTo,
         references,
         fromIdentityId,
+        pgp: draftPgp,
       });
       return id;
     };
@@ -685,6 +694,7 @@ export function ComposeDialog() {
     setDraftId,
     saveDraftMutation,
     fromIdentityId,
+    draftPgp,
     followUpDays,
     displayPrefs,
     enqueueMutation,
@@ -700,6 +710,18 @@ export function ComposeDialog() {
   ) => {
     closeCompose();
     doSend(async (params) => {
+      if (pgpInline) {
+        // Inline: the text an armored message, each file encrypted on its own.
+        return buildInlinePgp({
+          mode: "encrypt",
+          text: params.body,
+          draftId: params.draftId,
+          files: useComposeStore.getState().attachments,
+          privateKeyArmored: keyRecord.private_key_enc,
+          passphrase,
+          publicKeyArmoreds: pubKeys,
+        });
+      }
       // The whole body (text, HTML, attachments) encrypted, signed inside.
       const { part } = await fetchPgpBody(params);
       const { ciphertext } = await encryptMessage({
@@ -708,9 +730,9 @@ export function ComposeDialog() {
         privateKeyArmored: keyRecord.private_key_enc,
         passphrase,
       });
-      return { mode: "encrypt", signature: null, ciphertext, micalg: "pgp-sha256", signed_part: null };
+      return { mode: "encrypt", signature: null, ciphertext, micalg: "pgp-sha256", signed_part: null, inline: false, files: [] };
     });
-  }, [closeCompose, doSend]);
+  }, [closeCompose, doSend, pgpInline]);
 
   const handleMissingKeysConfirm = useCallback(async () => {
     if (!missingKeysPending) return;
@@ -737,6 +759,17 @@ export function ComposeDialog() {
       if (pgpMode === "sign") {
         closeCompose();
         doSend(async (params) => {
+          if (pgpInline) {
+            // Inline: a cleartext signature, each file with its own .sig.
+            return buildInlinePgp({
+              mode: "sign",
+              text: params.body,
+              draftId: params.draftId,
+              files: useComposeStore.getState().attachments,
+              privateKeyArmored: keyRecord.private_key_enc,
+              passphrase,
+            });
+          }
           // RFC 3156: the signature covers the body exactly as it is sent.
           const { part } = await fetchPgpBody(params);
           const { signature, micalg } = await signContent({
@@ -744,7 +777,7 @@ export function ComposeDialog() {
             passphrase,
             part,
           });
-          return { mode: "sign", signature, ciphertext: null, micalg, signed_part: part };
+          return { mode: "sign", signature, ciphertext: null, micalg, signed_part: part, inline: false, files: [] };
         });
       } else {
         // Encrypt: look up recipient public keys (WKD, then the server's key servers).
@@ -787,7 +820,7 @@ export function ComposeDialog() {
     } finally {
       setPgpSending(false);
     }
-  }, [pgpMode, pgpKeys, to, cc, bcc, closeCompose, doSend, doEncryptAndSend, fromIdentityId, identities]);
+  }, [pgpMode, pgpInline, pgpKeys, to, cc, bcc, closeCompose, doSend, doEncryptAndSend, fromIdentityId, identities]);
 
   // Send now (sendAt null) or later, once the attachment reminder is past.
   const proceedSend = useCallback((sendAt: Date | null) => {
@@ -1544,6 +1577,15 @@ export function ComposeDialog() {
               </div>
             )}
 
+            {hasPgpKeys && pgpMode !== "off" && pgpInline && (
+              <p
+                data-testid="compose-pgp-inline-notice"
+                className="border-t border-border px-4 py-2 text-xs text-muted-foreground"
+              >
+                {t("pgpInlineNotice", { mode: pgpMode, html: isHtml ? "yes" : "no" })}
+              </p>
+            )}
+
             {/* Footer: on phones a row that scrolls sideways (no bar), so
                 Discard and the buttons before it stay reachable on narrow
                 screens instead of being cut off. */}
@@ -1728,6 +1770,19 @@ export function ComposeDialog() {
                     ) : (
                       <LockOpen className="size-4" />
                     )}
+                  </button>
+                )}
+                {hasPgpKeys && pgpMode !== "off" && (
+                  // PGP/MIME (default) or inline PGP, for this message.
+                  <button
+                    type="button"
+                    onClick={() => setPgpInline(!pgpInline)}
+                    aria-pressed={pgpInline}
+                    data-testid="compose-pgp-format"
+                    className="rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-accent"
+                    title={t("pgpFormatHint", { format: pgpInline ? "inline" : "mime" })}
+                  >
+                    {t("pgpFormat", { format: pgpInline ? "inline" : "mime" })}
                   </button>
                 )}
                 <input

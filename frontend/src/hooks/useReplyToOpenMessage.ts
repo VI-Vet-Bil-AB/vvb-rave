@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useUiStore } from "@/stores/useUiStore";
 import { useComposeStore } from "@/stores/useComposeStore";
+import { messageHasInlinePgp } from "@/lib/pgp/inlineParse";
 import { useMessage } from "@/hooks/useMessages";
 import { useReplyIdentity } from "@/hooks/useReplyIdentity";
 import { useMyAddresses } from "@/hooks/useMyAddresses";
@@ -45,6 +46,7 @@ export function useReplyToOpenMessage(): (() => void) | null {
       references: buildReferences(refs, messageId),
       fromIdentityId: identity,
       isHtml: hasHtml,
+      pgpInline: messageHasInlinePgp(data),
     });
   }, [data, replyIdentity, myAddresses]);
 

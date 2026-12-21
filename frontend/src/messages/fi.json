@@ -3287,7 +3287,14 @@
       "noKey": "Ei avainta allekirjoituksen tarkistamiseen",
       "verifying": "PGP-allekirjoitettu – tarkistetaan...",
       "keyViaWkd": "avain WKD:n kautta",
-      "keyFromServer": "avain palvelimelta {server}"
+      "keyFromServer": "avain palvelimelta {server}",
+      "notSigned": "Ei allekirjoitettu",
+      "decryptFailed": "Salauksen purku epäonnistui. Tarkista tunnuslause; viestiä ei ehkä ole salattu avaimellesi.",
+      "encryptedParts": "Osa viestistä on PGP-salattu",
+      "encryptedFiles": "{count, plural, one {Liite on PGP-salattu} other {# liitettä on PGP-salattu}}",
+      "notProtected": "Ei allekirjoitettu eikä salattu: kuka tahansa on voinut kirjoittaa tai muuttaa tämän tekstin",
+      "encryptedPart": "Salattu osa",
+      "decryptedPart": "Purettu osa (ei allekirjoitettu)"
     },
     "recipients": {
       "title": "{count, plural, one {# vastaanottaja} other {# vastaanottajaa}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Lisää allekirjoitus",
     "removeSignature": "Poista allekirjoitus",
     "pgpMode": "{mode, select, sign {Vain allekirjoitus} encrypt {Salaa ja allekirjoita} other {Salaus pois}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {Inline PGP: teksti allekirjoitetaan tai salataan sellaisenaan, jokainen liite erikseen. Napsauta valitaksesi PGP/MIME} other {PGP/MIME: koko viesti allekirjoitetaan tai salataan yhtenä. Napsauta valitaksesi inline PGP}}",
+    "pgpInlineNotice": "{mode, select, encrypt {Inline PGP: teksti lähetetään salattuna lohkona tavallisena tekstinä ja jokainen liite omana salattuna .pgp-tiedostonaan.} other {Inline PGP: teksti lähetetään tavallisena tekstinä selväkielisellä allekirjoituksella ja jokainen liite oman .sig-allekirjoitustiedostonsa kanssa.}} {html, select, yes {Muotoilu ei säily, ja tekstin kuvat lähetetään liitteinä.} other {}}",
     "dropFiles": "Liitä pudottamalla tiedostot tähän",
     "dropFilesHint": "Tiedostot lähetetään liitteinä",
     "sendAnyway": "Lähetä silti",

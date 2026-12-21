@@ -87,6 +87,8 @@ type SaveDraftParams = {
   references: string | null;
   /** The identity the draft is from (written as its From); absent: the login. */
   fromIdentityId?: number | null;
+  /** OpenPGP picked in compose ("encrypt inline", "sign", ...; null: off), kept with the draft. */
+  pgp?: string | null;
 };
 
 type SaveDraftResponse = {
@@ -230,6 +232,7 @@ export function useSaveDraft() {
         in_reply_to: params.inReplyTo,
         references: params.references,
         from_identity_id: params.fromIdentityId ?? null,
+        pgp: params.pgp ?? null,
       }),
     // The saved draft replaces the old one on the server under a new UID;
     // refresh the lists so Drafts shows (and opens) the new copy.

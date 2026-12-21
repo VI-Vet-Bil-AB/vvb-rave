@@ -67,6 +67,13 @@ export type PgpSendRequest = {
   micalg: string;
   /** Sign: the signed first MIME part, sent byte for byte (RFC 3156). */
   signed_part: string | null;
+  /**
+   * Inline PGP instead of PGP/MIME: sent as plain text, `ciphertext`
+   * (encrypt) or `signature` (sign: the cleartext-signed text) as the text.
+   */
+  inline: boolean;
+  /** Inline PGP: the attachments as they go (`name.pgp`, or files and their `name.sig`), base64. */
+  files: { filename: string; content_type: string; data: string }[];
 };
 
 /** WKD key discovery response from the backend proxy. */

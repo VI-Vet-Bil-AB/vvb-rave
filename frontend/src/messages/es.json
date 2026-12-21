@@ -3287,7 +3287,14 @@
       "noKey": "No hay clave para verificar la firma",
       "verifying": "Firmado con PGP: verificando...",
       "keyViaWkd": "clave vía WKD",
-      "keyFromServer": "clave de {server}"
+      "keyFromServer": "clave de {server}",
+      "notSigned": "Sin firmar",
+      "decryptFailed": "No se pudo descifrar. Comprueba la frase de contraseña; puede que el mensaje no esté cifrado para tu clave.",
+      "encryptedParts": "Parte de este mensaje está cifrada con PGP",
+      "encryptedFiles": "{count, plural, one {Un adjunto está cifrado con PGP} other {# adjuntos están cifrados con PGP}}",
+      "notProtected": "Ni firmado ni cifrado: cualquiera podría haber escrito o cambiado este texto",
+      "encryptedPart": "Parte cifrada",
+      "decryptedPart": "Parte descifrada (sin firmar)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatarios}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Añadir firma",
     "removeSignature": "Quitar firma",
     "pgpMode": "{mode, select, sign {Solo firmar} encrypt {Cifrar y firmar} other {Cifrado desactivado}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {PGP inline: el texto se firma o cifra tal cual, cada adjunto por separado. Haz clic para PGP/MIME} other {PGP/MIME: todo el mensaje se firma o cifra como un conjunto. Haz clic para PGP inline}}",
+    "pgpInlineNotice": "{mode, select, encrypt {PGP inline: el texto va como un bloque cifrado de texto plano y cada adjunto como su propio archivo .pgp cifrado.} other {PGP inline: el texto va como texto plano con una firma en claro y cada adjunto con su propio archivo de firma .sig.}} {html, select, yes {El formato no se conserva y las imágenes del texto van como adjuntos.} other {}}",
     "dropFiles": "Suelta los archivos para adjuntarlos",
     "dropFilesHint": "Los archivos se subirán como adjuntos",
     "sendAnyway": "Enviar de todos modos",

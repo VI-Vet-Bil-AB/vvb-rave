@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { DraftPgp } from "@/lib/pgp/draftPgp";
 import { useUiStore } from "@/stores/useUiStore";
 import { stripHtml } from "@/components/mail/ComposeDialog/utils";
 import { signatureNeedsHtml, sanitizeSignatureHtml } from "@/lib/sanitize";
@@ -19,6 +20,8 @@ export interface ReplyParams {
   references: string | null;
   fromIdentityId?: number | null;
   isHtml?: boolean;
+  /** Answering a message with inline PGP: OpenPGP goes inline too (when turned on). */
+  pgpInline?: boolean;
 }
 
 export interface ForwardParams {
@@ -46,6 +49,8 @@ export interface DraftResumeParams {
   source?: { folder: string; uid: number } | null;
   /** The draft's From address: compose picks the identity with it (else the default). */
   fromAddress?: string | null;
+  /** OpenPGP as the draft was left (its X-Rave-Pgp header, see `parseDraftPgp`). */
+  pgp?: DraftPgp | null;
 }
 
 export interface ComposeAttachment {
@@ -89,6 +94,8 @@ interface ComposeState {
   signatureHtml: string;
   signatureEnabled: boolean;
   pgpMode: 'off' | 'sign' | 'encrypt';
+  /** OpenPGP as inline PGP (armored text, files one by one) instead of PGP/MIME. */
+  pgpInline: boolean;
   /** "Remind me if no reply in N days" for this message; null: no reminder. */
   followUpDays: number | null;
 
@@ -108,6 +115,7 @@ interface ComposeState {
   setSignatureHtml: (html: string) => void;
   setSignatureEnabled: (enabled: boolean) => void;
   setPgpMode: (mode: 'off' | 'sign' | 'encrypt') => void;
+  setPgpInline: (inline: boolean) => void;
   setFollowUpDays: (days: number | null) => void;
   addAttachments: (atts: ComposeAttachment[]) => void;
   removeAttachment: (id: string) => void;
@@ -250,6 +258,7 @@ const initialState = {
   signatureHtml: "",
   signatureEnabled: true,
   pgpMode: 'off' as 'off' | 'sign' | 'encrypt',
+  pgpInline: false,
   followUpDays: null as number | null,
 };
 
@@ -280,6 +289,7 @@ export const useComposeStore = create<ComposeState>((set) => ({
       fromIdentityId: params.fromIdentityId ?? null,
       replySignaturePending: params.fromIdentityId != null,
       isHtml: params.isHtml ?? true,
+      pgpInline: params.pgpInline ?? false,
     }),
 
   openForward: (params) =>
@@ -313,6 +323,8 @@ export const useComposeStore = create<ComposeState>((set) => ({
       quotedText: params.quotedText ?? null,
       draftFrom: params.fromAddress ?? null,
       mode: params.inReplyTo ? "reply" : "new",
+      pgpMode: params.pgp?.mode ?? "off",
+      pgpInline: params.pgp?.inline ?? false,
     }),
 
   closeCompose: () => set({ isOpen: false }),
@@ -334,6 +346,8 @@ export const useComposeStore = create<ComposeState>((set) => ({
   setSignatureEnabled: (enabled) => set({ signatureEnabled: enabled }),
 
   setPgpMode: (mode) => set({ pgpMode: mode }),
+
+  setPgpInline: (inline) => set({ pgpInline: inline }),
 
   setFollowUpDays: (days) => set({ followUpDays: days }),
 

@@ -77,6 +77,7 @@ import {
   UnsubscribeButton,
 } from "./ReadingPane/index";
 import { SenderTrustBanner, SenderTrustMark } from "./ReadingPane/SenderTrust";
+import { InlinePgpView, encryptedAttachments, inlinePgpSource } from "./ReadingPane/InlinePgp";
 
 type HeaderMode = "summary" | "details";
 
@@ -135,6 +136,17 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
   const [pgpKeySource, setPgpKeySource] = useState<KeySource | null>(null);
   const { data: pgpKeys } = usePgpKeys();
   const decryptedFiles = pgpDecrypted?.attachments ?? [];
+  // Inline PGP (armored blocks in the text, files encrypted one by one):
+  // only for a message that is not PGP/MIME, with PGP on.
+  const pgpCapable = useServerCapability("pgp", false);
+  const inlineSource = useMemo(
+    () => (pgpCapable && !message.pgp_status ? inlinePgpSource(message) : null),
+    [pgpCapable, message],
+  );
+  const inlineFiles = useMemo(
+    () => (pgpCapable && !message.pgp_status ? encryptedAttachments(message) : []),
+    [pgpCapable, message],
+  );
 
   useEffect(() => {
     if (!message.pgp_status || message.pgp_status.kind !== "signed") return;
@@ -204,6 +216,23 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
     } finally {
       setPgpDecrypting(false);
     }
+  }
+
+  const plainBody = (
+    <EmailRenderer
+      html={message.html}
+      text={message.text}
+      blockRemoteResources={blockRemoteResources}
+      blockProxiedImages={blockProxiedImages}
+      theme={emailTheme}
+      emailTheme={message.email_theme}
+      lightEmailsDark={lightEmailsDark}
+      imageMessage={{ folder: message.folder_id, uid: message.uid }}
+    />
+  );
+
+  if (inlineSource !== null || inlineFiles.length > 0) {
+    return <InlinePgpView message={message} source={inlineSource} files={inlineFiles} body={plainBody} />;
   }
 
   return (
@@ -317,18 +346,7 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
             lightEmailsDark={lightEmailsDark}
           />
         ) : null
-      ) : message.pgp_status?.kind === "encrypted" ? null : (
-        <EmailRenderer
-          html={message.html}
-          text={message.text}
-          blockRemoteResources={blockRemoteResources}
-          blockProxiedImages={blockProxiedImages}
-          theme={emailTheme}
-          emailTheme={message.email_theme}
-          lightEmailsDark={lightEmailsDark}
-          imageMessage={{ folder: message.folder_id, uid: message.uid }}
-        />
-      )}
+      ) : message.pgp_status?.kind === "encrypted" ? null : plainBody}
     </>
   );
 }

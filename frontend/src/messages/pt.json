@@ -3287,7 +3287,14 @@
       "noKey": "Nenhuma chave para verificar a assinatura",
       "verifying": "Assinada com PGP - verificando...",
       "keyViaWkd": "chave via WKD",
-      "keyFromServer": "chave de {server}"
+      "keyFromServer": "chave de {server}",
+      "notSigned": "Não assinado",
+      "decryptFailed": "Não foi possível descriptografar. Verifique a frase secreta; talvez a mensagem não esteja criptografada para sua chave.",
+      "encryptedParts": "Parte desta mensagem está criptografada com PGP",
+      "encryptedFiles": "{count, plural, one {Um anexo está criptografado com PGP} other {# anexos estão criptografados com PGP}}",
+      "notProtected": "Nem assinado nem criptografado: qualquer pessoa pode ter escrito ou alterado este texto",
+      "encryptedPart": "Parte criptografada",
+      "decryptedPart": "Parte descriptografada (não assinada)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatário} other {# destinatários}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Adicionar assinatura",
     "removeSignature": "Remover assinatura",
     "pgpMode": "{mode, select, sign {Só assinar} encrypt {Criptografar e assinar} other {Criptografia desativada}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {PGP inline: o texto é assinado ou criptografado como está, cada anexo separadamente. Clique para PGP/MIME} other {PGP/MIME: a mensagem inteira é assinada ou criptografada como um todo. Clique para PGP inline}}",
+    "pgpInlineNotice": "{mode, select, encrypt {PGP inline: o texto vai como um bloco criptografado de texto simples, e cada anexo como seu próprio arquivo .pgp criptografado.} other {PGP inline: o texto vai como texto simples com uma assinatura em texto claro, e cada anexo com seu próprio arquivo de assinatura .sig.}} {html, select, yes {A formatação não é mantida, e as imagens no texto vão como anexos.} other {}}",
     "dropFiles": "Solte os arquivos para anexar",
     "dropFilesHint": "Os arquivos serão enviados como anexos",
     "sendAnyway": "Enviar mesmo assim",

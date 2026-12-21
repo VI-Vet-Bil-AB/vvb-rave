@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   sign: vi.fn(),
   encrypt: vi.fn(),
   lookup: vi.fn(),
+  inline: vi.fn(),
   mobile: false,
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() }),
 }));
@@ -38,6 +39,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }));
 vi.mock("@/lib/pgp/client", () => ({ signContent: h.sign, encryptMessage: h.encrypt }));
 vi.mock("@/lib/pgp/lookup", () => ({ lookupPublicKey: h.lookup }));
+vi.mock("@/lib/pgp/inlineSend", () => ({ buildInlinePgp: h.inline }));
 vi.mock("@/hooks/useIdentities", () => ({ useIdentities: () => ({ data: [] }) }));
 vi.mock("@/hooks/useDisplayPreferences", () => ({ useDisplayPreferences: () => ({ data: { undo_send_delay: 5 } }) }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => h.mobile }));
@@ -47,6 +49,7 @@ vi.mock("next/dynamic", () => ({ default: () => () => <div data-testid="rich-tex
 
 import { ComposeDialog } from "../ComposeDialog";
 import { useComposeStore } from "@/stores/useComposeStore";
+import { draftPgpValue, parseDraftPgp } from "@/lib/pgp/draftPgp";
 
 async function flush() {
   for (let i = 0; i < 10; i++) {
@@ -56,11 +59,11 @@ async function flush() {
   }
 }
 
-async function sendWith(mode: "sign" | "encrypt") {
+async function sendWith(mode: "sign" | "encrypt", extra: Partial<ReturnType<typeof useComposeStore.getState>> = {}) {
   act(() => useComposeStore.getState().openCompose());
   renderWithIntl(<ComposeDialog />);
   act(() =>
-    useComposeStore.setState({ to: "bob@example.com", subject: "Hello", body: "Some text", isHtml: false, pgpMode: mode }),
+    useComposeStore.setState({ to: "bob@example.com", subject: "Hello", body: "Some text", isHtml: false, pgpMode: mode, ...extra }),
   );
   fireEvent.click(screen.getByRole("button", { name: /^Send$/ }));
   fireEvent.change(screen.getByPlaceholderText("Key passphrase"), { target: { value: "secret" } });
@@ -78,6 +81,8 @@ beforeEach(() => {
   h.lookup.mockReset();
   h.lookup.mockResolvedValue({ key: "BOB-PUBLIC-KEY", source: "wkd" });
   h.toast.info.mockReset();
+  h.inline.mockReset();
+  h.inline.mockImplementation(async (p: { mode: string }) => ({ mode: p.mode, inline: true, files: [], signature: null, ciphertext: null, micalg: "pgp-sha256", signed_part: null }));
 });
 
 afterEach(() => act(() => useComposeStore.getState().reset()));
@@ -94,6 +99,8 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
       ciphertext: null,
       micalg: "pgp-sha512",
       signed_part: PART,
+      inline: false,
+      files: [],
     });
   });
 
@@ -125,6 +132,66 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
     expect(h.enqueue).not.toHaveBeenCalled();
     expect(h.toast.error).toHaveBeenCalledWith("Incorrect key passphrase");
     expect(useComposeStore.getState().isOpen).toBe(true);
+  });
+});
+
+describe("inline PGP, picked per message", () => {
+  const attachments = [{ id: "a1", filename: "Bericht.pdf", contentType: "application/pdf", size: 3 }];
+
+  it("signs the text as cleartext with each file and its .sig, not the MIME body", async () => {
+    await sendWith("sign", { pgpInline: true, attachments, draftId: "d1" });
+    expect(h.fetchPgpBody).not.toHaveBeenCalled();
+    expect(h.inline).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "sign", text: "Some text", files: attachments, privateKeyArmored: "MY-PRIVATE-KEY", passphrase: "secret" }),
+    );
+    expect(h.enqueue.mock.calls[0][0].pgp).toMatchObject({ mode: "sign", inline: true });
+  });
+
+  it("encrypts the text and each file for the recipients and the sender", async () => {
+    await sendWith("encrypt", { pgpInline: true, attachments, draftId: "d1" });
+    expect(h.fetchPgpBody).not.toHaveBeenCalled();
+    expect(h.inline).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "encrypt", publicKeyArmoreds: ["MY-PUBLIC-KEY", "BOB-PUBLIC-KEY"], files: attachments }),
+    );
+    expect(h.enqueue.mock.calls[0][0].pgp).toMatchObject({ mode: "encrypt", inline: true });
+  });
+
+  it("is a choice next to the PGP button, with a notice of what inline sends", () => {
+    act(() => useComposeStore.getState().openCompose());
+    renderWithIntl(<ComposeDialog />);
+    expect(screen.queryByTestId("compose-pgp-format")).toBeNull();
+    act(() => useComposeStore.setState({ to: "bob@example.com", body: "<p>Hi</p>", isHtml: true, pgpMode: "encrypt" }));
+    const format = screen.getByTestId("compose-pgp-format");
+    expect(format.textContent).toContain("PGP/MIME");
+    expect(screen.queryByTestId("compose-pgp-inline-notice")).toBeNull();
+    fireEvent.click(format);
+    expect(useComposeStore.getState().pgpInline).toBe(true);
+    expect(format.textContent).toContain("Inline");
+    expect(screen.getByTestId("compose-pgp-inline-notice").textContent).toMatch(/encrypted \.pgp file.*Formatting is not kept/);
+  });
+
+  it("replies to inline PGP go inline, and a draft brings its choice back", () => {
+    act(() => useComposeStore.getState().openReply({ to: "a@example.com", cc: "", subject: "Re: x", body: "", inReplyTo: null, references: null, pgpInline: true }));
+    expect(useComposeStore.getState().pgpInline).toBe(true);
+    act(() => useComposeStore.getState().openCompose());
+    expect(useComposeStore.getState().pgpInline).toBe(false);
+    act(() =>
+      useComposeStore.getState().openDraft({
+        id: "d", to: "", cc: "", bcc: "", subject: "", body: "", inReplyTo: null, references: null, attachments: [],
+        pgp: { mode: "sign", inline: true },
+      }),
+    );
+    expect(useComposeStore.getState()).toMatchObject({ pgpMode: "sign", pgpInline: true });
+  });
+
+  it("writes and reads the draft's X-Rave-Pgp value", () => {
+    expect(draftPgpValue("encrypt", true)).toBe("encrypt inline");
+    expect(draftPgpValue("sign", false)).toBe("sign");
+    expect(draftPgpValue("off", true)).toBeNull();
+    expect(parseDraftPgp("encrypt inline")).toEqual({ mode: "encrypt", inline: true });
+    expect(parseDraftPgp(" Sign ")).toEqual({ mode: "sign", inline: false });
+    expect(parseDraftPgp("seal")).toBeNull();
+    expect(parseDraftPgp(null)).toBeNull();
   });
 });
 

@@ -3287,7 +3287,14 @@
       "noKey": "No key to verify signature",
       "verifying": "PGP signed - verifying...",
       "keyViaWkd": "key via WKD",
-      "keyFromServer": "key from {server}"
+      "keyFromServer": "key from {server}",
+      "notSigned": "Not signed",
+      "decryptFailed": "Could not decrypt. Check the passphrase; the message may not be encrypted for your key.",
+      "encryptedParts": "Part of this message is PGP encrypted",
+      "encryptedFiles": "{count, plural, one {An attachment is PGP encrypted} other {# attachments are PGP encrypted}}",
+      "notProtected": "Not signed or encrypted: anyone could have written or changed this text",
+      "encryptedPart": "Encrypted part",
+      "decryptedPart": "Decrypted part (not signed)"
     },
     "recipients": {
       "title": "{count, plural, one {# Recipient} other {# Recipients}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Add signature",
     "removeSignature": "Remove signature",
     "pgpMode": "{mode, select, sign {Sign only} encrypt {Encrypt & sign} other {Encryption off}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {Inline PGP: the text is signed or encrypted as it is, each attachment on its own. Click for PGP/MIME} other {PGP/MIME: the whole message is signed or encrypted as one. Click for inline PGP}}",
+    "pgpInlineNotice": "{mode, select, encrypt {Inline PGP: the text goes as an encrypted block of plain text, and each attachment as its own encrypted .pgp file.} other {Inline PGP: the text goes as plain text with a cleartext signature, and each attachment with its own .sig signature file.}} {html, select, yes {Formatting is not kept, and pictures in the text go as attachments.} other {}}",
     "dropFiles": "Drop files to attach",
     "dropFilesHint": "Files will be uploaded as attachments",
     "sendAnyway": "Send anyway",

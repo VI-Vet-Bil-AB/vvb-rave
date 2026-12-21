@@ -1,6 +1,7 @@
 import * as openpgp from 'openpgp';
 import type { DecryptResult, SignResult } from '@/types/pgp';
 import { micalgOf, readDecryptedBody } from './mime';
+import { decryptFile, decryptInlineText, encryptFile, signCleartext, signFile, verifyCleartext } from './inline';
 import { hasAddress } from './keyAddress';
 
 type WorkerRequest =
@@ -24,7 +25,28 @@ type WorkerRequest =
       content: string;
       privateKeyArmored?: string;
       passphrase?: string;
-    };
+    }
+  // Inline PGP (lib/pgp/inline.ts).
+  | { type: 'verifyCleartext'; armored: string; publicKeyArmored?: string }
+  | { type: 'decryptInline'; privateKeyArmored: string; passphrase: string; armored: string; senderPublicKeyArmored?: string }
+  | {
+      type: 'decryptFile';
+      privateKeyArmored: string;
+      passphrase: string;
+      data: Uint8Array;
+      filename: string;
+      senderPublicKeyArmored?: string;
+    }
+  | { type: 'signCleartext'; privateKeyArmored: string; passphrase: string; text: string }
+  | {
+      type: 'encryptFile';
+      publicKeyArmoreds: string[];
+      data: Uint8Array;
+      filename: string;
+      privateKeyArmored?: string;
+      passphrase?: string;
+    }
+  | { type: 'signFile'; privateKeyArmored: string; passphrase: string; data: Uint8Array };
 
 type WorkerResponse =
   | { id: string; ok: true; result: unknown }
@@ -134,6 +156,18 @@ self.onmessage = async (event: MessageEvent<{ id: string } & WorkerRequest>) => 
         format: 'armored',
       });
       result = { ciphertext: String(ciphertext) };
+    } else if (req.type === 'verifyCleartext') {
+      result = await verifyCleartext(req.armored, req.publicKeyArmored);
+    } else if (req.type === 'decryptInline') {
+      result = await decryptInlineText(req);
+    } else if (req.type === 'decryptFile') {
+      result = await decryptFile(req);
+    } else if (req.type === 'signCleartext') {
+      result = await signCleartext(req);
+    } else if (req.type === 'encryptFile') {
+      result = await encryptFile(req);
+    } else if (req.type === 'signFile') {
+      result = await signFile(req);
     }
 
     self.postMessage({ id, ok: true, result } satisfies WorkerResponse);

@@ -32,6 +32,8 @@ import { TagPicker } from "./TagPicker";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip, ActionTooltipProvider } from "./ActionTooltip";
 import { useComposeStore } from "@/stores/useComposeStore";
+import { parseDraftPgp } from "@/lib/pgp/draftPgp";
+import { messageHasInlinePgp } from "@/lib/pgp/inlineParse";
 import { useReportSpam, useReportHam } from "@/hooks/useSpamReport";
 import { useAuthStore } from "@/stores/useAuthStore";
 import {
@@ -203,6 +205,7 @@ export function MessageActionBar() {
         size: a.size,
       })),
       isHtml: !!draftDetail.html,
+      pgp: parseDraftPgp(extractHeader(draftDetail.raw_headers, "X-Rave-Pgp")),
       quotedHtml: hasOrigHtml
         ? buildReplyQuoteHtml(originalData.html!, originalData.from_address, originalData.date)
         : null,
@@ -231,6 +234,7 @@ export function MessageActionBar() {
       references: buildReferences(refs, messageId),
       fromIdentityId: matchedId,
       isHtml: hasHtml,
+      pgpInline: messageHasInlinePgp(data),
     });
   };
 
@@ -254,6 +258,7 @@ export function MessageActionBar() {
       references: buildReferences(refs, messageId),
       fromIdentityId: matchedId,
       isHtml: hasHtml,
+      pgpInline: messageHasInlinePgp(data),
     });
   };
 

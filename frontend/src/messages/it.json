@@ -3287,7 +3287,14 @@
       "noKey": "Nessuna chiave per verificare la firma",
       "verifying": "Firmato con PGP - verifica in corso...",
       "keyViaWkd": "chiave tramite WKD",
-      "keyFromServer": "chiave da {server}"
+      "keyFromServer": "chiave da {server}",
+      "notSigned": "Non firmato",
+      "decryptFailed": "Impossibile decrittografare. Controlla la passphrase; il messaggio potrebbe non essere crittografato per la tua chiave.",
+      "encryptedParts": "Parte di questo messaggio è crittografata con PGP",
+      "encryptedFiles": "{count, plural, one {Un allegato è crittografato con PGP} other {# allegati sono crittografati con PGP}}",
+      "notProtected": "Né firmato né crittografato: chiunque potrebbe aver scritto o modificato questo testo",
+      "encryptedPart": "Parte crittografata",
+      "decryptedPart": "Parte decrittografata (non firmata)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatari}}",
@@ -4146,6 +4153,9 @@
     "addSignature": "Aggiungi firma",
     "removeSignature": "Rimuovi firma",
     "pgpMode": "{mode, select, sign {Solo firma} encrypt {Crittografa e firma} other {Crittografia disattivata}}",
+    "pgpFormat": "{format, select, inline {Inline} other {PGP/MIME}}",
+    "pgpFormatHint": "{format, select, inline {PGP inline: il testo viene firmato o crittografato così com’è, ogni allegato a parte. Clicca per PGP/MIME} other {PGP/MIME: l’intero messaggio viene firmato o crittografato come un tutt’uno. Clicca per PGP inline}}",
+    "pgpInlineNotice": "{mode, select, encrypt {PGP inline: il testo parte come blocco crittografato di testo semplice e ogni allegato come proprio file .pgp crittografato.} other {PGP inline: il testo parte come testo semplice con firma in chiaro e ogni allegato con il proprio file di firma .sig.}} {html, select, yes {La formattazione non viene mantenuta e le immagini nel testo partono come allegati.} other {}}",
     "dropFiles": "Rilascia i file da allegare",
     "dropFilesHint": "I file verranno caricati come allegati",
     "sendAnyway": "Invia comunque",
