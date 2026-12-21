@@ -659,3 +659,27 @@ fn a_cancellation_goes_only_where_something_was_sent() {
     assert_eq!(deliver::without_unsent_cancels(&conn, cancel).unwrap().len(), 1);
 }
 
+#[test]
+fn an_until_in_an_invitation_is_utc_for_a_zoned_start_and_a_date_for_a_day() {
+    let conn = db();
+    let ev: db::calendar::CreateEvent = serde_json::from_value(serde_json::json!({
+        "title": "Daily", "start_time": "2027-01-05T09:00:00", "end_time": "2027-01-05T10:00:00",
+        "recurrence_rule": "FREQ=DAILY;UNTIL=20270110T235959", "attendees": "[\"bob@example.com\"]"
+    }))
+    .unwrap();
+    let ev = db::calendar::CreateEvent { time_zone: Some("Europe/Stockholm".into()), ..ev };
+    let id = db::calendar::create_event_in(&conn, &ev, None).unwrap().id;
+    let p = own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    let ics = &p.messages[0].ics;
+    assert!(ics.contains("DTSTART;TZID=Europe/Stockholm:20270105T090000"), "{ics}");
+    assert!(ics.contains("RRULE:FREQ=DAILY;UNTIL=20270110T225959Z"), "{ics}");
+    let day: db::calendar::CreateEvent = serde_json::from_value(serde_json::json!({
+        "title": "Holiday", "start_time": "2027-01-05", "end_time": "2027-01-05", "all_day": true,
+        "recurrence_rule": "FREQ=DAILY;UNTIL=20270110T235959", "attendees": "[\"bob@example.com\"]"
+    }))
+    .unwrap();
+    let id = db::calendar::create_event_in(&conn, &day, None).unwrap().id;
+    let p = own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    assert!(p.messages[0].ics.contains("RRULE:FREQ=DAILY;UNTIL=20270110\r\n"), "{}", p.messages[0].ics);
+}
+

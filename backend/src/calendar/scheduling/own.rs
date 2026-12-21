@@ -252,6 +252,34 @@ fn people(organizer: &Sender, guests: &[String], statuses: &Statuses) -> Vec<Str
     out
 }
 
+/// A stored repeat rule as the guests get it: UNTIL in the form RFC 5545
+/// §3.3.10 asks for with the event's DTSTART — a date for an all-day event,
+/// UTC for a zoned or UTC start (a floating UNTIL is the event's wall-clock
+/// time, so read in its zone), floating only with a floating start.
+fn itip_rule(rule: &str, e: &CalendarEvent, zone: Option<Tz>) -> String {
+    let start_form = parse_stored_time(&e.start_time).map(|(_, f)| f);
+    rule.split(';')
+        .map(|part| {
+            let Some((k, v)) = part.split_once('=').filter(|(k, _)| k.eq_ignore_ascii_case("UNTIL")) else { return part.to_string() };
+            let v = v.trim();
+            if e.all_day {
+                return format!("{k}={}", v.get(..8).unwrap_or(v));
+            }
+            let floating = v.len() == 15 && v.is_ascii() && v.as_bytes()[8] == b'T';
+            let local = floating.then(|| chrono::NaiveDateTime::parse_from_str(v, "%Y%m%dT%H%M%S").ok()).flatten();
+            match (local, start_form, zone) {
+                (Some(t), Some(TimeForm::Floating), Some(z)) => {
+                    let at = crate::calendar::tz::to_utc(z, t).map_or(t, |u| u.naive_utc());
+                    format!("{k}={}", at.format("%Y%m%dT%H%M%SZ"))
+                }
+                (Some(_), Some(TimeForm::Utc), _) => crate::db::calendar::utc_until(part),
+                _ => part.to_string(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
 /// The event's iCalendar object as its guests get it (no METHOD: `plan`
 /// adds it), with `sequence` and the guests' answers.
 pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i64, now: chrono::DateTime<Utc>) -> String {
@@ -277,7 +305,7 @@ pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i6
     head(&mut lines);
     lines.extend(times(m, zone));
     if let Some(rule) = m.recurrence_rule.as_deref().filter(|r| !r.trim().is_empty()) {
-        lines.push(format!("RRULE:{}", rule.trim().trim_start_matches("RRULE:")));
+        lines.push(format!("RRULE:{}", itip_rule(rule.trim().trim_start_matches("RRULE:"), m, zone)));
         for x in m.exdates.as_deref().map(parse_exdates).unwrap_or_default() {
             if let Some(l) = dt_line("EXDATE", &x, m.all_day, zone) {
                 lines.push(l);
