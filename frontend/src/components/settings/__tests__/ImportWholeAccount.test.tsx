@@ -322,6 +322,7 @@ describe("Import the whole account", () => {
       chosen: true,
       new_here: false,
       ...patch,
+      bytes: patch.bytes ?? (patch.messages ?? 0) * 100 * 1024,
     });
     const estimate = {
       kind: "folders",
@@ -333,7 +334,6 @@ describe("Import the whole account", () => {
       daily_bytes: 2 * GB,
       local_free: null,
       disk_warning: false,
-      average_bytes: 100 * 1024,
       prefix: null,
       folders: [
         folder({ messages: 1000 }),
@@ -341,7 +341,7 @@ describe("Import the whole account", () => {
         folder({ name: "Kunder", display: "Kunder", role: "other", target: "Kunder", target_display: "Kunder", messages: 200, new_here: true }),
         folder({ name: "R&AOQ-kningar", display: "Räkningar", role: "other", target: "R&AOQ-kningar", target_display: "Räkningar", messages: 100, new_here: true }),
         folder({ name: "Junk Email", display: "Junk Email", role: "junk", target: "Junk", target_display: "Junk", messages: 40, chosen: false }),
-        folder({ name: "Deleted Items", display: "Deleted Items", role: "trash", target: "Trash", target_display: "Trash", messages: 70, chosen: false }),
+        folder({ name: "Deleted Items", display: "Deleted Items", role: "trash", target: "Trash", target_display: "Trash", messages: 70, chosen: false, bytes: 500 * MB }),
         folder({ name: "Drafts", display: "Drafts", role: "drafts", target: null, target_display: null, messages: 5, chosen: false }),
       ],
     };
@@ -380,10 +380,10 @@ describe("Import the whole account", () => {
       expect(est.textContent).toMatch(/1,600 messages, about 156.3 MB: less than a day \(up to 2.0 GB a day\)/);
       expect(est.textContent).toMatch(/Not imported: drafts, and Trash and Junk unless ticked/);
 
-      // Trash ticked, Kunder unticked: the estimate follows.
+      // Trash ticked, Kunder unticked: the estimate follows, with each folder's own size.
       fireEvent.click(box(/Deleted Items/));
       fireEvent.click(box(/Kunder/));
-      expect(est.textContent).toMatch(/1,470 messages/);
+      expect(est.textContent).toMatch(/1,470 messages, about 636.7 MB/);
       // The account's own folders under a folder here.
       fireEvent.change(within(list).getByPlaceholderText("e.g. Old mail"), { target: { value: "Old mail" } });
       expect(list.textContent).toMatch(/→ Old mail\/Räkningar/);

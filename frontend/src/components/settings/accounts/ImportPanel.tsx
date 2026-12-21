@@ -220,10 +220,9 @@ export function ImportPanel({ mail, embedded = false }: { mail: FetchAccount; em
   const shown = useMemo(() => {
     const data = estimate.data;
     if (!data || !plan) return data;
-    const messages = (plan.folders ?? [])
-      .filter((f) => f.role !== "drafts" && (chosen[f.name] ?? f.chosen))
-      .reduce((n, f) => n + (f.messages ?? 0), 0);
-    const bytes = (plan.average_bytes ?? 0) * messages;
+    const ticked = (plan.folders ?? []).filter((f) => f.role !== "drafts" && (chosen[f.name] ?? f.chosen));
+    const messages = ticked.reduce((n, f) => n + (f.messages ?? 0), 0);
+    const bytes = ticked.reduce((n, f) => n + (f.bytes ?? 0), 0);
     const days = Math.max(1, Math.ceil(bytes / Math.max(1, data.daily_bytes)));
     const disk_warning = data.local_free != null && bytes * 2 > data.local_free;
     return { ...data, messages, bytes, days, disk_warning };

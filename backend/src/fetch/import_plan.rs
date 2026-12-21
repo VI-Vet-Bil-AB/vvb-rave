@@ -242,6 +242,10 @@ pub struct PlanFolder {
     pub target_display: Option<String>,
     /// Messages in it (EXAMINE), when looked at.
     pub messages: Option<u32>,
+    /// Their size in bytes, when looked at (added up, or for a very large
+    /// account estimated from a spread sample): the browser adds up the
+    /// ticked folders.
+    pub bytes: Option<u64>,
     pub chosen: bool,
     /// The target is not here yet and will be made.
     pub new_here: bool,
@@ -342,6 +346,7 @@ pub fn plan(folders: &[RemoteFolder], here: &Here, prefix: Option<&str>, choices
                 role,
                 target,
                 messages: None,
+                bytes: None,
                 chosen,
             }
         })

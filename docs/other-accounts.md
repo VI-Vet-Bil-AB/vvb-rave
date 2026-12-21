@@ -560,7 +560,9 @@ ongoing fetch of new mail.
 **What happens**
 
 - Before it starts, the card shows what it would take: the number of messages in All Mail, their
-  size (estimated from the latest 500), the days it needs at the daily limit, what Gmail says the
+  size (each message's size added up, asked for alone so nothing is downloaded; over 200,000
+  messages, estimated from a sample spread over all of them; never more than what Gmail says the
+  account uses), the days it needs at the daily limit, what Gmail says the
   account uses (that figure includes Drive and Photos), and the free room in your mailbox here
   when it has a quota. Mail and its search index take about twice the mail's size here at first
   (the body cache drops old bodies once they are indexed); the card warns when that is more than

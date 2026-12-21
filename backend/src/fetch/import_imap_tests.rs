@@ -471,7 +471,7 @@ async fn gmail_still_imports_all_mail() {
 async fn the_estimate_lists_the_folders() {
     let r = mailbox();
     r.state.lock().unwrap().delimiter = Some("/".into());
-    let mut e = env(r).await;
+    let mut e = env(r.clone()).await;
     e.svc.import_daily_bytes = 1000;
     let est = import::estimate(&e.svc, USER, e.id).await.unwrap();
     assert_eq!(est.kind, "folders");
@@ -490,9 +490,46 @@ async fn the_estimate_lists_the_folders() {
         ]
     );
     assert_eq!(est.messages, 6, "the chosen ones");
-    assert!(est.average_bytes > 50 && est.bytes == est.average_bytes * 6);
+    // Each folder's real size; Drafts (not imported) not looked at.
+    let real = |name: &str| r.state.lock().unwrap().folders[name].messages.values().map(|m| m.raw.len() as u64).sum::<u64>();
+    for f in &est.folders {
+        assert_eq!(f.bytes, (f.display != "Drafts").then(|| real(&f.name)), "{}", f.display);
+    }
+    assert_eq!(est.bytes, est.folders.iter().filter(|f| f.chosen).filter_map(|f| f.bytes).sum::<u64>());
     assert_eq!(est.days as u64, est.bytes.div_ceil(1000));
     assert_eq!(e.job().await.total_estimate, Some(6));
+}
+
+/// Recent mail far larger than the years before it: every folder's size is
+/// its messages' real sum (sizes only fetched), and the total counts the
+/// chosen folders only (Trash is unticked).
+#[tokio::test]
+async fn the_estimate_adds_up_each_folders_real_size() {
+    let r = mailbox();
+    for i in 0..50 {
+        r.add("INBOX", None, &format!("Old {i}"), 3000 - i, &[]);
+    }
+    r.add("Trash", None, "Big thrown away", 1, &[]);
+    {
+        let mut s = r.state.lock().unwrap();
+        let inbox = s.folders.get_mut("INBOX").unwrap();
+        let n = inbox.messages.len();
+        for (i, m) in inbox.messages.values_mut().enumerate() {
+            m.reported_size = Some(if i + 2 >= n { 40_000_000 } else { 15_000 });
+        }
+        for m in s.folders.get_mut("Trash").unwrap().messages.values_mut() {
+            m.reported_size = Some(9_000_000);
+        }
+    }
+    let e = env(r.clone()).await;
+    let est = import::estimate(&e.svc, USER, e.id).await.unwrap();
+    let folder = |name: &str| est.folders.iter().find(|f| f.name == name).unwrap();
+    assert_eq!((folder("INBOX").messages, folder("INBOX").bytes), (Some(52), Some(50 * 15_000 + 2 * 40_000_000)));
+    assert_eq!((folder("Trash").chosen, folder("Trash").bytes), (false, Some(18_000_000)));
+    let chosen: u64 = est.folders.iter().filter(|f| f.chosen).filter_map(|f| f.bytes).sum();
+    assert_eq!(est.bytes, chosen);
+    assert!(est.bytes < 50 * 15_000 + 2 * 40_000_000 + 10_000, "the other chosen folders are small");
+    assert_eq!(e.job().await.bytes_estimate, Some(est.bytes));
 }
 
 /// Folders here that take no new keywords: no tags, the rest as usual.

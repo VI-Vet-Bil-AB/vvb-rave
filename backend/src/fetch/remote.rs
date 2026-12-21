@@ -168,6 +168,10 @@ pub trait RemoteSession: Send {
         Ok(uids.split_off(uids.len().saturating_sub(n)))
     }
     async fn fetch_meta(&mut self, uids: &[u32]) -> Result<Vec<RemoteMeta>, FetchError>;
+    /// RFC822.SIZE of these messages of the selected folder, by sequence
+    /// number (`FETCH <set> (RFC822.SIZE)`: nothing else is fetched), in no
+    /// particular order. A message gone meanwhile is left out.
+    async fn fetch_sizes(&mut self, seqs: &[u32]) -> Result<Vec<u32>, FetchError>;
     /// UIDs in the selected folder with this Message-ID (with `<>`), ascending.
     async fn search_message_id(&mut self, message_id: &str) -> Result<Vec<u32>, FetchError>;
     /// The whole message, without setting `\Seen`; `None` when it is longer
@@ -919,6 +923,33 @@ impl RemoteSession for RealSession {
         Ok(out)
     }
 
+    async fn fetch_sizes(&mut self, seqs: &[u32]) -> Result<Vec<u32>, FetchError> {
+        if seqs.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Sequence numbers compress like UIDs: a run is `a:b`.
+        let set = uid_set(seqs);
+        let asked: std::collections::HashSet<u32> = seqs.iter().copied().collect();
+        let limit = asked.len() + 16;
+        let s = self.s(META_BUDGET)?;
+        let r = timed(async {
+            let stream = s.fetch(&set, "(RFC822.SIZE)").await?;
+            Ok(stream.take(limit + 1).collect::<Vec<_>>().await)
+        })
+        .await;
+        let fetches = self.check(r)?;
+        if fetches.len() > limit {
+            return self.check(Err(too_many()));
+        }
+        let fetches = self.check(fetches.into_iter().collect::<Result<Vec<_>, _>>().map_err(protocol))?;
+        // Unasked answers (flag changes from another client) carry no size.
+        let mut seen = std::collections::HashSet::new();
+        Ok(fetches
+            .iter()
+            .filter_map(|f| f.size.filter(|_| asked.contains(&f.message) && seen.insert(f.message)))
+            .collect())
+    }
+
     async fn fetch_raw(&mut self, uid: u32, max: u32) -> Result<Option<Vec<u8>>, FetchError> {
         // A partial fetch: an honest server sends at most max + 1 bytes even
         // when RFC822.SIZE was understated; the guard stops a dishonest one.
@@ -1420,6 +1451,31 @@ mod tests {
         let e = s.fetch_meta(&[1]).await.unwrap_err();
         assert_eq!(e.code, super::super::codes::PROTOCOL);
         assert!(s.select("INBOX").await.is_err(), "session dropped");
+    }
+
+    /// The estimate's size FETCH asks for RFC822.SIZE alone, by sequence
+    /// number; unasked answers (another client's flag change, a message not
+    /// asked for) are not counted.
+    #[tokio::test]
+    async fn sizes_are_fetched_alone_by_sequence_number() {
+        let port = hostile(|line, tag| {
+            if line.ends_with(" FETCH 1:3,7 (RFC822.SIZE)") && !line.contains("UID") {
+                format!(
+                    "* 1 FETCH (RFC822.SIZE 100)\r\n* 2 FETCH (FLAGS (\\Seen))\r\n* 2 FETCH (RFC822.SIZE 200)\r\n\
+                     * 3 FETCH (RFC822.SIZE 300)\r\n* 5 FETCH (RFC822.SIZE 999)\r\n* 7 FETCH (RFC822.SIZE 700)\r\n{tag} OK done\r\n"
+                )
+                .into_bytes()
+            } else {
+                format!("{tag} BAD unexpected\r\n").into_bytes()
+            }
+        })
+        .await;
+        let mut s = session_to(port).await;
+        s.select("INBOX").await.unwrap();
+        let mut sizes = s.fetch_sizes(&[7, 1, 2, 3]).await.unwrap();
+        sizes.sort_unstable();
+        assert_eq!(sizes, vec![100, 200, 300, 700]);
+        assert!(s.fetch_sizes(&[]).await.unwrap().is_empty());
     }
 
     /// The big folder of `big_account`: UIDs 1 000 000 ..= 1 700 000. Answered

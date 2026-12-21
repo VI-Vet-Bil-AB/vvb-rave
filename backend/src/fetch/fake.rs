@@ -94,6 +94,10 @@ pub struct FakeState {
     pub throttle_bodies: std::collections::HashSet<(String, u32)>,
     /// The next this many header FETCHes fail (a dropped connection).
     pub fail_metas: u32,
+    /// The next this many size FETCHes are refused (NO; the session stays).
+    pub refuse_sizes: u32,
+    /// Messages asked for by each size FETCH.
+    pub size_fetches: Vec<usize>,
     /// The folder is removed at the source on its n-th SELECT/EXAMINE.
     pub remove_on_select: Option<(String, usize)>,
     /// The `check` of every IDLE (the fake waits for it, or for a wake).
@@ -112,6 +116,11 @@ pub struct FakeRemote {
 }
 
 impl FakeRemote {
+    /// A session as if logged in (for tests driving one directly).
+    pub fn session(&self) -> Box<dyn RemoteSession> {
+        Box::new(FakeSession { server: self.clone(), selected: None, broken: false })
+    }
+
     /// INBOX only; password "secret".
     pub fn new() -> Self {
         let r = FakeRemote::default();
@@ -392,6 +401,25 @@ impl RemoteSession for FakeSession {
                     }
                 })
                 .collect()
+        })
+    }
+
+    async fn fetch_sizes(&mut self, seqs: &[u32]) -> Result<Vec<u32>, FetchError> {
+        self.alive()?;
+        {
+            let mut s = self.server.state.lock().unwrap();
+            if s.refuse_sizes > 0 {
+                s.refuse_sizes -= 1;
+                return Err(FetchError::new(codes::PROTOCOL, "Protocol error: NO: Too many messages"));
+            }
+            s.size_fetches.push(seqs.len());
+        }
+        self.with(|f| {
+            let sizes: Vec<u32> = f.messages.values().map(|m| m.reported_size.unwrap_or(m.raw.len() as u32)).collect();
+            let mut seqs = seqs.to_vec();
+            seqs.sort_unstable();
+            seqs.dedup();
+            seqs.iter().filter_map(|&n| sizes.get((n as usize).checked_sub(1)?).copied()).collect()
         })
     }
 
