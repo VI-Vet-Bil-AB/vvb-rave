@@ -64,8 +64,6 @@ the rest:
   and the untrusted-data wrapper.
 - **`Result<_, String>` in database code:** when you change a function, return a typed
   error instead (`DbError`, `From` impls) rather than adding more strings.
-- **Calendar providers** (`routes/calendar.rs`): when changing create/update/delete/respond,
-  move the Graph/CalDAV/Google/local if-ladder behind one dispatch, like tasks' list kinds.
 - **Frontend:** a component you change that's over ~800 lines (ComposeDialog, NoteEditor,
   MessageList) gets split along the part you touch; new queries use a query-key factory;
   new menus and selects use the shared ones in `components/shared/`.
