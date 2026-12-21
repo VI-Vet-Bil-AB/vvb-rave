@@ -10,6 +10,7 @@ pub mod ics;
 pub mod invite;
 pub mod reminders;
 pub mod scheduling;
+pub mod sharing;
 pub mod store;
 pub mod subscriptions;
 pub mod tz;

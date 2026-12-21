@@ -318,10 +318,10 @@ fn write_row(conn: &Connection, e: &CalendarEvent) -> Result<(), String> {
         "INSERT INTO calendar_events
             (id, title, description, location, start_time, end_time, all_day, recurrence_rule, attendees, organizer,
              status, source, source_uid, source_message_uid, source_message_folder, meeting_url, color, reminder_minutes,
-             created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid)
+             created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid, created_by)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, NULLIF(?17, ''), ?18,
                  COALESCE(NULLIF(?19, ''), strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
-                 ?20, ?21, ?22, ?23, ?24, ?25)
+                 ?20, ?21, ?22, ?23, ?24, ?25, ?26)
          ON CONFLICT(id) DO UPDATE SET
             title = excluded.title, description = excluded.description, location = excluded.location,
             start_time = excluded.start_time, end_time = excluded.end_time, all_day = excluded.all_day,
@@ -358,6 +358,7 @@ fn write_row(conn: &Connection, e: &CalendarEvent) -> Result<(), String> {
             e.exdates,
             calendar,
             uid,
+            e.created_by,
         ],
     )
     .map(|_| ())
@@ -586,12 +587,16 @@ fn update_all(conn: &Connection, master: &CalendarEvent, rid: &str, changed: Opt
 /// Delete an event; for an occurrence of a series, `scope` says which ones.
 /// Returns whether anything was deleted.
 pub fn delete_scoped(conn: &Connection, id: &str, scope: Scope) -> Result<bool, String> {
-    let tx = crate::db::write_tx(conn).map_err(|e| e.to_string())?;
-    let done = match locate(&tx, id)? {
+    // One write, also as part of a caller's transaction (a shared calendar's check first).
+    crate::db::write_atomic(conn, |tx| delete_scoped_in(tx, id, scope))
+}
+
+fn delete_scoped_in(tx: &Connection, id: &str, scope: Scope) -> Result<bool, String> {
+    let done = match locate(tx, id)? {
         None => false,
         Some(Target::Single) => {
             // A changed occurrence whose series is gone, or a plain event.
-            delete_row(&tx, id)?;
+            delete_row(tx, id)?;
             true
         }
         Some(Target::Occurrence { master, rid, changed }) => {
@@ -599,7 +604,7 @@ pub fn delete_scoped(conn: &Connection, id: &str, scope: Scope) -> Result<bool, 
             match scope {
                 Scope::This => {
                     if let Some(c) = changed {
-                        delete_row(&tx, &c.id)?;
+                        delete_row(tx, &c.id)?;
                     }
                     let mut list = master.exdates.as_deref().map(parse_exdates).unwrap_or_default();
                     if !list.contains(&rid) {
@@ -626,9 +631,9 @@ pub fn delete_scoped(conn: &Connection, id: &str, scope: Scope) -> Result<bool, 
                         params![master.id, old_rule, exdates_json(&keep)],
                     )
                     .map_err(|e| e.to_string())?;
-                    for o in overrides(&tx, &master.id)? {
+                    for o in overrides(tx, &master.id)? {
                         if o.recurrence_id.as_deref().and_then(parse_stored_time).is_some_and(|(t, _)| t >= split) {
-                            delete_row(&tx, &o.id)?;
+                            delete_row(tx, &o.id)?;
                         }
                     }
                 }
@@ -639,7 +644,6 @@ pub fn delete_scoped(conn: &Connection, id: &str, scope: Scope) -> Result<bool, 
             true
         }
     };
-    tx.commit().map_err(|e| e.to_string())?;
     Ok(done)
 }
 

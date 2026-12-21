@@ -2884,7 +2884,11 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
     }
     let body = serde_json::from_value(body).map_err(|e| ToolError::from(e.to_string()))?;
     let v = answer(
-        routes::calendar::create_event(Extension(ctx.session.clone()), ctx.services.clone(), Json(body))
+        routes::calendar::create_event(
+            Extension(ctx.session.clone()),
+            ctx.services.clone(),
+            Json(body),
+        )
         .await,
     )
     .await?;
@@ -2947,7 +2951,7 @@ async fn respond(ctx: &ToolCtx, a: RespondArgs) -> Result<ToolOutput, ToolError>
             answer(routes::calendar::respond(Extension(ctx.session.clone()), ctx.services.clone(), gate, Path(id), Json(body)).await).await?
         }
         (None, Some(folder), Some(uid)) => {
-            let body = routes::messages::invite::ReplyBody { response: response.to_uppercase() };
+            let body = routes::messages::invite::ReplyBody { response: response.to_uppercase(), calendar: None };
             answer(
                 routes::messages::invite::reply_invite(
                     Extension(ctx.session.clone()),

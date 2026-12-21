@@ -14,7 +14,8 @@
 //! - `contacts`: `GET /api/contacts?q=`; contacts linked as one person are
 //!   listed once.
 //! - `calendar`: the title, place and description of the events of Rave's
-//!   own calendar and the shown other calendars, upcoming first (soonest
+//!   own calendars, the calendars other users share with the user, and the
+//!   shown other calendars, upcoming first (soonest
 //!   first), then past ones (latest first); items as `GET /api/calendar/events`.
 //! - `tasks`: every task list and shared board, as `GET /api/tasks?q=`
 //!   (titles and notes, `label:`, `milestone:`, `#12`), plus the comments
@@ -268,7 +269,8 @@ async fn contacts(session: SessionState, s: AppServices, q: String, limit: usize
 async fn calendar(session: SessionState, s: AppServices, q: String, limit: usize) -> Result<Found, AppError> {
     test_delay(&session.user_hash, Kind::Calendar).await;
     let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S").to_string();
-    let events = db::pool::with_user_db(&s.db_pool_manager, &session.user_hash, move |conn| {
+    let shared_q = q.clone();
+    let mut events = db::pool::with_user_db(&s.db_pool_manager, &session.user_hash, move |conn| {
         // A few more than asked of each: the upcoming ones are picked from them.
         let mut events = db::calendar::search_events(conn, &q, 100)?;
         events.extend(crate::calendar::store::search_events(conn, &q, 100).unwrap_or_default());
@@ -276,6 +278,11 @@ async fn calendar(session: SessionState, s: AppServices, q: String, limit: usize
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
+    // Calendars other users share with this one (not free/busy ones; never an agent's).
+    match crate::calendar::sharing::search(&crate::calendar::sharing::Env::of(&s), &session.user_hash, &shared_q, 100).await {
+        Ok(found) => events.extend(found),
+        Err(e) => tracing::warn!(error = ?e, "Calendars shared with the user could not be searched"),
+    }
     let total = events.len() as u64;
     let items = upcoming_first(events, &now)
         .into_iter()
@@ -415,6 +422,9 @@ mod tests {
             uid: None,
             calendars: Vec::new(),
             guests: Vec::new(),
+            created_by: None,
+            updated_by: None,
+            shared: None,
         }
     }
 

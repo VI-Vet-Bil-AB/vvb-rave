@@ -413,6 +413,18 @@ pub mod codes {
     pub const CALENDAR_LIMIT: &str = "CALENDAR_LIMIT";
     /// A calendar needs a name (at most 100 characters).
     pub const CALENDAR_NAME_INVALID: &str = "CALENDAR_NAME_INVALID";
+    /// Not a login a calendar can be shared with on this server (unknown,
+    /// disabled or being deleted: one answer for all).
+    pub const CALENDAR_SHARE_USER_NOT_FOUND: &str = "CALENDAR_SHARE_USER_NOT_FOUND";
+    /// Too many logins that could not be shared with; wait a few minutes.
+    pub const CALENDAR_SHARE_LOOKUP_LIMIT: &str = "CALENDAR_SHARE_LOOKUP_LIMIT";
+    /// A calendar cannot be shared with its owner.
+    pub const CALENDAR_SHARE_SELF: &str = "CALENDAR_SHARE_SELF";
+    /// The calendar has as many members as allowed, or the member as many
+    /// calendars shared with them.
+    pub const CALENDAR_SHARE_LIMIT: &str = "CALENDAR_SHARE_LIMIT";
+    /// Accounts on another mail server cannot share calendars out.
+    pub const CALENDAR_SHARING_CUSTOM_SERVER: &str = "CALENDAR_SHARING_CUSTOM_SERVER";
     /// A CalDAV server refused or failed a change; `detail` is the fetch code
     /// (`auth`, `denied`, `connect`...).
     pub const CALENDAR_SERVER_FAILED: &str = "CALENDAR_SERVER_FAILED";

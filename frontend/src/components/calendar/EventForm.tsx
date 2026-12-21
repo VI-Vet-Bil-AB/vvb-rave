@@ -12,7 +12,7 @@ import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useUiStore } from "@/stores/useUiStore";
 import { useCalDavAccounts } from "@/hooks/useCalDavAccounts";
 import { useGraphCalendars } from "@/hooks/useGraphCalendars";
-import { useOwnCalendarList } from "@/hooks/useOwnCalendars";
+import { useOwnCalendarList, useSharedCalendarList } from "@/hooks/useOwnCalendars";
 import { useGoogleCalendars,
   useCreateEvent,
   useUpdateEvent,
@@ -171,7 +171,22 @@ export function EventForm() {
     ],
     [google, caldav, graph],
   );
-  const targetValid = target === "" || (target.startsWith("rave:") ? !!ownOf(target) : writableCalendars.some((c) => c.key === target));
+  // Calendars other users share with this one with Read and edit ("shared:<share>").
+  const sharedAll = useSharedCalendarList();
+  const sharedWritable = useMemo(() => sharedAll.filter((c) => c.available && c.role === "write"), [sharedAll]);
+  const tsh = useTranslations("calendar.sharing");
+  const targetValid =
+    target === "" ||
+    (target.startsWith("rave:")
+      ? !!ownOf(target)
+      : target.startsWith("shared:")
+        ? sharedWritable.some((c) => `shared:${c.share}` === target)
+        : writableCalendars.some((c) => c.key === target));
+  // A shared calendar's event: its colour and reminders are each member's
+  // (set in the quick list), and an event with guests someone else organizes
+  // keeps its times, guests and repetition.
+  const inShared = isEditing ? !!editingEvent?.shared : targetValid && target.startsWith("shared:");
+  const timesLocked = isEditing && !!editingEvent?.shared?.times_locked;
   const editingOwnCalendar = isEditing ? editingEvent?.calendar_id : undefined;
   // The own calendar the event is (or goes) in: an event without a colour of its own takes its colour.
   const formCalendar = isEditing
@@ -343,16 +358,17 @@ export function EventForm() {
                 ? editingEvent.description
                 : description.trim(),
             location: location.trim(),
-            start_time: formattedStart,
-            end_time: formattedEnd,
-            all_day: allDay,
+            // Times, guests and repetition locked to the organizer are not sent.
+            start_time: timesLocked ? undefined : formattedStart,
+            end_time: timesLocked ? undefined : formattedEnd,
+            all_day: timesLocked ? undefined : allDay,
             meeting_url: meetingUrl.trim() || undefined,
             // The calendar's colour: none of its own, so it follows the calendar's.
-            color: calendarColor && color === calendarColor ? "" : color,
-            reminder_minutes: reminderMinutes ?? undefined,
-            attendees: attendeesJson,
+            color: inShared ? undefined : calendarColor && color === calendarColor ? "" : color,
+            reminder_minutes: inShared ? undefined : (reminderMinutes ?? undefined),
+            attendees: timesLocked ? undefined : attendeesJson,
             // Only a changed repetition is sent ("" ends it).
-            recurrence_rule: ruleChanged ? rule : undefined,
+            recurrence_rule: ruleChanged && !timesLocked ? rule : undefined,
             calendar_id: moveTo !== null && moveTo !== editingOwnCalendar ? moveTo : undefined,
         };
         if (editingEvent && isRecurringEvent(editingEvent)) {
@@ -370,16 +386,18 @@ export function EventForm() {
         const caldavCalendar = chosen.startsWith("caldav:") ? Number(chosen.slice(7)) : undefined;
         const graphCalendar = chosen.startsWith("graph:") ? Number(chosen.slice(6)) : undefined;
         const ownCalendar = chosen.startsWith("rave:") ? Number(chosen.slice(5)) : undefined;
+        const sharedCalendar = chosen.startsWith("shared:") ? chosen.slice(7) : undefined;
         const [accountId, ...calParts] = chosen.split("|");
         createEvent.mutate(
           {
             google:
-              chosen && caldavCalendar === undefined && graphCalendar === undefined && ownCalendar === undefined
+              chosen && caldavCalendar === undefined && graphCalendar === undefined && ownCalendar === undefined && sharedCalendar === undefined
                 ? { account_id: Number(accountId), calendar_id: calParts.join("|") }
                 : undefined,
             caldav: caldavCalendar,
             graph: graphCalendar,
             calendar: ownCalendar,
+            shared: sharedCalendar,
             time_zone: browserTimeZone(),
             title: title.trim(),
             description: description.trim(),
@@ -388,8 +406,8 @@ export function EventForm() {
             end_time: formattedEnd,
             all_day: allDay,
             meeting_url: meetingUrl.trim() || undefined,
-            color: calendarColor && color === calendarColor ? "" : color,
-            reminder_minutes: reminderMinutes ?? undefined,
+            color: sharedCalendar ? undefined : calendarColor && color === calendarColor ? "" : color,
+            reminder_minutes: sharedCalendar ? undefined : (reminderMinutes ?? undefined),
             attendees: attendeesJson,
             recurrence_rule: rule || undefined,
             quiet,
@@ -398,7 +416,7 @@ export function EventForm() {
         );
       }
     },
-    [form, isEditing, editingEventId, editingEvent, createEvent, updateEvent, closeEventForm, target, targetValid, ruleChanged, onSaveError, calendarColor, moveTo, editingOwnCalendar, quiet],
+    [form, isEditing, editingEventId, editingEvent, createEvent, updateEvent, closeEventForm, target, targetValid, ruleChanged, onSaveError, calendarColor, moveTo, editingOwnCalendar, inShared, timesLocked, quiet],
   );
 
   const addButtons = [
@@ -408,7 +426,9 @@ export function EventForm() {
     { field: "attendees" as const, label: tf("addAttendees"), icon: <Users className="size-3.5" /> },
     { field: "reminder" as const, label: tf("addReminder"), icon: <Bell className="size-3.5" /> },
     { field: "repeat" as const, label: tf("addRepeat"), icon: <Repeat className="size-3.5" /> },
-  ].filter((b) => !form.visible[b.field]);
+  ]
+    .filter((b) => !form.visible[b.field])
+    .filter((b) => !(inShared && b.field === "reminder") && !(timesLocked && (b.field === "attendees" || b.field === "repeat")));
 
   if (typeof document === "undefined") return null;
 
@@ -460,7 +480,7 @@ export function EventForm() {
             </select>
           </label>
         )}
-        {!isEditing && (writableCalendars.length > 0 || own.length > 1) && (
+        {!isEditing && (writableCalendars.length > 0 || own.length > 1 || sharedWritable.length > 0) && (
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">{tf("calendar")}</span>
             <select
@@ -482,6 +502,15 @@ export function EventForm() {
                 </optgroup>
               ) : (
                 <option value="">{tf("thisServer")}</option>
+              )}
+              {sharedWritable.length > 0 && (
+                <optgroup label={tq("sharedWithMe")}>
+                  {sharedWritable.map((c) => (
+                    <option key={c.share} value={`shared:${c.share}`}>
+                      {tsh("calendarOf", { name: c.name || tsh("ownersDefault"), owner: c.owner_name || c.owner_login })}
+                    </option>
+                  ))}
+                </optgroup>
               )}
               {Object.entries(
                 writableCalendars.reduce<Record<string, typeof writableCalendars>>((acc, c) => {
@@ -505,13 +534,14 @@ export function EventForm() {
         <div className="flex items-center gap-3">
           <Switch
             checked={form.allDay}
+            disabled={timesLocked}
             onChange={(v) => setForm((f) => ({ ...f, allDay: v }))}
             aria-labelledby="event-allday-label"
           />
           <span id="event-allday-label" className="text-sm font-medium text-foreground">
             {t("allDay")}
           </span>
-          <div className="ml-auto flex gap-1.5" role="group" aria-label={tf("color")}>
+          {!inShared && <div className="ml-auto flex gap-1.5" role="group" aria-label={tf("color")}>
             {EVENT_COLORS.map((c) => (
               <button
                 key={c.value}
@@ -529,7 +559,7 @@ export function EventForm() {
                 aria-pressed={form.color === c.value}
               />
             ))}
-          </div>
+          </div>}
         </div>
 
         {/* Start / End */}
@@ -540,6 +570,7 @@ export function EventForm() {
               id="event-start"
               dateOnly={form.allDay}
               value={form.startTime}
+              disabled={timesLocked}
               onChange={(v) => setForm((f) => ({ ...f, startTime: v, endTime: shiftEnd(f.startTime, f.endTime, v) }))}
               required
             />
@@ -550,6 +581,7 @@ export function EventForm() {
               id="event-end"
               dateOnly={form.allDay}
               value={form.endTime}
+              disabled={timesLocked}
               onChange={(v) => setForm((f) => ({ ...f, endTime: v }))}
               required
             />
@@ -601,7 +633,12 @@ export function EventForm() {
               </OptionalField>
             </AnimatedDiv>
           )}
-          {form.visible.attendees && (
+          {timesLocked && (
+            <p className="text-xs text-muted-foreground" data-testid="event-times-locked">
+              {tsh("timesLocked", { organizer: editingEvent?.shared?.organizer ?? editingEvent?.shared?.owner ?? "" })}
+            </p>
+          )}
+          {form.visible.attendees && !timesLocked && (
             <AnimatedDiv key="field-attendees" variants={fieldMotionProps} initial="initial" animate="animate" exit="exit">
               <OptionalField label={tf("attendees")} removeLabel={tf("removeField", { field: "attendees" })} onRemove={() => hideField("attendees")}>
                 <Input
@@ -621,7 +658,7 @@ export function EventForm() {
               </OptionalField>
             </AnimatedDiv>
           )}
-          {form.visible.reminder && (
+          {form.visible.reminder && !inShared && (
             <AnimatedDiv key="field-reminder" variants={fieldMotionProps} initial="initial" animate="animate" exit="exit">
               <OptionalField label={tf("reminder")} removeLabel={tf("removeField", { field: "reminder" })} onRemove={() => hideField("reminder")}>
                 <select
@@ -639,7 +676,7 @@ export function EventForm() {
               </OptionalField>
             </AnimatedDiv>
           )}
-          {form.visible.repeat && (
+          {form.visible.repeat && !timesLocked && (
             <AnimatedDiv key="field-repeat" variants={fieldMotionProps} initial="initial" animate="animate" exit="exit">
               <OptionalField label={tf("repeat")} removeLabel={tf("removeField", { field: "repeat" })} onRemove={() => hideField("repeat")}>
                 <RepeatField

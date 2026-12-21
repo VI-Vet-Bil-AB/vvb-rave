@@ -105,6 +105,46 @@ calendar new events go into, or into the one named with `?calendar=<id>`. Agents
 calendar each event is in (`rave` for the one new events go into, `rave:<id>` for the others) and
 can create events in any of them.
 
+Answering a meeting invitation in a mail (*Going?* on the invitation card) keeps an accepted meeting
+in your calendar: with more than one calendar, a choice next to the answers says which one (an
+updated invitation stays where you had it unless you choose another). *Add to calendar* under an
+`.ics` attachment has the same choice, which also offers the calendars others share with you with
+*Read and edit*.
+
+## Sharing your calendars
+
+Each of your own calendars can be shared with other users of the same Rave server; the events stay
+in your calendar, nothing is copied.
+
+- ⋯ at the calendar in **Calendars** → **Share…** opens its members. Type the login of the user
+  you want to add (Rave does not list its users to you; a login that is not on this server is
+  refused, and many failed tries in a row are slowed down), choose **Read** or **Read and edit**,
+  and **Add**. A calendar can have up to 20 members, and a user can be in up to 50 calendars
+  shared with them.
+- Members see **every event** of the calendar, with its notes, place and guests; there is no
+  private event yet. **Read and edit** members can also add, change and delete events. In a
+  meeting with guests, only its organizer (whoever made it) changes the time, the guests or the
+  repetition, or deletes it; others can still change its title, place and notes.
+- Changing a member's role or removing them takes effect at once, on their open devices too.
+  The **Log** tab lists who added, changed, removed or left, kept for a year. A calendar you
+  share shows a people icon in the list.
+- Deleting a shared calendar removes it for its members first.
+
+Calendars shared with you are under **Shared with me** in **Calendars**, with the owner's name
+below each. ⋯ there has **My colour** (yours only; the owner and other members keep theirs),
+**Reminders** (as each event says, off, or a fixed time before every event, again only for you)
+and **Leave…**. Writable ones are offered in the new-event form's **Calendar** choice; their
+events show who changed them last. Their events are in the calendar views, *Search everything*
+and reminders like your own. A read-only calendar's events open read-only.
+
+When the owner's account is disabled, the calendar stays in your list as *Unavailable* with no
+events; when the owner is deleted, it goes. An account that signs in to another mail server
+(a custom server) cannot share its calendars, but it can be a member.
+
+Agents (MCP) see only your own calendars, never ones shared with you. An export of your data
+holds your own calendars' events and lists the calendars shared with you (owner and role), not
+their events.
+
 ## Invitations
 
 When an event in one of Rave's own calendars has guests, Rave emails them the invitation, then its

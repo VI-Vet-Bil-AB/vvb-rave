@@ -8,11 +8,12 @@ use serde::{Deserialize, Serialize};
 use crate::auth::session::SessionState;
 use crate::calendar::ics;
 use crate::calendar::scheduling::{self, deliver::Outcome, own};
+use crate::calendar::sharing::{self, ShareError};
 use crate::db;
 use crate::db::calendar::{CreateEvent, UpdateCalendarSettings, UpdateEvent};
 use crate::db::calendars::CalendarsError;
 use crate::error::AppError;
-use crate::realtime::events::{EventBus, MailEvent};
+use crate::routes::AppServices;
 
 // ---------------------------------------------------------------------------
 // Query / request types
@@ -105,6 +106,46 @@ pub async fn list_events(
     Ok(Json(serde_json::json!({ "events": events })).into_response())
 }
 
+/// `GET /api/calendar/events?start=...&end=...` in the web app: the user's
+/// calendars ([`list_events`], which agents use) and the calendars other
+/// users share with them (`calendar::sharing`; never an agent's).
+pub async fn list_events_web(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Query(params): Query<ListEventsParams>,
+) -> Result<Response, AppError> {
+    let shared = sharing::list_events(&sharing::Env::of(&services), &session.user_hash, &params.start, &params.end).await;
+    let own = list_events(Extension(session), Extension(services.db_pool_manager.clone()), Query(params)).await?;
+    let shared = match shared {
+        Ok(s) if !s.is_empty() => s,
+        Ok(_) => return Ok(own),
+        Err(e) => {
+            tracing::warn!(error = ?e, "Calendars shared with the user could not be listed");
+            return Ok(own);
+        }
+    };
+    let bytes = axum::body::to_bytes(own.into_body(), usize::MAX).await.map_err(|e| AppError::InternalError(e.to_string()))?;
+    let mut v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| AppError::InternalError(e.to_string()))?;
+    if let Some(list) = v["events"].as_array_mut() {
+        list.extend(shared.into_iter().filter_map(|e| serde_json::to_value(e).ok()));
+    }
+    Ok(Json(v).into_response())
+}
+
+/// `GET /api/calendar/events/{id}` in the web app: also an event of a
+/// calendar shared with the user (`share:<share>:<event>`).
+pub async fn get_event_web(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+) -> Result<Response, AppError> {
+    if id.starts_with("share:") {
+        let e = sharing::get_event(&sharing::Env::of(&services), &session.user_hash, &id).await.map_err(share_error)?;
+        return Ok(Json(e).into_response());
+    }
+    get_event(Extension(session), Extension(services.db_pool_manager.clone()), Path(id)).await
+}
+
 /// `GET /api/calendar/events/{id}`
 ///
 /// Get a single event by ID.
@@ -113,6 +154,10 @@ pub async fn get_event(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(id): Path<String>,
 ) -> Result<Response, AppError> {
+    // A shared calendar's event is never reached here (agents use this).
+    if id.starts_with("share:") {
+        return Err(AppError::NotFound(format!("Event '{id}' not found")));
+    }
     let event = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
         let (id, login) = (id.clone(), session.email.clone());
         move |conn| {
@@ -174,6 +219,10 @@ pub struct CreateEventBody {
     /// when none of these is given.
     #[serde(default)]
     pub calendar: Option<i64>,
+    /// Or in this calendar another user shares with this one (a share id,
+    /// `write` role; `calendar::sharing`). Never for agents.
+    #[serde(default)]
+    pub shared: Option<String>,
     /// IANA zone of the event's local times (the browser's), for Google.
     #[serde(default)]
     pub time_zone: Option<String>,
@@ -238,11 +287,11 @@ fn google_refusal(e: String) -> AppError {
 
 pub async fn create_event(
     Extension(session): Extension<SessionState>,
-    services: crate::routes::AppServices,
+    services: AppServices,
     body: Json<CreateEventBody>,
 ) -> Result<Response, AppError> {
     let (user, pool) = (session.user_hash.clone(), services.db_pool_manager.clone());
-    let created = create_event_in(&session, &services, body).await;
+    let created = create_event_in(Extension(session), &services, body).await;
     if created.is_ok() {
         pool.stats().bump(&user, crate::internal_stats::Key::CalendarCreated);
     }
@@ -250,11 +299,11 @@ pub async fn create_event(
 }
 
 async fn create_event_in(
-    session: &SessionState,
-    services: &crate::routes::AppServices,
-    Json(CreateEventBody { event: mut body, google, caldav, graph, calendar, time_zone, quiet }): Json<CreateEventBody>,
+    Extension(session): Extension<SessionState>,
+    services: &AppServices,
+    Json(CreateEventBody { event: mut body, google, caldav, graph, calendar, shared, time_zone, quiet }): Json<CreateEventBody>,
 ) -> Result<Response, AppError> {
-    let (db_pool_manager, event_bus) = (services.db_pool_manager.clone(), services.event_bus.as_ref());
+    let db_pool_manager = services.db_pool_manager.clone();
     if body.title.trim().is_empty() {
         return Err(AppError::BadRequest("Title is required".to_string()));
     }
@@ -303,7 +352,7 @@ async fn create_event_in(
 
     if let Some(calendar) = caldav {
         let svc = caldav_service()?;
-        let me = my_addresses(&db_pool_manager, session).await;
+        let me = my_addresses(&db_pool_manager, &session).await;
         let zone = form_zone(&db_pool_manager, &session.user_hash, time_zone.as_deref()).await;
         let input = crate::calendar::caldav_accounts::edit::EventInput {
             title: body.title.clone(),
@@ -323,7 +372,7 @@ async fn create_event_in(
         let invitations = match (&id, quiet) {
             (Some(id), false) => {
                 let after = caldav_object(&db_pool_manager, &session.user_hash, id).await.map(|(_, _, raw)| raw);
-                caldav_invitations(services, session, calendar, None, after, id, &me).await
+                caldav_invitations(services, &session, calendar, None, after, id, &me).await
             }
             _ => None,
         };
@@ -335,24 +384,38 @@ async fn create_event_in(
     // event so its reminders fire at the right instant.
     body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
     db::calendar_series::prepare_new_rule(&mut body).map_err(AppError::BadRequest)?;
+
+    if let Some(share) = shared {
+        let env = sharing::Env::of(services);
+        let done = sharing::create_event(&env, &session.user_hash, &session.email, &share, body).await.map_err(share_error)?;
+        sharing::changed(&env, &services.event_bus, &done.shared.share.owner_hash, &[done.shared.calendar_id], &[]).await;
+        let event = done.event.ok_or_else(|| AppError::InternalError("Event not found after insert".to_string()))?;
+        return Ok((axum::http::StatusCode::CREATED, Json(event)).into_response());
+    }
+
+    let login = session.email.clone();
     let event = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
         let calendar = match db::calendars::resolve(conn, calendar) {
             Ok(c) => c,
             Err(e) => return Ok(Err(e)),
         };
         db::calendar::remember_time_zone(conn, body.time_zone.as_deref())?;
-        let event = db::calendar::create_event_in(conn, &body, Some(calendar))?;
+        let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
+        let event = db::calendar::create_event_in(&tx, &body, Some(calendar))?;
+        db::calendar::mark_author(&tx, &event.id, &login)?;
+        let event = db::calendar::get_event(&tx, &event.id)?.ok_or("Event not found after insert")?;
+        tx.commit().map_err(|e| e.to_string())?;
         prune_changes(conn);
         Ok(Ok(event))
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
     .map_err(calendars_error)?;
-    calendars_changed(event_bus, &session.user_hash, event.calendar_id, None).await;
+    notify(services, &session.user_hash, event.calendar_id, None).await;
 
     // Its guests are invited (by mail, from the calendar's organizer).
-    let me = my_addresses(&db_pool_manager, session).await;
-    let invitations = scheduling::schedule_own(services, session, None, std::slice::from_ref(&event.id), &me, quiet).await;
+    let me = my_addresses(&db_pool_manager, &session).await;
+    let invitations = scheduling::schedule_own(services, &session, None, std::slice::from_ref(&event.id), &me, quiet).await;
     let event = match invitations {
         // Organizer and SEQUENCE are set now.
         Some(_) => reload(&db_pool_manager, &session.user_hash, event).await,
@@ -448,35 +511,49 @@ pub struct UpdateEventBody {
 
 pub async fn update_event(
     Extension(session): Extension<SessionState>,
-    services: crate::routes::AppServices,
+    services: AppServices,
     Path(id): Path<String>,
     Query(ScopeQuery { scope, quiet }): Query<ScopeQuery>,
     Json(UpdateEventBody { event: mut body, time_zone, calendar_id }): Json<UpdateEventBody>,
 ) -> Result<Response, AppError> {
-    let (db_pool_manager, event_bus) = (services.db_pool_manager.clone(), services.event_bus.clone());
+    let db_pool_manager = services.db_pool_manager.clone();
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?;
     checked_guests(body.attendees.as_deref())?;
     let home = event_home(&db_pool_manager, &session.user_hash, &id).await?;
-    if let EventHome::Rave = home {
-        // The event as it was, for what its guests are told.
-        let before = {
-            let id = id.clone();
-            db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |c| own::load_by_id(c, &id)).await.map_err(AppError::InternalError)?
-        };
-        let event = update_rave_event(&db_pool_manager, &event_bus, &session, id, RaveChange { body, time_zone, calendar_id, scope }).await?;
-        let me = my_addresses(&db_pool_manager, &session).await;
-        // Its master now, and the rest of a series split by "this and following".
-        let mut after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
-        let master = event.series_id.clone().unwrap_or_else(|| event.id.clone());
-        if !after.contains(&master) {
-            after.push(master);
+    match home {
+        EventHome::Rave => {
+            // The event as it was, for what its guests are told.
+            let before = {
+                let id = id.clone();
+                db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |c| own::load_by_id(c, &id)).await.map_err(AppError::InternalError)?
+            };
+            let event = update_rave_event(&services, &session, id, RaveChange { body, time_zone, calendar_id, scope }).await?;
+            let me = my_addresses(&db_pool_manager, &session).await;
+            // Its master now, and the rest of a series split by "this and following".
+            let mut after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
+            let master = event.series_id.clone().unwrap_or_else(|| event.id.clone());
+            if !after.contains(&master) {
+                after.push(master);
+            }
+            let invitations = scheduling::schedule_own(&services, &session, before, &after, &me, quiet).await;
+            let event = match invitations {
+                Some(_) => reload(&db_pool_manager, &session.user_hash, event).await,
+                None => event,
+            };
+            return Ok(Json(invitations_json(&event, invitations)).into_response());
         }
-        let invitations = scheduling::schedule_own(&services, &session, before, &after, &me, quiet).await;
-        let event = match invitations {
-            Some(_) => reload(&db_pool_manager, &session.user_hash, event).await,
-            None => event,
-        };
-        return Ok(Json(invitations_json(&event, invitations)).into_response());
+        EventHome::Shared => {
+            // Moving to another calendar is not offered for a shared calendar's events.
+            body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
+            let env = sharing::Env::of(&services);
+            let done = sharing::update_event(&env, &session.user_hash, &session.email, &id, body, scope).await.map_err(share_error)?;
+            sharing::changed(&env, &services.event_bus, &done.shared.share.owner_hash, &[done.shared.calendar_id], &[]).await;
+            return match done.event {
+                Some(e) => Ok(Json(e).into_response()),
+                None => Err(AppError::NotFound(format!("Event '{id}' not found"))),
+            };
+        }
+        _ => {}
     }
     // A CalDAV object before the change, for the invitations Rave sends.
     let caldav_before = match home {
@@ -556,7 +633,7 @@ pub async fn update_event(
                 google_refusal(e)
             })?
         }
-        EventHome::Rave => unreachable!("handled above"),
+        EventHome::Rave | EventHome::Shared => unreachable!("handled above"),
     };
     google_event_response(&db_pool_manager, &session.user_hash, new_id).await
 }
@@ -570,29 +647,39 @@ struct RaveChange {
 }
 
 async fn update_rave_event(
-    db_pool_manager: &db::pool::DbPoolManager,
-    event_bus: &EventBus,
+    services: &AppServices,
     session: &SessionState,
     id: String,
     RaveChange { mut body, time_zone, calendar_id, scope }: RaveChange,
 ) -> Result<db::calendar::CalendarEvent, AppError> {
     body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
-    let updated = db::pool::with_user_db(db_pool_manager, &session.user_hash, {
+    let login = session.email.clone();
+    let updated = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, {
         let id = id.clone();
         move |conn| {
             // Moved first, in one transaction with the change: a series moves whole.
             let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
+            // An event with guests that a member organizes keeps its times,
+            // guests and calendar unless they change them (the owner too).
+            if let Some(current) = db::calendar::get_event(&tx, &id)? {
+                let leaves = calendar_id.is_some_and(|to| Some(to) != current.calendar_id);
+                let change = (!leaves).then_some(&body);
+                if let Err(e) = sharing::check_organizer(&current, change, &login, &login) {
+                    return Ok(Err(Refused::Share(e)));
+                }
+            }
             let from = match calendar_id {
                 Some(to) => match db::calendars::move_event(&tx, &id, to) {
                     Ok(Some(from)) => Some(from),
                     Ok(None) => return Ok(Ok(None)),
-                    Err(e) => return Ok(Err(e)),
+                    Err(e) => return Ok(Err(Refused::Calendars(e))),
                 },
                 None => None,
             };
             db::calendar::remember_time_zone(&tx, body.time_zone.as_deref())?;
-            let updated = db::calendar_series::update_scoped(&tx, &id, &body, scope)?;
-            let mut updated: Vec<_> = updated.into_iter().collect();
+            let Some(updated) = db::calendar_series::update_scoped(&tx, &id, &body, scope)? else { return Ok(Ok(None)) };
+            db::calendar::mark_author(&tx, &updated.id, &login)?;
+            let mut updated: Vec<_> = db::calendar::get_event(&tx, &updated.id)?.into_iter().collect();
             db::calendars::fill_colors(&tx, &mut updated).map_err(|e| e.to_string())?;
             tx.commit().map_err(|e| e.to_string())?;
             Ok(Ok(updated.pop().map(|e| (e, from))))
@@ -600,11 +687,11 @@ async fn update_rave_event(
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
-    .map_err(calendars_error)?;
+    .map_err(Refused::into_error)?;
 
     match updated {
         Some((event, from)) => {
-            calendars_changed(event_bus, &session.user_hash, event.calendar_id, from.filter(|f| Some(*f) != event.calendar_id)).await;
+            notify(services, &session.user_hash, event.calendar_id, from.filter(|f| Some(*f) != event.calendar_id)).await;
             Ok(event)
         }
         None => Err(AppError::NotFound(format!("Event '{id}' not found"))),
@@ -624,6 +711,22 @@ fn graph_service() -> Result<&'static Arc<crate::calendar::graph_accounts::Graph
     crate::calendar::graph_accounts::global().ok_or_else(read_only)
 }
 
+/// A change to Rave's own calendars that was refused: by the calendars, or
+/// by a shared calendar's rules (only its organizer moves an event with guests).
+enum Refused {
+    Calendars(CalendarsError),
+    Share(ShareError),
+}
+
+impl Refused {
+    fn into_error(self) -> AppError {
+        match self {
+            Refused::Calendars(e) => calendars_error(e),
+            Refused::Share(e) => share_error(e),
+        }
+    }
+}
+
 /// Which calendar an event id is in: what the event routes dispatch on.
 enum EventHome {
     /// An Outlook / Microsoft 365 calendar (`cal:` of a Microsoft account).
@@ -634,9 +737,14 @@ enum EventHome {
     Google { account_id: i64, event_id: String },
     /// Rave's own calendars.
     Rave,
+    /// A calendar another user shares with this one (`share:<share>:<event>`).
+    Shared,
 }
 
 async fn event_home(pool: &db::pool::DbPoolManager, user_hash: &str, id: &str) -> Result<EventHome, AppError> {
+    if id.starts_with("share:") {
+        return Ok(EventHome::Shared);
+    }
     if is_graph_event(pool, user_hash, id).await? {
         return Ok(EventHome::Graph);
     }
@@ -754,12 +862,18 @@ async fn form_zone(pool: &db::pool::DbPoolManager, user_hash: &str, given: Optio
 /// Delete a calendar event.
 pub async fn delete_event(
     Extension(session): Extension<SessionState>,
-    services: crate::routes::AppServices,
+    services: AppServices,
     Path(id): Path<String>,
     Query(ScopeQuery { scope, quiet }): Query<ScopeQuery>,
 ) -> Result<Response, AppError> {
-    let (db_pool_manager, event_bus) = (services.db_pool_manager.clone(), services.event_bus.clone());
+    let db_pool_manager = services.db_pool_manager.clone();
     match event_home(&db_pool_manager, &session.user_hash, &id).await? {
+        EventHome::Shared => {
+            let env = sharing::Env::of(&services);
+            let s = sharing::delete_event(&env, &session.user_hash, &session.email, &id, scope).await.map_err(share_error)?;
+            sharing::changed(&env, &services.event_bus, &s.share.owner_hash, &[s.calendar_id], &[]).await;
+            return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+        }
         EventHome::Graph => {
             graph_service()?.delete_event(&session.user_hash, &id, scope).await.map_err(caldav_refusal)?;
             return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
@@ -791,20 +905,31 @@ pub async fn delete_event(
         }
         EventHome::Rave => {}
     }
+    let login = session.email.clone();
     let deleted = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
         let id = id.clone();
         move |conn| {
-            let calendar = db::calendars::calendar_of(conn, &id).map_err(|e| e.to_string())?;
+            let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
+            // Only its organizer deletes an event with guests (`calendar::sharing`).
+            if let Some(current) = db::calendar::get_event(&tx, &id)?
+                && let Err(e) = sharing::check_organizer(&current, None, &login, &login)
+            {
+                return Ok(Err(e));
+            }
+            let calendar = db::calendars::calendar_of(&tx, &id).map_err(|e| e.to_string())?;
             // The event as it was, for the cancellation its guests get.
-            let before = own::load_by_id(conn, &id)?;
-            Ok(db::calendar_series::delete_scoped(conn, &id, scope)?.then_some((calendar, before)))
+            let before = own::load_by_id(&tx, &id)?;
+            let done = db::calendar_series::delete_scoped(&tx, &id, scope)?;
+            tx.commit().map_err(|e| e.to_string())?;
+            Ok(Ok(done.then_some((calendar, before))))
         }
     })
     .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
+    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
+    .map_err(share_error)?;
 
     if let Some((calendar, before)) = deleted {
-        calendars_changed(&event_bus, &session.user_hash, calendar, None).await;
+        notify(&services, &session.user_hash, calendar, None).await;
         // Gone, or (one occurrence) changed: the master's id tells which.
         let after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
         let me = my_addresses(&db_pool_manager, &session).await;
@@ -821,11 +946,11 @@ pub async fn delete_event(
 /// default when not given). Deduplicates by source_uid.
 pub async fn import_ics(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: AppServices,
     Query(ImportIcsParams { calendar }): Query<ImportIcsParams>,
     body: String,
 ) -> Result<Response, AppError> {
+    let db_pool_manager = services.db_pool_manager.clone();
     if body.trim().is_empty() {
         return Err(AppError::BadRequest("Empty ICS body".to_string()));
     }
@@ -867,7 +992,7 @@ pub async fn import_ics(
     .map_err(calendars_error)?;
     let (created_events, skipped, calendar) = found;
     if !created_events.is_empty() {
-        calendars_changed(&event_bus, &session.user_hash, Some(calendar), None).await;
+        notify(&services, &session.user_hash, Some(calendar), None).await;
     }
 
     Ok(Json(ImportIcsResponse {
@@ -882,19 +1007,12 @@ pub async fn import_ics(
 // Rave's own calendars
 // ---------------------------------------------------------------------------
 
-/// The quick-list key of one of Rave's own calendars (`rave:<id>`).
-fn calendar_key(id: i64) -> String {
-    format!("rave:{id}")
-}
-
-/// Tells the user's open Rave (every device) that own calendars changed:
-/// the calendar view loads again at once.
-pub(crate) async fn calendars_changed(bus: &EventBus, user_hash: &str, changed: Option<i64>, also: Option<i64>) {
-    let calendars: Vec<String> = changed.into_iter().chain(also).map(calendar_key).collect();
-    if calendars.is_empty() {
-        return;
-    }
-    bus.publish(user_hash, MailEvent::CalendarChanged { calendars, removed: Vec::new() }).await;
+/// Tells the user's open Rave (every device) that own calendars changed,
+/// and every member of those of them shared with others: the calendar view
+/// loads again at once.
+pub(crate) async fn notify(services: &AppServices, user_hash: &str, changed: Option<i64>, also: Option<i64>) {
+    let calendars: Vec<i64> = changed.into_iter().chain(also).collect();
+    sharing::changed(&sharing::Env::of(services), &services.event_bus, user_hash, &calendars, &[]).await;
 }
 
 /// Old entries of the calendars' change log go (best effort).
@@ -919,26 +1037,52 @@ fn calendars_error(e: CalendarsError) -> AppError {
     }
 }
 
+/// A refused sharing request as an API error. A calendar that is not shared
+/// with the caller answers as one that does not exist.
+fn share_error(e: ShareError) -> AppError {
+    use crate::error::codes;
+    use axum::http::StatusCode;
+    let status = |status, code, message: &str| AppError::Status { status, code, message: message.to_string() };
+    match e {
+        ShareError::NotFound => status(StatusCode::NOT_FOUND, codes::CALENDAR_NOT_FOUND, "No such calendar"),
+        ShareError::EventNotFound => AppError::NotFound("Event not found".to_string()),
+        ShareError::ReadOnly => read_only(),
+        ShareError::NotOrganizer => status(StatusCode::FORBIDDEN, codes::CALENDAR_NOT_ORGANIZER, "Only the organizer can change the time, guests or repetition of this event, or delete it"),
+        ShareError::UserNotFound => status(StatusCode::NOT_FOUND, codes::CALENDAR_SHARE_USER_NOT_FOUND, "You cannot share with that address on this server"),
+        ShareError::LookupLimit => status(StatusCode::TOO_MANY_REQUESTS, codes::CALENDAR_SHARE_LOOKUP_LIMIT, "Too many addresses that could not be shared with; wait a few minutes"),
+        ShareError::SelfShare => status(StatusCode::BAD_REQUEST, codes::CALENDAR_SHARE_SELF, "That is you"),
+        ShareError::MemberLimit => status(StatusCode::CONFLICT, codes::CALENDAR_SHARE_LIMIT, &format!("At most {} members per calendar", sharing::MAX_MEMBERS)),
+        ShareError::ShareLimit => status(StatusCode::CONFLICT, codes::CALENDAR_SHARE_LIMIT, &format!("They already have {} calendars shared with them", sharing::MAX_SHARES_PER_MEMBER)),
+        ShareError::CustomServer => status(StatusCode::FORBIDDEN, codes::CALENDAR_SHARING_CUSTOM_SERVER, "Sharing is only for accounts on this server's mail server"),
+        ShareError::Invalid(m) => AppError::BadRequest(m),
+        ShareError::Db(m) => AppError::InternalError(format!("Database error: {m}")),
+    }
+}
+
 /// `GET /api/calendar/calendars`: the user's own calendars (the default
-/// first). `shared_with_me` is for calendars other users share (not yet).
+/// first, each with how many members it is shared with) and the calendars
+/// other users share with them (`calendar::sharing`; *Unavailable* while
+/// their owner is disabled).
 pub async fn list_calendars(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
+    services: AppServices,
 ) -> Result<Response, AppError> {
-    let own = db::pool::with_user_db(&db_pool_manager, &session.user_hash, |conn| Ok(db::calendars::list(conn)))
+    let own = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, |conn| Ok(db::calendars::list(conn)))
         .await
         .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
         .map_err(calendars_error)?;
+    let env = sharing::Env::of(&services);
+    let counts = sharing::member_counts(&env, &session.user_hash).await.map_err(share_error)?;
     let own: Vec<serde_json::Value> = own
         .into_iter()
         .map(|c| {
             let mut v = serde_json::to_value(&c).unwrap_or_default();
-            // Members of a shared calendar (none: sharing is not here yet).
-            v["members"] = serde_json::json!(0);
+            v["members"] = serde_json::json!(counts.get(&c.uid).copied().unwrap_or(0));
             v
         })
         .collect();
-    Ok(Json(serde_json::json!({ "own": own, "shared_with_me": [] })).into_response())
+    let shared = sharing::shared_with_me(&env, &session.user_hash).await.map_err(share_error)?;
+    Ok(Json(serde_json::json!({ "own": own, "shared_with_me": shared })).into_response())
 }
 
 /// Query of `GET /api/calendar/scheduling`.
@@ -1014,51 +1158,162 @@ fn default_calendar_color() -> String {
 /// `POST /api/calendar/calendars`: a new calendar.
 pub async fn create_calendar(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: AppServices,
     Json(body): Json<NewCalendar>,
 ) -> Result<Response, AppError> {
-    let created = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
+    let created = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         prune_changes(conn);
         Ok(db::calendars::create(conn, &body.name, &body.color))
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
     .map_err(calendars_error)?;
-    calendars_changed(&event_bus, &session.user_hash, Some(created.id), None).await;
+    notify(&services, &session.user_hash, Some(created.id), None).await;
     Ok((axum::http::StatusCode::CREATED, Json(created)).into_response())
 }
 
 /// `PUT /api/calendar/calendars/{id}`: name, colour, default, position.
 pub async fn update_calendar(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: AppServices,
     Path(id): Path<i64>,
     Json(body): Json<db::calendars::CalendarChange>,
 ) -> Result<Response, AppError> {
-    let updated = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| Ok(db::calendars::update(conn, id, &body)))
+    let updated = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| Ok(db::calendars::update(conn, id, &body)))
         .await
         .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
         .map_err(calendars_error)?;
-    calendars_changed(&event_bus, &session.user_hash, Some(updated.id), None).await;
+    notify(&services, &session.user_hash, Some(updated.id), None).await;
     Ok(Json(updated).into_response())
 }
 
 /// `DELETE /api/calendar/calendars/{id}`: a calendar that is not the
-/// default, with its events (the app asks first, naming how many).
+/// default, with its events (the app asks first, naming how many and its
+/// members). Its members go first (their access ends), then the events.
 pub async fn delete_calendar(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: AppServices,
     Path(id): Path<i64>,
 ) -> Result<Response, AppError> {
-    let events = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| Ok(db::calendars::delete(conn, id)))
+    let check = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| Ok(db::calendars::get(conn, id)))
         .await
         .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
         .map_err(calendars_error)?;
-    event_bus.publish(&session.user_hash, MailEvent::CalendarChanged { calendars: Vec::new(), removed: vec![calendar_key(id)] }).await;
+    match check {
+        None => return Err(calendars_error(CalendarsError::NotFound)),
+        Some(c) if c.is_default => return Err(calendars_error(CalendarsError::IsDefault)),
+        Some(_) => {}
+    }
+    let env = sharing::Env::of(&services);
+    sharing::calendar_deleted(&env, &services.event_bus, &session.user_hash, &session.email, id).await.map_err(share_error)?;
+    let events = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| Ok(db::calendars::delete(conn, id)))
+        .await
+        .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
+        .map_err(calendars_error)?;
+    sharing::changed(&env, &services.event_bus, &session.user_hash, &[], &[id]).await;
     Ok(Json(serde_json::json!({ "status": "deleted", "events": events })).into_response())
+}
+
+// ---------------------------------------------------------------------------
+// Sharing own calendars (#170, `calendar::sharing`)
+// ---------------------------------------------------------------------------
+
+/// `GET /api/calendar/calendars/{id}/members`: who the owner shares a calendar with.
+pub async fn calendar_members(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<i64>) -> Result<Response, AppError> {
+    let members = sharing::members(&sharing::Env::of(&services), &session.user_hash, id).await.map_err(share_error)?;
+    Ok(Json(serde_json::json!({ "members": members })).into_response())
+}
+
+/// JSON body for `POST /api/calendar/calendars/{id}/members`.
+#[derive(Deserialize)]
+pub struct NewMember {
+    pub login: String,
+    #[serde(default = "default_role")]
+    pub role: String,
+}
+
+fn default_role() -> String {
+    "read".to_string()
+}
+
+/// JSON body for `PUT /api/calendar/calendars/{id}/members/{share}`.
+#[derive(Deserialize)]
+pub struct MemberRole {
+    pub role: String,
+}
+
+fn role(s: &str) -> Result<sharing::Role, AppError> {
+    sharing::Role::parse(s).filter(|r| r.offered()).ok_or_else(|| AppError::BadRequest("Not a role that can be given".to_string()))
+}
+
+/// `POST /api/calendar/calendars/{id}/members`: share a calendar with a
+/// user of this server (`read` or `write`).
+pub async fn add_calendar_member(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<i64>,
+    Json(body): Json<NewMember>,
+) -> Result<Response, AppError> {
+    let role = role(&body.role)?;
+    let m = sharing::add_member(&sharing::Env::of(&services), &services.event_bus, &session.user_hash, &session.email, id, &body.login, role)
+        .await
+        .map_err(share_error)?;
+    Ok((axum::http::StatusCode::CREATED, Json(m)).into_response())
+}
+
+/// `PUT /api/calendar/calendars/{id}/members/{share}`: another role.
+pub async fn update_calendar_member(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path((id, share)): Path<(i64, String)>,
+    Json(body): Json<MemberRole>,
+) -> Result<Response, AppError> {
+    let role = role(&body.role)?;
+    let m = sharing::set_member_role(&sharing::Env::of(&services), &services.event_bus, &session.user_hash, &session.email, id, &share, role)
+        .await
+        .map_err(share_error)?;
+    Ok(Json(m).into_response())
+}
+
+/// `DELETE /api/calendar/calendars/{id}/members/{share}`: the owner removes a member (at once).
+pub async fn remove_calendar_member(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path((id, share)): Path<(i64, String)>,
+) -> Result<Response, AppError> {
+    sharing::remove_member_of(&sharing::Env::of(&services), &services.event_bus, &session.user_hash, &session.email, id, &share)
+        .await
+        .map_err(share_error)?;
+    Ok(Json(serde_json::json!({ "status": "removed" })).into_response())
+}
+
+/// `GET /api/calendar/calendars/{id}/log`: the calendar's membership log (the owner's).
+pub async fn calendar_share_log(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<i64>) -> Result<Response, AppError> {
+    let log = sharing::calendar_log(&sharing::Env::of(&services), &session.user_hash, id).await.map_err(share_error)?;
+    Ok(Json(serde_json::json!({ "log": log })).into_response())
+}
+
+/// `PUT /api/calendar/shared/{share}`: the member's own colour and reminders
+/// for a calendar shared with them.
+pub async fn update_shared_calendar(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(share): Path<String>,
+    Json(body): Json<sharing::ViewChange>,
+) -> Result<Response, AppError> {
+    let s = sharing::set_member_view(&sharing::Env::of(&services), &session.user_hash, &share, body).await.map_err(share_error)?;
+    services
+        .event_bus
+        .publish(&session.user_hash, crate::realtime::events::MailEvent::CalendarChanged { calendars: vec![sharing::quick_key(&s.share.id)], removed: Vec::new() })
+        .await;
+    Ok(Json(serde_json::json!({ "share": s.share.id, "color": s.color(), "member_color": s.share.member_color, "reminder": s.share.member_reminder }))
+        .into_response())
+}
+
+/// `DELETE /api/calendar/shared/{share}`: the member leaves a calendar shared with them.
+pub async fn leave_shared_calendar(Extension(session): Extension<SessionState>, services: AppServices, Path(share): Path<String>) -> Result<Response, AppError> {
+    sharing::leave_calendar(&sharing::Env::of(&services), &services.event_bus, &session.user_hash, &share).await.map_err(share_error)?;
+    Ok(Json(serde_json::json!({ "status": "left" })).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -1292,7 +1547,7 @@ pub async fn respond(
             return Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": via, "organizer": organizer })).into_response());
         }
         EventHome::Google { account_id, event_id } => (account_id, event_id),
-        EventHome::Rave => return Err(AppError::BadRequest("Only Google and CalDAV events can be answered here".to_string())),
+        EventHome::Rave | EventHome::Shared => return Err(AppError::BadRequest("Only Google and CalDAV events can be answered here".to_string())),
     };
     let g = crate::calendar::google::global()
         .ok_or_else(|| AppError::ServiceUnavailable("Google calendars are not set up".to_string()))?;
@@ -1311,7 +1566,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
     Routes::new()
         .route(
             "/calendar/events",
-            get(list_events).post(create_event),
+            get(list_events_web).post(create_event),
         )
         .demo_capped(Method::POST, Demo::Write, "calendar_events", 150)
         .route(
@@ -1320,7 +1575,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         )
         .route(
             "/calendar/events/{id}",
-            get(get_event)
+            get(get_event_web)
                 .put(update_event)
                 .delete(delete_event),
         )
@@ -1332,6 +1587,14 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo(Method::PUT, Demo::Write)
         .demo(Method::DELETE, Demo::Write)
         .route("/calendar/scheduling", get(scheduling_info))
+        // Sharing with other users: never in the demo (one visitor's calendar
+        // in another's list).
+        .route("/calendar/calendars/{id}/members", get(calendar_members).post(add_calendar_member))
+        .demo_hidden()
+        .route("/calendar/calendars/{id}/members/{share}", put(update_calendar_member).delete(remove_calendar_member))
+        .route("/calendar/calendars/{id}/log", get(calendar_share_log))
+        .demo_hidden()
+        .route("/calendar/shared/{share}", put(update_shared_calendar).delete(leave_shared_calendar))
         .route("/calendar/events/{id}/details", get(event_details))
         .route("/calendar/events/{id}/respond", post(respond))
         .demo(Method::POST, Demo::Send)

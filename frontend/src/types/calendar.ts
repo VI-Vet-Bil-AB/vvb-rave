@@ -34,11 +34,69 @@ export type CalendarEvent = {
   calendars?: string[];
   /** Which of Rave's own calendars it is in (absent for other calendars' events and older servers). */
   calendar_id?: number;
+  /** Who last changed it, when that was someone else than its calendar's owner (a member of a shared calendar). */
+  updated_by?: string;
+  /** In a calendar another user shares with this one: whose, and what this user may do with it. */
+  shared?: SharedEventInfo;
   /**
    * A meeting of Rave's own calendars the user organizes: its guests and
    * their answers as they came back by mail (single-event fetch only).
    */
   guests?: GuestAnswer[];
+};
+
+/** A role on a shared calendar: `read` sees every event, `write` also adds and changes them. */
+export type ShareRole = "read" | "write";
+
+/** What an event of a shared calendar says about its share (`CalendarEvent.shared`). */
+export type SharedEventInfo = {
+  share: string;
+  /** The owner's login and name. */
+  owner: string;
+  owner_name: string;
+  role: ShareRole | "freebusy";
+  /** The user may change it. */
+  can_edit: boolean;
+  /** Times, guests and deleting are its organizer's: only the title, place and notes can change. */
+  times_locked?: boolean;
+  /** Who organizes it (a login), for an event with guests. */
+  organizer?: string;
+};
+
+/** A calendar another user of this Rave shares with the user (`GET /calendar/calendars`). */
+export type SharedCalendar = {
+  share: string;
+  owner_login: string;
+  owner_name: string;
+  /** The owner's name for it ('' for their unnamed default). */
+  name: string;
+  /** The colour the user sees it in (their own choice, else the calendar's). */
+  color: string;
+  /** The user's own colour for it, when they chose one. */
+  member_color: string | null;
+  role: ShareRole | "freebusy";
+  /** The user's reminders for it: null as each event says, -1 off, n minutes before. */
+  reminder: number | null;
+  /** False while its owner is disabled or being deleted: no events show. */
+  available: boolean;
+};
+
+/** A member of one of the user's own calendars, as its owner sees them. */
+export type CalendarMember = {
+  share: string;
+  login: string;
+  role: ShareRole | "freebusy";
+  created_at: number;
+  last_access_at: number | null;
+};
+
+/** One entry of a shared calendar's membership log. */
+export type CalendarShareLogEntry = {
+  at: number;
+  actor: string;
+  /** added, role_changed, removed, left, calendar_deleted, user_deleted */
+  event: string;
+  detail: string | null;
 };
 
 /** A guest of a meeting the user organizes and their answer (iCalendar PARTSTAT). */
@@ -92,8 +150,8 @@ export type OwnCalendar = {
 
 export type CalendarsResponse = {
   own: OwnCalendar[];
-  /** Calendars other users share with this one (not yet). */
-  shared_with_me: unknown[];
+  /** Calendars other users of this Rave share with this one. */
+  shared_with_me: SharedCalendar[];
 };
 
 /** Which occurrences of a repeating event a change or deletion applies to. */
@@ -109,6 +167,8 @@ export type CreateEventRequest = {
   graph?: number;
   /** Or in this one of Rave's own calendars (the default when none of these is given). */
   calendar?: number;
+  /** Or in this calendar shared with the user (a share id; the `write` role). */
+  shared?: string;
   /** IANA zone of local times (for Google). */
   time_zone?: string;
   title: string;
