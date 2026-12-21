@@ -1,15 +1,13 @@
 //! Organising mail (`mail.organize`): moving, archiving, read/starred,
 //! tags and snoozing.
 
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::mailbox::{check_uids, fid, folders, require_folder, uids_schema};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, outcome, user_db};
+use super::mailbox::{check_uids, folders, require_folder, uids_schema};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, outcome, user_db};
 use crate::auth::app_tokens::SCOPE_MAIL_ORGANIZE;
 use crate::db;
-use crate::routes;
 
 pub(super) const MOVE: ToolDef = ToolDef {
     name: "move",
@@ -198,22 +196,9 @@ struct SnoozeArgs {
 
 async fn snooze(ctx: &ToolCtx, a: SnoozeArgs) -> Result<ToolOutput, ToolError> {
     check_uids(&a.uids)?;
-    let s = &ctx.services;
-    let body = serde_json::from_value(json!({ "folder_id": fid(ctx, &a.folder), "uids": a.uids, "until": a.until }))
-        .map_err(|e| ToolError::from(e.to_string()))?;
-    answer(
-        routes::snooze::snooze_messages(
-            Extension(ctx.session.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Extension(s.search_engine.clone()),
-            Extension(s.event_bus.clone()),
-            Json(body),
-        )
-        .await,
-    )
-    .await?;
-    // Only what was asked: the handler's answer names the messages by their
+    let wake = outcome(crate::snooze::check(&a.until, &a.uids)).await?;
+    outcome(crate::snooze::snooze_messages(&ctx.session, &ctx.services, &a.folder, &a.uids, wake).await).await?;
+    // Only what was asked: what snoozing returns names the messages by their
     // Message-IDs, which come from mail.
     let n = a.uids.len();
     Ok(ToolOutput { text: json!({ "snoozed": n, "folder": a.folder, "until": a.until }).to_string(), count: Some(n as i64), detail: None })

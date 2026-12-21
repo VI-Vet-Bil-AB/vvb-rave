@@ -119,7 +119,7 @@ pub async fn archive_folder(
     if let Some(a) = crate::tag_jobs::find_archive(&folders) {
         return Ok(a);
     }
-    let name = crate::routes::snooze::new_folder_named(&folders, ARCHIVE);
+    let name = crate::snooze::new_folder_named(&folders, ARCHIVE);
     if let Err(e) = imap_client.create_folder(creds, &name).await {
         // It may exist without being in the cached list (not subscribed).
         tracing::info!(error = %e, "Mute: creating the archive folder failed, subscribing instead");
