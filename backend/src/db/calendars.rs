@@ -258,7 +258,9 @@ pub fn fill_colors(conn: &Connection, events: &mut [CalendarEvent]) -> Result<()
     Ok(())
 }
 
-/// The calendar's ctag: the last change logged for it (0: none yet).
+/// The calendar's ctag: the last change logged for it (0: none yet). What
+/// the CalDAV server (P2) serves as getctag; only tests read it until then.
+#[cfg(test)]
 pub fn ctag(conn: &Connection, id: i64) -> Result<i64, CalendarsError> {
     Ok(conn.query_row("SELECT COALESCE(MAX(seq), 0) FROM calendar_changes WHERE calendar_id = ?1", [id], |r| r.get(0))?)
 }

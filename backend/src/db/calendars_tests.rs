@@ -33,6 +33,10 @@ fn changes(conn: &Connection) -> Vec<(i64, String, bool)> {
     st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? != 0))).unwrap().map(Result::unwrap).collect()
 }
 
+fn revision(conn: &Connection, id: &str) -> i64 {
+    conn.query_row("SELECT revision FROM calendar_events WHERE id = ?1", [id], |r| r.get(0)).unwrap()
+}
+
 #[test]
 fn a_new_user_has_one_default_calendar_without_a_name_where_events_go() {
     let conn = open_test_db();
@@ -150,11 +154,10 @@ fn every_change_is_logged_for_its_calendar_and_bumps_the_revision() {
     let e = create_event(&conn, &event("Lunch", "2026-12-03T12:00:00", "2026-12-03T13:00:00", None)).unwrap();
     let href = format!("{}@rave.ics", e.id);
     assert_eq!(changes(&conn), [(1, href.clone(), false)]);
-    assert_eq!(e.revision, 1);
+    assert_eq!(revision(&conn, &e.id), 1);
 
     update_scoped(&conn, &e.id, &UpdateEvent { title: Some("Long lunch".into()), ..Default::default() }, Scope::This).unwrap();
-    let after = get_event(&conn, &e.id).unwrap().unwrap();
-    assert_eq!(after.revision, 2);
+    assert_eq!(revision(&conn, &e.id), 2);
     assert_eq!(changes(&conn).len(), 2, "one row per change");
     let before_move = ctag(&conn, 1).unwrap();
     assert!(before_move > 0);

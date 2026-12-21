@@ -58,9 +58,6 @@ pub struct CalendarEvent {
     /// The iCalendar UID (Rave's own events; a changed occurrence has its series').
     #[serde(skip)]
     pub uid: Option<String>,
-    /// Bumped on every change of the row (V155).
-    #[serde(skip)]
-    pub revision: i64,
     /// The calendars the event is shown from, as the calendar's quick list
     /// names them (`rave:<calendar>`, `google:<account>:<calendar>`, `cal:<calendar>`;
     /// see `db::display_preferences::valid_calendar_quick_key`): more than
@@ -192,7 +189,7 @@ pub struct MeetingTemplate {
 const EVENT_SELECT_COLS: &str = "id, title, description, location, start_time, end_time, \
     all_day, recurrence_rule, attendees, organizer, status, source, source_uid, \
     source_message_uid, source_message_folder, meeting_url, color, reminder_minutes, \
-    created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid, revision";
+    created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid";
 
 fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
     let all_day_int: i32 = row.get(6)?;
@@ -226,7 +223,6 @@ fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
         my_response: None,
         calendar_id: row.get(24)?,
         uid: row.get(25)?,
-        revision: row.get(26)?,
         calendars: Vec::new(),
     })
 }
@@ -726,6 +722,7 @@ pub(crate) fn get_row(conn: &Connection, id: &str) -> Result<Option<CalendarEven
 }
 
 /// Create a new calendar event in the default calendar. Generates a UUID for the ID.
+#[cfg(test)]
 pub fn create_event(conn: &Connection, data: &CreateEvent) -> Result<CalendarEvent, String> {
     create_event_in(conn, data, None)
 }

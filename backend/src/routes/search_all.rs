@@ -413,7 +413,6 @@ mod tests {
             my_response: None,
             calendar_id: None,
             uid: None,
-            revision: 0,
             calendars: Vec::new(),
         }
     }

@@ -116,7 +116,6 @@ fn row_to_event(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Option<String>, db::
             my_response: r.get(23)?,
             calendar_id: None,
             uid: None,
-            revision: 0,
             calendars: Vec::new(),
         },
     ))

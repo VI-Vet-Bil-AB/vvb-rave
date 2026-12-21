@@ -9,12 +9,15 @@ use serde_json::{Value, json};
 
 const USER: &str = "alice@example.com";
 
+/// Adds a user: their session (cookie, CSRF, ...) and data hash.
+type AddUser = Box<dyn Fn(&str) -> ((String, String, String), String)>;
+
 struct Env {
     _data: TempDir,
     _static: TempDir,
     app: Router,
     auth: (String, String, String),
-    t_add: Box<dyn Fn(&str) -> ((String, String, String), String)>,
+    t_add: AddUser,
     services: AppServices,
     hash: String,
 }
