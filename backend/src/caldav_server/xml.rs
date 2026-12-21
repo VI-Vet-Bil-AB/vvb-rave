@@ -87,7 +87,9 @@ pub enum Report {
     Multiget { props: Propfind, hrefs: Vec<String> },
     Query { props: Propfind, filter: Filter },
     Sync { props: Propfind, token: String, limit: Option<usize> },
-    /// Another report (free-busy-query, expand-property...): 403 `DAV:supported-report`.
+    /// `free-busy-query` (RFC 4791 §7.10): busy time in `[start, end)` (UTC; open ends).
+    FreeBusy { start: Option<NaiveDateTime>, end: Option<NaiveDateTime> },
+    /// Another report (expand-property...): 403 `DAV:supported-report`.
     Other,
 }
 
@@ -174,6 +176,11 @@ pub fn report(body: &[u8]) -> Result<Report, BadXml> {
     if el_is(&root, CALDAV, "calendar-query") {
         let f = children(root).find(|c| el_is(c, CALDAV, "filter")).ok_or(BadXml::Invalid)?;
         return Ok(Report::Query { props: props_of(root)?, filter: filter(f)? });
+    }
+    if el_is(&root, CALDAV, "free-busy-query") {
+        let range = children(root).find(|c| el_is(c, CALDAV, "time-range")).ok_or(BadXml::Invalid)?;
+        let (start, end) = time_range(range)?;
+        return Ok(Report::FreeBusy { start, end });
     }
     if wx::is(&root, "sync-collection") {
         let token = children(root).find(|c| wx::is(c, "sync-token")).and_then(|c| c.text()).unwrap_or_default().trim().to_string();
@@ -276,7 +283,11 @@ mod tests {
         assert_eq!(other, Err(BadXml::UnsupportedFilter));
         let s = report(br#"<d:sync-collection xmlns:d="DAV:"><d:sync-token>https://rave/sync/x/5</d:sync-token><d:sync-level>1</d:sync-level><d:limit><d:nresults>10</d:nresults></d:limit><d:prop><d:getetag/></d:prop></d:sync-collection>"#).unwrap();
         assert_eq!(s, Report::Sync { props: Propfind::Props(vec![Name::dav("getetag")]), token: "https://rave/sync/x/5".into(), limit: Some(10) });
-        assert_eq!(report(br#"<c:free-busy-query xmlns:c="urn:ietf:params:xml:ns:caldav"/>"#), Ok(Report::Other));
+        assert_eq!(report(br#"<c:free-busy-query xmlns:c="urn:ietf:params:xml:ns:caldav"/>"#), Err(BadXml::Invalid));
+        let fb = report(br#"<c:free-busy-query xmlns:c="urn:ietf:params:xml:ns:caldav"><c:time-range start="20261201T000000Z" end="20261202T000000Z"/></c:free-busy-query>"#).unwrap();
+        let Report::FreeBusy { start, end } = fb else { panic!() };
+        assert_eq!((start.unwrap().to_string(), end.unwrap().to_string()), ("2026-12-01 00:00:00".to_string(), "2026-12-02 00:00:00".to_string()));
+        assert_eq!(report(br#"<d:expand-property xmlns:d="DAV:"/>"#), Ok(Report::Other));
         assert_eq!(report(b"<!DOCTYPE x [<!ENTITY a \"b\">]><x>&a;</x>"), Err(BadXml::Invalid));
         let many = format!(r#"<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">{}</C:calendar-multiget>"#, "<D:href>/x</D:href>".repeat(MAX_HREFS + 1));
         assert_eq!(report(many.as_bytes()), Err(BadXml::Invalid));

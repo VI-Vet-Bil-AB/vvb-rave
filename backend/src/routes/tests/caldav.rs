@@ -359,7 +359,7 @@ async fn reports_query_multiget_and_sync() {
     let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&fresh)).await;
     assert_eq!((status, hrefs(&body)), (StatusCode::MULTI_STATUS, (vec![], vec![])), "a fresh token after a resync works");
     // Other reports are not supported.
-    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], r#"<C:free-busy-query xmlns:C="urn:ietf:params:xml:ns:caldav"/>"#).await;
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], r#"<D:expand-property xmlns:D="DAV:"/>"#).await;
     assert!(status == StatusCode::FORBIDDEN && body.contains("supported-report"), "{status}");
 }
 
@@ -672,4 +672,221 @@ async fn meetings_from_a_phone_are_sent_by_rave_with_a_schedule_status() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(itip_sent(&e, &e.bob.1), [("REQUEST".to_string(), 1)]);
     assert_eq!(itip_sent(&e, &e.alice.1).len(), n, "not from the owner");
+}
+
+// ---------------------------------------------------------------------------
+// Free/busy (#20)
+// ---------------------------------------------------------------------------
+
+fn vevent(uid: &str, lines: &str) -> String {
+    format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261201T100000Z\r\n{lines}END:VEVENT\r\nEND:VCALENDAR\r\n")
+}
+
+fn fb_query(start: &str, end: &str) -> String {
+    format!(r#"<?xml version="1.0"?><C:free-busy-query xmlns:C="urn:ietf:params:xml:ns:caldav"><C:time-range start="{start}" end="{end}"/></C:free-busy-query>"#)
+}
+
+/// The FREEBUSY lines of a VFREEBUSY.
+fn freebusy_lines(body: &str) -> Vec<String> {
+    body.lines().map(|l| l.trim_end_matches('\r')).filter(|l| l.starts_with("FREEBUSY")).map(str::to_string).collect()
+}
+
+/// What no free/busy answer may carry: the events' words, ids and guests.
+fn assert_times_only(body: &str) {
+    for leak in ["Secret", "SUMMARY", "LOCATION", "DESCRIPTION", "ATTENDEE:mailto:guest", "weekly@x", "trip@x", "maybe@x", "RRULE", "guest@example.org"] {
+        assert!(!body.contains(leak), "{leak} leaked: {body}");
+    }
+}
+
+/// Alice's "Family" calendar with a weekly meeting in Stockholm time (also
+/// one in summer time), an opaque trip, a birthday (all-day: free), a
+/// transparent hour, a tentative half hour and a cancelled one.
+async fn busy_family(e: &Env, a: &str) -> (i64, String) {
+    let (fam, fam_uid) = e.new_calendar(&e.alice, "Family").await;
+    let put = |name: &'static str, body: String| {
+        let uri = format!("/dav/calendars/alice@example.com/{fam_uid}/{name}");
+        async move {
+            let (status, _, b) = e.dav(Some(a), "PUT", &uri, &[], &body).await;
+            assert_eq!(status, StatusCode::CREATED, "{name}: {b}");
+        }
+    };
+    put("weekly.ics", vevent("weekly@x", "DTSTART;TZID=Europe/Stockholm:20270104T090000\r\nDTEND;TZID=Europe/Stockholm:20270104T100000\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Secret standup\r\nLOCATION:Secret room\r\nORGANIZER:mailto:alice@example.com\r\nATTENDEE:mailto:guest@example.org\r\n")).await;
+    put("summer.ics", vevent("summer@x", "DTSTART;TZID=Europe/Stockholm:20270705T090000\r\nDTEND;TZID=Europe/Stockholm:20270705T100000\r\nSUMMARY:Secret summer\r\n")).await;
+    put("trip.ics", vevent("trip@x", "DTSTART;VALUE=DATE:20270106\r\nDTEND;VALUE=DATE:20270108\r\nTRANSP:OPAQUE\r\nSUMMARY:Secret trip\r\n")).await;
+    put("bday.ics", vevent("bday@x", "DTSTART;VALUE=DATE:20270107\r\nDTEND;VALUE=DATE:20270108\r\nSUMMARY:Secret birthday\r\n")).await;
+    put("free.ics", vevent("free@x", "DTSTART:20270105T120000Z\r\nDTEND:20270105T130000Z\r\nTRANSP:TRANSPARENT\r\nSUMMARY:Secret lunch\r\n")).await;
+    put("maybe.ics", vevent("maybe@x", "DTSTART:20270105T150000Z\r\nDURATION:PT30M\r\nSTATUS:TENTATIVE\r\nSUMMARY:Secret maybe\r\n")).await;
+    put("off.ics", vevent("off@x", "DTSTART:20270105T170000Z\r\nDURATION:PT30M\r\nSTATUS:CANCELLED\r\nSUMMARY:Secret off\r\n")).await;
+    (fam, fam_uid)
+}
+
+const JANUARY_BUSY: [&str; 5] = [
+    "FREEBUSY:20270104T080000Z/20270104T090000Z",
+    "FREEBUSY;FBTYPE=BUSY-TENTATIVE:20270105T150000Z/20270105T153000Z",
+    "FREEBUSY:20270106T000000Z/20270108T000000Z",
+    "FREEBUSY:20270111T080000Z/20270111T090000Z",
+    "FREEBUSY:20270118T080000Z/20270118T090000Z",
+];
+
+#[tokio::test]
+async fn free_busy_query_gives_busy_times_of_repeating_all_day_and_zoned_events() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let (_, fam_uid) = busy_family(&e, &a).await;
+    let coll = format!("/dav/calendars/alice@example.com/{fam_uid}/");
+    // Advertised: the report and the privilege.
+    let (_, _, body) = e.dav(Some(&a), "PROPFIND", &coll, &[("depth", "0")], "").await;
+    assert!(body.contains("<C:free-busy-query/>") && body.contains("<C:read-free-busy/>"), "{body}");
+
+    let (status, h, body) = e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], &fb_query("20270101T000000Z", "20270120T000000Z")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(h["content-type"].to_str().unwrap().starts_with("text/calendar"));
+    assert!(body.contains("BEGIN:VFREEBUSY\r\n") && body.contains("DTSTART:20270101T000000Z\r\nDTEND:20270120T000000Z\r\n"), "{body}");
+    assert_eq!(freebusy_lines(&body), JANUARY_BUSY);
+    assert_times_only(&body);
+    // Cut to the range asked; summer time (UTC+2) in July.
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &fb_query("20270111T083000Z", "20270112T000000Z")).await;
+    assert_eq!(freebusy_lines(&body), ["FREEBUSY:20270111T083000Z/20270111T090000Z"]);
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &fb_query("20270701T000000Z", "20270710T000000Z")).await;
+    assert_eq!(freebusy_lines(&body), ["FREEBUSY:20270705T070000Z/20270705T080000Z"]);
+    // A range is required; an empty one is refused.
+    let none = r#"<C:free-busy-query xmlns:C="urn:ietf:params:xml:ns:caldav"/>"#;
+    assert_eq!(e.dav(Some(&a), "REPORT", &coll, &[], none).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(e.dav(Some(&a), "REPORT", &coll, &[], &fb_query("20270110T000000Z", "20270101T000000Z")).await.0, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_free_busy_member_gets_busy_times_over_caldav_and_nothing_else() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let c = e.token(&e.carol, CAROL, "calendar:dav").await;
+    let (fam, fam_uid) = busy_family(&e, &a).await;
+    let share = e.share(fam, BOB, "freebusy").await;
+    let home = "/dav/calendars/bob@example.com/";
+    let fb = format!("{home}fb-{share}/");
+    let s = format!("{home}s-{share}/");
+
+    // Not a calendar collection for him: neither listed nor reachable.
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", home, &[("depth", "1")], PROPS).await;
+    assert!(!body.contains(&share) && !body.contains(&fam_uid) && !body.contains("Family"), "{body}");
+    for (method, uri, body) in [
+        ("PROPFIND", s.clone(), String::new()),
+        ("PROPFIND", fb.clone(), String::new()),
+        ("GET", format!("{s}weekly.ics"), String::new()),
+        ("GET", format!("{fb}weekly.ics"), String::new()),
+        ("PUT", format!("{s}bob.ics"), event("bob@x", "20270302T170000Z", "Bob's")),
+        ("PUT", format!("{fb}bob.ics"), event("bob@x", "20270302T170000Z", "Bob's")),
+        ("DELETE", format!("{s}weekly.ics"), String::new()),
+        ("REPORT", s.clone(), fb_query("20270101T000000Z", "20270120T000000Z")),
+        ("PROPPATCH", s.clone(), r#"<D:propertyupdate xmlns:D="DAV:"><D:set><D:prop><D:displayname>x</D:displayname></D:prop></D:set></D:propertyupdate>"#.to_string()),
+    ] {
+        let (status, _, got) = e.dav(Some(&b), method, &uri, &[("depth", "0")], &body).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{method} {uri}: {got}");
+        assert_times_only(&got);
+    }
+    assert_eq!(e.dav(Some(&b), "MKCALENDAR", &fb, &[], "").await.0, StatusCode::FORBIDDEN);
+    // Other reports on the free/busy collection are refused before anything is read.
+    let query = r#"<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>"#;
+    let (status, _, got) = e.dav(Some(&b), "REPORT", &fb, &[], query).await;
+    assert!(status == StatusCode::FORBIDDEN && got.contains("supported-report"), "{status} {got}");
+    let sync = r#"<d:sync-collection xmlns:d="DAV:"><d:sync-token/><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"#;
+    assert_eq!(e.dav(Some(&b), "REPORT", &fb, &[], sync).await.0, StatusCode::FORBIDDEN);
+
+    // The free-busy query: the same busy times the owner gets, nothing more.
+    let (status, _, body) = e.dav(Some(&b), "REPORT", &fb, &[], &fb_query("20270101T000000Z", "20270120T000000Z")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(freebusy_lines(&body), JANUARY_BUSY);
+    assert_times_only(&body);
+    assert!(!body.contains("UID:") && !body.contains(&fam_uid));
+    // Not Carol's, under any path.
+    assert_eq!(e.dav(Some(&c), "REPORT", &format!("/dav/calendars/carol@example.com/fb-{share}/"), &[], &fb_query("20270101T000000Z", "20270120T000000Z")).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&c), "REPORT", &fb, &[], &fb_query("20270101T000000Z", "20270120T000000Z")).await.0, StatusCode::NOT_FOUND);
+
+    // A read member may ask the same of the shared collection.
+    let (status, _) = e.call(&e.alice, "PUT", &format!("/api/calendar/calendars/{fam}/members/{share}"), Some(json!({ "role": "read" }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, body) = e.dav(Some(&b), "REPORT", &s, &[], &fb_query("20270101T000000Z", "20270120T000000Z")).await;
+    assert_eq!((status, freebusy_lines(&body)), (StatusCode::OK, JANUARY_BUSY.map(str::to_string).to_vec()));
+    // Back to free/busy, then removed: at the next request.
+    e.call(&e.alice, "PUT", &format!("/api/calendar/calendars/{fam}/members/{share}"), Some(json!({ "role": "freebusy" }))).await;
+    assert_eq!(e.dav(Some(&b), "GET", &format!("{s}weekly.ics"), &[], "").await.0, StatusCode::NOT_FOUND);
+    let (status, _) = e.call(&e.alice, "DELETE", &format!("/api/calendar/calendars/{fam}/members/{share}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(e.dav(Some(&b), "REPORT", &fb, &[], &fb_query("20270101T000000Z", "20270120T000000Z")).await.0, StatusCode::NOT_FOUND);
+}
+
+fn fb_request(organizer: &str, attendees: &[&str]) -> String {
+    let att: String = attendees.iter().map(|a| format!("ATTENDEE:mailto:{a}\r\n")).collect();
+    format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nMETHOD:REQUEST\r\nBEGIN:VFREEBUSY\r\nUID:fbreq-1\r\nDTSTAMP:20261201T100000Z\r\n\
+         DTSTART:20270101T000000Z\r\nDTEND:20270120T000000Z\r\nORGANIZER:mailto:{organizer}\r\n{att}END:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+    )
+}
+
+/// Each recipient of a schedule-response: (address, request-status, FREEBUSY lines).
+fn schedule_answers(body: &str) -> Vec<(String, String, Vec<String>)> {
+    let doc = roxmltree::Document::parse(body).unwrap_or_else(|e| panic!("{e}: {body}"));
+    doc.descendants()
+        .filter(|n| n.tag_name().name() == "response")
+        .map(|r| {
+            let text = |name: &str| r.descendants().find(|c| c.tag_name().name() == name).and_then(|c| c.text()).unwrap_or_default().to_string();
+            (text("href"), text("request-status"), freebusy_lines(&text("calendar-data")))
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn the_outbox_answers_free_busy_requests_for_logins_that_share_with_the_user() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let (fam, _) = busy_family(&e, &a).await;
+    // Discovery: the principal names the inbox and outbox.
+    let props = r#"<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:schedule-outbox-URL/><C:schedule-inbox-URL/></D:prop></D:propfind>"#;
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", "/dav/principals/bob@example.com/", &[("depth", "0")], props).await;
+    assert!(body.contains("<C:schedule-outbox-URL><D:href>/dav/calendars/bob@example.com/outbox/</D:href>"), "{body}");
+    assert!(body.contains("<C:schedule-inbox-URL><D:href>/dav/calendars/bob@example.com/inbox/</D:href>"), "{body}");
+    let outbox = "/dav/calendars/bob@example.com/outbox/";
+    let (status, _, body) = e.dav(Some(&b), "PROPFIND", outbox, &[("depth", "0")], "").await;
+    assert!(status == StatusCode::MULTI_STATUS && body.contains("<C:schedule-outbox/>") && body.contains("<C:schedule-send/>"), "{body}");
+    let (status, _, body) = e.dav(Some(&b), "PROPFIND", "/dav/calendars/bob@example.com/inbox/", &[("depth", "1")], "").await;
+    assert!(status == StatusCode::MULTI_STATUS && body.contains("<C:schedule-inbox/>"), "{body}");
+    assert_eq!(hrefs(&body).0.len(), 1, "the inbox is empty: {body}");
+
+    // Nothing shared yet: alice is as unknown as an outside address.
+    let ask = fb_request(BOB, &[ALICE, "someone@example.org", BOB]);
+    let (status, h, body) = e.dav(Some(&b), "POST", outbox, &[("content-type", "text/calendar")], &ask).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(h["content-type"].to_str().unwrap().contains("xml"));
+    let got = schedule_answers(&body);
+    assert_eq!(got.iter().map(|(a, s, _)| (a.as_str(), &s[..3])).collect::<Vec<_>>(), [
+        ("mailto:alice@example.com", "3.7"),
+        ("mailto:someone@example.org", "3.7"),
+        ("mailto:bob@example.com", "2.0"),
+    ]);
+    assert!(got[2].2.is_empty(), "bob has no events");
+
+    // Shared free/busy only: her busy time, as a REPLY, nothing else.
+    let share = e.share(fam, BOB, "freebusy").await;
+    let (_, _, body) = e.dav(Some(&b), "POST", outbox, &[], &ask).await;
+    let got = schedule_answers(&body);
+    assert_eq!((got[0].1.as_str(), got[0].2.clone()), ("2.0;Success", JANUARY_BUSY.map(str::to_string).to_vec()));
+    assert!(body.contains("METHOD:REPLY") && body.contains("UID:fbreq-1") && body.contains("ATTENDEE:mailto:alice@example.com"), "{body}");
+    assert_times_only(&body);
+    // Alice asks about herself: her own calendars.
+    let (_, _, body) = e.dav(Some(&a), "POST", "/dav/calendars/alice@example.com/outbox/", &[], &fb_request(ALICE, &[ALICE])).await;
+    assert_eq!(schedule_answers(&body)[0].2, JANUARY_BUSY.map(str::to_string).to_vec());
+
+    // Only as oneself, only VFREEBUSY.
+    let (status, _, body) = e.dav(Some(&b), "POST", outbox, &[], &fb_request(ALICE, &[ALICE])).await;
+    assert!(status == StatusCode::FORBIDDEN && body.contains("organizer-allowed"), "{body}");
+    let (status, _, _) = e.dav(Some(&b), "POST", outbox, &[], &with_guest("x@x", "20270301T090000Z", "Invite").replace("VERSION:2.0", "VERSION:2.0\r\nMETHOD:REQUEST")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav(Some(&b), "POST", "/dav/calendars/bob@example.com/inbox/", &[], &ask).await.0, StatusCode::METHOD_NOT_ALLOWED);
+
+    // Removed: unknown again at once.
+    e.call(&e.alice, "DELETE", &format!("/api/calendar/calendars/{fam}/members/{share}"), None).await;
+    let (_, _, body) = e.dav(Some(&b), "POST", outbox, &[], &ask).await;
+    assert!(schedule_answers(&body)[0].1.starts_with("3.7"), "{body}");
 }
