@@ -27,7 +27,7 @@ export function eventSchedulingTarget(event: CalendarEvent | null | undefined, m
 }
 
 /** The guests' addresses of a stored event (its `attendees` JSON). */
-function storedGuests(event: CalendarEvent | null | undefined): string[] {
+export function storedGuests(event: CalendarEvent | null | undefined): string[] {
   if (!event) return [];
   try {
     const parsed: unknown = JSON.parse(event.attendees);
@@ -41,11 +41,14 @@ function storedGuests(event: CalendarEvent | null | undefined): string[] {
  * Under the guests of an event in a calendar Rave sends invitations for
  * (its own, a CalDAV one whose server does not): "Rave will email
  * invitations to 3 guests from alice@example.com", with a box to leave
- * this change unsent. Nothing for calendars whose server tells the guests.
+ * this change unsent. When every guest was taken off (`removed`), the
+ * cancellation they get, with the same box. Nothing for calendars whose
+ * server tells the guests.
  */
 export function InvitationNotice({
   target,
   guests,
+  removed = [],
   editing,
   cancel = false,
   send,
@@ -54,6 +57,8 @@ export function InvitationNotice({
   target: SchedulingTarget;
   /** The guests' addresses as typed. */
   guests: string[];
+  /** Guests the event had that the form no longer has (they get a cancellation). */
+  removed?: string[];
   editing: boolean;
   /** Deleting: the guests are emailed a cancellation. */
   cancel?: boolean;
@@ -61,17 +66,21 @@ export function InvitationNotice({
   onSendChange: (send: boolean) => void;
 }) {
   const t = useTranslations("calendar.invitations");
-  const { data: info } = useSchedulingInfo(guests.length > 0 ? target : null);
-  if (!info || info.by !== "rave" || guests.length === 0) return null;
+  const { data: info } = useSchedulingInfo(guests.length > 0 || removed.length > 0 ? target : null);
+  if (!info || info.by !== "rave") return null;
   const from = info.from?.email ?? "";
   // The organizer among the guests is not mailed.
-  const count = guests.filter((g) => g.toLowerCase() !== from.toLowerCase()).length;
+  const others = (list: string[]) => list.filter((g) => g.toLowerCase() !== from.toLowerCase()).length;
+  const invited = others(guests);
+  // No guest left: those taken off are told it is cancelled for them.
+  const cancelling = cancel || (invited === 0 && others(removed) > 0);
+  const count = invited > 0 ? invited : others(removed);
   if (count === 0) return null;
   if (info.demo) {
     return (
       <p className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="invitation-notice">
         <Mail className="mt-0.5 size-3.5 shrink-0" />
-        {t(cancel ? "cancelDemo" : "demo")}
+        {t(cancelling ? "cancelDemo" : "demo")}
       </p>
     );
   }
@@ -80,10 +89,10 @@ export function InvitationNotice({
       <p className="flex items-start gap-2 text-foreground">
         <Mail className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 break-words">
-          {send ? t(cancel ? "cancelNotice" : editing ? "noticeUpdate" : "notice", { count, from }) : t("notSending")}
+          {send ? t(cancelling ? "cancelNotice" : editing ? "noticeUpdate" : "notice", { count, from }) : t("notSending")}
         </span>
       </p>
-      {!cancel && count > info.limits.guests && <p className="text-destructive">{t("tooMany", { max: info.limits.guests })}</p>}
+      {!cancelling && count > info.limits.guests && <p className="text-destructive">{t("tooMany", { max: info.limits.guests })}</p>}
       <label className="flex items-center gap-2 pl-5 text-muted-foreground">
         <input
           type="checkbox"

@@ -35,7 +35,7 @@ import { sameRule } from "@/lib/recurrence";
 import type { RecurrenceScope, UpdateEventRequest } from "@/types/calendar";
 import { RepeatField } from "./RepeatField";
 import { RecurringScope } from "./RecurringScope";
-import { InvitationNotice, eventSchedulingTarget, type SchedulingTarget } from "./InvitationNotice";
+import { InvitationNotice, eventSchedulingTarget, storedGuests, type SchedulingTarget } from "./InvitationNotice";
 const TARGET_KEY = "rav-calendar-target";
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -304,6 +304,12 @@ export function EventForm() {
     () => (form.visible.attendees ? form.attendees.split(",").map((a) => a.trim()).filter((a) => a.includes("@")) : []),
     [form.visible.attendees, form.attendees],
   );
+  // Guests the event had that the form no longer has: they get a cancellation.
+  const removedGuests = useMemo(() => {
+    if (!isEditing || timesLocked) return [];
+    const kept = new Set(guestList.map((g) => g.toLowerCase()));
+    return storedGuests(editingEvent).filter((g) => !kept.has(g.toLowerCase()));
+  }, [isEditing, timesLocked, editingEvent, guestList]);
   // "Don't send" only where Rave would send (for Google, quiet asks Google to keep quiet).
   const quiet = schedulingTarget !== null && !sendInvites ? true : undefined;
 
@@ -645,12 +651,16 @@ export function EventForm() {
                 <InvitationNotice
                   target={schedulingTarget}
                   guests={guestList}
+                  removed={removedGuests}
                   editing={isEditing}
                   send={sendInvites}
                   onSendChange={setSendInvites}
                 />
               </OptionalField>
             </AnimatedDiv>
+          )}
+          {!form.visible.attendees && removedGuests.length > 0 && (
+            <InvitationNotice target={schedulingTarget} guests={[]} removed={removedGuests} editing send={sendInvites} onSendChange={setSendInvites} />
           )}
           {form.visible.reminder && !inShared && (
             <AnimatedDiv key="field-reminder" variants={fieldMotionProps} initial="initial" animate="animate" exit="exit">
