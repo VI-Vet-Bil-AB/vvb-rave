@@ -5,6 +5,7 @@ import {
   armorHeaders,
   contentTypeOf,
   decodeCharset,
+  knownCharset,
   decryptFile,
   decryptInlineText,
   decryptedFileName,
@@ -146,6 +147,13 @@ describe("cleartext signatures", () => {
     expect(decodeCharset(new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65]), "ISO-8859-1")).toBe("Grüße");
     // Not UTF-8 and no charset: Windows-1252.
     expect(decodeCharset(new Uint8Array([0xfc]), undefined)).toBe("ü");
+    // Only UTF-8, ISO-8859-1 and Windows-1252 are taken from the armor: others read as UTF-8.
+    const utf8 = new TextEncoder().encode("Grüße");
+    expect(decodeCharset(utf8, "UTF-16LE")).toBe("Grüße");
+    expect(decodeCharset(utf8, "iso-2022-jp")).toBe("Grüße");
+    expect(decodeCharset(new Uint8Array([0x80]), "CP1252")).toBe("€");
+    expect(knownCharset(" Windows_1252 ")).toBe("windows-1252");
+    expect(knownCharset("utf-16")).toBeUndefined();
   });
 });
 
@@ -180,6 +188,14 @@ describe("encrypted blocks", () => {
         format: "armored",
       }),
     ).replace("-----BEGIN PGP MESSAGE-----\n", "-----BEGIN PGP MESSAGE-----\nCharset: ISO-8859-1\n");
+    expect((await decryptInlineText({ privateKeyArmored: bob.priv, passphrase: PASS, armored })).text).toBe("Grüße");
+  });
+
+  it("reads the text as UTF-8 when the armor names another charset", async () => {
+    const armored = (await encryptText("Grüße", false)).replace(
+      "-----BEGIN PGP MESSAGE-----\n",
+      "-----BEGIN PGP MESSAGE-----\nCharset: UTF-16LE\n",
+    );
     expect((await decryptInlineText({ privateKeyArmored: bob.priv, passphrase: PASS, armored })).text).toBe("Grüße");
   });
 });
