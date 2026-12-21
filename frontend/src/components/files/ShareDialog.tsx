@@ -37,7 +37,8 @@ function LinkFacts({ link }: { link: LinkEntry }) {
   );
 }
 
-function LinkRow({ link }: { link: LinkEntry }) {
+/** One public link: its address, facts, Copy and Revoke (also in Settings → Sharing). */
+export function LinkRow({ link, label }: { link: LinkEntry; /** What it links to (lists of every link). */ label?: string }) {
   const t = useTranslations("files.share");
   const revoke = useRevokeLink();
   const url = linkUrl(link.token);
@@ -45,6 +46,7 @@ function LinkRow({ link }: { link: LinkEntry }) {
     <li className="flex items-center gap-2 py-2" data-testid="share-link-row">
       <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
+        {label && <span className="block truncate text-sm">{label}</span>}
         <span className="block truncate font-mono text-xs">{url}</span>
         <LinkFacts link={link} />
       </span>

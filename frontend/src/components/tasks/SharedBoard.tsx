@@ -10,7 +10,7 @@ import { ApiRequestError } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
-import { useChatState, chatIsOn } from "@/hooks/useChat";
+import { useChatState, useChatSettingsShown, chatIsOn } from "@/hooks/useChat";
 import { PersonPicker } from "@/components/sharing/PersonPicker";
 import { AddPerson, MemberList, ShareDialog, useLevelLabel, type ShareMember } from "@/components/sharing/ShareDialog";
 import { commonLevel, levelsFor, rawLevel } from "@/lib/sharing";
@@ -208,33 +208,60 @@ export function NewBoardDialog({ from, onClose, onCreated }: { from?: TaskList; 
   );
 }
 
-/** Whether the open list can be shared as a board: one the user can change, not shared yet, with chat on. */
-export function canShareList(list: TaskList, accounts: number): boolean {
-  return accounts > 0 && list.kind !== "matrix" && list.can_write;
+/** Whether the open list can be shared as a board: one the user can change, not shared yet (chat is asked for on Share…). */
+export function canShareList(list: TaskList): boolean {
+  return list.kind !== "matrix" && list.can_write;
 }
 
-/** Share… in an open list's header. */
+/**
+ * Share… in an open list's header. Boards are chat rooms: without chat the
+ * button stays and says what is missing instead of sharing.
+ */
 export function ShareListButton({ list, onShared }: { list: TaskList; onShared: (id: number) => void }) {
   const t = useTranslations("tasks.shared");
   const accounts = useBoardAccounts();
   const [open, setOpen] = useState(false);
-  if (!canShareList(list, accounts.length)) return null;
+  if (!canShareList(list)) return null;
   return (
     <>
       <Button variant="ghost" size="icon" aria-label={t("share")} title={t("share")} onClick={() => setOpen(true)} data-testid="share-list">
         <Share2 className="size-4" />
       </Button>
-      {open && (
-        <ShareListDialog
-          list={list}
-          onClose={() => setOpen(false)}
-          onShared={(id) => {
-            setOpen(false);
-            onShared(id);
-          }}
-        />
-      )}
+      {open &&
+        (accounts.length === 0 ? (
+          <BoardNeedsChat onClose={() => setOpen(false)} />
+        ) : (
+          <ShareListDialog
+            list={list}
+            onClose={() => setOpen(false)}
+            onShared={(id) => {
+              setOpen(false);
+              onShared(id);
+            }}
+          />
+        ))}
     </>
+  );
+}
+
+/** Share… without chat: switch chat on (Settings → Chat), or ask an administrator to turn it on. */
+function BoardNeedsChat({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("tasks.shared");
+  const tc = useTranslations("common");
+  const chatShown = useChatSettingsShown();
+  return (
+    <Modal
+      title={t("share")}
+      onClose={onClose}
+      testId="board-needs-chat"
+      footer={
+        <Button type="button" variant="outline" onClick={onClose}>
+          {tc("close")}
+        </Button>
+      }
+    >
+      <p className="text-sm text-muted-foreground">{chatShown ? t("needsChat") : t("needsChatServer")}</p>
+    </Modal>
   );
 }
 

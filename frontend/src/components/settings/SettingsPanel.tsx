@@ -42,6 +42,7 @@ import { AboutSettings } from "./AboutSettings";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { DemoTabNotice } from "@/components/shared/DemoLocked";
 import { AccessSettings } from "./access/AccessSettings";
+import { SharingSettings } from "./sharing/SharingSettings";
 import { WebhooksSettings } from "./WebhooksSettings";
 import { ChatSettings } from "./ChatSettings";
 import { NotesSettings } from "./NotesSettings";
@@ -67,6 +68,7 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   signin: () => <SignInSettings />,
   security: () => <SecuritySettings />,
   access: () => <AccessSettings />,
+  sharing: () => <SharingSettings />,
   webhooks: () => <WebhooksSettings />,
   pgp: () => <PgpSettings />,
   status: () => <StatusSettings />,
@@ -81,7 +83,7 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
  * tab is listed, but shows one card saying what it is for instead of its
  * controls, so nothing in it can be used.
  */
-const DEMO_OFF_TABS = { signin: "tabSignin", security: "tabSecurity", access: "tabAccess", notifications: "tabNotifications" } as const;
+const DEMO_OFF_TABS = { signin: "tabSignin", security: "tabSecurity", access: "tabAccess", sharing: "tabSharing", notifications: "tabNotifications" } as const;
 
 /**
  * Settings: a grouped sidebar with search beside the open tab. On phones the

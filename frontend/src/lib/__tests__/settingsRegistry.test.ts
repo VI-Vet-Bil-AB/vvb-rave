@@ -95,17 +95,17 @@ describe("settings registry", () => {
   it("finds every place to share and the overview (#194)", () => {
     expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "signin", "security", "access", "sharing", "webhooks", "pgp"]);
     expect(top("sharing")).toBe("Sharing › Sharing");
-    expect(top("share")).toBe("Sharing › Sharing");
+    expect(top("share")).toBe("Sharing › Shared with me");
     expect(top("shared with me")).toBe("Sharing › Shared with me");
     expect(top("invitations")).toBe("Sharing › Shared with me");
     expect(top("stop sharing")).toBe("Sharing › What I share");
     expect(top("public link")).toBe("Sharing › Public links");
     expect(top("download link")).toBe("Sharing › Public links");
-    expect(top("share calendar")).toBe("Calendars › Sharing calendars");
-    expect(top("free busy")).toBe("Calendars › Sharing calendars");
-    expect(top("share board")).toBe("Sharing › Sharing boards");
-    expect(top("kanban")).toBe("Sharing › Sharing boards");
-    expect(top("share folder")).toBe("Sharing › Sharing files");
+    expect(top("share calendar")).toBe("Calendars › Calendar sharing");
+    expect(top("free busy")).toBe("Calendars › Calendar sharing");
+    expect(top("share board")).toBe("Sharing › Board sharing");
+    expect(top("kanban")).toBe("Sharing › Board sharing");
+    expect(top("share folder")).toBe("Sharing › File sharing");
     expect(top("shared mailbox")).toBe("Users › Shared mailboxes");
     expect(top("team mailbox")).toBe("Users › Shared mailboxes");
     // Each app's own tab points there too.
@@ -116,7 +116,7 @@ describe("settings registry", () => {
     const bare = (r: SettingsRequirement) => r !== "files_sharing" && r !== "public_links" && r !== "chat" && r !== "admin";
     expect(searchSettings("public link", bare).map((e) => e.id)).not.toContain("setting-public-links");
     expect(searchSettings("share folder", bare).map((e) => e.id)).not.toContain("setting-file-sharing");
-    expect(top("share board", bare)).toBe("Sharing › Sharing boards");
+    expect(top("share board", bare)).toBe("Sharing › Board sharing");
     expect(searchSettings("shared mailbox", bare).map((e) => e.id)).not.toContain("setting-admin-shared");
   });
 

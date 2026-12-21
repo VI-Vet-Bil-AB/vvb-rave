@@ -501,7 +501,7 @@ describe("sharing a list", () => {
     await waitFor(() => expect(screen.queryByTestId("share-list-dialog")).toBeNull());
   });
 
-  it("has no Share… on a shared board, a read-only list, or without chat", async () => {
+  it("has no Share… on a shared board or a read-only list", async () => {
     setup(shared());
     expect(await screen.findByTestId("share-list")).toBeDefined();
     act(() => useUiStore.setState({ taskListId: 9 }));
@@ -512,11 +512,14 @@ describe("sharing a list", () => {
     expect(screen.queryByTestId("share-list")).toBeNull();
   });
 
-  it("has no Share… when chat is off", async () => {
+  it("says sharing a board needs chat when the server has no chat (#194)", async () => {
     setup(shared(), true, [], false);
     await screen.findByRole("heading", { name: "Tasks" });
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/chat/state"));
-    expect(screen.queryByTestId("share-list")).toBeNull();
+    fireEvent.click(await screen.findByTestId("share-list"));
+    const dialog = await screen.findByTestId("board-needs-chat");
+    expect(dialog.textContent).toContain("Sharing boards needs chat: ask your administrator to turn chat on.");
+    expect(screen.queryByTestId("share-list-dialog")).toBeNull();
   });
 
   it("shows how far a list being shared has come", async () => {

@@ -20,6 +20,7 @@ function reload(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ["task-lists"] });
   void qc.invalidateQueries({ queryKey: ["task-board"] });
   void qc.invalidateQueries({ queryKey: ["tasks"] });
+  void qc.invalidateQueries({ queryKey: ["sharing"] });
 }
 
 /** What a refused board request says, in words of its own where Rave has them. */

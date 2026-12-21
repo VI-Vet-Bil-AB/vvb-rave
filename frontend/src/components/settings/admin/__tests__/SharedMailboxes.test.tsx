@@ -71,7 +71,7 @@ describe("Administration: shared mailboxes", () => {
     const box = within(card).getByRole("combobox", { name: "Share with" });
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "example" } });
-    const options = (await within(card).findAllByRole("option")).map((o) => o.textContent);
+    const options = within(await within(card).findByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual(["anna@example.com", "carol@example.com"]);
   });
 
