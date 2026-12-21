@@ -271,6 +271,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "accounts", id: "setting-connected-accounts", key: "accountSmtp", requires: "identity_smtp" },
   { tab: "accounts", id: "setting-connected-accounts", key: "deliverFolder", requires: "fetch_accounts" },
   { tab: "accounts", id: "setting-connected-accounts", key: "googleCalendars" },
+  // Chat accounts (WhatsApp, Signal…) are on Accounts; Chat keeps how chat behaves.
+  { tab: "accounts", id: "setting-connected-accounts", key: "chatNetworks", requires: "chat" },
   { tab: "accounts", id: "setting-outgoing-servers", key: "outgoingServers", requires: "identity_smtp" },
   // Mail
   { tab: "templates", id: "setting-templates", key: "templates" },
@@ -290,7 +292,6 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "notes", id: "setting-notes-import", key: "notesImport", requires: "notebook" },
   { tab: "notes", id: "setting-notes-export", key: "notesExport", requires: "notebook" },
   { tab: "chat", id: "setting-chat", key: "chat", requires: "chat" },
-  { tab: "chat", id: "setting-chat-networks", key: "chatNetworks", requires: "chat" },
   { tab: "chat", id: "setting-chat-layout", key: "chatLayout", requires: "chat" },
   { tab: "chat", id: "setting-chat-typing", key: "chatTyping", requires: "chat" },
   { tab: "chat", id: "setting-chat-status-updates", key: "chatStatusUpdates", requires: "chat" },
