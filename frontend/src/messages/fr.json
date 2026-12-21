@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {Une pièce jointe est chiffrée avec PGP} other {# pièces jointes sont chiffrées avec PGP}}",
       "notProtected": "Ni signé ni chiffré : n’importe qui a pu écrire ou modifier ce texte",
       "encryptedPart": "Partie chiffrée",
-      "decryptedPart": "Partie déchiffrée (non signée)"
+      "decryptedPart": "Partie déchiffrée (non signée)",
+      "partFailed": "Cette partie n'a pas pu être déchiffrée (elle est peut-être chiffrée pour quelqu'un d'autre)",
+      "fileFailed": "n'a pas pu être déchiffrée"
     },
     "recipients": {
       "title": "{count, plural, one {# destinataire} other {# destinataires}}",

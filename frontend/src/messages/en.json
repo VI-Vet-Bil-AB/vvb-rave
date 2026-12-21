@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {An attachment is PGP encrypted} other {# attachments are PGP encrypted}}",
       "notProtected": "Not signed or encrypted: anyone could have written or changed this text",
       "encryptedPart": "Encrypted part",
-      "decryptedPart": "Decrypted part (not signed)"
+      "decryptedPart": "Decrypted part (not signed)",
+      "partFailed": "This part could not be decrypted (it may be encrypted for someone else)",
+      "fileFailed": "could not be decrypted"
     },
     "recipients": {
       "title": "{count, plural, one {# Recipient} other {# Recipients}}",

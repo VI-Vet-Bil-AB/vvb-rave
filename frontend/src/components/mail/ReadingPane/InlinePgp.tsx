@@ -7,7 +7,14 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePgpKeys } from "@/hooks/usePgp";
 import { decryptFile, decryptInline, verifyCleartext } from "@/lib/pgp/client";
-import { hasInlinePgp, isBlank, isEncryptedFileName, splitInlinePgp, type InlineSegment } from "@/lib/pgp/inlineParse";
+import {
+  hasInlinePgp,
+  isBlank,
+  isEncryptedFileName,
+  pgpDataKind,
+  splitInlinePgp,
+  type InlineSegment,
+} from "@/lib/pgp/inlineParse";
 import type { MimeFile } from "@/lib/mime";
 import type { MessageDetail } from "@/types/message";
 import type { AttachmentMeta } from "@/types/generated/AttachmentMeta";
@@ -41,7 +48,11 @@ export function inlinePgpSource(message: Pick<MessageDetail, "text" | "html">): 
   return null;
 }
 
-/** Attachments that are files encrypted one by one (`.pgp`, `.gpg`, an `.asc` that is not a key or a signature). */
+/**
+ * Attachments that may be files encrypted one by one (`.pgp`, `.gpg`, an
+ * `.asc` that is not a key or a signature by its type or name). Which of
+ * them are is told from their data (`useEncryptedFiles`).
+ */
 export function encryptedAttachments(message: Pick<MessageDetail, "attachments">): AttachmentMeta[] {
   return message.attachments.filter((a) => {
     if (a.inline || !isEncryptedFileName(a.filename)) return false;
@@ -151,6 +162,46 @@ export function PgpDecryptBox({ label, hasKeys, decrypting, error, onDecrypt }: 
 
 type Decrypted = { text: string; verified: PgpVerified };
 type DecryptedFile = MimeFile & { verified: PgpVerified };
+/** An attachment found to be encrypted, with its data (null when it could not be fetched to look). */
+type EncryptedFile = { att: AttachmentMeta; bytes: Uint8Array | null };
+
+function attachmentsPath(message: Pick<MessageDetail, "folder_id" | "uid">): string {
+  return `/messages/${encodeURIComponent(message.folder_id)}/${message.uid}/attachments`;
+}
+
+/**
+ * The attachments that hold an encrypted message, told from their data
+ * (armor type or first packet), so a detached signature (`.asc`, `.gpg`)
+ * or a public key sent along is never offered for decryption. Undefined
+ * while looking. One that cannot be fetched is offered: decrypting it says.
+ */
+function useEncryptedFiles(
+  message: Pick<MessageDetail, "folder_id" | "uid">,
+  files: AttachmentMeta[],
+): EncryptedFile[] | undefined {
+  const [found, setFound] = useState<{ files: AttachmentMeta[]; encrypted: EncryptedFile[] } | null>(null);
+  const base = attachmentsPath(message);
+  useEffect(() => {
+    let live = true;
+    if (files.length === 0) return;
+    void Promise.all(
+      files.map(async (att): Promise<EncryptedFile | null> => {
+        try {
+          const { bytes } = await apiBytes(`${base}/${encodeURIComponent(att.id)}`);
+          const data = new Uint8Array(bytes);
+          return pgpDataKind(data) === "encrypted" ? { att, bytes: data } : null;
+        } catch {
+          return { att, bytes: null };
+        }
+      }),
+    ).then((all) => {
+      if (live) setFound({ files, encrypted: all.filter((f): f is EncryptedFile => f !== null) });
+    });
+    return () => { live = false; };
+  }, [base, files]);
+  if (files.length === 0) return [];
+  return found?.files === files ? found.encrypted : undefined;
+}
 
 function Text({ text, muted }: { text: string; muted?: boolean }) {
   return (
@@ -201,6 +252,10 @@ export function InlinePgpView({ message, source, files, body }: {
   const [verified, setVerified] = useState<Record<number, Decrypted>>({});
   const [decrypted, setDecrypted] = useState<Record<number, Decrypted> | null>(null);
   const [decryptedFiles, setDecryptedFiles] = useState<DecryptedFile[]>([]);
+  // Parts and files the key did not open (encrypted for someone else, damaged).
+  const [failedParts, setFailedParts] = useState<Set<number>>(new Set());
+  const [failedFiles, setFailedFiles] = useState<string[]>([]);
+  const encryptedFiles = useEncryptedFiles(message, files);
   const [decrypting, setDecrypting] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -218,7 +273,8 @@ export function InlinePgpView({ message, source, files, body }: {
   }, [segments, senderKey]);
 
   const encryptedCount = segments.filter((s) => s.kind === "encrypted").length;
-  const needsDecrypt = (encryptedCount > 0 || files.length > 0) && decrypted === null;
+  const fileCount = encryptedFiles?.length ?? 0;
+  const needsDecrypt = (encryptedCount > 0 || fileCount > 0) && decrypted === null;
 
   async function handleDecrypt(passphrase: string) {
     if (!pgpKeys?.length) return;
@@ -239,30 +295,50 @@ export function InlinePgpView({ message, source, files, body }: {
         }
         throw last ?? new Error("no key");
       };
+      // Each part and file on its own: one the key does not open (a file
+      // encrypted for someone else) leaves the others readable.
+      let opened = 0;
       const texts: Record<number, Decrypted> = {};
+      const partsFailed = new Set<number>();
       for (const [i, s] of segments.entries()) {
         if (s.kind !== "encrypted") continue;
-        texts[i] = await attempt((privateKeyArmored) =>
-          decryptInline({ privateKeyArmored, passphrase, armored: s.armored, senderPublicKeyArmored }),
-        );
+        try {
+          texts[i] = await attempt((privateKeyArmored) =>
+            decryptInline({ privateKeyArmored, passphrase, armored: s.armored, senderPublicKeyArmored }),
+          );
+          opened += 1;
+        } catch (e) {
+          console.warn("Inline PGP part not decrypted:", e);
+          partsFailed.add(i);
+        }
       }
-      const base = `/messages/${encodeURIComponent(message.folder_id)}/${message.uid}/attachments`;
       const out: DecryptedFile[] = [];
-      for (const att of files) {
-        const { bytes } = await apiBytes(`${base}/${encodeURIComponent(att.id)}`);
-        const file = await attempt((privateKeyArmored) =>
-          decryptFile({
-            privateKeyArmored,
-            passphrase,
-            data: new Uint8Array(bytes),
-            filename: att.filename ?? "attachment.pgp",
-            senderPublicKeyArmored,
-          }),
-        );
-        if (file) out.push(file);
+      const filesFailed: string[] = [];
+      for (const { att, bytes } of encryptedFiles ?? []) {
+        const name = att.filename ?? "attachment.pgp";
+        try {
+          const data = bytes ?? new Uint8Array((await apiBytes(`${attachmentsPath(message)}/${encodeURIComponent(att.id)}`)).bytes);
+          const file = await attempt(async (privateKeyArmored) => {
+            const f = await decryptFile({ privateKeyArmored, passphrase, data, filename: name, senderPublicKeyArmored });
+            if (!f) throw new Error("not an encrypted message");
+            return f;
+          });
+          out.push(file);
+          opened += 1;
+        } catch (e) {
+          console.warn("Inline PGP file not decrypted:", e);
+          filesFailed.push(name);
+        }
+      }
+      // Nothing opened: the passphrase, or none of it is for this key.
+      if (opened === 0) {
+        setFailed(true);
+        return;
       }
       setDecrypted(texts);
+      setFailedParts(partsFailed);
       setDecryptedFiles(out);
+      setFailedFiles(filesFailed);
     } catch (e) {
       console.error("Inline PGP decrypt failed:", e);
       setFailed(true);
@@ -282,21 +358,39 @@ export function InlinePgpView({ message, source, files, body }: {
 
   const decryptBox = needsDecrypt && (
     <PgpDecryptBox
-      label={encryptedCount > 0 ? t(whole ? "encrypted" : "encryptedParts") : t("encryptedFiles", { count: files.length })}
+      label={encryptedCount > 0 ? t(whole ? "encrypted" : "encryptedParts") : t("encryptedFiles", { count: fileCount })}
       hasKeys={!!pgpKeys?.length}
-      decrypting={decrypting}
+      // Not before the attachments are looked at: they would be left out.
+      decrypting={decrypting || encryptedFiles === undefined}
       error={failed}
       onDecrypt={handleDecrypt}
     />
   );
   const fileStatus = decryptedFiles.find((f) => f.verified !== "unsigned")?.verified;
-  const decryptedFileList = decryptedFiles.length > 0 && (
+  const decryptedFileList = (decryptedFiles.length > 0 || failedFiles.length > 0) && (
     <>
       {fileStatus && (
         <PgpStatusLine status={fileStatus} from={message.from_address ?? null} source={keySource} className="mx-4 mt-4" testId="inline-pgp-files-status" />
       )}
-      <LocalFiles files={decryptedFiles} testId="pgp-attachments" />
+      {decryptedFiles.length > 0 && <LocalFiles files={decryptedFiles} testId="pgp-attachments" />}
+      {failedFiles.length > 0 && (
+        <ul className="flex flex-wrap gap-2 border-b border-border px-4 py-2" data-testid="inline-pgp-files-failed">
+          {failedFiles.map((name, i) => (
+            <li key={i} className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground">
+              <ShieldAlert className="size-3.5 shrink-0" />
+              <span className="max-w-[200px] truncate">{name}</span>
+              <span>{t("fileFailed")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
+  );
+  const partFailed = (
+    <div className="flex items-center gap-2 border-b border-border bg-muted p-3 text-xs font-medium" data-testid="inline-pgp-part-failed">
+      <ShieldAlert className="size-4 shrink-0 text-muted-foreground" />
+      {t("partFailed")}
+    </div>
   );
 
   if (segments.length === 0) {
@@ -317,7 +411,9 @@ export function InlinePgpView({ message, source, files, body }: {
     return (
       <div data-testid="inline-pgp" data-layout="whole">
         {decryptBox}
-        {(s.kind === "signed" || (decrypted && status !== "unsigned")) && (
+        {failedParts.has(i) ? (
+          <div className="mx-4 mt-4 overflow-hidden rounded-lg border">{partFailed}</div>
+        ) : (s.kind === "signed" || (decrypted && status !== "unsigned")) && (
           <PgpStatusLine status={status} from={message.from_address ?? null} source={keySource} className="mx-4 mt-4" testId="inline-pgp-status" />
         )}
         {decryptedFileList}
@@ -364,7 +460,9 @@ export function InlinePgpView({ message, source, files, body }: {
                   : "border-border",
               )}
             >
-              {s.kind === "signed" || (decrypted && status !== "unsigned") ? (
+              {failedParts.has(i) ? (
+                partFailed
+              ) : s.kind === "signed" || (decrypted && status !== "unsigned") ? (
                 <PgpStatusLine status={status} from={message.from_address ?? null} source={keySource} className="rounded-none border-0 border-b" />
               ) : (
                 <div className="flex items-center gap-2 border-b border-border bg-blue-50 p-3 text-xs font-medium dark:bg-blue-950">

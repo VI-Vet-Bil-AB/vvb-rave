@@ -13,6 +13,7 @@ import {
   escapeFromLines,
   hasInlinePgp,
   messageHasInlinePgp,
+  pgpDataKind,
   signCleartext,
   signFile,
   splitInlinePgp,
@@ -228,6 +229,30 @@ describe("files", () => {
       verificationKeys: await openpgp.readKey({ armoredKey: anna.pub }),
     });
     await expect(result.signatures[0].verified).resolves.toBe(true);
+  });
+
+  it("tells encrypted files from signatures and keys by their data", async () => {
+    const bobKey = await openpgp.readKey({ armoredKey: bob.pub });
+    const annaPriv = await openpgp.decryptKey({ privateKey: await openpgp.readPrivateKey({ armoredKey: anna.priv }), passphrase: PASS });
+    const { data: encrypted } = await encryptFile({ publicKeyArmoreds: [bob.pub], data: pdf, filename: "a.pdf" });
+    expect(pgpDataKind(encrypted)).toBe("encrypted");
+    const armoredMsg = String(await openpgp.encrypt({ message: await openpgp.createMessage({ binary: pdf }), encryptionKeys: [bobKey], format: "armored" }));
+    expect(pgpDataKind(new TextEncoder().encode(armoredMsg))).toBe("encrypted");
+    const withPassword = await openpgp.encrypt({ message: await openpgp.createMessage({ binary: pdf }), passwords: ["pw"], format: "binary" });
+    expect(pgpDataKind(withPassword as Uint8Array)).toBe("encrypted");
+    // A detached signature, binary (release.tar.gz.gpg / .sig) and armored (.asc).
+    const sigBin = await openpgp.sign({ message: await openpgp.createMessage({ binary: pdf }), signingKeys: annaPriv, detached: true, format: "binary" });
+    expect(pgpDataKind(sigBin as Uint8Array)).toBe("signature");
+    const { signature } = await signFile({ privateKeyArmored: anna.priv, passphrase: PASS, data: pdf });
+    expect(pgpDataKind(new TextEncoder().encode(signature))).toBe("signature");
+    // A signed (not encrypted) message.
+    const signedOnly = await openpgp.sign({ message: await openpgp.createMessage({ binary: pdf }), signingKeys: annaPriv, format: "armored" });
+    expect(pgpDataKind(new TextEncoder().encode(String(signedOnly)))).toBe("signed");
+    // Keys: armored and binary (pubkey.gpg).
+    expect(pgpDataKind(new TextEncoder().encode(anna.pub))).toBe("key");
+    expect(pgpDataKind(bobKey.write())).toBe("key");
+    expect(pgpDataKind(pdf)).toBe("unknown");
+    expect(pgpDataKind(new Uint8Array())).toBe("unknown");
   });
 
   it("names decrypted files", () => {

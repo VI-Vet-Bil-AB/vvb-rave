@@ -200,7 +200,10 @@ encrypting, verifying and decrypting all happen there.
   in an HTML message without a text part is found too.
 - Files encrypted one by one (`report.pdf.pgp`, `.gpg`, an `.asc` that is not a key or a
   signature) are offered for decryption with the same passphrase and listed decrypted under the
-  message, to open or save; nothing decrypted goes back to the server.
+  message, to open or save; nothing decrypted goes back to the server. Which attachments are
+  encrypted is told from their data, so a detached signature (`release.tar.gz.asc`) or a public
+  key sent along (`pubkey.gpg`) is left as it is. A block or file your key cannot open (one
+  encrypted for someone else) is marked *could not be decrypted*; the rest is still shown.
 
 The sender's key is looked up from the From address as described above (WKD, then the key
 servers), and inline status lines say where it came from too; without one the signature shows

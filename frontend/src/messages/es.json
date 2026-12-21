@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {Un adjunto está cifrado con PGP} other {# adjuntos están cifrados con PGP}}",
       "notProtected": "Ni firmado ni cifrado: cualquiera podría haber escrito o cambiado este texto",
       "encryptedPart": "Parte cifrada",
-      "decryptedPart": "Parte descifrada (sin firmar)"
+      "decryptedPart": "Parte descifrada (sin firmar)",
+      "partFailed": "Esta parte no se pudo descifrar (puede estar cifrada para otra persona)",
+      "fileFailed": "no se pudo descifrar"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatarios}}",

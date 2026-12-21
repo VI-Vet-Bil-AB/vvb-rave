@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {En vedhæftet fil er PGP-krypteret} other {# vedhæftede filer er PGP-krypterede}}",
       "notProtected": "Ikke signeret eller krypteret: hvem som helst kan have skrevet eller ændret denne tekst",
       "encryptedPart": "Krypteret del",
-      "decryptedPart": "Dekrypteret del (ikke signeret)"
+      "decryptedPart": "Dekrypteret del (ikke signeret)",
+      "partFailed": "Denne del kunne ikke dekrypteres (den kan være krypteret til en anden)",
+      "fileFailed": "kunne ikke dekrypteres"
     },
     "recipients": {
       "title": "{count, plural, one {# modtager} other {# modtagere}}",

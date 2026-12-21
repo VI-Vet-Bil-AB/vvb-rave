@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {En bilaga är PGP-krypterad} other {# bilagor är PGP-krypterade}}",
       "notProtected": "Inte signerat eller krypterat: vem som helst kan ha skrivit eller ändrat den här texten",
       "encryptedPart": "Krypterad del",
-      "decryptedPart": "Dekrypterad del (inte signerad)"
+      "decryptedPart": "Dekrypterad del (inte signerad)",
+      "partFailed": "Den här delen kunde inte dekrypteras (den kan vara krypterad för någon annan)",
+      "fileFailed": "kunde inte dekrypteras"
     },
     "recipients": {
       "title": "{count, plural, one {# mottagare} other {# mottagare}}",

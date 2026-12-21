@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {Liite on PGP-salattu} other {# liitettä on PGP-salattu}}",
       "notProtected": "Ei allekirjoitettu eikä salattu: kuka tahansa on voinut kirjoittaa tai muuttaa tämän tekstin",
       "encryptedPart": "Salattu osa",
-      "decryptedPart": "Purettu osa (ei allekirjoitettu)"
+      "decryptedPart": "Purettu osa (ei allekirjoitettu)",
+      "partFailed": "Tätä osaa ei voitu purkaa (se voi olla salattu jollekulle muulle)",
+      "fileFailed": "salausta ei voitu purkaa"
     },
     "recipients": {
       "title": "{count, plural, one {# vastaanottaja} other {# vastaanottajaa}}",

@@ -3294,7 +3294,9 @@
       "encryptedFiles": "{count, plural, one {Een bijlage is met PGP versleuteld} other {# bijlagen zijn met PGP versleuteld}}",
       "notProtected": "Niet ondertekend of versleuteld: iedereen kan deze tekst geschreven of gewijzigd hebben",
       "encryptedPart": "Versleuteld deel",
-      "decryptedPart": "Ontsleuteld deel (niet ondertekend)"
+      "decryptedPart": "Ontsleuteld deel (niet ondertekend)",
+      "partFailed": "Dit deel kon niet worden ontsleuteld (het is misschien voor iemand anders versleuteld)",
+      "fileFailed": "kon niet worden ontsleuteld"
     },
     "recipients": {
       "title": "{count, plural, one {# ontvanger} other {# ontvangers}}",

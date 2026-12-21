@@ -12,7 +12,14 @@ const crypto = vi.hoisted(() => ({
   verified: "valid" as "valid" | "invalid" | "no_key",
   decrypt: vi.fn(),
   decryptFile: vi.fn(),
+  // Attachment data by id: a binary encrypted message unless set.
+  files: {} as Record<string, Uint8Array>,
 }));
+// First packets: PKESK (new format, tag 1), a signature (old format, tag 2), a public key (tag 6).
+const ENC_BIN = new Uint8Array([0xc1, 0x0c, 0x03]);
+const SIG_BIN = new Uint8Array([0x89, 0x01, 0x33]);
+const KEY_BIN = new Uint8Array([0x99, 0x01, 0x0d]);
+const ascii = (s: string) => new TextEncoder().encode(s);
 
 vi.mock("@/lib/pgp/client", () => ({
   verifyCleartext: async () => ({ verified: crypto.verified, text: "Signed words" }),
@@ -29,7 +36,7 @@ vi.mock("@/lib/api", async (orig) => ({
     if (path === "/pgp/keys/k1") return { id: "k1", private_key_enc: "PRIV" };
     return {};
   },
-  apiBytes: async () => ({ bytes: new Uint8Array([1, 2]).buffer, etag: null }),
+  apiBytes: async (path: string) => ({ bytes: (crypto.files[path.split("/").pop()!] ?? ENC_BIN).slice().buffer, etag: null }),
 }));
 
 function message(text: string, attachments: MessageDetail["attachments"] = []): MessageDetail {
@@ -62,7 +69,20 @@ beforeEach(() => {
   crypto.verified = "valid";
   crypto.decrypt.mockReset();
   crypto.decryptFile.mockReset();
+  crypto.files = {};
 });
+
+function att(id: string, filename: string, content_type = "application/octet-stream") {
+  return { id, filename, content_type, size: 9, content_id: null, inline: false };
+}
+
+async function decryptWith(passphrase: string) {
+  const box = await screen.findByTestId("inline-pgp-decrypt");
+  fireEvent.change(within(box).getByLabelText("Key passphrase"), { target: { value: passphrase } });
+  await waitFor(() => expect((within(box).getByRole("button", { name: /Decrypt/ }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(within(box).getByRole("button", { name: /Decrypt/ }));
+  return box;
+}
 
 describe("inline PGP in the reading pane", () => {
   it("frames a signed part and marks the text around it as not signed", async () => {
@@ -131,6 +151,79 @@ describe("inline PGP in the reading pane", () => {
     fireEvent.click(within(box).getByRole("button", { name: /Decrypt/ }));
     expect(await screen.findByText("Bericht.pdf")).toBeTruthy();
     expect(crypto.decryptFile).toHaveBeenCalledWith(expect.objectContaining({ filename: "Bericht.pdf.pgp" }));
+  });
+
+  it("offers only attachments whose data is an encrypted message", async () => {
+    crypto.files = {
+      "2": SIG_BIN,
+      "3": ascii("-----BEGIN PGP SIGNATURE-----\n\niQEz\n-----END PGP SIGNATURE-----\n"),
+      "4": KEY_BIN,
+      "5": ascii("-----BEGIN PGP MESSAGE-----\nComment: x\n\nwcBMA0\n-----END PGP MESSAGE-----\n"),
+    };
+    const m = message("Files.", [
+      att("1", "report.pdf.pgp"),
+      att("2", "report.pdf.gpg"),
+      att("3", "release.tar.gz.asc", "text/plain"),
+      att("4", "pubkey.gpg"),
+      att("5", "notes.txt.asc", "text/plain"),
+    ] as MessageDetail["attachments"]);
+    crypto.decryptFile.mockImplementation(async ({ filename }: { filename: string }) => ({
+      filename: filename.replace(/\.(pgp|asc)$/, ""), contentType: "text/plain", data: new Uint8Array([1]), verified: "unsigned",
+    }));
+    show(m);
+    const box = await screen.findByTestId("inline-pgp-decrypt");
+    expect(within(box).getByText("2 attachments are PGP encrypted")).toBeTruthy();
+    await decryptWith("pw");
+    expect(await screen.findByText("report.pdf")).toBeTruthy();
+    expect(crypto.decryptFile.mock.calls.map((c) => c[0].filename)).toEqual(["report.pdf.pgp", "notes.txt.asc"]);
+  });
+
+  it("offers nothing for a release signature alone", async () => {
+    crypto.files = { "1": ascii("-----BEGIN PGP SIGNATURE-----\n\niQEz\n-----END PGP SIGNATURE-----\n") };
+    show(message("Release.", [att("1", "release.tar.gz.asc")] as MessageDetail["attachments"]));
+    expect(screen.getByTestId("plain-body")).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId("inline-pgp-decrypt")).toBeNull();
+  });
+
+  it("keeps what decrypted when a file is not for this key", async () => {
+    crypto.decrypt.mockResolvedValue({ text: "Secret words", verified: "unsigned" });
+    crypto.decryptFile.mockImplementation(async ({ filename }: { filename: string }) => {
+      if (filename === "for-eve.pdf.pgp") throw new Error("Session key decryption failed");
+      return { filename: "mine.pdf", contentType: "application/pdf", data: new Uint8Array([1]), verified: "unsigned" };
+    });
+    show(message(`\n${ENCRYPTED}`, [att("1", "for-eve.pdf.pgp"), att("2", "mine.pdf.pgp")] as MessageDetail["attachments"]));
+    await decryptWith("pw");
+    expect(await screen.findByText("Secret words")).toBeTruthy();
+    expect(screen.getByText("mine.pdf")).toBeTruthy();
+    const failed = screen.getByTestId("inline-pgp-files-failed");
+    expect(within(failed).getByText("for-eve.pdf.pgp")).toBeTruthy();
+    expect(within(failed).getByText("could not be decrypted")).toBeTruthy();
+    expect(screen.queryByTestId("inline-pgp-decrypt")).toBeNull();
+  });
+
+  it("keeps the other parts when one block is not for this key", async () => {
+    const other = ENCRYPTED.replace("hIwD", "hIwE");
+    crypto.decrypt.mockImplementation(async ({ armored }: { armored: string }) => {
+      if (armored === other) throw new Error("Session key decryption failed");
+      return { text: "Secret words", verified: "unsigned" };
+    });
+    show(message(`First:\n${ENCRYPTED}\nSecond:\n${other}`));
+    await decryptWith("pw");
+    expect(await screen.findByText("Secret words")).toBeTruthy();
+    const blocks = screen.getAllByTestId("inline-pgp-block");
+    expect(blocks).toHaveLength(2);
+    expect(within(blocks[1]).getByTestId("inline-pgp-part-failed")).toBeTruthy();
+    expect(within(blocks[1]).getByText(/could not be decrypted/)).toBeTruthy();
+  });
+
+  it("says the passphrase may be wrong when nothing decrypts", async () => {
+    crypto.decrypt.mockRejectedValue(new Error("Incorrect key passphrase"));
+    crypto.decryptFile.mockRejectedValue(new Error("Incorrect key passphrase"));
+    show(message(`\n${ENCRYPTED}`, [att("1", "a.pdf.pgp")] as MessageDetail["attachments"]));
+    const box = await decryptWith("wrong");
+    expect(await within(box).findByRole("alert")).toBeTruthy();
+    expect(screen.getByTestId("inline-pgp-decrypt")).toBeTruthy();
   });
 
   it("finds armor in an HTML-only body", () => {
