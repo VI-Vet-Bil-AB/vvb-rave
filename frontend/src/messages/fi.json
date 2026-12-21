@@ -1195,7 +1195,8 @@
       "about": "Tietoja Ravesta",
       "chat": "Chat",
       "webhooks": "Webhookit",
-      "notes": "Muistiinpanot"
+      "notes": "Muistiinpanot",
+      "sharing": "Jakaminen"
     },
     "panel": {
       "title": "Asetukset",
@@ -1777,6 +1778,51 @@
         "label": "Säilytä toiminta",
         "description": "Kuinka monta päivää toimintaloki säilytetään",
         "keywords": "säilytys, päivät, historia"
+      },
+      "sharingOverview": {
+        "label": "Jakaminen",
+        "description": "Kaikki sinulle jaettu ja kaikki mitä jaat",
+        "keywords": "jaa, jakaminen, jaettu, oikeudet, käyttöoikeus, kuka näkee, yleiskatsaus"
+      },
+      "sharedWithMe": {
+        "label": "Jaettu minulle",
+        "description": "Kalenterit, taulut, tiedostot ja postilaatikot, joita muut jakavat sinulle",
+        "keywords": "jaettu minulle, poistu, kutsut, liity"
+      },
+      "whatIShare": {
+        "label": "Mitä jaan",
+        "description": "Kenellä on pääsy kalentereihisi, tauluihisi ja tiedostoihisi",
+        "keywords": "mitä jaan, minun jakamani, lopeta jakaminen, peru, jäsenet, henkilöt, oikeudet"
+      },
+      "publicLinks": {
+        "label": "Julkiset linkit",
+        "description": "Linkit tiedostoihisi, jotka kuka tahansa linkin saanut voi avata",
+        "keywords": "julkinen linkki, linkki, latauslinkki, salasana, vanhenee, peru"
+      },
+      "calendarSharing": {
+        "label": "Kalenterien jakaminen",
+        "description": "Jaa kalenteri sen ⋯-valikosta kalenteriluettelossa",
+        "keywords": "jaa kalenteri, kalenterin jäsenet, vapaa/varattu, varattu, perhekalenteri"
+      },
+      "boardSharing": {
+        "label": "Taulujen jakaminen",
+        "description": "Jaa tehtävälista tauluna Jaa…-toiminnolla Tehtävissä; vaatii chatin",
+        "keywords": "jaa taulu, taulun jäsenet, kanban, tehtävälista, jaetut tehtävät"
+      },
+      "fileSharing": {
+        "label": "Tiedostojen jakaminen",
+        "description": "Jaa tiedosto tai kansio tämän palvelimen käyttäjille Jaa…-toiminnolla Tiedostoissa",
+        "keywords": "jaa tiedosto, jaa kansio, tiedostot, jaettu kansio"
+      },
+      "sharedMailboxes": {
+        "label": "Jaetut postilaatikot",
+        "description": "Usean käyttäjän lukemat postilaatikot, kuten info@, ja kuka saa lähettää niiden nimissä",
+        "keywords": "jaettu postilaatikko, tiimin postilaatikko, info, jäsenet, lähetä nimissä, ryhmäpostilaatikko"
+      },
+      "chatBoardSharing": {
+        "label": "Jaetut taulut",
+        "description": "Taulut jaetaan chatin kautta; kaikki jakamisesi ovat kohdassa Jakaminen",
+        "keywords": "jaa taulu, taulu, kanban, tehtävät, matrix"
       }
     },
     "mailbox": {

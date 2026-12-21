@@ -1195,7 +1195,8 @@
       "about": "À propos de Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notes"
+      "notes": "Notes",
+      "sharing": "Partage"
     },
     "panel": {
       "title": "Paramètres",
@@ -1777,6 +1778,51 @@
         "label": "Conserver l'activité",
         "description": "Combien de jours le journal d'activité est conservé",
         "keywords": "conservation, jours, historique"
+      },
+      "sharingOverview": {
+        "label": "Partage",
+        "description": "Tout ce qui est partagé avec vous et tout ce que vous partagez",
+        "keywords": "partager, partage, partagé, autorisations, accès, qui peut voir, aperçu"
+      },
+      "sharedWithMe": {
+        "label": "Partagé avec moi",
+        "description": "Agendas, tableaux, fichiers et boîtes que d'autres partagent avec vous",
+        "keywords": "partagé avec moi, quitter, invitations, rejoindre"
+      },
+      "whatIShare": {
+        "label": "Ce que je partage",
+        "description": "Qui a accès à vos agendas, tableaux et fichiers",
+        "keywords": "ce que je partage, partagé par moi, arrêter de partager, révoquer, membres, personnes, autorisations"
+      },
+      "publicLinks": {
+        "label": "Liens publics",
+        "description": "Liens vers vos fichiers que toute personne ayant le lien peut ouvrir",
+        "keywords": "lien public, lien, lien de téléchargement, mot de passe, expiration, révoquer"
+      },
+      "calendarSharing": {
+        "label": "Partager des agendas",
+        "description": "Partagez un agenda depuis son menu ⋯ dans la liste des agendas",
+        "keywords": "partager agenda, membres de l'agenda, disponibilités, occupé, agenda familial"
+      },
+      "boardSharing": {
+        "label": "Partager des tableaux",
+        "description": "Partagez une liste de tâches comme tableau avec Partager… dans Tâches ; nécessite le chat",
+        "keywords": "partager tableau, membres du tableau, kanban, liste de tâches, tâches partagées"
+      },
+      "fileSharing": {
+        "label": "Partager des fichiers",
+        "description": "Partagez un fichier ou un dossier avec des personnes de ce serveur avec Partager… dans Fichiers",
+        "keywords": "partager fichier, partager dossier, fichiers, dossier partagé"
+      },
+      "sharedMailboxes": {
+        "label": "Boîtes partagées",
+        "description": "Boîtes lues par plusieurs utilisateurs, comme info@, et qui peut envoyer en leur nom",
+        "keywords": "boîte partagée, boîte d'équipe, info, membres, envoyer en tant que, boîte de groupe"
+      },
+      "chatBoardSharing": {
+        "label": "Tableaux partagés",
+        "description": "Les tableaux sont partagés via le chat ; tous vos partages sont sous Partage",
+        "keywords": "partager tableau, tableau, kanban, tâches, matrix"
       }
     },
     "mailbox": {

@@ -62,6 +62,10 @@ function applyView(v: UrlView) {
     if (v.contactId !== s.contactId) s.setContact(v.contactId);
     return;
   }
+  if (v.viewMode === "calendar") {
+    if (v.calendarFocus) s.setCalendarFocus(v.calendarFocus);
+    return;
+  }
   if (v.viewMode === "chat") {
     if (v.chatRoomId !== s.chatRoomId) s.setChatRoom(v.chatRoomId);
     if (v.chatEventId) s.setChatFocus(v.chatEventId);

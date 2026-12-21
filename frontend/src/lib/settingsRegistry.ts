@@ -32,6 +32,7 @@ export type SettingsTabId =
   | "signin"
   | "security"
   | "access"
+  | "sharing"
   | "webhooks"
   | "pgp"
   | "status"
@@ -50,7 +51,23 @@ export type SettingsTabId =
 /** "files_webdav": Files over WebDAV (FILES_ENABLED, not in the demo). */
 /** "calendar_dav": Rave's calendars over CalDAV (CALDAV_SERVER_ENABLED, not in the demo). */
 /** "notebook": Notes (NOTES_ENABLED, not in the demo). */
-export type SettingsRequirement = "pgp" | "password_change" | "fetch_accounts" | "identity_smtp" | "admin" | "browser" | "mcp" | "chat" | "webhooks" | "files_webdav" | "calendar_dav" | "notebook";
+/** "files_sharing": Files shared between users (FILES_SHARING, not in the demo). */
+/** "public_links": public links to Files items (FILES_PUBLIC_LINKS, not in the demo). */
+export type SettingsRequirement =
+  | "pgp"
+  | "password_change"
+  | "fetch_accounts"
+  | "identity_smtp"
+  | "admin"
+  | "browser"
+  | "mcp"
+  | "chat"
+  | "webhooks"
+  | "files_webdav"
+  | "calendar_dav"
+  | "notebook"
+  | "files_sharing"
+  | "public_links";
 
 export type SettingsGroupId = "myAccount" | "general" | "mail" | "calendar" | "contacts" | "chat" | "notes" | "server" | "admin" | "help";
 
@@ -82,6 +99,9 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
       // agents' tokens, apps connected by signing in, app passwords for
       // calendars and Files, unread-count tokens), in one list.
       { id: "access" },
+      // Sharing: what others share with you and what you share (calendars,
+      // boards, Files, shared mailboxes), next to the other ways in to your data.
+      { id: "sharing" },
       // Webhooks: Home Assistant, n8n and agent runners hear of new mail and
       // chat messages (they send out, so they are not under Apps & access).
       { id: "webhooks", requires: "webhooks" },
@@ -284,6 +304,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "calendars", id: "setting-week-start", key: "weekStart" },
   { tab: "calendars", id: "setting-week-numbers", key: "weekNumbers" },
   { tab: "calendars", id: "setting-calendar-tasks", key: "calendarTasks" },
+  { tab: "calendars", id: "setting-calendar-sharing", key: "calendarSharing" },
   // Contacts
   { tab: "contacts", id: "setting-phone-country", key: "phoneCountry" },
   // Chat
@@ -297,6 +318,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "chat", id: "setting-chat-notifications", key: "chatNotifications", requires: "chat" },
   { tab: "chat", id: "setting-chat-search", key: "chatSearch", requires: "chat" },
   { tab: "chat", id: "setting-chat-keep-deleted", key: "chatKeepDeleted", requires: "chat" },
+  { tab: "chat", id: "setting-chat-board-sharing", key: "chatBoardSharing", requires: "chat" },
   // Security and status
   { tab: "signin", id: "setting-accounts", key: "accounts" },
   { tab: "signin", id: "setting-sign-out", key: "signOut" },
@@ -312,6 +334,14 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "access", id: "setting-files-webdav", key: "filesWebdav", requires: "files_webdav" },
   { tab: "access", id: "setting-calendar-dav", key: "calendarDav", requires: "calendar_dav" },
   { tab: "access", id: "setting-mcp", key: "mcp", requires: "mcp" },
+  // Sharing (each kind's place is findable here, and from its own app's tab)
+  { tab: "sharing", id: "setting-sharing-overview", key: "sharingOverview" },
+  { tab: "sharing", id: "setting-shared-with-me", key: "sharedWithMe" },
+  { tab: "sharing", id: "setting-what-i-share", key: "whatIShare" },
+  { tab: "sharing", id: "setting-public-links", key: "publicLinks", requires: "public_links" },
+  { tab: "sharing", id: "setting-file-sharing", key: "fileSharing", requires: "files_sharing" },
+  // Also without chat: the row says boards need it.
+  { tab: "sharing", id: "setting-board-sharing", key: "boardSharing" },
   { tab: "webhooks", id: "setting-webhooks", key: "webhooks", requires: "webhooks" },
   { tab: "pgp", id: "setting-pgp-keys", key: "pgpKeys", requires: "pgp" },
   { tab: "status", id: "setting-sync-status", key: "syncStatus" },
@@ -325,6 +355,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "users", id: "setting-admin-users", key: "adminUsers", requires: "admin" },
   { tab: "users", id: "setting-admin-users", key: "adminAddUser", requires: "admin" },
   { tab: "users", id: "setting-admin-log", key: "adminLog", requires: "admin" },
+  { tab: "users", id: "setting-admin-shared", key: "sharedMailboxes", requires: "admin" },
   { tab: "sso", id: "setting-sso-admin", key: "ssoProviders", requires: "admin" },
   // About
   { tab: "about", id: "setting-about", key: "about" },

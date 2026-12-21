@@ -1195,7 +1195,8 @@
       "about": "About Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notes"
+      "notes": "Notes",
+      "sharing": "Sharing"
     },
     "panel": {
       "title": "Settings",
@@ -1777,6 +1778,51 @@
         "label": "Keep activity for",
         "description": "How many days the Activity log keeps",
         "keywords": "retention, days, history"
+      },
+      "sharingOverview": {
+        "label": "Sharing",
+        "description": "Everything shared with you and everything you share",
+        "keywords": "share, sharing, shared, permissions, access, who can see, overview"
+      },
+      "sharedWithMe": {
+        "label": "Shared with me",
+        "description": "Calendars, boards, files and mailboxes others share with you",
+        "keywords": "shared with me, leave, invitations, invites, join"
+      },
+      "whatIShare": {
+        "label": "What I share",
+        "description": "Who has access to your calendars, boards and files",
+        "keywords": "what I share, shared by me, stop sharing, revoke, members, people, permissions"
+      },
+      "publicLinks": {
+        "label": "Public links",
+        "description": "Links to your files that anyone with the link can open",
+        "keywords": "public link, link, download link, password, expiry, revoke"
+      },
+      "calendarSharing": {
+        "label": "Sharing calendars",
+        "description": "Share a calendar from its ⋯ menu in the calendar list",
+        "keywords": "share calendar, calendar members, free/busy, busy times, family calendar"
+      },
+      "boardSharing": {
+        "label": "Sharing boards",
+        "description": "Share a task list as a board with Share… in Tasks; needs chat",
+        "keywords": "share board, board members, kanban, task list, shared tasks"
+      },
+      "fileSharing": {
+        "label": "Sharing files",
+        "description": "Share a file or folder with people on this server with Share… in Files",
+        "keywords": "share file, share folder, files, shared folder"
+      },
+      "sharedMailboxes": {
+        "label": "Shared mailboxes",
+        "description": "Mailboxes several users read, like info@, and who may send as them",
+        "keywords": "shared mailbox, team mailbox, info, members, send as, group mailbox"
+      },
+      "chatBoardSharing": {
+        "label": "Shared boards",
+        "description": "Boards are shared through chat; all your sharing is under Sharing",
+        "keywords": "share board, board, kanban, tasks, matrix"
       }
     },
     "mailbox": {

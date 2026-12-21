@@ -1195,7 +1195,8 @@
       "about": "Over Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notities"
+      "notes": "Notities",
+      "sharing": "Delen"
     },
     "panel": {
       "title": "Instellingen",
@@ -1777,6 +1778,51 @@
         "label": "Activiteit bewaren",
         "description": "Hoeveel dagen het activiteitenlogboek bewaard blijft",
         "keywords": "bewaartermijn, dagen, geschiedenis"
+      },
+      "sharingOverview": {
+        "label": "Delen",
+        "description": "Alles wat met je gedeeld is en alles wat je deelt",
+        "keywords": "delen, gedeeld, rechten, toegang, wie kan zien, overzicht"
+      },
+      "sharedWithMe": {
+        "label": "Gedeeld met mij",
+        "description": "Agenda's, borden, bestanden en mailboxen die anderen met je delen",
+        "keywords": "gedeeld met mij, verlaten, uitnodigingen, deelnemen"
+      },
+      "whatIShare": {
+        "label": "Wat ik deel",
+        "description": "Wie toegang heeft tot je agenda's, borden en bestanden",
+        "keywords": "wat ik deel, gedeeld door mij, stoppen met delen, intrekken, leden, personen, rechten"
+      },
+      "publicLinks": {
+        "label": "Openbare links",
+        "description": "Links naar je bestanden die iedereen met de link kan openen",
+        "keywords": "openbare link, link, downloadlink, wachtwoord, verloopt, intrekken"
+      },
+      "calendarSharing": {
+        "label": "Agenda's delen",
+        "description": "Deel een agenda via het ⋯-menu in de agendalijst",
+        "keywords": "agenda delen, agendaleden, vrij/bezet, bezet, gezinsagenda"
+      },
+      "boardSharing": {
+        "label": "Borden delen",
+        "description": "Deel een takenlijst als bord met Delen… in Taken; vereist chat",
+        "keywords": "bord delen, bordleden, kanban, takenlijst, gedeelde taken"
+      },
+      "fileSharing": {
+        "label": "Bestanden delen",
+        "description": "Deel een bestand of map met mensen op deze server met Delen… in Bestanden",
+        "keywords": "bestand delen, map delen, bestanden, gedeelde map"
+      },
+      "sharedMailboxes": {
+        "label": "Gedeelde mailboxen",
+        "description": "Mailboxen die meerdere gebruikers lezen, zoals info@, en wie als die mailbox mag verzenden",
+        "keywords": "gedeelde mailbox, teammailbox, info, leden, verzenden als, groepsmailbox"
+      },
+      "chatBoardSharing": {
+        "label": "Gedeelde borden",
+        "description": "Borden worden via de chat gedeeld; alles wat je deelt staat onder Delen",
+        "keywords": "bord delen, bord, kanban, taken, matrix"
       }
     },
     "mailbox": {

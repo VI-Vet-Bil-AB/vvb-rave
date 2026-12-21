@@ -1195,7 +1195,8 @@
       "about": "Sobre o Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notas"
+      "notes": "Notas",
+      "sharing": "Partilha"
     },
     "panel": {
       "title": "Configurações",
@@ -1777,6 +1778,51 @@
         "label": "Guardar a atividade durante",
         "description": "Quantos dias o registo de atividade é guardado",
         "keywords": "retenção, dias, histórico"
+      },
+      "sharingOverview": {
+        "label": "Partilha",
+        "description": "Tudo o que partilham consigo e tudo o que partilha",
+        "keywords": "partilhar, partilha, partilhado, permissões, acesso, quem pode ver, resumo"
+      },
+      "sharedWithMe": {
+        "label": "Partilhado comigo",
+        "description": "Calendários, quadros, ficheiros e caixas que outros partilham consigo",
+        "keywords": "partilhado comigo, sair, convites, aderir"
+      },
+      "whatIShare": {
+        "label": "O que partilho",
+        "description": "Quem tem acesso aos seus calendários, quadros e ficheiros",
+        "keywords": "o que partilho, partilhado por mim, deixar de partilhar, revogar, membros, pessoas, permissões"
+      },
+      "publicLinks": {
+        "label": "Ligações públicas",
+        "description": "Ligações para os seus ficheiros que qualquer pessoa com a ligação pode abrir",
+        "keywords": "ligação pública, ligação, ligação de transferência, palavra-passe, validade, revogar"
+      },
+      "calendarSharing": {
+        "label": "Partilhar calendários",
+        "description": "Partilhe um calendário a partir do menu ⋯ na lista de calendários",
+        "keywords": "partilhar calendário, membros do calendário, livre/ocupado, ocupado, calendário familiar"
+      },
+      "boardSharing": {
+        "label": "Partilhar quadros",
+        "description": "Partilhe uma lista de tarefas como quadro com Partilhar… em Tarefas; requer chat",
+        "keywords": "partilhar quadro, membros do quadro, kanban, lista de tarefas, tarefas partilhadas"
+      },
+      "fileSharing": {
+        "label": "Partilhar ficheiros",
+        "description": "Partilhe um ficheiro ou pasta com pessoas deste servidor com Partilhar… em Ficheiros",
+        "keywords": "partilhar ficheiro, partilhar pasta, ficheiros, pasta partilhada"
+      },
+      "sharedMailboxes": {
+        "label": "Caixas partilhadas",
+        "description": "Caixas lidas por vários utilizadores, como info@, e quem pode enviar como elas",
+        "keywords": "caixa partilhada, caixa de equipa, info, membros, enviar como, caixa de grupo"
+      },
+      "chatBoardSharing": {
+        "label": "Quadros partilhados",
+        "description": "Os quadros são partilhados pelo chat; tudo o que partilha está em Partilha",
+        "keywords": "partilhar quadro, quadro, kanban, tarefas, matrix"
       }
     },
     "mailbox": {

@@ -216,6 +216,8 @@ export interface UiState {
   chatRoomId: string | null;
   /** A message of the open room to show (a link to it, a saved message), until the room has shown it. */
   chatFocusEventId: string | null;
+  /** A calendar of the quick list to show and point at once (`share:<id>`, `rave:<id>`; #/calendar?calendar=). */
+  calendarFocus: string | null;
   /** Contacts view: the open contact (mirrored in the URL, so Back returns to the list). */
   contactId: string | null;
   /**
@@ -341,6 +343,7 @@ export interface UiState {
   setTaskSelection: (listId: number | null, taskId: string | null) => void;
   setChatRoom: (roomId: string | null) => void;
   setChatFocus: (eventId: string | null) => void;
+  setCalendarFocus: (key: string | null) => void;
   setBoardInviteFocus: (room: string | null) => void;
   setBoardChangedFocus: (listId: number | null) => void;
   /** Open a contact (null: the list); `show` also goes to the Contacts view. */
@@ -608,6 +611,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setChatRoom: (roomId) => set({ chatRoomId: roomId }),
   chatFocusEventId: null,
   setChatFocus: (eventId) => set({ chatFocusEventId: eventId }),
+  calendarFocus: null,
+  setCalendarFocus: (key) => set({ calendarFocus: key }),
   boardInviteFocus: null,
   setBoardInviteFocus: (room) => set({ boardInviteFocus: room }),
   boardChangedFocus: null,

@@ -1195,7 +1195,8 @@
       "about": "Über Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "sharing": "Teilen"
     },
     "panel": {
       "title": "Einstellungen",
@@ -1777,6 +1778,51 @@
         "label": "Aktivität aufbewahren",
         "description": "Wie viele Tage das Aktivitätsprotokoll aufbewahrt wird",
         "keywords": "Aufbewahrung, Tage, Verlauf"
+      },
+      "sharingOverview": {
+        "label": "Teilen",
+        "description": "Alles, was mit dir geteilt wird, und alles, was du teilst",
+        "keywords": "teilen, geteilt, freigabe, berechtigungen, zugriff, wer kann sehen, übersicht"
+      },
+      "sharedWithMe": {
+        "label": "Mit mir geteilt",
+        "description": "Kalender, Boards, Dateien und Postfächer, die andere mit dir teilen",
+        "keywords": "mit mir geteilt, verlassen, einladungen, beitreten"
+      },
+      "whatIShare": {
+        "label": "Was ich teile",
+        "description": "Wer Zugriff auf deine Kalender, Boards und Dateien hat",
+        "keywords": "was ich teile, von mir geteilt, nicht mehr teilen, widerrufen, mitglieder, personen, berechtigungen"
+      },
+      "publicLinks": {
+        "label": "Öffentliche Links",
+        "description": "Links zu deinen Dateien, die jeder mit dem Link öffnen kann",
+        "keywords": "öffentlicher link, link, downloadlink, passwort, ablauf, widerrufen"
+      },
+      "calendarSharing": {
+        "label": "Kalender teilen",
+        "description": "Teile einen Kalender über sein ⋯-Menü in der Kalenderliste",
+        "keywords": "kalender teilen, kalendermitglieder, frei/belegt, belegt, familienkalender"
+      },
+      "boardSharing": {
+        "label": "Boards teilen",
+        "description": "Teile eine Aufgabenliste als Board mit Teilen… in Aufgaben; braucht Chat",
+        "keywords": "board teilen, board-mitglieder, kanban, aufgabenliste, geteilte aufgaben"
+      },
+      "fileSharing": {
+        "label": "Dateien teilen",
+        "description": "Teile eine Datei oder einen Ordner mit Personen auf diesem Server mit Teilen… in Dateien",
+        "keywords": "datei teilen, ordner teilen, dateien, geteilter ordner"
+      },
+      "sharedMailboxes": {
+        "label": "Geteilte Postfächer",
+        "description": "Postfächer, die mehrere Benutzer lesen, wie info@, und wer als sie senden darf",
+        "keywords": "geteiltes postfach, teampostfach, info, mitglieder, senden als, gruppenpostfach"
+      },
+      "chatBoardSharing": {
+        "label": "Geteilte Boards",
+        "description": "Boards werden über den Chat geteilt; alles, was du teilst, steht unter Teilen",
+        "keywords": "board teilen, board, kanban, aufgaben, matrix"
       }
     },
     "mailbox": {

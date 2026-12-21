@@ -1195,7 +1195,8 @@
       "about": "Om Rave",
       "chat": "Chatt",
       "webhooks": "Webhooks",
-      "notes": "Anteckningar"
+      "notes": "Anteckningar",
+      "sharing": "Delning"
     },
     "panel": {
       "title": "Inställningar",
@@ -1777,6 +1778,51 @@
         "label": "Spara aktivitet i",
         "description": "Hur många dagar aktivitetsloggen sparas",
         "keywords": "lagring, dagar, historik"
+      },
+      "sharingOverview": {
+        "label": "Delning",
+        "description": "Allt som delas med dig och allt du delar",
+        "keywords": "dela, delning, delad, delat, behörighet, åtkomst, vem kan se, översikt"
+      },
+      "sharedWithMe": {
+        "label": "Delat med mig",
+        "description": "Kalendrar, tavlor, filer och brevlådor som andra delar med dig",
+        "keywords": "delat med mig, lämna, inbjudningar, gå med"
+      },
+      "whatIShare": {
+        "label": "Det jag delar",
+        "description": "Vem som har åtkomst till dina kalendrar, tavlor och filer",
+        "keywords": "det jag delar, delat av mig, sluta dela, återkalla, medlemmar, personer, behörighet"
+      },
+      "publicLinks": {
+        "label": "Publika länkar",
+        "description": "Länkar till dina filer som vem som helst med länken kan öppna",
+        "keywords": "publik länk, länk, nedladdningslänk, lösenord, utgång, återkalla"
+      },
+      "calendarSharing": {
+        "label": "Dela kalendrar",
+        "description": "Dela en kalender från dess ⋯-meny i kalenderlistan",
+        "keywords": "dela kalender, kalendermedlemmar, ledig/upptagen, upptagen, familjekalender"
+      },
+      "boardSharing": {
+        "label": "Dela tavlor",
+        "description": "Dela en uppgiftslista som tavla med Dela… i Uppgifter; kräver chatt",
+        "keywords": "dela tavla, tavelmedlemmar, kanban, uppgiftslista, delade uppgifter"
+      },
+      "fileSharing": {
+        "label": "Dela filer",
+        "description": "Dela en fil eller mapp med personer på den här servern med Dela… i Filer",
+        "keywords": "dela fil, dela mapp, filer, delad mapp"
+      },
+      "sharedMailboxes": {
+        "label": "Delade brevlådor",
+        "description": "Brevlådor som flera användare läser, som info@, och vem som får skicka som dem",
+        "keywords": "delad brevlåda, teambrevlåda, info, medlemmar, skicka som, gruppbrevlåda"
+      },
+      "chatBoardSharing": {
+        "label": "Delade tavlor",
+        "description": "Tavlor delas via chatten; allt du delar finns under Delning",
+        "keywords": "dela tavla, tavla, kanban, uppgifter, matrix"
       }
     },
     "mailbox": {

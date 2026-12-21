@@ -1195,7 +1195,8 @@
       "about": "Acerca de Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notas"
+      "notes": "Notas",
+      "sharing": "Compartir"
     },
     "panel": {
       "title": "Configuración",
@@ -1777,6 +1778,51 @@
         "label": "Conservar la actividad",
         "description": "Cuántos días se conserva el registro de actividad",
         "keywords": "conservación, días, historial"
+      },
+      "sharingOverview": {
+        "label": "Compartir",
+        "description": "Todo lo que comparten contigo y todo lo que compartes",
+        "keywords": "compartir, compartido, permisos, acceso, quién puede ver, resumen"
+      },
+      "sharedWithMe": {
+        "label": "Compartido conmigo",
+        "description": "Calendarios, tableros, archivos y buzones que otros comparten contigo",
+        "keywords": "compartido conmigo, salir, invitaciones, unirse"
+      },
+      "whatIShare": {
+        "label": "Lo que comparto",
+        "description": "Quién tiene acceso a tus calendarios, tableros y archivos",
+        "keywords": "lo que comparto, compartido por mí, dejar de compartir, revocar, miembros, personas, permisos"
+      },
+      "publicLinks": {
+        "label": "Enlaces públicos",
+        "description": "Enlaces a tus archivos que cualquiera con el enlace puede abrir",
+        "keywords": "enlace público, enlace, enlace de descarga, contraseña, caducidad, revocar"
+      },
+      "calendarSharing": {
+        "label": "Compartir calendarios",
+        "description": "Comparte un calendario desde su menú ⋯ en la lista de calendarios",
+        "keywords": "compartir calendario, miembros del calendario, libre/ocupado, ocupado, calendario familiar"
+      },
+      "boardSharing": {
+        "label": "Compartir tableros",
+        "description": "Comparte una lista de tareas como tablero con Compartir… en Tareas; requiere chat",
+        "keywords": "compartir tablero, miembros del tablero, kanban, lista de tareas, tareas compartidas"
+      },
+      "fileSharing": {
+        "label": "Compartir archivos",
+        "description": "Comparte un archivo o carpeta con personas de este servidor con Compartir… en Archivos",
+        "keywords": "compartir archivo, compartir carpeta, archivos, carpeta compartida"
+      },
+      "sharedMailboxes": {
+        "label": "Buzones compartidos",
+        "description": "Buzones que leen varios usuarios, como info@, y quién puede enviar como ellos",
+        "keywords": "buzón compartido, buzón de equipo, info, miembros, enviar como, buzón de grupo"
+      },
+      "chatBoardSharing": {
+        "label": "Tableros compartidos",
+        "description": "Los tableros se comparten por el chat; todo lo que compartes está en Compartir",
+        "keywords": "compartir tablero, tablero, kanban, tareas, matrix"
       }
     },
     "mailbox": {

@@ -1195,7 +1195,8 @@
       "about": "Informazioni su Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Note"
+      "notes": "Note",
+      "sharing": "Condivisione"
     },
     "panel": {
       "title": "Impostazioni",
@@ -1777,6 +1778,51 @@
         "label": "Conserva l'attività per",
         "description": "Per quanti giorni viene conservato il registro attività",
         "keywords": "conservazione, giorni, cronologia"
+      },
+      "sharingOverview": {
+        "label": "Condivisione",
+        "description": "Tutto ciò che è condiviso con te e tutto ciò che condividi",
+        "keywords": "condividere, condivisione, condiviso, permessi, accesso, chi può vedere, panoramica"
+      },
+      "sharedWithMe": {
+        "label": "Condivisi con me",
+        "description": "Calendari, bacheche, file e caselle che altri condividono con te",
+        "keywords": "condivisi con me, lascia, inviti, unisciti"
+      },
+      "whatIShare": {
+        "label": "Cosa condivido",
+        "description": "Chi ha accesso ai tuoi calendari, bacheche e file",
+        "keywords": "cosa condivido, condivisi da me, smetti di condividere, revoca, membri, persone, permessi"
+      },
+      "publicLinks": {
+        "label": "Link pubblici",
+        "description": "Link ai tuoi file che chiunque abbia il link può aprire",
+        "keywords": "link pubblico, link, link di download, password, scadenza, revoca"
+      },
+      "calendarSharing": {
+        "label": "Condividere calendari",
+        "description": "Condividi un calendario dal suo menu ⋯ nell'elenco dei calendari",
+        "keywords": "condividi calendario, membri del calendario, libero/occupato, occupato, calendario di famiglia"
+      },
+      "boardSharing": {
+        "label": "Condividere bacheche",
+        "description": "Condividi un elenco di attività come bacheca con Condividi… in Attività; serve la chat",
+        "keywords": "condividi bacheca, membri della bacheca, kanban, elenco attività, attività condivise"
+      },
+      "fileSharing": {
+        "label": "Condividere file",
+        "description": "Condividi un file o una cartella con persone di questo server con Condividi… in File",
+        "keywords": "condividi file, condividi cartella, file, cartella condivisa"
+      },
+      "sharedMailboxes": {
+        "label": "Caselle condivise",
+        "description": "Caselle lette da più utenti, come info@, e chi può inviare a loro nome",
+        "keywords": "casella condivisa, casella del team, info, membri, invia come, casella di gruppo"
+      },
+      "chatBoardSharing": {
+        "label": "Bacheche condivise",
+        "description": "Le bacheche si condividono tramite la chat; tutte le condivisioni sono in Condivisione",
+        "keywords": "condividi bacheca, bacheca, kanban, attività, matrix"
       }
     },
     "mailbox": {

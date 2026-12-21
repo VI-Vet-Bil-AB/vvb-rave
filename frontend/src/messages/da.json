@@ -1195,7 +1195,8 @@
       "about": "Om Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Noter"
+      "notes": "Noter",
+      "sharing": "Deling"
     },
     "panel": {
       "title": "Indstillinger",
@@ -1777,6 +1778,51 @@
         "label": "Gem aktivitet i",
         "description": "Hvor mange dage aktivitetsloggen gemmes",
         "keywords": "opbevaring, dage, historik"
+      },
+      "sharingOverview": {
+        "label": "Deling",
+        "description": "Alt der er delt med dig, og alt du deler",
+        "keywords": "del, deling, delt, tilladelser, adgang, hvem kan se, oversigt"
+      },
+      "sharedWithMe": {
+        "label": "Delt med mig",
+        "description": "Kalendere, tavler, filer og postkasser andre deler med dig",
+        "keywords": "delt med mig, forlad, invitationer, deltag"
+      },
+      "whatIShare": {
+        "label": "Det jeg deler",
+        "description": "Hvem der har adgang til dine kalendere, tavler og filer",
+        "keywords": "det jeg deler, delt af mig, stop deling, tilbagekald, medlemmer, personer, tilladelser"
+      },
+      "publicLinks": {
+        "label": "Offentlige links",
+        "description": "Links til dine filer, som alle med linket kan åbne",
+        "keywords": "offentligt link, link, downloadlink, adgangskode, udløb, tilbagekald"
+      },
+      "calendarSharing": {
+        "label": "Del kalendere",
+        "description": "Del en kalender fra dens ⋯-menu i kalenderlisten",
+        "keywords": "del kalender, kalendermedlemmer, ledig/optaget, optaget, familiekalender"
+      },
+      "boardSharing": {
+        "label": "Del tavler",
+        "description": "Del en opgaveliste som tavle med Del… i Opgaver; kræver chat",
+        "keywords": "del tavle, tavlemedlemmer, kanban, opgaveliste, delte opgaver"
+      },
+      "fileSharing": {
+        "label": "Del filer",
+        "description": "Del en fil eller mappe med personer på denne server med Del… i Filer",
+        "keywords": "del fil, del mappe, filer, delt mappe"
+      },
+      "sharedMailboxes": {
+        "label": "Delte postkasser",
+        "description": "Postkasser flere brugere læser, som info@, og hvem der må sende som dem",
+        "keywords": "delt postkasse, teampostkasse, info, medlemmer, send som, gruppepostkasse"
+      },
+      "chatBoardSharing": {
+        "label": "Delte tavler",
+        "description": "Tavler deles via chatten; alt du deler er under Deling",
+        "keywords": "del tavle, tavle, kanban, opgaver, matrix"
       }
     },
     "mailbox": {

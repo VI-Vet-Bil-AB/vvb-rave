@@ -92,6 +92,34 @@ describe("settings registry", () => {
     expect(top("sso")).toBe("Single sign-on › SSO providers");
   });
 
+  it("finds every place to share and the overview (#194)", () => {
+    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "signin", "security", "access", "sharing", "webhooks", "pgp"]);
+    expect(top("sharing")).toBe("Sharing › Sharing");
+    expect(top("share")).toBe("Sharing › Sharing");
+    expect(top("shared with me")).toBe("Sharing › Shared with me");
+    expect(top("invitations")).toBe("Sharing › Shared with me");
+    expect(top("stop sharing")).toBe("Sharing › What I share");
+    expect(top("public link")).toBe("Sharing › Public links");
+    expect(top("download link")).toBe("Sharing › Public links");
+    expect(top("share calendar")).toBe("Calendars › Sharing calendars");
+    expect(top("free busy")).toBe("Calendars › Sharing calendars");
+    expect(top("share board")).toBe("Sharing › Sharing boards");
+    expect(top("kanban")).toBe("Sharing › Sharing boards");
+    expect(top("share folder")).toBe("Sharing › Sharing files");
+    expect(top("shared mailbox")).toBe("Users › Shared mailboxes");
+    expect(top("team mailbox")).toBe("Users › Shared mailboxes");
+    // Each app's own tab points there too.
+    const ids = (q: string) => searchSettings(q).map((e) => `${e.tab}/${e.id}`);
+    expect(ids("share board")).toContain("chat/setting-chat-board-sharing");
+    expect(ids("share calendar")).toContain("calendars/setting-calendar-sharing");
+    // Without Files sharing, public links or chat: no rows for them, but boards still say they need chat.
+    const bare = (r: SettingsRequirement) => r !== "files_sharing" && r !== "public_links" && r !== "chat" && r !== "admin";
+    expect(searchSettings("public link", bare).map((e) => e.id)).not.toContain("setting-public-links");
+    expect(searchSettings("share folder", bare).map((e) => e.id)).not.toContain("setting-file-sharing");
+    expect(top("share board", bare)).toBe("Sharing › Sharing boards");
+    expect(searchSettings("shared mailbox", bare).map((e) => e.id)).not.toContain("setting-admin-shared");
+  });
+
   it("maps old tab names to the new tabs", () => {
     expect(normalizeSettingsTab("display")).toBe("appearance");
     expect(normalizeSettingsTab("filters")).toBe("filters");
@@ -141,6 +169,14 @@ describe("settings registry", () => {
       expect(top("alias")).toBe("Konton › Adresser");
       expect(top("avsändare")).toBe("Konton › Avsändaridentiteter");
       expect(top("signatur")).toBe("Konton › Signaturer");
+      // Sharing, in Swedish and English.
+      expect(settingsTab("sharing")?.label).toBe("Delning");
+      expect(top("delning")).toBe("Delning › Delning");
+      expect(top("delat med mig")).toBe("Delning › Delat med mig");
+      expect(top("delad brevlåda")).toBe("Användare › Delade brevlådor");
+      expect(top("publik länk")).toBe("Delning › Publika länkar");
+      expect(top("dela kalender")).toBe("Kalendrar › Dela kalendrar");
+      expect(top("public link")).toBe("Delning › Publika länkar");
     });
   });
 });
