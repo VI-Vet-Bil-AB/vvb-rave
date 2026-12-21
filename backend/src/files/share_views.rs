@@ -1,0 +1,175 @@
+//! What a user's Files sharing lists (#118): their shares and public links
+//! with the items, and what others shared with them. Read by Files'
+//! *Sharing* and *Shared with me* (`routes::files_share`) and by Settings →
+//! Sharing (`crate::sharing`).
+
+use serde::Serialize;
+
+use crate::auth::session::SessionState;
+use crate::db::server::with_server_db;
+use crate::error::AppError;
+use crate::files::db::{self as fdb, FileRow};
+use crate::files::ops::{files_error, run};
+use crate::files::sharing::{self as sh, Link, Share};
+use crate::files::{kinds, now};
+use crate::routes::AppServices;
+
+/// Run `f` on the server database.
+pub(crate) async fn server<T: Send + 'static>(
+    services: &AppServices,
+    f: impl FnOnce(&rusqlite::Connection) -> Result<T, String> + Send + 'static,
+) -> Result<T, AppError> {
+    with_server_db(&services.server_db, f).await.map_err(AppError::InternalError)
+}
+
+/// Run `f` on another user's (the owner's) database.
+pub(crate) async fn on_owner<T: Send + 'static>(
+    services: &AppServices,
+    owner: &str,
+    f: impl FnOnce(&rusqlite::Connection) -> fdb::R<T> + Send + 'static,
+) -> Result<T, AppError> {
+    crate::db::pool::with_user_db(&services.db_pool_manager, owner, move |c| Ok(f(c)))
+        .await
+        .map_err(AppError::InternalError)?
+        .map_err(files_error)
+}
+
+/// An item as the people it is shared with see it: no tags, no source, no
+/// place in the owner's tree.
+#[derive(Debug, Clone, Serialize)]
+pub struct SharedEntry {
+    pub id: i64,
+    pub name: String,
+    /// `file` or `folder`.
+    pub kind: String,
+    /// As `FileEntry.file_type`.
+    pub file_type: String,
+    pub size: i64,
+    pub mime: String,
+    pub modified_at: i64,
+}
+
+pub(crate) fn shared_entry(f: &FileRow) -> SharedEntry {
+    SharedEntry {
+        id: f.id,
+        name: f.name.clone(),
+        kind: f.kind.clone(),
+        file_type: if f.is_folder() { "folder".into() } else { kinds::kind_of(&f.name, &f.mime).into() },
+        size: f.size,
+        mime: f.mime.clone(),
+        modified_at: f.modified_at,
+    }
+}
+
+/// A public link as its owner sees it.
+#[derive(Debug, Clone, Serialize)]
+pub struct LinkEntry {
+    pub id: String,
+    pub file_id: i64,
+    /// The link's secret part; the page is `<base>/s/<token>`.
+    pub token: String,
+    pub created_at: i64,
+    pub expires_at: Option<i64>,
+    pub has_password: bool,
+    pub max_downloads: Option<i64>,
+    pub downloads: i64,
+    pub last_access_at: Option<i64>,
+    /// Expired or at its download limit (kept until revoked or pruned).
+    pub expired: bool,
+    /// In *Shared by me*: the item (absent when it is gone or in the trash).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<SharedEntry>,
+}
+
+pub(crate) fn link_entry(l: &Link, item: Option<SharedEntry>, now: i64) -> LinkEntry {
+    LinkEntry {
+        id: l.id.clone(),
+        file_id: l.file_id,
+        token: l.token.clone(),
+        created_at: l.created_at,
+        expires_at: l.expires_at,
+        has_password: l.password_hash.is_some(),
+        max_downloads: l.max_downloads,
+        downloads: l.downloads,
+        last_access_at: l.last_access_at,
+        expired: !l.usable(now),
+        item,
+    }
+}
+
+/// A share with a user as its owner sees it.
+#[derive(Debug, Clone, Serialize)]
+pub struct ShareEntry {
+    pub id: String,
+    pub file_id: i64,
+    pub login: String,
+    pub created_at: i64,
+    /// When the recipient last opened it.
+    pub last_access_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<SharedEntry>,
+}
+
+pub(crate) fn share_entry(s: &Share, item: Option<SharedEntry>) -> ShareEntry {
+    ShareEntry { id: s.id.clone(), file_id: s.file_id, login: s.recipient_login.clone(), created_at: s.created_at, last_access_at: s.last_access_at, item }
+}
+
+/// A share as its recipient sees it.
+#[derive(Debug, Clone, Serialize)]
+pub struct SharedWithMeEntry {
+    pub id: String,
+    /// Who shared it.
+    pub owner: String,
+    pub created_at: i64,
+    pub item: SharedEntry,
+}
+
+/// The share's item in its owner's Files, live; `None` when it is gone, in
+/// the trash, or its owner cannot share (disabled, being deleted).
+pub(crate) async fn share_root(services: &AppServices, share: &Share) -> Option<FileRow> {
+    let owner = share.owner_hash.clone();
+    if !server(services, move |c| sh::owner_active(c, &owner)).await.ok()? || services.db_pool_manager.gate().is_deleted(&share.owner_hash) {
+        return None;
+    }
+    let id = share.file_id;
+    on_owner(services, &share.owner_hash, move |c| fdb::get_live(c, id)).await.ok()
+}
+
+/// Every live link and share the user made, with their items (none for an
+/// item gone or in the trash).
+pub(crate) async fn shared_by_me(services: &AppServices, session: &SessionState) -> Result<(Vec<LinkEntry>, Vec<ShareEntry>), AppError> {
+    let owner = session.user_hash.clone();
+    let (links, shares) = server(services, move |c| Ok((sh::links_of(c, &owner, None)?, sh::shares_of_owner(c, &owner, None)?))).await?;
+    let mut ids: Vec<i64> = links.iter().map(|l| l.file_id).chain(shares.iter().map(|s| s.file_id)).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let items = run(services, session, move |c| {
+        let mut m = std::collections::HashMap::new();
+        for id in ids {
+            if let Ok(f) = fdb::get_live(c, id) {
+                m.insert(id, shared_entry(&f));
+            }
+        }
+        Ok(m)
+    })
+    .await?;
+    let now = now();
+    Ok((
+        links.iter().map(|l| link_entry(l, items.get(&l.file_id).cloned(), now)).collect(),
+        shares.iter().map(|s| share_entry(s, items.get(&s.file_id).cloned())).collect(),
+    ))
+}
+
+/// What others shared with the user (live items only; the caller checks
+/// that sharing is on).
+pub(crate) async fn shared_with_me(services: &AppServices, user_hash: &str) -> Result<Vec<SharedWithMeEntry>, AppError> {
+    let me = user_hash.to_string();
+    let shares = server(services, move |c| sh::shares_for(c, &me)).await?;
+    let mut items = Vec::new();
+    for s in shares {
+        if let Some(f) = share_root(services, &s).await {
+            items.push(SharedWithMeEntry { id: s.id, owner: s.owner_login, created_at: s.created_at, item: shared_entry(&f) });
+        }
+    }
+    Ok(items)
+}
