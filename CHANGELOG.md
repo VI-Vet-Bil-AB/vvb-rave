@@ -6,6 +6,8 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+## [0.24.0] – 2026-12-21
+
 ### Added
 
 - **The Debian/Proxmox installer can use the mail server you run already.** `RAVE_MAIL_SERVER=external` with `RAVE_IMAP_HOST` (and, where they differ from IMAPS on 993 and STARTTLS submission on 587, `RAVE_IMAP_TLS`/`_PORT` and `RAVE_SMTP_HOST`/`_TLS`/`_PORT`; optionally `RAVE_SIEVE_HOST`, `RAVE_LMTP_HOST` and `RAVE_MAIL_CA_CERT` for a self-signed certificate) installs Rave alone in front of it, for mox, Stalwart, Dovecot with Postfix and the like: no Dovecot is installed and `/etc/dovecot` is left alone, people sign in with their login on that server, and the installer checks at the end that IMAP and SMTP answer (a warning, not a stop). `proxmox-rave.sh` asks for it in its advanced settings and passes the settings on. The choice is kept by re-runs and `rave-admin update`, which never add Dovecot later. Users, passwords and Administration in the web are the mail server's then: `rave-admin adduser`, `passwd`, `list` and the other user and mail-store commands refuse with a note, and `rave-admin backup` copies Rave's data and settings only. `DRY_RUN=1 bash install.sh` shows the settings, the steps and the `rave.env` block without changing anything. See [Using an existing mail server](deploy/lxc/README.md#using-an-existing-mail-server).
@@ -33,6 +35,14 @@ version may change configuration or behaviour. Details of each change are in
 - **The keyboard no longer covers the mail you are writing on a phone** ([#104](https://github.com/henrikekblad/rave/issues/104)). Compose opened as a half-height sheet, and with the keyboard up there was no room left for the body, and the buttons below it (Send, the rich/plain text switch, Discard) were cut off. The row of buttons under the mail also scrolls sideways on narrow phones, so none of them is cut off. Compose now goes full screen as soon as you tap a field; *Collapse* still makes it a sheet again.
 - **A refused task change leaves nothing half done.** Creating a task with a label, milestone, link or assignee its board does not have was refused only after the task had been made without them, so an agent (MCP `create_task`) that tried again left a new card each time; a change (`update_task`, `update_tasks`, or the web) could likewise change the title and then refuse the label. Labels, milestone, links and assignees are now checked before anything is written, on CalDAV and Google lists before the server is asked, so a refusal makes no task and changes nothing.
 - **Secondary text is easier to read** ([#153](https://github.com/henrikekblad/rave/issues/153)). Dates, read senders, settings labels and descriptions were only 4.6:1 in the default light theme and 4.2:1 on panels such as Settings, below WCAG AA. Every palette now places its secondary text so it reaches at least 5.3:1 on backgrounds and panels and 4.8:1 on hover and selected rows, in light and dark, and a few notes, hints and error texts that were faded further use the normal secondary colour.
+
+### Known issues
+
+- **Repeating events with extra dates (RDATE) from other apps:** Rave shows, reminds and syncs every date, but changing the repetition of such a series in Rave's web calendar drops the extra dates (change it in the app that made it), and an `.ics` file imported into Rave keeps neither extra nor removed dates (RDATE, EXDATE).
+- **The Debian/Proxmox install with an existing mail server** has no Administration in the web (users, single sign-on, shared mailboxes): users and passwords are the mail server's. See [deploy/lxc](deploy/lxc/README.md).
+- **WordCraft and GridCraft are temporary builds** from fork releases, as in 0.21.0, until the fixes are released upstream.
+
+Thanks to @plasmadice (#153), @cdn4lf (#104, #152), the people on Reddit whose questions became inline PGP, key server lookups and the fetch interval, and everyone else who opened issues.
 
 ## [0.23.0] – 2026-12-20
 
