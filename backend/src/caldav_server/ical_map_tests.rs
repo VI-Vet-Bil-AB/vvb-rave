@@ -207,3 +207,25 @@ fn objects_that_are_not_one_event_are_refused() {
     assert_eq!(project(&wrap(only_override)).unwrap_err(), Refusal::Invalid);
     assert!(project(&wrap(&ev("a"))).is_ok());
 }
+
+#[test]
+fn guests_answers_go_onto_their_attendee_lines() {
+    let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:m@x\r\nDTSTART:20270101T090000Z\r\nORGANIZER:mailto:alice@example.com\r\n\
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:alice@example.com\r\nATTENDEE;CN=Bob;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:Bob@Example.com\r\n\
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:guest@example.org\r\nATTENDEE:mailto:new@example.org\r\nX-KEEP:yes\r\nEND:VEVENT\r\n\
+BEGIN:VEVENT\r\nUID:m@x\r\nRECURRENCE-ID:20270108T090000Z\r\nDTSTART:20270108T100000Z\r\nORGANIZER:mailto:alice@example.com\r\n\
+ATTENDEE:mailto:bob@example.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let answers: std::collections::BTreeMap<String, String> =
+        [("bob@example.com".to_string(), "ACCEPTED".to_string()), ("alice@example.com".to_string(), "DECLINED".to_string())].into();
+    let out = with_answers(text, &answers).replace("\r\n ", "");
+    // Bob's answer on his line in every component, his other parameters kept.
+    assert!(out.contains("ATTENDEE;CN=Bob;PARTSTAT=ACCEPTED;RSVP=TRUE:mailto:Bob@Example.com\r\n"), "{out}");
+    assert!(out.contains("ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.com\r\n"), "{out}");
+    // No answer from Rave: asked again, whatever the client's copy said.
+    assert!(out.contains("ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:guest@example.org\r\n"), "{out}");
+    assert!(out.contains("ATTENDEE:mailto:new@example.org\r\n"), "no PARTSTAT is NEEDS-ACTION already: {out}");
+    // The organizer's own line and everything else stay.
+    assert!(out.contains("ATTENDEE;PARTSTAT=ACCEPTED:mailto:alice@example.com\r\n") && out.contains("X-KEEP:yes"), "{out}");
+    // Nothing to change: the same text, byte for byte.
+    assert_eq!(with_answers(&out, &answers), out);
+}

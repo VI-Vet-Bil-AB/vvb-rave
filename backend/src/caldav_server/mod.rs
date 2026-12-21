@@ -807,7 +807,7 @@ impl Ctx {
                             return Err(Fail::cond(StatusCode::FORBIDDEN, true, "no-uid-conflict", Some(&format!("{me}{}", enc(&n)))));
                         }
                         organizer_check(&loaded, &projected, &actor, &coll.owner_login)?;
-                        ical_map::render(&loaded.master, &loaded.overrides, loaded.raw.as_deref(), &coll.owner_login)
+                        loaded.render(&coll.owner_login)
                     }
                     None => {
                         if store::count(c, coll.cal_id).map_err(Fail::internal)? >= store::MAX_RESOURCES {
@@ -855,7 +855,7 @@ impl Ctx {
                 check_preconditions(Some(&r.etag), matches.as_deref(), false)?;
                 let loaded = store::load(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
                 sharing::check_organizer(&loaded.master, None, &actor, &coll.owner_login).map_err(organizer_fail)?;
-                let before = ical_map::render(&loaded.master, &loaded.overrides, loaded.raw.as_deref(), &coll.owner_login);
+                let before = loaded.render(&coll.owner_login);
                 let before_event = match coll.access {
                     Access::Own => None,
                     Access::Read | Access::Write => crate::calendar::scheduling::own::load_master(c, &r.master_id).map_err(Fail::internal)?,
@@ -1335,7 +1335,7 @@ fn ical_map_clip(s: &str) -> String {
 /// A resource as a client gets it.
 fn render(c: &Connection, coll: &Coll, master_id: &str) -> Result<Option<String>, Fail> {
     let Some(l) = store::load(c, coll.cal_id, master_id).map_err(Fail::internal)? else { return Ok(None) };
-    Ok(ical_map::render(&l.master, &l.overrides, l.raw.as_deref(), &coll.owner_login))
+    Ok(l.render(&coll.owner_login))
 }
 
 /// `If-Match` / `If-None-Match: *` against the resource's current ETag (`None`: not there).
