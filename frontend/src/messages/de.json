@@ -587,7 +587,6 @@
       "tasksInCalendar": "Aufgaben im Kalender",
       "tasksInCalendarDescription": "Aufgaben mit Fälligkeitsdatum erscheinen an ihrem Tag im Kalender. Schalte eine Liste aus, deren Daten nur Erinnerungen sind.",
       "showListInCalendar": "{name} im Kalender anzeigen",
-      "confirmDisconnect": "{email} trennen? Seine Kalender verschwinden aus Rave.",
       "fetching": "Kalender werden abgerufen…",
       "primary": "primär",
       "readOnly": "schreibgeschützt",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Aus Rave entfernen (sie bleiben bei Google)",
         "detachRemoveHint": "Deine eigenen Kontakte, die verknüpft waren, bekommen ihre eigenen Angaben zurück. Bei Google wird in keinem Fall etwas gelöscht."
       },
+      "googleCalendar": {
+        "offQuestion": "Synchronisieren der Kalender von {name} beenden?",
+        "detachLegend": "Was mit den Terminen in Rave passiert",
+        "detachKeep": "Termine in einem eigenen Kalender behalten",
+        "detachKeepHint": "Sie kommen in einen neuen Kalender mit dem Namen des Kontos, mit Zeiten, Wiederholungen und Gästen (als Text). Du kannst ihn bearbeiten; er wird nicht mehr mit Google synchronisiert.",
+        "detachRemove": "Aus Rave entfernen (sie bleiben bei Google)",
+        "detachRemoveHint": "Das Konto bleibt für seine anderen Teile verbunden. Bei Google wird in keinem Fall etwas gelöscht.",
+        "kept": "{count, plural, one {# Termin} other {# Termine}} im Kalender {name} behalten.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Seine Aufgaben",
       "removeTasksKeep": "Aufgaben in Rave behalten",
       "removeTasksRemove": "Aus Rave entfernen (sie bleiben bei Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, in beide Richtungen",
       "serviceDrive": "Drive-Import",
       "serviceDriveGoogle": "nur lesend; wird erst nach Dateien kopiert, wenn du einen Import startest",
-      "googlePartsNote": "Rave fragt Google nur nach dem, was angehakt ist. Weiteres lässt sich später auf der Karte des Kontos hinzufügen, und Kontakte und Aufgaben lassen sich dort ausschalten, ohne das Konto zu trennen. Drive wird erst nach Dateien kopiert, wenn du einen Import startest. Google Fotos wird nicht verwendet.",
+      "googlePartsNote": "Rave fragt Google nur nach dem, was angehakt ist. Weiteres lässt sich später auf der Karte des Kontos hinzufügen, und Kalender, Kontakte und Aufgaben lassen sich dort ausschalten, ohne das Konto zu trennen. Drive wird erst nach Dateien kopiert, wenn du einen Import startest. Google Fotos wird nicht verwendet.",
       "chooser": {
         "title": "Konto hinzufügen",
         "description": "Wähle danach, wofür du es nutzen willst.",

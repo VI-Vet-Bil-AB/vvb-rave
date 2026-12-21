@@ -587,7 +587,6 @@
       "tasksInCalendar": "Tarefas no calendário",
       "tasksInCalendarDescription": "Tarefas com data de vencimento aparecem no seu dia no calendário. Desative uma lista cujas datas são apenas lembretes.",
       "showListInCalendar": "Mostrar {name} no calendário",
-      "confirmDisconnect": "Desconectar {email}? As agendas dela desaparecem do Rave.",
       "fetching": "Buscando agendas…",
       "primary": "principal",
       "readOnly": "somente leitura",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Removê-los do Rave (eles ficam no Google)",
         "detachRemoveHint": "Seus próprios contatos que estavam vinculados recuperam seus dados. Nada é excluído no Google em nenhum caso."
       },
+      "googleCalendar": {
+        "offQuestion": "Parar de sincronizar as agendas de {name}?",
+        "detachLegend": "O que acontece com os eventos no Rave",
+        "detachKeep": "Manter os eventos em uma agenda sua",
+        "detachKeepHint": "Eles vão para uma agenda nova com o nome da conta, com horários, repetições e convidados (como texto). Você pode editá-la; ela não sincroniza mais com o Google.",
+        "detachRemove": "Removê-los do Rave (eles ficam no Google)",
+        "detachRemoveHint": "A conta continua conectada para as outras partes. Nada é apagado no Google em nenhum caso.",
+        "kept": "{count, plural, one {# evento mantido} other {# eventos mantidos}} na agenda {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "As tarefas dela",
       "removeTasksKeep": "Manter as tarefas no Rave",
       "removeTasksRemove": "Removê-las do Rave (elas continuam no Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, nos dois sentidos",
       "serviceDrive": "Importação do Drive",
       "serviceDriveGoogle": "somente leitura; copiado para Arquivos só quando você inicia uma importação",
-      "googlePartsNote": "O Rave pede ao Google só o que está marcado. Dá para adicionar mais depois no cartão da conta, e desligar ali Contatos e Tarefas sem desconectá-la. O Drive só é copiado para Arquivos quando você inicia uma importação. O Google Fotos não é usado.",
+      "googlePartsNote": "O Rave pede ao Google só o que está marcado. Dá para adicionar mais depois no cartão da conta, e desligar ali Agenda, Contatos e Tarefas sem desconectá-la. O Drive só é copiado para Arquivos quando você inicia uma importação. O Google Fotos não é usado.",
       "chooser": {
         "title": "Adicionar uma conta",
         "description": "Escolha pelo que você quer dela.",

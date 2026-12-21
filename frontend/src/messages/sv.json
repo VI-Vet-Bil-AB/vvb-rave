@@ -587,7 +587,6 @@
       "tasksInCalendar": "Uppgifter i kalendern",
       "tasksInCalendarDescription": "Uppgifter med förfallodatum visas på sin dag i kalendern. Stäng av en lista vars datum bara är påminnelser.",
       "showListInCalendar": "Visa {name} i kalendern",
-      "confirmDisconnect": "Koppla från {email}? Kontots kalendrar försvinner från Rave.",
       "fetching": "Hämtar kalendrar…",
       "primary": "primär",
       "readOnly": "skrivskyddad",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Ta bort dem från Rave (de finns kvar hos Google)",
         "detachRemoveHint": "Dina egna kontakter som var kopplade får tillbaka sina egna uppgifter. Inget tas bort hos Google i något fall."
       },
+      "googleCalendar": {
+        "offQuestion": "Sluta synka kalendrarna för {name}?",
+        "detachLegend": "Vad som händer med händelserna i Rave",
+        "detachKeep": "Behåll händelserna i en egen kalender",
+        "detachKeepHint": "De flyttas till en ny kalender med kontots namn, med tider, upprepningar och gäster (som text). Du kan ändra i den; den synkas inte längre med Google.",
+        "detachRemove": "Ta bort dem från Rave (de finns kvar hos Google)",
+        "detachRemoveHint": "Kontot är fortfarande anslutet för sina andra delar. Inget tas bort hos Google i något av fallen.",
+        "kept": "{count, plural, one {# händelse} other {# händelser}} sparades i kalendern {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Dess uppgifter",
       "removeTasksKeep": "Behåll uppgifterna i Rave",
       "removeTasksRemove": "Ta bort dem från Rave (de finns kvar hos Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, åt båda hållen",
       "serviceDrive": "Import från Drive",
       "serviceDriveGoogle": "bara läsning; kopieras till Filer först när du kör en import",
-      "googlePartsNote": "Rave ber Google bara om det som är ikryssat. Mer kan läggas till senare på kontots kort, och Kontakter och Uppgifter kan slås av där utan att kontot kopplas från. Drive kopieras till Filer först när du kör en import. Google Foto används inte.",
+      "googlePartsNote": "Rave ber Google bara om det som är ikryssat. Mer kan läggas till senare på kontots kort, och Kalender, Kontakter och Uppgifter kan slås av där utan att kontot kopplas från. Drive kopieras till Filer först när du kör en import. Google Foto används inte.",
       "chooser": {
         "title": "Lägg till ett konto",
         "description": "Välj efter vad du vill få från det.",

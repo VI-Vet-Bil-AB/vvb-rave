@@ -587,7 +587,6 @@
       "tasksInCalendar": "Taken in de agenda",
       "tasksInCalendarDescription": "Taken met een vervaldatum staan op hun dag in de agenda. Zet een lijst uit waarvan de datums alleen herinneringen zijn.",
       "showListInCalendar": "{name} in de agenda tonen",
-      "confirmDisconnect": "{email} ontkoppelen? De agenda's ervan verdwijnen uit Rave.",
       "fetching": "Agenda's ophalen…",
       "primary": "primair",
       "readOnly": "alleen-lezen",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Uit Rave verwijderen (ze blijven bij Google)",
         "detachRemoveHint": "Je eigen contacten die gekoppeld waren, krijgen hun eigen gegevens terug. Bij Google wordt in geen geval iets verwijderd."
       },
+      "googleCalendar": {
+        "offQuestion": "Stoppen met het synchroniseren van de agenda's van {name}?",
+        "detachLegend": "Wat er met de afspraken in Rave gebeurt",
+        "detachKeep": "De afspraken bewaren in een eigen agenda",
+        "detachKeepHint": "Ze gaan naar een nieuwe agenda met de naam van het account, met tijden, herhalingen en gasten (als tekst). Je kunt hem bewerken; hij wordt niet meer met Google gesynchroniseerd.",
+        "detachRemove": "Uit Rave verwijderen (ze blijven bij Google)",
+        "detachRemoveHint": "Het account blijft gekoppeld voor de andere onderdelen. Bij Google wordt in geen geval iets verwijderd.",
+        "kept": "{count, plural, one {# afspraak} other {# afspraken}} bewaard in de agenda {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "De taken",
       "removeTasksKeep": "De taken in Rave houden",
       "removeTasksRemove": "Uit Rave verwijderen (ze blijven bij Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, in beide richtingen",
       "serviceDrive": "Drive-import",
       "serviceDriveGoogle": "alleen lezen; pas naar Bestanden gekopieerd als je een import start",
-      "googlePartsNote": "Rave vraagt Google alleen om wat is aangevinkt. Meer kun je later op de kaart van het account toevoegen, en Contacten en Taken kun je daar uitzetten zonder het los te koppelen. Drive wordt pas naar Bestanden gekopieerd als je een import start. Google Foto's wordt niet gebruikt.",
+      "googlePartsNote": "Rave vraagt Google alleen om wat is aangevinkt. Meer kun je later op de kaart van het account toevoegen, en Agenda, Contacten en Taken kun je daar uitzetten zonder het los te koppelen. Drive wordt pas naar Bestanden gekopieerd als je een import start. Google Foto's wordt niet gebruikt.",
       "chooser": {
         "title": "Account toevoegen",
         "description": "Kies op basis van waarvoor je het wilt gebruiken.",

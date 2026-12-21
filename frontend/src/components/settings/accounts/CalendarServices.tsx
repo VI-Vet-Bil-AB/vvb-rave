@@ -14,8 +14,8 @@ import { useOAuthStart } from "@/hooks/useFetchAccounts";
 import {
   calendarOn,
   useConnectGoogle,
-  useDisconnectGoogle,
   useDismissGoogleContactsSummary,
+  useGoogleCalendarSwitch,
   useGoogleContactsSwitch,
   useGoogleTaskList,
   useGoogleTasksSwitch,
@@ -251,11 +251,13 @@ function MicrosoftCalendarService({ account, ctx }: { account: ConnectedAccount;
 export function CalendarService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
   const t = useTranslations("settings.accounts");
   const tcal = useTranslations("settings.calendars");
-  const tc = useTranslations("common");
+  const tg = useTranslations("settings.accounts.googleCalendar");
+  const tdav = useTranslations("calendar.caldav");
   const connect = useConnectGoogle();
-  const disconnect = useDisconnectGoogle();
+  const switcher = useGoogleCalendarSwitch();
   const select = useSelectGoogleCalendar();
   const sync = useSyncGoogle();
+  const [asking, setAsking] = useState(false);
   const cal = account.calendar;
 
   if (account.provider === "microsoft") {
@@ -268,14 +270,38 @@ export function CalendarService({ account, ctx }: { account: ConnectedAccount; c
     return <ServiceRow icon={CalendarDays} part="calendar" title={t("calendar")} description={t("calendarNotConfigured")} />;
   }
 
+  const approve = () => connect.mutate({ hint: cal?.email ?? account.email, calendar: true }, { onError: (e) => toast.error(errorMessage(e)) });
+  // Not connected yet: connect (its calendar on); connected: on again, asking Google for the calendar if it was not granted.
+  // Off: the account stays connected for its other parts; asks whether its events stay in Rave first.
   const toggle = (on: boolean) => {
-    if (on) {
+    if (!on) {
+      if (cal) setAsking(true);
+    } else if (!cal) {
       connect.mutate(account.email, { onError: (e) => toast.error(errorMessage(e)) });
-    } else if (cal) {
-      void confirmDialog({ message: tcal("confirmDisconnect", { email: cal.email }), confirmLabel: tc("disconnect"), destructive: true }).then(
-        (ok) => ok && disconnect.mutate(cal.id, { onError: (e) => toast.error(errorMessage(e)) }),
+    } else {
+      switcher.mutate(
+        { id: cal.id, enabled: true },
+        {
+          onSuccess: (r) => {
+            if (r.needs_scope) approve();
+          },
+          onError: (e) => toast.error(errorMessage(e)),
+        },
       );
     }
+  };
+  const confirmOff = (keep: boolean) => {
+    if (!cal) return;
+    switcher.mutate(
+      { id: cal.id, enabled: false, keep },
+      {
+        onSuccess: (r) => {
+          if (r.kept_in != null) toast.success(tg("kept", { count: r.events, name: tg("keptName", { email: cal.email }) }));
+        },
+        onSettled: () => setAsking(false),
+        onError: (e: Error) => toast.error(errorMessage(e)),
+      },
+    );
   };
 
   return (
@@ -285,8 +311,18 @@ export function CalendarService({ account, ctx }: { account: ConnectedAccount; c
       title={t("calendar")}
       description={calendarOn(cal) ? t("calendarOn") : t("calendarOff")}
       testId="service-calendar"
-      control={<Switch aria-label={t("calendar")} checked={calendarOn(cal)} disabled={connect.isPending || disconnect.isPending} onChange={toggle} />}
+      control={<Switch aria-label={t("calendar")} checked={calendarOn(cal)} disabled={connect.isPending || switcher.isPending} onChange={toggle} />}
     >
+      {asking && cal && (
+        <DetachChoice
+          message={tg("offQuestion", { name: cal.email })}
+          confirmLabel={tdav("tasks.switchOff")}
+          pending={switcher.isPending}
+          onConfirm={confirmOff}
+          onCancel={() => setAsking(false)}
+          labels={{ legend: tg("detachLegend"), keep: tg("detachKeep"), keepHint: tg("detachKeepHint"), remove: tg("detachRemove"), removeHint: tg("detachRemoveHint") }}
+        />
+      )}
       {calendarOn(cal) &&
         (cal.calendars.length === 0 ? (
           <p className="text-xs text-muted-foreground">{tcal("fetching")}</p>

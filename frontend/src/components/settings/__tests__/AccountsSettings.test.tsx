@@ -676,6 +676,46 @@ describe("Accounts", () => {
     }
   });
 
+  it("Google calendar: off keeps or removes its events without disconnecting; on again asks Google for the calendar when missing", async () => {
+    api.put.mockResolvedValueOnce({ needs_scope: false, kept_in: 9, events: 3 });
+    const view = renderIt();
+    const g = await card("Gmail");
+    fireEvent.click(within(g).getByRole("switch", { name: "Calendar" }));
+    let choice = within(g).getByTestId("detach-choice");
+    expect(choice.textContent).toContain("Stop syncing the calendars of anna@gmail.com?");
+    expect((within(choice).getByRole("radio", { name: /Keep the events in a calendar of your own/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(within(choice).getByRole("button", { name: "Stop syncing" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: false, keep: true }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("3 events kept in the calendar Google – anna@gmail.com."));
+    expect(api.del).not.toHaveBeenCalled();
+
+    api.put.mockResolvedValueOnce({ needs_scope: false, kept_in: null, events: 0 });
+    fireEvent.click(within(g).getByRole("switch", { name: "Calendar" }));
+    choice = within(g).getByTestId("detach-choice");
+    fireEvent.click(within(choice).getByRole("radio", { name: /Remove them from Rave/ }));
+    fireEvent.click(within(choice).getByRole("button", { name: "Stop syncing" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: false, keep: false }));
+    view.unmount();
+
+    calendars = [{ ...gmailCalendar, calendars: [], calendar: false, calendar_scope: false }, workCalendar];
+    api.put.mockResolvedValueOnce({ needs_scope: true, kept_in: null, events: 0 });
+    const assign = vi.fn();
+    const loc = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...loc, search: "", set href(v: string) { assign(v); } } });
+    try {
+      renderIt();
+      const g2 = await card("Gmail");
+      const sw = within(g2).getByRole("switch", { name: "Calendar" });
+      expect(sw.getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(sw);
+      await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: true }));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com"));
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: loc });
+    }
+  });
+
   it("Google Tasks: an API not enabled in the Cloud project links to the console page that enables it", async () => {
     const url = "https://console.developers.google.com/apis/api/tasks.googleapis.com/overview?project=123456789012";
     const disabled = {

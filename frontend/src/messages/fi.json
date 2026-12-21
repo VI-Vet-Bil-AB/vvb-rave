@@ -587,7 +587,6 @@
       "tasksInCalendar": "Tehtävät kalenterissa",
       "tasksInCalendarDescription": "Tehtävät, joilla on määräpäivä, näkyvät kalenterissa omana päivänään. Poista näkyvistä lista, jonka päivämäärät ovat vain muistutuksia.",
       "showListInCalendar": "Näytä {name} kalenterissa",
-      "confirmDisconnect": "Katkaistaanko yhteys tiliin {email}? Sen kalenterit katoavat Ravesta.",
       "fetching": "Noudetaan kalentereita…",
       "primary": "ensisijainen",
       "readOnly": "vain luku",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Poista ne Ravesta (ne jäävät Googleen)",
         "detachRemoveHint": "Yhdistetyt omat yhteystietosi saavat omat tietonsa takaisin. Googlesta ei poisteta mitään kummassakaan tapauksessa."
       },
+      "googleCalendar": {
+        "offQuestion": "Lopetetaanko tilin {name} kalenterien synkronointi?",
+        "detachLegend": "Mitä tapahtumille tapahtuu Ravessa",
+        "detachKeep": "Säilytä tapahtumat omassa kalenterissa",
+        "detachKeepHint": "Ne siirretään uuteen tilin mukaan nimettyyn kalenteriin aikoineen, toistoineen ja vieraineen (tekstinä). Voit muokata sitä; sitä ei enää synkronoida Googlen kanssa.",
+        "detachRemove": "Poista ne Ravesta (ne jäävät Googleen)",
+        "detachRemoveHint": "Tili pysyy yhdistettynä muiden osiensa osalta. Googlesta ei poisteta mitään kummassakaan tapauksessa.",
+        "kept": "{count, plural, one {# tapahtuma} other {# tapahtumaa}} säilytettiin kalenterissa {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Sen tehtävät",
       "removeTasksKeep": "Säilytä tehtävät Ravessa",
       "removeTasksRemove": "Poista ne Ravesta (ne säilyvät Googlella)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, molempiin suuntiin",
       "serviceDrive": "Driven tuonti",
       "serviceDriveGoogle": "vain luku; kopioidaan Tiedostoihin vasta, kun käynnistät tuonnin",
-      "googlePartsNote": "Rave pyytää Googlelta vain valitut osat. Lisää voi ottaa käyttöön myöhemmin tilin kortilla, ja Yhteystiedot ja Tehtävät voi poistaa sieltä käytöstä katkaisematta tiliä. Drive kopioidaan Tiedostoihin vasta, kun käynnistät tuonnin. Google Kuvia ei käytetä.",
+      "googlePartsNote": "Rave pyytää Googlelta vain valitut osat. Lisää voi ottaa käyttöön myöhemmin tilin kortilla, ja Kalenteri, Yhteystiedot ja Tehtävät voi poistaa sieltä käytöstä katkaisematta tiliä. Drive kopioidaan Tiedostoihin vasta, kun käynnistät tuonnin. Google Kuvia ei käytetä.",
       "chooser": {
         "title": "Lisää tili",
         "description": "Valitse sen mukaan, mihin haluat tiliä käyttää.",

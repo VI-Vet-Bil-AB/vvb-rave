@@ -587,7 +587,6 @@
       "tasksInCalendar": "Attività nel calendario",
       "tasksInCalendarDescription": "Le attività con una scadenza compaiono nel loro giorno nel calendario. Disattiva un elenco le cui date sono solo promemoria.",
       "showListInCalendar": "Mostra {name} nel calendario",
-      "confirmDisconnect": "Scollegare {email}? I suoi calendari scompaiono da Rave.",
       "fetching": "Recupero dei calendari…",
       "primary": "principale",
       "readOnly": "sola lettura",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Rimuovili da Rave (restano su Google)",
         "detachRemoveHint": "I tuoi contatti che erano collegati riprendono i propri dati. In nessun caso viene eliminato qualcosa su Google."
       },
+      "googleCalendar": {
+        "offQuestion": "Smettere di sincronizzare i calendari di {name}?",
+        "detachLegend": "Cosa succede ai suoi eventi in Rave",
+        "detachKeep": "Conserva gli eventi in un calendario tuo",
+        "detachKeepHint": "Passano in un nuovo calendario con il nome dell’account, con orari, ripetizioni e invitati (come testo). Puoi modificarlo; non si sincronizza più con Google.",
+        "detachRemove": "Rimuovili da Rave (restano su Google)",
+        "detachRemoveHint": "L’account resta collegato per le altre parti. In nessun caso viene eliminato nulla su Google.",
+        "kept": "{count, plural, one {# evento conservato} other {# eventi conservati}} nel calendario {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Le sue attività",
       "removeTasksKeep": "Mantieni le attività in Rave",
       "removeTasksRemove": "Rimuovile da Rave (restano su Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, in entrambe le direzioni",
       "serviceDrive": "Importazione da Drive",
       "serviceDriveGoogle": "sola lettura; copiato in File solo quando avvii un’importazione",
-      "googlePartsNote": "Rave chiede a Google solo ciò che è spuntato. Altro si può aggiungere in seguito sulla scheda dell’account, e lì Contatti e Attività si possono disattivare senza scollegarlo. Drive viene copiato in File solo quando avvii un’importazione. Google Foto non viene usato.",
+      "googlePartsNote": "Rave chiede a Google solo ciò che è spuntato. Altro si può aggiungere in seguito sulla scheda dell’account, e lì Calendario, Contatti e Attività si possono disattivare senza scollegarlo. Drive viene copiato in File solo quando avvii un’importazione. Google Foto non viene usato.",
       "chooser": {
         "title": "Aggiungi un account",
         "description": "Scegli in base a ciò che vuoi ottenere.",

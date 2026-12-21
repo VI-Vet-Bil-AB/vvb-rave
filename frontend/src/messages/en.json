@@ -587,7 +587,6 @@
       "tasksInCalendar": "Tasks in the calendar",
       "tasksInCalendarDescription": "Tasks with a due date are shown on their day in the calendar. Turn off a list whose due dates are only reminders.",
       "showListInCalendar": "Show {name} in the calendar",
-      "confirmDisconnect": "Disconnect {email}? Its calendars disappear from Rave.",
       "fetching": "Fetching calendars…",
       "primary": "primary",
       "readOnly": "read only",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Remove them from Rave (they stay at Google)",
         "detachRemoveHint": "Your own contacts that were linked get their own details back. Nothing is deleted at Google either way."
       },
+      "googleCalendar": {
+        "offQuestion": "Stop syncing the calendars of {name}?",
+        "detachLegend": "What happens to its events in Rave",
+        "detachKeep": "Keep the events in a calendar of your own",
+        "detachKeepHint": "They move to a new calendar named after the account, with their times, repeats and guests (as text). You can edit it; it no longer syncs with Google.",
+        "detachRemove": "Remove them from Rave (they stay at Google)",
+        "detachRemoveHint": "The account stays connected for its other parts. Nothing is deleted at Google either way.",
+        "kept": "{count, plural, one {# event} other {# events}} kept in the calendar {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Its tasks",
       "removeTasksKeep": "Keep the tasks in Rave",
       "removeTasksRemove": "Remove them from Rave (they stay at Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, both ways",
       "serviceDrive": "Drive import",
       "serviceDriveGoogle": "read only; copied into Files only when you run an import",
-      "googlePartsNote": "Rave asks Google only for what is ticked. More can be added later on the account's card, and Contacts and Tasks turned off there without disconnecting. Drive is copied into Files only when you run an import. Google Photos is not used.",
+      "googlePartsNote": "Rave asks Google only for what is ticked. More can be added later on the account's card, and Calendar, Contacts and Tasks turned off there without disconnecting. Drive is copied into Files only when you run an import. Google Photos is not used.",
       "chooser": {
         "title": "Add an account",
         "description": "Choose by what you want from it.",

@@ -853,7 +853,16 @@ used. A part left out can be turned on later on the account's card: Rave then as
 more for that scope alone (*Approve access at Google*, an incremental grant), and what was granted
 before stays as it is. *Sync tasks* and *Sync contacts* turn off without disconnecting the
 account, asking whether to keep what was synced; *Receive* turns the mail off the same way.
-Turning the calendars off still disconnects the account's Google connection. An installation set
+The *Calendar* switch turns the account's calendars off the same way: the account stays connected
+for its mail, contacts, tasks and Drive, and Rave asks what happens to the events it synced.
+*Keep* moves them into a new calendar of your own named after the account (*Google –
+alice@example.com*, in the colour of its main calendar), with their times, repeats, reminders and
+location; guests and the organizer are kept as text in the description, so Rave never mails them
+about a meeting someone else organizes. From then on it is an ordinary Rave calendar you can edit,
+share or delete, and it is no longer synced with Google. *Remove* takes the events out of Rave.
+Nothing changes at Google either way. Turning the switch on again syncs the account's calendars
+afresh (asking Google for the calendar scope if it was never granted) and leaves a kept calendar
+alone, so delete that one yourself if you do not want the events twice. An installation set
 up for calendars alone therefore needs, before its users pick tasks or contacts: the Tasks API
 and/or the People API enabled in the same Cloud project, and the `.../auth/tasks` and/or
 `.../auth/contacts` scopes added to the consent screen. Until an API is enabled, the account's

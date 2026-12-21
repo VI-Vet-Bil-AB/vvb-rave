@@ -587,7 +587,6 @@
       "tasksInCalendar": "Oppgaver i kalenderen",
       "tasksInCalendarDescription": "Oppgaver med forfallsdato vises på sin dag i kalenderen. Slå av en liste der datoene bare er påminnelser.",
       "showListInCalendar": "Vis {name} i kalenderen",
-      "confirmDisconnect": "Koble fra {email}? Kalenderne forsvinner fra Rave.",
       "fetching": "Henter kalendere …",
       "primary": "primær",
       "readOnly": "skrivebeskyttet",
@@ -2189,6 +2188,16 @@
         "detachRemove": "Fjern dem fra Rave (de blir hos Google)",
         "detachRemoveHint": "Dine egne kontakter som var koblet, får tilbake sine egne opplysninger. Ingenting slettes hos Google uansett."
       },
+      "googleCalendar": {
+        "offQuestion": "Slutte å synkronisere kalenderne for {name}?",
+        "detachLegend": "Hva som skjer med hendelsene i Rave",
+        "detachKeep": "Behold hendelsene i en egen kalender",
+        "detachKeepHint": "De flyttes til en ny kalender med kontoens navn, med tidspunkter, gjentakelser og gjester (som tekst). Du kan endre den; den synkroniseres ikke lenger med Google.",
+        "detachRemove": "Fjern dem fra Rave (de blir hos Google)",
+        "detachRemoveHint": "Kontoen er fortsatt tilkoblet for de andre delene. Ingenting slettes hos Google uansett.",
+        "kept": "{count, plural, one {# hendelse} other {# hendelser}} beholdt i kalenderen {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Oppgavene",
       "removeTasksKeep": "Behold oppgavene i Rave",
       "removeTasksRemove": "Fjern dem fra Rave (de blir værende hos Google)",
@@ -2226,7 +2235,7 @@
       "serviceTasksGoogle": "Google Tasks, begge veier",
       "serviceDrive": "Import fra Disk",
       "serviceDriveGoogle": "bare lesing; kopieres til Filer først når du kjører en import",
-      "googlePartsNote": "Rave ber Google bare om det som er krysset av. Mer kan legges til senere på kontokortet, og Kontakter og Oppgaver kan slås av der uten at kontoen kobles fra. Disk kopieres til Filer først når du kjører en import. Google Foto brukes ikke.",
+      "googlePartsNote": "Rave ber Google bare om det som er krysset av. Mer kan legges til senere på kontokortet, og Kalender, Kontakter og Oppgaver kan slås av der uten at kontoen kobles fra. Disk kopieres til Filer først når du kjører en import. Google Foto brukes ikke.",
       "chooser": {
         "title": "Legg til en konto",
         "description": "Velg etter hva du vil bruke den til.",
