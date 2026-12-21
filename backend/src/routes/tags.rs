@@ -11,9 +11,8 @@ use crate::db;
 use crate::db::tags::{MessageTag, Tag};
 use crate::config::AppConfig;
 use crate::error::AppError;
-use crate::filter_suggest::Kind;
-use crate::routes::filter_suggestions;
 use crate::imap::client::{ImapClient, ImapCredentials};
+use crate::tags::{self, load_tag};
 use crate::folder_cipher::FolderId;
 use crate::routes::messages::types::{default_per_page, MessageSummary};
 
@@ -117,90 +116,6 @@ pub struct TagMessagesResult {
     pub filter_suggestion: Option<crate::filter_suggest::FilterSuggestion>,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// What tagging messages needs: the server and the user's cache.
-#[derive(Clone, Copy)]
-pub(crate) struct TagCtx<'a> {
-    pub imap_client: &'a dyn ImapClient,
-    pub creds: &'a ImapCredentials,
-    pub db_pool_manager: &'a db::pool::DbPoolManager,
-    pub user_hash: &'a str,
-}
-
-/// Add or remove a tag on messages in one folder: the tag's keyword on the
-/// server and in the cached flags or, where the server refuses new keywords,
-/// a row in `message_tags` that only Rav sees. Returns true when the tag was
-/// kept locally.
-pub(crate) async fn set_tag_on_messages(
-    ctx: TagCtx<'_>,
-    tag: &MessageTag,
-    folder: &str,
-    uids: Vec<u32>,
-    add: bool,
-) -> Result<bool, String> {
-    let TagCtx { imap_client, creds, db_pool_manager, user_hash } = ctx;
-    if uids.is_empty() {
-        return Ok(false);
-    }
-    let stored = imap_client
-        .store_keywords(creds, folder, &uids, &[tag.keyword.as_str()], add)
-        .await
-        .map_err(|e| format!("IMAP error: {e}"))?;
-    let (tag_id, keyword, folder_name) = (tag.id.clone(), tag.keyword.clone(), folder.to_string());
-    db::pool::with_user_db(db_pool_manager, user_hash, move |conn| {
-        if stored {
-            db::tags::set_keyword_in_cache(conn, &folder_name, &uids, &keyword, add)?;
-        }
-        for uid in &uids {
-            if !add {
-                db::tags::remove_tag_from_message(conn, &tag_id, *uid, &folder_name)?;
-            } else if !stored {
-                db::tags::add_tag_to_message(conn, &tag_id, *uid, &folder_name)?;
-            }
-        }
-        Ok(())
-    })
-    .await?;
-    if !stored {
-        tracing::info!(folder = %folder, "Server refuses new keywords here; tag kept in Rav only");
-    }
-    Ok(!stored)
-}
-
-async fn load_tag(
-    db_pool_manager: &db::pool::DbPoolManager,
-    user_hash: &str,
-    id: &str,
-) -> Result<MessageTag, AppError> {
-    let id_owned = id.to_string();
-    db::pool::with_user_db(db_pool_manager, user_hash, move |conn| db::tags::get_tag(conn, &id_owned))
-        .await
-        .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
-        .ok_or_else(|| AppError::NotFound(format!("Tag '{id}' not found")))
-}
-
-/// Tag or untag messages grouped by folder; true if any folder kept it locally.
-async fn tag_messages(
-    ctx: TagCtx<'_>,
-    tag: &MessageTag,
-    messages: Vec<(u32, String)>,
-    add: bool,
-) -> Result<bool, AppError> {
-    let mut by_folder: std::collections::BTreeMap<String, Vec<u32>> = std::collections::BTreeMap::new();
-    for (uid, folder) in messages {
-        by_folder.entry(folder).or_default().push(uid);
-    }
-    let mut local_only = false;
-    for (folder, uids) in by_folder {
-        local_only |= set_tag_on_messages(ctx, tag, &folder, uids, add)
-            .await
-            .map_err(AppError::ServiceUnavailable)?;
-    }
-    Ok(local_only)
-}
 
 /// Build a `MessageSummary` from a cached message and its tags.
 fn build_summary(
@@ -453,34 +368,22 @@ pub async fn tag_message_handler(
     Json(body): Json<TagMessageBody>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&body.message_folder)?;
-    // Tags are IMAP keywords on the message: a change to a shared mailbox.
-    crate::routes::messages::may_change(&session, &folder)?;
-    let tag = load_tag(&db_pool_manager, &session.user_hash, &id).await?;
-    let creds = crate::routes::messages::build_creds(&session);
     let messages = vec![(body.message_uid, folder)];
-    let senders = filter_suggestions::senders_of(&session, &db_pool_manager, messages.clone(), Some(tag.id.clone())).await;
-    let ctx = TagCtx { imap_client: imap_client.as_ref(), creds: &creds, db_pool_manager: &db_pool_manager, user_hash: &session.user_hash };
-    let local_only = tag_messages(ctx, &tag, messages, true).await?;
-    let filter_suggestion =
-        filter_suggestions::after_user_action(&session, &config, &db_pool_manager, senders, Kind::Tag, tag.id.clone()).await;
-
-    Ok(Json(TagMessagesResult { status: "ok".to_string(), count: 1, local_only, filter_suggestion }).into_response())
+    let t = tags::tag_messages(&session, &config, imap_client.as_ref(), &db_pool_manager, &id, messages, true).await?;
+    Ok(Json(TagMessagesResult { status: "ok".to_string(), count: t.count, local_only: t.local_only, filter_suggestion: t.filter_suggestion })
+        .into_response())
 }
 
 /// `DELETE /api/tags/{id}/messages/{folder}/{uid}`
 pub async fn untag_message_handler(
     Extension(session): Extension<SessionState>,
+    Extension(config): Extension<Arc<AppConfig>>,
     Extension(imap_client): Extension<Arc<dyn ImapClient>>,
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path((id, folder_id, uid)): Path<(String, FolderId, u32)>,
 ) -> Result<Response, AppError> {
     let folder = crate::folder_cipher::FolderCipher::new(&session.folder_key).decrypt(&folder_id)?;
-    crate::routes::messages::may_change(&session, &folder)?;
-    let tag = load_tag(&db_pool_manager, &session.user_hash, &id).await?;
-    let creds = crate::routes::messages::build_creds(&session);
-    let ctx = TagCtx { imap_client: imap_client.as_ref(), creds: &creds, db_pool_manager: &db_pool_manager, user_hash: &session.user_hash };
-    tag_messages(ctx, &tag, vec![(uid, folder)], false).await?;
-
+    tags::tag_messages(&session, &config, imap_client.as_ref(), &db_pool_manager, &id, vec![(uid, folder)], false).await?;
     Ok(Json(serde_json::json!({ "status": "ok" })).into_response())
 }
 
@@ -495,28 +398,11 @@ pub async fn bulk_tag_handler(
     Json(body): Json<BulkTagBody>,
 ) -> Result<Response, AppError> {
     let cipher = crate::folder_cipher::FolderCipher::new(&session.folder_key);
-    let mut decrypted = Vec::with_capacity(body.messages.len());
-    for msg in &body.messages {
-        let folder = cipher.decrypt(&msg.folder)?;
-        crate::routes::messages::may_change(&session, &folder)?;
-        decrypted.push((msg.uid, folder));
-    }
-    let count = decrypted.len();
+    let messages = body.messages.iter().map(|m| Ok((m.uid, cipher.decrypt(&m.folder)?))).collect::<Result<Vec<_>, AppError>>()?;
     let add = body.add != Some(false);
-    let tag = load_tag(&db_pool_manager, &session.user_hash, &id).await?;
-    let creds = crate::routes::messages::build_creds(&session);
-    // Tagged by hand: counted for filter suggestions (#89).
-    let senders = if add {
-        filter_suggestions::senders_of(&session, &db_pool_manager, decrypted.clone(), Some(tag.id.clone())).await
-    } else {
-        Vec::new()
-    };
-    let ctx = TagCtx { imap_client: imap_client.as_ref(), creds: &creds, db_pool_manager: &db_pool_manager, user_hash: &session.user_hash };
-    let local_only = tag_messages(ctx, &tag, decrypted, add).await?;
-    let filter_suggestion =
-        filter_suggestions::after_user_action(&session, &config, &db_pool_manager, senders, Kind::Tag, tag.id.clone()).await;
-
-    Ok(Json(TagMessagesResult { status: "ok".to_string(), count, local_only, filter_suggestion }).into_response())
+    let t = tags::tag_messages(&session, &config, imap_client.as_ref(), &db_pool_manager, &id, messages, add).await?;
+    Ok(Json(TagMessagesResult { status: "ok".to_string(), count: t.count, local_only: t.local_only, filter_suggestion: t.filter_suggestion })
+        .into_response())
 }
 
 /// `GET /api/tags/{id}/messages`

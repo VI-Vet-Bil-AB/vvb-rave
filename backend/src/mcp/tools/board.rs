@@ -9,12 +9,39 @@ use std::collections::HashMap;
 
 use axum::extract::Path;
 use axum::{Extension, Json};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, answer, cut, user_db};
+use super::tasks::task_row;
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_db};
+use crate::auth::app_tokens::SCOPE_TASKS_WRITE;
 use crate::routes;
 use crate::tasks::board::{self, Board, Column, Role};
 use crate::tasks::store;
+
+pub(super) const SET_BOARD_COLUMNS: ToolDef = ToolDef {
+    name: "set_board_columns",
+    title: "Set a board's columns",
+    scope: SCOPE_TASKS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Set the columns of a task list's board, as Edit columns in Rave does: give all of them, in order. \
+Keep an existing column by its id (from list_tasks), rename it with a new name; a column without an id is new. A column \
+left out is removed: its cards go to the column of their status, nothing in the tasks changes. status: what a card moved \
+there gets (NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED), at most one column each; null for a column of its own, which \
+then needs a name. At most 30 columns. Any list can have a board; on a shared board only its managers can change columns.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "list_id": { "type": "integer" },
+            "columns": { "type": "array", "maxItems": 30, "items": { "type": "object", "properties": {
+                "id": { "type": "string", "description": "An existing column's id; omit for a new column" },
+                "name": { "type": "string" },
+                "status": { "type": ["string", "null"], "enum": ["NEEDS-ACTION", "IN-PROCESS", "COMPLETED", "CANCELLED", null] }
+            } } }
+        }, "required": ["list_id", "columns"] })
+    },
+    run: run!(set_board_columns),
+};
 
 /// A column's name as agents see it: its own, else its status's in English
 /// (as the web names the default columns).
@@ -208,7 +235,7 @@ pub(super) async fn place(ctx: &ToolCtx, task_id: &str, column: Option<String>, 
     // The board as the move left it: cards column by column, in order.
     let cards = v["cards"].as_array().cloned().unwrap_or_default();
     let card = cards.iter().find(|c| c["id"] == task_id).ok_or("The task is no longer on the board")?;
-    let mut row = super::task_row(ctx, card);
+    let mut row = task_row(ctx, card);
     let mut shown = cards.iter().filter(|c| c["column"] == card["column"] && c["archived"] != true);
     row["column"] = card["column"].clone();
     if let Some(p) = shown.position(|c| c["id"] == task_id) {
@@ -229,7 +256,7 @@ pub(super) async fn set_archived(ctx: &ToolCtx, task_id: &str, archived: bool) -
     .await?;
     let cards = v["cards"].as_array().cloned().unwrap_or_default();
     let Some(card) = cards.iter().find(|c| c["id"] == task_id) else { return Ok(json!({ "id": task_id, "archived": archived })) };
-    let mut row = super::task_row(ctx, card);
+    let mut row = task_row(ctx, card);
     mark_row(ctx, &mut row).await?;
     super::marks::mark_one(ctx, &mut row, card).await?;
     if card["archived"] == true {
@@ -287,4 +314,15 @@ pub(super) async fn in_progress_column(ctx: &ToolCtx, list_id: i64) -> Result<St
     p.columns.iter().find(|c| c.role() == Some(Role::InProgress)).map(|c| c.id.clone()).ok_or_else(|| {
         ToolError::quoting("This list's board has no in-progress column (status IN-PROCESS). Give a column instead", json!({ "columns": p.columns_json() }))
     })
+}
+
+#[derive(Deserialize)]
+struct SetColumnsArgs {
+    list_id: i64,
+    columns: Vec<ColumnArg>,
+}
+
+async fn set_board_columns(ctx: &ToolCtx, a: SetColumnsArgs) -> Result<ToolOutput, ToolError> {
+    let data = set_columns(ctx, a.list_id, a.columns).await?;
+    Ok(ToolOutput { text: untrusted("The board's columns now:", &data), count: Some(1), detail: Some(json!({ "list_id": a.list_id })) })
 }

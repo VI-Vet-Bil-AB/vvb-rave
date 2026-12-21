@@ -9,12 +9,98 @@ use axum::extract::Path;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, ToolOutput, answer, cut, untrusted, user_db, MAX_CONTACTS};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_db, MAX_CONTACTS};
+use crate::auth::app_tokens::{SCOPE_CONTACTS_READ, SCOPE_CONTACTS_WRITE};
 use crate::contacts::address_books::ContactBook;
 use crate::contacts::vcard::Fields;
 use crate::db;
 use crate::db::contacts::{Contact, Entry, PostalAddress};
 use crate::routes;
+
+pub(super) const SEARCH_CONTACTS: ToolDef = ToolDef {
+    name: "search_contacts",
+    title: "Search contacts",
+    scope: SCOPE_CONTACTS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "Search the user's contacts (Rave's own and those of connected address books) by name, email \
+address, company, postal address or phone number. A phone number matches by its digits, however it is written \
+(\"070-483\" finds \"+46 70 483 12 34\"). Contacts with only a phone number are included. Returns compact rows (id, \
+name, emails, phones, company); get_contact gives the rest.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "query": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": MAX_CONTACTS, "default": 20 }
+        }, "required": ["query"] })
+    },
+    run: run!(search_contacts),
+};
+
+pub(super) const GET_CONTACT: ToolDef = ToolDef {
+    name: "get_contact",
+    title: "Read a contact",
+    scope: SCOPE_CONTACTS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "One contact's full details, by contact_id (from search_contacts) or by email (any of its \
+addresses): name, email addresses and phone numbers with their kinds (home, work, cell, ...), company, notes, \
+birthday, postal addresses, groups, the address book it is in (read_only when it cannot be changed) and whether it is \
+a favourite.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "contact_id": { "type": "string" },
+            "email": { "type": "string" }
+        } })
+    },
+    run: run!(get_contact),
+};
+
+pub(super) const CREATE_CONTACT: ToolDef = ToolDef {
+    name: "create_contact",
+    title: "Create a contact",
+    scope: SCOPE_CONTACTS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Add a contact, in Rave or in one of the user's address books (address_book_id; the writable ones \
+are listed in the error when the id is wrong), where it is synced to the server. It needs a name, an email address, a \
+phone number or a company. emails and phones are lists of { value, types, label } (types from home, work, cell, main, \
+fax, pager), or plain strings; the first email is the main address. birthday: YYYY-MM-DD or --MM-DD.",
+    schema: || {
+        json!({ "type": "object", "properties": contact_props(true) })
+    },
+    run: run!(create_contact),
+};
+
+pub(super) const UPDATE_CONTACT: ToolDef = ToolDef {
+    name: "update_contact",
+    title: "Change a contact",
+    scope: SCOPE_CONTACTS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Change the fields given of a contact (contact_id from search_contacts or get_contact); the others \
+stay as they are. A list given (emails, phones, addresses) replaces the whole list: read the contact with get_contact \
+first and send the list with your change. An empty string clears a text field. Contacts of address books are changed \
+on their server too; a contact in a read-only address book is refused, and a clash with a change made elsewhere is \
+refused as a conflict.",
+    schema: || {
+        let mut p = contact_props(false);
+        p["contact_id"] = json!({ "type": "string" });
+        json!({ "type": "object", "properties": p, "required": ["contact_id"] })
+    },
+    run: run!(update_contact),
+};
+
+pub(super) const DELETE_CONTACT: ToolDef = ToolDef {
+    name: "delete_contact",
+    title: "Delete a contact",
+    scope: SCOPE_CONTACTS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Delete a contact, also from its address book's server. A contact in a read-only address book is \
+refused. Only when the user has asked for it.",
+    schema: || json!({ "type": "object", "properties": { "contact_id": { "type": "string" } }, "required": ["contact_id"] }),
+    run: run!(delete_contact),
+};
 
 /// The address book a contact is in, as agents see it.
 fn book_view(book: Option<i64>, books: &[ContactBook]) -> Value {
@@ -311,4 +397,40 @@ pub(super) async fn delete_contact(ctx: &ToolCtx, a: DeleteArgs) -> Result<ToolO
     let name = Fields { name: c.name.clone(), emails: all_emails(&c), phones: c.phones.clone(), company: c.company.clone(), ..Fields::default() }.shown_name();
     let detail = json!({ "contact_id": c.id, "name": cut(&name, super::AUDIT_NAME_CHARS).0 });
     Ok(ToolOutput { text: json!({ "status": "deleted", "contact_id": c.id }).to_string(), count: Some(1), detail: Some(detail) })
+}
+
+/// The fields of a contact an agent may give (create_contact, update_contact).
+fn contact_props(create: bool) -> Value {
+    let entry = json!({
+        "anyOf": [
+            { "type": "string" },
+            { "type": "object", "properties": {
+                "value": { "type": "string" },
+                "types": { "type": "array", "items": { "type": "string", "enum": crate::db::contacts::KINDS } },
+                "label": { "type": "string", "description": "A label of the user's own, shown instead of the types" }
+            }, "required": ["value"] }
+        ]
+    });
+    let mut p = json!({
+        "name": { "type": "string" },
+        "emails": { "type": "array", "items": entry.clone(), "description": "The first is the main address" },
+        "phones": { "type": "array", "items": entry },
+        "company": { "type": "string" },
+        "notes": { "type": "string" },
+        "birthday": { "type": "string", "description": "YYYY-MM-DD, or --MM-DD without the year; empty for none" },
+        "addresses": { "type": "array", "items": { "type": "object", "properties": {
+            "street": { "type": "string" },
+            "city": { "type": "string" },
+            "region": { "type": "string" },
+            "postal_code": { "type": "string" },
+            "country": { "type": "string" },
+            "types": { "type": "array", "items": { "type": "string" } },
+            "label": { "type": "string" }
+        } } },
+        "favorite": { "type": "boolean" }
+    });
+    if create {
+        p["address_book_id"] = json!({ "type": "integer", "description": "Create it in this address book (get_contact shows a contact's); default: Rave only" });
+    }
+    p
 }

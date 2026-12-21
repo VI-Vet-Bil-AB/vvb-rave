@@ -45,6 +45,7 @@ also elsewhere), modified, tags, template (true: the user uses it as a template)
             "offset": { "type": "integer", "minimum": 0, "default": 0 }
         } })
     },
+    run: run!(list_notes),
 };
 
 pub(super) const SEARCH: ToolDef = ToolDef {
@@ -63,6 +64,7 @@ query lists the notes changed last. Rows: id, title, icon, path (the notes above
             "offset": { "type": "integer", "minimum": 0, "default": 0 }
         }, "required": ["query"] })
     },
+    run: run!(search_notes),
 };
 
 pub(super) const GET: ToolDef = ToolDef {
@@ -82,6 +84,7 @@ pages: offset and max_chars (in characters); body_truncated and next_offset say 
             "max_chars": { "type": "integer", "minimum": 100, "maximum": MAX_BODY_CHARS, "default": 20000 }
         }, "required": ["note_id"] })
     },
+    run: run!(get_note),
 };
 
 pub(super) const GET_DAY: ToolDef = ToolDef {
@@ -93,6 +96,7 @@ pub(super) const GET_DAY: ToolDef = ToolDef {
     description: "The journal's note for a day (date YYYY-MM-DD), as get_note gives it, or that there is none \
 (add_to_day_note makes it, with notes.write).",
     schema: || json!({ "type": "object", "properties": { "date": { "type": "string", "description": "YYYY-MM-DD" } }, "required": ["date"] }),
+    run: run!(get_day_note),
 };
 
 pub(super) const CREATE: ToolDef = ToolDef {
@@ -115,6 +119,7 @@ then, an empty title takes the template's). The note is marked as made by an age
             "template_id": { "type": "string", "description": "A template's note id: the new note is a copy of it" }
         }, "required": ["title"] })
     },
+    run: run!(create_note),
 };
 
 pub(super) const UPDATE: ToolDef = ToolDef {
@@ -139,6 +144,7 @@ user has asked for it.",
             "truncate": { "type": "boolean", "default": false, "description": "The new text is meant to drop the end of the old one" }
         }, "required": ["note_id"] })
     },
+    run: run!(update_note),
 };
 
 pub(super) const ADD_TO_DAY: ToolDef = ToolDef {
@@ -156,6 +162,7 @@ when the user has asked for it.",
             "text": { "type": "string" }
         }, "required": ["text"] })
     },
+    run: run!(add_to_day_note),
 };
 
 fn time(secs: i64) -> Value {
@@ -519,7 +526,7 @@ pub(super) async fn add_to_day_note(ctx: &ToolCtx, a: AddDayArgs) -> Result<Tool
     let date = match a.date.filter(|d| !d.trim().is_empty()) {
         Some(d) => d,
         // The user's today (the calendar's time zone), not the server's.
-        None => chrono::Utc::now().with_timezone(&super::user_zone(ctx, None).await?).format("%Y-%m-%d").to_string(),
+        None => chrono::Utc::now().with_timezone(&super::events::user_zone(ctx, None).await?).format("%Y-%m-%d").to_string(),
     };
     let (who, d, text) = (by(ctx), date.clone(), a.text);
     // All in one go on the user's database, so what is checked is what is written.

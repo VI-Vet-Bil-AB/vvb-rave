@@ -3897,7 +3897,7 @@ async fn agents_make_filters_that_only_file_and_tag() {
     // At most MAX_AGENT_FILTERS made by agents.
     {
         let conn = e.db();
-        for i in 0..crate::routes::filters::MAX_AGENT_FILTERS {
+        for i in 0..crate::filters::MAX_AGENT_FILTERS {
             let r: crate::db::filters::CreateFilterRule = serde_json::from_value(json!({
                 "name": format!("Agent {i}"),
                 "conditions": [{ "field": "subject", "op": "contains", "value": format!("n{i}") }],
@@ -3923,7 +3923,7 @@ async fn agents_make_filters_that_only_file_and_tag() {
 #[tokio::test]
 async fn filters_written_by_the_web_are_never_an_agents() {
     // The web's body cannot set the mark: it is not part of the request.
-    let body: crate::routes::filters::CreateBody = serde_json::from_value(json!({
+    let body: crate::filters::CreateBody = serde_json::from_value(json!({
         "name": "Mine", "agent": true,
         "conditions": [{ "field": "subject", "op": "contains", "value": "x" }],
         "actions": [{ "action_type": "mark_read", "action_value": null }],

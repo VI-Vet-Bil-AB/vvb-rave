@@ -57,6 +57,7 @@ from mail, chat, editor, import, new). Use get_file for details, read_file_text 
             "offset": { "type": "integer", "minimum": 0, "default": 0 }
         } })
     },
+    run: run!(list_files),
 };
 
 pub(super) const SEARCH: ToolDef = ToolDef {
@@ -80,6 +81,7 @@ added: a new file is found by its name at first. Paged with offset.",
             "offset": { "type": "integer", "minimum": 0, "default": 0 }
         }, "required": ["query"] })
     },
+    run: run!(search_files),
 };
 
 pub(super) const GET: ToolDef = ToolDef {
@@ -94,6 +96,7 @@ an agent (mcp), import; pinned, conflict, current), whether Rave has read its te
 where it came from: for a file saved from mail, the message (folder and uid for get_message, its subject, sender and \
 date; only with the scope mail.read as well).",
     schema: || json!({ "type": "object", "properties": { "file_id": { "type": "integer", "minimum": 1 } }, "required": ["file_id"] }),
+    run: run!(get_file),
 };
 
 pub(super) const READ_TEXT: ToolDef = ToolDef {
@@ -113,6 +116,7 @@ read, or nothing in it) or its text is not read yet (try again in a while).",
             "max_chars": { "type": "integer", "minimum": 100, "maximum": MAX_TEXT_CHARS, "default": 20000 }
         }, "required": ["file_id"] })
     },
+    run: run!(read_file_text),
 };
 
 pub(super) const CONTENT: ToolDef = ToolDef {
@@ -131,6 +135,7 @@ most documents. Prefer read_file_text for documents.",
             "version_id": { "type": "integer", "minimum": 1, "description": "An older version (get_file lists them); none: the current one" }
         }, "required": ["file_id"] })
     },
+    run: run!(get_file_content),
 };
 
 // ---------------------------------------------------------------------------

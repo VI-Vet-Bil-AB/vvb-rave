@@ -29,7 +29,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::draft_parts::{mail_filename, plain_mime_type};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, ToolReply, fid, folder_uid_props, message_detail, require_folder, untrusted};
+use super::mailbox::{fid, folder_uid_props, message_detail, require_folder};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, ToolReply, untrusted};
 use crate::auth::app_tokens::SCOPE_MAIL_READ;
 use crate::error::AppError;
 use crate::files::image_edit::EditError;
@@ -74,6 +75,7 @@ included) comes from the mail like the rest of it.",
         p["filename"] = json!({ "type": "string", "description": "The attachment's file name, as get_message lists it, when attachment_id is left out" });
         json!({ "type": "object", "properties": p, "required": ["folder", "uid"] })
     },
+    run: run!(get_attachment),
 };
 
 #[derive(Deserialize)]

@@ -50,6 +50,9 @@ a test on both sides.
 - **Keep pull requests to one topic.** For anything larger than a fix, agree on the approach in
   [Discussions](https://github.com/henrikekblad/rave/discussions) (Ideas) first. Stacked PRs are
   fine; say which one goes first.
+- **New MCP tools** (for AI agents) follow [Adding an MCP tool](docs/development.md#adding-an-mcp-tool):
+  a file per domain in `backend/src/mcp/tools/`, calling the feature module, results with
+  untrusted content wrapped.
 - **Don't add dependencies casually.** A new crate or npm package needs a reason in the PR; prefer
   what the project already uses.
 
@@ -61,10 +64,9 @@ the rest:
 
 - **Handler bodies with a second caller** (MCP, WebDAV, workers): move them out of
   `routes/` into the feature module and call that from both. Template: `tasks/mod.rs`,
-  `routes::notebook::create_note`. Next up: tags, filters, outbox.
-- **MCP tools** (`backend/src/mcp/tools.rs`): new or changed tools go in a file per domain
-  and call the feature module, not the HTTP handler's JSON. Keep `run_checked`, the audit
-  and the untrusted-data wrapper.
+  `filters.rs`, `tags.rs`, `outbox.rs`. Still called through their routes by MCP tools: the
+  message routes (`get_message`, search, bulk move and flags, snooze), drafts, contacts,
+  files, calendar events, task routes and chat.
 - **`Result<_, String>` in database code:** when you change a function, return a typed
   error instead (`DbError`, `From` impls) rather than adding more strings.
 - **Frontend:** a component you change that's over ~800 lines (ComposeDialog, NoteEditor,
@@ -83,6 +85,7 @@ Remove an item here once that part is done.
 | `backend/src/search/` | Tantivy index; attachment text read in-process (`builtin/`) |
 | `backend/src/ocr/` | Built-in OCR (Tesseract in a worker process, feature `ocr`) for attachments |
 | `backend/src/realtime/` | WebSocket events and background sync |
+| `backend/src/mcp/` | MCP server for AI agents; its tools in `tools/`, a file per domain |
 | `frontend/src/app`, `components`, `hooks`, `lib` | Web app |
 | `frontend/src/messages/` | Translations |
 | `deploy/` | Docker stack, all-in-one image, app-store packages, LXC installer |

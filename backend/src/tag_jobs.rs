@@ -517,7 +517,7 @@ async fn merge(ctx: &JobCtx, job_id: &str, source_id: &str, target_id: &str, mut
         return Ok(Ended::Done);
     };
     let target = load_tag(ctx, target_id).await?.ok_or("The tag to merge into was deleted")?;
-    let tag_ctx = crate::routes::tags::TagCtx {
+    let tag_ctx = crate::tags::TagCtx {
         imap_client: ctx.imap.as_ref(),
         creds: &ctx.creds,
         db_pool_manager: &ctx.db,
@@ -543,8 +543,8 @@ async fn merge(ctx: &JobCtx, job_id: &str, source_id: &str, target_id: &str, mut
             if cancelled(ctx, job_id).await? {
                 return Ok(Ended::Cancelled);
             }
-            crate::routes::tags::set_tag_on_messages(tag_ctx, &target, &name, batch.to_vec(), true).await?;
-            crate::routes::tags::set_tag_on_messages(tag_ctx, &source, &name, batch.to_vec(), false).await?;
+            crate::tags::set_tag_on_messages(tag_ctx, &target, &name, batch.to_vec(), true).await?;
+            crate::tags::set_tag_on_messages(tag_ctx, &source, &name, batch.to_vec(), false).await?;
             progress(ctx, job_id, batch.len() as u32, 0, Some(&name), Vec::new()).await?;
         }
         folders_done.push(name);

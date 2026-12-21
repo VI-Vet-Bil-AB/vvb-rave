@@ -15,9 +15,81 @@ use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, answer, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, untrusted, user_db};
+use crate::auth::app_tokens::SCOPE_TASKS_WRITE;
 use crate::routes;
 use crate::tasks::marks::{self, Marks};
+
+pub(super) const SET_BOARD_LABELS: ToolDef = ToolDef {
+    name: "set_board_labels",
+    title: "Set a board's labels",
+    scope: SCOPE_TASKS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Set the labels of a task list's board, as Labels in Rave does: give all of them, in order. Keep an \
+existing label by its id (from list_tasks), rename or recolour it; a label without an id is new; one left out is removed \
+from the board (cards lose it). color: gray, blue, red, green, yellow, purple, pink, orange or teal. At most 50, names up \
+to 60 characters, each name once. On Rave's own and CalDAV lists a label is the tasks' category of that name (renaming one \
+renames the category in its tasks). On a shared board only its managers can change labels.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "list_id": { "type": "integer" },
+            "labels": { "type": "array", "maxItems": 50, "items": { "type": "object", "properties": {
+                "id": { "type": "string", "description": "An existing label's id; omit for a new label" },
+                "name": { "type": "string" },
+                "color": { "type": "string", "enum": ["gray", "blue", "red", "green", "yellow", "purple", "pink", "orange", "teal"] }
+            }, "required": ["name"] } }
+        }, "required": ["list_id", "labels"] })
+    },
+    run: run!(set_board_labels),
+};
+
+pub(super) const SET_BOARD_MILESTONES: ToolDef = ToolDef {
+    name: "set_board_milestones",
+    title: "Set a board's milestones",
+    scope: SCOPE_TASKS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Set the milestones (releases) of a task list's board, as Milestones in Rave does: give all of them. \
+Keep an existing milestone by its id (from list_tasks); one without an id is new; one left out is removed (cards lose it). \
+date: YYYY-MM-DD (planned, or released on); released: true once it is out. At most 50, names up to 60 characters, each \
+name once. Milestones are kept in Rave (on a shared board in its room, for everyone on it); on a shared board only its \
+managers can change them.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "list_id": { "type": "integer" },
+            "milestones": { "type": "array", "maxItems": 50, "items": { "type": "object", "properties": {
+                "id": { "type": "string", "description": "An existing milestone's id; omit for a new one" },
+                "name": { "type": "string" },
+                "date": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
+                "released": { "type": "boolean", "default": false }
+            }, "required": ["name"] } }
+        }, "required": ["list_id", "milestones"] })
+    },
+    run: run!(set_board_milestones),
+};
+
+pub(super) const RELEASE_BOARD: ToolDef = ToolDef {
+    name: "release_board",
+    title: "Archive a board's done cards as a release",
+    scope: SCOPE_TASKS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Archive the done cards of a task list's board as a release, as Archive done as release in Rave does: \
+every card in the board's Done column (not already archived) that has this milestone or none gets the milestone and is \
+archived, and the milestone is marked released; cards in Done with another milestone stay there, as they are. milestone: a milestone's id or name (from list_tasks); a name the board does not have makes a new one. \
+date: YYYY-MM-DD, when it was released (default: the milestone's own date, else today). Returns how many cards were \
+archived and the milestone (id, name, released: its date). Archived cards stay in list_tasks with archived; find them by \
+milestone with status all. On a shared board only its managers can do this.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "list_id": { "type": "integer" },
+            "milestone": { "type": "string", "description": "A milestone's id or name; a new name makes one" },
+            "date": { "type": "string", "description": "YYYY-MM-DD: released on (default: its date, else today)" }
+        }, "required": ["list_id", "milestone"] })
+    },
+    run: run!(release_board),
+};
 
 /// The labels and milestones of the lists `ids`.
 pub(super) async fn of_lists(ctx: &ToolCtx, ids: Vec<i64>) -> Result<HashMap<i64, Marks>, ToolError> {
@@ -168,4 +240,43 @@ pub(super) async fn release(ctx: &ToolCtx, list_id: i64, milestone: &str, date: 
         "archived": v["archived"],
         "milestone": found.map(|m| json!({ "id": m["id"], "name": m["name"], "released": m["date"], "state": m["state"] })),
     }))
+}
+
+#[derive(Deserialize)]
+struct SetLabelsArgs {
+    list_id: i64,
+    labels: Vec<LabelArg>,
+}
+
+async fn set_board_labels(ctx: &ToolCtx, a: SetLabelsArgs) -> Result<ToolOutput, ToolError> {
+    let data = set_labels(ctx, a.list_id, a.labels).await?;
+    Ok(ToolOutput { text: untrusted("The board's labels and milestones now:", &data), count: Some(1), detail: Some(json!({ "list_id": a.list_id })) })
+}
+
+#[derive(Deserialize)]
+struct SetMilestonesArgs {
+    list_id: i64,
+    milestones: Vec<MilestoneArg>,
+}
+
+async fn set_board_milestones(ctx: &ToolCtx, a: SetMilestonesArgs) -> Result<ToolOutput, ToolError> {
+    let data = set_milestones(ctx, a.list_id, a.milestones).await?;
+    Ok(ToolOutput { text: untrusted("The board's labels and milestones now:", &data), count: Some(1), detail: Some(json!({ "list_id": a.list_id })) })
+}
+
+#[derive(Deserialize)]
+struct ReleaseArgs {
+    list_id: i64,
+    milestone: String,
+    date: Option<String>,
+}
+
+async fn release_board(ctx: &ToolCtx, a: ReleaseArgs) -> Result<ToolOutput, ToolError> {
+    let data = release(ctx, a.list_id, &a.milestone, a.date).await?;
+    let n = data["archived"].as_u64().unwrap_or(0);
+    Ok(ToolOutput {
+        text: untrusted("Done cards archived as a release:", &data),
+        count: Some(n as i64),
+        detail: Some(json!({ "list_id": a.list_id, "archived": n, "milestone": data["milestone"]["id"] })),
+    })
 }

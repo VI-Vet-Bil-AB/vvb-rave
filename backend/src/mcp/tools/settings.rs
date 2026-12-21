@@ -1,5 +1,5 @@
-//! Settings tools (`settings.read`): the vacation reply, filters and tags,
-//! read through the settings routes. Agents change only filters, and only
+//! Settings tools (`settings.read`): the vacation reply (read through its
+//! route), filters (`crate::filters`) and tags. Agents change only filters, and only
 //! their own (`filters.write`, see `super::filters`).
 //! They are the user's own configuration, but free text the user typed (and
 //! filter values copied from mail), so they are wrapped as data with the
@@ -10,13 +10,53 @@ use std::collections::HashMap;
 use axum::Extension;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, ToolOutput, answer, cut, user_configured, user_db};
+use super::events::user_zone;
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, user_configured, user_db};
+use crate::auth::app_tokens::SCOPE_SETTINGS_READ;
 use crate::db;
+use crate::db::filters::{FilterAction, FilterCondition};
 use crate::routes;
+
+pub(super) const GET_VACATION: ToolDef = ToolDef {
+    name: "get_vacation",
+    title: "Read the vacation reply",
+    scope: SCOPE_SETTINGS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's vacation (automatic) reply: whether it is on, its first and last day, subject, text and \
+how often one sender gets it. Read only: agents cannot turn it on or change it; the user does that in Rave's settings.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(get_vacation, no_args),
+};
+
+pub(super) const LIST_FILTERS: ToolDef = ToolDef {
+    name: "list_filters",
+    title: "List filters",
+    scope: SCOPE_SETTINGS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's mail filters (Sieve rules) in a readable form, in the order they run: name, whether it \
+is on, the conditions (all or any must match) and the actions (move to a folder, tag, mark read, forward, ...). Rules \
+Rave's editor cannot show are given as their Sieve text. Each has its id and agent (true: an agent made it). With \
+filters.write, agents can create filters that file and tag, and change or delete those an agent made.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_filters, no_args),
+};
+
+pub(super) const LIST_TAGS: ToolDef = ToolDef {
+    name: "list_tags",
+    title: "List tags",
+    scope: SCOPE_SETTINGS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's tags with their colours and how many messages have each. Read only.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_tags, no_args),
+};
 
 pub(super) async fn get_vacation(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let v = answer(routes::vacation::get_vacation_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone())).await).await?;
-    let zone = super::user_zone(ctx, None).await?;
+    let zone = user_zone(ctx, None).await?;
     let today = chrono::Utc::now().with_timezone(&zone).format("%Y-%m-%d").to_string();
     let date = |k: &str| v[k].as_str().filter(|d| !d.is_empty()).map(str::to_string);
     let (start, end) = (date("start_date"), date("end_date"));
@@ -37,22 +77,21 @@ pub(super) async fn get_vacation(ctx: &ToolCtx) -> Result<ToolOutput, ToolError>
 }
 
 /// A condition in words: `from contains "bob"`.
-pub(super) fn condition_text(c: &Value) -> String {
-    let field = c["field"].as_str().unwrap_or("");
-    let op = c["op"].as_str().unwrap_or("").replace('_', " ");
-    let value = c["value"].as_str().unwrap_or("");
-    match field {
+pub(super) fn condition_text(c: &FilterCondition) -> String {
+    let op = c.op.replace('_', " ");
+    let value = c.value.as_str();
+    match c.field.as_str() {
         "has_attachment" => "has an attachment".to_string(),
         "is_reply" => "is a reply".to_string(),
         "size" => format!("size {op} {value} bytes"),
-        _ => format!("{} {op} {:?}", field.replace('_', " "), value),
+        field => format!("{} {op} {:?}", field.replace('_', " "), value),
     }
 }
 
 /// An action in words: `move to "Work"`, `tag "Receipts"`.
-pub(super) fn action_text(a: &Value, tags: &HashMap<String, String>) -> String {
-    let value = a["action_value"].as_str().unwrap_or("");
-    match a["action_type"].as_str().unwrap_or("") {
+pub(super) fn action_text(a: &FilterAction, tags: &HashMap<String, String>) -> String {
+    let value = a.action_value.as_deref().unwrap_or("");
+    match a.action_type.as_str() {
         "move" => format!("move to {value:?}"),
         "tag" => format!("tag {:?}", tags.get(value).map_or(value, String::as_str)),
         "forward" => format!("forward to {value}"),
@@ -70,28 +109,23 @@ pub(super) async fn list_filters(ctx: &ToolCtx) -> Result<ToolOutput, ToolError>
     if crate::sieve::server_mode(&s.config) && ctx.session.password.is_empty() {
         return Err(super::super::NO_LOGIN.into());
     }
-    let v = answer(
-        routes::filters::list_filters_handler(Extension(ctx.session.clone()), Extension(s.config.clone()), Extension(s.db_pool_manager.clone())).await,
-    )
-    .await?;
+    let mut rules = outcome(crate::filters::current_rules(&s.config, &ctx.session, &s.db_pool_manager).await).await?;
     let tags: HashMap<String, String> = user_db(ctx, db::tags::list_tags).await?.into_iter().map(|t| (t.id, t.name)).collect();
-    let mut rules: Vec<Value> = v["rules"].as_array().cloned().unwrap_or_default();
-    rules.sort_by_key(|r| r["priority"].as_i64().unwrap_or(0));
+    rules.sort_by_key(|r| r.priority);
     let rows: Vec<Value> = rules
         .iter()
         .map(|r| {
-            let list = |k: &str| r[k].as_array().cloned().unwrap_or_default();
             let mut row = json!({
-                "id": r["id"],
-                "name": r["name"],
-                "enabled": r["enabled"],
-                "match": if r["match_mode"].as_str() == Some("any") { "any" } else { "all" },
-                "conditions": list("conditions").iter().map(condition_text).collect::<Vec<_>>(),
-                "actions": list("actions").iter().map(|a| action_text(a, &tags)).collect::<Vec<_>>(),
-                "stop_after": r["stop_processing"],
-                "agent": r["agent"].as_bool().unwrap_or(false),
+                "id": r.id,
+                "name": r.name,
+                "enabled": r.enabled,
+                "match": if r.match_mode == "any" { "any" } else { "all" },
+                "conditions": r.conditions.iter().map(condition_text).collect::<Vec<_>>(),
+                "actions": r.actions.iter().map(|a| action_text(a, &tags)).collect::<Vec<_>>(),
+                "stop_after": r.stop_processing,
+                "agent": r.agent,
             });
-            if let Some(raw) = r["raw"].as_str() {
+            if let Some(raw) = r.raw.as_deref() {
                 row["sieve"] = json!(cut(raw, 4000).0);
                 row["conditions"] = json!([]);
                 row["actions"] = json!([]);
@@ -100,16 +134,15 @@ pub(super) async fn list_filters(ctx: &ToolCtx) -> Result<ToolOutput, ToolError>
         })
         .collect();
     let count = rows.len();
-    let data = json!({ "where": if v["source"] == "sieve" { "mail server (Sieve)" } else { "Rave" }, "filters": rows });
+    let data = json!({ "where": if crate::sieve::server_mode(&s.config) { "mail server (Sieve)" } else { "Rave" }, "filters": rows });
     Ok(ToolOutput { text: user_configured(&format!("{count} filters, in the order they run."), &data), count: Some(count as i64), detail: None })
 }
 
 pub(super) async fn list_tags(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
-    let v = answer(routes::tags::list_tags_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone())).await).await?;
-    let rows: Vec<Value> = v["tags"]
-        .as_array()
-        .map(|t| t.iter().map(|t| json!({ "name": t["name"], "color": t["color"], "messages": t["message_count"], "unread": t["unread_count"] })).collect())
-        .unwrap_or_default();
+    // Also makes tags of keywords other mail programs set, as the web's list does.
+    let tags = user_db(ctx, db::tags::list_tags).await?;
+    let rows: Vec<Value> =
+        tags.iter().map(|t| json!({ "name": t.name, "color": t.color, "messages": t.message_count, "unread": t.unread_count })).collect();
     let count = rows.len();
     Ok(ToolOutput { text: user_configured(&format!("{count} tags."), &json!({ "tags": rows })), count: Some(count as i64), detail: None })
 }

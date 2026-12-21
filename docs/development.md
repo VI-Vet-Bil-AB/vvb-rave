@@ -88,6 +88,45 @@ lines. Commit messages say what changed and why, in English.
 The Android app lives in [`android/`](../android/README.md) (Kotlin, built with Gradle); its
 server side is described in [android.md](android.md). Translations: [translating.md](translating.md).
 
+## Adding an MCP tool
+
+The tools AI agents use ([mcp.md](mcp.md)) live in `backend/src/mcp/tools/`, a file per domain
+(`mail_read.rs`, `mail_draft.rs`, `mail_organize.rs`, `send.rs`, `events.rs`, `tasks.rs`,
+`contacts.rs`, `files.rs`, ...). `backend/src/mcp/tools.rs` is the core every tool goes through:
+the registry, the limits, and the helpers for results. A new tool touches its domain's file and
+one line in the registry:
+
+1. **Definition and handler together.** In the domain's file, a `pub(super) const NAME: ToolDef`
+   with the tool's name, title, scope, `needs_login` (true when it uses the mail server over
+   IMAP; index, database and calendar tools don't), `read_only`, the description the agent reads,
+   its JSON schema, and `run: run!(handler)`. The handler is
+   `async fn handler(ctx: &ToolCtx, a: Args) -> Result<ToolOutput, ToolError>` with a
+   `#[derive(Deserialize)] struct Args` for the arguments (`run!(handler, no_args)` for none).
+   Then add `domain::NAME` to `TOOLS` in `tools.rs`, where it should appear in `tools/list`.
+2. **Scope.** Use an existing scope from `auth::app_tokens` when the tool fits one. A new scope
+   goes in `MCP_SCOPES` and in Settings → AI agents (with its translations), and is never ticked
+   for existing tokens. `run_checked` in `mcp/mod.rs` refuses a tool whose scope the token lacks
+   and checks the mail login before the handler runs (every call counts against the rate limit);
+   a tool that reaches other people (sends mail or a chat message, mails an event's guests) also
+   goes in `open_world` in `tools.rs` and under a send limit in `run_checked`.
+3. **Call the feature module, not a route.** The handler calls the same function the web's route
+   does (`crate::tasks`, `crate::filters`, `crate::tags`, `crate::outbox`, `crate::notebook`, ...)
+   and turns its error into the agent's with `outcome(...)`. If that logic still sits in a route
+   handler, move it into the feature module first (its own commit) and call it from both. Mail
+   folders, messages and the identities an agent may write as are resolved in
+   `tools/mailbox.rs` only (shared mailboxes are left out there).
+4. **Untrusted data.** Anything written by other people (mail, events, tasks from other apps,
+   contacts, files, notes, chat) goes back inside `untrusted(summary, &data)`, the user's own
+   configuration inside `user_configured`. The summary line is Rave's own text and never quotes
+   that data; keep results under the limits in `tools.rs` (fewer rows, shorter bodies).
+5. **Audit.** Every call is logged with its arguments summarized (`mcp::summarize_args`: long
+   texts only as their length). Set `ToolOutput::count` to the rows or messages it returned or
+   changed, and `detail` for a change worth reading back later (ids, a name cut to
+   `AUDIT_NAME_CHARS`, recipients' addresses), never a message body.
+6. **Tests and docs.** Test the tool through MCP in `backend/src/routes/tests/mcp.rs` (scope
+   refused, happy path, refusals, the audit row), and add it to the scope table and the tools
+   list in [mcp.md](mcp.md).
+
 ## Built-in OCR (cargo feature `ocr`)
 
 The OCR worker's Tesseract is behind the cargo feature `ocr` (on in the Dockerfile, so in the

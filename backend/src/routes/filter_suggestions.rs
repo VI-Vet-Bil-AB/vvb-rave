@@ -109,7 +109,7 @@ pub(crate) async fn after_user_action(
     }
     // Rarely gets here (a clear pattern, not shown lately): the rules then
     // say whether a filter does it already. Without them, no suggestion.
-    let rules = match crate::routes::filters::current_rules(config, session, db_pool_manager).await {
+    let rules = match crate::filters::current_rules(config, session, db_pool_manager).await {
         Ok(rules) => rules,
         Err(e) => {
             tracing::warn!(server, "filter suggestions: could not read the filters: {e:?}");

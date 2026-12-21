@@ -1,0 +1,507 @@
+//! Reading mail (`mail.read`): search, one message or a conversation, an
+//! attachment's text, the folders, the user's own addresses and the
+//! address book's suggestions.
+
+use axum::extract::Query;
+use axum::{Extension, Json};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, require_folder, sees_folder};
+use super::send::draft_of;
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
+use crate::auth::app_tokens::SCOPE_MAIL_READ;
+use crate::db;
+use crate::mcp::reply_identity::extract_header;
+use crate::routes;
+
+pub(super) const SEARCH_MAIL: ToolDef = ToolDef {
+    name: "search_mail",
+    title: "Search mail",
+    scope: SCOPE_MAIL_READ,
+    needs_login: false,
+    read_only: true,
+    description: "Search the user's mail with Rave's index, using the same query syntax as Rave's search box: words, \
+\"exact phrase\", word* (prefix), from:, to:, subject:, in:<folder>, has:attachment, has:invite, filename:<name>, is:unread, \
+is:read, is:starred, tag:<name>, after:YYYY-MM-DD, before:YYYY-MM-DD, date:YYYY-MM, and a leading - to exclude (-word, \
+-from:newsletter). Free words match subject, body, sender, recipients and the text extracted from attachments (PDF, Office); \
+any word may match and better matches rank higher, so a broad word (\"insurance\") also finds newsletters and ads. \
+Tactics: try several specific terms (the document's own words, a policy or invoice number, the sender), word* for \
+compounds and inflections (no stemming), and has:attachment or filename:pdf for documents. A row has attachment_match \
+(the file's name) when an attachment's text matched; read it with get_attachment_text. Returns compact rows (folder, uid, \
+date, from, subject, snippet): the best-matching ones, shown newest first, paged with offset. Use get_message or get_thread \
+to read one.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "query": { "type": "string", "description": "Search query" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": MAX_SEARCH, "default": 20 },
+            "offset": { "type": "integer", "minimum": 0, "default": 0 }
+        }, "required": ["query"] })
+    },
+    run: run!(search_mail),
+};
+
+pub(super) const GET_MESSAGE: ToolDef = ToolDef {
+    name: "get_message",
+    title: "Read a message",
+    scope: SCOPE_MAIL_READ,
+    needs_login: true,
+    read_only: true,
+    description: "Read one message: headers, the body as plain text (HTML turned into text, cut at max_body_chars), \
+its attachments (id, names, types, sizes) and inline_images (pictures shown in the HTML body, referred to by cid:, with \
+their content_id). Look at a picture or get a file with get_attachment (by its id); get_attachment_text gives the text \
+extracted from a document. Does not mark it as read.",
+    schema: || {
+        let mut p = folder_uid_props();
+        p["max_body_chars"] = json!({ "type": "integer", "minimum": 100, "maximum": MAX_BODY_CHARS, "default": 20000 });
+        json!({ "type": "object", "properties": p, "required": ["folder", "uid"] })
+    },
+    run: run!(get_message_tool),
+};
+
+pub(super) const GET_THREAD: ToolDef = ToolDef {
+    name: "get_thread",
+    title: "Read a conversation",
+    scope: SCOPE_MAIL_READ,
+    needs_login: true,
+    read_only: true,
+    description: "Read the conversation a message belongs to (across folders, e.g. with the user's own replies in Sent), \
+oldest first, each message's body as plain text cut at max_body_chars_per_message. Long threads keep the newest messages.",
+    schema: || {
+        let mut p = folder_uid_props();
+        p["max_messages"] = json!({ "type": "integer", "minimum": 1, "maximum": MAX_THREAD, "default": 15 });
+        p["max_body_chars_per_message"] =
+            json!({ "type": "integer", "minimum": 100, "maximum": MAX_THREAD_BODY_CHARS, "default": 3000 });
+        json!({ "type": "object", "properties": p, "required": ["folder", "uid"] })
+    },
+    run: run!(get_thread),
+};
+
+pub(super) const GET_ATTACHMENT_TEXT: ToolDef = ToolDef {
+    name: "get_attachment_text",
+    title: "Read an attachment's text",
+    scope: SCOPE_MAIL_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The text Rave extracted from an attachment (PDF, Office documents, ...) for its search index. \
+Only text, never the file itself (get_attachment gives the file, and shows pictures). filename is optional: without it, the message's only attachment with text is read; when \
+several have text, the result lists their names to pick one. An error when the server does not extract attachment text or \
+has not reached the message yet.",
+    schema: || {
+        let mut p = folder_uid_props();
+        p["filename"] = json!({ "type": "string", "description": "The attachment's file name, as get_message or search_mail's attachment_match gives it. Optional when only one attachment has text" });
+        p["max_chars"] = json!({ "type": "integer", "minimum": 100, "maximum": MAX_ATTACHMENT_CHARS, "default": 20000 });
+        json!({ "type": "object", "properties": p, "required": ["folder", "uid"] })
+    },
+    run: run!(get_attachment_text),
+};
+
+pub(super) const LIST_FOLDERS: ToolDef = ToolDef {
+    name: "list_folders",
+    title: "List folders and tags",
+    scope: SCOPE_MAIL_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's mail folders (name, special use such as inbox/sent/drafts/archive/junk/trash, unread and \
+total counts) and tag names. Folder names are what the other tools take.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_folders, no_args),
+};
+
+pub(super) const LIST_ACCOUNTS: ToolDef = ToolDef {
+    name: "list_accounts",
+    title: "List addresses",
+    scope: SCOPE_MAIL_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's own addresses: the mailbox login, their identities (From addresses, with ids for \
+create_draft and draft_reply; one is the default) and connected accounts.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_accounts, no_args),
+};
+
+pub(super) const LOOKUP_CONTACT: ToolDef = ToolDef {
+    name: "lookup_contact",
+    title: "Look up a contact",
+    scope: SCOPE_MAIL_READ,
+    needs_login: false,
+    read_only: true,
+    description: "Find email addresses by name or address among the user's contacts and the addresses they have \
+mailed with (as the address field in Rave's compose window suggests them). Only people with an email address; for a \
+contact's full details or a search by phone, company or postal address, use search_contacts and get_contact (scope \
+contacts.read).",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "query": { "type": "string", "description": "Part of a name or address" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 10 }
+        }, "required": ["query"] })
+    },
+    run: run!(lookup_contact),
+};
+
+fn flag_list(v: &Value) -> Vec<String> {
+    match v {
+        Value::Array(a) => a.iter().filter_map(|f| f.as_str().map(str::to_string)).collect(),
+        Value::String(s) => s.split([',', ' ']).filter(|f| !f.is_empty()).map(str::to_string).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn addresses(v: &Value) -> Vec<Value> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .map(|x| json!({ "name": x["name"].as_str().unwrap_or(""), "address": x["address"].as_str().unwrap_or("") }))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub(super) fn address_list(v: &Value) -> Vec<String> {
+    v.as_array()
+        .map(|a| a.iter().filter_map(|x| x["address"].as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+pub(super) fn body_text(detail: &Value) -> String {
+    crate::snippet::body_text(detail["text"].as_str(), detail["html"].as_str())
+}
+
+/// The compact form of a message for the agent. `in_drafts`: a draft's
+/// Message-ID carries its draft id, so it is left out.
+fn message_view(detail: &Value, max_body: usize, in_drafts: bool) -> Value {
+    let raw = detail["raw_headers"].as_str().unwrap_or("");
+    let text = body_text(detail);
+    let total = text.chars().count();
+    let (body, truncated) = cut(&text, max_body);
+    let all = detail["attachments"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let (inline, attachments): (Vec<&Value>, Vec<&Value>) = all.iter().partition(|x| x["inline"].as_bool().unwrap_or(false));
+    let attachments: Vec<Value> =
+        attachments.iter().map(|x| json!({ "id": x["id"], "filename": x["filename"], "content_type": x["content_type"], "size": x["size"] })).collect();
+    // The pictures the HTML shows (cid:), for get_attachment by their id.
+    let inline_images: Vec<Value> = inline
+        .iter()
+        .map(|x| json!({ "id": x["id"], "content_id": x["content_id"], "filename": x["filename"], "content_type": x["content_type"], "size": x["size"] }))
+        .collect();
+    let flags = flag_list(&detail["flags"]);
+    json!({
+        "folder": detail["folder_name"],
+        "uid": detail["uid"],
+        "date": detail["date"],
+        "from": { "name": detail["from_name"], "address": detail["from_address"] },
+        "to": addresses(&detail["to_addresses"]),
+        "cc": addresses(&detail["cc_addresses"]),
+        "subject": detail["subject"],
+        "message_id": if in_drafts { None } else { extract_header(raw, "Message-ID") },
+        "unread": !flags.iter().any(|f| f.eq_ignore_ascii_case("\\Seen")),
+        "starred": flags.iter().any(|f| f.eq_ignore_ascii_case("\\Flagged")),
+        "attachments": attachments,
+        "inline_images": inline_images,
+        "body": body,
+        "body_chars": total,
+        "body_truncated": truncated,
+    })
+}
+
+#[derive(Deserialize)]
+struct SearchArgs {
+    query: String,
+    limit: Option<usize>,
+    offset: Option<usize>,
+}
+
+async fn search_mail(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolError> {
+    if a.query.trim().is_empty() {
+        return Err("Give a query".into());
+    }
+    let limit = a.limit.unwrap_or(20).clamp(1, MAX_SEARCH);
+    let offset = a.offset.unwrap_or(0).min(10_000);
+    let params: routes::search::SearchParams =
+        serde_json::from_value(json!({ "q": a.query, "limit": limit, "offset": offset })).map_err(|e| ToolError::from(e.to_string()))?;
+    let s = &ctx.services;
+    let v = answer(
+        routes::search::search_messages(
+            Extension(ctx.session.clone()),
+            Extension(s.search_engine.clone()),
+            Extension(s.db_pool_manager.clone()),
+            Extension(s.imap_client.clone()),
+            Extension(s.config.clone()),
+            Json(params),
+        )
+        .await,
+    )
+    .await?;
+    let mut rows: Vec<Value> = v["results"]
+        .as_array()
+        .map(|r| {
+            r.iter()
+                .filter(|m| sees_folder(m["folder_name"].as_str().unwrap_or("")))
+                .take(limit)
+                .map(|m| {
+                    let flags = flag_list(&m["flags"]);
+                    let mut row = json!({
+                        "folder": m["folder_name"],
+                        "uid": m["uid"],
+                        "date": m["date"],
+                        "from": if m["from_name"].as_str().unwrap_or("").is_empty() { m["from_address"].clone() } else { json!(format!("{} <{}>", m["from_name"].as_str().unwrap_or(""), m["from_address"].as_str().unwrap_or(""))) },
+                        "subject": m["subject"],
+                        "snippet": cut(m["snippet"].as_str().unwrap_or(""), 300).0,
+                        "unread": !flags.iter().any(|f| f.eq_ignore_ascii_case("\\Seen")),
+                        "has_attachments": m["has_attachments"],
+                    });
+                    if let Some(name) = m["attachment_match"]["name"].as_str() {
+                        row["attachment_match"] = json!(name);
+                    }
+                    row
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    mark_drafts(ctx, &mut rows).await?;
+    let total = v["total_count"].as_u64().unwrap_or(rows.len() as u64);
+    let count = rows.len();
+    let next = (offset + count < total as usize).then_some(offset + count);
+    let data = json!({ "total": total, "offset": offset, "next_offset": next, "results": rows });
+    Ok(ToolOutput {
+        text: untrusted(&format!("{count} of {total} matching messages."), &data),
+        count: Some(count as i64),
+        detail: None,
+    })
+}
+
+#[derive(Deserialize)]
+struct MessageArgs {
+    folder: String,
+    uid: u32,
+    max_body_chars: Option<usize>,
+}
+
+async fn get_message_tool(ctx: &ToolCtx, a: MessageArgs) -> Result<ToolOutput, ToolError> {
+    let max = a.max_body_chars.unwrap_or(20_000).clamp(100, MAX_BODY_CHARS);
+    let detail = message_detail(ctx, &a.folder, a.uid).await?;
+    let in_drafts = drafts_folder(ctx).await? == a.folder;
+    let mut view = message_view(&detail, max, in_drafts);
+    if in_drafts {
+        let uid = a.uid;
+        if let Some((_, id, by_agent)) = user_db(ctx, move |c| db::drafts::drafts_at_uids(c, &[uid])).await?.into_iter().next() {
+            view["draft_id"] = json!(id);
+            view["draft_of"] = json!(draft_of(by_agent));
+        }
+    }
+    Ok(ToolOutput { text: untrusted("The message:", &view), count: Some(1), detail: None })
+}
+
+/// Rows in Drafts that Rave saved get their draft_id and whose draft it is
+/// (for update_draft, delete_draft and send_draft).
+async fn mark_drafts(ctx: &ToolCtx, rows: &mut [Value]) -> Result<(), ToolError> {
+    let drafts = drafts_folder(ctx).await?;
+    let uids: Vec<u32> = rows.iter().filter(|r| r["folder"] == drafts.as_str()).filter_map(|r| r["uid"].as_u64().map(|u| u as u32)).collect();
+    if uids.is_empty() {
+        return Ok(());
+    }
+    let found = user_db(ctx, move |c| db::drafts::drafts_at_uids(c, &uids)).await?;
+    for row in rows.iter_mut().filter(|r| r["folder"] == drafts.as_str()) {
+        if let Some((_, id, by_agent)) = found.iter().find(|(uid, _, _)| row["uid"].as_u64() == Some(u64::from(*uid))) {
+            row["draft_id"] = json!(id);
+            row["draft_of"] = json!(draft_of(*by_agent));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct ThreadArgs {
+    folder: String,
+    uid: u32,
+    max_messages: Option<usize>,
+    max_body_chars_per_message: Option<usize>,
+}
+
+async fn get_thread(ctx: &ToolCtx, a: ThreadArgs) -> Result<ToolOutput, ToolError> {
+    let max_messages = a.max_messages.unwrap_or(15).clamp(1, MAX_THREAD);
+    let max_body = a.max_body_chars_per_message.unwrap_or(3000).clamp(100, MAX_THREAD_BODY_CHARS);
+    let anchor = message_detail(ctx, &a.folder, a.uid).await?;
+    let mut members: Vec<(String, u32)> = anchor["thread"]
+        .as_array()
+        .map(|t| {
+            t.iter()
+                .filter_map(|m| Some((m["folder_name"].as_str()?.to_string(), u32::try_from(m["uid"].as_u64()?).ok()?)))
+                .collect()
+        })
+        .unwrap_or_default();
+    if members.is_empty() {
+        members.push((a.folder.clone(), a.uid));
+    }
+    let total = members.len();
+    let skipped = total.saturating_sub(max_messages);
+    let mut messages = Vec::new();
+    for (folder, uid) in members.into_iter().skip(skipped) {
+        let detail = if folder == a.folder && uid == a.uid { Ok(anchor.clone()) } else { message_detail(ctx, &folder, uid).await };
+        match detail {
+            Ok(d) => {
+                let mut view = message_view(&d, max_body, true);
+                if let Some(o) = view.as_object_mut() {
+                    o.remove("to");
+                    o.remove("message_id");
+                }
+                messages.push(view);
+            }
+            Err(e) => messages.push(json!({ "folder": folder, "uid": uid, "error": e.message })),
+        }
+    }
+    // Keep within one result: leave out the oldest until the data fits, so
+    // it is never cut in the middle (which would lose the end marker).
+    let mut skipped = skipped;
+    let mut data = json!({ "messages_in_thread": total, "older_left_out": skipped, "messages": messages });
+    while data.to_string().len() > MAX_DATA_BYTES && data["messages"].as_array().is_some_and(|m| m.len() > 1) {
+        if let Some(m) = data["messages"].as_array_mut() {
+            m.remove(0);
+        }
+        skipped += 1;
+        data["older_left_out"] = json!(skipped);
+    }
+    let count = data["messages"].as_array().map_or(0, Vec::len);
+    Ok(ToolOutput { text: untrusted(&format!("{count} messages of the conversation, oldest first."), &data), count: Some(count as i64), detail: None })
+}
+
+#[derive(Deserialize)]
+struct AttachmentArgs {
+    folder: String,
+    uid: u32,
+    /// None: the message's only attachment with extracted text.
+    filename: Option<String>,
+    max_chars: Option<usize>,
+}
+
+async fn get_attachment_text(ctx: &ToolCtx, a: AttachmentArgs) -> Result<ToolOutput, ToolError> {
+    // Only a folder the agent may see (never a shared mailbox's).
+    require_folder(ctx, &a.folder).await?;
+    let max = a.max_chars.unwrap_or(20_000).clamp(100, MAX_ATTACHMENT_CHARS);
+    let engine = ctx.services.search_engine.clone();
+    let user_hash = ctx.session.user_hash.clone();
+    let folder = a.folder.clone();
+    let texts = tokio::task::spawn_blocking(move || engine.open_user_index(&user_hash).map(|ix| ix.attachment_texts(a.uid, &folder)))
+        .await
+        .map_err(|e| ToolError::from(e.to_string()))?
+        .map_err(|_| ToolError::from("Rave's search index is not available"))?;
+    let names: Vec<&str> = texts.iter().map(|t| t.name.as_str()).collect();
+    if names.is_empty() {
+        return Err("Rave has no extracted text for this message's attachments (attachment text extraction is off on this server, \
+             the attachment holds no text, or it has not been read yet)."
+            .into());
+    }
+    let found = match a.filename.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
+        Some(asked) => {
+            let wanted = asked.to_lowercase();
+            texts.iter().find(|t| t.name.trim().to_lowercase() == wanted).ok_or_else(|| {
+                ToolError::quoting(
+                    "No extracted text for an attachment of that name. The attachments with text are listed below (their names come from the mail):",
+                    json!({ "asked_for": asked, "attachments_with_text": names }),
+                )
+            })?
+        }
+        // Without a name: the only one, else ask which (not a guess).
+        None => match texts.as_slice() {
+            [only] => only,
+            _ => {
+                return Err(ToolError::quoting(
+                    "Several attachments of this message have text: call again with filename set to one of the names below (they come from the mail):",
+                    json!({ "attachments_with_text": names }),
+                ));
+            }
+        },
+    };
+    let total = found.text.chars().count();
+    let (text, truncated) = cut(&found.text, max);
+    let data = json!({ "filename": found.name, "text": text, "chars": total, "truncated": truncated });
+    Ok(ToolOutput { text: untrusted("The attachment's extracted text:", &data), count: Some(1), detail: None })
+}
+
+fn special_use(f: &db::folders::CachedFolder) -> Option<&'static str> {
+    if f.name.eq_ignore_ascii_case("INBOX") {
+        return Some("inbox");
+    }
+    let flags = f.flags.to_ascii_lowercase();
+    [("\\sent", "sent"), ("\\drafts", "drafts"), ("\\archive", "archive"), ("\\junk", "junk"), ("\\trash", "trash"), ("\\all", "all")]
+        .iter()
+        .find(|(flag, _)| flags.split(',').any(|x| x.trim() == *flag))
+        .map(|(_, kind)| *kind)
+}
+
+async fn list_folders(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
+    let (folders, tags) = user_db(ctx, |c| Ok((db::folders::get_all_folders(c)?, db::tags::list_tags(c)?))).await?;
+    let archive = crate::tag_jobs::find_archive(&folders);
+    let rows: Vec<Value> = folders
+        .iter()
+        .filter(|f| !f.flags.to_ascii_lowercase().contains("\\noselect"))
+        .filter(|f| sees_folder(&f.name))
+        .map(|f| {
+            let special = special_use(f).or_else(|| (archive.as_deref() == Some(f.name.as_str())).then_some("archive"));
+            json!({ "name": f.name, "special_use": special, "unread": f.unread_count, "total": f.total_count, "subscribed": f.is_subscribed })
+        })
+        .collect();
+    let tag_names: Vec<&str> = tags.iter().map(|t| t.name.as_str()).collect();
+    let count = rows.len();
+    let data = json!({ "folders": rows, "tags": tag_names });
+    Ok(ToolOutput { text: untrusted(&format!("{count} folders."), &data), count: Some(count as i64), detail: None })
+}
+
+async fn list_accounts(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
+    let (mut identities, accounts) =
+        user_db(ctx, |c| Ok((db::identities::list_identities(c)?, db::fetch_accounts::list_accounts(c)?))).await?;
+    // A shared mailbox's addresses are not the agent's to send as.
+    identities.retain(own_identity);
+    let names: std::collections::HashMap<i64, String> = accounts.iter().map(|a| (a.id, a.name.clone())).collect();
+    let ids: Vec<Value> = identities
+        .iter()
+        .map(|i| {
+            json!({
+                "id": i.id,
+                "name": i.display_name,
+                "address": i.email,
+                "default": i.is_default,
+                "connected_account": i.account_id.and_then(|a| names.get(&a).cloned()),
+            })
+        })
+        .collect();
+    let connected: Vec<Value> = accounts.iter().map(|a| json!({ "name": a.name, "address": a.username, "enabled": a.enabled })).collect();
+    let data = json!({ "login": ctx.session.email, "identities": ids, "connected_accounts": connected });
+    Ok(ToolOutput { text: user_configured("The user's addresses.", &data), count: Some(identities.len() as i64), detail: None })
+}
+
+#[derive(Deserialize)]
+struct ContactArgs {
+    query: String,
+    limit: Option<u32>,
+}
+
+async fn lookup_contact(ctx: &ToolCtx, a: ContactArgs) -> Result<ToolOutput, ToolError> {
+    if a.query.trim().is_empty() {
+        return Err("Give a name or address".into());
+    }
+    let params = routes::contacts::AutocompleteParams { q: Some(a.query), limit: a.limit.unwrap_or(10).clamp(1, 25) };
+    let v = answer(
+        routes::contacts::autocomplete_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Query(params))
+            .await,
+    )
+    .await?;
+    let people: Vec<Value> = v["suggestions"]
+        .as_array()
+        .map(|s| s.iter().map(|p| json!({ "name": p["name"], "address": p["email"], "source": p["source"] })).collect())
+        .unwrap_or_default();
+    let count = people.len();
+    Ok(ToolOutput { text: untrusted(&format!("{count} people."), &json!({ "people": people })), count: Some(count as i64), detail: None })
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use super::super::find;
+
+    #[test]
+    fn search_mail_teaches_the_syntax_and_tactics() {
+        let d = find("search_mail").unwrap().description;
+        for needle in ["from:", "subject:", "has:attachment", "filename:", "is:unread", "after:", "-word", "\"exact phrase\"", "word*", "attachment_match", "attachments"] {
+            assert!(d.contains(needle), "{needle}");
+        }
+    }
+}

@@ -551,7 +551,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
 
     // --- Filter rules ---
     // Delete files into the account's trash folder (not a literal "Trash").
-    let trash = db::pool::with_user_db(db_pool_manager, user_hash, |conn| Ok(crate::routes::filters::trash_folder(conn)))
+    let trash = db::pool::with_user_db(db_pool_manager, user_hash, |conn| Ok(crate::filters::trash_folder(conn)))
         .await
         .unwrap_or_else(|_| "Trash".to_string());
 
@@ -760,8 +760,8 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
                                 })
                                 .await;
                                 if let Ok(Some(tag)) = tag {
-                                    let ctx = crate::routes::tags::TagCtx { imap_client: imap_client.as_ref(), creds, db_pool_manager, user_hash };
-                                    if let Err(e) = crate::routes::tags::set_tag_on_messages(ctx, &tag, "INBOX", vec![msg.uid], true).await {
+                                    let ctx = crate::tags::TagCtx { imap_client: imap_client.as_ref(), creds, db_pool_manager, user_hash };
+                                    if let Err(e) = crate::tags::set_tag_on_messages(ctx, &tag, "INBOX", vec![msg.uid], true).await {
                                         tracing::warn!(error = %e, uid = msg.uid, "filter tag failed");
                                     }
                                 }

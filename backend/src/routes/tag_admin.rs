@@ -492,7 +492,7 @@ async fn rewrite_filters(
     .map_err(db_err)?;
     if changed > 0 {
         // Rave's rules are also pushed to ManageSieve (as the filter routes do).
-        crate::routes::filters::push_sieve_async(config, session, db_pool_manager, rules).await;
+        crate::filters::push_sieve_async(config, session, db_pool_manager, rules).await;
     }
     Ok(changed)
 }
