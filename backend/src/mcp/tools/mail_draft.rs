@@ -16,6 +16,7 @@ use crate::auth::app_tokens::SCOPE_MAIL_DRAFT;
 use crate::db;
 use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
 use crate::routes;
+use crate::routes::messages::types::AddressEntry;
 
 pub(super) const CREATE_DRAFT: ToolDef = ToolDef {
     name: "create_draft",
@@ -403,13 +404,13 @@ fn quote(text: &str, from: &str, date: &str) -> String {
 async fn draft_reply(ctx: &ToolCtx, a: ReplyArgs) -> Result<ToolOutput, ToolError> {
     let (text, html) = draft_bodies(a.body, a.html)?;
     let detail = message_detail(ctx, &a.folder, a.uid).await?;
-    let raw = detail["raw_headers"].as_str().unwrap_or("").to_string();
-    let from = detail["from_address"].as_str().unwrap_or("").to_string();
+    let raw = detail.raw_headers.clone();
+    let from = detail.from_address.clone();
     if from.is_empty() {
         return Err("The message has no sender to reply to".into());
     }
-    let to_list = address_list(&detail["to_addresses"]);
-    let cc_list = address_list(&detail["cc_addresses"]);
+    let to_list = address_list(&detail.to_addresses);
+    let cc_list = address_list(&detail.cc_addresses);
     let (identities, accounts) =
         user_db(ctx, |c| Ok((db::identities::list_identities(c)?, db::fetch_accounts::list_accounts(c)?))).await?;
 
@@ -418,7 +419,7 @@ async fn draft_reply(ctx: &ToolCtx, a: ReplyArgs) -> Result<ToolOutput, ToolErro
     let accounts: Vec<ReplyAccount> = accounts.into_iter().map(|a| ReplyAccount { id: a.id, name: a.name, username: a.username }).collect();
     // Never a shared mailbox's address: an agent does not write as one.
     let personal: Vec<_> = identities.iter().filter(|i| own_identity(i)).cloned().collect();
-    let picked = reply_identity_id(&recipients, Some(&raw), detail["fetched_from"].as_str(), &personal, &accounts);
+    let picked = reply_identity_id(&recipients, Some(&raw), detail.fetched_from.as_deref(), &personal, &accounts);
     let identity = a.from_identity_id.or(picked);
 
     // Reply all: everyone else in To and Cc, without the user's own addresses or the sender.
@@ -443,7 +444,7 @@ async fn draft_reply(ctx: &ToolCtx, a: ReplyArgs) -> Result<ToolOutput, ToolErro
         (None, Some(id)) => Some(id.clone()),
         (refs, None) => refs,
     };
-    let date = detail["date"].as_str().unwrap_or("");
+    let date = detail.date.as_str();
     let original = body_text(&detail);
     let body = format!("{}\n\n{}", text.trim_end(), quote(&original, &from, date));
     let html = html.map(|h| format!("{h}{}", super::draft_parts::quote_html(&original, &from, date)));
@@ -455,7 +456,7 @@ async fn draft_reply(ctx: &ToolCtx, a: ReplyArgs) -> Result<ToolOutput, ToolErro
             to: vec![from],
             cc,
             bcc: Vec::new(),
-            subject: reply_subject(detail["subject"].as_str().unwrap_or("")),
+            subject: reply_subject(&detail.subject),
             body,
             html,
             files,
@@ -504,21 +505,17 @@ pub(super) fn stored_bcc(raw_headers: &str) -> Vec<String> {
 }
 
 /// Addresses as `get_message` decodes them, as `Name <address>` (quoted as needed).
-fn mailbox_list(v: &Value) -> Vec<String> {
-    v.as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| {
-                    let address = x["address"].as_str()?;
-                    let name = x["name"].as_str().map(str::trim).filter(|n| !n.is_empty());
-                    Some(match (name, address.parse::<lettre::Address>()) {
-                        (Some(n), Ok(addr)) => lettre::message::Mailbox::new(Some(n.to_string()), addr).to_string(),
-                        _ => address.to_string(),
-                    })
-                })
-                .collect()
+fn mailbox_list(list: &[AddressEntry]) -> Vec<String> {
+    list.iter()
+        .map(|x| {
+            let address = x.address.as_str();
+            let name = x.name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+            match (name, address.parse::<lettre::Address>()) {
+                (Some(n), Ok(addr)) => lettre::message::Mailbox::new(Some(n.to_string()), addr).to_string(),
+                _ => address.to_string(),
+            }
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 /// What update_draft never changes on a draft the user wrote.
@@ -571,13 +568,13 @@ is from ({} refused). Leave those out, or ask the user to change them in Rave.",
         let text = stored.text_plain.clone().unwrap_or_else(|| crate::snippet::body_text(None, html.as_deref()));
         (text, html)
     };
-    let to = a.to.unwrap_or_else(|| mailbox_list(&detail["to_addresses"]));
-    let cc = a.cc.unwrap_or_else(|| mailbox_list(&detail["cc_addresses"]));
+    let to = a.to.unwrap_or_else(|| mailbox_list(&detail.to_addresses));
+    let cc = a.cc.unwrap_or_else(|| mailbox_list(&detail.cc_addresses));
     let bcc = a.bcc.unwrap_or_else(|| stored_bcc(raw));
     if to.is_empty() && cc.is_empty() && bcc.is_empty() {
         return Err("A draft keeps at least one recipient".into());
     }
-    let subject = a.subject.unwrap_or_else(|| detail["subject"].as_str().unwrap_or("").to_string());
+    let subject = a.subject.unwrap_or_else(|| detail.subject.clone());
     // The reply's threading, as the draft has it.
     let (in_reply_to, references) = (extract_header(raw, "In-Reply-To"), extract_header(raw, "References"));
     if [&in_reply_to, &references].iter().any(|h| h.as_deref().is_some_and(|v| v.chars().any(char::is_control) || v.len() > 8000)) {
@@ -588,7 +585,7 @@ is from ({} refused). Leave those out, or ask the user to change them in Rave.",
     let identity = match a.from_identity_id {
         Some(id) => Some(id),
         None => {
-            let from = detail["from_address"].as_str().unwrap_or("").to_lowercase();
+            let from = detail.from_address.to_lowercase();
             user_db(ctx, db::identities::list_identities)
                 .await?
                 .into_iter()

@@ -37,6 +37,7 @@ use crate::files::image_edit::EditError;
 use crate::files::thumbs;
 use crate::ocr::{OcrError, render};
 use crate::routes;
+use crate::routes::messages::types::MessageDetailResponse;
 
 /// The long side of a picture an agent gets, pixels (enough to read a
 /// receipt or a screenshot; what vision models scale down to anyway).
@@ -99,22 +100,19 @@ struct Listed {
     size: usize,
 }
 
-fn listed(detail: &Value) -> Vec<Listed> {
-    detail["attachments"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .map(|x| Listed {
-                    id: x["id"].as_str().unwrap_or("").to_string(),
-                    filename: x["filename"].as_str().map(str::to_string),
-                    inline: x["inline"].as_bool().unwrap_or(false),
-                    content_id: x["content_id"].as_str().map(str::to_string),
-                    content_type: x["content_type"].as_str().unwrap_or("").to_string(),
-                    size: x["size"].as_u64().map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX)),
-                })
-                .collect()
+fn listed(detail: &MessageDetailResponse) -> Vec<Listed> {
+    detail
+        .attachments
+        .iter()
+        .map(|x| Listed {
+            id: x.id.clone(),
+            filename: x.filename.clone(),
+            inline: x.inline,
+            content_id: x.content_id.clone(),
+            content_type: x.content_type.clone(),
+            size: x.size,
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 /// The attachments to pick from, for an error (names come from the mail).

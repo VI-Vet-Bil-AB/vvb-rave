@@ -20,7 +20,7 @@ use crate::auth::session::SessionState;
 use crate::config::AppConfig;
 use crate::db;
 use crate::db::folders::UpsertFolderParams;
-use crate::db::messages::{CacheMessageBodyParams, UpsertMessageParams};
+use crate::db::messages::UpsertMessageParams;
 use crate::email_theme;
 use crate::error::AppError;
 use crate::folder_cipher::FolderId;
@@ -603,89 +603,6 @@ pub(crate) struct ByMessageIdRequest {
     pub(crate) message_id: String,
 }
 
-/// Resolved message body, either read from cache or freshly fetched from IMAP.
-struct BodyData {
-    body_html: Option<String>,
-    body_text: Option<String>,
-    attachments: Vec<AttachmentMeta>,
-    raw_headers: String,
-    email_theme: Option<i32>,
-    pgp_status: Option<crate::imap::types::PgpMessageStatus>,
-    /// Key of the message's inline parts (`""`: none).
-    inline_key: String,
-}
-
-/// Builds a fallback `CachedMessage` by parsing `raw_headers` directly, used
-/// when the message header hasn't been synced into the messages table yet
-/// (e.g. DB was cleared and sync is still running).
-/// Whether a message with these headers is OpenPGP/MIME (RFC 3156):
-/// multipart/encrypted or multipart/signed with the PGP protocol.
-fn is_pgp_mime(raw_headers: &str) -> bool {
-    use mail_parser::MimeHeaders;
-    let raw = format!("{}\r\n\r\n", raw_headers.trim_end());
-    let Some(parsed) = mail_parser::MessageParser::default().parse(raw.as_bytes()) else {
-        return false;
-    };
-    let Some(ct) = parsed.content_type() else { return false };
-    ct.ctype().eq_ignore_ascii_case("multipart")
-        && match (ct.subtype(), ct.attribute("protocol")) {
-            (Some(sub), Some(protocol)) => {
-                (sub.eq_ignore_ascii_case("encrypted") && protocol.eq_ignore_ascii_case("application/pgp-encrypted"))
-                    || (sub.eq_ignore_ascii_case("signed") && protocol.eq_ignore_ascii_case("application/pgp-signature"))
-            }
-            _ => false,
-        }
-}
-
-fn build_synthetic_message(uid: u32, folder: &str, raw_headers: &str, attachments_len: usize) -> db::messages::CachedMessage {
-    let parsed = mail_parser::MessageParser::default().parse(raw_headers.as_bytes());
-    let subject = parsed.as_ref().and_then(|p| p.subject().map(|s| s.to_string())).unwrap_or_default();
-    let (from_address, from_name) = parsed.as_ref()
-        .and_then(|p| p.from())
-        .and_then(|addr| match addr {
-            mail_parser::Address::List(addrs) => addrs.first().map(|a| {
-                (
-                    a.address.as_ref().map(|s| s.to_string()).unwrap_or_default(),
-                    a.name.as_ref().map(|s| s.to_string()).unwrap_or_default(),
-                )
-            }),
-            _ => None,
-        })
-        .unwrap_or_default();
-    let date = parsed.as_ref().and_then(|p| p.date()).map(|d| {
-        let sign = if d.tz_before_gmt { '-' } else { '+' };
-        format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}{:02}:{:02}",
-            d.year, d.month, d.day, d.hour, d.minute, d.second, sign, d.tz_hour, d.tz_minute)
-    }).unwrap_or_default();
-
-    db::messages::CachedMessage {
-        uid,
-        folder: folder.to_string(),
-        message_id: parsed.as_ref().and_then(|p| p.message_id().map(|s| format!("<{s}>"))),
-        in_reply_to: parsed.as_ref().and_then(|p| p.in_reply_to().as_text().map(|s| format!("<{s}>"))),
-        references_header: parsed.as_ref().and_then(|p| {
-            let val = p.references();
-            val.as_text_list()
-                .map(|list| list.iter().map(|s| format!("<{s}>")).collect::<Vec<_>>().join(" "))
-                .or_else(|| val.as_text().map(|s| format!("<{s}>")))
-        }),
-        subject,
-        from_address,
-        from_name,
-        to_addresses: String::from("[]"),
-        cc_addresses: String::from("[]"),
-        // No arrival time here: a far-future Date is listed as now.
-        date_epoch: crate::db::messages::effective_date_epoch(crate::db::messages::parse_date_epoch(&date), None, chrono::Utc::now().timestamp()),
-        fetched_from: None,
-        date,
-        flags: String::new(),
-        size: 0,
-        has_attachments: attachments_len > 0,
-        snippet: String::new(),
-        reaction: None,
-    }
-}
-
 /// `POST /api/messages/by-message-id`
 ///
 /// Looks up a message by its Message-ID header in the local cache, then fetches
@@ -694,16 +611,13 @@ fn build_synthetic_message(uid: u32, folder: &str, raw_headers: &str, attachment
 /// The message_id is in the POST body to keep it out of server access logs.
 pub async fn get_message_by_message_id(
     session: Extension<SessionState>,
-    config: Extension<Arc<AppConfig>>,
-    imap_client: Extension<Arc<dyn ImapClient>>,
-    search_engine: Extension<Arc<SearchEngine>>,
-    db_pool_manager: Extension<Arc<db::pool::DbPoolManager>>,
+    services: crate::routes::AppServices,
     link_proxy: Option<Extension<Arc<crate::link_proxy::LinkProxySecret>>>,
     Json(body): Json<ByMessageIdRequest>,
 ) -> Result<Response, AppError> {
     let message_id = body.message_id.clone();
     let reader = session.0.clone();
-    let (folder, uid) = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
+    let (folder, uid) = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         db::messages::find_by_message_id_in(conn, &message_id, |f| may_read(&reader, f).is_ok())
     })
     .await
@@ -712,17 +626,11 @@ pub async fn get_message_by_message_id(
 
     // Encrypt the folder so get_message can decrypt it cleanly through the normal path.
     let encrypted_folder = cipher_for(&session).encrypt(&folder);
-    get_message(session, config, imap_client, search_engine, db_pool_manager, link_proxy, Path((encrypted_folder, uid))).await
+    get_message(session, services, link_proxy, Path((encrypted_folder, uid))).await
 }
 
-/// `GET /api/messages/:folder/:uid`
-///
-/// Returns the full message detail including body and attachment metadata.
-/// Fetches from IMAP and caches if not already cached: never fetched yet, or
-/// dropped by the body cache policy (`crate::body_cache`). Either way the
-/// message counts as opened now, which keeps its body cached for a while.
 /// A cached message as a member of a conversation.
-fn thread_message(cipher: &crate::folder_cipher::FolderCipher, m: db::messages::CachedMessage) -> ThreadMessage {
+pub(crate) fn thread_message(cipher: &crate::folder_cipher::FolderCipher, m: db::messages::CachedMessage) -> ThreadMessage {
     ThreadMessage {
         uid: m.uid,
         folder_id: cipher.encrypt(&m.folder),
@@ -815,384 +723,19 @@ pub async fn conversation_uids(
     Ok(Json(ConversationUidsResponse { uids, missing }))
 }
 
+/// `GET /api/messages/:folder/:uid`
+///
+/// Returns the full message detail including body and attachment metadata
+/// (`crate::messages::read`).
 pub async fn get_message(
     Extension(session): Extension<SessionState>,
-    Extension(config): Extension<Arc<AppConfig>>,
-    Extension(imap_client): Extension<Arc<dyn ImapClient>>,
-    Extension(search_engine): Extension<Arc<SearchEngine>>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
+    services: crate::routes::AppServices,
     link_proxy: Option<Extension<Arc<crate::link_proxy::LinkProxySecret>>>,
     Path((folder_id, uid)): Path<(FolderId, u32)>,
 ) -> Result<Response, AppError> {
     let folder = folder_for(&session, &folder_id)?;
-    let creds = build_creds(&session);
-
-    // Check SQLite cache first. If it's usable, resolve fully here (sync-only,
-    // no IMAP round-trip needed).
-    enum CachedBodyOutcome {
-        Ready(Box<BodyData>),
-        NeedsFetch,
-    }
-
-    let outcome = {
-        let folder = folder.clone();
-        db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-            let cached_body = db::messages::get_cached_body(conn, &folder, uid)?;
-
-            // Treat a cache hit with missing attachments_json as stale (pre-V006
-            // cache). Re-fetch from IMAP so attachments and inline images are
-            // properly resolved. The same for a cache the deep indexer wrote
-            // before it shared `prepare_body_for_cache` (raw attachment data
-            // instead of metadata, cid: images unresolved).
-            // An OpenPGP/MIME message is fetched each time: its status (the
-            // ciphertext, the signed bytes) is not in the cache, and without it
-            // an encrypted message showed as an empty one.
-            let usable_cache = cached_body.filter(|c| {
-                c.attachments_json
-                    .as_deref()
-                    .is_some_and(|j| serde_json::from_str::<Vec<AttachmentMeta>>(j).is_ok())
-                    && !c.raw_headers.as_deref().is_some_and(is_pgp_mime)
-            });
-
-            let Some(cached) = usable_cache else {
-                return Ok(CachedBodyOutcome::NeedsFetch);
-            };
-            if let Err(e) = crate::body_cache::touch(conn, &folder, uid, crate::body_cache::now()) {
-                tracing::debug!(error = %e, "Could not note the message as opened");
-            }
-
-            let attachments: Vec<AttachmentMeta> = cached
-                .attachments_json
-                .as_deref()
-                .and_then(|j| serde_json::from_str(j).ok())
-                .unwrap_or_default();
-            let mut cached = cached;
-            // Cached before V056: inline images are data: URIs in the HTML.
-            // Convert once (this runs on a blocking thread, not the runtime).
-            // If storing fails the message still shows, from the old HTML.
-            if cached.inline_key.is_none() {
-                let converted = cached.html.as_deref().and_then(|h| crate::inline_parts::convert_legacy(h, &attachments));
-                let (new_html, parts) = converted.map_or((None, Vec::new()), |(h, p)| (Some(h), p));
-                let key = crate::inline_parts::key_for(&parts);
-                match db::inline_parts::convert_legacy_body(conn, &folder, uid, new_html.as_deref(), &key, &parts) {
-                    Ok(()) => {
-                        if new_html.is_some() {
-                            cached.html = new_html;
-                        }
-                        cached.inline_key = Some(key);
-                    }
-                    Err(e) => tracing::warn!(error = %e, "Could not convert cached inline images"),
-                }
-            }
-            let inline_key = cached.inline_key.clone().unwrap_or_default();
-            let theme = cached.email_theme;
-            let (email_theme, html, text) = if theme.is_none() && let Some(ref html) = cached.html {
-                let detected = email_theme::detect_email_theme(html).map(|t| t.as_i32());
-                if let Some(t) = detected {
-                    let _ = db::messages::update_email_theme(conn, &folder, uid, t);
-                }
-                (detected, cached.html, cached.text)
-            } else {
-                (theme, cached.html, cached.text)
-            };
-
-            Ok(CachedBodyOutcome::Ready(Box::new(BodyData {
-                body_html: html,
-                body_text: text,
-                attachments,
-                raw_headers: cached.raw_headers.unwrap_or_default(),
-                email_theme,
-                pgp_status: None,
-                inline_key,
-            })))
-        })
-        .await
-        .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
-    };
-
-    // A cached body was indexed when it was fetched (below, or by the sync's
-    // deep-index phase), so only a freshly fetched one needs indexing.
-    let fetched_body = matches!(outcome, CachedBodyOutcome::NeedsFetch);
-    let BodyData { body_html, body_text, attachments, raw_headers, email_theme, pgp_status, inline_key } = match outcome {
-        CachedBodyOutcome::Ready(data) => *data,
-        CachedBodyOutcome::NeedsFetch => {
-            // Fetch from IMAP.
-            let body = imap_client
-                .fetch_body(&creds, &folder, uid)
-                .await
-                .map_err(|e| match e {
-                    crate::imap::client::ImapError::MessageNotFound { .. } => AppError::NotFound(format!("Message UID {uid} not found in folder {folder}")),
-                    other => AppError::ServiceUnavailable(format!("IMAP error: {other}")),
-                });
-
-            let body = match body {
-                Ok(b) => b,
-                // IMAP out of reach: the message is still there. Bodies are
-                // fetched on demand now (body cache policy), so this is no
-                // reason to forget it.
-                Err(app_err @ AppError::ServiceUnavailable(_)) => return Err(app_err),
-                Err(app_err) => {
-                    // Message exists in local DB but the server no longer has
-                    // it (deleted server-side) — remove the stale cache entry,
-                    // search index entry, and invalidate the folder so the
-                    // list refreshes.
-                    let folder2 = folder.clone();
-                    let _ = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-                        let _ = db::fetch_accounts::record_vanished(conn, &folder2, &[uid], crate::body_cache::now());
-                        let _ = db::messages::delete_message(conn, &folder2, uid);
-                        let _ = db::folders::invalidate_folder_freshness(conn, &folder2);
-                        Ok::<(), String>(())
-                    })
-                    .await;
-                    if let Ok(user_index) = search_engine.open_user_index(&session.user_hash) {
-                        let folder3 = folder.clone();
-                        let _ = tokio::task::spawn_blocking(move || user_index.delete_message(uid, &folder3)).await;
-                    }
-                    return Err(app_err);
-                }
-            };
-
-            let PreparedBody { html: resolved_html, attachments: attachment_meta, attachments_json: att_json, email_theme: detected_theme, invite_uid, inline_key, inline_parts } =
-                prepare_body_for_cache(&body);
-
-            {
-                let folder = folder.clone();
-                let resolved_html = resolved_html.clone();
-                let text_plain = body.text_plain.clone();
-                let raw_headers = body.raw_headers.clone();
-                let inline_key = inline_key.clone();
-                // A calendar answer, update or cancellation (iTIP) the sync
-                // did not apply (it does only with deep indexing): applied
-                // as the message is opened, once (`itip_log`).
-                let itip = invite_uid.as_ref().and_then(|_| crate::calendar::invite::calendar_text(&body));
-                let excluded = crate::folder_kind::is_excluded(&session.user_hash, &folder);
-                let (login, scheduling) = (session.email.clone(), crate::calendar::scheduling::settings());
-                let applied = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-                    let mut applied = None;
-                    if let Some(ref ical) = invite_uid {
-                        let _ = crate::calendar::invite::record_invite_message(conn, &folder, uid, ical);
-                        if let Some(ics) = itip.as_deref().filter(|_| !excluded) {
-                            applied = crate::realtime::sync::apply_itip(conn, &folder, uid, &raw_headers, ics, &login, &scheduling.trusted_authserv_ids);
-                        }
-                    }
-                    db::messages::cache_message_body(conn, &folder, uid, CacheMessageBodyParams { html: resolved_html.as_deref(), text: text_plain.as_deref(), attachments_json: att_json.as_deref(), raw_headers: Some(&raw_headers), email_theme: detected_theme, inline_key: Some(&inline_key), inline_parts: &inline_parts, opened_at: Some(crate::body_cache::now()) })?;
-                    Ok(applied)
-                })
-                .await
-                .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-                if let Some(a) = applied {
-                    crate::realtime::sync::finish_itip(&db_pool_manager, &session.user_hash, &session.email, a).await;
-                }
-            }
-
-            BodyData {
-                body_html: resolved_html,
-                body_text: body.text_plain,
-                attachments: attachment_meta,
-                raw_headers: body.raw_headers,
-                email_theme: detected_theme,
-                pgp_status: body.pgp_status,
-                inline_key,
-            }
-        }
-    };
-
-    // Get the message header from cache (use efficient single-message lookup).
-    // If the header hasn't been synced yet (e.g. DB was cleared and sync is
-    // still running), fall back to parsing the raw headers we already fetched.
-    let (msg, thread_messages) = {
-        let folder = folder.clone();
-        let raw_headers_for_fallback = raw_headers.clone();
-        let attachments_len = attachments.len();
-        db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-            let msg = db::messages::get_single_message(conn, &folder, uid)?;
-            let msg = match msg {
-                Some(m) => m,
-                None => build_synthetic_message(uid, &folder, &raw_headers_for_fallback, attachments_len),
-            };
-            let thread_messages = if let Some(ref message_id) = msg.message_id {
-                db::messages::get_full_thread(conn, message_id, msg.references_header.as_deref()).unwrap_or_default()
-            } else {
-                vec![]
-            };
-            Ok((msg, thread_messages))
-        })
-        .await
-        .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?
-    };
-
-    // Re-index message with full body text for search, off the async
-    // runtime: an index commit is blocking disk work, and the response
-    // doesn't depend on it. Skip indexing for Spam/Junk/Trash folders.
-    // Once the index has the body, the deep indexer can pass the message
-    // (`indexed`), and the body cache may drop it later. Junk and trash are
-    // not indexed: nothing to wait for there.
-    if fetched_body {
-        let excluded = crate::folder_kind::is_excluded(&session.user_hash, &folder);
-        let text = crate::snippet::body_text(body_text.as_deref(), body_html.as_deref());
-        let indexable = (!excluded).then(|| IndexableMessage {
-            uid: msg.uid,
-            folder: msg.folder.clone(),
-            subject: msg.subject.clone(),
-            from_address: msg.from_address.clone(),
-            from_name: msg.from_name.clone(),
-            to_addresses: msg.to_addresses.clone(),
-            body_text: text,
-            date_epoch: msg.date_epoch,
-            has_attachments: msg.has_attachments,
-            attachments: None,
-        });
-        let search_engine = Arc::clone(&search_engine);
-        let db_pool_manager = Arc::clone(&db_pool_manager);
-        let user_hash = session.user_hash.clone();
-        let done = vec![(folder.clone(), uid)];
-        tokio::spawn(async move {
-            if let Some(indexable) = indexable {
-                let uh = user_hash.clone();
-                let indexed = tokio::task::spawn_blocking(move || {
-                    search_engine.open_user_index(&uh).and_then(|ix| ix.index_message(&indexable))
-                })
-                .await;
-                if !matches!(indexed, Ok(Ok(()))) {
-                    return;
-                }
-            }
-            let _ = db::pool::with_user_db(&db_pool_manager, &user_hash, move |conn| db::messages::mark_indexed(conn, &done)).await;
-        });
-    }
-
-    let resp_cipher = cipher_for(&session);
-    let thread: Vec<ThreadMessage> = thread_messages
-        .into_iter()
-        .filter(|m| may_read(&session, &m.folder).is_ok())
-        .map(|m| thread_message(&resp_cipher, m))
-        .collect();
-
-    // If link proxy is enabled, rewrite all http(s) hrefs in the HTML body.
-    // We do this at response time (not cache time) so toggling the feature
-    // doesn't leave stale proxy or non-proxy links in the cache.
-    // Skip rewriting for PGP-encrypted messages: there is no HTML to rewrite,
-    // and the decrypted content must never pass through the proxy.
-    use crate::imap::types::PgpStatusKind;
-    let is_encrypted = pgp_status
-        .as_ref()
-        .is_some_and(|s| s.kind == PgpStatusKind::Encrypted);
-    // Remote images go through the privacy image proxy (and tracking pixels are
-    // dropped) when it is enabled; also done at response time, like links.
-    // An invitation is answered with Rav's card above the message; Google's
-    // own reply buttons in the mail only lead to Google, so leave them out.
-    let is_invitation = attachments.iter().any(|a| {
-        a.content_type.to_ascii_lowercase().starts_with("text/calendar")
-            || a.filename.as_deref().is_some_and(|f| f.to_ascii_lowercase().ends_with(".ics"))
-    });
-    let body_html = if is_invitation { body_html.map(|h| crate::calendar::invite::strip_google_rsvp(&h)) } else { body_html };
-
-    // cid: images point at the inline image route (named after the attachment).
-    let body_html = body_html.map(|h| {
-        let base = config.base_path.as_deref().unwrap_or("");
-        crate::inline_parts::link_html(&h, &attachments, &inline_key, base, session.account_id.as_ref())
-    });
-
-    let body_html = match (body_html, crate::image_proxy::global()) {
-        (Some(html), Some(proxy)) if !is_encrypted => {
-            let base = config.base_path.as_deref().unwrap_or("");
-            let rewritten = proxy.rewrite_html(&html, &session.user_hash, base);
-            if rewritten.trackers_removed > 0 {
-                tracing::debug!(uid = msg.uid, trackers = rewritten.trackers_removed, "Removed tracking pixels");
-            }
-            Some(rewritten.html)
-        }
-        (html, _) => html,
-    };
-
-    let body_html = match (body_html, link_proxy) {
-        (Some(html), Some(Extension(secret))) if !is_encrypted => {
-            let base = config.base_path.as_deref().unwrap_or("");
-            // The whole body: cutting it at a size dropped the end of long mail.
-            Some(crate::link_proxy::rewrite_html_links(&html, &secret.0, &session.user_hash, base))
-        }
-        (html, _) => html,
-    };
-
-    // The user's remote image setting for this sender. A failure blocks them
-    // (the safe side); "Show images" still loads them.
-    let remote_images = if crate::folder_kind::is_excluded(&session.user_hash, &msg.folder) {
-        // Junk and deleted mail never loads images by itself, whatever the
-        // setting: "Show images" still does.
-        crate::remote_images::RemoteImages::Ask
-    } else {
-        let from = msg.from_address.clone();
-        let proxy_on = crate::image_proxy::global().is_some();
-        db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| crate::remote_images::decide(conn, &from, proxy_on))
-            .await
-            .unwrap_or(crate::remote_images::RemoteImages::Ask)
-    };
-
-    // Sender trust (DKIM/SPF/DMARC from a trusted server, look-alike
-    // warnings). Worked out each time from the cached headers; a failure
-    // leaves the mark out rather than failing the message.
-    let sender_trust = {
-        let admin_ids = crate::sender_trust::parse_id_list(&config.trusted_authserv_ids);
-        let login = session.email.clone();
-        let raw = raw_headers.clone();
-        let (name, address, message_id, fetched_from, folder) =
-            (msg.from_name.clone(), msg.from_address.clone(), msg.message_id.clone(), msg.fetched_from.clone(), msg.folder.clone());
-        db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-            let facts = crate::sender_trust::MessageFacts {
-                folder: &folder,
-                raw_headers: &raw,
-                from_name: &name,
-                from_address: &address,
-                message_id: message_id.as_deref(),
-                fetched_from: fetched_from.as_deref(),
-            };
-            crate::sender_trust::for_message(conn, &admin_ids, &login, &facts)
-        })
-        .await
-        .unwrap_or_else(|e| {
-            tracing::debug!(error = %e, "Could not work out the sender trust");
-            None
-        })
-    };
-
-    // Not offered for junk or deleted mail: unsubscribing confirms the address.
-    let unsubscribe = if crate::folder_kind::is_excluded(&session.user_hash, &msg.folder) {
-        None
-    } else {
-        crate::unsubscribe::parse(&raw_headers)
-    };
-
-    Ok(Json(MessageDetailResponse {
-        uid: msg.uid,
-        folder_id: resp_cipher.encrypt(&msg.folder),
-        folder_name: msg.folder.clone(),
-        subject: msg.subject,
-        from_address: msg.from_address,
-        from_name: msg.from_name,
-        to_addresses: parse_address_list(&msg.to_addresses),
-        cc_addresses: parse_address_list(&msg.cc_addresses),
-        date: msg.date,
-        flags: parse_flags(&msg.flags),
-        has_attachments: msg.has_attachments,
-        html: body_html,
-        text: body_text,
-        raw_headers,
-        unsubscribe,
-        attachments,
-        thread,
-        email_theme: email_theme.map(|t| match t {
-            0 => EmailTheme::Light,
-            1 => EmailTheme::Dark,
-            2 => EmailTheme::Transparent,
-            3 => EmailTheme::Adaptive,
-            _ => EmailTheme::Light,
-        }),
-        pgp_status,
-        remote_images: Some(remote_images),
-        fetched_from: msg.fetched_from,
-        sender_trust,
-    })
-    .into_response())
+    let link_proxy = link_proxy.as_ref().map(|Extension(secret)| secret.as_ref());
+    Ok(Json(crate::messages::read(&session, &services, link_proxy, &folder, uid).await?).into_response())
 }
 
 /// `PATCH /api/messages/:folder/:uid/flags`
@@ -2269,28 +1812,5 @@ mod attachment_content_type_tests {
     #[test]
     fn leaves_other_types_alone() {
         assert_eq!(attachment_content_type("image/png", Some("a.pdf"), b"%PDF-"), "image/png");
-    }
-}
-
-#[cfg(test)]
-mod pgp_mime_cache_tests {
-    use super::is_pgp_mime;
-
-    #[test]
-    fn openpgp_mime_is_known_by_its_headers() {
-        assert!(is_pgp_mime(
-            "From: anna@provider.example\r\nContent-Type: multipart/encrypted;\r\n protocol=\"application/pgp-encrypted\";\r\n boundary=\"b\""
-        ));
-        assert!(is_pgp_mime(
-            "Subject: Hi\r\nContent-Type: multipart/signed; micalg=pgp-sha512; protocol=\"application/pgp-signature\"; boundary=\"b\"\r\n"
-        ));
-    }
-
-    #[test]
-    fn other_messages_are_not() {
-        assert!(!is_pgp_mime("Subject: Hi\r\nContent-Type: multipart/mixed; boundary=\"b\""));
-        assert!(!is_pgp_mime("Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; boundary=\"b\""));
-        assert!(!is_pgp_mime("Subject: Hi"));
-        assert!(!is_pgp_mime(""));
     }
 }

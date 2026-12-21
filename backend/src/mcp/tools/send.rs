@@ -2,7 +2,7 @@
 //! delay the user can still cancel in.
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::mail_draft::stored_bcc;
 use super::mail_read::address_list;
@@ -12,6 +12,7 @@ use crate::auth::app_tokens::SCOPE_MAIL_SEND;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
 use crate::routes;
+use crate::routes::messages::types::MessageDetailResponse;
 
 pub(super) const SEND_DRAFT: ToolDef = ToolDef {
     name: "send_draft",
@@ -56,7 +57,7 @@ pub(super) const NO_SUCH_DRAFT: &str = "No such draft in Drafts (it may have bee
 /// display (remote images through the image proxy, cid: images pointed at
 /// Rave, an invitation's buttons left out). Refused when its text has
 /// images (cid:), which only Rave's compose window carries along.
-pub(super) async fn stored_draft(ctx: &ToolCtx, drafts: &str, uid: u32, refusal: &'static str) -> Result<(Value, crate::imap::types::ImapMessageBody), ToolError> {
+pub(super) async fn stored_draft(ctx: &ToolCtx, drafts: &str, uid: u32, refusal: &'static str) -> Result<(MessageDetailResponse, crate::imap::types::ImapMessageBody), ToolError> {
     let detail = message_detail(ctx, drafts, uid).await?;
     if ctx.session.imap_host.is_empty() {
         return Err(ToolError::from("The mail server is not configured"));
@@ -96,17 +97,17 @@ the user sends their own drafts from Rave."
         return Err("This draft is set to be signed/encrypted with PGP; send it from Rave.".into());
     }
     let html = stored.text_html.as_deref().filter(|h| !h.trim().is_empty());
-    let from = detail["from_address"].as_str().unwrap_or("").to_lowercase();
+    let from = detail.from_address.to_lowercase();
     let identity = identities.iter().find(|i| own_identity(i) && i.email.to_lowercase() == from).map(|i| i.id);
     let bcc = stored_bcc(raw);
-    let (to, cc) = (address_list(&detail["to_addresses"]), address_list(&detail["cc_addresses"]));
+    let (to, cc) = (address_list(&detail.to_addresses), address_list(&detail.cc_addresses));
     let text = stored.text_plain.clone().unwrap_or_else(|| crate::snippet::body_text(None, html));
     let send_at = (chrono::Utc::now() + chrono::Duration::seconds(SEND_DELAY_SECS)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let req = routes::send::SendRequest {
         to: to.clone(),
         cc: cc.clone(),
         bcc: bcc.clone(),
-        subject: detail["subject"].as_str().unwrap_or_default().to_string(),
+        subject: detail.subject.clone(),
         text_body: Some(text),
         html_body: html.map(str::to_string),
         in_reply_to: extract_header(raw, "In-Reply-To"),
@@ -129,7 +130,7 @@ the user sends their own drafts from Rave."
     let recipients: Vec<String> = to.iter().chain(&cc).chain(&bcc).map(|r| bare_address(r)).collect();
     let audit = json!({
         "recipients": recipients,
-        "subject": cut(detail["subject"].as_str().unwrap_or(""), 80).0,
+        "subject": cut(&detail.subject, 80).0,
         "outbox_id": queued.id,
     });
     Ok(ToolOutput { text: data.to_string(), count: Some(1), detail: Some(audit) })

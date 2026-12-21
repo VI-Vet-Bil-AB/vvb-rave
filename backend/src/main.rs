@@ -60,6 +60,7 @@ mod unsubscribe;
 mod users;
 mod video_transcode;
 mod mcp;
+mod messages;
 mod log_filter;
 #[cfg(feature = "matrix")]
 mod matrix;
