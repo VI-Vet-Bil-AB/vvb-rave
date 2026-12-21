@@ -3285,7 +3285,9 @@
       "unknownSigner": "unknown",
       "invalidSignature": "Invalid signature",
       "noKey": "No key to verify signature",
-      "verifying": "PGP signed - verifying..."
+      "verifying": "PGP signed - verifying...",
+      "keyViaWkd": "key via WKD",
+      "keyFromServer": "key from {server}"
     },
     "recipients": {
       "title": "{count, plural, one {# Recipient} other {# Recipients}}",
@@ -4154,7 +4156,8 @@
       "send": "{mode, select, encrypt {Encrypt & Send} other {Sign & Send}}",
       "missingKeysTitle": "No key found for some recipients",
       "missingKeysDescription": "The following recipients have no PGP key and will not be able to decrypt this message:",
-      "failed": "PGP operation failed"
+      "failed": "PGP operation failed",
+      "keyFromServer": "Encrypting to {address} with the key found on {server}"
     },
     "toast": {
       "alsoScheduled": "This message was also scheduled in the Outbox; that copy was cancelled so it goes only once",

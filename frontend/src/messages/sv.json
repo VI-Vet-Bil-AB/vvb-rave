@@ -3285,7 +3285,9 @@
       "unknownSigner": "okänd",
       "invalidSignature": "Ogiltig signatur",
       "noKey": "Ingen nyckel att verifiera signaturen med",
-      "verifying": "PGP-signerat – verifierar…"
+      "verifying": "PGP-signerat – verifierar…",
+      "keyViaWkd": "nyckel via WKD",
+      "keyFromServer": "nyckel från {server}"
     },
     "recipients": {
       "title": "{count, plural, one {# mottagare} other {# mottagare}}",
@@ -4154,7 +4156,8 @@
       "send": "{mode, select, encrypt {Kryptera och skicka} other {Signera och skicka}}",
       "missingKeysTitle": "Ingen nyckel hittades för vissa mottagare",
       "missingKeysDescription": "Följande mottagare har ingen PGP-nyckel och kommer inte att kunna dekryptera meddelandet:",
-      "failed": "PGP-åtgärden misslyckades"
+      "failed": "PGP-åtgärden misslyckades",
+      "keyFromServer": "Krypterar till {address} med nyckeln som hittades på {server}"
     },
     "toast": {
       "alsoScheduled": "Meddelandet var också schemalagt i utkorgen. Den kopian har avbrutits så att det bara skickas en gång",

@@ -3285,7 +3285,9 @@
       "unknownSigner": "desconhecido",
       "invalidSignature": "Assinatura inválida",
       "noKey": "Nenhuma chave para verificar a assinatura",
-      "verifying": "Assinada com PGP - verificando..."
+      "verifying": "Assinada com PGP - verificando...",
+      "keyViaWkd": "chave via WKD",
+      "keyFromServer": "chave de {server}"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatário} other {# destinatários}}",
@@ -4154,7 +4156,8 @@
       "send": "{mode, select, encrypt {Criptografar e enviar} other {Assinar e enviar}}",
       "missingKeysTitle": "Nenhuma chave encontrada para alguns destinatários",
       "missingKeysDescription": "Os destinatários a seguir não têm chave PGP e não conseguirão descriptografar esta mensagem:",
-      "failed": "A operação PGP falhou"
+      "failed": "A operação PGP falhou",
+      "keyFromServer": "A cifrar para {address} com a chave encontrada em {server}"
     },
     "toast": {
       "alsoScheduled": "Esta mensagem também estava programada na Caixa de saída; essa cópia foi cancelada para que ela seja enviada só uma vez",

@@ -103,3 +103,9 @@ export function encryptMessage(params: {
 }): Promise<{ ciphertext: string }> {
   return call({ type: 'encrypt', ...params });
 }
+
+/** The key among `armored` (from a key server) whose user IDs carry `email`,
+ *  armored, or null when none does. */
+export function keyForAddress(params: { armored: string; email: string }): Promise<string | null> {
+  return call({ type: 'keyForAddress', ...params });
+}
