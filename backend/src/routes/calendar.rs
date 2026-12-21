@@ -393,7 +393,7 @@ async fn create_event_in(
         // The member organizes it: its guests are invited from the member's account.
         let me = my_addresses(&db_pool_manager, &session).await;
         let after: Vec<String> = scheduling::shared::owner_id(&event.id).into_iter().collect();
-        let invitations = scheduling::shared::schedule_member(services, &session, &done.shared, None, &after, &me, quiet).await;
+        let invitations = scheduling::shared::schedule_member(services, &session, &done.shared, None, &after, &me, &scheduling::deliver::Mode::unless_quiet(quiet)).await;
         let event = match invitations {
             Some(_) => sharing::get_event(&env, &session.user_hash, &event.id).await.unwrap_or(event),
             None => event,
@@ -497,7 +497,7 @@ async fn caldav_invitations(
     }
     let svc = crate::calendar::caldav_accounts::global()?;
     match svc.schedules(&session.user_hash, calendar).await {
-        Ok(false) => scheduling::schedule_object(services, session, None, before.as_deref(), after.as_deref(), target, me).await,
+        Ok(false) => scheduling::schedule_object(services, session, before.as_deref(), after.as_deref(), target, me, &scheduling::deliver::Mode::Now).await,
         _ => None,
     }
 }
@@ -566,7 +566,7 @@ pub async fn update_event(
                 after.push(master);
             }
             let me = my_addresses(&db_pool_manager, &session).await;
-            let invitations = scheduling::shared::schedule_member(&services, &session, &done.shared, before, &after, &me, quiet).await;
+            let invitations = scheduling::shared::schedule_member(&services, &session, &done.shared, before, &after, &me, &scheduling::deliver::Mode::unless_quiet(quiet)).await;
             let event = match invitations {
                 Some(_) => sharing::get_event(&env, &session.user_hash, &event.id).await.unwrap_or(event),
                 None => event,
@@ -896,7 +896,7 @@ pub async fn delete_event(
             // Gone, or (one occurrence) changed: the master's id tells which.
             let after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
             let me = my_addresses(&db_pool_manager, &session).await;
-            let invitations = scheduling::shared::schedule_member(&services, &session, &s, before, &after, &me, quiet).await;
+            let invitations = scheduling::shared::schedule_member(&services, &session, &s, before, &after, &me, &scheduling::deliver::Mode::unless_quiet(quiet)).await;
             return Ok(Json(invitations_json(&serde_json::json!({ "status": "deleted" }), invitations)).into_response());
         }
         EventHome::Graph => {
@@ -1176,6 +1176,20 @@ pub async fn scheduling_info(
     .map_err(AppError::InternalError)?
     .map_err(calendars_error)?;
     Ok(Json(serde_json::json!({ "by": "rave", "from": from, "demo": demo, "limits": limits })).into_response())
+}
+
+/// `POST /api/calendar/scheduling/held`: invitations a phone's meetings left
+/// waiting for a sign-in (`scheduling::held`) go out now (the user is signed
+/// in), and the calendar's notice says what happened: `waiting` (still held,
+/// over a limit), `sent` and `expired` within the last hour (recipients),
+/// `at` the latest of those (the app tells each once).
+pub async fn release_held_invitations(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
+    scheduling::held::settle(&services, &session.user_hash, Some(&session)).await;
+    let now = chrono::Utc::now().timestamp();
+    let notice = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| scheduling::held::notice(c, now))
+        .await
+        .map_err(AppError::InternalError)?;
+    Ok(Json(notice).into_response())
 }
 
 /// JSON body for `POST /api/calendar/calendars`.
@@ -1622,6 +1636,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo(Method::PUT, Demo::Write)
         .demo(Method::DELETE, Demo::Write)
         .route("/calendar/scheduling", get(scheduling_info))
+        // Sends mail: never in the demo (nothing is ever held there).
+        .route("/calendar/scheduling/held", post(release_held_invitations))
         // Sharing with other users: never in the demo (one visitor's calendar
         // in another's list).
         .route("/calendar/calendars/{id}/members", get(calendar_members).post(add_calendar_member))

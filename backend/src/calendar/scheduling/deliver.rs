@@ -16,6 +16,10 @@
 //!   identity, with the `text/calendar` part (`outbox.calendar`, V156); the
 //!   outbox worker sends it through the identity's own SMTP (or the login's),
 //!   retries, and shows failures in the Outbox. No copy goes to Sent.
+//! - **Held**: a phone's meeting changed while Rave keeps no mail login of
+//!   the user ([`Mode::Hold`]): the same entries wait in the outbox as
+//!   `held` (not sent, not listed) until the user's next sign-in
+//!   ([`super::held`]); the limits count them when they are released.
 //! - Never in the demo.
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -122,10 +126,12 @@ pub fn sender_for_address(conn: &Connection, address: &str, login: &str) -> Resu
     Err(Refusal::NoSender)
 }
 
-/// Recipients of messages sent since `since` (unix seconds).
+/// Recipients of messages sent since `since` (unix seconds): put into the
+/// outbox (`queued`), or released there after waiting (`released`, at the
+/// time of release). Held, superseded, expired and dropped ones never went.
 pub fn sent_since(conn: &Connection, since: i64) -> Result<i64, Refusal> {
     Ok(conn.query_row(
-        "SELECT COALESCE(SUM(recipients), 0) FROM itip_log WHERE direction = 'out' AND at >= ?1",
+        "SELECT COALESCE(SUM(recipients), 0) FROM itip_log WHERE direction = 'out' AND at >= ?1 AND outcome IN ('queued', 'released')",
         [since],
         |r| r.get(0),
     )?)
@@ -140,6 +146,14 @@ pub fn check_limits(conn: &Connection, now: i64, adding: usize, s: &Settings) ->
     Ok(())
 }
 
+/// Addresses as compose takes them.
+pub(super) fn plain_recipients(messages: &[Message]) -> Result<(), Refusal> {
+    match messages.iter().find(|m| m.to.iter().any(|a| !super::plain_address(a))) {
+        Some(m) => Err(Refusal::Db(format!("Not an address among {:?}", m.to))),
+        None => Ok(()),
+    }
+}
+
 /// Put the messages into the outbox (due now), all or none, and log them.
 /// Returns the outbox entries' ids.
 pub fn queue(conn: &Connection, sender: &Sender, messages: &[Message], target: &str, now: i64, s: &Settings) -> Result<Vec<String>, Refusal> {
@@ -147,12 +161,7 @@ pub fn queue(conn: &Connection, sender: &Sender, messages: &[Message], target: &
     if recipients == 0 {
         return Ok(Vec::new());
     }
-    for m in messages {
-        // Addresses as compose takes them; never the user's own sender.
-        if m.to.iter().any(|a| !super::plain_address(a)) {
-            return Err(Refusal::Db(format!("Not an address among {:?}", m.to)));
-        }
-    }
+    plain_recipients(messages)?;
     db::write_atomic_typed(conn, |tx| {
         check_limits(tx, now, recipients, s)?;
         let due = chrono::DateTime::from_timestamp(now, 0).unwrap_or_default().format("%Y-%m-%dT%H:%M:%SZ").to_string();
@@ -199,7 +208,8 @@ pub fn queue(conn: &Connection, sender: &Sender, messages: &[Message], target: &
 /// outbox" or why none went.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Outcome {
-    /// `queued` (in the outbox), `refused` (`code` says why), `failed`.
+    /// `queued` (in the outbox), `held` (waiting for the user's next
+    /// sign-in, [`Mode::Hold`]), `refused` (`code` says why), `failed`.
     pub status: &'static str,
     /// Guests mailed (recipients of all messages).
     pub guests: usize,
@@ -217,6 +227,29 @@ impl Outcome {
     }
 }
 
+/// When a change's messages go out.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Mode {
+    /// Into the outbox now: the session can send.
+    #[default]
+    Now,
+    /// Held until the user's next sign-in (a CalDAV client changed a meeting
+    /// and Rave keeps no mail login of the user, [`super::held`]). `share`:
+    /// the calendar shared with the user the event was written through, so
+    /// delivery can check the user may still change it.
+    Hold { share: Option<String> },
+    /// Not at all: the user chose not to tell the guests this time (the
+    /// `quiet` of a change); the event's scheduling state is still kept.
+    Skip,
+}
+
+impl Mode {
+    /// [`Mode::Skip`] for a quiet change, else [`Mode::Now`].
+    pub fn unless_quiet(quiet: bool) -> Mode {
+        if quiet { Mode::Skip } else { Mode::Now }
+    }
+}
+
 /// Who a change's messages go out as.
 #[derive(Debug, Clone)]
 pub enum SendAs {
@@ -228,7 +261,8 @@ pub enum SendAs {
 
 /// Queue a change's messages and start the outbox. `guests`: how many the
 /// event has (over [`MAX_GUESTS`] nothing is sent); `target`: the event's
-/// id for the log.
+/// id for the log. With [`Mode::Hold`] the messages wait for the user's next
+/// sign-in instead (outcome `held`; the session only names the user).
 pub async fn send(
     services: &crate::routes::AppServices,
     session: &SessionState,
@@ -236,6 +270,7 @@ pub async fn send(
     messages: Vec<Message>,
     guests: usize,
     target: &str,
+    mode: &Mode,
 ) -> Outcome {
     if guests > MAX_GUESTS {
         return Outcome::refused(&Refusal::TooManyGuests, None);
@@ -245,6 +280,11 @@ pub async fn send(
     }
     if messages.is_empty() {
         return Outcome { status: "none", guests: 0, method: None, from: None, code: None };
+    }
+    match mode {
+        Mode::Hold { share } => return hold(services, session, from, messages, target, share.as_deref()).await,
+        Mode::Skip => return Outcome { status: "skipped", guests: 0, method: None, from: None, code: None },
+        Mode::Now => {}
     }
     let settings = super::settings();
     let login = session.email.clone();
@@ -299,6 +339,52 @@ pub async fn send(
         method: messages.first().map(|m| m.method.as_str()),
         from: Some(sender.email),
         code: None,
+    }
+}
+
+/// [`send`] with [`Mode::Hold`]: the messages wait (coalesced with what
+/// already waits for the event, [`super::held::hold`]).
+async fn hold(services: &crate::routes::AppServices, session: &SessionState, from: SendAs, messages: Vec<Message>, target: &str, share: Option<&str>) -> Outcome {
+    let login = session.email.clone();
+    let target = match share {
+        Some(s) => format!("share:{s}:{target}"),
+        None => target.to_string(),
+    };
+    let now = chrono::Utc::now().timestamp();
+    let msgs = messages.clone();
+    let result = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
+        let sender = match from {
+            SendAs::Calendar(id) => organizer_for(conn, id, &login),
+            SendAs::Address(a) => sender_for_address(conn, &a, &login),
+        };
+        let sender = match sender {
+            Ok(s) => s,
+            Err(r) => return Ok(Err((r, None))),
+        };
+        Ok(match super::held::hold(conn, &sender, &msgs, &target, now) {
+            Ok(n) => Ok((sender, n)),
+            Err(r) => Err((r, Some(sender.email))),
+        })
+    })
+    .await;
+    match result {
+        Ok(Ok((sender, guests))) => {
+            if guests > 0 {
+                super::held::record(services, &session.user_hash, &messages, super::held::Logged::Held).await;
+            }
+            Outcome { status: "held", guests, method: messages.first().map(|m| m.method.as_str()), from: Some(sender.email), code: None }
+        }
+        Ok(Err((r, from))) => {
+            if let Refusal::Db(e) = &r {
+                tracing::warn!(error = %e, "Holding calendar invitations failed");
+            }
+            record_activity(services, session, &messages, Some(&r)).await;
+            Outcome::refused(&r, from)
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "Holding calendar invitations failed");
+            Outcome::refused(&Refusal::Db(e), None)
+        }
     }
 }
 

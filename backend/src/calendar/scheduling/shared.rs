@@ -64,7 +64,9 @@ pub fn owner_id(id: &str) -> Option<String> {
 
 /// After a member wrote an event of a calendar shared with them: its guests
 /// are told when the member organizes it, from the member's own account.
-/// `after`: the owner's master ids of the event now (none when deleted).
+/// `after`: the owner's master ids of the event now (none when deleted);
+/// `mode`: [`deliver::Mode::Skip`] when the user chose not to tell the
+/// guests, [`deliver::Mode::Hold`] for a phone's change without a mail login.
 pub async fn schedule_member(
     services: &crate::routes::AppServices,
     session: &crate::auth::session::SessionState,
@@ -72,7 +74,7 @@ pub async fn schedule_member(
     before: Option<OwnEvent>,
     after: &[String],
     me: &[String],
-    quiet: bool,
+    mode: &deliver::Mode,
 ) -> Option<Outcome> {
     let login = session.email.clone();
     let sender = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| {
@@ -81,8 +83,8 @@ pub async fn schedule_member(
     .await
     .ok()
     .flatten()?;
-    let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet };
-    own::run(services, session, &shared.share.owner_hash, change, Some(sender)).await
+    let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet: false };
+    own::run(services, session, &shared.share.owner_hash, change, Some(sender), mode).await
 }
 
 /// An answer (REPLY) that named no event of the member's own calendars:

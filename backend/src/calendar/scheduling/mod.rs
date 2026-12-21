@@ -30,6 +30,7 @@
 //! [`incoming::apply`] (the mail sync).
 
 pub mod deliver;
+pub mod held;
 pub mod incoming;
 pub mod own;
 pub mod shared;
@@ -612,16 +613,17 @@ pub use own::schedule_own;
 /// Baïkal), or (P2) an object a CalDAV client put into one of Rave's own
 /// calendars: the messages for the change from `before` to `after` (the
 /// object as it was and as it is now; SEQUENCE as the writer set it), sent as
-/// `from` (`None`: the organizer the object names, which must be one of the
-/// user's identities or the login). Nothing for someone else's meeting.
+/// the organizer the object names, which must be one of the user's
+/// identities or the login. Nothing for someone else's meeting.
+/// `mode`: [`deliver::Mode::Hold`] for a phone's change without a mail login.
 pub async fn schedule_object(
     services: &crate::routes::AppServices,
     session: &crate::auth::session::SessionState,
-    from: Option<deliver::SendAs>,
     before: Option<&str>,
     after: Option<&str>,
     target: &str,
     me: &[String],
+    mode: &deliver::Mode,
 ) -> Option<deliver::Outcome> {
     let b = before.and_then(|t| Object::parse(t, None));
     let uid = b.as_ref().map(|o| o.uid.clone());
@@ -636,6 +638,6 @@ pub async fn schedule_object(
     if messages.is_empty() && guests <= MAX_GUESTS {
         return None;
     }
-    let from = from.unwrap_or_else(|| deliver::SendAs::Address(base.organizer().unwrap_or_else(|| session.email.clone())));
-    Some(deliver::send(services, session, from, messages, guests, target).await)
+    let from = deliver::SendAs::Address(base.organizer().unwrap_or_else(|| session.email.clone()));
+    Some(deliver::send(services, session, from, messages, guests, target, mode).await)
 }

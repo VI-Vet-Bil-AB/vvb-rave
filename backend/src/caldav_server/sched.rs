@@ -14,22 +14,28 @@
 //!   account; the event's state stays in the owner's database).
 //!
 //! Mail goes out with the user's kept login (as an agent's does,
-//! `McpState::kept_session`). Without one nothing is sent. Either way the
-//! stored object's ATTENDEE lines get a SCHEDULE-STATUS (RFC 6638 §7.3):
-//! 1.1 in the outbox, 5.1 not sent; the client sees it at its next sync.
+//! `McpState::kept_session`). Without one the messages are held until the
+//! user's next sign-in (`scheduling::held`: coalesced per event, expired
+//! after 14 days); what is held goes out before a later change's. Either way
+//! the stored object's ATTENDEE lines get a SCHEDULE-STATUS (RFC 6638
+//! §3.2.9): 1.0 held, 1.1 in the outbox, 5.1 not sent (3.8 a held meeting of
+//! a shared calendar the user may no longer change); the client sees it at
+//! its next sync.
 
 use rusqlite::{Connection, params};
 
 use crate::auth::app_tokens::VerifiedToken;
 use crate::calendar::ical_edit::Ical;
-use crate::calendar::scheduling::{self, deliver::Outcome, own::OwnEvent};
+use crate::calendar::scheduling::{self, deliver::Mode, held, own::OwnEvent};
 use crate::calendar::sharing;
 use crate::routes::AppServices;
 
 /// Sent to the outbox.
-const STATUS_SENT: &str = "1.1";
-/// Not sent (refused, failed, or no mail login to send with).
-const STATUS_NOT_SENT: &str = "5.1";
+const STATUS_SENT: &str = held::SENT;
+/// Not sent (refused, failed).
+const STATUS_NOT_SENT: &str = held::NOT_SENT;
+/// Held for the user's next sign-in.
+const STATUS_PENDING: &str = held::PENDING;
 
 /// Where the event is.
 pub enum Place {
@@ -67,37 +73,47 @@ pub async fn on_event_changed(services: &AppServices, token: &VerifiedToken, cha
     if change.quiet || !(has_guests(change.before.as_deref()) || has_guests(change.after.as_deref())) {
         return false;
     }
-    let outcome = match services.mcp.kept_session(token, &services.config) {
-        None => {
-            tracing::info!("CalDAV: a meeting changed but there is no kept mail login to send its invitations with");
-            Some(Outcome { status: "refused", guests: 0, method: None, from: None, code: Some("NO_LOGIN") })
-        }
+    let share = match &change.place {
+        Place::Shared(s) => Some(s.clone()),
+        Place::Own => None,
+    };
+    let (session, mode) = match services.mcp.kept_session(token, &services.config) {
         Some(session) => {
-            let me = crate::routes::calendar::my_addresses(&services.db_pool_manager, &session).await;
-            let outcome = match &change.place {
-                Place::Own => {
-                    scheduling::schedule_object(services, &session, None, change.before.as_deref(), change.after.as_deref(), &change.master_id, &me).await
-                }
-                Place::Shared(share) => match sharing::resolve(&sharing::Env::of(services), &token.user_hash, share).await {
-                    Ok(shared) => {
-                        let after: Vec<String> = change.after.is_some().then(|| change.master_id.clone()).into_iter().collect();
-                        scheduling::shared::schedule_member(services, &session, &shared, change.before_event, &after, &me, false).await
-                    }
-                    Err(_) => None,
-                },
-            };
-            if outcome.as_ref().is_some_and(|o| o.status == "queued")
-                && let Some(watch) = crate::realtime::background::global()
-            {
-                // The kept login was used: not dropped as unused.
-                watch.touch(&token.user_hash).await;
-            }
-            outcome
+            // What waits from earlier changes goes first; if some of it still
+            // must wait (a limit), this change waits behind it.
+            let settled = held::settle(services, &token.user_hash, Some(&session)).await;
+            let mode = if settled.waiting > 0 { Mode::Hold { share } } else { Mode::Now };
+            (session, mode)
+        }
+        None => {
+            tracing::info!("CalDAV: a meeting changed and no mail login is kept: its invitations wait for the next sign-in");
+            held::settle(services, &token.user_hash, None).await;
+            (services.mcp.login_less_session(token, &services.config), Mode::Hold { share })
         }
     };
-    let status = match outcome.as_ref().map(|o| o.status) {
-        Some("queued") => STATUS_SENT,
-        Some("refused" | "failed") => STATUS_NOT_SENT,
+    let me = crate::routes::calendar::my_addresses(&services.db_pool_manager, &session).await;
+    let outcome = match &change.place {
+        Place::Own => {
+            scheduling::schedule_object(services, &session, change.before.as_deref(), change.after.as_deref(), &change.master_id, &me, &mode).await
+        }
+        Place::Shared(share) => match sharing::resolve(&sharing::Env::of(services), &token.user_hash, share).await {
+            Ok(shared) => {
+                let after: Vec<String> = change.after.is_some().then(|| change.master_id.clone()).into_iter().collect();
+                scheduling::shared::schedule_member(services, &session, &shared, change.before_event, &after, &me, &mode).await
+            }
+            Err(_) => None,
+        },
+    };
+    if outcome.as_ref().is_some_and(|o| o.status == "queued")
+        && let Some(watch) = crate::realtime::background::global()
+    {
+        // The kept login was used: not dropped as unused.
+        watch.touch(&token.user_hash).await;
+    }
+    let status = match outcome.as_ref().map(|o| (o.status, o.guests)) {
+        Some(("queued", _)) => STATUS_SENT,
+        Some(("held", n)) if n > 0 => STATUS_PENDING,
+        Some(("refused" | "failed", _)) => STATUS_NOT_SENT,
         _ => return false,
     };
     if change.after.is_none() {
@@ -120,7 +136,7 @@ pub async fn on_event_changed(services: &AppServices, token: &VerifiedToken, cha
 /// SCHEDULE-STATUS on the guests' ATTENDEE lines of the stored object (not
 /// the organizer's own line). `organizes`: the user sent the invitations of
 /// an event of their own calendar, so answers coming back by mail apply to it.
-fn record_status(c: &Connection, master_id: &str, status: &str, organizes: bool) -> Result<bool, String> {
+pub(crate) fn record_status(c: &Connection, master_id: &str, status: &str, organizes: bool) -> Result<bool, String> {
     let raw: Option<String> = c
         .query_row("SELECT raw_ical FROM calendar_events WHERE id = ?1", [master_id], |r| r.get(0))
         .map_err(|e| e.to_string())?;
