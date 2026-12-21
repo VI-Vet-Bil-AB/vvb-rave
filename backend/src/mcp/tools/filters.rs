@@ -1,8 +1,8 @@
 //! Filter tools (`filters.write`): agents make filters that file and tag
 //! (move to a folder, tag, mark read, star), never ones that forward,
 //! reply, discard or reject, so a token cannot send mail out or destroy it
-//! through a filter. They run the filter routes as the agent
-//! (`routes::filters::Writer::Agent`), so the filters land where the web's
+//! through a filter. They write through `crate::filters` as the agent
+//! (`Writer::Agent`), so the filters land where the web's
 //! do (Rave's database pushed to ManageSieve, or the server's Sieve script)
 //! and are marked as an agent's; agents change or delete only those.
 
@@ -13,11 +13,11 @@ use serde_json::{Map, Value, json};
 
 use super::settings::{action_text, condition_text};
 use super::mailbox::folders;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, outcome, user_db};
 use crate::auth::app_tokens::SCOPE_FILTERS_WRITE;
 use crate::db;
-use crate::db::filters::{CreateFilterRule, FilterAction, FilterCondition, UpdateFilterRule};
-use crate::routes::filters::{CreateBody, MAX_AGENT_FILTERS, UpdateBody, Writer};
+use crate::db::filters::{CreateFilterRule, FilterAction, FilterCondition, FilterRule, UpdateFilterRule};
+use crate::filters::{self, CreateBody, MAX_AGENT_FILTERS, UpdateBody, Writer};
 
 /// Most conditions in an agent's filter.
 const MAX_CONDITIONS: usize = 20;
@@ -302,18 +302,19 @@ async fn actions(ctx: &ToolCtx, a: Map<String, Value>) -> Result<Vec<FilterActio
     Ok(out)
 }
 
-/// The filter in words, for the answer and the audit log.
-async fn summary(ctx: &ToolCtx, rule: &Value) -> Result<Value, ToolError> {
+/// The filter in words, for the answer and the audit log (`None`, a rule a
+/// server script did not give back: its fields null).
+async fn summary(ctx: &ToolCtx, rule: Option<&FilterRule>) -> Result<Value, ToolError> {
     let tags: HashMap<String, String> = user_db(ctx, db::tags::list_tags).await?.into_iter().map(|t| (t.id, t.name)).collect();
-    let list = |k: &str| rule[k].as_array().cloned().unwrap_or_default();
+    let (conditions, actions) = rule.map_or((&[][..], &[][..]), |r| (r.conditions.as_slice(), r.actions.as_slice()));
     Ok(json!({
-        "id": rule["id"],
-        "name": rule["name"],
-        "enabled": rule["enabled"],
-        "match": if rule["match_mode"].as_str() == Some("any") { "any" } else { "all" },
-        "conditions": list("conditions").iter().map(condition_text).collect::<Vec<_>>(),
-        "actions": list("actions").iter().map(|a| action_text(a, &tags)).collect::<Vec<_>>(),
-        "stop_after": rule["stop_processing"],
+        "id": rule.map(|r| &r.id),
+        "name": rule.map(|r| &r.name),
+        "enabled": rule.map(|r| r.enabled),
+        "match": if rule.is_some_and(|r| r.match_mode == "any") { "any" } else { "all" },
+        "conditions": conditions.iter().map(condition_text).collect::<Vec<_>>(),
+        "actions": actions.iter().map(|a| action_text(a, &tags)).collect::<Vec<_>>(),
+        "stop_after": rule.map(|r| r.stop_processing),
         "agent": true,
     }))
 }
@@ -326,11 +327,9 @@ pub(super) async fn create_filter(ctx: &ToolCtx, a: CreateArgs) -> Result<ToolOu
     let actions = actions(ctx, a.actions).await?;
     let rule = CreateFilterRule { name, enabled: a.enabled.unwrap_or(true), priority: 0, conditions, match_mode, actions, stop_processing: a.stop };
     let s = &ctx.services;
-    let v = answer(
-        crate::routes::filters::create_filter(&ctx.session, &s.config, &s.db_pool_manager, CreateBody { rule, raw: None, first: false }, Writer::Agent).await,
-    )
-    .await?;
-    let made = summary(ctx, &v).await?;
+    let body = CreateBody { rule, raw: None, first: false };
+    let made = outcome(filters::create_filter(&ctx.session, &s.config, &s.db_pool_manager, body, Writer::Agent).await).await?;
+    let made = summary(ctx, made.as_ref()).await?;
     Ok(ToolOutput {
         text: format!("Filter created; it runs after the user's own filters (at most {MAX_AGENT_FILTERS} made by agents).\n{made}"),
         count: Some(1),
@@ -352,12 +351,9 @@ pub(super) async fn update_filter(ctx: &ToolCtx, a: UpdateArgs) -> Result<ToolOu
     }
     let rule = UpdateFilterRule { name, enabled: a.enabled, priority: None, conditions, match_mode, actions, stop_processing: a.stop };
     let s = &ctx.services;
-    let v = answer(
-        crate::routes::filters::update_filter(&ctx.session, &s.config, &s.db_pool_manager, a.filter_id, UpdateBody { rule, raw: None, version: None }, Writer::Agent)
-            .await,
-    )
-    .await?;
-    let changed = summary(ctx, &v).await?;
+    let body = UpdateBody { rule, raw: None, version: None };
+    let changed = outcome(filters::update_filter(&ctx.session, &s.config, &s.db_pool_manager, a.filter_id, body, Writer::Agent).await).await?;
+    let changed = summary(ctx, changed.as_ref()).await?;
     Ok(ToolOutput { text: format!("Filter changed.\n{changed}"), count: Some(1), detail: Some(changed) })
 }
 
@@ -365,7 +361,7 @@ pub(super) async fn delete_filter(ctx: &ToolCtx, a: DeleteArgs) -> Result<ToolOu
     check_login(ctx)?;
     let s = &ctx.services;
     let id = a.filter_id.clone();
-    answer(crate::routes::filters::delete_filter(&ctx.session, &s.config, &s.db_pool_manager, a.filter_id, None, Writer::Agent).await).await?;
+    outcome(filters::delete_filter(&ctx.session, &s.config, &s.db_pool_manager, a.filter_id, None, Writer::Agent).await).await?;
     Ok(ToolOutput { text: json!({ "deleted": id }).to_string(), count: Some(1), detail: Some(json!({ "id": id })) })
 }
 

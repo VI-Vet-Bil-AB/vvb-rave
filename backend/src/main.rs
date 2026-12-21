@@ -17,6 +17,7 @@ mod files;
 mod files_import;
 mod follow_up;
 mod filter_suggest;
+mod filters;
 mod email_theme;
 mod folder_cipher;
 mod folder_kind;

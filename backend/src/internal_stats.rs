@@ -356,7 +356,7 @@ impl Counters {
         if n == 0 || !self.enabled() {
             return;
         }
-        let trash = crate::routes::filters::trash_folder(conn);
+        let trash = crate::filters::trash_folder(conn);
         if to.map_or(from != trash, |to| to == trash && from != trash) {
             self.add(user, Key::MailDeleted, n);
         }
