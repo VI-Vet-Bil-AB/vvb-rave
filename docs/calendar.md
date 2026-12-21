@@ -187,6 +187,56 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
 - Agents (MCP) tell guests the same way, but only with the scope `mail.send`.
 - Not in the public demo: events keep their guests, nobody is mailed.
 
+## Calendars on your phone (CalDAV)
+
+Rave is a CalDAV server too: your own calendars, and the calendars other users share with you,
+sync both ways with DAVx⁵ on Android, Calendar on iPhone, iPad and Mac, Thunderbird and other
+CalDAV apps. Events you add, change or delete on the phone are in Rave at once, and the other way
+round at the phone's next sync.
+
+**Set it up** under Settings → Security → *Calendars on your phone*:
+
+1. *Create app password*, name it after the device (*My phone*) and copy the password: it is
+   shown only once. Tick *Also for Files (WebDAV)* if the same app should also reach
+   [Files](files.md#mount-on-your-computer-webdav) (DAVx⁵ with a file app, say). Creating one asks
+   for your password again.
+2. In the app, sign in with the server address shown there (`https://mail.example.com/dav/`), your
+   Rave login as the user name, and the app password. Your account password never works there, so
+   two-step verification still holds.
+   - **DAVx⁵** (Android): *Add account* → *Login with URL and user name*, then tick the calendars to
+     sync.
+   - **iPhone, iPad, Mac**: Settings → Calendar → Accounts → Add Account → Other → *Add CalDAV
+     Account*; Server is the address (just `mail.example.com` usually works too).
+   - **Thunderbird**: *New Calendar* → *On the Network*, the user name and the address; it lists
+     your calendars to pick from.
+
+**What syncs**
+
+- Your calendars, each with its name and colour. Renaming or recolouring one in the app changes it
+  in Rave; a calendar made in the app (iOS, Thunderbird) becomes a new Rave calendar, and deleting
+  one in the app deletes it with its events (not the calendar new events go into).
+- Calendars shared with you, named *Family (Alice)*. With *Read* they are read-only in the app
+  too; with *Read and edit* you can add and change events, and the same rule as in Rave holds: only
+  a meeting's organizer changes its time or guests or deletes it. Your colour for a shared calendar
+  is your own. Removing you from a calendar takes it off the phone at its next sync.
+- Everything the app keeps in an event (attachments' links, several reminders, categories, a
+  repetition Rave cannot show in full) is kept as the app wrote it, also when you change the event
+  in Rave.
+- Only events: tasks (VTODO) and contacts (CardDAV) are not offered here.
+- **Invitations**: meetings you make on the phone are mailed to their guests by Rave, as if you had
+  made them in Rave (see [Invitations](#invitations)), so the phone does not send its own. They
+  go out with the mail login Rave keeps for background work, as for
+  [agents](mcp.md#the-mail-login): if you signed out everywhere, the guests are not told, and
+  apps that show it say *not delivered* next to each guest (sign in to Rave once and save the
+  event again).
+- An app password stops working when you change your password, when you revoke it, and after 90
+  days without use (`FILES_WEBDAV_IDLE_DAYS`). Each app password may make 300 requests per 5
+  minutes, more than a phone's sync needs.
+
+An administrator turns this off with `CALDAV_SERVER_ENABLED=false`. It is never on in the public
+demo. Behind a reverse proxy, `/.well-known/caldav` and the DAV methods must reach Rave: see
+[Reverse proxy](reverse-proxy.md#caldav-calendars-on-your-phone).
+
 ## Repeating events
 
 **Creating one.** In the event form, click **+ Repeat** (*+ Upprepa*) and pick one of the quick
@@ -556,8 +606,5 @@ How it works and what to know:
 
 ## Coming next
 
-More calendar work is on the [roadmap](https://rave.sensnology.se/roadmap), in this order:
+More calendar work is on the [roadmap](https://rave.sensnology.se/roadmap).
 
-1. **Sharing your calendars** with other users of the server.
-2. **Your own calendars in other apps**: Rave's calendars on your phone and in desktop calendar
-   programs (CalDAV).
