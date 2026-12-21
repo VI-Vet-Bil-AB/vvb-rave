@@ -3,17 +3,18 @@
 //! address book's suggestions.
 
 use axum::extract::Query;
-use axum::{Extension, Json};
+use axum::Extension;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, require_folder, sees_folder};
 use super::send::draft_of;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
 use crate::auth::app_tokens::SCOPE_MAIL_READ;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
 use crate::routes;
+use crate::routes::messages::types::{AddressEntry, AttachmentMeta, MessageDetailResponse};
 
 pub(super) const SEARCH_MAIL: ToolDef = ToolDef {
     name: "search_mail",
@@ -139,59 +140,42 @@ contacts.read).",
     run: run!(lookup_contact),
 };
 
-fn flag_list(v: &Value) -> Vec<String> {
-    match v {
-        Value::Array(a) => a.iter().filter_map(|f| f.as_str().map(str::to_string)).collect(),
-        Value::String(s) => s.split([',', ' ']).filter(|f| !f.is_empty()).map(str::to_string).collect(),
-        _ => Vec::new(),
-    }
+fn addresses(list: &[AddressEntry]) -> Vec<Value> {
+    list.iter().map(|x| json!({ "name": x.name.as_deref().unwrap_or(""), "address": x.address })).collect()
 }
 
-fn addresses(v: &Value) -> Vec<Value> {
-    v.as_array()
-        .map(|a| {
-            a.iter()
-                .map(|x| json!({ "name": x["name"].as_str().unwrap_or(""), "address": x["address"].as_str().unwrap_or("") }))
-                .collect()
-        })
-        .unwrap_or_default()
+pub(super) fn address_list(list: &[AddressEntry]) -> Vec<String> {
+    list.iter().map(|x| x.address.clone()).collect()
 }
 
-pub(super) fn address_list(v: &Value) -> Vec<String> {
-    v.as_array()
-        .map(|a| a.iter().filter_map(|x| x["address"].as_str().map(str::to_string)).collect())
-        .unwrap_or_default()
-}
-
-pub(super) fn body_text(detail: &Value) -> String {
-    crate::snippet::body_text(detail["text"].as_str(), detail["html"].as_str())
+pub(super) fn body_text(detail: &MessageDetailResponse) -> String {
+    crate::snippet::body_text(detail.text.as_deref(), detail.html.as_deref())
 }
 
 /// The compact form of a message for the agent. `in_drafts`: a draft's
 /// Message-ID carries its draft id, so it is left out.
-fn message_view(detail: &Value, max_body: usize, in_drafts: bool) -> Value {
-    let raw = detail["raw_headers"].as_str().unwrap_or("");
+fn message_view(detail: &MessageDetailResponse, max_body: usize, in_drafts: bool) -> Value {
+    let raw = detail.raw_headers.as_str();
     let text = body_text(detail);
     let total = text.chars().count();
     let (body, truncated) = cut(&text, max_body);
-    let all = detail["attachments"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let (inline, attachments): (Vec<&Value>, Vec<&Value>) = all.iter().partition(|x| x["inline"].as_bool().unwrap_or(false));
+    let (inline, attachments): (Vec<&AttachmentMeta>, Vec<&AttachmentMeta>) = detail.attachments.iter().partition(|x| x.inline);
     let attachments: Vec<Value> =
-        attachments.iter().map(|x| json!({ "id": x["id"], "filename": x["filename"], "content_type": x["content_type"], "size": x["size"] })).collect();
+        attachments.iter().map(|x| json!({ "id": x.id, "filename": x.filename, "content_type": x.content_type, "size": x.size })).collect();
     // The pictures the HTML shows (cid:), for get_attachment by their id.
     let inline_images: Vec<Value> = inline
         .iter()
-        .map(|x| json!({ "id": x["id"], "content_id": x["content_id"], "filename": x["filename"], "content_type": x["content_type"], "size": x["size"] }))
+        .map(|x| json!({ "id": x.id, "content_id": x.content_id, "filename": x.filename, "content_type": x.content_type, "size": x.size }))
         .collect();
-    let flags = flag_list(&detail["flags"]);
+    let flags = &detail.flags;
     json!({
-        "folder": detail["folder_name"],
-        "uid": detail["uid"],
-        "date": detail["date"],
-        "from": { "name": detail["from_name"], "address": detail["from_address"] },
-        "to": addresses(&detail["to_addresses"]),
-        "cc": addresses(&detail["cc_addresses"]),
-        "subject": detail["subject"],
+        "folder": detail.folder_name,
+        "uid": detail.uid,
+        "date": detail.date,
+        "from": { "name": detail.from_name, "address": detail.from_address },
+        "to": addresses(&detail.to_addresses),
+        "cc": addresses(&detail.cc_addresses),
+        "subject": detail.subject,
         "message_id": if in_drafts { None } else { extract_header(raw, "Message-ID") },
         "unread": !flags.iter().any(|f| f.eq_ignore_ascii_case("\\Seen")),
         "starred": flags.iter().any(|f| f.eq_ignore_ascii_case("\\Flagged")),
@@ -216,49 +200,33 @@ async fn search_mail(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolErr
     }
     let limit = a.limit.unwrap_or(20).clamp(1, MAX_SEARCH);
     let offset = a.offset.unwrap_or(0).min(10_000);
-    let params: routes::search::SearchParams =
-        serde_json::from_value(json!({ "q": a.query, "limit": limit, "offset": offset })).map_err(|e| ToolError::from(e.to_string()))?;
-    let s = &ctx.services;
-    let v = answer(
-        routes::search::search_messages(
-            Extension(ctx.session.clone()),
-            Extension(s.search_engine.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.config.clone()),
-            Json(params),
-        )
-        .await,
-    )
-    .await?;
-    let mut rows: Vec<Value> = v["results"]
-        .as_array()
-        .map(|r| {
-            r.iter()
-                .filter(|m| sees_folder(m["folder_name"].as_str().unwrap_or("")))
-                .take(limit)
-                .map(|m| {
-                    let flags = flag_list(&m["flags"]);
-                    let mut row = json!({
-                        "folder": m["folder_name"],
-                        "uid": m["uid"],
-                        "date": m["date"],
-                        "from": if m["from_name"].as_str().unwrap_or("").is_empty() { m["from_address"].clone() } else { json!(format!("{} <{}>", m["from_name"].as_str().unwrap_or(""), m["from_address"].as_str().unwrap_or(""))) },
-                        "subject": m["subject"],
-                        "snippet": cut(m["snippet"].as_str().unwrap_or(""), 300).0,
-                        "unread": !flags.iter().any(|f| f.eq_ignore_ascii_case("\\Seen")),
-                        "has_attachments": m["has_attachments"],
-                    });
-                    if let Some(name) = m["attachment_match"]["name"].as_str() {
-                        row["attachment_match"] = json!(name);
-                    }
-                    row
-                })
-                .collect()
+    let params = crate::search::mail::SearchParams::query(a.query, limit, offset);
+    let found = outcome(crate::search::mail::search(&ctx.session, &ctx.services, params).await).await?;
+    let mut rows: Vec<Value> = found
+        .results
+        .iter()
+        .filter(|m| sees_folder(&m.folder_name))
+        .take(limit)
+        .map(|m| {
+            let unread = !m.flags.split([',', ' ']).any(|f| f.eq_ignore_ascii_case("\\Seen"));
+            let mut row = json!({
+                "folder": m.folder_name,
+                "uid": m.uid,
+                "date": m.date,
+                "from": if m.from_name.is_empty() { m.from_address.clone() } else { format!("{} <{}>", m.from_name, m.from_address) },
+                "subject": m.subject,
+                "snippet": cut(&m.snippet, 300).0,
+                "unread": unread,
+                "has_attachments": m.has_attachments,
+            });
+            if let Some(found) = &m.attachment_match {
+                row["attachment_match"] = json!(found.name);
+            }
+            row
         })
-        .unwrap_or_default();
+        .collect();
     mark_drafts(ctx, &mut rows).await?;
-    let total = v["total_count"].as_u64().unwrap_or(rows.len() as u64);
+    let total = found.total_count as u64;
     let count = rows.len();
     let next = (offset + count < total as usize).then_some(offset + count);
     let data = json!({ "total": total, "offset": offset, "next_offset": next, "results": rows });
@@ -321,14 +289,7 @@ async fn get_thread(ctx: &ToolCtx, a: ThreadArgs) -> Result<ToolOutput, ToolErro
     let max_messages = a.max_messages.unwrap_or(15).clamp(1, MAX_THREAD);
     let max_body = a.max_body_chars_per_message.unwrap_or(3000).clamp(100, MAX_THREAD_BODY_CHARS);
     let anchor = message_detail(ctx, &a.folder, a.uid).await?;
-    let mut members: Vec<(String, u32)> = anchor["thread"]
-        .as_array()
-        .map(|t| {
-            t.iter()
-                .filter_map(|m| Some((m["folder_name"].as_str()?.to_string(), u32::try_from(m["uid"].as_u64()?).ok()?)))
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut members: Vec<(String, u32)> = anchor.thread.iter().map(|m| (m.folder_name.clone(), m.uid)).collect();
     if members.is_empty() {
         members.push((a.folder.clone(), a.uid));
     }
@@ -336,10 +297,16 @@ async fn get_thread(ctx: &ToolCtx, a: ThreadArgs) -> Result<ToolOutput, ToolErro
     let skipped = total.saturating_sub(max_messages);
     let mut messages = Vec::new();
     for (folder, uid) in members.into_iter().skip(skipped) {
-        let detail = if folder == a.folder && uid == a.uid { Ok(anchor.clone()) } else { message_detail(ctx, &folder, uid).await };
+        let fetched;
+        let detail = if folder == a.folder && uid == a.uid {
+            Ok(&anchor)
+        } else {
+            fetched = message_detail(ctx, &folder, uid).await;
+            fetched.as_ref()
+        };
         match detail {
             Ok(d) => {
-                let mut view = message_view(&d, max_body, true);
+                let mut view = message_view(d, max_body, true);
                 if let Some(o) = view.as_object_mut() {
                     o.remove("to");
                     o.remove("message_id");

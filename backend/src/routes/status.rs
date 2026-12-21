@@ -343,7 +343,7 @@ pub async fn get_status(
             crate::config::ServerSearchMode::Always => "always",
             crate::config::ServerSearchMode::Off => "off",
         },
-        index_complete: crate::routes::search::rave_index_complete(&db_pool_manager, &user).await,
+        index_complete: crate::search::mail::rave_index_complete(&db_pool_manager, &user).await,
     };
 
     let mail_backup = {

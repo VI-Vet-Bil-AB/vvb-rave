@@ -1,7 +1,7 @@
 //! Snooze: a conversation is moved to the "Snoozed" folder and comes back to
 //! the folder it was in, unread, at a set time, with a push notification.
 //!
-//! - Snoozing (routes/snooze.rs) moves the messages on the IMAP server and
+//! - Snoozing ([`snooze_messages`], for the web and AI agents) moves the messages on the IMAP server and
 //!   records each one by Message-ID (UIDs change with every move) in the
 //!   user's `snoozed_messages` table, with the folder to return to.
 //! - Waking happens in the user's sync worker after each cycle
@@ -15,16 +15,20 @@
 //!   snooze (see `db::snooze::cancel_for_uids`); one that is gone from the
 //!   folder when its time comes is forgotten.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
 
+use crate::auth::session::SessionState;
 use crate::db;
 use crate::db::snooze::Snooze;
+use crate::error::AppError;
 use crate::imap::client::{ImapClient, ImapCredentials};
 use crate::realtime::events::{EventBus, MailEvent};
+use crate::routes::AppServices;
+use crate::routes::messages::{build_creds, remove_from_search_index};
 use crate::search::engine::SearchEngine;
 
 /// Name of the folder snoozed mail waits in, when the user has none yet.
@@ -289,6 +293,231 @@ pub async fn wake_due(ctx: Ctx<'_>) -> usize {
     wake(ctx, Wake::Due).await
 }
 
+/// When a snooze is to wake: RFC 3339, UTC.
+pub(crate) fn rfc3339(secs: i64) -> String {
+    chrono::DateTime::from_timestamp(secs, 0)
+        .unwrap_or_default()
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+fn db_err(e: String) -> AppError {
+    AppError::InternalError(format!("Database error: {e}"))
+}
+
+/// Parse the wake time; it must lie ahead.
+pub(crate) fn parse_until(until: &str, now: i64) -> Result<i64, AppError> {
+    let at = chrono::DateTime::parse_from_rfc3339(until)
+        .map_err(|_| AppError::BadRequest("Invalid snooze time".to_string()))?
+        .timestamp();
+    if at <= now {
+        return Err(AppError::BadRequest("The snooze time has already passed".to_string()));
+    }
+    Ok(at)
+}
+
+/// Where a new Snoozed folder goes: at the top level, or under INBOX on
+/// servers that keep every folder there (`INBOX.Archive`, …).
+fn new_folder_name(folders: &[db::folders::CachedFolder]) -> String {
+    new_folder_named(folders, FOLDER)
+}
+
+/// Where a new folder `leaf` goes (the Snoozed folder, or an Archive Rave
+/// makes): at the top level, or under INBOX on servers that keep every
+/// folder there.
+pub(crate) fn new_folder_named(folders: &[db::folders::CachedFolder], leaf: &str) -> String {
+    let others: Vec<&db::folders::CachedFolder> = folders.iter().filter(|f| f.name != "INBOX").collect();
+    if let Some(d) = folders.iter().find(|f| f.name == "INBOX").and_then(|f| f.delimiter.clone())
+        && !others.is_empty()
+        && others.iter().all(|f| f.name.starts_with(&format!("INBOX{d}")))
+    {
+        return format!("INBOX{d}{leaf}");
+    }
+    leaf.to_string()
+}
+
+/// What snoozing did: the folder the messages are in now (the Snoozed
+/// folder, or theirs when they were snoozed again from there), their
+/// Message-IDs (for Undo) and when they come back (RFC 3339, UTC).
+pub(crate) struct Snoozed {
+    pub folder: String,
+    pub message_ids: Vec<String>,
+    pub until: String,
+}
+
+/// When a snooze wakes, checked by [`check`].
+#[derive(Clone, Copy)]
+pub(crate) struct WakeAt {
+    at: i64,
+    now: i64,
+}
+
+/// A snooze's time and messages, checked before its folder is looked at:
+/// the time must lie ahead, and there must be something to snooze.
+pub(crate) fn check(until: &str, uids: &[u32]) -> Result<WakeAt, AppError> {
+    let now = now();
+    let at = parse_until(until, now)?;
+    if uids.is_empty() {
+        return Err(AppError::BadRequest("Nothing to snooze".to_string()));
+    }
+    Ok(WakeAt { at, now })
+}
+
+/// Snooze conversations in `folder` (one UID per conversation, the list
+/// row; the whole conversation in that folder goes) until `wake`, for the
+/// web (`POST /api/snooze`) and AI agents (`crate::mcp`). Not in a shared
+/// mailbox. The Snoozed folder is made on first use; snoozed again from
+/// there, only the time changes.
+pub(crate) async fn snooze_messages(
+    session: &SessionState,
+    services: &AppServices,
+    folder: &str,
+    uids: &[u32],
+    wake: WakeAt,
+) -> Result<Snoozed, AppError> {
+    let AppServices { imap_client, db_pool_manager, search_engine, event_bus, .. } = services;
+    let WakeAt { at: until, now } = wake;
+    let folder = folder.to_string();
+    crate::shared_mailbox::personal_only(&folder)?;
+    let creds = build_creds(session);
+
+    // Each conversation's messages in the folder, and the Snoozed folder.
+    let (threads, snoozed, folders) = db::pool::with_user_db(db_pool_manager, &session.user_hash, {
+        let folder = folder.clone();
+        let uids = uids.to_vec();
+        move |conn| {
+            let mut seen = HashSet::new();
+            let mut threads = Vec::new();
+            for uid in uids {
+                if seen.contains(&uid) {
+                    continue;
+                }
+                let members: Vec<db::snooze::Member> = db::snooze::conversation(conn, &folder, uid)?
+                    .into_iter()
+                    .filter(|m| seen.insert(m.uid))
+                    .collect();
+                if !members.is_empty() {
+                    threads.push(members);
+                }
+            }
+            Ok((threads, find_folder(conn), db::folders::get_all_folders(conn)?))
+        }
+    })
+    .await
+    .map_err(db_err)?;
+
+    // Messages without a Message-ID could never be found again: left where they are.
+    let mut rows: Vec<Snooze> = Vec::new();
+    let mut uids: Vec<u32> = Vec::new();
+    for members in &threads {
+        let group_id = uuid::Uuid::new_v4().to_string();
+        let subject = members.first().map(|m| m.subject.clone()).unwrap_or_default();
+        for m in members {
+            let Some(mid) = &m.message_id else { continue };
+            uids.push(m.uid);
+            rows.push(Snooze {
+                message_id: mid.clone(),
+                snoozed_folder: String::new(),
+                original_folder: folder.clone(),
+                wake_at: until,
+                subject: subject.clone(),
+                group_id: group_id.clone(),
+            });
+        }
+    }
+    if rows.is_empty() {
+        return Err(AppError::BadRequest("This message cannot be snoozed (it has no Message-ID)".to_string()));
+    }
+
+    // Snoozed again from the Snoozed folder: only the time changes.
+    if snoozed.as_deref() == Some(folder.as_str()) {
+        let message_ids: Vec<String> = rows.iter().map(|r| r.message_id.clone()).collect();
+        db::pool::with_user_db(db_pool_manager, &session.user_hash, {
+            let folder = folder.clone();
+            let message_ids = message_ids.clone();
+            move |conn| {
+                let existing = db::snooze::get_many(conn, &folder, &message_ids)?;
+                let updated: Vec<Snooze> = rows
+                    .into_iter()
+                    .map(|mut r| {
+                        let old = existing.iter().find(|e| e.message_id == r.message_id);
+                        r.original_folder = old.map(|e| e.original_folder.clone()).unwrap_or_else(|| "INBOX".to_string());
+                        if let Some(old) = old {
+                            r.group_id = old.group_id.clone();
+                        }
+                        r.snoozed_folder = folder.clone();
+                        r
+                    })
+                    .collect();
+                db::snooze::add(conn, &updated, now)
+            }
+        })
+        .await
+        .map_err(db_err)?;
+        return Ok(Snoozed { folder, message_ids, until: rfc3339(until) });
+    }
+
+    // Create (and subscribe) the Snoozed folder on first use.
+    let snoozed = match snoozed {
+        Some(f) => f,
+        None => {
+            let name = new_folder_name(&folders);
+            if let Err(e) = imap_client.create_folder(&creds, &name).await {
+                // It may exist without being in the cached list (not subscribed).
+                tracing::info!(error = %e, "Snooze: creating the Snoozed folder failed, subscribing instead");
+                imap_client
+                    .subscribe_folder(&creds, &name, true)
+                    .await
+                    .map_err(|e| AppError::ServiceUnavailable(format!("Could not create the Snoozed folder: {e}")))?;
+            }
+            let delimiter = folders.iter().find(|f| f.name == "INBOX").and_then(|f| f.delimiter.clone());
+            db::pool::with_user_db(db_pool_manager, &session.user_hash, {
+                let name = name.clone();
+                move |conn| db::folders::insert_folder_if_new(conn, &name, delimiter.as_deref(), "")
+            })
+            .await
+            .map_err(db_err)?;
+            name
+        }
+    };
+    if snoozed == folder {
+        return Err(AppError::BadRequest("Already snoozed".to_string()));
+    }
+
+    imap_client
+        .move_message_bulk(&creds, &folder, &uids, &snoozed)
+        .await
+        .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?;
+
+    remove_from_search_index(search_engine, &session.user_hash, &folder, uids.clone()).await;
+
+    let message_ids: Vec<String> = rows.iter().map(|r| r.message_id.clone()).collect();
+    db::pool::with_user_db(db_pool_manager, &session.user_hash, {
+        let folder = folder.clone();
+        let snoozed = snoozed.clone();
+        let uids = uids.clone();
+        let user = session.user_hash.clone();
+        move |conn| {
+            let rows: Vec<Snooze> = rows.into_iter().map(|mut r| { r.snoozed_folder = snoozed.clone(); r }).collect();
+            db::snooze::add(conn, &rows, now)?;
+            crate::webhooks::note_left(conn, &user, &folder, &uids);
+            for uid in &uids {
+                db::messages::delete_message(conn, &folder, *uid)?;
+            }
+            db::folders::refresh_unread_count(conn, &folder)?;
+            db::folders::invalidate_folder_freshness(conn, &snoozed)?;
+            Ok(())
+        }
+    })
+    .await
+    .map_err(db_err)?;
+
+    db_pool_manager.stats().add(&session.user_hash, crate::internal_stats::Key::Snoozed, message_ids.len() as u64);
+    event_bus.publish(&session.user_hash, MailEvent::FolderUpdated { folder: Some(snoozed.clone()) }).await;
+
+    Ok(Snoozed { folder: snoozed, message_ids, until: rfc3339(until) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,5 +558,34 @@ mod tests {
         assert_eq!(find_folder(&conn).as_deref(), Some("INBOX.Snoozed"));
         db::folders::insert_folder_if_new(&conn, "Snoozed", Some("."), "").unwrap();
         assert_eq!(find_folder(&conn).as_deref(), Some("Snoozed"));
+    }
+
+    fn folder(name: &str, delimiter: &str) -> db::folders::CachedFolder {
+        db::folders::CachedFolder {
+            name: name.to_string(),
+            delimiter: Some(delimiter.to_string()),
+            parent: None,
+            flags: String::new(),
+            is_subscribed: true,
+            total_count: 0,
+            unread_count: 0,
+            uid_validity: 0,
+            highest_modseq: 0,
+        }
+    }
+
+    #[test]
+    fn wake_time_must_lie_ahead() {
+        let now = 1_765_000_000;
+        assert!(parse_until("2025-12-06T07:00:00Z", now).is_ok());
+        assert!(parse_until("2020-01-01T00:00:00Z", now).is_err());
+        assert!(parse_until("tomorrow", now).is_err());
+    }
+
+    #[test]
+    fn new_snoozed_folder_follows_the_server_layout() {
+        assert_eq!(new_folder_name(&[folder("INBOX", "/"), folder("Archive", "/")]), "Snoozed");
+        assert_eq!(new_folder_name(&[folder("INBOX", "."), folder("INBOX.Archive", ".")]), "INBOX.Snoozed");
+        assert_eq!(new_folder_name(&[folder("INBOX", ".")]), "Snoozed");
     }
 }

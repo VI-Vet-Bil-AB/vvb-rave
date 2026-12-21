@@ -4,14 +4,12 @@
 //! one message as the web does. The mail tools resolve folders, messages
 //! and identities through here only.
 
-use axum::Extension;
-use axum::extract::Path;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, answer, user_db, MAX_UIDS};
+use super::{ToolCtx, ToolError, outcome, user_db, MAX_UIDS};
 use crate::db;
 use crate::folder_cipher::{FolderCipher, FolderId};
-use crate::routes;
+use crate::routes::messages::types::MessageDetailResponse;
 
 pub(super) fn folder_uid_props() -> Value {
     json!({
@@ -85,22 +83,14 @@ pub(super) async fn require_folder(ctx: &ToolCtx, name: &str) -> Result<(), Tool
     }
 }
 
-/// The message as `GET /api/messages/{folder}/{uid}` answers it.
-pub(super) async fn message_detail(ctx: &ToolCtx, folder: &str, uid: u32) -> Result<Value, ToolError> {
-    let s = &ctx.services;
-    answer(
-        routes::messages::get_message(
-            Extension(ctx.session.clone()),
-            Extension(s.config.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.search_engine.clone()),
-            Extension(s.db_pool_manager.clone()),
-            None,
-            Path((fid(ctx, folder), uid)),
-        )
-        .await,
-    )
-    .await
+/// The message as the web's reading pane gets it (`crate::messages::read`,
+/// without the link proxy), from a folder the session may read.
+pub(super) async fn message_detail(ctx: &ToolCtx, folder: &str, uid: u32) -> Result<MessageDetailResponse, ToolError> {
+    let read = async {
+        crate::routes::messages::may_read(&ctx.session, folder)?;
+        crate::messages::read(&ctx.session, &ctx.services, None, folder, uid).await
+    };
+    outcome(read.await).await
 }
 
 /// The name of the user's Drafts folder.

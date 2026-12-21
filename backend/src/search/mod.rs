@@ -5,5 +5,6 @@ pub mod engine;
 pub mod extract;
 pub mod files;
 pub mod highlight;
+pub mod mail;
 pub mod mime;
 pub mod rebuild;

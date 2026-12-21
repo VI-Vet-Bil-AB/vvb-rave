@@ -24,6 +24,7 @@ use super::{ToolCtx, ToolError};
 use crate::auth::app_tokens::{SCOPE_MAIL_READ, has_scope};
 use crate::routes;
 use crate::routes::attachments::{MAX_ATTACHMENT_SIZE, NewDraftFile};
+use crate::routes::messages::types::MessageDetailResponse;
 
 /// Most files on one agent's draft.
 pub const MAX_ATTACHMENTS: usize = 20;
@@ -162,22 +163,8 @@ pub(super) fn mail_filename(raw: Option<&str>, index: usize) -> String {
 
 /// A message's attachments as get_message lists them: (id, filename, content
 /// type) of those not shown in the text.
-fn listed(detail: &Value) -> Vec<(String, Option<String>, String)> {
-    detail["attachments"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter(|x| !x["inline"].as_bool().unwrap_or(false))
-                .map(|x| {
-                    (
-                        x["id"].as_str().unwrap_or("").to_string(),
-                        x["filename"].as_str().map(str::to_string),
-                        x["content_type"].as_str().unwrap_or("").to_string(),
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+fn listed(detail: &MessageDetailResponse) -> Vec<(String, Option<String>, String)> {
+    detail.attachments.iter().filter(|x| !x.inline).map(|x| (x.id.clone(), x.filename.clone(), x.content_type.clone())).collect()
 }
 
 /// What to take from one message.
@@ -190,7 +177,7 @@ enum Pick {
 /// takes them: not the images in its text, not a PGP signature) first, then
 /// `args` in order. Checks scopes, names, types and sizes before anything is
 /// written.
-pub async fn collect(ctx: &ToolCtx, forward: Option<(&str, u32, &Value)>, args: Vec<AttachmentArg>) -> Result<Vec<NewDraftFile>, ToolError> {
+pub async fn collect(ctx: &ToolCtx, forward: Option<(&str, u32, &MessageDetailResponse)>, args: Vec<AttachmentArg>) -> Result<Vec<NewDraftFile>, ToolError> {
     if args.len() > MAX_ATTACHMENTS {
         return Err(format!("At most {MAX_ATTACHMENTS} attachments").into());
     }
@@ -259,7 +246,7 @@ does not have it). Give the files inline (filename, content_type, base64), or cr
     }
 
     // Each message read once: what get_message lists, and its files.
-    let mut messages: HashMap<(String, u32), (Value, crate::imap::types::ImapMessageBody)> = HashMap::new();
+    let mut messages: HashMap<(String, u32), (MessageDetailResponse, crate::imap::types::ImapMessageBody)> = HashMap::new();
     let mut files = Vec::new();
     let mut total = 0usize;
     for item in items {

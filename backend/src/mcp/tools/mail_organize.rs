@@ -1,16 +1,13 @@
 //! Organising mail (`mail.organize`): moving, archiving, read/starred,
 //! tags and snoozing.
 
-use axum::extract::Path;
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::mailbox::{check_uids, fid, folders, require_folder, uids_schema};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, outcome, user_db};
+use super::mailbox::{check_uids, folders, require_folder, uids_schema};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, outcome, user_db};
 use crate::auth::app_tokens::SCOPE_MAIL_ORGANIZE;
 use crate::db;
-use crate::routes;
 
 pub(super) const MOVE: ToolDef = ToolDef {
     name: "move",
@@ -99,22 +96,8 @@ struct MoveArgs {
 }
 
 pub(super) async fn bulk_move(ctx: &ToolCtx, from: &str, to: &str, uids: Vec<u32>) -> Result<Value, ToolError> {
-    let s = &ctx.services;
     let n = uids.len();
-    let body = serde_json::from_value(json!({ "from_folder": fid(ctx, from), "to_folder": fid(ctx, to), "uids": uids }))
-        .map_err(|e| ToolError::from(e.to_string()))?;
-    answer(
-        routes::messages::bulk_move_messages(
-            Extension(ctx.session.clone()),
-            Extension(s.config.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Extension(s.search_engine.clone()),
-            Json(body),
-        )
-        .await,
-    )
-    .await?;
+    outcome(crate::messages::move_messages(&ctx.session, &ctx.services, from, to, uids).await).await?;
     Ok(json!({ "moved": n, "from": from, "to": to }))
 }
 
@@ -159,21 +142,9 @@ async fn set_flags(ctx: &ToolCtx, a: FlagArgs) -> Result<ToolOutput, ToolError> 
     if a.read.is_none() && a.starred.is_none() {
         return Err("Give read and/or starred".into());
     }
-    let s = &ctx.services;
     for (flag, add) in [("\\Seen", a.read), ("\\Flagged", a.starred)] {
         let Some(add) = add else { continue };
-        let body = serde_json::from_value(json!({ "uids": a.uids, "flags": [flag], "add": add })).map_err(|e| ToolError::from(e.to_string()))?;
-        answer(
-            routes::messages::bulk_update_flags(
-                Extension(ctx.session.clone()),
-                Extension(s.imap_client.clone()),
-                Extension(s.db_pool_manager.clone()),
-                Path(fid(ctx, &a.folder)),
-                Json(body),
-            )
-            .await,
-        )
-        .await?;
+        outcome(crate::messages::set_flags(&ctx.session, &ctx.services, &a.folder, a.uids.clone(), vec![flag.to_string()], add).await).await?;
     }
     let n = a.uids.len();
     Ok(ToolOutput { text: json!({ "updated": n, "read": a.read, "starred": a.starred }).to_string(), count: Some(n as i64), detail: None })
@@ -225,22 +196,9 @@ struct SnoozeArgs {
 
 async fn snooze(ctx: &ToolCtx, a: SnoozeArgs) -> Result<ToolOutput, ToolError> {
     check_uids(&a.uids)?;
-    let s = &ctx.services;
-    let body = serde_json::from_value(json!({ "folder_id": fid(ctx, &a.folder), "uids": a.uids, "until": a.until }))
-        .map_err(|e| ToolError::from(e.to_string()))?;
-    answer(
-        routes::snooze::snooze_messages(
-            Extension(ctx.session.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Extension(s.search_engine.clone()),
-            Extension(s.event_bus.clone()),
-            Json(body),
-        )
-        .await,
-    )
-    .await?;
-    // Only what was asked: the handler's answer names the messages by their
+    let wake = outcome(crate::snooze::check(&a.until, &a.uids)).await?;
+    outcome(crate::snooze::snooze_messages(&ctx.session, &ctx.services, &a.folder, &a.uids, wake).await).await?;
+    // Only what was asked: what snoozing returns names the messages by their
     // Message-IDs, which come from mail.
     let n = a.uids.len();
     Ok(ToolOutput { text: json!({ "snoozed": n, "folder": a.folder, "until": a.until }).to_string(), count: Some(n as i64), detail: None })

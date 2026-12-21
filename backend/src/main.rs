@@ -8,6 +8,7 @@ mod contacts;
 mod dav;
 mod csp;
 mod data_lock;
+mod drafts;
 mod demo;
 mod error;
 mod extra_ca;
@@ -60,6 +61,7 @@ mod unsubscribe;
 mod users;
 mod video_transcode;
 mod mcp;
+mod messages;
 mod log_filter;
 #[cfg(feature = "matrix")]
 mod matrix;

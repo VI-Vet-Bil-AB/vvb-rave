@@ -189,20 +189,10 @@ pub async fn search_all(
 
 async fn mail(session: SessionState, s: AppServices, q: String, limit: usize) -> Result<Found, AppError> {
     test_delay(&session.user_hash, Kind::Mail).await;
-    let params: crate::routes::search::SearchParams = serde_json::from_value(json!({ "q": q, "limit": limit }))
-        .map_err(|e| AppError::InternalError(e.to_string()))?;
-    let mut v = answer(
-        crate::routes::search::search_messages(
-            Extension(session),
-            Extension(s.search_engine),
-            Extension(s.db_pool_manager),
-            Extension(s.imap_client),
-            Extension(s.config),
-            Json(params),
-        )
-        .await,
-    )
-    .await?;
+    let found = crate::search::mail::search(&session, &s, crate::search::mail::SearchParams::query(q, limit, 0)).await?;
+    // The rows as `POST /api/search` gives them (its JSON, scores and all).
+    let json = serde_json::to_vec(&found).map_err(|e| AppError::InternalError(format!("Global search: {e}")))?;
+    let mut v: Value = serde_json::from_slice(&json).map_err(|e| AppError::InternalError(format!("Global search: {e}")))?;
     Ok(Some((array(&mut v, "results"), None)))
 }
 
