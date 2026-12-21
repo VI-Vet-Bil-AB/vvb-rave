@@ -9,7 +9,8 @@ import { useCalendarSubscriptions } from "@/hooks/useCalendarSubscriptions";
 import { useTaskLists } from "@/hooks/useTasks";
 import { useHiddenCalendarTaskLists } from "@/hooks/useCalendarTaskLists";
 import { nearestEventColor } from "@/components/calendar/calendarUtils";
-import type { CalendarEvent } from "@/types/calendar";
+import { useOwnCalendars } from "@/hooks/useOwnCalendars";
+import type { CalendarEvent, OwnCalendar } from "@/types/calendar";
 import type { Task } from "@/types/task";
 
 /*
@@ -21,15 +22,21 @@ import type { Task } from "@/types/task";
  *
  * Calendars are named by typed keys the server checks
  * (`db::display_preferences::valid_calendar_quick_key`): `rave:<calendar>`
- * (Rave's own; today only `rave:1`), `google:<account>:<calendar id>`,
+ * (Rave's own calendars by id; `rave:1` is the default made from the one
+ * calendar there was before), `google:<account>:<calendar id>`,
  * `cal:<calendar>` (CalDAV, Microsoft, subscriptions), `tasks:<list>`, and
  * `share:<share>` for calendars shared with the user once Rave has them.
  */
 
 const NONE: readonly string[] = [];
 
-/** Rave's own calendar in the quick list (the one calendar its events are in today). */
+/** Rave's default calendar in the quick list before the calendars have loaded (V155 made it id 1). */
 export const RAVE_CALENDAR_KEY = "rave:1";
+
+/** The quick-list key of one of Rave's own calendars. */
+export function ownCalendarKey(id: number): string {
+  return `rave:${id}`;
+}
 
 /** Where a group of the quick list comes from; "shared" is kept for calendars shared with the user. */
 export type QuickCalendarSource = "rave" | "shared" | "google" | "caldav" | "microsoft" | "subscriptions" | "tasks";
@@ -41,6 +48,8 @@ export interface QuickCalendar {
   name: string | null;
   /** Palette name ("blue", "green"...), as its events are coloured. */
   color: string;
+  /** One of Rave's own calendars: it can be renamed, recoloured and (not the default) deleted here. */
+  own?: OwnCalendar;
 }
 
 /** A heading of the quick list (an account or a kind of calendar) and its calendars. */
@@ -64,12 +73,12 @@ export function taskListKey(id: number): string {
  * that is not another calendar's. An older server's Google event has none,
  * and so is never hidden.
  */
-export function eventCalendarKeys(e: Pick<CalendarEvent, "id" | "calendars">): readonly string[] {
+export function eventCalendarKeys(e: Pick<CalendarEvent, "id" | "calendars" | "calendar_id">): readonly string[] {
   if (e.calendars && e.calendars.length > 0) return e.calendars;
   const cal = /^cal:(\d+):/.exec(e.id);
   if (cal) return [`cal:${cal[1]}`];
   if (e.id.startsWith("google:")) return NONE;
-  return [RAVE_CALENDAR_KEY];
+  return [e.calendar_id ? ownCalendarKey(e.calendar_id) : RAVE_CALENDAR_KEY];
 }
 
 /** The events the calendar view shows: those in at least one calendar not hidden in the quick list. */
@@ -108,7 +117,7 @@ export function useQuickCalendarActions() {
 }
 
 /**
- * The groups of the quick list: Rave's own calendar, (later: calendars
+ * The groups of the quick list: Rave's own calendars, (later: calendars
  * shared with the user), each Google, CalDAV and Microsoft account's
  * calendars, the subscriptions, then the task lists the calendar shows. Only
  * what is on in Settings: a calendar turned off there is not in Rave's
@@ -121,10 +130,13 @@ export function useQuickCalendarGroups(): QuickCalendarGroup[] {
   const { data: subs } = useCalendarSubscriptions();
   const { data: tasks } = useTaskLists();
   const offTaskLists = useHiddenCalendarTaskLists();
+  const { data: own } = useOwnCalendars();
   return useMemo(() => {
-    const groups: QuickCalendarGroup[] = [
-      { id: "rave", source: "rave", account: null, calendars: [{ key: RAVE_CALENDAR_KEY, name: null, color: "blue" }] },
-    ];
+    // Rave's own calendars; an unnamed one (the default) is named by the list.
+    const mine: QuickCalendar[] = own
+      ? own.own.map((c) => ({ key: ownCalendarKey(c.id), name: c.name || null, color: c.color, own: c }))
+      : [{ key: RAVE_CALENDAR_KEY, name: null, color: "blue" }];
+    const groups: QuickCalendarGroup[] = [{ id: "rave", source: "rave", account: null, calendars: mine }];
     for (const a of google?.accounts ?? []) {
       if (!calendarOn(a)) continue;
       const calendars = a.calendars
@@ -150,5 +162,5 @@ export function useQuickCalendarGroups(): QuickCalendarGroup[] {
       .map((l) => ({ key: taskListKey(l.id), name: l.name, color: nearestEventColor(l.color) }));
     if (lists.length > 0) groups.push({ id: "tasks", source: "tasks", account: null, calendars: lists });
     return groups;
-  }, [google, caldav, graph, subs, tasks, offTaskLists]);
+  }, [google, caldav, graph, subs, tasks, offTaskLists, own]);
 }

@@ -35,6 +35,7 @@ vi.mock("@/stores/useCalendarStore", () => ({
 vi.mock("@/stores/useUiStore", () => ({
   useUiStore: (selector: (s: { effectiveAnimationMode: string }) => unknown) => selector({ effectiveAnimationMode: "off" }),
 }));
+vi.mock("@/hooks/useOwnCalendars", () => ({ useOwnCalendarList: () => [], useOwnCalendars: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useGraphCalendars", () => ({ useGraphCalendars: () => ({ data: undefined }), graphOrigin: () => null }));
 vi.mock("@/hooks/useTasks", () => ({ useTasks: () => ({ data: undefined }), useUpdateTask: () => ({ mutate: vi.fn() }) }));
 vi.mock("@/hooks/useCalendarTaskLists", async (importOriginal) => ({

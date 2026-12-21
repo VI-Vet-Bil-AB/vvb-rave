@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { DropdownMenu, Popover } from "radix-ui";
-import { Layers, MoreHorizontal } from "lucide-react";
+import { Layers, MoreHorizontal, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getEventColorClasses } from "./calendarUtils";
 import {
@@ -12,8 +13,11 @@ import {
   type QuickCalendar,
   type QuickCalendarGroup,
 } from "@/hooks/useCalendarQuickList";
+import { useUpdateCalendar } from "@/hooks/useOwnCalendars";
+import { errorMessage } from "@/lib/apiErrors";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
+import { useDeleteOwnCalendar, useOwnCalendarEditor } from "./OwnCalendarDialog";
 
 const ITEM_CLASS = "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent";
 
@@ -40,13 +44,20 @@ function QuickRow({
   shown,
   onToggle,
   onOnly,
+  onEdit,
 }: {
   calendar: QuickCalendar & { label: string };
   shown: boolean;
   onToggle: (shown: boolean) => void;
   onOnly: () => void;
+  /** One of Rave's own calendars: rename and recolour it. */
+  onEdit?: () => void;
 }) {
   const t = useTranslations("calendar.quickList");
+  const to = useTranslations("calendar.ownCalendars");
+  const own = calendar.own;
+  const setDefault = useUpdateCalendar();
+  const deleteOwn = useDeleteOwnCalendar();
   return (
     <li className="flex items-center gap-1 rounded-md hover:bg-accent/60" data-testid="quick-calendar-row">
       <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-sm">
@@ -70,6 +81,32 @@ function QuickRow({
             <DropdownMenu.Item onSelect={onOnly} className={ITEM_CLASS}>
               {t("showOnly")}
             </DropdownMenu.Item>
+            {own && onEdit && (
+              <>
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item onSelect={onEdit} className={ITEM_CLASS}>
+                  {to("edit")}
+                </DropdownMenu.Item>
+                {!own.default && (
+                  <DropdownMenu.Item
+                    onSelect={() =>
+                      setDefault.mutate(
+                        { id: own.id, default: true },
+                        { onError: (e: Error) => toast.error(to("saveFailed", { error: errorMessage(e) })) },
+                      )
+                    }
+                    className={ITEM_CLASS}
+                  >
+                    {to("makeDefault")}
+                  </DropdownMenu.Item>
+                )}
+                {!own.default && (
+                  <DropdownMenu.Item onSelect={() => void deleteOwn(own)} className={cn(ITEM_CLASS, "text-destructive")}>
+                    {to("delete")}
+                  </DropdownMenu.Item>
+                )}
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
@@ -85,6 +122,8 @@ function QuickRow({
  */
 export function CalendarQuickList({ className }: { className?: string }) {
   const t = useTranslations("calendar.quickList");
+  const to = useTranslations("calendar.ownCalendars");
+  const edit = useOwnCalendarEditor((s) => s.open);
   const groups = useQuickCalendarGroups();
   const hidden = useQuickHiddenCalendars();
   const { setShown, setHidden } = useQuickCalendarActions();
@@ -109,9 +148,20 @@ export function CalendarQuickList({ className }: { className?: string }) {
                   shown={!hidden.has(c.key)}
                   onToggle={(on) => setShown(c.key, on)}
                   onOnly={() => setHidden(allKeys.filter((k) => k !== c.key))}
+                  onEdit={c.own ? () => edit(c.own!) : undefined}
                 />
               ))}
             </ul>
+            {g.source === "rave" && (
+              <button
+                type="button"
+                onClick={() => edit("new")}
+                className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+              >
+                <Plus className="size-4" />
+                {to("newCalendar")}
+              </button>
+            )}
           </section>
         );
       })}

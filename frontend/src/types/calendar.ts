@@ -32,6 +32,30 @@ export type CalendarEvent = {
    * the same meeting is in more than one calendar. Absent from older servers.
    */
   calendars?: string[];
+  /** Which of Rave's own calendars it is in (absent for other calendars' events and older servers). */
+  calendar_id?: number;
+};
+
+/** One of the user's own calendars in Rave (`GET /calendar/calendars`). */
+export type OwnCalendar = {
+  id: number;
+  uid: string;
+  /** Empty for the default calendar until it is named: the app shows its own word for it. */
+  name: string;
+  /** A palette name (EVENT_COLORS). */
+  color: string;
+  /** Where new events go; it cannot be deleted. */
+  default: boolean;
+  position: number;
+  /** Events in it (a repeating event counts once). */
+  events: number;
+  members: number;
+};
+
+export type CalendarsResponse = {
+  own: OwnCalendar[];
+  /** Calendars other users share with this one (not yet). */
+  shared_with_me: unknown[];
 };
 
 /** Which occurrences of a repeating event a change or deletion applies to. */
@@ -45,6 +69,8 @@ export type CreateEventRequest = {
   caldav?: number;
   /** Or in this Outlook / Microsoft 365 calendar. */
   graph?: number;
+  /** Or in this one of Rave's own calendars (the default when none of these is given). */
+  calendar?: number;
   /** IANA zone of local times (for Google). */
   time_zone?: string;
   title: string;
@@ -77,6 +103,8 @@ export type UpdateEventRequest = {
   attendees?: string;
   /** The repeat rule; "" ends the repetition. */
   recurrence_rule?: string;
+  /** Moves an event of Rave's own calendars to this one of them (a repeating event whole). */
+  calendar_id?: number;
 };
 
 /** User calendar preferences. */

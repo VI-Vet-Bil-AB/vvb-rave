@@ -2,21 +2,24 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
-import type { CalendarEvent } from "@/types/calendar";
+import type { CalendarEvent, OwnCalendar } from "@/types/calendar";
 import type { Task, TaskList } from "@/types/task";
 import { CalendarQuickList } from "../CalendarQuickList";
+import { OwnCalendarEditorHost } from "../OwnCalendarDialog";
 import { eventCalendarKeys, shownEvents, shownTasks } from "@/hooks/useCalendarQuickList";
 import { withCalendarQuick } from "@/hooks/useDisplayPreferences";
 
-const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
-vi.mock("@/lib/api", () => ({ apiGet: api.get, apiPut: api.put, apiPost: vi.fn(), apiPatch: vi.fn(), apiDelete: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), del: vi.fn() }));
+vi.mock("@/lib/api", () => ({ apiGet: api.get, apiPut: api.put, apiPost: api.post, apiPatch: vi.fn(), apiDelete: api.del }));
 
 const list = (id: number, name: string): TaskList =>
   ({ id, name, color: "green", kind: "local", account_id: null, account: null, can_write: true, open: 0, detached: false, view: "list" }) as TaskList;
 
+const mine = (id: number, name: string, isDefault = false, events = 0): OwnCalendar => ({ id, uid: `u${id}`, name, color: isDefault ? "blue" : "green", default: isDefault, position: id, events, members: 0 });
+
 const ALL = ["rave:1", "google:3:alice@example.com", "google:3:holidays@example.com", "cal:21", "cal:30", "tasks:1"];
 
-function setup(hidden: string[], put?: () => Promise<unknown>) {
+function setup(hidden: string[], put?: () => Promise<unknown>, own?: OwnCalendar[]) {
   api.get.mockImplementation(async (path: string) => {
     if (path === "/health") return { status: "ok", capabilities: ["calendar_caldav", "calendar_subscriptions"] };
     if (path === "/settings/display") return { theme: "system", calendar_hidden_task_lists: [2], calendar_quick_hidden: hidden };
@@ -55,6 +58,7 @@ function setup(hidden: string[], put?: () => Promise<unknown>) {
     if (path === "/calendar/subscriptions")
       return { available: true, subscriptions: [{ id: 4, calendar_id: 30, name: "Football", host: "example.com", color: "orange", visible: true }] };
     if (path === "/tasks/lists") return { lists: [list(1, "Chores"), list(2, "Off in Settings")] };
+    if (path === "/calendar/calendars") return { own: own ?? [mine(1, "", true)], shared_with_me: [] };
     throw new Error(`unexpected ${path}`);
   });
   api.put.mockImplementation(
@@ -69,6 +73,7 @@ function setup(hidden: string[], put?: () => Promise<unknown>) {
   renderWithIntl(
     <QueryClientProvider client={client}>
       <CalendarQuickList />
+      <OwnCalendarEditorHost />
     </QueryClientProvider>,
   );
 }
@@ -137,6 +142,60 @@ describe("the calendar's quick list", () => {
   });
 });
 
+describe("own calendars in the quick list", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("lists each own calendar as its own row, the unnamed default as Rave", async () => {
+    setup(["rave:7"], undefined, [mine(1, "", true), mine(7, "Club", false, 3)]);
+    await screen.findByRole("checkbox", { name: "Club" });
+    const my = screen.getByRole("region", { name: "My calendars" });
+    expect(within(my).getAllByRole("checkbox").map((c) => c.closest("label")?.textContent)).toEqual(["Rave", "Club"]);
+    await waitFor(() => expect(box("Club").checked).toBe(false));
+    expect(box("Rave").checked).toBe(true);
+    fireEvent.click(box("Club"));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/settings/display", { calendar_quick: { key: "rave:7", shown: true } }));
+  });
+
+  it("makes a new calendar from the list", async () => {
+    setup([]);
+    api.post.mockResolvedValue(mine(2, "Work"));
+    await screen.findByRole("checkbox", { name: "Rave" });
+    fireEvent.click(screen.getByRole("button", { name: "New calendar" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: " Work " } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/calendar/calendars", { name: "Work", color: "green" }));
+  });
+
+  it("offers no delete for the default calendar", async () => {
+    setup([]);
+    await screen.findByRole("checkbox", { name: "Rave" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "More for Rave" }), { button: 0, ctrlKey: false });
+    await screen.findByRole("menuitem", { name: "Rename or recolour…" });
+    expect(screen.queryByRole("menuitem", { name: "Delete calendar…" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Use for new events" })).toBeNull();
+  });
+
+  it("deletes another calendar only after asking, telling how many events go with it", async () => {
+    setup([], undefined, [mine(1, "", true), mine(7, "Club", false, 3)]);
+    api.del.mockResolvedValue({ status: "deleted", events: 3 });
+    await screen.findByRole("checkbox", { name: "Club" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "More for Club" }), { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete calendar…" }));
+    expect(await screen.findByText(/Its 3 events are deleted with it/)).toBeDefined();
+    expect(api.del).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.del).toHaveBeenCalledWith("/calendar/calendars/7"));
+  });
+
+  it("makes another calendar the one new events go into", async () => {
+    setup([], undefined, [mine(1, "", true), mine(7, "Club")]);
+    await screen.findByRole("checkbox", { name: "Club" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "More for Club" }), { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Use for new events" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/calendars/7", { default: true }));
+  });
+});
+
 describe("events and tasks of hidden calendars", () => {
   const ev = (id: string, calendars?: string[]) => ({ id, calendars }) as CalendarEvent;
 
@@ -145,6 +204,8 @@ describe("events and tasks of hidden calendars", () => {
     expect(eventCalendarKeys(ev("cal:30:k1"))).toEqual(["cal:30"]);
     expect(eventCalendarKeys(ev("google:3:e1", ["google:3:alice@example.com"]))).toEqual(["google:3:alice@example.com"]);
     expect(eventCalendarKeys(ev("google:3:e1"))).toEqual([]);
+    expect(eventCalendarKeys({ ...ev("17"), calendar_id: 7 })).toEqual(["rave:7"]);
+    expect(eventCalendarKeys(ev("17", ["rave:7"]))).toEqual(["rave:7"]);
   });
 
   it("leaves out the events of hidden calendars, unless also in a shown one", () => {
