@@ -95,6 +95,21 @@ impl Refusal {
 // Reading an object
 // ---------------------------------------------------------------------------
 
+/// Whether `c` may stand in an XML 1.0 document (a REPORT's
+/// `calendar-data`): no C0 controls but tab and line ends, no U+FFFE/U+FFFF.
+/// iCalendar (RFC 5545 §3.1, `CONTROL`) does not allow those in values either.
+pub fn xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r') || (c >= ' ' && c != '\u{FFFE}' && c != '\u{FFFF}')
+}
+
+/// `s` with each character [`xml_char`] refuses as a space (borrowed when there is none).
+pub fn xml_clean(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.chars().all(xml_char) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    std::borrow::Cow::Owned(s.chars().map(|c| if xml_char(c) { c } else { ' ' }).collect())
+}
+
 fn clip_chars(s: &str, max: usize) -> String {
     ics::clip_chars(s, max)
 }

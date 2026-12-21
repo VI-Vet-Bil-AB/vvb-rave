@@ -502,7 +502,7 @@ impl Ctx {
             (CALDAV, "schedule-inbox-URL", Kind::Principal) => p(Self::href_el(&self.box_href(SchedBox::Inbox)), "C:schedule-inbox-URL"),
             (CALDAV, "schedule-outbox-URL", Kind::Principal) => p(Self::href_el(&self.box_href(SchedBox::Outbox)), "C:schedule-outbox-URL"),
             ("DAV:", "displayname", Kind::Principal | Kind::Home) => p(escape(&self.login), "D:displayname"),
-            ("DAV:", "displayname", Kind::Coll(c)) => p(escape(&c.display), "D:displayname"),
+            ("DAV:", "displayname", Kind::Coll(c)) => p(escape(&ical_map::xml_clean(&c.display)), "D:displayname"),
             ("DAV:", "principal-URL", Kind::Principal) => p(Self::href_el(&me), "D:principal-URL"),
             ("DAV:", "owner", Kind::Principal | Kind::Home) => p(Self::href_el(&me), "D:owner"),
             ("DAV:", "owner", Kind::Coll(c)) => p(Self::href_el(&principal_href(&self.base, &c.owner_login)), "D:owner"),
@@ -532,7 +532,8 @@ impl Ctx {
                 p("<C:calendar-data content-type=\"text/calendar\" version=\"2.0\"/>".into(), "C:supported-calendar-data")
             }
             (CALDAV, "max-resource-size", Kind::Coll(_)) => p(ical_map::MAX_OBJECT_BYTES.to_string(), "C:max-resource-size"),
-            (CALDAV, "calendar-data", Kind::Resource { data: Some(d), .. }) => p(escape(d), "C:calendar-data"),
+            // Objects stored before control characters were kept out, and text from the web, as XML allows.
+            (CALDAV, "calendar-data", Kind::Resource { data: Some(d), .. }) => p(escape(&ical_map::xml_clean(d)), "C:calendar-data"),
             (CS, "getctag", Kind::Coll(c)) => p(c.ctag.max(c.pruned).to_string(), "CS:getctag"),
             (APPLE, "calendar-color", Kind::Coll(c)) => p(hex_color(&c.color), "A:calendar-color"),
             (APPLE, "calendar-order", Kind::Coll(c)) => p(c.order.to_string(), "A:calendar-order"),
@@ -774,12 +775,17 @@ impl Ctx {
     }
 
     async fn put(&self, coll: &str, name: &str, req: Request) -> Res {
-        if name.len() > 255 || name.starts_with('.') {
+        // A name is written into the href of every multistatus: no control characters.
+        if name.len() > 255 || name.starts_with('.') || name.chars().any(|c| c.is_control() || !ical_map::xml_char(c)) {
             return Err(Fail::new(StatusCode::FORBIDDEN));
         }
         let headers = req.headers().clone();
         let body = read_body(req.into_body(), ical_map::MAX_OBJECT_BYTES).await?;
-        let text = String::from_utf8(body).map_err(|_| Fail::cond(StatusCode::FORBIDDEN, true, Refusal::NotCalendar.condition(), None))?;
+        let sent = String::from_utf8(body).map_err(|_| Fail::cond(StatusCode::FORBIDDEN, true, Refusal::NotCalendar.condition(), None))?;
+        // Control characters (text pasted from a word processor) would break
+        // the XML of every REPORT carrying the object: kept as spaces. The
+        // client gets no ETag then, so it fetches what was stored.
+        let text = ical_map::xml_clean(&sent).into_owned();
         let (_, projected) = ical_map::project(&text).map_err(|r| Fail::cond(StatusCode::FORBIDDEN, true, r.condition(), None))?;
         let matches = if_match(&headers);
         let none_match = header(&headers, "if-none-match").is_some_and(|v| v == "*");
@@ -827,7 +833,7 @@ impl Ctx {
             })
             .await?;
         let (created, etag, before, after, id, before_event) = done;
-        let same = after.as_deref() == Some(text.as_str());
+        let same = after.as_deref() == Some(sent.as_str());
         let rewritten = sched::on_event_changed(
             &self.services,
             &self.token,
@@ -1315,7 +1321,7 @@ impl Ctx {
                         extra.push(format!("UID:{u}"));
                     }
                     let reply = crate::calendar::freebusy::vfreebusy(&p, from, to, Some("REPLY"), &extra);
-                    out.push_str(&format!("<C:request-status>2.0;Success</C:request-status><C:calendar-data>{}</C:calendar-data>", escape(&reply)));
+                    out.push_str(&format!("<C:request-status>2.0;Success</C:request-status><C:calendar-data>{}</C:calendar-data>", escape(&ical_map::xml_clean(&reply))));
                 }
                 None => out.push_str("<C:request-status>3.7;Invalid calendar user</C:request-status>"),
             }

@@ -391,6 +391,38 @@ async fn a_start_only_time_range_finds_every_series_with_an_occurrence_after_it(
 }
 
 #[tokio::test]
+async fn control_characters_never_break_a_reports_xml() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let coll = format!("/dav/calendars/alice@example.com/{uid}/");
+    // Text pasted from a word processor: a vertical tab and a C0 control.
+    let pasted = event("pasted@x", "20270301T090000Z", "Line\u{b}break").replace("X-EXAMPLE-KEEP:yes", "DESCRIPTION:a\u{1}b");
+    let (status, h, _) = e.dav(Some(&a), "PUT", &format!("{coll}pasted.ics"), &[], &pasted).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_none(), "stored otherwise than sent: no ETag, the client fetches it");
+    let (_, _, got) = e.dav(Some(&a), "GET", &format!("{coll}pasted.ics"), &[], "").await;
+    assert!(got.contains("SUMMARY:Line break") && got.contains("DESCRIPTION:a b") && got.chars().all(crate::caldav_server::ical_map::xml_char), "{got:?}");
+    // A resource name with one is refused.
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}x%01.ics"), &[], &event("x@x", "20270301T090000Z", "x")).await.0, StatusCode::FORBIDDEN);
+
+    // An object stored before (or text from elsewhere) is cleaned on the way out.
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}old.ics"), &[], &event("old@x", "20270302T090000Z", "old")).await.0, StatusCode::CREATED);
+    let hash = e.alice.1.clone();
+    crate::db::pool::with_user_db(&e.services.db_pool_manager, &hash, |c| {
+        c.execute("UPDATE calendar_events SET raw_ical = replace(raw_ical, 'X-EXAMPLE-KEEP:yes', 'X-EXAMPLE-KEEP:y' || char(1) || 'es') WHERE uid = 'old@x'", [])
+            .map_err(|x| x.to_string())
+    })
+    .await
+    .unwrap();
+    let sync = r#"<D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:sync-token/><D:sync-level>1</D:sync-level><D:prop><D:getetag/><C:calendar-data/></D:prop></D:sync-collection>"#;
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], sync).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert_eq!(hrefs(&body).0.len(), 2, "parses as XML: {body:?}");
+    assert!(body.contains("X-EXAMPLE-KEEP:y es") && body.chars().all(crate::caldav_server::ical_map::xml_char), "{body:?}");
+}
+
+#[tokio::test]
 async fn app_passwords_for_calendars_files_or_both() {
     let e = env_with(|c| c.files_enabled = true).await;
     let home = "/dav/calendars/alice@example.com/";
