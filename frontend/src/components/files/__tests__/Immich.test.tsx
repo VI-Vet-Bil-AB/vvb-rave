@@ -138,6 +138,8 @@ describe("Immich in Files", () => {
     expect(screen.getByText("https://photos.example.com · Immich 3.4.2")).toBeTruthy();
     expect(screen.getByText(/This key may do everything in Immich/)).toBeTruthy();
     expect(screen.queryByTestId("immich-problem")).toBeNull();
+    expect(screen.getByText("People")).toBeTruthy();
+    expect(screen.queryByTestId("immich-no-people")).toBeNull();
   });
 
   it("says on the account card when Immich no longer accepts the key", () => {
@@ -153,6 +155,7 @@ describe("Immich in Files", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/no longer accepts this API key/);
     expect(screen.getByText("Needs attention")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change key" })).toBeTruthy();
+    expect(screen.getByTestId("immich-no-people").textContent).toMatch(/person\.read/);
   });
 
   it("sends the user to Settings when the saved connection cannot be used", async () => {
@@ -163,11 +166,16 @@ describe("Immich in Files", () => {
   });
 
   describe("browsing (#189)", () => {
+    const PERSON = "5b1e6a3c-2f4d-4e8a-9b7c-1a2b3c4d5e6f";
     const at = (y: number, m: number, d = 15) => new Date(y, m - 1, d, 12).getTime() / 1000;
     const OLD = [
       immichAsset({ id: BEACH, filename: "beach.jpg", date: at(2024, 5) }),
       immichAsset({ id: "e1d2c3b4-0000-4000-8000-000000000001", filename: "garden.jpg", date: at(2024, 5, 2) }),
       immichAsset({ id: "e1d2c3b4-0000-4000-8000-000000000002", filename: "snow.jpg", date: at(2019, 1) }),
+    ];
+    const PEOPLE = [
+      { id: PERSON, name: "Alex", favorite: true, version: "v1", in: [BEACH, "e1d2c3b4-0000-4000-8000-000000000002"] },
+      { id: "6c2f7b4d-3a5e-4f9b-8c8d-2b3c4d5e6f70", name: "", favorite: false, version: "v1", in: [] },
     ];
 
     it("shows the months in the Files place and jumps to one", async () => {
@@ -202,6 +210,28 @@ describe("Immich in Files", () => {
       expect(p.get("type")).toBeNull();
     });
 
+    it("filters by people together with the search and a month in a picker", async () => {
+      const { fetchMock } = stubFilesServer({ immich: { assets: OLD, people: PEOPLE } });
+      renderQ(<AttachFromFilesDialog onAttach={vi.fn()} onAttachImmich={vi.fn()} onClose={vi.fn()} tab="immich" />);
+      await screen.findByRole("button", { name: "beach.jpg" });
+      expect(screen.getAllByTestId("immich-month").map((h) => h.textContent)).toEqual(["May 2024", "January 2019"]);
+      fireEvent.click(screen.getByTestId("immich-people-button"));
+      fireEvent.click(await screen.findByRole("checkbox", { name: /Alex/ }));
+      expect(screen.getByRole("checkbox", { name: /Unnamed person/ })).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole("button", { name: "garden.jpg" })).toBeNull());
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      fireEvent.change(screen.getByRole("combobox", { name: "Jump to month" }), { target: { value: "2019-01" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search Immich" }), { target: { value: "snow" } });
+      await waitFor(() => {
+        const p = new URL(requests(fetchMock, "GET", "/files/sources/immich/assets").at(-1)!.url, "http://x").searchParams;
+        expect([p.get("q"), p.get("people"), p.get("before")]).toEqual(["snow", PERSON, String(new Date(2019, 1, 1).getTime() / 1000)]);
+      });
+      expect(await screen.findByRole("button", { name: "snow.jpg" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove Alex" })).toBeTruthy();
+      // The months of one person come from Immich's buckets for them.
+      expect(requests(fetchMock, "GET", "/files/sources/immich/timeline").some((r) => r.url.includes(`person=${PERSON}`))).toBe(true);
+    });
+
     it("has albums in the pickers", async () => {
       const { fetchMock } = stubFilesServer({ immich: { assets: ASSETS, albums: ALBUMS } });
       renderQ(<AttachFromFilesDialog onAttach={vi.fn()} onAttachImmich={vi.fn()} onClose={vi.fn()} tab="immich" mode="insertImages" />);
@@ -212,6 +242,13 @@ describe("Immich in Files", () => {
       // Back to the albums from the album.
       fireEvent.click(screen.getByRole("button", { name: "Summer trip" }));
       expect(await screen.findByRole("list", { name: "Albums" })).toBeTruthy();
+    });
+
+    it("says the key lacks person.read instead of filtering by people", async () => {
+      stubFilesServer({ immich: { assets: ASSETS, account: { can_people: false } } });
+      renderQ(<ImmichView isMobile={false} query="" />);
+      const people = await screen.findByRole("button", { name: /People: The API key lacks person\.read/ });
+      expect((people as HTMLButtonElement).disabled).toBe(true);
     });
   });
 });

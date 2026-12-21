@@ -52,8 +52,8 @@ function AlbumTile({ album, onOpen }: { album: ImmichAlbum; onOpen: () => void }
 /**
  * Photos of the user's Immich server to pick (Attach from Files → Immich,
  * Insert pictures → Immich, chat + → From Immich): the timeline newest
- * first under its months, or an album, within dates, with a month to
- * jump to, or what the search finds (smart search where the
+ * first under its months, or an album, filtered by people and dates, with
+ * a month to jump to, or what the search finds (smart search where the
  * server has it), all at once (ImmichBrowser). `picked` by id. With
  * `imagesOnly` (Insert image, chat) only pictures are listed and pickable,
  * whatever their size: their preview goes in, not the original.
