@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::session::SessionState;
 use crate::calendar::ics;
+use crate::calendar::scheduling::{self, deliver::Outcome, own};
 use crate::db;
 use crate::db::calendar::{CreateEvent, UpdateCalendarSettings, UpdateEvent};
 use crate::db::calendars::CalendarsError;
@@ -113,12 +114,18 @@ pub async fn get_event(
     Path(id): Path<String>,
 ) -> Result<Response, AppError> {
     let event = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-        let id = id.clone();
+        let (id, login) = (id.clone(), session.email.clone());
         move |conn| {
             if crate::calendar::store::is_remote_id(&id) {
                 crate::calendar::store::get_event(conn, &id)
             } else {
-                db::calendar::get_event(conn, &id)
+                let mut event = db::calendar::get_event(conn, &id)?;
+                // A meeting the user organizes: its guests and their answers.
+                if let Some(e) = event.as_mut() {
+                    let me = scheduling::incoming::own_addresses(conn, &login);
+                    e.guests = own::guest_views(conn, e, &me)?;
+                }
+                Ok(event)
             }
         }
     })
@@ -231,12 +238,11 @@ fn google_refusal(e: String) -> AppError {
 
 pub async fn create_event(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: crate::routes::AppServices,
     body: Json<CreateEventBody>,
 ) -> Result<Response, AppError> {
-    let (user, pool) = (session.user_hash.clone(), db_pool_manager.clone());
-    let created = create_event_in(Extension(session), Extension(db_pool_manager), &event_bus, body).await;
+    let (user, pool) = (session.user_hash.clone(), services.db_pool_manager.clone());
+    let created = create_event_in(&session, &services, body).await;
     if created.is_ok() {
         pool.stats().bump(&user, crate::internal_stats::Key::CalendarCreated);
     }
@@ -244,11 +250,11 @@ pub async fn create_event(
 }
 
 async fn create_event_in(
-    Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    event_bus: &EventBus,
+    session: &SessionState,
+    services: &crate::routes::AppServices,
     Json(CreateEventBody { event: mut body, google, caldav, graph, calendar, time_zone, quiet }): Json<CreateEventBody>,
 ) -> Result<Response, AppError> {
+    let (db_pool_manager, event_bus) = (services.db_pool_manager.clone(), services.event_bus.as_ref());
     if body.title.trim().is_empty() {
         return Err(AppError::BadRequest("Title is required".to_string()));
     }
@@ -259,6 +265,7 @@ async fn create_event_in(
         return Err(AppError::BadRequest("End time is required".to_string()));
     }
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?.filter(|r| !r.is_empty());
+    checked_guests(Some(&body.attendees))?;
 
     if let Some(target) = google {
         let g = crate::calendar::google::global()
@@ -296,7 +303,7 @@ async fn create_event_in(
 
     if let Some(calendar) = caldav {
         let svc = caldav_service()?;
-        let me = my_addresses(&db_pool_manager, &session).await;
+        let me = my_addresses(&db_pool_manager, session).await;
         let zone = form_zone(&db_pool_manager, &session.user_hash, time_zone.as_deref()).await;
         let input = crate::calendar::caldav_accounts::edit::EventInput {
             title: body.title.clone(),
@@ -312,8 +319,16 @@ async fn create_event_in(
             reminder_minutes: body.reminder_minutes,
         };
         let id = svc.create_event(&session.user_hash, calendar, &input, &me).await.map_err(caldav_refusal)?;
+        // A server that does not send invitations: Rave does.
+        let invitations = match (&id, quiet) {
+            (Some(id), false) => {
+                let after = caldav_object(&db_pool_manager, &session.user_hash, id).await.map(|(_, _, raw)| raw);
+                caldav_invitations(services, session, calendar, None, after, id, &me).await
+            }
+            _ => None,
+        };
         let resp = google_event_response(&db_pool_manager, &session.user_hash, id).await?;
-        return Ok((axum::http::StatusCode::CREATED, resp).into_response());
+        return Ok((axum::http::StatusCode::CREATED, with_invitations(resp, invitations).await).into_response());
     }
 
     // The form's times are floating, in the browser's zone: kept with the
@@ -335,7 +350,85 @@ async fn create_event_in(
     .map_err(calendars_error)?;
     calendars_changed(event_bus, &session.user_hash, event.calendar_id, None).await;
 
-    Ok((axum::http::StatusCode::CREATED, Json(event)).into_response())
+    // Its guests are invited (by mail, from the calendar's organizer).
+    let me = my_addresses(&db_pool_manager, session).await;
+    let invitations = scheduling::schedule_own(services, session, None, std::slice::from_ref(&event.id), &me, quiet).await;
+    let event = match invitations {
+        // Organizer and SEQUENCE are set now.
+        Some(_) => reload(&db_pool_manager, &session.user_hash, event).await,
+        None => event,
+    };
+    Ok((axum::http::StatusCode::CREATED, Json(invitations_json(&event, invitations))).into_response())
+}
+
+/// An own event as stored now (after scheduling wrote its organizer).
+async fn reload(pool: &db::pool::DbPoolManager, user: &str, event: db::calendar::CalendarEvent) -> db::calendar::CalendarEvent {
+    let id = event.id.clone();
+    match db::pool::with_user_db(pool, user, move |c| db::calendar::get_event(c, &id)).await {
+        Ok(Some(e)) => e,
+        _ => event,
+    }
+}
+
+/// More guests than an event may have are refused before anything is saved.
+fn checked_guests(attendees: Option<&str>) -> Result<(), AppError> {
+    let n = attendees.map(own::attendee_addresses).map_or(0, |a| a.len());
+    if n > scheduling::MAX_GUESTS {
+        return Err(AppError::BadRequest(format!("At most {} guests", scheduling::MAX_GUESTS))
+            .with_code(crate::error::codes::CALENDAR_TOO_MANY_GUESTS));
+    }
+    Ok(())
+}
+
+/// The answer of a change with what became of its invitations
+/// (`invitations`: see `calendar::scheduling::deliver::Outcome`).
+fn invitations_json<T: Serialize>(value: &T, invitations: Option<Outcome>) -> serde_json::Value {
+    let mut v = serde_json::to_value(value).unwrap_or_default();
+    if let (Some(o), Some(map)) = (invitations, v.as_object_mut()) {
+        map.insert("invitations".into(), serde_json::to_value(o).unwrap_or_default());
+    }
+    v
+}
+
+/// [`invitations_json`] for an answer already made (`google_event_response`).
+async fn with_invitations(resp: Response, invitations: Option<Outcome>) -> Response {
+    let Some(o) = invitations else { return resp };
+    let status = resp.status();
+    let Ok(bytes) = axum::body::to_bytes(resp.into_body(), 4 * 1024 * 1024).await else {
+        return (status, Json(serde_json::json!({ "status": "saved", "invitations": o }))).into_response();
+    };
+    let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_else(|_| serde_json::json!({ "status": "saved" }));
+    (status, Json(invitations_json(&v, Some(o)))).into_response()
+}
+
+/// A CalDAV event's stored object: (calendar, href, object).
+async fn caldav_object(pool: &db::pool::DbPoolManager, user: &str, id: &str) -> Option<(i64, String, String)> {
+    let id = id.to_string();
+    db::pool::with_user_db(pool, user, move |c| crate::calendar::caldav_accounts::edit::object_of(c, &id)).await.ok().flatten()
+}
+
+/// Invitations for a change in a CalDAV calendar, sent by Rave when the
+/// server does not send them itself (no `calendar-auto-schedule`: Radicale,
+/// Baïkal). A server that schedules (Nextcloud, iCloud, Fastmail), or one
+/// Rave could not ask, is left to it: never two invitations.
+async fn caldav_invitations(
+    services: &crate::routes::AppServices,
+    session: &SessionState,
+    calendar: i64,
+    before: Option<String>,
+    after: Option<String>,
+    target: &str,
+    me: &[String],
+) -> Option<Outcome> {
+    let has_guests = |o: &Option<String>| o.as_deref().is_some_and(|t| t.to_ascii_uppercase().contains("ATTENDEE"));
+    if !has_guests(&before) && !has_guests(&after) {
+        return None;
+    }
+    let svc = crate::calendar::caldav_accounts::global()?;
+    match svc.schedules(&session.user_hash, calendar).await {
+        Ok(false) => scheduling::schedule_object(services, session, None, before.as_deref(), after.as_deref(), target, me).await,
+        _ => None,
+    }
 }
 
 /// `PUT /api/calendar/events/{id}`
@@ -355,17 +448,41 @@ pub struct UpdateEventBody {
 
 pub async fn update_event(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: crate::routes::AppServices,
     Path(id): Path<String>,
     Query(ScopeQuery { scope, quiet }): Query<ScopeQuery>,
     Json(UpdateEventBody { event: mut body, time_zone, calendar_id }): Json<UpdateEventBody>,
 ) -> Result<Response, AppError> {
+    let (db_pool_manager, event_bus) = (services.db_pool_manager.clone(), services.event_bus.clone());
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?;
+    checked_guests(body.attendees.as_deref())?;
     let home = event_home(&db_pool_manager, &session.user_hash, &id).await?;
     if let EventHome::Rave = home {
-        return update_rave_event(&db_pool_manager, &event_bus, &session, id, RaveChange { body, time_zone, calendar_id, scope }).await;
+        // The event as it was, for what its guests are told.
+        let before = {
+            let id = id.clone();
+            db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |c| own::load_by_id(c, &id)).await.map_err(AppError::InternalError)?
+        };
+        let event = update_rave_event(&db_pool_manager, &event_bus, &session, id, RaveChange { body, time_zone, calendar_id, scope }).await?;
+        let me = my_addresses(&db_pool_manager, &session).await;
+        // Its master now, and the rest of a series split by "this and following".
+        let mut after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
+        let master = event.series_id.clone().unwrap_or_else(|| event.id.clone());
+        if !after.contains(&master) {
+            after.push(master);
+        }
+        let invitations = scheduling::schedule_own(&services, &session, before, &after, &me, quiet).await;
+        let event = match invitations {
+            Some(_) => reload(&db_pool_manager, &session.user_hash, event).await,
+            None => event,
+        };
+        return Ok(Json(invitations_json(&event, invitations)).into_response());
     }
+    // A CalDAV object before the change, for the invitations Rave sends.
+    let caldav_before = match home {
+        EventHome::CalDav => caldav_object(&db_pool_manager, &session.user_hash, &id).await,
+        _ => None,
+    };
     // Refused before anything is read where the calendar cannot be written.
     match home {
         EventHome::CalDav => {
@@ -406,7 +523,17 @@ pub async fn update_event(
             } else {
                 let svc = caldav_service()?;
                 let me = my_addresses(&db_pool_manager, &session).await;
-                svc.update_event(&session.user_hash, &id, &input, scope, &me).await.map_err(caldav_refusal)?
+                let new_id = svc.update_event(&session.user_hash, &id, &input, scope, &me).await.map_err(caldav_refusal)?;
+                if let (Some((cal, href, raw)), false) = (caldav_before, quiet) {
+                    let after = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |c| crate::calendar::caldav_accounts::edit::object_at(c, cal, &href))
+                        .await
+                        .ok()
+                        .flatten();
+                    let invitations = caldav_invitations(&services, &session, cal, Some(raw), after, &id, &me).await;
+                    let resp = google_event_response(&db_pool_manager, &session.user_hash, new_id).await?;
+                    return Ok(with_invitations(resp, invitations).await);
+                }
+                new_id
             }
         }
         EventHome::Google { account_id, event_id } => {
@@ -448,7 +575,7 @@ async fn update_rave_event(
     session: &SessionState,
     id: String,
     RaveChange { mut body, time_zone, calendar_id, scope }: RaveChange,
-) -> Result<Response, AppError> {
+) -> Result<db::calendar::CalendarEvent, AppError> {
     body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
     let updated = db::pool::with_user_db(db_pool_manager, &session.user_hash, {
         let id = id.clone();
@@ -478,7 +605,7 @@ async fn update_rave_event(
     match updated {
         Some((event, from)) => {
             calendars_changed(event_bus, &session.user_hash, event.calendar_id, from.filter(|f| Some(*f) != event.calendar_id)).await;
-            Ok(Json(event).into_response())
+            Ok(event)
         }
         None => Err(AppError::NotFound(format!("Event '{id}' not found"))),
     }
@@ -627,11 +754,11 @@ async fn form_zone(pool: &db::pool::DbPoolManager, user_hash: &str, given: Optio
 /// Delete a calendar event.
 pub async fn delete_event(
     Extension(session): Extension<SessionState>,
-    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
-    Extension(event_bus): Extension<Arc<EventBus>>,
+    services: crate::routes::AppServices,
     Path(id): Path<String>,
     Query(ScopeQuery { scope, quiet }): Query<ScopeQuery>,
 ) -> Result<Response, AppError> {
+    let (db_pool_manager, event_bus) = (services.db_pool_manager.clone(), services.event_bus.clone());
     match event_home(&db_pool_manager, &session.user_hash, &id).await? {
         EventHome::Graph => {
             graph_service()?.delete_event(&session.user_hash, &id, scope).await.map_err(caldav_refusal)?;
@@ -639,8 +766,20 @@ pub async fn delete_event(
         }
         EventHome::CalDav => {
             let me = my_addresses(&db_pool_manager, &session).await;
+            let before = caldav_object(&db_pool_manager, &session.user_hash, &id).await;
             caldav_service()?.delete_event(&session.user_hash, &id, scope, &me).await.map_err(caldav_refusal)?;
-            return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+            // A removed occurrence leaves the object changed (EXDATE), a whole event gone.
+            let invitations = match (before, quiet) {
+                (Some((cal, href, raw)), false) => {
+                    let after = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |c| crate::calendar::caldav_accounts::edit::object_at(c, cal, &href))
+                        .await
+                        .ok()
+                        .flatten();
+                    caldav_invitations(&services, &session, cal, Some(raw), after, &id, &me).await
+                }
+                _ => None,
+            };
+            return Ok(Json(invitations_json(&serde_json::json!({ "status": "deleted" }), invitations)).into_response());
         }
         EventHome::Google { account_id, event_id } => {
             let g = crate::calendar::google::global()
@@ -656,15 +795,21 @@ pub async fn delete_event(
         let id = id.clone();
         move |conn| {
             let calendar = db::calendars::calendar_of(conn, &id).map_err(|e| e.to_string())?;
-            Ok(db::calendar_series::delete_scoped(conn, &id, scope)?.then_some(calendar))
+            // The event as it was, for the cancellation its guests get.
+            let before = own::load_by_id(conn, &id)?;
+            Ok(db::calendar_series::delete_scoped(conn, &id, scope)?.then_some((calendar, before)))
         }
     })
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
 
-    if let Some(calendar) = deleted {
+    if let Some((calendar, before)) = deleted {
         calendars_changed(&event_bus, &session.user_hash, calendar, None).await;
-        Ok(Json(serde_json::json!({ "status": "deleted" })).into_response())
+        // Gone, or (one occurrence) changed: the master's id tells which.
+        let after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
+        let me = my_addresses(&db_pool_manager, &session).await;
+        let invitations = scheduling::schedule_own(&services, &session, before, &after, &me, quiet).await;
+        Ok(Json(invitations_json(&serde_json::json!({ "status": "deleted" }), invitations)).into_response())
     } else {
         Err(AppError::NotFound(format!("Event '{id}' not found")))
     }
@@ -769,6 +914,7 @@ fn calendars_error(e: CalendarsError) -> AppError {
         CalendarsError::Limit => status(axum::http::StatusCode::CONFLICT, codes::CALENDAR_LIMIT, e),
         CalendarsError::InvalidName => status(axum::http::StatusCode::BAD_REQUEST, codes::CALENDAR_NAME_INVALID, e),
         CalendarsError::InvalidColor => AppError::BadRequest(e.to_string()),
+        CalendarsError::InvalidOrganizer => status(axum::http::StatusCode::BAD_REQUEST, codes::CALENDAR_ORGANIZER_INVALID, e),
         CalendarsError::Db(m) => AppError::InternalError(format!("Database error: {m}")),
     }
 }
@@ -793,6 +939,64 @@ pub async fn list_calendars(
         })
         .collect();
     Ok(Json(serde_json::json!({ "own": own, "shared_with_me": [] })).into_response())
+}
+
+/// Query of `GET /api/calendar/scheduling`.
+#[derive(Deserialize, Default)]
+pub struct SchedulingQuery {
+    /// One of Rave's own calendars (the default when neither is given).
+    #[serde(default)]
+    pub calendar: Option<i64>,
+    /// A CalDAV calendar (`cal_calendars.id`).
+    #[serde(default)]
+    pub caldav: Option<i64>,
+}
+
+/// `GET /api/calendar/scheduling?calendar=<id>` or `?caldav=<id>`: who mails
+/// the invitations of a calendar's meetings, for the event form's "Rave will
+/// email invitations to 3 guests from …". `by`: `rave` (from `from`),
+/// `server` (the CalDAV server sends them itself), `unknown` (the server could
+/// not be asked: Rave sends nothing); `demo`: nothing is ever sent.
+pub async fn scheduling_info(
+    Extension(session): Extension<SessionState>,
+    services: crate::routes::AppServices,
+    Query(q): Query<SchedulingQuery>,
+) -> Result<Response, AppError> {
+    let s = scheduling::settings();
+    let limits = serde_json::json!({ "per_hour": s.per_hour, "per_day": s.per_day, "guests": scheduling::MAX_GUESTS });
+    let demo = services.config.demo.mode;
+    let login = session.email.clone();
+    let pool = services.db_pool_manager.clone();
+    if let Some(cal) = q.caldav {
+        let by = match crate::calendar::caldav_accounts::global() {
+            Some(svc) => match svc.schedules(&session.user_hash, cal).await {
+                Ok(true) => "server",
+                Ok(false) => "rave",
+                Err(_) => "unknown",
+            },
+            None => "unknown",
+        };
+        // Rave writes the login's address as the organizer of new CalDAV meetings.
+        let from = if by == "rave" {
+            db::pool::with_user_db(&pool, &session.user_hash, move |c| Ok(scheduling::deliver::sender_for_address(c, &login, &login).ok()))
+                .await
+                .map_err(AppError::InternalError)?
+        } else {
+            None
+        };
+        return Ok(Json(serde_json::json!({ "by": by, "from": from, "demo": demo, "limits": limits })).into_response());
+    }
+    let from = db::pool::with_user_db(&pool, &session.user_hash, move |c| {
+        let id = match db::calendars::resolve(c, q.calendar) {
+            Ok(id) => id,
+            Err(e) => return Ok(Err(e)),
+        };
+        Ok(Ok(scheduling::organizer_for(c, id, &login).ok()))
+    })
+    .await
+    .map_err(AppError::InternalError)?
+    .map_err(calendars_error)?;
+    Ok(Json(serde_json::json!({ "by": "rave", "from": from, "demo": demo, "limits": limits })).into_response())
 }
 
 /// JSON body for `POST /api/calendar/calendars`.
@@ -1127,6 +1331,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/calendar/calendars/{id}", put(update_calendar).delete(delete_calendar))
         .demo(Method::PUT, Demo::Write)
         .demo(Method::DELETE, Demo::Write)
+        .route("/calendar/scheduling", get(scheduling_info))
         .route("/calendar/events/{id}/details", get(event_details))
         .route("/calendar/events/{id}/respond", post(respond))
         .demo(Method::POST, Demo::Send)

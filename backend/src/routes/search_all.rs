@@ -414,6 +414,7 @@ mod tests {
             calendar_id: None,
             uid: None,
             calendars: Vec::new(),
+            guests: Vec::new(),
         }
     }
 

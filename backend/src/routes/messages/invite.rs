@@ -378,6 +378,9 @@ pub(crate) async fn mail_reply(
 
 async fn keep_in_local_calendar(services: &AppServices, session: &SessionState, ics: &str, uid: &str, answer: PartStat) {
     let events = crate::calendar::ics::parse_ics(ics).unwrap_or_default();
+    // The organizer's SEQUENCE and DTSTAMP, so a later update or
+    // cancellation by mail can be told from an older one.
+    let stamp = crate::calendar::scheduling::Object::parse(ics, Some(uid)).map(|o| (o.sequence(), o.dtstamp()));
     let uid = uid.to_string();
     let result = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         // Replace an earlier copy (an updated invitation moves the time),
@@ -398,7 +401,15 @@ async fn keep_in_local_calendar(services: &AppServices, session: &SessionState, 
             if answer == PartStat::Tentative {
                 ev.status = "tentative".to_string();
             }
-            calendar = db::calendar::create_event_in(conn, &ev, calendar)?.calendar_id;
+            let made = db::calendar::create_event_in(conn, &ev, calendar)?;
+            if let Some((sequence, dtstamp)) = &stamp {
+                conn.execute(
+                    "UPDATE calendar_events SET sequence = ?2, dtstamp = ?3 WHERE id = ?1",
+                    rusqlite::params![made.id, sequence, dtstamp],
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            calendar = made.calendar_id;
         }
         Ok(calendar)
     })

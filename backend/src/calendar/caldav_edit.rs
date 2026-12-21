@@ -964,6 +964,28 @@ pub fn viewer_state(conn: &Connection, id: &str, me: &[String]) -> Result<Option
     Ok(Some((guest, answer)))
 }
 
+/// The stored object of a CalDAV event (`cal:<calendar>:<event>`), as the
+/// server has it: (calendar, href, object). For the scheduling engine, which
+/// compares an object before and after a write.
+pub fn object_of(conn: &Connection, id: &str) -> Result<Option<(i64, String, String)>, String> {
+    let Some((cal, event)) = super::super::store::parse_cal_id(id) else { return Ok(None) };
+    conn.query_row(
+        "SELECT e.object_href, o.raw FROM cal_events e JOIN cal_objects o ON o.calendar_id = e.calendar_id AND o.href = e.object_href
+         WHERE e.calendar_id = ?1 AND e.event_id = ?2",
+        params![cal, event],
+        |r| Ok((cal, r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+/// The stored object at `href` of a CalDAV calendar.
+pub fn object_at(conn: &Connection, cal: i64, href: &str) -> Result<Option<String>, String> {
+    conn.query_row("SELECT raw FROM cal_objects WHERE calendar_id = ?1 AND href = ?2", params![cal, href], |r| r.get(0))
+        .optional()
+        .map_err(|e| e.to_string())
+}
+
 /// A CalDAV calendar the user may write to: (source, collection URL).
 fn writable_calendar(conn: &Connection, cal: i64) -> Result<Option<(i64, String, bool)>, String> {
     conn.query_row(

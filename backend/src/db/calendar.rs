@@ -65,6 +65,11 @@ pub struct CalendarEvent {
     /// Set by the event listing only.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub calendars: Vec<String>,
+    /// The guests of a meeting the user organizes in Rave's own calendars,
+    /// with their answers as they came back by mail (V156,
+    /// `calendar::scheduling`). Set for a single event (`GET /events/{id}`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub guests: Vec<crate::calendar::scheduling::own::GuestView>,
 }
 
 /// Fields for creating a new calendar event.
@@ -224,6 +229,7 @@ fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
         calendar_id: row.get(24)?,
         uid: row.get(25)?,
         calendars: Vec::new(),
+        guests: Vec::new(),
     })
 }
 
