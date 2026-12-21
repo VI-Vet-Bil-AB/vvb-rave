@@ -271,7 +271,7 @@ pub fn remove_shared_identities(conn: &Connection, mailbox_id: i64, keep: &[Stri
         .map(|(id, _, _)| id)
         .collect();
     for id in &gone {
-        conn.execute("DELETE FROM outbox WHERE from_identity_id = ?1 AND state IN ('scheduled', 'failed')", [id])?;
+        conn.execute("DELETE FROM outbox WHERE from_identity_id = ?1 AND state IN ('scheduled', 'failed', 'held')", [id])?;
         conn.execute("DELETE FROM identity_smtp WHERE identity_id = ?1", [id])?;
         conn.execute("DELETE FROM identities WHERE id = ?1", [id])?;
     }

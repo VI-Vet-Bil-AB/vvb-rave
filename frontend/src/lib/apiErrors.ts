@@ -161,6 +161,7 @@ export const SERVER_ERROR_KEYS = {
   CALENDAR_LIMIT: "calendarLimit",
   CALENDAR_NAME_INVALID: "calendarNameInvalid",
   CALENDAR_INVITES_LIMIT: "calendarInvitesLimit",
+  CALENDAR_INVITES_EXPIRED: "calendarInvitesExpired",
   CALENDAR_INVITES_NO_SENDER: "calendarInvitesNoSender",
   CALENDAR_INVITES_DEMO: "calendarInvitesDemo",
   CALENDAR_TOO_MANY_GUESTS: "calendarTooManyGuests",

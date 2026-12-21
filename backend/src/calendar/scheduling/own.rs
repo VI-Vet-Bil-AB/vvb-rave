@@ -423,18 +423,20 @@ pub async fn schedule_own(
     quiet: bool,
 ) -> Option<Outcome> {
     let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet };
-    run(services, session, &session.user_hash, change, None).await
+    run(services, session, &session.user_hash, change, None, &deliver::Mode::Now).await
 }
 
 /// [`schedule_own`] for an event in the database of `events_of` (the user's
 /// own, or a shared calendar's owner's): its state is kept there, the mail
-/// goes out from the session's user, as `sender` when given.
+/// goes out from the session's user, as `sender` when given; with
+/// [`deliver::Mode::Hold`] it waits for the user's next sign-in.
 pub(super) async fn run(
     services: &crate::routes::AppServices,
     session: &crate::auth::session::SessionState,
     events_of: &str,
     change: Change,
     sender: Option<Sender>,
+    mode: &deliver::Mode,
 ) -> Option<Outcome> {
     let now = Utc::now();
     let login = session.email.clone();
@@ -470,14 +472,14 @@ pub(super) async fn run(
         if p.messages.is_empty() && p.guests <= super::MAX_GUESTS {
             continue;
         }
-        let outcome = if quiet {
+        let outcome = if quiet || *mode == deliver::Mode::Skip {
             Outcome { status: "skipped", guests: 0, method: None, from: None, code: None }
         } else {
             let from = match &sender {
                 Some(s) => deliver::SendAs::Address(s.email.clone()),
                 None => deliver::SendAs::Calendar(p.calendar),
             };
-            deliver::send(services, session, from, p.messages, p.guests, &p.target).await
+            deliver::send(services, session, from, p.messages, p.guests, &p.target, mode).await
         };
         total = Some(match total {
             None => outcome,

@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "Gränsen för inbjudningsmejl är nådd just nu (per timme eller dygn). Försök igen senare.",
       "calendarInvitesNoSender": "Ingen av dina adresser är organisatör för mötet, så Rave kan inte mejla gästerna.",
       "calendarInvitesDemo": "Demon skickar inga inbjudningar.",
+      "calendarInvitesExpired": "Inbjudningarna väntade i 14 dagar på att du skulle logga in och skickades inte.",
       "calendarTooManyGuests": "Ett möte kan ha högst 100 gäster.",
       "calendarOrganizerInvalid": "Välj en av dina egna adresser att skicka inbjudningar från."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Inbjudningar till {count, plural, one {# gäst} other {# gäster}} ligger i utkorgen.",
       "cancelQueued": "Avbokningar till {count, plural, one {# gäst} other {# gäster}} ligger i utkorgen.",
       "notSent": "Gästerna mejlades inte: {reason}",
+      "heldSent": "Inbjudningar från din telefon väntade på att du skulle logga in och ligger nu i utkorgen ({count, plural, one {# gäst} other {# gäster}}).",
+      "heldWaiting": "Inbjudningar från din telefon till {count, plural, one {# gäst} other {# gäster}} väntar på att skickas (gränsen per timme eller dygn är nådd).",
+      "heldExpired": "Inbjudningar från din telefon till {count, plural, one {# gäst} other {# gäster}} skickades inte: du loggade inte in inom 14 dagar.",
       "guests": "Gäster",
       "partstat": {
         "accepted": "Tackat ja",

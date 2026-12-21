@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "Kutsusähköpostien raja on toistaiseksi täynnä (tunnissa tai vuorokaudessa). Yritä myöhemmin uudelleen.",
       "calendarInvitesNoSender": "Mikään osoitteistasi ei ole tämän kokouksen järjestäjä, joten Rave ei voi lähettää vieraille sähköpostia.",
       "calendarInvitesDemo": "Demo ei lähetä kutsuja.",
+      "calendarInvitesExpired": "Kutsut odottivat 14 päivää kirjautumistasi, eikä niitä lähetetty.",
       "calendarTooManyGuests": "Kokouksessa voi olla enintään 100 vierasta.",
       "calendarOrganizerInvalid": "Valitse jokin omista osoitteistasi kutsujen lähettäjäksi."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Kutsut {count, plural, one {# vieraalle} other {# vieraalle}} ovat lähtevien kansiossa.",
       "cancelQueued": "Peruutukset {count, plural, one {# vieraalle} other {# vieraalle}} ovat lähtevien kansiossa.",
       "notSent": "Vieraille ei lähetetty sähköpostia: {reason}",
+      "heldSent": "Puhelimesi kutsut odottivat kirjautumistasi ja ovat nyt lähtevien kansiossa ({count, plural, one {# vieras} other {# vierasta}}).",
+      "heldWaiting": "Puhelimesi kutsut {count, plural, one {# vieraalle} other {# vieraalle}} odottavat lähettämistä (tunti- tai vuorokausiraja on täynnä).",
+      "heldExpired": "Puhelimesi kutsuja {count, plural, one {# vieraalle} other {# vieraalle}} ei lähetetty: et kirjautunut 14 päivän kuluessa.",
       "guests": "Vieraat",
       "partstat": {
         "accepted": "Hyväksytty",

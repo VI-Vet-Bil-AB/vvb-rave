@@ -436,6 +436,9 @@ pub mod codes {
     pub const CALENDAR_INVITES_NO_SENDER: &str = "CALENDAR_INVITES_NO_SENDER";
     /// Invitations are not sent in the demo. The event is saved.
     pub const CALENDAR_INVITES_DEMO: &str = "CALENDAR_INVITES_DEMO";
+    /// Invitations from a phone waited for a sign-in (no mail login was
+    /// kept to send them with) and were dropped after 14 days.
+    pub const CALENDAR_INVITES_EXPIRED: &str = "CALENDAR_INVITES_EXPIRED";
     /// More guests than one event may have (100).
     pub const CALENDAR_TOO_MANY_GUESTS: &str = "CALENDAR_TOO_MANY_GUESTS";
     /// The identity chosen to organize a calendar's meetings is not one of

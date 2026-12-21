@@ -23,6 +23,7 @@ import { getMotionTokens } from "@/lib/motion/config";
 import { FEATURES } from "@/lib/features";
 import type { StickerDef } from "@/types/sticker";
 import { SyncWarnings } from "@/components/shared/SyncWarnings";
+import { sendHeldInvitations } from "@/lib/calendarInvitations";
 
 /** Where the day and week time grids start scrolled to (08:00, 60 px per hour). */
 const DEFAULT_SCROLL_TOP = 8 * 60;
@@ -77,6 +78,11 @@ export function CalendarPanel() {
       .then((r) => r.json())
       .then(setStickerCatalog)
       .catch(() => {});
+  }, []);
+
+  // Invitations a phone's meetings left waiting for a sign-in go out now.
+  useEffect(() => {
+    void sendHeldInvitations();
   }, []);
 
   useEffect(() => {

@@ -1058,9 +1058,9 @@ pub(super) async fn create_login_session(
 pub async fn get_session(
     Extension(session): Extension<SessionState>,
     Extension(config): Extension<Arc<AppConfig>>,
-    Extension(outbox_worker_manager): Extension<Arc<crate::realtime::outbox_worker::OutboxWorkerManager>>,
     Extension(store): Extension<Arc<SessionStore>>,
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
+    services: super::AppServices,
     super::ClientIp(client_ip): super::ClientIp,
     headers: axum::http::HeaderMap,
 ) -> Response {
@@ -1074,9 +1074,11 @@ pub async fn get_session(
     // before a server restart (credentials are never persisted, so a
     // restarted worker needs a live session to pick them back up).
     if !must_change {
-        outbox_worker_manager
+        services.outbox_worker_manager
             .ensure_worker(crate::routes::send::SendCredentials::for_session(&session))
             .notify_one();
+        // Invitations a phone's meetings left waiting for a sign-in go now.
+        crate::calendar::scheduling::held::settle_soon(&services, &session);
     }
 
     (

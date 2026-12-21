@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "Grensen for invitasjonse-post er nådd for nå (per time eller døgn). Prøv igjen senere.",
       "calendarInvitesNoSender": "Ingen av adressene dine er arrangør av møtet, så Rave kan ikke sende e-post til gjestene.",
       "calendarInvitesDemo": "Demoen sender ingen invitasjoner.",
+      "calendarInvitesExpired": "Invitasjonene ventet i 14 dager på at du skulle logge inn, og ble ikke sendt.",
       "calendarTooManyGuests": "Et møte kan ha maks 100 gjester.",
       "calendarOrganizerInvalid": "Velg en av dine egne adresser å sende invitasjoner fra."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Invitasjoner til {count, plural, one {# gjest} other {# gjester}} ligger i utboksen.",
       "cancelQueued": "Avlysninger til {count, plural, one {# gjest} other {# gjester}} ligger i utboksen.",
       "notSent": "Gjestene fikk ingen e-post: {reason}",
+      "heldSent": "Invitasjoner fra telefonen din ventet på at du skulle logge inn, og ligger nå i utboksen ({count, plural, one {# gjest} other {# gjester}}).",
+      "heldWaiting": "Invitasjoner fra telefonen din til {count, plural, one {# gjest} other {# gjester}} venter på å bli sendt (grensen per time eller døgn er nådd).",
+      "heldExpired": "Invitasjoner fra telefonen din til {count, plural, one {# gjest} other {# gjester}} ble ikke sendt: du logget ikke inn innen 14 dager.",
       "guests": "Gjester",
       "partstat": {
         "accepted": "Godtatt",

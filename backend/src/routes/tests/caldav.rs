@@ -628,14 +628,7 @@ async fn meetings_from_a_phone_are_sent_by_rave_with_a_schedule_status() {
     let a = e.token(&e.alice, ALICE, "calendar:dav").await;
     let uid = e.uid_of(&e.alice, 1).await;
     let res = |n: &str| format!("/dav/calendars/alice@example.com/{uid}/{n}");
-    // No kept mail login: nothing is sent, and the phone sees why.
-    let (status, h, _) = e.dav(Some(&a), "PUT", &res("m1.ics"), &[], &with_guest("m1@x", "20270310T090000Z", "Review")).await;
-    assert_eq!(status, StatusCode::CREATED);
-    assert!(etag(&h).is_none(), "the object changed on the server");
-    let (_, _, got) = e.dav(Some(&a), "GET", &res("m1.ics"), &[], "").await;
-    assert!(got.contains("SCHEDULE-STATUS=5.1") && got.contains("mailto:guest@example.org"), "{got}");
-    assert!(itip_sent(&e, &e.alice.1).is_empty());
-
+    // Without a kept mail login the invitations wait (held_invitations_* below).
     keep_logins(&mut e);
     let (status, h, _) = e.dav(Some(&a), "PUT", &res("m2.ics"), &[], &with_guest("m2@x", "20270311T090000Z", "Planning")).await;
     assert_eq!(status, StatusCode::CREATED);
@@ -672,6 +665,163 @@ async fn meetings_from_a_phone_are_sent_by_rave_with_a_schedule_status() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(itip_sent(&e, &e.bob.1), [("REQUEST".to_string(), 1)]);
     assert_eq!(itip_sent(&e, &e.alice.1).len(), n, "not from the owner");
+}
+
+/// The outgoing iTIP log of a user with outcomes: (method, recipients, outcome).
+fn itip_out(e: &Env, hash: &str) -> Vec<(String, i64, String)> {
+    let conn = test_open_db(&e._t.data, hash);
+    conn.prepare("SELECT method, recipients, outcome FROM itip_log WHERE direction = 'out' ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+fn outcomes(e: &Env, hash: &str) -> Vec<String> {
+    itip_out(e, hash).into_iter().map(|r| r.2).collect()
+}
+
+/// The SCHEDULE-STATUS of a guest's ATTENDEE line in an object.
+fn schedule_status(object: &str, guest: &str) -> String {
+    let unfolded = object.replace("\r\n ", "");
+    let line = unfolded.lines().find(|l| l.starts_with("ATTENDEE") && l.ends_with(guest)).unwrap_or_else(|| panic!("{guest}: {object}"));
+    line.split(';').find_map(|p| p.strip_prefix("SCHEDULE-STATUS=")).map(|p| p.split(':').next().unwrap().to_string()).unwrap_or_default()
+}
+
+/// The guest's SCHEDULE-STATUS as the phone gets the object.
+async fn status_on_phone(e: &Env, auth: &str, res: &str) -> String {
+    let (status, _, got) = e.dav(Some(auth), "GET", res, &[], "").await;
+    assert_eq!(status, StatusCode::OK, "{got}");
+    schedule_status(&got, "mailto:guest@example.org")
+}
+
+/// The user's activity log entries about invitations: (outcome, error code).
+fn invitation_activity(e: &Env, hash: &str) -> Vec<(String, Option<String>)> {
+    let conn = test_open_db(&e._t.data, hash);
+    conn.prepare("SELECT outcome, error_code FROM activity_log WHERE kind = 'invitations' ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[tokio::test]
+async fn held_invitations_wait_for_the_next_sign_in_with_only_the_latest_state() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = |n: &str| format!("/dav/calendars/alice@example.com/{uid}/{n}");
+    // No kept mail login (the web app was not used lately): the invitation
+    // waits, and the phone sees it pending.
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res("m1.ics"), &[], &with_guest("m1@x", "20270310T090000Z", "Review")).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_none(), "the object changed on the server");
+    assert_eq!(status_on_phone(&e, &a, &res("m1.ics")).await, "1.0");
+    assert_eq!(itip_out(&e, &e.alice.1), [("REQUEST".to_string(), 1, "held".to_string())]);
+    let (_, outbox) = e.call(&e.alice, "GET", "/api/outbox", None).await;
+    assert_eq!(outbox["entries"].as_array().map(Vec::len), Some(0), "not in the Outbox: {outbox}");
+
+    // Changed twice more on the phone while waiting: one message, the latest.
+    for title in ["Review (agenda)", "Review (final)"] {
+        let (_, _, got) = e.dav(Some(&a), "GET", &res("m1.ics"), &[], "").await;
+        let summary = got.lines().find(|l| l.starts_with("SUMMARY:")).unwrap().trim_end_matches('\r').to_string();
+        let changed = got.replace(&summary, &format!("SUMMARY:{title}"));
+        assert_eq!(e.dav(Some(&a), "PUT", &res("m1.ics"), &[], &changed).await.0, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(outcomes(&e, &e.alice.1), ["superseded", "superseded", "held"]);
+    let conn = test_open_db(&e._t.data, &e.alice.1);
+    let (state, part): (String, String) = conn.query_row("SELECT state, calendar FROM outbox", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(state, "held");
+    assert!(part.contains("SUMMARY:Review (final)") && !part.contains("SCHEDULE-STATUS"), "{part}");
+    // A meeting made and deleted on the phone while waiting: nothing at all.
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m2.ics"), &[], &with_guest("m2@x", "20270311T090000Z", "Gone")).await.0, StatusCode::CREATED);
+    assert_eq!(e.dav(Some(&a), "DELETE", &res("m2.ics"), &[], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(outcomes(&e, &e.alice.1), ["superseded", "superseded", "held", "superseded"]);
+
+    // Opening the calendar signed in: it goes, and the notice says so.
+    let (status, v) = e.call(&e.alice, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!((v["sent"].as_i64(), v["waiting"].as_i64(), v["expired"].as_i64()), (Some(1), Some(0), Some(0)), "{v}");
+    assert!(v["at"].as_i64().unwrap() > 0);
+    assert_eq!(outcomes(&e, &e.alice.1), ["superseded", "superseded", "released", "superseded"]);
+    assert_eq!(status_on_phone(&e, &a, &res("m1.ics")).await, "1.1");
+    let activity: Vec<String> = invitation_activity(&e, &e.alice.1).into_iter().map(|r| r.0).collect();
+    assert_eq!(activity.last().map(String::as_str), Some("ok"), "{activity:?}");
+    assert!(activity.iter().any(|o| o == "waiting"), "{activity:?}");
+    // Nothing left: the next visit sends nothing more.
+    let (_, v) = e.call(&e.alice, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!(v["waiting"].as_i64(), Some(0));
+    assert_eq!(outcomes(&e, &e.alice.1).iter().filter(|o| *o == "released").count(), 1);
+}
+
+#[tokio::test]
+async fn held_invitations_go_out_when_the_user_signs_in() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/m.ics");
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[], &with_guest("m@x", "20270310T090000Z", "Review")).await.0, StatusCode::CREATED);
+    assert_eq!(outcomes(&e, &e.alice.1), ["held"]);
+    // The app asks for its session right after signing in.
+    let (status, _) = e.call(&e.alice, "GET", "/api/auth/session", None).await;
+    assert_eq!(status, StatusCode::OK);
+    for _ in 0..100 {
+        if outcomes(&e, &e.alice.1) == ["released"] {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(outcomes(&e, &e.alice.1), ["released"]);
+    assert_eq!(status_on_phone(&e, &a, &res).await, "1.1");
+}
+
+#[tokio::test]
+async fn held_invitations_expire_after_fourteen_days() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/m.ics");
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[], &with_guest("m@x", "20270310T090000Z", "Review")).await.0, StatusCode::CREATED);
+    let conn = test_open_db(&e._t.data, &e.alice.1);
+    conn.execute("UPDATE itip_log SET at = at - 15 * 86400", []).unwrap();
+    let (_, v) = e.call(&e.alice, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!((v["sent"].as_i64(), v["expired"].as_i64()), (Some(0), Some(1)), "{v}");
+    assert_eq!(outcomes(&e, &e.alice.1), ["expired"]);
+    assert_eq!(status_on_phone(&e, &a, &res).await, "5.1");
+    let n: i64 = conn.query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 0);
+    assert_eq!(invitation_activity(&e, &e.alice.1).last().cloned(), Some(("failed".to_string(), Some("CALENDAR_INVITES_EXPIRED".to_string()))));
+}
+
+#[tokio::test]
+async fn a_members_held_meeting_goes_only_while_the_share_allows_changes() {
+    let e = env().await;
+    let (fam, _) = e.new_calendar(&e.alice, "Family").await;
+    let share = e.share(fam, BOB, "write").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let res = |n: &str| format!("/dav/calendars/bob@example.com/s-{share}/{n}");
+    let bobs = |uid: &str| with_guest(uid, "20270314T090000Z", "Bob's party").replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:bob@example.com");
+    // Held for bob (the organizer), not for the owner; the owner's object says pending.
+    assert_eq!(e.dav(Some(&b), "PUT", &res("m5.ics"), &[], &bobs("m5@x")).await.0, StatusCode::CREATED);
+    assert_eq!(outcomes(&e, &e.bob.1), ["held"]);
+    assert!(itip_out(&e, &e.alice.1).is_empty());
+    assert_eq!(status_on_phone(&e, &b, &res("m5.ics")).await, "1.0");
+    let (_, v) = e.call(&e.bob, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!(v["sent"].as_i64(), Some(1), "{v}");
+    assert_eq!(status_on_phone(&e, &b, &res("m5.ics")).await, "1.1");
+
+    // Another one waits; meanwhile the owner makes bob a reader: it is dropped.
+    assert_eq!(e.dav(Some(&b), "PUT", &res("m6.ics"), &[], &bobs("m6@x")).await.0, StatusCode::CREATED);
+    let (status, _) = e.call(&e.alice, "PUT", &format!("/api/calendar/calendars/{fam}/members/{share}"), Some(json!({ "role": "read" }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, v) = e.call(&e.bob, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!((v["sent"].as_i64(), v["expired"].as_i64()), (Some(1), Some(1)), "the earlier one within the hour, and this one: {v}");
+    assert_eq!(outcomes(&e, &e.bob.1), ["released", "dropped"]);
+    let owner = test_open_db(&e._t.data, &e.alice.1);
+    let raw: String = owner.query_row("SELECT raw_ical FROM calendar_events WHERE uid = 'm6@x'", [], |r| r.get(0)).unwrap();
+    assert_eq!(schedule_status(&raw, "mailto:guest@example.org"), "3.8");
 }
 
 /// What a REPLY by mail leaves (`scheduling::incoming`): a guest's answer.

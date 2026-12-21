@@ -146,6 +146,13 @@ impl McpState {
         }
     }
 
+    /// The session a CalDAV client's meeting is planned with when there is
+    /// no kept login: the user and their login, no password. It never sends:
+    /// its messages are held for the next sign-in (`scheduling::held`).
+    pub fn login_less_session(&self, token: &VerifiedToken, config: &crate::config::AppConfig) -> SessionState {
+        session_for(token, None, config)
+    }
+
     pub fn new(creds: CredsSource) -> Self {
         Self {
             creds,
