@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Copy, Download, ExternalLink, File, Film, Image as ImageIcon, Music, Pencil, WrapText, FileCode } from "lucide-react";
@@ -8,7 +8,7 @@ import { dragOutHandler } from "@/lib/dragOut";
 import { chatDownloadName, chatMediaPath, chatMediaUrl, chatVideoUrl, fitBox, isInlineImage, previewSiteLabel, videoBox, videoRatio } from "@/lib/chatMedia";
 import { networkName } from "@/lib/chat";
 import { apiBytes } from "@/lib/api";
-import { decodeSnippet, guessSnippetLanguage, isSnippetFile, snippetGuessOf, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
+import { decodeSnippet, guessSnippetLanguage, isEmailFile, isSnippetFile, snippetGuessOf, SNIPPET_PREVIEW_LINES, SNIPPET_TYPES, SNIPPET_VIEW_AS, snippetLanguage, snippetTypeOfLanguage } from "@/lib/chatSnippet";
 import { cn } from "@/lib/utils";
 import { highlighter, highlightTokens, knownLanguage, languageOfFile, loadHighlighter, maybeCode, tokenLines, type Token } from "@/lib/syntax";
 import { CHAT_ROOMS_KEY, useSendChatFile } from "@/hooks/useChat";
@@ -16,6 +16,7 @@ import { useDeleteChatMessage } from "@/hooks/useChatActions";
 import { canDelete } from "@/lib/chatActions";
 import { errorMessage } from "@/lib/apiErrors";
 import { SnippetDialog, type SnippetDraft } from "./SnippetDialog";
+import { EmailCard, type EmailTarget } from "./ChatEmail";
 import { useToolbarSlot } from "./MessageToolbar";
 import { ImageViewer } from "@/components/shared/ImageViewer";
 import { SaveToFilesDialog } from "@/components/files/SaveToFilesDialog";
@@ -129,36 +130,9 @@ function FileCard({ media, name, href, path }: { media: Media; name: string; hre
   );
 }
 
-/**
- * A text file in the room (a snippet from Slack, a log, some code): shown in
- * place as a block of code, the first lines until "Show all", with wrap,
- * copy and download. Fetched through this server like any file; one that is
- * not UTF-8 text after all is the file card (onFail).
- */
-function SnippetView({
-  media,
-  name,
-  path,
-  href,
-  onFail,
-  onEdit,
-}: {
-  media: Media;
-  name: string;
-  path: string;
-  href: string;
-  onFail: () => void;
-  /** Edit it (the user's own, where it can be replaced): its text and the type it is viewed as. */
-  onEdit?: ((draft: SnippetDraft) => void) | null;
-}) {
-  const t = useTranslations("chat");
-  const tc = useTranslations("common");
-  // The message's toolbar (react, answer, ⋮) sits in the header beside the snippet's own buttons.
-  const toolbar = useToolbarSlot();
-  const [all, setAll] = useState(false);
-  const [wrap, setWrap] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const text = useQuery({
+/** A text file's text (fetched once per visit, shared by its views), or an error when it is not UTF-8 text. */
+function useSnippetText(path: string) {
+  return useQuery({
     queryKey: ["chat-snippet", path],
     queryFn: async () => {
       const { bytes } = await apiBytes(path);
@@ -170,6 +144,52 @@ function SnippetView({
     gcTime: 10 * 60_000,
     retry: false,
   });
+}
+
+/**
+ * A text file in the room: its snippet, or the email card when its text is a
+ * whole HTML document though its type does not say so (#191). Not mounted
+ * for an email, the snippet leaves the message's toolbar where it was.
+ */
+function TextFileView({ email, ...props }: ComponentProps<typeof SnippetView> & { email: EmailTarget }) {
+  const text = useSnippetText(props.path);
+  if (text.data !== undefined && isEmailFile(props.media.mimetype, props.name, text.data)) return <EmailCard target={email} />;
+  return <SnippetView {...props} />;
+}
+
+/**
+ * A text file in the room (a snippet from Slack, a log, some code): shown in
+ * place as a block of code, the first lines until "Show all", with wrap,
+ * copy and download. Fetched through this server like any file; one that is
+ * not UTF-8 text after all is the file card (onFail).
+ */
+export function SnippetView({
+  media,
+  name,
+  path,
+  href,
+  onFail,
+  onEdit,
+  asSource = false,
+}: {
+  media: Media;
+  name: string;
+  path: string;
+  href: string;
+  onFail: () => void;
+  /** Edit it (the user's own, where it can be replaced): its text and the type it is viewed as. */
+  onEdit?: ((draft: SnippetDraft) => void) | null;
+  /** An email's View source: the whole text, never the email card. */
+  asSource?: boolean;
+}) {
+  const t = useTranslations("chat");
+  const tc = useTranslations("common");
+  // The message's toolbar (react, answer, ⋮) sits in the header beside the snippet's own buttons.
+  const toolbar = useToolbarSlot();
+  const [all, setAll] = useState(asSource);
+  const [wrap, setWrap] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const text = useSnippetText(path);
   // Not text after all, or not fetched: the parent shows the file card.
   const failed = text.isError;
   useEffect(() => {
@@ -178,7 +198,8 @@ function SnippetView({
   const lines = useMemo(() => text.data?.replace(/\n$/, "").split("\n") ?? [], [text.data]);
   // Syntax colours: as picked under "View as", else by the file's extension (main.rs, deploy.sh),
   // else, for a file named as plain text (snippet.txt) or not at all, highlight.js's guess.
-  const ext = languageOfFile(name);
+  // An email's source is HTML whatever its subject looks like.
+  const ext = asSource ? "xml" : languageOfFile(name);
   const guessable = ext === "txt" || ext === "text" || !name.includes(".");
   const [viewAs, setViewAsState] = useState<string | null>(() => SNIPPET_VIEW_AS.get(path) ?? null);
   const setViewAs = (id: string | null) => {
@@ -521,10 +542,27 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
     );
   }
 
+  // An email posted to the channel (#191): its HTML as a file named after the subject.
+  const cleanName = saveAs.replace(/[\\/]+/g, "-");
+  const emailName = /\.x?html?$/i.test(cleanName) ? cleanName : `${cleanName}.html`;
+  const email: EmailTarget = {
+    room,
+    eventId: m.event_id,
+    subject: m.filename?.trim() || name,
+    ts: m.ts,
+    media,
+    download: chatMediaUrl(room, m.event_id, { download: true, name: emailName }),
+    downloadName: emailName,
+  };
+  if (media.msgtype === "m.file" && !broken && isEmailFile(media.mimetype, m.filename ?? name)) {
+    return <EmailCard target={email} />;
+  }
+
   if (media.msgtype === "m.file" && !broken && isSnippetFile(media.mimetype, m.filename ?? name, media.size)) {
     return (
       <>
-        <SnippetView
+        <TextFileView
+          email={email}
           media={media}
           name={name}
           path={chatMediaPath(room, m.event_id)}

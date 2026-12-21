@@ -44,7 +44,7 @@ const MORE_TEXT_EXTS = [
   "text", "markdown", "yml", "toml", "ini", "cfg", "conf", "env", "csv", "tsv", "bash", "zsh", "fish", "ps1",
   "jsx", "tsx", "mjs", "cjs", "h", "hpp", "cc", "kt", "swift", "rb", "php", "pl", "lua", "r", "scala",
   "dart", "vue", "svelte", "scss", "less", "graphql", "proto", "patch", "properties", "gradle", "tf", "nix",
-  "dockerfile", "makefile", "srt", "vtt",
+  "dockerfile", "makefile", "srt", "vtt", "htm", "xhtml",
 ];
 
 const TEXT_EXTS = new Set([...SNIPPET_TYPES.map((t) => t.ext), ...MORE_TEXT_EXTS]);
@@ -154,6 +154,31 @@ export function isSnippetFile(mimetype: string | null, filename: string | null, 
   // A bridge that sends no type, or a generic one, for a source file.
   if (!mime || mime === "application/octet-stream") return !!filename && TEXT_EXTS.has(extOf(filename));
   return false;
+}
+
+/** Types of an HTML document: a file of one is an email (#191). */
+const HTML_MIMES = new Set(["text/html", "application/xhtml+xml"]);
+
+/** Whether text is a whole HTML document: it starts with `<!DOCTYPE html` or `<html` (after blanks and comments). */
+export function looksLikeHtmlDocument(text: string): boolean {
+  return /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html\b|html[\s>])/i.test(text.slice(0, 4096).replace(/^\uFEFF/, ""));
+}
+
+/**
+ * Whether a file in a room is an email to show as one (#191): an email sent to
+ * a Slack channel's address reaches Rave through the bridge as a file of its
+ * HTML, named after its subject. By its type (text/html), else by its text
+ * (`text`: a text file's, once fetched for its snippet) being a whole HTML
+ * document, unless its name says it is text or code (`snippet.html`,
+ * `page.txt`: a snippet stays a snippet). A file of no type or a binary one
+ * is not fetched to find out.
+ */
+export function isEmailFile(mimetype: string | null | undefined, filename: string | null | undefined, text?: string | null): boolean {
+  const mime = (mimetype ?? "").split(";")[0].trim().toLowerCase();
+  if (HTML_MIMES.has(mime)) return true;
+  if (text == null || !looksLikeHtmlDocument(text)) return false;
+  const name = (filename ?? "").trim();
+  return !(name.includes(".") && TEXT_EXTS.has(extOf(name)));
 }
 
 /** The language a file name suggests, for the label over a snippet (null: plain). */

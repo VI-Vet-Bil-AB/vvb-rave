@@ -391,6 +391,72 @@ pub async fn preview_pdf(
     converted_pdf(&session, &services.db_pool_manager, &converter, ext, &file.data, &stem).await
 }
 
+/// The largest HTML file shown as an email (#191); a larger one is only
+/// downloaded.
+const MAX_EMAIL_HTML: usize = 2 * 1024 * 1024;
+
+/// An HTML file in a chat shown as an email (#191): its HTML as the reading
+/// pane gets a mail's, and what the user's settings do with it.
+#[derive(serde::Serialize)]
+struct ChatEmail {
+    html: String,
+    /// Settings → Reading → Remote images for a sender Rave does not know.
+    remote_images: crate::remote_images::RemoteImages,
+    email_theme: Option<crate::email_theme::EmailTheme>,
+}
+
+/// `GET /api/chat/rooms/{id}/media/{event_id}/email`: a file message's HTML
+/// (an email a Slack channel got, which the bridge passes on as a file) to
+/// show as a mail is shown: remote images pointed at the image proxy and
+/// links at the link proxy when they are on, with the user's remote image
+/// decision. The file carries no sender, so *known* holds the images back
+/// as for a stranger. The web app shows it in the mail's sandboxed frame;
+/// nothing here makes it safe to put in a page of its own. Any file message
+/// is served (the web app also goes by the content); up to
+/// [`MAX_EMAIL_HTML`], read as UTF-8.
+pub async fn email(
+    Extension(session): Extension<SessionState>,
+    services: super::AppServices,
+    Path((id, event_id)): Path<(String, String)>,
+) -> Result<Response, AppError> {
+    let too_large = || AppError::Status {
+        status: StatusCode::PAYLOAD_TOO_LARGE,
+        code: CHAT_FILE_TOO_LARGE,
+        message: "This file is too large to show as an email".to_string(),
+    };
+    let found = message_content(&session.user_hash, &id, &event_id).await?;
+    if found.msgtype.as_deref() != Some("m.file") {
+        return Err(no_file());
+    }
+    if found.content["info"]["size"].as_u64().is_some_and(|n| n > MAX_EMAIL_HTML as u64) {
+        return Err(too_large());
+    }
+    let (data, _) = fetch_bytes(&found.client.client, "m.file", &found.content, false).await?;
+    if data.len() > MAX_EMAIL_HTML {
+        return Err(too_large());
+    }
+    let html = String::from_utf8_lossy(&data).into_owned();
+    let base = services.config.base_path.as_deref().unwrap_or("");
+    let proxy = crate::image_proxy::global();
+    let html = match proxy {
+        Some(p) => p.rewrite_html(&html, &session.user_hash, base).html,
+        None => html,
+    };
+    let html = match &services.link_proxy_secret {
+        Some(secret) => crate::link_proxy::rewrite_html_links(&html, &secret.0, &session.user_hash, base),
+        None => html,
+    };
+    let email_theme = crate::email_theme::detect_email_theme(&html);
+    let proxy_on = proxy.is_some();
+    // No address: *proxy* loads them, *known* and *never* ask. A failure asks (the safe side).
+    let remote_images = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
+        crate::remote_images::decide(conn, "", proxy_on)
+    })
+    .await
+    .unwrap_or(crate::remote_images::RemoteImages::Ask);
+    Ok(Json(ChatEmail { html, remote_images, email_theme }).into_response())
+}
+
 /// Avatar thumbnail sizes the web app asks for (CSS pixels 24–48 at 1× and
 /// 2×); anything else is the larger.
 const AVATAR_SIZES: [u32; 2] = [48, 96];
@@ -687,6 +753,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
     Routes::new()
         .route("/chat/rooms/{id}/media/{event_id}", get(media))
         .route("/chat/rooms/{id}/media/{event_id}/preview.pdf", get(preview_pdf))
+        .route("/chat/rooms/{id}/media/{event_id}/email", get(email))
         .route("/chat/rooms/{id}/media/{event_id}/video.mp4", get(super::video_preview::chat))
         .route("/chat/avatar", get(avatar))
         .route(
