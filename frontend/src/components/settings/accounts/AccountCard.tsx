@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, type ComponentType, type ReactNode } from "react";
-import { CalendarDays, CalendarPlus, Check, Contact, Download, KeyRound, ListTodo, Loader2, Lock, Mail, Pencil, RefreshCw, Send, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { Check, Download, KeyRound, Loader2, Lock, Mail, Pencil, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
-import { useCalDavAccounts, useCalDavDialog, type CalDavAccount } from "@/hooks/useCalDavAccounts";
+import { DemoLocked, useDemo } from "@/components/shared/DemoLocked";
 import {
   useAutoconfig,
   useDeleteFetchAccount,
@@ -21,30 +20,13 @@ import {
   type RemoveOptions,
   type SendResult,
 } from "@/hooks/useFetchAccounts";
-import {
-  calendarOn,
-  useConnectGoogle,
-  useDisconnectGoogle,
-  useDismissGoogleContactsSummary,
-  useGoogleContactsSwitch,
-  useGoogleTaskList,
-  useGoogleTasksSwitch,
-  useSelectGoogleCalendar,
-  useSyncGoogle,
-} from "@/hooks/useGoogleCalendars";
-import { DetachChoice } from "@/components/tasks/DetachChoice";
-import { useOAuthStart } from "@/hooks/useFetchAccounts";
-import { useGraphCalendars, useRefreshGraph, useRemoveGraph, useUpdateGraphCalendar, type GraphAccount } from "@/hooks/useGraphCalendars";
-import { caldavError } from "./CalDavAccountCard";
+import { calendarOn, useDisconnectGoogle } from "@/hooks/useGoogleCalendars";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { formatNumber } from "@/lib/i18n/format";
-import { cn } from "@/lib/utils";
-import { EVENT_COLORS, getEventColorClasses } from "@/components/calendar/calendarUtils";
-import { ApiRequestError } from "@/lib/apiErrors";
 import type { Identity } from "@/types/identity";
 import { SendThroughForm } from "../SendThrough";
-import { CheckRow, fieldLabelClass, inputClass, StatusBadge } from "../SettingsUi";
+import { CheckRow, fieldLabelClass, inputClass } from "../SettingsUi";
 import { formatAgo } from "../format";
 import { CleanupPanel, SUGGESTED_DAYS } from "./CleanupPanel";
 import { DeliverFolderPicker } from "./DeliverFolder";
@@ -57,9 +39,10 @@ import { MailStatus } from "./MailStatus";
 import { GoogleDriveImport } from "./GoogleDriveImport";
 import { ProviderIcon } from "./ProviderIcon";
 import { AddressSummary } from "./AddressSummary";
-import { CardShell, ServiceChip } from "./CardShell";
+import { CardShell, PartChip, revealPart, ServiceChip, type AccountPart } from "./CardShell";
+import { CalendarService, ContactsService, GoogleTasksService } from "./CalendarServices";
+import { ServiceRow } from "./ServiceRow";
 import { accountInput, nameTaken, routedThrough, routesThrough, sendsThrough, smtpServerName, type AccountsContext, type ConnectedAccount } from "./model";
-import { confirmDialog } from "@/components/shared/ConfirmDialog";
 
 /** The note on why deletions are not passed on at the source. */
 function mirrorBlockedKey(blocked: MoveBlocked) {
@@ -75,104 +58,6 @@ function showTrashPicker(mail: FetchAccount) {
   return !!mail.trash_folder || needsTrash(mail.mirror_blocked);
 }
 
-/** One service of an account: icon, name, what it does, its switch; settings below when on. */
-function ServiceRow({
-  icon: Icon,
-  title,
-  description,
-  control,
-  children,
-  testId,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  title: string;
-  description?: ReactNode;
-  control?: ReactNode;
-  children?: ReactNode;
-  testId?: string;
-}) {
-  return (
-    <div className="space-y-3 p-4" data-testid={testId}>
-      <div className="flex items-start gap-3">
-        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium">{title}</div>
-          {description && <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>}
-        </div>
-        {control && <div className="shrink-0">{control}</div>}
-      </div>
-      {children && <div className="space-y-3 pl-7">{children}</div>}
-    </div>
-  );
-}
-
-/** The calendar & contacts account of the same user, by its sign-in name (an address, mostly). */
-function davAccountOf(account: ConnectedAccount, dav: CalDavAccount[]): CalDavAccount | undefined {
-  const names = new Set([account.email, account.mail?.username ?? ""].map((n) => n.trim().toLowerCase()).filter(Boolean));
-  return dav.find((d) => names.has(d.username.trim().toLowerCase()));
-}
-
-/**
- * Calendars, address books and task lists of an account without its own sync
- * (IMAP; Outlook's contacts) come from a calendar & contacts account
- * (CalDAV/CardDAV): the one already added for the same user, else a button
- * that adds one (locked in the demo, which cannot connect to other servers).
- */
-function DavService({ account, kind }: { account: ConnectedAccount; kind: "calendar" | "contacts" }) {
-  const t = useTranslations("settings.accounts");
-  const demo = useDemo();
-  const caldav = useCalDavAccounts();
-  const openCalDav = useCalDavDialog((d) => d.openNew);
-  const available = !!caldav.data?.available;
-  const linked = available ? davAccountOf(account, caldav.data!.accounts) : undefined;
-  const icon = kind === "calendar" ? CalendarDays : Contact;
-  const title = t(kind === "calendar" ? "calendar" : "contacts");
-  const testId = `service-dav-${kind}`;
-  if (linked) {
-    return (
-      <ServiceRow
-        icon={icon}
-        title={title}
-        testId={testId}
-        description={t("davLinked", { name: linked.name })}
-        control={<StatusBadge tone="ok">{t("davConnected")}</StatusBadge>}
-      />
-    );
-  }
-  const outlook = kind === "contacts" && account.provider === "microsoft" ? `${t("contactsOutlook")} ` : "";
-  const how = !available && !demo ? t("davNotConfigured") : t(kind === "calendar" ? "davCalendar" : "davContacts");
-  return (
-    <ServiceRow icon={icon} title={title} testId={testId} description={outlook + how}>
-      {available ? (
-        <Button variant="outline" size="sm" onClick={openCalDav}>
-          <CalendarPlus className="size-4" />
-          {t("addCalDav")}
-        </Button>
-      ) : (
-        demo && (
-          <DemoLocked reason="lockedServers" align="start">
-            {(locked) => (
-              <Button variant="outline" size="sm" className={LOCKED_CLASS} {...locked}>
-                <CalendarPlus className="size-4" />
-                {t("addCalDav")}
-              </Button>
-            )}
-          </DemoLocked>
-        )
-      )}
-    </ServiceRow>
-  );
-}
-
-/** Contacts: Google Contacts on a Google account, else from a calendar & contacts account. */
-function ContactsService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
-  const t = useTranslations("settings.accounts");
-  if (account.provider !== "google") return <DavService account={account} kind="contacts" />;
-  if (!ctx.googleConfigured) return <ServiceRow icon={Contact} title={t("contacts")} description={t("contactsNotConfigured")} />;
-  // Contacts ride on the Google connection the calendar switch makes.
-  if (!account.calendar) return <ServiceRow icon={Contact} title={t("contacts")} description={t("contactsNeedsCalendar")} />;
-  return <GoogleContactsService account={account} ctx={ctx} />;
-}
 
 /**
  * Fetch the account's mail of the last N days once more, skipping what this
@@ -364,6 +249,7 @@ function AddMailRow({ account, ctx }: { account: ConnectedAccount; ctx: Accounts
   return (
     <ServiceRow
       icon={Mail}
+      part="mail"
       title={t("mail")}
       description={t("mailAddHint")}
       testId="service-mail"
@@ -409,7 +295,7 @@ function MailService({ account, ctx }: { account: ConnectedAccount; ctx: Account
   if (!ctx.fetchEnabled) {
     // The demo's example accounts: their mail is in the demo already, nothing is fetched.
     return (
-      <ServiceRow icon={Mail} title={t("mail")} description={demo ? td("accountMail") : t("mailUnavailable")}>
+      <ServiceRow icon={Mail} part="mail" title={t("mail")} description={demo ? td("accountMail") : t("mailUnavailable")}>
         {demo && mail && (
           <div className="rounded-md border border-border bg-background px-3">
             <AccountColourRow id={mail.id} colour={mail.colour} />
@@ -483,6 +369,7 @@ function MailService({ account, ctx }: { account: ConnectedAccount; ctx: Account
     <>
       <ServiceRow
         icon={Mail}
+        part="mail"
         title={t("receive")}
         description={mail.own_mailbox ? t("receiveOwnMailbox") : t("receiveDescription")}
         testId="service-receive"
@@ -524,441 +411,6 @@ function MailService({ account, ctx }: { account: ConnectedAccount; ctx: Account
   );
 }
 
-/** The state of a Microsoft calendar in words. */
-function graphStatus(t: ReturnType<typeof useTranslations<"calendar.caldav">>, tm: ReturnType<typeof useTranslations<"calendar.microsoft">>, a: GraphAccount): string {
-  if (a.refreshing) return t("refreshing");
-  if (a.status === "needs_consent") return tm("needsConsent");
-  if (a.status === "pending") return t("pending");
-  if (a.status === "error") {
-    const code = a.error === "auth" ? "denied" : a.error;
-    const reason = t("notSynced", { reason: caldavError(t, code, a.error_detail) });
-    return a.last_ok_at ? `${reason}; ${t("lastGood", { time: formatAgo(a.last_ok_at) })}` : reason;
-  }
-  return a.last_ok_at ? t("synced", { time: formatAgo(a.last_ok_at) }) : t("pending");
-}
-
-const colorSelect =
-  "h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 dark:bg-input/30";
-
-/**
- * Calendar of a Microsoft account (Outlook.com / Microsoft 365, through
- * Microsoft Graph): turning it on signs in again to allow calendar access;
- * then its calendars with show/hide and colours, the sync state and "Sync now".
- */
-function MicrosoftCalendarService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
-  const t = useTranslations("settings.accounts");
-  const tm = useTranslations("calendar.microsoft");
-  const tdav = useTranslations("calendar.caldav");
-  const tcal = useTranslations("calendar");
-  const tsc = useTranslations("settings.calendars");
-  const tc = useTranslations("common");
-  const { data } = useGraphCalendars();
-  const start = useOAuthStart();
-  const remove = useRemoveGraph();
-  const refresh = useRefreshGraph();
-  const update = useUpdateGraphCalendar();
-  const mail = account.mail;
-  const source = mail ? data?.accounts.find((a) => a.fetch_account_id === mail.id) : undefined;
-
-  if (!data?.available || !ctx.oauth.includes("microsoft")) {
-    return <ServiceRow icon={CalendarDays} title={t("calendar")} description={tm("notConfigured")} />;
-  }
-  if (!mail || mail.auth !== "microsoft") {
-    return <ServiceRow icon={CalendarDays} title={t("calendar")} description={tm("needsMicrosoftSignIn")} />;
-  }
-
-  const turnOn = () =>
-    start.mutate(
-      {
-        provider: "microsoft",
-        options: {
-          name: mail.name,
-          fetch_spam: mail.fetch_spam,
-          apply_filters: mail.apply_filters,
-          cleanup_days: mail.cleanup_days,
-          backfill_days: null,
-          receive: mail.enabled,
-          calendar: true,
-          login_hint: account.email,
-        },
-      },
-      { onError: (e) => toast.error(errorMessage(e)) },
-    );
-  const toggle = (on: boolean) => {
-    if (on) turnOn();
-    else if (source) {
-      void confirmDialog({ message: tm("confirmOff", { email: account.email }), confirmLabel: tc("turnOff"), destructive: true }).then(
-        (ok) => ok && remove.mutate(source.id, { onError: (e) => toast.error(errorMessage(e)) }),
-      );
-    }
-  };
-  const syncNow = () =>
-    source &&
-    refresh.mutate(source.id, {
-      onError: (e) => toast.error(e instanceof ApiRequestError && e.code === "CALENDAR_MICROSOFT_BUSY" ? tdav("busy") : errorMessage(e)),
-    });
-  const failing = source?.status === "error" || source?.status === "needs_consent";
-
-  return (
-    <ServiceRow
-      icon={CalendarDays}
-      title={t("calendar")}
-      description={source ? t("calendarOn") : tm("calendarOff")}
-      testId="service-calendar"
-      control={<Switch aria-label={t("calendar")} checked={source != null} disabled={start.isPending || remove.isPending} onChange={toggle} />}
-    >
-      {source && (
-        <>
-          <p className={cn("text-xs", failing ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="graph-status">
-            {graphStatus(tdav, tm, source)}
-          </p>
-          {source.status === "needs_consent" && (
-            <Button variant="outline" size="sm" onClick={turnOn} disabled={start.isPending}>
-              {start.isPending && <Loader2 className="size-4 animate-spin" />}
-              {t("signIn")}
-            </Button>
-          )}
-          {source.calendars.length > 0 && (
-            <ul className="divide-y divide-border rounded-md border border-border bg-background" data-testid="graph-calendars">
-              {source.calendars.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={c.visible}
-                      aria-label={tdav("showCalendar", { name: c.name })}
-                      disabled={update.isPending}
-                      onChange={(e) => update.mutate({ account: source.id, calendar: c.id, visible: e.target.checked })}
-                    />
-                    <span className={cn("size-3 shrink-0 rounded-full", getEventColorClasses(c.color).dot)} aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  </label>
-                  {c.is_primary && <span className="text-[11px] text-muted-foreground">{tsc("primary")}</span>}
-                  {!c.can_write && <span className="text-[11px] text-muted-foreground">{tdav("readOnlyCalendar")}</span>}
-                  <span className="text-[11px] text-muted-foreground">{tdav("events", { count: c.events })}</span>
-                  <select
-                    aria-label={tdav("colorOf", { name: c.name })}
-                    className={colorSelect}
-                    value={c.color}
-                    onChange={(e) => update.mutate({ account: source.id, calendar: c.id, color: e.target.value })}
-                  >
-                    {EVENT_COLORS.map((col) => (
-                      <option key={col.value} value={col.value}>
-                        {tcal(`colors.${col.value}`)}
-                      </option>
-                    ))}
-                  </select>
-                </li>
-              ))}
-            </ul>
-          )}
-          {source.status !== "needs_consent" && (
-            <Button variant="outline" size="sm" onClick={syncNow} disabled={refresh.isPending || source.refreshing}>
-              <RefreshCw className={cn("size-4", (refresh.isPending || source.refreshing) && "animate-spin")} /> {tdav("refreshNow")}
-            </Button>
-          )}
-        </>
-      )}
-    </ServiceRow>
-  );
-}
-
-/** Calendar: Google's calendar connection (one sign-in with mail), Outlook's through Microsoft Graph, else a calendar & contacts account. */
-function CalendarService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
-  const t = useTranslations("settings.accounts");
-  const tcal = useTranslations("settings.calendars");
-  const tc = useTranslations("common");
-  const connect = useConnectGoogle();
-  const disconnect = useDisconnectGoogle();
-  const select = useSelectGoogleCalendar();
-  const sync = useSyncGoogle();
-  const cal = account.calendar;
-
-  if (account.provider === "microsoft") {
-    return <MicrosoftCalendarService account={account} ctx={ctx} />;
-  }
-  if (account.provider !== "google") {
-    return <DavService account={account} kind="calendar" />;
-  }
-  if (!ctx.googleConfigured) {
-    return <ServiceRow icon={CalendarDays} title={t("calendar")} description={t("calendarNotConfigured")} />;
-  }
-
-  const toggle = (on: boolean) => {
-    if (on) {
-      connect.mutate(account.email, { onError: (e) => toast.error(errorMessage(e)) });
-    } else if (cal) {
-      void confirmDialog({ message: tcal("confirmDisconnect", { email: cal.email }), confirmLabel: tc("disconnect"), destructive: true }).then(
-        (ok) => ok && disconnect.mutate(cal.id, { onError: (e) => toast.error(errorMessage(e)) }),
-      );
-    }
-  };
-
-  return (
-    <ServiceRow
-      icon={CalendarDays}
-      title={t("calendar")}
-      description={calendarOn(cal) ? t("calendarOn") : t("calendarOff")}
-      testId="service-calendar"
-      control={<Switch aria-label={t("calendar")} checked={calendarOn(cal)} disabled={connect.isPending || disconnect.isPending} onChange={toggle} />}
-    >
-      {calendarOn(cal) &&
-        (cal.calendars.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{tcal("fetching")}</p>
-        ) : (
-          <>
-            <ul className="divide-y divide-border rounded-md border border-border bg-background">
-              {cal.calendars.map((c) => (
-                <li key={c.calendar_id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={c.selected}
-                      disabled={select.isPending}
-                      onChange={(e) => select.mutate({ account_id: cal.id, calendar_id: c.calendar_id, selected: e.target.checked })}
-                    />
-                    <span
-                      className={cn("size-3 shrink-0 rounded-full", getEventColorClasses(null).bg)}
-                      style={c.color ? { backgroundColor: c.color } : undefined}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{c.summary}</span>
-                    {c.primary && <span className="text-[11px] text-muted-foreground">{tcal("primary")}</span>}
-                    {(c.access_role === "reader" || c.access_role === "freeBusyReader") && (
-                      <span className="text-[11px] text-muted-foreground">{tcal("readOnly")}</span>
-                    )}
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <Button variant="outline" size="sm" onClick={() => sync.mutate()} disabled={sync.isPending}>
-              <RefreshCw className={cn("size-4", sync.isPending && "animate-spin")} /> {tcal("updateNow")}
-            </Button>
-          </>
-        ))}
-    </ServiceRow>
-  );
-}
-
-/** A Google Cloud console page Google gave to enable an API (https, console hosts only). */
-function safeConsoleUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const u = new URL(url);
-    const host = u.hostname;
-    const ok = u.protocol === "https:" && !u.username && !u.password && !u.port;
-    return ok && (host === "console.developers.google.com" || host === "console.cloud.google.com") ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Tasks: Google Tasks of the account's Google connection, two-way. Needs the
- * Tasks scope at Google, asked for (an added grant) when it is switched on;
- * switching it or a list off asks whether the tasks stay in Rave.
- */
-function GoogleTasksService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
-  const t = useTranslations("settings.accounts.googleTasks");
-  const tdav = useTranslations("calendar.caldav");
-  const toggle = useGoogleTasksSwitch();
-  const list = useGoogleTaskList();
-  const connect = useConnectGoogle();
-  const [asking, setAsking] = useState<{ list: number | null; name: string } | null>(null);
-  const cal = account.calendar;
-  if (account.provider !== "google" || !ctx.googleConfigured || !cal) return null;
-  const tasks = cal.tasks;
-  const on = !!tasks?.enabled;
-  const needsScope = tasks?.status === "needs_scope" || (on && cal.tasks_scope === false);
-  const approve = () =>
-    connect.mutate({ hint: cal.email, tasks: true }, { onError: (e) => toast.error(errorMessage(e)) });
-  const switchOn = () =>
-    toggle.mutate(
-      { id: cal.id, enabled: true },
-      {
-        onSuccess: (r) => {
-          if (r.needs_scope) approve();
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    );
-  const confirmOff = (keep: boolean) => {
-    if (!asking) return;
-    const done = { onSettled: () => setAsking(null), onError: (e: Error) => toast.error(errorMessage(e)) };
-    if (asking.list === null) toggle.mutate({ id: cal.id, enabled: false, keep }, done);
-    else list.mutate({ id: cal.id, list: asking.list, enabled: false, keep }, done);
-  };
-  let status: ReactNode = null;
-  const enableUrl = tasks?.error_code === "api_disabled" ? safeConsoleUrl(tasks.error_detail) : null;
-  if (on && needsScope) status = t("needsScope");
-  else if (on && tasks.status === "pending") status = tdav("pending");
-  else if (on && tasks.status === "error" && enableUrl)
-    status = t.rich("apiDisabled", {
-      link: (chunks) => (
-        <a href={enableUrl} target="_blank" rel="noopener noreferrer" className="underline">
-          {chunks}
-        </a>
-      ),
-    });
-  else if (on && tasks.status === "error") status = t("error", { reason: tasks.error ?? "" });
-  else if (on && tasks.last_ok_at) status = tdav("synced", { time: formatAgo(tasks.last_ok_at) });
-  return (
-    <ServiceRow
-      icon={ListTodo}
-      title={t("title")}
-      description={on ? t("on") : t("off")}
-      testId="service-google-tasks"
-      control={
-        <Switch
-          aria-label={t("title")}
-          checked={on}
-          disabled={toggle.isPending}
-          onChange={(v: boolean) => (v ? switchOn() : setAsking({ list: null, name: cal.email }))}
-        />
-      }
-    >
-      {asking && (
-        <DetachChoice
-          message={asking.list === null ? t("offQuestion", { name: asking.name }) : tdav("tasks.listOffQuestion", { name: asking.name })}
-          confirmLabel={tdav("tasks.switchOff")}
-          pending={toggle.isPending || list.isPending}
-          onConfirm={confirmOff}
-          onCancel={() => setAsking(null)}
-        />
-      )}
-      {status && (
-        <p className={cn("text-xs", tasks?.status === "error" ? "text-destructive" : "text-muted-foreground")} role="status">
-          {status}
-        </p>
-      )}
-      {on && needsScope && (
-        <Button variant="outline" size="sm" onClick={approve} disabled={connect.isPending}>
-          {connect.isPending && <Loader2 className="size-4 animate-spin" />}
-          {t("approve")}
-        </Button>
-      )}
-      {on && tasks.lists.length > 0 && (
-        <ul className="divide-y divide-border rounded-md border border-border bg-background" data-testid="google-task-lists">
-          {tasks.lists.map((l) => (
-            <li key={l.id}>
-              <label className={cn("flex cursor-pointer items-center gap-3 px-3 py-2 text-sm", !l.enabled && "text-muted-foreground")}>
-                <input
-                  type="checkbox"
-                  checked={l.enabled}
-                  disabled={list.isPending}
-                  aria-label={tdav("tasks.syncList", { name: l.name })}
-                  onChange={(e) =>
-                    e.target.checked
-                      ? list.mutate({ id: cal.id, list: l.id, enabled: true }, { onError: (err) => toast.error(errorMessage(err)) })
-                      : setAsking({ list: l.id, name: l.name })
-                  }
-                />
-                <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                {l.enabled && <span className="text-[11px] text-muted-foreground">{tdav("tasks.count", { count: l.tasks })}</span>}
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-      {on && <p className="text-xs text-muted-foreground">{t("limits")}</p>}
-    </ServiceRow>
-  );
-}
-
-/**
- * Contacts: Google Contacts ("My Contacts") of the account's Google
- * connection, two-way, as an address book. Needs the contacts scope at
- * Google, asked for (an added grant) when it is switched on; switching it
- * off asks whether the contacts stay in Rave. After the first sync, how it
- * went (contacts of Rave's own linked, contacts added) until dismissed.
- */
-function GoogleContactsService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
-  const t = useTranslations("settings.accounts.googleContacts");
-  const tdav = useTranslations("calendar.caldav");
-  const toggle = useGoogleContactsSwitch();
-  const dismiss = useDismissGoogleContactsSummary();
-  const connect = useConnectGoogle();
-  const [asking, setAsking] = useState(false);
-  const cal = account.calendar;
-  if (account.provider !== "google" || !ctx.googleConfigured || !cal) return null;
-  const contacts = cal.contacts;
-  const on = !!contacts?.enabled;
-  const needsScope = contacts?.status === "needs_scope" || (on && cal.contacts_scope === false);
-  const approve = () => connect.mutate({ hint: cal.email, contacts: true }, { onError: (e) => toast.error(errorMessage(e)) });
-  const switchOn = () =>
-    toggle.mutate(
-      { id: cal.id, enabled: true },
-      {
-        onSuccess: (r) => {
-          if (r.needs_scope) approve();
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    );
-  const confirmOff = (keep: boolean) =>
-    toggle.mutate({ id: cal.id, enabled: false, keep }, { onSettled: () => setAsking(false), onError: (e: Error) => toast.error(errorMessage(e)) });
-  let status: ReactNode = null;
-  const enableUrl = contacts?.error_code === "api_disabled" ? safeConsoleUrl(contacts.error_detail) : null;
-  if (on && needsScope) status = t("needsScope");
-  else if (on && contacts.status === "pending") status = tdav("pending");
-  else if (on && contacts.status === "error" && enableUrl)
-    status = t.rich("apiDisabled", {
-      link: (chunks) => (
-        <a href={enableUrl} target="_blank" rel="noopener noreferrer" className="underline">
-          {chunks}
-        </a>
-      ),
-    });
-  else if (on && contacts.status === "error") status = t("error", { reason: contacts.error ?? "" });
-  else if (on && contacts.last_ok_at) status = tdav("synced", { time: formatAgo(contacts.last_ok_at) });
-  const summary = on ? contacts.summary : null;
-  return (
-    <ServiceRow
-      icon={Contact}
-      title={t("title")}
-      description={on ? t("on") : t("off")}
-      testId="service-google-contacts"
-      control={
-        <Switch aria-label={t("title")} checked={on} disabled={toggle.isPending} onChange={(v: boolean) => (v ? switchOn() : setAsking(true))} />
-      }
-    >
-      {asking && (
-        <DetachChoice
-          message={t("offQuestion", { name: cal.email })}
-          confirmLabel={tdav("tasks.switchOff")}
-          pending={toggle.isPending}
-          onConfirm={confirmOff}
-          onCancel={() => setAsking(false)}
-          labels={{ legend: t("detachLegend"), keep: t("detachKeep"), keepHint: t("detachKeepHint"), remove: t("detachRemove"), removeHint: t("detachRemoveHint") }}
-        />
-      )}
-      {status && (
-        <p className={cn("text-xs", contacts?.status === "error" ? "text-destructive" : "text-muted-foreground")} role="status">
-          {status}
-        </p>
-      )}
-      {on && needsScope && (
-        <Button variant="outline" size="sm" onClick={approve} disabled={connect.isPending}>
-          {connect.isPending && <Loader2 className="size-4 animate-spin" />}
-          {t("approve")}
-        </Button>
-      )}
-      {summary && (
-        <div className="flex items-start gap-2 rounded-md border border-border bg-muted/60 p-2 text-xs" data-testid="google-contacts-summary">
-          <p className="min-w-0 flex-1">{t("summary", { linked: summary.linked, added: summary.added })}</p>
-          <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={t("dismissSummary")} onClick={() => dismiss.mutate(cal.id)}>
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
-      {on && contacts.book && !needsScope && (
-        <p className="text-xs text-muted-foreground" data-testid="google-contacts-book">
-          {t("book", { name: contacts.book.name, count: contacts.book.contacts })}
-        </p>
-      )}
-      {on && <p className="text-xs text-muted-foreground">{t("limits")}</p>}
-    </ServiceRow>
-  );
-}
 
 /**
  * Renaming an account: the name the inbox's per-account entries and the
@@ -1150,6 +602,43 @@ function RemovePanel({ account, ctx, onCancel }: { account: ConnectedAccount; ct
   );
 }
 
+type PartView = { part: AccountPart; tone: "ok" | "error" | "muted"; title?: string };
+
+/**
+ * What an account brings, as chips: its mail (receiving, sending), and for
+ * Google its calendar, contacts and tasks, each green when on (red for a
+ * problem). A Google account also shows the parts it does not use yet, in
+ * grey: each chip leads to the part's switch on the card, where it is turned
+ * on or off without disconnecting the account.
+ */
+function accountParts(
+  account: ConnectedAccount,
+  ctx: AccountsContext,
+  state: { failing: boolean; sending: boolean; demo: boolean },
+  t: ReturnType<typeof useTranslations<"settings.accounts">>,
+): PartView[] {
+  const out: PartView[] = [];
+  const google = account.provider === "google" && ctx.googleConfigured;
+  const receiving = !!account.mail?.enabled;
+  const offTitle = t("chipOff");
+  if (receiving || state.sending) {
+    const title = receiving && state.sending ? t("partMailBoth") : receiving ? t("chipReceiving") : t("chipSending");
+    out.push({ part: "mail", tone: state.failing ? "error" : "ok", title: state.failing ? t("chipReceiveFailed") : title });
+  } else if (google && !state.demo) {
+    out.push({ part: "mail", tone: "muted", title: offTitle });
+  }
+  const cal = account.calendar;
+  if (calendarOn(cal)) out.push({ part: "calendar", tone: "ok" });
+  else if (google) out.push({ part: "calendar", tone: "muted", title: offTitle });
+  if (google) {
+    const c = cal?.contacts;
+    out.push(c?.enabled ? { part: "contacts", tone: c.status === "error" ? "error" : "ok" } : { part: "contacts", tone: "muted", title: offTitle });
+    const k = cal?.tasks;
+    out.push(k?.enabled ? { part: "tasks", tone: k.status === "error" ? "error" : "ok" } : { part: "tasks", tone: "muted", title: offTitle });
+  }
+  return out;
+}
+
 /** An account's problem in words, or null: a failing fetch, mail left at the source. */
 export function accountProblem(account: ConnectedAccount): string | null {
   const mail = account.mail;
@@ -1187,13 +676,15 @@ export function AccountCard({
   // The demo's example accounts are never fetched, yet their mail is in the inbox: labelled, not "Off".
   const demoAccount = demo && !mail?.enabled;
   const off = !demoAccount && !mail?.enabled && !sending && !account.calendar;
+  const cardId = `account-card-${account.key}`;
+  const parts = accountParts(account, ctx, { failing, sending, demo: demoAccount }, t);
 
   const summary = (
     <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {mail?.enabled && <ServiceChip tone={failing ? "error" : "ok"}>{failing ? t("chipReceiveFailed") : t("chipReceiving")}</ServiceChip>}
-        {sending && <ServiceChip tone="ok">{t("chipSending")}</ServiceChip>}
-        {calendarOn(account.calendar) && <ServiceChip tone="ok">{t("chipCalendar")}</ServiceChip>}
+      <div className="flex flex-wrap items-center gap-1.5" data-testid="account-parts">
+        {parts.map((p) => (
+          <PartChip key={p.part} part={p.part} label={t(`parts.${p.part}` as "parts.mail")} tone={p.tone} title={p.title} onClick={() => revealPart(cardId, p.part)} />
+        ))}
         {off && <ServiceChip tone="muted">{t("chipOff")}</ServiceChip>}
         {demoAccount && <ServiceChip tone="ok">{td("demoAccount")}</ServiceChip>}
       </div>

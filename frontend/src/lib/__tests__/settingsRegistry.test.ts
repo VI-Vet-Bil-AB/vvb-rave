@@ -11,6 +11,7 @@ import {
   settingsTab,
   type SettingsRequirement,
 } from "../settingsRegistry";
+import { addTargetId, ADD_SOURCES, CHAT_ADD_SOURCES } from "../addSources";
 
 const all = () => true;
 const top = (q: string, has: (r: SettingsRequirement) => boolean = all) => {
@@ -40,7 +41,7 @@ describe("settings registry", () => {
     expect(top("totp")).toBe("Security › Authenticator app");
     expect(top("out of office")).toBe("Vacation › Vacation responder");
     expect(top("signature")).toBe("Accounts › Signatures");
-    expect(top("gmail")).toBe("Accounts › Connected accounts");
+    expect(top("gmail")).toBe("Accounts › Add Gmail");
     expect(top("smtp")).toBe("Accounts › Send through another server");
     expect(top("mailgun")).toBe("Accounts › Outgoing servers");
     expect(top("relay")).toBe("Accounts › Outgoing servers");
@@ -55,6 +56,33 @@ describe("settings registry", () => {
     expect(top("quick filters")).toBe("Reading › Quick filters");
     expect(top("unread filter")).toBe("Reading › Quick filters");
     expect(top("chips")).toBe("Reading › Quick filters");
+  });
+
+  it("has an entry for every kind of account + Add offers, so a search never stops at a generic Add account", () => {
+    const ids = new Set(SETTINGS_INDEX.map((e) => e.id));
+    for (const source of [...ADD_SOURCES, ...CHAT_ADD_SOURCES]) expect(ids.has(addTargetId(source)), source).toBe(true);
+    // The chat ones only where chat is set up, like the chooser.
+    for (const source of CHAT_ADD_SOURCES) expect(SETTINGS_INDEX.find((e) => e.id === addTargetId(source))?.requires, source).toBe("chat");
+    expect(ids.has(addTargetId())).toBe(true);
+  });
+
+  it("finds each kind of account by its name and leads to its choice in + Add", () => {
+    const first = (q: string, has: (r: SettingsRequirement) => boolean = all) => searchSettings(q, has)[0]?.id;
+    expect(first("gmail")).toBe("setting-add-gmail");
+    expect(first("outlook")).toBe("setting-add-microsoft");
+    expect(first("hotmail")).toBe("setting-add-microsoft");
+    expect(first("whatsapp")).toBe("setting-add-chat-whatsapp");
+    expect(first("immich")).toBe("setting-add-immich");
+    expect(first("ics")).toBe("setting-add-subscription");
+    expect(first("webcal")).toBe("setting-add-subscription");
+    expect(first("caldav")).toBe("setting-add-caldav");
+    expect(first("nextcloud")).toBe("setting-add-caldav");
+    expect(first("slack")).toBe("setting-add-chat-slack");
+    // Without chat on the server, no chat network is offered.
+    expect(searchSettings("whatsapp", (r) => r !== "chat").filter((e) => e.id.startsWith("setting-add-chat"))).toEqual([]);
+    // The feature tabs list their accounts too.
+    expect(searchSettings("calendar accounts")[0]?.id).toBe("setting-calendar-accounts");
+    expect(searchSettings("chat accounts").map((e) => e.id)).toContain("setting-chat-networks");
   });
 
   it("finds the tag settings", () => {
@@ -130,9 +158,9 @@ describe("settings registry", () => {
       expect(top("dark")).toBe("Utseende › Tema");
       expect(top("out of office")).toBe("Frånvaro › Frånvaromeddelande");
       // The accounts, by the words people use.
-      expect(top("konto")).toBe("Konton › Anslutna konton");
-      expect(top("gmail")).toBe("Konton › Anslutna konton");
-      expect(top("outlook")).toBe("Konton › Anslutna konton");
+      expect(top("konto")).toBe("Konton › Lägg till konto");
+      expect(top("gmail")).toBe("Konton › Lägg till Gmail");
+      expect(top("outlook")).toBe("Konton › Lägg till Outlook eller Microsoft 365");
       expect(top("hämta")).toBe("Konton › Hämta e-post från ett konto");
       expect(top("skicka")?.endsWith("Skicka via en annan server")).toBe(true);
       expect(top("skicka konto")).toBe("Konton › Skicka via ett konto");

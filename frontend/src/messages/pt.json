@@ -587,7 +587,6 @@
       "tasksInCalendar": "Tarefas no calendário",
       "tasksInCalendarDescription": "Tarefas com data de vencimento aparecem no seu dia no calendário. Desative uma lista cujas datas são apenas lembretes.",
       "showListInCalendar": "Mostrar {name} no calendário",
-      "confirmDisconnect": "Desconectar {email}? As agendas dela desaparecem do Rave.",
       "fetching": "Buscando agendas…",
       "primary": "principal",
       "readOnly": "somente leitura",
@@ -597,8 +596,6 @@
       "outcomeExpired": "O login demorou demais; tente novamente",
       "outcomeFailed": "O Google não aceitou o login; tente novamente",
       "outcomeUnavailable": "As agendas do Google não estão configuradas neste servidor",
-      "accountsMoved": "Agendas do Google e assinaturas",
-      "accountsMovedHint": "As contas do Google e as agendas delas ficam em <link>Minha conta › Contas</link>, com o restante de cada conta. As assinaturas de agenda (endereços .ics e webcal://) ficam na mesma página, abaixo das contas.",
       "ownCalendars": "Os seus calendários",
       "ownCalendarsHint": "Crie mais calendários, por exemplo um para a família, na Agenda: «Novo calendário» está por baixo dos seus calendários. Para partilhar um, abra o menu ⋯ dele e escolha «Partilhar…». Cada pessoa com quem partilha precisa da sua própria conta Rave e recebe «Leitura», «Leitura e edição» ou «Apenas disponibilidade».",
       "outcomeConnectedWhat": "{account} ligada: {what}",
@@ -1585,8 +1582,8 @@
       },
       "addAccount": {
         "label": "Adicionar conta",
-        "description": "Conectar outra conta com o endereço de e-mail dela",
-        "keywords": "nova conta, conectar, fazer login com google, fazer login com microsoft"
+        "description": "Qualquer conta: e-mail, agendas e contatos, chat, fotos ou outra caixa do Rave",
+        "keywords": "nova conta, conectar, entrar com google, entrar com microsoft"
       },
       "accountSmtp": {
         "label": "Enviar por uma conta",
@@ -1777,6 +1774,111 @@
         "label": "Guardar a atividade durante",
         "description": "Quantos dias o registo de atividade é guardado",
         "keywords": "retenção, dias, histórico"
+      },
+      "addGmail": {
+        "label": "Adicionar Gmail",
+        "description": "O e-mail de uma conta Gmail ou Google Workspace e, se quiser, suas agendas, contatos e tarefas",
+        "keywords": "adicionar conta, conectar, e-mail"
+      },
+      "addMicrosoft": {
+        "label": "Adicionar Outlook ou Microsoft 365",
+        "description": "O e-mail do Outlook.com, Hotmail ou Microsoft 365 e, se quiser, sua agenda",
+        "keywords": "adicionar conta, conectar, e-mail"
+      },
+      "addImap": {
+        "label": "Adicionar outra conta de e-mail (IMAP)",
+        "description": "Buscar e-mail de qualquer outro servidor e enviar por ele",
+        "keywords": "outro e-mail, conta de trabalho, domínio próprio, adicionar conta"
+      },
+      "addGoogle": {
+        "label": "Adicionar agendas e contatos do Google",
+        "description": "Agendas, contatos, tarefas ou Drive de uma conta Google, sem o e-mail",
+        "keywords": "google agenda, contatos do google, sincronizar"
+      },
+      "addCaldav": {
+        "label": "Adicionar conta de agenda e contatos (CalDAV/CardDAV)",
+        "description": "Agendas e catálogos de endereços do Nextcloud, iCloud, Fastmail e outros servidores",
+        "keywords": "conta de agenda, catálogo de endereços, contatos"
+      },
+      "addSubscription": {
+        "label": "Assinar uma agenda (ICS)",
+        "description": "Um link de agenda (ICS ou webcal), como feriados ou a programação de um time",
+        "keywords": "assinatura, link de agenda, feriados"
+      },
+      "addImmich": {
+        "label": "Conectar Immich",
+        "description": "Suas fotos e álbuns de um servidor Immich",
+        "keywords": "fotos, imagens, galeria, álbuns"
+      },
+      "addRave": {
+        "label": "Entrar em outra caixa do Rave",
+        "description": "Uma segunda caixa neste ou em outro servidor Rave, trocada pelo menu da conta",
+        "keywords": "outra caixa, trocar de conta, várias contas"
+      },
+      "addChatWhatsapp": {
+        "label": "Adicionar WhatsApp",
+        "description": "Suas conversas do WhatsApp no Rave",
+        "keywords": "chat, conversa, ponte, conectar, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Adicionar Signal",
+        "description": "Suas conversas do Signal no Rave",
+        "keywords": "chat, conversa, ponte, conectar, signal"
+      },
+      "addChatTelegram": {
+        "label": "Adicionar Telegram",
+        "description": "Suas conversas do Telegram no Rave",
+        "keywords": "chat, conversa, ponte, conectar, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Adicionar Google Messages",
+        "description": "Suas conversas do Google Messages no Rave",
+        "keywords": "chat, conversa, ponte, conectar, google messages"
+      },
+      "addChatSlack": {
+        "label": "Adicionar Slack",
+        "description": "Suas conversas do Slack no Rave",
+        "keywords": "chat, conversa, ponte, conectar, slack"
+      },
+      "addChatFacebook": {
+        "label": "Adicionar Messenger",
+        "description": "Suas conversas do Messenger no Rave",
+        "keywords": "chat, conversa, ponte, conectar, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Adicionar Instagram",
+        "description": "Suas conversas do Instagram no Rave",
+        "keywords": "chat, conversa, ponte, conectar, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Adicionar LinkedIn",
+        "description": "Suas conversas do LinkedIn no Rave",
+        "keywords": "chat, conversa, ponte, conectar, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Adicionar Bluesky",
+        "description": "Suas conversas do Bluesky no Rave",
+        "keywords": "chat, conversa, ponte, conectar, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Adicionar X",
+        "description": "Suas conversas do X no Rave",
+        "keywords": "chat, conversa, ponte, conectar, x"
+      },
+      "calendarAccounts": {
+        "label": "Contas de agenda",
+        "description": "De onde vêm as agendas: Google, Microsoft, CalDAV e assinaturas, com + Adicionar",
+        "keywords": "google agenda, assinatura, adicionar agenda, importar agenda"
+      },
+      "contactsAccounts": {
+        "label": "Contas de contatos",
+        "description": "De onde vêm os catálogos de endereços: Google e CardDAV, com + Adicionar",
+        "keywords": "contatos do google, catálogo de endereços, adicionar contatos, importar contatos"
+      },
+      "chatAccounts": {
+        "label": "Contas de chat",
+        "description": "Suas contas no WhatsApp, Signal, Slack e outras, com + Adicionar",
+        "keywords": "adicionar chat, entrar de novo, ponte"
       }
     },
     "mailbox": {
@@ -1816,11 +1918,11 @@
     },
     "accounts": {
       "title": "Contas",
-      "description": "Sua caixa de e-mail, suas outras contas e os servidores pelos quais seus e-mails saem, com cada endereço e como ele envia.",
+      "description": "Todas as contas que o Rave usa, para e-mail, agendas, contatos, chat e fotos, em uma só lista; abaixo dela, os endereços de onde você envia e os servidores por onde eles saem.",
       "loading": "Carregando contas…",
       "loadFailed": "Não foi possível carregar suas contas conectadas.",
-      "connected": "Contas conectadas",
-      "none": "Nenhuma conta conectada ainda. Adicione uma com o endereço de e-mail dela.",
+      "connected": "Suas contas",
+      "none": "Nenhuma outra conta ainda. Adicione uma com + Adicionar.",
       "addAccount": "Adicionar conta",
       "continue": "Continuar",
       "addHint": "O Rave procura os servidores do endereço; depois você escolhe para que usar a conta e faz login uma vez.",
@@ -1844,7 +1946,7 @@
       "identityMade": "Uma identidade de remetente para {email} é criada para você; altere o nome, a assinatura e o Responder para no cartão.",
       "signIn": "Fazer login",
       "usePassword": "Usar uma senha de app",
-      "oneSignIn": "Um único login dá ao Rave acesso aos e-mails e à agenda desta conta.",
+      "oneSignIn": "Um só login dá ao Rave acesso a tudo o que está marcado acima para esta conta.",
       "addedNoFetch": "Conta adicionada.",
       "sendNotOn": "Conta adicionada, mas não foi possível ativar o envio por ela: {reason}",
       "mail": "E-mail",
@@ -2086,6 +2188,16 @@
         "detachRemove": "Removê-los do Rave (eles ficam no Google)",
         "detachRemoveHint": "Seus próprios contatos que estavam vinculados recuperam seus dados. Nada é excluído no Google em nenhum caso."
       },
+      "googleCalendar": {
+        "offQuestion": "Parar de sincronizar as agendas de {name}?",
+        "detachLegend": "O que acontece com os eventos no Rave",
+        "detachKeep": "Manter os eventos em uma agenda sua",
+        "detachKeepHint": "Eles vão para uma agenda nova com o nome da conta, com horários, repetições e convidados (como texto). Você pode editá-la; ela não sincroniza mais com o Google.",
+        "detachRemove": "Removê-los do Rave (eles ficam no Google)",
+        "detachRemoveHint": "A conta continua conectada para as outras partes. Nada é apagado no Google em nenhum caso.",
+        "kept": "{count, plural, one {# evento mantido} other {# eventos mantidos}} na agenda {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "As tarefas dela",
       "removeTasksKeep": "Manter as tarefas no Rave",
       "removeTasksRemove": "Removê-las do Rave (elas continuam no Google)",
@@ -2096,7 +2208,66 @@
         "title": "Google Drive",
         "description": "Importar o Drive desta conta para Arquivos, só leitura: nada muda no Google."
       },
-      "addImmich": "Ligar Immich"
+      "addImmich": "Ligar Immich",
+      "signInError": {
+        "partLogin": "O servidor recusou o nome de usuário ou a senha.",
+        "partServer": "O Rave não conseguiu se conectar ao servidor. Verifique o nome do servidor e a porta.",
+        "partTls": "A conexão segura falhou: a criptografia escolhida não corresponde à porta, ou o certificado do servidor não é confiável.",
+        "tried": "Nome de usuário tentado: {usernames}.",
+        "forms": "Verifique a senha. Cada servidor espera um nome de usuário diferente: o endereço completo, só a parte antes de @ ou um endereço alternativo (alias).",
+        "signedInAs": "O servidor não aceitou o endereço completo como nome de usuário, mas aceitou “{username}”: é esse que fica salvo."
+      },
+      "connectedDescription": "Primeiro sua caixa de correio neste servidor, depois suas outras contas. As etiquetas mostram o que cada conta traz; clique em uma para ir até a configuração dela.",
+      "add": "Adicionar",
+      "mailboxExplained": "Sua caixa de correio neste servidor Rave: o e-mail de todas as suas contas fica aqui, e é a ela que outros apps de e-mail se conectam (IMAPS).",
+      "partMailBoth": "Recebendo e enviando",
+      "parts": {
+        "mail": "E-mail",
+        "calendar": "Agenda",
+        "contacts": "Contatos",
+        "tasks": "Tarefas",
+        "chat": "Chat",
+        "photos": "Fotos"
+      },
+      "chatCardHint": "As conversas dela estão no Chat. O comportamento do chat (status, histórico, busca) é definido em Configurações → Chat.",
+      "serviceContactsGoogle": "Google Contatos, nos dois sentidos",
+      "serviceTasks": "Tarefas",
+      "serviceTasksGoogle": "Google Tasks, nos dois sentidos",
+      "serviceDrive": "Importação do Drive",
+      "serviceDriveGoogle": "somente leitura; copiado para Arquivos só quando você inicia uma importação",
+      "googlePartsNote": "O Rave pede ao Google só o que está marcado. Dá para adicionar mais depois no cartão da conta, e desligar ali Agenda, Contatos e Tarefas sem desconectá-la. O Drive só é copiado para Arquivos quando você inicia uma importação. O Google Fotos não é usado.",
+      "chooser": {
+        "title": "Adicionar uma conta",
+        "description": "Escolha pelo que você quer dela.",
+        "group": {
+          "mail": "E-mail",
+          "calendar": "Agenda e contatos",
+          "chat": "Chat",
+          "photos": "Fotos",
+          "rave": "Outra caixa do Rave"
+        },
+        "gmail": "Gmail / Google Workspace",
+        "gmailHint": "E-mail, e agendas, contatos e tarefas com o mesmo login",
+        "microsoft": "Outlook / Microsoft 365",
+        "microsoftHint": "E-mail e agenda",
+        "imap": "Outra conta de e-mail (IMAP)",
+        "imapHint": "Qualquer provedor, com o endereço e a senha dele",
+        "google": "Google, sem e-mail",
+        "googleHint": "Agendas, contatos e tarefas",
+        "caldav": "CalDAV / CardDAV",
+        "caldavHint": "Nextcloud, iCloud, Fastmail, Radicale e outros servidores de agenda e contatos",
+        "subscription": "Assinatura de agenda (ICS)",
+        "subscriptionHint": "O endereço web de uma agenda, somente leitura",
+        "chatHint": "Entre com um QR code ou um código do app",
+        "immich": "Immich",
+        "immichHint": "Sua biblioteca de fotos, em Arquivos",
+        "immichConnected": "Conectado",
+        "rave": "Entrar em outra caixa de correio",
+        "raveHint": "Outra caixa neste ou em outro servidor Rave, para alternar entre elas",
+        "notOnServer": "Não configurado neste servidor",
+        "chatOff": "O chat está desligado. Ligue-o em Configurações → Chat para adicionar WhatsApp, Signal e outras redes.",
+        "chatNoBridges": "Este servidor não tem redes de chat configuradas. Veja Configurações → Chat."
+      }
     },
     "admin": {
       "title": "Usuários",
@@ -3131,6 +3302,21 @@
         "description": "As entradas mais antigas e os detalhes das suas mensagens são removidos. Isto nunca altera o que é obtido, limpo ou espelhado.",
         "days": "{count, plural, one {# dia} other {# dias}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Contas",
+      "none": "Nenhuma ainda.",
+      "open": "Gerenciar em Contas",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Conta de agenda e contatos",
+      "kindSubscription": "Assinatura",
+      "calendarDescription": "As agendas das suas contas Google e Microsoft, contas de agenda e contatos e assinaturas. Elas são adicionadas e gerenciadas em Configurações → Contas.",
+      "contactsDescription": "Os catálogos de endereços das suas contas Google e contas de agenda e contatos. Eles são adicionados e gerenciados em Configurações → Contas.",
+      "chatDescription": "Suas contas no WhatsApp, Signal, Slack e outras redes. Elas são adicionadas e gerenciadas em Configurações → Contas.",
+      "addCalendar": "Adicionar agenda",
+      "addContacts": "Adicionar contatos",
+      "addChat": "Adicionar conta de chat"
     }
   },
   "mailList": {

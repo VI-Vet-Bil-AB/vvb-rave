@@ -21,7 +21,13 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   api.chosen = null;
-  api.apiGet.mockImplementation(async () => ({ phone_country: { chosen: api.chosen, guessed: "46" } }));
+  api.apiGet.mockImplementation(async (path: string) => {
+    // The accounts the contacts come from (none here).
+    if (path === "/health") return { status: "ok", capabilities: [] };
+    if (path === "/calendar/google") return { configured: true, accounts: [] };
+    if (path === "/calendar/caldav") return { available: false, accounts: [] };
+    return { phone_country: { chosen: api.chosen, guessed: "46" } };
+  });
   api.apiPut.mockImplementation(async (_path: string, body: { phone_country: string | null }) => {
     api.chosen = body.phone_country;
     return { phone_country: { chosen: api.chosen, guessed: "46" } };

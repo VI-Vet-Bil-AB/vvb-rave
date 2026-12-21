@@ -212,6 +212,8 @@ export interface FetchTestResult {
   spam_folder: string | null;
   trash_folder: string | null;
   all_mail: boolean;
+  /** The server refused the username given but took the part before @ (that one). */
+  signed_in_as?: string;
 }
 
 export interface AutoconfigResult {
@@ -490,6 +492,10 @@ export interface OAuthOptions {
   sender_name?: string;
   /** Google: the calendar too, with the same sign-in. */
   calendar?: boolean;
+  /** Google: Google Tasks, Contacts and Drive (read only) too, turned on once signed in. */
+  tasks?: boolean;
+  contacts?: boolean;
+  drive?: boolean;
   /** The address to sign in as. */
   login_hint?: string;
   /** "The whole account" was chosen. */

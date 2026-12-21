@@ -518,7 +518,7 @@
       "planCapped": "Mer enn 2 000 meldinger: resten tas ved neste kjøring.",
       "noSubject": "(uten emne)",
       "signInWith": "Logg på med {provider}",
-      "signInHint": "Ikke behov for passord; Rave får bare tilgang til denne postkassen.",
+      "signInHint": "Du trenger ikke passord; Rave får bare tilgang til denne postkassen.",
       "oauthConnected": "Kontoen er tilkoblet. Ny e-post hentes fra nå av.",
       "oauthCancelled": "Påloggingen ble avbrutt",
       "oauthExpired": "Påloggingen tok for lang tid eller ble startet i en annen nettleser. Prøv igjen.",
@@ -587,7 +587,6 @@
       "tasksInCalendar": "Oppgaver i kalenderen",
       "tasksInCalendarDescription": "Oppgaver med forfallsdato vises på sin dag i kalenderen. Slå av en liste der datoene bare er påminnelser.",
       "showListInCalendar": "Vis {name} i kalenderen",
-      "confirmDisconnect": "Koble fra {email}? Kalenderne forsvinner fra Rave.",
       "fetching": "Henter kalendere …",
       "primary": "primær",
       "readOnly": "skrivebeskyttet",
@@ -597,8 +596,6 @@
       "outcomeExpired": "Påloggingen tok for lang tid; prøv igjen",
       "outcomeFailed": "Google godtok ikke påloggingen; prøv igjen",
       "outcomeUnavailable": "Google-kalendere er ikke satt opp på denne serveren",
-      "accountsMoved": "Google-kalendere og abonnementer",
-      "accountsMovedHint": "Google-kontoer og kalenderne deres finner du under <link>Min konto › Kontoer</link>, sammen med resten av hver konto. Kalenderabonnementer (.ics- og webcal://-adresser) er på samme side, under kontoene.",
       "ownCalendars": "Dine egne kalendere",
       "ownCalendarsHint": "Lag flere kalendere, for eksempel en for familien, i Kalender: «Ny kalender» står under kalenderne dine. Del en ved å åpne ⋯-menyen der og velge «Del…». Alle du deler med, trenger sin egen Rave-pålogging og får «Lese», «Lese og redigere» eller «Bare ledig/opptatt».",
       "outcomeConnectedWhat": "{account} er koblet til: {what}",
@@ -1585,8 +1582,8 @@
       },
       "addAccount": {
         "label": "Legg til konto",
-        "description": "Koble til en annen konto med e-postadressen",
-        "keywords": "ny konto, koble til, logg på med google, logg på med microsoft"
+        "description": "Alle slags kontoer: e-post, kalendere og kontakter, chat, bilder eller en annen Rave-postboks",
+        "keywords": "ny konto, koble til, logg inn med google, logg inn med microsoft"
       },
       "accountSmtp": {
         "label": "Send via en konto",
@@ -1777,6 +1774,111 @@
         "label": "Ta vare på aktivitet i",
         "description": "Hvor mange dager aktivitetsloggen tas vare på",
         "keywords": "lagring, dager, historikk"
+      },
+      "addGmail": {
+        "label": "Legg til Gmail",
+        "description": "E-post fra en Gmail- eller Google Workspace-konto, og om du vil kalendere, kontakter og oppgaver",
+        "keywords": "legg til konto, koble til, e-post"
+      },
+      "addMicrosoft": {
+        "label": "Legg til Outlook eller Microsoft 365",
+        "description": "E-post fra Outlook.com, Hotmail eller Microsoft 365, og om du vil kalenderen",
+        "keywords": "legg til konto, koble til, e-post"
+      },
+      "addImap": {
+        "label": "Legg til en annen e-postkonto (IMAP)",
+        "description": "Hent e-post fra hvilken som helst e-postserver og send gjennom den",
+        "keywords": "annen e-post, jobbkonto, eget domene, legg til konto"
+      },
+      "addGoogle": {
+        "label": "Legg til Google-kalendere og kontakter",
+        "description": "En Google-kontos kalendere, kontakter, oppgaver eller Disk, uten e-posten",
+        "keywords": "google kalender, google kontakter, synkroniser"
+      },
+      "addCaldav": {
+        "label": "Legg til en kalender- og kontaktkonto (CalDAV/CardDAV)",
+        "description": "Kalendere og adressebøker fra Nextcloud, iCloud, Fastmail og andre servere",
+        "keywords": "kalenderkonto, adressebok, kontakter"
+      },
+      "addSubscription": {
+        "label": "Abonner på en kalender (ICS)",
+        "description": "En kalenderlenke (ICS eller webcal), for eksempel helligdager eller et lags terminliste",
+        "keywords": "abonnement, kalenderlenke, helligdager"
+      },
+      "addImmich": {
+        "label": "Koble til Immich",
+        "description": "Bildene og albumene dine fra en Immich-server",
+        "keywords": "bilder, foto, galleri, album"
+      },
+      "addRave": {
+        "label": "Logg inn i en annen Rave-postboks",
+        "description": "En ekstra postboks på denne eller en annen Rave-server, som du bytter til fra kontomenyen",
+        "keywords": "annen postboks, bytt konto, flere kontoer"
+      },
+      "addChatWhatsapp": {
+        "label": "Legg til WhatsApp",
+        "description": "Chattene dine på WhatsApp i Rave",
+        "keywords": "chat, bro, koble til, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Legg til Signal",
+        "description": "Chattene dine på Signal i Rave",
+        "keywords": "chat, bro, koble til, signal"
+      },
+      "addChatTelegram": {
+        "label": "Legg til Telegram",
+        "description": "Chattene dine på Telegram i Rave",
+        "keywords": "chat, bro, koble til, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Legg til Google Messages",
+        "description": "Chattene dine på Google Messages i Rave",
+        "keywords": "chat, bro, koble til, google messages"
+      },
+      "addChatSlack": {
+        "label": "Legg til Slack",
+        "description": "Chattene dine på Slack i Rave",
+        "keywords": "chat, bro, koble til, slack"
+      },
+      "addChatFacebook": {
+        "label": "Legg til Messenger",
+        "description": "Chattene dine på Messenger i Rave",
+        "keywords": "chat, bro, koble til, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Legg til Instagram",
+        "description": "Chattene dine på Instagram i Rave",
+        "keywords": "chat, bro, koble til, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Legg til LinkedIn",
+        "description": "Chattene dine på LinkedIn i Rave",
+        "keywords": "chat, bro, koble til, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Legg til Bluesky",
+        "description": "Chattene dine på Bluesky i Rave",
+        "keywords": "chat, bro, koble til, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Legg til X",
+        "description": "Chattene dine på X i Rave",
+        "keywords": "chat, bro, koble til, x"
+      },
+      "calendarAccounts": {
+        "label": "Kalenderkontoer",
+        "description": "Hvor kalenderne kommer fra: Google, Microsoft, CalDAV og abonnementer, med + Legg til",
+        "keywords": "google kalender, abonnement, legg til kalender, importer kalender"
+      },
+      "contactsAccounts": {
+        "label": "Kontaktkontoer",
+        "description": "Hvor adressebøkene kommer fra: Google og CardDAV, med + Legg til",
+        "keywords": "google kontakter, adressebok, legg til kontakter, importer kontakter"
+      },
+      "chatAccounts": {
+        "label": "Chattekontoer",
+        "description": "Kontoene dine på WhatsApp, Signal, Slack og andre, med + Legg til",
+        "keywords": "legg til chat, logg inn igjen, bro"
       }
     },
     "mailbox": {
@@ -1816,11 +1918,11 @@
     },
     "accounts": {
       "title": "Kontoer",
-      "description": "Postkassen din, de andre kontoene dine og serverne e-posten din sendes via, med alle adresser og hvordan de sender.",
+      "description": "Alle kontoene Rave bruker, til e-post, kalendere, kontakter, chat og bilder, i én liste; under den adressene du sender fra, og serverne de sendes via.",
       "loading": "Laster inn kontoer …",
       "loadFailed": "Kunne ikke laste inn de tilkoblede kontoene dine.",
-      "connected": "Tilkoblede kontoer",
-      "none": "Ingen tilkoblede kontoer ennå. Legg til en med e-postadressen.",
+      "connected": "Kontoene dine",
+      "none": "Ingen andre kontoer ennå. Legg til en med + Legg til.",
       "addAccount": "Legg til konto",
       "continue": "Fortsett",
       "addHint": "Rave slår opp serverne for adressen; deretter velger du hva kontoen skal brukes til, og logger på én gang.",
@@ -1844,7 +1946,7 @@
       "identityMade": "En avsenderidentitet for {email} opprettes for deg; endre navn, signatur og Svar til på kortet.",
       "signIn": "Logg på",
       "usePassword": "Bruk et app-passord i stedet",
-      "oneSignIn": "Én pålogging gir Rave tilgang til både e-posten og kalenderen for denne kontoen.",
+      "oneSignIn": "Med én pålogging får Rave tilgang til alt som er krysset av ovenfor, for denne kontoen.",
       "addedNoFetch": "Kontoen er lagt til.",
       "sendNotOn": "Kontoen er lagt til, men sending via den kunne ikke slås på: {reason}",
       "mail": "E-post",
@@ -1915,7 +2017,7 @@
         "existingAllHint": "Hver mappe i kontoen, én gang, i bakgrunnen. På kontokortet ser du hva det krever (mapper, meldinger, størrelse, dager), og velger og starter det der. Leverandører begrenser nedlastinger (Gmail tillater omtrent 2,5 GB nedlastinger om dagen), så en stor konto tar dager.",
         "addedOffered": "Kontoen er lagt til. Start importen av hele kontoen på kortet.",
         "title": "Importer hele kontoen",
-        "description": "Alt i Gmails All e-post, én gang: e-post i innboksen til Innboks, sendt e-post til Sendt, resten til Arkiv, etiketter som etiketter. Lest og stjernemerket beholdes som de er; ingenting endres i Gmail.",
+        "description": "Alt i «Alle e-poster» i Gmail, én gang: e-post i innboksen til Innboks, sendt e-post til Sendt, resten til Arkiv, etiketter som etiketter. Lest og stjernemerket beholdes som de er; ingenting endres i Gmail.",
         "open": "Importer hele kontoen …",
         "estimating": "Ser gjennom kontoen …",
         "estimate": "{messages, plural, one {# melding} other {# meldinger}}, omtrent {size}: omtrent {days, plural, one {# dag} other {# dager}}. Gmail lar en app laste ned omtrent {daily} per dag, så importen tar pause der og fortsetter av seg selv neste dag. Du kan bruke Rave i mellomtiden.",
@@ -2086,6 +2188,16 @@
         "detachRemove": "Fjern dem fra Rave (de blir hos Google)",
         "detachRemoveHint": "Dine egne kontakter som var koblet, får tilbake sine egne opplysninger. Ingenting slettes hos Google uansett."
       },
+      "googleCalendar": {
+        "offQuestion": "Slutte å synkronisere kalenderne for {name}?",
+        "detachLegend": "Hva som skjer med hendelsene i Rave",
+        "detachKeep": "Behold hendelsene i en egen kalender",
+        "detachKeepHint": "De flyttes til en ny kalender med kontoens navn, med tidspunkter, gjentakelser og gjester (som tekst). Du kan endre den; den synkroniseres ikke lenger med Google.",
+        "detachRemove": "Fjern dem fra Rave (de blir hos Google)",
+        "detachRemoveHint": "Kontoen er fortsatt tilkoblet for de andre delene. Ingenting slettes hos Google uansett.",
+        "kept": "{count, plural, one {# hendelse} other {# hendelser}} beholdt i kalenderen {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Oppgavene",
       "removeTasksKeep": "Behold oppgavene i Rave",
       "removeTasksRemove": "Fjern dem fra Rave (de blir værende hos Google)",
@@ -2096,7 +2208,66 @@
         "title": "Google Disk",
         "description": "Importer kontoens Disk til Filer, kun lesing: ingenting endres hos Google."
       },
-      "addImmich": "Koble til Immich"
+      "addImmich": "Koble til Immich",
+      "signInError": {
+        "partLogin": "Serveren godtok ikke brukernavnet eller passordet.",
+        "partServer": "Rave fikk ikke kontakt med serveren. Sjekk servernavnet og porten.",
+        "partTls": "Den sikre tilkoblingen mislyktes: krypteringsvalget passer ikke til porten, eller serverens sertifikat er ikke klarert.",
+        "tried": "Brukernavn som ble prøvd: {usernames}.",
+        "forms": "Sjekk passordet. Servere vil ha ulike brukernavn: hele adressen, bare delen før @ eller en aliasadresse.",
+        "signedInAs": "Serveren godtok ikke hele adressen som brukernavn, men godtok «{username}»: det lagres."
+      },
+      "connectedDescription": "Først postkassen din på denne serveren, deretter de andre kontoene dine. Merkene viser hva hver konto gir deg; klikk på et merke for å gå til innstillingen.",
+      "add": "Legg til",
+      "mailboxExplained": "Postkassen din på denne Rave-serveren: e-post fra alle kontoene dine lagres her, og det er den andre e-postapper kobler seg til (IMAPS).",
+      "partMailBoth": "Mottar og sender",
+      "parts": {
+        "mail": "E-post",
+        "calendar": "Kalender",
+        "contacts": "Kontakter",
+        "tasks": "Oppgaver",
+        "chat": "Chat",
+        "photos": "Bilder"
+      },
+      "chatCardHint": "Chattene ligger i Chat. Hvordan chatten oppfører seg (statusoppdateringer, historikk, søk), stiller du inn under Innstillinger → Chat.",
+      "serviceContactsGoogle": "Google-kontakter, begge veier",
+      "serviceTasks": "Oppgaver",
+      "serviceTasksGoogle": "Google Tasks, begge veier",
+      "serviceDrive": "Import fra Disk",
+      "serviceDriveGoogle": "bare lesing; kopieres til Filer først når du kjører en import",
+      "googlePartsNote": "Rave ber Google bare om det som er krysset av. Mer kan legges til senere på kontokortet, og Kalender, Kontakter og Oppgaver kan slås av der uten at kontoen kobles fra. Disk kopieres til Filer først når du kjører en import. Google Foto brukes ikke.",
+      "chooser": {
+        "title": "Legg til en konto",
+        "description": "Velg etter hva du vil bruke den til.",
+        "group": {
+          "mail": "E-post",
+          "calendar": "Kalender og kontakter",
+          "chat": "Chat",
+          "photos": "Bilder",
+          "rave": "En annen Rave-postkasse"
+        },
+        "gmail": "Gmail / Google Workspace",
+        "gmailHint": "E-post, og kalendere, kontakter og oppgaver med samme pålogging",
+        "microsoft": "Outlook / Microsoft 365",
+        "microsoftHint": "E-post og kalender",
+        "imap": "Annen e-postkonto (IMAP)",
+        "imapHint": "Hvilken som helst leverandør, med adressen og passordet",
+        "google": "Google, uten e-post",
+        "googleHint": "Kalendere, kontakter og oppgaver",
+        "caldav": "CalDAV / CardDAV",
+        "caldavHint": "Nextcloud, iCloud, Fastmail, Radicale og andre kalender- og kontaktservere",
+        "subscription": "Kalenderabonnement (ICS)",
+        "subscriptionHint": "En kalenders nettadresse, bare lesing",
+        "chatHint": "Logg på med en QR-kode eller en kode fra appen",
+        "immich": "Immich",
+        "immichHint": "Bildebiblioteket ditt, i Filer",
+        "immichConnected": "Tilkoblet",
+        "rave": "Logg på en annen postkasse",
+        "raveHint": "En annen postkasse på denne eller en annen Rave-server, som du kan bytte mellom",
+        "notOnServer": "Ikke satt opp på denne serveren",
+        "chatOff": "Chat er slått av. Slå den på under Innstillinger → Chat for å legge til WhatsApp, Signal og andre nettverk.",
+        "chatNoBridges": "Denne serveren har ingen chatnettverk satt opp. Se Innstillinger → Chat."
+      }
     },
     "admin": {
       "title": "Brukere",
@@ -3131,6 +3302,21 @@
         "description": "Eldre oppføringer og meldingsdetaljene deres fjernes. Det endrer aldri hva som hentes, ryddes eller speiles.",
         "days": "{count, plural, one {# dag} other {# dager}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Kontoer",
+      "none": "Ingen ennå.",
+      "open": "Administrer under Kontoer",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Kalender- og kontaktkonto",
+      "kindSubscription": "Abonnement",
+      "calendarDescription": "Kalenderne fra Google- og Microsoft-kontoene dine, kalender- og kontaktkontoer og abonnementer. De legges til og administreres under Innstillinger → Kontoer.",
+      "contactsDescription": "Adressebøkene fra Google-kontoene dine og kalender- og kontaktkontoer. De legges til og administreres under Innstillinger → Kontoer.",
+      "chatDescription": "Kontoene dine på WhatsApp, Signal, Slack og andre nettverk. De legges til og administreres under Innstillinger → Kontoer.",
+      "addCalendar": "Legg til kalender",
+      "addContacts": "Legg til kontakter",
+      "addChat": "Legg til chattekonto"
     }
   },
   "mailList": {

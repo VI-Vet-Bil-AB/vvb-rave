@@ -10,7 +10,7 @@ import { StatusBadge } from "../SettingsUi";
 import { AddressSummary } from "./AddressSummary";
 import { AutoEmpty } from "./AutoEmpty";
 import { MailboxColourRow } from "./AccountColour";
-import { CardShell, ServiceChip } from "./CardShell";
+import { CardShell, PartChip } from "./CardShell";
 import { MAILBOX_KEY } from "./model";
 
 function TabLink({ tab, children }: { tab: SettingsTabId; children: React.ReactNode }) {
@@ -63,9 +63,11 @@ export function MailboxCard({
       subtitle={me?.email ?? t("thisMailbox")}
       summary={
         <>
+          <p className="text-xs text-muted-foreground" data-testid="mailbox-explained">
+            {ta("mailboxExplained")}
+          </p>
           <div className="flex flex-wrap items-center gap-1.5">
-            <ServiceChip tone="ok">{ta("chipReceiving")}</ServiceChip>
-            {smtpDefault && <ServiceChip tone="ok">{ta("chipSending")}</ServiceChip>}
+            <PartChip part="mail" label={ta("parts.mail")} tone="ok" title={smtpDefault ? ta("partMailBoth") : ta("chipReceiving")} />
           </div>
           <p className="text-xs text-muted-foreground">
             <AddressSummary identities={identities} ownRoute={(r) => r.kind === "default"} />

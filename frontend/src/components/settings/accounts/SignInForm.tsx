@@ -17,6 +17,7 @@ import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { fieldLabelClass, inputClass, selectClass } from "../SettingsUi";
 import { accountInput, googlePasswordRefused, nameTaken, type AccountsContext } from "./model";
+import { SignInError } from "./SignInError";
 
 export const PROVIDER_NAME: Record<string, string> = { google: "Google", microsoft: "Microsoft" };
 export const DEFAULT_PORT: Record<FetchSecurity, number> = { tls: 993, starttls: 143, plain: 143 };
@@ -108,7 +109,7 @@ export function SignInForm({ account, ctx, onDone }: { account: FetchAccount; ct
     password: "",
   });
   const [tested, setTested] = useState<FetchTestResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [googleRefused, setGoogleRefused] = useState(false);
   const save = useSaveFetchAccount();
   const test = useTestFetchAccount();
@@ -130,7 +131,7 @@ export function SignInForm({ account, ctx, onDone }: { account: FetchAccount; ct
 
   /** The error to show; Google refusing the password also gets the app-password hint. */
   const failed = (e: unknown) => {
-    setError(errorMessage(e));
+    setError(e);
     setGoogleRefused(!viaOauth && googlePasswordRefused(e, server.host));
   };
 
@@ -206,17 +207,30 @@ export function SignInForm({ account, ctx, onDone }: { account: FetchAccount; ct
           {tested.spam_folder && ` ${t("testSpam", { folder: tested.spam_folder })}`}
         </p>
       )}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
+      {tested?.signed_in_as && (
+        <p className="text-xs text-muted-foreground" role="status" data-testid="signed-in-as">
+          {ta("signInError.signedInAs", { username: tested.signed_in_as })}
         </p>
       )}
-      {error && googleRefused && <p className="text-xs text-amber-700 dark:text-amber-400">{t("hintAppPasswordGoogle")}</p>}
+      <SignInError error={error} />
+      {!!error && googleRefused && <p className="text-xs text-amber-700 dark:text-amber-400">{t("hintAppPasswordGoogle")}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
-          onClick={() => test.mutate({ ...input(), id: account.id }, { onSuccess: setTested, onError: failed })}
+          onClick={() =>
+            test.mutate(
+              { ...input(), id: account.id },
+              {
+                onSuccess: (r) => {
+                  setTested(r);
+                  // The server took the part before @: that is the username to save.
+                  if (r.signed_in_as) setServer((s) => ({ ...s, username: r.signed_in_as! }));
+                },
+                onError: failed,
+              },
+            )
+          }
           disabled={test.isPending}
         >
           {test.isPending && <Loader2 className="size-4 animate-spin" />}

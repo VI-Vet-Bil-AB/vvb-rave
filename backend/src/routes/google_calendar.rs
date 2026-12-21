@@ -1,12 +1,15 @@
 //! Google calendar accounts (see `crate::calendar::google`).
 //!
 //! - `GET  /api/calendar/google`                 accounts and their calendars
-//! - `GET  /api/calendar/google/connect?hint=&tasks=&contacts=&drive=&return=` Google's login URL (`hint`: the address to
-//!   sign in as; `tasks`, `contacts`, `drive`: also ask for those scopes, `drive` alone without the calendar's;
-//!   `return`: where the browser goes afterwards, `settings` (default) or `files-import`)
+//! - `GET  /api/calendar/google/connect?hint=&tasks=&contacts=&drive=&calendar=&return=` Google's login URL (`hint`:
+//!   the address to sign in as; `tasks`, `contacts`, `drive`: also ask for those scopes, `drive` alone without the
+//!   calendar's; `calendar=0`: not the calendar's either; `return`: where the browser goes afterwards, `settings`
+//!   (default) or `files-import`). Calendar, Tasks and Contacts asked for and granted are turned on.
 //! - `GET  /api/calendar/google/callback`        where Google returns the browser (no session header)
 //! - `PUT  /api/calendar/google/calendars`       show or hide a calendar
 //! - `POST /api/calendar/google/sync`            sync now
+//! - `PUT  /api/calendar/google/accounts/{id}/calendar` turn an account's calendar on or off (`{enabled, keep}`)
+//!   without disconnecting it; off keeps its events in a calendar of the user's own (`keep`) or removes them
 //! - `DELETE /api/calendar/google/accounts/{id}?tasks=keep|remove&contacts=keep|remove` disconnect an account (its task
 //!   lists and contacts kept in Rave by default)
 
@@ -51,6 +54,8 @@ pub struct ConnectQuery {
     contacts: Option<String>,
     /// `1`: also ask for Google Drive, read only (`crate::files_import::drive`).
     drive: Option<String>,
+    /// `0`: do not ask for the calendar (the user left Calendars unticked).
+    calendar: Option<String>,
     /// Where to return to (`google::ReturnTo`, allow-listed): `settings`
     /// (default) or `files-import`. Anything else is refused.
     #[serde(rename = "return")]
@@ -76,10 +81,14 @@ pub async fn connect(
     let (verifier, challenge) = crate::fetch::oauth::pkce_pair();
     let yes = |v: &Option<String>| matches!(v.as_deref(), Some("1" | "true"));
     let (app, tasks, contacts, drive) = (yes(&q.app), yes(&q.tasks), yes(&q.contacts), yes(&q.drive));
+    let no_calendar = matches!(q.calendar.as_deref(), Some("0" | "false"));
+    if no_calendar && !tasks && !contacts && !drive {
+        return Err(AppError::BadRequest("Nothing to connect".to_string()));
+    }
     let to = return_target(q.return_to.as_deref())?;
     let svc = service()?;
     let flow = google::Flow { app, to };
-    let url = svc.auth_url_with(&session.user_hash, &nonce, &challenge, q.hint.as_deref(), flow, google::Extra { tasks, contacts, drive });
+    let url = svc.auth_url_with(&session.user_hash, &nonce, &challenge, q.hint.as_deref(), flow, google::Extra { tasks, contacts, drive, no_calendar });
     // Lax, so it comes back with Google's top-level redirect to the callback.
     let secure = if secure { " Secure;" } else { "" };
     let base = config.base_path.clone().unwrap_or_default();
@@ -194,7 +203,9 @@ pub async fn callback(
             tracing::info!(account = %c.email, connected = %c.features.names(), "Google account connected");
             let svc = Arc::clone(svc);
             let user_hash = st.user_hash.clone();
+            let (email, asked, granted) = (c.email.clone(), st.asked, c.granted);
             tokio::spawn(async move {
+                turn_on_asked(&svc, &pool, &user_hash, &email, asked, granted).await;
                 if let Err(e) = svc.sync_user(&pool, &user_hash).await {
                     tracing::warn!(error = %e, "First Google calendar sync failed");
                 }
@@ -205,6 +216,41 @@ pub async fn callback(
             tracing::warn!(error = %e, "Connecting Google account failed");
             back(st.to, "failed", None)
         }
+    }
+}
+
+/// The parts a connect asked for and Google granted, of those with a switch
+/// (Calendar, Tasks, Contacts): turned on, as when the user switches them on,
+/// so choosing them on the connect screen is enough. One already on stays on.
+/// A failure is logged; the switch on the account's card is still there.
+pub(crate) async fn turn_on_asked(
+    svc: &google::GoogleCalendar,
+    pool: &db::pool::DbPoolManager,
+    user_hash: &str,
+    email: &str,
+    asked: google::Features,
+    granted: google::Features,
+) {
+    let (calendar, tasks, contacts) = (asked.calendar && granted.calendar, asked.tasks && granted.tasks, asked.contacts && granted.contacts);
+    if !calendar && !tasks && !contacts {
+        return;
+    }
+    let email = email.to_string();
+    let id = db::pool::with_user_db(pool, user_hash, move |c| {
+        use rusqlite::OptionalExtension;
+        c.query_row("SELECT id FROM google_accounts WHERE email = ?1", [&email], |r| r.get::<_, i64>(0)).optional().map_err(|e| e.to_string())
+    })
+    .await;
+    let Ok(Some(id)) = id else { return };
+    // Turned off earlier (V157): on again; the caller's sync follows.
+    if calendar && let Err(e) = db::pool::with_user_db(pool, user_hash, move |c| google::keep::turn_on(c, id)).await {
+        tracing::warn!(error = %e, "Turning on the Google calendar chosen when connecting failed");
+    }
+    if contacts && let Err(e) = crate::contacts::google::GoogleContacts::new(svc).set_enabled(pool, user_hash, id, true, true).await {
+        tracing::warn!(error = ?e, "Turning on Google Contacts chosen when connecting failed");
+    }
+    if tasks && let Err(e) = crate::tasks::google::GoogleTasks::new(svc).set_enabled(pool, user_hash, id, true, true).await {
+        tracing::warn!(error = ?e, "Turning on Google Tasks chosen when connecting failed");
     }
 }
 
@@ -267,6 +313,32 @@ pub async fn disconnect(
     Ok(Json(serde_json::json!({ "status": "ok" })).into_response())
 }
 
+#[derive(Deserialize)]
+pub struct CalendarSwitchBody {
+    enabled: bool,
+    /// Turning off: keep its events in a calendar of the user's own (default)
+    /// or remove them from Rave.
+    #[serde(default = "keep_default")]
+    keep: bool,
+}
+
+fn keep_default() -> bool {
+    true
+}
+
+/// Turn an account's calendar on or off (`google::GoogleCalendar::set_calendar`).
+/// `needs_scope`: on, but Google has not granted the calendar yet; `kept_in`:
+/// the calendar its events were kept in.
+pub async fn set_calendar(
+    Extension(session): Extension<SessionState>,
+    Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
+    Path(id): Path<i64>,
+    Json(b): Json<CalendarSwitchBody>,
+) -> Result<Response, AppError> {
+    let done = service()?.set_calendar(&pool, &session.user_hash, id, b.enabled, b.keep).await.map_err(AppError::InternalError)?;
+    let done = done.ok_or_else(|| AppError::NotFound("No such Google account".to_string()))?;
+    Ok(Json(done).into_response())
+}
 
 /// This module's routes (`routes::registry`): signed in, with CSRF; Google's
 /// redirect back without either.
@@ -287,6 +359,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/calendar/google/sync", post(sync_now))
         .demo_hidden()
         .route("/calendar/google/accounts/{id}", delete(disconnect))
+        .demo_hidden()
+        .route("/calendar/google/accounts/{id}/calendar", put(set_calendar))
         .demo_hidden()
         .authed()
         .merge(google_return)

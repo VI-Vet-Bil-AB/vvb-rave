@@ -4,6 +4,7 @@ import { isNativeApp } from "@/lib/nativeBridge";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
 import type { AccountTasksView } from "@/types/task";
+import { calendarKeys } from "@/hooks/useOwnCalendars";
 
 /** One calendar of a connected Google account (backend calendar/google.rs). */
 export interface GoogleCalendarItem {
@@ -34,11 +35,13 @@ export interface GoogleAccount {
   drive_scope?: boolean;
   /** Google has granted Rave the calendar (false: connected for Drive alone; absent from older servers: true). */
   calendar_scope?: boolean;
+  /** Its calendar is switched on (false: turned off without disconnecting; absent from older servers: true). */
+  calendar?: boolean;
 }
 
-/** Whether the account's calendar is on (it may be connected for Drive alone). */
+/** Whether the account's calendar is on (it may be connected for Drive alone, or switched off). */
 export function calendarOn(a: GoogleAccount | null | undefined): a is GoogleAccount {
-  return a != null && a.calendar_scope !== false;
+  return a != null && a.calendar_scope !== false && a.calendar !== false;
 }
 
 /** An account's Google Contacts (backend contacts/google.rs `GoogleContactsView`). */
@@ -83,11 +86,13 @@ function useRefresh() {
 /** Go to Google to connect an account for its calendars (`hint`: the address to sign in as). */
 export function useConnectGoogle() {
   return useMutation({
-    mutationFn: (arg?: string | { hint?: string; tasks?: boolean; contacts?: boolean; drive?: boolean; returnTo?: "files-import" }) => {
-      const { hint, tasks, contacts, drive, returnTo } =
-        typeof arg === "string" || arg === undefined ? { hint: arg, tasks: false, contacts: false, drive: false, returnTo: undefined } : arg;
+    mutationFn: (arg?: string | { hint?: string; calendar?: boolean; tasks?: boolean; contacts?: boolean; drive?: boolean; returnTo?: "files-import" }) => {
+      const { hint, calendar, tasks, contacts, drive, returnTo } =
+        typeof arg === "string" || arg === undefined ? { hint: arg, calendar: undefined, tasks: false, contacts: false, drive: false, returnTo: undefined } : arg;
       const q = new URLSearchParams();
       if (hint) q.set("hint", hint);
+      // Calendars left unticked (choosing what the account is used for): not asked for.
+      if (calendar === false) q.set("calendar", "0");
       // Asks Google for the Tasks or contacts scope too (an added grant; calendars keep theirs).
       if (tasks) q.set("tasks", "1");
       if (contacts) q.set("contacts", "1");
@@ -145,6 +150,33 @@ export function useGoogleTasksSwitch() {
     mutationFn: ({ id, enabled, keep }: { id: number; enabled: boolean; keep?: boolean }) =>
       apiPut<{ tasks: AccountTasksView; needs_scope: boolean }>(`/tasks/google/${id}`, keep === undefined ? { enabled } : { enabled, keep }),
     onSettled: refresh,
+  });
+}
+
+/** What switching an account's calendar did (backend `CalendarSwitch`). */
+export interface GoogleCalendarSwitch {
+  /** On, but Google has not granted the calendar yet: the user approves it at Google. */
+  needs_scope: boolean;
+  /** Off and kept: the calendar of your own its events are in now. */
+  kept_in: number | null;
+  /** How many events were kept. */
+  events: number;
+}
+
+/**
+ * The account's calendar on or off without disconnecting it. Off: its events
+ * kept in a new calendar of your own (`keep`, the default) or removed from Rave.
+ */
+export function useGoogleCalendarSwitch() {
+  const refresh = useRefresh();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, enabled, keep }: { id: number; enabled: boolean; keep?: boolean }) =>
+      apiPut<GoogleCalendarSwitch>(`/calendar/google/accounts/${id}/calendar`, keep === undefined ? { enabled } : { enabled, keep }),
+    onSettled: () => {
+      refresh();
+      void qc.invalidateQueries({ queryKey: calendarKeys.calendars });
+    },
   });
 }
 

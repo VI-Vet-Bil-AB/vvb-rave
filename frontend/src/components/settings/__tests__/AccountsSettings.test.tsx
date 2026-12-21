@@ -7,6 +7,8 @@ import type { FetchAccount } from "@/hooks/useFetchAccounts";
 import type { GoogleAccount } from "@/hooks/useGoogleCalendars";
 import type { Identity } from "@/types/identity";
 import { useSettingsTarget } from "@/lib/settingsTarget";
+import { searchSettings, SETTINGS_INDEX } from "@/lib/settingsRegistry";
+import { addTargetId } from "@/lib/addSources";
 import { useCalDavDialog } from "@/hooks/useCalDavAccounts";
 import { AccountsSettings } from "../accounts/AccountsSettings";
 import { CARDS_STORAGE_KEY } from "../accounts/useCardsOpen";
@@ -87,6 +89,8 @@ let capabilities: string[] = [];
 let exportedAt: number | null = null;
 let googleConfigured = true;
 let caldav: { available: boolean; accounts: unknown[] } = { available: false, accounts: [] };
+let chatState: unknown = null;
+let chatBridges: unknown[] = [];
 
 function renderIt(locale: "en" | "sv" = "en") {
   return renderWithIntl(
@@ -109,6 +113,15 @@ async function card(name: string) {
 }
 const closedCard = (name: string) => screen.findByRole("article", { name });
 
+/** "+ Add", then one choice of the chooser ("gmail", "imap", "google", "rave"…). */
+async function addVia(choice: string) {
+  fireEvent.click(await screen.findByTestId("accounts-add"));
+  const chooser = await screen.findByTestId("add-chooser");
+  const button = within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === choice);
+  if (!button) throw new Error(`no choice ${choice}`);
+  fireEvent.click(button);
+}
+
 describe("Accounts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -126,6 +139,8 @@ describe("Accounts", () => {
     exportedAt = null;
     googleConfigured = true;
     caldav = { available: false, accounts: [] };
+    chatState = null;
+    chatBridges = [];
     useCalDavDialog.setState({ open: false });
     window.history.replaceState(null, "", "/mail#/settings/accounts");
     api.get.mockImplementation(async (path: string) => {
@@ -136,6 +151,9 @@ describe("Accounts", () => {
       if (path === "/calendar/google") return { configured: googleConfigured, accounts: calendars };
       if (path === "/calendar/microsoft") return graph;
       if (path === "/calendar/caldav") return caldav;
+      if (path === "/chat/state" && chatState) return chatState;
+      if (path === "/chat/bridges") return { user_id: "@alice:chat.example.com", bridges: chatBridges };
+      if (path.startsWith("/calendar/google/connect")) return { url: "https://accounts.google.com/o/oauth2/v2/auth?x=2" };
       if (path.startsWith("/fetch-accounts/autoconfig")) {
         const email = decodeURIComponent(path.split("email=")[1]);
         if (email.endsWith("@gmail.com")) {
@@ -160,7 +178,8 @@ describe("Accounts", () => {
   it("shows each account as a card with its services and status", async () => {
     renderIt();
     const g = await card("Gmail");
-    expect(within(g).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Receiving", "Sending", "Calendar"]);
+    expect(within(g).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Mail", "Calendar", "Contacts", "Tasks"]);
+    expect(within(g).getByRole("button", { name: "Mail: Receiving and sending" })).toBeTruthy();
     expect(within(g).getByTestId("account-status").textContent).toMatch(/3 messages today/);
     expect(g.querySelector('[data-provider="google"]')).not.toBeNull();
     // Its address counted (listed in the table on top), not the mailbox's own.
@@ -459,7 +478,7 @@ describe("Accounts", () => {
     expect(within(d).getByTestId("delivery-hint").textContent).toMatch(/Your filters \(Sieve\) decide/);
   });
 
-  it("shows Add account and the calendar add buttons disabled in the public demo, with why", async () => {
+  it("offers only another Rave mailbox in the public demo's chooser, with why", async () => {
     capabilities = ["demo", "smtp_default"];
     googleConfigured = false;
     accounts = [];
@@ -468,17 +487,15 @@ describe("Accounts", () => {
     expect((await screen.findByTestId("demo-accounts-intro")).textContent).toBe(
       "In your own Rave you add Gmail, Outlook and other accounts here; the demo can't connect to other servers.",
     );
-    const add = screen.getByRole("button", { name: /Add account/ });
-    expect(add.getAttribute("aria-disabled")).toBe("true");
-    const note = document.getElementById(add.getAttribute("aria-describedby")!);
-    expect(note?.textContent).toBe("Not available in the demo: it can't connect to other servers");
-    expect(note?.className).not.toContain("sr-only");
-    fireEvent.click(add);
+    fireEvent.click(screen.getByTestId("accounts-add"));
+    const chooser = await screen.findByTestId("add-chooser");
+    expect(within(chooser).getByText("Not available in the demo: it can't connect to other servers")).toBeTruthy();
+    const choices = within(chooser).getAllByTestId("add-choice");
+    const enabled = choices.filter((b) => !b.hasAttribute("aria-disabled")).map((b) => b.getAttribute("data-choice"));
+    expect(enabled).toEqual(["rave"]);
+    expect(choices.map((b) => b.getAttribute("data-choice"))).toEqual(expect.arrayContaining(["gmail", "imap", "subscription"]));
+    fireEvent.click(choices.find((b) => b.getAttribute("data-choice") === "imap")!);
     expect(screen.queryByLabelText("Email address")).toBeNull();
-    for (const name of [/calendar & contacts account/, /Add subscription/]) {
-      const b = screen.getAllByRole("button", { name }).find((el) => el.hasAttribute("data-demo-locked"));
-      expect(b?.getAttribute("aria-disabled")).toBe("true");
-    }
   });
 
   it("labels the demo's example accounts as demo accounts, not Off, with nothing to change and no errors (#85)", async () => {
@@ -544,7 +561,7 @@ describe("Accounts", () => {
     await card("Gmail");
     expect(screen.queryByTestId("demo-accounts-intro")).toBeNull();
     expect(document.querySelector("[data-demo-locked]")).toBeNull();
-    expect(screen.getByRole("button", { name: /Add account/ }).hasAttribute("aria-disabled")).toBe(false);
+    expect(screen.getByTestId("accounts-add").hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("adds an account: address, services, one sign-in", async () => {
@@ -555,7 +572,7 @@ describe("Accounts", () => {
     accounts = [];
     calendars = [];
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: /Add account/ }));
+    await addVia("imap");
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "anna@work.example" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     await screen.findByText(/found at the provider/);
@@ -595,16 +612,16 @@ describe("Accounts", () => {
     Object.defineProperty(window, "location", { configurable: true, value: { ...loc, search: "", set href(v: string) { assign(v); } } });
     try {
       renderIt();
-      fireEvent.click(await screen.findByRole("button", { name: /Add account/ }));
+      await addVia("gmail");
       fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "anna@gmail.com" } });
       fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-      await screen.findByText(/One sign-in gives Rave access to both/);
+      await screen.findByText(/One sign-in gives Rave access to everything ticked above/);
       expect(screen.queryByLabelText("Password or app password")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: /Sign in with Google/ }));
       await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x=1"));
       expect(api.post).toHaveBeenCalledWith(
         "/fetch-accounts/oauth/google/start",
-        expect.objectContaining({ name: "Gmail", receive: true, send: true, calendar: true, login_hint: "anna@gmail.com" }),
+        expect.objectContaining({ name: "Gmail", receive: true, send: true, calendar: true, contacts: false, tasks: false, login_hint: "anna@gmail.com" }),
       );
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: loc });
@@ -654,6 +671,46 @@ describe("Accounts", () => {
       expect((within(choice).getByRole("radio", { name: /Keep the tasks in Rave/ }) as HTMLInputElement).checked).toBe(true);
       fireEvent.click(within(choice).getByRole("button", { name: "Stop syncing" }));
       await waitFor(() => expect(api.put).toHaveBeenCalledWith("/tasks/google/5", { enabled: false, keep: true }));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: loc });
+    }
+  });
+
+  it("Google calendar: off keeps or removes its events without disconnecting; on again asks Google for the calendar when missing", async () => {
+    api.put.mockResolvedValueOnce({ needs_scope: false, kept_in: 9, events: 3 });
+    const view = renderIt();
+    const g = await card("Gmail");
+    fireEvent.click(within(g).getByRole("switch", { name: "Calendar" }));
+    let choice = within(g).getByTestId("detach-choice");
+    expect(choice.textContent).toContain("Stop syncing the calendars of anna@gmail.com?");
+    expect((within(choice).getByRole("radio", { name: /Keep the events in a calendar of your own/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(within(choice).getByRole("button", { name: "Stop syncing" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: false, keep: true }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("3 events kept in the calendar Google – anna@gmail.com."));
+    expect(api.del).not.toHaveBeenCalled();
+
+    api.put.mockResolvedValueOnce({ needs_scope: false, kept_in: null, events: 0 });
+    fireEvent.click(within(g).getByRole("switch", { name: "Calendar" }));
+    choice = within(g).getByTestId("detach-choice");
+    fireEvent.click(within(choice).getByRole("radio", { name: /Remove them from Rave/ }));
+    fireEvent.click(within(choice).getByRole("button", { name: "Stop syncing" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: false, keep: false }));
+    view.unmount();
+
+    calendars = [{ ...gmailCalendar, calendars: [], calendar: false, calendar_scope: false }, workCalendar];
+    api.put.mockResolvedValueOnce({ needs_scope: true, kept_in: null, events: 0 });
+    const assign = vi.fn();
+    const loc = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...loc, search: "", set href(v: string) { assign(v); } } });
+    try {
+      renderIt();
+      const g2 = await card("Gmail");
+      const sw = within(g2).getByRole("switch", { name: "Calendar" });
+      expect(sw.getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(sw);
+      await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: true }));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com"));
+      await waitFor(() => expect(assign).toHaveBeenCalled());
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: loc });
     }
@@ -1020,7 +1077,7 @@ describe("Accounts", () => {
   it("speaks Swedish", async () => {
     renderIt("sv");
     const g = await card("Gmail");
-    expect(within(g).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Tar emot", "Skickar", "Kalender"]);
+    expect(within(g).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["E-post", "Kalender", "Kontakter", "Uppgifter"]);
     expect(within(g).getByText(/3 meddelanden i dag/)).toBeDefined();
     expect(within(g).getByTestId("address-summary").textContent).toMatch(/^1 adress/);
     // A Google account's contacts sync with Google; others' come from a calendar & contacts account.
@@ -1028,9 +1085,123 @@ describe("Accounts", () => {
     const d = await card("Work");
     expect(within(d).getAllByText("Kalender- och kontaktkonton (CalDAV/CardDAV) är inte inställda på den här servern.")).toHaveLength(2);
     expect(within(d).getByText(/Hämtad e-post läggs direkt i den här mappen/)).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: /Lägg till konto/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Lägg till" }));
+    expect(within(await screen.findByTestId("add-chooser")).getByRole("heading", { name: "E-post" })).toBeDefined();
+    await addVia("imap");
     expect(screen.getByRole("button", { name: /Fortsätt/ })).toBeDefined();
   });
+  describe("adding from one chooser, chat accounts among the others", () => {
+    const whatsapp = {
+      id: "whatsapp",
+      name: "WhatsApp bridge",
+      network: "whatsapp",
+      login_flows: [{ id: "qr", name: "QR code", description: "Scan a QR code" }],
+      logins: [{ id: "4670000000", name: "+46 70 000 00 00", state: "BAD_CREDENTIALS" }],
+      active_login: null,
+    };
+
+    it("explains the mailbox and groups the chooser by what an account brings", async () => {
+      renderIt();
+      expect((await screen.findByTestId("mailbox-explained")).textContent).toMatch(/what other mail apps connect to \(IMAPS\)/);
+      fireEvent.click(screen.getByTestId("accounts-add"));
+      const chooser = await screen.findByTestId("add-chooser");
+      expect(within(chooser).getAllByTestId("add-group").map((g) => g.getAttribute("data-group"))).toEqual(["mail", "calendar", "photos", "rave"]);
+      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "google", "caldav", "subscription", "immich", "rave"]);
+      // Calendar & contacts accounts are not set up here: shown, not offered.
+      expect(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "caldav")!.getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("connects Google for calendar & contacts only, asking for just the ticked parts", async () => {
+      oauth = ["google"];
+      accounts = [];
+      calendars = [];
+      const assign = vi.fn();
+      const loc = window.location;
+      Object.defineProperty(window, "location", { configurable: true, value: { ...loc, search: "", set href(v: string) { assign(v); } } });
+      try {
+        renderIt();
+        await addVia("google");
+        fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "anna@gmail.com" } });
+        fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+        await screen.findByTestId("google-parts-note");
+        expect(screen.getByTestId("google-parts-note").textContent).toMatch(/Google Photos is not used/);
+        // No mail to start with: unticked.
+        expect(screen.getByRole("checkbox", { name: /Receive/ }).getAttribute("aria-checked")).toBe("false");
+        fireEvent.click(screen.getByRole("checkbox", { name: /^Calendar/ }));
+        fireEvent.click(screen.getByRole("checkbox", { name: /^Contacts/ }));
+        fireEvent.click(screen.getByRole("button", { name: /Sign in with Google/ }));
+        await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x=2"));
+        const connect = api.get.mock.calls.map((c) => String(c[0])).find((p) => p.startsWith("/calendar/google/connect"))!;
+        const q = new URLSearchParams(connect.split("?")[1]);
+        expect(q.get("calendar")).toBe("0");
+        expect(q.get("contacts")).toBe("1");
+        expect(q.get("tasks")).toBeNull();
+        expect(api.post).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(window, "location", { configurable: true, value: loc });
+      }
+    });
+
+    it("has a settings-search entry for every choice in + Add", async () => {
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [whatsapp, { ...whatsapp, id: "signal", name: "Signal bridge", network: "signal", logins: [] }];
+      capabilities = [...capabilities, "calendar_caldav"];
+      caldav = { available: true, accounts: [] };
+      renderIt();
+      await screen.findByRole("article", { name: "WhatsApp: +46 70 000 00 00" });
+      fireEvent.click(screen.getByTestId("accounts-add"));
+      const chooser = await screen.findByTestId("add-chooser");
+      const choices = within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice")!);
+      expect(choices).toEqual(expect.arrayContaining(["gmail", "imap", "google", "caldav", "subscription", "immich", "rave", "chat-whatsapp", "chat-signal"]));
+      const indexed = new Set(SETTINGS_INDEX.map((e) => e.id));
+      for (const c of choices) expect(indexed.has(addTargetId(c)), c).toBe(true);
+    });
+
+    it.each([
+      ["gmail", "gmail"],
+      ["whatsapp", "chat-whatsapp"],
+      ["immich", "immich"],
+      ["ics", "subscription"],
+    ])("a search for %s opens + Add at its choice", async (query, choice) => {
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [whatsapp];
+      const [hit] = searchSettings(query);
+      expect(hit.tab).toBe("accounts");
+      expect(hit.id).toBe(addTargetId(choice));
+      act(() => useSettingsTarget.getState().request(hit.id));
+      renderIt();
+      const chooser = await screen.findByTestId("add-chooser");
+      const button = within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === choice)!;
+      expect(button.id).toBe(hit.id);
+      await waitFor(() => expect(document.activeElement).toBe(button));
+    });
+
+    it("opens + Add at a feature's group when a feature tab asks", async () => {
+      act(() => useSettingsTarget.getState().request(addTargetId("group-calendar")));
+      renderIt();
+      const chooser = await screen.findByTestId("add-chooser");
+      await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("google"));
+      expect(chooser.contains(document.activeElement)).toBe(true);
+    });
+
+    it("lists chat accounts as cards and adds one from the chooser, in the bridge's own sign-in", async () => {
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [whatsapp];
+      renderIt();
+      const wa = await screen.findByRole("article", { name: "WhatsApp: +46 70 000 00 00" });
+      expect(within(wa).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Chat"]);
+      expect(within(wa).getByTestId("chat-bridge-login-state").textContent).toBe("Needs signing in again");
+      fireEvent.click(screen.getByTestId("accounts-add"));
+      const chooser = await screen.findByTestId("add-chooser");
+      const choice = within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "chat-whatsapp")!;
+      expect(choice.closest("[data-group]")?.getAttribute("data-group")).toBe("chat");
+      expect(within(chooser).getByTestId("chat-more-networks")).toBeTruthy();
+      fireEvent.click(choice);
+      expect(await screen.findByTestId("bridge-login-dialog")).toBeTruthy();
+      expect(screen.queryByTestId("add-chooser")).toBeNull();
+    });
+  });
+
   describe("the overview and the addresses", () => {
     const mailgun = { mode: "custom" as const, account_id: null, host: "smtp.mailgun.org", port: 587, security: "starttls" as const, username: "postmaster@mg.example", has_password: true };
     const info: Identity = { ...ownIdentity, id: 12, email: "info@here.example", display_name: "", is_default: false, signature_html: "", reply_to: "support@here.example", smtp: mailgun };
@@ -1217,7 +1388,7 @@ describe("Accounts", () => {
       const first = renderIt();
       const g = await closedCard("Gmail");
       await waitFor(() => expect(isOpen(g)).toBe(true));
-      expect(within(g).getAllByTestId("service-chip")[0].textContent).toBe("Receiving failed");
+      expect(within(g).getByRole("button", { name: "Mail: Receiving failed" })).toBeTruthy();
       expect(within(g).getByTestId("summary-error").textContent).toBe("Login failed");
       fireEvent.click(disclosure(g));
       first.unmount();

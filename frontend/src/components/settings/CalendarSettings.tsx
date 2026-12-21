@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
 import { getEventColorClasses, resolveWeekStart } from "@/components/calendar/calendarUtils";
 import { Switch } from "@/components/ui/switch";
 import { useTaskLists } from "@/hooks/useTasks";
@@ -8,8 +7,8 @@ import { useHiddenCalendarTaskLists, useSetCalendarTaskList } from "@/hooks/useC
 import { cn } from "@/lib/utils";
 import { formatWeekday } from "@/lib/i18n/format";
 import { useCalendarSettings, useUpdateCalendarSettings } from "@/hooks/useCalendar";
-import { useUiStore } from "@/stores/useUiStore";
 import { useTranslations } from "@/lib/i18n";
+import { CalendarAccounts } from "./accounts/FeatureAccounts";
 import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 /**
@@ -47,7 +46,7 @@ function CalendarTaskLists() {
   );
 }
 
-/** How the calendar is shown. The calendars of Google accounts are under Accounts. */
+/** How the calendar is shown, and the accounts its calendars come from (managed under Accounts). */
 export function CalendarSettings() {
   const t = useTranslations("settings.calendars");
   const tc = useTranslations("common");
@@ -90,22 +89,7 @@ export function CalendarSettings() {
         </p>
       </SettingsSection>
 
-      <SettingsSection title={t("accountsMoved")} card={false}>
-        <p className="text-sm text-muted-foreground">
-          {t.rich("accountsMovedHint", {
-            link: (chunks) => (
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
-                onClick={() => useUiStore.getState().setSettingsTab("accounts")}
-              >
-                <CalendarDays className="size-3.5" />
-                {chunks}
-              </button>
-            ),
-          })}
-        </p>
-      </SettingsSection>
+      <CalendarAccounts />
     </SettingsPage>
   );
 }
