@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { AlertDialog, alertButtonClass } from "@/components/ui/AlertDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { useChatRooms } from "@/hooks/useChat";
 import { defaultTaskList, rememberTaskList, useTaskLists } from "@/hooks/useTasks";
 import { fromLocalInputValue } from "@/lib/snooze";

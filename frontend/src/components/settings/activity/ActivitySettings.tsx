@@ -5,6 +5,7 @@ import { Loader2, X } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { useUiStore } from "@/stores/useUiStore";
 import { Chip } from "@/components/ui/Chip";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import {
   ACTIVITY_KINDS,
   ACTIVITY_OUTCOMES,
@@ -117,11 +118,11 @@ export function ActivitySettings() {
             </label>
             <label>
               <span className={fieldLabelClass}>{t("filters.from")}</span>
-              <input type="date" className={selectClass} value={filters.from ?? ""} max={filters.to ?? undefined} onChange={(e) => set({ from: e.target.value || null })} />
+              <DateTimeField dateOnly ariaLabel={t("filters.from")} value={filters.from ?? ""} max={filters.to ?? undefined} onChange={(v) => set({ from: v || null })} />
             </label>
             <label>
               <span className={fieldLabelClass}>{t("filters.to")}</span>
-              <input type="date" className={selectClass} value={filters.to ?? ""} min={filters.from ?? undefined} onChange={(e) => set({ to: e.target.value || null })} />
+              <DateTimeField dateOnly ariaLabel={t("filters.to")} value={filters.to ?? ""} min={filters.from ?? undefined} onChange={(v) => set({ to: v || null })} />
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">

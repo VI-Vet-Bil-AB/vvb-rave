@@ -1,6 +1,6 @@
 "use client";
 
-import { DateTimeField } from "./DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";

@@ -10,6 +10,10 @@ version may change configuration or behaviour. Details of each change are in
 
 - **Emails posted to a Slack channel show as emails**. An email sent to a channel's address (an AWS CloudWatch alarm through SNS, say) reaches Rave through the bridge as a file of its HTML, which was shown as a block of raw HTML code. Such a file (an HTML file, or one whose text is a whole HTML document) is now a small email card as in Slack: an envelope, the subject and the time. Clicking it opens the email beside the chat, where threads open, rendered in the same sandboxed frame as mail with your remote-image setting, with *View source* and *Download*. HTML and XML shared as code are now recognised and coloured as such. See [Chat](docs/chat.md).
 
+### Fixed
+
+- **Activity's From and To dates follow the Date format setting**: with ISO they are typed as 2026-12-21, like the calendar's fields, instead of in the browser's date field and language.
+
 ## [0.24.0] – 2026-12-21
 
 ### Added

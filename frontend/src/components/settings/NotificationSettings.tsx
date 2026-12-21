@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { CheckRow, SettingsBlock, SettingsLoading, SettingsPage, SettingsRow, SettingsSection, StatusBadge, fieldLabelClass } from "./SettingsUi";
 import { decodeImapUtf7 } from "@/lib/imapUtf7";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { useTranslations } from "@/lib/i18n";
 import { isNativeApp, nativeDeviceId, postToApp, setNativeDeviceId } from "@/lib/nativeBridge";
 import { usePushDevices } from "@/hooks/useSessions";

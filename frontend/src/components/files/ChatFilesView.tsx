@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Download, Eye, FolderInput, Loader2, Message
 import { DropdownMenu } from "radix-ui";
 import { Sheet } from "@/components/ui/Sheet";
 import { AttachmentPreviewer } from "@/components/mail/ReadingPane/AttachmentPreviewer";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import { openChatHit } from "@/components/chat/ChatSearchHit";
 import { useChatFiles, type ChatFileFilter } from "@/hooks/useFiles";

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/input";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { Label } from "@/components/ui/label";
 import { defaultTaskList, rememberTaskList, useCreateTask, useTaskLists } from "@/hooks/useTasks";
 import { resolveFolderId } from "@/lib/folders";
