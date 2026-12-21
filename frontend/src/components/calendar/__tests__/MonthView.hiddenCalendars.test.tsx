@@ -138,3 +138,13 @@ describe("calendars hidden in the quick list", () => {
     expect(screen.getByText("Home match")).toBeTruthy();
   });
 });
+
+describe("a calendar shared free/busy only", () => {
+  it("shows its blocks hatched, titled as the listing labels them", () => {
+    EVENTS.push({ ...ev(`share:${"a".repeat(32)}:busy-0123456789abcdef`, "Busy", [`share:${"a".repeat(32)}`], 6), source: "shared-freebusy", color: "busy" });
+    renderWithIntl(<MonthView weekStartsOn={1} timeFormat="auto" />);
+    const block = screen.getByText("Busy").closest("button");
+    expect(block?.className).toMatch(/calendar-busy-hatch/);
+    expect(screen.getByText("Dentist").closest("button")?.className).not.toMatch(/calendar-busy-hatch/);
+  });
+});

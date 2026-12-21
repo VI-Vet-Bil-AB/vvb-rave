@@ -829,3 +829,14 @@ mark.search-hit {
 .dark .hl-addition {
   background: #033a16;
 }
+
+/* A busy block of a calendar shared "Free/busy only" (calendar/calendarUtils BUSY_CLASSES):
+   neutral diagonal hatching, the same in every event colour scheme. */
+.calendar-busy-hatch {
+  background-color: color-mix(in oklab, var(--muted-foreground) 10%, transparent);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--muted-foreground) 22%, transparent) 0 4px,
+    transparent 4px 9px
+  );
+}

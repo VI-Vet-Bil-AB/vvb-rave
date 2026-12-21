@@ -20,15 +20,22 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { CalendarShareLogEntry, OwnCalendar, ShareRole } from "@/types/calendar";
 
-const ROLES: readonly ShareRole[] = ["read", "write"];
+const ROLES: readonly ShareRole[] = ["freebusy", "read", "write"];
+
+/** A role's name in the dialog. */
+function useRoleLabel(): (r: string | undefined) => string {
+  const t = useTranslations("calendar.sharing");
+  return (r) => (r === "write" ? t("roleWrite") : r === "freebusy" ? t("roleFreebusy") : t("roleRead"));
+}
 
 const SELECT_CLASS = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
 /**
  * Sharing one of the user's own calendars with other users of this Rave:
  * add a member by login (no user directory: the login has to be known), give
- * them Read or Read and edit, change or remove at once; the Log tab lists who
- * was added, changed, removed or left.
+ * them Free/busy only (busy times, no titles or details), Read or Read and
+ * edit, change or remove at once; the Log tab lists who was added, changed,
+ * removed or left.
  */
 export function CalendarShareDialog({ calendar, onClose }: { calendar: OwnCalendar; onClose: () => void }) {
   const t = useTranslations("calendar.sharing");
@@ -67,7 +74,7 @@ function Members({ calendar }: { calendar: OwnCalendar }) {
   const remove = useRemoveCalendarMember();
   const [login, setLogin] = useState("");
   const [role, setNewRole] = useState<ShareRole>("read");
-  const roleLabel = (r: string) => (r === "write" ? t("roleWrite") : t("roleRead"));
+  const roleLabel = useRoleLabel();
   const submit = () => {
     const who = login.trim();
     if (!who) return;
@@ -82,7 +89,7 @@ function Members({ calendar }: { calendar: OwnCalendar }) {
   return (
     <div className="space-y-4">
       <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground" data-testid="share-notice">
-        {t("notice")}
+        {role === "freebusy" ? t("noticeFreebusy") : t("notice")}
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -125,7 +132,7 @@ function Members({ calendar }: { calendar: OwnCalendar }) {
                 <span className="min-w-0 flex-1 truncate text-sm">{m.login}</span>
                 <select
                   aria-label={t("roleOf", { login: m.login })}
-                  value={m.role === "write" ? "write" : "read"}
+                  value={m.role}
                   onChange={(e) =>
                     setRole.mutate(
                       { id: calendar.id, share: m.share, role: e.target.value as ShareRole },
@@ -166,7 +173,7 @@ function Members({ calendar }: { calendar: OwnCalendar }) {
 function Log({ calendar }: { calendar: OwnCalendar }) {
   const t = useTranslations("calendar.sharing");
   const { data: log, isLoading } = useCalendarShareLog(calendar.id);
-  const role = (r: string | undefined) => (r === "write" ? t("roleWrite") : t("roleRead"));
+  const role = useRoleLabel();
   const text = (e: CalendarShareLogEntry): string => {
     const d = logDetail(e.detail);
     switch (e.event) {

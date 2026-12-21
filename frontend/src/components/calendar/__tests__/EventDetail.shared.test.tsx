@@ -113,4 +113,20 @@ describe("EventDetail for a shared calendar's event", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
+
+  it("shows a free/busy block as busy time only, without Edit or Delete", () => {
+    state.event = {
+      ...base,
+      id: `share:${"a".repeat(32)}:busy-0123456789abcdef`,
+      title: "Busy",
+      source: "shared-freebusy",
+      color: "busy",
+      shared: { ...base.shared!, role: "freebusy", can_edit: false },
+    };
+    renderIt();
+    expect(screen.getByText("Busy")).toBeDefined();
+    expect(screen.getByTestId("shared-read-only").textContent).toBe("Only free/busy times are shared with you.");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
 });
