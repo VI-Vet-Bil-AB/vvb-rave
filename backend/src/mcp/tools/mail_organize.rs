@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mailbox::{check_uids, fid, folders, require_folder, uids_schema};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, outcome, user_db};
 use crate::auth::app_tokens::SCOPE_MAIL_ORGANIZE;
 use crate::db;
 use crate::routes;
@@ -203,35 +203,12 @@ async fn tags(ctx: &ToolCtx, a: TagArgs, add: bool) -> Result<ToolOutput, ToolEr
         }
     }
     let s = &ctx.services;
+    let messages = |uids: &[u32]| uids.iter().map(|uid| (*uid, a.folder.clone())).collect::<Vec<_>>();
     for id in ids {
-        if add {
-            let messages: Vec<Value> = a.uids.iter().map(|uid| json!({ "uid": uid, "folder": fid(ctx, &a.folder) })).collect();
-            let body = serde_json::from_value(json!({ "messages": messages })).map_err(|e| ToolError::from(e.to_string()))?;
-            answer(
-                routes::tags::bulk_tag_handler(
-                    Extension(ctx.session.clone()),
-                    Extension(s.config.clone()),
-                    Extension(s.imap_client.clone()),
-                    Extension(s.db_pool_manager.clone()),
-                    Path(id),
-                    Json(body),
-                )
-                .await,
-            )
-            .await?;
-        } else {
-            for uid in &a.uids {
-                answer(
-                    routes::tags::untag_message_handler(
-                        Extension(ctx.session.clone()),
-                        Extension(s.imap_client.clone()),
-                        Extension(s.db_pool_manager.clone()),
-                        Path((id.clone(), fid(ctx, &a.folder), *uid)),
-                    )
-                    .await,
-                )
-                .await?;
-            }
+        // Removed one message at a time, as the web removes a tag.
+        let batches: Vec<&[u32]> = if add { vec![&a.uids] } else { a.uids.chunks(1).collect() };
+        for uids in batches {
+            outcome(crate::tags::tag_messages(&ctx.session, &s.config, s.imap_client.as_ref(), &s.db_pool_manager, &id, messages(uids), add).await).await?;
         }
     }
     let n = a.uids.len();

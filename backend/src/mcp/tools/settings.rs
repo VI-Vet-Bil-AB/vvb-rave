@@ -144,11 +144,10 @@ pub(super) async fn list_filters(ctx: &ToolCtx) -> Result<ToolOutput, ToolError>
 }
 
 pub(super) async fn list_tags(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
-    let v = answer(routes::tags::list_tags_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone())).await).await?;
-    let rows: Vec<Value> = v["tags"]
-        .as_array()
-        .map(|t| t.iter().map(|t| json!({ "name": t["name"], "color": t["color"], "messages": t["message_count"], "unread": t["unread_count"] })).collect())
-        .unwrap_or_default();
+    // Also makes tags of keywords other mail programs set, as the web's list does.
+    let tags = user_db(ctx, db::tags::list_tags).await?;
+    let rows: Vec<Value> =
+        tags.iter().map(|t| json!({ "name": t.name, "color": t.color, "messages": t.message_count, "unread": t.unread_count })).collect();
     let count = rows.len();
     Ok(ToolOutput { text: user_configured(&format!("{count} tags."), &json!({ "tags": rows })), count: Some(count as i64), detail: None })
 }

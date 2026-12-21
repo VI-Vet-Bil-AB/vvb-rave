@@ -417,13 +417,13 @@ async fn set_flags(ctx: &JobCtx, folder: &str, batch: &[u32], flags: &[String], 
 
 /// Add or remove a tag on a batch.
 async fn set_tag(ctx: &JobCtx, tag: &db::tags::MessageTag, folder: &str, batch: &[u32], add: bool) -> Result<(), String> {
-    let tag_ctx = crate::routes::tags::TagCtx {
+    let tag_ctx = crate::tags::TagCtx {
         imap_client: ctx.imap.as_ref(),
         creds: &ctx.creds,
         db_pool_manager: &ctx.db,
         user_hash: &ctx.user_hash,
     };
-    crate::routes::tags::set_tag_on_messages(tag_ctx, tag, folder, batch.to_vec(), add)
+    crate::tags::set_tag_on_messages(tag_ctx, tag, folder, batch.to_vec(), add)
         .await
         .map(|_| ())
         .map_err(|e| format!("Tagging in {folder} failed: {e}"))

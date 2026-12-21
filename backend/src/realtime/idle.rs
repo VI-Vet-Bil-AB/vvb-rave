@@ -760,8 +760,8 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
                                 })
                                 .await;
                                 if let Ok(Some(tag)) = tag {
-                                    let ctx = crate::routes::tags::TagCtx { imap_client: imap_client.as_ref(), creds, db_pool_manager, user_hash };
-                                    if let Err(e) = crate::routes::tags::set_tag_on_messages(ctx, &tag, "INBOX", vec![msg.uid], true).await {
+                                    let ctx = crate::tags::TagCtx { imap_client: imap_client.as_ref(), creds, db_pool_manager, user_hash };
+                                    if let Err(e) = crate::tags::set_tag_on_messages(ctx, &tag, "INBOX", vec![msg.uid], true).await {
                                         tracing::warn!(error = %e, uid = msg.uid, "filter tag failed");
                                     }
                                 }

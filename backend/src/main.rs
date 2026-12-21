@@ -30,6 +30,7 @@ mod internal_stats;
 mod imap;
 mod imap_utf7;
 mod tag_jobs;
+mod tags;
 mod bulk_jobs;
 mod tag_keywords;
 mod link_proxy;

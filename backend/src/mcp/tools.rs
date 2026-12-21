@@ -330,6 +330,16 @@ async fn answer(r: Result<Response, AppError>) -> Result<Value, ToolError> {
     })
 }
 
+/// A feature module's answer for the agent: its error as [`answer`] gives
+/// a route's (Rave's own refusals as they are, anything else that may quote
+/// mail inside the untrusted wrapper, no internal error's text).
+async fn outcome<T>(r: Result<T, AppError>) -> Result<T, ToolError> {
+    match r {
+        Ok(v) => Ok(v),
+        Err(e) => Err(answer(Err(e)).await.err().unwrap_or_else(|| ToolError::from("Rave could not do this (internal error)"))),
+    }
+}
+
 fn cut(s: &str, max: usize) -> (String, bool) {
     match s.char_indices().nth(max) {
         Some((i, _)) => (s[..i].to_string(), true),

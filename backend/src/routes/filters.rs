@@ -859,14 +859,14 @@ pub async fn apply_filters_handler(
                             let tag = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
                                 db::tags::get_tag(conn, &tag_id)
                             }).await;
-                            let ctx = crate::routes::tags::TagCtx {
+                            let ctx = crate::tags::TagCtx {
                                 imap_client: imap_client.as_ref(),
                                 creds: &creds,
                                 db_pool_manager: &db_pool_manager,
                                 user_hash: &session.user_hash,
                             };
                             let result = match tag {
-                                Ok(Some(tag)) => crate::routes::tags::set_tag_on_messages(ctx, &tag, "INBOX", vec![msg.uid], true).await.map(|_| ()),
+                                Ok(Some(tag)) => crate::tags::set_tag_on_messages(ctx, &tag, "INBOX", vec![msg.uid], true).await.map(|_| ()),
                                 Ok(None) => Ok(()),
                                 Err(e) => Err(e),
                             };
