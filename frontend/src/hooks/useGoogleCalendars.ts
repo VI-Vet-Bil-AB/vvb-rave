@@ -83,11 +83,13 @@ function useRefresh() {
 /** Go to Google to connect an account for its calendars (`hint`: the address to sign in as). */
 export function useConnectGoogle() {
   return useMutation({
-    mutationFn: (arg?: string | { hint?: string; tasks?: boolean; contacts?: boolean; drive?: boolean; returnTo?: "files-import" }) => {
-      const { hint, tasks, contacts, drive, returnTo } =
-        typeof arg === "string" || arg === undefined ? { hint: arg, tasks: false, contacts: false, drive: false, returnTo: undefined } : arg;
+    mutationFn: (arg?: string | { hint?: string; calendar?: boolean; tasks?: boolean; contacts?: boolean; drive?: boolean; returnTo?: "files-import" }) => {
+      const { hint, calendar, tasks, contacts, drive, returnTo } =
+        typeof arg === "string" || arg === undefined ? { hint: arg, calendar: undefined, tasks: false, contacts: false, drive: false, returnTo: undefined } : arg;
       const q = new URLSearchParams();
       if (hint) q.set("hint", hint);
+      // Calendars left unticked (choosing what the account is used for): not asked for.
+      if (calendar === false) q.set("calendar", "0");
       // Asks Google for the Tasks or contacts scope too (an added grant; calendars keep theirs).
       if (tasks) q.set("tasks", "1");
       if (contacts) q.set("contacts", "1");

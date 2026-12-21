@@ -56,7 +56,8 @@ away from home, app install, notifications and passkeys, see
 
 ## Your first account
 
-Settings → My account → Accounts → Add account. A Gmail
+Settings → My account → Accounts → **+ Add**, then *Gmail*, *Microsoft* or *Other mail (IMAP)*
+(the same chooser adds calendars, chat networks and Immich). A Gmail
 [app password](https://myaccount.google.com/apppasswords) works once the
 Google account has [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) on (the
 normal Google password does not work). *Sign in with

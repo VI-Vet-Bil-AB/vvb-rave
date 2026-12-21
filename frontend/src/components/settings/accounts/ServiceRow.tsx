@@ -10,6 +10,7 @@ export function ServiceRow({
   control,
   children,
   testId,
+  part,
 }: {
   icon: ComponentType<{ className?: string }>;
   title: string;
@@ -17,9 +18,11 @@ export function ServiceRow({
   control?: ReactNode;
   children?: ReactNode;
   testId?: string;
+  /** The account part it is (its chip on the card leads here). */
+  part?: string;
 }) {
   return (
-    <div className="space-y-3 p-4" data-testid={testId}>
+    <div className="space-y-3 p-4" data-testid={testId} data-part={part}>
       <div className="flex items-start gap-3">
         <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">

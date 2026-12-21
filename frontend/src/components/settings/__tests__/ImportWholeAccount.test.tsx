@@ -79,6 +79,13 @@ function renderIt() {
 
 const card = (name: string) => screen.findByRole("article", { name });
 
+/** "+ Add" → "Other mail (IMAP)" in the chooser. */
+async function addImap() {
+  fireEvent.click(await screen.findByTestId("accounts-add"));
+  const chooser = await screen.findByTestId("add-chooser");
+  fireEvent.click(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "imap")!);
+}
+
 describe("Import the whole account", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -116,7 +123,7 @@ describe("Import the whole account", () => {
     });
     accounts = [];
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: /Add account/ }));
+    await addImap();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "anna@gmail.example" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     const choice = await screen.findByTestId("existing-mail");
@@ -138,7 +145,7 @@ describe("Import the whole account", () => {
     api.post.mockResolvedValue({ ...gmail, id: 4, send_error: null });
     accounts = [];
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: /Add account/ }));
+    await addImap();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "anna@work.example" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     const choice = await screen.findByTestId("existing-mail");
@@ -155,7 +162,7 @@ describe("Import the whole account", () => {
     api.post.mockRejectedValue(new ApiRequestError({ code: "FETCH_AUTH_FAILED", message: "Login failed", status: 400 }));
     accounts = [];
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: /Add account/ }));
+    await addImap();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "anna@gmail.example" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(await screen.findByLabelText("Password or app password"), { target: { value: "normal-password" } });

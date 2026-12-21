@@ -64,6 +64,7 @@ function DavService({ account, kind }: { account: ConnectedAccount; kind: "calen
     return (
       <ServiceRow
         icon={icon}
+        part={kind}
         title={title}
         testId={testId}
         description={t("davLinked", { name: linked.name })}
@@ -74,7 +75,7 @@ function DavService({ account, kind }: { account: ConnectedAccount; kind: "calen
   const outlook = kind === "contacts" && account.provider === "microsoft" ? `${t("contactsOutlook")} ` : "";
   const how = !available && !demo ? t("davNotConfigured") : t(kind === "calendar" ? "davCalendar" : "davContacts");
   return (
-    <ServiceRow icon={icon} title={title} testId={testId} description={outlook + how}>
+    <ServiceRow icon={icon} part={kind} title={title} testId={testId} description={outlook + how}>
       {available ? (
         <Button variant="outline" size="sm" onClick={openCalDav}>
           <CalendarPlus className="size-4" />
@@ -100,9 +101,9 @@ function DavService({ account, kind }: { account: ConnectedAccount; kind: "calen
 export function ContactsService({ account, ctx }: { account: ConnectedAccount; ctx: AccountsContext }) {
   const t = useTranslations("settings.accounts");
   if (account.provider !== "google") return <DavService account={account} kind="contacts" />;
-  if (!ctx.googleConfigured) return <ServiceRow icon={Contact} title={t("contacts")} description={t("contactsNotConfigured")} />;
+  if (!ctx.googleConfigured) return <ServiceRow icon={Contact} part="contacts" title={t("contacts")} description={t("contactsNotConfigured")} />;
   // Contacts ride on the Google connection the calendar switch makes.
-  if (!account.calendar) return <ServiceRow icon={Contact} title={t("contacts")} description={t("contactsNeedsCalendar")} />;
+  if (!account.calendar) return <ServiceRow icon={Contact} part="contacts" title={t("contacts")} description={t("contactsNeedsCalendar")} />;
   return <GoogleContactsService account={account} ctx={ctx} />;
 }
 
@@ -143,10 +144,10 @@ function MicrosoftCalendarService({ account, ctx }: { account: ConnectedAccount;
   const source = mail ? data?.accounts.find((a) => a.fetch_account_id === mail.id) : undefined;
 
   if (!data?.available || !ctx.oauth.includes("microsoft")) {
-    return <ServiceRow icon={CalendarDays} title={t("calendar")} description={tm("notConfigured")} />;
+    return <ServiceRow icon={CalendarDays} part="calendar" title={t("calendar")} description={tm("notConfigured")} />;
   }
   if (!mail || mail.auth !== "microsoft") {
-    return <ServiceRow icon={CalendarDays} title={t("calendar")} description={tm("needsMicrosoftSignIn")} />;
+    return <ServiceRow icon={CalendarDays} part="calendar" title={t("calendar")} description={tm("needsMicrosoftSignIn")} />;
   }
 
   const turnOn = () =>
@@ -184,6 +185,7 @@ function MicrosoftCalendarService({ account, ctx }: { account: ConnectedAccount;
   return (
     <ServiceRow
       icon={CalendarDays}
+      part="calendar"
       title={t("calendar")}
       description={source ? t("calendarOn") : tm("calendarOff")}
       testId="service-calendar"
@@ -263,7 +265,7 @@ export function CalendarService({ account, ctx }: { account: ConnectedAccount; c
     return <DavService account={account} kind="calendar" />;
   }
   if (!ctx.googleConfigured) {
-    return <ServiceRow icon={CalendarDays} title={t("calendar")} description={t("calendarNotConfigured")} />;
+    return <ServiceRow icon={CalendarDays} part="calendar" title={t("calendar")} description={t("calendarNotConfigured")} />;
   }
 
   const toggle = (on: boolean) => {
@@ -279,6 +281,7 @@ export function CalendarService({ account, ctx }: { account: ConnectedAccount; c
   return (
     <ServiceRow
       icon={CalendarDays}
+      part="calendar"
       title={t("calendar")}
       description={calendarOn(cal) ? t("calendarOn") : t("calendarOff")}
       testId="service-calendar"
@@ -386,6 +389,7 @@ export function GoogleTasksService({ account, ctx }: { account: ConnectedAccount
   return (
     <ServiceRow
       icon={ListTodo}
+      part="tasks"
       title={t("title")}
       description={on ? t("on") : t("off")}
       testId="service-google-tasks"
@@ -496,6 +500,7 @@ function GoogleContactsService({ account, ctx }: { account: ConnectedAccount; ct
   return (
     <ServiceRow
       icon={Contact}
+      part="contacts"
       title={t("title")}
       description={on ? t("on") : t("off")}
       testId="service-google-contacts"

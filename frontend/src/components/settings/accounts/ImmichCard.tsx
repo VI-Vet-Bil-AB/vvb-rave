@@ -15,7 +15,7 @@ import { useTranslations } from "@/lib/i18n";
 import { useUiStore } from "@/stores/useUiStore";
 import type { ImmichAccountView, ImmichProblem } from "@/types/files";
 import { formatDate } from "../format";
-import { CardShell, ServiceChip } from "./CardShell";
+import { CardShell, PartChip, ServiceChip } from "./CardShell";
 
 /** The permissions Rave asks the key for, as Immich names them. */
 export const IMMICH_PERMISSIONS = ["asset.read", "asset.view", "asset.download", "album.read"] as const;
@@ -137,6 +137,7 @@ export function ImmichCard({
   onToggle: () => void;
 }) {
   const t = useTranslations("settings.immich");
+  const ta = useTranslations("settings.accounts");
   // Unreachable may pass; the others need the user (or the administrator).
   const broken = problem !== null && problem !== "unreachable";
   const disconnect = useDisconnectImmich();
@@ -144,6 +145,7 @@ export function ImmichCard({
   const [confirming, setConfirming] = useState(false);
   const summary = (
     <div className="flex flex-wrap gap-1.5">
+      <PartChip part="photos" label={ta("parts.photos")} tone={broken ? "error" : "ok"} />
       {broken && <ServiceChip tone="error">{t("chipProblem")}</ServiceChip>}
       <ServiceChip tone={broken ? "muted" : "ok"}>{t("chipBrowse")}</ServiceChip>
       <ServiceChip tone={account.can_download ? "ok" : "muted"}>{account.can_download ? t("chipDownload") : t("chipNoDownload")}</ServiceChip>

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatSettings } from "../ChatSettings";
+import { bridgeNetwork, ChatAccountCard, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "../accounts/ChatAccounts";
+import { networkName } from "@/lib/chat";
 import { applyChatEvent } from "@/hooks/useChat";
 import { CHAT_ON, callsTo, json, stubChatServer } from "@/test/chatServer";
 import type { BridgeLoginStatus, BridgeStep, ChatBridge, ChatRoom } from "@/types/chat";
@@ -58,6 +60,31 @@ const qr = (data: string): BridgeStep => ({
 });
 
 type Route = Parameters<typeof stubChatServer>[0][string];
+
+/**
+ * The chat part of Settings → Accounts (its cards, an add per network, the
+ * networks not set up), next to Settings → Chat as in the app: the bridge
+ * sign-in dialog is the one Settings → Chat hosts too.
+ */
+function AccountsChat() {
+  const { bridges, cards } = useChatAccounts();
+  const removal = useChatAccountRemoval();
+  const openLogin = useBridgeLoginDialog((s) => s.open);
+  return (
+    <div data-testid="accounts-chat">
+      <button type="button" data-testid="accounts-add">Add</button>
+      {bridges.map((b) => (
+        <button key={b.id} type="button" onClick={() => openLogin(b.id)}>{`Add ${networkName(bridgeNetwork(b))} account`}</button>
+      ))}
+      {cards.map((c) => (
+        <ChatAccountCard key={c.key} bridge={c.bridge} login={c.login} open onToggle={() => undefined} onRemove={removal.start} />
+      ))}
+      <MoreNetworks have={bridges.flatMap((b) => [b.id, bridgeNetwork(b)])} />
+      {removal.dialog}
+    </div>
+  );
+}
+const accountCards = async () => within(await screen.findByTestId("accounts-chat")).findAllByRole("article");
 
 function setup(bridges: ChatBridge[] = [WHATSAPP, SIGNAL], connected = true, logoutStatus = 200, routes: Record<string, Route> = {}) {
   let notify = {
@@ -125,6 +152,7 @@ function setup(bridges: ChatBridge[] = [WHATSAPP, SIGNAL], connected = true, log
   render(
     <QueryClientProvider client={client}>
       <ChatSettings />
+      <AccountsChat />
     </QueryClientProvider>,
   );
   const push = (step: BridgeStep) => {
@@ -139,7 +167,10 @@ const openDialog = async () => {
   return screen.findByTestId("bridge-login-dialog");
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  useBridgeLoginDialog.setState({ bridge: null });
+});
 
 it("reviews disconnected history and leaves failures selected for retry", async () => {
   const { fetchMock } = setup([], false);
@@ -181,22 +212,27 @@ describe("ChatSettings when the server's chat is off", () => {
 });
 
 describe("ChatSettings networks", () => {
-  it("lists networks with their accounts and warns about WhatsApp", async () => {
+  it("lists chat accounts as account cards, warning about WhatsApp, and points from Chat to Accounts", async () => {
     setup();
-    const bridges = await screen.findAllByTestId("chat-bridge");
-    expect(bridges).toHaveLength(2);
-    expect(within(bridges[0]).getByText("+46 70 000 00 00")).toBeTruthy();
-    expect(within(bridges[0]).getByText("Connected")).toBeTruthy();
-    expect(within(bridges[0]).getByText(/does not officially allow third-party clients/)).toBeTruthy();
-    expect(within(bridges[1]).queryByText(/third-party/)).toBeNull();
-    expect(within(bridges[1]).getByText("No account connected")).toBeTruthy();
+    const cards = await accountCards();
+    expect(cards).toHaveLength(1);
+    expect(cards[0].getAttribute("aria-label")).toBe("WhatsApp: +46 70 000 00 00");
+    expect(within(cards[0]).getByTestId("chat-bridge-login-state").textContent).toBe("Connected");
+    expect(within(cards[0]).getByText(/does not officially allow third-party clients/)).toBeTruthy();
+    // Signal has no account yet: no card, only a way to add one.
+    expect(screen.getByRole("button", { name: "Add Signal account" })).toBeTruthy();
+    // Settings → Chat keeps how chat behaves and leads to the accounts.
+    expect(screen.queryByTestId("chat-signed-out")).toBeNull();
+    fireEvent.click(screen.getByTestId("chat-open-accounts"));
+    expect(useUiStore.getState().settingsTab).toBe("accounts");
   });
 
   it("marks only networks with a known issue as beta, linking to the GitHub issue", async () => {
-    const gmessages: ChatBridge = { ...SIGNAL, id: "gmessages", name: "Google Messages bridge", network: "gmessages" };
-    const meta: ChatBridge = { ...SIGNAL, id: "meta", name: "Meta bridge", network: "facebook" };
+    const login = (id: string) => [{ id, name: `Account ${id}`, state: "CONNECTED" }];
+    const gmessages: ChatBridge = { ...SIGNAL, id: "gmessages", name: "Google Messages bridge", network: "gmessages", logins: login("g1") };
+    const meta: ChatBridge = { ...SIGNAL, id: "meta", name: "Meta bridge", network: "facebook", logins: login("m1") };
     setup([WHATSAPP, gmessages, meta]);
-    const bridges = await screen.findAllByTestId("chat-bridge");
+    const bridges = await accountCards();
     expect(within(bridges[0]).queryByTestId("network-beta-badge")).toBeNull();
     const gm = within(bridges[1]).getByRole("link", { name: "Beta. Known issue: see on GitHub" });
     expect(gm.getAttribute("href")).toBe("https://github.com/henrikekblad/rave/issues/103");
@@ -244,7 +280,8 @@ describe("ChatSettings networks", () => {
     };
     const signal: ChatBridge = { ...SIGNAL, logins: [{ id: "u1", name: "Test user", state: "UNKNOWN_ERROR" }] };
     setup([whatsapp, signal]);
-    const rows = await screen.findAllByTestId("chat-bridge-login");
+    const rows = await accountCards();
+    expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText("Needs signing in again")).toBeTruthy();
     expect(within(rows[0]).getByText("You were logged out from another device")).toBeTruthy();
     expect(within(rows[1]).getByText("Connection lost, reconnecting…")).toBeTruthy();
@@ -255,8 +292,16 @@ describe("ChatSettings networks", () => {
     await waitFor(() => expect(useUiStore.getState().chatRoomId).toBe("!wabot:chat.example.com"));
     expect(useUiStore.getState().viewMode).toBe("chat");
     // Only the signed-out login asks to sign in again, and that opens the sign-in.
-    expect(screen.getAllByRole("button", { name: /^Sign in to .* again$/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Sign in to +46 70 000 00 00 on WhatsApp again" }));
+    const accounts = within(screen.getByTestId("accounts-chat"));
+    expect(accounts.getAllByRole("button", { name: /^Sign in to .* again$/ })).toHaveLength(1);
+    fireEvent.click(accounts.getByRole("button", { name: "Sign in to +46 70 000 00 00 on WhatsApp again" }));
+    expect(await screen.findByTestId("bridge-login-dialog")).toBeTruthy();
+    act(() => useBridgeLoginDialog.getState().close());
+    await waitFor(() => expect(screen.queryByTestId("bridge-login-dialog")).toBeNull());
+    // Settings → Chat lists the same signed-out login and opens the same sign-in.
+    const out = screen.getAllByTestId("chat-signed-out");
+    expect(out).toHaveLength(1);
+    fireEvent.click(within(out[0]).getByRole("button", { name: "Sign in to +46 70 000 00 00 on WhatsApp again" }));
     expect(await screen.findByTestId("bridge-login-dialog")).toBeTruthy();
   });
 
@@ -407,7 +452,7 @@ describe("ChatSettings networks", () => {
     expect(callsTo(fetchMock, "POST", "/chat/history").map((call) => JSON.parse(String(call[1]?.body)).ids)).toEqual([[2]]);
     expect(callsTo(fetchMock, "DELETE", "/chat/bridges/whatsapp/logins/4670000000")).toHaveLength(1);
     expect(toast.error).not.toHaveBeenCalledWith(expect.stringContaining("Could not remove the account"));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add WhatsApp account" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("accounts-add")));
   });
 
   it("only preselects private matches and retries failed rooms without logging out twice", async () => {

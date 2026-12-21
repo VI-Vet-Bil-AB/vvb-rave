@@ -5,7 +5,7 @@ import { Check, Download, KeyRound, Loader2, Lock, Mail, Pencil, Send, Trash2 } 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
+import { DemoLocked, useDemo } from "@/components/shared/DemoLocked";
 import {
   useAutoconfig,
   useDeleteFetchAccount,
@@ -39,7 +39,7 @@ import { MailStatus } from "./MailStatus";
 import { GoogleDriveImport } from "./GoogleDriveImport";
 import { ProviderIcon } from "./ProviderIcon";
 import { AddressSummary } from "./AddressSummary";
-import { CardShell, ServiceChip } from "./CardShell";
+import { CardShell, PartChip, revealPart, ServiceChip, type AccountPart } from "./CardShell";
 import { CalendarService, ContactsService, GoogleTasksService } from "./CalendarServices";
 import { ServiceRow } from "./ServiceRow";
 import { accountInput, nameTaken, routedThrough, routesThrough, sendsThrough, smtpServerName, type AccountsContext, type ConnectedAccount } from "./model";
@@ -249,6 +249,7 @@ function AddMailRow({ account, ctx }: { account: ConnectedAccount; ctx: Accounts
   return (
     <ServiceRow
       icon={Mail}
+      part="mail"
       title={t("mail")}
       description={t("mailAddHint")}
       testId="service-mail"
@@ -294,7 +295,7 @@ function MailService({ account, ctx }: { account: ConnectedAccount; ctx: Account
   if (!ctx.fetchEnabled) {
     // The demo's example accounts: their mail is in the demo already, nothing is fetched.
     return (
-      <ServiceRow icon={Mail} title={t("mail")} description={demo ? td("accountMail") : t("mailUnavailable")}>
+      <ServiceRow icon={Mail} part="mail" title={t("mail")} description={demo ? td("accountMail") : t("mailUnavailable")}>
         {demo && mail && (
           <div className="rounded-md border border-border bg-background px-3">
             <AccountColourRow id={mail.id} colour={mail.colour} />
@@ -368,6 +369,7 @@ function MailService({ account, ctx }: { account: ConnectedAccount; ctx: Account
     <>
       <ServiceRow
         icon={Mail}
+        part="mail"
         title={t("receive")}
         description={mail.own_mailbox ? t("receiveOwnMailbox") : t("receiveDescription")}
         testId="service-receive"
@@ -600,6 +602,43 @@ function RemovePanel({ account, ctx, onCancel }: { account: ConnectedAccount; ct
   );
 }
 
+type PartView = { part: AccountPart; tone: "ok" | "error" | "muted"; title?: string };
+
+/**
+ * What an account brings, as chips: its mail (receiving, sending), and for
+ * Google its calendar, contacts and tasks, each green when on (red for a
+ * problem). A Google account also shows the parts it does not use yet, in
+ * grey: each chip leads to the part's switch on the card, where it is turned
+ * on or off without disconnecting the account.
+ */
+function accountParts(
+  account: ConnectedAccount,
+  ctx: AccountsContext,
+  state: { failing: boolean; sending: boolean; demo: boolean },
+  t: ReturnType<typeof useTranslations<"settings.accounts">>,
+): PartView[] {
+  const out: PartView[] = [];
+  const google = account.provider === "google" && ctx.googleConfigured;
+  const receiving = !!account.mail?.enabled;
+  const offTitle = t("chipOff");
+  if (receiving || state.sending) {
+    const title = receiving && state.sending ? t("partMailBoth") : receiving ? t("chipReceiving") : t("chipSending");
+    out.push({ part: "mail", tone: state.failing ? "error" : "ok", title: state.failing ? t("chipReceiveFailed") : title });
+  } else if (google && !state.demo) {
+    out.push({ part: "mail", tone: "muted", title: offTitle });
+  }
+  const cal = account.calendar;
+  if (calendarOn(cal)) out.push({ part: "calendar", tone: "ok" });
+  else if (google) out.push({ part: "calendar", tone: "muted", title: offTitle });
+  if (google) {
+    const c = cal?.contacts;
+    out.push(c?.enabled ? { part: "contacts", tone: c.status === "error" ? "error" : "ok" } : { part: "contacts", tone: "muted", title: offTitle });
+    const k = cal?.tasks;
+    out.push(k?.enabled ? { part: "tasks", tone: k.status === "error" ? "error" : "ok" } : { part: "tasks", tone: "muted", title: offTitle });
+  }
+  return out;
+}
+
 /** An account's problem in words, or null: a failing fetch, mail left at the source. */
 export function accountProblem(account: ConnectedAccount): string | null {
   const mail = account.mail;
@@ -637,13 +676,15 @@ export function AccountCard({
   // The demo's example accounts are never fetched, yet their mail is in the inbox: labelled, not "Off".
   const demoAccount = demo && !mail?.enabled;
   const off = !demoAccount && !mail?.enabled && !sending && !account.calendar;
+  const cardId = `account-card-${account.key}`;
+  const parts = accountParts(account, ctx, { failing, sending, demo: demoAccount }, t);
 
   const summary = (
     <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {mail?.enabled && <ServiceChip tone={failing ? "error" : "ok"}>{failing ? t("chipReceiveFailed") : t("chipReceiving")}</ServiceChip>}
-        {sending && <ServiceChip tone="ok">{t("chipSending")}</ServiceChip>}
-        {calendarOn(account.calendar) && <ServiceChip tone="ok">{t("chipCalendar")}</ServiceChip>}
+      <div className="flex flex-wrap items-center gap-1.5" data-testid="account-parts">
+        {parts.map((p) => (
+          <PartChip key={p.part} part={p.part} label={t(`parts.${p.part}` as "parts.mail")} tone={p.tone} title={p.title} onClick={() => revealPart(cardId, p.part)} />
+        ))}
         {off && <ServiceChip tone="muted">{t("chipOff")}</ServiceChip>}
         {demoAccount && <ServiceChip tone="ok">{td("demoAccount")}</ServiceChip>}
       </div>

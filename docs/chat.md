@@ -22,7 +22,7 @@ have two kinds of chat account:
   ([Continuwuity](https://continuwuity.org)) that only Rave and the bridges can reach, and
   [mautrix](https://docs.mau.fi/bridges/) bridges for the networks you choose. Rave creates each
   user's account on it when they turn chat on, and the user signs in to WhatsApp, Signal, Slack
-  and the rest from Settings → Chat. The bridges turn each conversation into a Matrix room.
+  and the rest from Settings → Accounts. The bridges turn each conversation into a Matrix room.
 - **Your own Matrix account** on matrix.org or another homeserver, connected in Settings → Chat →
   Your Matrix account. This works without the internal homeserver, on every kind of install, when the
   administrator has turned it on (`MATRIX_EXTERNAL=on`); Rave only needs a way out to that
@@ -253,7 +253,7 @@ conversation back with its earlier history hidden, even when a message arrives l
 timestamp. Other participants and the original service keep their copies. Copies may also remain in
 the Rave server's Matrix event cache, on Matrix servers, or in backups.
 
-When you remove a bridged account in **Settings → Chat**, **Disconnect and keep history**
+When you remove a bridged account in **Settings → Accounts**, **Disconnect and keep history**
 is selected by default. Choose **Disconnect and remove history** to review the conversations
 to remove. Only private conversations matched to this account start checked. Select shared
 conversations and those marked **Unknown account** individually (a group on your only account
@@ -408,12 +408,12 @@ TELEGRAM_API_HASH=0123456789abcdef0123456789abcdef
 
 Without them the Telegram bridge is left out. The id and hash identify the app (the bridge), not
 a Telegram account: one pair serves every user on the server and every account they sign in with.
-To use a second Telegram account, add it under Settings → Chat → Telegram like the first.
+To use a second Telegram account, add it under Settings → Accounts → + Add → Telegram like the first.
 
 **Adding a bridge later**: add it to `CHAT_BRIDGES` (and so to `COMPOSE_PROFILES`) and run
 `docker compose up -d`. That restarts Rave, which reads the list of bridges when it starts. The
 other bridges keep their tokens and their users' sign-ins. Users see the networks this server has
-not set up under Settings → Chat → *More networks*, with what the administrator has to do.
+not set up under Settings → Accounts → + Add → *More networks*, with what the administrator has to do.
 
 **Turning chat off**: `./rave-stack chat off` takes both lines out of `.env` (the `chat` and
 bridge profiles from `COMPOSE_PROFILES`, `MATRIX_MODE=internal`), stops and removes the homeserver
@@ -470,8 +470,10 @@ does not try to reach the homeserver; when chat is on again, everything comes ba
 
 ## Signing in to a network
 
-Settings → Chat → Networks lists the networks this server has bridges for, with **Add account**.
-You can add more than one account on a network. What the sign-in looks like depends on the
+Chat accounts are added and listed with your other accounts: Settings → Accounts → **+ Add**, and
+under *Chat* pick a network this server has a bridge for (networks it has not set up are listed
+below them, with what the administrator does to add them). Each account is a card in the list,
+with a *Chat* chip. You can add more than one account on a network. What the sign-in looks like depends on the
 network:
 
 | Network | How you sign in |
@@ -520,21 +522,22 @@ history (see [History](#history)).
 
 ### Account state and the bridge's own chat
 
-Each account under Settings → Chat → Networks shows its state as its bridge reports it:
+Each chat account's card in Settings → Accounts shows its state as its bridge reports it:
 *Connected*, *Connecting…* (also while it reads history), *Connection lost, reconnecting…* (a
 passing drop, such as a network outage; the bridge reconnects by itself), *Connection problem*
 (another error, with what the bridge says about it) or *Needs signing in again*. The last means the
 network ended the bridge's session (bad credentials, or signed out from the phone): **Sign in
-again** next to it starts a new sign-in for that account. While an account needs signing in again,
-a small notice above the chat list says so and leads to Settings → Chat.
+again** on the card starts a new sign-in for that account. Settings → Chat lists such an account
+too, with the same *Sign in again*, and *Open Accounts* for the rest. While an account needs
+signing in again, a small notice above the chat list says so and leads to Settings → Chat.
 
 Every bridge also has a chat with its bot (the *management room*), where it posts notices such as
 "State update for …: `CONNECTED`" after each reconnect. That room is not a chat with anyone: Rave
 keeps it out of the chat list, the unread counts and badges, notifications, webhooks and chat
-search, and the state it reports shows in Settings → Chat instead (updated as the notices come).
+search, and the state it reports shows on the account's card instead (updated as the notices come).
 Rave recognises the room by what the bridge says about it, or as a room on the internal homeserver
 with no bridge marking whose only other member is a bridge's bot. To read the notices or send the
-bot commands, the chat-bubble button next to an account (*Open bridge chat*) opens it in Chat.
+bot commands, the chat-bubble button on an account's card (*Open bridge chat*) opens it in Chat.
 
 ### What each network brings
 
@@ -694,7 +697,7 @@ administrators are in the [stack guide](../deploy/stack/README.md#chat).
   (`@whatsapp_46701234567:…`): someone who merely calls themselves "+46 70 123 45 67" keeps that
   name, as do WhatsApp's hidden-number (LID), Signal, Telegram and Slack ghosts. For those, use
   **Link to contact…** (below).
-- **Removing an account** in Settings → Chat signs the bridge out of that network. Unlink the
+- **Removing an account** in Settings → Accounts signs the bridge out of that network. Unlink the
   device on the phone too if you want to be sure (WhatsApp, Signal: Linked devices).
 - **The bridges' double-puppeting token** (what lets your phone's messages show as yours) can act
   as any Rave user's account on the internal homeserver (not as its admin account or the server's
@@ -717,7 +720,7 @@ administrators are in the [stack guide](../deploy/stack/README.md#chat).
 
 ## Known issues
 
-These networks are marked *Beta* in Settings → Chat, with a link to their issue, until the issue
+These networks are marked *Beta* on their account cards and in Settings → Chat, with a link to their issue, until the issue
 is closed:
 
 | Network | Issue |

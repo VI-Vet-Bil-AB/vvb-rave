@@ -92,3 +92,62 @@ export function ServiceChip({ tone, children }: { tone: "ok" | "error" | "muted"
     </span>
   );
 }
+
+/** What an account brings, as a chip on its card. */
+export type AccountPart = "mail" | "calendar" | "contacts" | "tasks" | "chat" | "photos";
+
+/**
+ * Open a card (when closed) and bring one of its parts into view, its switch
+ * focused: a part's chip leads to where it is turned on or off.
+ */
+export function revealPart(cardId: string, part: AccountPart) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  const toggle = card.querySelector<HTMLButtonElement>("h3 button[aria-expanded]");
+  if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+  requestAnimationFrame(() => {
+    const row = card.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    if (!row) return;
+    row.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    row.querySelector<HTMLElement>('[role="switch"], button, input')?.focus({ preventScroll: true });
+  });
+}
+
+/**
+ * A part of an account (Mail, Calendar, Contacts…) on its card: green when
+ * on, red for a problem, grey when the account could have it but does not.
+ * With `onClick` it is a button that leads to the part (`revealPart`).
+ */
+export function PartChip({
+  part,
+  label,
+  tone,
+  title,
+  onClick,
+}: {
+  part: AccountPart;
+  label: string;
+  tone: "ok" | "error" | "muted";
+  /** What it says beyond its name ("Receiving and sending", "Off"), also read by screen readers. */
+  title?: string;
+  onClick?: () => void;
+}) {
+  const full = title ? `${label}: ${title}` : label;
+  const chip = (
+    <ServiceChip tone={tone}>
+      <span data-part-chip={part}>{label}</span>
+    </ServiceChip>
+  );
+  if (!onClick) {
+    return (
+      <span title={title} className="inline-flex">
+        {chip}
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-ring" title={full} aria-label={full} onClick={onClick}>
+      {chip}
+    </button>
+  );
+}
