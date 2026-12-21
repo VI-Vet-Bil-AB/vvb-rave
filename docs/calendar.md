@@ -241,8 +241,10 @@ round at the phone's next sync.
   a meeting's organizer changes its time or guests or deletes it. Your colour for a shared calendar
   is your own. Removing you from a calendar takes it off the phone at its next sync.
 - Everything the app keeps in an event (attachments' links, several reminders, categories, a
-  repetition Rave cannot show in full) is kept as the app wrote it, also when you change the event
-  in Rave.
+  repetition Rave's form cannot edit) is kept as the app wrote it, also when you change the event
+  in Rave. Extra dates an app adds to a repeating event, or an event that repeats only on chosen
+  dates (as Apple Calendar and Outlook write them), show on each of those dates in Rave, with their
+  reminders and as busy time; changing the repetition in Rave's form replaces those dates.
 - Only events: tasks (VTODO) and contacts (CardDAV) are not offered here.
 - **Free/busy**: apps can ask when one of your calendars, or one shared with you, is busy (the
   CalDAV *free-busy-query*). When you add guests on an iPhone or Mac, Calendar shows their
