@@ -132,3 +132,115 @@ async fn people_with_a_shared_mailbox_are_its_other_members() {
     assert_eq!(e.people(&e.carol, "").await, [ALICE]);
     assert!(e.people(&e.bob, "").await.is_empty());
 }
+
+impl Env {
+    async fn overview(&self, who: &(Auth, String)) -> Value {
+        let (status, v) = self.call(who, "GET", "/api/sharing", None).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        v
+    }
+}
+
+/// (kind, name, level) of a side of the overview.
+fn rows(v: &Value, side: &str) -> Vec<(String, String, String)> {
+    v[side]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["kind"].as_str().unwrap().to_string(), i["name"].as_str().unwrap().to_string(), i["level"].as_str().unwrap_or("").to_string()))
+        .collect()
+}
+
+#[tokio::test]
+async fn the_overview_lists_what_is_shared_with_the_user_and_by_them() {
+    let e = env().await;
+    let cal = e.calendar("Family").await;
+    let share = e.share_calendar(cal, BOB, "write").await;
+    let folder = e.folder("Plans").await;
+    let (status, v) = e.call(&e.alice, "POST", &format!("/api/files/{folder}/shares"), Some(json!({ "login": BOB }))).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    let file_share = v["id"].as_str().unwrap().to_string();
+
+    let alice = e.overview(&e.alice).await;
+    assert!(rows(&alice, "with_me").is_empty());
+    assert_eq!(rows(&alice, "by_me"), [("calendar".into(), "Family".into(), String::new()), ("files".into(), "Plans".into(), String::new())]);
+    let by_me = alice["by_me"].as_array().unwrap();
+    assert_eq!(by_me[0]["id"], json!(cal.to_string()));
+    assert_eq!(by_me[0]["people"], json!([{ "id": share, "who": BOB, "level": "edit", "raw_level": "write" }]));
+    assert_eq!(by_me[1]["people"][0]["who"], BOB);
+    assert_eq!(by_me[1]["place"], "folder");
+    assert_eq!((alice["files_sharing"].as_bool(), alice["custom_server"].as_bool()), (Some(true), Some(false)));
+
+    let bob = e.overview(&e.bob).await;
+    assert_eq!(rows(&bob, "with_me"), [("calendar".into(), "Family".into(), "edit".into()), ("files".into(), "Plans".into(), "view".into())]);
+    assert!(bob["with_me"].as_array().unwrap().iter().all(|i| i["available"] == true && i["owner"].as_str().is_some()));
+    assert_eq!(bob["with_me"][0]["id"], json!(share));
+    assert!(rows(&bob, "by_me").is_empty());
+    let carol = e.overview(&e.carol).await;
+    assert!(rows(&carol, "with_me").is_empty() && rows(&carol, "by_me").is_empty());
+
+    // Leaving and taking off the list (each kind's own routes) show at once.
+    let (status, _) = e.call(&e.bob, "DELETE", &format!("/api/calendar/shared/{share}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = e.call(&e.bob, "DELETE", &format!("/api/files/shares/{file_share}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(rows(&e.overview(&e.bob).await, "with_me").is_empty());
+    assert!(rows(&e.overview(&e.alice).await, "by_me").is_empty());
+}
+
+#[tokio::test]
+async fn a_disabled_owners_calendar_shows_as_unavailable() {
+    let e = env().await;
+    let cal = e.calendar("Family").await;
+    e.share_calendar(cal, BOB, "read").await;
+    let alice = e.alice.1.clone();
+    crate::db::server::with_server_db(&e.services.server_db, move |c| {
+        c.execute("UPDATE users SET disabled_at = 5 WHERE user_hash = ?1", [alice]).map(|_| ()).map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+    let bob = e.overview(&e.bob).await;
+    assert_eq!(bob["with_me"][0]["available"], false);
+}
+
+#[tokio::test]
+async fn stopping_sharing_a_calendar_removes_every_member_and_logs_each() {
+    let e = env().await;
+    let cal = e.calendar("Family").await;
+    e.share_calendar(cal, BOB, "read").await;
+    e.share_calendar(cal, CAROL, "freebusy").await;
+    // Only the owner, only their calendar.
+    let (status, _) = e.call(&e.bob, "DELETE", &format!("/api/calendar/calendars/{cal}/members"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, v) = e.call(&e.alice, "DELETE", &format!("/api/calendar/calendars/{cal}/members"), None).await;
+    assert_eq!((status, v["removed"].as_i64()), (StatusCode::OK, Some(2)));
+    assert!(rows(&e.overview(&e.alice).await, "by_me").is_empty());
+    assert!(rows(&e.overview(&e.bob).await, "with_me").is_empty());
+    assert!(rows(&e.overview(&e.carol).await, "with_me").is_empty());
+    let (_, v) = e.call(&e.alice, "GET", &format!("/api/calendar/calendars/{cal}/log"), None).await;
+    let removed: Vec<&str> = v["log"].as_array().unwrap().iter().filter(|l| l["event"] == "removed").map(|l| l["detail"].as_str().unwrap()).collect();
+    assert_eq!(removed.len(), 2, "{v}");
+    // Again: nothing left to remove.
+    let (status, v) = e.call(&e.alice, "DELETE", &format!("/api/calendar/calendars/{cal}/members"), None).await;
+    assert_eq!((status, v["removed"].as_i64()), (StatusCode::OK, Some(0)));
+}
+
+#[tokio::test]
+async fn the_overview_shows_shared_mailboxes_with_their_folder() {
+    let e = env().await;
+    crate::db::server::with_server_db(&e.services.server_db, |c| {
+        c.execute_batch(
+            "INSERT INTO shared_mailboxes (id, login, user_hash, name, password_enc, created_at, created_by)
+                 VALUES (4, 'info@example.com', 'hinfo', 'Info', x'00', 1, 'admin@example.com');
+             INSERT INTO shared_members (mailbox_id, login, role, state, added_at, added_by) VALUES
+                 (4, 'bob@example.com', 'send', 'active', 1, 'admin@example.com');",
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+    let bob = e.overview(&e.bob).await;
+    assert_eq!(rows(&bob, "with_me"), [("mailbox".into(), "Info".into(), "edit".into())]);
+    assert_eq!((bob["with_me"][0]["place"].as_str(), bob["with_me"][0]["owner"].as_str()), (Some("shared/info@example.com"), Some("info@example.com")));
+    assert!(rows(&e.overview(&e.alice).await, "with_me").is_empty());
+}

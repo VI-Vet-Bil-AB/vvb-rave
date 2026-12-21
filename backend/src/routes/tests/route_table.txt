@@ -109,6 +109,7 @@ POST /api/calendar/calendars | restore_sessions csrf auth | rate - | demo write 
 DELETE /api/calendar/calendars/{id} | restore_sessions csrf auth | rate - | demo write
 PUT /api/calendar/calendars/{id} | restore_sessions csrf auth | rate - | demo write
 GET /api/calendar/calendars/{id}/log | restore_sessions csrf auth | rate - | demo refused
+DELETE /api/calendar/calendars/{id}/members | restore_sessions csrf auth | rate - | demo refused
 GET /api/calendar/calendars/{id}/members | restore_sessions csrf auth | rate - | demo refused
 POST /api/calendar/calendars/{id}/members | restore_sessions csrf auth | rate - | demo refused
 DELETE /api/calendar/calendars/{id}/members/{share} | restore_sessions csrf auth | rate - | demo refused
@@ -530,6 +531,8 @@ GET /api/settings/vacation | restore_sessions csrf auth | rate - | demo read
 PUT /api/settings/vacation | restore_sessions csrf auth | rate - | demo write
 GET /api/setup | restore_sessions | rate - | demo read
 POST /api/setup | restore_sessions csrf | rate 4 | demo refused
+GET /api/sharing | restore_sessions csrf auth | rate - | demo refused
+GET /api/sharing/people | restore_sessions csrf auth | rate - | demo refused
 GET /api/snooze | restore_sessions csrf auth | rate - | demo read
 POST /api/snooze | restore_sessions csrf auth | rate - | demo write
 POST /api/snooze/unsnooze | restore_sessions csrf auth | rate - | demo write
