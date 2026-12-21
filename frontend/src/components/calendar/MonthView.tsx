@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useCalendarEvents } from "@/hooks/useCalendar";
+import { useShownEvents } from "@/hooks/useCalendarQuickList";
 import {
   isRecurringEvent,
   getMonthGrid,
@@ -64,7 +65,8 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
     [year, month, weekStartsOn],
   );
   const { data } = useCalendarEvents(range.start, range.end, { background });
-  const events = useMemo(() => data?.events ?? [], [data]);
+  // Without the calendars hidden in the quick list (Calendars in the header).
+  const events = useShownEvents(data?.events);
 
   const fromDate = useMemo(() => range.start.slice(0, 10), [range.start]);
   const toDate = useMemo(() => range.end.slice(0, 10), [range.end]);

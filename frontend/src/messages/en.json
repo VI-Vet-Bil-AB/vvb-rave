@@ -5023,7 +5023,18 @@
       "needsConsent": "Calendar access has not been granted (or was withdrawn). Sign in again to allow it; a work account may need an administrator's approval.",
       "confirmOff": "Turn off the calendar of {email}? Its calendars disappear from Rave; nothing changes in Outlook."
     },
-    "moreTasks": "+{count} {count, plural, one {task} other {tasks}}"
+    "moreTasks": "+{count} {count, plural, one {task} other {tasks}}",
+    "quickList": {
+      "button": "Calendars",
+      "buttonHidden": "Calendars ({count} hidden)",
+      "myCalendars": "My calendars",
+      "raveCalendar": "Rave",
+      "subscriptions": "Subscriptions",
+      "tasks": "Tasks",
+      "more": "More for {name}",
+      "showOnly": "Show only this",
+      "showAll": "Show all"
+    }
   },
   "demo": {
     "banner": "Demo: made-up mail, resets every hour, nothing leaves this server",

@@ -91,7 +91,13 @@ pub fn problems(conn: &Connection, now: i64) -> Result<Vec<SyncProblem>, String>
         };
         match kind.as_str() {
             "ics" => {
-                if lasting(Some(&status), last_ok_at, now) {
+                // A subscription turned off (its calendar hidden) is not in
+                // the calendar: its failures are not shown there either.
+                let off: bool = conn
+                    .query_row("SELECT EXISTS (SELECT 1 FROM cal_calendars WHERE source_id = ?1 AND visible = 0)", [id], |r| r.get(0))
+                    .map_err(sql)?;
+                let shown = !off;
+                if shown && lasting(Some(&status), last_ok_at, now) {
                     out.push(problem("calendar", "ics", "failing", last_error, last_ok_at, "setting-calendar-subscriptions".into()));
                 }
             }

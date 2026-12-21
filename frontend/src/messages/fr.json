@@ -5023,7 +5023,18 @@
       "needsConsent": "L'accès à l'agenda n'a pas été accordé (ou a été retiré). Reconnectez-vous pour l'autoriser ; un compte professionnel peut nécessiter l'approbation d'un administrateur.",
       "confirmOff": "Désactiver l'agenda de {email} ? Ses agendas disparaissent de Rave ; rien ne change dans Outlook."
     },
-    "moreTasks": "+{count} {count, plural, one {tâche} other {tâches}}"
+    "moreTasks": "+{count} {count, plural, one {tâche} other {tâches}}",
+    "quickList": {
+      "button": "Agendas",
+      "buttonHidden": "Agendas ({count} masqués)",
+      "myCalendars": "Mes agendas",
+      "raveCalendar": "Rave",
+      "subscriptions": "Abonnements",
+      "tasks": "Tâches",
+      "more": "Plus pour {name}",
+      "showOnly": "Afficher uniquement celui-ci",
+      "showAll": "Tout afficher"
+    }
   },
   "demo": {
     "banner": "Démo : e-mails fictifs, réinitialisée toutes les heures, rien ne quitte ce serveur",

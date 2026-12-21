@@ -50,6 +50,7 @@ vi.mock("../DayView", () => ({ DayView: pane("day") }));
 vi.mock("../EventForm", () => ({ EventForm: () => null }));
 vi.mock("../EventDetail", () => ({ EventDetail: () => null }));
 vi.mock("@/components/shared/SyncWarnings", () => ({ SyncWarnings: () => null }));
+vi.mock("../CalendarQuickList", () => ({ CalendarQuickList: () => null, CalendarQuickListButton: () => null }));
 
 import { CalendarPanel } from "../CalendarPanel";
 

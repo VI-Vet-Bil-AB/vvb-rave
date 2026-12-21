@@ -5023,7 +5023,18 @@
       "needsConsent": "Kalenterin käyttöä ei ole sallittu (tai lupa on peruttu). Kirjaudu uudelleen salliaksesi sen; työtili voi tarvita ylläpitäjän hyväksynnän.",
       "confirmOff": "Poistetaanko tilin {email} kalenteri käytöstä? Sen kalenterit katoavat Ravesta; Outlookissa mikään ei muutu."
     },
-    "moreTasks": "+{count} {count, plural, one {tehtävä} other {tehtävää}}"
+    "moreTasks": "+{count} {count, plural, one {tehtävä} other {tehtävää}}",
+    "quickList": {
+      "button": "Kalenterit",
+      "buttonHidden": "Kalenterit ({count} piilotettu)",
+      "myCalendars": "Omat kalenterit",
+      "raveCalendar": "Rave",
+      "subscriptions": "Tilaukset",
+      "tasks": "Tehtävät",
+      "more": "Lisää: {name}",
+      "showOnly": "Näytä vain tämä",
+      "showAll": "Näytä kaikki"
+    }
   },
   "demo": {
     "banner": "Demo: keksittyä postia, nollautuu tunnin välein, mikään ei lähde tältä palvelimelta",

@@ -61,6 +61,13 @@ pub struct CalendarEvent {
     /// Bumped on every change of the row (V155).
     #[serde(skip)]
     pub revision: i64,
+    /// The calendars the event is shown from, as the calendar's quick list
+    /// names them (`rave:<calendar>`, `google:<account>:<calendar>`, `cal:<calendar>`;
+    /// see `db::display_preferences::valid_calendar_quick_key`): more than
+    /// one when the same meeting is in several calendars and listed once.
+    /// Set by the event listing only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub calendars: Vec<String>,
 }
 
 /// Fields for creating a new calendar event.
@@ -220,6 +227,7 @@ fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
         calendar_id: row.get(24)?,
         uid: row.get(25)?,
         revision: row.get(26)?,
+        calendars: Vec::new(),
     })
 }
 

@@ -5023,7 +5023,18 @@
       "needsConsent": "Der Kalenderzugriff wurde nicht erteilt (oder widerrufen). Melde dich erneut an, um ihn zu erlauben; ein Arbeitskonto braucht eventuell die Zustimmung eines Administrators.",
       "confirmOff": "Den Kalender von {email} ausschalten? Seine Kalender verschwinden aus Rave; in Outlook ändert sich nichts."
     },
-    "moreTasks": "+{count} {count, plural, one {Aufgabe} other {Aufgaben}}"
+    "moreTasks": "+{count} {count, plural, one {Aufgabe} other {Aufgaben}}",
+    "quickList": {
+      "button": "Kalender",
+      "buttonHidden": "Kalender ({count} ausgeblendet)",
+      "myCalendars": "Meine Kalender",
+      "raveCalendar": "Rave",
+      "subscriptions": "Abonnements",
+      "tasks": "Aufgaben",
+      "more": "Mehr zu {name}",
+      "showOnly": "Nur diesen anzeigen",
+      "showAll": "Alle anzeigen"
+    }
   },
   "demo": {
     "banner": "Demo: erfundene E-Mails, wird stündlich zurückgesetzt, nichts verlässt diesen Server",

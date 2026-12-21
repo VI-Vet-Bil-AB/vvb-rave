@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useTasks, useUpdateTask } from "@/hooks/useTasks";
 import { calendarTasks, useHiddenCalendarTaskLists } from "@/hooks/useCalendarTaskLists";
+import { shownTasks, useQuickHiddenCalendars } from "@/hooks/useCalendarQuickList";
 import { useUiStore } from "@/stores/useUiStore";
 import { dueDay, dueTime } from "@/components/tasks/taskUtils";
 import { formatTime } from "./calendarUtils";
@@ -14,20 +15,22 @@ import type { Task } from "@/types/task";
  * Tasks due in `[from, to]` (dates), by day ("YYYY-MM-DD"). Completed ones are
  * kept (shown struck through on their day), so ticking one by mistake is
  * undone where it happened. Lists hidden from the calendar (Settings →
- * Calendars, or the list's settings in Tasks) are left out.
+ * Calendars, or the list's settings in Tasks) are left out, and so are lists
+ * hidden for now in the calendar's quick list.
  */
 export function useTasksByDay(from: string, to: string, background = false): Map<string, Task[]> {
   const { data } = useTasks({ due_from: from, due_to: to, status: "all" }, !background && !!from && !!to);
   const hidden = useHiddenCalendarTaskLists();
+  const quickHidden = useQuickHiddenCalendars();
   return useMemo(() => {
     const map = new Map<string, Task[]>();
-    for (const t of calendarTasks(data?.tasks ?? [], hidden)) {
+    for (const t of shownTasks(calendarTasks(data?.tasks ?? [], hidden), quickHidden)) {
       const day = dueDay(t);
       if (!day) continue;
       map.set(day, [...(map.get(day) ?? []), t]);
     }
     return map;
-  }, [data, hidden]);
+  }, [data, hidden, quickHidden]);
 }
 
 /** A task on its day in the calendar: a checkbox (ticks it) and its title (opens it in Tasks). */

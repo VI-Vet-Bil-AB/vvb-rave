@@ -5023,7 +5023,18 @@
       "needsConsent": "No se ha concedido el acceso al calendario (o se ha retirado). Inicia sesión de nuevo para permitirlo; una cuenta de trabajo puede necesitar la aprobación de un administrador.",
       "confirmOff": "¿Desactivar el calendario de {email}? Sus calendarios desaparecen de Rave; nada cambia en Outlook."
     },
-    "moreTasks": "+{count} {count, plural, one {tarea} other {tareas}}"
+    "moreTasks": "+{count} {count, plural, one {tarea} other {tareas}}",
+    "quickList": {
+      "button": "Calendarios",
+      "buttonHidden": "Calendarios ({count} ocultos)",
+      "myCalendars": "Mis calendarios",
+      "raveCalendar": "Rave",
+      "subscriptions": "Suscripciones",
+      "tasks": "Tareas",
+      "more": "Más opciones de {name}",
+      "showOnly": "Mostrar solo este",
+      "showAll": "Mostrar todos"
+    }
   },
   "demo": {
     "banner": "Demo: correo inventado, se restablece cada hora, nada sale de este servidor",

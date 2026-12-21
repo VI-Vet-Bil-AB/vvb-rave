@@ -26,6 +26,12 @@ export type CalendarEvent = {
   guest_copy?: boolean;
   /** Your answer to an invitation in an Outlook or CalDAV calendar (present when you can answer it there). */
   my_response?: "accepted" | "tentative" | "declined" | "needsAction";
+  /**
+   * The calendars it is shown from, as the calendar's quick list names them
+   * (`rave`, `google:<account>:<calendar>`, `cal:<calendar>`): several when
+   * the same meeting is in more than one calendar. Absent from older servers.
+   */
+  calendars?: string[];
 };
 
 /** Which occurrences of a repeating event a change or deletion applies to. */

@@ -5023,7 +5023,18 @@
       "needsConsent": "Toegang tot de agenda is niet gegeven (of ingetrokken). Meld je opnieuw aan om die toe te staan; een werkaccount heeft mogelijk goedkeuring van een beheerder nodig.",
       "confirmOff": "De agenda van {email} uitschakelen? De agenda's verdwijnen uit Rave; in Outlook verandert niets."
     },
-    "moreTasks": "+{count} {count, plural, one {taak} other {taken}}"
+    "moreTasks": "+{count} {count, plural, one {taak} other {taken}}",
+    "quickList": {
+      "button": "Agenda's",
+      "buttonHidden": "Agenda's ({count} verborgen)",
+      "myCalendars": "Mijn agenda's",
+      "raveCalendar": "Rave",
+      "subscriptions": "Abonnementen",
+      "tasks": "Taken",
+      "more": "Meer voor {name}",
+      "showOnly": "Alleen deze tonen",
+      "showAll": "Alles tonen"
+    }
   },
   "demo": {
     "banner": "Demo: verzonnen e-mail, wordt elk uur gereset, niets verlaat deze server",

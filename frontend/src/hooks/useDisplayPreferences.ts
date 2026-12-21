@@ -85,6 +85,8 @@ export interface DisplayPreferences {
   chat_status_updates?: boolean;
   /** Task lists whose tasks the calendar leaves out (none by default, so new lists show). */
   calendar_hidden_task_lists?: number[];
+  /** Calendars and task lists hidden from the calendar view with its quick list (none by default). */
+  calendar_quick_hidden?: string[];
 }
 
 /** The stored own keys after one change (what the server does with it). */
@@ -99,6 +101,18 @@ function shortcutOverridesAfter(
 export interface CalendarTaskListChoice {
   id: number;
   shown: boolean;
+}
+
+export interface CalendarQuickChoice {
+  /** A quick-list key: `rave`, `google:<account>:<calendar>`, `cal:<calendar>`, `tasks:<list>`. */
+  key: string;
+  shown: boolean;
+}
+
+/** The calendars hidden in the quick list after one is shown or hidden (the server's order: appended). */
+export function withCalendarQuick(hidden: readonly string[] | undefined, { key, shown }: CalendarQuickChoice): string[] {
+  const rest = (hidden ?? []).filter((h) => h !== key);
+  return shown ? rest : [...rest, key];
 }
 
 /** The hidden task lists after one list is shown or hidden. */
@@ -159,6 +173,10 @@ interface UpdateDisplayPreferences {
   chat_send_typing?: boolean;
   chat_status_updates?: boolean;
   calendar_task_list?: CalendarTaskListChoice;
+  /** Shows or hides one calendar in the calendar's quick list. */
+  calendar_quick?: CalendarQuickChoice;
+  /** Replaces the calendars hidden in the quick list ([] shows all). */
+  calendar_quick_hidden?: string[];
 }
 
 /** Tabs shown next to Mail on phones until the user chooses (Settings › Mobile). */
@@ -277,7 +295,7 @@ export function useUpdateDisplayPreferences() {
       const current = queryClient.getQueryData<DisplayPreferences>(["display-preferences"]);
       if (demo && current) {
         try {
-          const { folder_pin, calendar_task_list, shortcut_overrides, ...rest } = data;
+          const { folder_pin, calendar_task_list, calendar_quick, shortcut_overrides, ...rest } = data;
           const overrides = { ...demoOverrides(), ...(rest as Partial<DisplayPreferences>) };
           if (folder_pin) {
             const pins = new Set(overrides.pinned_folders ?? current.pinned_folders);
@@ -290,6 +308,9 @@ export function useUpdateDisplayPreferences() {
               overrides.calendar_hidden_task_lists ?? current.calendar_hidden_task_lists,
               calendar_task_list,
             );
+          }
+          if (calendar_quick) {
+            overrides.calendar_quick_hidden = withCalendarQuick(overrides.calendar_quick_hidden ?? current.calendar_quick_hidden, calendar_quick);
           }
           if (shortcut_overrides) {
             overrides.keyboard_shortcut_overrides = shortcutOverridesAfter(
@@ -309,21 +330,27 @@ export function useUpdateDisplayPreferences() {
         data as Record<string, unknown>,
       );
     },
-    // A list shown or hidden in the calendar, and a changed key, follow at once.
+    // A list or calendar shown or hidden in the calendar, and a changed key, follow at once.
     onMutate: (data) => {
       const choice = data.calendar_task_list;
+      const quick = data.calendar_quick;
+      const quickAll = data.calendar_quick_hidden;
       const keys = data.shortcut_overrides;
-      if (demo || (!choice && !keys)) return;
+      if (demo || (!choice && !quick && !quickAll && !keys)) return;
       queryClient.setQueryData<DisplayPreferences>(["display-preferences"], (prev) => {
         if (!prev) return prev;
         let next = prev;
         if (choice) next = { ...next, calendar_hidden_task_lists: withCalendarTaskList(next.calendar_hidden_task_lists, choice) };
+        if (quickAll) next = { ...next, calendar_quick_hidden: [...quickAll] };
+        if (quick) next = { ...next, calendar_quick_hidden: withCalendarQuick(next.calendar_quick_hidden, quick) };
         if (keys) next = { ...next, keyboard_shortcut_overrides: shortcutOverridesAfter(next.keyboard_shortcut_overrides, keys) };
         return next;
       });
     },
     onError: (_err, data) => {
-      if (data.calendar_task_list || data.shortcut_overrides) void queryClient.invalidateQueries({ queryKey: ["display-preferences"] });
+      if (data.calendar_task_list || data.calendar_quick || data.calendar_quick_hidden || data.shortcut_overrides) {
+        void queryClient.invalidateQueries({ queryKey: ["display-preferences"] });
+      }
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["display-preferences"], result);
