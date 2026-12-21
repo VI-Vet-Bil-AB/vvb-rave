@@ -34,7 +34,8 @@ The view and pins follow your mailbox across browsers and the Android app.
   needs each recipient's public key, and checking a signed message needs the sender's. Rave
   asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
   public key servers the administrator chose (`PGP_KEYSERVERS`; keys.openpgp.org by default),
-  through the Rave server. A key from a key server is only used when it carries the address.
+  through the Rave server (only once you have PGP keys of your own). A key from a key server is
+  only used when it carries the address.
   A checked signature says where the key came from (*key via WKD* or *key from
   keys.openpgp.org*), and sending encrypted mail with a key from a key server says so too.
   Recipients without a key are listed before anything is sent.

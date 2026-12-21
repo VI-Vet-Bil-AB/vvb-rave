@@ -10,7 +10,9 @@ export type FoundKey = { key: string; source: KeySource };
 
 /** Find the public key for `email`: WKD first (the address's own domain),
  *  then the server's public key servers (`PGP_KEYSERVERS`). A key server's
- *  key is only taken when one of its user IDs is the address. */
+ *  key is only taken when one of its user IDs is the address. The server
+ *  asks key servers only for a user with PGP keys of their own (else, and
+ *  when a key server did not answer, `found: false`), and caches answers. */
 export async function lookupPublicKey(email: string): Promise<FoundKey | null> {
   const wkd = await lookupWkd(email).catch(() => null);
   if (wkd) return { key: wkd, source: 'wkd' };
