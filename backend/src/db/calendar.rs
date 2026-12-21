@@ -1589,3 +1589,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "calendar_rdate_tests.rs"]
+mod rdate_tests;
