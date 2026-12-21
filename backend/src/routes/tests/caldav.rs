@@ -164,7 +164,7 @@ fn hrefs(body: &str) -> (Vec<String>, Vec<String>) {
 
 fn sync_token(body: &str) -> String {
     let doc = roxmltree::Document::parse(body).unwrap();
-    doc.descendants().filter(|n| n.tag_name().name() == "sync-token").last().and_then(|n| n.text()).unwrap().to_string()
+    doc.descendants().rfind(|n| n.tag_name().name() == "sync-token").and_then(|n| n.text()).unwrap().to_string()
 }
 
 const PROPS: &str = r#"<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/" xmlns:A="http://apple.com/ns/ical/"><D:prop><D:resourcetype/><D:displayname/><D:current-user-principal/><D:current-user-privilege-set/><C:calendar-home-set/><CS:getctag/><D:sync-token/><A:calendar-color/><C:supported-calendar-component-set/><D:getetag/></D:prop></D:propfind>"#;
@@ -259,7 +259,7 @@ async fn events_are_put_fetched_changed_and_deleted_with_etags() {
     assert!(status == StatusCode::FORBIDDEN && b.contains("valid-calendar-data"), "{status} {b}");
     let (status, _, b) = e.dav(Some(&a), "PUT", &format!("/dav/calendars/alice@example.com/{uid}/other.ics"), &[], &body).await;
     assert!(status == StatusCode::FORBIDDEN && b.contains("no-uid-conflict") && b.contains("phone-1.ics"), "{status} {b}");
-    assert_eq!(e.dav(Some(&a), "PUT", &format!("/dav/calendars/alice@example.com/nope/x.ics"), &[], &body).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&a), "PUT", "/dav/calendars/alice@example.com/nope/x.ics", &[], &body).await.0, StatusCode::NOT_FOUND);
 
     // Deleted with the right ETag only.
     assert_eq!(e.dav(Some(&a), "DELETE", &res, &[("if-match", &tag2)], "").await.0, StatusCode::PRECONDITION_FAILED);

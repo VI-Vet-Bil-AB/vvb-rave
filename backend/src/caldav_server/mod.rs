@@ -1145,8 +1145,12 @@ fn organizer_fail(e: ShareError) -> Fail {
     }
 }
 
-/// The scheduling part of an occurrence: its times and guests.
-fn timing_key(f: &Fields) -> (String, String, bool, Vec<String>) {
+/// The scheduling part of an occurrence: start, end, all-day and the sorted
+/// guests (what only the organizer changes).
+type TimingKey = (String, String, bool, Vec<String>);
+
+/// [`TimingKey`] of an occurrence's fields.
+fn timing_key(f: &Fields) -> TimingKey {
     let mut g = f.attendees.clone();
     g.sort();
     (f.start.clone(), f.end.clone(), f.all_day, g)
@@ -1171,9 +1175,9 @@ fn organizer_check(current: &store::Loaded, new: &Projected, actor: &str, owner_
         return Ok(());
     }
     let old_master = ical_map::fields_of_row(&current.master, true);
-    let mut old: Vec<(String, (String, String, bool, Vec<String>))> =
+    let mut old: Vec<(String, TimingKey)> =
         current.overrides.iter().filter_map(|o| Some((o.recurrence_id.clone()?, timing_key(&ical_map::fields_of_row(o, false))))).collect();
-    let mut now: Vec<(String, (String, String, bool, Vec<String>))> = new.overrides.iter().map(|(rid, f)| (rid.clone(), timing_key(f))).collect();
+    let mut now: Vec<(String, TimingKey)> = new.overrides.iter().map(|(rid, f)| (rid.clone(), timing_key(f))).collect();
     old.sort();
     now.sort();
     let mut ex_old = old_master.exdates.clone();

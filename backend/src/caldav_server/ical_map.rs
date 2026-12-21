@@ -370,8 +370,11 @@ fn stamp_of(ts: &str) -> String {
     t.format("%Y%m%dT%H%M%SZ").to_string()
 }
 
+/// A zone an event's times use: TZID, the zone and the earliest wall time (its VTIMEZONE).
+type ZoneUse = (String, Tz, NaiveDateTime);
+
 /// The VEVENT lines of stored fields. `rid`: an override's original start.
-fn vevent(uid: &str, f: &Fields, rid: Option<&str>, master: &DtProp, updated_at: &str, organizer: &str) -> Option<(Vec<String>, Option<(String, Tz, NaiveDateTime)>)> {
+fn vevent(uid: &str, f: &Fields, rid: Option<&str>, master: &DtProp, updated_at: &str, organizer: &str) -> Option<(Vec<String>, Option<ZoneUse>)> {
     let start = shape_of(f)?;
     let end = if f.all_day {
         let s = start.dt.wall().date();
