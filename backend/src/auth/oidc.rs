@@ -878,6 +878,12 @@ s9SBvrOqKtCVW3d3hzwMA44=
 
     #[tokio::test]
     async fn losing_a_refresh_race_does_not_overwrite_the_newer_token() {
+        // seal_refresh needs the global sealing key: set it here rather than rely on
+        // another test having run first (alone, or in another order, it found none).
+        let dir = tempfile::tempdir().unwrap();
+        let config: crate::config::AppConfig =
+            figment::Figment::new().merge(("data_dir", dir.path().to_string_lossy().to_string())).extract().unwrap();
+        let _ = init(&config);
         let db = ServerDb::open_in_memory();
         let link = OidcLink {
             provider_id: "example".into(),
