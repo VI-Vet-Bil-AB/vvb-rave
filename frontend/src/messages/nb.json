@@ -5171,6 +5171,8 @@
     "invitations": {
       "notice": "Rave sender invitasjoner på e-post til {count, plural, one {# gjest} other {# gjester}} fra {from}.",
       "noticeUpdate": "Rave sender endringen på e-post til {count, plural, one {# gjest} other {# gjester}} fra {from}.",
+      "cancelNotice": "Rave sender en avlysning på e-post til {count, plural, one {# gjest} other {# gjester}} fra {from}.",
+      "cancelDemo": "Demoen sender ingen avlysninger.",
       "send": "Send e-post til gjestene",
       "notSending": "Gjestene får ingen e-post denne gangen.",
       "demo": "Demoen sender ingen invitasjoner; gjestene lagres med hendelsen.",

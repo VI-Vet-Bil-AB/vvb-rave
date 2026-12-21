@@ -5171,6 +5171,8 @@
     "invitations": {
       "notice": "Rave invierà gli inviti via email a {count, plural, one {# ospite} other {# ospiti}} da {from}.",
       "noticeUpdate": "Rave invierà questa modifica via email a {count, plural, one {# ospite} other {# ospiti}} da {from}.",
+      "cancelNotice": "Rave invierà un annullamento via email a {count, plural, one {# ospite} other {# ospiti}} da {from}.",
+      "cancelDemo": "La demo non invia annullamenti.",
       "send": "Avvisa gli ospiti via email",
       "notSending": "Questa volta gli ospiti non ricevono email.",
       "demo": "La demo non invia inviti; gli ospiti restano salvati con l'evento.",

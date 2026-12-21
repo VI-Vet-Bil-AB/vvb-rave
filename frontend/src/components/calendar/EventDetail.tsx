@@ -25,6 +25,7 @@ import { useCalendarSubscriptions } from "@/hooks/useCalendarSubscriptions";
 import { caldavOrigin, useCalDavAccounts } from "@/hooks/useCalDavAccounts";
 import { graphOrigin, useGraphCalendars } from "@/hooks/useGraphCalendars";
 import { InvitationAnswer } from "./InvitationAnswer";
+import { CancellationNotice } from "./InvitationNotice";
 import { GoogleEventExtras } from "./GoogleEventExtras";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { EventWindow } from "./EventWindow";
@@ -89,6 +90,9 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
   const deleteEvent = useDeleteEvent();
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  // Whether deleting a meeting emails its guests a cancellation (where Rave sends them).
+  const [sendCancel, setSendCancel] = useState(true);
+  const quiet = sendCancel ? undefined : true;
   const deleteConfirmRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -301,7 +305,10 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
             <Button
               variant="destructive"
               size="sm"
-              onClick={() => setDeleteConfirmOpen((v) => !v)}
+              onClick={() => {
+                setSendCancel(true);
+                setDeleteConfirmOpen((v) => !v);
+              }}
               className="gap-1.5"
               title={td("deleteEvent")}
             >
@@ -317,7 +324,7 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
                   exit="exit"
                   className={cn(
                     "absolute bottom-full right-0 z-20 mb-1 rounded-lg border border-border bg-background p-3 shadow-lg",
-                    isRecurringEvent(event!) ? "w-64" : "w-52",
+                    attendees.length > 0 ? "w-72" : isRecurringEvent(event!) ? "w-64" : "w-52",
                   )}
                 >
                   {isRecurringEvent(event!) ? (
@@ -326,13 +333,18 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
                       pending={deleteEvent.isPending}
                       onCancel={() => setDeleteConfirmOpen(false)}
                       onChoose={(scope) => {
-                        deleteEvent.mutate({ id: event!.id, scope }, { onSuccess: () => selectEvent(null) });
+                        deleteEvent.mutate({ id: event!.id, scope, quiet }, { onSuccess: () => selectEvent(null) });
                         setDeleteConfirmOpen(false);
                       }}
-                    />
+                    >
+                      <CancellationNotice event={event} send={sendCancel} onSendChange={setSendCancel} />
+                    </RecurringScope>
                   ) : (
                   <>
                   <p className="mb-3 text-sm font-medium text-foreground">{td("confirmDelete")}</p>
+                  <div className="mb-3 empty:hidden">
+                    <CancellationNotice event={event} send={sendCancel} onSendChange={setSendCancel} />
+                  </div>
                   <div className="flex justify-end gap-2">
                     <Button variant="outline" size="sm" onClick={() => setDeleteConfirmOpen(false)}>
                       {tc("cancel")}
@@ -342,7 +354,7 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
                       size="sm"
                       disabled={deleteEvent.isPending}
                       onClick={() => {
-                        deleteEvent.mutate(event!.id, { onSuccess: () => selectEvent(null) });
+                        deleteEvent.mutate({ id: event!.id, quiet }, { onSuccess: () => selectEvent(null) });
                         setDeleteConfirmOpen(false);
                       }}
                     >

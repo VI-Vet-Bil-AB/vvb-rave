@@ -5171,6 +5171,8 @@
     "invitations": {
       "notice": "O Rave vai enviar convites por e-mail a {count, plural, one {# convidado} other {# convidados}} a partir de {from}.",
       "noticeUpdate": "O Rave vai enviar esta alteração por e-mail a {count, plural, one {# convidado} other {# convidados}} a partir de {from}.",
+      "cancelNotice": "O Rave vai enviar um cancelamento por e-mail a {count, plural, one {# convidado} other {# convidados}} a partir de {from}.",
+      "cancelDemo": "A demo não envia cancelamentos.",
       "send": "Avisar os convidados por e-mail",
       "notSending": "Desta vez os convidados não recebem e-mail.",
       "demo": "A demo não envia convites; os convidados ficam guardados com o evento.",

@@ -5171,6 +5171,8 @@
     "invitations": {
       "notice": "Rave will email invitations to {count, plural, one {# guest} other {# guests}} from {from}.",
       "noticeUpdate": "Rave will email this change to {count, plural, one {# guest} other {# guests}} from {from}.",
+      "cancelNotice": "Rave will email a cancellation to {count, plural, one {# guest} other {# guests}} from {from}.",
+      "cancelDemo": "The demo sends no cancellations.",
       "send": "Email the guests",
       "notSending": "The guests are not emailed this time.",
       "demo": "The demo sends no invitations; the guests are kept with the event.",
