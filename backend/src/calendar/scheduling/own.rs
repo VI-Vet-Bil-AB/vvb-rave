@@ -3,7 +3,7 @@
 //! its guests get, its SEQUENCE and the guests' answers (V156); and
 //! [`schedule_own`], which the event routes call after every write.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::{Duration, NaiveDate, Utc};
 use chrono_tz::Tz;
@@ -297,14 +297,29 @@ pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i6
 // After a write
 // ---------------------------------------------------------------------------
 
-/// Whether `login` organizes the event in the calendar it is in: who made it
-/// through Rave, else (no author) the calendar's owner — `member` is false
-/// for the owner's own write.
-fn organizes(ev: &OwnEvent, login: &str, member: bool) -> bool {
-    match ev.master.created_by.as_deref() {
-        Some(by) => by.eq_ignore_ascii_case(login),
-        None => !member,
+/// Who may organize the events of the database [`prepare`] reads: its
+/// owner's login and the current `write` members of each shared calendar
+/// (`calendar::sharing::writers_of`).
+#[derive(Debug, Clone, Default)]
+pub struct Authors {
+    pub owner: String,
+    pub writers: HashMap<String, Vec<String>>,
+}
+
+impl Authors {
+    /// The owner alone (calendars shared with nobody who may write).
+    #[cfg(test)]
+    pub fn owner_only(owner: &str) -> Authors {
+        Authors { owner: owner.to_string(), writers: HashMap::new() }
     }
+}
+
+/// Whether `login` organizes the event in the calendar it is in: who made it
+/// through Rave while they may still change that calendar, else the
+/// calendar's owner (`calendar::sharing::Organizers`).
+fn organizes(conn: &Connection, ev: &OwnEvent, login: &str, authors: &Authors) -> bool {
+    let who = crate::calendar::sharing::organizers_of_calendar(conn, ev.master.calendar_id, &authors.owner, &authors.writers);
+    who.organizer(ev.master.created_by.as_deref()).eq_ignore_ascii_case(login)
 }
 
 /// What [`prepare`] decided: the messages and who sends them.
@@ -327,13 +342,15 @@ pub(super) struct Prepared {
 /// organizer mails its guests: who made it through Rave (`created_by`),
 /// else the calendar's owner (`calendar::sharing::organizer_of`) — so the
 /// owner never mails for a meeting a member organizes, nor a member for
-/// one the owner or another member organizes.
+/// one the owner or another member organizes. A meeting made by someone
+/// who may no longer change the calendar is the owner's (`authors`, with
+/// `login` the one changing it).
 pub(super) fn prepare(
     conn: &Connection,
     before: Option<OwnEvent>,
     after: Option<&str>,
     me: &[String],
-    login: &str,
+    (login, authors): (&str, &Authors),
     now: chrono::DateTime<Utc>,
     sender: Option<&Sender>,
 ) -> Result<Option<Prepared>, String> {
@@ -342,7 +359,7 @@ pub(super) fn prepare(
         None => None,
     };
     let Some(base) = after.as_ref().or(before.as_ref()) else { return Ok(None) };
-    if base.someone_elses(me) || !organizes(base, login, sender.is_some()) {
+    if base.someone_elses(me) || !organizes(conn, base, login, authors) {
         return Ok(None);
     }
     let old_guests = before.as_ref().map(|b| b.guests(me)).unwrap_or_default();
@@ -423,17 +440,17 @@ pub async fn schedule_own(
     quiet: bool,
 ) -> Option<Outcome> {
     let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet };
-    run(services, session, &session.user_hash, change, None, &deliver::Mode::Now).await
+    run(services, session, (&session.user_hash, &session.email), change, None, &deliver::Mode::Now).await
 }
 
 /// [`schedule_own`] for an event in the database of `events_of` (the user's
-/// own, or a shared calendar's owner's): its state is kept there, the mail
-/// goes out from the session's user, as `sender` when given; with
-/// [`deliver::Mode::Hold`] it waits for the user's next sign-in.
+/// own, or a shared calendar's owner's: `(hash, login)`): its state is kept
+/// there, the mail goes out from the session's user, as `sender` when
+/// given; with [`deliver::Mode::Hold`] it waits for the user's next sign-in.
 pub(super) async fn run(
     services: &crate::routes::AppServices,
     session: &crate::auth::session::SessionState,
-    events_of: &str,
+    (events_of, owner_login): (&str, &str),
     change: Change,
     sender: Option<Sender>,
     mode: &deliver::Mode,
@@ -441,6 +458,15 @@ pub(super) async fn run(
     let now = Utc::now();
     let login = session.email.clone();
     let Change { before, after, me, quiet } = change;
+    // Who may organize there: a meeting made by a member who may no longer
+    // change the calendar is the owner's.
+    let authors = match crate::calendar::sharing::writers_of(&crate::calendar::sharing::Env::of(services), events_of).await {
+        Ok(writers) => Authors { owner: owner_login.to_string(), writers },
+        Err(e) => {
+            tracing::warn!(error = ?e, "Scheduling: reading the calendar's members failed");
+            return None;
+        }
+    };
     let (me_c, after_ids, sender_c) = (me, after, sender.clone());
     let prepared = db::pool::with_user_db(&services.db_pool_manager, events_of, move |conn| {
         let mut out = Vec::new();
@@ -453,7 +479,7 @@ pub(super) async fn run(
                 (Some(b), Some(i)) if b.master.id != *i => None,
                 _ => before.take(),
             };
-            if let Some(p) = prepare(conn, b, id.as_deref(), &me_c, &login, now, sender_c.as_ref())? {
+            if let Some(p) = prepare(conn, b, id.as_deref(), &me_c, (&login, &authors), now, sender_c.as_ref())? {
                 out.push(p);
             }
         }

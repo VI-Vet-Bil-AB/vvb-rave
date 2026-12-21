@@ -677,6 +677,8 @@ async fn update_rave_event(
 ) -> Result<db::calendar::CalendarEvent, AppError> {
     body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
     let login = session.email.clone();
+    // Who may organize the events of each of the user's shared calendars.
+    let writers = sharing::writers_of(&sharing::Env::of(services), &session.user_hash).await.map_err(share_error)?;
     let updated = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, {
         let id = id.clone();
         move |conn| {
@@ -687,7 +689,8 @@ async fn update_rave_event(
             if let Some(current) = db::calendar::get_event(&tx, &id)? {
                 let leaves = calendar_id.is_some_and(|to| Some(to) != current.calendar_id);
                 let change = (!leaves).then_some(&body);
-                if let Err(e) = sharing::check_organizer(&current, change, &login, &login) {
+                let who = sharing::organizers_of_calendar(&tx, current.calendar_id, &login, &writers);
+                if let Err(e) = sharing::check_organizer(&current, change, &login, &who) {
                     return Ok(Err(Refused::Share(e)));
                 }
             }
@@ -938,9 +941,9 @@ pub async fn delete_event(
         let id = id.clone();
         move |conn| {
             let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
-            // Only its organizer deletes an event with guests (`calendar::sharing`).
+            // The owner may always delete (`calendar::sharing::check_organizer`).
             if let Some(current) = db::calendar::get_event(&tx, &id)?
-                && let Err(e) = sharing::check_organizer(&current, None, &login, &login)
+                && let Err(e) = sharing::check_organizer(&current, None, &login, &sharing::Organizers::owner_only(&login))
             {
                 return Ok(Err(e));
             }

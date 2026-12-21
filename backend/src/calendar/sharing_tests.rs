@@ -215,6 +215,8 @@ fn only_the_organizer_moves_or_deletes_an_event_with_guests() {
     let guests = r#"["guest@example.org"]"#;
     let e = event(guests, Some("bob@example.com"));
     let owner = "alice@example.com";
+    // Bob may still write the calendar.
+    let who = Organizers { owner: owner.into(), members: vec!["bob@example.com".into(), "carol@example.com".into()] };
     let title_only = UpdateEvent { title: Some("New".into()), description: Some("x".into()), ..Default::default() };
     // The same times (as the form writes them) and guests in another order are no change.
     let same = UpdateEvent {
@@ -229,23 +231,45 @@ fn only_the_organizer_moves_or_deletes_an_event_with_guests() {
     let more_guests = UpdateEvent { attendees: Some(r#"["guest@example.org","x@example.org"]"#.into()), ..Default::default() };
     let repeats = UpdateEvent { recurrence_rule: Some("FREQ=DAILY".into()), ..Default::default() };
     for actor in ["carol@example.com", owner] {
-        assert_eq!(check_organizer(&e, Some(&title_only), actor, owner), Ok(()));
-        assert_eq!(check_organizer(&e, Some(&same), actor, owner), Ok(()));
+        assert_eq!(check_organizer(&e, Some(&title_only), actor, &who), Ok(()));
+        assert_eq!(check_organizer(&e, Some(&same), actor, &who), Ok(()));
         for ch in [&moved, &more_guests, &repeats] {
-            assert_eq!(check_organizer(&e, Some(ch), actor, owner), Err(ShareError::NotOrganizer));
+            assert_eq!(check_organizer(&e, Some(ch), actor, &who), Err(ShareError::NotOrganizer));
         }
-        assert_eq!(check_organizer(&e, None, actor, owner), Err(ShareError::NotOrganizer));
     }
+    // Only the owner may delete it (or move it out of the calendar).
+    assert_eq!(check_organizer(&e, None, "carol@example.com", &who), Err(ShareError::NotOrganizer));
+    assert_eq!(check_organizer(&e, None, owner, &who), Ok(()));
     // The organizer (any spelling) may.
-    assert_eq!(check_organizer(&e, Some(&moved), "Bob@Example.com", owner), Ok(()));
-    assert_eq!(check_organizer(&e, None, "bob@example.com", owner), Ok(()));
+    assert_eq!(check_organizer(&e, Some(&moved), "Bob@Example.com", &who), Ok(()));
+    assert_eq!(check_organizer(&e, None, "bob@example.com", &who), Ok(()));
     // No one recorded: the owner organizes. Without guests anyone may.
     let e = event(guests, None);
-    assert_eq!(check_organizer(&e, None, owner, owner), Ok(()));
-    assert_eq!(check_organizer(&e, None, "bob@example.com", owner), Err(ShareError::NotOrganizer));
+    assert_eq!(check_organizer(&e, Some(&moved), owner, &who), Ok(()));
+    assert_eq!(check_organizer(&e, None, "bob@example.com", &who), Err(ShareError::NotOrganizer));
+    assert_eq!(check_organizer(&e, Some(&moved), "bob@example.com", &who), Err(ShareError::NotOrganizer));
     let e = event("[]", Some("bob@example.com"));
-    assert_eq!(check_organizer(&e, Some(&moved), "carol@example.com", owner), Ok(()));
-    assert_eq!(check_organizer(&e, None, "carol@example.com", owner), Ok(()));
+    assert_eq!(check_organizer(&e, Some(&moved), "carol@example.com", &who), Ok(()));
+    assert_eq!(check_organizer(&e, None, "carol@example.com", &who), Ok(()));
+}
+
+#[test]
+fn a_meeting_made_by_someone_who_left_is_the_owners() {
+    let e = event(r#"["guest@example.org"]"#, Some("bob@example.com"));
+    let owner = "alice@example.com";
+    let moved = UpdateEvent { start_time: Some("2027-03-01T11:00:00".into()), ..Default::default() };
+    // Bob was removed (or lowered to read): Carol is the only writer left.
+    let who = Organizers { owner: owner.into(), members: vec!["carol@example.com".into()] };
+    assert_eq!(organizer_of(&e, &who).as_deref(), Some(owner));
+    assert_eq!(check_organizer(&e, Some(&moved), owner, &who), Ok(()));
+    assert_eq!(check_organizer(&e, Some(&moved), "bob@example.com", &who), Err(ShareError::NotOrganizer));
+    assert_eq!(check_organizer(&e, Some(&moved), "carol@example.com", &who), Err(ShareError::NotOrganizer));
+    // Back as a writer: Bob's again.
+    let who = Organizers { owner: owner.into(), members: vec!["Bob@Example.com".into()] };
+    assert_eq!(organizer_of(&e, &who).as_deref(), Some("bob@example.com"));
+    assert_eq!(check_organizer(&e, Some(&moved), owner, &who), Err(ShareError::NotOrganizer));
+    // The owner may always delete it.
+    assert_eq!(check_organizer(&e, None, owner, &who), Ok(()));
 }
 
 #[test]
@@ -261,6 +285,7 @@ fn members_see_their_ids_colour_and_reminders_and_nothing_of_the_owners_mailbox(
         name: "Family".into(),
         calendar_color: "teal".into(),
         owner_name: "Alice".into(),
+        organizers: Organizers { owner: "alice@example.com".into(), members: vec!["bob@example.com".into(), "carol@example.com".into()] },
     };
     s.share.member_login = "carol@example.com".into();
     let p = s.project(e.clone());
