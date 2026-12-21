@@ -12,9 +12,74 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{answer, untrusted, ToolCtx, ToolError};
+use super::{ToolDef, answer, untrusted, ToolCtx, ToolError};
+use crate::auth::app_tokens::{SCOPE_TASKS_READ, SCOPE_TASKS_WRITE};
 use crate::mcp::ToolOutput;
 use crate::routes::task_comments::{self, CommentBody};
+
+pub(super) const LIST_TASK_COMMENTS: ToolDef = ToolDef {
+    name: "list_task_comments",
+    title: "Read a task's comments",
+    scope: SCOPE_TASKS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The comments on a task (task_id from list_tasks), oldest first: who wrote each (a Matrix ID on a \
+shared board, \"me\" on other lists), when, its text (Markdown), an attached file's name, type and size, the people it \
+mentions, and whether an agent wrote it. On a shared board the comments are the card's thread in the board's chat room, \
+written by the board's members. limit: the newest this many (default 50, at most 200).",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "task_id": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": MAX_COMMENTS, "default": 50 }
+        }, "required": ["task_id"] })
+    },
+    run: run!(list_task_comments),
+};
+
+pub(super) const LIST_BOARD_ACTIVITY: ToolDef = ToolDef {
+    name: "list_board_activity",
+    title: "Read a board's activity",
+    scope: SCOPE_TASKS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The activity log of a shared board (list_id of a shared board from list_tasks), newest first: \
+every card's changes (created, moved between columns, assigned, edited, archived or restored, deleted) and comments, \
+each with who (a Matrix ID and name), when, whether an agent made it, the card's title and task_id (null when the card \
+is no longer on the board), and for a comment its text (clipped). The board's members wrote the titles and comments. \
+kinds: only these (created, moved, comment, assigned, deleted, edited, archived); person: only this member's (a Matrix \
+ID). limit: about this many (default 50, at most 100); cursor: from an earlier call's cursor, for older entries (null \
+there: none older).",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "list_id": { "type": "integer" },
+            "kinds": { "type": "array", "items": { "type": "string", "enum": crate::tasks::activity::KINDS } },
+            "person": { "type": "string", "description": "A member's Matrix ID" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": MAX_ACTIVITY, "default": 50 },
+            "cursor": { "type": "string" }
+        }, "required": ["list_id"] })
+    },
+    run: run!(list_board_activity),
+};
+
+pub(super) const ADD_TASK_COMMENT: ToolDef = ToolDef {
+    name: "add_task_comment",
+    title: "Comment on a task",
+    scope: SCOPE_TASKS_WRITE,
+    needs_login: false,
+    read_only: false,
+    description: "Add a comment to a task as the user (text: Markdown, at most 4000 characters). On a shared board it \
+goes into the card's thread in the board's chat room, where every member reads it (end-to-end encrypted), marked as \
+written by an agent; mentions (Matrix IDs of the board's members) notify those people. On other lists it is kept in Rave \
+only. Only when the user has asked for it.",
+    schema: || {
+        json!({ "type": "object", "properties": {
+            "task_id": { "type": "string" },
+            "text": { "type": "string", "maxLength": crate::tasks::comments::MAX_COMMENT_CHARS },
+            "mentions": { "type": "array", "items": { "type": "string" }, "maxItems": 20, "description": "Matrix IDs of board members to mention" }
+        }, "required": ["task_id", "text"] })
+    },
+    run: run!(add_task_comment),
+};
 
 /// Comments one call returns at most (the newest).
 pub const MAX_COMMENTS: usize = 200;

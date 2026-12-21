@@ -19,7 +19,8 @@ use base64::Engine;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, message_detail, require_folder};
+use super::mailbox::{message_detail, require_folder};
+use super::{ToolCtx, ToolError};
 use crate::auth::app_tokens::{SCOPE_MAIL_READ, has_scope};
 use crate::routes;
 use crate::routes::attachments::{MAX_ATTACHMENT_SIZE, NewDraftFile};

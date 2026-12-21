@@ -14,8 +14,22 @@
 use rusqlite::OptionalExtension;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, ToolOutput, untrusted, user_db};
-use crate::auth::app_tokens::SCOPE_MAIL_SEND;
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, untrusted, user_db};
+use crate::auth::app_tokens::{SCOPE_CALENDAR_READ, SCOPE_MAIL_SEND};
+
+pub(super) const LIST_CALENDARS: ToolDef = ToolDef {
+    name: "list_calendars",
+    title: "List calendars",
+    scope: SCOPE_CALENDAR_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The calendars shown in Rave: Rave's own (id rave for the default one, rave:<n> for the user's others), \
+Google, CalDAV and Outlook / Microsoft 365 \
+calendars and subscriptions, with whether events can be added (writable) and who tells an event's guests \
+(guests_told_by). An id is create_event's calendar_id.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_calendars, no_args),
+};
 
 /// Where an event lives, as far as its guests go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

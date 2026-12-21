@@ -76,6 +76,7 @@ or chat_send_message. Reading does not mark anything read.",
             "limit": { "type": "integer", "minimum": 1, "maximum": MAX_ROOMS, "default": 50 }
         } })
     },
+    run: run!(list_rooms),
 };
 
 pub(super) const READ_MESSAGES: ToolDef = ToolDef {
@@ -98,6 +99,7 @@ disappeared) marks a message someone else deleted that the user chose to keep: s
             "thread": { "type": "string", "description": "A thread's first message (event_id): only that thread" }
         }, "required": ["room"] })
     },
+    run: run!(read_messages),
 };
 
 pub(super) const SEARCH: ToolDef = ToolDef {
@@ -122,6 +124,7 @@ it and the user kept it); read around a hit with chat_read_messages.",
             "offset": { "type": "integer", "minimum": 0, "default": 0 }
         }, "required": ["query"] })
     },
+    run: run!(search),
 };
 
 pub(super) const SEND_MESSAGE: ToolDef = ToolDef {
@@ -144,6 +147,7 @@ minute and 100 a day per token.",
             "thread": { "type": "string", "description": "event_id of a thread's first message" }
         }, "required": ["room", "body"] })
     },
+    run: run!(send_message),
 };
 
 pub(super) const OPEN_DIRECT: ToolDef = ToolDef {
@@ -162,6 +166,7 @@ and joined yet (a new bridged chat can take a moment). Counts against the chat s
             "room": { "type": "string", "description": "The room id where they were seen" }
         }, "required": ["user_id", "room"] })
     },
+    run: run!(open_direct),
 };
 
 // ---------------------------------------------------------------------------

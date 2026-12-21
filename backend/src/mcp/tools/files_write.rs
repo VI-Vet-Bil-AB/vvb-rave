@@ -36,6 +36,7 @@ My files without it. A name already used in that folder is refused. Only when th
             "parent_id": { "type": "integer", "minimum": 1, "description": "The folder to create it in; none: the top of My files" }
         }, "required": ["name"] })
     },
+    run: run!(create_folder),
 };
 
 pub(super) const CREATE_TEXT_FILE: ToolDef = ToolDef {
@@ -56,6 +57,7 @@ as made by an agent. Only when the user has asked for it.",
             "folder_id": { "type": "integer", "minimum": 1, "description": "The folder to save it in; none: the top of My files" }
         }, "required": ["name", "text"] })
     },
+    run: run!(create_text_file),
 };
 
 pub(super) const MOVE_FILE: ToolDef = ToolDef {
@@ -75,6 +77,7 @@ asked for it.",
             "name": { "type": "string", "maxLength": 255, "description": "A new name" }
         }, "required": ["file_id"] })
     },
+    run: run!(move_file),
 };
 
 pub(super) const ADD_TAGS: ToolDef = ToolDef {
@@ -86,6 +89,7 @@ pub(super) const ADD_TAGS: ToolDef = ToolDef {
     description: "Add tags to a file or folder. Tags are the user's (the same as on mail), by name or id; they must \
 exist: an unknown name is refused with the names there are. Only when the user has asked for it.",
     schema: tags_schema,
+    run: run!(file_tags, true),
 };
 
 pub(super) const REMOVE_TAGS: ToolDef = ToolDef {
@@ -97,6 +101,7 @@ pub(super) const REMOVE_TAGS: ToolDef = ToolDef {
     description: "Remove tags from a file or folder (by name or id). The tags themselves stay. Only when the user has \
 asked for it.",
     schema: tags_schema,
+    run: run!(file_tags, false),
 };
 
 fn tags_schema() -> Value {

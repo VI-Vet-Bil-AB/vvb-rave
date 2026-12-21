@@ -10,13 +10,52 @@ use std::collections::HashMap;
 use axum::Extension;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolError, ToolOutput, answer, cut, user_configured, user_db};
+use super::events::user_zone;
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, user_configured, user_db};
+use crate::auth::app_tokens::SCOPE_SETTINGS_READ;
 use crate::db;
 use crate::routes;
 
+pub(super) const GET_VACATION: ToolDef = ToolDef {
+    name: "get_vacation",
+    title: "Read the vacation reply",
+    scope: SCOPE_SETTINGS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's vacation (automatic) reply: whether it is on, its first and last day, subject, text and \
+how often one sender gets it. Read only: agents cannot turn it on or change it; the user does that in Rave's settings.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(get_vacation, no_args),
+};
+
+pub(super) const LIST_FILTERS: ToolDef = ToolDef {
+    name: "list_filters",
+    title: "List filters",
+    scope: SCOPE_SETTINGS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's mail filters (Sieve rules) in a readable form, in the order they run: name, whether it \
+is on, the conditions (all or any must match) and the actions (move to a folder, tag, mark read, forward, ...). Rules \
+Rave's editor cannot show are given as their Sieve text. Each has its id and agent (true: an agent made it). With \
+filters.write, agents can create filters that file and tag, and change or delete those an agent made.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_filters, no_args),
+};
+
+pub(super) const LIST_TAGS: ToolDef = ToolDef {
+    name: "list_tags",
+    title: "List tags",
+    scope: SCOPE_SETTINGS_READ,
+    needs_login: false,
+    read_only: true,
+    description: "The user's tags with their colours and how many messages have each. Read only.",
+    schema: || json!({ "type": "object", "properties": {} }),
+    run: run!(list_tags, no_args),
+};
+
 pub(super) async fn get_vacation(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let v = answer(routes::vacation::get_vacation_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone())).await).await?;
-    let zone = super::user_zone(ctx, None).await?;
+    let zone = user_zone(ctx, None).await?;
     let today = chrono::Utc::now().with_timezone(&zone).format("%Y-%m-%d").to_string();
     let date = |k: &str| v[k].as_str().filter(|d| !d.is_empty()).map(str::to_string);
     let (start, end) = (date("start_date"), date("end_date"));

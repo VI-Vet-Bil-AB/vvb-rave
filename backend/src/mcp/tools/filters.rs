@@ -12,7 +12,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::settings::{action_text, condition_text};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, folders, user_db};
+use super::mailbox::folders;
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, user_db};
 use crate::auth::app_tokens::SCOPE_FILTERS_WRITE;
 use crate::db;
 use crate::db::filters::{CreateFilterRule, FilterAction, FilterCondition, UpdateFilterRule};
@@ -75,6 +76,7 @@ agent: true. Folders and tags must exist (list_folders, list_tags). Only when th
             "enabled": { "type": "boolean", "default": true }
         }, "required": ["name", "conditions", "actions"] })
     },
+    run: run!(create_filter),
 };
 
 pub(super) const UPDATE: ToolDef = ToolDef {
@@ -98,6 +100,7 @@ changing one.",
             "enabled": { "type": "boolean" }
         }, "required": ["filter_id"] })
     },
+    run: run!(update_filter),
 };
 
 pub(super) const DELETE: ToolDef = ToolDef {
@@ -109,6 +112,7 @@ pub(super) const DELETE: ToolDef = ToolDef {
     description: "Delete a filter an agent made (filter_id from list_filters, where it has agent: true); the user's own \
 filters are refused. Mail it already filed stays where it is.",
     schema: || json!({ "type": "object", "properties": { "filter_id": { "type": "string" } }, "required": ["filter_id"] }),
+    run: run!(delete_filter),
 };
 
 #[derive(Deserialize)]
