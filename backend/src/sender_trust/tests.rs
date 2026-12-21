@@ -515,8 +515,10 @@ fn correspondent_domains_follow_changes() {
     let conn = open_test_db();
     let first = correspondent_domains(&conn).unwrap();
     assert!(first.is_empty());
-    // Read once, then from the cache while nothing changes.
-    assert!(Arc::ptr_eq(&first, &correspondent_domains(&conn).unwrap()));
+    // Read once, then from the cache while nothing changes. Other tests fill
+    // the shared cache in parallel and may evict this database's entry, so a
+    // fresh read is fine as long as it says the same.
+    assert_eq!(*first, *correspondent_domains(&conn).unwrap());
     conn.execute("INSERT INTO contacts (id, email, name) VALUES ('c1', 'bob@example.org', 'Bob')", []).unwrap();
     assert!(correspondent_domains(&conn).unwrap().contains("example.org"));
     conn.execute("UPDATE contacts SET emails = '[\"bob@example.net\"]' WHERE id = 'c1'", []).unwrap();
@@ -524,8 +526,13 @@ fn correspondent_domains_follow_changes() {
     // Received from only: no change; written to: counted.
     conn.execute("INSERT INTO known_addresses (email, name, last_sent, last_received) VALUES ('carol@example.edu', '', 0, 5)", []).unwrap();
     let before = correspondent_domains(&conn).unwrap();
+    let version = |c: &Connection| c.query_row("SELECT n FROM sender_trust_version WHERE id = 1", [], |r| r.get::<_, i64>(0)).unwrap();
+    let n = version(&conn);
     conn.execute("UPDATE known_addresses SET last_received = 9 WHERE email = 'carol@example.edu'", []).unwrap();
-    assert!(Arc::ptr_eq(&before, &correspondent_domains(&conn).unwrap()));
+    // Not counted as a change (checked on the version, not on the shared
+    // cache, which tests running in parallel may evict).
+    assert_eq!(version(&conn), n);
+    assert_eq!(*before, *correspondent_domains(&conn).unwrap());
     conn.execute("UPDATE known_addresses SET last_sent = 9 WHERE email = 'carol@example.edu'", []).unwrap();
     assert!(correspondent_domains(&conn).unwrap().contains("example.edu"));
     conn.execute("DELETE FROM contacts", []).unwrap();
