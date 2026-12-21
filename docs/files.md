@@ -228,18 +228,30 @@ API key, which stays on the Rave server (the browser never gets it).
   | `asset.view` | thumbnails and previews (required) |
   | `asset.download` | download, *Save to Files*, attaching to mail, quick edits |
   | `album.read` | albums |
+  | `person.read` | the *People* filter |
 
   Without `asset.download` the place is browse-only; without `album.read` there is no Albums
-  tab. A key with Immich's *all* works, and the account card suggests a narrower one. Rave
+  tab; without `person.read` the *People* button is greyed out and the account card says
+  why (add the permission to the key in Immich, then *Change key*). A key with Immich's *all* works, and the account card suggests a narrower one. Rave
   checks the key when you connect (Immich's `GET /api/api-keys/me`, which tells a key its
   own permissions) and stores the address and key encrypted. *Disconnect* forgets both;
   nothing changes in Immich. One Immich server per user. Settings asks Immich again whether the
   key still works each time you open it, and the card says so when Immich no longer accepts
   the key, the address is no longer allowed on this server, or the stored connection can no
   longer be read (after a move of the data directory): *Change key* connects again.
-- **Browse**: *Timeline* (newest first) and *Albums* (yours and those shared with you), photos
-  or videos only, as tiles with Immich's own thumbnails. The Files search box searches Immich:
-  with Immich's smart search when the server has it ("beach at sunset"), else by file name.
+- **Browse**: *Timeline* (newest first, under a heading for each month) and *Albums* (yours
+  and those shared with you), photos or videos only, as tiles with Immich's own thumbnails.
+  The Files search box searches Immich: with Immich's smart search when the server has it
+  ("beach at sunset"), else by file name. To go back in time, *Jump to month* lists the
+  months that have photos, by year, with how many (Immich's timeline buckets, also for one
+  album or one person); picking one shows that month first and everything older below it.
+  *Dates* limits the photos to a span (from, to, or both). *People* picks one or more of the
+  people Immich has recognised (named ones first; photos with all of them). People, dates,
+  the album, the type and the search words all apply together, as one search in Immich; each
+  shows as a chip under the filters to take off again. Smart search lists by likeness, so its
+  results have no month headings. The pickers (*Attach from Files → Immich*, *Insert image →
+  From Immich*, chat's *+ → From Immich*) browse the same way, with the same *Timeline* and
+  *Albums* tabs and filters.
 - **Preview** shows the original of JPEG, PNG, WebP, GIF and TIFF pictures and of videos, and
   Immich's JPEG preview of the rest (HEIC, RAW), so every photo can be seen in any browser.
 - **Actions** (the tile's ⋯ menu, and in the preview): download, *Save to Files* (a copy in
