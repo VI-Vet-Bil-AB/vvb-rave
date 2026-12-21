@@ -78,6 +78,24 @@ export function useEntryResult() {
         if (num(c.already_here)) parts.push(t("alreadyHere", { count: num(c.already_here) }));
         if (num(c.failed)) parts.push(t("importFailed", { count: num(c.failed) }));
         break;
+      case "invitations":
+        parts.push(t("invitationsSent", { count: num(c.guests) }));
+        break;
+      case "calendar_mail": {
+        const method = e.details?.itip?.method ?? "";
+        const result = e.details?.itip?.result;
+        parts.push(
+          result === "applied"
+            ? t("calendarApplied", { method })
+            : result === "refused_sender"
+              ? t("calendarRefused", { method })
+              : result === "stale"
+                ? t("calendarStale", { method })
+                : t("calendarIgnored", { method }),
+        );
+        if (e.details?.itip?.who) parts.push(e.details.itip.who);
+        break;
+      }
       default:
         if (e.summary) parts.push(e.summary);
     }

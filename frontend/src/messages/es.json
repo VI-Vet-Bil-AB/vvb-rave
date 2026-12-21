@@ -2947,7 +2947,9 @@
         "mirror": "Eliminaciones reflejadas",
         "importCleanup": "Quitar el correo importado en el origen",
         "spam": "Aviso de spam",
-        "quiet": "Comprobaciones tranquilas"
+        "quiet": "Comprobaciones tranquilas",
+        "invitations": "Invitaciones",
+        "calendarMail": "Respuestas del calendario"
       },
       "triggers": {
         "auto": "automático",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "eliminado definitivamente aquí",
         "imported": "{count, plural, one {# mensaje importado} other {# mensajes importados}}",
         "alreadyHere": "{count} ya estaban aquí",
-        "importFailed": "{count} fallaron"
+        "importFailed": "{count} fallaron",
+        "invitationsSent": "{count, plural, one {# invitado avisado} other {# invitados avisados}}",
+        "calendarApplied": "{method} aplicado al calendario",
+        "calendarRefused": "{method} no viene del remitente correcto, ignorado",
+        "calendarStale": "{method} más antiguo que el calendario, ignorado",
+        "calendarIgnored": "{method} ignorado"
       },
       "retention": {
         "title": "Historial",
@@ -4056,7 +4063,12 @@
       "ssoPrecondition": "Al servidor le falta un requisito de SSO (WEBAUTHN_RP_ORIGIN, un directorio de usuarios o un proveedor de SSO).",
       "invitationExistingAccount": "Esta cuenta ya ha iniciado sesión antes. Pide al usuario que vincule SSO desde Ajustes → Seguridad.",
       "ssoRequired": "En este servidor es obligatorio iniciar sesión con inicio de sesión único.",
-      "ssoAdminLockout": "Este es el último proveedor de SSO o vínculo de administrador que puede iniciar sesión; desactiva primero el inicio de sesión solo con SSO."
+      "ssoAdminLockout": "Este es el último proveedor de SSO o vínculo de administrador que puede iniciar sesión; desactiva primero el inicio de sesión solo con SSO.",
+      "calendarInvitesLimit": "Se ha alcanzado por ahora el límite de correos de invitación (por hora o por día). Inténtalo más tarde.",
+      "calendarInvitesNoSender": "Ninguna de tus direcciones organiza esta reunión, así que Rave no puede escribir a sus invitados.",
+      "calendarInvitesDemo": "La demo no envía invitaciones.",
+      "calendarTooManyGuests": "Una reunión puede tener como máximo 100 invitados.",
+      "calendarOrganizerInvalid": "Elige una de tus propias direcciones para enviar las invitaciones."
     }
   },
   "compose": {
@@ -5044,7 +5056,10 @@
       "deleteMessage": "{count, plural, =0 {El calendario está vacío.} one {Su # evento se elimina con él.} other {Sus # eventos se eliminan con él.}} No se puede deshacer.",
       "deleteConfirm": "Eliminar",
       "saveFailed": "No se pudo guardar el calendario: {error}",
-      "deleteFailed": "No se pudo eliminar el calendario: {error}"
+      "deleteFailed": "No se pudo eliminar el calendario: {error}",
+      "organizer": "Enviar invitaciones como",
+      "organizerDefault": "Dirección predeterminada",
+      "organizerHint": "Rave escribe a los invitados de las reuniones de este calendario desde esta dirección."
     },
     "quickList": {
       "button": "Calendarios",
@@ -5056,6 +5071,25 @@
       "more": "Más opciones de {name}",
       "showOnly": "Mostrar solo este",
       "showAll": "Mostrar todos"
+    },
+    "invitations": {
+      "notice": "Rave enviará las invitaciones por correo a {count, plural, one {# invitado} other {# invitados}} desde {from}.",
+      "noticeUpdate": "Rave enviará este cambio por correo a {count, plural, one {# invitado} other {# invitados}} desde {from}.",
+      "send": "Avisar a los invitados por correo",
+      "notSending": "Esta vez los invitados no reciben correo.",
+      "demo": "La demo no envía invitaciones; los invitados se guardan con el evento.",
+      "tooMany": "Se puede invitar por correo a {max} invitados como máximo.",
+      "queued": "Las invitaciones a {count, plural, one {# invitado} other {# invitados}} están en la bandeja de salida.",
+      "cancelQueued": "Las cancelaciones a {count, plural, one {# invitado} other {# invitados}} están en la bandeja de salida.",
+      "notSent": "Los invitados no recibieron correo: {reason}",
+      "guests": "Invitados",
+      "partstat": {
+        "accepted": "Aceptado",
+        "declined": "Rechazado",
+        "tentative": "Quizás",
+        "needsAction": "Sin respuesta aún",
+        "delegated": "Delegado"
+      }
     }
   },
   "demo": {

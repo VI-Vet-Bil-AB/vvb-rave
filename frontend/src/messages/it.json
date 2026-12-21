@@ -2947,7 +2947,9 @@
         "mirror": "Eliminazioni replicate",
         "importCleanup": "Rimuovi la posta importata all'origine",
         "spam": "Segnalazione spam",
-        "quiet": "Controlli tranquilli"
+        "quiet": "Controlli tranquilli",
+        "invitations": "Inviti",
+        "calendarMail": "Risposte del calendario"
       },
       "triggers": {
         "auto": "automatico",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "eliminato definitivamente qui",
         "imported": "{count, plural, one {# messaggio importato} other {# messaggi importati}}",
         "alreadyHere": "{count} già qui",
-        "importFailed": "{count} non riusciti"
+        "importFailed": "{count} non riusciti",
+        "invitationsSent": "{count, plural, one {# ospite avvisato} other {# ospiti avvisati}}",
+        "calendarApplied": "{method} applicato al calendario",
+        "calendarRefused": "{method} non dal mittente giusto, ignorato",
+        "calendarStale": "{method} più vecchio del calendario, ignorato",
+        "calendarIgnored": "{method} ignorato"
       },
       "retention": {
         "title": "Cronologia",
@@ -4056,7 +4063,12 @@
       "ssoPrecondition": "Al server manca un prerequisito SSO (WEBAUTHN_RP_ORIGIN, una directory utenti o un provider SSO).",
       "invitationExistingAccount": "Questo account ha già effettuato l'accesso. Chiedi all'utente di collegare l'SSO da Impostazioni → Sicurezza.",
       "ssoRequired": "Su questo server è necessario accedere con l'accesso singolo (SSO).",
-      "ssoAdminLockout": "Questo è l'ultimo provider SSO o collegamento amministratore che può accedere; disattiva prima l'accesso solo SSO."
+      "ssoAdminLockout": "Questo è l'ultimo provider SSO o collegamento amministratore che può accedere; disattiva prima l'accesso solo SSO.",
+      "calendarInvitesLimit": "Il limite di email di invito è stato raggiunto per ora (all'ora o al giorno). Riprova più tardi.",
+      "calendarInvitesNoSender": "Nessuno dei tuoi indirizzi organizza questa riunione, quindi Rave non può scrivere ai suoi ospiti.",
+      "calendarInvitesDemo": "La demo non invia inviti.",
+      "calendarTooManyGuests": "Una riunione può avere al massimo 100 ospiti.",
+      "calendarOrganizerInvalid": "Scegli uno dei tuoi indirizzi da cui inviare gli inviti."
     }
   },
   "compose": {
@@ -5044,7 +5056,10 @@
       "deleteMessage": "{count, plural, =0 {Il calendario è vuoto.} one {Il suo # evento viene eliminato con esso.} other {I suoi # eventi vengono eliminati con esso.}} L’operazione non si può annullare.",
       "deleteConfirm": "Elimina",
       "saveFailed": "Impossibile salvare il calendario: {error}",
-      "deleteFailed": "Impossibile eliminare il calendario: {error}"
+      "deleteFailed": "Impossibile eliminare il calendario: {error}",
+      "organizer": "Invia inviti come",
+      "organizerDefault": "Indirizzo predefinito",
+      "organizerHint": "Rave scrive agli ospiti delle riunioni di questo calendario da questo indirizzo."
     },
     "quickList": {
       "button": "Calendari",
@@ -5056,6 +5071,25 @@
       "more": "Altro per {name}",
       "showOnly": "Mostra solo questo",
       "showAll": "Mostra tutti"
+    },
+    "invitations": {
+      "notice": "Rave invierà gli inviti via email a {count, plural, one {# ospite} other {# ospiti}} da {from}.",
+      "noticeUpdate": "Rave invierà questa modifica via email a {count, plural, one {# ospite} other {# ospiti}} da {from}.",
+      "send": "Avvisa gli ospiti via email",
+      "notSending": "Questa volta gli ospiti non ricevono email.",
+      "demo": "La demo non invia inviti; gli ospiti restano salvati con l'evento.",
+      "tooMany": "Si possono invitare via email al massimo {max} ospiti.",
+      "queued": "Gli inviti a {count, plural, one {# ospite} other {# ospiti}} sono nella posta in uscita.",
+      "cancelQueued": "Gli annullamenti a {count, plural, one {# ospite} other {# ospiti}} sono nella posta in uscita.",
+      "notSent": "Gli ospiti non hanno ricevuto email: {reason}",
+      "guests": "Ospiti",
+      "partstat": {
+        "accepted": "Accettato",
+        "declined": "Rifiutato",
+        "tentative": "Forse",
+        "needsAction": "Nessuna risposta",
+        "delegated": "Delegato"
+      }
     }
   },
   "demo": {

@@ -2947,7 +2947,9 @@
         "mirror": "Spejlede sletninger",
         "importCleanup": "Fjern importeret post i kilden",
         "spam": "Spamrapport",
-        "quiet": "Stille tjek"
+        "quiet": "Stille tjek",
+        "invitations": "Invitationer",
+        "calendarMail": "Kalendersvar"
       },
       "triggers": {
         "auto": "automatisk",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "slettet permanent her",
         "imported": "{count, plural, one {# besked importeret} other {# beskeder importeret}}",
         "alreadyHere": "{count} allerede her",
-        "importFailed": "{count} mislykkedes"
+        "importFailed": "{count} mislykkedes",
+        "invitationsSent": "{count, plural, one {# gæst mailet} other {# gæster mailet}}",
+        "calendarApplied": "{method} indført i kalenderen",
+        "calendarRefused": "{method} ikke fra den rette afsender, ignoreret",
+        "calendarStale": "{method} ældre end kalenderen, ignoreret",
+        "calendarIgnored": "{method} ignoreret"
       },
       "retention": {
         "title": "Historik",
@@ -4056,7 +4063,12 @@
       "ssoPrecondition": "Serveren mangler en forudsætning for SSO (WEBAUTHN_RP_ORIGIN, en brugerliste eller en SSO-udbyder).",
       "invitationExistingAccount": "Denne konto har været logget ind før. Bed brugeren om at tilknytte SSO fra Indstillinger → Sikkerhed.",
       "ssoRequired": "Der skal logges ind med enkelt logon på denne server.",
-      "ssoAdminLockout": "Dette er den sidste SSO-udbyder eller administratorforbindelse, der kan logge ind; slå kun-SSO-login fra først."
+      "ssoAdminLockout": "Dette er den sidste SSO-udbyder eller administratorforbindelse, der kan logge ind; slå kun-SSO-login fra først.",
+      "calendarInvitesLimit": "Grænsen for invitationsmails er nået lige nu (pr. time eller døgn). Prøv igen senere.",
+      "calendarInvitesNoSender": "Ingen af dine adresser er arrangør af mødet, så Rave kan ikke maile gæsterne.",
+      "calendarInvitesDemo": "Demoen sender ingen invitationer.",
+      "calendarTooManyGuests": "Et møde kan højst have 100 gæster.",
+      "calendarOrganizerInvalid": "Vælg en af dine egne adresser at sende invitationer fra."
     }
   },
   "compose": {
@@ -5044,7 +5056,10 @@
       "deleteMessage": "{count, plural, =0 {Kalenderen er tom.} one {Dens # begivenhed slettes med den.} other {Dens # begivenheder slettes med den.}} Det kan ikke fortrydes.",
       "deleteConfirm": "Slet",
       "saveFailed": "Kunne ikke gemme kalenderen: {error}",
-      "deleteFailed": "Kunne ikke slette kalenderen: {error}"
+      "deleteFailed": "Kunne ikke slette kalenderen: {error}",
+      "organizer": "Send invitationer som",
+      "organizerDefault": "Standardadresse",
+      "organizerHint": "Rave mailer gæsterne i kalenderens møder fra denne adresse."
     },
     "quickList": {
       "button": "Kalendere",
@@ -5056,6 +5071,25 @@
       "more": "Mere for {name}",
       "showOnly": "Vis kun denne",
       "showAll": "Vis alle"
+    },
+    "invitations": {
+      "notice": "Rave mailer invitationer til {count, plural, one {# gæst} other {# gæster}} fra {from}.",
+      "noticeUpdate": "Rave mailer ændringen til {count, plural, one {# gæst} other {# gæster}} fra {from}.",
+      "send": "Mail gæsterne",
+      "notSending": "Gæsterne får ingen mail denne gang.",
+      "demo": "Demoen sender ingen invitationer; gæsterne gemmes med begivenheden.",
+      "tooMany": "Højst {max} gæster kan inviteres via mail.",
+      "queued": "Invitationer til {count, plural, one {# gæst} other {# gæster}} ligger i udbakken.",
+      "cancelQueued": "Aflysninger til {count, plural, one {# gæst} other {# gæster}} ligger i udbakken.",
+      "notSent": "Gæsterne fik ingen mail: {reason}",
+      "guests": "Gæster",
+      "partstat": {
+        "accepted": "Accepteret",
+        "declined": "Afslået",
+        "tentative": "Måske",
+        "needsAction": "Intet svar endnu",
+        "delegated": "Delegeret"
+      }
     }
   },
   "demo": {

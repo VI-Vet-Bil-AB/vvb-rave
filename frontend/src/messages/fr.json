@@ -2947,7 +2947,9 @@
         "mirror": "Suppressions reproduites",
         "importCleanup": "Retirer le courrier importé à la source",
         "spam": "Signalement de spam",
-        "quiet": "Vérifications calmes"
+        "quiet": "Vérifications calmes",
+        "invitations": "Invitations",
+        "calendarMail": "Réponses d'agenda"
       },
       "triggers": {
         "auto": "automatique",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "supprimé définitivement ici",
         "imported": "{count, plural, one {# message importé} other {# messages importés}}",
         "alreadyHere": "{count} déjà ici",
-        "importFailed": "{count} en échec"
+        "importFailed": "{count} en échec",
+        "invitationsSent": "{count, plural, one {# invité prévenu} other {# invités prévenus}}",
+        "calendarApplied": "{method} appliqué à l'agenda",
+        "calendarRefused": "{method} pas du bon expéditeur, ignoré",
+        "calendarStale": "{method} plus ancien que l'agenda, ignoré",
+        "calendarIgnored": "{method} ignoré"
       },
       "retention": {
         "title": "Historique",
@@ -4056,7 +4063,12 @@
       "ssoPrecondition": "Il manque au serveur un prérequis SSO (WEBAUTHN_RP_ORIGIN, un annuaire d'utilisateurs ou un fournisseur SSO).",
       "invitationExistingAccount": "Ce compte s'est déjà connecté auparavant. Demandez à l'utilisateur de lier le SSO depuis Paramètres → Sécurité.",
       "ssoRequired": "La connexion par authentification unique est obligatoire sur ce serveur.",
-      "ssoAdminLockout": "C'est le dernier fournisseur SSO ou lien administrateur permettant de se connecter ; désactivez d'abord la connexion SSO uniquement."
+      "ssoAdminLockout": "C'est le dernier fournisseur SSO ou lien administrateur permettant de se connecter ; désactivez d'abord la connexion SSO uniquement.",
+      "calendarInvitesLimit": "La limite d'e-mails d'invitation est atteinte pour le moment (par heure ou par jour). Réessayez plus tard.",
+      "calendarInvitesNoSender": "Aucune de vos adresses n'organise cette réunion : Rave ne peut pas écrire à ses invités.",
+      "calendarInvitesDemo": "La démo n'envoie pas d'invitations.",
+      "calendarTooManyGuests": "Une réunion peut compter au plus 100 invités.",
+      "calendarOrganizerInvalid": "Choisissez l'une de vos propres adresses pour envoyer les invitations."
     }
   },
   "compose": {
@@ -5044,7 +5056,10 @@
       "deleteMessage": "{count, plural, =0 {L’agenda est vide.} one {Son # événement est supprimé avec lui.} other {Ses # événements sont supprimés avec lui.}} Cette action est irréversible.",
       "deleteConfirm": "Supprimer",
       "saveFailed": "Impossible d’enregistrer l’agenda : {error}",
-      "deleteFailed": "Impossible de supprimer l’agenda : {error}"
+      "deleteFailed": "Impossible de supprimer l’agenda : {error}",
+      "organizer": "Envoyer les invitations en tant que",
+      "organizerDefault": "Adresse par défaut",
+      "organizerHint": "Rave écrit aux invités des réunions de cet agenda depuis cette adresse."
     },
     "quickList": {
       "button": "Agendas",
@@ -5056,6 +5071,25 @@
       "more": "Plus pour {name}",
       "showOnly": "Afficher uniquement celui-ci",
       "showAll": "Tout afficher"
+    },
+    "invitations": {
+      "notice": "Rave enverra les invitations par e-mail à {count, plural, one {# invité} other {# invités}} depuis {from}.",
+      "noticeUpdate": "Rave enverra cette modification par e-mail à {count, plural, one {# invité} other {# invités}} depuis {from}.",
+      "send": "Prévenir les invités par e-mail",
+      "notSending": "Les invités ne reçoivent pas d'e-mail cette fois-ci.",
+      "demo": "La démo n'envoie pas d'invitations ; les invités sont enregistrés avec l'événement.",
+      "tooMany": "{max} invités au plus peuvent être invités par e-mail.",
+      "queued": "Les invitations à {count, plural, one {# invité} other {# invités}} sont dans la boîte d'envoi.",
+      "cancelQueued": "Les annulations à {count, plural, one {# invité} other {# invités}} sont dans la boîte d'envoi.",
+      "notSent": "Les invités n'ont pas reçu d'e-mail : {reason}",
+      "guests": "Invités",
+      "partstat": {
+        "accepted": "Accepté",
+        "declined": "Refusé",
+        "tentative": "Peut-être",
+        "needsAction": "Pas encore de réponse",
+        "delegated": "Délégué"
+      }
     }
   },
   "demo": {

@@ -34,6 +34,42 @@ export type CalendarEvent = {
   calendars?: string[];
   /** Which of Rave's own calendars it is in (absent for other calendars' events and older servers). */
   calendar_id?: number;
+  /**
+   * A meeting of Rave's own calendars the user organizes: its guests and
+   * their answers as they came back by mail (single-event fetch only).
+   */
+  guests?: GuestAnswer[];
+};
+
+/** A guest of a meeting the user organizes and their answer (iCalendar PARTSTAT). */
+export type GuestAnswer = {
+  email: string;
+  partstat: "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE" | "DELEGATED" | string;
+};
+
+/**
+ * What became of the invitations a change sends (in the answer of a save
+ * or delete when Rave mails the guests): `queued` in the outbox, `skipped`
+ * (the user chose not to send), `refused` (`code` says why: a limit, the
+ * demo, no sending address), `failed`, or `none` (nothing to tell).
+ */
+export type InvitationsOutcome = {
+  status: "queued" | "skipped" | "refused" | "failed" | "none";
+  guests: number;
+  method: "REQUEST" | "CANCEL" | "REPLY" | null;
+  from: string | null;
+  code: string | null;
+};
+
+/** Who tells a calendar's guests (`GET /calendar/scheduling`). */
+export type SchedulingInfo = {
+  /** `rave`: Rave mails them; `server`: the CalDAV server does; `unknown`: could not ask. */
+  by: "rave" | "server" | "unknown";
+  /** The address invitations go out from. */
+  from: { identity_id: number | null; email: string; name: string } | null;
+  /** The public demo: nothing is mailed. */
+  demo: boolean;
+  limits: { per_hour: number; per_day: number; guests: number };
 };
 
 /** One of the user's own calendars in Rave (`GET /calendar/calendars`). */
@@ -50,6 +86,8 @@ export type OwnCalendar = {
   /** Events in it (a repeating event counts once). */
   events: number;
   members: number;
+  /** The identity its meetings' invitations go out as; null: the default address. */
+  organizer_identity_id?: number | null;
 };
 
 export type CalendarsResponse = {
@@ -85,6 +123,8 @@ export type CreateEventRequest = {
   attendees?: string;
   /** RFC 5545 RRULE value (FREQ=...); absent: does not repeat. */
   recurrence_rule?: string;
+  /** Don't mail the guests (Rave's and CalDAV calendars Rave schedules for; Google: asked not to). */
+  quiet?: boolean;
 };
 
 /** Body for PATCH /events/:id. */

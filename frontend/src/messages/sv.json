@@ -2947,7 +2947,9 @@
         "mirror": "Speglade borttagningar",
         "importCleanup": "Ta bort importerad post i källan",
         "spam": "Skräppostrapport",
-        "quiet": "Tysta kontroller"
+        "quiet": "Tysta kontroller",
+        "invitations": "Inbjudningar",
+        "calendarMail": "Kalendersvar"
       },
       "triggers": {
         "auto": "automatiskt",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "borttaget för gott här",
         "imported": "{count, plural, one {# meddelande importerat} other {# meddelanden importerade}}",
         "alreadyHere": "{count} redan här",
-        "importFailed": "{count} misslyckades"
+        "importFailed": "{count} misslyckades",
+        "invitationsSent": "{count, plural, one {# gäst mejlad} other {# gäster mejlade}}",
+        "calendarApplied": "{method} infört i kalendern",
+        "calendarRefused": "{method} inte från rätt avsändare, ignorerat",
+        "calendarStale": "{method} äldre än kalendern, ignorerat",
+        "calendarIgnored": "{method} ignorerat"
       },
       "retention": {
         "title": "Historik",
@@ -4056,7 +4063,12 @@
       "ssoPrecondition": "Servern saknar en SSO-förutsättning (WEBAUTHN_RP_ORIGIN, en användarkatalog eller en SSO-leverantör).",
       "invitationExistingAccount": "Detta konto har loggat in tidigare. Be användaren koppla SSO från Inställningar → Säkerhet.",
       "ssoRequired": "Det krävs inloggning med enkel inloggning på den här servern.",
-      "ssoAdminLockout": "Det här är den sista SSO-leverantören eller administratörslänken som kan logga in; stäng av endast SSO-inloggning först."
+      "ssoAdminLockout": "Det här är den sista SSO-leverantören eller administratörslänken som kan logga in; stäng av endast SSO-inloggning först.",
+      "calendarInvitesLimit": "Gränsen för inbjudningsmejl är nådd just nu (per timme eller dygn). Försök igen senare.",
+      "calendarInvitesNoSender": "Ingen av dina adresser är organisatör för mötet, så Rave kan inte mejla gästerna.",
+      "calendarInvitesDemo": "Demon skickar inga inbjudningar.",
+      "calendarTooManyGuests": "Ett möte kan ha högst 100 gäster.",
+      "calendarOrganizerInvalid": "Välj en av dina egna adresser att skicka inbjudningar från."
     }
   },
   "compose": {
@@ -5044,7 +5056,10 @@
       "deleteMessage": "{count, plural, =0 {Kalendern är tom.} one {Dess # händelse tas bort med den.} other {Dess # händelser tas bort med den.}} Det går inte att ångra.",
       "deleteConfirm": "Ta bort",
       "saveFailed": "Kunde inte spara kalendern: {error}",
-      "deleteFailed": "Kunde inte ta bort kalendern: {error}"
+      "deleteFailed": "Kunde inte ta bort kalendern: {error}",
+      "organizer": "Skicka inbjudningar som",
+      "organizerDefault": "Standardadress",
+      "organizerHint": "Rave mejlar gästerna i kalenderns möten från den här adressen."
     },
     "quickList": {
       "button": "Kalendrar",
@@ -5056,6 +5071,25 @@
       "more": "Mer för {name}",
       "showOnly": "Visa bara denna",
       "showAll": "Visa alla"
+    },
+    "invitations": {
+      "notice": "Rave mejlar inbjudningar till {count, plural, one {# gäst} other {# gäster}} från {from}.",
+      "noticeUpdate": "Rave mejlar ändringen till {count, plural, one {# gäst} other {# gäster}} från {from}.",
+      "send": "Mejla gästerna",
+      "notSending": "Gästerna mejlas inte den här gången.",
+      "demo": "Demon skickar inga inbjudningar; gästerna sparas med händelsen.",
+      "tooMany": "Högst {max} gäster kan bjudas in med mejl.",
+      "queued": "Inbjudningar till {count, plural, one {# gäst} other {# gäster}} ligger i utkorgen.",
+      "cancelQueued": "Avbokningar till {count, plural, one {# gäst} other {# gäster}} ligger i utkorgen.",
+      "notSent": "Gästerna mejlades inte: {reason}",
+      "guests": "Gäster",
+      "partstat": {
+        "accepted": "Tackat ja",
+        "declined": "Tackat nej",
+        "tentative": "Kanske",
+        "needsAction": "Inget svar än",
+        "delegated": "Delegerat"
+      }
     }
   },
   "demo": {

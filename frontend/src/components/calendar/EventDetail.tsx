@@ -35,6 +35,22 @@ import { formatCalendarDate, formatDateRange as formatDayRange } from "@/lib/i18
 import { describeRecurrence } from "@/lib/recurrence";
 import { safeLink } from "@/lib/safeLink";
 
+/** A guest's answer (iCalendar PARTSTAT) as a key of `calendar.invitations.partstat`. */
+function partstatKey(partstat: string): "accepted" | "declined" | "tentative" | "delegated" | "needsAction" {
+  switch (partstat.toUpperCase()) {
+    case "ACCEPTED":
+      return "accepted";
+    case "DECLINED":
+      return "declined";
+    case "TENTATIVE":
+      return "tentative";
+    case "DELEGATED":
+      return "delegated";
+    default:
+      return "needsAction";
+  }
+}
+
 /** Props for the EventDetail component. */
 type EventDetailProps = {
   timeFormat: string;
@@ -46,6 +62,7 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
   const tf = useTranslations("calendar.form");
   const ts = useTranslations("calendar.subscriptions");
   const tc = useTranslations("common");
+  const ti = useTranslations("calendar.invitations");
   const selectedEvent = useCalendarStore((s) => s.selectedEvent);
   const selectEvent = useCalendarStore((s) => s.selectEvent);
   const isMobile = useIsMobile();
@@ -182,7 +199,22 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
             <GoogleEventExtras id={event!.id} onClose={() => selectEvent(null)} />
           )}
 
-          {attendees.length > 0 && !event!.source.startsWith("google") && (
+          {(event!.guests?.length ?? 0) > 0 ? (
+            // A meeting the user organizes in Rave's calendars: the guests' answers.
+            <div className="flex items-start gap-2 text-sm text-foreground" data-testid="event-guests">
+              <Users className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label={ti("guests")} />
+              <div className="min-w-0 space-y-0.5">
+                {event!.guests!.map((g) => (
+                  <div key={g.email} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                    <span className="break-all">{g.email}</span>
+                    <span className={cn("text-xs", g.partstat === "DECLINED" ? "text-destructive" : "text-muted-foreground")}>
+                      {ti(`partstat.${partstatKey(g.partstat)}`)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : attendees.length > 0 && !event!.source.startsWith("google") && (
             <div className="flex items-start gap-2 text-sm text-foreground">
               <Users className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <div className="space-y-0.5">

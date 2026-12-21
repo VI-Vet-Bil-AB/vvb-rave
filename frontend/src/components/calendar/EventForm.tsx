@@ -18,7 +18,7 @@ import { useGoogleCalendars,
   useUpdateEvent,
   useCalendarEvent,
 } from "@/hooks/useCalendar";
-import { getEventColorClasses, isRecurringEvent, shiftEnd, toLocalInput,
+import { getEventColorClasses, isRecurringEvent, shiftEnd, subscriptionCalendarId, toLocalInput,
   EVENT_COLORS,
   REMINDER_OPTIONS,
   formatDateTimeLocal,
@@ -35,6 +35,7 @@ import { sameRule } from "@/lib/recurrence";
 import type { RecurrenceScope, UpdateEventRequest } from "@/types/calendar";
 import { RepeatField } from "./RepeatField";
 import { RecurringScope } from "./RecurringScope";
+import { InvitationNotice, type SchedulingTarget } from "./InvitationNotice";
 const TARGET_KEY = "rav-calendar-target";
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -268,8 +269,37 @@ export function EventForm() {
     setMoveTo(null);
   }, [showEventForm, editingEvent, selectedDate]);
 
+  // Whether Rave mails the guests this change (calendars it sends invitations for).
+  const [sendInvites, setSendInvites] = useState(true);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (showEventForm) setSendInvites(true);
+  }, [showEventForm, editingEventId]);
+  // The calendar whose invitations Rave may send: Rave's own, or a CalDAV one
+  // (the server tells whether it does that itself). Google and Outlook mail
+  // their guests themselves; someone else's meeting is not the user's to send.
+  const schedulingTarget = useMemo<SchedulingTarget>(() => {
+    if (isEditing) {
+      if (!editingEvent || editingEvent.source === "invite" || editingEvent.guest_copy) return null;
+      if (editingEvent.calendar_id !== undefined) return { calendar: moveTo ?? editingEvent.calendar_id };
+      const caldavCalendar = editingEvent.source === "caldav" ? subscriptionCalendarId(editingEvent.id) : null;
+      return caldavCalendar !== null ? { caldav: caldavCalendar } : null;
+    }
+    const chosen = targetValid ? target : "";
+    if (chosen === "") return { calendar: null };
+    if (chosen.startsWith("rave:")) return { calendar: Number(chosen.slice(5)) };
+    if (chosen.startsWith("caldav:")) return { caldav: Number(chosen.slice(7)) };
+    return null;
+  }, [isEditing, editingEvent, moveTo, target, targetValid]);
+  const guestList = useMemo(
+    () => (form.visible.attendees ? form.attendees.split(",").map((a) => a.trim()).filter((a) => a.includes("@")) : []),
+    [form.visible.attendees, form.attendees],
+  );
+  // "Don't send" only where Rave would send (for Google, quiet asks Google to keep quiet).
+  const quiet = schedulingTarget !== null && !sendInvites ? true : undefined;
+
   // Changing a repeating event first asks which occurrences it applies to.
-  const [pendingUpdate, setPendingUpdate] = useState<(UpdateEventRequest & { id: string }) | null>(null);
+  const [pendingUpdate, setPendingUpdate] = useState<(UpdateEventRequest & { id: string; quiet?: boolean }) | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!showEventForm) setPendingUpdate(null);
@@ -302,8 +332,9 @@ export function EventForm() {
       const formattedEnd = allDay ? `${endTime}T23:59:59` : `${endTime}:00`;
 
       if (isEditing && editingEventId) {
-        const update: UpdateEventRequest & { id: string } = {
+        const update: UpdateEventRequest & { id: string; quiet?: boolean } = {
             id: editingEventId,
+            quiet,
             time_zone: browserTimeZone(),
             title: title.trim(),
             // An untouched description keeps its original HTML (links with labels).
@@ -361,12 +392,13 @@ export function EventForm() {
             reminder_minutes: reminderMinutes ?? undefined,
             attendees: attendeesJson,
             recurrence_rule: rule || undefined,
+            quiet,
           },
           { onSuccess: () => closeEventForm(), onError: onSaveError },
         );
       }
     },
-    [form, isEditing, editingEventId, editingEvent, createEvent, updateEvent, closeEventForm, target, targetValid, ruleChanged, onSaveError, calendarColor, moveTo, editingOwnCalendar],
+    [form, isEditing, editingEventId, editingEvent, createEvent, updateEvent, closeEventForm, target, targetValid, ruleChanged, onSaveError, calendarColor, moveTo, editingOwnCalendar, quiet],
   );
 
   const addButtons = [
@@ -578,6 +610,13 @@ export function EventForm() {
                   onChange={(e) => setForm((f) => ({ ...f, attendees: e.target.value }))}
                   placeholder={tf("attendeesPlaceholder")}
                   autoFocus
+                />
+                <InvitationNotice
+                  target={schedulingTarget}
+                  guests={guestList}
+                  editing={isEditing}
+                  send={sendInvites}
+                  onSendChange={setSendInvites}
                 />
               </OptionalField>
             </AnimatedDiv>

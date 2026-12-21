@@ -2947,7 +2947,9 @@
         "mirror": "Eliminações espelhadas",
         "importCleanup": "Remover o correio importado na origem",
         "spam": "Denúncia de spam",
-        "quiet": "Verificações tranquilas"
+        "quiet": "Verificações tranquilas",
+        "invitations": "Convites",
+        "calendarMail": "Respostas do calendário"
       },
       "triggers": {
         "auto": "automático",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "eliminada definitivamente aqui",
         "imported": "{count, plural, one {# mensagem importada} other {# mensagens importadas}}",
         "alreadyHere": "{count} já aqui",
-        "importFailed": "{count} falharam"
+        "importFailed": "{count} falharam",
+        "invitationsSent": "{count, plural, one {# convidado avisado} other {# convidados avisados}}",
+        "calendarApplied": "{method} aplicado ao calendário",
+        "calendarRefused": "{method} não vem do remetente certo, ignorado",
+        "calendarStale": "{method} mais antigo que o calendário, ignorado",
+        "calendarIgnored": "{method} ignorado"
       },
       "retention": {
         "title": "Histórico",
@@ -4056,7 +4063,12 @@
       "ssoPrecondition": "Falta ao servidor um pré-requisito de SSO (WEBAUTHN_RP_ORIGIN, um diretório de usuários ou um provedor de SSO).",
       "invitationExistingAccount": "Esta conta já iniciou sessão antes. Peça ao utilizador para ligar o SSO em Definições → Segurança.",
       "ssoRequired": "É obrigatório iniciar sessão com início de sessão único neste servidor.",
-      "ssoAdminLockout": "Este é o último provedor de SSO ou vínculo de administrador que pode iniciar sessão; desative primeiro o início de sessão apenas por SSO."
+      "ssoAdminLockout": "Este é o último provedor de SSO ou vínculo de administrador que pode iniciar sessão; desative primeiro o início de sessão apenas por SSO.",
+      "calendarInvitesLimit": "O limite de e-mails de convite foi atingido por agora (por hora ou por dia). Tente mais tarde.",
+      "calendarInvitesNoSender": "Nenhum dos seus endereços organiza esta reunião, por isso o Rave não pode escrever aos convidados.",
+      "calendarInvitesDemo": "A demo não envia convites.",
+      "calendarTooManyGuests": "Uma reunião pode ter no máximo 100 convidados.",
+      "calendarOrganizerInvalid": "Escolha um dos seus próprios endereços para enviar os convites."
     }
   },
   "compose": {
@@ -5044,7 +5056,10 @@
       "deleteMessage": "{count, plural, =0 {O calendário está vazio.} one {O seu # evento é eliminado com ele.} other {Os seus # eventos são eliminados com ele.}} Não é possível anular.",
       "deleteConfirm": "Eliminar",
       "saveFailed": "Não foi possível guardar o calendário: {error}",
-      "deleteFailed": "Não foi possível eliminar o calendário: {error}"
+      "deleteFailed": "Não foi possível eliminar o calendário: {error}",
+      "organizer": "Enviar convites como",
+      "organizerDefault": "Endereço predefinido",
+      "organizerHint": "O Rave escreve aos convidados das reuniões deste calendário a partir deste endereço."
     },
     "quickList": {
       "button": "Calendários",
@@ -5056,6 +5071,25 @@
       "more": "Mais para {name}",
       "showOnly": "Mostrar só este",
       "showAll": "Mostrar todos"
+    },
+    "invitations": {
+      "notice": "O Rave vai enviar convites por e-mail a {count, plural, one {# convidado} other {# convidados}} a partir de {from}.",
+      "noticeUpdate": "O Rave vai enviar esta alteração por e-mail a {count, plural, one {# convidado} other {# convidados}} a partir de {from}.",
+      "send": "Avisar os convidados por e-mail",
+      "notSending": "Desta vez os convidados não recebem e-mail.",
+      "demo": "A demo não envia convites; os convidados ficam guardados com o evento.",
+      "tooMany": "No máximo {max} convidados podem ser convidados por e-mail.",
+      "queued": "Os convites a {count, plural, one {# convidado} other {# convidados}} estão na caixa de saída.",
+      "cancelQueued": "Os cancelamentos a {count, plural, one {# convidado} other {# convidados}} estão na caixa de saída.",
+      "notSent": "Os convidados não receberam e-mail: {reason}",
+      "guests": "Convidados",
+      "partstat": {
+        "accepted": "Aceite",
+        "declined": "Recusado",
+        "tentative": "Talvez",
+        "needsAction": "Ainda sem resposta",
+        "delegated": "Delegado"
+      }
     }
   },
   "demo": {
