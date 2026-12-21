@@ -29,6 +29,7 @@ vi.mock("@/hooks/useCalendar", () => ({
   useGoogleCalendars: () => ({ data: undefined }),
   useCreateEvent: () => ({ isPending: false, mutate: vi.fn() }),
   useUpdateEvent: () => ({ isPending: false, mutate: vi.fn() }),
+  useSchedulingInfo: () => ({ data: undefined }),
 }));
 // A tiny calendar store the components and the test share.
 vi.mock("@/stores/useCalendarStore", async () => {
