@@ -1380,7 +1380,7 @@ pub async fn oauth_finish(
 /// account (or the new sign-in of one already there).
 async fn connect_oauth(svc: &Arc<FetchService>, st: &crate::fetch::oauth::State, code: &str, verifier: &str) -> Result<(), FetchError> {
     let p = svc.provider(&st.provider).ok_or_else(|| FetchError::new(codes::INVALID, "not set up"))?.clone();
-    let (email, refresh, access, expires_in) = svc.oauth_exchange(&st.provider, code, verifier, st.options.calendar).await?;
+    let (email, refresh, access, expires_in, granted_scope) = svc.oauth_exchange(&st.provider, code, verifier, st.options.calendar).await?;
     // Calendar turned on for an account: the sign-in must be that account.
     if st.options.calendar
         && p.id == "microsoft"
@@ -1465,16 +1465,20 @@ async fn connect_oauth(svc: &Arc<FetchService>, st: &crate::fetch::oauth::State,
             .await
             .map_err(|e| FetchError::new(codes::PROTOCOL, &e))?;
     }
-    if o.calendar
+    // Google: the other parts picked (calendar, tasks, contacts, Drive) with the same sign-in.
+    if (o.calendar || o.tasks || o.contacts || o.drive)
         && p.id == "google"
         && let Some(g) = crate::calendar::google::global()
     {
         let g = Arc::clone(g);
-        let tokens = crate::calendar::google::SignInTokens { refresh: refresh_for_calendar, access: access.clone(), expires_in };
+        let asked = crate::calendar::google::Features { calendar: o.calendar, tasks: o.tasks, contacts: o.contacts, drive: o.drive };
+        let granted = granted_scope.as_deref().map_or(asked, crate::calendar::google::Features::of_scopes);
+        let tokens = crate::calendar::google::SignInTokens { refresh: refresh_for_calendar, access: access.clone(), expires_in, scope: granted_scope };
         match g.adopt(&svc.db, &user, &email, &tokens, id).await {
             Ok(()) => {
-                let (db, user) = (Arc::clone(&svc.db), user.clone());
+                let (db, user, email) = (Arc::clone(&svc.db), user.clone(), email.clone());
                 tokio::spawn(async move {
+                    crate::routes::google_calendar::turn_on_asked(&g, &db, &user, &email, asked, granted).await;
                     if let Err(e) = g.sync_user(&db, &user).await {
                         tracing::warn!(error = %e, "First Google calendar sync failed");
                     }

@@ -281,6 +281,15 @@ pub struct Options {
     /// Google: also the calendar, with the same sign-in.
     #[serde(default)]
     pub calendar: bool,
+    /// Google: also Google Tasks, turned on once signed in.
+    #[serde(default)]
+    pub tasks: bool,
+    /// Google: also Google Contacts, turned on once signed in.
+    #[serde(default)]
+    pub contacts: bool,
+    /// Google: also Google Drive (read only), for importing it into Files.
+    #[serde(default)]
+    pub drive: bool,
     /// The address to sign in as (adding mail to a calendar-only account).
     #[serde(default)]
     pub login_hint: Option<String>,
@@ -316,6 +325,9 @@ struct TokenResponse {
     expires_in: i64,
     refresh_token: Option<String>,
     id_token: Option<String>,
+    /// The scopes granted (space-separated), when the provider says.
+    #[serde(default)]
+    scope: Option<String>,
 }
 
 /// The address an ID token was issued for (taken from the token endpoint over
@@ -423,8 +435,17 @@ impl FetchService {
         let sealed = format!("{STATE_PREFIX}{}", B64.encode(sealed));
         // One Google sign-in for mail and calendar when both are asked for;
         // Microsoft: consent for Graph calendars added to the mail scopes.
-        let scope = if p.id == "google" && state.options.calendar {
-            format!("{} {}", p.scope, crate::calendar::google::CALENDAR_SCOPE)
+        let o = &state.options;
+        let scope = if p.id == "google" && (o.calendar || o.tasks || o.contacts || o.drive) {
+            // Only the parts picked (Settings → Accounts, what the account is used for).
+            use crate::calendar::google::{CALENDAR_SCOPE, CONTACTS_SCOPE, DRIVE_SCOPE, TASKS_SCOPE};
+            let mut scope = p.scope.to_string();
+            for (on, s) in [(o.calendar, CALENDAR_SCOPE), (o.tasks, TASKS_SCOPE), (o.contacts, CONTACTS_SCOPE), (o.drive, DRIVE_SCOPE)] {
+                if on {
+                    scope = format!("{scope} {s}");
+                }
+            }
+            scope
         } else if p.id == "microsoft" && state.options.calendar {
             format!("{} {GRAPH_CALENDAR_SCOPE}", p.scope)
         } else {
@@ -500,10 +521,10 @@ impl FetchService {
     }
 
     /// Exchange the code from the callback: (address, refresh token, access
-    /// token, expires in). `calendar`: the sign-in also asked for Graph
+    /// token, expires in, the scopes granted when the provider says). `calendar`: the sign-in also asked for Graph
     /// calendars (Microsoft), so the code is redeemed naming the mail
     /// resource's scopes (one resource per token).
-    pub async fn oauth_exchange(&self, provider: &str, code: &str, verifier: &str, calendar: bool) -> Result<(String, String, String, i64), FetchError> {
+    pub async fn oauth_exchange(&self, provider: &str, code: &str, verifier: &str, calendar: bool) -> Result<(String, String, String, i64, Option<String>), FetchError> {
         let p = self.provider(provider).ok_or_else(|| FetchError::new(codes::INVALID, "This sign-in is not set up"))?.clone();
         let mut form = vec![("grant_type", "authorization_code"), ("code", code), ("redirect_uri", p.redirect_uri.as_str()), ("code_verifier", verifier)];
         if calendar && p.id == "microsoft" {
@@ -518,7 +539,7 @@ impl FetchService {
         let refresh = t
             .refresh_token
             .ok_or_else(|| FetchError::new(codes::PROTOCOL, "The sign-in gave no lasting access (no refresh token)"))?;
-        Ok((email, refresh, t.access_token, t.expires_in))
+        Ok((email, refresh, t.access_token, t.expires_in, t.scope))
     }
 
     pub fn cache_token(&self, user: &str, id: i64, token: &str, expires_in: i64) {
@@ -690,6 +711,12 @@ mod tests {
         let (url, _) = svc.oauth_start("google", "ab12", "anna@here", opts, false).unwrap();
         assert!(url.contains("scope=openid%20email%20https%3A%2F%2Fmail.google.com%2F%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar&"));
         assert!(url.contains("login_hint=anna%40gmail.com"));
+        // The parts picked on the connect screen, and only those: contacts without the calendar.
+        let opts = Options { contacts: true, tasks: true, ..Options::default() };
+        let (url, _) = svc.oauth_start("google", "ab12", "anna@here", opts, false).unwrap();
+        assert!(!url.contains("auth%2Fcalendar&") && !url.contains("auth%2Fcalendar%20"), "{url}");
+        assert!(url.contains("auth%2Ftasks%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcontacts&"), "{url}");
+        assert!(!url.contains("drive"), "{url}");
     }
 
     #[test]

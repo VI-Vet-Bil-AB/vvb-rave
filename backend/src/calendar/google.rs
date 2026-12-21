@@ -47,14 +47,18 @@ pub struct Extra {
     pub tasks: bool,
     pub contacts: bool,
     pub drive: bool,
+    /// The user left Calendars unticked (Settings → Accounts, choosing what
+    /// the account is used for): the calendar's scope is not asked for.
+    pub no_calendar: bool,
 }
 
 impl Extra {
     /// Whether a connect asking for these also asks for the calendar: always,
-    /// except a connect for Google Drive alone (Files → Import), which must
-    /// not turn the calendar on for an account that did not have it.
+    /// unless the user left it unticked, or for Google Drive alone (Files →
+    /// Import), which must not turn the calendar on for an account that did
+    /// not have it.
     pub fn asks_calendar(self) -> bool {
-        !(self.drive && !self.tasks && !self.contacts)
+        !self.no_calendar && !(self.drive && !self.tasks && !self.contacts)
     }
 }
 
@@ -634,6 +638,8 @@ pub struct SignInTokens {
     pub refresh: String,
     pub access: String,
     pub expires_in: i64,
+    /// The scopes Google granted with them (None: not said; the calendar's assumed).
+    pub scope: Option<String>,
 }
 
 /// A connected account as the settings page shows it.
@@ -815,8 +821,21 @@ impl GoogleCalendar {
     ) -> Result<(), String> {
         let sealed = self.seal(tokens.refresh.as_bytes());
         let expires = now() + tokens.expires_in - 60;
-        let (email, access) = (email.to_string(), tokens.access.clone());
+        let (email, access, scope) = (email.to_string(), tokens.access.clone(), tokens.scope.clone());
         db::pool::with_user_db(pool, user_hash, move |conn| {
+            // Google said what it granted (the parts picked, see `fetch::oauth`): that is what the account holds.
+            if let Some(scope) = scope {
+                return conn
+                    .execute(
+                        "INSERT INTO google_accounts (email, refresh_token_enc, access_token, access_expires, fetch_account_id, scopes)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                         ON CONFLICT(email) DO UPDATE SET refresh_token_enc = ?2, access_token = ?3, access_expires = ?4,
+                             fetch_account_id = ?5, scopes = ?6",
+                        params![email, sealed, access, expires, fetch_account_id, scope],
+                    )
+                    .map(|_| ())
+                    .map_err(|e| e.to_string());
+            }
             conn.execute(
                 "INSERT INTO google_accounts (email, refresh_token_enc, access_token, access_expires, fetch_account_id)
                  VALUES (?1, ?2, ?3, ?4, ?5)
@@ -1630,6 +1649,10 @@ mod tests {
         let st = g.open_state(&state_of(&url)).unwrap();
         assert_eq!((st.app, st.to), (false, ReturnTo::Settings));
         assert_eq!(st.asked, Features { calendar: true, tasks: true, ..Default::default() });
+        // Connect screen, Calendars left unticked: only what was picked.
+        let url = g.auth_url_with("u", "n", "c", None, Flow::default(), Extra { contacts: true, tasks: true, no_calendar: true, ..Default::default() });
+        assert_eq!(scope_of(&url), format!("openid email {TASKS_SCOPE} {CONTACTS_SCOPE}"));
+        assert_eq!(g.open_state(&state_of(&url)).unwrap().asked, Features { tasks: true, contacts: true, ..Default::default() });
         // A target not on the list is refused, even sealed.
         let exp = now() + 60;
         for bad in ["to:https://evil.example", "to:", "app,to:files"] {
@@ -1730,7 +1753,7 @@ mod tests {
         assert!(!views[0].calendar_scope && views[0].drive_scope);
         assert!(!views[0].tasks.enabled && !views[0].contacts.enabled, "Tasks and Contacts stay off");
         // The mail sign-in turns the calendar on for it (`adopt`): synced now.
-        let tokens = SignInTokens { refresh: "r".into(), access: "token".into(), expires_in: 3600 };
+        let tokens = SignInTokens { refresh: "r".into(), access: "token".into(), expires_in: 3600, scope: None };
         db::pool::with_user_db(&pool, USER, |c| {
             c.execute("INSERT INTO fetch_accounts (id, name, host, username, password_enc, created_at, updated_at) VALUES (7, 'Gmail', 'imap.gmail.com', 'me@example.com', x'00', 1, 1)", [])
                 .map(|_| ())
