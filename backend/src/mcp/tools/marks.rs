@@ -3,22 +3,21 @@
 //! labels and milestone by name and the lists' definitions, and filters by
 //! them; `create_task` and `update_task` set them; `set_board_labels`,
 //! `set_board_milestones` and `release_board` change the definitions (and
-//! release archives the Done cards) through the web's own routes
-//! (`routes::task_marks`), so a shared board's go to its room, for managers
+//! release archives the Done cards) as the web's own routes do
+//! (`crate::tasks::marks`), so a shared board's go to its room, for managers
 //! only. Names come from the board (on a shared board, from other members):
 //! they reach the agent only inside the untrusted block.
 
 use std::collections::HashMap;
 
-use axum::extract::Path;
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, untrusted, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, outcome, untrusted, user_db};
 use crate::auth::app_tokens::SCOPE_TASKS_WRITE;
-use crate::routes;
-use crate::tasks::marks::{self, Marks};
+use crate::tasks::marks::{self, LabelInput, Marks, MilestoneInput};
+use crate::tasks::ops::def_error;
+use crate::tasks::Backends;
 
 pub(super) const SET_BOARD_LABELS: ToolDef = ToolDef {
     name: "set_board_labels",
@@ -167,13 +166,18 @@ fn defs(v: &Value, list_id: i64) -> Value {
 
 /// Set a list's labels, as the board's Labels editor does.
 pub(super) async fn set_labels(ctx: &ToolCtx, list_id: i64, labels: Vec<LabelArg>) -> Result<Value, ToolError> {
-    let input: Vec<Value> = labels
+    let input: Vec<LabelInput> = labels
         .iter()
-        .map(|l| json!({ "id": l.id.as_deref().map(str::trim).filter(|i| !i.is_empty()), "name": l.name, "color": l.color.as_deref().map(|c| c.trim().to_lowercase()) }))
+        .map(|l| LabelInput {
+            id: l.id.as_deref().map(str::trim).filter(|i| !i.is_empty()).map(str::to_string),
+            name: l.name.clone(),
+            color: l.color.as_deref().map(|c| c.trim().to_lowercase()),
+        })
         .collect();
-    let body = serde_json::from_value(json!({ "labels": input })).map_err(|e| ToolError::from(e.to_string()))?;
-    let v = answer(routes::task_marks::put_labels(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(list_id), Json(body)).await)
+    let set = marks::set_labels(&Backends::global(), &ctx.services.db_pool_manager, &ctx.session.user_hash, list_id, input).await;
+    let v = outcome(set.map_err(def_error))
         .await
+        .map(|view| serde_json::to_value(view).unwrap_or(Value::Null))
         .map_err(|e| ToolError {
             message: format!(
                 "{} (at most {} labels, names up to {} characters and different from each other, colours: {})",
@@ -189,31 +193,28 @@ pub(super) async fn set_labels(ctx: &ToolCtx, list_id: i64, labels: Vec<LabelArg
 
 /// Set a list's milestones, as the board's Milestones editor does.
 pub(super) async fn set_milestones(ctx: &ToolCtx, list_id: i64, milestones: Vec<MilestoneArg>) -> Result<Value, ToolError> {
-    let input: Vec<Value> = milestones
+    let input: Vec<MilestoneInput> = milestones
         .iter()
-        .map(|m| {
-            json!({
-                "id": m.id.as_deref().map(str::trim).filter(|i| !i.is_empty()),
-                "name": m.name,
-                "date": m.date,
-                "state": if m.released == Some(true) { marks::RELEASED } else { marks::OPEN },
-            })
+        .map(|m| MilestoneInput {
+            id: m.id.as_deref().map(str::trim).filter(|i| !i.is_empty()).map(str::to_string),
+            name: m.name.clone(),
+            date: m.date.clone(),
+            state: Some((if m.released == Some(true) { marks::RELEASED } else { marks::OPEN }).to_string()),
         })
         .collect();
-    let body = serde_json::from_value(json!({ "milestones": input })).map_err(|e| ToolError::from(e.to_string()))?;
-    let v = answer(
-        routes::task_marks::put_milestones(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(list_id), Json(body)).await,
-    )
-    .await
-    .map_err(|e| ToolError {
-        message: format!(
-            "{} (at most {} milestones, names up to {} characters and different from each other, dates YYYY-MM-DD)",
-            e.message,
-            marks::MAX_MILESTONES,
-            marks::MAX_NAME_CHARS
-        ),
-        ..e
-    })?;
+    let set = marks::set_milestones(&ctx.services.db_pool_manager, &ctx.session.user_hash, list_id, input).await;
+    let v = outcome(set.map_err(def_error))
+        .await
+        .map(|view| serde_json::to_value(view).unwrap_or(Value::Null))
+        .map_err(|e| ToolError {
+            message: format!(
+                "{} (at most {} milestones, names up to {} characters and different from each other, dates YYYY-MM-DD)",
+                e.message,
+                marks::MAX_MILESTONES,
+                marks::MAX_NAME_CHARS
+            ),
+            ..e
+        })?;
     Ok(defs(&v, list_id))
 }
 
@@ -225,9 +226,12 @@ pub(super) async fn set_milestones(ctx: &ToolCtx, list_id: i64, milestones: Vec<
 /// (default: the one it has, else today). Returns how many cards were
 /// archived and the milestone.
 pub(super) async fn release(ctx: &ToolCtx, list_id: i64, milestone: &str, date: Option<String>) -> Result<Value, ToolError> {
-    let body = serde_json::from_value(json!({ "milestone": milestone, "date": date })).map_err(|e| ToolError::from(e.to_string()))?;
-    let v = answer(routes::task_marks::release(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(list_id), Json(body)).await)
+    // As the web's route takes the date: blank is none.
+    let date = date.as_deref().map(str::trim).filter(|d| !d.is_empty());
+    let released = marks::release(&ctx.services.db_pool_manager, &ctx.session.user_hash, list_id, milestone, date).await;
+    let v = outcome(released.map_err(def_error))
         .await
+        .map(|(board, archived)| json!({ "board": board, "archived": archived }))
         .map_err(|e| ToolError { message: format!("{} (milestone: a name up to {} characters or an id, date YYYY-MM-DD)", e.message, marks::MAX_NAME_CHARS), ..e })?;
     let want = milestone.trim();
     let all = v["board"]["milestones"].as_array().cloned().unwrap_or_default();

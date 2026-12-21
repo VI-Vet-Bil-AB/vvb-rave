@@ -308,9 +308,9 @@ async fn tasks(session: SessionState, s: AppServices, q: String, limit: usize) -
     test_delay(&session.user_hash, Kind::Tasks).await;
     let pool = s.db_pool_manager.clone();
     let user = session.user_hash.clone();
-    let params = crate::routes::tasks::TasksQuery { q: Some(q.clone()), status: Some("all".to_string()), ..Default::default() };
-    let mut v = answer(crate::routes::tasks::list_tasks(Extension(session), Extension(s.db_pool_manager), Query(params)).await).await?;
-    let found = array(&mut v, "tasks");
+    let params = crate::tasks::ops::TasksQuery { q: Some(q.clone()), status: Some("all".to_string()), ..Default::default() };
+    let found: Vec<Value> =
+        crate::tasks::ops::list(&s.db_pool_manager, &user, params).await?.into_iter().map(|t| serde_json::to_value(t).unwrap_or(Value::Null)).collect();
     let query = crate::tasks::marks::Query::parse(&q);
     // The task search reads titles and notes; comments kept in Rave (tasks of
     // lists other than shared boards) are read here too. A shared board's

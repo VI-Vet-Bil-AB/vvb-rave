@@ -33,91 +33,23 @@ use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
-use crate::folder_cipher::{FolderCipher, FolderId};
+use crate::folder_cipher::FolderCipher;
 use crate::tasks::board;
-use crate::tasks::store::{self, Filter};
-use crate::tasks::vtodo::{DueInput, MailLink, Patch};
+use crate::tasks::store;
+use crate::tasks::ops::{self, TaskBody, TasksQuery, codes, db_err, invalid, task_error};
 use crate::tasks::{self as tasks, TaskError};
-
-pub mod codes {
-    pub const CONFLICT: &str = "TASK_CONFLICT";
-    pub const READ_ONLY: &str = "TASK_READ_ONLY";
-    pub const GONE: &str = "TASK_GONE";
-    pub const MAIL_GONE: &str = "TASK_MAIL_GONE";
-    pub const LIST_REMOTE: &str = "TASK_LIST_REMOTE";
-    pub const UNAVAILABLE: &str = "TASKS_UNAVAILABLE";
-    pub const NEEDS_SCOPE: &str = "TASKS_NEEDS_SCOPE";
-    pub const LIMIT: &str = "TASK_LIMIT";
-    pub const SERVER: &str = "TASK_SERVER";
-    /// The task server could not be reached (no connection, or no answer in time).
-    pub const SERVER_UNREACHABLE: &str = "TASK_SERVER_UNREACHABLE";
-    pub const DISCOVERY: &str = "TASKS_DISCOVERY";
-}
-
-pub fn task_error(e: TaskError) -> AppError {
-    use crate::calendar::http::codes as http_codes;
-    match e {
-        TaskError::NotFound => AppError::NotFound("No such task or list".to_string()),
-        TaskError::ReadOnly => AppError::Status { status: StatusCode::FORBIDDEN, code: codes::READ_ONLY, message: "This list is read-only".to_string() },
-        TaskError::Conflict { .. } => AppError::Status {
-            status: StatusCode::CONFLICT,
-            code: codes::CONFLICT,
-            message: "The task was changed elsewhere meanwhile; its current version is shown".to_string(),
-        },
-        TaskError::Gone => AppError::Status { status: StatusCode::GONE, code: codes::GONE, message: "The task is no longer on the server".to_string() },
-        TaskError::Invalid(m) => AppError::BadRequest(m).with_code(crate::error::codes::INVALID_SETTING),
-        TaskError::Unavailable => AppError::ServiceUnavailable("This kind of task list is not available on this server".to_string()).with_code(codes::UNAVAILABLE),
-        TaskError::NeedsScope => AppError::Status {
-            status: StatusCode::FORBIDDEN,
-            code: codes::NEEDS_SCOPE,
-            message: "Approve Google Tasks for this account at Google first".to_string(),
-        },
-        TaskError::Limit => AppError::Status { status: StatusCode::FORBIDDEN, code: codes::LIMIT, message: "Too many tasks".to_string() },
-        TaskError::Server(f) if matches!(f.code, http_codes::CONNECT | http_codes::TIMEOUT) => {
-            AppError::Status { status: StatusCode::BAD_GATEWAY, code: codes::SERVER_UNREACHABLE, message: "Couldn't reach the task server".to_string() }
-                .with_detail(f.code)
-        }
-        TaskError::Server(f) => AppError::Status { status: StatusCode::BAD_GATEWAY, code: codes::SERVER, message: "The task server refused this".to_string() }
-            .with_detail(f.code),
-        TaskError::Google(e) => {
-            tracing::warn!(error = %e, "Google Tasks failed");
-            AppError::Status { status: StatusCode::BAD_GATEWAY, code: codes::SERVER, message: "Google refused this".to_string() }
-        }
-        TaskError::Internal(e) => AppError::InternalError(e),
-    }
-}
-
-fn db_err(e: String) -> AppError {
-    AppError::InternalError(format!("Database error: {e}"))
-}
-
-fn double_option<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
-    Option::<T>::deserialize(d).map(Some)
-}
-
-fn invalid(field: &str) -> AppError {
-    AppError::BadRequest(format!("Invalid {field}")).with_code(crate::error::codes::INVALID_SETTING).with_detail(field.to_string())
-}
 
 // ---------------------------------------------------------------------------
 // Lists
 // ---------------------------------------------------------------------------
 
-/// Fetch Google's changes in the background (at most once a minute).
-fn google_soon(pool: &Arc<db::pool::DbPoolManager>, user: &str) {
-    if let Some(g) = crate::calendar::google::global() {
-        g.sync_soon(Arc::clone(pool), user);
-    }
-}
-
 pub async fn lists(Extension(session): Extension<SessionState>, Extension(pool): Extension<Arc<db::pool::DbPoolManager>>) -> Result<Response, AppError> {
-    let lists = db::pool::with_user_db(&pool, &session.user_hash, store::lists).await.map_err(db_err)?;
-    google_soon(&pool, &session.user_hash);
+    let lists = ops::lists(&pool, &session.user_hash).await?;
     Ok(Json(serde_json::json!({ "lists": lists })).into_response())
 }
 
@@ -228,303 +160,29 @@ pub async fn put_board(
     Path(id): Path<i64>,
     Json(b): Json<LayoutBody>,
 ) -> Result<Response, AppError> {
-    if b.columns.len() > board::MAX_COLUMNS {
-        return Err(invalid("columns"));
-    }
-    let user = session.user_hash.clone();
-    let saved = db::pool::with_user_db(&pool, &session.user_hash, move |c| {
-        let Some(stored) = board::stored_layout(c, id)? else { return Ok(None) };
-        let layout = match board::with_columns(stored.as_deref(), &b.columns) {
-            Ok(l) => l,
-            Err(field) => return Ok(Some(Err(Err(field)))),
-        };
-        // A shared board's columns go to the room (managers).
-        if store::list_kind(c, id)?.as_deref() == Some("matrix") {
-            if let Err(e) = crate::tasks::shared::set_layout(c, id, &layout)? {
-                return Ok(Some(Err(Ok(e))));
-            }
-            crate::tasks::shared::wake(&user);
-        } else {
-            board::save_layout(c, id, &layout)?;
-        }
-        Ok(Some(Ok(board::load(c, id)?)))
-    })
-    .await
-    .map_err(db_err)?;
-    match saved {
-        None | Some(Ok(None)) => Err(task_error(TaskError::NotFound)),
-        Some(Err(Err(field))) => Err(invalid(field)),
-        Some(Err(Ok(e))) => Err(task_error(e)),
-        Some(Ok(Some(view))) => Ok(Json(view).into_response()),
-    }
-}
-
-#[derive(Deserialize)]
-pub struct PlaceBody {
-    column: Option<String>,
-    after: Option<String>,
-    before: Option<String>,
-    archived: Option<bool>,
+    Ok(Json(ops::set_board(&pool, &session.user_hash, id, b.columns).await?).into_response())
 }
 
 pub async fn place_task(
     Extension(session): Extension<SessionState>,
     Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
     Path(id): Path<String>,
-    Json(b): Json<PlaceBody>,
+    Json(b): Json<ops::Placing>,
 ) -> Result<Response, AppError> {
-    let user = session.user_hash.clone();
-    if let Some(column) = b.column {
-        let view = board::move_card(&tasks::Backends::global(), &pool, &user, &id, &column, board::Spot { after: b.after, before: b.before })
-            .await
-            .map_err(task_error)?;
-        if b.archived != Some(true) {
-            return Ok(Json(view).into_response());
-        }
-    }
-    let Some(archived) = b.archived else { return Err(invalid("column")) };
-    let u = user.clone();
-    let view = db::pool::with_user_db(&pool, &user, move |c| {
-        let list = if crate::tasks::shared::is_card(c, &id)? {
-            match crate::tasks::shared::set_archived(c, &id, archived)? {
-                Ok(list) => {
-                    crate::tasks::shared::wake(&u);
-                    list
-                }
-                Err(e) => return Ok(Err(e)),
-            }
-        } else {
-            let Some(list) = board::set_archived(c, &id, archived)? else { return Ok(Err(TaskError::NotFound)) };
-            list
-        };
-        Ok(board::load(c, list)?.ok_or(TaskError::NotFound))
-    })
-    .await
-    .map_err(db_err)?
-    .map_err(task_error)?;
-    Ok(Json(view).into_response())
+    Ok(Json(ops::place(&pool, &session.user_hash, &id, b).await?).into_response())
 }
 
 // ---------------------------------------------------------------------------
 // Tasks
 // ---------------------------------------------------------------------------
 
-#[derive(Deserialize, Default)]
-pub struct TasksQuery {
-    pub list_id: Option<i64>,
-    pub status: Option<String>,
-    pub due_from: Option<String>,
-    pub due_to: Option<String>,
-    pub q: Option<String>,
-    /// Tasks with this label, this milestone (`none`, `open`: any open one),
-    /// this card number (as `label:`, `milestone:` and `#12` in `q`, but
-    /// without the search's limit).
-    pub label: Option<String>,
-    pub milestone: Option<String>,
-    pub number: Option<i64>,
-}
-
-/// A name for a search operator (quoted; quotes in it dropped).
-fn operand(v: &str) -> String {
-    format!("\"{}\"", v.replace('"', "").trim())
-}
-
-/// Hits a search returns at most.
-const SEARCH_LIMIT: i64 = 200;
-
-fn check_day(d: &Option<String>, field: &'static str) -> Result<(), AppError> {
-    match d {
-        Some(v) if chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_err() => Err(invalid(field)),
-        _ => Ok(()),
-    }
-}
-
 pub async fn list_tasks(
     Extension(session): Extension<SessionState>,
     Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
     Query(q): Query<TasksQuery>,
 ) -> Result<Response, AppError> {
-    check_day(&q.due_from, "due_from")?;
-    check_day(&q.due_to, "due_to")?;
-    if q.status.as_deref().is_some_and(|s| !matches!(s, "open" | "completed" | "all")) {
-        return Err(invalid("status"));
-    }
-    let search = q.q.filter(|s| !s.trim().is_empty());
-    if search.as_ref().is_some_and(|s| s.chars().count() > 200) {
-        return Err(invalid("q"));
-    }
-    let limit = search.is_some().then_some(SEARCH_LIMIT);
-    let mut ops: Vec<String> = Vec::new();
-    if let Some(l) = q.label.as_deref().filter(|l| !l.trim().is_empty()) {
-        ops.push(format!("label:{}", operand(l)));
-    }
-    if let Some(m) = q.milestone.as_deref().filter(|m| !m.trim().is_empty()) {
-        ops.push(format!("milestone:{}", operand(m)));
-    }
-    if let Some(n) = q.number {
-        ops.push(format!("#{n}"));
-    }
-    if ops.iter().any(|o| o.chars().count() > 200) {
-        return Err(invalid("label"));
-    }
-    let search = match (search, ops.is_empty()) {
-        (s, true) => s,
-        (s, false) => Some(format!("{} {}", s.unwrap_or_default(), ops.join(" ")).trim().to_string()),
-    };
-    let f = Filter { list_id: q.list_id, status: q.status, due_from: q.due_from, due_to: q.due_to, q: search, limit };
-    let tasks = db::pool::with_user_db(&pool, &session.user_hash, move |c| store::tasks(c, &f)).await.map_err(db_err)?;
+    let tasks = ops::list(&pool, &session.user_hash, q).await?;
     Ok(Json(serde_json::json!({ "tasks": tasks })).into_response())
-}
-
-#[derive(Deserialize)]
-pub struct MailRef {
-    pub folder_id: FolderId,
-    pub uid: u32,
-}
-
-#[derive(Deserialize, Default)]
-pub struct TaskBody {
-    #[serde(default)]
-    pub chat_reminder: bool,
-    pub list_id: Option<i64>,
-    pub title: Option<String>,
-    pub notes: Option<String>,
-    /// Text added to the notes as they are when the change is written (a
-    /// change only; not with `notes`).
-    pub notes_append: Option<String>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub due: Option<Option<String>>,
-    pub due_all_day: Option<bool>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub due_zone: Option<Option<String>>,
-    pub priority: Option<i64>,
-    pub completed: Option<bool>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub parent_id: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub reminder_minutes: Option<Option<i64>>,
-    pub mail: Option<MailRef>,
-    /// Who it is assigned to (update only): Matrix IDs of a shared board's
-    /// members or "me"; `[]` or `null` unassigns it.
-    #[serde(default, deserialize_with = "double_option")]
-    pub assignees: Option<Option<Vec<String>>>,
-    /// Its labels (ids or names of the board's labels); `[]` or `null`: none.
-    #[serde(default, deserialize_with = "double_option")]
-    pub labels: Option<Option<Vec<String>>>,
-    /// Its milestone (an id or name of the board's milestones); `null`: none.
-    #[serde(default, deserialize_with = "double_option")]
-    pub milestone: Option<Option<String>>,
-    /// Its links to other cards of its list (all of them); `[]` or `null`: none.
-    #[serde(default, deserialize_with = "double_option")]
-    pub links: Option<Option<Vec<crate::tasks::links::LinkInput>>>,
-    /// Links to add and to take away, on its links as they are then (others'
-    /// changes made meanwhile stay); not with `links`.
-    #[serde(default)]
-    pub links_add: Option<Vec<crate::tasks::links::LinkInput>>,
-    #[serde(default)]
-    pub links_remove: Option<Vec<crate::tasks::links::LinkInput>>,
-    /// Labels (ids or names) to add and to take away, as for links; not with `labels`.
-    #[serde(default)]
-    pub labels_add: Option<Vec<String>>,
-    #[serde(default)]
-    pub labels_remove: Option<Vec<String>>,
-}
-
-/// Set the links a body asks for (`crate::tasks::links`): all of them, or a change.
-/// The links a body asks for, if any.
-fn links_want(b: &TaskBody) -> Result<Option<crate::tasks::links::LinksWant>, AppError> {
-    use crate::tasks::links::LinksWant;
-    Ok(match (&b.links, &b.links_add, &b.links_remove) {
-        (None, None, None) => None,
-        (Some(all), None, None) => Some(LinksWant::All(all.clone().unwrap_or_default())),
-        (None, add, remove) => Some(LinksWant::Change { add: add.clone().unwrap_or_default(), remove: remove.clone().unwrap_or_default() }),
-        _ => return Err(AppError::BadRequest("links goes without links_add and links_remove".to_string())),
-    })
-}
-
-async fn set_links(pool: &db::pool::DbPoolManager, session: &SessionState, id: &str, b: &TaskBody) -> Result<Option<store::TaskView>, AppError> {
-    let Some(want) = links_want(b)? else { return Ok(None) };
-    crate::tasks::links::set(&tasks::Backends::global(), pool, &session.user_hash, id, &want).await.map(Some).map_err(task_error)
-}
-
-/// The labels and milestone a body asks for (`None`: neither).
-type MarksWant<'a> = (Option<crate::tasks::marks::LabelsWant>, Option<Option<&'a str>>);
-
-fn marks_want(b: &TaskBody) -> Result<Option<MarksWant<'_>>, AppError> {
-    use crate::tasks::marks::LabelsWant;
-    let labels = match (&b.labels, &b.labels_add, &b.labels_remove) {
-        (None, None, None) => None,
-        (Some(all), None, None) => Some(LabelsWant::All(all.clone().unwrap_or_default())),
-        (None, add, remove) => Some(LabelsWant::Change { add: add.clone().unwrap_or_default(), remove: remove.clone().unwrap_or_default() }),
-        _ => return Err(AppError::BadRequest("labels goes without labels_add and labels_remove".to_string())),
-    };
-    if labels.is_none() && b.milestone.is_none() {
-        return Ok(None);
-    }
-    Ok(Some((labels, b.milestone.as_ref().map(|m| m.as_deref()))))
-}
-
-/// Set the labels and milestone a body asks for (`crate::tasks::marks`).
-async fn set_marks(pool: &db::pool::DbPoolManager, session: &SessionState, id: &str, b: &TaskBody) -> Result<Option<store::TaskView>, AppError> {
-    let Some((labels, milestone)) = marks_want(b)? else { return Ok(None) };
-    crate::tasks::marks::set_with(&tasks::Backends::global(), pool, &session.user_hash, id, labels, milestone).await.map(Some).map_err(task_error)
-}
-
-/// Everything of a body that is written after the task itself (assignees,
-/// labels, milestone, links), checked on list `list` before anything is
-/// written, so a refusal leaves no task made without them, or changed in
-/// part (on a CalDAV or Google list: before the server is asked). `task`:
-/// the task changed, `None` for one not made yet.
-async fn check_after(pool: &db::pool::DbPoolManager, session: &SessionState, list: i64, task: Option<&str>, b: &TaskBody) -> Result<(), AppError> {
-    let user = &session.user_hash;
-    if let Some(who) = b.assignees.as_ref().and_then(|w| w.as_deref()).filter(|w| !w.is_empty()) {
-        tasks::check_assignees(pool, user, list, who).await.map_err(task_error)?;
-    }
-    if let Some((labels, milestone)) = marks_want(b)? {
-        crate::tasks::marks::check(pool, user, list, task, labels, milestone).await.map_err(task_error)?;
-    }
-    if let Some(want) = links_want(b)? {
-        crate::tasks::links::check(pool, user, list, task, &want).await.map_err(task_error)?;
-    }
-    Ok(())
-}
-
-/// The patch a body asks for (the parent by its Rave id, the mail by its
-/// folder id: both looked up).
-async fn patch_of(pool: &db::pool::DbPoolManager, session: &SessionState, b: &TaskBody, list: Option<i64>) -> Result<Patch, AppError> {
-    let mut p = Patch { title: b.title.clone(), notes: b.notes.clone(), notes_append: b.notes_append.clone(), priority: b.priority, completed: b.completed, ..Patch::default() };
-    if let Some(due) = &b.due {
-        p.due = Some(due.as_ref().filter(|d| !d.trim().is_empty()).map(|d| DueInput {
-            value: d.trim().to_string(),
-            all_day: b.due_all_day.unwrap_or(d.trim().len() == 10),
-            zone: b.due_zone.clone().flatten(),
-        }));
-    }
-    p.reminder_minutes = b.reminder_minutes;
-    if let Some(parent) = &b.parent_id {
-        p.parent_uid = Some(match parent {
-            None => None,
-            Some(pid) => {
-                let pid = pid.clone();
-                let found = db::pool::with_user_db(pool, &session.user_hash, move |c| store::stored(c, &pid)).await.map_err(db_err)?;
-                match found {
-                    Some(s) if list.is_none_or(|l| l == s.list_id) => Some(s.uid),
-                    _ => return Err(invalid("parent_id")),
-                }
-            }
-        });
-    }
-    if let Some(m) = &b.mail {
-        let folder = FolderCipher::new(&session.folder_key).decrypt(&m.folder_id)?;
-        crate::routes::messages::may_read(session, &folder)?;
-        let uid = m.uid;
-        let f = folder.clone();
-        let msg = db::pool::with_user_db(pool, &session.user_hash, move |c| db::messages::get_single_message(c, &f, uid)).await.map_err(db_err)?;
-        let message_id = msg.and_then(|m| m.message_id).map(|m| crate::calendar::ics::clip_chars(m.trim(), 998)).filter(|m| !m.is_empty());
-        p.mail = Some(Some(MailLink { message_id, folder: Some(folder), uid: Some(uid) }));
-    }
-    p.check().map_err(invalid)?;
-    Ok(p)
 }
 
 pub async fn create_task(
@@ -532,51 +190,7 @@ pub async fn create_task(
     Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
     Json(b): Json<TaskBody>,
 ) -> Result<Response, AppError> {
-    let list = match b.list_id {
-        Some(l) => l,
-        None => db::pool::with_user_db(&pool, &session.user_hash, store::ensure_default_list).await.map_err(db_err)?,
-    };
-    if b.notes_append.is_some() {
-        return Err(invalid("notes_append"));
-    }
-    let patch = patch_of(&pool, &session, &b, Some(list)).await?;
-    if patch.title.as_deref().is_none_or(|t| t.trim().is_empty()) {
-        return Err(invalid("title"));
-    }
-    // Assignees, labels, milestone and links are checked before the task is
-    // made: a refusal then makes nothing (an agent that tries again would
-    // otherwise leave a task behind each time). Assignees are set in the
-    // making (on a shared board in the card's first event).
-    check_after(&pool, &session, list, None, &b).await?;
-    let who = b.assignees.clone().flatten().unwrap_or_default();
-    let task = tasks::create_assigned(&pool, &session.user_hash, list, &patch, &who).await.map_err(task_error)?;
-    match finish_new(&pool, &session, task.clone(), &b).await {
-        Ok(task) => Ok((StatusCode::CREATED, Json(task)).into_response()),
-        Err(e) => {
-            // Refused after all (the board changed meanwhile): the task goes again.
-            if let Err(d) = tasks::delete(&pool, &session.user_hash, &task.id).await {
-                tracing::warn!(error = ?d, "a task made in part could not be taken back");
-            }
-            Err(e)
-        }
-    }
-}
-
-/// What a new task gets once made: labels, milestone, links, a chat reminder.
-async fn finish_new(pool: &db::pool::DbPoolManager, session: &SessionState, mut task: store::TaskView, b: &TaskBody) -> Result<store::TaskView, AppError> {
-    if let Some(t) = set_marks(pool, session, &task.id, b).await? {
-        task = t;
-    }
-    if let Some(t) = set_links(pool, session, &task.id, b).await? {
-        task = t;
-    }
-    if b.chat_reminder {
-        let id = task.id.clone();
-        db::pool::with_user_db(pool, &session.user_hash, move |conn| {
-            conn.execute("INSERT INTO chat_reminders(task) VALUES (?)", [id]).map(|_| ()).map_err(|e| e.to_string())
-        }).await.map_err(db_err)?;
-    }
-    Ok(task)
+    Ok((StatusCode::CREATED, Json(ops::create(&pool, &session, b).await?)).into_response())
 }
 
 pub async fn update_task(
@@ -585,33 +199,7 @@ pub async fn update_task(
     Path(id): Path<String>,
     Json(b): Json<TaskBody>,
 ) -> Result<Response, AppError> {
-    if b.title.as_deref().is_some_and(|t| t.trim().is_empty()) {
-        return Err(invalid("title"));
-    }
-    let current_list = {
-        let id = id.clone();
-        db::pool::with_user_db(&pool, &session.user_hash, move |c| store::stored(c, &id)).await.map_err(db_err)?.map(|s| s.list_id)
-    };
-    let current_list = current_list.ok_or_else(|| task_error(TaskError::NotFound))?;
-    let list = b.list_id.unwrap_or(current_list);
-    let patch = patch_of(&pool, &session, &b, Some(list)).await?;
-    // Checked before anything is changed: a refusal leaves the task as it was.
-    check_after(&pool, &session, list, Some(&id), &b).await?;
-    let mut task = match b.list_id {
-        Some(to) if to != current_list => tasks::move_to(&pool, &session.user_hash, &id, to, &patch).await,
-        _ => tasks::update(&pool, &session.user_hash, &id, &patch).await,
-    }
-    .map_err(task_error)?;
-    if let Some(who) = &b.assignees {
-        task = tasks::assign(&pool, &session.user_hash, &task.id, who.as_deref().unwrap_or_default()).await.map_err(task_error)?;
-    }
-    if let Some(t) = set_marks(&pool, &session, &task.id, &b).await? {
-        task = t;
-    }
-    if let Some(t) = set_links(&pool, &session, &task.id, &b).await? {
-        task = t;
-    }
-    Ok(Json(task).into_response())
+    Ok(Json(ops::update(&pool, &session, &id, b).await?).into_response())
 }
 
 pub async fn delete_task(
@@ -619,7 +207,7 @@ pub async fn delete_task(
     Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
     Path(id): Path<String>,
 ) -> Result<Response, AppError> {
-    tasks::delete(&pool, &session.user_hash, &id).await.map_err(task_error)?;
+    ops::delete(&pool, &session.user_hash, &id).await?;
     Ok(Json(serde_json::json!({ "status": "deleted" })).into_response())
 }
 

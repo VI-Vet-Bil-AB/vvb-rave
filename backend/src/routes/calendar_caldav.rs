@@ -366,7 +366,7 @@ pub async fn set_tasks(
     let user = session.user_hash.clone();
     svc.set_tasks(&user, id, body.enabled, body.keep).await.map_err(|e| match e {
         EnableError::Discovery(f) => AppError::BadRequest("No task lists were found for this account".to_string())
-            .with_code(crate::routes::tasks::codes::DISCOVERY)
+            .with_code(crate::tasks::ops::codes::DISCOVERY)
             .with_detail(f.code),
         other => switch_refusal(other),
     })?;

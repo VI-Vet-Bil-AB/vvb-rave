@@ -508,7 +508,7 @@ pub async fn sharing(
     db::pool::with_user_db(&pool, &user, move |c| shared::set_board_fields(c, list, patch))
         .await
         .map_err(db_err)?
-        .map_err(super::tasks::task_error)?;
+        .map_err(crate::tasks::ops::task_error)?;
     boards::wake(&user);
     Ok(Json(json!({ "list": list_json(&pool, &user, list).await? })).into_response())
 }
