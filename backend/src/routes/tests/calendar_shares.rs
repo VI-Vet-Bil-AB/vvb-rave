@@ -302,6 +302,41 @@ async fn only_its_organizer_moves_or_deletes_a_shared_event_with_guests() {
     assert_eq!(status, StatusCode::OK);
 }
 
+#[tokio::test]
+async fn editing_never_makes_a_member_the_organizer() {
+    let e = env().await;
+    let (cal, _, _) = e.family().await;
+    let author = |id: &str| -> (Option<String>, Option<String>) {
+        test_open_db(&e._t.data, &e.alice.1)
+            .query_row("SELECT created_by, updated_by FROM calendar_events WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+    };
+    // A meeting from before V155 (no author): the owner's.
+    let made = e.event(&e.alice, json!({ "title": "Board", "calendar": cal, "attendees": "[\"guest@example.org\"]" })).await;
+    let id = made["id"].as_str().unwrap().to_string();
+    test_open_db(&e._t.data, &e.alice.1).execute("UPDATE calendar_events SET created_by = NULL, updated_by = NULL WHERE id = ?1", [&id]).unwrap();
+    let bob_share = e.share(cal, BOB, "write").await;
+    let as_bob = format!("/api/calendar/events/share:{bob_share}:{id}");
+    let (status, v) = e.call(&e.bob, "PUT", &as_bob, Some(json!({ "title": "Board (room 2)" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert!(v.get("invitations").is_none(), "{v}");
+    assert_eq!(author(&id), (None, Some(BOB.to_string())), "Bob changed it, he did not make it");
+    assert!(itip_out(&e, &e.bob).is_empty());
+    let (status, v) = e.call(&e.bob, "PUT", &as_bob, Some(json!({ "start_time": "2027-03-01T11:00:00", "end_time": "2027-03-01T12:00:00" }))).await;
+    assert_eq!((status, code(&v)), (StatusCode::FORBIDDEN, "CALENDAR_NOT_ORGANIZER"));
+    let (status, v) = e.call(&e.alice, "PUT", &format!("/api/calendar/events/{id}"), Some(json!({ "start_time": "2027-03-01T11:00:00", "end_time": "2027-03-01T12:00:00" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["invitations"]["from"], ALICE, "{v}");
+
+    // A series changed as a whole notes who changed it on its master.
+    let series = e.event(&e.alice, json!({ "title": "Weekly", "calendar": cal, "recurrence_rule": "FREQ=WEEKLY;COUNT=3" })).await;
+    let sid = series["id"].as_str().unwrap().to_string();
+    let occurrence = crate::db::calendar::occurrence_id(&sid, "2027-03-08T09:00:00");
+    let (status, v) = e.call(&e.bob, "PUT", &format!("/api/calendar/events/share:{bob_share}:{occurrence}?scope=all"), Some(json!({ "title": "Weekly (all)" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(author(&sid), (Some(ALICE.to_string()), Some(BOB.to_string())));
+}
+
 /// What the member's open Rave has been told since the last call (waits a moment).
 async fn told(rx: &mut tokio::sync::broadcast::Receiver<MailEvent>) -> Vec<(Vec<String>, Vec<String>)> {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;

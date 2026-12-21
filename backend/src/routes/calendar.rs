@@ -413,7 +413,7 @@ async fn create_event_in(
         db::calendar::remember_time_zone(conn, body.time_zone.as_deref())?;
         let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
         let event = db::calendar::create_event_in(&tx, &body, Some(calendar))?;
-        db::calendar::mark_author(&tx, &event.id, &login)?;
+        db::calendar::mark_created(&tx, &event.id, &login)?;
         let event = db::calendar::get_event(&tx, &event.id)?.ok_or("Event not found after insert")?;
         tx.commit().map_err(|e| e.to_string())?;
         prune_changes(conn);
@@ -701,7 +701,7 @@ async fn update_rave_event(
             };
             db::calendar::remember_time_zone(&tx, body.time_zone.as_deref())?;
             let Some(updated) = db::calendar_series::update_scoped(&tx, &id, &body, scope)? else { return Ok(Ok(None)) };
-            db::calendar::mark_author(&tx, &updated.id, &login)?;
+            db::calendar::mark_updated(&tx, &updated.id, &login)?;
             let mut updated: Vec<_> = db::calendar::get_event(&tx, &updated.id)?.into_iter().collect();
             db::calendars::fill_colors(&tx, &mut updated).map_err(|e| e.to_string())?;
             tx.commit().map_err(|e| e.to_string())?;

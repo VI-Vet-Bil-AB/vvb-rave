@@ -916,15 +916,30 @@ pub fn create_event_in(conn: &Connection, data: &CreateEvent, calendar: Option<i
     get_event(conn, &id)?.ok_or_else(|| "Event not found after insert".to_string())
 }
 
-/// Notes who made (when not known yet) and last changed a stored row, through
-/// Rave: for a shared calendar's "Changed by" and its events' organizer.
-pub fn mark_author(conn: &Connection, id: &str, login: &str) -> Result<(), String> {
-    conn.execute(
-        "UPDATE calendar_events SET updated_by = ?2, created_by = COALESCE(created_by, ?2) WHERE id = ?1",
-        params![id, login],
-    )
-    .map(|_| ())
-    .map_err(|e| format!("Failed to note who changed the event: {e}"))
+/// Notes who made a row just inserted through Rave (and so last changed it):
+/// a shared calendar's "Changed by" and its events' organizer. Only ever on
+/// insert: who made an event is never taken over by a later change (an event
+/// from before V155 keeps no author, so its calendar's owner organizes it).
+pub fn mark_created(conn: &Connection, id: &str, login: &str) -> Result<(), String> {
+    conn.execute("UPDATE calendar_events SET created_by = ?2, updated_by = ?2 WHERE id = ?1", params![id, login])
+        .map(|_| ())
+        .map_err(|e| format!("Failed to note who made the event: {e}"))
+}
+
+/// Notes who last changed an event through Rave (a shared calendar's
+/// "Changed by"). `id`: as a change returns it; an occurrence marks its
+/// own row (when it has one) and its series' master (a series changed as a
+/// whole returns an occurrence that may have no row of its own).
+pub fn mark_updated(conn: &Connection, id: &str, login: &str) -> Result<(), String> {
+    let (row, master) = match get_row(conn, id)? {
+        Some(r) => (Some(r.id), r.series_id),
+        None => (None, split_occurrence_id(id).map(|(m, _)| m.to_string())),
+    };
+    for id in row.iter().chain(master.iter()) {
+        conn.execute("UPDATE calendar_events SET updated_by = ?2 WHERE id = ?1", params![id, login])
+            .map_err(|e| format!("Failed to note who changed the event: {e}"))?;
+    }
+    Ok(())
 }
 
 /// Update an existing calendar event. Returns the updated event, or None if not found.

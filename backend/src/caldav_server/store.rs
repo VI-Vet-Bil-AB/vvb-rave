@@ -235,7 +235,7 @@ pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str,
     // The client's SEQUENCE (it raises it for its changes): the scheduling
     // engine goes on from it when the web changes the event later.
     tx.execute(
-        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5, created_by = COALESCE(created_by, ?5),
+        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5,
                 sequence = MAX(sequence, ?6)
          WHERE id = ?1",
         params![master, p.uid, raw, p.raw_timing as i32, actor, sequence_of(raw, &p.uid)],

@@ -1114,7 +1114,7 @@ pub async fn create_event(env: &Env, member_hash: &str, member_login: &str, shar
     let event = on_owner(env, &s, move |c| {
         let tx = db::write_tx(c).map_err(sql)?;
         let e = db::calendar::create_event_in(&tx, &body, Some(cal))?;
-        db::calendar::mark_author(&tx, &e.id, &login)?;
+        db::calendar::mark_created(&tx, &e.id, &login)?;
         let e = db::calendar::get_event(&tx, &e.id)?;
         tx.commit().map_err(sql)?;
         Ok(Ok(e.map(|e| shared.project(e))))
@@ -1144,7 +1144,7 @@ pub async fn update_event(env: &Env, member_hash: &str, member_login: &str, id: 
             return Ok(Err(e));
         }
         let Some(updated) = db::calendar_series::update_scoped(&tx, &event, &body, scope)? else { return Ok(Err(ShareError::EventNotFound)) };
-        db::calendar::mark_author(&tx, &updated.id, &login)?;
+        db::calendar::mark_updated(&tx, &updated.id, &login)?;
         let updated = db::calendar::get_event(&tx, &updated.id)?;
         tx.commit().map_err(sql)?;
         Ok(Ok(updated.map(|e| shared.project(e))))
