@@ -16,6 +16,9 @@ const CP1252: Record<number, number> = {
   0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b, 0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f,
 };
 
+const LATIN1 = ["iso-8859-1", "latin1", "latin-1", "iso8859-1", "us-ascii", "ascii"];
+const CP1252_NAMES = ["windows-1252", "cp1252"];
+
 /**
  * Text as bytes in a charset (UTF-8, ISO-8859-1 or Windows-1252), or null
  * when the charset is another or cannot hold the text. A signature is over
@@ -25,8 +28,8 @@ const CP1252: Record<number, number> = {
 export function encodeCharset(text: string, charset: string): Uint8Array | null {
   const cs = charset.trim().toLowerCase().replace(/_/g, "-");
   if (cs === "utf-8" || cs === "utf8") return new TextEncoder().encode(text);
-  const latin1 = ["iso-8859-1", "latin1", "latin-1", "iso8859-1", "us-ascii", "ascii"].includes(cs);
-  const cp1252 = ["windows-1252", "cp1252"].includes(cs);
+  const latin1 = LATIN1.includes(cs);
+  const cp1252 = CP1252_NAMES.includes(cs);
   if (!latin1 && !cp1252) return null;
   const out = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) {
@@ -38,15 +41,25 @@ export function encodeCharset(text: string, charset: string): Uint8Array | null 
   return out;
 }
 
-/** Bytes as text in a charset (UTF-8 when it is not given or not known; Windows-1252 when not UTF-8). */
+/**
+ * A `Charset` armor header's value as one of the charsets inline PGP is
+ * read in (`utf-8`, `iso-8859-1`, `windows-1252`), else undefined (UTF-8).
+ * The header comes with the mail: any other label (UTF-16, ISO-2022, …)
+ * would let a sender change how the bytes read.
+ */
+export function knownCharset(charset: string | undefined): "utf-8" | "iso-8859-1" | "windows-1252" | undefined {
+  const cs = charset?.trim().toLowerCase().replace(/_/g, "-");
+  if (!cs) return undefined;
+  if (cs === "utf-8" || cs === "utf8") return "utf-8";
+  if (LATIN1.includes(cs)) return "iso-8859-1";
+  if (CP1252_NAMES.includes(cs)) return "windows-1252";
+  return undefined;
+}
+
+/** Bytes as text in a charset (UTF-8, ISO-8859-1 or Windows-1252; when none of them, UTF-8, else Windows-1252 for bytes that are not UTF-8). */
 export function decodeCharset(bytes: Uint8Array, charset: string | undefined): string {
-  if (charset) {
-    try {
-      return new TextDecoder(charset.trim()).decode(bytes);
-    } catch {
-      // An unknown charset: as below.
-    }
-  }
+  const known = knownCharset(charset);
+  if (known && known !== "utf-8") return new TextDecoder(known).decode(bytes);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
@@ -82,7 +95,7 @@ export async function verifyCleartext(
   if (await signatureVerified(result.signatures)) return { verified: "valid", text };
   // Signed as Latin-1 (the Charset header says so, or older mail programs
   // did it): the same text, the bytes the sender had.
-  const charsets = [armorHeaders(armored).get("charset"), "windows-1252", "iso-8859-1"].filter(
+  const charsets = [knownCharset(armorHeaders(armored).get("charset")), "windows-1252", "iso-8859-1"].filter(
     (c): c is string => !!c,
   );
   const signature = await openpgp.readSignature({

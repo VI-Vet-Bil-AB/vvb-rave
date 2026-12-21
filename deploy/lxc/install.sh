@@ -134,6 +134,14 @@ FIRST_RUN=1
 # The mail server this machine was installed with: an install made before
 # RAVE_MAIL_SERVER has the bundled Dovecot.
 INSTALLED_MAIL_SERVER=""
+# Whether the bundled Dovecot is installed here, told without install.conf
+# (lost or removed): its passwd file, or rave.env's managed block pointing
+# Rave at it.
+bundled_here() {
+  [[ -f $PASSWD ]] && return 0
+  [[ -r $RAVE_ENV ]] || return 1
+  grep -qx 'IMAP_HOST=127.0.0.1' < <(sed -n '/^# ---- BEGIN managed by install.sh/,/^# ---- END managed by install.sh/p' "$RAVE_ENV")
+}
 if [[ -f $INSTALL_CONF ]]; then
   FIRST_RUN=0
   [[ -r $INSTALL_CONF ]] || die "$INSTALL_CONF cannot be read (run as root)"
@@ -142,6 +150,9 @@ if [[ -f $INSTALL_CONF ]]; then
   # shellcheck disable=SC1090
   . "$INSTALL_CONF"
   for v in "${!FROM_ENV[@]}"; do printf -v "$v" '%s' "${FROM_ENV[$v]}"; done
+elif bundled_here; then
+  # Not a new machine: RAVE_MAIL_SERVER=external must not pass as a first run over its mail.
+  INSTALLED_MAIL_SERVER=bundled
 fi
 
 INTERACTIVE=0
@@ -1298,18 +1309,32 @@ fi
 # Only a warning: the server may be down for a moment, or reachable only later
 # (a firewall rule still to add). Rave signs nobody in until IMAP answers.
 # reach <what> <host> <port> none|tls|starttls [smtp]: one line, 0 when it answered.
+# What a server sent, fit for the terminal: printable ASCII only (no escape
+# sequences or other control characters).
+printable() {
+  local LC_ALL=C
+  printf '%s' "${1//[^[:print:]]/}"
+}
+
 reach() {
   local what=$1 host=$2 port=$3 tls=$4 proto=${5:-} addr=$2:$3 out rc=0
   [[ $host == *:* ]] && addr="[$host]:$port"
   if [[ $tls == none ]]; then
     out=$(timeout 10 bash -c 'exec 3<>"/dev/tcp/$0/$1" && IFS= read -r -t 8 line <&3 && printf "%s" "${line%$'"'"'\r'"'"'}"' "$host" "$port" 2>&1) || rc=$?
+    out=$(printable "$out")
     if ((rc == 0)); then
       ok "$what $addr answers: ${out:0:60}"
     else
       warn "$what $addr does not answer${out:+ ($out)}"
     fi
   else
-    local args=(-connect "$addr" -servername "$host" -verify_hostname "$host" -verify_return_error -brief)
+    local args=(-connect "$addr" -verify_return_error -brief)
+    # An IP address: checked against the certificate's IP entries, no SNI.
+    if [[ $host == *:* || $host =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      args+=(-noservername -verify_ip "$host")
+    else
+      args+=(-servername "$host" -verify_hostname "$host")
+    fi
     [[ $tls == starttls ]] && args+=(-starttls "$proto")
     [[ -n $RAVE_MAIL_CA_CERT && -s $MAIL_CA_FILE ]] && args+=(-CAfile "$MAIL_CA_FILE")
     out=$(timeout 15 openssl s_client "${args[@]}" </dev/null 2>&1) || rc=$?

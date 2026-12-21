@@ -3288,13 +3288,20 @@
       "verifying": "PGP-signert – bekrefter …",
       "keyViaWkd": "nøkkel via WKD",
       "keyFromServer": "nøkkel fra {server}",
+      "keyOwn": "din egen nøkkel",
       "notSigned": "Ikke signert",
       "decryptFailed": "Kunne ikke dekryptere. Sjekk passfrasen; meldingen er kanskje ikke kryptert for nøkkelen din.",
       "encryptedParts": "En del av meldingen er PGP-kryptert",
       "encryptedFiles": "{count, plural, one {Et vedlegg er PGP-kryptert} other {# vedlegg er PGP-krypterte}}",
       "notProtected": "Ikke signert eller kryptert: hvem som helst kan ha skrevet eller endret denne teksten",
       "encryptedPart": "Kryptert del",
-      "decryptedPart": "Dekryptert del (ikke signert)"
+      "decryptedPart": "Dekryptert del (ikke signert)",
+      "partFailed": "Denne delen kunne ikke dekrypteres (den kan være kryptert for noen andre)",
+      "fileFailed": "kunne ikke dekrypteres",
+      "decryptedFiles": "Dekrypterte vedlegg (hver fils signatur kontrolleres for seg)",
+      "filesSigned": "{signed} av {total} filer har en gyldig signatur",
+      "fileSigned": "Signert",
+      "fileNoKey": "Ingen nøkkel"
     },
     "recipients": {
       "title": "{count, plural, one {# mottaker} other {# mottakere}}",

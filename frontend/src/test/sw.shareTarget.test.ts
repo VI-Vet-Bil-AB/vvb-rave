@@ -30,7 +30,8 @@ beforeEach(() => {
     skipWaiting: () => {},
   };
   new Function("self", "caches", source)(self, storage);
-  onFetch = listeners.fetch as typeof onFetch;
+  // Events get a waitUntil as in a browser (page fetches keep the worker alive).
+  onFetch = (e) => (listeners.fetch as typeof onFetch)({ waitUntil: () => {}, ...e } as FetchEvent);
 });
 
 async function dispatch(request: Request): Promise<Response | undefined> {
@@ -165,7 +166,7 @@ describe("the service worker's page handling", () => {
       respondWith: (r) => (response = r),
     });
     expect((await response!).ok).toBe(true);
-    const cache = await storage.open("rave-pages-v2");
+    const cache = await storage.open("rave-pages-v3");
     expect([...cache.entries.keys()]).toEqual([SCOPE + "mail"]);
 
     // Offline, a different query still gets the cached page (no token kept).

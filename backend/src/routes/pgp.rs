@@ -362,44 +362,90 @@ pub async fn wkd_lookup(
 /// `GET /pgp/keyserver?email=foo@example.com` — ask the public key servers
 /// in `PGP_KEYSERVERS`, in order, for the address's key (the web asks after
 /// WKD found none). Returns the first armored key and the server it came
-/// from; `found: false` when none has one or none is configured. The browser
-/// checks that the key carries the address before using it.
+/// from; `found: false` when none has one, none is configured, or one could
+/// not be asked. The browser checks that the key carries the address before
+/// using it.
+///
+/// Only for a user with PGP keys of their own: one without never signs or
+/// encrypts, and checking signatures on mail they read is not worth telling
+/// a key server who writes to them (WKD, the sender's own domain, is still
+/// asked). Answers are cached for everyone ([`crate::pgp_keyserver::cache`]).
 pub async fn keyserver_lookup(
+    Extension(session): Extension<SessionState>,
     Extension(config): Extension<Arc<AppConfig>>,
+    Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Query(params): Query<WkdQuery>,
 ) -> Result<Response, AppError> {
+    use crate::pgp_keyserver::{cache, Lookup};
     require_pgp(&config)?;
     let email = params.email.trim().to_lowercase();
     if !crate::pgp_keyserver::valid_email(&email) {
         return Err(AppError::BadRequest("Invalid email address".to_string()));
     }
+    let not_found = || Json(KeyServerResponse { found: false, public_key: None, source: None }).into_response();
+    let servers = config.pgp_keyservers();
+    if servers.is_empty() {
+        return Ok(not_found());
+    }
+    let has_keys = db::pool::with_user_db(&db_pool_manager, &session.user_hash, |conn| {
+        db::pgp::list_keys(conn).map(|keys| !keys.is_empty())
+    })
+    .await
+    .map_err(AppError::InternalError)?;
+    if !has_keys {
+        return Ok(not_found());
+    }
 
+    let lookup = match cache().get(&email, std::time::Instant::now()) {
+        Some(lookup) => lookup,
+        None => {
+            let lookup = ask_key_servers(&servers, &email).await;
+            cache().put(&email, &lookup, std::time::Instant::now());
+            lookup
+        }
+    };
+    Ok(match lookup {
+        Lookup::Found { key, source } => {
+            Json(KeyServerResponse { found: true, public_key: Some(key), source: Some(source) }).into_response()
+        }
+        Lookup::NoKey | Lookup::Unknown => not_found(),
+    })
+}
+
+/// Each server in turn, until one has the key. A 404 (or an answer without
+/// a key) is "no key"; anything else that is not a key (429, 5xx, a
+/// timeout, an answer too large) leaves it unknown.
+async fn ask_key_servers(servers: &[crate::pgp_keyserver::KeyServer], email: &str) -> crate::pgp_keyserver::Lookup {
+    use crate::pgp_keyserver::{Answer, Lookup};
     // A key with its signatures is a few KB; leave room for a JSON wrapper
     // and a few user IDs, no more.
     const MAX_BYTES: usize = 256 * 1024;
     let client = wkd_client();
-    for server in config.pgp_keyservers() {
-        let url = server.lookup_url(&email);
-        let resp = match client.get(url).header("Accept", "application/pgp-keys, application/json").send().await {
-            Ok(resp) if resp.status().is_success() => resp,
+    let mut answers = Vec::new();
+    for &server in servers {
+        let url = server.lookup_url(email);
+        let answer = match client.get(url).header("Accept", "application/pgp-keys, application/json").send().await {
+            Ok(resp) if resp.status().is_success() => match read_capped(resp, MAX_BYTES).await {
+                Some(body) => server.armored_key(&body).map_or(Answer::NoKey, |key| Answer::Key(key, server.name())),
+                None => Answer::Failed,
+            },
+            Ok(resp) if resp.status() == reqwest::StatusCode::NOT_FOUND => Answer::NoKey,
             Ok(resp) => {
-                if resp.status() != reqwest::StatusCode::NOT_FOUND {
-                    tracing::debug!(server = server.name(), status = resp.status().as_u16(), "key server lookup failed");
-                }
-                continue;
+                tracing::debug!(server = server.name(), status = resp.status().as_u16(), "key server lookup failed");
+                Answer::Failed
             }
             Err(e) => {
                 tracing::debug!(server = server.name(), error = %e, "key server lookup failed");
-                continue;
+                Answer::Failed
             }
         };
-        let Some(body) = read_capped(resp, MAX_BYTES).await else { continue };
-        if let Some(key) = server.armored_key(&body) {
-            return Ok(Json(KeyServerResponse { found: true, public_key: Some(key), source: Some(server.name()) })
-                .into_response());
+        let found = matches!(answer, Answer::Key(..));
+        answers.push(answer);
+        if found {
+            break;
         }
     }
-    Ok(Json(KeyServerResponse { found: false, public_key: None, source: None }).into_response())
+    Lookup::combine(answers)
 }
 
 // ---------------------------------------------------------------------------

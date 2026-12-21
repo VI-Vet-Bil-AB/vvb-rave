@@ -3288,13 +3288,20 @@
       "verifying": "Firmato con PGP - verifica in corso...",
       "keyViaWkd": "chiave tramite WKD",
       "keyFromServer": "chiave da {server}",
+      "keyOwn": "la tua chiave",
       "notSigned": "Non firmato",
       "decryptFailed": "Impossibile decrittografare. Controlla la passphrase; il messaggio potrebbe non essere crittografato per la tua chiave.",
       "encryptedParts": "Parte di questo messaggio è crittografata con PGP",
       "encryptedFiles": "{count, plural, one {Un allegato è crittografato con PGP} other {# allegati sono crittografati con PGP}}",
       "notProtected": "Né firmato né crittografato: chiunque potrebbe aver scritto o modificato questo testo",
       "encryptedPart": "Parte crittografata",
-      "decryptedPart": "Parte decrittografata (non firmata)"
+      "decryptedPart": "Parte decrittografata (non firmata)",
+      "partFailed": "Questa parte non è stata decifrata (potrebbe essere cifrata per qualcun altro)",
+      "fileFailed": "non è stato possibile decifrarlo",
+      "decryptedFiles": "Allegati decifrati (la firma di ogni file è verificata a parte)",
+      "filesSigned": "{signed} file su {total} hanno una firma valida",
+      "fileSigned": "Firmato",
+      "fileNoKey": "Nessuna chiave"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatari}}",

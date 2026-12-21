@@ -1464,6 +1464,38 @@ check "dry run bundled: Dovecot wiring" bash -c "grep -qx 'IMAP_HOST=127.0.0.1' 
 check "dry run external: STARTTLS IMAP refused" bash -c "! env -i PATH='$PATH' DRY_RUN=1 RAVE_DOMAIN=m.example.com RAVE_MAIL_SERVER=external RAVE_IMAP_HOST=mx.example.net RAVE_IMAP_TLS=starttls bash '$HERE/install.sh' </dev/null >/dev/null 2>&1"
 check "dry run external: plain IMAP with SMTP TLS refused" bash -c "! env -i PATH='$PATH' DRY_RUN=1 RAVE_DOMAIN=m.example.com RAVE_MAIL_SERVER=external RAVE_IMAP_HOST=mx.example.net RAVE_IMAP_TLS=none RAVE_SMTP_TLS=starttls bash '$HERE/install.sh' </dev/null >/dev/null 2>&1"
 
+
+# --- install.sh: an install without install.conf, and the mail server check (reach) ----
+bundled_here_in() { # bundled_here_in <passwd> <rave.env>: install.sh's bundled_here with these files
+  bash -c "$(awk '/^bundled_here\(\) \{/,/^}/' "$HERE/install.sh"); PASSWD=\$1 RAVE_ENV=\$2; bundled_here" _ "$1" "$2"
+}
+not_bundled_in() { ! bundled_here_in "$@"; }
+BH=$TMP/bundled-here
+mkdir -p "$BH"
+check "no install.conf: a new machine is not a bundled install" not_bundled_in "$BH/none" "$BH/none"
+: >"$BH/passwd"
+check "no install.conf: Dovecot's passwd file means bundled" bundled_here_in "$BH/passwd" "$BH/none"
+printf '# ---- BEGIN managed by install.sh: rerun it to change these (see install.conf) ----\nIMAP_HOST=127.0.0.1\n# ---- END managed by install.sh ----\n' >"$BH/rave.env"
+check "no install.conf: rave.env's managed IMAP_HOST=127.0.0.1 means bundled" bundled_here_in "$BH/none" "$BH/rave.env"
+printf '# ---- BEGIN managed by install.sh: rerun it to change these (see install.conf) ----\nIMAP_HOST=mx.example.net\n# ---- END managed by install.sh ----\n# ---- Your settings (kept when install.sh runs again) ----\nIMAP_HOST=127.0.0.1\n' >"$BH/rave.env"
+check "no install.conf: an external server's block is not bundled (own settings below it do not count)" not_bundled_in "$BH/none" "$BH/rave.env"
+check "no install.conf: install.sh treats a bundled machine as installed" grep -qx 'elif bundled_here; then' "$HERE/install.sh"
+
+mkdir -p "$TMP/openssl-stub"
+printf '#!/bin/sh\necho "$*" >"$OPENSSL_ARGS"\n' >"$TMP/openssl-stub/openssl"
+chmod +x "$TMP/openssl-stub/openssl"
+mail_reach() { # mail_reach <host> <port> <tls>: install.sh's reach; the openssl arguments go to $TMP/openssl-args
+  PATH="$TMP/openssl-stub:$PATH" OPENSSL_ARGS="$TMP/openssl-args" bash -c "ok() { :; }; warn() { :; }; RAVE_MAIL_CA_CERT=; MAIL_CA_FILE=; $(awk '/^printable\(\) \{/,/^}/; /^reach\(\) \{/,/^}/' "$HERE/install.sh"); reach IMAP \"\$@\"" _ "$@"
+}
+mail_reach mx.example.net 993 tls
+check "reach: a host name is checked as one, with SNI" grep -q -- '-servername mx.example.net -verify_hostname mx.example.net' "$TMP/openssl-args"
+mail_reach 192.0.2.10 993 tls
+check "reach: an IPv4 address is checked as an IP, no SNI" bash -c "grep -q -- '-noservername -verify_ip 192.0.2.10' '$TMP/openssl-args' && ! grep -q -- '-verify_hostname' '$TMP/openssl-args'"
+mail_reach 2001:db8::1 993 tls
+check "reach: an IPv6 address too" bash -c "grep -qF -- '-connect [2001:db8::1]:993' '$TMP/openssl-args' && grep -q -- '-verify_ip 2001:db8::1' '$TMP/openssl-args'"
+printable_of() { bash -c "$(awk '/^printable\(\) \{/,/^}/' "$HERE/install.sh"); printable \"\$1\"" _ "$1"; }
+check "reach: a banner's escape sequences are not shown" test "$(printable_of $'* OK \e]0;owned\a\e[2Jready\x01')" = "* OK ]0;owned[2Jready"
+
 echo
 echo "$PASS passed, $FAIL failed"
 ((FAIL == 0))

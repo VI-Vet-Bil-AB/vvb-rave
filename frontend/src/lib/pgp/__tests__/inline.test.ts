@@ -5,6 +5,7 @@ import {
   armorHeaders,
   contentTypeOf,
   decodeCharset,
+  knownCharset,
   decryptFile,
   decryptInlineText,
   decryptedFileName,
@@ -13,6 +14,7 @@ import {
   escapeFromLines,
   hasInlinePgp,
   messageHasInlinePgp,
+  pgpDataKind,
   signCleartext,
   signFile,
   splitInlinePgp,
@@ -145,6 +147,13 @@ describe("cleartext signatures", () => {
     expect(decodeCharset(new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65]), "ISO-8859-1")).toBe("Grüße");
     // Not UTF-8 and no charset: Windows-1252.
     expect(decodeCharset(new Uint8Array([0xfc]), undefined)).toBe("ü");
+    // Only UTF-8, ISO-8859-1 and Windows-1252 are taken from the armor: others read as UTF-8.
+    const utf8 = new TextEncoder().encode("Grüße");
+    expect(decodeCharset(utf8, "UTF-16LE")).toBe("Grüße");
+    expect(decodeCharset(utf8, "iso-2022-jp")).toBe("Grüße");
+    expect(decodeCharset(new Uint8Array([0x80]), "CP1252")).toBe("€");
+    expect(knownCharset(" Windows_1252 ")).toBe("windows-1252");
+    expect(knownCharset("utf-16")).toBeUndefined();
   });
 });
 
@@ -179,6 +188,14 @@ describe("encrypted blocks", () => {
         format: "armored",
       }),
     ).replace("-----BEGIN PGP MESSAGE-----\n", "-----BEGIN PGP MESSAGE-----\nCharset: ISO-8859-1\n");
+    expect((await decryptInlineText({ privateKeyArmored: bob.priv, passphrase: PASS, armored })).text).toBe("Grüße");
+  });
+
+  it("reads the text as UTF-8 when the armor names another charset", async () => {
+    const armored = (await encryptText("Grüße", false)).replace(
+      "-----BEGIN PGP MESSAGE-----\n",
+      "-----BEGIN PGP MESSAGE-----\nCharset: UTF-16LE\n",
+    );
     expect((await decryptInlineText({ privateKeyArmored: bob.priv, passphrase: PASS, armored })).text).toBe("Grüße");
   });
 });
@@ -228,6 +245,30 @@ describe("files", () => {
       verificationKeys: await openpgp.readKey({ armoredKey: anna.pub }),
     });
     await expect(result.signatures[0].verified).resolves.toBe(true);
+  });
+
+  it("tells encrypted files from signatures and keys by their data", async () => {
+    const bobKey = await openpgp.readKey({ armoredKey: bob.pub });
+    const annaPriv = await openpgp.decryptKey({ privateKey: await openpgp.readPrivateKey({ armoredKey: anna.priv }), passphrase: PASS });
+    const { data: encrypted } = await encryptFile({ publicKeyArmoreds: [bob.pub], data: pdf, filename: "a.pdf" });
+    expect(pgpDataKind(encrypted)).toBe("encrypted");
+    const armoredMsg = String(await openpgp.encrypt({ message: await openpgp.createMessage({ binary: pdf }), encryptionKeys: [bobKey], format: "armored" }));
+    expect(pgpDataKind(new TextEncoder().encode(armoredMsg))).toBe("encrypted");
+    const withPassword = await openpgp.encrypt({ message: await openpgp.createMessage({ binary: pdf }), passwords: ["pw"], format: "binary" });
+    expect(pgpDataKind(withPassword as Uint8Array)).toBe("encrypted");
+    // A detached signature, binary (release.tar.gz.gpg / .sig) and armored (.asc).
+    const sigBin = await openpgp.sign({ message: await openpgp.createMessage({ binary: pdf }), signingKeys: annaPriv, detached: true, format: "binary" });
+    expect(pgpDataKind(sigBin as Uint8Array)).toBe("signature");
+    const { signature } = await signFile({ privateKeyArmored: anna.priv, passphrase: PASS, data: pdf });
+    expect(pgpDataKind(new TextEncoder().encode(signature))).toBe("signature");
+    // A signed (not encrypted) message.
+    const signedOnly = await openpgp.sign({ message: await openpgp.createMessage({ binary: pdf }), signingKeys: annaPriv, format: "armored" });
+    expect(pgpDataKind(new TextEncoder().encode(String(signedOnly)))).toBe("signed");
+    // Keys: armored and binary (pubkey.gpg).
+    expect(pgpDataKind(new TextEncoder().encode(anna.pub))).toBe("key");
+    expect(pgpDataKind(bobKey.write())).toBe("key");
+    expect(pgpDataKind(pdf)).toBe("unknown");
+    expect(pgpDataKind(new Uint8Array())).toBe("unknown");
   });
 
   it("names decrypted files", () => {

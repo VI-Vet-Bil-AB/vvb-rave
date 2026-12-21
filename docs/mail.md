@@ -31,10 +31,12 @@ The view and pins follow your mailbox across browsers and the Android app.
   reminder when the text mentions an attachment that is not there, and in-browser
   [PGP](#pgp).
 - PGP (Settings → My account → PGP keys, when the server has `PGP_ENABLED`): *Encrypt & sign*
-  needs each recipient's public key, and checking a signed message needs the sender's. Rave
-  asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
+  needs each recipient's public key, and checking a signed message needs the sender's. For
+  your own addresses Rave takes your own key (one assigned to that identity, or whose user IDs
+  carry the address; *your own key*); for others it asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
   public key servers the administrator chose (`PGP_KEYSERVERS`; keys.openpgp.org by default),
-  through the Rave server. A key from a key server is only used when it carries the address.
+  through the Rave server (only once you have PGP keys of your own). A key from a key server is
+  only used when it carries the address.
   A checked signature says where the key came from (*key via WKD* or *key from
   keys.openpgp.org*), and sending encrypted mail with a key from a key server says so too.
   Recipients without a key are listed before anything is sent.
@@ -200,7 +202,11 @@ encrypting, verifying and decrypting all happen there.
   in an HTML message without a text part is found too.
 - Files encrypted one by one (`report.pdf.pgp`, `.gpg`, an `.asc` that is not a key or a
   signature) are offered for decryption with the same passphrase and listed decrypted under the
-  message, to open or save; nothing decrypted goes back to the server.
+  message, to open or save, each with its own signature status (*Signed by* above them only
+  when every file has a good signature); nothing decrypted goes back to the server. Which attachments are
+  encrypted is told from their data, so a detached signature (`release.tar.gz.asc`) or a public
+  key sent along (`pubkey.gpg`) is left as it is. A block or file your key cannot open (one
+  encrypted for someone else) is marked *could not be decrypted*; the rest is still shown.
 
 The sender's key is looked up from the From address as described above (WKD, then the key
 servers), and inline status lines say where it came from too; without one the signature shows

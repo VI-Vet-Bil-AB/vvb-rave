@@ -8,6 +8,11 @@ describe("PgpKeySourceNote", () => {
     expect(container.textContent).toBe("· key via WKD");
   });
 
+  it("says the key is the user's own", () => {
+    const { container } = renderWithIntl(<PgpKeySourceNote source="own" />);
+    expect(container.textContent).toBe("· your own key");
+  });
+
   it("names the key server", () => {
     const { container } = renderWithIntl(<PgpKeySourceNote source="keys.openpgp.org" />);
     expect(container.textContent).toBe("· key from keys.openpgp.org");

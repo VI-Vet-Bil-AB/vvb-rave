@@ -22,8 +22,10 @@ use crate::calendar::ical_edit::{self as ie, Component, Dt, DtProp, Ical};
 use crate::calendar::{feed, ics, tz};
 use crate::db::calendar::{format_stored_time, parse_stored_time, CalendarEvent, TimeForm};
 
-/// Largest object a client may PUT (bytes).
-pub const MAX_OBJECT_BYTES: usize = 1024 * 1024;
+/// Largest object a client may PUT (bytes). Large enough for a long meeting
+/// series whose hundreds of changed occurrences each repeat the guest list
+/// and an HTML description (as Outlook writes them); attachments are links.
+pub const MAX_OBJECT_BYTES: usize = 512 * 1024;
 /// Changed occurrences (VEVENTs with RECURRENCE-ID) in one object.
 pub const MAX_OVERRIDES: usize = 1000;
 /// Longest text kept (characters) for the title and place.
@@ -94,6 +96,21 @@ impl Refusal {
 // ---------------------------------------------------------------------------
 // Reading an object
 // ---------------------------------------------------------------------------
+
+/// Whether `c` may stand in an XML 1.0 document (a REPORT's
+/// `calendar-data`): no C0 controls but tab and line ends, no U+FFFE/U+FFFF.
+/// iCalendar (RFC 5545 §3.1, `CONTROL`) does not allow those in values either.
+pub fn xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r') || (c >= ' ' && c != '\u{FFFE}' && c != '\u{FFFF}')
+}
+
+/// `s` with each character [`xml_char`] refuses as a space (borrowed when there is none).
+pub fn xml_clean(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.chars().all(xml_char) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    std::borrow::Cow::Owned(s.chars().map(|c| if xml_char(c) { c } else { ' ' }).collect())
+}
 
 fn clip_chars(s: &str, max: usize) -> String {
     ics::clip_chars(s, max)
@@ -506,16 +523,25 @@ pub fn generate(master: &CalendarEvent, overrides: &[CalendarEvent], organizer: 
 }
 
 /// Each VEVENT of an object by occurrence (`None`: the master), with its
-/// fields.
+/// fields. An ORGANIZER without guests counts for nothing (Rave writes one
+/// only with guests), so an object that names one is not taken as changed
+/// and keeps it.
 fn by_occurrence(cal: &Ical) -> Vec<(Option<String>, Fields, Component)> {
     let Some(master) = cal.components().find(|c| c.kind() == "VEVENT" && c.get("RECURRENCE-ID").is_none()) else { return Vec::new() };
-    let Some((mf, shape)) = fields_of(cal, master) else { return Vec::new() };
+    let Some((mut mf, shape)) = fields_of(cal, master) else { return Vec::new() };
+    let lone_organizer = |f: &mut Fields| {
+        if f.attendees.is_empty() {
+            f.organizer.clear();
+        }
+    };
+    lone_organizer(&mut mf);
     let form = parse_stored_time(&mf.start).map_or(TimeForm::Floating, |(_, f)| f);
     let mut out = vec![(None, mf, master.clone())];
     for c in cal.components().filter(|c| c.kind() == "VEVENT" && c.get("RECURRENCE-ID").is_some()) {
         if let (Some(rid), Some((mut f, _))) = (rid_of(cal, c, shape, form), fields_of(cal, c)) {
             f.rule = None;
             f.exdates.clear();
+            lone_organizer(&mut f);
             out.push((Some(rid), f, c.clone()));
         }
     }

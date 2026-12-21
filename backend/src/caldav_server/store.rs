@@ -17,9 +17,13 @@ use crate::db::calendar::{self as cal, CalendarEvent};
 
 /// Resources one calendar may hold (as the CalDAV client's limit).
 pub const MAX_RESOURCES: i64 = 20_000;
+/// Bytes of objects from calendar apps (`raw_ical`) one calendar may hold:
+/// years of a busy calendar written by Outlook, far below
+/// [`MAX_RESOURCES`] × [`super::ical_map::MAX_OBJECT_BYTES`].
+pub const MAX_CALENDAR_BYTES: i64 = 50 * 1024 * 1024;
 /// Bumped when [`super::ical_map::render`] writes objects differently, so
 /// clients fetch them again.
-const RENDER_VERSION: &str = "2";
+const RENDER_VERSION: &str = "3";
 
 /// The name of a master row's resource, as the triggers log it.
 const NAME_SQL: &str = "COALESCE(m.dav_href, m.uid || '.ics', m.id || '.ics')";
@@ -94,6 +98,19 @@ pub fn count(conn: &Connection, calendar: i64) -> Result<i64, String> {
     conn.query_row("SELECT COUNT(*) FROM calendar_events WHERE calendar_id = ?1 AND series_id IS NULL", [calendar], |r| r.get(0)).map_err(sql)
 }
 
+/// Bytes of the objects from calendar apps a calendar holds (see [`MAX_CALENDAR_BYTES`]).
+pub fn stored_bytes(conn: &Connection, calendar: i64) -> Result<i64, String> {
+    conn.query_row("SELECT COALESCE(SUM(octet_length(raw_ical)), 0) FROM calendar_events WHERE calendar_id = ?1", [calendar], |r| r.get(0)).map_err(sql)
+}
+
+/// Bytes of the object a resource holds now (0 without one).
+pub fn object_bytes(conn: &Connection, master_id: &str) -> Result<i64, String> {
+    conn.query_row("SELECT COALESCE(octet_length(raw_ical), 0) FROM calendar_events WHERE id = ?1", [master_id], |r| r.get(0))
+        .optional()
+        .map(Option::unwrap_or_default)
+        .map_err(sql)
+}
+
 /// A resource's rows: the master (as stored, not an occurrence), its changed
 /// occurrences, the last object a client sent.
 pub struct Loaded {
@@ -108,9 +125,13 @@ pub struct Loaded {
 
 impl Loaded {
     /// The object a client gets: the rows (and the last object a client
-    /// sent) with the guests' answers on their ATTENDEE lines.
-    pub fn render(&self, organizer: &str) -> Option<String> {
-        let text = super::ical_map::render(&self.master, &self.overrides, self.raw.as_deref(), organizer)?;
+    /// sent) with the guests' answers on their ATTENDEE lines. A meeting
+    /// that names no organizer is its organizer's by the sharing rules
+    /// (`sharing::organizer_of`: who made it while they may still change
+    /// the calendar, else the calendar's owner).
+    pub fn render(&self, who: &crate::calendar::sharing::Organizers) -> Option<String> {
+        let organizer = crate::calendar::sharing::organizer_of(&self.master, who).unwrap_or_else(|| who.owner.clone());
+        let text = super::ical_map::render(&self.master, &self.overrides, self.raw.as_deref(), &organizer)?;
         Some(match &self.answers {
             Some(answers) => super::ical_map::with_answers(&text, answers),
             None => text,
@@ -165,12 +186,6 @@ pub fn changes_since(conn: &Connection, calendar: i64, since: i64) -> Result<Vec
     rows.collect::<Result<Vec<_>, _>>().map_err(sql)
 }
 
-/// Masters with an occurrence in `[start, end]` (stored-time strings).
-pub fn in_range(conn: &Connection, calendar: i64, start: &str, end: &str) -> Result<std::collections::HashSet<String>, String> {
-    let events = cal::list_events_in(conn, start, end, Some(&[calendar]))?;
-    Ok(events.into_iter().map(|e| e.series_id.unwrap_or(e.id)).collect())
-}
-
 fn json(list: &[String]) -> String {
     serde_json::to_string(list).unwrap_or_else(|_| "[]".to_string())
 }
@@ -217,12 +232,44 @@ fn insert_row(conn: &Connection, id: &str, calendar: i64, uid: &str, series: Opt
     .map_err(sql)
 }
 
+/// A write transaction of its own, or the caller's already open on the
+/// connection (which the caller commits).
+enum Tx<'a> {
+    Own(rusqlite::Transaction<'a>),
+    Joined(&'a Connection),
+}
+
+impl<'a> Tx<'a> {
+    fn begin(conn: &'a Connection) -> rusqlite::Result<Self> {
+        Ok(if conn.is_autocommit() { Tx::Own(crate::db::write_tx(conn)?) } else { Tx::Joined(conn) })
+    }
+
+    fn commit(self) -> rusqlite::Result<()> {
+        match self {
+            Tx::Own(t) => t.commit(),
+            Tx::Joined(_) => Ok(()),
+        }
+    }
+}
+
+impl std::ops::Deref for Tx<'_> {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        match self {
+            Tx::Own(t) => t,
+            Tx::Joined(c) => c,
+        }
+    }
+}
+
 /// Store a client's object as the resource `name`: the master row (made,
 /// or changed in place so its id, author and change log go on), its
 /// changed occurrences replaced, the object kept in `raw_ical`. Returns the
-/// master's id. In one transaction.
+/// master's id. In one transaction: the caller's when one is open (a PUT
+/// checks its preconditions in it), else its own.
 pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str, p: &Projected, raw: &str, actor: &str) -> Result<String, String> {
-    let tx = crate::db::write_tx(conn).map_err(sql)?;
+    let tx = Tx::begin(conn).map_err(sql)?;
     let master = match existing {
         Some(id) => id.to_string(),
         None => {
@@ -261,13 +308,37 @@ fn sequence_of(raw: &str, uid: &str) -> i64 {
         .unwrap_or(0)
 }
 
-/// Delete a resource (the master and its changed occurrences).
+/// Delete a resource (the master and its changed occurrences), in the
+/// caller's transaction when one is open, else in one of its own.
 pub fn delete(conn: &Connection, calendar: i64, master_id: &str) -> Result<bool, String> {
-    let tx = crate::db::write_tx(conn).map_err(sql)?;
-    tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
-    let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
-    tx.commit().map_err(sql)?;
-    Ok(n > 0)
+    crate::db::write_atomic(conn, |tx| {
+        tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
+        let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
+        Ok(n > 0)
+    })
+}
+
+/// The colours the web gave changed occurrences of a series (a client's
+/// object does not carry them), by RECURRENCE-ID as stored.
+pub fn override_colors(conn: &Connection, master_id: &str) -> Result<Vec<(String, String)>, String> {
+    let mut st = conn
+        .prepare("SELECT recurrence_id, color FROM calendar_events WHERE series_id = ?1 AND recurrence_id IS NOT NULL AND color IS NOT NULL")
+        .map_err(sql)?;
+    let rows = st.query_map([master_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(sql)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(sql)
+}
+
+/// After a PUT replaced the changed occurrences: the colours of those that
+/// are still there (same RECURRENCE-ID) back on them.
+pub fn restore_override_colors(conn: &Connection, master_id: &str, colors: &[(String, String)]) -> Result<(), String> {
+    for (rid, color) in colors {
+        conn.execute(
+            "UPDATE calendar_events SET color = ?3 WHERE series_id = ?1 AND recurrence_id = ?2 AND color IS NOT ?3",
+            params![master_id, rid, color],
+        )
+        .map_err(sql)?;
+    }
+    Ok(())
 }
 
 /// After a client changed a meeting (`before` → `after`, as the client

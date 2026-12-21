@@ -14,6 +14,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useNativeBridge } from "@/hooks/useNativeBridge";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { refreshOpenedView } from "@/lib/mailResume";
+import { watchAppBuild } from "@/lib/appBuild";
 
 const THEME_STORAGE_KEY = "rav-theme";
 
@@ -51,6 +52,12 @@ function ServiceWorkerRegistrar() {
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, [queryClient]);
 
+  return null;
+}
+
+/** Switches to a new build when build files fail to load after a deploy (lib/appBuild). */
+function AppBuildWatcher() {
+  useEffect(() => watchAppBuild(), []);
   return null;
 }
 
@@ -128,6 +135,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <I18nProvider>
         <ThemeInitializer />
         <ServiceWorkerRegistrar />
+        <AppBuildWatcher />
         <NativeBridge />
         <ReauthReturnListener />
         <LazyMotion features={domAnimation}>

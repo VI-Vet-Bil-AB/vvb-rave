@@ -474,6 +474,65 @@
         assert!(html.contains("SPA"));
     }
 
+    /// GET `uri` from a router over `dir`, with BASE_PATH `base` (if any).
+    async fn get_static(dir: &TempDir, base: Option<&str>, uri: &str) -> (StatusCode, Option<String>, String) {
+        let config = Arc::new(AppConfig {
+            base_path: base.map(str::to_string),
+            ..base_test_config(dir.path().to_str().unwrap(), shared_data_dir())
+        });
+        let app = create_router(AppServices { config, store: test_store(), ..test_services("/tmp") });
+        let response = app.oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap()).await.unwrap();
+        let status = response.status();
+        let cache = response
+            .headers()
+            .get(header::CACHE_CONTROL)
+            .map(|v| v.to_str().unwrap().to_string());
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        (status, cache, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn missing_build_file_is_404_not_the_app_page() {
+        let dir = setup_static_dir();
+        fs::create_dir_all(dir.path().join("_next/static/chunks")).unwrap();
+        fs::write(dir.path().join("_next/static/chunks/present.js"), "console.log(1)").unwrap();
+        for base in [None, Some("/rave")] {
+            let p = base.unwrap_or("");
+            // A chunk an older build asked for: 404, and not kept as immutable.
+            let (status, cache, body) = get_static(&dir, base, &format!("{p}/_next/static/chunks/missing.js")).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "base {base:?}");
+            assert!(!body.contains("SPA"));
+            assert_ne!(cache.as_deref(), Some("public, max-age=31536000, immutable"));
+            // Other assets, and anything else below /_next/.
+            for path in ["/_next/static/css/gone.css", "/_next/data/x", "/icon-gone.png", "/gone.txt"] {
+                let (status, _, _) = get_static(&dir, base, &format!("{p}{path}")).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{path} with base {base:?}");
+            }
+            // A build file that is there is still served for good.
+            let (status, cache, _) = get_static(&dir, base, &format!("{p}/_next/static/chunks/present.js")).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(cache.as_deref(), Some("public, max-age=31536000, immutable"));
+            // A page route the app handles still gets the app.
+            // (BASE_PATH's own root is the nesting's business, not the fallback's.)
+            let start: &[&str] = if base.is_some() { &[] } else { &["/"] };
+            for path in ["/settings", "/some/view"].iter().chain(start) {
+                let (status, _, body) = get_static(&dir, base, &format!("{p}{path}")).await;
+                assert_eq!(status, StatusCode::OK, "{path} with base {base:?}");
+                assert!(body.contains("SPA"), "{path} with base {base:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn asset_paths() {
+        for p in ["/_next/static/chunks/a.js", "/_next/x", "/a/b.CSS", "/x.js.map", "/manifest.webmanifest", "/f.woff2"] {
+            assert!(is_asset_path(p), "{p}");
+        }
+        for p in ["/", "/mail", "/settings/", "/onboarding.html", "/s/abc", "/contacts/a.b"] {
+            assert!(!is_asset_path(p), "{p}");
+        }
+    }
+
     #[tokio::test]
     async fn static_file_is_served_directly() {
         let dir = setup_static_dir();
@@ -1009,6 +1068,49 @@
         }
         let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn pgp_keyserver_lookup_only_for_users_with_keys_and_cached() {
+        use crate::pgp_keyserver::{cache, Lookup};
+        // An address only this test uses, its key already in the shared
+        // cache: nothing here goes to the network.
+        let email = "keyserver-cache-test@example.com";
+        let key = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\ncached\n-----END PGP PUBLIC KEY BLOCK-----";
+        cache().put(email, &Lookup::Found { key: key.into(), source: "keys.openpgp.org" }, std::time::Instant::now());
+        let t = TestEnv::builder("alice@example.com")
+            .config(|c| {
+                c.pgp_enabled = true;
+                c.pgp_keyservers = "keys.openpgp.org".into();
+            })
+            .build();
+        let ask = || {
+            let app = create_router(t.services.clone());
+            let mut req = Request::builder()
+                .uri(format!("/api/pgp/keyserver?email={}", email.replace('@', "%40")))
+                .header("x-requested-with", "XMLHttpRequest");
+            for (name, value) in t.auth_headers() {
+                req = req.header(name, value);
+            }
+            async move {
+                let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+                assert_eq!(response.status(), StatusCode::OK);
+                let body = response.into_body().collect().await.unwrap().to_bytes();
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+            }
+        };
+        // No keys of her own: the key servers are not asked (nor the cache).
+        let json = ask().await;
+        assert_eq!(json["found"], false, "{json}");
+
+        // With a key: the cached answer.
+        let conn = test_open_db(&t.data, &t.hash);
+        crate::db::pgp::upsert_key(&conn, "k1", None, "FPR", "PUB", "PRIV").unwrap();
+        drop(conn);
+        let json = ask().await;
+        assert_eq!(json["found"], true, "{json}");
+        assert_eq!(json["public_key"], key);
+        assert_eq!(json["source"], "keys.openpgp.org");
     }
 
     #[tokio::test]

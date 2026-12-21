@@ -287,7 +287,11 @@ round at the phone's next sync.
   calendar no longer lets you change it.
 - An app password stops working when you change your password, when you revoke it, and after 90
   days without use (`FILES_WEBDAV_IDLE_DAYS`). Each app password may make 300 requests per 5
-  minutes, more than a phone's sync needs.
+  minutes and 4 at once, more than a phone's sync needs.
+- **Size limits**: one event (with its changed occurrences) up to 512 kB as the app sends it; up to
+  20,000 events and 50 MB of events from apps per calendar (a full calendar refuses new events but
+  still takes changes that do not make an event bigger); at most 16 MB of events in one answer. Apps fetch events a few at a time, so they never meet the
+  last one; an app that asks for a whole calendar with its events in one sync gets it in parts.
 
 An administrator turns this off with `CALDAV_SERVER_ENABLED=false`. It is never on in the public
 demo. Behind a reverse proxy, `/.well-known/caldav` and the DAV methods must reach Rave: see

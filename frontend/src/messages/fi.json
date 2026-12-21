@@ -3288,13 +3288,20 @@
       "verifying": "PGP-allekirjoitettu – tarkistetaan...",
       "keyViaWkd": "avain WKD:n kautta",
       "keyFromServer": "avain palvelimelta {server}",
+      "keyOwn": "oma avaimesi",
       "notSigned": "Ei allekirjoitettu",
       "decryptFailed": "Salauksen purku epäonnistui. Tarkista tunnuslause; viestiä ei ehkä ole salattu avaimellesi.",
       "encryptedParts": "Osa viestistä on PGP-salattu",
       "encryptedFiles": "{count, plural, one {Liite on PGP-salattu} other {# liitettä on PGP-salattu}}",
       "notProtected": "Ei allekirjoitettu eikä salattu: kuka tahansa on voinut kirjoittaa tai muuttaa tämän tekstin",
       "encryptedPart": "Salattu osa",
-      "decryptedPart": "Purettu osa (ei allekirjoitettu)"
+      "decryptedPart": "Purettu osa (ei allekirjoitettu)",
+      "partFailed": "Tätä osaa ei voitu purkaa (se voi olla salattu jollekulle muulle)",
+      "fileFailed": "salausta ei voitu purkaa",
+      "decryptedFiles": "Puretut liitteet (jokaisen tiedoston allekirjoitus tarkistetaan erikseen)",
+      "filesSigned": "{signed}/{total} tiedostolla on kelvollinen allekirjoitus",
+      "fileSigned": "Allekirjoitettu",
+      "fileNoKey": "Ei avainta"
     },
     "recipients": {
       "title": "{count, plural, one {# vastaanottaja} other {# vastaanottajaa}}",
