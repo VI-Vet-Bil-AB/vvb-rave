@@ -601,6 +601,27 @@ mod draft_build_tests {
     }
 
     #[test]
+    fn a_draft_keeps_its_openpgp_choice() {
+        for (pgp, header) in [
+            (Some("encrypt inline"), Some("X-Rave-Pgp: encrypt inline")),
+            (Some("sign"), Some("X-Rave-Pgp: sign")),
+            (Some("sign inline"), Some("X-Rave-Pgp: sign inline")),
+            (Some("off"), None),
+            (Some("encrypt\r\nBcc: eve@example.com"), None),
+            (None, None),
+        ] {
+            let mut r = req("bob@example.com");
+            r.pgp = pgp.map(str::to_string);
+            let bytes = build_draft_rfc822(&r, "anna@example.com", "<x@draft>").unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            match header {
+                Some(h) => assert!(text.contains(&format!("{h}\r\n")), "{pgp:?}: {text}"),
+                None => assert!(!text.contains("X-Rave-Pgp"), "{pgp:?}: {text}"),
+            }
+        }
+    }
+
+    #[test]
     fn unparsable_recipients_alone_still_build() {
         assert!(build_draft_rfc822(&req("not an address"), "anna@example.com", "<x@draft>").is_ok());
     }

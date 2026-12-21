@@ -1174,6 +1174,147 @@ mod signed_part_tests {
 
     const PART: &str = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nHello=20\r\nworld";
 
+    const ARMORED: &str = "-----BEGIN PGP MESSAGE-----\n\nwV4DAAAAAAAAAAASAQdAabc=\n=AbCd\n-----END PGP MESSAGE-----\n";
+    const CLEARTEXT: &str = "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\nGrüße aus Köln\n- From here on\n- -- \nAnna\n-----BEGIN PGP SIGNATURE-----\n\nwnUEARYKAB0WIQ=\n=XyZ1\n-----END PGP SIGNATURE-----\n";
+
+    fn b64(data: &[u8]) -> String {
+        use base64::Engine;
+        base64::engine::general_purpose::STANDARD.encode(data)
+    }
+
+    fn inline(mode: &str, text: &str, files: Vec<PgpInlineFile>) -> Result<PgpSendParams, AppError> {
+        resolve_pgp_params(PgpSendRequest {
+            mode: mode.into(),
+            signature: (mode == "sign").then(|| text.to_string()),
+            ciphertext: (mode == "encrypt").then(|| text.to_string()),
+            micalg: None,
+            signed_part: None,
+            inline: true,
+            files,
+        })
+    }
+
+    fn file(name: &str, content_type: &str, data: &[u8]) -> PgpInlineFile {
+        PgpInlineFile { filename: name.into(), content_type: content_type.into(), data: b64(data) }
+    }
+
+    /// The message as it goes: converted, built and read back as a receiver would.
+    fn sent(pgp: PgpSendParams) -> (String, Vec<(String, String, Vec<u8>)>) {
+        let message = inline_pgp_message(with_recipients(pgp)).unwrap();
+        assert!(message.pgp.is_none(), "inline PGP is a plain message");
+        let raw = build_rfc822_bytes(&message, "<id@provider.example>").unwrap();
+        let out = String::from_utf8_lossy(&raw).to_string();
+        for not_there in ["multipart/encrypted", "multipart/signed", "text/html", "logo.png", "notes.txt", "Weiter.eml"] {
+            assert!(!out.contains(not_there), "{not_there}: {out}");
+        }
+        let parsed = mail_parser::MessageParser::default().parse(&raw).unwrap();
+        let text = parsed.body_text(0).unwrap().replace("\r\n", "\n");
+        let files = parsed
+            .attachments()
+            .map(|a| {
+                use mail_parser::MimeHeaders;
+                let ct = a.content_type().map(|c| format!("{}/{}", c.ctype(), c.subtype().unwrap_or(""))).unwrap_or_default();
+                (a.attachment_name().unwrap_or("").to_string(), ct, a.contents().to_vec())
+            })
+            .collect();
+        (text, files)
+    }
+
+    #[test]
+    fn inline_encryption_sends_the_armored_text_as_plain_text_and_each_file_as_pgp() {
+        let encrypted = [0x85, 0x01, 0x0c, 0x03, 0xff, 0x00, 0x7f];
+        let pgp = inline("encrypt", ARMORED, vec![file("Bericht.pdf.pgp", "application/octet-stream", &encrypted)]).unwrap();
+        let (text, files) = sent(pgp);
+        assert_eq!(text.trim_end(), ARMORED.trim_end());
+        assert_eq!(files, vec![("Bericht.pdf.pgp".to_string(), "application/octet-stream".to_string(), encrypted.to_vec())]);
+    }
+
+    #[test]
+    fn inline_signing_sends_the_cleartext_unchanged_with_the_files_and_their_signatures() {
+        let pdf = b"%PDF-1.4\n\xff\x00".to_vec();
+        let sig = b"-----BEGIN PGP SIGNATURE-----\n\nwnUE\n-----END PGP SIGNATURE-----\n".to_vec();
+        let pgp = inline(
+            "sign",
+            CLEARTEXT,
+            vec![file("Bericht.pdf", "application/pdf", &pdf), file("Bericht.pdf.sig", "application/pgp-signature", &sig)],
+        )
+        .unwrap();
+        let (text, files) = sent(pgp);
+        // Byte for byte (UTF-8, the dash-escaped lines): what the signature covers.
+        assert_eq!(text.trim_end(), CLEARTEXT.trim_end());
+        assert_eq!(
+            files,
+            vec![
+                ("Bericht.pdf".to_string(), "application/pdf".to_string(), pdf),
+                ("Bericht.pdf.sig".to_string(), "application/pgp-signature".to_string(), sig),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_text_part_of_inline_pgp_is_text_plain_in_utf8() {
+        let message = inline_pgp_message(with_recipients(inline("sign", CLEARTEXT, vec![]).unwrap())).unwrap();
+        let out = String::from_utf8(build_rfc822_bytes(&message, "<id@provider.example>").unwrap()).unwrap();
+        let ct = out.lines().find(|l| l.to_ascii_lowercase().starts_with("content-type: text/plain")).unwrap_or("");
+        assert!(ct.to_ascii_lowercase().contains("charset=utf-8"), "{out}");
+    }
+
+    #[test]
+    fn inline_pgp_needs_armored_text_and_good_files() {
+        assert!(inline("encrypt", "Hello in the clear", vec![]).is_err());
+        assert!(inline("sign", ARMORED, vec![]).is_err(), "sign takes a cleartext signature");
+        assert!(inline("encrypt", CLEARTEXT, vec![]).is_err());
+        assert!(inline("encrypt", ARMORED, vec![PgpInlineFile { filename: "a.pgp".into(), content_type: "application/octet-stream".into(), data: "not base64!".into() }]).is_err());
+        assert!(inline("encrypt", ARMORED, vec![file("", "application/octet-stream", b"x")]).is_err());
+        assert!(inline("encrypt", ARMORED, vec![file("a\r\nb.pgp", "application/octet-stream", b"x")]).is_err());
+        assert!(inline("encrypt", ARMORED, vec![file("a.pgp", "not a type", b"x")]).is_err());
+        // Files belong to inline PGP only (PGP/MIME has them in its body).
+        let mime = resolve_pgp_params(PgpSendRequest {
+            mode: "encrypt".into(),
+            signature: None,
+            ciphertext: Some(ARMORED.into()),
+            micalg: None,
+            signed_part: None,
+            inline: false,
+            files: vec![file("a.pgp", "application/octet-stream", b"x")],
+        });
+        assert!(mime.is_err());
+    }
+
+    #[test]
+    fn pgp_mime_is_not_touched_by_the_inline_conversion() {
+        let encrypt = resolve_pgp_params(PgpSendRequest {
+            mode: "encrypt".into(),
+            signature: None,
+            ciphertext: Some(ARMORED.into()),
+            micalg: None,
+            signed_part: None,
+            inline: false,
+            files: vec![],
+        })
+        .unwrap();
+        for pgp in [encrypt, sign(Some(PART)).unwrap()] {
+            let message = inline_pgp_message(with_recipients(pgp)).unwrap();
+            assert!(message.pgp.is_some());
+            assert_eq!(message.attachments.len(), 4);
+            let after = String::from_utf8(build_rfc822_bytes(&message, "<id@provider.example>").unwrap()).unwrap();
+            assert!(after.contains("multipart/encrypted") || after.contains("multipart/signed"), "{after}");
+        }
+    }
+
+    #[test]
+    fn queued_inline_pgp_reads_back_from_the_outbox() {
+        let pgp = inline("encrypt", ARMORED, vec![file("a.txt.pgp", "application/octet-stream", b"\x85\x01")]).unwrap();
+        let json = serde_json::to_string(&pgp).unwrap();
+        let back: PgpSendParams = serde_json::from_str(&json).unwrap();
+        assert!(back.inline);
+        assert_eq!(back.files.len(), 1);
+        // Queued before inline PGP: PGP/MIME, as it was.
+        let old: PgpSendParams =
+            serde_json::from_str(r#"{"mode":"encrypt","signature":null,"ciphertext":"x","micalg":"pgp-sha256"}"#).unwrap();
+        assert!(!old.inline && old.files.is_empty());
+    }
+
     #[test]
     fn a_signed_part_is_kept_as_it_is() {
         assert_eq!(sign(Some(PART)).unwrap().signed_part.as_deref(), Some(PART));
