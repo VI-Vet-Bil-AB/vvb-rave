@@ -5,29 +5,9 @@ You need a machine that runs Docker with the compose plugin (a NAS, a VPS, a hom
 
 ## The quickest: one container
 
-**Portainer, Dockhand, or plain Docker:** the all-in-one image has Rave, its mail store
-(Dovecot) and the chat in one container with one data folder. Paste this as a stack (or save it
-as `compose.yaml` and run `docker compose up -d`):
-
-```yaml
-services:
-  rave:
-    image: ghcr.io/henrikekblad/rave-aio:latest   # :full adds every chat bridge
-    container_name: rave
-    restart: unless-stopped
-    stop_grace_period: 20s
-    ports:
-      - "3011:3001"
-    volumes:
-      - /srv/rave:/data
-```
-
-Then open `http://<host>:3011`, enter the setup code from the log
-(`docker logs rave 2>&1 | grep -A4 'first-run setup'`) and create the administrator. Settings go
-under `environment:` in the service (for example `RAVE_CHAT: "on"`); variables set only in
-Portainer's or Dockhand's environment panel reach the container through `env_file: .env` or a
-`${VAR}` line. [The image's README](../deploy/aio/README.md) lists every setting, with the chat,
-Office previews and a compose file that passes them all through.
+**Portainer, Dockhand or plain Docker:** the all-in-one image has Rave, its mail store and the
+chat in one container with one data folder, a stack of a dozen lines:
+[One container](docker.md).
 
 ## The stack
 
