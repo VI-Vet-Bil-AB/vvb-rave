@@ -633,6 +633,17 @@ impl Default for Keep {
     }
 }
 
+/// What switching an account's calendar did (`GoogleCalendar::set_calendar`).
+#[derive(Debug, Serialize)]
+pub struct CalendarSwitch {
+    /// Turned on, but Google has not granted the calendar yet.
+    pub needs_scope: bool,
+    /// Turned off and kept: the calendar of the user's own its events are in.
+    pub kept_in: Option<i64>,
+    /// How many events were kept.
+    pub events: usize,
+}
+
 /// The tokens of a Google sign-in made for mail (see `GoogleCalendar::adopt`).
 pub struct SignInTokens {
     pub refresh: String,
@@ -663,6 +674,9 @@ pub struct AccountView {
     /// The grant holds the calendar (false: connected for Drive alone, its
     /// calendar off).
     pub calendar_scope: bool,
+    /// The calendar is on (V157): off, it is neither synced nor shown, and
+    /// the account stays connected for its other parts.
+    pub calendar: bool,
 }
 
 #[derive(Serialize)]
@@ -677,7 +691,7 @@ pub struct CalendarView {
 
 pub fn list_accounts(conn: &Connection) -> Result<Vec<AccountView>, String> {
     let mut accounts: Vec<AccountView> = conn
-        .prepare("SELECT id, email, fetch_account_id, scopes FROM google_accounts ORDER BY id")
+        .prepare("SELECT id, email, fetch_account_id, scopes, calendar FROM google_accounts ORDER BY id")
         .and_then(|mut st| {
             st.query_map([], |r| {
                 Ok(AccountView {
@@ -691,6 +705,7 @@ pub fn list_accounts(conn: &Connection) -> Result<Vec<AccountView>, String> {
                     contacts: Default::default(),
                     drive_scope: crate::files_import::drive::has_drive_scope(r.get::<_, Option<String>>(3)?.as_deref()),
                     calendar_scope: has_calendar_scope(r.get::<_, Option<String>>(3)?.as_deref()),
+                    calendar: r.get::<_, i64>(4)? != 0,
                 })
             })?
             .collect()
@@ -864,6 +879,30 @@ impl GoogleCalendar {
         self.disconnect_for_removal(pool, user_hash, account_id, removing).await
     }
 
+    /// Turn an account's calendar on or off without disconnecting it (V157).
+    /// Off: its events kept in a new calendar of the user's own (`keep`) or
+    /// removed from Rave, see [`keep::release`]. On: synced afresh, a kept
+    /// copy left alone; `needs_scope` when Google has not granted the
+    /// calendar yet (the browser then asks for it, and the sync starts once
+    /// it is granted).
+    pub async fn set_calendar(&self, pool: &db::pool::DbPoolManager, user_hash: &str, account_id: i64, on: bool, keep: bool) -> Result<Option<CalendarSwitch>, String> {
+        let scopes: Option<Option<String>> = db::pool::with_user_db(pool, user_hash, move |c| {
+            c.query_row("SELECT scopes FROM google_accounts WHERE id = ?1", [account_id], |r| r.get(0)).optional().map_err(|e| e.to_string())
+        })
+        .await?;
+        let Some(scopes) = scopes else { return Ok(None) };
+        if !on {
+            let released = db::pool::with_user_db(pool, user_hash, move |c| keep::release(c, account_id, keep)).await?;
+            return Ok(Some(CalendarSwitch { needs_scope: false, kept_in: released.calendar_id, events: released.events }));
+        }
+        db::pool::with_user_db(pool, user_hash, move |c| keep::turn_on(c, account_id)).await?;
+        let needs_scope = !has_calendar_scope(scopes.as_deref());
+        if !needs_scope && let Err(e) = self.sync_account(pool, user_hash, account_id).await {
+            tracing::warn!(account_id, error = %e, "Google calendar sync after turning it on failed");
+        }
+        Ok(Some(CalendarSwitch { needs_scope, kept_in: None, events: 0 }))
+    }
+
     /// Disconnect while the connected account `removing` (0: none) is being
     /// removed too: its mail sign-in then no longer holds the grant.
     pub async fn disconnect_for_removal(
@@ -1006,11 +1045,13 @@ impl GoogleCalendar {
 
     async fn sync_account(&self, pool: &db::pool::DbPoolManager, user_hash: &str, account_id: i64) -> Result<(), String> {
         // Connected for Drive alone (Files → Import): no calendar to sync.
-        let scopes: Option<String> = db::pool::with_user_db(pool, user_hash, move |conn| {
-            conn.query_row("SELECT scopes FROM google_accounts WHERE id = ?1", [account_id], |r| r.get(0)).map_err(|e| e.to_string())
+        // Or with its calendar turned off (V157, `keep`).
+        let (scopes, on): (Option<String>, bool) = db::pool::with_user_db(pool, user_hash, move |conn| {
+            conn.query_row("SELECT scopes, calendar FROM google_accounts WHERE id = ?1", [account_id], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)))
+                .map_err(|e| e.to_string())
         })
         .await?;
-        if !has_calendar_scope(scopes.as_deref()) {
+        if !on || !has_calendar_scope(scopes.as_deref()) {
             return Ok(());
         }
         let token = self.access_token(pool, user_hash, account_id).await?;
@@ -1552,6 +1593,7 @@ fn store_event(conn: &Connection, account_id: i64, cal: &str, e: &Event) -> Resu
 }
 
 pub mod api_error;
+pub mod keep;
 mod recurring;
 
 #[cfg(test)]
@@ -1766,5 +1808,59 @@ mod tests {
         assert!(views[0].calendar_scope && views[0].drive_scope);
         g.sync_account(&pool, USER, 1).await.unwrap();
         assert_eq!(hits.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn a_calendar_switched_off_is_not_synced_until_it_is_on_again() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        const USER: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let hits = Arc::new(AtomicUsize::new(0));
+        let h = Arc::clone(&hits);
+        let app = axum::Router::new().route(
+            "/users/me/calendarList",
+            axum::routing::get(move || {
+                h.fetch_add(1, Ordering::SeqCst);
+                async move { axum::Json(serde_json::json!({ "items": [] })) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_string_lossy().to_string();
+        crate::auth::user_data::provision_user_data(&dir, USER).unwrap();
+        let pool = db::pool::DbPoolManager::new(dir, 2, Duration::from_secs(600), 10);
+        db::pool::with_user_db(&pool, USER, |c| {
+            c.execute("INSERT INTO google_accounts (id, email, refresh_token_enc, access_token, access_expires) VALUES (1, 'alice@example.com', x'00', 'token', 9999999999)", [])
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .unwrap();
+        let g = GoogleCalendar::for_tests(&format!("http://{addr}"));
+
+        let off = g.set_calendar(&pool, USER, 1, false, true).await.unwrap().unwrap();
+        assert!(off.kept_in.is_none() && !off.needs_scope, "no events: no empty calendar");
+        let views = db::pool::with_user_db(&pool, USER, list_accounts).await.unwrap();
+        assert!(!views[0].calendar, "off, still connected");
+        g.sync_account(&pool, USER, 1).await.unwrap();
+        assert_eq!(hits.load(Ordering::SeqCst), 0, "not synced while off");
+
+        let on = g.set_calendar(&pool, USER, 1, true, true).await.unwrap().unwrap();
+        assert!(!on.needs_scope && on.kept_in.is_none());
+        assert_eq!(hits.load(Ordering::SeqCst), 1, "synced again at once");
+        let views = db::pool::with_user_db(&pool, USER, list_accounts).await.unwrap();
+        assert!(views[0].calendar);
+
+        // Without the calendar granted: on, and the browser asks Google for it.
+        let scopes = format!("openid email {DRIVE_SCOPE}");
+        db::pool::with_user_db(&pool, USER, move |c| c.execute("UPDATE google_accounts SET scopes = ?1", [scopes]).map(|_| ()).map_err(|e| e.to_string()))
+            .await
+            .unwrap();
+        g.set_calendar(&pool, USER, 1, false, false).await.unwrap().unwrap();
+        let on = g.set_calendar(&pool, USER, 1, true, true).await.unwrap().unwrap();
+        assert!(on.needs_scope);
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+        assert!(g.set_calendar(&pool, USER, 9, true, true).await.unwrap().is_none(), "no such account");
     }
 }
