@@ -3,6 +3,8 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::caldav_server::ical_map::RDate;
+
 // ---------------------------------------------------------------------------
 // Structs
 // ---------------------------------------------------------------------------
@@ -308,7 +310,7 @@ fn in_calendars(calendars: Option<&[i64]>) -> String {
 pub fn list_events_in(conn: &Connection, start: &str, end: &str, calendars: Option<&[i64]>) -> Result<Vec<CalendarEvent>, String> {
     let sql = format!(
         "SELECT {EVENT_SELECT_COLS} FROM calendar_events
-         WHERE (end_time >= ?1 OR recurrence_rule IS NOT NULL) AND start_time <= ?2{}
+         WHERE (end_time >= ?1 OR recurrence_rule IS NOT NULL OR raw_timing = 1) AND start_time <= ?2{}
          ORDER BY start_time ASC",
         in_calendars(calendars)
     );
@@ -324,7 +326,8 @@ pub fn list_events_in(conn: &Connection, start: &str, end: &str, calendars: Opti
         events.push(row.map_err(|e| format!("Failed to read event row: {e}"))?);
     }
     let skip = series_exceptions(conn)?;
-    let mut events = expand_recurring(events, start, end, &skip);
+    let rdates = series_rdates(conn, calendars)?;
+    let mut events = expand_recurring(events, start, end, &skip, &rdates);
     // A changed occurrence shows its series' rule, as the others do.
     let rules: std::collections::HashMap<String, String> = events
         .iter()
@@ -374,6 +377,53 @@ pub(crate) fn series_exceptions(conn: &Connection) -> Result<SeriesExceptions, S
 
 /// Removed occurrences per master id (see [`series_exceptions`]).
 pub(crate) type SeriesExceptions = std::collections::HashMap<String, std::collections::HashSet<NaiveDateTime>>;
+
+/// The occurrences RDATEs add to series (masters whose object keeps timing
+/// the rows cannot hold, `raw_timing`: see `caldav_server::ical_map::rdates`),
+/// keyed by the master's id; only `calendars` when given.
+pub(crate) fn series_rdates(conn: &Connection, calendars: Option<&[i64]>) -> Result<SeriesRdates, String> {
+    let sql = format!(
+        "SELECT id, raw_ical, recurrence_rule, all_day, start_time FROM calendar_events
+         WHERE raw_timing = 1 AND raw_ical IS NOT NULL AND series_id IS NULL AND instr(upper(raw_ical), 'RDATE') > 0{}",
+        in_calendars(calendars)
+    );
+    let mut st = conn.prepare(&sql).map_err(|e| format!("Failed to prepare series_rdates: {e}"))?;
+    let rows = st
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, i64>(3)? != 0, r.get::<_, String>(4)?))
+        })
+        .map_err(|e| format!("Failed to query series RDATEs: {e}"))?;
+    let mut out = SeriesRdates::new();
+    for row in rows {
+        let (id, raw, rule, all_day, start) = row.map_err(|e| format!("Failed to read series RDATEs: {e}"))?;
+        let Some((_, form)) = parse_stored_time(&start) else { continue };
+        let list = crate::caldav_server::ical_map::rdates(&raw, rule.as_deref(), all_day, form);
+        if !list.is_empty() {
+            out.insert(id, list);
+        }
+    }
+    Ok(out)
+}
+
+/// The occurrences RDATEs add to `master` (see [`series_rdates`]).
+pub(crate) fn master_rdates(conn: &Connection, master: &CalendarEvent) -> Vec<RDate> {
+    if master.series_id.is_some() {
+        return Vec::new();
+    }
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT raw_ical FROM calendar_events WHERE id = ?1 AND raw_timing = 1 AND instr(upper(raw_ical), 'RDATE') > 0",
+            params![master.id],
+            |r| r.get(0),
+        )
+        .ok()
+        .flatten();
+    let Some((raw, (_, form))) = raw.zip(parse_stored_time(&master.start_time)) else { return Vec::new() };
+    crate::caldav_server::ical_map::rdates(&raw, master.recurrence_rule.as_deref(), master.all_day, form)
+}
+
+/// RDATE occurrences per master id (see [`series_rdates`]).
+pub(crate) type SeriesRdates = std::collections::HashMap<String, Vec<RDate>>;
 
 /// A master's `exdates` column.
 pub(crate) fn parse_exdates(json: &str) -> Vec<String> {
@@ -560,26 +610,31 @@ pub(crate) fn utc_until(rule: &str) -> String {
 
 /// Expand recurring events within [range_start, range_end].
 ///
-/// Events without a recurrence_rule pass through unchanged. Events with one are
-/// replaced by their occurrences inside the window (none when the series has
-/// no occurrence there). When a series cannot be expanded the stored event is
-/// shown if it lies in the window.
+/// Events without a recurrence_rule or RDATEs (`rdates`) pass through
+/// unchanged. Series are replaced by their occurrences inside the window
+/// (none when the series has no occurrence there). When a series cannot be
+/// expanded the stored event is shown if it lies in the window.
 fn expand_recurring(
     events: Vec<CalendarEvent>,
     range_start: &str,
     range_end: &str,
     skip: &SeriesExceptions,
+    rdates: &SeriesRdates,
 ) -> Vec<CalendarEvent> {
     let deadline = std::time::Instant::now() + MAX_LISTING_TIME;
     let window = parse_stored_time(range_start).zip(parse_stored_time(range_end)).map(|((lo, _), (hi, _))| (lo, hi));
     let mut out: Vec<CalendarEvent> = Vec::with_capacity(events.len());
 
     for event in events {
-        if event.recurrence_rule.is_none() {
+        let extra = rdates.get(&event.id).map(Vec::as_slice).unwrap_or_default();
+        if event.recurrence_rule.is_none() && extra.is_empty() {
             out.push(event);
             continue;
         }
-        match window.ok_or_else(|| ExpandError::Invalid("bad window".into())).and_then(|(lo, hi)| try_expand(&event, lo, hi, deadline, skip.get(&event.id))) {
+        match window
+            .ok_or_else(|| ExpandError::Invalid("bad window".into()))
+            .and_then(|(lo, hi)| try_expand(&event, extra, lo, hi, deadline, skip.get(&event.id)))
+        {
             Ok(occurrences) => out.extend(occurrences),
             Err(ExpandError::Invalid(e)) => {
                 tracing::debug!(event = %event.id, error = %e, "Recurring event not expanded");
@@ -596,23 +651,51 @@ fn expand_recurring(
 
 fn try_expand(
     event: &CalendarEvent,
+    rdates: &[RDate],
     lo: NaiveDateTime,
     hi: NaiveDateTime,
     deadline: std::time::Instant,
     skip: Option<&std::collections::HashSet<NaiveDateTime>>,
 ) -> Result<Vec<CalendarEvent>, ExpandError> {
-    let rule = event.recurrence_rule.as_deref().unwrap_or_default();
+    let (_, form) = parse_stored_time(&event.start_time).ok_or_else(|| ExpandError::Invalid("unreadable start".into()))?;
+    Ok(series_occurrences(event, rdates, lo, hi, deadline, skip)?
+        .into_iter()
+        .map(|(s, d)| occurrence(event, s, form, d))
+        .collect())
+}
+
+/// The occurrences of a series that reach into `[lo, hi]`, as their original
+/// starts (in the master's form) and lengths: the rule's (the first start
+/// alone without a rule) and the RDATEs' (a PERIOD with its own length), each
+/// start once (RFC 5545: an RDATE on a rule's occurrence is the same
+/// occurrence), without `skip` (removed and changed ones), earliest first.
+pub(crate) fn series_occurrences(
+    event: &CalendarEvent,
+    rdates: &[RDate],
+    lo: NaiveDateTime,
+    hi: NaiveDateTime,
+    deadline: std::time::Instant,
+    skip: Option<&std::collections::HashSet<NaiveDateTime>>,
+) -> Result<Vec<(NaiveDateTime, Duration)>, ExpandError> {
     let invalid = |what: &str| ExpandError::Invalid(format!("unreadable {what}"));
     let (start, form) = parse_stored_time(&event.start_time).ok_or_else(|| invalid("start"))?;
     let end = parse_stored_time(&event.end_time).map_or(start, |(e, _)| e);
+    let own = end - start;
     // Long events are cut to a year for finding the ones that reach into the window.
-    let duration = (end - start).clamp(Duration::zero(), Duration::days(366));
-    let starts = occurrence_starts(&event.id, rule, start, form, lo - duration, hi, deadline)?;
-    Ok(starts
-        .into_iter()
-        .filter(|s| skip.is_none_or(|k| !k.contains(s)))
-        .map(|s| occurrence(event, s, form, end - start))
-        .collect())
+    let reach = |d: Duration| d.clamp(Duration::zero(), Duration::days(366));
+    let reaches = |s: NaiveDateTime, d: Duration| s <= hi && s + reach(d) >= lo;
+    let ruled = match event.recurrence_rule.as_deref() {
+        Some(rule) => occurrence_starts(&event.id, rule, start, form, lo - reach(own), hi, deadline)?,
+        None => [start].into_iter().filter(|s| reaches(*s, own)).collect(),
+    };
+    let mut out: Vec<(NaiveDateTime, Duration)> = ruled.into_iter().map(|s| (s, own)).collect();
+    out.extend(rdates.iter().map(|r| (r.start, r.duration.unwrap_or(own))).filter(|(s, d)| reaches(*s, *d)));
+    // Stable: a rule's occurrence stays ahead of an RDATE at the same start.
+    out.sort_by_key(|(s, _)| *s);
+    out.dedup_by_key(|(s, _)| *s);
+    out.retain(|(s, _)| skip.is_none_or(|k| !k.contains(s)));
+    out.truncate(MAX_SERIES_OCCURRENCES);
+    Ok(out)
 }
 
 /// The occurrence of `master` starting at `s` (its original start).
@@ -664,7 +747,7 @@ pub fn events_with_reminders_in(conn: &Connection, from: i64, to: i64, calendars
     let sql = format!(
         "SELECT {EVENT_SELECT_COLS} FROM calendar_events
          WHERE {own} AND all_day = 0 AND status != 'cancelled'
-           AND (recurrence_rule IS NOT NULL OR (start_time >= ?1 AND start_time <= ?2)){}",
+           AND (recurrence_rule IS NOT NULL OR raw_timing = 1 OR (start_time >= ?1 AND start_time <= ?2)){}",
         in_calendars(calendars)
     );
     let mut stmt = conn.prepare(&sql).map_err(|e| format!("Failed to prepare events_with_reminders: {e}"))?;
@@ -741,22 +824,30 @@ fn stored_or_occurrence(conn: &Connection, id: &str) -> Result<Option<CalendarEv
         return Ok(Some(row));
     }
     let Some((master_id, rid)) = split_occurrence_id(id) else { return Ok(None) };
-    let Some(master) = get_row(conn, master_id)?.filter(|m| m.recurrence_rule.is_some()) else { return Ok(None) };
-    Ok(virtual_occurrence(&master, &rid))
+    let Some(master) = get_row(conn, master_id)? else { return Ok(None) };
+    Ok(virtual_occurrence(conn, &master, &rid))
 }
 
-/// The occurrence of `master` originally at `rid`, when the rule has one there
-/// and it was not removed.
-pub(crate) fn virtual_occurrence(master: &CalendarEvent, rid: &str) -> Option<CalendarEvent> {
+/// The occurrence of `master` originally at `rid`, when its rule or an RDATE
+/// has one there and it was not removed.
+pub(crate) fn virtual_occurrence(conn: &Connection, master: &CalendarEvent, rid: &str) -> Option<CalendarEvent> {
+    let rdates = master_rdates(conn, master);
+    if master.recurrence_rule.is_none() && rdates.is_empty() {
+        return None;
+    }
     let (at, _) = parse_stored_time(rid)?;
-    let (start, form) = parse_stored_time(&master.start_time)?;
-    let end = parse_stored_time(&master.end_time).map_or(start, |(e, _)| e);
+    let (_, form) = parse_stored_time(&master.start_time)?;
     if master.exdates.as_deref().map(parse_exdates).unwrap_or_default().iter().any(|x| parse_stored_time(x).map(|(t, _)| t) == Some(at)) {
         return None;
     }
     let deadline = std::time::Instant::now() + MAX_SERIES_TIME;
-    let found = occurrence_starts_max(&master.id, master.recurrence_rule.as_deref()?, start, form, (at, at), deadline, 1).ok()?;
-    found.first().map(|s| occurrence(master, *s, form, end - start))
+    let found = series_occurrences(master, &rdates, at, at, deadline, None).ok()?;
+    found.into_iter().find(|(s, _)| *s == at).map(|(s, d)| occurrence(master, s, form, d))
+}
+
+/// Whether `row` is the master of a series: a rule, or RDATEs (see [`series_rdates`]).
+pub(crate) fn is_series_master(conn: &Connection, row: &CalendarEvent) -> bool {
+    row.series_id.is_none() && (row.recurrence_rule.is_some() || !master_rdates(conn, row).is_empty())
 }
 
 /// A stored row by its id.
@@ -1498,3 +1589,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "calendar_rdate_tests.rs"]
+mod rdate_tests;

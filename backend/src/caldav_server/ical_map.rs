@@ -233,6 +233,55 @@ fn rid_of(cal: &Ical, c: &Component, master: Dt, form: TimeForm) -> Option<Strin
     Some(format_stored_time(in_shape(normal(rid.dt), master), form))
 }
 
+/// RDATE values read per object at most (as `feed` reads them).
+const MAX_RDATES: usize = 1_000;
+
+/// One occurrence an RDATE adds to a series, in the master's stored form.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RDate {
+    /// Its start (wall-clock for floating and zoned series, UTC for UTC ones).
+    pub start: NaiveDateTime,
+    /// A PERIOD value's length; `None`: the series' own.
+    pub duration: Option<Duration>,
+}
+
+/// The occurrences the master's RDATEs add, read from the object a client
+/// stored (`raw_ical`), in the stored form of the master's start: the same
+/// conversion as EXDATE and RECURRENCE-ID (zoned and UTC values on the
+/// master's clock, dates at midnight). `rule`, `all_day` and `form` are the
+/// master row's: when the web changed the repetition since, the object
+/// served no longer has the RDATEs (see [`merge_component`]), and none are
+/// returned; the same when the start changed between dates and times.
+pub fn rdates(raw: &str, rule: Option<&str>, all_day: bool, form: TimeForm) -> Vec<RDate> {
+    let Some(cal) = Ical::parse(raw) else { return Vec::new() };
+    let Some(master) = cal.components().find(|c| c.kind() == "VEVENT" && c.get("RECURRENCE-ID").is_none()) else { return Vec::new() };
+    let Some((f, shape)) = fields_of(&cal, master) else { return Vec::new() };
+    let raw_form = parse_stored_time(&f.start).map(|(_, x)| x);
+    if f.rule.as_deref() != rule || f.all_day != all_day || raw_form != Some(form) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for line in master.get_all("RDATE") {
+        for (p, end) in cal.periods(line) {
+            if out.len() >= MAX_RDATES {
+                return out;
+            }
+            let start = in_shape(normal(p.dt), shape);
+            if !YEARS.contains(&chrono::Datelike::year(&start)) {
+                continue;
+            }
+            let duration = match end {
+                Some(ie::PeriodEnd::At(e)) => Some(in_shape(normal(e), shape) - start),
+                Some(ie::PeriodEnd::Seconds(s)) => Some(Duration::seconds(s)),
+                None => None,
+            }
+            .map(|d| d.clamp(Duration::zero(), Duration::days(366)));
+            out.push(RDate { start, duration });
+        }
+    }
+    out
+}
+
 /// Whether the master's timing needs `raw_ical` to be complete.
 fn raw_timing(master: &Component) -> bool {
     master.get("RDATE").is_some()
