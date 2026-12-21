@@ -366,6 +366,23 @@ pub async fn set(b: &Backends<'_>, pool: &db::pool::DbPoolManager, user: &str, i
     super::view(pool, user, s.id.clone()).await
 }
 
+/// Whether [`set`] would take these links for a task in list `list_id`
+/// (`task`: the task they change, `None` for one not made yet), checked
+/// before anything is written so a refusal leaves nothing half done: the
+/// types, cards of the list, how many.
+pub async fn check(pool: &db::pool::DbPoolManager, user: &str, list_id: i64, task: Option<&str>, want: &LinksWant) -> Result<(), TaskError> {
+    let found = db::pool::with_user_db(pool, user, move |c| {
+        let Some(l) = store::list_target(c, list_id)? else { return Ok(None) };
+        Ok(Some((l.kind, Graph::load(c, list_id)?)))
+    })
+    .await
+    .map_err(internal)?;
+    let (kind, g) = found.ok_or(TaskError::NotFound)?;
+    // A task not made yet (or not yet in this list) is no card of the graph:
+    // its links are checked as a new card's.
+    changes_for(&g, task.unwrap_or_default(), &kind, want).map(|_| ())
+}
+
 /// One link asked for, checked: a type, and a card of the list that is not
 /// the task itself.
 fn pick(g: &Graph, me: &str, w: &LinkInput) -> Result<(&'static str, String), TaskError> {
