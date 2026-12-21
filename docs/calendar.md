@@ -250,12 +250,25 @@ round at the phone's next sync.
   (any role, *Free/busy only* too), and your own; anyone else shows as unknown, so the phone
   never learns who has an account here. A calendar shared with you *Free/busy only* is not
   synced as a calendar to the phone.
-- **Invitations**: meetings you make on the phone are mailed to their guests by Rave, as if you had
-  made them in Rave (see [Invitations](#invitations)), so the phone does not send its own. They
-  go out with the mail login Rave keeps for background work, as for
-  [agents](mcp.md#the-mail-login): if you signed out everywhere, the guests are not told, and
-  apps that show it say *not delivered* next to each guest (sign in to Rave once and save the
-  event again).
+- **Invitations**: meetings you make, change or delete on the phone are mailed to their guests by
+  Rave, as if you had done it in Rave (see [Invitations](#invitations)), so the phone does not send
+  its own. They go out with the mail login Rave keeps for background work, as for
+  [agents](mcp.md#the-mail-login), which it has while you used Rave lately. Without it they
+  **wait for your next sign-in**: when you sign in to Rave (or open it again while signed in) they
+  go into the outbox, and opening the calendar says *Invitations from your phone waited for you to
+  sign in and are now in the outbox*. While they wait:
+  - a meeting changed several times is sent once, as it is at the end; one made and deleted
+    before anything went sends nothing at all;
+  - the limits count them when they go, not before; past a limit the rest waits for the next
+    time and the calendar says how many guests are still waiting;
+  - after 14 days without a sign-in they are dropped and never sent (Settings → Server → Activity
+    says so, and the calendar tells you once);
+  - a meeting in a calendar shared with you goes only while you may still change that calendar.
+
+  Apps that show it say per guest what became of the invitation (the server's *SCHEDULE-STATUS*):
+  *pending* (1.0) while it waits, *sent* (1.1) once it is in the outbox, *not delivered* (5.1)
+  when it was refused or dropped after 14 days, and *no permission* (3.8) when the shared
+  calendar no longer lets you change it.
 - An app password stops working when you change your password, when you revoke it, and after 90
   days without use (`FILES_WEBDAV_IDLE_DAYS`). Each app password may make 300 requests per 5
   minutes, more than a phone's sync needs.
