@@ -1049,7 +1049,7 @@ check "install.sh and rave-admin: the same line without the converter" bash -c \
   "grep -qF '\"# OFFICE_CLI_URL: Office previews are off (rave-admin office install turns them on)\"' '$HERE/install.sh' &&
    grep -qF '\"# OFFICE_CLI_URL: Office previews are off (rave-admin office install turns them on)\"' '$ADMIN'"
 check "install.sh and rave-admin: the same converter address" bash -c \
-  "grep -qF 'OFFICE_LINES=\"OFFICE_CLI_URL=http://127.0.0.1:3000\"' '$HERE/install.sh' && grep -qx 'OFFICE_PORT=3000' '$ADMIN'"
+  "grep -qF 'office_lines=\"OFFICE_CLI_URL=http://127.0.0.1:3000\"' '$HERE/install.sh' && grep -qx 'OFFICE_PORT=3000' '$ADMIN'"
 
 cat >"$BIN/getent" <<'EOF'
 #!/usr/bin/env bash
@@ -1427,6 +1427,42 @@ mkdir -p "$SC/pp/example.com/anna/Maildir/.shared" "$SC/pp/example.com/bob/Maild
 check "stack: a personal shared folder found (maildir++)" test "$(stack_collisions "$SC/pp/%{user | domain}/%{user | username}" '%{home}/Maildir' maildir++)" = "$SC/pp/example.com/anna/Maildir"
 check "stack: a personal shared folder found (fs)" test "$(stack_collisions "$SC/fs/%{user | domain}/%{user | username}" '%{home}/Maildir' fs)" = "$SC/fs/example.com/carl/Maildir"
 check "stack: none, none found" test -z "$(stack_collisions "$SC/none/%{user}" '%{home}/Maildir' maildir++)"
+
+# --- An install with an external mail server (RAVE_MAIL_SERVER=external) ------------
+new_root external
+rm -rf "$ROOT/etc/dovecot"
+cat >"$ROOT/etc/rave/install.conf" <<'EOF'
+RAVE_DOMAIN=mail.example.com
+RAVE_HTTPS=proxy
+RAVE_MAIL_SERVER=external
+RAVE_IMAP_HOST=mx.example.net
+RAVE_IMAP_PORT=993
+RAVE_SMTP_HOST=mx.example.net
+RAVE_SMTP_PORT=587
+EOF
+printf 'IMAP_HOST=mx.example.net\nRAVE_ADMINS=\n' >"$ROOT/etc/rave/rave.env"
+for c in "adduser anna@example.com" "passwd anna@example.com" "deluser anna@example.com" list \
+  "exists anna@example.com" "export anna@example.com" "restore anna@example.com" purge mailhomes mail-proxy "mail-backup on"; do
+  # shellcheck disable=SC2086
+  check "external: $c refused" bash -c "! RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' $c --yes --password-stdin </dev/null >'$TMP/out' 2>&1 && grep -q 'is for the bundled Dovecot.*mx.example.net' '$TMP/out'"
+done
+: >"$LOG"
+check "external: migrate runs" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' migrate >'$TMP/out' 2>&1"
+check "external: no Dovecot migration recorded" bash -c "! grep -q '^dovecot-' '$ROOT/etc/rave/config-migrations' 2>/dev/null"
+check "external: Dovecot left alone" bash -c "test ! -e '$ROOT/etc/dovecot' && ! grep -q dovecot '$LOG'"
+check "external: admin on works" bash -c "RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' admin anna@example.com on >/dev/null 2>&1 && grep -qx 'RAVE_ADMINS=anna@example.com' '$ROOT/etc/rave/rave.env'"
+check "external: RAVE_MAIL_SERVER in the environment does not count" bash -c "sed -i '/RAVE_MAIL_SERVER/d' '$ROOT/etc/rave/install.conf'; mkdir -p '$ROOT/etc/dovecot/auth'; : >'$ROOT/etc/dovecot/auth/passwd'; RAVE_MAIL_SERVER=external RAVE_ADMIN_ROOT='$ROOT' bash '$ADMIN' list 2>&1 | grep -q 'No users yet'"
+
+# install.sh's dry run: the rave.env block of each mode, nothing written.
+dry() { env -i PATH="$PATH" HOME="$TMP" DRY_RUN=1 RAVE_DOMAIN=mail.example.com RAVE_OFFICE=0 "$@" bash "$HERE/install.sh" </dev/null 2>&1; }
+out=$(dry RAVE_MAIL_SERVER=external RAVE_IMAP_HOST=mx.example.net RAVE_SMTP_PORT=465 RAVE_SIEVE_HOST=mx.example.net)
+check "dry run external: IMAP and SMTP" bash -c "grep -qx 'IMAP_HOST=mx.example.net' <<<\"\$1\" && grep -qx 'IMAP_PORT=993' <<<\"\$1\" && grep -qx 'SMTP_PORT=465' <<<\"\$1\" && grep -qx 'TLS_ENABLED=true' <<<\"\$1\"" _ "$out"
+check "dry run external: Sieve, no LMTP" bash -c "grep -qx 'SIEVE_HOST=mx.example.net' <<<\"\$1\" && ! grep -q '^LMTP_HOST=' <<<\"\$1\"" _ "$out"
+check "dry run external: no Dovecot wiring" bash -c "! grep -qE '^(USER_DIRECTORY_COMMAND|PASSWORD_CHANGE_COMMAND|DOVEADM_API|SSO_INTROSPECT|SERVER_SEARCH)' <<<\"\$1\" && ! grep -q 'packages:.*dovecot' <<<\"\$1\"" _ "$out"
+out=$(dry)
+check "dry run bundled: Dovecot wiring" bash -c "grep -qx 'IMAP_HOST=127.0.0.1' <<<\"\$1\" && grep -q '^USER_DIRECTORY_COMMAND=' <<<\"\$1\" && grep -q 'packages:.*dovecot-core' <<<\"\$1\"" _ "$out"
+check "dry run external: STARTTLS IMAP refused" bash -c "! env -i PATH='$PATH' DRY_RUN=1 RAVE_DOMAIN=m.example.com RAVE_MAIL_SERVER=external RAVE_IMAP_HOST=mx.example.net RAVE_IMAP_TLS=starttls bash '$HERE/install.sh' </dev/null >/dev/null 2>&1"
+check "dry run external: plain IMAP with SMTP TLS refused" bash -c "! env -i PATH='$PATH' DRY_RUN=1 RAVE_DOMAIN=m.example.com RAVE_MAIL_SERVER=external RAVE_IMAP_HOST=mx.example.net RAVE_IMAP_TLS=none RAVE_SMTP_TLS=starttls bash '$HERE/install.sh' </dev/null >/dev/null 2>&1"
 
 echo
 echo "$PASS passed, $FAIL failed"
