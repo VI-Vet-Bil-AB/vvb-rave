@@ -1065,6 +1065,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-mime"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=267703d20b9ed3d28beecf1582fcff032810d621#267703d20b9ed3d28beecf1582fcff032810d621"
+dependencies = [
+ "chrono",
+ "craft-codepage",
+ "encoding_rs",
+]
+
+[[package]]
 name = "craft-offcrypto"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=267703d20b9ed3d28beecf1582fcff032810d621#267703d20b9ed3d28beecf1582fcff032810d621"
@@ -1119,6 +1129,21 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-pst"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=267703d20b9ed3d28beecf1582fcff032810d621#267703d20b9ed3d28beecf1582fcff032810d621"
+
+[[package]]
+name = "craft-rtf"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=267703d20b9ed3d28beecf1582fcff032810d621#267703d20b9ed3d28beecf1582fcff032810d621"
+dependencies = [
+ "craft-codepage",
+ "craft-mime",
+ "encoding_rs",
 ]
 
 [[package]]
@@ -5069,9 +5094,12 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "craft-doc-binary",
+ "craft-mime",
  "craft-opc",
  "craft-ppt-binary",
  "craft-pptx",
+ "craft-pst",
+ "craft-rtf",
  "craft-wordmodel",
  "craft-xlsx",
  "csv",

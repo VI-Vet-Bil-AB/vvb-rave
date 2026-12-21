@@ -34,6 +34,9 @@
 //!   tags, within a daily download budget.
 //! - Its originals can then be removed at the source, a confirmed batch of
 //!   folders at a time (see `source_cleanup`).
+//! - Mail can also be imported from a file (see `mail_import`): a Google
+//!   Takeout archive or any mbox, or an Outlook .pst file, stored the same
+//!   way (`import_store`).
 
 pub mod autoconfig;
 pub mod cleanup;
@@ -45,6 +48,7 @@ pub mod gmail;
 pub mod guard;
 pub mod import;
 pub mod import_imap;
+pub mod import_store;
 #[cfg(test)]
 mod import_imap_e2e;
 #[cfg(test)]
@@ -53,6 +57,7 @@ pub mod import_plan;
 #[cfg(test)]
 mod import_tests;
 pub mod lmtp;
+pub mod mail_import;
 pub mod matching;
 pub mod mirror;
 pub mod oauth;
@@ -324,6 +329,11 @@ pub async fn init(
         crate::activity_log::mark_interrupted(&svc.db, &user).await;
     }
     let _ = GLOBAL.set(Arc::clone(&svc));
+    mail_import::init(mail_import::Env {
+        svc: Arc::clone(&svc),
+        data_dir: std::path::PathBuf::from(&config.data_dir),
+        files_dir: config.files_dir().map(str::to_string),
+    });
     worker::start(Arc::clone(&svc), &config.data_dir).await;
     Ok(Some(svc))
 }

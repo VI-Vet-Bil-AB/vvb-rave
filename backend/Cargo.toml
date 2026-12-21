@@ -143,6 +143,17 @@ craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "267
 craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
 craft-ppt-binary = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
 craft-pptx = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+# Mail import from Outlook data files (src/fetch/mail_import/pst.rs, #119):
+# craft-pst reads .pst files over any Read + Seek a page or block at a time
+# (never the whole file in memory), refuses hostile input with caps instead
+# of panics, and has no dependencies. Messages without stored MIME are
+# written as RFC 5322 again with craft-mime's writer (encoded words, safe
+# header values, boundaries), and Outlook's compressed RTF bodies are read
+# with craft-rtf (`outlook`: decompression and encapsulated HTML). Same
+# repository and commit as the readers above; MIT OR Apache-2.0.
+craft-pst = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-mime = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621" }
+craft-rtf = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621", features = ["outlook"] }
 # First-page thumbnails of PDFs in Files (src/ocr/pdf_thumb.rs), rendered in
 # the OCR worker process only: hayro, the renderer on top of
 # hayro-interpret (vello_cpu for the rasterising). Pure Rust, MIT/Apache.
@@ -188,6 +199,9 @@ tempfile = "3"
 # The tests copy a database migrated once instead of migrating each one
 # (auth::user_data::test_template).
 rusqlite = { version = "0.41", features = ["backup"] }
+# Synthetic .pst files for the PST import's tests (craft-pst's test writer;
+# never in a build that ships).
+craft-pst = { git = "https://github.com/storytold/craft-libs", rev = "267703d20b9ed3d28beecf1582fcff032810d621", features = ["test-support"] }
 
 # async-imap 0.11.2 with one patch: a per-command limit on how large a single
 # response may make its read buffer (see vendor/async-imap/RAVE-PATCH.md).

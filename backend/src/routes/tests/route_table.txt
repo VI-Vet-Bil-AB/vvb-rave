@@ -384,6 +384,17 @@ PUT /api/identities/{id}/smtp | restore_sessions csrf auth | rate - | demo refus
 GET /api/img/{user}/{exp}/{sig}/{u} | restore_sessions | rate - | demo refused
 GET /api/inline/{key}/{part}/{name} | restore_sessions csrf auth | rate - | demo read
 GET /api/link/{user} | restore_sessions | rate - | demo refused
+GET /api/mail-import | restore_sessions csrf auth | rate - | demo refused
+POST /api/mail-import/inspect | restore_sessions csrf auth | rate - | demo refused
+POST /api/mail-import/jobs | restore_sessions csrf auth | rate - | demo refused
+DELETE /api/mail-import/jobs/{id} | restore_sessions csrf auth | rate - | demo refused
+GET /api/mail-import/jobs/{id} | restore_sessions csrf auth | rate - | demo refused
+POST /api/mail-import/jobs/{id}/resume | restore_sessions csrf auth | rate - | demo refused
+POST /api/mail-import/jobs/{id}/stop | restore_sessions csrf auth | rate - | demo refused
+POST /api/mail-import/uploads | restore_sessions csrf auth | rate - | demo refused
+DELETE /api/mail-import/uploads/{id} | restore_sessions csrf auth | rate - | demo refused
+GET /api/mail-import/uploads/{id} | restore_sessions csrf auth | rate - | demo refused
+PATCH /api/mail-import/uploads/{id} | restore_sessions csrf auth | rate - | demo refused
 DELETE /api/mcp | restore_sessions | rate - | demo refused
 GET /api/mcp | restore_sessions | rate - | demo read
 POST /api/mcp | restore_sessions | rate - | demo refused

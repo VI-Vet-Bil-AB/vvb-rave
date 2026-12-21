@@ -152,7 +152,7 @@ pub async fn resume_pending(ctx: JobCtx) {
     if RUNNING.contains_key(&ctx.user_hash) {
         return;
     }
-    match db::pool::with_user_db(&ctx.db, &ctx.user_hash, store::running_job).await {
+    match db::pool::with_user_db(&ctx.db, &ctx.user_hash, |c| Ok(store::running_job(c)?)).await {
         Ok(Some(id)) => {
             tracing::info!(job = %id, "Resuming a tag job");
             spawn(ctx, id);

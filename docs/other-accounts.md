@@ -742,6 +742,64 @@ confirm a batch.
   too, and its messages are no longer offered.
 - One batch per account at a time; it can run while the import goes on.
 
+### Importing mail from a file (Takeout, mbox, Outlook)
+
+The engine is in place; its page comes with *Import & export*
+([#192](https://github.com/henrikekblad/rave/issues/192)). Until then it runs through the API below.
+It imports into the mailbox here, in the background, with the same rules as the imports above
+(quiet, nothing twice, Stop and Resume, one at a time per user, waiting for your login when the
+server has none).
+
+- **Google Takeout** ([#175](https://github.com/henrikekblad/rave/issues/175)): the Takeout zip as it
+  is, or the `.mbox` from it. Each message goes where the [Gmail import](#importing-a-whole-gmail-account)
+  puts it, by its `X-Gmail-Labels:` header: Inbox, Sent or Archive, labels and the inbox categories
+  as tags, read and starred from the labels, the original arrival time. Spam, Trash, drafts and
+  chats are skipped. A message here already (fetched, imported over IMAP, or the same file twice)
+  is skipped by its Message-ID, so it can run next to or after an IMAP import of the same account.
+- **Any mbox** (Thunderbird, Apple Mail, mutt; also an `.eml`, or a zip of such files): each file is
+  a folder (`Work.sbd/Clients` → `Work/Clients`, `Inbox.mbox/mbox` → `Inbox`), placed like a folder
+  of [another server](#importing-a-whole-account-from-another-server) (Inbox, Sent, ... by name,
+  the others under their own name). Read, flagged, answered and forwarded carry over from
+  Thunderbird's `X-Mozilla-Status` and mutt's `Status`/`X-Status`, keywords from `X-Mozilla-Keys`
+  and `X-Keywords`; messages marked deleted but not yet compacted away are skipped. A message
+  starts at a `From ` line with a time on it; `>From ` lines lose one `>`.
+- **Outlook .pst** ([#119](https://github.com/henrikekblad/rave/issues/119)): the mail folders
+  under *Top of Personal Folders* with their hierarchy; Deleted Items is not ticked, the Outbox
+  (unsent mail) never imported. Read state, follow-up flags, replied and forwarded, the delivery
+  time and Outlook's categories (as tags) are kept. Each message is written as RFC 5322 again:
+  the internet headers Outlook kept when there are some, else headers from its properties; the
+  HTML body (or the HTML of the rich text) with the plain text; attachments as files, attached
+  messages as messages. Contacts, calendars, tasks and notes are not imported yet. A file with a
+  password is refused (remove it in Outlook first).
+
+The file comes from an **upload** (resumable: large files are sent in chunks, and a broken
+connection goes on where it stood), from **Files** (read in place, not copied), or from the
+**server**: files the administrator puts into `DATA_DIR/<user>/mail-import/server/`, for files
+too large for a browser. An upload is removed when its import is done or removed, an unfinished
+one after a day without data, an unused finished one after a week. Zip archives are read as they
+are, never unpacked to disk, with the same safety checks as the [Drive import of
+Files](files.md) (paths outside the archive, links, encrypted entries and zip bombs are refused or
+left out). Messages over `FETCH_MAX_MESSAGE_MB` are counted, not imported. A *dry run* only counts
+(without the duplicate check). Before an import starts the room in the mailbox is checked against
+the size of the chosen folders (mbox) or the file (pst).
+
+The API (signed in, needs `FETCH_ACCOUNTS_ENABLED`; error codes `MAIL_IMPORT_*`):
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/mail-import` | The imports with their progress, the uploads, the files on the server, the size limits. |
+| `POST /api/mail-import/uploads` `{name, size}` | Begins an upload. |
+| `PATCH /api/mail-import/uploads/{id}` | The next chunk as the raw body, with `Upload-Offset:` (the bytes received so far; 409 with the upload when it is not). |
+| `GET` / `DELETE /api/mail-import/uploads/{id}` | How far an upload is; removes it. |
+| `POST /api/mail-import/inspect` `{source, prefix?, folders?}` | The file's format and folders, where each goes here, the room needed and free. |
+| `POST /api/mail-import/jobs` `{source, dry_run?, folders?, prefix?, force?}` | Starts an import (507 `MAIL_IMPORT_NO_ROOM` when it may not fit, unless `force`). |
+| `GET /api/mail-import/jobs/{id}` | One import. |
+| `POST /api/mail-import/jobs/{id}/stop`, `/resume` | Stop after the current message; go on where it stood. |
+| `DELETE /api/mail-import/jobs/{id}` | Removes an import that has ended (and its upload). |
+
+`source` is one of `{"upload": id}`, `{"file": id}` (Files) or `{"server": name}`; `folders` is
+`[{"name", "chosen"}]` by the names `inspect` gives.
+
 ### Spam, both ways
 
 When a message Rave fetched is moved into Junk here, Rave moves it into the spam folder at the

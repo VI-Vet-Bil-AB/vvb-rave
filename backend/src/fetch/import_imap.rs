@@ -61,6 +61,7 @@ use super::import::{
     EXACT_SIZES, INDEX_BACKLOG, INDEX_MAX_WAITS, INDEX_WAIT, MAX_TRIES, OAUTH_RECONNECT, QUIET_KEEP, WINDOW,
 };
 use super::import_plan::{self, Here, PlanFolder, Role};
+use super::import_store as store;
 use super::matching::{local_copies, own_addresses, same_message};
 use super::remote::{message_key, RemoteMeta, RemoteSession, Selected};
 use super::{codes, FetchError, FetchService};
@@ -843,18 +844,11 @@ impl<'a> Run<'a> {
     /// (by its `X-Rave-Import-Id:` header): its UID there.
     async fn find_here(&mut self, folder: &str, key: &str) -> Option<u32> {
         let id = self.svc.import_id(self.user, self.id, key);
-        let uids = self.svc.local_imap.find_uids_by_header(&self.creds, folder, IMPORT_ID_HEADER, &id).await.ok()?;
-        uids.last().copied()
+        store::find_here(self.svc, &self.creds, folder, store::Find::Header(IMPORT_ID_HEADER, &id)).await
     }
 
     async fn quiet(&mut self, folder: &str, uid: Option<u32>, mid: Option<&str>) -> Result<(), FetchError> {
-        let (folder, mid, now) = (folder.to_string(), mid.map(str::to_string), self.clock.now());
-        self.db(move |c| match (uid, mid) {
-            (Some(uid), _) => fi::quiet_by_uid(c, &folder, uid, now),
-            (None, Some(mid)) => fi::quiet_by_id(c, &folder, &mid, now),
-            (None, None) => Ok(()),
-        })
-        .await
+        store::quiet(self.svc, self.user, folder, uid, mid, self.clock.now()).await
     }
 
     /// A message claimed before a crash: settled as imported when it arrived.
@@ -1016,46 +1010,23 @@ impl<'a> Run<'a> {
         message.extend_from_slice(&raw);
         drop(raw);
         let flags = import_flags(&m.meta, self.tags_ok.get(&target).copied().unwrap_or(false));
-        let flag_refs: Vec<&str> = flags.iter().map(String::as_str).collect();
         let date = m.meta.internal_date.as_ref().map(super::deliver::imap_internal_date);
-        let mut last = String::new();
-        for attempt in 1..=MAX_TRIES {
-            if attempt > 1
-                && let Some(here) = self.find_here(&target, &m.key).await
-            {
-                // The last try arrived after all.
-                return self.stored(settle(result::IMPORT), &m.fp, &target, Some(here)).await.map(|()| None);
+        let import_id = self.svc.import_id(self.user, self.id, &m.key);
+        let find = store::Find::Header(IMPORT_ID_HEADER, &import_id);
+        let appended = store::append(self.svc, self.user, &self.creds, store::ToStore { folder: &target, message: &message, flags: &flags, date: date.as_deref(), find }, id).await;
+        drop(permit);
+        match appended {
+            Ok(store::Appended::Here(here)) => self.stored(settle(result::IMPORT), &m.fp, &target, here).await.map(|()| None),
+            Ok(store::Appended::Refused(last)) => {
+                self.record(settle(&format!("failed: refused here ({})", short(&last))), &m.fp).await?;
+                Ok(None)
             }
-            match self.svc.local_imap.append_import(&self.creds, &target, &message, &flag_refs, date.as_deref()).await {
-                Ok(here) => {
-                    drop(permit);
-                    self.svc.db.stats().messages(self.user, crate::internal_stats::Key::MailImported, crate::internal_stats::Key::MailImportedBytes, 1, bytes);
-                    return self.stored(settle(result::IMPORT), &m.fp, &target, here).await.map(|()| None);
-                }
-                Err(crate::imap::error::ImapError::AuthenticationFailed) => {
-                    self.svc.session_rejected(self.user, &self.creds.password);
-                    let k = m.key.clone();
-                    self.db(move |c| fi::forget_pending(c, id, &k)).await?;
-                    return Err(FetchError::new(codes::NEEDS_LOGIN, "This server rejected your stored login"));
-                }
-                Err(e) => {
-                    let text = e.to_string();
-                    if crate::error::mentions_quota(&text) {
-                        let k = m.key.clone();
-                        self.db(move |c| fi::forget_pending(c, id, &k)).await?;
-                        return Err(FetchError::new(crate::error::codes::QUOTA_EXCEEDED, "Your mailbox is full").with_detail(text));
-                    }
-                    // Is it this message, or the server here?
-                    if self.svc.local_imap.permanent_flags(&self.creds, &target).await.is_err() {
-                        return Err(FetchError::new(codes::DELIVERY_FAILED, "Storing the message here failed").with_detail(text));
-                    }
-                    tracing::warn!(account = id, uid, attempt, error = %text, "Import: the server here refused a message");
-                    last = text;
-                }
+            Err(fail) => {
+                let k = m.key.clone();
+                self.db(move |c| fi::forget_pending(c, id, &k)).await?;
+                Err(fail.into_error())
             }
         }
-        self.record(settle(&format!("failed: refused here ({})", short(&last))), &m.fp).await?;
-        Ok(None)
     }
 
     async fn stored(&mut self, mut e: ImportEntry, fp: &str, folder: &str, here: Option<u32>) -> Result<(), FetchError> {

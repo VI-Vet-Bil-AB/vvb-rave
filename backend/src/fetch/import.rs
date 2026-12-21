@@ -59,6 +59,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::gmail::{self, Place, CATEGORIES};
+use super::import_store::{self as store, Targets};
 use super::matching::{local_copies, own_addresses, same_message};
 use super::remote::{uid_set, GmailMeta, RemoteSession, Selected};
 use super::{codes, FetchError, FetchService};
@@ -431,7 +432,7 @@ async fn run(svc: &FetchService, user: &str, id: i64, clock: &dyn Clock, rs: &mu
         pos: FolderPos { uid_validity: sel.uid_validity, top_uid: 0, cursor: 0, asc_after: 0 },
         targets: Targets::default(),
         tags_ok: false,
-        keywords: HashMap::new(),
+        keywords: store::Keywords::default(),
         own: HashSet::new(),
         searches: 0,
         tries: HashMap::new(),
@@ -441,24 +442,6 @@ async fn run(svc: &FetchService, user: &str, id: i64, clock: &dyn Clock, rs: &mu
         s.logout().await;
     }
     result
-}
-
-/// The folders here imported mail goes into.
-#[derive(Debug, Default)]
-struct Targets {
-    inbox: String,
-    sent: String,
-    archive: String,
-}
-
-impl Targets {
-    fn of(&self, place: Place) -> &str {
-        match place {
-            Place::Inbox | Place::Skip => &self.inbox,
-            Place::Sent => &self.sent,
-            Place::Archive => &self.archive,
-        }
-    }
 }
 
 /// Which way through the folder.
@@ -485,8 +468,7 @@ struct Ctx<'a> {
     pos: FolderPos,
     targets: Targets,
     tags_ok: bool,
-    /// Tag name (lower case) → keyword.
-    keywords: HashMap<String, String>,
+    keywords: store::Keywords,
     own: HashSet<String>,
     searches: usize,
     /// Tries of the current messages.
@@ -644,36 +626,7 @@ impl<'a> Ctx<'a> {
 
     /// The folders here (Archive made when missing) and whether they take tags.
     async fn prepare_targets(&mut self) -> Result<(), FetchError> {
-        let local = &self.svc.local_imap;
-        let folders = local.list_folders(&self.creds).await.unwrap_or_default();
-        let find = |attr: &str, names: &[&str]| {
-            folders
-                .iter()
-                .find(|f| f.attributes.iter().any(|a| a.eq_ignore_ascii_case(attr)))
-                .or_else(|| folders.iter().find(|f| names.iter().any(|n| f.name.eq_ignore_ascii_case(n))))
-                .map(|f| f.name.clone())
-        };
-        let inbox = folders.iter().find(|f| f.name.eq_ignore_ascii_case("INBOX")).map(|f| f.name.clone()).unwrap_or_else(|| "INBOX".into());
-        let sent = find("\\Sent", &["Sent", "Sent Items", "Sent Messages", "Skickat"]).unwrap_or_else(|| "Sent".into());
-        let archive = match find("\\Archive", &["Archive", "Arkiv"]) {
-            Some(a) => a,
-            None => {
-                if local.create_folder(&self.creds, "Archive").await.is_ok() {
-                    tracing::info!("Import: created the Archive folder");
-                }
-                "Archive".into()
-            }
-        };
-        let mut tags_ok = true;
-        for f in [&inbox, &sent, &archive] {
-            let permanent = local.permanent_flags(&self.creds, f).await.unwrap_or_default();
-            tags_ok &= permanent.iter().any(|p| p == "\\*");
-        }
-        if !tags_ok {
-            tracing::info!(account = self.id, "Import: the folders here take no new keywords; labels are kept in the X-Gmail-Labels header only");
-        }
-        self.tags_ok = tags_ok;
-        self.targets = Targets { inbox, sent, archive };
+        (self.targets, self.tags_ok) = store::gmail_targets(self.svc, &self.creds, self.id).await;
         Ok(())
     }
 
@@ -851,26 +804,24 @@ impl<'a> Ctx<'a> {
         self.db(move |c| fi::record(c, &e)).await
     }
 
-    /// Whether a message whose APPEND may have happened is in `folder` here
-    /// (by its X-GM-MSGID header, else its Message-ID): its UID there.
+    /// How a message whose APPEND may have happened is found here: by its
+    /// X-GM-MSGID header, else its Message-ID.
+    fn find<'b>(gm: &'b GmailMeta, msgid: &'b str) -> store::Find<'b> {
+        match (gm.msgid, gmail::message_id(&gm.meta)) {
+            (Some(_), _) => store::Find::Header("X-GM-MSGID", msgid),
+            (None, Some(mid)) => store::Find::MessageId(mid),
+            (None, None) => store::Find::Nothing,
+        }
+    }
+
+    /// Whether a message whose APPEND may have happened is in `folder` here: its UID there.
     async fn find_here(&mut self, folder: &str, gm: &GmailMeta) -> Option<u32> {
-        let local = &self.svc.local_imap;
-        let uids = match (gm.msgid, gmail::message_id(&gm.meta)) {
-            (Some(msgid), _) => local.find_uids_by_header(&self.creds, folder, "X-GM-MSGID", &msgid.to_string()).await.ok()?,
-            (None, Some(mid)) => local.find_uids_by_message_id(&self.creds, folder, mid).await.ok()?,
-            (None, None) => return None,
-        };
-        uids.last().copied()
+        let msgid = gm.msgid.map(|m| m.to_string()).unwrap_or_default();
+        store::find_here(self.svc, &self.creds, folder, Self::find(gm, &msgid)).await
     }
 
     async fn quiet(&mut self, folder: &str, uid: Option<u32>, mid: Option<&str>) -> Result<(), FetchError> {
-        let (folder, mid, now) = (folder.to_string(), mid.map(str::to_string), self.clock.now());
-        self.db(move |c| match (uid, mid) {
-            (Some(uid), _) => fi::quiet_by_uid(c, &folder, uid, now),
-            (None, Some(mid)) => fi::quiet_by_id(c, &folder, &mid, now),
-            (None, None) => Ok(()),
-        })
-        .await
+        store::quiet(self.svc, self.user, folder, uid, mid, self.clock.now()).await
     }
 
     /// One message: skip it, record why, or import it.
@@ -984,49 +935,25 @@ impl<'a> Ctx<'a> {
         let mut flags: Vec<String> = map.flags.iter().map(|f| f.to_string()).collect();
         if self.tags_ok {
             for tag in &map.tags {
-                flags.push(self.keyword(tag).await?);
+                flags.push(self.keywords.of(self.svc, self.user, tag).await?);
             }
         }
-        let flag_refs: Vec<&str> = flags.iter().map(String::as_str).collect();
         let date = g.meta.internal_date.as_ref().map(super::deliver::imap_internal_date);
-        let mut last = String::new();
-        for attempt in 1..=MAX_TRIES {
-            if attempt > 1
-                && let Some(here) = self.find_here(&target, g).await
-            {
-                // The last try arrived after all.
-                return self.stored(settle(result::IMPORT), &target, Some(here)).await.map(|()| None);
+        let msgid = g.msgid.map(|m| m.to_string()).unwrap_or_default();
+        let appended = store::append(self.svc, self.user, &self.creds, store::ToStore { folder: &target, message: &message, flags: &flags, date: date.as_deref(), find: Self::find(g, &msgid) }, id).await;
+        drop(permit);
+        match appended {
+            Ok(store::Appended::Here(here)) => self.stored(settle(result::IMPORT), &target, here).await.map(|()| None),
+            Ok(store::Appended::Refused(last)) => {
+                self.record(settle(&format!("failed: refused here ({})", short(&last)))).await?;
+                Ok(None)
             }
-            match self.svc.local_imap.append_import(&self.creds, &target, &message, &flag_refs, date.as_deref()).await {
-                Ok(here) => {
-                    drop(permit);
-                    self.svc.db.stats().messages(self.user, crate::internal_stats::Key::MailImported, crate::internal_stats::Key::MailImportedBytes, 1, bytes);
-                    return self.stored(settle(result::IMPORT), &target, here).await.map(|()| None);
-                }
-                Err(crate::imap::error::ImapError::AuthenticationFailed) => {
-                    self.svc.session_rejected(self.user, &self.creds.password);
-                    let k = key.clone();
-                    self.db(move |c| fi::forget_pending(c, id, &k)).await?;
-                    return Err(FetchError::new(codes::NEEDS_LOGIN, "This server rejected your stored login"));
-                }
-                Err(e) => {
-                    let text = e.to_string();
-                    if crate::error::mentions_quota(&text) {
-                        let k = key.clone();
-                        self.db(move |c| fi::forget_pending(c, id, &k)).await?;
-                        return Err(FetchError::new(crate::error::codes::QUOTA_EXCEEDED, "Your mailbox is full").with_detail(text));
-                    }
-                    // Is it this message, or the server here?
-                    if self.svc.local_imap.permanent_flags(&self.creds, &target).await.is_err() {
-                        return Err(FetchError::new(codes::DELIVERY_FAILED, "Storing the message here failed").with_detail(text));
-                    }
-                    tracing::warn!(account = id, uid, attempt, error = %text, "Import: the server here refused a message");
-                    last = text;
-                }
+            Err(fail) => {
+                let k = key.clone();
+                self.db(move |c| fi::forget_pending(c, id, &k)).await?;
+                Err(fail.into_error())
             }
         }
-        self.record(settle(&format!("failed: refused here ({})", short(&last)))).await?;
-        Ok(None)
     }
 
     async fn stored(&mut self, mut e: ImportEntry, folder: &str, here: Option<u32>) -> Result<(), FetchError> {
@@ -1063,25 +990,6 @@ impl<'a> Ctx<'a> {
                 return Ok(Download::Failed(e.to_string()));
             }
         }
-    }
-
-    /// The keyword of a tag (made the first time a label needs it).
-    async fn keyword(&mut self, name: &str) -> Result<String, FetchError> {
-        if let Some(k) = self.keywords.get(&name.to_lowercase()) {
-            return Ok(k.clone());
-        }
-        let n = name.to_string();
-        let keyword = self
-            .db(move |c| {
-                let tags = db::tags::all_tags(c)?;
-                if let Some(t) = tags.iter().find(|t| t.name.to_lowercase() == n.to_lowercase()) {
-                    return Ok(t.keyword.clone());
-                }
-                db::tags::create_tag(c, &uuid::Uuid::new_v4().to_string(), &n, crate::tag_keywords::DEFAULT_TAG_COLOR)
-            })
-            .await?;
-        self.keywords.insert(name.to_lowercase(), keyword.clone());
-        Ok(keyword)
     }
 }
 
