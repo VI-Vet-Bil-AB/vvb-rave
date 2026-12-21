@@ -182,7 +182,7 @@ describe("Import the whole account", () => {
     api.post.mockResolvedValue({ folder: "[Gmail]/All Mail", messages: 3000, bytes: 3 * GB, storage_used: null, days: 2, daily_bytes: 2 * GB, local_free: null, disk_warning: false });
     renderIt();
     const est = await within(await card("Gmail")).findByTestId("import-estimate");
-    await waitFor(() => expect(est.textContent).toMatch(/3,000 messages, about 3.0 GB: about 2 days at 2.0 GB a day/));
+    await waitFor(() => expect(est.textContent).toMatch(/3,000 messages, about 3.0 GB: about 2 days. Gmail lets an app download about 2.0 GB a day/));
     expect(est.textContent).not.toMatch(/less than a day/);
   });
 
@@ -198,7 +198,7 @@ describe("Import the whole account", () => {
     renderIt();
     const g = await card("Gmail");
     const est = await within(g).findByTestId("import-estimate");
-    await waitFor(() => expect(est.textContent).toMatch(/124,000 messages, about 9.1 GB: about 5 days at 2.0 GB a day/));
+    await waitFor(() => expect(est.textContent).toMatch(/124,000 messages, about 9.1 GB: about 5 days. Gmail lets an app download about 2.0 GB a day/));
     expect(est.textContent).toMatch(/uses 15.0 GB \(Drive and Photos included\)/);
     expect(est.textContent).toMatch(/has 10.0 GB free/);
     expect(est.textContent).toMatch(/Not imported: chats, drafts/);

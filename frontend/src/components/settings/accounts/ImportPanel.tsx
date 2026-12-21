@@ -306,7 +306,7 @@ export function ImportPanel({ mail, embedded = false }: { mail: FetchAccount; em
             <>
               <p className="text-sm text-foreground">
                 {/* Under a day's quota "about 1 day" overstates it. */}
-                {t(shown.bytes <= shown.daily_bytes ? (plan ? "estimateUnderDayFolders" : "estimateUnderDay") : "estimate", {
+                {t(shown.bytes <= shown.daily_bytes ? (plan ? "estimateUnderDayFolders" : "estimateUnderDay") : plan ? "estimateFolders" : "estimate", {
                   messages: shown.messages,
                   size: formatFileSize(shown.bytes),
                   days: shown.days,
