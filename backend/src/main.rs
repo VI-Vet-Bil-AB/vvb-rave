@@ -428,7 +428,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Calendar reminders as push notifications.
-    calendar::reminders::spawn(Arc::clone(&db_pool_manager));
+    calendar::reminders::spawn(Arc::clone(&db_pool_manager), Arc::clone(&server_db));
 
     // Calendar subscriptions (ICS feeds), refreshed in the background (not in demo mode).
     if let Err(e) = calendar::subscriptions::init(&config, Arc::clone(&db_pool_manager)).await {

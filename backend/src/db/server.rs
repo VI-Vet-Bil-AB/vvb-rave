@@ -328,6 +328,8 @@ pub fn move_user_hash(conn: &Connection, from: &str, to: &str) -> Result<usize, 
     let tx = crate::db::write_tx(conn).map_err(sql)?;
     // Files' links and shares follow their owner and recipient.
     crate::files::sharing::move_user(&tx, from, to)?;
+    // So do calendar shares (owner and member).
+    crate::calendar::sharing::move_user(&tx, from, to)?;
     let n = tx.execute("UPDATE users SET user_hash = ?2 WHERE user_hash = ?1", params![from, to]).map_err(sql)?;
     tx.execute("UPDATE oidc_links SET user_hash = ?2 WHERE user_hash = ?1", params![from, to]).map_err(sql)?;
     tx.commit().map_err(sql)?;

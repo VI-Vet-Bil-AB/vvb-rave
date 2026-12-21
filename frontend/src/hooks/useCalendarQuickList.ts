@@ -10,7 +10,7 @@ import { useTaskLists } from "@/hooks/useTasks";
 import { useHiddenCalendarTaskLists } from "@/hooks/useCalendarTaskLists";
 import { nearestEventColor } from "@/components/calendar/calendarUtils";
 import { useOwnCalendars } from "@/hooks/useOwnCalendars";
-import type { CalendarEvent, OwnCalendar } from "@/types/calendar";
+import type { CalendarEvent, OwnCalendar, SharedCalendar } from "@/types/calendar";
 import type { Task } from "@/types/task";
 
 /*
@@ -25,7 +25,7 @@ import type { Task } from "@/types/task";
  * (Rave's own calendars by id; `rave:1` is the default made from the one
  * calendar there was before), `google:<account>:<calendar id>`,
  * `cal:<calendar>` (CalDAV, Microsoft, subscriptions), `tasks:<list>`, and
- * `share:<share>` for calendars shared with the user once Rave has them.
+ * `share:<share>` for calendars other users of this Rave share with the user.
  */
 
 const NONE: readonly string[] = [];
@@ -38,7 +38,12 @@ export function ownCalendarKey(id: number): string {
   return `rave:${id}`;
 }
 
-/** Where a group of the quick list comes from; "shared" is kept for calendars shared with the user. */
+/** The quick-list key of a calendar shared with the user. */
+export function sharedCalendarKey(share: string): string {
+  return `share:${share}`;
+}
+
+/** Where a group of the quick list comes from; "shared" holds the calendars other users share with this one. */
 export type QuickCalendarSource = "rave" | "shared" | "google" | "caldav" | "microsoft" | "subscriptions" | "tasks";
 
 /** One calendar or task list in the quick list. */
@@ -50,6 +55,8 @@ export interface QuickCalendar {
   color: string;
   /** One of Rave's own calendars: it can be renamed, recoloured and (not the default) deleted here. */
   own?: OwnCalendar;
+  /** A calendar another user shares with this one: its owner, the user's colour and reminders, Leave. */
+  shared?: SharedCalendar;
 }
 
 /** A heading of the quick list (an account or a kind of calendar) and its calendars. */
@@ -117,8 +124,8 @@ export function useQuickCalendarActions() {
 }
 
 /**
- * The groups of the quick list: Rave's own calendars, (later: calendars
- * shared with the user), each Google, CalDAV and Microsoft account's
+ * The groups of the quick list: Rave's own calendars, the calendars other
+ * users share with this one, each Google, CalDAV and Microsoft account's
  * calendars, the subscriptions, then the task lists the calendar shows. Only
  * what is on in Settings: a calendar turned off there is not in Rave's
  * calendar at all.
@@ -137,6 +144,8 @@ export function useQuickCalendarGroups(): QuickCalendarGroup[] {
       ? own.own.map((c) => ({ key: ownCalendarKey(c.id), name: c.name || null, color: c.color, own: c }))
       : [{ key: RAVE_CALENDAR_KEY, name: null, color: "blue" }];
     const groups: QuickCalendarGroup[] = [{ id: "rave", source: "rave", account: null, calendars: mine }];
+    const shared = (own?.shared_with_me ?? []).map((c) => ({ key: sharedCalendarKey(c.share), name: c.name || null, color: c.color, shared: c }));
+    if (shared.length > 0) groups.push({ id: "shared", source: "shared", account: null, calendars: shared });
     for (const a of google?.accounts ?? []) {
       if (!calendarOn(a)) continue;
       const calendars = a.calendars

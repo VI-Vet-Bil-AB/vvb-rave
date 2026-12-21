@@ -21,7 +21,7 @@ import { formatCalendarDate } from "@/lib/i18n/format";
  * - "day": right-click on an all-day/month cell
  */
 export type CalendarContextMenuState =
-  | { x: number; y: number; type: "event"; eventId: string; eventTitle: string; recurring?: boolean; guestCopy?: boolean }
+  | { x: number; y: number; type: "event"; eventId: string; eventTitle: string; recurring?: boolean; guestCopy?: boolean; timesLocked?: boolean }
   | { x: number; y: number; type: "slot"; date: Date; hour: number }
   | { x: number; y: number; type: "day"; date: Date };
 
@@ -112,14 +112,14 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
                 <Pencil className="size-3.5 shrink-0 text-muted-foreground" />
                 {tc("edit")}
               </button>}
-              <button
+              {!state.timesLocked && <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
                 className="flex w-full items-center gap-2.5 px-3 py-1.5 text-sm text-destructive hover:bg-destructive/10"
               >
                 <Trash2 className="size-3.5 shrink-0" />
                 {tc("delete")}
-              </button>
+              </button>}
             </>
           )}
 

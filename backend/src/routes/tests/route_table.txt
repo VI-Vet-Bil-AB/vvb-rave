@@ -107,6 +107,11 @@ GET /api/calendar/calendars | restore_sessions csrf auth | rate - | demo read
 POST /api/calendar/calendars | restore_sessions csrf auth | rate - | demo write cap calendars 5
 DELETE /api/calendar/calendars/{id} | restore_sessions csrf auth | rate - | demo write
 PUT /api/calendar/calendars/{id} | restore_sessions csrf auth | rate - | demo write
+GET /api/calendar/calendars/{id}/log | restore_sessions csrf auth | rate - | demo refused
+GET /api/calendar/calendars/{id}/members | restore_sessions csrf auth | rate - | demo refused
+POST /api/calendar/calendars/{id}/members | restore_sessions csrf auth | rate - | demo refused
+DELETE /api/calendar/calendars/{id}/members/{share} | restore_sessions csrf auth | rate - | demo refused
+PUT /api/calendar/calendars/{id}/members/{share} | restore_sessions csrf auth | rate - | demo refused
 GET /api/calendar/events | restore_sessions csrf auth | rate - | demo read
 POST /api/calendar/events | restore_sessions csrf auth | rate - | demo write cap calendar_events 150
 POST /api/calendar/events/import-ics | restore_sessions csrf auth | rate - | demo refused
@@ -130,6 +135,8 @@ PUT /api/calendar/microsoft/{id}/calendars/{cal} | restore_sessions csrf auth | 
 POST /api/calendar/microsoft/{id}/refresh | restore_sessions csrf auth | rate - | demo refused
 GET /api/calendar/settings | restore_sessions csrf auth | rate - | demo read
 PUT /api/calendar/settings | restore_sessions csrf auth | rate - | demo write
+DELETE /api/calendar/shared/{share} | restore_sessions csrf auth | rate - | demo refused
+PUT /api/calendar/shared/{share} | restore_sessions csrf auth | rate - | demo refused
 [stickers] GET /api/calendar/stickers | restore_sessions csrf auth | rate - | demo read
 [stickers] DELETE /api/calendar/stickers/{date} | restore_sessions csrf auth | rate - | demo write
 [stickers] PUT /api/calendar/stickers/{date} | restore_sessions csrf auth | rate - | demo write cap calendar_stickers 100

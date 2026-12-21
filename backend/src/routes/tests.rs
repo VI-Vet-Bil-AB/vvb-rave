@@ -9271,6 +9271,8 @@ mod chat_state;
 
 mod calendars;
 
+mod calendar_shares;
+
 mod route_table;
 
 mod shared_access;
