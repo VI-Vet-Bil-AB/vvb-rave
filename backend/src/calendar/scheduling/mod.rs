@@ -585,6 +585,10 @@ fn occurrence_cancel(o: &Object, rid_line: &str, to: Vec<String>, now: DateTime<
 /// An iCalendar date or date-time value as people read it (`2026-12-08 18:00`).
 fn when_of(v: &str) -> String {
     let v = v.trim();
+    // Sliced by byte below: anything but ASCII is shown as it is.
+    if !v.is_ascii() {
+        return v.to_string();
+    }
     let date = |d: &str| format!("{}-{}-{}", &d[0..4], &d[4..6], &d[6..8]);
     match v.len() {
         8 if v.bytes().all(|b| b.is_ascii_digit()) => date(v),

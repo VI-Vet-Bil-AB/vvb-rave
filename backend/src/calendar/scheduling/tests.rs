@@ -683,3 +683,9 @@ fn an_until_in_an_invitation_is_utc_for_a_zoned_start_and_a_date_for_a_day() {
     assert!(p.messages[0].ics.contains("RRULE:FREQ=DAILY;UNTIL=20270110\r\n"), "{}", p.messages[0].ics);
 }
 
+#[test]
+fn a_time_that_is_not_ascii_is_shown_as_it_is() {
+    assert_eq!(when_of("20261208T0é000"), "20261208T0é000");
+    assert_eq!(when_of("2026120é"), "2026120é");
+    assert_eq!(when_of("20261208T180000Z"), "2026-12-08 18:00 UTC");
+}
