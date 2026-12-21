@@ -78,7 +78,9 @@
 //!   m.file/m.sticker), mimetype, size, width, height, duration (ms), mxc,
 //!   encrypted, thumbnail: {mimetype, width, height} | null}`; the bytes come
 //!   from `GET /rooms/{id}/media/{event_id}` (`?thumbnail=1`, `?download=1`),
-//!   never the file's key. `in_reply_to`: the answered message `{event_id,
+//!   never the file's key; an HTML file's to show as an email from `GET
+//!   /rooms/{id}/media/{event_id}/email` (`{html, remote_images,
+//!   email_theme}`, see [`super::chat_media::email`]). `in_reply_to`: the answered message `{event_id,
 //!   sender, sender_name, own, kind, body (300 bytes), msgtype, filename}`
 //!   (sender null while it could not be loaded) or null; `thread_root`: the
 //!   thread's root event ID for a message in a thread; `thread_replies`: on

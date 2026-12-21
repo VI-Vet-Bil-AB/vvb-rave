@@ -199,6 +199,7 @@ POST /api/calendar/subscriptions/{id}/refresh | restore_sessions csrf auth | rat
 [matrix] POST /api/chat/rooms/{id}/join | restore_sessions csrf auth slow_requests | rate - | demo refused
 [matrix] POST /api/chat/rooms/{id}/leave | restore_sessions csrf auth slow_requests | rate - | demo refused
 [matrix] GET /api/chat/rooms/{id}/media/{event_id} | restore_sessions csrf auth slow_requests | rate - | demo read
+[matrix] GET /api/chat/rooms/{id}/media/{event_id}/email | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] GET /api/chat/rooms/{id}/media/{event_id}/preview.pdf | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] GET /api/chat/rooms/{id}/media/{event_id}/video.mp4 | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] GET /api/chat/rooms/{id}/members | restore_sessions csrf auth slow_requests | rate - | demo read
