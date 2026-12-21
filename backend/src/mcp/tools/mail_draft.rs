@@ -2,8 +2,6 @@
 //! them. Drafts land in the Drafts folder for the user to review; nothing
 //! here sends.
 
-use axum::extract::Path;
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -11,7 +9,7 @@ use super::mail_organize::bulk_move;
 use super::mail_read::{address_list, body_text};
 use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, personal_identity};
 use super::send::{NO_SUCH_DRAFT, draft_of, staged_draft, stored_draft};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, user_db, AUDIT_NAME_CHARS};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, user_db, AUDIT_NAME_CHARS};
 use crate::auth::app_tokens::SCOPE_MAIL_DRAFT;
 use crate::db;
 use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
@@ -167,7 +165,7 @@ enum Target {
     Existing { id: uuid::Uuid, drop_files: Vec<db::drafts::DraftAttachment>, read_uid: u32 },
 }
 
-/// Save through `POST /api/drafts/{uuid}`, as the compose window's autosave
+/// Save with `crate::drafts::save`, as the compose window's autosave
 /// does (the new version appended, the old one removed); the draft id and
 /// Drafts folder.
 async fn save_draft(ctx: &ToolCtx, d: NewDraft, target: Target) -> Result<(String, Value), ToolError> {
@@ -215,22 +213,22 @@ async fn save_draft(ctx: &ToolCtx, d: NewDraft, target: Target) -> Result<(Strin
             return Err("Rave could not store the attachments".into());
         }
     }
-    let req: routes::drafts::SaveDraftRequest = serde_json::from_value(json!({
-        "to": d.to.join(", "),
-        "cc": d.cc.join(", "),
-        "bcc": d.bcc.join(", "),
-        "subject": d.subject,
-        "text_body": d.body,
-        "html_body": d.html,
-        "in_reply_to": d.in_reply_to,
-        "references": d.references,
-        "from_identity_id": identity,
-    }))
-    .map_err(|e| ToolError::from(e.to_string()))?;
+    let req = routes::drafts::SaveDraftRequest {
+        to: d.to.join(", "),
+        cc: d.cc.join(", "),
+        bcc: d.bcc.join(", "),
+        subject: d.subject,
+        text_body: d.body,
+        html_body: d.html,
+        in_reply_to: d.in_reply_to,
+        references: d.references,
+        from_identity_id: identity,
+        pgp: None,
+    };
     let saved = match read_uid {
-        None => routes::drafts::save_draft_handler(Extension(ctx.session.clone()), ctx.services.clone(), Path(uuid.clone()), Json(req)).await,
-        Some(read_uid) => match routes::drafts::save_draft_if_at(ctx.session.clone(), ctx.services.clone(), uuid.clone(), req, read_uid).await {
-            Ok(Some(r)) => Ok(r),
+        None => crate::drafts::save(&ctx.session, &ctx.services, &uuid, req).await,
+        Some(read_uid) => match crate::drafts::save_if_at(&ctx.session, &ctx.services, &uuid, req, read_uid).await {
+            Ok(Some(saved)) => Ok(saved),
             Ok(None) => {
                 if attachments > 0 {
                     undo_files(ctx, draft_uuid, new_draft, &before).await;
@@ -242,8 +240,8 @@ changed. Read it again with get_message and give your change once more."
             Err(e) => Err(e),
         },
     };
-    let v = match answer(saved).await {
-        Ok(v) => v,
+    let saved = match outcome(saved).await {
+        Ok(saved) => saved,
         Err(e) => {
             if attachments > 0 {
                 undo_files(ctx, draft_uuid, new_draft, &before).await;
@@ -261,7 +259,7 @@ changed. Read it again with get_message and give your change once more."
         Some(files) => remove_files(ctx, files).await,
     }
     let drafts = drafts_folder(ctx).await?;
-    let mut out = json!({ "draft_id": uuid, "folder": drafts, "uid": v["uid"], "from_identity_id": identity });
+    let mut out = json!({ "draft_id": uuid, "folder": drafts, "uid": saved.uid, "from_identity_id": identity });
     if attachments > 0 {
         out["attachments"] = json!(attachments);
         out["attachments_bytes"] = json!(files_size);
@@ -660,20 +658,7 @@ async fn delete_draft(ctx: &ToolCtx, a: DeleteDraftArgs) -> Result<ToolOutput, T
     if !by_agent {
         return trash_user_draft(ctx, &id, uid, subject).await;
     }
-    let s = &ctx.services;
-    answer(
-        routes::drafts::delete_draft_handler(
-            Extension(ctx.session.clone()),
-            Extension(s.config.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.event_bus.clone()),
-            Extension(s.draft_locks.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Path(id.clone()),
-        )
-        .await,
-    )
-    .await?;
+    outcome(crate::drafts::delete(&ctx.session, &ctx.services, &id).await).await?;
     Ok(ToolOutput {
         text: json!({ "status": "deleted", "draft_id": id, "draft_of": draft_of(by_agent), "note": "Removed from Drafts with its files, as Rave's Discard does." }).to_string(),
         count: Some(1),

@@ -93,7 +93,7 @@ the user sends their own drafts from Rave."
     // Set to be signed or encrypted (the user turned PGP on for it): that
     // needs the user's key and passphrase in the browser, so sending it
     // here would send it in the clear.
-    if has_header(raw, routes::drafts::DRAFT_PGP_HEADER) {
+    if has_header(raw, crate::drafts::DRAFT_PGP_HEADER) {
         return Err("This draft is set to be signed/encrypted with PGP; send it from Rave.".into());
     }
     let html = stored.text_html.as_deref().filter(|h| !h.trim().is_empty());
