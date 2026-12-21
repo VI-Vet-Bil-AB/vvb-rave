@@ -2990,7 +2990,7 @@
       "apiKey": "Clave de API",
       "apiKeyHint": "Crea una clave en Immich en Ajustes de la cuenta → Claves de API y dale solo estos permisos:",
       "permissions": "Permisos",
-      "permissionsHint": "Se necesitan asset.read y asset.view. Sin asset.download solo puedes explorar; sin album.read no hay álbumes.",
+      "permissionsHint": "Se necesitan asset.read y asset.view. Sin asset.download solo puedes explorar; sin album.read no hay álbumes; sin person.read no se puede filtrar por personas.",
       "chipBrowse": "Explorar",
       "chipDownload": "Descargar",
       "chipNoDownload": "Sin descargas",
@@ -3010,7 +3010,9 @@
       "problemKeyRejected": "Immich ya no acepta esta clave de API (se eliminó o caducó). Crea una clave nueva en Immich y usa Cambiar clave.",
       "problemAddressRefused": "La dirección de este servidor ya no está permitida aquí: el administrador cambió en qué hosts privados puede estar Immich. Usa Cambiar clave para conectar una dirección permitida o consulta al administrador.",
       "problemUnreadable": "La conexión guardada ya no se puede leer en este servidor (sus datos se movieron o su archivo de clave cambió). Usa Cambiar clave para volver a conectar.",
-      "problemUnreachable": "No se pudo contactar con el servidor de Immich ahora mismo. Las fotos volverán a verse cuando responda."
+      "problemUnreachable": "No se pudo contactar con el servidor de Immich ahora mismo. Las fotos volverán a verse cuando responda.",
+      "chipPeople": "Personas",
+      "noPeopleKey": "Esta clave no puede leer personas (person.read), así que las fotos no se pueden filtrar por quién sale en ellas. Añade el permiso a la clave en Immich y usa después Cambiar clave."
     },
     "notes": {
       "title": "Notas",
@@ -6648,7 +6650,27 @@
       "searchPlaceholder": "Buscar en Immich (p. ej. playa al atardecer)",
       "searchLabel": "Buscar en Immich",
       "problem": "Immich no funciona con la conexión guardada. Corrígelo en Ajustes → Cuentas.",
-      "chatPhotosOnly": "Las fotos se envían como la vista previa de Immich (unos 1440 px), no el original. Los vídeos no se pueden enviar desde aquí: guarda el vídeo en Archivos y envíalo desde allí."
+      "chatPhotosOnly": "Las fotos se envían como la vista previa de Immich (unos 1440 px), no el original. Los vídeos no se pueden enviar desde aquí: guarda el vídeo en Archivos y envíalo desde allí.",
+      "people": "Personas",
+      "peopleCount": "{count, plural, one {# persona} other {# personas}}",
+      "peopleSearch": "Buscar una persona",
+      "noPeople": "No hay personas",
+      "unnamedPerson": "Persona sin nombre",
+      "clearPeople": "Quitar personas",
+      "peopleMax": "Como máximo {count} personas a la vez",
+      "peopleNeedPermission": "A la clave de API le falta person.read",
+      "dates": "Fechas",
+      "from": "Desde",
+      "to": "Hasta",
+      "clearDates": "Quitar fechas",
+      "upTo": "Hasta {date}",
+      "between": "{from} – {to}",
+      "fromDate": "Desde {date}",
+      "toDate": "Hasta {date}",
+      "removeFilter": "Quitar {name}",
+      "clearFilters": "Quitar filtros",
+      "jumpTo": "Ir a un mes",
+      "newest": "Más recientes"
     },
     "share": {
       "open": "Compartir…",

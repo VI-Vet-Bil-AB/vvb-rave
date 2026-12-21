@@ -11,17 +11,22 @@ import { useServerCapability } from "@/hooks/usePgp";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/draftUpload";
 import { translate } from "@/lib/i18n";
 import type { ImageOp } from "@/lib/imageEdit";
-import type { FileEntry, ImmichAccountResponse, ImmichAlbumsResponse, ImmichAsset, ImmichAssetsResponse } from "@/types/files";
+import { immichAssetParams, immichTimelineParams, type ImmichFilter } from "@/lib/immichBrowse";
+import type {
+  FileEntry,
+  ImmichAccountResponse,
+  ImmichAlbumsResponse,
+  ImmichAsset,
+  ImmichAssetsResponse,
+  ImmichPeopleResponse,
+  ImmichPerson,
+  ImmichTimelineResponse,
+} from "@/types/files";
+
+export type { ImmichFilter } from "@/lib/immichBrowse";
 
 const BASE = "/files/sources/immich";
 const ACCOUNT = ["files", "immich", "account"];
-
-/** What the Immich place lists: words (smart search), one album, pictures or videos. */
-export interface ImmichFilter {
-  q?: string;
-  album?: string;
-  type?: "image" | "video";
-}
 
 /**
  * The account (null: none connected; undefined: Immich not on this server or
@@ -62,12 +67,7 @@ export function useDisconnectImmich() {
 export function useImmichAssets(filter: ImmichFilter, enabled = true, limit = 100) {
   return useInfiniteQuery({
     queryKey: ["files", "immich", "assets", filter, limit],
-    queryFn: ({ pageParam }) => {
-      const p = new URLSearchParams({ limit: String(limit) });
-      for (const [k, v] of Object.entries(filter)) if (v) p.set(k, v);
-      if (pageParam) p.set("next", pageParam);
-      return apiGet<ImmichAssetsResponse>(`${BASE}/assets?${p}`);
-    },
+    queryFn: ({ pageParam }) => apiGet<ImmichAssetsResponse>(`${BASE}/assets?${immichAssetParams(filter, limit, pageParam)}`),
     initialPageParam: "",
     getNextPageParam: (last) => last.next ?? undefined,
     enabled,
@@ -82,6 +82,32 @@ export function useImmichAlbums(enabled = true) {
     enabled,
     staleTime: 60_000,
   });
+}
+
+/** The months with photos, newest first (to jump to one): the timeline's, one album's or one person's. */
+export function useImmichTimeline(filter: Pick<ImmichFilter, "album" | "people">, enabled = true) {
+  const p = immichTimelineParams(filter);
+  return useQuery({
+    queryKey: ["files", "immich", "timeline", p.toString()],
+    queryFn: () => apiGet<ImmichTimelineResponse>(`${BASE}/timeline${p.size ? `?${p}` : ""}`),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The people Immich recognised (the key needs `person.read`). */
+export function useImmichPeople(enabled = true) {
+  return useQuery({
+    queryKey: ["files", "immich", "people"],
+    queryFn: () => apiGet<ImmichPeopleResponse>(`${BASE}/people`),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** A person's face through Rave. */
+export function immichPersonThumbUrl(person: Pick<ImmichPerson, "id" | "version">): string {
+  return apiLinkUrl(`${BASE}/people/${encodeURIComponent(person.id)}/thumb?v=${encodeURIComponent(person.version)}`);
 }
 
 /** A thumbnail (`thumbnail`, ~250 px) or preview (`preview`, ~1440 px JPEG) through Rave. */

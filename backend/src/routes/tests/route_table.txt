@@ -318,7 +318,10 @@ GET /api/files/sources/immich/albums | restore_sessions csrf auth files | rate -
 GET /api/files/sources/immich/assets | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/sources/immich/assets/{id}/original | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/sources/immich/assets/{id}/thumb | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/sources/immich/people | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/sources/immich/people/{id}/thumb | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/sources/immich/save | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/sources/immich/timeline | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/sources/mail-attachments | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/trash | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/trash/empty | restore_sessions csrf auth files | rate - | demo refused

@@ -2990,7 +2990,7 @@
       "apiKey": "Clé d’API",
       "apiKeyHint": "Créez une clé dans Immich sous Paramètres du compte → Clés d’API et donnez-lui uniquement ces autorisations :",
       "permissions": "Autorisations",
-      "permissionsHint": "asset.read et asset.view sont requis. Sans asset.download, vous pouvez seulement parcourir ; sans album.read, pas d’albums.",
+      "permissionsHint": "asset.read et asset.view sont nécessaires. Sans asset.download, vous pouvez seulement parcourir ; sans album.read, pas d’albums ; sans person.read, pas de filtre par personnes.",
       "chipBrowse": "Parcourir",
       "chipDownload": "Télécharger",
       "chipNoDownload": "Pas de téléchargement",
@@ -3010,7 +3010,9 @@
       "problemKeyRejected": "Immich n’accepte plus cette clé d’API (elle a été supprimée ou a expiré). Créez une nouvelle clé dans Immich et choisissez Changer de clé.",
       "problemAddressRefused": "L’adresse de ce serveur n’est plus autorisée ici : l’administrateur a changé les hôtes privés autorisés pour Immich. Connectez une adresse autorisée avec Changer de clé, ou demandez à l’administrateur.",
       "problemUnreadable": "La connexion enregistrée ne peut plus être lue sur ce serveur (ses données ont été déplacées ou son fichier de clé a changé). Reconnectez-vous avec Changer de clé.",
-      "problemUnreachable": "Le serveur Immich était injoignable à l’instant. Les photos reviendront dès qu’il répondra."
+      "problemUnreachable": "Le serveur Immich était injoignable à l’instant. Les photos reviendront dès qu’il répondra.",
+      "chipPeople": "Personnes",
+      "noPeopleKey": "Cette clé ne peut pas lire les personnes (person.read) : les photos ne peuvent pas être filtrées selon qui y figure. Ajoutez l’autorisation à la clé dans Immich, puis utilisez Changer de clé."
     },
     "notes": {
       "title": "Notes",
@@ -6648,7 +6650,27 @@
       "searchPlaceholder": "Rechercher dans Immich (ex. plage au coucher du soleil)",
       "searchLabel": "Rechercher dans Immich",
       "problem": "Immich ne fonctionne pas avec la connexion enregistrée. Corrigez-la dans Paramètres → Comptes.",
-      "chatPhotosOnly": "Les photos sont envoyées sous forme d'aperçu Immich (environ 1440 px), pas l'original. Les vidéos ne peuvent pas être envoyées d'ici : enregistrez d'abord la vidéo dans Fichiers, puis envoyez-la depuis Fichiers."
+      "chatPhotosOnly": "Les photos sont envoyées sous forme d'aperçu Immich (environ 1440 px), pas l'original. Les vidéos ne peuvent pas être envoyées d'ici : enregistrez d'abord la vidéo dans Fichiers, puis envoyez-la depuis Fichiers.",
+      "people": "Personnes",
+      "peopleCount": "{count, plural, one {# personne} other {# personnes}}",
+      "peopleSearch": "Trouver une personne",
+      "noPeople": "Aucune personne",
+      "unnamedPerson": "Personne sans nom",
+      "clearPeople": "Effacer les personnes",
+      "peopleMax": "{count} personnes au plus à la fois",
+      "peopleNeedPermission": "La clé d’API n’a pas person.read",
+      "dates": "Dates",
+      "from": "Du",
+      "to": "Au",
+      "clearDates": "Effacer les dates",
+      "upTo": "Jusqu’à {date}",
+      "between": "{from} – {to}",
+      "fromDate": "À partir du {date}",
+      "toDate": "Jusqu’au {date}",
+      "removeFilter": "Retirer {name}",
+      "clearFilters": "Effacer les filtres",
+      "jumpTo": "Aller au mois",
+      "newest": "Plus récentes"
     },
     "share": {
       "open": "Partager…",

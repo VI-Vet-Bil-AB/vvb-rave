@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ChatFileGroup, ChatFileItem, FileEntry, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
+import type { ChatFileGroup, ChatFileItem, FileEntry, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
 
 /*
  * A small Files server for tests (backend routes/files.rs): folders and
@@ -94,7 +94,16 @@ export interface FilesServerOptions {
   /** Thumbnail addresses (after /api, with the query) the server has none for: 415. Every other thumbnail is a small PNG. */
   noThumbs?: (string | RegExp)[];
   /** An Immich server connected (capability `immich`): its photos, albums and what the key may do. */
-  immich?: { assets: ImmichAsset[]; albums?: ImmichAlbum[]; account?: Partial<ImmichAccountView>; problem?: ImmichProblem };
+  immich?: {
+    assets: ImmichAsset[];
+    albums?: ImmichAlbum[];
+    account?: Partial<ImmichAccountView>;
+    problem?: ImmichProblem;
+    /** The people Immich recognised, and which assets each is in (by asset id). */
+    people?: (ImmichPerson & { in?: string[] })[];
+    /** The months of the timeline; by default from the assets' dates. */
+    months?: ImmichMonth[];
+  };
 }
 
 export function immichAsset(p: Partial<ImmichAsset> & { id: string; filename: string }): ImmichAsset {
@@ -218,7 +227,7 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
     }
     if (path === "/files/sources/immich/account" && method === "GET") {
       const account: ImmichAccountView | null = immich
-        ? { host: "https://photos.example.com", key_name: "Rave", permissions: ["asset.read", "asset.view", "asset.download", "album.read"], can_download: true, can_albums: true, broad: false, version: "3.4.2", smart_search: true, connected_at: 1765000000, ...immich.account }
+        ? { host: "https://photos.example.com", key_name: "Rave", permissions: ["asset.read", "asset.view", "asset.download", "album.read", "person.read"], can_download: true, can_albums: true, can_people: true, broad: false, version: "3.4.2", smart_search: true, connected_at: 1765000000, ...immich.account }
         : null;
       return json(200, { available: capabilities.includes("immich"), allows_private: false, account, problem: immich?.problem ?? null });
     }
@@ -228,7 +237,28 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
       let all = immich?.assets ?? [];
       if (q) all = all.filter((a) => a.filename.toLowerCase().includes(q));
       if (album) all = all.slice(0, 1);
+      for (const id of (url.searchParams.get("people") ?? "").split(",").filter(Boolean)) {
+        const inIt = immich?.people?.find((p) => p.id === id)?.in ?? [];
+        all = all.filter((a) => inIt.includes(a.id));
+      }
+      const after = url.searchParams.get("after");
+      const before = url.searchParams.get("before");
+      if (after) all = all.filter((a) => a.date >= Number(after));
+      if (before) all = all.filter((a) => a.date < Number(before));
       return json(200, { items: all, next: null, smart: !!q });
+    }
+    if (path === "/files/sources/immich/timeline" && method === "GET") {
+      if (immich?.months) return json(200, { months: immich.months });
+      const counts = new Map<string, number>();
+      for (const a of immich?.assets ?? []) {
+        const d = new Date(a.date * 1000);
+        const m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        counts.set(m, (counts.get(m) ?? 0) + 1);
+      }
+      return json(200, { months: [...counts].sort((a, b) => b[0].localeCompare(a[0])).map(([month, count]) => ({ month, count })) });
+    }
+    if (path === "/files/sources/immich/people" && method === "GET") {
+      return json(200, { items: (immich?.people ?? []).map((p) => ({ id: p.id, name: p.name, favorite: p.favorite, version: p.version })) });
     }
     if (path === "/files/sources/immich/albums") return json(200, { items: immich?.albums ?? [] });
     if (/^\/files\/sources\/immich\/assets\/[^/]+\/original$/.test(path)) {

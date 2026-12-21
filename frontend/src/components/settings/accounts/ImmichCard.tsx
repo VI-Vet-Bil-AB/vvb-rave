@@ -18,7 +18,7 @@ import { formatDate } from "../format";
 import { CardShell, ServiceChip } from "./CardShell";
 
 /** The permissions Rave asks the key for, as Immich names them. */
-export const IMMICH_PERMISSIONS = ["asset.read", "asset.view", "asset.download", "album.read"] as const;
+export const IMMICH_PERMISSIONS = ["asset.read", "asset.view", "asset.download", "album.read", "person.read"] as const;
 
 /** The connect dialog (also opened again from the card, to change the key). */
 export const useImmichDialog = create<{ open: boolean; openNew: () => void; close: () => void }>((set) => ({
@@ -148,6 +148,7 @@ export function ImmichCard({
       <ServiceChip tone={broken ? "muted" : "ok"}>{t("chipBrowse")}</ServiceChip>
       <ServiceChip tone={account.can_download ? "ok" : "muted"}>{account.can_download ? t("chipDownload") : t("chipNoDownload")}</ServiceChip>
       {account.can_albums && <ServiceChip tone="ok">{t("chipAlbums")}</ServiceChip>}
+      {account.can_people && <ServiceChip tone="ok">{t("chipPeople")}</ServiceChip>}
       {account.smart_search && <ServiceChip tone="ok">{t("chipSmart")}</ServiceChip>}
     </div>
   );
@@ -194,6 +195,7 @@ export function ImmichCard({
         </div>
         {account.broad && <p className="rounded-md bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-300">{t("broad")}</p>}
         {!account.can_download && <p className="text-muted-foreground">{t("noDownload")}</p>}
+        {!account.can_people && <p className="text-muted-foreground" data-testid="immich-no-people">{t("noPeopleKey")}</p>}
         <p className="text-muted-foreground">{t("readOnly")}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => useUiStore.getState().setFilesPlace("immich", true)}>

@@ -2990,7 +2990,7 @@
       "apiKey": "API-Schlüssel",
       "apiKeyHint": "Erstellen Sie in Immich unter Kontoeinstellungen → API-Schlüssel einen Schlüssel mit nur diesen Berechtigungen:",
       "permissions": "Berechtigungen",
-      "permissionsHint": "asset.read und asset.view sind nötig. Ohne asset.download können Sie nur ansehen; ohne album.read gibt es keine Alben.",
+      "permissionsHint": "asset.read und asset.view sind nötig. Ohne asset.download können Sie nur ansehen; ohne album.read gibt es keine Alben; ohne person.read keinen Personenfilter.",
       "chipBrowse": "Ansehen",
       "chipDownload": "Herunterladen",
       "chipNoDownload": "Kein Herunterladen",
@@ -3010,7 +3010,9 @@
       "problemKeyRejected": "Immich akzeptiert diesen API-Schlüssel nicht mehr (er wurde gelöscht oder ist abgelaufen). Erstellen Sie in Immich einen neuen Schlüssel und wählen Sie Schlüssel ändern.",
       "problemAddressRefused": "Diese Serveradresse ist hier nicht mehr erlaubt: Der Administrator hat geändert, auf welchen privaten Hosts Immich liegen darf. Verbinden Sie über Schlüssel ändern eine erlaubte Adresse oder fragen Sie den Administrator.",
       "problemUnreadable": "Die gespeicherte Verbindung kann auf diesem Server nicht mehr gelesen werden (die Daten wurden verschoben oder die Schlüsseldatei hat sich geändert). Verbinden Sie über Schlüssel ändern erneut.",
-      "problemUnreachable": "Der Immich-Server war gerade nicht erreichbar. Die Fotos erscheinen wieder, sobald er antwortet."
+      "problemUnreachable": "Der Immich-Server war gerade nicht erreichbar. Die Fotos erscheinen wieder, sobald er antwortet.",
+      "chipPeople": "Personen",
+      "noPeopleKey": "Dieser Schlüssel kann keine Personen lesen (person.read), daher lassen sich Fotos nicht danach filtern, wer darauf ist. Fügen Sie die Berechtigung in Immich zum Schlüssel hinzu und verwenden Sie dann Schlüssel ändern."
     },
     "notes": {
       "title": "Notizen",
@@ -6648,7 +6650,27 @@
       "searchPlaceholder": "In Immich suchen (z. B. Strand bei Sonnenuntergang)",
       "searchLabel": "In Immich suchen",
       "problem": "Immich funktioniert mit der gespeicherten Verbindung nicht. Beheben Sie das unter Einstellungen → Konten.",
-      "chatPhotosOnly": "Fotos werden als Vorschaubild von Immich (etwa 1440 px) gesendet, nicht als Original. Videos lassen sich hier nicht senden: Speichere das Video zuerst in Dateien und sende es von dort."
+      "chatPhotosOnly": "Fotos werden als Vorschaubild von Immich (etwa 1440 px) gesendet, nicht als Original. Videos lassen sich hier nicht senden: Speichere das Video zuerst in Dateien und sende es von dort.",
+      "people": "Personen",
+      "peopleCount": "{count, plural, one {# Person} other {# Personen}}",
+      "peopleSearch": "Person suchen",
+      "noPeople": "Keine Personen",
+      "unnamedPerson": "Unbenannte Person",
+      "clearPeople": "Personen entfernen",
+      "peopleMax": "Höchstens {count} Personen gleichzeitig",
+      "peopleNeedPermission": "Dem API-Schlüssel fehlt person.read",
+      "dates": "Zeitraum",
+      "from": "Von",
+      "to": "Bis",
+      "clearDates": "Zeitraum entfernen",
+      "upTo": "Bis {date}",
+      "between": "{from} – {to}",
+      "fromDate": "Ab {date}",
+      "toDate": "Bis {date}",
+      "removeFilter": "{name} entfernen",
+      "clearFilters": "Filter entfernen",
+      "jumpTo": "Zu Monat springen",
+      "newest": "Neueste"
     },
     "share": {
       "open": "Teilen…",
