@@ -33,6 +33,7 @@ import {
 } from "@/lib/immichBrowse";
 import { cn } from "@/lib/utils";
 import type { ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichPerson } from "@/types/files";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 
 const SELECT = "h-8 min-w-0 rounded-md border border-border bg-background px-2 text-sm";
 const BUTTON = "inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-sm hover:bg-accent disabled:opacity-50";
@@ -153,20 +154,22 @@ function DatesFilter({ filter, onChange }: { filter: ImmichFilter; onChange: (f:
         <Popover.Content align="start" sideOffset={4} className={cn(POPOVER, "w-64 space-y-2")} aria-label={t("dates")}>
           <label className="flex items-center justify-between gap-2 text-sm">
             {t("from")}
-            <input
-              type="date"
+            <DateTimeField
+              dateOnly
+              ariaLabel={t("from")}
               value={secondsToDay(filter.after, false)}
-              onChange={(e) => onChange({ ...filter, after: dayToSeconds(e.target.value, false) })}
-              className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+              onChange={(v) => onChange({ ...filter, after: dayToSeconds(v, false) })}
+              className="h-8 w-36 text-sm"
             />
           </label>
           <label className="flex items-center justify-between gap-2 text-sm">
             {t("to")}
-            <input
-              type="date"
+            <DateTimeField
+              dateOnly
+              ariaLabel={t("to")}
               value={secondsToDay(filter.before, true)}
-              onChange={(e) => onChange({ ...filter, before: dayToSeconds(e.target.value, true) })}
-              className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+              onChange={(v) => onChange({ ...filter, before: dayToSeconds(v, true) })}
+              className="h-8 w-36 text-sm"
             />
           </label>
           {set && (
