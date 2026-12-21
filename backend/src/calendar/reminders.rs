@@ -65,6 +65,8 @@ pub fn due_local_reminders_in(conn: &Connection, from: i64, to: i64, calendars: 
     let fallback = db::calendar::saved_time_zone(conn);
     // Removed and changed occurrences (a changed one reminds as its own row).
     let skip = db::calendar::series_exceptions(conn)?;
+    // Occurrences RDATEs add (objects CalDAV apps stored).
+    let rdates = db::calendar::series_rdates(conn, calendars)?;
     let deadline = std::time::Instant::now() + Duration::from_millis(500);
     let mut out = Vec::new();
     for ev in events {
@@ -92,25 +94,29 @@ pub fn due_local_reminders_in(conn: &Connection, from: i64, to: i64, calendars: 
         };
         // Starts whose reminder fires in (from, to].
         let (lo, hi) = (from + m * 60, to + m * 60);
-        let starts: Vec<NaiveDateTime> = match &ev.recurrence_rule {
-            None => vec![start],
-            Some(rule) => {
-                // The window in wall-clock time, wide enough for any zone.
-                let slack = chrono::Duration::hours(15);
-                let wall = |t: i64| DateTime::from_timestamp(t, 0).unwrap_or_default().naive_utc();
-                match db::calendar::occurrence_starts(&ev.id, rule, start, form, wall(lo) - slack, wall(hi) + slack, deadline) {
-                    Ok(s) => s.into_iter().filter(|s| skip.get(&ev.id).is_none_or(|k| !k.contains(s))).collect(),
-                    Err(_) => vec![start],
-                }
+        let extra = rdates.get(&ev.id).map(Vec::as_slice).unwrap_or_default();
+        let series = ev.recurrence_rule.is_some() || !extra.is_empty();
+        let starts: Vec<NaiveDateTime> = if series {
+            // The window in wall-clock time, wide enough for any zone.
+            let slack = chrono::Duration::hours(15);
+            let wall = |t: i64| DateTime::from_timestamp(t, 0).unwrap_or_default().naive_utc();
+            // Starts only: a long occurrence that began before the window has nothing to remind of.
+            let (from_wall, to_wall) = (wall(lo) - slack, wall(hi) + slack);
+            match db::calendar::series_occurrences(&ev, extra, from_wall, to_wall, deadline, skip.get(&ev.id)) {
+                Ok(s) => s.into_iter().map(|(s, _)| s).filter(|s| *s >= from_wall).collect(),
+                Err(_) => vec![start],
             }
+        } else {
+            vec![start]
         };
         for s in starts {
             let Some(at) = instant(s) else { continue };
             if at.timestamp() > lo && at.timestamp() <= hi {
                 // Each occurrence of a series by its own id (what the calendar shows).
-                let id = match &ev.recurrence_rule {
-                    Some(_) => db::calendar::occurrence_id(&ev.id, &db::calendar::format_stored_time(s, form)),
-                    None => ev.id.clone(),
+                let id = if series {
+                    db::calendar::occurrence_id(&ev.id, &db::calendar::format_stored_time(s, form))
+                } else {
+                    ev.id.clone()
                 };
                 out.push(DueReminder {
                     id,
