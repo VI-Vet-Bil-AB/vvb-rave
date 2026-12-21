@@ -3285,7 +3285,9 @@
       "unknownSigner": "ukjent",
       "invalidSignature": "Ugyldig signatur",
       "noKey": "Ingen nøkkel for å bekrefte signaturen",
-      "verifying": "PGP-signert – bekrefter …"
+      "verifying": "PGP-signert – bekrefter …",
+      "keyViaWkd": "nøkkel via WKD",
+      "keyFromServer": "nøkkel fra {server}"
     },
     "recipients": {
       "title": "{count, plural, one {# mottaker} other {# mottakere}}",
@@ -4154,7 +4156,8 @@
       "send": "{mode, select, encrypt {Krypter og send} other {Signer og send}}",
       "missingKeysTitle": "Fant ingen nøkkel for noen mottakere",
       "missingKeysDescription": "Disse mottakerne har ingen PGP-nøkkel og vil ikke kunne dekryptere meldingen:",
-      "failed": "PGP-operasjonen mislyktes"
+      "failed": "PGP-operasjonen mislyktes",
+      "keyFromServer": "Krypterer til {address} med nøkkelen funnet på {server}"
     },
     "toast": {
       "alsoScheduled": "Denne meldingen var også planlagt i Utboks; den kopien ble avbrutt så den sendes bare én gang",

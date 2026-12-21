@@ -969,6 +969,49 @@
     // -----------------------------------------------------------------------
 
     #[tokio::test]
+    async fn pgp_keyserver_lookup_off_and_bad_addresses() {
+        // PGP_KEYSERVERS=off: nobody is asked (no network), nothing found.
+        let t = TestEnv::builder("alice@example.com")
+            .config(|c| {
+                c.pgp_enabled = true;
+                c.pgp_keyservers = "off".into();
+            })
+            .build();
+        let ask = |uri: &'static str| {
+            let app = create_router(t.services.clone());
+            let mut req = Request::builder().uri(uri).header("x-requested-with", "XMLHttpRequest");
+            for (name, value) in t.auth_headers() {
+                req = req.header(name, value);
+            }
+            async move {
+                let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+                let status = response.status();
+                let body = response.into_body().collect().await.unwrap().to_bytes();
+                (status, serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default())
+            }
+        };
+        let (status, json) = ask("/api/pgp/keyserver?email=bob%40example.com").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json["found"], false);
+        assert!(json["public_key"].is_null() && json["source"].is_null());
+        for bad in ["/api/pgp/keyserver?email=bob", "/api/pgp/keyserver?email=a%20b%40example.com"] {
+            assert_eq!(ask(bad).await.0, StatusCode::BAD_REQUEST, "{bad}");
+        }
+
+        // Without PGP the route is not there.
+        let t = TestEnv::builder("alice@example.com").config(|c| c.pgp_enabled = false).build();
+        let app = create_router(t.services.clone());
+        let mut req = Request::builder()
+            .uri("/api/pgp/keyserver?email=bob%40example.com")
+            .header("x-requested-with", "XMLHttpRequest");
+        for (name, value) in t.auth_headers() {
+            req = req.header(name, value);
+        }
+        let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
     async fn get_folders_returns_200_with_folder_list() {
         let t = TestEnv::builder("alice@example.com").build();
         let (browser_id, account_id, token) = t.auth.clone();
@@ -8867,6 +8910,7 @@ exit 0
                 ("GET", "/api/calendar/google/connect"),
                 ("GET", "/api/calendar/google/callback"),
                 ("GET", "/api/pgp/wkd?email=a@example.com"),
+                ("GET", "/api/pgp/keyserver?email=a@example.com"),
                 ("GET", "/api/img/u/1/s/x"),
                 ("GET", "/api/avatars?emails=a@example.com"),
                 ("GET", "/api/avatars/img/0123"),

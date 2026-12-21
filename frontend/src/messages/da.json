@@ -3285,7 +3285,9 @@
       "unknownSigner": "ukendt",
       "invalidSignature": "Ugyldig signatur",
       "noKey": "Ingen nøgle til at bekræfte signaturen",
-      "verifying": "PGP-signeret – bekræfter…"
+      "verifying": "PGP-signeret – bekræfter…",
+      "keyViaWkd": "nøgle via WKD",
+      "keyFromServer": "nøgle fra {server}"
     },
     "recipients": {
       "title": "{count, plural, one {# modtager} other {# modtagere}}",
@@ -4154,7 +4156,8 @@
       "send": "{mode, select, encrypt {Kryptér og send} other {Signér og send}}",
       "missingKeysTitle": "Ingen nøgle fundet for nogle modtagere",
       "missingKeysDescription": "Følgende modtagere har ingen PGP-nøgle og vil ikke kunne dekryptere denne besked:",
-      "failed": "PGP-handlingen mislykkedes"
+      "failed": "PGP-handlingen mislykkedes",
+      "keyFromServer": "Krypterer til {address} med nøglen fundet på {server}"
     },
     "toast": {
       "alsoScheduled": "Denne besked var også planlagt i Udbakke; den kopi er annulleret, så den kun sendes én gang",

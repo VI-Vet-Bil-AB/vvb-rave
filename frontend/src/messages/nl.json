@@ -3285,7 +3285,9 @@
       "unknownSigner": "onbekend",
       "invalidSignature": "Ongeldige handtekening",
       "noKey": "Geen sleutel om de handtekening te controleren",
-      "verifying": "PGP-ondertekend - controleren..."
+      "verifying": "PGP-ondertekend - controleren...",
+      "keyViaWkd": "sleutel via WKD",
+      "keyFromServer": "sleutel van {server}"
     },
     "recipients": {
       "title": "{count, plural, one {# ontvanger} other {# ontvangers}}",
@@ -4154,7 +4156,8 @@
       "send": "{mode, select, encrypt {Versleutelen en verzenden} other {Ondertekenen en verzenden}}",
       "missingKeysTitle": "Geen sleutel gevonden voor sommige ontvangers",
       "missingKeysDescription": "De volgende ontvangers hebben geen PGP-sleutel en kunnen dit bericht niet ontsleutelen:",
-      "failed": "PGP-bewerking mislukt"
+      "failed": "PGP-bewerking mislukt",
+      "keyFromServer": "Versleutelen voor {address} met de sleutel gevonden op {server}"
     },
     "toast": {
       "alsoScheduled": "Dit bericht stond ook gepland in Postvak UIT; die kopie is geannuleerd zodat het maar één keer wordt verzonden",

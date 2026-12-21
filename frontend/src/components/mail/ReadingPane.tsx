@@ -64,6 +64,8 @@ import { isEditableImage } from "@/lib/imageEdit";
 import { EditButton } from "@/components/files/EditButton";
 import { useEditFile } from "@/hooks/useEditor";
 import { decryptMessage, verifySignature } from "@/lib/pgp/client";
+import { lookupPublicKey, type KeySource } from "@/lib/pgp/lookup";
+import { PgpKeySourceNote } from "./PgpKeySourceNote";
 import {
   AddressChip,
   AddressList,
@@ -129,6 +131,8 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
   const [pgpDecryptPassphrase, setPgpDecryptPassphrase] = useState("");
   const [pgpDecrypting, setPgpDecrypting] = useState(false);
   const [pgpVerifyStatus, setPgpVerifyStatus] = useState<"idle" | "valid" | "invalid" | "no_key">("idle");
+  // Where the sender's key came from (WKD or a key server), shown with a valid signature.
+  const [pgpKeySource, setPgpKeySource] = useState<KeySource | null>(null);
   const { data: pgpKeys } = usePgpKeys();
   const decryptedFiles = pgpDecrypted?.attachments ?? [];
 
@@ -147,19 +151,17 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
         return;
       }
       try {
-        const { apiGet } = await import("@/lib/api");
-        const { found, public_key } = await apiGet<{ found: boolean; public_key: string | null }>(
-          `/pgp/wkd?email=${encodeURIComponent(senderEmail)}`
-        );
-        if (!found || !public_key) {
+        const found = await lookupPublicKey(senderEmail);
+        if (!found) {
           setPgpVerifyStatus("no_key");
           return;
         }
         const { verified } = await verifySignature({
-          publicKeyArmored: public_key,
+          publicKeyArmored: found.key,
           contentB64: signed_content,
           signature,
         });
+        setPgpKeySource(found.source);
         setPgpVerifyStatus(verified);
       } catch {
         setPgpVerifyStatus("no_key");
@@ -180,16 +182,11 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
     // worker can verify the embedded signature against the correct key.
     let senderPublicKeyArmored: string | undefined;
     if (message.from_address) {
-      try {
-        const { apiGet } = await import("@/lib/api");
-        const wkd = await apiGet<{ found: boolean; public_key: string | null }>(
-          `/pgp/wkd?email=${encodeURIComponent(message.from_address)}`
-        );
-        if (wkd.found && wkd.public_key) {
-          senderPublicKeyArmored = wkd.public_key;
-        }
-      } catch {
-        // WKD lookup failure is non-fatal; decrypt will surface 'no_key' verified status.
+      // Not finding one is non-fatal; decrypt will surface 'no_key' verified status.
+      const found = await lookupPublicKey(message.from_address).catch(() => null);
+      if (found) {
+        senderPublicKeyArmored = found.key;
+        setPgpKeySource(found.source);
       }
     }
     setPgpDecrypting(true);
@@ -264,7 +261,10 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
           )}
           <span className="text-xs font-medium">
             {pgpVerifyStatus === "valid"
-              ? t("signedBy", { address: message.from_address ?? t("unknownSigner") })
+              ? <>
+                  {t("signedBy", { address: message.from_address ?? t("unknownSigner") })}
+                  <PgpKeySourceNote source={pgpKeySource} />
+                </>
               : pgpVerifyStatus === "invalid"
               ? t("invalidSignature")
               : pgpVerifyStatus === "no_key"
@@ -291,7 +291,10 @@ function PgpBodyView({ message, emailTheme, blockRemoteResources, blockProxiedIm
           )}
           <span className="text-xs font-medium">
             {pgpDecrypted.verified === "valid"
-              ? t("signedBy", { address: message.from_address ?? t("unknownSigner") })
+              ? <>
+                  {t("signedBy", { address: message.from_address ?? t("unknownSigner") })}
+                  <PgpKeySourceNote source={pgpKeySource} />
+                </>
               : pgpDecrypted.verified === "invalid"
               ? t("invalidSignature")
               : t("noKey")}
