@@ -7,12 +7,12 @@ use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::mcp::reply_identity::extract_header;
-use super::mailbox::{drafts_folder, folder_uid_props, message_detail, require_folder};
+use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, require_folder, sees_folder};
 use super::send::draft_of;
 use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
 use crate::auth::app_tokens::SCOPE_MAIL_READ;
 use crate::db;
+use crate::mcp::reply_identity::extract_header;
 use crate::routes;
 
 pub(super) const SEARCH_MAIL: ToolDef = ToolDef {
@@ -235,7 +235,7 @@ async fn search_mail(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolErr
         .as_array()
         .map(|r| {
             r.iter()
-                .filter(|m| !crate::shared_mailbox::is_shared(m["folder_name"].as_str().unwrap_or("")))
+                .filter(|m| sees_folder(m["folder_name"].as_str().unwrap_or("")))
                 .take(limit)
                 .map(|m| {
                     let flags = flag_list(&m["flags"]);
@@ -434,7 +434,7 @@ async fn list_folders(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let rows: Vec<Value> = folders
         .iter()
         .filter(|f| !f.flags.to_ascii_lowercase().contains("\\noselect"))
-        .filter(|f| !crate::shared_mailbox::is_shared(&f.name))
+        .filter(|f| sees_folder(&f.name))
         .map(|f| {
             let special = special_use(f).or_else(|| (archive.as_deref() == Some(f.name.as_str())).then_some("archive"));
             json!({ "name": f.name, "special_use": special, "unread": f.unread_count, "total": f.total_count, "subscribed": f.is_subscribed })
@@ -450,7 +450,7 @@ async fn list_accounts(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let (mut identities, accounts) =
         user_db(ctx, |c| Ok((db::identities::list_identities(c)?, db::fetch_accounts::list_accounts(c)?))).await?;
     // A shared mailbox's addresses are not the agent's to send as.
-    identities.retain(|i| i.shared_mailbox_id.is_none());
+    identities.retain(own_identity);
     let names: std::collections::HashMap<i64, String> = accounts.iter().map(|a| (a.id, a.name.clone())).collect();
     let ids: Vec<Value> = identities
         .iter()

@@ -7,14 +7,14 @@ use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
 use super::mail_organize::bulk_move;
 use super::mail_read::{address_list, body_text};
-use super::mailbox::{drafts_folder, folder_uid_props, message_detail};
+use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, personal_identity};
 use super::send::{NO_SUCH_DRAFT, draft_of, staged_draft, stored_draft};
 use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, user_db, AUDIT_NAME_CHARS};
 use crate::auth::app_tokens::SCOPE_MAIL_DRAFT;
 use crate::db;
+use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
 use crate::routes;
 
 pub(super) const CREATE_DRAFT: ToolDef = ToolDef {
@@ -164,17 +164,6 @@ enum Target {
     /// saved; `read_uid`: where the copy changed was read (saved only if the
     /// draft is still there).
     Existing { id: uuid::Uuid, drop_files: Vec<db::drafts::DraftAttachment>, read_uid: u32 },
-}
-
-/// An identity an agent may write as: the user's own, never a shared
-/// mailbox's (those are for the members themselves).
-async fn personal_identity(ctx: &ToolCtx, id: Option<i64>) -> Result<(), ToolError> {
-    let Some(id) = id else { return Ok(()) };
-    match user_db(ctx, move |c| db::identities::get_identity(c, id)).await? {
-        Some(i) if i.shared_mailbox_id.is_none() => Ok(()),
-        Some(_) => Err("That address is a shared mailbox's; AI agents cannot write as it. list_accounts gives the user's own addresses.".into()),
-        None => Err("No identity with that id; list_accounts gives the ids".into()),
-    }
 }
 
 /// Save through `POST /api/drafts/{uuid}`, as the compose window's autosave
@@ -428,7 +417,7 @@ async fn draft_reply(ctx: &ToolCtx, a: ReplyArgs) -> Result<ToolOutput, ToolErro
     recipients.extend(cc_list.iter().cloned());
     let accounts: Vec<ReplyAccount> = accounts.into_iter().map(|a| ReplyAccount { id: a.id, name: a.name, username: a.username }).collect();
     // Never a shared mailbox's address: an agent does not write as one.
-    let personal: Vec<_> = identities.iter().filter(|i| i.shared_mailbox_id.is_none()).cloned().collect();
+    let personal: Vec<_> = identities.iter().filter(|i| own_identity(i)).cloned().collect();
     let picked = reply_identity_id(&recipients, Some(&raw), detail["fetched_from"].as_str(), &personal, &accounts);
     let identity = a.from_identity_id.or(picked);
 
@@ -603,7 +592,7 @@ is from ({} refused). Leave those out, or ask the user to change them in Rave.",
             user_db(ctx, db::identities::list_identities)
                 .await?
                 .into_iter()
-                .find(|i| i.shared_mailbox_id.is_none() && i.email.to_lowercase() == from)
+                .find(|i| own_identity(i) && i.email.to_lowercase() == from)
                 .map(|i| i.id)
         }
     };

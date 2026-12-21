@@ -1,7 +1,8 @@
-//! Which mail an agent's tools reach: the folders it sees (shared mailboxes
-//! are left out), folder names to the web's encrypted ids, the messages a
-//! call names, and reading one message as the web does. The mail tools
-//! resolve folders and messages through here only.
+//! Which mail an agent's tools reach: the folders it sees and the
+//! identities it writes as (shared mailboxes are left out of both), folder
+//! names to the web's encrypted ids, the messages a call names, and reading
+//! one message as the web does. The mail tools resolve folders, messages
+//! and identities through here only.
 
 use axum::Extension;
 use axum::extract::Path;
@@ -46,11 +47,33 @@ pub(super) fn check_uids(uids: &[u32]) -> Result<(), ToolError> {
     Ok(())
 }
 
-/// The user's folders an agent sees: shared mailboxes are left out (they
-/// are other people's mail too; an opt-in per token may come later).
+/// Whether an agent sees a folder: not a shared mailbox's (they are other
+/// people's mail too; an opt-in per token may come later).
+pub(super) fn sees_folder(name: &str) -> bool {
+    !crate::shared_mailbox::is_shared(name)
+}
+
+/// Whether an agent may write as an identity: the user's own, not a shared
+/// mailbox's (see [`sees_folder`]).
+pub(super) fn own_identity(identity: &db::identities::Identity) -> bool {
+    identity.shared_mailbox_id.is_none()
+}
+
+/// An identity an agent may write as: the user's own, never a shared
+/// mailbox's (those are for the members themselves).
+pub(super) async fn personal_identity(ctx: &ToolCtx, id: Option<i64>) -> Result<(), ToolError> {
+    let Some(id) = id else { return Ok(()) };
+    match user_db(ctx, move |c| db::identities::get_identity(c, id)).await? {
+        Some(i) if own_identity(&i) => Ok(()),
+        Some(_) => Err("That address is a shared mailbox's; AI agents cannot write as it. list_accounts gives the user's own addresses.".into()),
+        None => Err("No identity with that id; list_accounts gives the ids".into()),
+    }
+}
+
+/// The user's folders an agent sees ([`sees_folder`]).
 pub(super) async fn folders(ctx: &ToolCtx) -> Result<Vec<db::folders::CachedFolder>, ToolError> {
     let mut all = user_db(ctx, db::folders::get_all_folders).await?;
-    all.retain(|f| !crate::shared_mailbox::is_shared(&f.name));
+    all.retain(|f| sees_folder(&f.name));
     Ok(all)
 }
 
