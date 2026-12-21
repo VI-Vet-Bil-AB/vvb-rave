@@ -260,10 +260,40 @@ fn unescape(s: &str) -> String {
 }
 
 /// Whether the guests must answer again (RFC 5546 §2.1.4): the time,
-/// repetition, removed occurrences or place changed. The caller then raises
-/// SEQUENCE and sets the guests' answers back to NEEDS-ACTION.
+/// repetition or place changed, or an occurrence came back. Occurrences
+/// only removed (EXDATEs added, their changed occurrences gone) are not:
+/// they are cancelled alone and the answers to the rest still hold. The
+/// caller then raises SEQUENCE; the guests are asked again once the update
+/// goes out.
 pub fn significant_change(before: &Object, after: &Object) -> bool {
-    before.shape(true) != after.shape(true)
+    let (old, new) = (exdate_set(before), exdate_set(after));
+    if !old.is_subset(&new) {
+        return true;
+    }
+    let gone: BTreeSet<&str> = new.difference(&old).map(|(_, v)| v.as_str()).collect();
+    let rest = |o: &Object| -> BTreeMap<String, Vec<String>> {
+        o.shape(true)
+            .into_iter()
+            .filter(|(k, _)| !gone.contains(k.as_str()))
+            .map(|(k, v)| (k, v.into_iter().filter(|l| !l.to_ascii_uppercase().starts_with("EXDATE")).collect()))
+            .collect()
+    };
+    rest(before) != rest(after)
+}
+
+/// The master's EXDATE values, each with the parameters of its line.
+fn exdate_set(o: &Object) -> BTreeSet<(String, String)> {
+    o.master()
+        .map(|m| {
+            m.get_all("EXDATE")
+                .into_iter()
+                .flat_map(|l| {
+                    let params = l.text()[..l.text().len() - l.value().len() - 1].trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == '-').to_string();
+                    l.value().split(',').map(move |v| (params.clone(), v.trim().to_string())).collect::<Vec<_>>()
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Whether anything the guests see changed (title, notes, link... too).
@@ -275,20 +305,7 @@ pub fn any_change(before: &Object, after: &Object) -> bool {
 /// added, their changed occurrences gone): each as its RECURRENCE-ID line.
 /// `None` when the change was more than that.
 fn removed_occurrences(before: &Object, after: &Object) -> Option<Vec<String>> {
-    let exdates = |o: &Object| -> BTreeSet<(String, String)> {
-        o.master()
-            .map(|m| {
-                m.get_all("EXDATE")
-                    .into_iter()
-                    .flat_map(|l| {
-                        let params = l.text()[..l.text().len() - l.value().len() - 1].trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == '-').to_string();
-                        l.value().split(',').map(move |v| (params.clone(), v.trim().to_string())).collect::<Vec<_>>()
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    let (old, new) = (exdates(before), exdates(after));
+    let (old, new) = (exdate_set(before), exdate_set(after));
     if !old.is_subset(&new) || old == new {
         return None;
     }
@@ -411,6 +428,18 @@ pub fn plan(before: Option<&Object>, after: Option<&Object>, me: &[String], now:
         }
     }
     out
+}
+
+/// The whole event as a REQUEST to every guest it has (`after`, the object
+/// as it is now): not sent itself, it is what invitations still held for
+/// the event are brought up to ([`held::hold`]).
+pub fn current_request(after: &Object, me: &[String], now: DateTime<Utc>) -> Option<Message> {
+    if after.cancelled() || role_of(after.organizer().as_deref(), &after.guests(), me) != Role::Organizer {
+        return None;
+    }
+    let mine = |a: &str| me.iter().any(|m| m.trim().eq_ignore_ascii_case(a));
+    let to: Vec<String> = after.guests().into_iter().filter(|g| !g.not_by_server && !mine(&g.email)).map(|g| g.email).collect();
+    message(after, Method::Request, to, None, now)
 }
 
 fn unique(mut v: Vec<String>) -> Vec<String> {
@@ -633,11 +662,15 @@ pub async fn schedule_object(
     if role_of(base.organizer().as_deref(), &base.guests(), me) != Role::Organizer {
         return None;
     }
-    let messages = plan(b.as_ref(), a.as_ref(), me, Utc::now());
-    let guests = a.as_ref().map(|o| o.guests().len()).unwrap_or(0);
+    let now = Utc::now();
+    let messages = plan(b.as_ref(), a.as_ref(), me, now);
+    // The guests it has or had: a cancellation to more than the limit is refused too.
+    let count = |o: &Option<Object>| o.as_ref().map(|o| o.guests().len()).unwrap_or(0);
+    let guests = count(&b).max(count(&a));
     if messages.is_empty() && guests <= MAX_GUESTS {
         return None;
     }
+    let current = a.as_ref().and_then(|o| current_request(o, me, now));
     let from = deliver::SendAs::Address(base.organizer().unwrap_or_else(|| session.email.clone()));
-    Some(deliver::send(services, session, from, messages, guests, target, mode).await)
+    Some(deliver::send(services, session, from, (messages, current), guests, target, mode).await)
 }

@@ -857,6 +857,37 @@ async fn a_members_held_meeting_goes_only_while_the_share_allows_changes() {
     assert_eq!(schedule_status(&raw, "mailto:guest@example.org"), "3.8");
 }
 
+#[tokio::test]
+async fn a_members_held_meeting_waits_while_the_owner_is_unavailable() {
+    let e = env().await;
+    let (fam, _) = e.new_calendar(&e.alice, "Family").await;
+    let share = e.share(fam, BOB, "write").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let res = format!("/dav/calendars/bob@example.com/s-{share}/m7.ics");
+    let bobs = with_guest("m7@x", "20270314T090000Z", "Bob's party").replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:bob@example.com");
+    assert_eq!(e.dav(Some(&b), "PUT", &res, &[], &bobs).await.0, StatusCode::CREATED);
+    assert_eq!(outcomes(&e, &e.bob.1), ["held"]);
+    let set_disabled = |at: Option<i64>| {
+        let (alice, db) = (e.alice.1.clone(), e.services.server_db.clone());
+        async move {
+            crate::db::server::with_server_db(&db, move |c| {
+                c.execute("UPDATE users SET disabled_at = ?2 WHERE user_hash = ?1", rusqlite::params![alice, at]).map(|_| ()).map_err(|e| e.to_string())
+            })
+            .await
+            .unwrap()
+        }
+    };
+    // The owner's account is disabled for a while: the share is not revoked, it waits.
+    set_disabled(Some(5)).await;
+    let (_, v) = e.call(&e.bob, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!((v["sent"].as_i64(), v["expired"].as_i64(), v["waiting"].as_i64()), (Some(0), Some(0), Some(1)), "{v}");
+    assert_eq!(outcomes(&e, &e.bob.1), ["held"]);
+    set_disabled(None).await;
+    let (_, v) = e.call(&e.bob, "POST", "/api/calendar/scheduling/held", None).await;
+    assert_eq!(v["sent"].as_i64(), Some(1), "{v}");
+    assert_eq!(outcomes(&e, &e.bob.1), ["released"]);
+}
+
 /// What a REPLY by mail leaves (`scheduling::incoming`): a guest's answer.
 fn answered(e: &Env, uid: &str, answers: &str) {
     let conn = test_open_db(&e._t.data, &e.alice.1);

@@ -189,8 +189,11 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
   address of a shared mailbox never sends invitations. The mail goes through the outbox like any
   other (and through that address's own mail server, if it has one); it is not copied to Sent.
 - **What the guests get**: a new time, place or repetition asks them again (their answers go back
-  to *No answer yet*); a new title or notes only informs them. A guest you remove gets a
-  cancellation, and deleting one occurrence of a repeating meeting cancels only that one.
+  to *No answer yet* once the update is emailed; a change you keep to yourself leaves them as
+  they are); a new title or notes only informs them. A guest you remove gets a cancellation (the
+  form says so, also when you remove every guest), and deleting one occurrence of a repeating
+  meeting cancels only that one and keeps the answers. Someone never emailed about a meeting is
+  never emailed its cancellation.
 - **Answers**: when a guest answers, *Accepted*, *Declined* or *Maybe* shows next to their address
   in the event. Rave applies answers as the mail arrives (when Settings → Search → *Search
   indexing* is *Full text*, as it is for new users), else when you open the mail. Only an answer

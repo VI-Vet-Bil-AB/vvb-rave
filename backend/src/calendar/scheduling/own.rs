@@ -32,6 +32,17 @@ pub struct GuestStatus {
     /// DTSTAMP of the REPLY that set it: an older one is not applied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dtstamp: Option<String>,
+    /// The SEQUENCE of the last invitation (REQUEST) Rave queued for this
+    /// guest: their answer to it, or to a later one, is current. `None`
+    /// (answers kept before this was recorded): the event's SEQUENCE.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent: Option<i64>,
+}
+
+impl GuestStatus {
+    fn needs_action() -> GuestStatus {
+        GuestStatus { partstat: "NEEDS-ACTION".into(), ..Default::default() }
+    }
 }
 
 pub type Statuses = BTreeMap<String, GuestStatus>;
@@ -326,15 +337,29 @@ fn organizes(conn: &Connection, ev: &OwnEvent, login: &str, authors: &Authors) -
 pub(super) struct Prepared {
     pub(super) messages: Vec<super::Message>,
     pub(super) calendar: i64,
+    /// The guests the event has or had (the most of before and after): over
+    /// [`super::MAX_GUESTS`] nothing is sent, a cancellation neither.
     pub(super) guests: usize,
     pub(super) target: String,
+    /// The master the event has now (`None`: deleted), the address it is
+    /// organized from and its SEQUENCE before the change: what
+    /// [`record_sent`] needs once the messages went out.
+    pub(super) master: Option<String>,
+    pub(super) organizer: String,
+    pub(super) old_sequence: i64,
+    /// The whole event as an invitation to every guest now (not sent
+    /// itself): what invitations still held for it are brought up to
+    /// ([`super::held::hold`]).
+    pub(super) current: Option<super::Message>,
 }
 
 /// Plan a change of an own event and keep its scheduling state: SEQUENCE
-/// raised for a significant change (and the guests' answers back to
-/// NEEDS-ACTION), the user marked as organizer, the DTSTAMP. `before`: the
-/// event as it was (None: new); `after`: the master id it has now (None:
-/// deleted). Nothing for an event without guests or someone else's.
+/// raised for a significant change (not for occurrences only removed), the
+/// answers of guests no longer invited dropped, the DTSTAMP. The guests'
+/// answers are set back to NEEDS-ACTION, and the user marked as organizer,
+/// only once an invitation actually goes out ([`record_sent`]). `before`:
+/// the event as it was (None: new); `after`: the master id it has now
+/// (None: deleted). Nothing for an event without guests or someone else's.
 ///
 /// `sender`: who organizes when the event is in someone else's calendar
 /// (a member of a shared calendar, [`super::shared`]); `None`: the
@@ -386,16 +411,14 @@ pub(super) fn prepare(
         if significant {
             sequence += 1;
         }
-        // The answers of guests still invited; all asked again after a significant change.
-        let statuses: Statuses = if significant {
-            Statuses::new()
-        } else {
-            a.statuses.iter().filter(|(k, _)| new_guests.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect()
-        };
+        // The answers of guests still invited. After a significant change
+        // they are asked again once the update goes out (`record_sent`):
+        // until then their answers to what they have still count.
+        let statuses: Statuses = a.statuses.iter().filter(|(k, _)| new_guests.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
         let json = (!statuses.is_empty()).then(|| serde_json::to_string(&statuses).unwrap_or_default());
         conn.execute(
-            "UPDATE calendar_events SET sequence = ?2, dtstamp = ?3, i_organize = 1, organizer = ?4, guest_status = ?5 WHERE id = ?1",
-            params![a.master.id, sequence, ie::stamp(now), sender.email, json],
+            "UPDATE calendar_events SET sequence = ?2, dtstamp = ?3, guest_status = ?4 WHERE id = ?1",
+            params![a.master.id, sequence, ie::stamp(now), json],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -406,7 +429,47 @@ pub(super) fn prepare(
     let after_obj = after.as_ref().and_then(|a| Object::parse(&render(a, &sender, &new_guests, sequence, now), None));
     let messages = plan(before_obj.as_ref(), after_obj.as_ref(), &me, now);
     let target = after.as_ref().or(before.as_ref()).map(|e| e.master.id.clone()).unwrap_or_default();
-    Ok(Some(Prepared { messages, calendar, guests: new_guests.len(), target }))
+    Ok(Some(Prepared {
+        messages,
+        calendar,
+        guests: old_guests.len().max(new_guests.len()),
+        target,
+        master: after.as_ref().map(|a| a.master.id.clone()),
+        organizer: sender.email,
+        old_sequence: old_seq,
+        current: after_obj.as_ref().and_then(|a| super::current_request(a, &me, now)),
+    }))
+}
+
+/// After a change's messages went out (`queued`; `held` with `queued`
+/// false): the user organizes the meeting now (`i_organize`, `organizer`),
+/// and every guest a whole-event invitation was queued for has its
+/// SEQUENCE noted (`GuestStatus::sent`); a guest who gets a higher SEQUENCE
+/// than they had (a significant change) is asked again (NEEDS-ACTION).
+/// Nothing is written for an event that is gone.
+pub(super) fn record_sent(conn: &Connection, p: &Prepared, queued: bool) -> Result<(), String> {
+    let Some(id) = p.master.as_deref() else { return Ok(()) };
+    let Some(ev) = load_master(conn, id)? else { return Ok(()) };
+    let mut statuses = ev.statuses.clone();
+    if queued {
+        for m in p.messages.iter().filter(|m| m.method == super::Method::Request && m.recurrence_id.is_empty()) {
+            for g in &m.to {
+                let st = statuses.entry(g.clone()).or_insert_with(GuestStatus::needs_action);
+                let had = st.sent.unwrap_or(p.old_sequence);
+                if m.sequence > had {
+                    *st = GuestStatus::needs_action();
+                }
+                st.sent = Some(m.sequence.max(st.sent.unwrap_or(0)));
+            }
+        }
+    }
+    let json = (!statuses.is_empty()).then(|| serde_json::to_string(&statuses).unwrap_or_default());
+    conn.execute(
+        "UPDATE calendar_events SET i_organize = 1, organizer = ?2, guest_status = ?3 WHERE id = ?1",
+        params![id, p.organizer, json],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
 }
 
 /// One write's scheduling: the event as it was (`before`, `None` for a
@@ -505,8 +568,16 @@ pub(super) async fn run(
                 Some(s) => deliver::SendAs::Address(s.email.clone()),
                 None => deliver::SendAs::Calendar(p.calendar),
             };
-            deliver::send(services, session, from, p.messages, p.guests, &p.target, mode).await
+            let current = p.current.clone();
+            deliver::send(services, session, from, (p.messages.clone(), current), p.guests, &p.target, mode).await
         };
+        if matches!(outcome.status, "queued" | "held") && outcome.guests > 0 {
+            let queued = outcome.status == "queued";
+            let written = db::pool::with_user_db(&services.db_pool_manager, events_of, move |conn| record_sent(conn, &p, queued)).await;
+            if let Err(e) = written {
+                tracing::warn!(error = %e, "Scheduling: noting the invitations sent failed");
+            }
+        }
         total = Some(match total {
             None => outcome,
             Some(mut t) if t.status == outcome.status => {

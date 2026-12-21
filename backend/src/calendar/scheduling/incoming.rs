@@ -7,10 +7,11 @@
 //!   can add one). Without `TRUSTED_AUTHSERV_IDS` (or the user's trusted
 //!   servers) a forged From is not caught by DMARC, so the From alone decides.
 //! - **REPLY** to a meeting the user organizes: the guest's answer (PARTSTAT)
-//!   is recorded when the mail's From or Sender is that guest, the guest is
-//!   invited, SEQUENCE is not older than the event's and DTSTAMP is newer
-//!   than the guest's last applied answer. An answer for one occurrence
-//!   (RECURRENCE-ID) is not recorded (answers are kept per meeting).
+//!   is recorded when the mail is from that guest, the guest is invited,
+//!   SEQUENCE is not older than the last invitation Rave sent the guest
+//!   (else the event's) and DTSTAMP is newer than the guest's last applied
+//!   answer. An answer for one occurrence (RECURRENCE-ID) is not recorded
+//!   (answers are kept per meeting).
 //! - **REQUEST** for a meeting the user is a guest of (an invitation they
 //!   answered, kept in Rave's calendar): the update is applied when the
 //!   mail is from the meeting's organizer, the organizer is the same, and
@@ -27,7 +28,7 @@
 use rusqlite::{params, Connection};
 use sha2::Digest;
 
-use super::own::{load_by_uid, GuestStatus, OwnEvent};
+use super::own::{load_by_uid, OwnEvent};
 use super::{address_of, method_of, Object, MAX_INCOMING_BYTES};
 use crate::db;
 use crate::db::calendar::{parse_stored_time, TimeForm};
@@ -242,14 +243,19 @@ fn reply(
     if occurrence || !matches!(partstat.as_str(), "ACCEPTED" | "DECLINED" | "TENTATIVE" | "DELEGATED" | "NEEDS-ACTION") {
         return Ok("ignored");
     }
-    if sequence < ev.sequence {
+    // An answer to an older invitation than the last one the guest got (a
+    // change not sent yet, or sent quietly, does not make it old).
+    let mut statuses = ev.statuses.clone();
+    let current = statuses.get(&who).and_then(|s| s.sent).unwrap_or(ev.sequence);
+    if sequence < current {
         return Ok("stale");
     }
-    let mut statuses = ev.statuses.clone();
     if statuses.get(&who).and_then(|s| s.dtstamp.as_deref()).is_some_and(|old| !dtstamp.is_empty() && old >= dtstamp) {
         return Ok("stale");
     }
-    statuses.insert(who, GuestStatus { partstat, dtstamp: Some(dtstamp.to_string()).filter(|d| !d.is_empty()) });
+    let st = statuses.entry(who).or_default();
+    st.partstat = partstat;
+    st.dtstamp = Some(dtstamp.to_string()).filter(|d| !d.is_empty());
     conn.execute(
         "UPDATE calendar_events SET guest_status = ?2 WHERE id = ?1",
         params![ev.master.id, serde_json::to_string(&statuses).map_err(|e| e.to_string())?],

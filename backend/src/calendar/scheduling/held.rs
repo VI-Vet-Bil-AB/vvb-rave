@@ -67,35 +67,57 @@ pub const NOTICE_SECS: i64 = 3600;
 struct HeldRow {
     log_id: i64,
     outbox_id: String,
+    method: String,
     recurrence_id: String,
     to: Vec<String>,
 }
 
 fn held_rows_of(conn: &Connection, uid: &str) -> Result<Vec<HeldRow>, Refusal> {
     let mut st = conn.prepare(
-        "SELECT l.id, l.message_id, l.recurrence_id, o.to_addrs FROM itip_log l JOIN outbox o ON o.id = l.message_id
+        "SELECT l.id, l.message_id, l.method, l.recurrence_id, o.to_addrs FROM itip_log l JOIN outbox o ON o.id = l.message_id
          WHERE l.direction = 'out' AND l.outcome = 'held' AND l.ical_uid = ?1 AND o.state = 'held' ORDER BY l.id",
     )?;
     let rows = st.query_map([uid], |r| {
-        let to: String = r.get(3)?;
-        Ok(HeldRow { log_id: r.get(0)?, outbox_id: r.get(1)?, recurrence_id: r.get(2)?, to: serde_json::from_str(&to).unwrap_or_default() })
+        let to: String = r.get(4)?;
+        Ok(HeldRow { log_id: r.get(0)?, outbox_id: r.get(1)?, method: r.get(2)?, recurrence_id: r.get(3)?, to: serde_json::from_str(&to).unwrap_or_default() })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Whether anything for this UID ever went to the outbox.
-fn ever_sent(conn: &Connection, uid: &str) -> Result<bool, Refusal> {
-    Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM itip_log WHERE direction = 'out' AND ical_uid = ?1 AND outcome IN ('queued', 'released'))",
-        [uid],
-        |r| r.get(0),
-    )?)
+/// Invitations to the whole event still held for its UID are brought up
+/// to the event as it is now (`current`: its REQUEST to every guest): the
+/// calendar part, subject and text, and only guests it still has.
+fn refresh(tx: &Connection, current: &Message) -> Result<(), Refusal> {
+    for r in held_rows_of(tx, &current.uid)? {
+        if r.method != Method::Request.as_str() || !r.recurrence_id.is_empty() {
+            continue;
+        }
+        let left: Vec<String> = r.to.iter().filter(|a| current.to.contains(a)).cloned().collect();
+        if left.is_empty() {
+            tx.execute("DELETE FROM outbox WHERE id = ?1 AND state = 'held'", [&r.outbox_id])?;
+            tx.execute("UPDATE itip_log SET outcome = 'superseded' WHERE id = ?1", [r.log_id])?;
+            continue;
+        }
+        let json = serde_json::to_string(&left).unwrap_or_default();
+        tx.execute(
+            "UPDATE outbox SET to_addrs = ?2, subject = ?3, text_body = ?4, calendar = ?5 WHERE id = ?1 AND state = 'held'",
+            params![r.outbox_id, json, current.subject, current.text, current.ics],
+        )?;
+        tx.execute(
+            "UPDATE itip_log SET recipients = ?2, peer = ?3, sequence = ?4 WHERE id = ?1",
+            params![r.log_id, left.len() as i64, left[0], current.sequence],
+        )?;
+    }
+    Ok(())
 }
 
 /// Hold a change's messages for the user's next sign-in, coalesced with
-/// those already held for the same event (module docs). Returns the
-/// recipients now held for this change.
-pub fn hold(conn: &Connection, sender: &Sender, messages: &[Message], target: &str, now: i64) -> Result<usize, Refusal> {
+/// those already held for the same event (module docs); `current`: the
+/// whole event as an invitation now, which held invitations to the whole
+/// event are brought up to (a later change that removed an occurrence or a
+/// guest, or added one, is in what they get). Returns the recipients now
+/// held for this change.
+pub fn hold(conn: &Connection, sender: &Sender, messages: &[Message], target: &str, now: i64, current: Option<&Message>) -> Result<usize, Refusal> {
     deliver::plain_recipients(messages)?;
     db::write_atomic_typed(conn, |tx| {
         let due = stamp(now);
@@ -124,7 +146,7 @@ pub fn hold(conn: &Connection, sender: &Sender, messages: &[Message], target: &s
                 }
             }
             // Nobody was ever told of this event: nobody needs telling it is off.
-            if m.method == Method::Cancel && !ever_sent(tx, &m.uid)? {
+            if m.method == Method::Cancel && !deliver::ever_sent(tx, &m.uid)? {
                 continue;
             }
             let id = uuid::Uuid::new_v4().to_string();
@@ -155,6 +177,9 @@ pub fn hold(conn: &Connection, sender: &Sender, messages: &[Message], target: &s
                 params![now, m.method.as_str(), m.uid, m.recurrence_id, m.sequence, id, to[0], to.len() as i64, target],
             )?;
             held += to.len();
+        }
+        if let Some(c) = current {
+            refresh(tx, c)?;
         }
         Ok(held)
     })
@@ -365,22 +390,9 @@ pub async fn settle(services: &crate::routes::AppServices, user_hash: &str, sess
         let env = crate::calendar::sharing::Env::of(services);
         for (id, target) in &targets {
             let Some((share, event)) = crate::calendar::sharing::parse_event_id(target) else { continue };
-            let allowed = match crate::calendar::sharing::resolve(&env, user_hash, share).await {
-                Ok(s) if s.share.role == crate::calendar::sharing::Role::Write => {
-                    owners.insert(target.clone(), s.share.owner_hash.clone());
-                    let (event, cal) = (event.to_string(), s.calendar_id);
-                    // Still in that calendar (a CANCEL's event is gone: fine).
-                    db::pool::with_user_db(pool, &s.share.owner_hash, move |c| db::calendars::calendar_of(c, &event).map_err(|e| e.to_string()))
-                        .await
-                        .is_ok_and(|in_cal| in_cal.is_none_or(|k| k == cal))
-                }
-                Ok(s) => {
-                    owners.insert(target.clone(), s.share.owner_hash.clone());
-                    false
-                }
-                Err(_) => false,
-            };
-            access.insert(*id, if allowed { Access::Allowed } else { Access::Revoked });
+            if let Some(a) = share_access(&env, user_hash, share, event, &mut owners, target).await {
+                access.insert(*id, a);
+            }
         }
     }
     let (settings, now, send) = (super::settings(), chrono::Utc::now().timestamp(), session.is_some());
@@ -427,6 +439,63 @@ pub async fn settle(services: &crate::routes::AppServices, user_hash: &str, sess
         }
     }
     done
+}
+
+/// Whether the user may still send a held meeting of the calendar shared
+/// with them as `share` (the event `event` there): [`Access::Revoked`] only
+/// when that is known (the share is gone or no longer `write`, the
+/// calendar is gone, the event left it); `None` when it could not be told
+/// now (the owner's account unavailable for a while, a database error):
+/// the message waits, until it expires.
+async fn share_access(
+    env: &crate::calendar::sharing::Env,
+    user_hash: &str,
+    share: &str,
+    event: &str,
+    owners: &mut HashMap<String, String>,
+    target: &str,
+) -> Option<Access> {
+    use crate::calendar::sharing::{self, Role, ShareError};
+    // Shared calendars are never reached from an agent's task: nothing to tell.
+    if db::pool::in_agent_task() {
+        return None;
+    }
+    match sharing::resolve(env, user_hash, share).await {
+        Ok(s) => {
+            owners.insert(target.to_string(), s.share.owner_hash.clone());
+            if s.share.role != Role::Write {
+                return Some(Access::Revoked);
+            }
+            let (event, cal) = (event.to_string(), s.calendar_id);
+            // Still in that calendar (a CANCEL's event is gone: fine).
+            match db::pool::with_user_db(&env.pool, &s.share.owner_hash, move |c| db::calendars::calendar_of(c, &event).map_err(|e| e.to_string())).await {
+                Ok(in_cal) => Some(if in_cal.is_none_or(|k| k == cal) { Access::Allowed } else { Access::Revoked }),
+                Err(e) => {
+                    tracing::warn!(error = %e, "Calendar: checking a held invitation's shared calendar failed");
+                    None
+                }
+            }
+        }
+        Err(ShareError::NotFound) => {
+            // Not found answers alike for a share that is gone, a calendar
+            // that is gone and an owner unavailable for now: tell them apart.
+            let (id, me) = (share.to_string(), user_hash.to_string());
+            match db::server::with_server_db(&env.server_db, move |c| sharing::share_for_member(c, &id, &me)).await {
+                Ok(None) => Some(Access::Revoked),
+                Ok(Some(row)) if row.role != Role::Write => Some(Access::Revoked),
+                Ok(Some(row)) if sharing::owner_usable(env, &row.owner_hash).await => Some(Access::Revoked),
+                Ok(Some(_)) => None,
+                Err(e) => {
+                    tracing::warn!(error = %e, "Calendar: checking a held invitation's share failed");
+                    None
+                }
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = ?e, "Calendar: checking a held invitation's share failed");
+            None
+        }
+    }
 }
 
 /// [`settle`] in the background, after a sign-in (`GET /api/auth/session`):
