@@ -3285,7 +3285,14 @@
       "unknownSigner": "unknown",
       "invalidSignature": "Invalid signature",
       "noKey": "No key to verify signature",
-      "verifying": "PGP signed - verifying..."
+      "verifying": "PGP signed - verifying...",
+      "notSigned": "Not signed",
+      "decryptFailed": "Could not decrypt. Check the passphrase; the message may not be encrypted for your key.",
+      "encryptedParts": "Part of this message is PGP encrypted",
+      "encryptedFiles": "{count, plural, one {An attachment is PGP encrypted} other {# attachments are PGP encrypted}}",
+      "notProtected": "Not signed or encrypted: anyone could have written or changed this text",
+      "encryptedPart": "Encrypted part",
+      "decryptedPart": "Decrypted part (not signed)"
     },
     "recipients": {
       "title": "{count, plural, one {# Recipient} other {# Recipients}}",

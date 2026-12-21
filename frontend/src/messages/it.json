@@ -3285,7 +3285,14 @@
       "unknownSigner": "sconosciuto",
       "invalidSignature": "Firma non valida",
       "noKey": "Nessuna chiave per verificare la firma",
-      "verifying": "Firmato con PGP - verifica in corso..."
+      "verifying": "Firmato con PGP - verifica in corso...",
+      "notSigned": "Non firmato",
+      "decryptFailed": "Impossibile decrittografare. Controlla la passphrase; il messaggio potrebbe non essere crittografato per la tua chiave.",
+      "encryptedParts": "Parte di questo messaggio è crittografata con PGP",
+      "encryptedFiles": "{count, plural, one {Un allegato è crittografato con PGP} other {# allegati sono crittografati con PGP}}",
+      "notProtected": "Né firmato né crittografato: chiunque potrebbe aver scritto o modificato questo testo",
+      "encryptedPart": "Parte crittografata",
+      "decryptedPart": "Parte decrittografata (non firmata)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatari}}",

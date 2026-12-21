@@ -3285,7 +3285,14 @@
       "unknownSigner": "desconocido",
       "invalidSignature": "Firma no válida",
       "noKey": "No hay clave para verificar la firma",
-      "verifying": "Firmado con PGP: verificando..."
+      "verifying": "Firmado con PGP: verificando...",
+      "notSigned": "Sin firmar",
+      "decryptFailed": "No se pudo descifrar. Comprueba la frase de contraseña; puede que el mensaje no esté cifrado para tu clave.",
+      "encryptedParts": "Parte de este mensaje está cifrada con PGP",
+      "encryptedFiles": "{count, plural, one {Un adjunto está cifrado con PGP} other {# adjuntos están cifrados con PGP}}",
+      "notProtected": "Ni firmado ni cifrado: cualquiera podría haber escrito o cambiado este texto",
+      "encryptedPart": "Parte cifrada",
+      "decryptedPart": "Parte descifrada (sin firmar)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatarios}}",

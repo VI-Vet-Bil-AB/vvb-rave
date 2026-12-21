@@ -3285,7 +3285,14 @@
       "unknownSigner": "desconhecido",
       "invalidSignature": "Assinatura inválida",
       "noKey": "Nenhuma chave para verificar a assinatura",
-      "verifying": "Assinada com PGP - verificando..."
+      "verifying": "Assinada com PGP - verificando...",
+      "notSigned": "Não assinado",
+      "decryptFailed": "Não foi possível descriptografar. Verifique a frase secreta; talvez a mensagem não esteja criptografada para sua chave.",
+      "encryptedParts": "Parte desta mensagem está criptografada com PGP",
+      "encryptedFiles": "{count, plural, one {Um anexo está criptografado com PGP} other {# anexos estão criptografados com PGP}}",
+      "notProtected": "Nem assinado nem criptografado: qualquer pessoa pode ter escrito ou alterado este texto",
+      "encryptedPart": "Parte criptografada",
+      "decryptedPart": "Parte descriptografada (não assinada)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatário} other {# destinatários}}",

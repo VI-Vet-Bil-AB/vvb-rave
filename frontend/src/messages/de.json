@@ -3285,7 +3285,14 @@
       "unknownSigner": "unbekannt",
       "invalidSignature": "Ungültige Signatur",
       "noKey": "Kein Schlüssel zum Prüfen der Signatur",
-      "verifying": "PGP-signiert - wird geprüft..."
+      "verifying": "PGP-signiert - wird geprüft...",
+      "notSigned": "Nicht signiert",
+      "decryptFailed": "Entschlüsselung fehlgeschlagen. Prüfe die Passphrase; die Nachricht ist vielleicht nicht für deinen Schlüssel verschlüsselt.",
+      "encryptedParts": "Ein Teil dieser Nachricht ist PGP-verschlüsselt",
+      "encryptedFiles": "{count, plural, one {Ein Anhang ist PGP-verschlüsselt} other {# Anhänge sind PGP-verschlüsselt}}",
+      "notProtected": "Weder signiert noch verschlüsselt: Jeder könnte diesen Text geschrieben oder geändert haben",
+      "encryptedPart": "Verschlüsselter Teil",
+      "decryptedPart": "Entschlüsselter Teil (nicht signiert)"
     },
     "recipients": {
       "title": "{count, plural, one {# Empfänger} other {# Empfänger}}",

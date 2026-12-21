@@ -3285,7 +3285,14 @@
       "unknownSigner": "okänd",
       "invalidSignature": "Ogiltig signatur",
       "noKey": "Ingen nyckel att verifiera signaturen med",
-      "verifying": "PGP-signerat – verifierar…"
+      "verifying": "PGP-signerat – verifierar…",
+      "notSigned": "Inte signerat",
+      "decryptFailed": "Kunde inte dekryptera. Kontrollera lösenfrasen; meddelandet kanske inte är krypterat för din nyckel.",
+      "encryptedParts": "En del av meddelandet är PGP-krypterad",
+      "encryptedFiles": "{count, plural, one {En bilaga är PGP-krypterad} other {# bilagor är PGP-krypterade}}",
+      "notProtected": "Inte signerat eller krypterat: vem som helst kan ha skrivit eller ändrat den här texten",
+      "encryptedPart": "Krypterad del",
+      "decryptedPart": "Dekrypterad del (inte signerad)"
     },
     "recipients": {
       "title": "{count, plural, one {# mottagare} other {# mottagare}}",

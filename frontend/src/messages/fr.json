@@ -3285,7 +3285,14 @@
       "unknownSigner": "inconnu",
       "invalidSignature": "Signature non valide",
       "noKey": "Aucune clé pour vérifier la signature",
-      "verifying": "Signé avec PGP – vérification…"
+      "verifying": "Signé avec PGP – vérification…",
+      "notSigned": "Non signé",
+      "decryptFailed": "Déchiffrement impossible. Vérifiez la phrase secrète ; le message n’est peut-être pas chiffré pour votre clé.",
+      "encryptedParts": "Une partie de ce message est chiffrée avec PGP",
+      "encryptedFiles": "{count, plural, one {Une pièce jointe est chiffrée avec PGP} other {# pièces jointes sont chiffrées avec PGP}}",
+      "notProtected": "Ni signé ni chiffré : n’importe qui a pu écrire ou modifier ce texte",
+      "encryptedPart": "Partie chiffrée",
+      "decryptedPart": "Partie déchiffrée (non signée)"
     },
     "recipients": {
       "title": "{count, plural, one {# destinataire} other {# destinataires}}",

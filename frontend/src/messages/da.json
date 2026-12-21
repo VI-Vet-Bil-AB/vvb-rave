@@ -3285,7 +3285,14 @@
       "unknownSigner": "ukendt",
       "invalidSignature": "Ugyldig signatur",
       "noKey": "Ingen nøgle til at bekræfte signaturen",
-      "verifying": "PGP-signeret – bekræfter…"
+      "verifying": "PGP-signeret – bekræfter…",
+      "notSigned": "Ikke signeret",
+      "decryptFailed": "Kunne ikke dekryptere. Tjek adgangsfrasen; beskeden er måske ikke krypteret til din nøgle.",
+      "encryptedParts": "En del af beskeden er PGP-krypteret",
+      "encryptedFiles": "{count, plural, one {En vedhæftet fil er PGP-krypteret} other {# vedhæftede filer er PGP-krypterede}}",
+      "notProtected": "Ikke signeret eller krypteret: hvem som helst kan have skrevet eller ændret denne tekst",
+      "encryptedPart": "Krypteret del",
+      "decryptedPart": "Dekrypteret del (ikke signeret)"
     },
     "recipients": {
       "title": "{count, plural, one {# modtager} other {# modtagere}}",

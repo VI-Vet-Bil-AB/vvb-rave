@@ -3285,7 +3285,14 @@
       "unknownSigner": "ukjent",
       "invalidSignature": "Ugyldig signatur",
       "noKey": "Ingen nøkkel for å bekrefte signaturen",
-      "verifying": "PGP-signert – bekrefter …"
+      "verifying": "PGP-signert – bekrefter …",
+      "notSigned": "Ikke signert",
+      "decryptFailed": "Kunne ikke dekryptere. Sjekk passfrasen; meldingen er kanskje ikke kryptert for nøkkelen din.",
+      "encryptedParts": "En del av meldingen er PGP-kryptert",
+      "encryptedFiles": "{count, plural, one {Et vedlegg er PGP-kryptert} other {# vedlegg er PGP-krypterte}}",
+      "notProtected": "Ikke signert eller kryptert: hvem som helst kan ha skrevet eller endret denne teksten",
+      "encryptedPart": "Kryptert del",
+      "decryptedPart": "Dekryptert del (ikke signert)"
     },
     "recipients": {
       "title": "{count, plural, one {# mottaker} other {# mottakere}}",

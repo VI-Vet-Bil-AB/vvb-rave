@@ -3285,7 +3285,14 @@
       "unknownSigner": "tuntematon",
       "invalidSignature": "Virheellinen allekirjoitus",
       "noKey": "Ei avainta allekirjoituksen tarkistamiseen",
-      "verifying": "PGP-allekirjoitettu – tarkistetaan..."
+      "verifying": "PGP-allekirjoitettu – tarkistetaan...",
+      "notSigned": "Ei allekirjoitettu",
+      "decryptFailed": "Salauksen purku epäonnistui. Tarkista tunnuslause; viestiä ei ehkä ole salattu avaimellesi.",
+      "encryptedParts": "Osa viestistä on PGP-salattu",
+      "encryptedFiles": "{count, plural, one {Liite on PGP-salattu} other {# liitettä on PGP-salattu}}",
+      "notProtected": "Ei allekirjoitettu eikä salattu: kuka tahansa on voinut kirjoittaa tai muuttaa tämän tekstin",
+      "encryptedPart": "Salattu osa",
+      "decryptedPart": "Purettu osa (ei allekirjoitettu)"
     },
     "recipients": {
       "title": "{count, plural, one {# vastaanottaja} other {# vastaanottajaa}}",

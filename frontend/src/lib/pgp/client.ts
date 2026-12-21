@@ -103,3 +103,57 @@ export function encryptMessage(params: {
 }): Promise<{ ciphertext: string }> {
   return call({ type: 'encrypt', ...params });
 }
+
+// Inline PGP (lib/pgp/inline.ts): armored blocks in the text, files one by one.
+
+export function verifyCleartext(params: {
+  armored: string;
+  publicKeyArmored?: string;
+}): Promise<{ verified: 'valid' | 'invalid' | 'no_key'; text: string }> {
+  return call({ type: 'verifyCleartext', ...params });
+}
+
+export function decryptInline(params: {
+  privateKeyArmored: string;
+  passphrase: string;
+  armored: string;
+  senderPublicKeyArmored?: string;
+}): Promise<{ text: string; verified: DecryptResult['verified'] }> {
+  return call({ type: 'decryptInline', ...params });
+}
+
+export function decryptFile(params: {
+  privateKeyArmored: string;
+  passphrase: string;
+  data: Uint8Array;
+  filename: string;
+  senderPublicKeyArmored?: string;
+}): Promise<{ filename: string; contentType: string; data: Uint8Array; verified: DecryptResult['verified'] } | null> {
+  return call({ type: 'decryptFile', ...params });
+}
+
+export function signCleartext(params: {
+  privateKeyArmored: string;
+  passphrase: string;
+  text: string;
+}): Promise<{ cleartext: string }> {
+  return call({ type: 'signCleartext', ...params });
+}
+
+export function encryptFile(params: {
+  publicKeyArmoreds: string[];
+  data: Uint8Array;
+  filename: string;
+  privateKeyArmored?: string;
+  passphrase?: string;
+}): Promise<{ data: Uint8Array }> {
+  return call({ type: 'encryptFile', ...params });
+}
+
+export function signFile(params: {
+  privateKeyArmored: string;
+  passphrase: string;
+  data: Uint8Array;
+}): Promise<{ signature: string }> {
+  return call({ type: 'signFile', ...params });
+}

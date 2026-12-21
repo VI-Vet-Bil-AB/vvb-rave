@@ -3285,7 +3285,14 @@
       "unknownSigner": "onbekend",
       "invalidSignature": "Ongeldige handtekening",
       "noKey": "Geen sleutel om de handtekening te controleren",
-      "verifying": "PGP-ondertekend - controleren..."
+      "verifying": "PGP-ondertekend - controleren...",
+      "notSigned": "Niet ondertekend",
+      "decryptFailed": "Ontsleutelen mislukt. Controleer de wachtwoordzin; het bericht is misschien niet voor jouw sleutel versleuteld.",
+      "encryptedParts": "Een deel van dit bericht is met PGP versleuteld",
+      "encryptedFiles": "{count, plural, one {Een bijlage is met PGP versleuteld} other {# bijlagen zijn met PGP versleuteld}}",
+      "notProtected": "Niet ondertekend of versleuteld: iedereen kan deze tekst geschreven of gewijzigd hebben",
+      "encryptedPart": "Versleuteld deel",
+      "decryptedPart": "Ontsleuteld deel (niet ondertekend)"
     },
     "recipients": {
       "title": "{count, plural, one {# ontvanger} other {# ontvangers}}",
