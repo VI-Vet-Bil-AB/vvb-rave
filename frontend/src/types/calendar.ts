@@ -135,6 +135,13 @@ export type SchedulingInfo = {
   limits: { per_hour: number; per_day: number; guests: number };
 };
 
+/**
+ * Invitations from a phone that waited for a sign-in (`POST
+ * /calendar/scheduling/held`), in guests: still `waiting` (a sending limit),
+ * `sent` or `expired` within the last hour, and when the latest of those was.
+ */
+export type HeldInvitations = { waiting: number; sent: number; expired: number; at: number };
+
 /** One of the user's own calendars in Rave (`GET /calendar/calendars`). */
 export type OwnCalendar = {
   id: number;

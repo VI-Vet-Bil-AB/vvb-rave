@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "Se ha alcanzado por ahora el límite de correos de invitación (por hora o por día). Inténtalo más tarde.",
       "calendarInvitesNoSender": "Ninguna de tus direcciones organiza esta reunión, así que Rave no puede escribir a sus invitados.",
       "calendarInvitesDemo": "La demo no envía invitaciones.",
+      "calendarInvitesExpired": "Las invitaciones esperaron 14 días a que iniciaras sesión y no se enviaron.",
       "calendarTooManyGuests": "Una reunión puede tener como máximo 100 invitados.",
       "calendarOrganizerInvalid": "Elige una de tus propias direcciones para enviar las invitaciones."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Las invitaciones a {count, plural, one {# invitado} other {# invitados}} están en la bandeja de salida.",
       "cancelQueued": "Las cancelaciones a {count, plural, one {# invitado} other {# invitados}} están en la bandeja de salida.",
       "notSent": "Los invitados no recibieron correo: {reason}",
+      "heldSent": "Las invitaciones de tu teléfono esperaban a que iniciaras sesión y ya están en la bandeja de salida ({count, plural, one {# invitado} other {# invitados}}).",
+      "heldWaiting": "Las invitaciones de tu teléfono a {count, plural, one {# invitado} other {# invitados}} están esperando para enviarse (se alcanzó el límite por hora o por día).",
+      "heldExpired": "Las invitaciones de tu teléfono a {count, plural, one {# invitado} other {# invitados}} no se enviaron: no iniciaste sesión en 14 días.",
       "guests": "Invitados",
       "partstat": {
         "accepted": "Aceptado",

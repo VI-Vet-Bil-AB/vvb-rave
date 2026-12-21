@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "De limiet voor uitnodigingsmail is voorlopig bereikt (per uur of per dag). Probeer het later opnieuw.",
       "calendarInvitesNoSender": "Geen van je adressen organiseert deze afspraak, dus Rave kan de gasten niet mailen.",
       "calendarInvitesDemo": "De demo verstuurt geen uitnodigingen.",
+      "calendarInvitesExpired": "De uitnodigingen hebben 14 dagen op je aanmelding gewacht en zijn niet verstuurd.",
       "calendarTooManyGuests": "Een afspraak kan hoogstens 100 gasten hebben.",
       "calendarOrganizerInvalid": "Kies een van je eigen adressen om uitnodigingen vanaf te versturen."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Uitnodigingen naar {count, plural, one {# gast} other {# gasten}} staan in het postvak uit.",
       "cancelQueued": "Annuleringen naar {count, plural, one {# gast} other {# gasten}} staan in het postvak uit.",
       "notSent": "De gasten kregen geen mail: {reason}",
+      "heldSent": "Uitnodigingen van je telefoon wachtten op je aanmelding en staan nu in de outbox ({count, plural, one {# gast} other {# gasten}}).",
+      "heldWaiting": "Uitnodigingen van je telefoon aan {count, plural, one {# gast} other {# gasten}} wachten op verzending (de limiet per uur of per dag is bereikt).",
+      "heldExpired": "Uitnodigingen van je telefoon aan {count, plural, one {# gast} other {# gasten}} zijn niet verstuurd: je hebt je binnen 14 dagen niet aangemeld.",
       "guests": "Gasten",
       "partstat": {
         "accepted": "Geaccepteerd",

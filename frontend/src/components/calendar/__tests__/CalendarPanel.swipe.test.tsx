@@ -51,6 +51,8 @@ vi.mock("../EventForm", () => ({ EventForm: () => null }));
 vi.mock("../EventDetail", () => ({ EventDetail: () => null }));
 vi.mock("@/components/shared/SyncWarnings", () => ({ SyncWarnings: () => null }));
 vi.mock("../CalendarQuickList", () => ({ CalendarQuickList: () => null, CalendarQuickListButton: () => null }));
+const held = vi.hoisted(() => ({ send: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/lib/calendarInvitations", () => ({ sendHeldInvitations: held.send }));
 
 import { CalendarPanel } from "../CalendarPanel";
 
@@ -251,5 +253,13 @@ describe("CalendarPanel swipe (phone)", () => {
     render(<CalendarPanel />);
     expect(screen.queryByTestId("calendar-swipe-track")).toBeNull();
     expect(screen.getAllByTestId(/^view-/)).toHaveLength(1);
+  });
+});
+
+describe("CalendarPanel held invitations", () => {
+  it("sends the invitations a phone left waiting once, when the calendar opens", () => {
+    held.send.mockClear();
+    setup("month");
+    expect(held.send).toHaveBeenCalledTimes(1);
   });
 });

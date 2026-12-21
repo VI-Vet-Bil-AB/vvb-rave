@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "Das Limit für Einladungs-E-Mails ist vorerst erreicht (pro Stunde oder Tag). Versuche es später noch einmal.",
       "calendarInvitesNoSender": "Keine deiner Adressen organisiert diesen Termin, daher kann Rave den Gästen nicht schreiben.",
       "calendarInvitesDemo": "Die Demo verschickt keine Einladungen.",
+      "calendarInvitesExpired": "Die Einladungen haben 14 Tage auf deine Anmeldung gewartet und wurden nicht verschickt.",
       "calendarTooManyGuests": "Ein Termin kann höchstens 100 Gäste haben.",
       "calendarOrganizerInvalid": "Wähle eine deiner eigenen Adressen als Absender der Einladungen."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Einladungen an {count, plural, one {# Gast} other {# Gäste}} liegen im Postausgang.",
       "cancelQueued": "Absagen an {count, plural, one {# Gast} other {# Gäste}} liegen im Postausgang.",
       "notSent": "Die Gäste wurden nicht benachrichtigt: {reason}",
+      "heldSent": "Einladungen von deinem Telefon haben auf deine Anmeldung gewartet und liegen jetzt im Postausgang ({count, plural, one {# Gast} other {# Gäste}}).",
+      "heldWaiting": "Einladungen von deinem Telefon an {count, plural, one {# Gast} other {# Gäste}} warten auf den Versand (das Stunden- oder Tageslimit ist erreicht).",
+      "heldExpired": "Einladungen von deinem Telefon an {count, plural, one {# Gast} other {# Gäste}} wurden nicht verschickt: Du hast dich 14 Tage lang nicht angemeldet.",
       "guests": "Gäste",
       "partstat": {
         "accepted": "Zugesagt",

@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "Il limite di email di invito è stato raggiunto per ora (all'ora o al giorno). Riprova più tardi.",
       "calendarInvitesNoSender": "Nessuno dei tuoi indirizzi organizza questa riunione, quindi Rave non può scrivere ai suoi ospiti.",
       "calendarInvitesDemo": "La demo non invia inviti.",
+      "calendarInvitesExpired": "Gli inviti hanno atteso 14 giorni il tuo accesso e non sono stati inviati.",
       "calendarTooManyGuests": "Una riunione può avere al massimo 100 ospiti.",
       "calendarOrganizerInvalid": "Scegli uno dei tuoi indirizzi da cui inviare gli inviti."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Gli inviti a {count, plural, one {# ospite} other {# ospiti}} sono nella posta in uscita.",
       "cancelQueued": "Gli annullamenti a {count, plural, one {# ospite} other {# ospiti}} sono nella posta in uscita.",
       "notSent": "Gli ospiti non hanno ricevuto email: {reason}",
+      "heldSent": "Gli inviti dal tuo telefono attendevano il tuo accesso e ora sono nella posta in uscita ({count, plural, one {# invitato} other {# invitati}}).",
+      "heldWaiting": "Gli inviti dal tuo telefono a {count, plural, one {# invitato} other {# invitati}} sono in attesa di invio (è stato raggiunto il limite orario o giornaliero).",
+      "heldExpired": "Gli inviti dal tuo telefono a {count, plural, one {# invitato} other {# invitati}} non sono stati inviati: non hai effettuato l'accesso entro 14 giorni.",
       "guests": "Ospiti",
       "partstat": {
         "accepted": "Accettato",

@@ -4108,6 +4108,7 @@
       "calendarInvitesLimit": "The limit for invitation mail is reached for now (per hour or per day). Try again later.",
       "calendarInvitesNoSender": "None of your addresses organizes this meeting, so Rave cannot email its guests.",
       "calendarInvitesDemo": "The demo sends no invitations.",
+      "calendarInvitesExpired": "The invitations waited 14 days for you to sign in and were not sent.",
       "calendarTooManyGuests": "A meeting can have at most 100 guests.",
       "calendarOrganizerInvalid": "Choose one of your own addresses to send invitations from."
     }
@@ -5177,6 +5178,9 @@
       "queued": "Invitations to {count, plural, one {# guest} other {# guests}} are in the outbox.",
       "cancelQueued": "Cancellations to {count, plural, one {# guest} other {# guests}} are in the outbox.",
       "notSent": "The guests were not emailed: {reason}",
+      "heldSent": "Invitations from your phone waited for you to sign in and are now in the outbox ({count, plural, one {# guest} other {# guests}}).",
+      "heldWaiting": "Invitations from your phone to {count, plural, one {# guest} other {# guests}} are waiting to be sent (the hourly or daily limit is reached).",
+      "heldExpired": "Invitations from your phone to {count, plural, one {# guest} other {# guests}} were not sent: you did not sign in within 14 days.",
       "guests": "Guests",
       "partstat": {
         "accepted": "Accepted",
