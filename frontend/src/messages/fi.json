@@ -7052,6 +7052,16 @@
         "view": "Lukee postin ja merkitsee sen luetuksi tai lukemattomaksi",
         "edit": "Myös muuttaa, siirtää ja poistaa postia ja lähettää postilaatikon nimissä"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "kalenterin",
+        "files": "tiedostoja",
+        "mailbox": "jaetun postilaatikon"
+      },
+      "youShare": "Jaatte {where}",
+      "contact": "Yhteystieto",
+      "typed": "Jaa käyttäjälle {who}"
     }
   }
 }

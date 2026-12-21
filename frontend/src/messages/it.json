@@ -7052,6 +7052,16 @@
         "view": "Legge la posta e la segna come letta o non letta",
         "edit": "Modifica, archivia ed elimina anche la posta e invia come la casella"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "un calendario",
+        "files": "file",
+        "mailbox": "una casella condivisa"
+      },
+      "youShare": "Condividete {where}",
+      "contact": "Contatto",
+      "typed": "Condividi con {who}"
     }
   }
 }

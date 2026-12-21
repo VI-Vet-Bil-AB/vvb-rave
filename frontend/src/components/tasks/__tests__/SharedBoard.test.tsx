@@ -384,8 +384,8 @@ describe("shared boards", () => {
     await expectNoAxeViolations(dialog);
     expect(within(dialog).getByTestId("board-privacy").textContent).toBe("Shared with people on this Rave server.");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Board name" }), { target: { value: "Holiday" } });
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Find people or type a Matrix ID" }), { target: { value: "bo" } });
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Bo/ }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Find people or type a Matrix ID" }), { target: { value: "bo" } });
+    fireEvent.mouseDown(await within(dialog).findByRole("option", { name: /Bo/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/tasks/boards", { name: "Holiday", account: "main", people: ["@bo:chat.example.com"] }));
     await waitFor(() => expect(useUiStore.getState().taskListId).toBe(10));

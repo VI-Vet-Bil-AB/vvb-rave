@@ -7052,6 +7052,16 @@
         "view": "Leest de mail en markeert die als gelezen of ongelezen",
         "edit": "Wijzigt, verplaatst en verwijdert ook mail en verstuurt als de mailbox"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "een agenda",
+        "files": "bestanden",
+        "mailbox": "een gedeelde mailbox"
+      },
+      "youShare": "Jullie delen {where}",
+      "contact": "Contact",
+      "typed": "Delen met {who}"
     }
   }
 }

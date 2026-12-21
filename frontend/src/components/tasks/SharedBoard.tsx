@@ -11,8 +11,7 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
 import { useChatState, chatIsOn } from "@/hooks/useChat";
-import { useChatPeople, type ChatPerson } from "@/hooks/useChatNew";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { PersonPicker } from "@/components/sharing/PersonPicker";
 import {
   boardErrorMessage,
   useAnswerInvite,
@@ -99,41 +98,25 @@ function Modal({
   );
 }
 
-/** Search people on a chat account and pick them (Matrix IDs typed in full are taken as they are). */
+/** Find people on a chat account and pick them (`PersonPicker`: chat people, a typed Matrix ID, a login on this server's chat). */
 function PeoplePicker({ account, picked, onPick }: { account: ChatAccount; picked: string[]; onPick: (id: string) => void }) {
   const t = useTranslations("tasks.shared");
+  const { data: chat } = useChatState();
+  const internal = useBoardAccounts().find((a) => a.account === account)?.internal ?? false;
   const [query, setQuery] = useState("");
-  const q = useDebouncedValue(query.trim(), 300);
-  const { data: people = [], isFetching } = useChatPeople({ kind: "matrix", account }, q);
-  const typed = /^@[^:\s]+:\S+$/.test(query.trim()) ? query.trim() : null;
-  const options: ChatPerson[] = [
-    ...(typed && !people.some((p) => (p.mxid ?? p.id) === typed) ? [{ id: typed, mxid: typed, name: null, avatar: null }] : []),
-    ...people,
-  ].filter((p) => !picked.includes(p.mxid ?? p.id));
   return (
-    <div className="space-y-1">
-      <Input aria-label={t("findPeople")} placeholder={t("findPeople")} value={query} maxLength={255} onChange={(e) => setQuery(e.target.value)} />
-      {isFetching && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-      {q && options.length > 0 && (
-        <ul className="max-h-40 overflow-y-auto rounded-md border border-border" data-testid="board-people-options">
-          {options.slice(0, 20).map((p) => (
-            <li key={p.mxid ?? p.id}>
-              <button
-                type="button"
-                className="flex w-full flex-col px-2 py-1.5 text-left text-sm hover:bg-accent/50"
-                onClick={() => {
-                  onPick(p.mxid ?? p.id);
-                  setQuery("");
-                }}
-              >
-                <span>{p.name ?? p.mxid ?? p.id}</span>
-                {p.name && <span className="text-xs text-muted-foreground">{p.mxid ?? p.id}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <PersonPicker
+      source={{ type: "matrix", account, internalServer: internal ? chat?.server_name : null }}
+      value={query}
+      onChange={setQuery}
+      onPick={(id) => {
+        onPick(id);
+        setQuery("");
+      }}
+      exclude={picked}
+      label={t("findPeople")}
+      placeholder={t("findPeople")}
+    />
   );
 }
 

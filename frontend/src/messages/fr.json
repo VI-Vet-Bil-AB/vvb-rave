@@ -7052,6 +7052,16 @@
         "view": "Lit le courrier et le marque lu ou non lu",
         "edit": "Modifie, classe et supprime aussi le courrier, et envoie au nom de la boîte"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "un agenda",
+        "files": "des fichiers",
+        "mailbox": "une boîte partagée"
+      },
+      "youShare": "Vous partagez {where}",
+      "contact": "Contact",
+      "typed": "Partager avec {who}"
     }
   }
 }

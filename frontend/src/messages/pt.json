@@ -7052,6 +7052,16 @@
         "view": "Lê o correio e marca-o como lido ou não lido",
         "edit": "Também altera, arquiva e elimina correio, e envia como a caixa"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "um calendário",
+        "files": "ficheiros",
+        "mailbox": "uma caixa partilhada"
+      },
+      "youShare": "Partilham {where}",
+      "contact": "Contacto",
+      "typed": "Partilhar com {who}"
     }
   }
 }

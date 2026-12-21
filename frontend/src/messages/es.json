@@ -7052,6 +7052,16 @@
         "view": "Lee el correo y lo marca como leído o no leído",
         "edit": "También cambia, archiva y elimina correo, y envía como el buzón"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "un calendario",
+        "files": "archivos",
+        "mailbox": "un buzón compartido"
+      },
+      "youShare": "Compartís {where}",
+      "contact": "Contacto",
+      "typed": "Compartir con {who}"
     }
   }
 }

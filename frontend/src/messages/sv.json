@@ -7052,6 +7052,16 @@
         "view": "Läser posten och markerar den läst eller oläst",
         "edit": "Ändrar, sorterar och tar också bort post, och skickar som postlådan"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "en kalender",
+        "files": "filer",
+        "mailbox": "en delad postlåda"
+      },
+      "youShare": "Ni delar {where}",
+      "contact": "Kontakt",
+      "typed": "Dela med {who}"
     }
   }
 }

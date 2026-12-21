@@ -7052,6 +7052,16 @@
         "view": "Reads the mail and marks it read or unread",
         "edit": "Also changes, files and deletes mail, and sends as the mailbox"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "a calendar",
+        "files": "files",
+        "mailbox": "a shared mailbox"
+      },
+      "youShare": "You share {where}",
+      "contact": "Contact",
+      "typed": "Share with {who}"
     }
   }
 }

@@ -7052,6 +7052,16 @@
         "view": "Liest die Mails und markiert sie gelesen oder ungelesen",
         "edit": "Ändert, verschiebt und löscht auch Mails und sendet als das Postfach"
       }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "einen Kalender",
+        "files": "Dateien",
+        "mailbox": "ein geteiltes Postfach"
+      },
+      "youShare": "Ihr teilt {where}",
+      "contact": "Kontakt",
+      "typed": "Mit {who} teilen"
     }
   }
 }
