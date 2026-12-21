@@ -7,6 +7,7 @@ import { localizeApiError } from "@/lib/apiErrors";
 import { ACTIVITY_KINDS, ACTIVITY_OUTCOMES, messageKey } from "@/lib/activityFilters";
 import { useActivityMessages, type ActivityEntry, type ActivityMessage } from "@/hooks/useActivityLog";
 import { cn } from "@/lib/utils";
+import { ACCESS_KINDS, type AccessKind } from "@/hooks/useAppTokens";
 import { formatDateTime } from "../format";
 import { StatusBadge } from "../SettingsUi";
 
@@ -35,6 +36,7 @@ function tone(outcome: string): "ok" | "warn" | "error" | "muted" {
 /** The line that says what a job did, from its kind and counts. */
 export function useEntryResult() {
   const t = useTranslations("settings.activity.result");
+  const tk = useTranslations("settings.access.kinds");
   return (e: ActivityEntry): string => {
     const c = e.details?.counts ?? {};
     const p = e.details?.policy ?? {};
@@ -94,6 +96,11 @@ export function useEntryResult() {
                 : t("calendarIgnored", { method }),
         );
         if (e.details?.itip?.who) parts.push(e.details.itip.who);
+        break;
+      }
+      case "new_access": {
+        const k = e.details?.access?.kind;
+        parts.push(t("newAccess", { kind: k && ACCESS_KINDS.includes(k as AccessKind) ? tk(k as AccessKind) : (k ?? "") }));
         break;
       }
       default:

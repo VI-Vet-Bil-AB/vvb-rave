@@ -44,6 +44,8 @@ export interface ActivityEntry {
     dropped?: { at: number; error_code: string | null; error: string | null };
     /** Calendar mail (`invitations`, `calendar_mail`): the iTIP method and, for incoming, what became of it. */
     itip?: { method?: string; result?: string; who?: string | null };
+    /** Apps & access (`new_access`): what kind of token was made, and what it may do. */
+    access?: { kind?: string; token_id?: string; scopes?: string[] };
   } | null;
   /** Messages listed under it. */
   messages: number;

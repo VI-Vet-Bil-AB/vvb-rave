@@ -18,7 +18,7 @@ const signOut = vi.hoisted(() => ({ push: vi.fn(), logout: vi.fn(), unsubscribe:
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: signOut.push }) }));
 vi.mock("@/lib/pushSignOut", () => ({ pushEndpointHeader: async () => ({ "X-Push-Endpoint": "https://push.example.com/e" }), unsubscribeThisBrowser: signOut.unsubscribe }));
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), apiPost: signOut.logout }));
-vi.mock("../AgentsSettings", () => ({ AgentsSettings: () => <div id="setting-mcp">Agents tab</div> }));
+vi.mock("../access/AccessSettings", () => ({ AccessSettings: () => <div id="setting-mcp">Access tab</div> }));
 
 function renderPanel() {
   return render(
@@ -94,25 +94,24 @@ describe("SettingsPanel", () => {
     expect((sidebarSearch() as HTMLInputElement).value).toBe("");
   });
 
-  it("offers AI agents only when the server has MCP, found by searching for claude", () => {
+  it("finds AI agents only when the server has MCP, by searching for claude", () => {
     renderPanel();
-    expect(screen.queryAllByRole("button", { name: "AI agents" })).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Apps & access" }).length).toBeGreaterThan(0);
     fireEvent.change(sidebarSearch(), { target: { value: "claude" } });
     expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
-  it("opens AI agents from a search for mcp", async () => {
+  it("opens AI agents on Apps & access from a search for mcp", async () => {
     caps.on = new Set(["pgp", "mcp"]);
     renderPanel();
-    expect(screen.getAllByRole("button", { name: "AI agents" }).length).toBeGreaterThan(0);
     for (const word of ["mcp", "claude", "agent", "ai"]) {
       fireEvent.change(sidebarSearch(), { target: { value: word } });
-      expect(screen.getAllByRole("option").some((o) => o.textContent?.includes("AI agents › AI agents (MCP)")), word).toBe(true);
+      expect(screen.getAllByRole("option").some((o) => o.textContent?.includes("Apps & access › AI agents (MCP)")), word).toBe(true);
     }
     fireEvent.change(sidebarSearch(), { target: { value: "mcp" } });
     fireEvent.keyDown(sidebarSearch(), { key: "Enter" });
-    expect(useUiStore.getState().settingsTab).toBe("agents");
-    expect(await screen.findByText("Agents tab")).toBeDefined();
+    expect(useUiStore.getState().settingsTab).toBe("access");
+    expect(await screen.findByText("Access tab")).toBeDefined();
   });
 
   it("moves through results with the arrows and clears with Escape", () => {

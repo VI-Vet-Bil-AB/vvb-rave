@@ -80,6 +80,11 @@ describe("urlState", () => {
     expect(hashToView("#/settings/connected")?.settingsTab).toBe("accounts");
     expect(hashToView("#/settings/calendars")?.settingsTab).toBe("calendars");
     expect(hashToView("#/settings/account")?.settingsTab).toBe("signin");
+    // AI agents and the app-password lists under Security became Apps & access.
+    expect(hashToView("#/settings/agents")?.settingsTab).toBe("access");
+    expect(hashToView("#/settings/webdav")?.settingsTab).toBe("access");
+    expect(hashToView("#/settings/caldav")?.settingsTab).toBe("access");
+    expect(hashToView("#/settings/access")?.settingsTab).toBe("access");
     expect(hashToView("#/settings")?.settingsTab).toBeNull();
     expect(hashToView("#/calendar")?.viewMode).toBe("calendar");
   });

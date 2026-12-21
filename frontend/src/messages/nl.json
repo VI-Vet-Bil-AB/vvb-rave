@@ -1185,7 +1185,7 @@
       "contacts": "Contacten",
       "signin": "Inloggen",
       "security": "Beveiliging",
-      "agents": "AI-agents",
+      "access": "Apps & toegang",
       "pgp": "PGP-sleutels",
       "status": "Status",
       "activity": "Activiteit",
@@ -1617,6 +1617,11 @@
         "label": "SSO-providers",
         "description": "OpenID Connect-providers configureren voor single sign-on",
         "keywords": "sso, oidc, single sign-on, openid, authenticatie, identiteitsprovider, admin"
+      },
+      "appsAccess": {
+        "label": "Apps & toegang",
+        "description": "Agents, verbonden apps en app-wachtwoorden die binnenkomen zonder je wachtwoord",
+        "keywords": "webdav, caldav, token, mcp, app-wachtwoord, agent, oauth, verbonden apps, verlopen, intrekken, toegang"
       },
       "appTokens": {
         "label": "App-tokens",
@@ -2462,6 +2467,71 @@
       "connectorTitle": "claude.ai en andere apps die inloggen",
       "connectorHint": "In claude.ai: Instellingen → Connectors → Aangepaste connector toevoegen, plak dit adres en klik op Verbinden. Je logt in bij Rave en kiest wat de app mag; de koppeling verschijnt daarna onder Agenttokens."
     },
+    "access": {
+      "title": "Apps & toegang",
+      "description": "Alles wat zonder je wachtwoord in je Rave komt: AI-agents, apps die verbonden zijn door in te loggen, en app-wachtwoorden voor agenda's, bestanden en het aantal ongelezen. Trek in wat je niet meer gebruikt.",
+      "webhooksLink": "Webhooks, die juist nieuws naar buiten sturen, hebben een eigen tabblad.",
+      "give": "Toegang geven",
+      "cancel": "Annuleren",
+      "chooseTitle": "Waarvoor is het?",
+      "choose": {
+        "caldav": "Agenda's op mijn telefoon",
+        "caldavHint": "Een app-wachtwoord voor DAVx⁵, Agenda op iPhone, iPad en Mac, of Thunderbird",
+        "webdav": "Mijn bestanden op een computer",
+        "webdavHint": "Een app-wachtwoord om Mijn bestanden als schijf te openen in Finder, Verkenner, een Linux-bestandsbeheerder of rclone",
+        "agent": "Een AI-agent",
+        "agentHint": "Een token voor Claude Desktop, Claude Code of een andere MCP-client, met alleen de rechten die je aanvinkt",
+        "badge": "Een programma dat mijn ongelezen telt",
+        "badgeHint": "Een token voor het script rave-badge op Linux of een eigen programma; het kan geen mail lezen of versturen",
+        "badgeHintApp": "Een token voor een eigen programma; het kan geen mail lezen of versturen"
+      },
+      "createdTitle": "Toegang voor {name}",
+      "listTitle": "Met toegang",
+      "listDescription": "Laatst gebruikt eerst. Apps die verbinden door in te loggen (zoals claude.ai) verschijnen hier zodra ze verbonden zijn.",
+      "none": "Niets heeft toegang zonder je wachtwoord.",
+      "loading": "Laden…",
+      "loadFailed": "Kon de lijst niet laden.",
+      "filterLabel": "Tonen",
+      "filterAll": "Alle",
+      "kinds": {
+        "agent": "AI-agent",
+        "connection": "Verbonden app",
+        "caldav": "Telefoonagenda's (CalDAV)",
+        "webdav": "Bestanden op een computer (WebDAV)",
+        "badge": "Ongelezen-teller"
+      },
+      "created": "Gemaakt {time}",
+      "lastUsed": "Laatst gebruikt {ago}",
+      "neverUsed": "Nooit gebruikt",
+      "expires": "Verloopt {date}",
+      "ended": "Verlopen {date}. Geef een latere datum, of trek in en maak een nieuwe.",
+      "edit": "Bewerken",
+      "editNamed": "{name} bewerken",
+      "revoke": "Intrekken",
+      "revokeNamed": "{name} intrekken",
+      "confirmRevoke": "“{name}” intrekken? Wat het gebruikt, verliest meteen de toegang.",
+      "revoked": "Toegang ingetrokken",
+      "revokeFailed": "Kon niet intrekken: {error}",
+      "name": "Naam",
+      "updated": "Opgeslagen",
+      "updateFailed": "Kon niet opslaan: {error}",
+      "widenNote": "Meer rechten of een latere einddatum vragen opnieuw om je wachtwoord.",
+      "reauthTitle": "Bevestig dat jij het bent",
+      "reauthDescription": "Voer je wachtwoord opnieuw in, en je tweede stap als je die hebt, om een app of agent toegang te geven, of meer ervan. Tien minuten lang wordt het niet opnieuw gevraagd.",
+      "addressesTitle": "Adressen",
+      "addressesDescription": "Waar je apps verbinding mee maken. Elke app heeft ook een eigen toegang uit de lijst hierboven nodig.",
+      "badgeAddressHint": "Het adres van Rave, voor het script rave-badge en andere programma's die het aantal ongelezen lezen.",
+      "expiry": {
+        "label": "Verloopt",
+        "never": "Nooit",
+        "days": "{count, plural, one {# dag} other {# dagen}}",
+        "date": "Op een datum",
+        "dateLabel": "Laatste dag",
+        "neverHint": "Het stopt toch na lange tijd zonder gebruik.",
+        "dateHint": "Het werkt tot het einde van die dag.",
+        "past": "Die dag is voorbij; kies een latere."
+      }
+    },
     "webhooks": {
       "title": "Webhooks",
       "description": "Rave laat een dienst van jou (Home Assistant, n8n, je eigen script) weten wanneer er nieuwe mail of een chatbericht binnenkomt, of wanneer een taak verandert. Voor mail en chat verstuurt het wie, waar en wanneer, nooit de inhoud; de dienst leest vervolgens via MCP met zijn eigen token wat hij nodig heeft.",
@@ -2570,7 +2640,9 @@
       "deleteNamed": "{name} verwijderen",
       "howTitle": "Zo werkt het",
       "howBody": "Rave stuurt een POST met een kleine JSON-body en een HMAC-SHA256-handtekening. Een mislukte levering wordt met steeds langere pauzes tot een dag lang opnieuw geprobeerd; na veel mislukkingen achter elkaar wordt de webhook uitgeschakeld en krijg je een melding.",
-      "howMcp": "Om op de mail te reageren geef je de ontvanger een agenttoken (Instellingen → AI-agents) met alleen de bevoegdheden die nodig zijn, zoals mail.read, en laat je hem het bericht ophalen via map en UID."
+      "howMcp": "Om op de mail te reageren geef je de ontvanger een agenttoken (Instellingen → Apps & toegang) met alleen de bevoegdheden die nodig zijn, zoals mail.read, en laat je hem het bericht ophalen via map en UID.",
+      "linkedToken": "Voor de agenttoken {name}",
+      "linkedTokenGone": "een token die er niet meer is"
     },
     "tags": {
       "title": "Labels",
@@ -2987,7 +3059,8 @@
         "spam": "Spammelding",
         "quiet": "Rustige controles",
         "invitations": "Uitnodigingen",
-        "calendarMail": "Agenda-antwoorden"
+        "calendarMail": "Agenda-antwoorden",
+        "newAccess": "Nieuwe toegang"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3047,7 +3120,8 @@
         "calendarApplied": "{method} in de agenda verwerkt",
         "calendarRefused": "{method} niet van de juiste afzender, genegeerd",
         "calendarStale": "{method} ouder dan de agenda, genegeerd",
-        "calendarIgnored": "{method} genegeerd"
+        "calendarIgnored": "{method} genegeerd",
+        "newAccess": "Soort: {kind}"
       },
       "retention": {
         "title": "Geschiedenis",
@@ -3993,6 +4067,7 @@
       "deletionPending": "Deze gebruiker is al verwijderd",
       "notPending": "Deze gebruiker wacht niet op verwijdering",
       "tokenLimit": "Je hebt het maximale aantal app-tokens. Trek er eerst een in",
+      "tokenExpiry": "De einddatum is voorbij of ligt te ver vooruit. Kies een andere",
       "fetchImportNotGmail": "Het hele account importeren werkt alleen met Gmail; zie imapsync voor andere servers",
       "fetchImportNoAllMail": "Gmail toont Alle e-mail niet via IMAP: zet \"Weergeven in IMAP\" aan voor Alle e-mail in de instellingen van Gmail (Labels)",
       "fetchImportBusy": "Er wordt al een ander account geïmporteerd; één tegelijk",
@@ -5240,7 +5315,8 @@
     "accountsIntro": "In je eigen Rave voeg je hier Gmail, Outlook en andere accounts toe; de demo kan geen verbinding maken met andere servers.",
     "tabOff": "Dit staat uit in de demo.",
     "tabSignin": "Hier zie je de mailboxen die in deze browser bij Rave zijn ingelogd, log je in bij een andere en log je uit.",
-    "tabSecurity": "Hier wijzig je je wachtwoord en beheer je inloggen in twee stappen, passkeys, ingelogde apparaten en app-wachtwoorden.",
+    "tabSecurity": "Hier wijzig je je wachtwoord en beheer je inloggen in twee stappen, passkeys en ingelogde apparaten.",
+    "tabAccess": "Hier geef je apps, AI-agents en apparaten toegang tot je Rave zonder je wachtwoord, en zie en trek je in wat toegang heeft.",
     "tabNotifications": "Hier kies je welke mappen nieuwe mail melden, stel je stille uren in en zet je pushmeldingen aan."
   },
   "archiveTags": {
@@ -6185,7 +6261,7 @@
     "reconnect": "Deze app is al gekoppeld; als je toestaat, wordt die koppeling vervangen.",
     "scopesLabel": "Wat de app mag",
     "sendNeedsPassword": "Als je verzenden toestaat, vraagt Rave opnieuw om je wachtwoord.",
-    "manage": "Je kunt dit altijd wijzigen of intrekken onder Instellingen → AI-agents.",
+    "manage": "Je kunt dit altijd wijzigen of intrekken onder Instellingen → Apps & toegang.",
     "allow": "Toestaan",
     "deny": "Weigeren",
     "loading": "Verzoek controleren…",

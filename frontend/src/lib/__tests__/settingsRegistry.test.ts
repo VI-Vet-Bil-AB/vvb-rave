@@ -95,6 +95,7 @@ describe("settings registry", () => {
   it("maps old tab names to the new tabs", () => {
     expect(normalizeSettingsTab("display")).toBe("appearance");
     expect(normalizeSettingsTab("filters")).toBe("filters");
+    for (const id of ["agents", "tokens", "appTokens", "webdav", "caldav"]) expect(normalizeSettingsTab(id)).toBe("access");
     for (const id of ["accounts", "signin", "security", "status"]) expect(normalizeSettingsTab(id)).toBe(id);
     // Mailbox, Connected accounts and the tabs before them (Identities,
     // Other accounts) all lead straight to Accounts, no chains.

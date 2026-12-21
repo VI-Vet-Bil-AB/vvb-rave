@@ -1185,7 +1185,7 @@
       "contacts": "Contactos",
       "signin": "Login",
       "security": "Segurança",
-      "agents": "Agentes de IA",
+      "access": "Apps e acesso",
       "pgp": "Chaves PGP",
       "status": "Status",
       "activity": "Atividade",
@@ -1617,6 +1617,11 @@
         "label": "Fornecedores SSO",
         "description": "Configurar fornecedores OpenID Connect para início de sessão único",
         "keywords": "sso, oidc, início de sessão único, openid, autenticação, fornecedor de identidade, admin"
+      },
+      "appsAccess": {
+        "label": "Apps e acesso",
+        "description": "Agentes, apps conectados e senhas de app que entram sem a sua senha",
+        "keywords": "webdav, caldav, token, mcp, senha de app, agente, oauth, apps conectados, validade, revogar, acesso"
       },
       "appTokens": {
         "label": "Tokens de app",
@@ -2462,6 +2467,71 @@
       "connectorTitle": "claude.ai e outros apps que fazem login",
       "connectorHint": "No claude.ai: Configurações → Conectores → Adicionar conector personalizado, cole este endereço e clique em Conectar. Você faz login no Rave e escolhe o que o app pode fazer; a conexão aparece depois em Tokens de agentes."
     },
+    "access": {
+      "title": "Apps e acesso",
+      "description": "Tudo o que entra no seu Rave sem a sua senha: agentes de IA, apps que se conectaram fazendo login e senhas de app para agendas, arquivos e o número de não lidos. Revogue o que você não usa mais.",
+      "webhooksLink": "Os webhooks, que ao contrário enviam novidades para fora, têm sua própria aba.",
+      "give": "Dar acesso",
+      "cancel": "Cancelar",
+      "chooseTitle": "Para que é?",
+      "choose": {
+        "caldav": "Agendas no meu celular",
+        "caldavHint": "Uma senha de app para DAVx⁵, Calendário no iPhone, iPad e Mac, ou Thunderbird",
+        "webdav": "Meus arquivos em um computador",
+        "webdavHint": "Uma senha de app para abrir Meus arquivos como unidade no Finder, no Explorador, num gerenciador de arquivos do Linux ou no rclone",
+        "agent": "Um agente de IA",
+        "agentHint": "Um token para Claude Desktop, Claude Code ou outro cliente MCP, só com as permissões que você marcar",
+        "badge": "Um programa que mostra meus não lidos",
+        "badgeHint": "Um token para o script rave-badge no Linux ou um programa seu; ele não lê nem envia e-mail",
+        "badgeHintApp": "Um token para um programa seu; ele não lê nem envia e-mail"
+      },
+      "createdTitle": "Acesso para {name}",
+      "listTitle": "Com acesso",
+      "listDescription": "Os usados mais recentemente primeiro. Apps que se conectam fazendo login (como o claude.ai) aparecem aqui depois de conectados.",
+      "none": "Nada tem acesso sem a sua senha.",
+      "loading": "Carregando…",
+      "loadFailed": "Não foi possível carregar a lista.",
+      "filterLabel": "Mostrar",
+      "filterAll": "Todos",
+      "kinds": {
+        "agent": "Agente de IA",
+        "connection": "App conectado",
+        "caldav": "Agendas do celular (CalDAV)",
+        "webdav": "Arquivos em um computador (WebDAV)",
+        "badge": "Contador de não lidos"
+      },
+      "created": "Criado {time}",
+      "lastUsed": "Usado pela última vez {ago}",
+      "neverUsed": "Nunca usado",
+      "expires": "Expira em {date}",
+      "ended": "Expirou em {date}. Dê uma data posterior, ou revogue e crie um novo.",
+      "edit": "Editar",
+      "editNamed": "Editar {name}",
+      "revoke": "Revogar",
+      "revokeNamed": "Revogar {name}",
+      "confirmRevoke": "Revogar “{name}”? O que o usa perde o acesso na hora.",
+      "revoked": "Acesso revogado",
+      "revokeFailed": "Não foi possível revogar: {error}",
+      "name": "Nome",
+      "updated": "Salvo",
+      "updateFailed": "Não foi possível salvar: {error}",
+      "widenNote": "Mais permissões ou uma data de término posterior pedem sua senha de novo.",
+      "reauthTitle": "Confirme que é você",
+      "reauthDescription": "Digite sua senha de novo, e sua segunda etapa se tiver uma, para dar a um app ou agente acesso, ou mais acesso. Isso não será pedido de novo por dez minutos.",
+      "addressesTitle": "Endereços",
+      "addressesDescription": "Onde seus apps se conectam. Cada um também precisa do próprio acesso na lista acima.",
+      "badgeAddressHint": "O endereço do Rave, para o script rave-badge e outros programas que leem o número de não lidos.",
+      "expiry": {
+        "label": "Expira",
+        "never": "Nunca",
+        "days": "{count, plural, one {# dia} other {# dias}}",
+        "date": "Numa data",
+        "dateLabel": "Último dia",
+        "neverHint": "Mesmo assim para de funcionar depois de muito tempo sem uso.",
+        "dateHint": "Funciona até o fim desse dia.",
+        "past": "Esse dia já passou; escolha um posterior."
+      }
+    },
     "webhooks": {
       "title": "Webhooks",
       "description": "O Rave avisa um serviço seu (Home Assistant, n8n, seu próprio script) quando chega um e-mail novo ou uma mensagem de conversa, ou quando uma tarefa muda. Para e-mail e conversa ele envia quem, onde e quando, nunca o conteúdo; o serviço então lê o que precisa via MCP com o próprio token.",
@@ -2570,7 +2640,9 @@
       "deleteNamed": "Excluir {name}",
       "howTitle": "Como funciona",
       "howBody": "O Rave envia um POST com um pequeno corpo JSON e uma assinatura HMAC-SHA256. Um envio que falha é repetido com pausas crescentes por até um dia; depois de muitas falhas seguidas, o webhook é desativado e você recebe um aviso.",
-      "howMcp": "Para agir sobre o e-mail, dê ao destinatário um token de agente (Configurações → Agentes de IA) só com as permissões de que ele precisa, como mail.read, e deixe-o buscar a mensagem pela pasta e pelo UID."
+      "howMcp": "Para agir sobre o e-mail, dê ao destinatário um token de agente (Configurações → Apps e acesso) só com as permissões de que ele precisa, como mail.read, e deixe-o buscar a mensagem pela pasta e pelo UID.",
+      "linkedToken": "Para o token de agente {name}",
+      "linkedTokenGone": "um token que não existe mais"
     },
     "tags": {
       "title": "Marcadores",
@@ -2987,7 +3059,8 @@
         "spam": "Denúncia de spam",
         "quiet": "Verificações tranquilas",
         "invitations": "Convites",
-        "calendarMail": "Respostas do calendário"
+        "calendarMail": "Respostas do calendário",
+        "newAccess": "Novo acesso"
       },
       "triggers": {
         "auto": "automático",
@@ -3047,7 +3120,8 @@
         "calendarApplied": "{method} aplicado ao calendário",
         "calendarRefused": "{method} não vem do remetente certo, ignorado",
         "calendarStale": "{method} mais antigo que o calendário, ignorado",
-        "calendarIgnored": "{method} ignorado"
+        "calendarIgnored": "{method} ignorado",
+        "newAccess": "Tipo: {kind}"
       },
       "retention": {
         "title": "Histórico",
@@ -3993,6 +4067,7 @@
       "deletionPending": "Este usuário já foi excluído",
       "notPending": "Este usuário não está aguardando exclusão",
       "tokenLimit": "Você já tem o máximo de tokens de app permitido. Revogue um primeiro",
+      "tokenExpiry": "A data de término já passou ou está longe demais. Escolha outra",
       "fetchImportNotGmail": "Importar a conta inteira só funciona com o Gmail; para outros servidores, veja o imapsync",
       "fetchImportNoAllMail": "O Gmail não mostra Todos os e-mails via IMAP: ative \"Mostrar no IMAP\" para Todos os e-mails nas configurações do Gmail (Marcadores)",
       "fetchImportBusy": "Outra conta está sendo importada; uma de cada vez",
@@ -5240,7 +5315,8 @@
     "accountsIntro": "No seu próprio Rave, você adiciona aqui o Gmail, o Outlook e outras contas; a demonstração não pode se conectar a outros servidores.",
     "tabOff": "Isto está desativado na demonstração.",
     "tabSignin": "Aqui você vê as caixas de correio conectadas ao Rave neste navegador, entra em outra e sai.",
-    "tabSecurity": "Aqui você altera sua senha e gerencia o login em duas etapas, as passkeys, os dispositivos conectados e as senhas de app.",
+    "tabSecurity": "Aqui você altera sua senha e gerencia o login em duas etapas, as passkeys e os dispositivos conectados.",
+    "tabAccess": "Aqui você dá a apps, agentes de IA e dispositivos acesso ao seu Rave sem a sua senha, e vê e revoga o que tem acesso.",
     "tabNotifications": "Aqui você escolhe quais pastas avisam sobre novos e-mails, define horários de silêncio e ativa as notificações push."
   },
   "archiveTags": {
@@ -6185,7 +6261,7 @@
     "reconnect": "Este app já está conectado; permitir substitui essa conexão.",
     "scopesLabel": "O que o app pode fazer",
     "sendNeedsPassword": "Permitir que envie pede de novo a sua palavra-passe.",
-    "manage": "Você pode alterar ou revogar isto a qualquer momento em Configurações → Agentes de IA.",
+    "manage": "Você pode alterar ou revogar isto a qualquer momento em Configurações → Apps e acesso.",
     "allow": "Permitir",
     "deny": "Negar",
     "loading": "Verificando a solicitação…",

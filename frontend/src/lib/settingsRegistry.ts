@@ -31,7 +31,7 @@ export type SettingsTabId =
   | "notes"
   | "signin"
   | "security"
-  | "agents"
+  | "access"
   | "webhooks"
   | "pgp"
   | "status"
@@ -78,9 +78,12 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
       { id: "accounts" },
       { id: "signin" },
       { id: "security" },
-      // AI agents (MCP): off with MCP_ENABLED=false; locked in the demo.
-      { id: "agents", requires: "mcp" },
-      // Webhooks: Home Assistant, n8n and agent runners hear of new mail and chat messages.
+      // Apps & access: everything that gets in without the password (AI
+      // agents' tokens, apps connected by signing in, app passwords for
+      // calendars and Files, unread-count tokens), in one list.
+      { id: "access" },
+      // Webhooks: Home Assistant, n8n and agent runners hear of new mail and
+      // chat messages (they send out, so they are not under Apps & access).
       { id: "webhooks", requires: "webhooks" },
       { id: "pgp", requires: "pgp" },
     ],
@@ -161,6 +164,12 @@ export const LEGACY_SETTINGS_TABS: Record<string, SettingsTabId> = {
   mailbox: "accounts",
   connected: "accounts",
   account: "signin",
+  // AI agents, and the app tokens and app passwords under Security, became Apps & access.
+  agents: "access",
+  tokens: "access",
+  appTokens: "access",
+  webdav: "access",
+  caldav: "access",
 };
 
 const ALL_TABS: TabDef[] = GROUPS.flatMap((g) => g.tabs);
@@ -297,10 +306,12 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "security", id: "setting-second-factor-passkeys", key: "secondFactorPasskeys" },
   { tab: "security", id: "setting-sessions", key: "sessions" },
   { tab: "security", id: "setting-push-devices", key: "pushDevices" },
-  { tab: "security", id: "setting-app-tokens", key: "appTokens" },
-  { tab: "security", id: "setting-files-webdav", key: "filesWebdav", requires: "files_webdav" },
-  { tab: "security", id: "setting-calendar-dav", key: "calendarDav", requires: "calendar_dav" },
-  { tab: "agents", id: "setting-mcp", key: "mcp", requires: "mcp" },
+  // Apps & access (row ids as they were under Security and AI agents, so old searches land on the same rows)
+  { tab: "access", id: "setting-access", key: "appsAccess" },
+  { tab: "access", id: "setting-app-tokens", key: "appTokens" },
+  { tab: "access", id: "setting-files-webdav", key: "filesWebdav", requires: "files_webdav" },
+  { tab: "access", id: "setting-calendar-dav", key: "calendarDav", requires: "calendar_dav" },
+  { tab: "access", id: "setting-mcp", key: "mcp", requires: "mcp" },
   { tab: "webhooks", id: "setting-webhooks", key: "webhooks", requires: "webhooks" },
   { tab: "pgp", id: "setting-pgp-keys", key: "pgpKeys", requires: "pgp" },
   { tab: "status", id: "setting-sync-status", key: "syncStatus" },

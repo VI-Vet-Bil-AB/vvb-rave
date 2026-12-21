@@ -22,15 +22,8 @@ vi.mock("@/lib/api", () => ({ apiPost: vi.fn(), apiDelete: (path: string) => h.a
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { NotificationSettings } from "../NotificationSettings";
-import { AppTokensSettings } from "../AppTokensSettings";
 import { describePushService } from "@/lib/userAgent";
 import { nativeDeviceId, setNativeDeviceId } from "@/lib/nativeBridge";
-
-vi.mock("@/hooks/useAppTokens", () => ({
-  useAppTokens: () => ({ data: [], isLoading: false }),
-  useCreateAppToken: () => ({ mutate: vi.fn(), isPending: false }),
-  useRevokeAppToken: () => ({ mutate: vi.fn(), isPending: false }),
-}));
 
 let bridge: FakeBridge | null = null;
 const renderIt = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -89,15 +82,5 @@ describe("notifications in the Android app", () => {
   it("names app devices in the device list", () => {
     expect(describePushService("app", "Pixel 8")).toBe("Pixel 8 (Rave app)");
     expect(describePushService("app")).toBe("Rave app");
-  });
-
-  it("leaves out the Linux badge help in the app", () => {
-    const { unmount } = renderIt(<AppTokensSettings />);
-    expect(screen.getByText(/rave-badge script/)).toBeDefined();
-    unmount();
-    bridge = installFakeBridge();
-    renderIt(<AppTokensSettings />);
-    expect(screen.queryByText(/rave-badge/)).toBeNull();
-    expect(screen.getByText(/only read the unread count/)).toBeDefined();
   });
 });

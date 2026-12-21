@@ -9,6 +9,7 @@ import { ReauthPrompt } from "@/components/settings/ReauthDialog";
 import { MCP_SCOPES, SCOPE_KEYS, type McpScope } from "@/hooks/useAppTokens";
 import { reauthenticateSecurity, useConsentReauthStore, withReauth } from "@/hooks/useReauth";
 import { apiGet, apiPost } from "@/lib/api";
+import { ExpiryField, NEVER, expiryAt, type Expiry } from "@/components/settings/access/ExpiryField";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { clearPendingAuthorize, framed, pendingAuthorize, stashAuthorizeFromLocation } from "@/lib/oauthAuthorize";
@@ -79,6 +80,9 @@ function ConsentForm({ request, onClose }: { request: string; onClose: () => voi
   const [loadError, setLoadError] = useState<string | null>(null);
   const [scopes, setScopes] = useState<McpScope[]>([]);
   const [busy, setBusy] = useState(false);
+  // How long the connection lasts (Never by default; it still ends after 90 days unused).
+  const [expiry, setExpiry] = useState<Expiry>(NEVER);
+  const endsAt = expiryAt(expiry);
   const [answerError, setAnswerError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,7 +108,7 @@ function ConsentForm({ request, onClose }: { request: string; onClose: () => voi
       const ordered = MCP_SCOPES.filter((s) => scopes.includes(s));
       // Sending asks for the password again (REAUTH_REQUIRED), then answers once more.
       const res = await withReauth(useConsentReauthStore, () =>
-        apiPost<{ redirect: string }>("/oauth/consent", { request, approve, scopes: approve ? ordered : [] }),
+        apiPost<{ redirect: string }>("/oauth/consent", { request, approve, scopes: approve ? ordered : [], expires_at: approve ? (endsAt ?? null) : null }),
       );
       clearPendingAuthorize();
       window.location.assign(res.redirect);
@@ -186,7 +190,7 @@ function ConsentForm({ request, onClose }: { request: string; onClose: () => voi
           <Button variant="outline" disabled={busy} onClick={() => void answer(false)}>
             {t("deny")}
           </Button>
-          <Button disabled={busy || scopes.length === 0} onClick={() => void answer(true)}>
+          <Button disabled={busy || scopes.length === 0 || endsAt === undefined} onClick={() => void answer(true)}>
             {t("allow")}
           </Button>
         </>
@@ -240,6 +244,9 @@ function ConsentForm({ request, onClose }: { request: string; onClose: () => voi
       )}
       {sending && <p className="mt-2 text-xs text-muted-foreground">{t("sendNeedsPassword")}</p>}
       {scopes.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{ta("noScope")}</p>}
+      <div className="mt-4">
+        <ExpiryField idPrefix="oauth-consent" value={expiry} onChange={setExpiry} neverHint />
+      </div>
       <p className="mt-3 text-xs text-muted-foreground">{t("manage")}</p>
       {answerError && (
         <p role="alert" className="mt-3 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">

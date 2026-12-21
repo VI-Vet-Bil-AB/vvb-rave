@@ -1185,7 +1185,7 @@
       "contacts": "Kontakte",
       "signin": "Anmeldung",
       "security": "Sicherheit",
-      "agents": "KI-Agenten",
+      "access": "Apps & Zugriff",
       "pgp": "PGP-Schlüssel",
       "status": "Status",
       "activity": "Aktivität",
@@ -1617,6 +1617,11 @@
         "label": "SSO-Anbieter",
         "description": "OpenID-Connect-Anbieter für Single Sign-on konfigurieren",
         "keywords": "sso, oidc, single sign-on, openid, authentifizierung, identitätsanbieter, admin"
+      },
+      "appsAccess": {
+        "label": "Apps & Zugriff",
+        "description": "Agenten, verbundene Apps und App-Passwörter, die ohne dein Passwort hineinkommen",
+        "keywords": "webdav, caldav, token, mcp, app-passwort, agent, oauth, verbundene apps, ablauf, widerrufen, zugriff"
       },
       "appTokens": {
         "label": "App-Tokens",
@@ -2462,6 +2467,71 @@
       "connectorTitle": "claude.ai und andere Apps, die sich anmelden",
       "connectorHint": "In claude.ai: Einstellungen → Konnektoren → Benutzerdefinierten Konnektor hinzufügen, diese Adresse einfügen und auf Verbinden klicken. Du meldest dich bei Rave an und wählst, was die App darf; die Verbindung erscheint dann unter Agenten-Tokens."
     },
+    "access": {
+      "title": "Apps & Zugriff",
+      "description": "Alles, was ohne dein Passwort in dein Rave kommt: KI-Agenten, Apps, die sich per Anmeldung verbunden haben, und App-Passwörter für Kalender, Dateien und die Zahl der Ungelesenen. Widerrufe, was du nicht mehr brauchst.",
+      "webhooksLink": "Webhooks, die stattdessen Neuigkeiten nach außen senden, haben einen eigenen Tab.",
+      "give": "Zugriff geben",
+      "cancel": "Abbrechen",
+      "chooseTitle": "Wofür ist es?",
+      "choose": {
+        "caldav": "Kalender auf meinem Handy",
+        "caldavHint": "Ein App-Passwort für DAVx⁵, Kalender auf iPhone, iPad und Mac oder Thunderbird",
+        "webdav": "Meine Dateien auf einem Computer",
+        "webdavHint": "Ein App-Passwort, um Meine Dateien als Laufwerk im Finder, Explorer, einem Linux-Dateimanager oder rclone zu öffnen",
+        "agent": "Ein KI-Agent",
+        "agentHint": "Ein Token für Claude Desktop, Claude Code oder einen anderen MCP-Client, nur mit den Berechtigungen, die du ankreuzt",
+        "badge": "Ein Programm, das meine Ungelesenen zählt",
+        "badgeHint": "Ein Token für das Skript rave-badge unter Linux oder ein eigenes Programm; es kann keine Mails lesen oder senden",
+        "badgeHintApp": "Ein Token für ein eigenes Programm; es kann keine Mails lesen oder senden"
+      },
+      "createdTitle": "Zugriff für {name}",
+      "listTitle": "Mit Zugriff",
+      "listDescription": "Zuletzt verwendete zuerst. Apps, die sich per Anmeldung verbinden (etwa claude.ai), erscheinen hier, sobald sie verbunden sind.",
+      "none": "Nichts hat Zugriff ohne dein Passwort.",
+      "loading": "Wird geladen…",
+      "loadFailed": "Die Liste konnte nicht geladen werden.",
+      "filterLabel": "Anzeigen",
+      "filterAll": "Alle",
+      "kinds": {
+        "agent": "KI-Agent",
+        "connection": "Verbundene App",
+        "caldav": "Handy-Kalender (CalDAV)",
+        "webdav": "Dateien auf einem Computer (WebDAV)",
+        "badge": "Ungelesen-Zähler"
+      },
+      "created": "Erstellt {time}",
+      "lastUsed": "Zuletzt verwendet {ago}",
+      "neverUsed": "Nie verwendet",
+      "expires": "Läuft ab am {date}",
+      "ended": "Abgelaufen am {date}. Gib ein späteres Datum an oder widerrufe es und erstelle ein neues.",
+      "edit": "Bearbeiten",
+      "editNamed": "{name} bearbeiten",
+      "revoke": "Widerrufen",
+      "revokeNamed": "{name} widerrufen",
+      "confirmRevoke": "„{name}“ widerrufen? Was es verwendet, verliert sofort den Zugriff.",
+      "revoked": "Zugriff widerrufen",
+      "revokeFailed": "Widerrufen fehlgeschlagen: {error}",
+      "name": "Name",
+      "updated": "Gespeichert",
+      "updateFailed": "Speichern fehlgeschlagen: {error}",
+      "widenNote": "Mehr Berechtigungen oder ein späteres Enddatum fragen erneut nach deinem Passwort.",
+      "reauthTitle": "Bestätige, dass du es bist",
+      "reauthDescription": "Gib dein Passwort erneut ein, und deinen zweiten Faktor, falls du einen hast, um einer App oder einem Agenten Zugriff zu geben oder mehr davon. Zehn Minuten lang wirst du nicht erneut gefragt.",
+      "addressesTitle": "Adressen",
+      "addressesDescription": "Wohin sich deine Apps verbinden. Jede braucht außerdem ihren eigenen Zugriff aus der Liste oben.",
+      "badgeAddressHint": "Die Adresse von Rave, für das Skript rave-badge und andere Programme, die die Zahl der Ungelesenen lesen.",
+      "expiry": {
+        "label": "Läuft ab",
+        "never": "Nie",
+        "days": "{count, plural, one {# Tag} other {# Tage}}",
+        "date": "An einem Datum",
+        "dateLabel": "Letzter Tag",
+        "neverHint": "Nach langer Zeit ohne Nutzung hört es trotzdem auf zu funktionieren.",
+        "dateHint": "Es funktioniert bis zum Ende dieses Tages.",
+        "past": "Dieser Tag ist vorbei; wähle einen späteren."
+      }
+    },
     "webhooks": {
       "title": "Webhooks",
       "description": "Rave meldet einem Dienst von dir (Home Assistant, n8n, dein eigenes Skript), wenn neue E-Mails oder eine Chatnachricht eintreffen oder sich eine Aufgabe ändert. Bei E-Mail und Chat wird gesendet, wer, wo und wann, nie der Inhalt; der Dienst liest dann über MCP mit seinem eigenen Token, was er braucht.",
@@ -2570,7 +2640,9 @@
       "deleteNamed": "{name} löschen",
       "howTitle": "So funktioniert es",
       "howBody": "Rave sendet einen POST mit einem kleinen JSON-Body und einer HMAC-SHA256-Signatur. Eine fehlgeschlagene Zustellung wird mit wachsenden Pausen bis zu einen Tag lang wiederholt; nach vielen Fehlern in Folge wird der Webhook ausgeschaltet und du wirst benachrichtigt.",
-      "howMcp": "Um auf die E-Mail zu reagieren, gib dem Empfänger ein Agenten-Token (Einstellungen → KI-Agenten) mit nur den nötigen Berechtigungen, etwa mail.read, und lass ihn die Nachricht über Ordner und UID abrufen."
+      "howMcp": "Um auf die E-Mail zu reagieren, gib dem Empfänger ein Agenten-Token (Einstellungen → Apps & Zugriff) mit nur den nötigen Berechtigungen, etwa mail.read, und lass ihn die Nachricht über Ordner und UID abrufen.",
+      "linkedToken": "Für das Agenten-Token {name}",
+      "linkedTokenGone": "ein Token, das es nicht mehr gibt"
     },
     "tags": {
       "title": "Tags",
@@ -2987,7 +3059,8 @@
         "spam": "Spam-Meldung",
         "quiet": "Ruhige Prüfungen",
         "invitations": "Einladungen",
-        "calendarMail": "Kalenderantworten"
+        "calendarMail": "Kalenderantworten",
+        "newAccess": "Neuer Zugriff"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3047,7 +3120,8 @@
         "calendarApplied": "{method} in den Kalender übernommen",
         "calendarRefused": "{method} nicht vom richtigen Absender, ignoriert",
         "calendarStale": "{method} älter als der Kalender, ignoriert",
-        "calendarIgnored": "{method} ignoriert"
+        "calendarIgnored": "{method} ignoriert",
+        "newAccess": "Art: {kind}"
       },
       "retention": {
         "title": "Verlauf",
@@ -3993,6 +4067,7 @@
       "deletionPending": "Dieser Benutzer ist bereits gelöscht",
       "notPending": "Dieser Benutzer wartet nicht auf die Löschung",
       "tokenLimit": "Du hast so viele App-Tokens wie erlaubt. Widerrufe zuerst eines",
+      "tokenExpiry": "Das Enddatum ist vorbei oder liegt zu weit in der Zukunft. Wähle ein anderes",
       "fetchImportNotGmail": "Der Import des ganzen Kontos funktioniert nur mit Gmail; für andere Server siehe imapsync",
       "fetchImportNoAllMail": "Gmail zeigt „Alle Nachrichten“ nicht über IMAP: Schalte in den Gmail-Einstellungen (Labels) „In IMAP anzeigen“ für „Alle Nachrichten“ ein",
       "fetchImportBusy": "Ein anderes Konto wird gerade importiert; immer nur eines gleichzeitig",
@@ -5240,7 +5315,8 @@
     "accountsIntro": "In deinem eigenen Rave fügst du hier Gmail, Outlook und andere Konten hinzu; die Demo kann keine Verbindung zu anderen Servern herstellen.",
     "tabOff": "In der Demo ist das deaktiviert.",
     "tabSignin": "Hier siehst du die Postfächer, die in diesem Browser bei Rave angemeldet sind, meldest dich bei einem weiteren an und ab.",
-    "tabSecurity": "Hier änderst du dein Passwort und verwaltest Zwei-Faktor-Anmeldung, Passkeys, angemeldete Geräte und App-Passwörter.",
+    "tabSecurity": "Hier änderst du dein Passwort und verwaltest Zwei-Faktor-Anmeldung, Passkeys und angemeldete Geräte.",
+    "tabAccess": "Hier gibst du Apps, KI-Agenten und Geräten Zugriff auf dein Rave ohne dein Passwort, und siehst und widerrufst, was Zugriff hat.",
     "tabNotifications": "Hier wählst du, welche Ordner neue E-Mails melden, legst Ruhezeiten fest und schaltest Push-Benachrichtigungen ein."
   },
   "archiveTags": {
@@ -6185,7 +6261,7 @@
     "reconnect": "Diese App ist bereits verbunden; wenn du erlaubst, wird diese Verbindung ersetzt.",
     "scopesLabel": "Was die App darf",
     "sendNeedsPassword": "Wenn Sie das Senden erlauben, fragt Rave erneut nach Ihrem Passwort.",
-    "manage": "Du kannst dies jederzeit unter Einstellungen → KI-Agenten ändern oder widerrufen.",
+    "manage": "Du kannst dies jederzeit unter Einstellungen → Apps & Zugriff ändern oder widerrufen.",
     "allow": "Erlauben",
     "deny": "Ablehnen",
     "loading": "Anfrage wird geprüft…",

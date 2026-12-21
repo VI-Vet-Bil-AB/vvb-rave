@@ -13,7 +13,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import { useCreateMcpToken, useCreateWebdavPassword } from "../useAppTokens";
-import { useAgentsReauthStore, useSecurityReauthStore } from "../useReauth";
+import { useAccessReauthStore } from "../useReauth";
 
 const reauthRequired = () => new ApiRequestError({ code: "REAUTH_REQUIRED", message: "again", status: 401 });
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -23,23 +23,23 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 beforeEach(() => apiPost.mockReset());
 
 describe("creating tokens that can change files", () => {
-  it("a WebDAV app password asks through Settings → Security's reauth and is sent again", async () => {
+  it("a WebDAV app password asks through Apps & access's reauth and is sent again, with its end date", async () => {
     apiPost.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce({ id: "a", token: "t" });
     const { result } = renderHook(() => useCreateWebdavPassword(), { wrapper });
-    act(() => result.current.mutate("Phone"));
-    await waitFor(() => expect(useSecurityReauthStore.getState().pending).not.toBeNull());
-    act(() => useSecurityReauthStore.getState().finish(true));
+    act(() => result.current.mutate({ name: "Phone", expires_at: 1800000000 }));
+    await waitFor(() => expect(useAccessReauthStore.getState().pending).not.toBeNull());
+    act(() => useAccessReauthStore.getState().finish(true));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(apiPost).toHaveBeenCalledTimes(2);
-    expect(apiPost).toHaveBeenLastCalledWith("/tokens", { name: "Phone", scope: "files:webdav" });
+    expect(apiPost).toHaveBeenLastCalledWith("/tokens", { name: "Phone", scope: "files:webdav", expires_at: 1800000000 });
   });
 
-  it("an agent token asks through the agents' reauth", async () => {
+  it("an agent token asks through the same reauth", async () => {
     apiPost.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce({ id: "b", token: "t" });
     const { result } = renderHook(() => useCreateMcpToken(), { wrapper });
     act(() => result.current.mutate({ name: "Bot", scopes: ["files.write"] }));
-    await waitFor(() => expect(useAgentsReauthStore.getState().pending).not.toBeNull());
-    act(() => useAgentsReauthStore.getState().finish(true));
+    await waitFor(() => expect(useAccessReauthStore.getState().pending).not.toBeNull());
+    act(() => useAccessReauthStore.getState().finish(true));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(apiPost).toHaveBeenCalledTimes(2);
   });

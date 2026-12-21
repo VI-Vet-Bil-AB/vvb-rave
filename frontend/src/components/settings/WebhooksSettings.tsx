@@ -31,12 +31,13 @@ import {
   type WebhookOptions,
   type WebhookWithSecret,
 } from "@/hooks/useWebhooks";
+import { useAppTokens } from "@/hooks/useAppTokens";
 import { reauthenticateSecurity, useWebhooksReauthStore } from "@/hooks/useReauth";
 import { ApiRequestError } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { decodeImapUtf7 } from "@/lib/imapUtf7";
 import { cn } from "@/lib/utils";
-import { CodeBlock, CopyButton } from "./AgentsSettings";
+import { CodeBlock, CopyButton } from "./access/agents";
 import { formatAgo } from "./format";
 import { ReauthPrompt } from "./ReauthDialog";
 import { CheckRow, SettingsBlock, SettingsLoading, SettingsPage, SettingsSection, StatusBadge, fieldLabelClass } from "./SettingsUi";
@@ -456,6 +457,10 @@ export function WebhooksSettings() {
       onError: (err) => toast.error(t("testFailed", { error: err.message })),
     });
 
+  // A hook made for an agent (linked to its token) names that token, as Apps & access lists it.
+  const linked = useAppTokens(hooks.some((h) => h.token_id));
+  const tokenNames = new Map((linked.data ?? []).map((tok) => [tok.id, tok.name]));
+
   const createButton = !adding && !shown && (
     <Button variant="outline" size="sm" onClick={() => setAdding(true)} disabled={full} title={full ? t("limit") : undefined}>
       <Plus className="size-4" />
@@ -505,6 +510,11 @@ export function WebhooksSettings() {
                   )}
                 </div>
                 <div className="truncate font-mono text-xs text-muted-foreground">{hook.target}</div>
+                {hook.token_id && (
+                  <p className="mt-0.5 text-xs text-muted-foreground" data-testid="webhook-token">
+                    {t("linkedToken", { name: tokenNames.get(hook.token_id) ?? t("linkedTokenGone") })}
+                  </p>
+                )}
                 <div className="mt-1 flex flex-wrap gap-1">
                   {hook.events.map((e) => (
                     <span key={e} className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">

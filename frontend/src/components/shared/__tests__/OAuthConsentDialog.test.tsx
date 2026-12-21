@@ -125,7 +125,7 @@ describe("OAuthConsentDialog", () => {
     await act(async () => fireEvent.submit(within(prompt).getByLabelText(/password/i).closest("form")!));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://client.example.com/cb?code=c&state=s"));
     expect(h.post).toHaveBeenNthCalledWith(2, "/mfa/reauth", { password: "secret" });
-    expect(h.post).toHaveBeenNthCalledWith(3, "/oauth/consent", { request: REQUEST, approve: true, scopes: ["mail.read", "mail.send", "calendar.read"] });
+    expect(h.post).toHaveBeenNthCalledWith(3, "/oauth/consent", { request: REQUEST, approve: true, scopes: ["mail.read", "mail.send", "calendar.read"], expires_at: null });
   });
 
   it("sends the scopes the user left ticked, then goes back to the app", async () => {
@@ -137,9 +137,23 @@ describe("OAuthConsentDialog", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Send drafts/ }));
     expect(within(dialog).getByRole("alert").textContent).toMatch(/send mail in your name/);
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Allow" })));
-    expect(h.post).toHaveBeenCalledWith("/oauth/consent", { request: REQUEST, approve: true, scopes: ["mail.read", "mail.send"] });
+    expect(h.post).toHaveBeenCalledWith("/oauth/consent", { request: REQUEST, approve: true, scopes: ["mail.read", "mail.send"], expires_at: null });
     expect(assign).toHaveBeenCalledWith("https://client.example.com/cb?code=c&state=s");
     expect(pendingAuthorize()).toBeNull();
+  });
+
+  it("lets the user end the connection after a while (never by default)", async () => {
+    openWith(`?${new URLSearchParams({ authorize: REQUEST })}`);
+    render(<OAuthConsentDialog />);
+    await screen.findByTestId("oauth-consent-title");
+    const dialog = screen.getByTestId("oauth-consent");
+    expect(within(dialog).getByRole("button", { name: "Never" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(dialog).getByRole("button", { name: "30 days" }));
+    const before = Math.floor(Date.now() / 1000);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Allow" })));
+    const body = h.post.mock.calls.at(-1)?.[1] as { expires_at: number };
+    expect(body.expires_at - before).toBeGreaterThanOrEqual(30 * 86400 - 1);
+    expect(body.expires_at - before).toBeLessThanOrEqual(30 * 86400 + 5);
   });
 
   it("denies, and cannot allow with nothing ticked", async () => {
@@ -151,7 +165,7 @@ describe("OAuthConsentDialog", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Read calendar/ }));
     expect((within(dialog).getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Deny" })));
-    expect(h.post).toHaveBeenCalledWith("/oauth/consent", { request: REQUEST, approve: false, scopes: [] });
+    expect(h.post).toHaveBeenCalledWith("/oauth/consent", { request: REQUEST, approve: false, scopes: [], expires_at: null });
     expect(assign).toHaveBeenCalled();
   });
 
