@@ -108,6 +108,7 @@ The essentials:
 | `FETCH_MAX_MESSAGE_MB` | `50` | Larger messages are not fetched; they stay at the source and are listed as not delivered. |
 | `FETCH_MAX_ACCOUNTS` | `10` | Most other accounts per user. |
 | `FETCH_MAX_PARALLEL_DOWNLOADS` | `4` | Message bodies fetched at once, server-wide (each may take up to `FETCH_MAX_MESSAGE_MB` of memory). |
+| `FETCH_POLL_MINUTES` | `5` | How often each fetched folder is checked besides IDLE: the safety net in case IDLE misses something, and the only check on servers without IDLE. Raise it (e.g. `30`) for a server that limits how often a client may connect or ask; `0` checks only when IDLE reports new mail (servers without IDLE are then still checked every 5 minutes). At most `1440` (a day); larger values are cut to it. Whatever the value, IDLE is renewed every 25 minutes at the latest, so the other server never drops the connection for idling. A folder waiting for your sign-in here (no stored login) tries again at this interval, but not more often than every 5 minutes. See [other-accounts.md](other-accounts.md#how-fetching-works). |
 | `FETCH_IMPORT_DAILY_MB` | `2048` | *Import the whole account* (Gmail, and any IMAP server folder by folder): the most downloaded from one account in a rolling 24 hours, import and ongoing fetch together; the import pauses there. Gmail allows about 2500 MB a day and locks IMAP for up to a day beyond it. |
 | `LMTP_HOST` | none | Deliver fetched mail over LMTP (Dovecot runs Sieve, quota, dedup); without it, IMAP APPEND. |
 | `LMTP_PORT` | `24` | LMTP port. |
