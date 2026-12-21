@@ -1626,6 +1626,11 @@
         "description": "Monter Mes fichiers en WebDAV : un mot de passe d'application par appareil",
         "keywords": "webdav, monter, lecteur, finder, explorateur, lecteur réseau, rclone, davfs, synchronisation, mot de passe d'application"
       },
+      "calendarDav": {
+        "label": "Agendas sur votre téléphone",
+        "description": "Synchroniser les agendas avec CalDAV : un mot de passe d'application par appareil",
+        "keywords": "caldav, agenda, calendrier, téléphone, davx5, android, iphone, ios, mac, thunderbird, synchronisation, mot de passe d'application"
+      },
       "mcp": {
         "label": "Agents IA (MCP)",
         "description": "Laisser des assistants IA comme Claude chercher dans vos e-mails et rédiger des brouillons",
@@ -2331,6 +2336,36 @@
       "confirmRevoke": "Révoquer le mot de passe d'application de {name} ? Cet appareil ne pourra plus ouvrir vos fichiers.",
       "revoked": "Mot de passe d'application révoqué",
       "revokeFailed": "Révocation impossible : {error}"
+    },
+    "caldav": {
+      "title": "Agendas sur votre téléphone (CalDAV)",
+      "description": "Synchronisez vos agendas, et ceux partagés avec vous, dans les deux sens avec DAVx⁵ sur Android, Calendrier sur iPhone, iPad et Mac, ou Thunderbird. Chaque appareil a son propre mot de passe d'application ; le mot de passe de votre compte n'y fonctionne pas.",
+      "address": "Adresse du serveur",
+      "userName": "Nom d'utilisateur",
+      "howToDavx": "DAVx⁵ (Android) : ajoutez un compte avec « Connexion avec URL et nom d'utilisateur », puis choisissez les agendas à synchroniser.",
+      "howToApple": "iPhone, iPad et Mac : Réglages → Calendrier → Comptes → Ajouter un compte → Autre → Ajouter un compte CalDAV ; Serveur est l'adresse ci-dessus.",
+      "howToThunderbird": "Thunderbird : Nouvel agenda → Sur le réseau, saisissez le nom d'utilisateur et l'adresse ; il trouve vos agendas.",
+      "whatSyncs": "Événements uniquement (pas de tâches). Les agendas partagés avec vous en lecture seule restent en lecture seule sur le téléphone. Rave envoie les invitations des réunions que vous créez sur le téléphone.",
+      "create": "Créer un mot de passe d'application",
+      "name": "Nom de l'appareil",
+      "namePlaceholder": "Appareil, p. ex. Mon téléphone",
+      "withFiles": "Aussi pour Fichiers (WebDAV)",
+      "alsoFiles": "aussi Fichiers",
+      "passwordFor": "Mot de passe d'application pour {name}",
+      "shownOnce": "Copiez-le maintenant : il n'est affiché qu'une fois. Rave n'en garde qu'une empreinte. Changer votre mot de passe révoque les mots de passe d'application.",
+      "createFailed": "Impossible de créer le mot de passe d'application : {error}",
+      "loading": "Chargement des mots de passe d'application...",
+      "loadFailed": "Impossible de charger les mots de passe d'application.",
+      "none": "Aucun mot de passe d'application pour les agendas.",
+      "created": "Créé {time}",
+      "lastUsed": "Dernière utilisation {ago}",
+      "neverUsed": "Jamais utilisé",
+      "expired": "Expiré : inutilisé depuis longtemps. Créez un nouveau mot de passe d'application pour cet appareil et révoquez celui-ci.",
+      "revoke": "Révoquer",
+      "revokeNamed": "Révoquer {name}",
+      "confirmRevoke": "Révoquer le mot de passe d'application de {name} ? Cet appareil ne pourra plus synchroniser vos agendas.",
+      "revoked": "Mot de passe d'application révoqué",
+      "revokeFailed": "Impossible de révoquer : {error}"
     },
     "agents": {
       "title": "Agents IA (MCP)",

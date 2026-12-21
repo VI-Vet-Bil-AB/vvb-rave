@@ -1626,6 +1626,11 @@
         "description": "Liitä Omat tiedostot WebDAVilla: oma sovellussalasana joka laitteelle",
         "keywords": "webdav, liitä, asema, finder, resurssienhallinta, verkkoasema, rclone, davfs, synkronointi, sovellussalasana"
       },
+      "calendarDav": {
+        "label": "Kalenterit puhelimessa",
+        "description": "Synkronoi kalenterit CalDAVilla: sovellussalasana laitetta kohden",
+        "keywords": "caldav, kalenteri, puhelin, davx5, android, iphone, ios, mac, thunderbird, synkronointi, sovellussalasana"
+      },
       "mcp": {
         "label": "Tekoälyagentit (MCP)",
         "description": "Anna Clauden kaltaisten tekoälyavustajien hakea postista ja kirjoittaa luonnoksia",
@@ -2331,6 +2336,36 @@
       "confirmRevoke": "Perutaanko laitteen {name} sovellussalasana? Laite ei sen jälkeen voi avata tiedostojasi.",
       "revoked": "Sovellussalasana peruttu",
       "revokeFailed": "Peruminen epäonnistui: {error}"
+    },
+    "caldav": {
+      "title": "Kalenterit puhelimessa (CalDAV)",
+      "description": "Synkronoi kalenterisi ja kanssasi jaetut kalenterit molempiin suuntiin DAVx⁵:llä Androidissa, Kalenterilla iPhonessa, iPadissa ja Macissa tai Thunderbirdillä. Jokainen laite saa oman sovellussalasanan; tilisi salasana ei toimi siellä.",
+      "address": "Palvelimen osoite",
+      "userName": "Käyttäjätunnus",
+      "howToDavx": "DAVx⁵ (Android): lisää tili valinnalla \"Kirjaudu URL-osoitteella ja käyttäjätunnuksella\" ja valitse sitten synkronoitavat kalenterit.",
+      "howToApple": "iPhone, iPad ja Mac: Asetukset → Kalenteri → Tilit → Lisää tili → Muu → Lisää CalDAV-tili; Palvelin on yllä oleva osoite.",
+      "howToThunderbird": "Thunderbird: Uusi kalenteri → Verkossa, anna käyttäjätunnus ja osoite; se löytää kalenterisi.",
+      "whatSyncs": "Vain tapahtumat (ei tehtäviä). Vain luku -oikeudella jaetut kalenterit pysyvät puhelimessa vain luku -tilassa. Rave lähettää kutsut puhelimessa luomiisi kokouksiin.",
+      "create": "Luo sovellussalasana",
+      "name": "Laitteen nimi",
+      "namePlaceholder": "Laite, esim. Puhelimeni",
+      "withFiles": "Myös Tiedostoille (WebDAV)",
+      "alsoFiles": "myös Tiedostot",
+      "passwordFor": "Sovellussalasana laitteelle {name}",
+      "shownOnce": "Kopioi se nyt: se näytetään vain kerran. Rave säilyttää siitä vain sormenjäljen. Salasanan vaihto peruuttaa sovellussalasanat.",
+      "createFailed": "Sovellussalasanan luonti epäonnistui: {error}",
+      "loading": "Ladataan sovellussalasanoja...",
+      "loadFailed": "Sovellussalasanojen lataus epäonnistui.",
+      "none": "Ei kalenterien sovellussalasanoja.",
+      "created": "Luotu {time}",
+      "lastUsed": "Käytetty viimeksi {ago}",
+      "neverUsed": "Ei koskaan käytetty",
+      "expired": "Vanhentunut: ei käytetty pitkään aikaan. Luo laitteelle uusi sovellussalasana ja peruuta tämä.",
+      "revoke": "Peruuta",
+      "revokeNamed": "Peruuta {name}",
+      "confirmRevoke": "Peruutetaanko laitteen {name} sovellussalasana? Laite ei voi enää synkronoida kalentereitasi.",
+      "revoked": "Sovellussalasana peruutettu",
+      "revokeFailed": "Peruutus epäonnistui: {error}"
     },
     "agents": {
       "title": "Tekoälyagentit (MCP)",

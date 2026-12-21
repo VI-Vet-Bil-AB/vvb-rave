@@ -40,7 +40,7 @@ function isLinuxDesktop(): boolean {
 }
 
 /** A value with a copy button. */
-function CopyField({ label, value, testId }: { label: string; value: string; testId?: string }) {
+export function CopyField({ label, value, testId }: { label: string; value: string; testId?: string }) {
   const tc = useTranslations("common");
   const [copied, setCopied] = useState(false);
   return (

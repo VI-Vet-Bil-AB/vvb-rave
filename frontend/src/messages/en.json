@@ -1626,6 +1626,11 @@
         "description": "Mount My files with WebDAV: an app password per device",
         "keywords": "webdav, mount, drive, finder, explorer, network drive, rclone, davfs, sync, app password"
       },
+      "calendarDav": {
+        "label": "Calendars on your phone",
+        "description": "Sync calendars with CalDAV: an app password per device",
+        "keywords": "caldav, calendar, phone, davx5, android, iphone, ios, mac, thunderbird, sync, app password"
+      },
       "mcp": {
         "label": "AI agents (MCP)",
         "description": "Let AI assistants such as Claude search mail and write drafts",
@@ -2329,6 +2334,36 @@
       "revoke": "Revoke",
       "revokeNamed": "Revoke {name}",
       "confirmRevoke": "Revoke the app password for {name}? That device can no longer open your files.",
+      "revoked": "App password revoked",
+      "revokeFailed": "Could not revoke: {error}"
+    },
+    "caldav": {
+      "title": "Calendars on your phone (CalDAV)",
+      "description": "Sync your calendars, and the calendars shared with you, both ways with DAVx⁵ on Android, Calendar on iPhone, iPad and Mac, or Thunderbird. Each device gets its own app password; your account password does not work there.",
+      "address": "Server address",
+      "userName": "User name",
+      "howToDavx": "DAVx⁵ (Android): add an account with \"Login with URL and user name\", then pick the calendars to sync.",
+      "howToApple": "iPhone, iPad and Mac: Settings → Calendar → Accounts → Add Account → Other → Add CalDAV Account; Server is the address above.",
+      "howToThunderbird": "Thunderbird: New Calendar → On the Network, enter the user name and the address; it finds your calendars.",
+      "whatSyncs": "Events only (no tasks). Calendars shared with you read-only stay read-only on the phone. Rave sends the invitations of meetings you make on the phone.",
+      "create": "Create app password",
+      "name": "Device name",
+      "namePlaceholder": "Device, e.g. My phone",
+      "withFiles": "Also for Files (WebDAV)",
+      "alsoFiles": "also Files",
+      "passwordFor": "App password for {name}",
+      "shownOnce": "Copy it now: it is shown only once. Rave keeps only a fingerprint of it. Changing your password revokes app passwords.",
+      "createFailed": "Could not create the app password: {error}",
+      "loading": "Loading app passwords...",
+      "loadFailed": "Could not load the app passwords.",
+      "none": "No calendar app passwords.",
+      "created": "Created {time}",
+      "lastUsed": "Last used {ago}",
+      "neverUsed": "Never used",
+      "expired": "Expired: not used for a long time. Create a new app password for this device and revoke this one.",
+      "revoke": "Revoke",
+      "revokeNamed": "Revoke {name}",
+      "confirmRevoke": "Revoke the app password for {name}? That device can no longer sync your calendars.",
       "revoked": "App password revoked",
       "revokeFailed": "Could not revoke: {error}"
     },

@@ -1626,6 +1626,11 @@
         "description": "Montera Mina filer med WebDAV: ett applösenord per enhet",
         "keywords": "webdav, montera, enhet, finder, utforskaren, nätverksenhet, rclone, davfs, synk, applösenord"
       },
+      "calendarDav": {
+        "label": "Kalendrar i telefonen",
+        "description": "Synka kalendrar med CalDAV: ett applösenord per enhet",
+        "keywords": "caldav, kalender, telefon, mobil, davx5, android, iphone, ios, mac, thunderbird, synk, applösenord"
+      },
       "mcp": {
         "label": "AI-agenter (MCP)",
         "description": "Låt AI-assistenter som Claude söka i posten och skriva utkast",
@@ -2329,6 +2334,36 @@
       "revoke": "Återkalla",
       "revokeNamed": "Återkalla {name}",
       "confirmRevoke": "Återkalla applösenordet för {name}? Enheten kan då inte längre öppna dina filer.",
+      "revoked": "Applösenordet återkallat",
+      "revokeFailed": "Kunde inte återkalla: {error}"
+    },
+    "caldav": {
+      "title": "Kalendrar i telefonen (CalDAV)",
+      "description": "Synka dina kalendrar, och kalendrarna som delas med dig, åt båda hållen med DAVx⁵ på Android, Kalender på iPhone, iPad och Mac eller Thunderbird. Varje enhet får ett eget applösenord; kontots lösenord fungerar inte där.",
+      "address": "Serveradress",
+      "userName": "Användarnamn",
+      "howToDavx": "DAVx⁵ (Android): lägg till ett konto med \"Logga in med URL och användarnamn\" och välj sedan kalendrarna som ska synkas.",
+      "howToApple": "iPhone, iPad och Mac: Inställningar → Kalender → Konton → Lägg till konto → Annat → Lägg till CalDAV-konto; Server är adressen ovan.",
+      "howToThunderbird": "Thunderbird: Ny kalender → I nätverket, ange användarnamnet och adressen; den hittar dina kalendrar.",
+      "whatSyncs": "Bara händelser (inga uppgifter). Kalendrar som delas med dig med läsrätt förblir skrivskyddade i telefonen. Rave skickar inbjudningarna till möten du skapar i telefonen.",
+      "create": "Skapa applösenord",
+      "name": "Enhetens namn",
+      "namePlaceholder": "Enhet, t.ex. Min telefon",
+      "withFiles": "Även för Filer (WebDAV)",
+      "alsoFiles": "även Filer",
+      "passwordFor": "Applösenord för {name}",
+      "shownOnce": "Kopiera det nu: det visas bara en gång. Rave sparar bara ett fingeravtryck av det. Byter du lösenord återkallas applösenorden.",
+      "createFailed": "Kunde inte skapa applösenordet: {error}",
+      "loading": "Läser in applösenord...",
+      "loadFailed": "Kunde inte läsa in applösenorden.",
+      "none": "Inga applösenord för kalendrar.",
+      "created": "Skapat {time}",
+      "lastUsed": "Senast använt {ago}",
+      "neverUsed": "Aldrig använt",
+      "expired": "Har gått ut: inte använt på länge. Skapa ett nytt applösenord för enheten och återkalla det här.",
+      "revoke": "Återkalla",
+      "revokeNamed": "Återkalla {name}",
+      "confirmRevoke": "Återkalla applösenordet för {name}? Den enheten kan inte längre synka dina kalendrar.",
       "revoked": "Applösenordet återkallat",
       "revokeFailed": "Kunde inte återkalla: {error}"
     },

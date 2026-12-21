@@ -48,8 +48,9 @@ export type SettingsTabId =
 /** "chat": chat is set up on this server (GET /api/chat/state). */
 /** "webhooks": outgoing webhooks are on (not in the demo, nor with WEBHOOKS_ENABLED=false). */
 /** "files_webdav": Files over WebDAV (FILES_ENABLED, not in the demo). */
+/** "calendar_dav": Rave's calendars over CalDAV (CALDAV_SERVER_ENABLED, not in the demo). */
 /** "notebook": Notes (NOTES_ENABLED, not in the demo). */
-export type SettingsRequirement = "pgp" | "password_change" | "fetch_accounts" | "identity_smtp" | "admin" | "browser" | "mcp" | "chat" | "webhooks" | "files_webdav" | "notebook";
+export type SettingsRequirement = "pgp" | "password_change" | "fetch_accounts" | "identity_smtp" | "admin" | "browser" | "mcp" | "chat" | "webhooks" | "files_webdav" | "calendar_dav" | "notebook";
 
 export type SettingsGroupId = "myAccount" | "general" | "mail" | "calendar" | "contacts" | "chat" | "notes" | "server" | "admin" | "help";
 
@@ -298,6 +299,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "security", id: "setting-push-devices", key: "pushDevices" },
   { tab: "security", id: "setting-app-tokens", key: "appTokens" },
   { tab: "security", id: "setting-files-webdav", key: "filesWebdav", requires: "files_webdav" },
+  { tab: "security", id: "setting-calendar-dav", key: "calendarDav", requires: "calendar_dav" },
   { tab: "agents", id: "setting-mcp", key: "mcp", requires: "mcp" },
   { tab: "webhooks", id: "setting-webhooks", key: "webhooks", requires: "webhooks" },
   { tab: "pgp", id: "setting-pgp-keys", key: "pgpKeys", requires: "pgp" },
