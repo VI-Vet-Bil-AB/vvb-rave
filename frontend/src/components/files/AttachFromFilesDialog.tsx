@@ -185,7 +185,8 @@ export function AttachFromFilesDialog({
       testId="attach-from-files"
       bodyClassName="flex min-h-0 flex-col gap-2"
       // Over the composer (z-50 too): this one on top.
-      className="z-[60]"
+      // One height on a desktop, so switching between My files, Timeline and Albums doesn't resize it.
+      className="z-[60] md:h-[85dvh]"
       overlayClassName="z-[60]"
       footer={
         <>
