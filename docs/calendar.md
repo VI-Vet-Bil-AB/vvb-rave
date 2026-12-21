@@ -118,11 +118,13 @@ in your calendar, nothing is copied.
 
 - ⋯ at the calendar in **Calendars** → **Share…** opens its members. Type the login of the user
   you want to add (Rave does not list its users to you; a login that is not on this server is
-  refused, and many failed tries in a row are slowed down), choose **Read** or **Read and edit**,
-  and **Add**. A calendar can have up to 20 members, and a user can be in up to 50 calendars
+  refused, and many failed tries in a row are slowed down), choose **Free/busy only**, **Read** or
+  **Read and edit**, and **Add**. A calendar can have up to 20 members, and a user can be in up to 50 calendars
   shared with them.
-- Members see **every event** of the calendar, with its notes, place and guests; there is no
-  private event yet. **Read and edit** members can also add, change and delete events. In a
+- **Free/busy only** members see when you are busy, nothing else (see [Free/busy](#freebusy)
+  below).
+- **Read** members see **every event** of the calendar, with its notes, place and guests; there is
+  no private event yet. **Read and edit** members can also add, change and delete events. In a
   meeting with guests, only its organizer (whoever made it) changes the time, the guests or the
   repetition, or deletes it; others can still change its title, place and notes.
 - Changing a member's role or removing them takes effect at once, on their open devices too.
@@ -144,6 +146,25 @@ events; when the owner is deleted, it goes. An account that signs in to another 
 Agents (MCP) see only your own calendars, never ones shared with you. An export of your data
 holds your own calendars' events and lists the calendars shared with you (owner and role), not
 their events.
+
+### Free/busy
+
+Shared **Free/busy only**, a calendar shows its members when its owner is busy, never what for:
+
+- It is listed under **Shared with me** as *Availability* with the owner's name below, and its
+  events show as hatched grey blocks titled *Busy* (or *Tentative* for an event marked tentative).
+  Opening one shows its times and who shared it, nothing more; it cannot be changed or deleted.
+- Members get the times only: no title, place, notes, guests, links, colour, repetition or ids
+  reach them, in the calendar views, single events or on their phone. Back-to-back and
+  overlapping events of the same kind show as one block.
+- What counts as busy: every event with times, unless it is cancelled or marked *free*
+  (*transparent*, as calendar apps on phones can set). All-day events are free unless a calendar
+  app marked them *busy*, as Apple Calendar and Google do for new all-day events, so birthdays
+  and holidays do not block whole days.
+- Free/busy calendars are not in *Search everything*, give no reminders, are never seen by
+  agents (MCP), and are not offered as calendars on the member's phone.
+- Raising a member to **Read** shows them every event at once; lowering a member to **Free/busy
+  only** hides the details at once, on their open devices and on their phone at its next request.
 
 ## Invitations
 
@@ -223,6 +244,12 @@ round at the phone's next sync.
   repetition Rave cannot show in full) is kept as the app wrote it, also when you change the event
   in Rave.
 - Only events: tasks (VTODO) and contacts (CardDAV) are not offered here.
+- **Free/busy**: apps can ask when one of your calendars, or one shared with you, is busy (the
+  CalDAV *free-busy-query*). When you add guests on an iPhone or Mac, Calendar shows their
+  *Availability* for those who are users of this Rave and share at least one calendar with you
+  (any role, *Free/busy only* too), and your own; anyone else shows as unknown, so the phone
+  never learns who has an account here. A calendar shared with you *Free/busy only* is not
+  synced as a calendar to the phone.
 - **Invitations**: meetings you make on the phone are mailed to their guests by Rave, as if you had
   made them in Rave (see [Invitations](#invitations)), so the phone does not send its own. They
   go out with the mail login Rave keeps for background work, as for

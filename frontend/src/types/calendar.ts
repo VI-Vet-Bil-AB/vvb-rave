@@ -45,8 +45,11 @@ export type CalendarEvent = {
   guests?: GuestAnswer[];
 };
 
-/** A role on a shared calendar: `read` sees every event, `write` also adds and changes them. */
-export type ShareRole = "read" | "write";
+/**
+ * A role on a shared calendar: `freebusy` sees only when the owner is busy,
+ * `read` sees every event, `write` also adds and changes them.
+ */
+export type ShareRole = "freebusy" | "read" | "write";
 
 /** What an event of a shared calendar says about its share (`CalendarEvent.shared`). */
 export type SharedEventInfo = {
@@ -54,7 +57,7 @@ export type SharedEventInfo = {
   /** The owner's login and name. */
   owner: string;
   owner_name: string;
-  role: ShareRole | "freebusy";
+  role: ShareRole;
   /** The user may change it. */
   can_edit: boolean;
   /** Times, guests and deleting are its organizer's: only the title, place and notes can change. */
@@ -76,7 +79,7 @@ export type SharedCalendar = {
   color: string;
   /** The user's own colour for it, when they chose one. */
   member_color: string | null;
-  role: ShareRole | "freebusy";
+  role: ShareRole;
   /** The user's reminders for it: null as each event says, -1 off, n minutes before. */
   reminder: number | null;
   /** False while its owner is disabled or being deleted: no events show. */
@@ -87,7 +90,7 @@ export type SharedCalendar = {
 export type CalendarMember = {
   share: string;
   login: string;
-  role: ShareRole | "freebusy";
+  role: ShareRole;
   created_at: number;
   last_access_at: number | null;
 };

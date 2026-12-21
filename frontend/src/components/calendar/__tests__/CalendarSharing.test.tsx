@@ -100,6 +100,17 @@ describe("Shared with me in the quick list", () => {
     await waitFor(() => expect(api.del).toHaveBeenCalledWith(`/calendar/shared/${SHARE}`));
   });
 
+  it("shows a free/busy calendar as the owner's availability, hatched, with Leave only", async () => {
+    setup({ sharedWithMe: [shared({ role: "freebusy", name: "", color: "blue" })] });
+    const group = await screen.findByRole("region", { name: "Shared with me" });
+    expect(within(group).getByRole("checkbox", { name: /^Availability/ })).toBeDefined();
+    expect(within(group).getByTestId("busy-calendar-dot").className).toMatch(/calendar-busy-hatch/);
+    openMenu("Availability");
+    expect(await screen.findByRole("menuitem", { name: "Leave…" })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: "My colour" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Reminders" })).toBeNull();
+  });
+
   it("has no Shared with me group when nothing is shared", async () => {
     setup();
     await screen.findByRole("checkbox", { name: "Rave" });
@@ -113,7 +124,7 @@ describe("the share dialog", () => {
     useCalendarShareEditor.getState().close();
   });
 
-  const member = (login: string, role: "read" | "write", share: string): CalendarMember => ({ share, login, role, created_at: 1, last_access_at: null });
+  const member = (login: string, role: "freebusy" | "read" | "write", share: string): CalendarMember => ({ share, login, role, created_at: 1, last_access_at: null });
 
   it("adds a member by typed login with a role and tells that members see every event", async () => {
     setup({ own: [mine(1, "", true), mine(7, "Club", false, 1)], members: [member("carol@example.com", "read", "c".repeat(32))] });
@@ -131,6 +142,25 @@ describe("the share dialog", () => {
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Role" }), { target: { value: "write" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/calendar/calendars/7/members", { login: "bob@example.com", role: "write" }));
+  });
+
+  it("offers Free/busy only as a third role and explains what it shows", async () => {
+    setup({ own: [mine(1, "", true), mine(7, "Club", false, 1)], members: [member("carol@example.com", "freebusy", "c".repeat(32))] });
+    api.post.mockResolvedValue(member("bob@example.com", "freebusy", SHARE));
+    await screen.findByRole("checkbox", { name: "Club" });
+    openMenu("Club");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Share…" }));
+    const dialog = await screen.findByTestId("calendar-share-dialog");
+    const pick = within(dialog).getByRole("combobox", { name: "Role" });
+    expect(Array.from(pick.querySelectorAll("option")).map((o) => o.textContent)).toEqual(["Free/busy only", "Read", "Read and edit"]);
+    // A member who has it shows it.
+    const carols = await within(dialog).findByRole("combobox", { name: "Role of carol@example.com" });
+    expect((carols as HTMLSelectElement).value).toBe("freebusy");
+    fireEvent.change(pick, { target: { value: "freebusy" } });
+    expect(within(dialog).getByTestId("share-notice").textContent).toMatch(/never titles, places, notes or guests/);
+    fireEvent.change(within(dialog).getByLabelText("Login"), { target: { value: "bob@example.com" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/calendar/calendars/7/members", { login: "bob@example.com", role: "freebusy" }));
   });
 
   it("changes a member's role and removes a member at once", async () => {

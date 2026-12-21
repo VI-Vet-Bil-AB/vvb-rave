@@ -5,7 +5,7 @@ import { DropdownMenu, Popover } from "radix-ui";
 import { Layers, MoreHorizontal, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { EVENT_COLORS, getEventColorClasses } from "./calendarUtils";
+import { BUSY_COLOR, EVENT_COLORS, getEventColorClasses } from "./calendarUtils";
 import {
   useQuickCalendarActions,
   useQuickCalendarGroups,
@@ -47,7 +47,10 @@ function useGroupTitle() {
 /** A member's reminder choices for a shared calendar: as each event says, off, or minutes before. */
 const SHARED_REMINDERS: readonly (number | null)[] = [null, -1, 10, 30, 60, 1440];
 
-/** ⋯ items of a calendar shared with the user: My colour, Reminders, Leave. */
+/**
+ * ⋯ items of a calendar shared with the user: My colour, Reminders, Leave
+ * (a free/busy calendar has neither colours nor reminders: Leave only).
+ */
 function SharedCalendarItems({ calendar, label }: { calendar: SharedCalendar; label: string }) {
   const t = useTranslations("calendar.sharing");
   const tc = useTranslations("calendar");
@@ -57,55 +60,60 @@ function SharedCalendarItems({ calendar, label }: { calendar: SharedCalendar; la
   const failed = { onError: (e: Error) => toast.error(t("saveFailed", { error: errorMessage(e) })) };
   const reminderLabel = (m: number | null) =>
     m === null ? t("remindAsEvent") : m === -1 ? t("remindOff") : m >= 1440 ? t("remindDays", { count: m / 1440 }) : m >= 60 ? t("remindHours", { count: m / 60 }) : t("remindMinutes", { count: m });
+  const busyOnly = calendar.role === "freebusy";
   return (
     <>
       <DropdownMenu.Separator className="my-1 h-px bg-border" />
-      <DropdownMenu.Sub>
-        <DropdownMenu.SubTrigger className={ITEM_CLASS} data-testid="shared-calendar-color">
-          {t("myColor")}
-        </DropdownMenu.SubTrigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.SubContent sideOffset={4} className="z-[71] min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
-            <DropdownMenu.CheckboxItem
-              checked={calendar.member_color === null}
-              onSelect={() => update.mutate({ share: calendar.share, color: null }, failed)}
-              className={ITEM_CLASS}
-            >
-              {t("ownersColor")}
-            </DropdownMenu.CheckboxItem>
-            {EVENT_COLORS.map((c) => (
+      {!busyOnly && (
+        <DropdownMenu.Sub>
+          <DropdownMenu.SubTrigger className={ITEM_CLASS} data-testid="shared-calendar-color">
+            {t("myColor")}
+          </DropdownMenu.SubTrigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.SubContent sideOffset={4} className="z-[71] min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
               <DropdownMenu.CheckboxItem
-                key={c.value}
-                checked={calendar.member_color === c.value}
-                onSelect={() => update.mutate({ share: calendar.share, color: c.value }, failed)}
+                checked={calendar.member_color === null}
+                onSelect={() => update.mutate({ share: calendar.share, color: null }, failed)}
                 className={ITEM_CLASS}
               >
-                <span className={cn("size-2.5 shrink-0 rounded-full", c.dot)} aria-hidden />
-                {tc(`colors.${c.value}`)}
+                {t("ownersColor")}
               </DropdownMenu.CheckboxItem>
-            ))}
-          </DropdownMenu.SubContent>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Sub>
-      <DropdownMenu.Sub>
-        <DropdownMenu.SubTrigger className={ITEM_CLASS} data-testid="shared-calendar-reminders">
-          {t("reminders")}
-        </DropdownMenu.SubTrigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.SubContent sideOffset={4} className="z-[71] min-w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
-            {SHARED_REMINDERS.map((m) => (
-              <DropdownMenu.CheckboxItem
-                key={String(m)}
-                checked={calendar.reminder === m}
-                onSelect={() => update.mutate({ share: calendar.share, reminder: m }, failed)}
-                className={ITEM_CLASS}
-              >
-                {reminderLabel(m)}
-              </DropdownMenu.CheckboxItem>
-            ))}
-          </DropdownMenu.SubContent>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Sub>
+              {EVENT_COLORS.map((c) => (
+                <DropdownMenu.CheckboxItem
+                  key={c.value}
+                  checked={calendar.member_color === c.value}
+                  onSelect={() => update.mutate({ share: calendar.share, color: c.value }, failed)}
+                  className={ITEM_CLASS}
+                >
+                  <span className={cn("size-2.5 shrink-0 rounded-full", c.dot)} aria-hidden />
+                  {tc(`colors.${c.value}`)}
+                </DropdownMenu.CheckboxItem>
+              ))}
+            </DropdownMenu.SubContent>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Sub>
+      )}
+      {!busyOnly && (
+        <DropdownMenu.Sub>
+          <DropdownMenu.SubTrigger className={ITEM_CLASS} data-testid="shared-calendar-reminders">
+            {t("reminders")}
+          </DropdownMenu.SubTrigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.SubContent sideOffset={4} className="z-[71] min-w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+              {SHARED_REMINDERS.map((m) => (
+                <DropdownMenu.CheckboxItem
+                  key={String(m)}
+                  checked={calendar.reminder === m}
+                  onSelect={() => update.mutate({ share: calendar.share, reminder: m }, failed)}
+                  className={ITEM_CLASS}
+                >
+                  {reminderLabel(m)}
+                </DropdownMenu.CheckboxItem>
+              ))}
+            </DropdownMenu.SubContent>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Sub>
+      )}
       <DropdownMenu.Item
         onSelect={async () => {
           const ok = await confirm({
@@ -151,7 +159,11 @@ function QuickRow({
     <li className="flex items-center gap-1 rounded-md hover:bg-accent/60" data-testid="quick-calendar-row">
       <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-sm">
         <input type="checkbox" checked={shown} onChange={(e) => onToggle(e.target.checked)} className="size-4 shrink-0" />
-        <span className={cn("size-2.5 shrink-0 rounded-full", getEventColorClasses(calendar.color).dot)} aria-hidden />
+        <span
+          className={cn("size-2.5 shrink-0 rounded-full", getEventColorClasses(shared?.role === "freebusy" ? BUSY_COLOR : calendar.color).dot)}
+          aria-hidden
+          data-testid={shared?.role === "freebusy" ? "busy-calendar-dot" : undefined}
+        />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn("truncate", !shown && "text-muted-foreground")}>{calendar.label}</span>
           {shared && (
@@ -255,7 +267,7 @@ export function CalendarQuickList({ className }: { className?: string }) {
               {g.calendars.map((c) => (
                 <QuickRow
                   key={c.key}
-                  calendar={{ ...c, label: c.name ?? (c.shared ? ts("ownersDefault") : t("raveCalendar")) }}
+                  calendar={{ ...c, label: c.name ?? (c.shared?.role === "freebusy" ? ts("availability") : c.shared ? ts("ownersDefault") : t("raveCalendar")) }}
                   shown={!hidden.has(c.key)}
                   onToggle={(on) => setShown(c.key, on)}
                   onOnly={() => setHidden(allKeys.filter((k) => k !== c.key))}

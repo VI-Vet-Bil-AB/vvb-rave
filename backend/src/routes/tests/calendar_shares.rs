@@ -190,8 +190,11 @@ async fn members_are_users_of_this_server_with_a_role_that_can_be_given() {
     assert_eq!((status, code(&v)), (StatusCode::NOT_FOUND, "CALENDAR_SHARE_USER_NOT_FOUND"));
     let (status, v) = add(ALICE, "read").await;
     assert_eq!((status, code(&v)), (StatusCode::BAD_REQUEST, "CALENDAR_SHARE_SELF"));
-    let (status, _) = add(BOB, "freebusy").await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "free/busy comes later");
+    // Free/busy only can be given (#20); taken back again for what follows.
+    let (status, fb) = add(BOB, "freebusy").await;
+    assert_eq!((status, fb["role"].as_str()), (StatusCode::CREATED, Some("freebusy")), "{fb}");
+    let (status, _) = e.call(&e.alice, "DELETE", &format!("/api/calendar/calendars/{cal}/members/{}", fb["share"].as_str().unwrap()), None).await;
+    assert_eq!(status, StatusCode::OK);
     let (status, _) = add(BOB, "owner").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     // A calendar that is not hers.

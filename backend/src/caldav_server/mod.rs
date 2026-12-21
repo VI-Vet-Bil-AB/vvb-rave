@@ -8,6 +8,10 @@
 //! /dav/calendars/{login}/                calendar home (Depth 1: the collections)
 //! /dav/calendars/{login}/{uid}/          an own calendar (`calendars.uid`)
 //! /dav/calendars/{login}/s-{share}/      a calendar shared with the user
+//! /dav/calendars/{login}/fb-{share}/     free/busy of a calendar shared with the
+//!                                        user (hidden; free-busy-query only)
+//! /dav/calendars/{login}/inbox/, outbox/ scheduling inbox (always empty) and
+//!                                        outbox (POST a VFREEBUSY request)
 //! /dav/calendars/{login}/{coll}/{name}   one event (master + changed occurrences)
 //! ```
 //!
@@ -30,6 +34,13 @@
 //!   back unchanged until Rave changes the event ([`ical_map`]).
 //! - **Scheduling**: `calendar-auto-schedule` is advertised; PUT/DELETE call
 //!   [`sched::on_event_changed`].
+//! - **Free/busy** (#20, [`crate::calendar::freebusy`]): `free-busy-query`
+//!   on the user's own and read/write-shared calendars, and on `fb-{share}`
+//!   for any share (a free/busy member's only way in: busy times, nothing
+//!   else); a VFREEBUSY REQUEST POSTed to the outbox answers for the user
+//!   and for logins that share a calendar with them (iOS *Availability*),
+//!   anyone else 3.7 as an unknown address. Free/busy calendars are never
+//!   listed as calendar collections.
 //! - **Limits**: 300 requests per app password per 5 minutes ([`rate`]),
 //!   objects ≤ 1 MB, XML bodies ≤ 256 kB, multiget ≤ 1000 hrefs, 20 000
 //!   events per calendar. Off with `CALDAV_SERVER_ENABLED=false`; always off
@@ -62,11 +73,18 @@ use xml::{APPLE, CALDAV, CS};
 
 /// The DAV classes and CalDAV features this server offers (OPTIONS).
 pub const DAV_HEADER: &str = "1, 3, calendar-access, calendar-auto-schedule, extended-mkcol";
-pub const ALLOW: &str = "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT, MKCALENDAR, MKCOL";
+pub const ALLOW: &str = "OPTIONS, GET, HEAD, PUT, DELETE, POST, PROPFIND, PROPPATCH, REPORT, MKCALENDAR, MKCOL";
 /// Largest XML request body.
 const MAX_XML: usize = 256 * 1024;
 /// Prefix of a shared calendar's collection name.
 const SHARED: &str = "s-";
+/// Prefix of the hidden free/busy collection of a calendar shared with the user.
+const FREEBUSY: &str = "fb-";
+/// The scheduling inbox and outbox (RFC 6638) in the calendar home.
+const INBOX: &str = "inbox";
+const OUTBOX: &str = "outbox";
+/// Most attendees asked about in one VFREEBUSY request.
+const MAX_FREEBUSY_ATTENDEES: usize = 100;
 /// What sync tokens start with (then `<collection>/<change>`).
 const TOKEN_PREFIX: &str = "https://rave/sync/";
 
@@ -343,6 +361,7 @@ fn new_coll_name_ok(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
         && !name.to_ascii_lowercase().starts_with(SHARED)
+        && !name.to_ascii_lowercase().starts_with(FREEBUSY)
         && !matches!(name.to_ascii_lowercase().as_str(), "." | ".." | "inbox" | "outbox" | "notifications")
 }
 
@@ -350,15 +369,25 @@ fn new_coll_name_ok(name: &str) -> bool {
 // Properties
 // ---------------------------------------------------------------------------
 
+/// The scheduling inbox or outbox.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SchedBox {
+    Inbox,
+    Outbox,
+}
+
 /// What a property is asked of.
 enum Kind<'a> {
     Principal,
     Home,
     Coll(&'a Coll),
+    Box(SchedBox),
     Resource { etag: &'a str, data: Option<&'a str> },
 }
 
 const PRIV_READ: &str = "<D:privilege><D:read/></D:privilege><D:privilege><D:read-current-user-privilege-set/></D:privilege>";
+/// RFC 4791 §6.1.1: busy times may be asked of every calendar one may read.
+const PRIV_FREEBUSY: &str = "<D:privilege><C:read-free-busy/></D:privilege>";
 const PRIV_WRITE: &str = "<D:privilege><D:write/></D:privilege><D:privilege><D:write-content/></D:privilege><D:privilege><D:write-properties/></D:privilege><D:privilege><D:bind/></D:privilege><D:privilege><D:unbind/></D:privilege>";
 
 struct Ctx {
@@ -377,6 +406,13 @@ impl Ctx {
 
     fn home(&self) -> String {
         format!("{}/dav/calendars/{}/", self.base, enc(&self.login))
+    }
+
+    fn box_href(&self, b: SchedBox) -> String {
+        self.coll_href(match b {
+            SchedBox::Inbox => INBOX,
+            SchedBox::Outbox => OUTBOX,
+        })
     }
 
     fn coll_href(&self, coll: &str) -> String {
@@ -403,7 +439,20 @@ impl Ctx {
         let d = |l: &str| Name::dav(l);
         let c = |l: &str| xml::name(CALDAV, l);
         match kind {
-            Kind::Principal => vec![d("resourcetype"), d("displayname"), d("current-user-principal"), d("principal-URL"), d("owner"), c("calendar-home-set"), c("calendar-user-address-set"), c("calendar-user-type")],
+            Kind::Principal => vec![
+                d("resourcetype"),
+                d("displayname"),
+                d("current-user-principal"),
+                d("principal-URL"),
+                d("owner"),
+                c("calendar-home-set"),
+                c("calendar-user-address-set"),
+                c("calendar-user-type"),
+                c("schedule-inbox-URL"),
+                c("schedule-outbox-URL"),
+            ],
+            Kind::Box(SchedBox::Inbox) => vec![d("resourcetype"), d("owner"), d("current-user-principal"), d("current-user-privilege-set"), d("sync-token"), xml::name(CS, "getctag")],
+            Kind::Box(SchedBox::Outbox) => vec![d("resourcetype"), d("owner"), d("current-user-principal"), d("current-user-privilege-set")],
             Kind::Home => vec![d("resourcetype"), d("displayname"), d("owner"), d("current-user-principal"), d("current-user-privilege-set")],
             Kind::Coll(_) => vec![
                 d("resourcetype"),
@@ -438,6 +487,19 @@ impl Ctx {
             ("DAV:", "resourcetype", Kind::Home) => Some("<D:resourcetype><D:collection/></D:resourcetype>".into()),
             ("DAV:", "resourcetype", Kind::Coll(_)) => Some("<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>".into()),
             ("DAV:", "resourcetype", Kind::Resource { .. }) => Some("<D:resourcetype/>".into()),
+            ("DAV:", "resourcetype", Kind::Box(SchedBox::Inbox)) => Some("<D:resourcetype><D:collection/><C:schedule-inbox/></D:resourcetype>".into()),
+            ("DAV:", "resourcetype", Kind::Box(SchedBox::Outbox)) => Some("<D:resourcetype><D:collection/><C:schedule-outbox/></D:resourcetype>".into()),
+            ("DAV:", "owner", Kind::Box(_)) => p(Self::href_el(&me), "D:owner"),
+            ("DAV:", "current-user-privilege-set", Kind::Box(SchedBox::Inbox)) => {
+                p(format!("{PRIV_READ}<D:privilege><C:schedule-deliver/></D:privilege>"), "D:current-user-privilege-set")
+            }
+            ("DAV:", "current-user-privilege-set", Kind::Box(SchedBox::Outbox)) => {
+                p(format!("{PRIV_READ}<D:privilege><C:schedule-send/></D:privilege>"), "D:current-user-privilege-set")
+            }
+            ("DAV:", "sync-token", Kind::Box(SchedBox::Inbox)) => p(escape(&format!("{TOKEN_PREFIX}{INBOX}/0")), "D:sync-token"),
+            (CS, "getctag", Kind::Box(SchedBox::Inbox)) => p("0".into(), "CS:getctag"),
+            (CALDAV, "schedule-inbox-URL", Kind::Principal) => p(Self::href_el(&self.box_href(SchedBox::Inbox)), "C:schedule-inbox-URL"),
+            (CALDAV, "schedule-outbox-URL", Kind::Principal) => p(Self::href_el(&self.box_href(SchedBox::Outbox)), "C:schedule-outbox-URL"),
             ("DAV:", "displayname", Kind::Principal | Kind::Home) => p(escape(&self.login), "D:displayname"),
             ("DAV:", "displayname", Kind::Coll(c)) => p(escape(&c.display), "D:displayname"),
             ("DAV:", "principal-URL", Kind::Principal) => p(Self::href_el(&me), "D:principal-URL"),
@@ -447,10 +509,10 @@ impl Ctx {
                 p(format!("{PRIV_READ}<D:privilege><D:bind/></D:privilege>"), "D:current-user-privilege-set")
             }
             ("DAV:", "current-user-privilege-set", Kind::Coll(c)) => {
-                p(if c.writable() { format!("{PRIV_READ}{PRIV_WRITE}") } else { PRIV_READ.to_string() }, "D:current-user-privilege-set")
+                p(if c.writable() { format!("{PRIV_READ}{PRIV_FREEBUSY}{PRIV_WRITE}") } else { format!("{PRIV_READ}{PRIV_FREEBUSY}") }, "D:current-user-privilege-set")
             }
             ("DAV:", "supported-report-set", Kind::Coll(_)) => p(
-                ["<C:calendar-multiget/>", "<C:calendar-query/>", "<D:sync-collection/>"]
+                ["<C:calendar-multiget/>", "<C:calendar-query/>", "<C:free-busy-query/>", "<D:sync-collection/>"]
                     .iter()
                     .map(|r| format!("<D:supported-report><D:report>{r}</D:report></D:supported-report>"))
                     .collect(),
@@ -534,7 +596,15 @@ pub async fn handle(services: AppServices, token: VerifiedToken, req: Request) -
     let Some(target) = target(&path, &token.login) else { return StatusCode::NOT_FOUND.into_response() };
     let ctx = Ctx { services, login: token.login.clone(), user_hash: token.user_hash.clone(), base, token: token.clone() };
     let method = req.method().as_str().to_string();
+    let sched_box = |c: &str| match c {
+        INBOX => Some(SchedBox::Inbox),
+        OUTBOX => Some(SchedBox::Outbox),
+        _ => None,
+    };
     let result = match (method.as_str(), &target) {
+        ("POST", Target::Coll(c)) if c == OUTBOX => ctx.outbox_post(req).await,
+        ("PROPFIND", Target::Coll(c)) if sched_box(c).is_some() => ctx.propfind_box(sched_box(c).unwrap_or(SchedBox::Inbox), req).await,
+        ("REPORT", Target::Coll(c)) if sched_box(c).is_some() => ctx.report_box(c).await,
         ("PROPFIND", _) => ctx.propfind(&target, req).await,
         ("PROPPATCH", Target::Coll(c)) => ctx.proppatch(c, req).await,
         ("REPORT", Target::Coll(c)) => ctx.report(c, req).await,
@@ -954,7 +1024,12 @@ impl Ctx {
             xml::BadXml::Invalid => Fail::new(StatusCode::BAD_REQUEST),
             xml::BadXml::UnsupportedFilter => Fail::cond(StatusCode::FORBIDDEN, true, "supported-filter", None),
         })?;
+        // The hidden free/busy collection answers this one report only.
+        if name.starts_with(FREEBUSY) && !matches!(report, xml::Report::FreeBusy { .. }) {
+            return Err(Fail::cond(StatusCode::FORBIDDEN, false, "supported-report", None));
+        }
         match report {
+            xml::Report::FreeBusy { start, end } => self.free_busy(name, start, end).await,
             xml::Report::Multiget { props, hrefs } => self.multiget(name, props, hrefs).await,
             xml::Report::Query { props, filter } => self.query(name, props, filter).await,
             xml::Report::Sync { props, token, limit } => self.sync(name, props, token, limit).await,
@@ -1108,6 +1183,147 @@ impl Ctx {
         }
         extra.push_str(&format!("<D:sync-token>{}</D:sync-token>", escape(&format!("{TOKEN_PREFIX}{}/{next}", coll.name))));
         Ok(multistatus(write_all(&self.resource_responses(&coll, &items, &props), &extra)))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Free/busy (#20) and the scheduling inbox and outbox
+// ---------------------------------------------------------------------------
+
+/// A free/busy answer (`text/calendar`).
+fn calendar_response(body: String) -> Response {
+    let mut res = (StatusCode::OK, body).into_response();
+    res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(ical_map::CONTENT_TYPE));
+    res
+}
+
+/// The range asked about as instants (an open end: [`freebusy::MAX_RANGE_DAYS`]
+/// from the other), cut to [`freebusy::MAX_RANGE_DAYS`].
+///
+/// [`freebusy::MAX_RANGE_DAYS`]: crate::calendar::freebusy::MAX_RANGE_DAYS
+fn busy_range(
+    start: Option<chrono::NaiveDateTime>,
+    end: Option<chrono::NaiveDateTime>,
+) -> Result<(chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>), Fail> {
+    use crate::calendar::freebusy::{MAX_RANGE_DAYS, clamp_range};
+    let span = chrono::Duration::days(MAX_RANGE_DAYS);
+    let (from, to) = match (start, end) {
+        (Some(s), Some(e)) => (s, e),
+        (Some(s), None) => (s, s + span),
+        (None, Some(e)) => (e - span, e),
+        (None, None) => return Err(Fail::new(StatusCode::BAD_REQUEST)),
+    };
+    clamp_range(from.and_utc(), to.and_utc()).ok_or_else(|| Fail::new(StatusCode::BAD_REQUEST))
+}
+
+impl Ctx {
+    /// PROPFIND of the scheduling inbox or outbox (the collection only: the
+    /// inbox never holds anything, as Rave schedules by mail itself).
+    async fn propfind_box(&self, b: SchedBox, req: Request) -> Res {
+        if depth(req.headers())? == Depth::Infinity {
+            return Err(Fail::cond(StatusCode::FORBIDDEN, false, "propfind-finite-depth", None));
+        }
+        let body = read_body(req.into_body(), MAX_XML).await?;
+        let wanted = wx::propfind(&body).map_err(|_| Fail::new(StatusCode::BAD_REQUEST))?;
+        Ok(multistatus(write_all(&[self.response(self.box_href(b), &Kind::Box(b), &wanted)], "")))
+    }
+
+    /// Any REPORT of the inbox or outbox: nothing in them.
+    async fn report_box(&self, name: &str) -> Res {
+        Ok(multistatus(write_all(&[], &format!("<D:sync-token>{}</D:sync-token>", escape(&format!("{TOKEN_PREFIX}{name}/0"))))))
+    }
+
+    /// `free-busy-query` (RFC 4791 §7.10) on a calendar: one VFREEBUSY of
+    /// its busy time. Own calendars and read/write shares through the
+    /// collection; `fb-{share}` through `sharing::busy_of_share`, which lets
+    /// nothing but busy periods out of the owner's database.
+    async fn free_busy(&self, name: &str, start: Option<chrono::NaiveDateTime>, end: Option<chrono::NaiveDateTime>) -> Res {
+        let (from, to) = busy_range(start, end)?;
+        let periods = match name.strip_prefix(FREEBUSY) {
+            Some(share) => sharing::busy_of_share(&self.env(), &self.user_hash, share, from, to).await.map_err(share_fail)?,
+            None => {
+                self.with_coll(name, move |c, coll| crate::calendar::freebusy::busy_in(c, &[coll.cal_id], from, to).map_err(Fail::internal))
+                    .await?
+                    .1
+            }
+        };
+        Ok(calendar_response(crate::calendar::freebusy::vfreebusy(&periods, from, to, None, &[])))
+    }
+
+    /// The user's own busy time: all their calendars.
+    async fn own_busy(&self, from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>) -> Result<Vec<crate::calendar::freebusy::Period>, Fail> {
+        crate::db::pool::with_user_db(&self.services.db_pool_manager, &self.user_hash, move |c| {
+            let ids: Vec<i64> = crate::db::calendars::list(c).map_err(|e| e.to_string())?.into_iter().map(|cal| cal.id).collect();
+            crate::calendar::freebusy::busy_in(c, &ids, from, to)
+        })
+        .await
+        .map_err(Fail::internal)
+    }
+
+    /// A VFREEBUSY REQUEST POSTed to the outbox (RFC 6638 §5; iOS asks this
+    /// for *Availability* when adding guests). The ORGANIZER must be the
+    /// user. Each ATTENDEE gets 2.0 with their busy time when it is the user
+    /// or a login that shares at least one calendar with the user (all of
+    /// those calendars, any role); anyone else 3.7, the same as an address
+    /// that is not on this server. Other iTIP POSTs are refused: Rave
+    /// schedules events itself (`calendar-auto-schedule`).
+    async fn outbox_post(&self, req: Request) -> Res {
+        use crate::calendar::ical_edit::Ical;
+        let invalid = || Fail::cond(StatusCode::FORBIDDEN, true, "valid-calendar-data", None);
+        let body = read_body(req.into_body(), MAX_XML).await?;
+        let text = String::from_utf8(body).map_err(|_| invalid())?;
+        let cal = Ical::parse(&text).ok_or_else(invalid)?;
+        let Some(fb) = cal.components().find(|c| c.kind() == "VFREEBUSY") else {
+            return Err(Fail::cond(StatusCode::FORBIDDEN, true, "supported-calendar-component", None));
+        };
+        let request = text.lines().any(|l| l.trim().eq_ignore_ascii_case("METHOD:REQUEST"));
+        if !request {
+            return Err(invalid());
+        }
+        let organizer = fb.value("ORGANIZER").map(ical_map::address).unwrap_or_default();
+        if !organizer.eq_ignore_ascii_case(self.login.trim()) {
+            return Err(Fail::cond(StatusCode::FORBIDDEN, true, "organizer-allowed", None));
+        }
+        let at = |name: &str| fb.get(name).and_then(|l| cal.dt(l)).map(|d| d.dt.instant());
+        let (from, to) = busy_range(Some(at("DTSTART").ok_or_else(invalid)?), Some(at("DTEND").ok_or_else(invalid)?))?;
+        let mut attendees: Vec<String> = Vec::new();
+        for a in fb.get_all("ATTENDEE").into_iter().map(|l| ical_map::address(l.value())) {
+            if !a.is_empty() && !attendees.contains(&a) {
+                attendees.push(a);
+            }
+        }
+        if attendees.is_empty() {
+            return Err(invalid());
+        }
+        if attendees.len() > MAX_FREEBUSY_ATTENDEES {
+            return Err(Fail::new(StatusCode::FORBIDDEN));
+        }
+        let uid = fb.value("UID").map(|u| u.trim().to_string()).filter(|u| !u.is_empty() && !u.contains(['\r', '\n']));
+        let mut out = format!("{}<C:schedule-response xmlns:D=\"DAV:\" xmlns:C=\"{CALDAV}\">", wx::HEAD);
+        for a in attendees {
+            let periods = if a.eq_ignore_ascii_case(self.login.trim()) {
+                Some(self.own_busy(from, to).await?)
+            } else {
+                sharing::busy_of_owner(&self.env(), &self.user_hash, &a, from, to).await.map_err(share_fail)?
+            };
+            out.push_str(&format!("<C:response><C:recipient><D:href>{}</D:href></C:recipient>", escape(&format!("mailto:{a}"))));
+            match periods {
+                Some(p) => {
+                    let mut extra = vec![format!("ORGANIZER:mailto:{}", self.login.trim()), format!("ATTENDEE:mailto:{a}")];
+                    if let Some(u) = &uid {
+                        extra.push(format!("UID:{u}"));
+                    }
+                    let reply = crate::calendar::freebusy::vfreebusy(&p, from, to, Some("REPLY"), &extra);
+                    out.push_str(&format!("<C:request-status>2.0;Success</C:request-status><C:calendar-data>{}</C:calendar-data>", escape(&reply)));
+                }
+                None => out.push_str("<C:request-status>3.7;Invalid calendar user</C:request-status>"),
+            }
+            out.push_str("</C:response>");
+        }
+        out.push_str("</C:schedule-response>");
+        let mut res = (StatusCode::OK, out).into_response();
+        res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/xml; charset=utf-8"));
+        Ok(res)
     }
 }
 

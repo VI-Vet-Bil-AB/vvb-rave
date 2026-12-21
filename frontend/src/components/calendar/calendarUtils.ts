@@ -25,7 +25,47 @@ export const EVENT_COLORS = [
  * subscription or a CalDAV calendar the server does not let the user write to.
  */
 export function isReadOnlyEvent(ev: { source: string }): boolean {
-  return ev.source === "google-readonly" || ev.source === "subscription" || ev.source === "caldav-readonly" || ev.source === "graph-readonly" || ev.source === "shared-readonly";
+  return (
+    ev.source === "google-readonly" ||
+    ev.source === "subscription" ||
+    ev.source === "caldav-readonly" ||
+    ev.source === "graph-readonly" ||
+    ev.source === "shared-readonly" ||
+    isBusyBlock(ev)
+  );
+}
+
+/**
+ * A busy block of a calendar another user shares "Free/busy only": its
+ * times and whether it is tentative, nothing else (the server sends no
+ * title, place, notes, guests or colour). Shown hatched as *Busy*.
+ */
+export function isBusyBlock(ev: { source: string }): boolean {
+  return ev.source === "shared-freebusy";
+}
+
+/** The colour name busy blocks are given (see getEventColorClasses). */
+export const BUSY_COLOR = "busy";
+
+/** Neutral hatched look of a busy block (`.calendar-busy-hatch` in globals.css). */
+const BUSY_CLASSES = {
+  bg: "calendar-busy-hatch border-l-[3px] border-dashed border-muted-foreground/60",
+  text: "text-muted-foreground",
+  dot: "calendar-busy-hatch border border-muted-foreground/60",
+} as const;
+
+/**
+ * Busy blocks with their shown title (*Busy* / *Tentative*) and the busy
+ * colour, the other events as they are (the same array when there are none).
+ */
+export function labelBusyBlocks<E extends { source: string; status: string; title: string; color: string | null }>(
+  events: E[],
+  labels: { busy: string; tentative: string },
+): E[] {
+  if (!events.some(isBusyBlock)) return events;
+  return events.map((e) =>
+    isBusyBlock(e) ? { ...e, title: e.status === "tentative" ? labels.tentative : labels.busy, color: BUSY_COLOR } : e,
+  );
 }
 
 /** Whether an event is an occurrence of a repeating series. */
@@ -83,6 +123,7 @@ export function getEventColorClasses(color: string | null): {
   text: string;
   dot: string;
 } {
+  if (color === BUSY_COLOR) return { ...BUSY_CLASSES };
   const found = EVENT_COLORS.find((c) => c.value === color) ?? EVENT_COLORS[0];
   return { bg: found.bg, text: found.text, dot: found.dot };
 }

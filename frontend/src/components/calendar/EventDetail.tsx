@@ -253,7 +253,9 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
           {event!.shared ? (
             <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="shared-origin">
               <div>{tsh("from", { owner: event!.shared.owner_name || event!.shared.owner })}</div>
-              {!event!.shared.can_edit && <div data-testid="shared-read-only">{tsh("readOnlyEvent")}</div>}
+              {!event!.shared.can_edit && (
+                <div data-testid="shared-read-only">{event!.shared.role === "freebusy" ? tsh("freebusyEvent") : tsh("readOnlyEvent")}</div>
+              )}
               {event!.shared.can_edit && event!.shared.times_locked && (
                 <div data-testid="shared-times-locked">{tsh("timesLocked", { organizer: event!.shared.organizer ?? event!.shared.owner })}</div>
               )}
