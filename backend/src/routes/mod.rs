@@ -71,6 +71,7 @@ pub mod identities;
 pub mod identity_smtp;
 pub mod image_proxy;
 pub mod link_proxy;
+pub mod mail_import;
 pub mod messages;
 pub mod notification_preferences;
 pub mod oauth_bounce;
@@ -628,6 +629,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(auto_empty::routes())
         .merge(activity_log::routes())
         .merge(fetch_accounts::routes())
+        .merge(mail_import::routes())
         .merge(quota::routes())
         .merge(export_notice::routes())
         .merge(pgp::routes())
