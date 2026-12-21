@@ -179,6 +179,11 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
   guests were not emailed; save it again later to send the change.
 - What was sent and what came back shows under Settings → Server → Activity (*Invitations*,
   *Calendar replies*).
+- **Shared calendars**: a meeting belongs to whoever made it. When you make one in a calendar
+  someone shares with you, Rave mails its guests from your own address (your outbox, your limits),
+  and the answers that come to you show on the event in the shared calendar. Nobody else mails for
+  it: not the calendar's owner and not another member, even when they change its title or notes;
+  the same goes the other way for the owner's meetings.
 - Agents (MCP) tell guests the same way, but only with the scope `mail.send`.
 - Not in the public demo: events keep their guests, nobody is mailed.
 
