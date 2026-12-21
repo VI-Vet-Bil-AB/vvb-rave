@@ -255,7 +255,10 @@ async fn google_event_response(db_pool_manager: &db::pool::DbPoolManager, user_h
 pub struct ScopeQuery {
     #[serde(default)]
     pub scope: db::calendar_series::Scope,
-    /// Google: the guests are not told (see [`CreateEventBody::quiet`]).
+    /// The guests are not told this time: Rave queues no update or
+    /// cancellation for its own calendars, shared ones and CalDAV calendars
+    /// it schedules for; Google is asked not to mail them (`sendUpdates=none`).
+    /// Outlook and CalDAV servers that schedule themselves decide on their own.
     #[serde(default)]
     pub quiet: bool,
 }

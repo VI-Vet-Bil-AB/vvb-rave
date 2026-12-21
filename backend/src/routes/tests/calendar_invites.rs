@@ -1,6 +1,6 @@
 //! Invitations Rave mails for its own calendars (`calendar::scheduling`)
 //! through the router: what a save answers, the iTIP log behind the outbox,
-//! "don't send this time", the guest limit, the organizer identity of a
+//! "don't send this time" (saving and deleting), the guest limit, the organizer identity of a
 //! calendar, and no mail at all in the demo.
 
 use super::*;
@@ -110,6 +110,64 @@ async fn dont_send_keeps_the_meeting_but_mails_nobody() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(v["invitations"]["status"], "skipped");
     assert!(e.sent().is_empty());
+}
+
+#[tokio::test]
+async fn deleting_without_emailing_the_guests_queues_no_cancellation() {
+    let e = env();
+    let (_, v) = e.meeting(&["bob@example.com"], json!({})).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let (status, v) = e.call("DELETE", &format!("/api/calendar/events/{id}?quiet=true"), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "deleted");
+    assert_eq!(v["invitations"]["status"], "skipped", "{v}");
+    assert_eq!(e.sent(), [("REQUEST".to_string(), 1, id.clone())], "only the invitation");
+    let (status, _) = e.call("GET", &format!("/api/calendar/events/{id}"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "the event is gone all the same");
+
+    // Emailing them (the default): a cancellation in the outbox.
+    let (_, v) = e.meeting(&["bob@example.com", "carol@example.com"], json!({})).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let (status, v) = e.call("DELETE", &format!("/api/calendar/events/{id}"), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!((v["invitations"]["status"].as_str(), v["invitations"]["method"].as_str()), (Some("queued"), Some("CANCEL")), "{v}");
+    assert_eq!(e.sent().last().unwrap(), &("CANCEL".to_string(), 2, id));
+}
+
+#[tokio::test]
+async fn deleting_an_occurrence_or_a_series_can_skip_the_cancellation() {
+    let e = env();
+    let (status, v) = e.meeting(&["bob@example.com"], json!({ "recurrence_rule": "FREQ=DAILY;COUNT=5" })).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    let master = v["id"].as_str().unwrap().to_string();
+    let occurrence = |day: u32| crate::db::calendar::occurrence_id(&master, &format!("2027-03-0{day}T09:00:00"));
+    let methods = |e: &Env| e.sent().into_iter().map(|(m, _, _)| m).collect::<Vec<_>>();
+    assert_eq!(methods(&e), ["REQUEST"]);
+
+    // One occurrence, quietly: nothing; then another, told: a cancellation.
+    let (status, v) = e.call("DELETE", &format!("/api/calendar/events/{}?scope=this&quiet=true", occurrence(2)), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["invitations"]["status"], "skipped", "{v}");
+    assert_eq!(methods(&e), ["REQUEST"]);
+    let (status, v) = e.call("DELETE", &format!("/api/calendar/events/{}?scope=this", occurrence(3)), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["invitations"]["status"], "queued", "{v}");
+    assert_eq!(methods(&e), ["REQUEST", "CANCEL"]);
+
+    // The whole series, quietly: nothing more.
+    let (status, v) = e.call("DELETE", &format!("/api/calendar/events/{}?scope=all&quiet=true", occurrence(4)), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["invitations"]["status"], "skipped", "{v}");
+    assert_eq!(methods(&e), ["REQUEST", "CANCEL"]);
+    let (status, _) = e.call("GET", &format!("/api/calendar/events/{master}"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // A series deleted with its guests told: a cancellation of the whole of it.
+    let (_, v) = e.meeting(&["bob@example.com"], json!({ "recurrence_rule": "FREQ=WEEKLY;COUNT=3" })).await;
+    let master = v["id"].as_str().unwrap().to_string();
+    let (status, v) = e.call("DELETE", &format!("/api/calendar/events/{master}?scope=all"), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(e.sent().last().unwrap(), &("CANCEL".to_string(), 1, master));
 }
 
 #[tokio::test]
