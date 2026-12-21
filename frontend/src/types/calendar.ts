@@ -61,6 +61,8 @@ export type SharedEventInfo = {
   times_locked?: boolean;
   /** Who organizes it (a login), for an event with guests. */
   organizer?: string;
+  /** The user made it: Rave mails its guests from the user's own account. */
+  mails_guests?: boolean;
 };
 
 /** A calendar another user of this Rave shares with the user (`GET /calendar/calendars`). */

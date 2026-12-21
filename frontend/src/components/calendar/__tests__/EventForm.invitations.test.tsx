@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import type { CalendarEvent, SchedulingInfo } from "@/types/calendar";
+import type { CalendarEvent, OwnCalendar, SchedulingInfo, SharedCalendar } from "@/types/calendar";
 
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
   motion: { div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => <div {...props}>{children}</div> },
 }));
 
-const { state, createEvent, updateEvent, editing, scheduling } = vi.hoisted(() => ({
+const { state, createEvent, updateEvent, editing, scheduling, own } = vi.hoisted(() => ({
   state: {
     showEventForm: true,
     editingEventId: null as string | null,
@@ -19,6 +19,7 @@ const { state, createEvent, updateEvent, editing, scheduling } = vi.hoisted(() =
   updateEvent: { isPending: false, mutate: vi.fn() },
   editing: { event: null as CalendarEvent | null },
   scheduling: { info: undefined as SchedulingInfo | undefined, asked: [] as unknown[] },
+  own: { list: [] as OwnCalendar[], shared: [] as SharedCalendar[] },
 }));
 
 vi.mock("@/stores/useCalendarStore", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/stores/useCalendarStore", () => ({
 vi.mock("@/stores/useUiStore", () => ({
   useUiStore: (selector: (s: { effectiveAnimationMode: string }) => unknown) => selector({ effectiveAnimationMode: "off" }),
 }));
-vi.mock("@/hooks/useOwnCalendars", () => ({ useOwnCalendarList: () => [] }));
+vi.mock("@/hooks/useOwnCalendars", () => ({ useOwnCalendarList: () => own.list, useSharedCalendarList: () => own.shared }));
 vi.mock("@/hooks/useGraphCalendars", () => ({ useGraphCalendars: () => ({ data: undefined }), graphOrigin: () => null }));
 vi.mock("@/hooks/useCalDavAccounts", () => ({ useCalDavAccounts: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useCalendar", () => ({
@@ -69,6 +70,8 @@ describe("EventForm invitations", () => {
     editing.event = null;
     scheduling.info = rave();
     scheduling.asked = [];
+    own.list = [];
+    own.shared = [];
     try {
       localStorage.removeItem("rav-calendar-target");
     } catch {
@@ -184,6 +187,50 @@ describe("EventForm invitations", () => {
       calendar_id: 1,
     };
     state.editingEventId = "e2";
+    render(<EventForm />);
+    expect(screen.queryByTestId("invitation-notice")).toBeNull();
+  });
+  it("a new meeting in a calendar shared with the user goes from the user's own account", () => {
+    own.list = [{ id: 1, uid: "u1", name: "", color: "blue", default: true, position: 1, events: 0, members: 0 } as OwnCalendar];
+    own.shared = [
+      { share: "a".repeat(32), owner_login: "bob@example.com", owner_name: "Bob", name: "Family", color: "purple", member_color: null, role: "write", reminder: null, available: true },
+    ];
+    render(<EventForm />);
+    fireEvent.change(screen.getByTestId("event-calendar-target"), { target: { value: `shared:${"a".repeat(32)}` } });
+    fill("guest@example.org");
+    expect(scheduling.asked).toContainEqual({ shared: true });
+    expect(screen.getByTestId("invitation-notice").textContent).toContain("Rave will email invitations to 1 guest from alice@example.com.");
+  });
+
+  it("in a shared calendar, offers to send only for a meeting the user made", () => {
+    const shared = (mails: boolean): CalendarEvent => ({
+      id: `share:${"a".repeat(32)}:e3`,
+      title: "Party",
+      description: "",
+      location: "",
+      start_time: "2026-12-23T09:00:00",
+      end_time: "2026-12-23T10:00:00",
+      all_day: false,
+      recurrence_rule: null,
+      attendees: '["guest@example.org"]',
+      organizer: "",
+      status: "confirmed",
+      source: "shared",
+      source_uid: null,
+      meeting_url: null,
+      color: null,
+      reminder_minutes: null,
+      created_at: "",
+      updated_at: "",
+      shared: { share: "a".repeat(32), owner: "bob@example.com", owner_name: "Bob", role: "write", can_edit: true, ...(mails ? { mails_guests: true } : {}) },
+    });
+    editing.event = shared(true);
+    state.editingEventId = editing.event.id;
+    const { unmount } = render(<EventForm />);
+    expect(scheduling.asked).toContainEqual({ shared: true });
+    expect(screen.getByTestId("invitation-notice").textContent).toContain("Rave will email this change to 1 guest");
+    unmount();
+    editing.event = shared(false);
     render(<EventForm />);
     expect(screen.queryByTestId("invitation-notice")).toBeNull();
   });

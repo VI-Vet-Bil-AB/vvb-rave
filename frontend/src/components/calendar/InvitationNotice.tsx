@@ -5,7 +5,7 @@ import { useSchedulingInfo } from "@/hooks/useCalendar";
 import { useTranslations } from "@/lib/i18n";
 
 /** Which calendar the event is (or goes) in, for who mails its guests. */
-export type SchedulingTarget = { calendar?: number | null; caldav?: number } | null;
+export type SchedulingTarget = { calendar?: number | null; caldav?: number; shared?: boolean } | null;
 
 /**
  * Under the guests of an event in a calendar Rave sends invitations for

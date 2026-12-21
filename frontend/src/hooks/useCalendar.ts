@@ -104,10 +104,12 @@ function eventQuery(scope?: RecurrenceScope, quiet?: boolean): string {
  * calendars (`calendar`, null: the default) or a CalDAV one (`caldav`).
  * `null`: nothing to ask (Google, Outlook).
  */
-export function useSchedulingInfo(target: { calendar?: number | null; caldav?: number } | null) {
+export function useSchedulingInfo(target: { calendar?: number | null; caldav?: number; shared?: boolean } | null) {
   const query = !target
     ? ""
-    : target.caldav !== undefined
+    : target.shared
+      ? "?shared=true"
+      : target.caldav !== undefined
       ? `?caldav=${target.caldav}`
       : target.calendar != null
         ? `?calendar=${target.calendar}`

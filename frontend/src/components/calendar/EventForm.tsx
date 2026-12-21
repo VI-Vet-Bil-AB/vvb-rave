@@ -293,9 +293,12 @@ export function EventForm() {
   // The calendar whose invitations Rave may send: Rave's own, or a CalDAV one
   // (the server tells whether it does that itself). Google and Outlook mail
   // their guests themselves; someone else's meeting is not the user's to send.
+  // In a calendar shared with the user, only a meeting they made (from their
+  // own account).
   const schedulingTarget = useMemo<SchedulingTarget>(() => {
     if (isEditing) {
       if (!editingEvent || editingEvent.source === "invite" || editingEvent.guest_copy) return null;
+      if (editingEvent.shared) return editingEvent.shared.mails_guests ? { shared: true } : null;
       if (editingEvent.calendar_id !== undefined) return { calendar: moveTo ?? editingEvent.calendar_id };
       const caldavCalendar = editingEvent.source === "caldav" ? subscriptionCalendarId(editingEvent.id) : null;
       return caldavCalendar !== null ? { caldav: caldavCalendar } : null;
@@ -304,6 +307,7 @@ export function EventForm() {
     if (chosen === "") return { calendar: null };
     if (chosen.startsWith("rave:")) return { calendar: Number(chosen.slice(5)) };
     if (chosen.startsWith("caldav:")) return { caldav: Number(chosen.slice(7)) };
+    if (chosen.startsWith("shared:")) return { shared: true };
     return null;
   }, [isEditing, editingEvent, moveTo, target, targetValid]);
   const guestList = useMemo(
