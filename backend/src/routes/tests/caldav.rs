@@ -593,3 +593,83 @@ BEGIN:VEVENT\r\nUID:series@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID;TZID=E
         assert!(got.contains(kept), "{kept} lost:\n{got}");
     }
 }
+
+/// The outgoing iTIP log of a user: (method, recipients).
+fn itip_sent(e: &Env, hash: &str) -> Vec<(String, i64)> {
+    let conn = test_open_db(&e._t.data, hash);
+    conn.prepare("SELECT method, recipients FROM itip_log WHERE direction = 'out' ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+/// The users' mail logins kept (as for agents): invitations can go out.
+fn keep_logins(e: &mut Env) {
+    let (host, port, tls) = (e.services.config.imap_host.clone().unwrap_or_default(), e.services.config.imap_port, e.services.config.tls_enabled);
+    let logins = [(e.alice.1.clone(), ALICE), (e.bob.1.clone(), BOB), (e.carol.1.clone(), CAROL)];
+    e.services.mcp = std::sync::Arc::new(crate::mcp::McpState::new(std::sync::Arc::new(move |hash: &str| {
+        logins.iter().find(|(h, _)| h == hash).map(|(_, login)| crate::imap::client::ImapCredentials {
+            host: host.clone(),
+            port,
+            tls,
+            email: (*login).into(),
+            password: "secret".into(),
+        })
+    })));
+    e.services.smtp_client = std::sync::Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
+    e.app = create_router(e.services.clone());
+}
+
+#[tokio::test]
+async fn meetings_from_a_phone_are_sent_by_rave_with_a_schedule_status() {
+    let mut e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = |n: &str| format!("/dav/calendars/alice@example.com/{uid}/{n}");
+    // No kept mail login: nothing is sent, and the phone sees why.
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res("m1.ics"), &[], &with_guest("m1@x", "20270310T090000Z", "Review")).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_none(), "the object changed on the server");
+    let (_, _, got) = e.dav(Some(&a), "GET", &res("m1.ics"), &[], "").await;
+    assert!(got.contains("SCHEDULE-STATUS=5.1") && got.contains("mailto:guest@example.org"), "{got}");
+    assert!(itip_sent(&e, &e.alice.1).is_empty());
+
+    keep_logins(&mut e);
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res("m2.ics"), &[], &with_guest("m2@x", "20270311T090000Z", "Planning")).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_none());
+    let (_, h, got) = e.dav(Some(&a), "GET", &res("m2.ics"), &[], "").await;
+    assert!(got.contains("SCHEDULE-STATUS=1.1") && got.contains("SUMMARY:Planning"), "{got}");
+    assert_eq!(itip_sent(&e, &e.alice.1), [("REQUEST".to_string(), 1)]);
+    // The phone moves it (raising SEQUENCE): an update; the same object again: nothing.
+    let moved = got.replace("20270311T090000Z", "20270311T100000Z").replace("DTSTAMP:", "SEQUENCE:1\r\nDTSTAMP:");
+    let tag = etag(&h).unwrap();
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m2.ics"), &[("if-match", &tag)], &moved).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), 2);
+    let (_, _, now) = e.dav(Some(&a), "GET", &res("m2.ics"), &[], "").await;
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m2.ics"), &[], &now).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), 2, "no change, no mail");
+    // Deleted: a cancellation, unless the client says Schedule-Reply: F.
+    assert_eq!(e.dav(Some(&a), "DELETE", &res("m2.ics"), &[], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).last().unwrap().0, "CANCEL");
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m3.ics"), &[], &with_guest("m3@x", "20270312T090000Z", "Quiet")).await.0, StatusCode::CREATED);
+    let n = itip_sent(&e, &e.alice.1).len();
+    assert_eq!(e.dav(Some(&a), "DELETE", &res("m3.ics"), &[("schedule-reply", "F")], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), n);
+    // Someone else's meeting: Rave sends nothing for it.
+    let theirs = with_guest("m4@x", "20270313T090000Z", "Theirs").replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:dave@example.org");
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m4.ics"), &[], &theirs).await.0, StatusCode::CREATED);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), n);
+
+    // A member organizes a meeting in a shared calendar: sent from the member's account.
+    let (fam, _) = e.new_calendar(&e.alice, "Family").await;
+    let share = e.share(fam, BOB, "write").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let bobs = with_guest("m5@x", "20270314T090000Z", "Bob's party").replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:bob@example.com");
+    let (status, _, _) = e.dav(Some(&b), "PUT", &format!("/dav/calendars/bob@example.com/s-{share}/m5.ics"), &[], &bobs).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(itip_sent(&e, &e.bob.1), [("REQUEST".to_string(), 1)]);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), n, "not from the owner");
+}

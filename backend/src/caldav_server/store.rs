@@ -209,10 +209,13 @@ pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str,
         }
     };
     write_fields(&tx, &master, &p.master)?;
+    // The client's SEQUENCE (it raises it for its changes): the scheduling
+    // engine goes on from it when the web changes the event later.
     tx.execute(
-        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5, created_by = COALESCE(created_by, ?5)
+        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5, created_by = COALESCE(created_by, ?5),
+                sequence = MAX(sequence, ?6)
          WHERE id = ?1",
-        params![master, p.uid, raw, p.raw_timing as i32, actor],
+        params![master, p.uid, raw, p.raw_timing as i32, actor, sequence_of(raw, &p.uid)],
     )
     .map_err(sql)?;
     tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master, calendar]).map_err(sql)?;
@@ -223,6 +226,16 @@ pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str,
     }
     tx.commit().map_err(sql)?;
     Ok(master)
+}
+
+/// SEQUENCE of an object's master event (0 when it has none).
+fn sequence_of(raw: &str, uid: &str) -> i64 {
+    let Some(ical) = crate::calendar::ical_edit::Ical::parse(raw) else { return 0 };
+    ical.events_of(uid)
+        .find(|c| c.get("RECURRENCE-ID").is_none())
+        .and_then(|c| c.value("SEQUENCE"))
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0)
 }
 
 /// Delete a resource (the master and its changed occurrences).

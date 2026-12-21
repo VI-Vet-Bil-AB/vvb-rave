@@ -366,9 +366,8 @@ struct Ctx {
     login: String,
     user_hash: String,
     base: String,
-    /// The app password's id (scheduling, logs).
-    #[allow(dead_code)]
-    token_id: String,
+    /// The app password (scheduling sends as its user).
+    token: VerifiedToken,
 }
 
 impl Ctx {
@@ -386,6 +385,14 @@ impl Ctx {
 
     fn res_href(&self, coll: &str, name: &str) -> String {
         format!("{}{}", self.coll_href(coll), enc(name))
+    }
+
+    /// Where a collection's events are, for scheduling.
+    fn place(&self, coll: &Coll) -> sched::Place {
+        match coll.name.strip_prefix(SHARED) {
+            Some(share) if coll.access != Access::Own => sched::Place::Shared(share.to_string()),
+            _ => sched::Place::Own,
+        }
     }
 
     fn env(&self) -> sharing::Env {
@@ -525,7 +532,7 @@ pub async fn handle(services: AppServices, token: VerifiedToken, req: Request) -
     let base = services.config.base_path.as_deref().unwrap_or_default().trim_end_matches('/').to_string();
     let path = req.uri().path().to_string();
     let Some(target) = target(&path, &token.login) else { return StatusCode::NOT_FOUND.into_response() };
-    let ctx = Ctx { services, login: token.login.clone(), user_hash: token.user_hash.clone(), base, token_id: token.id.clone() };
+    let ctx = Ctx { services, login: token.login.clone(), user_hash: token.user_hash.clone(), base, token: token.clone() };
     let method = req.method().as_str().to_string();
     let result = match (method.as_str(), &target) {
         ("PROPFIND", _) => ctx.propfind(&target, req).await,
@@ -719,6 +726,10 @@ impl Ctx {
                 {
                     return Err(Fail::cond(StatusCode::FORBIDDEN, true, "no-uid-conflict", Some(&format!("{me}{}", enc(&other)))));
                 }
+                let before_event = match (&existing, coll.access) {
+                    (Some(r), Access::Read | Access::Write) => crate::calendar::scheduling::own::load_master(c, &r.master_id).map_err(Fail::internal)?,
+                    _ => None,
+                };
                 let before = match &existing {
                     Some(r) => {
                         let loaded = store::load(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
@@ -738,19 +749,22 @@ impl Ctx {
                 let id = store::put(c, coll.cal_id, existing.as_ref().map(|r| r.master_id.as_str()), &n, &projected, &raw, &actor).map_err(Fail::internal)?;
                 let after = render(c, coll, &id)?;
                 let etag = store::find(c, coll.cal_id, &n).map_err(Fail::internal)?.map(|r| r.etag).unwrap_or_default();
-                Ok((existing.is_none(), etag, before, after))
+                Ok((existing.is_none(), etag, before, after, id, before_event))
             })
             .await?;
-        let (created, etag, before, after) = done;
-        self.changed(&coll, false).await;
-        sched::on_event_changed(
+        let (created, etag, before, after, id, before_event) = done;
+        let same = after.as_deref() == Some(text.as_str());
+        let rewritten = sched::on_event_changed(
             &self.services,
-            sched::Change { actor: &self.login, owner_hash: &coll.owner_hash, calendar_id: coll.cal_id, before: before.as_deref(), after: after.as_deref(), quiet: false },
+            &self.token,
+            sched::Change { place: self.place(&coll), owner_hash: coll.owner_hash.clone(), master_id: id, before, after, before_event, quiet: false },
         )
         .await;
+        self.changed(&coll, false).await;
         let mut res = if created { StatusCode::CREATED } else { StatusCode::NO_CONTENT }.into_response();
         // A strong ETag only when the stored object is what was sent (else the client fetches it).
-        if after.as_deref() == Some(text.as_str())
+        if same
+            && !rewritten
             && let Ok(v) = HeaderValue::from_str(&format!("\"{etag}\""))
         {
             res.headers_mut().insert(header::ETAG, v);
@@ -772,14 +786,20 @@ impl Ctx {
                 let loaded = store::load(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
                 sharing::check_organizer(&loaded.master, None, &actor, &coll.owner_login).map_err(organizer_fail)?;
                 let before = ical_map::render(&loaded.master, &loaded.overrides, loaded.raw.as_deref(), &coll.owner_login);
+                let before_event = match coll.access {
+                    Access::Own => None,
+                    Access::Read | Access::Write => crate::calendar::scheduling::own::load_master(c, &r.master_id).map_err(Fail::internal)?,
+                };
                 store::delete(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?;
-                Ok(before)
+                Ok((before, r.master_id, before_event))
             })
             .await?;
+        let (before, id, before_event) = before;
         self.changed(&coll, false).await;
         sched::on_event_changed(
             &self.services,
-            sched::Change { actor: &self.login, owner_hash: &coll.owner_hash, calendar_id: coll.cal_id, before: before.as_deref(), after: None, quiet },
+            &self.token,
+            sched::Change { place: self.place(&coll), owner_hash: coll.owner_hash.clone(), master_id: id, before, after: None, before_event, quiet },
         )
         .await;
         Ok(StatusCode::NO_CONTENT.into_response())
