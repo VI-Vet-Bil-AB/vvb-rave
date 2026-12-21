@@ -28,17 +28,21 @@ pub(super) enum Home {
     Subscription,
 }
 
-/// The calendar of an existing event (by its id).
+/// The calendar of an existing event (by its id), as the calendar routes
+/// find it (`calendar::events::event_home`).
 pub(super) async fn home_of(ctx: &ToolCtx, id: &str) -> Result<Home, ToolError> {
-    if id.starts_with("google:") {
-        return Ok(Home::Google);
-    }
-    let Some((cal, _)) = crate::calendar::store::parse_cal_id(id) else { return Ok(Home::Rave) };
-    let kind = user_db(ctx, move |c| crate::calendar::store::calendar_kind(c, cal)).await?;
-    Ok(match kind.as_deref() {
-        Some("graph") => Home::Microsoft,
-        Some("caldav") => Home::CalDav(cal),
-        _ => Home::Subscription,
+    use crate::calendar::events::{EventHome, event_home};
+    let home = event_home(&ctx.services.db_pool_manager, &ctx.session.user_hash, id).await.map_err(|e| {
+        tracing::warn!(error = %e, "MCP tool: database error");
+        ToolError::from("Rave could not read its database")
+    })?;
+    Ok(match home {
+        EventHome::Google { .. } => Home::Google,
+        EventHome::Graph => Home::Microsoft,
+        EventHome::CalDav { calendar, subscription: false } => Home::CalDav(calendar),
+        EventHome::CalDav { subscription: true, .. } => Home::Subscription,
+        // Agents never reach a shared calendar's events (`share:` ids).
+        EventHome::Rave | EventHome::Shared => Home::Rave,
     })
 }
 

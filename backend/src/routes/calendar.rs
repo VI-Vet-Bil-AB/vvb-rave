@@ -6,6 +6,7 @@ use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::session::SessionState;
+use crate::calendar::events::{event_home, EventHome};
 use crate::calendar::ics;
 use crate::calendar::scheduling::{self, deliver::Outcome, own};
 use crate::calendar::sharing::{self, ShareError};
@@ -192,16 +193,11 @@ pub async fn get_event(
     Ok(Json(event).into_response())
 }
 
+pub use crate::calendar::events::GoogleTarget;
+
 /// `POST /api/calendar/events`
 ///
 /// Create a new calendar event.
-/// Where a new event goes when it is not Rav's own calendar.
-#[derive(serde::Deserialize)]
-pub struct GoogleTarget {
-    pub account_id: i64,
-    pub calendar_id: String,
-}
-
 #[derive(serde::Deserialize)]
 pub struct CreateEventBody {
     #[serde(flatten)]
@@ -542,7 +538,7 @@ pub async fn update_event(
     let db_pool_manager = services.db_pool_manager.clone();
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?;
     checked_guests(body.attendees.as_deref())?;
-    let home = event_home(&db_pool_manager, &session.user_hash, &id).await?;
+    let home = event_home(&db_pool_manager, &session.user_hash, &id).await.map_err(AppError::InternalError)?;
     match home {
         EventHome::Rave => {
             // The event as it was, for what its guests are told.
@@ -592,12 +588,12 @@ pub async fn update_event(
     }
     // A CalDAV object before the change, for the invitations Rave sends.
     let caldav_before = match home {
-        EventHome::CalDav => caldav_object(&db_pool_manager, &session.user_hash, &id).await,
+        EventHome::CalDav { .. } => caldav_object(&db_pool_manager, &session.user_hash, &id).await,
         _ => None,
     };
     // Refused before anything is read where the calendar cannot be written.
     match home {
-        EventHome::CalDav => {
+        EventHome::CalDav { .. } => {
             caldav_service()?;
         }
         EventHome::Google { .. } if crate::calendar::google::global().is_none() => {
@@ -614,7 +610,7 @@ pub async fn update_event(
     .map_err(AppError::InternalError)?
     .ok_or_else(|| AppError::NotFound(format!("Event '{id}' not found")))?;
     let new_id = match home {
-        EventHome::Graph | EventHome::CalDav => {
+        EventHome::Graph | EventHome::CalDav { .. } => {
             let zone = form_zone(&db_pool_manager, &session.user_hash, time_zone.as_deref()).await;
             let graph = matches!(home, EventHome::Graph);
             let input = crate::calendar::caldav_accounts::edit::EventInput {
@@ -765,43 +761,6 @@ impl Refused {
     }
 }
 
-/// Which calendar an event id is in: what the event routes dispatch on.
-enum EventHome {
-    /// An Outlook / Microsoft 365 calendar (`cal:` of a Microsoft account).
-    Graph,
-    /// Another `cal:` calendar: a CalDAV server's (subscriptions are refused
-    /// there as read-only).
-    CalDav,
-    Google { account_id: i64, event_id: String },
-    /// Rave's own calendars.
-    Rave,
-    /// A calendar another user shares with this one (`share:<share>:<event>`).
-    Shared,
-}
-
-async fn event_home(pool: &db::pool::DbPoolManager, user_hash: &str, id: &str) -> Result<EventHome, AppError> {
-    if id.starts_with("share:") {
-        return Ok(EventHome::Shared);
-    }
-    if is_graph_event(pool, user_hash, id).await? {
-        return Ok(EventHome::Graph);
-    }
-    if crate::calendar::store::parse_cal_id(id).is_some() {
-        return Ok(EventHome::CalDav);
-    }
-    if let Some((account_id, event_id)) = crate::calendar::google::parse_id(id) {
-        return Ok(EventHome::Google { account_id, event_id });
-    }
-    Ok(EventHome::Rave)
-}
-
-/// Whether an id names an event of an Outlook / Microsoft 365 calendar.
-async fn is_graph_event(pool: &db::pool::DbPoolManager, user_hash: &str, id: &str) -> Result<bool, AppError> {
-    let Some((cal, _)) = crate::calendar::store::parse_cal_id(id) else { return Ok(false) };
-    let kind = db::pool::with_user_db(pool, user_hash, move |c| crate::calendar::store::calendar_kind(c, cal)).await.map_err(AppError::InternalError)?;
-    Ok(kind.as_deref() == Some("graph"))
-}
-
 /// A new event from the form as the calendar writers take it.
 fn edit_input(body: &CreateEvent, zone: chrono_tz::Tz) -> crate::calendar::caldav_accounts::edit::EventInput {
     crate::calendar::caldav_accounts::edit::EventInput {
@@ -905,7 +864,7 @@ pub async fn delete_event(
     Query(ScopeQuery { scope, quiet }): Query<ScopeQuery>,
 ) -> Result<Response, AppError> {
     let db_pool_manager = services.db_pool_manager.clone();
-    match event_home(&db_pool_manager, &session.user_hash, &id).await? {
+    match event_home(&db_pool_manager, &session.user_hash, &id).await.map_err(AppError::InternalError)? {
         EventHome::Shared => {
             let env = sharing::Env::of(&services);
             let before = scheduling::shared::before_member_change(&env, &session.user_hash, &id).await;
@@ -921,7 +880,7 @@ pub async fn delete_event(
             graph_service()?.delete_event(&session.user_hash, &id, scope).await.map_err(caldav_refusal)?;
             return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
         }
-        EventHome::CalDav => {
+        EventHome::CalDav { .. } => {
             let me = my_addresses(&db_pool_manager, &session).await;
             let before = caldav_object(&db_pool_manager, &session.user_hash, &id).await;
             caldav_service()?.delete_event(&session.user_hash, &id, scope, &me).await.map_err(caldav_refusal)?;
@@ -1590,12 +1549,12 @@ pub async fn respond(
     Path(id): Path<String>,
     Json(body): Json<RespondBody>,
 ) -> Result<Response, AppError> {
-    let (account_id, event_id) = match event_home(&services.db_pool_manager, &session.user_hash, &id).await? {
+    let (account_id, event_id) = match event_home(&services.db_pool_manager, &session.user_hash, &id).await.map_err(AppError::InternalError)? {
         EventHome::Graph => {
             graph_service()?.respond(&session.user_hash, &id, &body.response).await.map_err(caldav_refusal)?;
             return Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": "microsoft" })).into_response());
         }
-        EventHome::CalDav => {
+        EventHome::CalDav { .. } => {
             let answer = match body.response.as_str() {
                 "accepted" => crate::calendar::invite::PartStat::Accepted,
                 "tentative" => crate::calendar::invite::PartStat::Tentative,

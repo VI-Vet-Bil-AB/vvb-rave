@@ -1,5 +1,6 @@
 pub mod caldav;
 pub mod caldav_accounts;
+pub mod events;
 pub mod feed;
 pub mod freebusy;
 pub mod google;
