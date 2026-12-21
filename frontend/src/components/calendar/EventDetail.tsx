@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
 import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useUiStore } from "@/stores/useUiStore";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useCalendarEvent, useDeleteEvent } from "@/hooks/useCalendar";
 import { formatTime, getEventColorClasses, isReadOnlyEvent, isRecurringEvent, subscriptionCalendarId } from "./calendarUtils";
 import { RecurringScope } from "./RecurringScope";
@@ -45,6 +46,8 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
   const td = useTranslations("calendar.detail");
   const tf = useTranslations("calendar.form");
   const ts = useTranslations("calendar.subscriptions");
+  const tsh = useTranslations("calendar.sharing");
+  const me = useAuthStore((s) => s.activeAccount()?.email)?.toLowerCase();
   const tc = useTranslations("common");
   const selectedEvent = useCalendarStore((s) => s.selectedEvent);
   const selectEvent = useCalendarStore((s) => s.selectEvent);
@@ -215,7 +218,16 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
             </div>
           )}
 
-          {event!.source === "google" || event!.source === "google-readonly" ? (
+          {event!.shared ? (
+            <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="shared-origin">
+              <div>{tsh("from", { owner: event!.shared.owner_name || event!.shared.owner })}</div>
+              {!event!.shared.can_edit && <div data-testid="shared-read-only">{tsh("readOnlyEvent")}</div>}
+              {event!.shared.can_edit && event!.shared.times_locked && (
+                <div data-testid="shared-times-locked">{tsh("timesLocked", { organizer: event!.shared.organizer ?? event!.shared.owner })}</div>
+              )}
+              {event!.updated_by && event!.updated_by.toLowerCase() !== me && <div>{tsh("changedBy", { login: event!.updated_by })}</div>}
+            </div>
+          ) : event!.source === "google" || event!.source === "google-readonly" ? (
             <div className="text-xs text-muted-foreground">
               {event!.source === "google" ? td("inGoogle") : td("googleReadOnly")}
             </div>
@@ -234,11 +246,13 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
               <div>{subscriptionName ? ts("fromSubscription", { name: subscriptionName }) : ts("fromASubscription")}</div>
               <div>{ts("readOnly")}</div>
             </div>
-          ) : event!.source !== "manual" && (
+          ) : event!.source !== "manual" ? (
             <div className="text-xs text-muted-foreground">
               {td("source", { source: event!.source })}
             </div>
-          )}
+          ) : event!.updated_by && event!.updated_by.toLowerCase() !== me ? (
+            <div className="text-xs text-muted-foreground">{tsh("changedBy", { login: event!.updated_by })}</div>
+          ) : null}
         </div>
 
         {/* Actions (none for read-only Google calendars and subscriptions) */}
@@ -249,7 +263,7 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
               {tc("edit")}
             </Button>
           )}
-          <div ref={deleteConfirmRef} className="relative">
+          {!event!.shared?.times_locked && <div ref={deleteConfirmRef} className="relative">
             <Button
               variant="destructive"
               size="sm"
@@ -306,7 +320,7 @@ export function EventDetail({ timeFormat }: EventDetailProps) {
                 </AnimatedDiv>
               )}
             </AnimatePresence>
-          </div>
+          </div>}
         </div>}
         </>
       )}
