@@ -754,6 +754,8 @@ mod wrap_tests {
             ciphertext: None,
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         let output = wrap_pgp_mime(&inner_message("Hello"), &params).unwrap();
         let text = std::str::from_utf8(&output).unwrap();
@@ -777,6 +779,8 @@ mod wrap_tests {
             ciphertext: None,
             micalg: "pgp-sha512".into(),
             signed_part: Some(part.into()),
+            inline: false,
+            files: vec![],
         };
         let output = wrap_pgp_mime(&inner_message("something else"), &params).unwrap();
         let text = std::str::from_utf8(&output).unwrap();
@@ -797,6 +801,8 @@ mod wrap_tests {
             ciphertext: Some("-----BEGIN PGP MESSAGE-----\nCIPHER\n-----END PGP MESSAGE-----".into()),
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         let output = wrap_pgp_mime(&inner_message("Secret"), &params).unwrap();
         let text = std::str::from_utf8(&output).unwrap();
@@ -836,6 +842,8 @@ mod wrap_tests {
             ciphertext: Some(armor("MESSAGE")),
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         let out = wrap_pgp_mime(&inner_message("Secret"), &encrypt).unwrap();
         assert_smtp_lines(std::str::from_utf8(&out).unwrap());
@@ -846,6 +854,8 @@ mod wrap_tests {
             ciphertext: None,
             micalg: "pgp-sha256".into(),
             signed_part: Some("Content-Type: text/plain; charset=us-ascii\r\n\r\nHello\r\n".into()),
+            inline: false,
+            files: vec![],
         };
         let out = wrap_pgp_mime(&inner_message("Hello"), &sign).unwrap();
         assert_smtp_lines(std::str::from_utf8(&out).unwrap());
@@ -859,6 +869,8 @@ mod wrap_tests {
             ciphertext: None,
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         assert!(wrap_pgp_mime(&inner_message("Hi"), &params).is_err());
     }
@@ -871,6 +883,8 @@ mod wrap_tests {
             ciphertext: None,
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         assert!(wrap_pgp_mime(&inner_message("Hi"), &params).is_err());
     }
@@ -883,6 +897,8 @@ mod wrap_tests {
             ciphertext: None,
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         // 0xFF is not valid UTF-8.
         assert!(wrap_pgp_mime(&[0xFF, 0xFE], &params).is_err());
@@ -1165,6 +1181,8 @@ mod pgp_send_tests {
             ciphertext: Some("-----BEGIN PGP MESSAGE-----\nabc\n-----END PGP MESSAGE-----\n".into()),
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         }
     }
 
@@ -1199,6 +1217,8 @@ mod pgp_send_tests {
             ciphertext: None,
             micalg: "pgp-sha256".into(),
             signed_part: None,
+            inline: false,
+            files: vec![],
         };
         RealSmtpClient.send_message(&creds(port), &message(sign)).await.unwrap();
         let (_, data) = got.recv().await.unwrap();

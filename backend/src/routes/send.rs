@@ -11,7 +11,7 @@ use crate::error::AppError;
 use crate::imap::client::{ImapClient, ImapCredentials};
 use crate::mail_transport::MailTransport;
 use crate::smtp::client::{AttachmentData, SendableMessage, SmtpClient};
-use crate::smtp::types::{PgpMode, PgpSendParams};
+use crate::smtp::types::{PgpInlineFile, PgpMode, PgpSendParams};
 
 use super::draft_paths;
 
@@ -105,13 +105,77 @@ pub(crate) fn resolve_pgp_params(pgp_req: PgpSendRequest) -> Result<PgpSendParam
         }
         _ => None,
     };
-    Ok(PgpSendParams {
+    let params = PgpSendParams {
         mode,
         signature: pgp_req.signature,
         ciphertext: pgp_req.ciphertext,
         micalg,
         signed_part,
-    })
+        inline: pgp_req.inline,
+        files: pgp_req.files,
+    };
+    if params.inline {
+        // Checked now, so a bad one is a 400 and not a failed send later.
+        inline_pgp_parts(&params).map_err(AppError::BadRequest)?;
+    } else if !params.files.is_empty() {
+        return Err(AppError::BadRequest("Files are only sent with inline PGP".to_string()));
+    }
+    Ok(params)
+}
+
+/// A message with inline PGP as it is sent: a plain message whose text and
+/// files are the client's (`inline_pgp_parts`), no PGP/MIME around it. Any
+/// other message is returned as it is.
+pub(crate) fn inline_pgp_message(message: SendableMessage) -> Result<SendableMessage, String> {
+    let Some(pgp) = message.pgp.as_ref().filter(|p| p.inline) else {
+        return Ok(message);
+    };
+    let (text_body, attachments) = inline_pgp_parts(pgp)?;
+    Ok(SendableMessage { text_body, html_body: None, attachments, pgp: None, ..message })
+}
+
+const BEGIN_PGP_MESSAGE: &str = "-----BEGIN PGP MESSAGE-----";
+const BEGIN_PGP_SIGNED: &str = "-----BEGIN PGP SIGNED MESSAGE-----";
+
+/// An inline-PGP message's text and attachments, from what the client made:
+/// the text is the armored message (encrypt) or the cleartext-signed text
+/// (sign), sent as plain text; the files are its attachments, as they are
+/// (each encrypted as `name.pgp`, or a file and its detached `name.sig`).
+/// Nothing of the draft goes along (no HTML, no inline images, not the
+/// draft's own attachments): the client put in what is to be sent.
+pub(crate) fn inline_pgp_parts(pgp: &PgpSendParams) -> Result<(String, Vec<AttachmentData>), String> {
+    use base64::Engine;
+    let (text, begin) = match pgp.mode {
+        PgpMode::Encrypt => (pgp.ciphertext.as_deref(), BEGIN_PGP_MESSAGE),
+        PgpMode::Sign => (pgp.signature.as_deref(), BEGIN_PGP_SIGNED),
+    };
+    let text = text.ok_or("inline PGP needs the armored text")?;
+    if !text.trim_start().starts_with(begin) {
+        return Err(format!("inline PGP text must start with {begin}"));
+    }
+    if matches!(pgp.mode, PgpMode::Encrypt) && !text.is_ascii() {
+        return Err("an armored message is ASCII".to_string());
+    }
+    let mut attachments = Vec::with_capacity(pgp.files.len());
+    for file in &pgp.files {
+        let name = file.filename.trim();
+        if name.is_empty() || name.chars().any(|c| c.is_control()) {
+            return Err("an inline PGP file needs a name".to_string());
+        }
+        if file.content_type.parse::<lettre::message::header::ContentType>().is_err() {
+            return Err(format!("bad content type for {name}"));
+        }
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(file.data.as_bytes())
+            .map_err(|_| format!("{name} is not base64"))?;
+        attachments.push(AttachmentData {
+            filename: name.to_string(),
+            content_type: file.content_type.clone(),
+            data,
+            content_id: None,
+        });
+    }
+    Ok((text.to_string(), attachments))
 }
 
 /// A send request with a signed or encrypted body: the message's
@@ -259,7 +323,8 @@ pub(crate) async fn send_and_keep(
     };
 
     // OpenPGP: the client's signed or encrypted body already holds the HTML,
-    // inline images and attachments, so they are not read into memory again.
+    // inline images and attachments, so they are not read into memory again
+    // (inline PGP: its text and files are in the request too).
     let (html_body, attachments) = if job.pgp.is_some() {
         (None, vec![])
     } else {
@@ -283,6 +348,7 @@ pub(crate) async fn send_and_keep(
         pgp: job.pgp,
         calendar: job.calendar,
     };
+    let message = inline_pgp_message(message).map_err(AppError::BadRequest)?;
 
     // Send via SMTP.
     let message_id = smtp_client
@@ -401,6 +467,15 @@ pub struct PgpSendRequest {
     /// Sign: the first MIME part exactly as signed (RFC 3156), sent as it is.
     #[serde(default)]
     pub signed_part: Option<String>,
+    /// Inline PGP instead of PGP/MIME: the message is sent as plain text,
+    /// `ciphertext` (encrypt) or `signature` (sign: the whole
+    /// cleartext-signed text) as its text, `files` as its attachments.
+    #[serde(default)]
+    pub inline: bool,
+    /// Inline PGP: the attachments as they go (`name.pgp`, or files and
+    /// their `name.sig`), in place of the draft's.
+    #[serde(default)]
+    pub files: Vec<PgpInlineFile>,
 }
 
 /// Shared request body for both `POST /api/messages/send` (immediate) and
@@ -1034,6 +1109,8 @@ mod signed_part_tests {
             ciphertext: None,
             micalg: Some("pgp-sha512".into()),
             signed_part: part.map(str::to_string),
+            inline: false,
+            files: vec![],
         })
     }
 
@@ -1055,6 +1132,8 @@ mod signed_part_tests {
             ciphertext: Some("-----BEGIN PGP MESSAGE-----\nabc\n-----END PGP MESSAGE-----\n".into()),
             micalg: None,
             signed_part: None,
+            inline: false,
+            files: vec![],
         })
         .unwrap();
         for pgp in [encrypt, sign(Some(PART)).unwrap()] {
@@ -1155,6 +1234,8 @@ mod signed_part_tests {
             ciphertext: Some("ct".into()),
             micalg: None,
             signed_part: Some("anything".into()),
+            inline: false,
+            files: vec![],
         })
         .unwrap();
         assert_eq!(p.signed_part, None);

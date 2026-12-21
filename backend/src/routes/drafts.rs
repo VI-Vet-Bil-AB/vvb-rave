@@ -88,6 +88,27 @@ pub struct SaveDraftRequest {
     /// `send_draft`, see `crate::mcp`) sends it from the same address.
     #[serde(default)]
     pub from_identity_id: Option<i64>,
+    /// OpenPGP picked in compose ("sign" or "encrypt", with " inline" for
+    /// inline PGP), kept in the draft as [`DRAFT_PGP_HEADER`] so reopening it
+    /// keeps the choice. Anything else is not kept.
+    #[serde(default)]
+    pub pgp: Option<String>,
+}
+
+/// Header of a draft in Drafts with its OpenPGP choice (see
+/// `SaveDraftRequest::pgp`). Only in the draft's own copy: a send builds the
+/// message anew.
+pub const DRAFT_PGP_HEADER: &str = "X-Rave-Pgp";
+
+/// The draft's OpenPGP choice when it is one compose makes.
+fn draft_pgp(value: Option<&str>) -> Option<&'static str> {
+    match value?.trim() {
+        "sign" => Some("sign"),
+        "encrypt" => Some("encrypt"),
+        "sign inline" => Some("sign inline"),
+        "encrypt inline" => Some("encrypt inline"),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -510,6 +531,11 @@ pub fn build_draft_rfc822(req: &SaveDraftRequest, from_email: &str, message_id: 
     }
     if let Some(ref refs) = req.references {
         builder = builder.references(refs.clone());
+    }
+    if let Some(pgp) = draft_pgp(req.pgp.as_deref()) {
+        use lettre::message::header::{HeaderName, HeaderValue};
+        let name = HeaderName::new_from_ascii_str(DRAFT_PGP_HEADER);
+        builder = builder.raw_header(HeaderValue::new(name, pgp.to_string()));
     }
 
     let email = if let Some(ref html) = req.html_body {

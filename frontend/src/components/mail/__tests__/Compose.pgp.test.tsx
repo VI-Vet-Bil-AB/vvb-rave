@@ -93,6 +93,8 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
       ciphertext: null,
       micalg: "pgp-sha512",
       signed_part: PART,
+      inline: false,
+      files: [],
     });
   });
 

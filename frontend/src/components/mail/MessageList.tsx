@@ -26,6 +26,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useLayoutPrefs } from "@/hooks/useLayoutPrefs";
 import { useComposeStore } from "@/stores/useComposeStore";
+import { parseDraftPgp } from "@/lib/pgp/draftPgp";
 import { MessageListItem, messageRowHeight } from "./MessageListItem";
 import { ConversationSubRow, newestFirst } from "./ConversationSubRow";
 import type { MessageHeader, ThreadMessage } from "@/types/message";
@@ -302,6 +303,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
         references: null,
         attachments: [],
         isHtml: !!detail.html,
+        pgp: parseDraftPgp(extractHeader(detail.raw_headers, "X-Rave-Pgp")),
       });
     }
   }, [pendingDraft, messageDetail.data, openDraft]);
@@ -346,6 +348,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
       isHtml: local?.isHtml ?? !!detail.html,
       source: { folder: detail.folder_name, uid: detail.uid },
       fromAddress: detail.from_address,
+      pgp: parseDraftPgp(local ? local.pgp : extractHeader(detail.raw_headers, "X-Rave-Pgp")),
       quotedHtml: orig && hasOrigHtml
         ? buildReplyQuoteHtml(orig.html!, orig.from_address, orig.date)
         : null,
