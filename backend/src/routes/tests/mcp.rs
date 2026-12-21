@@ -990,6 +990,32 @@ async fn send_draft_sends_only_drafts_an_agent_made() {
 }
 
 #[tokio::test]
+async fn send_draft_refuses_a_draft_set_to_be_signed_or_encrypted() {
+    for header in ["X-Rave-Pgp: encrypt inline", "x-rave-pgp: sign", "X-Rave-Pgp:"] {
+        let mock = MockImapClient::new().with_bodies(vec![ImapMessageBody {
+            uid: 7,
+            text_plain: Some("Secret plans".into()),
+            text_html: None,
+            attachments: vec![],
+            raw_headers: format!("From: support@example.com\r\nTo: bob@example.com\r\n{header}\r\n"),
+            pgp_status: None,
+        }]);
+        let e = env(Setup { mock, config: |c| c.smtp_host = Some("smtp.example.com".into()), ..Default::default() }).await;
+        let id = uuid::Uuid::new_v4().to_string();
+        {
+            let conn = e.db();
+            message(&conn, "Drafts", 7, "Plans", "support@example.com", r#"[{"name":null,"address":"bob@example.com"}]"#, None);
+            crate::db::drafts::upsert_staging(&conn, &id, Some(7), None).unwrap();
+            crate::db::drafts::set_mcp_token(&conn, &id, "an-agent").unwrap();
+        }
+        let (err, text) = tool(&e, "send_draft", json!({ "draft_id": id })).await;
+        assert!(err && text.contains("signed/encrypted") && text.contains("send it from Rave"), "{header}: {text}");
+        let queued: i64 = e.db().query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0)).unwrap();
+        assert_eq!(queued, 0, "{header}: nothing queued in the clear");
+    }
+}
+
+#[tokio::test]
 async fn send_draft_sends_the_stored_draft_not_the_display_copy() {
     let html = r#"<p>Our logo:</p><img src="https://images.example.com/logo.png" alt="logo">"#;
     let mock = MockImapClient::new().with_bodies(vec![ImapMessageBody {
