@@ -45,6 +45,7 @@ pub mod gmail;
 pub mod guard;
 pub mod import;
 pub mod import_imap;
+pub mod import_store;
 #[cfg(test)]
 mod import_imap_e2e;
 #[cfg(test)]
