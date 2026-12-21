@@ -177,7 +177,7 @@ pub fn busy_in(conn: &Connection, calendars: &[i64], from: DateTime<Utc>, to: Da
 /// Overlapping or touching periods of the same kind (and both all-day or
 /// both timed) as one; earliest first.
 pub fn merge(mut periods: Vec<Period>) -> Vec<Period> {
-    periods.sort_by(|a, b| (a.kind, a.days.is_some(), a.start, a.end).cmp(&(b.kind, b.days.is_some(), b.start, b.end)));
+    periods.sort_by_key(|p| (p.kind, p.days.is_some(), p.start, p.end));
     let mut out: Vec<Period> = Vec::with_capacity(periods.len());
     for p in periods {
         match out.last_mut() {
@@ -190,7 +190,7 @@ pub fn merge(mut periods: Vec<Period>) -> Vec<Period> {
             _ => out.push(p),
         }
     }
-    out.sort_by(|a, b| (a.start, a.end, a.kind).cmp(&(b.start, b.end, b.kind)));
+    out.sort_by_key(|p| (p.start, p.end, p.kind));
     out
 }
 

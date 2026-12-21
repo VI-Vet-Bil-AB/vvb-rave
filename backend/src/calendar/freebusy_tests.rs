@@ -7,9 +7,10 @@ fn utc(s: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
 }
 
-fn new(c: &Connection, cal: i64, title: &str, start: &str, end: &str, all_day: bool, rule: Option<&str>, status: &str, zone: Option<&str>) -> String {
+/// An event in calendar 1 with every detail a free/busy answer must leave out.
+fn new(c: &Connection, start: &str, end: &str, all_day: bool, rule: Option<&str>, status: &str, zone: Option<&str>) -> String {
     let mut data = CreateEvent {
-        title: title.into(),
+        title: "Secret title".into(),
         description: "secret notes".into(),
         location: "secret place".into(),
         start_time: start.into(),
@@ -29,7 +30,7 @@ fn new(c: &Connection, cal: i64, title: &str, start: &str, end: &str, all_day: b
         time_zone: zone.map(Into::into),
     };
     prepare_new_rule(&mut data).unwrap();
-    create_event_in(c, &data, Some(cal)).unwrap().id
+    create_event_in(c, &data, Some(1)).unwrap().id
 }
 
 fn set_raw(c: &Connection, id: &str, raw: &str) {
@@ -50,11 +51,11 @@ fn setup() -> Connection {
 fn timed_events_are_busy_on_their_own_or_the_owners_clock() {
     let c = setup();
     // Floating, owner's zone (Stockholm, UTC+1 in winter).
-    new(&c, 1, "a", "2027-01-04T09:00:00", "2027-01-04T10:00:00", false, None, "confirmed", None);
+    new(&c, "2027-01-04T09:00:00", "2027-01-04T10:00:00", false, None, "confirmed", None);
     // Floating in New York (UTC-5).
-    new(&c, 1, "b", "2027-01-04T09:00:00", "2027-01-04T09:30:00", false, None, "confirmed", Some("America/New_York"));
+    new(&c, "2027-01-04T09:00:00", "2027-01-04T09:30:00", false, None, "confirmed", Some("America/New_York"));
     // An instant.
-    new(&c, 1, "c", "2027-01-05T12:00:00Z", "2027-01-05T13:00:00Z", false, None, "tentative", None);
+    new(&c, "2027-01-05T12:00:00Z", "2027-01-05T13:00:00Z", false, None, "tentative", None);
     let p = busy_in(&c, &[1], utc("2027-01-04T00:00:00Z"), utc("2027-01-06T00:00:00Z")).unwrap();
     assert_eq!(spans(&p), vec![
         ("20270104T080000Z".into(), "20270104T090000Z".into(), Kind::Busy),
@@ -70,13 +71,13 @@ fn timed_events_are_busy_on_their_own_or_the_owners_clock() {
 #[test]
 fn cancelled_and_transparent_events_are_free_and_all_day_ones_unless_opaque() {
     let c = setup();
-    new(&c, 1, "cancelled", "2027-01-04T09:00:00", "2027-01-04T10:00:00", false, None, "cancelled", None);
-    let free = new(&c, 1, "free", "2027-01-04T11:00:00", "2027-01-04T12:00:00", false, None, "confirmed", None);
+    new(&c, "2027-01-04T09:00:00", "2027-01-04T10:00:00", false, None, "cancelled", None);
+    let free = new(&c, "2027-01-04T11:00:00", "2027-01-04T12:00:00", false, None, "confirmed", None);
     set_raw(&c, &free, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:x\r\nDTSTART:20270104T100000Z\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
     // A birthday: all-day without TRANSP is free.
-    new(&c, 1, "birthday", "2027-01-05", "2027-01-05T23:59:59", true, None, "confirmed", None);
+    new(&c, "2027-01-05", "2027-01-05T23:59:59", true, None, "confirmed", None);
     // A trip written opaque by a phone: busy, midnight to midnight in Stockholm.
-    let trip = new(&c, 1, "trip", "2027-01-06", "2027-01-08", true, None, "confirmed", None);
+    let trip = new(&c, "2027-01-06", "2027-01-08", true, None, "confirmed", None);
     set_raw(&c, &trip, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:y\r\nDTSTART;VALUE=DATE:20270106\r\nDTEND;VALUE=DATE:20270108\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
     let p = busy_in(&c, &[1], utc("2027-01-01T00:00:00Z"), utc("2027-01-31T00:00:00Z")).unwrap();
     assert_eq!(spans(&p), vec![("20270105T230000Z".into(), "20270107T230000Z".into(), Kind::Busy)]);
@@ -86,7 +87,7 @@ fn cancelled_and_transparent_events_are_free_and_all_day_ones_unless_opaque() {
 #[test]
 fn repeating_events_count_per_occurrence_with_changed_ones_as_written() {
     let c = setup();
-    let master = new(&c, 1, "standup", "2027-01-04T09:00:00", "2027-01-04T09:15:00", false, Some("FREQ=DAILY;COUNT=3"), "confirmed", None);
+    let master = new(&c, "2027-01-04T09:00:00", "2027-01-04T09:15:00", false, Some("FREQ=DAILY;COUNT=3"), "confirmed", None);
     // The second occurrence is marked transparent by the phone that wrote the series.
     set_raw(
         &c,
@@ -104,10 +105,10 @@ fn repeating_events_count_per_occurrence_with_changed_ones_as_written() {
 #[test]
 fn back_to_back_and_overlapping_periods_merge_by_kind() {
     let c = setup();
-    new(&c, 1, "a", "2027-01-04T09:00:00Z", "2027-01-04T10:00:00Z", false, None, "confirmed", None);
-    new(&c, 1, "b", "2027-01-04T10:00:00Z", "2027-01-04T11:00:00Z", false, None, "confirmed", None);
-    new(&c, 1, "c", "2027-01-04T10:30:00Z", "2027-01-04T10:45:00Z", false, None, "confirmed", None);
-    new(&c, 1, "d", "2027-01-04T10:30:00Z", "2027-01-04T12:00:00Z", false, None, "tentative", None);
+    new(&c, "2027-01-04T09:00:00Z", "2027-01-04T10:00:00Z", false, None, "confirmed", None);
+    new(&c, "2027-01-04T10:00:00Z", "2027-01-04T11:00:00Z", false, None, "confirmed", None);
+    new(&c, "2027-01-04T10:30:00Z", "2027-01-04T10:45:00Z", false, None, "confirmed", None);
+    new(&c, "2027-01-04T10:30:00Z", "2027-01-04T12:00:00Z", false, None, "tentative", None);
     let p = busy_in(&c, &[1], utc("2027-01-04T00:00:00Z"), utc("2027-01-05T00:00:00Z")).unwrap();
     assert_eq!(spans(&p), vec![
         ("20270104T090000Z".into(), "20270104T110000Z".into(), Kind::Busy),
