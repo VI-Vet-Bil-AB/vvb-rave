@@ -12,6 +12,7 @@ import { chatDraftKey } from "@/lib/chatDrafts";
 import { dropHandlers, useChatFiles, type PendingFile } from "./ChatFiles";
 import { TypingLine } from "@/components/chat/TypingIndicator";
 import { Composer, type ComposerHandle, type ComposerSend } from "./Composer";
+import { ChatEmailPanel, EmailPanelContext, type EmailTarget } from "./ChatEmail";
 import { ChatProfilePanel, SenderContext, copyMatrixId, type ProfileTarget, type SenderActions } from "./ChatProfilePanel";
 import { toast } from "sonner";
 import { AlertDialog, alertButtonClass } from "@/components/ui/AlertDialog";
@@ -865,12 +866,19 @@ export function RoomView({ room, onBack }: { room: ChatRoom; onBack?: () => void
   const [shareText, setShareText] = useState<string | null>(null);
   // The person whose profile is open beside the room (in place of the thread, which stays as it was).
   const [profile, setProfile] = useState<ProfileTarget | null>(null);
+  // An email posted to the chat, open beside the room in the same place (#191).
+  const [email, setEmail] = useState<EmailTarget | null>(null);
+  const openEmail = useCallback((target: EmailTarget) => {
+    setProfile(null);
+    setEmail(target);
+  }, []);
   const composer = useRef<ComposerHandle>(null);
   const threadComposer = useRef<ComposerHandle>(null);
   const senders = useMemo<SenderActions>(
     () => ({
       openProfile: (p) => {
         setActionsFor(null);
+        setEmail(null);
         setProfile(p);
       },
       mention: (userId, name) => composer.current?.insertMention(userId, name),
@@ -1213,9 +1221,10 @@ export function RoomView({ room, onBack }: { room: ChatRoom; onBack?: () => void
           actionsFor={actionsFor}
           onActions={setActionsFor}
           composer={threadComposer}
-          hidden={!!profile}
+          hidden={!!profile || !!email}
         />
       )}
+      {email && <ChatEmailPanel target={email} onClose={() => setEmail(null)} />}
       {profile && (
         <ChatProfilePanel
           key={profile.userId}
@@ -1233,11 +1242,13 @@ export function RoomView({ room, onBack }: { room: ChatRoom; onBack?: () => void
   return (
     <MentionContext.Provider value={onMention}>
       <SenderContext.Provider value={senders}>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {view}
-          {actions.selectionBar}
-        </div>
-        {directDialog}
+        <EmailPanelContext.Provider value={openEmail}>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {view}
+            {actions.selectionBar}
+          </div>
+          {directDialog}
+        </EmailPanelContext.Provider>
       </SenderContext.Provider>
     </MentionContext.Provider>
   );

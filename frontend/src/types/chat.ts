@@ -1,5 +1,8 @@
 /** Chat (Matrix and the networks bridged into it): what /api/chat/* returns. */
 
+import type { EmailTheme } from "./generated/EmailTheme";
+import type { RemoteImages } from "./generated/RemoteImages";
+
 export interface ChatState {
   /** null: chat is not set up on this server. */
   mode: "internal" | "external" | null;
@@ -327,6 +330,14 @@ export interface ChatSavedMessage extends ChatShown {
   own?: boolean;
   ts?: number | null;
   formatted?: string | null;
+}
+
+/** An HTML file in a chat to show as an email (#191): GET /chat/rooms/{room}/media/{event}/email. */
+export interface ChatEmail {
+  /** As a mail's: images and links pointed at the proxies when they are on. Not sanitised: only for the mail's sandboxed frame. */
+  html: string;
+  remote_images: RemoteImages;
+  email_theme: EmailTheme | null;
 }
 
 /** A link preview as the bridge sent it (`com.beeper.linkpreviews`); nothing is fetched from the link. */
