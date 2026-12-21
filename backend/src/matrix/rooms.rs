@@ -343,6 +343,46 @@ pub fn event_shown(event: &Value, utd: bool) -> Option<Shown> {
     }
 }
 
+/// The bridges' call notices among a room's unread messages
+/// ([`super::special::quiet_call`]): what to take off the SDK's counts,
+/// which count every message (matrix-sdk has no hook for which events
+/// count). Fed the room's events newest first, as the SDK counts them, up to
+/// the one the user's read receipt is on.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct QuietCalls {
+    /// Messages the SDK counts as unread (`num_unread_messages`).
+    pub unread: u64,
+    /// Those of them whose push actions notify (`num_unread_notifications`).
+    pub notifications: u64,
+}
+
+impl QuietCalls {
+    /// One event (its markers vetted): `false` at `receipt`'s event, where
+    /// the count stops. As the SDK: not the user's own (`own`), not edits or
+    /// redacted messages. `bridged`: the room is bridged to a network, so a
+    /// notice's text alone may say it is a call.
+    pub fn step(&mut self, event: &Value, notifies: bool, receipt: Option<&str>, own: Option<&str>, bridged: bool) -> bool {
+        if receipt.is_some() && event["event_id"].as_str() == receipt {
+            return false;
+        }
+        if event["type"] != "m.room.message" || (own.is_some() && event["sender"].as_str() == own) {
+            return true;
+        }
+        let Some(shown) = event_shown(event, false) else { return true };
+        let shown = if bridged { super::special::bridged_notice(shown) } else { shown };
+        if super::special::quiet_call(&shown) {
+            self.unread += 1;
+            self.notifications += u64::from(notifies);
+        }
+        true
+    }
+
+    /// The SDK's `(unread, notifications)` without these call notices.
+    pub fn apply(&self, unread: u64, notifications: u64) -> (u64, u64) {
+        (unread.saturating_sub(self.unread), notifications.saturating_sub(self.notifications))
+    }
+}
+
 /// An edit (`m.replace`) as the message it makes: its `m.new_content`;
 /// `None` for any other event.
 pub fn edit_shown(event: &Value) -> Option<Shown> {
@@ -1060,6 +1100,57 @@ impl RoomMeta {
         bridged.or_else(|| self.external.as_ref().map(|_| "matrix".to_string()))
     }
 
+    /// A message as shown in `room`: in a bridged room also what only a
+    /// notice's text says (see [`super::special::bridged_notice`]).
+    pub async fn shown_in(&self, room: &Room, shown: Shown) -> Shown {
+        if self.bridge(room).await.info.is_some() { super::special::bridged_notice(shown) } else { shown }
+    }
+
+    /// The room's unread messages and notifications, as the SDK counts them
+    /// but without the bridges' notices of calls that were not missed
+    /// ([`QuietCalls`]): a call answered on the phone leaves no unread chat.
+    /// Only bridged rooms with something unread look at their events, and
+    /// only at those in memory after the read receipt (the SDK counts the
+    /// same ones), so the chat list reads no more than before.
+    pub async fn unread_counts(&self, room: &Room) -> (u64, u64) {
+        let counts = (room.num_unread_messages(), room.num_unread_notifications());
+        if counts == (0, 0) || self.bridge(room).await.info.is_none() {
+            return counts;
+        }
+        self.quiet_calls(room).await.apply(counts.0, counts.1)
+    }
+
+    /// The call notices among the room's events in memory after the read
+    /// receipt ([`QuietCalls`]). Boxed: the event cache's future is deep, and
+    /// the badge's stream awaits this inside its own.
+    fn quiet_calls<'a>(&'a self, room: &'a Room) -> futures::future::BoxFuture<'a, QuietCalls> {
+        Box::pin(self.quiet_calls_inner(room))
+    }
+
+    async fn quiet_calls_inner(&self, room: &Room) -> QuietCalls {
+        let mut quiet = QuietCalls::default();
+        let Some(event_cache) = self.client.event_cache() else { return quiet };
+        let Ok((cache, _handles)) = event_cache.room(room.room_id()).await else { return quiet };
+        let receipt = room.read_receipts().latest_active.map(|r| r.event_id.to_string());
+        let own = self.client.user_id().map(|u| u.to_string());
+        let _ = cache
+            .rfind_map_event_in_memory_by(|ev| {
+                if receipt.is_some() && ev.event_id().map(|id| id.as_str()) == receipt.as_deref() {
+                    return Some(());
+                }
+                // Only messages can be call notices: other events are not parsed.
+                if ev.raw().get_field::<String>("type").ok().flatten().as_deref() != Some("m.room.message") {
+                    return None;
+                }
+                let mut v: Value = ev.raw().deserialize_as().ok()?;
+                self.vet_event(&mut v);
+                let notifies = ev.push_actions().is_some_and(|a| a.iter().any(|a| a.should_notify()));
+                (!quiet.step(&v, notifies, receipt.as_deref(), own.as_deref(), true)).then_some(())
+            })
+            .await;
+        quiet
+    }
+
     /// The last event the chat list can show (see [`event_shown`]) and when
     /// it was sent: the SDK's latest event when it is one, else the newest
     /// such event in the room's loaded events (the SDK's choice can be the
@@ -1108,7 +1199,7 @@ impl RoomMeta {
         };
         // A bridge's notice that says what it is only in its text (see
         // `special::bridged_notice`); a bot's own name (Slack).
-        let shown = if self.bridge(room).await.info.is_some() { super::special::bridged_notice(shown) } else { shown };
+        let shown = self.shown_in(room, shown).await;
         let mut v = shown.to_json();
         let name = match shown.profile.and_then(|p| p.name) {
             Some(n) => n,
@@ -1291,6 +1382,8 @@ impl RoomMeta {
         let group = self.group_of(room, &bridge, direct).await;
         let (last, ts) = self.last(user, room, history).await.unzip();
         let (notify, notify_custom) = self.mute.level(room).await;
+        // Without the bridges' notices of calls not missed (`unread_counts`).
+        let (unread, notifications) = self.unread_counts(room).await;
         json!({
             "id": room.room_id().as_str(),
             "name": self.room_name(room).await,
@@ -1309,8 +1402,8 @@ impl RoomMeta {
             "network": bridge.info.as_ref().map(|i| i.network.as_str()).or(self.external.as_ref().map(|_| "matrix")),
             "account": if self.external.is_some() { "external" } else { "main" },
             "homeserver": self.external,
-            "unread": room.num_unread_messages(),
-            "notifications": room.num_unread_notifications(),
+            "unread": unread,
+            "notifications": notifications,
             // The notification level (`all`, `mentions`, `off`; Matrix push
             // rules, `off` while snoozed), whether it is the user's own for
             // the room, and until when it is snoozed (ms, else null). `muted`
@@ -1698,6 +1791,69 @@ mod tests {
         t.mark("b");
         assert_eq!(t.due(t0 + gap * 3), vec!["b"]);
     }
+
+    /// What the chat list takes off the SDK's unread counts: the bridges'
+    /// notices of calls not missed after the read receipt.
+    #[test]
+    fn call_notices_do_not_count_as_unread() {
+        const ME: &str = "@alice:chat.example.com";
+        const GHOST: &str = "@whatsapp_46700000002:chat.example.com";
+        let msg = |id: &str, sender: &str, content: Value| json!({"type": "m.room.message", "event_id": id, "sender": sender, "content": content});
+        let call = |id: &str| msg(id, GHOST, json!({"msgtype": "m.text", "body": "Incoming call. Use the WhatsApp app to answer.", "com.beeper.action_message": {"type": "call"}}));
+        let video = |id: &str| msg(id, GHOST, json!({"msgtype": "m.text", "body": "Incoming video call. Use the WhatsApp app to answer.", "com.beeper.action_message": {"type": "call", "call_type": "video"}}));
+        let missed = |id: &str| msg(id, GHOST, json!({"msgtype": "m.notice", "body": "Missed voice call", "com.beeper.action_message": {"type": "call", "call_type": "voice"}}));
+        let text = |id: &str| msg(id, GHOST, json!({"msgtype": "m.text", "body": "hi"}));
+        // Events newest first, each notifying, up to the receipt on `$read`.
+        let count = |events: Vec<Value>, bridged: bool| {
+            let mut q = QuietCalls::default();
+            for e in &events {
+                if !q.step(e, true, Some("$read"), Some(ME), bridged) {
+                    break;
+                }
+            }
+            q
+        };
+        let read = text("$read");
+
+        // Only a call since the receipt: not unread, nothing to notify.
+        let q = count(vec![call("$c"), read.clone(), call("$old")], true);
+        assert_eq!(q, QuietCalls { unread: 1, notifications: 1 });
+        assert_eq!(q.apply(1, 1), (0, 0));
+        assert_eq!(count(vec![video("$v"), call("$c"), read.clone()], true).apply(2, 2), (0, 0), "video calls too");
+        // A missed call still counts.
+        assert_eq!(count(vec![missed("$m"), read.clone()], true).apply(1, 1), (1, 1));
+        // A message before or after a call keeps the chat unread.
+        assert_eq!(count(vec![text("$t"), call("$c"), read.clone()], true).apply(2, 2), (1, 1));
+        assert_eq!(count(vec![call("$c"), text("$t"), read.clone()], true).apply(2, 2), (1, 1));
+        // What the push rules did not notify about is not taken off the notifications.
+        let mut q = QuietCalls::default();
+        assert!(q.step(&call("$c"), false, Some("$read"), Some(ME), true));
+        assert_eq!(q.apply(1, 0), (0, 0));
+        // Without a receipt: every event in memory.
+        let mut q = QuietCalls::default();
+        for e in [call("$a"), read.clone(), call("$b")] {
+            assert!(q.step(&e, true, None, Some(ME), true));
+        }
+        assert_eq!(q.unread, 2);
+        // The user's own messages, edits and redacted ones are not counted
+        // by the SDK, so nothing is taken off for them.
+        let own = msg("$o", ME, json!({"msgtype": "m.text", "body": "x", "com.beeper.action_message": {"type": "call"}}));
+        let edit = msg("$e", GHOST, json!({"msgtype": "m.text", "body": "* x", "com.beeper.action_message": {"type": "call"},
+            "m.new_content": {"msgtype": "m.text", "body": "x", "com.beeper.action_message": {"type": "call"}}, "m.relates_to": {"rel_type": "m.replace", "event_id": "$c"}}));
+        let redacted = msg("$r", GHOST, json!({}));
+        let reaction = json!({"type": "m.reaction", "event_id": "$x", "sender": GHOST, "content": {}});
+        assert_eq!(count(vec![own, edit, redacted, reaction, read.clone()], true), QuietCalls::default());
+        // What only the text says: Signal's "Call ended" in a bridged room,
+        // Telegram's missed call; the same text in a room that is not bridged
+        // is a message.
+        let ended = msg("$s", GHOST, json!({"msgtype": "m.notice", "body": "Call ended"}));
+        assert_eq!(count(vec![ended.clone(), read.clone()], true).unread, 1);
+        assert_eq!(count(vec![ended, read.clone()], false).unread, 0);
+        let tg_missed = msg("$g", GHOST, json!({"msgtype": "m.notice", "body": "Call missed"}));
+        assert_eq!(count(vec![tg_missed, read], true).unread, 0);
+        // Saturating: never below zero.
+        assert_eq!(QuietCalls { unread: 3, notifications: 3 }.apply(1, 0), (0, 0));
+    }
 }
 
 /// Which rooms are a bridge's management room ([`RoomMeta::bridge_room`]),
@@ -1808,5 +1964,75 @@ mod management_room_tests {
         let ext = RoomMeta::new(client.clone(), false, Vec::new(), None).bridges(bridges).external("other.example".into());
         let room = client.get_room(<&RoomId>::try_from("!mgmt:chat.example.com").unwrap()).unwrap();
         assert_eq!(ext.bridge_room(&room).await, None);
+    }
+
+    /// The chat list's unread counts against the SDK's own counting: a
+    /// WhatsApp portal whose only new event is a call notice is not unread.
+    #[tokio::test]
+    async fn a_call_notice_alone_leaves_no_unread_chat() {
+        const GHOST: &str = "@whatsapp_46700000002:chat.example.com";
+        let bridge = json!({"type": "m.bridge", "state_key": "x", "sender": BOT, "event_id": "$b", "origin_server_ts": 1,
+            "content": {"bridgebot": BOT, "protocol": {"id": "whatsapp"}}});
+        let msg = |id: &str, ts: u64, content: Value| json!({"type": "m.room.message", "event_id": id, "sender": GHOST, "origin_server_ts": ts, "content": content});
+        let text = |id: &str, ts: u64| msg(id, ts, json!({"msgtype": "m.text", "body": "hi"}));
+        let call = |id: &str, ts: u64| msg(id, ts, json!({"msgtype": "m.text", "body": "Incoming call. Use the WhatsApp app to answer.", "com.beeper.action_message": {"type": "call"}}));
+        let missed = |id: &str, ts: u64| msg(id, ts, json!({"msgtype": "m.notice", "body": "Missed voice call", "com.beeper.action_message": {"type": "call", "call_type": "voice"}}));
+        // A portal with these events after `read`, which the user's receipt is on.
+        let portal = |n: &str, after: Vec<Value>| {
+            let mut room = joined(&[ME, BOT, GHOST], vec![bridge.clone()]);
+            let read = format!("$read-{n}");
+            let mut events = vec![text(&read, 10)];
+            events.extend(after);
+            room["timeline"]["events"] = json!(events);
+            room["ephemeral"] = json!({"events": [{"type": "m.receipt", "content": {read: {"m.read": {ME: {"ts": 11}}}}}]});
+            room
+        };
+        let sync = json!({"next_batch": "s1", "rooms": {"join": {
+            "!call:chat.example.com": portal("call", vec![call("$c1", 20)]),
+            "!missed:chat.example.com": portal("missed", vec![missed("$m1", 20)]),
+            "!before:chat.example.com": portal("before", vec![text("$t2", 20), call("$c2", 21)]),
+            "!after:chat.example.com": portal("after", vec![call("$c3", 20), text("$t3", 21)]),
+        }}});
+        let url = homeserver(sync).await;
+        let client = Client::builder().homeserver_url(&url).build().await.unwrap();
+        let session = matrix_sdk::authentication::matrix::MatrixSession {
+            meta: matrix_sdk::SessionMeta { user_id: UserId::parse(ME).unwrap(), device_id: "DEV1".into() },
+            tokens: matrix_sdk::SessionTokens { access_token: "tok".into(), refresh_token: None },
+        };
+        client.restore_session(session).await.unwrap();
+        client.sync_once(matrix_sdk::config::SyncSettings::default()).await.unwrap();
+
+        let configs = super::super::bridges::parse_bridges(&super::super::bridges::tests::bridges_json("http://127.0.0.1:9")).unwrap();
+        let (bridges, _rx) = super::super::bridges::BridgeLogins::new(configs).unwrap();
+        let meta = RoomMeta::new(client.clone(), false, vec![BOT.to_string()], None).bridges(bridges);
+        let room = |id: &str| client.get_room(<&RoomId>::try_from(id).unwrap()).unwrap();
+        // The event cache counts in the background.
+        let ids = ["!call:chat.example.com", "!missed:chat.example.com", "!before:chat.example.com", "!after:chat.example.com"];
+        let want = [1, 1, 2, 2];
+        for _ in 0..100 {
+            if ids.iter().zip(want).all(|(id, n)| room(id).num_unread_messages() == n) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        for (id, n) in ids.iter().zip(want) {
+            assert_eq!(room(id).num_unread_messages(), n, "the SDK counts every message in {id}");
+        }
+        let counts = |id: &'static str| {
+            let (room, meta) = (room(id), &meta);
+            async move { (meta.unread_counts(&room).await, room.num_unread_notifications()) }
+        };
+        let ((unread, notifications), _) = counts("!call:chat.example.com").await;
+        assert_eq!((unread, notifications), (0, 0), "only a call notice: not unread");
+        let (ours, sdk_notifications) = counts("!missed:chat.example.com").await;
+        assert_eq!(ours, (1, sdk_notifications), "a missed call is unread");
+        let (ours, sdk_notifications) = counts("!before:chat.example.com").await;
+        assert_eq!(ours, (1, sdk_notifications.saturating_sub(1)), "a message before the call");
+        let (ours, sdk_notifications) = counts("!after:chat.example.com").await;
+        assert_eq!(ours, (1, sdk_notifications.saturating_sub(1)), "a message after the call");
+        // The list's summary says the same.
+        let summary = meta.summary("u", &room("!call:chat.example.com"), None).await;
+        assert_eq!((summary["unread"].clone(), summary["notifications"].clone()), (json!(0), json!(0)));
+        assert_eq!(summary["last"]["kind"], "call", "the call stays in the timeline");
     }
 }

@@ -132,6 +132,16 @@ pub fn call_missed(body: Option<&str>) -> bool {
     body.is_some_and(|b| MISSED.is_match(b))
 }
 
+/// Whether a message shows as a bridge's notice of a call that was not
+/// missed (an incoming call, one that ended): it stays in the timeline but
+/// does not make the chat unread or notify, since the bridges send nothing
+/// when the call is answered on the phone. A missed or rejected call
+/// ([`call_missed`]) still does. For messages only: Matrix's own call events
+/// are left to the push rules.
+pub fn quiet_call(shown: &super::rooms::Shown) -> bool {
+    shown.kind == "call" && !shown.call_missed
+}
+
 /// What a WhatsApp undecryptable notice (`fi.mau.whatsapp.undecryptable`)
 /// is: `waiting` (decryption failed, the phone will send it again),
 /// `view_once`, or `unsupported` (a restricted chat, a Meta AI message:
@@ -448,6 +458,18 @@ mod tests {
         assert!(call_missed(Some("Call rejected")));
         assert!(!call_missed(Some("Incoming video call. Use the WhatsApp app to answer.")));
         assert!(!call_missed(None));
+    }
+
+    #[test]
+    fn calls_not_missed_are_quiet() {
+        let shown = |c: Value| crate::matrix::rooms::message_shown(&c).unwrap();
+        let incoming = shown(json!({"msgtype": "m.text", "body": "Incoming call. Use the WhatsApp app to answer.", "com.beeper.action_message": {"type": "call"}}));
+        assert!(quiet_call(&incoming), "no push, not unread");
+        let missed = shown(json!({"msgtype": "m.notice", "body": "Missed video call", "com.beeper.action_message": {"type": "call", "call_type": "video"}}));
+        assert!(!quiet_call(&missed), "a missed call notifies");
+        assert!(!quiet_call(&bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call rejected"})))));
+        assert!(quiet_call(&bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call ended (2 minutes 3 seconds)"})))));
+        assert!(!quiet_call(&shown(json!({"msgtype": "m.text", "body": "Incoming call"}))), "a message");
     }
 
     #[test]

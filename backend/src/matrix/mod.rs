@@ -573,7 +573,8 @@ impl MatrixManager {
                 }
             };
             for room in c.client.joined_rooms().into_iter().filter(|r| !boards::is_board(r)) {
-                let (unread, notifications) = (room.num_unread_messages(), room.num_unread_notifications());
+                // Calls answered on the phone leave no unread chat (`unread_counts`).
+                let (unread, notifications) = c.meta.unread_counts(&room).await;
                 if crate::unread_badge::chat_room_unread(unread, notifications) == 0 || room.is_low_priority() {
                     continue;
                 }
@@ -1890,7 +1891,16 @@ async fn push_event(
                 special::add_raw_fields(&mut content, &v["content"]);
             }
             meta.vet_content(o.sender.as_str(), &mut content);
-            let shown = rooms::message_shown(&content);
+            let shown = match rooms::message_shown(&content) {
+                Some(shown) => Some(meta.shown_in(&room, shown).await),
+                None => None,
+            };
+            // A call answered or declined on the phone: no push, the bridges
+            // send nothing when it is answered; a missed call notifies.
+            if shown.as_ref().is_some_and(special::quiet_call) {
+                tracing::debug!(user = %short(user), "Matrix: no push for a call notice");
+                return;
+            }
             profile_name = shown.as_ref().and_then(|s| s.profile.as_ref()).and_then(|p| p.name.clone());
             picture = has_thumbnail(&content);
             preview(shown.as_ref())
