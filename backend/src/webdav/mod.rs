@@ -3,9 +3,13 @@
 //! the file apps of phones. Class 1 and 2 (`DAV: 1, 2`).
 //!
 //! - **Off** (404) unless `FILES_ENABLED`, and always in `DEMO_MODE`.
+//!   `/dav/principals/` and `/dav/calendars/` are the CalDAV server's
+//!   (`crate::caldav_server`, `CALDAV_SERVER_ENABLED`); this module checks
+//!   the app password for both and hands those on.
 //! - **Auth:** HTTP Basic, the user name is the Rave login and the password an
 //!   app password (an app token with [`SCOPE_FILES_WEBDAV`], made in
-//!   Settings → Security → *Files on your computer*), never the account
+//!   Settings → Security → *Files on your computer*; a `calendar:dav`-only
+//!   one gets 403 here), never the account
 //!   password, so two-step verification holds. Failures count in the app
 //!   tokens' per-address limiter (429 once over). No cookies, so no CSRF.
 //! - **Files' rules hold:** names (`files::names`), the quota (507), the
@@ -92,24 +96,54 @@ pub async fn handle(
 
 async fn dispatch(services: AppServices, tokens: Arc<AppTokenState>, ip: IpAddr, req: Request) -> Response {
     let config = services.config.clone();
-    if !config.files_enabled || config.demo.mode {
+    if config.demo.mode {
         return StatusCode::NOT_FOUND.into_response();
     }
+    // Three parts: `/dav/files/` (Files), `/dav/principals/` and
+    // `/dav/calendars/` (crate::caldav_server), and `/dav/` itself, where
+    // clients start looking. Each answers only when it is switched on.
     let path = req.uri().path().to_string();
+    let (files_on, calendars_on) = (config.files_enabled, config.caldav_server_on());
+    let caldav = crate::caldav_server::is_caldav_path(&path);
+    let root = path == "/dav" || path == "/dav/";
+    let on = if caldav {
+        calendars_on
+    } else if root {
+        files_on || calendars_on
+    } else {
+        files_on
+    };
+    if !on {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     if req.method() == Method::OPTIONS {
-        return options();
+        return if caldav || (root && calendars_on) { crate::caldav_server::options() } else { options() };
     }
     let token = match authenticate(&services, &tokens, ip, req.headers()).await {
         Ok(t) => t,
         Err(res) => return res,
     };
-    let session = session_for(&token, &services.config);
-    let base = config.base_path.as_deref().unwrap_or_default().trim_end_matches('/').to_string();
-    let Some(names) = path::segments(&path) else {
-        // `/dav/` itself: one collection, `files/`, so a client pointed here finds it.
-        if (path == "/dav" || path == "/dav/") && req.method().as_str() == "PROPFIND" {
-            return dav_root(&base, req.headers());
+    // An app password reaches the parts its scope names: Files, calendars or both.
+    let (may_files, may_calendars) = (files_on && app_tokens::is_webdav(&token.scope), calendars_on && app_tokens::is_caldav(&token.scope));
+    if caldav {
+        if !may_calendars {
+            return StatusCode::FORBIDDEN.into_response();
         }
+        return crate::caldav_server::handle(services, token, req).await;
+    }
+    let base = config.base_path.as_deref().unwrap_or_default().trim_end_matches('/').to_string();
+    if root {
+        if req.method().as_str() == "PROPFIND" {
+            let principal = may_calendars.then(|| crate::caldav_server::principal_href(&base, &token.login));
+            return dav_root(&base, req.headers(), may_files, principal);
+        }
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if !may_files {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let session = session_for(&token, &services.config);
+    let Some(names) = path::segments(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let ctx = Ctx { services, session, base, names };
@@ -180,7 +214,7 @@ async fn authenticate(services: &AppServices, state: &AppTokenState, ip: IpAddr,
         Err(_) => return Err(challenge()),
     };
     // Genuine, but not an app password (a badge or agent token): refused, not counted.
-    if !app_tokens::is_webdav(&token.scope) {
+    if !app_tokens::is_app_password(&token.scope) {
         return Err(challenge());
     }
     // The user name must be the token's login: a password typed for another
@@ -224,11 +258,20 @@ fn session_for(token: &VerifiedToken, config: &crate::config::AppConfig) -> Sess
     }
 }
 
-fn dav_root(base: &str, headers: &HeaderMap) -> Response {
+/// `/dav/` itself: the user's principal (calendar clients start here, after
+/// `/.well-known/caldav`) when the app password reaches calendars, and one
+/// collection, `files/`, when it reaches Files.
+fn dav_root(base: &str, headers: &HeaderMap, files: bool, principal: Option<String>) -> Response {
     let depth = headers.get("depth").and_then(|v| v.to_str().ok()).unwrap_or("1").trim().to_string();
     let collection = "<D:resourcetype><D:collection/></D:resourcetype>".to_string();
-    let mut responses = vec![xml::Response { href: format!("{base}/dav/"), found: vec![collection.clone()], missing: vec![], other: vec![] }];
-    if depth != "0" {
+    let mut found = vec![collection.clone()];
+    if let Some(p) = &principal {
+        let href = format!("<D:href>{}</D:href>", crate::dav::escape(p));
+        found.push(format!("<D:current-user-principal>{href}</D:current-user-principal>"));
+        found.push(format!("<D:principal-URL>{href}</D:principal-URL>"));
+    }
+    let mut responses = vec![xml::Response { href: format!("{base}/dav/"), found, missing: vec![], other: vec![] }];
+    if depth != "0" && files {
         responses.push(xml::Response {
             href: format!("{base}{}/", path::FILES),
             found: vec![collection, "<D:displayname>files</D:displayname>".into()],

@@ -1,0 +1,235 @@
+//! The CalDAV server's reads and writes of one calendar's events, on the
+//! database that holds the calendar (the user's own, or the owner's for a
+//! calendar shared with them). Every query is limited to `calendar_id`.
+//!
+//! A resource is one master row (`series_id IS NULL`) with its changed
+//! occurrences (override rows); its name is `dav_href` (what a client
+//! PUT it as) or `<uid>.ics`, exactly as the V155 triggers log it in
+//! `calendar_changes`. Its ETag is a hash of the revisions of those rows.
+
+use rusqlite::{params, Connection, OptionalExtension};
+use sha2::{Digest, Sha256};
+
+use super::ical_map::{Fields, Projected};
+use crate::db::calendar::{self as cal, CalendarEvent};
+
+/// Resources one calendar may hold (as the CalDAV client's limit).
+pub const MAX_RESOURCES: i64 = 20_000;
+/// Bumped when [`super::ical_map::render`] writes objects differently, so
+/// clients fetch them again.
+const RENDER_VERSION: &str = "1";
+
+/// The name of a master row's resource, as the triggers log it.
+const NAME_SQL: &str = "COALESCE(m.dav_href, m.uid || '.ics', m.id || '.ics')";
+
+/// One resource of a calendar.
+#[derive(Debug, Clone)]
+pub struct Resource {
+    pub master_id: String,
+    pub name: String,
+    pub etag: String,
+    pub uid: String,
+}
+
+fn etag(parts: &str) -> String {
+    let mut h = Sha256::new();
+    h.update(RENDER_VERSION.as_bytes());
+    h.update(parts.as_bytes());
+    let d = h.finalize();
+    d.iter().take(10).map(|b| format!("{b:02x}")).collect()
+}
+
+fn sql(e: rusqlite::Error) -> String {
+    e.to_string()
+}
+
+fn resources_where(conn: &Connection, calendar: i64, extra: &str, arg: Option<&str>) -> Result<Vec<Resource>, String> {
+    let q = format!(
+        "SELECT m.id, {NAME_SQL}, m.revision || ':' || m.updated_at || ':' || m.calendar_id,
+                (SELECT group_concat(x, ',') FROM (SELECT o.id || ':' || o.revision || ':' || o.updated_at AS x
+                    FROM calendar_events o WHERE o.series_id = m.id ORDER BY o.id)),
+                COALESCE(m.uid, '')
+         FROM calendar_events m WHERE m.calendar_id = ?1 AND m.series_id IS NULL{extra} ORDER BY m.id"
+    );
+    let mut st = conn.prepare(&q).map_err(sql)?;
+    let map = |r: &rusqlite::Row| -> rusqlite::Result<Resource> {
+        let (id, name, own, others): (String, String, String, Option<String>) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+        Ok(Resource { etag: etag(&format!("{id}|{own}|{}", others.unwrap_or_default())), master_id: id, name, uid: r.get(4)? })
+    };
+    let rows = match arg {
+        Some(a) => st.query_map(params![calendar, a], map).map_err(sql)?.collect::<Result<Vec<_>, _>>(),
+        None => st.query_map(params![calendar], map).map_err(sql)?.collect::<Result<Vec<_>, _>>(),
+    }
+    .map_err(sql)?;
+    // Two masters of the same name (an UID imported twice): the oldest one is served.
+    let mut seen = std::collections::HashSet::new();
+    Ok(rows.into_iter().filter(|r| seen.insert(r.name.clone())).collect())
+}
+
+/// Every resource of a calendar.
+pub fn list(conn: &Connection, calendar: i64) -> Result<Vec<Resource>, String> {
+    resources_where(conn, calendar, "", None)
+}
+
+/// The resource of that name.
+pub fn find(conn: &Connection, calendar: i64, name: &str) -> Result<Option<Resource>, String> {
+    Ok(resources_where(conn, calendar, &format!(" AND {NAME_SQL} = ?2"), Some(name))?.into_iter().next())
+}
+
+/// The name of the resource holding an UID (another PUT of the same event under another name is refused).
+pub fn name_of_uid(conn: &Connection, calendar: i64, uid: &str) -> Result<Option<String>, String> {
+    conn.query_row(
+        &format!("SELECT {NAME_SQL} FROM calendar_events m WHERE m.calendar_id = ?1 AND m.series_id IS NULL AND m.uid = ?2 ORDER BY m.id LIMIT 1"),
+        params![calendar, uid],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(sql)
+}
+
+/// How many resources a calendar holds.
+pub fn count(conn: &Connection, calendar: i64) -> Result<i64, String> {
+    conn.query_row("SELECT COUNT(*) FROM calendar_events WHERE calendar_id = ?1 AND series_id IS NULL", [calendar], |r| r.get(0)).map_err(sql)
+}
+
+/// A resource's rows: the master (as stored, not an occurrence), its changed
+/// occurrences, the last object a client sent.
+pub struct Loaded {
+    pub master: CalendarEvent,
+    pub overrides: Vec<CalendarEvent>,
+    pub raw: Option<String>,
+}
+
+pub fn load(conn: &Connection, calendar: i64, master_id: &str) -> Result<Option<Loaded>, String> {
+    let raw: Option<Option<String>> = conn
+        .query_row(
+            "SELECT raw_ical FROM calendar_events WHERE id = ?1 AND calendar_id = ?2 AND series_id IS NULL",
+            params![master_id, calendar],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(sql)?;
+    let Some(raw) = raw else { return Ok(None) };
+    let Some(master) = cal::get_row(conn, master_id)? else { return Ok(None) };
+    let ids: Vec<String> = conn
+        .prepare("SELECT id FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2 ORDER BY id")
+        .and_then(|mut st| st.query_map(params![master_id, calendar], |r| r.get(0))?.collect())
+        .map_err(sql)?;
+    let mut overrides = Vec::new();
+    for id in ids {
+        if let Some(o) = cal::get_row(conn, &id)? {
+            overrides.push(o);
+        }
+    }
+    Ok(Some(Loaded { master, overrides, raw }))
+}
+
+/// The calendar's newest change (its ctag), and the highest change pruned
+/// from the log (a sync token below it may have missed changes).
+pub fn sync_state(conn: &Connection, calendar: i64) -> Result<(i64, i64), String> {
+    let ctag = crate::db::calendars::ctag(conn, calendar).map_err(|e| e.to_string())?;
+    let pruned = crate::db::calendars::pruned_seq(conn).map_err(|e| e.to_string())?;
+    Ok((ctag, pruned))
+}
+
+/// Resource names changed or removed after change `since`, each once, in
+/// the order of their last change: (name, that change).
+pub fn changes_since(conn: &Connection, calendar: i64, since: i64) -> Result<Vec<(String, i64)>, String> {
+    let mut st = conn
+        .prepare("SELECT href, MAX(seq) AS s FROM calendar_changes WHERE calendar_id = ?1 AND seq > ?2 GROUP BY href ORDER BY s")
+        .map_err(sql)?;
+    let rows = st.query_map(params![calendar, since], |r| Ok((r.get(0)?, r.get(1)?))).map_err(sql)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(sql)
+}
+
+/// Masters with an occurrence in `[start, end]` (stored-time strings).
+pub fn in_range(conn: &Connection, calendar: i64, start: &str, end: &str) -> Result<std::collections::HashSet<String>, String> {
+    let events = cal::list_events_in(conn, start, end, Some(&[calendar]))?;
+    Ok(events.into_iter().map(|e| e.series_id.unwrap_or(e.id)).collect())
+}
+
+fn json(list: &[String]) -> String {
+    serde_json::to_string(list).unwrap_or_else(|_| "[]".to_string())
+}
+
+/// One row's modelled columns from fields.
+fn write_fields(conn: &Connection, id: &str, f: &Fields) -> Result<(), String> {
+    conn.execute(
+        "UPDATE calendar_events SET title = ?2, description = ?3, location = ?4, start_time = ?5, end_time = ?6,
+            all_day = ?7, recurrence_rule = ?8, attendees = ?9, organizer = ?10, status = ?11, meeting_url = ?12,
+            reminder_minutes = ?13, time_zone = ?14, exdates = ?15,
+            updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+         WHERE id = ?1",
+        params![
+            id,
+            f.title,
+            f.description,
+            f.location,
+            f.start,
+            f.end,
+            f.all_day as i32,
+            f.rule,
+            json(&f.attendees),
+            f.organizer,
+            f.status,
+            f.url,
+            f.reminder,
+            f.time_zone,
+            (!f.exdates.is_empty()).then(|| json(&f.exdates)),
+        ],
+    )
+    .map(|_| ())
+    .map_err(sql)
+}
+
+/// A new row of a calendar: its id, calendar, UID and series columns; the
+/// rest follows in [`write_fields`] (one change logged by the insert, one by the update).
+fn insert_row(conn: &Connection, id: &str, calendar: i64, uid: &str, series: Option<(&str, &str)>, href: Option<&str>, actor: &str) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO calendar_events (id, title, start_time, end_time, source, calendar_id, uid, series_id, recurrence_id, dav_href, created_by, updated_by)
+         VALUES (?1, '', '', '', 'manual', ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+        params![id, calendar, uid, series.map(|s| s.0), series.map(|s| s.1), href, actor],
+    )
+    .map(|_| ())
+    .map_err(sql)
+}
+
+/// Store a client's object as the resource `name`: the master row (made,
+/// or changed in place so its id, author and change log go on), its
+/// changed occurrences replaced, the object kept in `raw_ical`. Returns the
+/// master's id. In one transaction.
+pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str, p: &Projected, raw: &str, actor: &str) -> Result<String, String> {
+    let tx = crate::db::write_tx(conn).map_err(sql)?;
+    let master = match existing {
+        Some(id) => id.to_string(),
+        None => {
+            let id = uuid::Uuid::new_v4().to_string();
+            insert_row(&tx, &id, calendar, &p.uid, None, Some(name), actor)?;
+            id
+        }
+    };
+    write_fields(&tx, &master, &p.master)?;
+    tx.execute(
+        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5, created_by = COALESCE(created_by, ?5)
+         WHERE id = ?1",
+        params![master, p.uid, raw, p.raw_timing as i32, actor],
+    )
+    .map_err(sql)?;
+    tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master, calendar]).map_err(sql)?;
+    for (rid, f) in &p.overrides {
+        let id = cal::occurrence_id(&master, rid);
+        insert_row(&tx, &id, calendar, &p.uid, Some((&master, rid)), None, actor)?;
+        write_fields(&tx, &id, f)?;
+    }
+    tx.commit().map_err(sql)?;
+    Ok(master)
+}
+
+/// Delete a resource (the master and its changed occurrences).
+pub fn delete(conn: &Connection, calendar: i64, master_id: &str) -> Result<bool, String> {
+    let tx = crate::db::write_tx(conn).map_err(sql)?;
+    tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
+    let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
+    tx.commit().map_err(sql)?;
+    Ok(n > 0)
+}
