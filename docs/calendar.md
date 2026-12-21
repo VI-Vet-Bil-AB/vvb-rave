@@ -27,6 +27,9 @@ holds everything.
   [Google calendars](#google-calendars).
 - **Invitations in mail**: an invitation shows as a card with *Accept*, *Maybe* and *Decline*; the
   answer goes back to the organizer and the event lands in your calendar.
+- **Invitations you send**: guests of an event in Rave's own calendars (and in CalDAV calendars
+  whose server does not send invitations) get the invitation, its changes and its cancellation by
+  mail from your address, and their answers show in the event. See [Invitations](#invitations).
 - **Tasks with a due date** show on their day, with a checkbox to tick them. A list can be left out
   of the calendar under Settings → Calendars → *Tasks in the calendar*, or with *Show in calendar*
   in the list's settings in Tasks (see [Tasks](tasks.md#lists)).
@@ -141,6 +144,48 @@ events; when the owner is deleted, it goes. An account that signs in to another 
 Agents (MCP) see only your own calendars, never ones shared with you. An export of your data
 holds your own calendars' events and lists the calendars shared with you (owner and role), not
 their events.
+
+## Invitations
+
+When an event in one of Rave's own calendars has guests, Rave emails them the invitation, then its
+changes, and a cancellation when you delete it. The mail carries the event in the standard
+calendar format (iMIP), so Gmail, Outlook, Apple Calendar, Thunderbird and Rave itself show it with
+*Accept* and *Decline*. The same goes for a CalDAV calendar whose server does not send invitations
+itself (Radicale, Baïkal). Servers that do (Nextcloud, iCloud, Fastmail), Google and Outlook mail
+their guests themselves, and Rave leaves it to them, so nobody gets two invitations.
+
+- **Before you save**, the event form says *Rave will email invitations to 3 guests from
+  alice@example.com*. Untick *Email the guests* to save without telling them this time (fixing a
+  typo in the notes, say).
+- **From which address**: the calendar's organizer address, chosen under ⋯ at the calendar in
+  *Calendars* → *Rename or recolour…* → *Send invitations as*, else your default address. The
+  address of a shared mailbox never sends invitations. The mail goes through the outbox like any
+  other (and through that address's own mail server, if it has one); it is not copied to Sent.
+- **What the guests get**: a new time, place or repetition asks them again (their answers go back
+  to *No answer yet*); a new title or notes only informs them. A guest you remove gets a
+  cancellation, and deleting one occurrence of a repeating meeting cancels only that one.
+- **Answers**: when a guest answers, *Accepted*, *Declined* or *Maybe* shows next to their address
+  in the event. Rave applies answers as the mail arrives (when Settings → Search → *Search
+  indexing* is *Full text*, as it is for new users), else when you open the mail. Only an answer
+  that comes from the guest's own address counts, and one that fails the sender check (DMARC at a server you trust,
+  see [Sender check](privacy-security.md#sender-check)) is ignored.
+- **Meetings you are invited to**: once an invitation is in your calendar (you answered it with
+  the card's buttons), an update from its organizer moves the event and a cancellation marks it
+  cancelled, in the same way. Only mail from the organizer's address does that, and an
+  invitation never adds an event to your calendar by itself.
+- **Limits**: at most 100 guests per event, and per user 200 guests mailed an hour and 1,000 a
+  day (each guest of each message counts; an administrator can change these with
+  `ITIP_MAX_PER_HOUR` and `ITIP_MAX_PER_DAY`). Past a limit the event is saved and Rave says the
+  guests were not emailed; save it again later to send the change.
+- What was sent and what came back shows under Settings → Server → Activity (*Invitations*,
+  *Calendar replies*).
+- **Shared calendars**: a meeting belongs to whoever made it. When you make one in a calendar
+  someone shares with you, Rave mails its guests from your own address (your outbox, your limits),
+  and the answers that come to you show on the event in the shared calendar. Nobody else mails for
+  it: not the calendar's owner and not another member, even when they change its title or notes;
+  the same goes the other way for the owner's meetings.
+- Agents (MCP) tell guests the same way, but only with the scope `mail.send`.
+- Not in the public demo: events keep their guests, nobody is mailed.
 
 ## Repeating events
 
@@ -313,7 +358,8 @@ Changing events (two-way):
   put into a calendar of yours (from the invitation mail's card) sets your answer in that event;
   a server that handles invitations itself (Nextcloud, iCloud, Fastmail) tells the organizer, and
   for others (Radicale, Baïkal) Rave also mails the reply. Guests you add to an event are written
-  into it; a server that handles invitations sends them, Rave does not mail them.
+  into it; a server that handles invitations sends them, and for one that does not (Radicale,
+  Baïkal) Rave mails them itself (see [Invitations](#invitations)).
 - Writes go only to the account's server, like everything else: a server that answers a change
   with a redirect is refused, not followed.
 - Removing the account removes its calendars from Rave; nothing is deleted on the server.
@@ -512,5 +558,6 @@ How it works and what to know:
 
 More calendar work is on the [roadmap](https://rave.sensnology.se/roadmap), in this order:
 
-1. **Invitations from CalDAV calendars**: Rave mailing invitations and updates to guests for
-   servers that do not send them themselves, and applying updates that arrive by mail.
+1. **Sharing your calendars** with other users of the server.
+2. **Your own calendars in other apps**: Rave's calendars on your phone and in desktop calendar
+   programs (CalDAV).

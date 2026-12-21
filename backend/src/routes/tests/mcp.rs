@@ -3341,21 +3341,23 @@ async fn events_are_changed_and_deleted_with_their_recurrence_scope() {
 }
 
 #[tokio::test]
-async fn meetings_in_raves_calendar_are_changed_but_their_guests_not_told() {
+async fn meetings_in_raves_calendar_are_changed_and_rave_mails_their_guests() {
     let e = env(Setup::default()).await;
     let meeting = local_event(&e, "Review", "2027-02-03T10:00:00", "2027-02-03T11:00:00", None, r#"["bob@example.com"]"#);
     let (err, text) = tool(&e, "update_event", json!({ "event_id": meeting, "title": "Review (short)", "attendees": ["bob@example.com", "carol@example.com"] })).await;
     assert!(!err, "{text}");
-    assert!(text.contains("Rave's own calendar sends no invitations"), "{text}");
-    assert_eq!(data_of(&text)["guests"]["guests_told"], false);
+    assert!(text.contains("Rave mails the guests"), "{text}");
+    assert_eq!(data_of(&text)["guests"]["guests_told"], true);
     let ev = crate::db::calendar::get_event(&e.db(), &meeting).unwrap().unwrap();
     assert_eq!((ev.title.as_str(), ev.attendees.as_str()), ("Review (short)", r#"["bob@example.com","carol@example.com"]"#));
     let (err, text) = tool(&e, "update_event", json!({ "event_id": meeting, "attendees": ["not an address"] })).await;
     assert!(err && text.contains("Not an email address"), "{text}");
     let (err, text) = tool(&e, "delete_event", json!({ "event_id": meeting })).await;
     assert!(!err, "{text}");
-    assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["guests"]["guests_told"], false);
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["guests"]["guests_told"], true);
     assert!(crate::db::calendar::get_event(&e.db(), &meeting).unwrap().is_none());
+    let sent: Vec<String> = e.db().prepare("SELECT method FROM itip_log WHERE direction = 'out' ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    assert_eq!(sent, ["REQUEST", "CANCEL"], "the update to Bob and Carol, then the cancellation");
     // Someone else's event (an organizer that is not the user) or an invitation: refused.
     let other = local_event(&e, "Their party", "2027-02-04T18:00:00", "2027-02-04T22:00:00", None, "[]");
     e.db().execute("UPDATE calendar_events SET organizer = 'host@example.com' WHERE id = ?1", [&other]).unwrap();
@@ -3370,7 +3372,7 @@ async fn meetings_in_raves_calendar_are_changed_but_their_guests_not_told() {
     assert!(!err && !text.contains("guests"), "no guests, nothing said about them: {text}");
     assert!(tool(&e, "delete_event", json!({ "event_id": "missing" })).await.0);
     let detail: String = e.db().query_row("SELECT detail FROM mcp_audit WHERE tool = 'update_event' AND outcome = 'ok' ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
-    assert_eq!(serde_json::from_str::<Value>(&detail).unwrap()["guests_told"], false, "{detail}");
+    assert_eq!(serde_json::from_str::<Value>(&detail).unwrap()["guests_told"], true, "{detail}");
 }
 
 #[tokio::test]
@@ -3431,7 +3433,7 @@ async fn someone_elses_occurrence_keeps_the_whole_series_from_agents() {
     assert!(!tool(&e, "update_event", json!({ "event_id": third, "title": "Standup with Bob", "scope": "this" })).await.0);
     e.db().execute("UPDATE calendar_events SET attendees = '[\"bob@example.com\"]' WHERE series_id = ?1", [&series]).unwrap();
     let (err, text) = tool(&e, "update_event", json!({ "event_id": second, "location": "Room 2", "scope": "all" })).await;
-    assert!(!err && text.contains("guests were not told"), "{text}");
+    assert!(!err && text.contains("Rave mails the guests"), "{text}");
     // Then it is someone else's: only other occurrences, one at a time.
     e.db().execute("UPDATE calendar_events SET organizer = 'host@example.com' WHERE series_id = ?1", [&series]).unwrap();
     for scope in ["all", "following"] {
@@ -3490,7 +3492,7 @@ async fn calendars_are_listed_and_new_events_go_to_writable_ones() {
         ("microsoft:23", true),
         ("subscription:24", false),
     ], "hidden calendars are left out");
-    assert_eq!(rows[0].2, "nobody");
+    assert_eq!(rows[0].2, "Rave (by mail, with mail.send)");
     assert_eq!(rows[1].2, "Google");
     assert_eq!(rows[5].2, "Outlook");
 
@@ -3575,7 +3577,7 @@ async fn guests_are_told_only_with_mail_send() {
     // Rave's own calendar: saved with its guests, nobody told.
     let (err, text) = tool(&quiet, "create_event", meeting("rave")).await;
     assert!(!err, "{text}");
-    assert!(text.contains("The guests were not told: Rave's own calendar"), "{text}");
+    assert!(text.contains("The guests were not told") && text.contains("Rave did not mail them"), "{text}");
     let d = data_of(&text);
     assert_eq!(d["attendees"], json!(["bob@example.com", LOGIN]), "repeats dropped");
     let stored = crate::db::calendar::get_event(&quiet.db(), d["id"].as_str().unwrap()).unwrap().unwrap();
@@ -3597,14 +3599,19 @@ async fn guests_are_told_only_with_mail_send() {
 
     // With mail.send: the calendar mails the guests, and that is a send.
     let e = Env { token: mint(&quiet.server_db, &quiet.user_hash, "calendar.read calendar.write mail.send").await, ..quiet };
-    let (err, text) = tool(&e, "create_event", meeting("rave")).await;
-    assert!(!err && text.contains("not told"), "Rave's calendar still sends nothing: {text}");
     let (err, text) = tool(&e, "create_event", meeting("microsoft:23")).await;
     assert!(err && text.contains("read-only") && !text.contains("mail.send"), "passed on to Outlook: {text}");
     let (err, text) = tool(&e, "create_event", meeting("google:1:alice.g@gmail.example")).await;
     assert!(err && text.contains("Send limit"), "the hour's one send went to Outlook: {text}");
+    // Rave mails the guests of its own calendars itself: a send too.
     let (err, text) = tool(&e, "create_event", meeting("rave")).await;
-    assert!(!err, "no send, no limit: {text}");
+    assert!(err && text.contains("Send limit"), "{text}");
+    let e = Env { token: mint(&e.server_db, &e.user_hash, "calendar.read calendar.write mail.send").await, ..e };
+    let (err, text) = tool(&e, "create_event", meeting("rave")).await;
+    assert!(!err && text.contains("Rave mails the guests"), "{text}");
+    assert_eq!(data_of(&text)["guests"]["guests_told"], true);
+    let queued: i64 = e.db().query_row("SELECT COUNT(*) FROM itip_log WHERE direction = 'out' AND method = 'REQUEST'", [], |r| r.get(0)).unwrap();
+    assert_eq!(queued, 1, "one invitation, to Bob");
 }
 
 #[tokio::test]

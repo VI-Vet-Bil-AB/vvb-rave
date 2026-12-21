@@ -2947,7 +2947,9 @@
         "mirror": "Mirrored deletions",
         "importCleanup": "Remove imported mail at source",
         "spam": "Spam report",
-        "quiet": "Quiet checks"
+        "quiet": "Quiet checks",
+        "invitations": "Invitations",
+        "calendarMail": "Calendar replies"
       },
       "triggers": {
         "auto": "automatic",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "deleted for good here",
         "imported": "{count, plural, one {# message imported} other {# messages imported}}",
         "alreadyHere": "{count} already here",
-        "importFailed": "{count} failed"
+        "importFailed": "{count} failed",
+        "invitationsSent": "{count, plural, one {# guest emailed} other {# guests emailed}}",
+        "calendarApplied": "{method} applied to the calendar",
+        "calendarRefused": "{method} not from the right sender, ignored",
+        "calendarStale": "{method} older than the calendar, ignored",
+        "calendarIgnored": "{method} ignored"
       },
       "retention": {
         "title": "History",
@@ -4062,7 +4069,12 @@
       "ssoPrecondition": "The server is missing an SSO prerequisite (WEBAUTHN_RP_ORIGIN, a user directory or an SSO provider).",
       "invitationExistingAccount": "This account has signed in before. Ask the user to link SSO from Settings → Security.",
       "ssoRequired": "Sign in with single sign-on is required on this server.",
-      "ssoAdminLockout": "This is the last SSO provider or administrator link that can sign in; disable SSO-only sign-in first."
+      "ssoAdminLockout": "This is the last SSO provider or administrator link that can sign in; disable SSO-only sign-in first.",
+      "calendarInvitesLimit": "The limit for invitation mail is reached for now (per hour or per day). Try again later.",
+      "calendarInvitesNoSender": "None of your addresses organizes this meeting, so Rave cannot email its guests.",
+      "calendarInvitesDemo": "The demo sends no invitations.",
+      "calendarTooManyGuests": "A meeting can have at most 100 guests.",
+      "calendarOrganizerInvalid": "Choose one of your own addresses to send invitations from."
     }
   },
   "compose": {
@@ -5050,7 +5062,10 @@
       "deleteMessage": "{count, plural, =0 {The calendar is empty.} one {Its # event is deleted with it.} other {Its # events are deleted with it.}} This cannot be undone.",
       "deleteConfirm": "Delete",
       "saveFailed": "Could not save the calendar: {error}",
-      "deleteFailed": "Could not delete the calendar: {error}"
+      "deleteFailed": "Could not delete the calendar: {error}",
+      "organizer": "Send invitations as",
+      "organizerDefault": "Default address",
+      "organizerHint": "Rave emails the guests of this calendar's meetings from this address."
     },
     "quickList": {
       "button": "Calendars",
@@ -5110,6 +5125,25 @@
       "timesLocked": "Only {organizer} can change the time, guests or repetition, or delete it.",
       "changedBy": "Last changed by {login}",
       "chooseCalendar": "Calendar"
+    },
+    "invitations": {
+      "notice": "Rave will email invitations to {count, plural, one {# guest} other {# guests}} from {from}.",
+      "noticeUpdate": "Rave will email this change to {count, plural, one {# guest} other {# guests}} from {from}.",
+      "send": "Email the guests",
+      "notSending": "The guests are not emailed this time.",
+      "demo": "The demo sends no invitations; the guests are kept with the event.",
+      "tooMany": "At most {max} guests can be invited by email.",
+      "queued": "Invitations to {count, plural, one {# guest} other {# guests}} are in the outbox.",
+      "cancelQueued": "Cancellations to {count, plural, one {# guest} other {# guests}} are in the outbox.",
+      "notSent": "The guests were not emailed: {reason}",
+      "guests": "Guests",
+      "partstat": {
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "tentative": "Maybe",
+        "needsAction": "No answer yet",
+        "delegated": "Delegated"
+      }
     }
   },
   "demo": {

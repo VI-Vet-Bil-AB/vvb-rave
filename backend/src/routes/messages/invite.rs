@@ -396,9 +396,22 @@ async fn keep_in_local_calendar(
     chosen: Option<i64>,
 ) {
     let events = crate::calendar::ics::parse_ics(ics).unwrap_or_default();
+    // The organizer's SEQUENCE and DTSTAMP, so a later update or
+    // cancellation by mail can be told from an older one.
+    let stamp = crate::calendar::scheduling::Object::parse(ics, Some(uid)).map(|o| (o.sequence(), o.dtstamp()));
     let uid = uid.to_string();
-    let result =
-        db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| keep_copy(conn, events, &uid, answer, chosen)).await;
+    let result = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
+        let kept = keep_copy(conn, events, &uid, answer, chosen)?;
+        if let Some((sequence, dtstamp)) = &stamp {
+            conn.execute(
+                "UPDATE calendar_events SET sequence = ?2, dtstamp = ?3 WHERE source = 'invite' AND source_uid = ?1",
+                rusqlite::params![uid, sequence, dtstamp],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        Ok(kept)
+    })
+    .await;
     match result {
         Ok((calendar, also)) => crate::routes::calendar::notify(services, &session.user_hash, calendar, also).await,
         Err(e) => tracing::warn!(error = %e, "Keeping the answered invitation in the calendar failed"),

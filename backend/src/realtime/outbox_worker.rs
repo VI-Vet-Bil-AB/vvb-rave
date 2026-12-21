@@ -320,7 +320,8 @@ async fn process_entry(entry: &OutboxEntry, creds: &SendCredentials, deps: &Outb
                 draft_id: entry.draft_id.clone(),
                 from_identity_id: entry.from_identity_id,
                 pgp,
-                calendar: None,
+                // An invitation, update or cancellation (`calendar::scheduling`).
+                calendar: entry.calendar.clone(),
             };
             send::send_and_keep(config, transport, smtp_client, imap_client, db_pool_manager, creds, job).await
         }
@@ -479,6 +480,7 @@ mod identity_transport_tests {
                     pgp_json: None,
                     send_after: "2026-01-01T00:00:00Z",
                     scheduled: true,
+                    calendar: None,
                 },
             )
         })
@@ -553,6 +555,42 @@ mod identity_transport_tests {
             Ok(MailEvent::OutboxStateChanged { id, state, .. }) => assert_eq!((id, state.as_str()), (stuck.id, "failed")),
             other => panic!("expected the failed state to reach clients, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn queued_invitations_go_out_with_their_calendar_part_from_the_organizer() {
+        let e = env();
+        let id = relayed_identity(&e).await;
+        let entry = db::pool::with_user_db(&e.deps.db_pool_manager, USER, move |c| {
+            c.execute("INSERT INTO calendar_events (id, title, start_time, end_time, attendees) VALUES ('m', 'Planning', '2027-01-05T09:00:00Z', '2027-01-05T10:00:00Z', '[\"kund@example.com\"]')", [])
+                .map_err(|e| e.to_string())?;
+            let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:m@rave\r\nDTSTAMP:20261221T100000Z\r\n\
+                       DTSTART:20270105T090000Z\r\nSUMMARY:Planning\r\nORGANIZER:mailto:anna@company.example\r\nATTENDEE:mailto:kund@example.com\r\n\
+                       END:VEVENT\r\nEND:VCALENDAR\r\n";
+            let o = crate::calendar::scheduling::Object::parse(ics, None).unwrap();
+            let message = crate::calendar::scheduling::Message {
+                method: crate::calendar::scheduling::Method::Request,
+                to: vec!["kund@example.com".into()],
+                ics: ics.into(),
+                uid: o.uid.clone(),
+                recurrence_id: String::new(),
+                sequence: 0,
+                summary: "Planning".into(),
+                subject: "Invitation: Planning".into(),
+                text: "Planning\r\n".into(),
+            };
+            let sender = crate::calendar::scheduling::deliver::Sender { identity_id: Some(id), email: "anna@company.example".into(), name: "Anna".into() };
+            let settings = crate::calendar::scheduling::Settings::default();
+            let ids = crate::calendar::scheduling::deliver::queue(c, &sender, &[message], "m", chrono::Utc::now().timestamp(), &settings).map_err(|e| format!("{e:?}"))?;
+            Ok(db::outbox::get(c, &ids[0])?.unwrap())
+        })
+        .await
+        .unwrap();
+        process_entry(&entry, &creds(), &e.deps).await;
+        let sent = e.smtp.last_sent().expect("sent");
+        assert!(sent.from.contains("anna@company.example"), "{}", sent.from);
+        assert_eq!(sent.to, ["kund@example.com"]);
+        assert!(sent.calendar.as_deref().is_some_and(|c| c.contains("METHOD:REQUEST")), "the text/calendar part goes with it");
     }
 
     #[tokio::test]

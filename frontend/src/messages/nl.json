@@ -2947,7 +2947,9 @@
         "mirror": "Gespiegelde verwijderingen",
         "importCleanup": "Geïmporteerde mail bij de bron verwijderen",
         "spam": "Spammelding",
-        "quiet": "Rustige controles"
+        "quiet": "Rustige controles",
+        "invitations": "Uitnodigingen",
+        "calendarMail": "Agenda-antwoorden"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "hier definitief verwijderd",
         "imported": "{count, plural, one {# bericht geïmporteerd} other {# berichten geïmporteerd}}",
         "alreadyHere": "{count} al hier",
-        "importFailed": "{count} mislukt"
+        "importFailed": "{count} mislukt",
+        "invitationsSent": "{count, plural, one {# gast gemaild} other {# gasten gemaild}}",
+        "calendarApplied": "{method} in de agenda verwerkt",
+        "calendarRefused": "{method} niet van de juiste afzender, genegeerd",
+        "calendarStale": "{method} ouder dan de agenda, genegeerd",
+        "calendarIgnored": "{method} genegeerd"
       },
       "retention": {
         "title": "Geschiedenis",
@@ -4062,7 +4069,12 @@
       "ssoPrecondition": "De server mist een SSO-voorwaarde (WEBAUTHN_RP_ORIGIN, een gebruikersmap of een SSO-provider).",
       "invitationExistingAccount": "Dit account is al eerder ingelogd. Vraag de gebruiker SSO te koppelen via Instellingen → Beveiliging.",
       "ssoRequired": "Aanmelden met single sign-on is verplicht op deze server.",
-      "ssoAdminLockout": "Dit is de laatste SSO-provider of beheerderskoppeling waarmee kan worden aangemeld; schakel eerst aanmelden alleen via SSO uit."
+      "ssoAdminLockout": "Dit is de laatste SSO-provider of beheerderskoppeling waarmee kan worden aangemeld; schakel eerst aanmelden alleen via SSO uit.",
+      "calendarInvitesLimit": "De limiet voor uitnodigingsmail is voorlopig bereikt (per uur of per dag). Probeer het later opnieuw.",
+      "calendarInvitesNoSender": "Geen van je adressen organiseert deze afspraak, dus Rave kan de gasten niet mailen.",
+      "calendarInvitesDemo": "De demo verstuurt geen uitnodigingen.",
+      "calendarTooManyGuests": "Een afspraak kan hoogstens 100 gasten hebben.",
+      "calendarOrganizerInvalid": "Kies een van je eigen adressen om uitnodigingen vanaf te versturen."
     }
   },
   "compose": {
@@ -5050,7 +5062,10 @@
       "deleteMessage": "{count, plural, =0 {De agenda is leeg.} one {De # afspraak erin wordt mee verwijderd.} other {De # afspraken erin worden mee verwijderd.}} Dit kan niet ongedaan worden gemaakt.",
       "deleteConfirm": "Verwijderen",
       "saveFailed": "De agenda kon niet worden opgeslagen: {error}",
-      "deleteFailed": "De agenda kon niet worden verwijderd: {error}"
+      "deleteFailed": "De agenda kon niet worden verwijderd: {error}",
+      "organizer": "Uitnodigingen versturen als",
+      "organizerDefault": "Standaardadres",
+      "organizerHint": "Rave mailt de gasten van de afspraken in deze agenda vanaf dit adres."
     },
     "quickList": {
       "button": "Agenda's",
@@ -5110,6 +5125,25 @@
       "timesLocked": "Alleen {organizer} kan tijd, gasten of herhaling wijzigen of de afspraak verwijderen.",
       "changedBy": "Laatst gewijzigd door {login}",
       "chooseCalendar": "Agenda"
+    },
+    "invitations": {
+      "notice": "Rave mailt uitnodigingen naar {count, plural, one {# gast} other {# gasten}} vanaf {from}.",
+      "noticeUpdate": "Rave mailt deze wijziging naar {count, plural, one {# gast} other {# gasten}} vanaf {from}.",
+      "send": "De gasten mailen",
+      "notSending": "De gasten krijgen deze keer geen mail.",
+      "demo": "De demo verstuurt geen uitnodigingen; de gasten worden bij de afspraak bewaard.",
+      "tooMany": "Er kunnen hoogstens {max} gasten per mail worden uitgenodigd.",
+      "queued": "Uitnodigingen naar {count, plural, one {# gast} other {# gasten}} staan in het postvak uit.",
+      "cancelQueued": "Annuleringen naar {count, plural, one {# gast} other {# gasten}} staan in het postvak uit.",
+      "notSent": "De gasten kregen geen mail: {reason}",
+      "guests": "Gasten",
+      "partstat": {
+        "accepted": "Geaccepteerd",
+        "declined": "Afgewezen",
+        "tentative": "Misschien",
+        "needsAction": "Nog geen antwoord",
+        "delegated": "Gedelegeerd"
+      }
     }
   },
   "demo": {

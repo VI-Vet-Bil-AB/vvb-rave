@@ -496,3 +496,89 @@ async fn an_agents_task_never_reaches_a_shared_calendar() {
     // Outside an agent's task the same calls reach it.
     assert_eq!(crate::calendar::sharing::list_events(&env, &bob, "2027-03-01T00:00:00", "2027-03-02T00:00:00").await.unwrap().len(), 1);
 }
+
+/// The outgoing iTIP log of one user: (method, recipients).
+fn itip_out(e: &Env, who: &(Auth, String)) -> Vec<(String, i64)> {
+    let conn = test_open_db(&e._t.data, &who.1);
+    conn.prepare("SELECT method, recipients FROM itip_log WHERE direction = 'out' ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+fn reply_mail(uid: &str, from: &str, id: &str) -> crate::calendar::scheduling::incoming::OwnedMail {
+    crate::calendar::scheduling::incoming::OwnedMail {
+        message_id: Some(format!("<{id}@example.org>")),
+        raw_headers: format!("From: Guest <{from}>\r\nMessage-ID: <{id}@example.org>\r\n"),
+        ics: format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20270101T000000Z\r\nSEQUENCE:0\r\n\
+             DTSTART:20270301T090000\r\nORGANIZER:mailto:bob@example.com\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:guest@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        ),
+        dmarc_failed: false,
+    }
+}
+
+#[tokio::test]
+async fn a_members_meeting_is_mailed_only_from_its_organizer_and_answers_reach_the_owners_calendar() {
+    use crate::calendar::scheduling::shared;
+    let e = env().await;
+    let (cal, _, _) = e.family().await;
+    let bob_share = e.share(cal, BOB, "write").await;
+    let carol_share = e.share(cal, CAROL, "write").await;
+
+    // Bob makes a meeting in Alice's calendar: he organizes it, his account mails it.
+    let made = e.event(&e.bob, json!({ "title": "Party", "shared": bob_share, "attendees": "[\"guest@example.org\",\"dave@example.net\"]" })).await;
+    assert_eq!(made["invitations"]["status"], "queued", "{made}");
+    assert_eq!((made["invitations"]["from"].as_str(), made["invitations"]["guests"].as_i64()), (Some(BOB), Some(2)));
+    assert_eq!(made["shared"]["mails_guests"], true);
+    assert_eq!(itip_out(&e, &e.bob), [("REQUEST".to_string(), 2)]);
+    assert!(itip_out(&e, &e.alice).is_empty(), "nothing from the owner's account");
+    let owner_id = made["id"].as_str().unwrap().rsplit(':').next().unwrap().to_string();
+    let (uid, organizer, i_organize): (String, String, i64) = test_open_db(&e._t.data, &e.alice.1)
+        .query_row("SELECT uid, organizer, i_organize FROM calendar_events WHERE id = ?1", [&owner_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap();
+    assert_eq!((organizer.as_str(), i_organize), (BOB, 1), "the event (in Alice's database) keeps its scheduling state");
+    let calendar_part: String = test_open_db(&e._t.data, &e.bob.1).query_row("SELECT calendar FROM outbox", [], |r| r.get(0)).unwrap();
+    assert!(calendar_part.contains("ORGANIZER") && calendar_part.contains("mailto:bob@example.com") && calendar_part.contains(&uid), "{calendar_part}");
+
+    // Carol (a member) and Alice (the owner) change its title: nobody mails for Bob.
+    let (status, v) = e.call(&e.carol, "PUT", &format!("/api/calendar/events/share:{carol_share}:{owner_id}"), Some(json!({ "title": "Big party" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert!(v.get("invitations").is_none() && v["shared"].get("mails_guests").is_none(), "{v}");
+    let (status, v) = e.call(&e.alice, "PUT", &format!("/api/calendar/events/{owner_id}"), Some(json!({ "title": "Bob's party" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert!(v.get("invitations").is_none(), "{v}");
+    assert!(itip_out(&e, &e.alice).is_empty() && itip_out(&e, &e.carol).is_empty());
+    assert_eq!(itip_out(&e, &e.bob).len(), 1);
+
+    // A guest's answer comes to Bob's mailbox and is recorded on the event in Alice's calendar.
+    let env = e.sharing();
+    let me = vec![BOB.to_string()];
+    assert!(shared::reply_in_shared(&env, &e.carol.1, CAROL, vec![CAROL.into()], reply_mail(&uid, "guest@example.org", "r0")).await.is_none(), "not Carol's meeting");
+    let wrong = shared::reply_in_shared(&env, &e.bob.1, BOB, me.clone(), reply_mail(&uid, "mallory@example.net", "r1")).await.unwrap();
+    assert_eq!(wrong.outcome, "refused_sender");
+    let a = shared::reply_in_shared(&env, &e.bob.1, BOB, me.clone(), reply_mail(&uid, "guest@example.org", "r2")).await.unwrap();
+    assert_eq!((a.method.as_str(), a.outcome), ("REPLY", "applied"));
+    let status: String = test_open_db(&e._t.data, &e.alice.1)
+        .query_row("SELECT guest_status FROM calendar_events WHERE id = ?1", [&owner_id], |r| r.get(0))
+        .unwrap();
+    assert!(status.contains("guest@example.org") && status.contains("ACCEPTED"), "{status}");
+    assert!(shared::reply_in_shared(&env, &e.bob.1, BOB, me, reply_mail(&uid, "guest@example.org", "r2")).await.is_none(), "applied once");
+
+    // A meeting Alice makes in the calendar: hers, from her account; Bob's title change mails nobody.
+    let hers = e.event(&e.alice, json!({ "title": "Lunch", "calendar": cal, "attendees": "[\"guest@example.org\"]" })).await;
+    assert_eq!(hers["invitations"]["from"], ALICE, "{hers}");
+    let hers_id = hers["id"].as_str().unwrap();
+    let (status, v) = e.call(&e.bob, "PUT", &format!("/api/calendar/events/share:{bob_share}:{hers_id}"), Some(json!({ "title": "Long lunch" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert!(v.get("invitations").is_none(), "{v}");
+
+    // Bob cancels his meeting: the cancellation goes from his account.
+    let (status, v) = e.call(&e.bob, "DELETE", &format!("/api/calendar/events/share:{bob_share}:{owner_id}"), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["invitations"]["method"], "CANCEL", "{v}");
+    assert_eq!(itip_out(&e, &e.bob).iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>(), ["REQUEST", "CANCEL"]);
+    assert_eq!(itip_out(&e, &e.alice).len(), 1, "only Alice's own Lunch");
+}

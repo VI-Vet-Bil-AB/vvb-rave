@@ -421,6 +421,7 @@ mod tests {
             calendar_id: None,
             uid: None,
             calendars: Vec::new(),
+            guests: Vec::new(),
             created_by: None,
             updated_by: None,
             shared: None,

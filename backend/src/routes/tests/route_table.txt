@@ -133,6 +133,7 @@ GET /api/calendar/microsoft | restore_sessions csrf auth | rate - | demo read
 DELETE /api/calendar/microsoft/{id} | restore_sessions csrf auth | rate - | demo refused
 PUT /api/calendar/microsoft/{id}/calendars/{cal} | restore_sessions csrf auth | rate - | demo refused
 POST /api/calendar/microsoft/{id}/refresh | restore_sessions csrf auth | rate - | demo refused
+GET /api/calendar/scheduling | restore_sessions csrf auth | rate - | demo read
 GET /api/calendar/settings | restore_sessions csrf auth | rate - | demo read
 PUT /api/calendar/settings | restore_sessions csrf auth | rate - | demo write
 DELETE /api/calendar/shared/{share} | restore_sessions csrf auth | rate - | demo refused

@@ -495,7 +495,7 @@ async fn server<T: Send + 'static>(env: &Env, f: impl FnOnce(&Connection) -> Res
 
 /// Whether the owner's calendars can be reached: active (not disabled, not
 /// being deleted) and with a database (never made here).
-async fn owner_usable(env: &Env, owner_hash: &str) -> bool {
+pub(crate) async fn owner_usable(env: &Env, owner_hash: &str) -> bool {
     if env.pool.gate().is_deleted(owner_hash) || !env.pool.has_user_db(owner_hash) {
         return false;
     }
@@ -541,6 +541,10 @@ pub struct SharedInfo {
     /// Who organizes it (a login), for an event with guests.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub organizer: Option<String>,
+    /// The member made it, so organizes it once it has guests: Rave mails
+    /// them from the member's own account (`calendar::scheduling::shared`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mails_guests: bool,
 }
 
 /// The guests of an event (its attendees' addresses).
@@ -602,6 +606,7 @@ impl Shared {
             can_edit,
             times_locked: can_edit && organizer.as_deref().is_some_and(|o| !o.eq_ignore_ascii_case(&self.share.member_login)),
             organizer,
+            mails_guests: can_edit && e.created_by.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(&self.share.member_login)),
         }
     }
 

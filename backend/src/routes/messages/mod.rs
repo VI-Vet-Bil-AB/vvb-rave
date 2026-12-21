@@ -961,14 +961,28 @@ pub async fn get_message(
                 let text_plain = body.text_plain.clone();
                 let raw_headers = body.raw_headers.clone();
                 let inline_key = inline_key.clone();
-                db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
+                // A calendar answer, update or cancellation (iTIP) the sync
+                // did not apply (it does only with deep indexing): applied
+                // as the message is opened, once (`itip_log`).
+                let itip = invite_uid.as_ref().and_then(|_| crate::calendar::invite::calendar_text(&body));
+                let excluded = crate::folder_kind::is_excluded(&session.user_hash, &folder);
+                let (login, scheduling) = (session.email.clone(), crate::calendar::scheduling::settings());
+                let applied = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
+                    let mut applied = None;
                     if let Some(ref ical) = invite_uid {
                         let _ = crate::calendar::invite::record_invite_message(conn, &folder, uid, ical);
+                        if let Some(ics) = itip.as_deref().filter(|_| !excluded) {
+                            applied = crate::realtime::sync::apply_itip(conn, &folder, uid, &raw_headers, ics, &login, &scheduling.trusted_authserv_ids);
+                        }
                     }
-                    db::messages::cache_message_body(conn, &folder, uid, CacheMessageBodyParams { html: resolved_html.as_deref(), text: text_plain.as_deref(), attachments_json: att_json.as_deref(), raw_headers: Some(&raw_headers), email_theme: detected_theme, inline_key: Some(&inline_key), inline_parts: &inline_parts, opened_at: Some(crate::body_cache::now()) })
+                    db::messages::cache_message_body(conn, &folder, uid, CacheMessageBodyParams { html: resolved_html.as_deref(), text: text_plain.as_deref(), attachments_json: att_json.as_deref(), raw_headers: Some(&raw_headers), email_theme: detected_theme, inline_key: Some(&inline_key), inline_parts: &inline_parts, opened_at: Some(crate::body_cache::now()) })?;
+                    Ok(applied)
                 })
                 .await
                 .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
+                if let Some(a) = applied {
+                    crate::realtime::sync::finish_itip(&db_pool_manager, &session.user_hash, &session.email, a).await;
+                }
             }
 
             BodyData {

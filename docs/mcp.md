@@ -371,21 +371,25 @@ UID.
 
 ### Events with guests
 
-Rave mails no invitations itself, in the app or for agents: Google and Outlook send their own,
-a CalDAV server that handles invitations (Nextcloud, iCloud, Fastmail: `calendar-auto-schedule`)
-sends them, and Rave's own calendar and other CalDAV servers (Radicale, Baïkal) send none. An
-agent's change follows the same path, with one more rule: mail to the guests is a send, so it
-goes out only if the token also has `mail.send`, and then counts once against the token's send
-limit (whatever the number of guests). A change reaches guests when the event has, or gets,
-guests other than you; with `following` or `all`, when any occurrence of the series has.
+Google and Outlook send their own invitations, a CalDAV server that handles invitations
+(Nextcloud, iCloud, Fastmail: `calendar-auto-schedule`) sends them, and for Rave's own calendars
+and other CalDAV servers (Radicale, Baïkal) Rave mails them itself, from the calendar's organizer
+address (see [Invitations](calendar.md#invitations)). An agent's change follows the same path,
+with one more rule: mail to the guests is a send, so it goes out only if the token also has
+`mail.send`, and then counts once against the token's send limit (whatever the number of guests).
+A change reaches guests when the event has, or gets, guests other than you; with `following` or
+`all`, when any occurrence of the series has.
 
 | Calendar | With `mail.send` | Without `mail.send` |
 |---|---|---|
-| Rave's own | saved, nobody told | saved, nobody told |
+| Rave's own | saved, Rave mails the guests | saved with the guests, nobody told |
 | Google | saved, Google mails the guests | saved with the guests, Google asked not to mail them (`sendUpdates=none`) |
 | Outlook / Microsoft 365 | saved, Outlook mails the guests | refused (Outlook cannot be asked to keep quiet) |
 | CalDAV, server sends invitations | saved, the server mails the guests | refused |
-| CalDAV, server sends none | saved, nobody told | saved, nobody told |
+| CalDAV, server sends none | saved, Rave mails the guests | saved with the guests, nobody told |
+
+When Rave was to mail the guests but could not (its hourly or daily limit, the demo), the change
+is saved and the result says the guests were not told.
 
 Rave asks a CalDAV server whether it sends invitations before the change; when it cannot tell,
 the change is refused without `mail.send`, and with it goes through as *may be told*. The result
