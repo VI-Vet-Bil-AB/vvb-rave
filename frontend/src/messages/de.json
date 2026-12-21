@@ -600,7 +600,7 @@
       "accountsMoved": "Google-Kalender und Abonnements",
       "accountsMovedHint": "Google-Konten und ihre Kalender findest du unter <link>Mein Konto › Konten</link>, zusammen mit dem Rest jedes Kontos. Kalenderabonnements (.ics- und webcal://-Adressen) sind auf derselben Seite, unter den Konten.",
       "ownCalendars": "Eigene Kalender",
-      "ownCalendarsHint": "Weitere Kalender, zum Beispiel einen für die Familie, legst du im Kalender an: „Neuer Kalender“ steht in der Liste links unter deinen Kalendern. Zum Teilen öffnest du dort das ⋯-Menü des Kalenders und wählst „Teilen…“. Alle, mit denen du teilst, brauchen eine eigene Rave-Anmeldung und bekommen „Lesen“, „Lesen und bearbeiten“ oder „Nur frei/gebucht“.",
+      "ownCalendarsHint": "Weitere Kalender, zum Beispiel einen für die Familie, legst du im Kalender an: „Neuer Kalender“ steht unter deinen Kalendern. Zum Teilen öffnest du dort das ⋯-Menü des Kalenders und wählst „Teilen…“. Alle, mit denen du teilst, brauchen eine eigene Rave-Anmeldung und bekommen „Lesen“, „Lesen und bearbeiten“ oder „Nur frei/gebucht“.",
       "outcomeConnectedWhat": "{account} verbunden: {what}",
       "featureCalendars": "Kalender",
       "featureContacts": "Kontakte",

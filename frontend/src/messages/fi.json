@@ -600,7 +600,7 @@
       "accountsMoved": "Google-kalenterit ja tilaukset",
       "accountsMovedHint": "Google-tilit ja niiden kalenterit ovat kohdassa <link>Oma tili › Tilit</link> yhdessä kunkin tilin muiden asetusten kanssa. Kalenteritilaukset (.ics- ja webcal://-osoitteet) ovat samalla sivulla tilien alapuolella.",
       "ownCalendars": "Omat kalenterit",
-      "ownCalendarsHint": "Luo lisää kalentereita, esimerkiksi perheelle, Kalenterissa: ”Uusi kalenteri” on vasemmalla olevassa luettelossa kalenteriesi alla. Jaa kalenteri avaamalla sen ⋯-valikko ja valitsemalla ”Jaa…”. Jokainen, jolle jaat, tarvitsee oman Rave-tunnuksen ja saa oikeuden ”Luku”, ”Luku ja muokkaus” tai ”Vain vapaa/varattu”.",
+      "ownCalendarsHint": "Luo lisää kalentereita, esimerkiksi perheelle, Kalenterissa: ”Uusi kalenteri” on kalenteriesi alla. Jaa kalenteri avaamalla sen ⋯-valikko ja valitsemalla ”Jaa…”. Jokainen, jolle jaat, tarvitsee oman Rave-tunnuksen ja saa oikeuden ”Luku”, ”Luku ja muokkaus” tai ”Vain vapaa/varattu”.",
       "outcomeConnectedWhat": "{account} yhdistetty: {what}",
       "featureCalendars": "kalenterit",
       "featureContacts": "yhteystiedot",

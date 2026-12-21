@@ -600,7 +600,7 @@
       "accountsMoved": "Google-kalendere og abonnementer",
       "accountsMovedHint": "Google-konti og deres kalendere findes under <link>Min konto › Konti</link> sammen med resten af hver konto. Kalenderabonnementer (.ics- og webcal://-adresser) findes på samme side under kontiene.",
       "ownCalendars": "Dine egne kalendere",
-      "ownCalendarsHint": "Opret flere kalendere, for eksempel en til familien, i Kalender: “Ny kalender” står under dine kalendere i listen til venstre. Del en ved at åbne dens ⋯-menu der og vælge “Del…”. Alle, du deler med, skal have deres eget Rave-login og får “Læse”, “Læse og redigere” eller “Kun ledig/optaget”.",
+      "ownCalendarsHint": "Opret flere kalendere, for eksempel en til familien, i Kalender: “Ny kalender” står under dine kalendere. Del en ved at åbne dens ⋯-menu der og vælge “Del…”. Alle, du deler med, skal have deres eget Rave-login og får “Læse”, “Læse og redigere” eller “Kun ledig/optaget”.",
       "outcomeConnectedWhat": "{account} er forbundet: {what}",
       "featureCalendars": "kalendere",
       "featureContacts": "kontakter",

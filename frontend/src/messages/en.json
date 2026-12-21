@@ -600,7 +600,7 @@
       "accountsMoved": "Google calendars and subscriptions",
       "accountsMovedHint": "Google accounts and their calendars are under <link>My account › Accounts</link>, with the rest of each account. Calendar subscriptions (.ics and webcal:// addresses) are on the same page, below the accounts.",
       "ownCalendars": "Your own calendars",
-      "ownCalendarsHint": "Make more calendars, for example one for the family, in Calendar: “New calendar” is under your calendars in the list on the left. To share one, open its ⋯ menu there and choose “Share…”. Everyone you share with needs their own Rave login, and gets “Read”, “Read and edit” or “Free/busy only”.",
+      "ownCalendarsHint": "Make more calendars, for example one for the family, in Calendar: “New calendar” is under your calendars. To share one, open its ⋯ menu there and choose “Share…”. Everyone you share with needs their own Rave login, and gets “Read”, “Read and edit” or “Free/busy only”.",
       "outcomeConnectedWhat": "{account} connected: {what}",
       "featureCalendars": "calendars",
       "featureContacts": "contacts",

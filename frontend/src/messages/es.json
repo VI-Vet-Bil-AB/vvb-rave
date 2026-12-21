@@ -600,7 +600,7 @@
       "accountsMoved": "Calendarios de Google y suscripciones",
       "accountsMovedHint": "Las cuentas de Google y sus calendarios están en <link>Mi cuenta › Cuentas</link>, con el resto de cada cuenta. Las suscripciones a calendarios (direcciones .ics y webcal://) están en la misma página, debajo de las cuentas.",
       "ownCalendars": "Tus propios calendarios",
-      "ownCalendarsHint": "Crea más calendarios, por ejemplo uno para la familia, en Calendario: «Nuevo calendario» está bajo tus calendarios en la lista de la izquierda. Para compartir uno, abre su menú ⋯ y elige «Compartir…». Cada persona con quien compartas necesita su propio acceso a Rave y recibe «Lectura», «Lectura y edición» o «Solo disponibilidad».",
+      "ownCalendarsHint": "Crea más calendarios, por ejemplo uno para la familia, en Calendario: «Nuevo calendario» está bajo tus calendarios. Para compartir uno, abre su menú ⋯ y elige «Compartir…». Cada persona con quien compartas necesita su propio acceso a Rave y recibe «Lectura», «Lectura y edición» o «Solo disponibilidad».",
       "outcomeConnectedWhat": "{account} conectada: {what}",
       "featureCalendars": "calendarios",
       "featureContacts": "contactos",

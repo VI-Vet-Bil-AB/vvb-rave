@@ -600,7 +600,7 @@
       "accountsMoved": "Google-kalendrar och prenumerationer",
       "accountsMovedHint": "Google-konton och deras kalendrar finns under <link>Mitt konto › Konton</link>, tillsammans med resten av kontot. Kalenderprenumerationer (.ics- och webcal://-adresser) finns på samma sida, under kontona.",
       "ownCalendars": "Egna kalendrar",
-      "ownCalendarsHint": "Skapa fler kalendrar, till exempel en för familjen, i Kalender: ”Ny kalender” finns under dina kalendrar i listan till vänster. Dela en genom att öppna dess ⋯-meny där och välja ”Dela…”. Alla du delar med behöver en egen Rave-inloggning och får ”Läsa”, ”Läsa och redigera” eller ”Bara ledig/upptagen”.",
+      "ownCalendarsHint": "Skapa fler kalendrar, till exempel en för familjen, i Kalender: ”Ny kalender” finns under dina kalendrar. Dela en genom att öppna dess ⋯-meny där och välja ”Dela…”. Alla du delar med behöver en egen Rave-inloggning och får ”Läsa”, ”Läsa och redigera” eller ”Bara ledig/upptagen”.",
       "outcomeConnectedWhat": "{account} är anslutet: {what}",
       "featureCalendars": "kalendrar",
       "featureContacts": "kontakter",

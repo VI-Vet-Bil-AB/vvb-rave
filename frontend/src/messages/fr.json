@@ -600,7 +600,7 @@
       "accountsMoved": "Agendas Google et abonnements",
       "accountsMovedHint": "Les comptes Google et leurs agendas se trouvent sous <link>Mon compte › Comptes</link>, avec le reste de chaque compte. Les abonnements d’agenda (adresses .ics et webcal://) sont sur la même page, sous les comptes.",
       "ownCalendars": "Vos propres agendas",
-      "ownCalendarsHint": "Créez d’autres agendas, par exemple un pour la famille, dans Agenda : « Nouvel agenda » se trouve sous vos agendas dans la liste de gauche. Pour en partager un, ouvrez son menu ⋯ et choisissez « Partager… ». Chaque personne avec qui vous partagez a besoin de son propre compte Rave et reçoit « Lecture », « Lecture et modification » ou « Disponibilités uniquement ».",
+      "ownCalendarsHint": "Créez d’autres agendas, par exemple un pour la famille, dans Agenda : « Nouvel agenda » se trouve sous vos agendas. Pour en partager un, ouvrez son menu ⋯ et choisissez « Partager… ». Chaque personne avec qui vous partagez a besoin de son propre compte Rave et reçoit « Lecture », « Lecture et modification » ou « Disponibilités uniquement ».",
       "outcomeConnectedWhat": "{account} connecté : {what}",
       "featureCalendars": "agendas",
       "featureContacts": "contacts",
