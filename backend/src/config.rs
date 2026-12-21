@@ -200,6 +200,12 @@ pub struct AppConfig {
     #[serde(default = "default_pgp_enabled")]
     pub pgp_enabled: bool,
 
+    /// Public key servers asked for a recipient's key when WKD has none
+    /// (`PGP_KEYSERVERS`): comma-separated names, asked in order
+    /// (`crate::pgp_keyserver::parse_list`). `off` or empty asks none.
+    #[serde(default = "default_pgp_keyservers", deserialize_with = "string_or_bool")]
+    pub pgp_keyservers: String,
+
     /// ManageSieve server hostname. When set, filter rules are pushed as Sieve scripts
     /// in addition to being stored in SQLite. The IDLE filter application skips rules
     /// that are Sieve-capable when this is configured.
@@ -1297,6 +1303,10 @@ fn default_pgp_enabled() -> bool {
     true
 }
 
+fn default_pgp_keyservers() -> String {
+    "keys.openpgp.org".to_string()
+}
+
 fn default_push_subject() -> String {
     "https://github.com/henrikekblad/rav".to_string()
 }
@@ -1488,6 +1498,20 @@ impl AppConfig {
         Ok(())
     }
 
+    /// The key servers PGP_KEYSERVERS names, in order; none without PGP.
+    pub fn pgp_keyservers(&self) -> Vec<crate::pgp_keyserver::KeyServer> {
+        if !self.pgp_enabled {
+            return Vec::new();
+        }
+        crate::pgp_keyserver::parse_list(&self.pgp_keyservers).unwrap_or_default()
+    }
+
+    /// An unknown name in PGP_KEYSERVERS stops the server: a typo would
+    /// otherwise turn the lookups off without a word.
+    pub fn check_pgp_keyservers(&self) -> Result<(), String> {
+        crate::pgp_keyserver::parse_list(&self.pgp_keyservers).map(|_| ())
+    }
+
     /// LOGIN_CASE=lower (see `login_case`). Checked at start by
     /// [`AppConfig::check_login_case`].
     pub fn lower_logins(&self) -> bool {
@@ -1592,6 +1616,28 @@ mod tests {
         assert!(!config.files_public_links, "public links are off unless an administrator turns them on");
         assert!(config.files_sharing, "sharing between users is on with Files");
         assert!(!config.lower_logins() && config.check_login_case().is_ok());
+        assert_eq!(config.pgp_keyservers(), vec![crate::pgp_keyserver::KeyServer::OpenPgp]);
+        assert!(config.check_pgp_keyservers().is_ok());
+    }
+
+    #[test]
+    fn pgp_keyservers_setting() {
+        use crate::pgp_keyserver::KeyServer;
+        let both: AppConfig = Figment::new()
+            .merge(("pgp_keyservers", "keys.mailvelope.com,keys.openpgp.org"))
+            .extract()
+            .unwrap();
+        assert_eq!(both.pgp_keyservers(), vec![KeyServer::Mailvelope, KeyServer::OpenPgp]);
+        let off: AppConfig = Figment::new().merge(("pgp_keyservers", "off")).extract().unwrap();
+        assert!(off.pgp_keyservers().is_empty() && off.check_pgp_keyservers().is_ok());
+        // Env::raw() turns PGP_KEYSERVERS=false into a boolean.
+        let off: AppConfig = Figment::new().merge(("pgp_keyservers", false)).extract().unwrap();
+        assert!(off.pgp_keyservers().is_empty() && off.check_pgp_keyservers().is_ok());
+        let no_pgp: AppConfig = Figment::new().merge(("pgp_enabled", false)).extract().unwrap();
+        assert!(no_pgp.pgp_keyservers().is_empty(), "no lookups without PGP");
+        let typo: AppConfig = Figment::new().merge(("pgp_keyservers", "keys.opengpg.org")).extract().unwrap();
+        assert!(typo.check_pgp_keyservers().is_err());
+        assert!(typo.pgp_keyservers().is_empty());
     }
 
     #[test]

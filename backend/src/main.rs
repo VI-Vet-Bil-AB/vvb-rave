@@ -40,6 +40,7 @@ mod notebook;
 mod net_guard;
 mod network_fs;
 mod ocr;
+mod pgp_keyserver;
 mod office_preview;
 mod sieve;
 mod smtp;
@@ -208,6 +209,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Arc::new(AppConfig::load()?);
     config.check_login_case()?;
     config.check_custom_servers()?;
+    config.check_pgp_keyservers()?;
     config.check_demo()?;
     config.check_cookie_secure()?;
     network_fs::warn_if_network(&config.data_dir);

@@ -84,6 +84,28 @@ fn wkd_urls(domain: &str, local: &str, hash: &str) -> Result<(url::Url, url::Url
     Ok((advanced, direct))
 }
 
+/// The body of `resp`, or None when it is larger than `max` bytes or breaks
+/// off. Read chunk by chunk so a chunked answer without Content-Length cannot
+/// get past the cap (`resp.bytes()` would buffer all of it).
+async fn read_capped(mut resp: reqwest::Response, max: usize) -> Option<Vec<u8>> {
+    if resp.content_length().is_some_and(|l| l > max as u64) {
+        return None;
+    }
+    let mut bytes: Vec<u8> = Vec::new();
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) => {
+                bytes.extend_from_slice(&chunk);
+                if bytes.len() > max {
+                    return None;
+                }
+            }
+            Ok(None) => return Some(bytes),
+            Err(_) => return None,
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Request / response types
 // ---------------------------------------------------------------------------
@@ -111,6 +133,14 @@ pub struct WkdQuery {
 pub struct WkdResponse {
     pub found: bool,
     pub public_key: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct KeyServerResponse {
+    pub found: bool,
+    pub public_key: Option<String>,
+    /// The key server it came from (`keys.openpgp.org`), when found.
+    pub source: Option<&'static str>,
 }
 
 // ---------------------------------------------------------------------------
@@ -303,31 +333,7 @@ pub async fn wkd_lookup(
     for url in [&advanced_url, &direct_url] {
         match client.get(url.clone()).send().await {
             Ok(resp) if resp.status().is_success() => {
-                // Reject before downloading if Content-Length already exceeds the cap.
-                if resp.content_length().is_some_and(|l| l > MAX_BYTES as u64) {
-                    continue;
-                }
-                // Stream chunk-by-chunk so chunked Transfer-Encoding cannot bypass
-                // the cap by omitting Content-Length (resp.bytes() would buffer all of it).
-                let mut resp = resp;
-                let mut bytes: Vec<u8> = Vec::with_capacity(MAX_BYTES);
-                let mut too_large = false;
-                loop {
-                    match resp.chunk().await {
-                        Ok(Some(chunk)) => {
-                            bytes.extend_from_slice(&chunk);
-                            if bytes.len() > MAX_BYTES {
-                                too_large = true;
-                                break;
-                            }
-                        }
-                        Ok(None) => break,
-                        Err(_) => { too_large = true; break; }
-                    }
-                }
-                if too_large {
-                    continue;
-                }
+                let Some(bytes) = read_capped(resp, MAX_BYTES).await else { continue };
 
                 let key_str = if bytes.starts_with(b"-----BEGIN PGP") {
                     String::from_utf8_lossy(&bytes).into_owned()
@@ -353,6 +359,49 @@ pub async fn wkd_lookup(
     .into_response())
 }
 
+/// `GET /pgp/keyserver?email=foo@example.com` — ask the public key servers
+/// in `PGP_KEYSERVERS`, in order, for the address's key (the web asks after
+/// WKD found none). Returns the first armored key and the server it came
+/// from; `found: false` when none has one or none is configured. The browser
+/// checks that the key carries the address before using it.
+pub async fn keyserver_lookup(
+    Extension(config): Extension<Arc<AppConfig>>,
+    Query(params): Query<WkdQuery>,
+) -> Result<Response, AppError> {
+    require_pgp(&config)?;
+    let email = params.email.trim().to_lowercase();
+    if !crate::pgp_keyserver::valid_email(&email) {
+        return Err(AppError::BadRequest("Invalid email address".to_string()));
+    }
+
+    // A key with its signatures is a few KB; leave room for a JSON wrapper
+    // and a few user IDs, no more.
+    const MAX_BYTES: usize = 256 * 1024;
+    let client = wkd_client();
+    for server in config.pgp_keyservers() {
+        let url = server.lookup_url(&email);
+        let resp = match client.get(url).header("Accept", "application/pgp-keys, application/json").send().await {
+            Ok(resp) if resp.status().is_success() => resp,
+            Ok(resp) => {
+                if resp.status() != reqwest::StatusCode::NOT_FOUND {
+                    tracing::debug!(server = server.name(), status = resp.status().as_u16(), "key server lookup failed");
+                }
+                continue;
+            }
+            Err(e) => {
+                tracing::debug!(server = server.name(), error = %e, "key server lookup failed");
+                continue;
+            }
+        };
+        let Some(body) = read_capped(resp, MAX_BYTES).await else { continue };
+        if let Some(key) = server.armored_key(&body) {
+            return Ok(Json(KeyServerResponse { found: true, public_key: Some(key), source: Some(server.name()) })
+                .into_response());
+        }
+    }
+    Ok(Json(KeyServerResponse { found: false, public_key: None, source: None }).into_response())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -368,6 +417,8 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/pgp/keys/{id}", get(get_key).delete(delete_key))
         .route("/pgp/keys/{id}/identity", put(assign_identity))
         .route("/pgp/wkd", get(wkd_lookup))
+        .demo_hidden()
+        .route("/pgp/keyserver", get(keyserver_lookup))
         .demo_hidden()
         .authed()
 }
