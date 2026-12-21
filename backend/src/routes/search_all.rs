@@ -411,6 +411,9 @@ mod tests {
             guest_copy: false,
             exdates: None,
             my_response: None,
+            calendar_id: None,
+            uid: None,
+            revision: 0,
         }
     }
 

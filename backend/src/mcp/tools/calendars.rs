@@ -52,12 +52,40 @@ pub(super) struct Target {
 const NOT_A_CALENDAR: &str = "Not a calendar the user can add events to: give a calendar_id from list_calendars (one with writable true), \
 or leave it out for Rave's own calendar.";
 
+/// The id of one of Rave's own calendars as agents see it: `rave` for the
+/// default (as before there were several), `rave:<n>` for the others.
+fn rave_calendar_id(id: i64, default: i64) -> String {
+    if id == default { "rave".to_string() } else { format!("rave:{id}") }
+}
+
+/// The id of the user's default calendar.
+pub(super) async fn default_calendar(ctx: &ToolCtx) -> Result<i64, ToolError> {
+    user_db(ctx, |c| crate::db::calendars::default_id(c).map_err(|e| e.to_string())).await
+}
+
+/// `list_events`' `calendar_id` of an event (from the calendar listing):
+/// Rave's own calendars as `list_calendars` names them, else none.
+pub(super) fn event_calendar(event: &Value, default: i64) -> Value {
+    match event["calendar_id"].as_i64() {
+        Some(id) => json!(rave_calendar_id(id, default)),
+        None => Value::Null,
+    }
+}
+
 /// The calendar `calendar_id` names (as `list_calendars` gives it), when the
 /// user can write to it and it is shown in Rave; Rave's own when not given.
 pub(super) async fn target(ctx: &ToolCtx, calendar_id: Option<&str>) -> Result<Target, ToolError> {
     let id = calendar_id.map(str::trim).unwrap_or("rave");
     if id.is_empty() || id == "rave" {
         return Ok(Target { home: Home::Rave, body: json!({}) });
+    }
+    if let Some(n) = id.strip_prefix("rave:") {
+        let cal: i64 = n.parse().map_err(|_| ToolError::from(NOT_A_CALENDAR))?;
+        let found = user_db(ctx, move |c| Ok(crate::db::calendars::get(c, cal).ok().flatten().is_some())).await?;
+        if !found {
+            return Err(NOT_A_CALENDAR.into());
+        }
+        return Ok(Target { home: Home::Rave, body: json!({ "calendar": cal }) });
     }
     if let Some(rest) = id.strip_prefix("google:") {
         let (account, cal) = rest.split_once(':').ok_or(NOT_A_CALENDAR)?;
@@ -111,7 +139,7 @@ pub(super) async fn target(ctx: &ToolCtx, calendar_id: Option<&str>) -> Result<T
 /// `list_calendars`: the calendars shown in Rave, with whether events can
 /// be added to them and who tells guests.
 pub(super) async fn list_calendars(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
-    let (google, others) = user_db(ctx, |c| {
+    let (google, others, own) = user_db(ctx, |c| {
         let mut st = c
             .prepare(
                 "SELECT c.account_id, c.calendar_id, c.summary, c.access_role, a.email FROM google_calendars c
@@ -135,12 +163,21 @@ pub(super) async fn list_calendars(ctx: &ToolCtx) -> Result<ToolOutput, ToolErro
             .map_err(|e| e.to_string())?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| e.to_string())?;
-        Ok((google, others))
+        let own = crate::db::calendars::list(c).map_err(|e| e.to_string())?;
+        Ok((google, others, own))
     })
     .await?;
-    let mut rows = vec![json!({
-        "id": "rave", "name": "Rave", "kind": "rave", "account": null, "writable": true, "guests_told_by": "nobody",
-    })];
+    let default = own.iter().find(|c| c.is_default).map_or(1, |c| c.id);
+    let mut rows: Vec<Value> = own
+        .iter()
+        .map(|c| {
+            json!({
+                "id": rave_calendar_id(c.id, default),
+                "name": if c.name.is_empty() { "Rave" } else { c.name.as_str() },
+                "kind": "rave", "account": null, "writable": true, "guests_told_by": "nobody", "default": c.is_default,
+            })
+        })
+        .collect();
     for (account, cal, name, role, email) in google {
         rows.push(json!({
             "id": format!("google:{account}:{cal}"), "name": name, "kind": "google", "account": email,

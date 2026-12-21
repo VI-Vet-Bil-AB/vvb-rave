@@ -405,6 +405,14 @@ pub mod codes {
     pub const CALENDAR_NOT_ORGANIZER: &str = "CALENDAR_NOT_ORGANIZER";
     /// A CalDAV event changed on its server meanwhile; Rave has reloaded it.
     pub const CALENDAR_CONFLICT: &str = "CALENDAR_CONFLICT";
+    /// No such calendar among the user's own (or one that was deleted meanwhile).
+    pub const CALENDAR_NOT_FOUND: &str = "CALENDAR_NOT_FOUND";
+    /// The default calendar (where new events go) cannot be deleted.
+    pub const CALENDAR_IS_DEFAULT: &str = "CALENDAR_IS_DEFAULT";
+    /// The user has as many calendars as allowed.
+    pub const CALENDAR_LIMIT: &str = "CALENDAR_LIMIT";
+    /// A calendar needs a name (at most 100 characters).
+    pub const CALENDAR_NAME_INVALID: &str = "CALENDAR_NAME_INVALID";
     /// A CalDAV server refused or failed a change; `detail` is the fetch code
     /// (`auth`, `denied`, `connect`...).
     pub const CALENDAR_SERVER_FAILED: &str = "CALENDAR_SERVER_FAILED";

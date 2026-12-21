@@ -409,7 +409,8 @@ can still cancel it.",
         needs_login: false,
         read_only: true,
         description: "Events in the user's calendars (Rave's own and connected ones) between start and end, recurring ones \
-expanded. Times are as stored: with an offset or Z, or floating local times in the event's time_zone.",
+expanded. Times are as stored: with an offset or Z, or floating local times in the event's time_zone. calendar_id: \
+which of Rave's own calendars an event is in, as list_calendars names it.",
         schema: || {
             json!({ "type": "object", "properties": {
                 "start": { "type": "string", "description": "YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS" },
@@ -444,7 +445,8 @@ expanded. Times are as stored: with an offset or Z, or floating local times in t
         scope: SCOPE_CALENDAR_READ,
         needs_login: false,
         read_only: true,
-        description: "The calendars shown in Rave: Rave's own (id rave), Google, CalDAV and Outlook / Microsoft 365 \
+        description: "The calendars shown in Rave: Rave's own (id rave for the default one, rave:<n> for the user's others), \
+Google, CalDAV and Outlook / Microsoft 365 \
 calendars and subscriptions, with whether events can be added (writable) and who tells an event's guests \
 (guests_told_by). An id is create_event's calendar_id.",
         schema: || json!({ "type": "object", "properties": {} }),
@@ -471,7 +473,7 @@ when the user asked for it.",
                 "location": { "type": "string" },
                 "description": { "type": "string" },
                 "time_zone": { "type": "string", "description": "IANA zone" },
-                "calendar_id": { "type": "string", "description": "From list_calendars; default rave (Rave's own calendar)" },
+                "calendar_id": { "type": "string", "description": "From list_calendars; default rave (Rave's own default calendar)" },
                 "attendees": { "type": "array", "items": { "type": "string" }, "maxItems": calendars::MAX_GUESTS, "description": "Guests' email addresses" }
             }, "required": ["title", "start", "end"] })
         },
@@ -2731,6 +2733,7 @@ struct RangeArgs {
 
 async fn list_events(ctx: &ToolCtx, a: RangeArgs) -> Result<ToolOutput, ToolError> {
     let events = events_between(ctx, &a.start, &a.end, 400).await?;
+    let default = calendars::default_calendar(ctx).await?;
     let total = events.len();
     let rows: Vec<Value> = events
         .iter()
@@ -2757,6 +2760,7 @@ async fn list_events(ctx: &ToolCtx, a: RangeArgs) -> Result<ToolOutput, ToolErro
                 "status": e["status"],
                 "recurring": !e["recurrence_rule"].is_null(),
                 "source": e["source"],
+                "calendar_id": calendars::event_calendar(e, default),
             })
         })
         .collect();
@@ -2880,7 +2884,13 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
     }
     let body = serde_json::from_value(body).map_err(|e| ToolError::from(e.to_string()))?;
     let v = answer(
-        routes::calendar::create_event(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Json(body)).await,
+        routes::calendar::create_event(
+            Extension(ctx.session.clone()),
+            Extension(ctx.services.db_pool_manager.clone()),
+            Extension(ctx.services.event_bus.clone()),
+            Json(body),
+        )
+        .await,
     )
     .await?;
     let mut data = json!({ "id": v["id"], "title": v["title"], "start": v["start_time"], "end": v["end_time"], "all_day": v["all_day"], "time_zone": v["time_zone"], "status": v["status"] });
@@ -3855,9 +3865,10 @@ async fn update_event(ctx: &ToolCtx, a: UpdateEventArgs) -> Result<ToolOutput, T
         routes::calendar::update_event(
             Extension(ctx.session.clone()),
             Extension(s.db_pool_manager.clone()),
+            Extension(s.event_bus.clone()),
             Path(a.event_id.clone()),
             Query(routes::calendar::ScopeQuery { scope, quiet: told.as_ref().is_some_and(|t| t.quiet) }),
-            Json(routes::calendar::UpdateEventBody { event: body, time_zone: zone }),
+            Json(routes::calendar::UpdateEventBody { event: body, time_zone: zone, calendar_id: None }),
         )
         .await,
     )
@@ -3899,6 +3910,7 @@ async fn delete_event(ctx: &ToolCtx, a: DeleteEventArgs) -> Result<ToolOutput, T
         routes::calendar::delete_event(
             Extension(ctx.session.clone()),
             Extension(ctx.services.db_pool_manager.clone()),
+            Extension(ctx.services.event_bus.clone()),
             Path(a.event_id.clone()),
             Query(routes::calendar::ScopeQuery { scope, quiet: told.as_ref().is_some_and(|t| t.quiet) }),
         )

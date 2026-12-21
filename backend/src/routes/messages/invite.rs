@@ -380,12 +380,15 @@ async fn keep_in_local_calendar(services: &AppServices, session: &SessionState, 
     let events = crate::calendar::ics::parse_ics(ics).unwrap_or_default();
     let uid = uid.to_string();
     let result = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
-        // Replace an earlier copy (an updated invitation moves the time).
+        // Replace an earlier copy (an updated invitation moves the time),
+        // in the calendar the user had it in.
+        let mut calendar = None;
         if let Some(old) = db::calendar::find_event_by_source_uid(conn, &uid)? {
             db::calendar::delete_event(conn, &old.id)?;
+            calendar = old.calendar_id;
         }
         if answer == PartStat::Declined {
-            return Ok(());
+            return Ok(calendar);
         }
         for mut ev in events.into_iter().take(1) {
             ev.source = "invite".to_string();
@@ -395,13 +398,14 @@ async fn keep_in_local_calendar(services: &AppServices, session: &SessionState, 
             if answer == PartStat::Tentative {
                 ev.status = "tentative".to_string();
             }
-            db::calendar::create_event(conn, &ev)?;
+            calendar = db::calendar::create_event_in(conn, &ev, calendar)?.calendar_id;
         }
-        Ok(())
+        Ok(calendar)
     })
     .await;
-    if let Err(e) = result {
-        tracing::warn!(error = %e, "Keeping the answered invitation in the calendar failed");
+    match result {
+        Ok(calendar) => crate::routes::calendar::calendars_changed(&services.event_bus, &session.user_hash, calendar, None).await,
+        Err(e) => tracing::warn!(error = %e, "Keeping the answered invitation in the calendar failed"),
     }
 }
 

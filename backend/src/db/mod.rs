@@ -2,6 +2,7 @@ pub mod activity_log;
 pub mod app_tokens;
 pub mod calendar;
 pub mod calendar_series;
+pub mod calendars;
 #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
 pub mod chat_links;
 #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
