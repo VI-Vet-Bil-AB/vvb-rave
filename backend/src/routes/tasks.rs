@@ -431,19 +431,26 @@ pub struct TaskBody {
 }
 
 /// Set the links a body asks for (`crate::tasks::links`): all of them, or a change.
-async fn set_links(pool: &db::pool::DbPoolManager, session: &SessionState, id: &str, b: &TaskBody) -> Result<Option<store::TaskView>, AppError> {
+/// The links a body asks for, if any.
+fn links_want(b: &TaskBody) -> Result<Option<crate::tasks::links::LinksWant>, AppError> {
     use crate::tasks::links::LinksWant;
-    let want = match (&b.links, &b.links_add, &b.links_remove) {
-        (None, None, None) => return Ok(None),
-        (Some(all), None, None) => LinksWant::All(all.clone().unwrap_or_default()),
-        (None, add, remove) => LinksWant::Change { add: add.clone().unwrap_or_default(), remove: remove.clone().unwrap_or_default() },
+    Ok(match (&b.links, &b.links_add, &b.links_remove) {
+        (None, None, None) => None,
+        (Some(all), None, None) => Some(LinksWant::All(all.clone().unwrap_or_default())),
+        (None, add, remove) => Some(LinksWant::Change { add: add.clone().unwrap_or_default(), remove: remove.clone().unwrap_or_default() }),
         _ => return Err(AppError::BadRequest("links goes without links_add and links_remove".to_string())),
-    };
+    })
+}
+
+async fn set_links(pool: &db::pool::DbPoolManager, session: &SessionState, id: &str, b: &TaskBody) -> Result<Option<store::TaskView>, AppError> {
+    let Some(want) = links_want(b)? else { return Ok(None) };
     crate::tasks::links::set(&tasks::Backends::global(), pool, &session.user_hash, id, &want).await.map(Some).map_err(task_error)
 }
 
-/// Set the labels and milestone a body asks for (`crate::tasks::marks`).
-async fn set_marks(pool: &db::pool::DbPoolManager, session: &SessionState, id: &str, b: &TaskBody) -> Result<Option<store::TaskView>, AppError> {
+/// The labels and milestone a body asks for (`None`: neither).
+type MarksWant<'a> = (Option<crate::tasks::marks::LabelsWant>, Option<Option<&'a str>>);
+
+fn marks_want(b: &TaskBody) -> Result<Option<MarksWant<'_>>, AppError> {
     use crate::tasks::marks::LabelsWant;
     let labels = match (&b.labels, &b.labels_add, &b.labels_remove) {
         (None, None, None) => None,
@@ -454,8 +461,32 @@ async fn set_marks(pool: &db::pool::DbPoolManager, session: &SessionState, id: &
     if labels.is_none() && b.milestone.is_none() {
         return Ok(None);
     }
-    let milestone = b.milestone.as_ref().map(|m| m.as_deref());
+    Ok(Some((labels, b.milestone.as_ref().map(|m| m.as_deref()))))
+}
+
+/// Set the labels and milestone a body asks for (`crate::tasks::marks`).
+async fn set_marks(pool: &db::pool::DbPoolManager, session: &SessionState, id: &str, b: &TaskBody) -> Result<Option<store::TaskView>, AppError> {
+    let Some((labels, milestone)) = marks_want(b)? else { return Ok(None) };
     crate::tasks::marks::set_with(&tasks::Backends::global(), pool, &session.user_hash, id, labels, milestone).await.map(Some).map_err(task_error)
+}
+
+/// Everything of a body that is written after the task itself (assignees,
+/// labels, milestone, links), checked on list `list` before anything is
+/// written, so a refusal leaves no task made without them, or changed in
+/// part (on a CalDAV or Google list: before the server is asked). `task`:
+/// the task changed, `None` for one not made yet.
+async fn check_after(pool: &db::pool::DbPoolManager, session: &SessionState, list: i64, task: Option<&str>, b: &TaskBody) -> Result<(), AppError> {
+    let user = &session.user_hash;
+    if let Some(who) = b.assignees.as_ref().and_then(|w| w.as_deref()).filter(|w| !w.is_empty()) {
+        tasks::check_assignees(pool, user, list, who).await.map_err(task_error)?;
+    }
+    if let Some((labels, milestone)) = marks_want(b)? {
+        crate::tasks::marks::check(pool, user, list, task, labels, milestone).await.map_err(task_error)?;
+    }
+    if let Some(want) = links_want(b)? {
+        crate::tasks::links::check(pool, user, list, task, &want).await.map_err(task_error)?;
+    }
+    Ok(())
 }
 
 /// The patch a body asks for (the parent by its Rave id, the mail by its
@@ -512,26 +543,40 @@ pub async fn create_task(
     if patch.title.as_deref().is_none_or(|t| t.trim().is_empty()) {
         return Err(invalid("title"));
     }
-    // Assignees are checked before the task is made, then set on it (on a
-    // shared board in the card's first event).
+    // Assignees, labels, milestone and links are checked before the task is
+    // made: a refusal then makes nothing (an agent that tries again would
+    // otherwise leave a task behind each time). Assignees are set in the
+    // making (on a shared board in the card's first event).
+    check_after(&pool, &session, list, None, &b).await?;
     let who = b.assignees.clone().flatten().unwrap_or_default();
-    if !who.is_empty() {
-        tasks::check_assignees(&pool, &session.user_hash, list, &who).await.map_err(task_error)?;
+    let task = tasks::create_assigned(&pool, &session.user_hash, list, &patch, &who).await.map_err(task_error)?;
+    match finish_new(&pool, &session, task.clone(), &b).await {
+        Ok(task) => Ok((StatusCode::CREATED, Json(task)).into_response()),
+        Err(e) => {
+            // Refused after all (the board changed meanwhile): the task goes again.
+            if let Err(d) = tasks::delete(&pool, &session.user_hash, &task.id).await {
+                tracing::warn!(error = ?d, "a task made in part could not be taken back");
+            }
+            Err(e)
+        }
     }
-    let mut task = tasks::create_assigned(&pool, &session.user_hash, list, &patch, &who).await.map_err(task_error)?;
-    if let Some(t) = set_marks(&pool, &session, &task.id, &b).await? {
+}
+
+/// What a new task gets once made: labels, milestone, links, a chat reminder.
+async fn finish_new(pool: &db::pool::DbPoolManager, session: &SessionState, mut task: store::TaskView, b: &TaskBody) -> Result<store::TaskView, AppError> {
+    if let Some(t) = set_marks(pool, session, &task.id, b).await? {
         task = t;
     }
-    if let Some(t) = set_links(&pool, &session, &task.id, &b).await? {
+    if let Some(t) = set_links(pool, session, &task.id, b).await? {
         task = t;
     }
     if b.chat_reminder {
         let id = task.id.clone();
-        db::pool::with_user_db(&pool, &session.user_hash, move |conn| {
+        db::pool::with_user_db(pool, &session.user_hash, move |conn| {
             conn.execute("INSERT INTO chat_reminders(task) VALUES (?)", [id]).map(|_| ()).map_err(|e| e.to_string())
         }).await.map_err(db_err)?;
     }
-    Ok((StatusCode::CREATED, Json(task)).into_response())
+    Ok(task)
 }
 
 pub async fn update_task(
@@ -548,7 +593,10 @@ pub async fn update_task(
         db::pool::with_user_db(&pool, &session.user_hash, move |c| store::stored(c, &id)).await.map_err(db_err)?.map(|s| s.list_id)
     };
     let current_list = current_list.ok_or_else(|| task_error(TaskError::NotFound))?;
-    let patch = patch_of(&pool, &session, &b, Some(b.list_id.unwrap_or(current_list))).await?;
+    let list = b.list_id.unwrap_or(current_list);
+    let patch = patch_of(&pool, &session, &b, Some(list)).await?;
+    // Checked before anything is changed: a refusal leaves the task as it was.
+    check_after(&pool, &session, list, Some(&id), &b).await?;
     let mut task = match b.list_id {
         Some(to) if to != current_list => tasks::move_to(&pool, &session.user_hash, &id, to, &patch).await,
         _ => tasks::update(&pool, &session.user_hash, &id, &patch).await,
