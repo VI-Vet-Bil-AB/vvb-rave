@@ -720,60 +720,6 @@ export function ReadingPane() {
         </ViewToggleRow>
       </div>
 
-      {/* Attachment bar */}
-      {data.attachments.some((a) => !a.inline) && (
-        <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border px-4 py-2">
-          {data.attachments.map((att, i) => {
-            // Images shown in the body are not listed again (as in Gmail).
-            if (att.inline) return null;
-            // A nameless part with the same size as a named one is the same
-            // content twice (calendar invitations carry the invite both as a
-            // text/calendar body part and as invite.ics).
-            if (!att.filename && data.attachments.some((o) => o !== att && o.filename && o.size === att.size)) return null;
-            const Icon = attachmentIcon(att.content_type ?? "", att.filename);
-            const name = att.filename ?? t("attachments.attachment");
-            const chip = (
-              <button
-                key={att.id}
-                type="button"
-                onClick={() => setPreviewIndex(i)}
-                // Dragged out of the browser, the attachment is saved there (#123).
-                draggable
-                onDragStart={dragOutHandler({ mime: att.content_type, name, path: `/messages/${encodeURIComponent(data.folder_id)}/${data.uid}/attachments/${encodeURIComponent(att.id)}` })}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-accent active:bg-accent/70",
-                  filesOn && "rounded-r-none",
-                )}
-              >
-                <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="max-w-[200px] truncate">
-                  {name}
-                </span>
-                <span className="text-muted-foreground">
-                  ({formatFileSize(att.size)})
-                </span>
-              </button>
-            );
-            if (!filesOn) return chip;
-            return (
-              <span key={att.id} className="inline-flex shrink-0">
-                {chip}
-                <button
-                  type="button"
-                  onClick={() => setSavingToFiles({ folder: data.folder_id, uid: data.uid, attachmentId: att.id, filename: name })}
-                  className="inline-flex items-center rounded-r-md border border-l-0 border-border bg-muted/50 px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  aria-label={t("attachments.saveToFilesName", { name })}
-                  title={t("attachments.saveToFiles")}
-                  data-testid="save-to-files"
-                >
-                  <FolderInput className="size-3.5" />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-      )}
-
       {/* Attachment previewer */}
       {previewIndex !== null && (
         <AttachmentPreviewer
@@ -849,6 +795,60 @@ export function ReadingPane() {
           <ThreadView thread={visibleThread} currentUid={data.uid} currentFolder={data.folder_name} />
         ) : null;
       })()}
+
+      {/* Attachment bar: under the conversation, right above this message's body */}
+      {data.attachments.some((a) => !a.inline) && (
+        <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border px-4 py-2">
+          {data.attachments.map((att, i) => {
+            // Images shown in the body are not listed again (as in Gmail).
+            if (att.inline) return null;
+            // A nameless part with the same size as a named one is the same
+            // content twice (calendar invitations carry the invite both as a
+            // text/calendar body part and as invite.ics).
+            if (!att.filename && data.attachments.some((o) => o !== att && o.filename && o.size === att.size)) return null;
+            const Icon = attachmentIcon(att.content_type ?? "", att.filename);
+            const name = att.filename ?? t("attachments.attachment");
+            const chip = (
+              <button
+                key={att.id}
+                type="button"
+                onClick={() => setPreviewIndex(i)}
+                // Dragged out of the browser, the attachment is saved there (#123).
+                draggable
+                onDragStart={dragOutHandler({ mime: att.content_type, name, path: `/messages/${encodeURIComponent(data.folder_id)}/${data.uid}/attachments/${encodeURIComponent(att.id)}` })}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-accent active:bg-accent/70",
+                  filesOn && "rounded-r-none",
+                )}
+              >
+                <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="max-w-[200px] truncate">
+                  {name}
+                </span>
+                <span className="text-muted-foreground">
+                  ({formatFileSize(att.size)})
+                </span>
+              </button>
+            );
+            if (!filesOn) return chip;
+            return (
+              <span key={att.id} className="inline-flex shrink-0">
+                {chip}
+                <button
+                  type="button"
+                  onClick={() => setSavingToFiles({ folder: data.folder_id, uid: data.uid, attachmentId: att.id, filename: name })}
+                  className="inline-flex items-center rounded-r-md border border-l-0 border-border bg-muted/50 px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  aria-label={t("attachments.saveToFilesName", { name })}
+                  title={t("attachments.saveToFiles")}
+                  data-testid="save-to-files"
+                >
+                  <FolderInput className="size-3.5" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* Meeting invitation: answer it here */}
       {data.attachments.some(
