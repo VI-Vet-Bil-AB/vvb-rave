@@ -596,7 +596,7 @@ BEGIN:VEVENT\r\nUID:col@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID:20270118T
     assert_eq!(colours().await, [("2027-01-11T09:00:00Z".to_string(), Some("red".to_string()))]);
 
     // A meeting that names no organizer is its maker's, not the calendar owner's.
-    let (fam, _) = e.new_calendar(&e.alice, "Family").await;
+    let (fam, fam_uid) = e.new_calendar(&e.alice, "Family").await;
     let share = e.share(fam, BOB, "write").await;
     let b = e.token(&e.bob, BOB, "calendar:dav").await;
     let res = format!("/dav/calendars/bob@example.com/s-{share}/bobs.ics");
@@ -605,6 +605,12 @@ BEGIN:VEVENT\r\nUID:col@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID:20270118T
     let (status, _, got) = e.dav(Some(&b), "GET", &res, &[], "").await;
     assert_eq!(status, StatusCode::OK);
     assert!(got.contains("ORGANIZER:mailto:bob@example.com") && !got.contains("ORGANIZER:mailto:alice"), "{got}");
+    // Once its maker may no longer change the calendar, it is the owner's.
+    let (status, v) = e.call(&e.alice, "PUT", &format!("/api/calendar/calendars/{fam}/members/{share}"), Some(json!({ "role": "read" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let (status, _, got) = e.dav(Some(&a), "GET", &format!("/dav/calendars/alice@example.com/{fam_uid}/bobs.ics"), &[], "").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(got.contains("ORGANIZER:mailto:alice@example.com") && !got.contains("ORGANIZER:mailto:bob"), "{got}");
 }
 
 #[tokio::test]

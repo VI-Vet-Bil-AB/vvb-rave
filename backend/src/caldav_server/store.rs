@@ -23,7 +23,7 @@ pub const MAX_RESOURCES: i64 = 20_000;
 pub const MAX_CALENDAR_BYTES: i64 = 50 * 1024 * 1024;
 /// Bumped when [`super::ical_map::render`] writes objects differently, so
 /// clients fetch them again.
-const RENDER_VERSION: &str = "3";
+const RENDER_VERSION: &str = "4";
 
 /// The name of a master row's resource, as the triggers log it.
 const NAME_SQL: &str = "COALESCE(m.dav_href, m.uid || '.ics', m.id || '.ics')";
