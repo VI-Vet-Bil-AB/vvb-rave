@@ -7,6 +7,14 @@ import nextTs from "eslint-config-next/typescript";
 const nativeDialogs = ["confirm", "alert", "prompt"];
 const nativeDialogMessage = "Use Rave's own dialog (confirmDialog or choose from components/shared/ConfirmDialog) instead.";
 
+// Dates and times the user types go through components/shared/DateTimeField, which
+// follows the Date format setting (ISO typed as 2026-12-03); the browser's own
+// field writes them in the browser's language whatever the setting says.
+const nativeDateFields = {
+  selector: "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value=/^(date|datetime-local|time|month|week)$/]",
+  message: "Use DateTimeField from components/shared/DateTimeField so the Date format setting (ISO) holds.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -21,7 +29,13 @@ const eslintConfig = defineConfig([
           nativeDialogs.map((property) => ({ object, property, message: nativeDialogMessage })),
         ),
       ],
+      "no-restricted-syntax": ["error", nativeDateFields],
     },
+  },
+  {
+    // The one place the browser's date field is used: as DateTimeField's picker.
+    files: ["src/components/shared/DateTimeField.tsx"],
+    rules: { "no-restricted-syntax": "off" },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

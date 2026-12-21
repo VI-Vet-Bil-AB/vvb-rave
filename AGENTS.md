@@ -28,6 +28,9 @@ a test on both sides.
   An area prefix (`Backend:`, `Roadmap:`, `docs:`) is fine for non-feature changes.
 - **Test data and docs use generic names only:** `alice`, `bob`, `example.com`, `mail.example.com`.
   Never real people, addresses, domains or hostnames, not even your own.
+- **Dates and times the user types use `DateTimeField`** (`components/shared/DateTimeField`),
+  never `<input type="date|time|datetime-local">`: it follows the *Date format* setting (ISO
+  typed as 2026-12-03), the browser's field does not. Lint refuses the raw field.
 - **Every user-visible string is translated**, in all 11 files in `frontend/src/messages/`
   (`en.json` is the source). A missing key fails `tsc`. Write the other languages as well as you
   can; native speakers fix them later. See [docs/translating.md](docs/translating.md).
