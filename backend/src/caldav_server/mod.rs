@@ -829,6 +829,10 @@ impl Ctx {
                 if !coll.writable() {
                     return Err(Fail::read_only());
                 }
+                // One write transaction from the precondition check to the
+                // write: two PUTs with the same If-Match cannot both succeed.
+                let tx = crate::db::write_tx(c).map_err(Fail::internal)?;
+                let c: &Connection = &tx;
                 let existing = store::find(c, coll.cal_id, &n).map_err(Fail::internal)?;
                 check_preconditions(existing.as_ref().map(|r| r.etag.as_str()), matches.as_deref(), none_match)?;
                 if let Some(other) = store::name_of_uid(c, coll.cal_id, &projected.uid).map_err(Fail::internal)?
@@ -871,6 +875,7 @@ impl Ctx {
                 }
                 let after = render(c, coll, &id)?;
                 let etag = store::find(c, coll.cal_id, &n).map_err(Fail::internal)?.map(|r| r.etag).unwrap_or_default();
+                tx.commit().map_err(Fail::internal)?;
                 Ok((existing.is_none(), etag, before, after, id, before_event))
             })
             .await?;
@@ -903,6 +908,9 @@ impl Ctx {
                 if !coll.writable() {
                     return Err(Fail::read_only());
                 }
+                // The precondition is checked in the transaction that deletes.
+                let tx = crate::db::write_tx(c).map_err(Fail::internal)?;
+                let c: &Connection = &tx;
                 let r = store::find(c, coll.cal_id, &n).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
                 check_preconditions(Some(&r.etag), matches.as_deref(), false)?;
                 let loaded = store::load(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
@@ -913,6 +921,7 @@ impl Ctx {
                     Access::Read | Access::Write => crate::calendar::scheduling::own::load_master(c, &r.master_id).map_err(Fail::internal)?,
                 };
                 store::delete(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?;
+                tx.commit().map_err(Fail::internal)?;
                 Ok((before, r.master_id, before_event))
             })
             .await?;

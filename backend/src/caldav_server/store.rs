@@ -228,12 +228,44 @@ fn insert_row(conn: &Connection, id: &str, calendar: i64, uid: &str, series: Opt
     .map_err(sql)
 }
 
+/// A write transaction of its own, or the caller's already open on the
+/// connection (which the caller commits).
+enum Tx<'a> {
+    Own(rusqlite::Transaction<'a>),
+    Joined(&'a Connection),
+}
+
+impl<'a> Tx<'a> {
+    fn begin(conn: &'a Connection) -> rusqlite::Result<Self> {
+        Ok(if conn.is_autocommit() { Tx::Own(crate::db::write_tx(conn)?) } else { Tx::Joined(conn) })
+    }
+
+    fn commit(self) -> rusqlite::Result<()> {
+        match self {
+            Tx::Own(t) => t.commit(),
+            Tx::Joined(_) => Ok(()),
+        }
+    }
+}
+
+impl std::ops::Deref for Tx<'_> {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        match self {
+            Tx::Own(t) => t,
+            Tx::Joined(c) => c,
+        }
+    }
+}
+
 /// Store a client's object as the resource `name`: the master row (made,
 /// or changed in place so its id, author and change log go on), its
 /// changed occurrences replaced, the object kept in `raw_ical`. Returns the
-/// master's id. In one transaction.
+/// master's id. In one transaction: the caller's when one is open (a PUT
+/// checks its preconditions in it), else its own.
 pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str, p: &Projected, raw: &str, actor: &str) -> Result<String, String> {
-    let tx = crate::db::write_tx(conn).map_err(sql)?;
+    let tx = Tx::begin(conn).map_err(sql)?;
     let master = match existing {
         Some(id) => id.to_string(),
         None => {
@@ -272,13 +304,14 @@ fn sequence_of(raw: &str, uid: &str) -> i64 {
         .unwrap_or(0)
 }
 
-/// Delete a resource (the master and its changed occurrences).
+/// Delete a resource (the master and its changed occurrences), in the
+/// caller's transaction when one is open, else in one of its own.
 pub fn delete(conn: &Connection, calendar: i64, master_id: &str) -> Result<bool, String> {
-    let tx = crate::db::write_tx(conn).map_err(sql)?;
-    tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
-    let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
-    tx.commit().map_err(sql)?;
-    Ok(n > 0)
+    crate::db::write_atomic(conn, |tx| {
+        tx.execute("DELETE FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
+        let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
+        Ok(n > 0)
+    })
 }
 
 /// After a client changed a meeting (`before` → `after`, as the client

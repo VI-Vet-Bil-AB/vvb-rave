@@ -512,6 +512,42 @@ async fn requests_in_progress_per_app_password_are_limited() {
     assert_eq!(e.dav(Some(&a), "PROPFIND", "/dav/calendars/alice@example.com/", &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS);
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_writes_with_the_same_precondition_succeed_once() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/race.ics");
+    let count = |statuses: &[StatusCode], s: StatusCode| statuses.iter().filter(|x| **x == s).count();
+    for round in 0..3 {
+        let body = event(&format!("race{round}@x"), "20270301T090000Z", "race");
+        // Made by four clients at once: one makes it.
+        let puts = (0..4).map(|i| {
+            let (e, a, res, body) = (&e, &a, &res, body.replace("SUMMARY:race", &format!("SUMMARY:race {i}")));
+            async move { e.dav(Some(a), "PUT", res, &[("if-none-match", "*")], &body).await.0 }
+        });
+        let statuses = futures::future::join_all(puts).await;
+        assert_eq!((count(&statuses, StatusCode::CREATED), count(&statuses, StatusCode::PRECONDITION_FAILED)), (1, 3), "{statuses:?}");
+        // Changed by four clients from the same ETag: one changes it.
+        let tag = etag(&e.dav(Some(&a), "GET", &res, &[], "").await.1).unwrap();
+        let puts = (0..4).map(|i| {
+            let (e, a, res, tag, body) = (&e, &a, &res, &tag, body.replace("SUMMARY:race", &format!("SUMMARY:changed {i}")));
+            async move { e.dav(Some(a), "PUT", res, &[("if-match", tag)], &body).await.0 }
+        });
+        let statuses = futures::future::join_all(puts).await;
+        assert_eq!((count(&statuses, StatusCode::NO_CONTENT), count(&statuses, StatusCode::PRECONDITION_FAILED)), (1, 3), "{statuses:?}");
+        // Deleted by four clients from the same ETag: one deletes it.
+        let tag = etag(&e.dav(Some(&a), "GET", &res, &[], "").await.1).unwrap();
+        let dels = (0..4).map(|_| {
+            let (e, a, res, tag) = (&e, &a, &res, &tag);
+            async move { e.dav(Some(a), "DELETE", res, &[("if-match", tag)], "").await.0 }
+        });
+        let statuses = futures::future::join_all(dels).await;
+        assert_eq!(count(&statuses, StatusCode::NO_CONTENT), 1, "{statuses:?}");
+        assert_eq!(count(&statuses, StatusCode::NO_CONTENT) + count(&statuses, StatusCode::NOT_FOUND) + count(&statuses, StatusCode::PRECONDITION_FAILED), 4, "{statuses:?}");
+    }
+}
+
 #[tokio::test]
 async fn app_passwords_for_calendars_files_or_both() {
     let e = env_with(|c| c.files_enabled = true).await;
