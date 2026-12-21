@@ -813,25 +813,12 @@ pub async fn set(b: &Backends<'_>, pool: &db::pool::DbPoolManager, user: &str, i
     set_with(b, pool, user, id, labels.map(|l| LabelsWant::All(l.to_vec())), milestone).await
 }
 
-/// Set a task's labels (`Some`: all of them, by id or name, or a change of
-/// them, [`LabelsWant`]) and milestone (`Some(None)` clears it), on
-/// whichever kind of list it is: a shared board's card, the CATEGORIES of a
-/// task of Rave's own or of a CalDAV list (written to its server), or
-/// Rave's own record (Google labels, and milestones off shared boards).
-pub async fn set_with(b: &Backends<'_>, pool: &db::pool::DbPoolManager, user: &str, id: &str, labels: Option<LabelsWant>, milestone: Option<Option<&str>>) -> Result<TaskView, TaskError> {
-    let tid = id.to_string();
-    let found = db::pool::with_user_db(pool, user, move |c| {
-        let Some(s) = store::stored(c, &tid)? else { return Ok(None) };
-        let marks = of_list(c, s.list_id)?;
-        let current: String = c.query_row("SELECT labels FROM tasks WHERE id = ?1", [&tid], |r| r.get(0)).map_err(sql)?;
-        Ok(Some((s, marks, current)))
-    })
-    .await
-    .map_err(internal)?;
-    let (s, marks, current) = found.ok_or(TaskError::NotFound)?;
-    if !s.can_write {
-        return Err(TaskError::ReadOnly);
-    }
+/// Labels (by id or name) and a milestone asked for, checked on a board's
+/// marks: the labels as ids (each a label the board has), the milestone as
+/// its id (`Some(None)`: none).
+type Resolved = (Option<LabelIds>, Option<Option<String>>);
+
+fn resolve(marks: &Marks, labels: Option<LabelsWant>, milestone: Option<Option<&str>>) -> Result<Resolved, TaskError> {
     let no_label = |name: String| TaskError::Invalid(format!("No such label on this board: {name}"));
     let labels = match labels {
         Some(LabelsWant::All(want)) => {
@@ -856,6 +843,59 @@ pub async fn set_with(b: &Backends<'_>, pool: &db::pool::DbPoolManager, user: &s
         Some(_) => Some(None),
         None => None,
     };
+    Ok((labels, milestone))
+}
+
+/// Whether [`set_with`] would take these labels and milestone for a task in
+/// list `list_id` (`task`: the task they change, `None` for one not made
+/// yet), checked before anything is written so a refusal leaves nothing
+/// half done: every label and the milestone on the list's board, at most
+/// [`MAX_CARD_LABELS`] labels after the change.
+pub async fn check(pool: &db::pool::DbPoolManager, user: &str, list_id: i64, task: Option<&str>, labels: Option<LabelsWant>, milestone: Option<Option<&str>>) -> Result<(), TaskError> {
+    if labels.is_none() && milestone.is_none() {
+        return Ok(());
+    }
+    let tid = task.map(str::to_string);
+    let (marks, current) = db::pool::with_user_db(pool, user, move |c| {
+        let marks = of_list(c, list_id)?;
+        let current: Option<String> = match &tid {
+            Some(t) => c.query_row("SELECT labels FROM tasks WHERE id = ?1", [t], |r| r.get(0)).optional().map_err(sql)?,
+            None => None,
+        };
+        Ok((marks, current))
+    })
+    .await
+    .map_err(internal)?;
+    let (labels, _) = resolve(&marks, labels, milestone)?;
+    if let Some(change) = labels {
+        let current: Vec<String> = current.and_then(|c| serde_json::from_str(&c).ok()).unwrap_or_default();
+        if change.apply(&current).len() > MAX_CARD_LABELS {
+            return Err(TaskError::Invalid(format!("At most {MAX_CARD_LABELS} labels")));
+        }
+    }
+    Ok(())
+}
+
+/// Set a task's labels (`Some`: all of them, by id or name, or a change of
+/// them, [`LabelsWant`]) and milestone (`Some(None)` clears it), on
+/// whichever kind of list it is: a shared board's card, the CATEGORIES of a
+/// task of Rave's own or of a CalDAV list (written to its server), or
+/// Rave's own record (Google labels, and milestones off shared boards).
+pub async fn set_with(b: &Backends<'_>, pool: &db::pool::DbPoolManager, user: &str, id: &str, labels: Option<LabelsWant>, milestone: Option<Option<&str>>) -> Result<TaskView, TaskError> {
+    let tid = id.to_string();
+    let found = db::pool::with_user_db(pool, user, move |c| {
+        let Some(s) = store::stored(c, &tid)? else { return Ok(None) };
+        let marks = of_list(c, s.list_id)?;
+        let current: String = c.query_row("SELECT labels FROM tasks WHERE id = ?1", [&tid], |r| r.get(0)).map_err(sql)?;
+        Ok(Some((s, marks, current)))
+    })
+    .await
+    .map_err(internal)?;
+    let (s, marks, current) = found.ok_or(TaskError::NotFound)?;
+    if !s.can_write {
+        return Err(TaskError::ReadOnly);
+    }
+    let (labels, milestone) = resolve(&marks, labels, milestone)?;
     if s.kind == "matrix" {
         let (tid, l, m) = (s.id.clone(), labels.clone(), milestone.clone());
         db::pool::with_user_db(pool, user, move |c| set_card_ids(c, &tid, l.as_ref(), m.as_ref().map(|m| m.as_deref()))).await.map_err(internal)??;

@@ -294,3 +294,67 @@ async fn a_shared_boards_visit_returns_the_last_one_before() {
     let (status, _) = send_json(app.clone(), "POST", &format!("/api/tasks/lists/{local}/visit"), Some("{}".into()), auth).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "not a shared board");
 }
+
+#[tokio::test]
+async fn a_refused_label_milestone_or_link_makes_no_task_and_changes_none() {
+    let data_dir = TempDir::new().unwrap();
+    let (app, _folder_id, browser_id, account_id, token, user_hash) = setup_bulk_test_messages(&data_dir, "INBOX");
+    let auth = (browser_id.as_str(), account_id.as_str(), token.as_str());
+    let count = || test_open_db(data_dir.path().to_str().unwrap(), &user_hash).query_row("SELECT COUNT(*) FROM tasks", [], |r| r.get::<_, i64>(0)).unwrap();
+    let (_, v) = send_json(app.clone(), "GET", "/api/tasks/lists", None, auth).await;
+    let list = v["lists"][0]["id"].as_i64().unwrap();
+    let (status, t) = send_json(app.clone(), "POST", "/api/tasks", Some(json!({ "list_id": list, "title": "Fix login" }).to_string()), auth).await;
+    assert_eq!(status, StatusCode::CREATED, "{t}");
+    let id = t["id"].as_str().unwrap().to_string();
+    assert_eq!(count(), 1);
+
+    for body in [
+        json!({ "list_id": list, "title": "Write guide", "labels": ["Nope"] }),
+        json!({ "list_id": list, "title": "Write guide", "labels_add": ["Nope"] }),
+        json!({ "list_id": list, "title": "Write guide", "milestone": "9.9" }),
+        json!({ "list_id": list, "title": "Write guide", "links": [{ "type": "blocks", "card": 99 }] }),
+        json!({ "list_id": list, "title": "Write guide", "links_add": [{ "type": "nope", "card": 1 }] }),
+        json!({ "list_id": list, "title": "Write guide", "labels": [], "labels_add": ["x"] }),
+        json!({ "list_id": list, "title": "Write guide", "assignees": ["@someone:example.com"] }),
+    ] {
+        let (status, v) = send_json(app.clone(), "POST", "/api/tasks", Some(body.to_string()), auth).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}: {v}");
+        assert_eq!(count(), 1, "{body}");
+    }
+
+    let raw = || test_open_db(data_dir.path().to_str().unwrap(), &user_hash).query_row("SELECT raw FROM tasks WHERE id = ?1", [&id], |r| r.get::<_, String>(0)).unwrap();
+    let before = raw();
+    for body in [
+        json!({ "title": "Fix the login", "labels": ["Nope"] }),
+        json!({ "title": "Fix the login", "milestone": "9.9" }),
+        json!({ "title": "Fix the login", "links": [{ "type": "blocks", "card": 99 }] }),
+        json!({ "title": "Fix the login", "links": [{ "type": "blocks", "card": 1 }] }),
+        json!({ "title": "Fix the login", "assignees": ["@someone:example.com"] }),
+    ] {
+        let (status, v) = send_json(app.clone(), "PATCH", &format!("/api/tasks/{id}"), Some(body.to_string()), auth).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}: {v}");
+        assert_eq!(raw(), before, "{body}");
+    }
+    // On a CalDAV or Google list the check comes before the server is asked:
+    // refused here as a bad request, not as the service this test has not.
+    for kind in ["caldav", "google"] {
+        let remote = {
+            let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
+            conn.execute("INSERT INTO task_lists (kind, remote_id, name, source_id) VALUES (?1, 'r', 'Remote', 1)", [kind]).unwrap();
+            conn.last_insert_rowid()
+        };
+        let body = json!({ "list_id": remote, "title": "Write guide", "labels": ["Nope"] });
+        let (status, v) = send_json(app.clone(), "POST", "/api/tasks", Some(body.to_string()), auth).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{kind}: {v}");
+        let body = json!({ "list_id": remote, "title": "Write guide" });
+        let (status, v) = send_json(app.clone(), "POST", "/api/tasks", Some(body.to_string()), auth).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{kind}: {v}");
+        assert_eq!(count(), 1, "{kind}");
+    }
+
+    // A link to a card the list has still goes through, with the rest.
+    let (status, t) = send_json(app.clone(), "POST", "/api/tasks", Some(json!({ "list_id": list, "title": "Write guide", "links": [{ "type": "blocks", "card": 1 }] }).to_string()), auth).await;
+    assert_eq!(status, StatusCode::CREATED, "{t}");
+    assert_eq!(t["links"][0]["card"], 1, "{t}");
+    assert_eq!(count(), 2);
+}
