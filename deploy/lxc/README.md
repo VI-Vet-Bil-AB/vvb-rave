@@ -36,11 +36,71 @@ environment (the list is at the top of `install.sh`):
 | `RAVE_ADMIN_REQUIRE_2FA` | `true` | Administrators need two-step verification before Administration opens. |
 | `RAVE_OFFICE` | `1` | [Office previews](#office-previews): Word, Excel, PowerPoint, OpenDocument text and spreadsheet, and RTF attachments and files shown as PDF, by Rave's converter with ArtCraft's command-line tools (about 230 MB; Rave 0.19 and later). With an older `RAVE_VERSION` it is set up by the update to 0.19. Running `install.sh` again keeps what is there: an install made before 0.19 gets it with `rave-admin office install`. `0` stops it; `rave-admin office remove` also removes it. |
 | `RAVE_CHAT` | none | `1` (WhatsApp and Signal) or a list of bridges (`whatsapp,signal,slack`): turns on [chat with the bridges](#chat) at the end, with `rave-admin chat enable`. Not remembered: later it is `rave-admin chat enable` / `disable`. |
+| `RAVE_MAIL_SERVER` | `bundled` | `external`: no Dovecot here; Rave in front of the IMAP and SMTP server you run already, with `RAVE_IMAP_HOST` and friends. Chosen on the first run. See [Using an existing mail server](#using-an-existing-mail-server). |
 | `RAVE_PORT`, `RAVE_TRUSTED_PROXIES` | `3001`, private ranges | Rave's port, and whose `X-Forwarded-For` it believes. Set it to your proxy's address (`10.0.0.5/32`): anything listed may claim any client address, so with all private ranges a LAN machine that reaches Rave directly can escape the per-source sign-in limits. |
 
 The answers are kept in `/etc/rave/install.conf`; running `install.sh` again (with changed
 variables, or none) applies them and keeps users, mail, data, the installed version and your own
 settings.
+
+`DRY_RUN=1 bash install.sh` changes nothing (and needs no root): it shows the settings it
+would use (from the environment and, on a machine installed before, `install.conf`), the steps
+it would take and skip, and the block of `/etc/rave/rave.env` it would write.
+
+## Using an existing mail server
+
+If you run a mail server already (mox, Stalwart, Dovecot with Postfix, a hosted one), Rave can
+sit in front of it instead of bringing its own Dovecot. People then sign in to Rave with the
+login and password they have on that server; their mail stays there.
+
+```bash
+RAVE_DOMAIN=webmail.example.com RAVE_MAIL_SERVER=external \
+  RAVE_IMAP_HOST=mail.example.com bash install.sh
+```
+
+| Variable | Default | |
+|---|---|---|
+| `RAVE_MAIL_SERVER` | `bundled` | `external` for this mode. |
+| `RAVE_IMAP_HOST` | (needed) | The IMAP server's host name, as on its certificate. |
+| `RAVE_IMAP_TLS`, `RAVE_IMAP_PORT` | `tls`, `993` | `tls`: TLS from the first byte (IMAPS). `none`: plain text, port 143, only to a server on the same machine or a network you trust. Rave does not use STARTTLS on IMAP. |
+| `RAVE_SMTP_HOST` | `RAVE_IMAP_HOST` | The submission server Rave sends through, with each person's own login. |
+| `RAVE_SMTP_TLS`, `RAVE_SMTP_PORT` | `starttls`, `587` | `starttls` on port 587, `tls` (TLS from the first byte) on 465 or another port, or `none` (only together with `RAVE_IMAP_TLS=none`: Rave has one TLS setting, `TLS_ENABLED`, for both). |
+| `RAVE_SIEVE_HOST`, `RAVE_SIEVE_PORT` | none, `4190` | ManageSieve, if the server has it: filters and the vacation responder then run on the server. Rave starts TLS there with STARTTLS (and refuses to send the password without it, except to the same machine). Without it, filters are kept in Rave and run while it watches the mailbox. |
+| `RAVE_LMTP_HOST`, `RAVE_LMTP_PORT` | none, `24` | LMTP, for mail fetched from other accounts (delivered like incoming mail, through the server's Sieve). LMTP has no password: only a listener meant for Rave, on a network you trust. Without it, fetched mail is added over IMAP. |
+| `RAVE_MAIL_CA_CERT` | none | A PEM file with the certificate (or CA) to trust for a self-signed or private certificate; copied to `/etc/rave/mail-ca.pem` (`TLS_CA_CERT_PATH`). |
+
+`install.sh` then installs no Dovecot and leaves anything in `/etc/dovecot` alone (a Dovecot that
+is your mail server can run on the same machine); it makes no `vmail` user, `/srv/vmail` or user
+list, and writes `rave.env` with `IMAP_HOST`, `SMTP_HOST` and the rest pointing at your server
+(`DRY_RUN=1` shows it). At the end it checks that IMAP and SMTP answer with a valid certificate
+(and that ManageSieve and LMTP listen, when set); if they do not, it warns, and Rave is installed
+all the same. The choice is kept: re-running `install.sh` and `rave-admin update` never add
+Dovecot later, and `install.sh` refuses to switch an install between the two in either
+direction (install afresh instead).
+
+What is not there, because it belongs to the bundled Dovecot (see
+[What Rave uses from the mail server](../../docs/mail-server.md) for what your server can add):
+
+- **Users and passwords** are your mail server's. `rave-admin adduser`, `passwd`, `deluser`,
+  `list`, `exists`, `export`, `restore`, `purge` and `mailhomes` refuse and say so, as do
+  `mail-proxy` and `mail-backup` (`MAIL_PROXY_*`). Changing the password from Rave's settings is
+  not offered.
+- **Administration in the web** (Administration → Users: add, reset, disable, export and delete
+  users; single sign-on providers and invitations; [shared mailboxes](../../docs/shared-mailboxes.md))
+  needs Rave's user directory, so it is off, and there is no first-run *Create the first
+  administrator* page. `RAVE_ADMIN_USER` (and `rave-admin admin <login> on`) still names
+  administrators in `RAVE_ADMINS`; nobody is made and no password is set, and they sign in with
+  their login on the mail server. Being one only shows the server's notes for administrators
+  (such as whether Google and Microsoft sign-in for connected accounts is set up).
+- **IMAPS for mail apps** (`RAVE_IMAPS`): your server serves them.
+- **Server-side search, quotas, spam training** are what your server offers; `SERVER_SEARCH` is
+  left at `auto`.
+- **Backups**: `rave-admin backup` copies Rave's data and settings only; back up the mail on
+  the server.
+
+Everything else (Office previews, OCR, chat, Files, calendars, connected accounts, `update` and
+`rollback`) is the same as with the bundled Dovecot. `rave-admin reset-mail <login>` works for
+any login Rave has data for, e.g. after the mailbox moved to another server.
 
 ## What it sets up
 
@@ -81,7 +141,7 @@ that unit with a drop-in and says so.
 
 | Command | |
 |---|---|
-| `rave-admin adduser [--admin] anna@example.com` | Adds a user (asks for a password, 10+ characters) and prepares their home. |
+| `rave-admin adduser [--admin] anna@example.com` | Adds a user (asks for a password, 10+ characters) and prepares their home. With an [existing mail server](#using-an-existing-mail-server) this and the other user commands refuse: the users are that server's. |
 | `rave-admin passwd anna@example.com` | Sets a new password. |
 | `rave-admin list` | Users with the size of their mail and Rave data, and those deleted in the web. |
 | `rave-admin admin anna@example.com on` | Makes a user an administrator (`off` undoes it) and restarts Rave. |
@@ -346,7 +406,7 @@ on, the homeserver and bridges are pinned in `rave-admin` and updated with Rave
 ## Backups
 
 `rave-admin backup /backups` writes `rave-backup-<time>/` with `dovecot-auth.tar.gz`,
-`mail.tar.gz`, `rave-data.tar.gz` and `etc-rave.tar.gz`, with `FILES_DIR` set `files.tar.gz`, and with chat `chat.tar.gz` (the
+`mail.tar.gz` (both not with an [existing mail server](#using-an-existing-mail-server)), `rave-data.tar.gz` and `etc-rave.tar.gz`, with `FILES_DIR` set `files.tar.gz`, and with chat `chat.tar.gz` (the
 homeserver's database, each bridge's data and the chat configuration with its tokens; the chat
 services are stopped while it copies). Keep it as private as the mail: the Rave data holds the
 keys that decrypt every user's stored account logins, and the chat copy the bridges' network
@@ -405,7 +465,13 @@ a filter saved over ManageSieve; mail delivered over LMTP, filed by Sieve and li
 OCR (Swedish) extraction; web password change; a user added in the web getting
 a group-readable home; export in the web and with `rave-admin`; backup; `deluser`; update,
 a refused tarball with a wrong checksum, rollback with the databases restored; and re-running
-`install.sh`. `./test.sh` (offline, no root) checks the configuration changes against a scratch
+`install.sh`. With an existing mail server (`RAVE_MAIL_SERVER=external`), tested in an
+unprivileged Proxmox container with nesting against Debian's Dovecot (IMAPS, ManageSieve) and
+Postfix (submission with STARTTLS) configured by hand as an independent server with a private CA:
+the install leaving `/etc/dovecot` as it was, the reachability check (and its warning on a wrong
+port), sign-in, reading and sending through the API, filters read from ManageSieve, the refusing
+`rave-admin` commands, `status`, `backup`, `migrate`, `update`, `reset-mail`, and `install.sh`
+run again (no Dovecot added) and refusing a switch to the bundled one. `./test.sh` (offline, no root) checks the configuration changes against a scratch
 directory: added once, nothing else in an edited `dovecot.conf` changed, the old file back when
 Dovecot refuses it, and `update` replacing `rave-admin` with the release's and running it; and
 that `install.sh` and `rave-admin` write the same block and script; and `rave-admin tika
