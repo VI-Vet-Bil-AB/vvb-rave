@@ -310,6 +310,25 @@ ask it whether it does), {NEEDS_SEND}"
     Ok(Some(plan))
 }
 
+/// The `quiet` an agent's change goes with: always for a token without
+/// `mail.send`, whatever the guest check found (Rave and CalDAV servers
+/// it schedules for then mail nobody; Google is asked not to), else as
+/// [`plan`] said. The routes mail by what the event is, not by the agent's
+/// view of it, so this is the gate.
+pub(super) fn quiet(ctx: &ToolCtx, told: Option<&Guests>) -> bool {
+    !crate::auth::app_tokens::has_scope(&ctx.token.scope, SCOPE_MAIL_SEND) || told.is_some_and(|t| t.quiet)
+}
+
+/// After a change: Rave queued (or held) mail for guests [`plan`] did not
+/// count a send for (it saw none): it is a send of this token's all the same.
+pub(super) fn charge(ctx: &ToolCtx, told: Option<&Guests>, answer: &Value) {
+    let mailed = matches!(answer["invitations"]["status"].as_str(), Some("queued" | "held")) && answer["invitations"]["guests"].as_u64().unwrap_or(0) > 0;
+    if mailed && told.is_none_or(|t| t.told == Some(false)) {
+        // The mail is out already: a send over the limit shows at the next one.
+        let _ = ctx.services.mcp.take_send(&ctx.token.id);
+    }
+}
+
 /// Most guests an agent puts on an event.
 pub(super) const MAX_GUESTS: usize = 50;
 

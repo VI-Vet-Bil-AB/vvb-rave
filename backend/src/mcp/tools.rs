@@ -2877,7 +2877,7 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
         "recurrence_rule": null,
         "attendees": serde_json::to_string(&guests).unwrap_or_else(|_| "[]".into()),
         "time_zone": zone.name(),
-        "quiet": told.as_ref().is_some_and(|t| t.quiet),
+        "quiet": calendars::quiet(ctx, told.as_ref()),
     });
     if let (Some(b), Some(t)) = (body.as_object_mut(), target.body.as_object()) {
         b.extend(t.clone());
@@ -2892,6 +2892,7 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
         .await,
     )
     .await?;
+    calendars::charge(ctx, told.as_ref(), &v);
     let mut data = json!({ "id": v["id"], "title": v["title"], "start": v["start_time"], "end": v["end_time"], "all_day": v["all_day"], "time_zone": v["time_zone"], "status": v["status"] });
     let calendar = a.calendar_id.as_deref().map(str::trim).filter(|c| !c.is_empty()).unwrap_or("rave").to_string();
     data["calendar_id"] = json!(calendar);
@@ -3750,8 +3751,9 @@ Answer it with respond_to_invitation; the user can remove it in Rave.";
 
 /// An event an agent may change or delete: as `GET /api/calendar/events/{id}`
 /// gives it, the recurrence scope, and whether the change reaches guests
-/// (the event, or with `following`/`all` any occurrence of its series, has
-/// guests other than the user).
+/// (the event or any row of its series, the master's guests included
+/// whatever the scope: a changed occurrence's own list says nothing of who
+/// Rave mails, has guests other than the user).
 struct Writable {
     event: Value,
     scope: Scope,
@@ -3796,10 +3798,10 @@ or all (every occurrence)."
         }
         (_, Some(other)) => return Err(format!("scope must be this, following or all, not {other}").into()),
     };
-    if recurring && scope != Scope::This {
+    if recurring {
         let (id, series) = (id.to_string(), e["series_id"].as_str().map(str::to_string));
         let rows = user_db(ctx, move |c| series_rows(c, &id, series.as_deref())).await?;
-        if rows.iter().any(|r| r.guest_copy || r.source == "invite" || (!remote && someone_elses(&r.organizer))) {
+        if scope != Scope::This && rows.iter().any(|r| r.guest_copy || r.source == "invite" || (!remote && someone_elses(&r.organizer))) {
             return Err("An occurrence of this series is an invitation or someone else's meeting: agents do not change or delete \
 it. Use scope this for another occurrence, or the user can change it in Rave."
                 .into());
@@ -3866,12 +3868,13 @@ async fn update_event(ctx: &ToolCtx, a: UpdateEventArgs) -> Result<ToolOutput, T
             Extension(ctx.session.clone()),
             s.clone(),
             Path(a.event_id.clone()),
-            Query(routes::calendar::ScopeQuery { scope, quiet: told.as_ref().is_some_and(|t| t.quiet) }),
+            Query(routes::calendar::ScopeQuery { scope, quiet: calendars::quiet(ctx, told.as_ref()) }),
             Json(routes::calendar::UpdateEventBody { event: body, time_zone: zone, calendar_id: None }),
         )
         .await,
     )
     .await?;
+    calendars::charge(ctx, told.as_ref(), &v);
     let mut data = json!({ "id": v["id"], "title": v["title"], "start": v["start_time"], "end": v["end_time"], "all_day": v["all_day"], "time_zone": v["time_zone"], "status": v["status"] });
     let mut detail = json!({ "event_id": a.event_id, "scope": scope_name(scope) });
     if let Some(g) = &guests {
@@ -3911,11 +3914,12 @@ async fn delete_event(ctx: &ToolCtx, a: DeleteEventArgs) -> Result<ToolOutput, T
             Extension(ctx.session.clone()),
             ctx.services.clone(),
             Path(a.event_id.clone()),
-            Query(routes::calendar::ScopeQuery { scope, quiet: told.as_ref().is_some_and(|t| t.quiet) }),
+            Query(routes::calendar::ScopeQuery { scope, quiet: calendars::quiet(ctx, told.as_ref()) }),
         )
         .await,
     )
     .await?;
+    calendars::charge(ctx, told.as_ref(), &v);
     let mut out = json!({ "status": "deleted", "event_id": a.event_id, "scope": scope_name(scope) });
     let mut detail = json!({ "event_id": a.event_id, "scope": scope_name(scope), "title": title });
     if let Some(t) = &mut told {
