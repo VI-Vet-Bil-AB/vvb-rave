@@ -15,7 +15,7 @@ use axum::{Extension, Json};
 use serde::Deserialize;
 
 use super::AppServices;
-use super::notebook::{NoteDetail, detail, notebook_error, publish, run};
+use crate::notebook::ops::{NoteDetail, detail, notebook_error, publish, run};
 use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::files::ingest::{Ingest, IngestError};
