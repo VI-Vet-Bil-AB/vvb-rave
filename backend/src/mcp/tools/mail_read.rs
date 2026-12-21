@@ -3,13 +3,13 @@
 //! address book's suggestions.
 
 use axum::extract::Query;
-use axum::{Extension, Json};
+use axum::Extension;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, require_folder, sees_folder};
 use super::send::draft_of;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
 use crate::auth::app_tokens::SCOPE_MAIL_READ;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
@@ -140,14 +140,6 @@ contacts.read).",
     run: run!(lookup_contact),
 };
 
-fn flag_list(v: &Value) -> Vec<String> {
-    match v {
-        Value::Array(a) => a.iter().filter_map(|f| f.as_str().map(str::to_string)).collect(),
-        Value::String(s) => s.split([',', ' ']).filter(|f| !f.is_empty()).map(str::to_string).collect(),
-        _ => Vec::new(),
-    }
-}
-
 fn addresses(list: &[AddressEntry]) -> Vec<Value> {
     list.iter().map(|x| json!({ "name": x.name.as_deref().unwrap_or(""), "address": x.address })).collect()
 }
@@ -208,49 +200,33 @@ async fn search_mail(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolErr
     }
     let limit = a.limit.unwrap_or(20).clamp(1, MAX_SEARCH);
     let offset = a.offset.unwrap_or(0).min(10_000);
-    let params: routes::search::SearchParams =
-        serde_json::from_value(json!({ "q": a.query, "limit": limit, "offset": offset })).map_err(|e| ToolError::from(e.to_string()))?;
-    let s = &ctx.services;
-    let v = answer(
-        routes::search::search_messages(
-            Extension(ctx.session.clone()),
-            Extension(s.search_engine.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Extension(s.imap_client.clone()),
-            Extension(s.config.clone()),
-            Json(params),
-        )
-        .await,
-    )
-    .await?;
-    let mut rows: Vec<Value> = v["results"]
-        .as_array()
-        .map(|r| {
-            r.iter()
-                .filter(|m| sees_folder(m["folder_name"].as_str().unwrap_or("")))
-                .take(limit)
-                .map(|m| {
-                    let flags = flag_list(&m["flags"]);
-                    let mut row = json!({
-                        "folder": m["folder_name"],
-                        "uid": m["uid"],
-                        "date": m["date"],
-                        "from": if m["from_name"].as_str().unwrap_or("").is_empty() { m["from_address"].clone() } else { json!(format!("{} <{}>", m["from_name"].as_str().unwrap_or(""), m["from_address"].as_str().unwrap_or(""))) },
-                        "subject": m["subject"],
-                        "snippet": cut(m["snippet"].as_str().unwrap_or(""), 300).0,
-                        "unread": !flags.iter().any(|f| f.eq_ignore_ascii_case("\\Seen")),
-                        "has_attachments": m["has_attachments"],
-                    });
-                    if let Some(name) = m["attachment_match"]["name"].as_str() {
-                        row["attachment_match"] = json!(name);
-                    }
-                    row
-                })
-                .collect()
+    let params = crate::search::mail::SearchParams::query(a.query, limit, offset);
+    let found = outcome(crate::search::mail::search(&ctx.session, &ctx.services, params).await).await?;
+    let mut rows: Vec<Value> = found
+        .results
+        .iter()
+        .filter(|m| sees_folder(&m.folder_name))
+        .take(limit)
+        .map(|m| {
+            let unread = !m.flags.split([',', ' ']).any(|f| f.eq_ignore_ascii_case("\\Seen"));
+            let mut row = json!({
+                "folder": m.folder_name,
+                "uid": m.uid,
+                "date": m.date,
+                "from": if m.from_name.is_empty() { m.from_address.clone() } else { format!("{} <{}>", m.from_name, m.from_address) },
+                "subject": m.subject,
+                "snippet": cut(&m.snippet, 300).0,
+                "unread": unread,
+                "has_attachments": m.has_attachments,
+            });
+            if let Some(found) = &m.attachment_match {
+                row["attachment_match"] = json!(found.name);
+            }
+            row
         })
-        .unwrap_or_default();
+        .collect();
     mark_drafts(ctx, &mut rows).await?;
-    let total = v["total_count"].as_u64().unwrap_or(rows.len() as u64);
+    let total = found.total_count as u64;
     let count = rows.len();
     let next = (offset + count < total as usize).then_some(offset + count);
     let data = json!({ "total": total, "offset": offset, "next_offset": next, "results": rows });

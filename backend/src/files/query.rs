@@ -11,7 +11,7 @@
 //! against the name only.
 
 use crate::db::tags::MessageTag;
-use crate::routes::search::{parse_date_start, split_operator, tokenize_query};
+use crate::search::mail::{parse_date_start, split_operator, tokenize_query};
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct FileQuery {

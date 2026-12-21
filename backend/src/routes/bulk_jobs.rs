@@ -257,7 +257,7 @@ async fn resolve_any(
         }
         let q = set.query.as_deref().ok_or_else(|| AppError::BadRequest("Give a filter's conditions or a search".into()))?;
         // The search's own results, then those the filter would have seen.
-        let found = crate::routes::search::matching_messages(search_engine, db_pool_manager, &session.user_hash, q, MAX_MESSAGES + 1).await?;
+        let found = crate::search::mail::matching_messages(search_engine, db_pool_manager, &session.user_hash, q, MAX_MESSAGES + 1).await?;
         let mut kept = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| db::filters::within_scope(conn, found, &scope))
             .await
             .map_err(db_err)?;
@@ -309,7 +309,7 @@ async fn resolve_any(
             Ok(uids.into_iter().map(|uid| (folder.clone(), uid)).collect())
         }
         (None, Some(q)) => {
-            crate::routes::search::matching_messages(search_engine, db_pool_manager, &session.user_hash, q, limit).await
+            crate::search::mail::matching_messages(search_engine, db_pool_manager, &session.user_hash, q, limit).await
         }
         _ => Err(AppError::BadRequest("Give either a folder or a search".into())),
     }
@@ -322,7 +322,7 @@ async fn filter_scope(
     session: &SessionState,
     query: Option<&str>,
 ) -> Result<db::filters::FilterScope, AppError> {
-    let named = query.and_then(crate::routes::search::named_folder);
+    let named = query.and_then(crate::search::mail::named_folder);
     let login = session.email.clone();
     db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
         Ok(db::filters::FilterScope::new(named, db::follow_up::own_addresses(conn, &login)))
@@ -351,7 +351,7 @@ async fn rule_matches(
     }
     let only = match query.map(str::trim).filter(|q| !q.is_empty()) {
         Some(q) => Some(
-            crate::routes::search::matching_messages(search_engine, db_pool_manager, &session.user_hash, q, MAX_MESSAGES + 1)
+            crate::search::mail::matching_messages(search_engine, db_pool_manager, &session.user_hash, q, MAX_MESSAGES + 1)
                 .await?
                 .into_iter()
                 .collect::<HashSet<_>>(),
