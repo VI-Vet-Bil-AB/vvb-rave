@@ -579,6 +579,35 @@ pub fn render(master: &CalendarEvent, overrides: &[CalendarEvent], raw: Option<&
     Some(merge(&raw, &made).text())
 }
 
+/// A meeting Rave sends the invitations of, with the guests' answers that
+/// came back by mail (`calendar_events.guest_status`: address → PARTSTAT)
+/// on their ATTENDEE lines, so the organizer's calendar app shows who comes.
+/// Rave holds the answers: a guest without one is NEEDS-ACTION, whatever the
+/// last object a client sent says (after a new time everyone is asked
+/// again). The organizer's own line is left alone; `text` comes back
+/// unchanged when no line differs.
+pub fn with_answers(text: &str, answers: &std::collections::BTreeMap<String, String>) -> String {
+    let Some(mut cal) = Ical::parse(text) else { return text.to_string() };
+    let mut changed = false;
+    for comp in cal.components_mut() {
+        if comp.kind() != "VEVENT" {
+            continue;
+        }
+        let organizer = comp.value("ORGANIZER").map(address);
+        for l in comp.get_all("ATTENDEE").into_iter().cloned().collect::<Vec<_>>() {
+            let who = address(l.value());
+            let answer = answers.get(&who).map_or("NEEDS-ACTION", String::as_str);
+            let current = l.param("PARTSTAT").unwrap_or_else(|| "NEEDS-ACTION".to_string());
+            if !who.contains('@') || organizer.as_deref() == Some(who.as_str()) || current.eq_ignore_ascii_case(answer) {
+                continue;
+            }
+            comp.replace_line(&l, &l.with_param("PARTSTAT", answer));
+            changed = true;
+        }
+    }
+    if changed { cal.text() } else { text.to_string() }
+}
+
 #[cfg(test)]
 #[path = "ical_map_tests.rs"]
 mod tests;

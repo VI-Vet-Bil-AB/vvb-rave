@@ -7,6 +7,8 @@
 //! PUT it as) or `<uid>.ics`, exactly as the V155 triggers log it in
 //! `calendar_changes`. Its ETag is a hash of the revisions of those rows.
 
+use std::collections::BTreeMap;
+
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
@@ -17,7 +19,7 @@ use crate::db::calendar::{self as cal, CalendarEvent};
 pub const MAX_RESOURCES: i64 = 20_000;
 /// Bumped when [`super::ical_map::render`] writes objects differently, so
 /// clients fetch them again.
-const RENDER_VERSION: &str = "1";
+const RENDER_VERSION: &str = "2";
 
 /// The name of a master row's resource, as the triggers log it.
 const NAME_SQL: &str = "COALESCE(m.dav_href, m.uid || '.ics', m.id || '.ics')";
@@ -98,18 +100,39 @@ pub struct Loaded {
     pub master: CalendarEvent,
     pub overrides: Vec<CalendarEvent>,
     pub raw: Option<String>,
+    /// A meeting Rave sent the invitations of (`i_organize`): the guests'
+    /// answers that came back by mail (address → PARTSTAT). `None` for
+    /// everything else (the object says what it says).
+    pub answers: Option<BTreeMap<String, String>>,
+}
+
+impl Loaded {
+    /// The object a client gets: the rows (and the last object a client
+    /// sent) with the guests' answers on their ATTENDEE lines.
+    pub fn render(&self, organizer: &str) -> Option<String> {
+        let text = super::ical_map::render(&self.master, &self.overrides, self.raw.as_deref(), organizer)?;
+        Some(match &self.answers {
+            Some(answers) => super::ical_map::with_answers(&text, answers),
+            None => text,
+        })
+    }
+}
+
+fn answers_of(json: Option<&str>) -> BTreeMap<String, String> {
+    crate::calendar::scheduling::own::read_statuses(json).into_iter().map(|(k, v)| (k, v.partstat)).collect()
 }
 
 pub fn load(conn: &Connection, calendar: i64, master_id: &str) -> Result<Option<Loaded>, String> {
-    let raw: Option<Option<String>> = conn
+    let row: Option<(Option<String>, bool, Option<String>)> = conn
         .query_row(
-            "SELECT raw_ical FROM calendar_events WHERE id = ?1 AND calendar_id = ?2 AND series_id IS NULL",
+            "SELECT raw_ical, i_organize, guest_status FROM calendar_events WHERE id = ?1 AND calendar_id = ?2 AND series_id IS NULL",
             params![master_id, calendar],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get(2)?)),
         )
         .optional()
         .map_err(sql)?;
-    let Some(raw) = raw else { return Ok(None) };
+    let Some((raw, organizes, answers)) = row else { return Ok(None) };
+    let answers = organizes.then(|| answers_of(answers.as_deref()));
     let Some(master) = cal::get_row(conn, master_id)? else { return Ok(None) };
     let ids: Vec<String> = conn
         .prepare("SELECT id FROM calendar_events WHERE series_id = ?1 AND calendar_id = ?2 ORDER BY id")
@@ -121,7 +144,7 @@ pub fn load(conn: &Connection, calendar: i64, master_id: &str) -> Result<Option<
             overrides.push(o);
         }
     }
-    Ok(Some(Loaded { master, overrides, raw }))
+    Ok(Some(Loaded { master, overrides, raw, answers }))
 }
 
 /// The calendar's newest change (its ctag), and the highest change pruned
@@ -245,4 +268,33 @@ pub fn delete(conn: &Connection, calendar: i64, master_id: &str) -> Result<bool,
     let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
     tx.commit().map_err(sql)?;
     Ok(n > 0)
+}
+
+/// After a client changed a meeting (`before` → `after`, as the client
+/// sees them): the guests' stored answers still hold for guests who stay,
+/// and none hold after a significant change (new time, place, repetition:
+/// RFC 5546 §2.1.4, they are asked again), as the web form does. Writes
+/// only when something changes (each write bumps the revision).
+pub fn keep_answers(conn: &Connection, master_id: &str, before: &str, after: &str) -> Result<(), String> {
+    use crate::calendar::scheduling::{significant_change, Object};
+    let stored: Option<Option<String>> =
+        conn.query_row("SELECT guest_status FROM calendar_events WHERE id = ?1", [master_id], |r| r.get(0)).optional().map_err(sql)?;
+    let Some(Some(json)) = stored else { return Ok(()) };
+    let statuses = crate::calendar::scheduling::own::read_statuses(Some(&json));
+    if statuses.is_empty() {
+        return Ok(());
+    }
+    let (Some(b), Some(a)) = (Object::parse(before, None), Object::parse(after, None)) else { return Ok(()) };
+    let kept: crate::calendar::scheduling::own::Statuses = if significant_change(&b, &a) {
+        Default::default()
+    } else {
+        let guests: Vec<String> = a.guests().into_iter().map(|g| g.email).collect();
+        statuses.iter().filter(|(k, _)| guests.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect()
+    };
+    if kept == statuses {
+        return Ok(());
+    }
+    let json = (!kept.is_empty()).then(|| serde_json::to_string(&kept).unwrap_or_default());
+    conn.execute("UPDATE calendar_events SET guest_status = ?2 WHERE id = ?1", params![master_id, json]).map_err(sql)?;
+    Ok(())
 }
