@@ -69,7 +69,7 @@ export function useCreateCalendar() {
 export function useUpdateCalendar() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: number; name?: string; color?: string; default?: boolean }) =>
+    mutationFn: ({ id, ...body }: { id: number; name?: string; color?: string; default?: boolean; organizer_identity_id?: number }) =>
       apiPut<OwnCalendar>(`/calendar/calendars/${id}`, body),
     onSuccess: () => invalidateCalendars(qc),
   });

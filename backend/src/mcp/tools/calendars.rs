@@ -174,7 +174,7 @@ pub(super) async fn list_calendars(ctx: &ToolCtx) -> Result<ToolOutput, ToolErro
             json!({
                 "id": rave_calendar_id(c.id, default),
                 "name": if c.name.is_empty() { "Rave" } else { c.name.as_str() },
-                "kind": "rave", "account": null, "writable": true, "guests_told_by": "nobody", "default": c.is_default,
+                "kind": "rave", "account": null, "writable": true, "guests_told_by": "Rave (by mail, with mail.send)", "default": c.is_default,
             })
         })
         .collect();
@@ -186,7 +186,7 @@ pub(super) async fn list_calendars(ctx: &ToolCtx) -> Result<ToolOutput, ToolErro
     }
     for (id, name, kind, account, can_write) in others {
         let (prefix, kind, told) = match kind.as_str() {
-            "caldav" => ("caldav", "caldav", "the calendar server, if it sends invitations; else nobody"),
+            "caldav" => ("caldav", "caldav", "the calendar server, if it sends invitations; else Rave (by mail, with mail.send)"),
             "graph" => ("microsoft", "microsoft", "Outlook"),
             _ => ("subscription", "subscription", "nobody"),
         };
@@ -219,6 +219,22 @@ impl Guests {
     pub fn json(&self) -> Value {
         json!({ "guests_told": self.told, "note": self.note })
     }
+
+    /// When Rave was to mail the guests but did not (the change's answer
+    /// says `invitations.status` refused or failed: a limit, the demo, no
+    /// sending address), the agent hears so.
+    pub fn after(&mut self, answer: &Value) {
+        let status = answer["invitations"]["status"].as_str();
+        if self.told == Some(true) && matches!(status, Some("refused" | "failed")) {
+            self.told = Some(false);
+            self.note = match answer["invitations"]["code"].as_str() {
+                Some("CALENDAR_INVITES_LIMIT") => "The change was saved but the guests were not told: the hourly or daily limit of invitation mail is reached. The user can send the update later from the calendar.",
+                Some("CALENDAR_INVITES_DEMO") => "The change was saved but the guests were not told: the demo sends no mail.",
+                Some("CALENDAR_INVITES_NO_SENDER") => "The change was saved but the guests were not told: none of the user's addresses is the meeting's organizer.",
+                _ => "The change was saved but the guests were not told: Rave could not queue the mail.",
+            };
+        }
+    }
 }
 
 const NEEDS_SEND: &str = "and that is sending mail to other people: it needs the scope mail.send as well (this token does not have it). \
@@ -236,11 +252,12 @@ pub(super) async fn plan(ctx: &ToolCtx, home: Home, involved: bool) -> Result<Op
     let plan = match home {
         // Read-only: the calendar routes refuse the change.
         Home::Subscription => return Ok(None),
+        Home::Rave if send => Guests { quiet: false, told: Some(true), note: "Rave mails the guests (invitation, update or cancellation) from the calendar's organizer address." },
         Home::Rave => Guests {
-            quiet: false,
+            quiet: true,
             told: Some(false),
-            note: "The guests were not told: Rave's own calendar sends no invitations, updates or cancellations. The user can tell \
-them, or use a calendar from list_calendars whose guests_told_by is not nobody.",
+            note: "The guests were not told: this token may not send mail (mail.send), so Rave did not mail them. The user can \
+send the update from the calendar.",
         },
         Home::Google if send => Guests { quiet: false, told: Some(true), note: "Google mails the guests (invitation, update or cancellation)." },
         Home::Google => Guests {
@@ -259,11 +276,16 @@ user can send the update from the calendar.",
                 None => None,
             };
             match (schedules, send) {
-                (Some(false), _) => Guests {
+                (Some(false), true) => Guests {
                     quiet: false,
+                    told: Some(true),
+                    note: "This calendar's server does not send invitations: Rave mails the guests (invitation, update or cancellation).",
+                },
+                (Some(false), false) => Guests {
+                    quiet: true,
                     told: Some(false),
-                    note: "The guests were not told: this calendar's server does not send invitations, and Rave does not mail \
-them. The user can tell them.",
+                    note: "The guests were not told: this token may not send mail (mail.send), so Rave did not mail them. The user \
+can send the update from the calendar.",
                 },
                 (Some(true), true) => Guests { quiet: false, told: Some(true), note: "The calendar server mails the guests (invitation, update or cancellation)." },
                 (None, true) => Guests {

@@ -55,11 +55,6 @@ impl Line {
         self.text[..semi.unwrap_or(colon).min(colon)].trim().to_ascii_uppercase()
     }
 
-    /// The line unfolded (name, parameters and value).
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
     pub fn value(&self) -> &str {
         let (colon, _) = self.split_points();
         self.text.get(colon + 1..).unwrap_or("")
@@ -121,6 +116,29 @@ impl Line {
         out.push(':');
         out.push_str(self.value());
         out
+    }
+
+    /// The same property without these parameters (SCHEDULE-AGENT and the
+    /// like, which RFC 6638 keeps out of iTIP messages).
+    pub fn without_params(&self, names: &[&str]) -> String {
+        let (colon, semi) = self.split_points();
+        let mut out = self.text[..semi.unwrap_or(colon).min(colon)].to_string();
+        for (k, v) in self.raw_params().into_iter().filter(|(k, _)| !names.iter().any(|n| n.eq_ignore_ascii_case(k))) {
+            out.push(';');
+            out.push_str(&k);
+            if !v.is_empty() {
+                out.push('=');
+                out.push_str(&v);
+            }
+        }
+        out.push(':');
+        out.push_str(self.value());
+        out
+    }
+
+    /// The unfolded text of the line.
+    pub fn text(&self) -> &str {
+        &self.text
     }
 }
 
@@ -441,6 +459,18 @@ impl Ical {
     /// Remove calendar-level properties of that name (METHOD in a stored copy).
     pub fn remove_property(&mut self, name: &str) {
         self.items.retain(|i| !matches!(i, Item::Line(l) if l.name() == name));
+    }
+
+    /// Set a calendar-level property (METHOD of an iTIP message): those of
+    /// that name removed, the line added after the calendar's own lines.
+    pub fn set_property(&mut self, name: &str, text: &str) {
+        self.remove_property(name);
+        let at = self
+            .items
+            .iter()
+            .position(|i| matches!(i, Item::Comp(_)) || matches!(i, Item::Line(l) if l.name() == "END"))
+            .unwrap_or(self.items.len());
+        self.items.insert(at, Item::Line(Line::new(text, &self.eol)));
     }
 
     /// Add a component: a VTIMEZONE before the first other component, anything

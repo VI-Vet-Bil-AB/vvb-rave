@@ -620,6 +620,17 @@ pub struct AppConfig {
     #[serde(default = "default_true")]
     pub caldav_server_enabled: bool,
 
+    /// `ITIP_MAX_PER_HOUR`: the most guests Rave mails calendar invitations,
+    /// updates and cancellations to per user and hour
+    /// (`calendar::scheduling`); over it the event is saved and the guests are
+    /// not told (the app says so).
+    #[serde(default = "default_itip_max_per_hour")]
+    pub itip_max_per_hour: u64,
+
+    /// `ITIP_MAX_PER_DAY`: the same per day.
+    #[serde(default = "default_itip_max_per_day")]
+    pub itip_max_per_day: u64,
+
     /// `FILES_DIR`: where Files keeps the users' file contents (their
     /// blobs, thumbnails, unfinished uploads and import archives), one
     /// directory per user (`FILES_DIR/<user>`), e.g. a NAS share. Unset:
@@ -998,6 +1009,14 @@ fn default_files_max_upload_mb() -> u64 {
 
 fn default_files_webdav_idle_days() -> u64 {
     90
+}
+
+fn default_itip_max_per_hour() -> u64 {
+    200
+}
+
+fn default_itip_max_per_day() -> u64 {
+    1000
 }
 
 fn default_office_preview_concurrency() -> usize {

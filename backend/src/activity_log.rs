@@ -50,6 +50,8 @@ use crate::fetch::FetchError;
 pub mod source {
     /// A connected account (id: the account's id).
     pub const ACCOUNT: &str = "account";
+    /// The calendar's invitations (id: '', the event's title as the folder).
+    pub const CALENDAR: &str = "calendar";
 }
 
 /// Jobs.
@@ -67,6 +69,11 @@ pub mod kind {
     pub const IMPORT_CLEANUP: &str = "import_cleanup";
     /// Moves into or out of the spam folder at the source.
     pub const SPAM: &str = "spam";
+    /// Invitations, updates or cancellations Rave mailed to a meeting's guests.
+    pub const INVITATIONS: &str = "invitations";
+    /// An answer, update or cancellation that came by mail, applied to an
+    /// event (or refused: wrong sender).
+    pub const CALENDAR_MAIL: &str = "calendar_mail";
     // "quiet": uneventful automatic checks, one row per hour
     // (`db::activity_log::note_quiet`).
 }

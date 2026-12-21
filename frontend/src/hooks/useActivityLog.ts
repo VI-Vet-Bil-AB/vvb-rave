@@ -42,6 +42,8 @@ export interface ActivityEntry {
     blocked?: string;
     /** A `recovered` retry: the dropped connection it picked up again. */
     dropped?: { at: number; error_code: string | null; error: string | null };
+    /** Calendar mail (`invitations`, `calendar_mail`): the iTIP method and, for incoming, what became of it. */
+    itip?: { method?: string; result?: string; who?: string | null };
   } | null;
   /** Messages listed under it. */
   messages: number;

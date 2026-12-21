@@ -30,6 +30,10 @@ pub struct Calendar {
     pub position: i64,
     /// Events (stored rows: a series counts once, with its changed occurrences).
     pub events: i64,
+    /// The identity whose address organizes the meetings of this calendar
+    /// and sends their invitations (`calendar::scheduling`); `None`: the
+    /// default identity. Never served to members of a shared calendar.
+    pub organizer_identity_id: Option<i64>,
 }
 
 /// Why a change to a calendar was refused.
@@ -46,6 +50,8 @@ pub enum CalendarsError {
     InvalidColor,
     /// A calendar of that uid exists (a CalDAV client's MKCALENDAR).
     Exists,
+    /// The organizer identity is not one of the user's own addresses.
+    InvalidOrganizer,
     Db(String),
 }
 
@@ -58,6 +64,7 @@ impl std::fmt::Display for CalendarsError {
             CalendarsError::InvalidName => write!(f, "A calendar needs a name of at most {MAX_NAME} characters"),
             CalendarsError::InvalidColor => write!(f, "Not a calendar colour"),
             CalendarsError::Exists => write!(f, "A calendar of that name exists"),
+            CalendarsError::InvalidOrganizer => write!(f, "Not one of your own addresses"),
             CalendarsError::Db(e) => write!(f, "calendars: {e}"),
         }
     }
@@ -76,7 +83,7 @@ impl From<String> for CalendarsError {
 }
 
 const COLS: &str = "c.id, c.uid, c.name, c.color, c.is_default, c.position, \
-    (SELECT COUNT(*) FROM calendar_events e WHERE e.calendar_id = c.id AND e.series_id IS NULL)";
+    (SELECT COUNT(*) FROM calendar_events e WHERE e.calendar_id = c.id AND e.series_id IS NULL), c.organizer_identity_id";
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Calendar> {
     Ok(Calendar {
@@ -87,6 +94,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Calendar> {
         is_default: r.get::<_, i64>(4)? != 0,
         position: r.get(5)?,
         events: r.get(6)?,
+        organizer_identity_id: r.get(7)?,
     })
 }
 
@@ -174,6 +182,8 @@ pub struct CalendarChange {
     /// `true` makes it the default (the old one stops being it); `false` is ignored.
     pub default: Option<bool>,
     pub position: Option<i64>,
+    /// The identity that organizes the calendar's meetings; 0: the default identity.
+    pub organizer_identity_id: Option<i64>,
 }
 
 pub fn update(conn: &Connection, id: i64, change: &CalendarChange) -> Result<Calendar, CalendarsError> {
@@ -194,6 +204,24 @@ pub fn update(conn: &Connection, id: i64, change: &CalendarChange) -> Result<Cal
         }
         if change.default == Some(true) {
             c.execute("UPDATE calendars SET is_default = (id = ?1)", [id])?;
+        }
+        match change.organizer_identity_id {
+            None => {}
+            Some(0) => {
+                c.execute("UPDATE calendars SET organizer_identity_id = NULL WHERE id = ?1", [id])?;
+            }
+            Some(identity) => {
+                // One of the user's own addresses (a shared mailbox's sends for the mailbox).
+                let own: bool = c.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM identities WHERE id = ?1 AND shared_mailbox_id IS NULL)",
+                    [identity],
+                    |r| r.get(0),
+                )?;
+                if !own {
+                    return Err(CalendarsError::InvalidOrganizer);
+                }
+                c.execute("UPDATE calendars SET organizer_identity_id = ?2 WHERE id = ?1", params![id, identity])?;
+            }
         }
         get(c, id)?.ok_or(CalendarsError::NotFound)
     })

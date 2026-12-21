@@ -459,11 +459,11 @@ calendars and subscriptions, with whether events can be added (writable) and who
         read_only: false,
         description: "Add an event to one of the user's calendars: calendar_id from list_calendars (a writable one), else Rave's \
 own. Times are local in time_zone (default: the user's calendar zone), YYYY-MM-DDTHH:MM:SS; for all_day, dates. \
-attendees: guests' email addresses. Invitations are mailed only by a calendar that sends them (Google, Outlook, a \
-CalDAV server that schedules; Rave's own calendar sends none) and only if this token also has the scope mail.send \
-(it counts against the send limit). Without mail.send a Google event is saved with its guests but nobody is told, \
-and Outlook or a scheduling CalDAV server is refused; the result says whether the guests were told. Only add guests \
-when the user asked for it.",
+attendees: guests' email addresses. Invitations are mailed (by the server for Google, Outlook or a CalDAV server \
+that schedules; by Rave from the user's address for Rave's calendars and other CalDAV ones) only if this token also \
+has the scope mail.send (it counts against the send limit). Without mail.send a Google, Rave or plain CalDAV event is \
+saved with its guests but nobody is told, and Outlook or a scheduling CalDAV server is refused; the result says \
+whether the guests were told. Only add guests when the user asked for it.",
         schema: || {
             json!({ "type": "object", "properties": {
                 "title": { "type": "string" },
@@ -827,7 +827,7 @@ only. Only when the user has asked for it.",
 from list_events); only the fields given change. Times: start and end together, local YYYY-MM-DDTHH:MM:SS in time_zone \
 (default: the event's zone, else the user's calendar zone), dates for an all-day event. attendees replaces the guest \
 list ([] removes every guest). Changing a meeting tells its guests as create_event does: only with the scope mail.send, \
-else Google is asked not to mail them and Outlook or a scheduling CalDAV server is refused; the result says whether \
+else Google is asked not to mail them, Rave mails nobody, and Outlook or a scheduling CalDAV server is refused; the result says whether \
 they were told. Invitations and other people's meetings are refused (answer them with respond_to_invitation), as are \
 read-only calendars. A recurring event (recurring true in list_events) needs scope: this (only this occurrence), \
 following (this and the later ones) or all. Connected calendars are changed on their server; a clash with a change \
@@ -854,7 +854,7 @@ made there is refused as a conflict.",
         read_only: false,
         description: "Delete an event from the user's calendars (event_id from list_events), as Rave's calendar does. The \
 same rules as update_event: a meeting's guests get a cancellation only with the scope mail.send (else Google is asked \
-not to mail them, and Outlook or a scheduling CalDAV server is refused), no invitations or other people's meetings, no \
+not to mail them, Rave mails nobody, and Outlook or a scheduling CalDAV server is refused), no invitations or other people's meetings, no \
 read-only calendars, and a recurring event needs scope (this, following or all). Only when the user has asked for it.",
         schema: || {
             json!({ "type": "object", "properties": {
@@ -2866,7 +2866,7 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
     let target = calendars::target(ctx, a.calendar_id.as_deref()).await?;
     let mine = my_addresses_lower(ctx).await;
     let others = guests.iter().any(|g| !mine.contains(&g.to_lowercase()));
-    let told = calendars::plan(ctx, target.home, others).await?;
+    let mut told = calendars::plan(ctx, target.home, others).await?;
     let mut body = json!({
         "title": a.title.trim(),
         "description": a.description,
@@ -2898,7 +2898,8 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
     data["attendees"] = json!(guests);
     let mut detail = json!({ "calendar_id": calendar, "attendees": guests.len() });
     let mut summary = String::from("Event created.");
-    if let Some(t) = &told {
+    if let Some(t) = &mut told {
+        t.after(&v);
         data["guests"] = t.json();
         detail["guests_told"] = json!(t.told);
         summary = format!("Event created. {}", t.note);
@@ -3839,7 +3840,7 @@ async fn update_event(ctx: &ToolCtx, a: UpdateEventArgs) -> Result<ToolOutput, T
     let mine = my_addresses_lower(ctx).await;
     let gets_guests = guests.as_ref().is_some_and(|g| g.iter().any(|g| !mine.contains(&g.to_lowercase())));
     let home = calendars::home_of(ctx, &a.event_id).await?;
-    let told = calendars::plan(ctx, home, had_guests || gets_guests).await?;
+    let mut told = calendars::plan(ctx, home, had_guests || gets_guests).await?;
     let mut body = db::calendar::UpdateEvent {
         title: a.title.map(|t| t.trim().to_string()),
         location: a.location,
@@ -3877,7 +3878,8 @@ async fn update_event(ctx: &ToolCtx, a: UpdateEventArgs) -> Result<ToolOutput, T
         detail["attendees"] = json!(g.len());
     }
     let mut summary = String::from("Event changed.");
-    if let Some(t) = &told {
+    if let Some(t) = &mut told {
+        t.after(&v);
         data["guests"] = t.json();
         detail["guests_told"] = json!(t.told);
         summary = format!("Event changed. {}", t.note);
@@ -3903,8 +3905,8 @@ async fn delete_event(ctx: &ToolCtx, a: DeleteEventArgs) -> Result<ToolOutput, T
     let Writable { event, scope, guests } = writable_event(ctx, &a.event_id, a.scope.as_deref()).await?;
     let title = cut(event["title"].as_str().unwrap_or(""), AUDIT_NAME_CHARS).0;
     let home = calendars::home_of(ctx, &a.event_id).await?;
-    let told = calendars::plan(ctx, home, guests).await?;
-    answer(
+    let mut told = calendars::plan(ctx, home, guests).await?;
+    let v = answer(
         routes::calendar::delete_event(
             Extension(ctx.session.clone()),
             ctx.services.clone(),
@@ -3916,7 +3918,8 @@ async fn delete_event(ctx: &ToolCtx, a: DeleteEventArgs) -> Result<ToolOutput, T
     .await?;
     let mut out = json!({ "status": "deleted", "event_id": a.event_id, "scope": scope_name(scope) });
     let mut detail = json!({ "event_id": a.event_id, "scope": scope_name(scope), "title": title });
-    if let Some(t) = &told {
+    if let Some(t) = &mut told {
+        t.after(&v);
         out["guests"] = t.json();
         detail["guests_told"] = json!(t.told);
     }

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useConfirm } from "@/components/ui/AlertDialog";
 import { useCreateCalendar, useDeleteCalendar, useUpdateCalendar } from "@/hooks/useOwnCalendars";
+import { useIdentities } from "@/hooks/useIdentities";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,12 +32,20 @@ export function OwnCalendarDialog({ calendar, onClose }: { calendar: OwnCalendar
   const update = useUpdateCalendar();
   const [name, setName] = useState(calendar ? calendar.name || tq("raveCalendar") : "");
   const [color, setColor] = useState(calendar?.color ?? "green");
+  // Who its meetings' invitations come from: one of the user's own addresses
+  // (not a shared mailbox's); 0 is the default address.
+  const { data: identities } = useIdentities();
+  const own = (identities ?? []).filter((i) => !i.shared_mailbox_id);
+  const [organizer, setOrganizer] = useState(calendar?.organizer_identity_id ?? 0);
   const pending = create.isPending || update.isPending;
   const save = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
     const done = { onSuccess: onClose, onError: (e: Error) => toast.error(t("saveFailed", { error: errorMessage(e) })) };
-    if (calendar) update.mutate({ id: calendar.id, name: trimmed, color }, done);
+    if (calendar) {
+      const changedOrganizer = organizer !== (calendar.organizer_identity_id ?? 0);
+      update.mutate({ id: calendar.id, name: trimmed, color, ...(changedOrganizer ? { organizer_identity_id: organizer } : {}) }, done);
+    }
     else create.mutate({ name: trimmed, color }, done);
   };
   return (
@@ -92,6 +101,26 @@ export function OwnCalendarDialog({ calendar, onClose }: { calendar: OwnCalendar
             />
           ))}
         </div>
+        {calendar && own.length > 1 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="own-calendar-organizer">{t("organizer")}</Label>
+            <select
+              id="own-calendar-organizer"
+              value={organizer}
+              onChange={(e) => setOrganizer(Number(e.target.value))}
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              data-testid="own-calendar-organizer"
+            >
+              <option value={0}>{t("organizerDefault")}</option>
+              {own.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.display_name ? `${i.display_name} <${i.email}>` : i.email}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">{t("organizerHint")}</p>
+          </div>
+        )}
       </form>
     </Dialog>
   );

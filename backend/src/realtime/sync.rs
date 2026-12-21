@@ -616,6 +616,98 @@ async fn prefetch_allowed(db_pool_manager: &db::pool::DbPoolManager, user_hash: 
         .unwrap_or(false)
 }
 
+/// Mail older than this is not applied to the calendar (a first sync of an
+/// old mailbox must not replay last year's answers).
+const ITIP_MAX_AGE_SECS: i64 = 60 * 24 * 3600;
+
+/// Apply a calendar answer, update or cancellation in a new mail to the
+/// user's calendar (`calendar::scheduling::incoming`); not from Sent or
+/// Drafts, nor mail the user sent, nor old mail.
+pub(crate) fn apply_itip(
+    conn: &rusqlite::Connection,
+    folder: &str,
+    uid: u32,
+    raw_headers: &str,
+    ics: &str,
+    login: &str,
+    admin_ids: &[String],
+) -> Option<ItipApplied> {
+    use crate::calendar::scheduling::incoming;
+    let m = db::messages::get_single_message(conn, folder, uid).ok().flatten()?;
+    if m.date_epoch < crate::body_cache::now() - ITIP_MAX_AGE_SECS {
+        return None;
+    }
+    let facts = crate::sender_trust::MessageFacts {
+        folder,
+        raw_headers,
+        from_name: &m.from_name,
+        from_address: &m.from_address,
+        message_id: m.message_id.as_deref(),
+        fetched_from: m.fetched_from.as_deref(),
+    };
+    // None: the user's own mail (Sent, Drafts, or a copy of it).
+    let trust = crate::sender_trust::for_message(conn, admin_ids, login, &facts).ok()??;
+    let dmarc_failed = trust.checked && trust.dmarc.as_ref().is_some_and(|d| d.result == crate::sender_trust::auth_results::Outcome::Fail);
+    let me = incoming::own_addresses(conn, login);
+    let mail = incoming::Mail { message_id: m.message_id.as_deref(), raw_headers, ics, dmarc_failed };
+    match incoming::apply(conn, &mail, &me, crate::body_cache::now()) {
+        // An answer for no event of the user's own: perhaps a meeting they
+        // organize in a calendar shared with them ([`finish_itip`]).
+        Ok(Some(a)) if a.outcome == "no_event" && a.method == "REPLY" => Some(ItipApplied { applied: a, shared: Some((me, incoming::OwnedMail::of(&mail))) }),
+        Ok(a) => a.map(|applied| ItipApplied { applied, shared: None }),
+        Err(e) => {
+            tracing::warn!(error = %e, "Calendar: applying an incoming answer or update failed");
+            None
+        }
+    }
+}
+
+/// What [`apply_itip`] did, and an answer still to look for in the
+/// calendars shared with the user (their addresses and the mail).
+pub(crate) struct ItipApplied {
+    applied: crate::calendar::scheduling::incoming::Applied,
+    shared: Option<(Vec<String>, crate::calendar::scheduling::incoming::OwnedMail)>,
+}
+
+/// After [`apply_itip`]: an answer that named no event of the user's own is
+/// recorded on the meeting they organize in a calendar shared with them;
+/// then the activity log.
+pub(crate) async fn finish_itip(db_pool_manager: &db::pool::DbPoolManager, user_hash: &str, login: &str, done: ItipApplied) {
+    use crate::calendar::scheduling::shared;
+    let ItipApplied { mut applied, shared: pending } = done;
+    if let (Some((me, mail)), Some(env)) = (pending, shared::env())
+        && let Some(a) = shared::reply_in_shared(&env, user_hash, login, me, mail).await
+    {
+        applied = a;
+    }
+    record_itip(db_pool_manager, user_hash, applied).await;
+}
+
+/// An applied (or refused) calendar message in the activity log.
+pub(crate) async fn record_itip(db_pool_manager: &db::pool::DbPoolManager, user_hash: &str, a: crate::calendar::scheduling::incoming::Applied) {
+    use crate::activity_log as log;
+    if a.outcome == "no_event" {
+        return;
+    }
+    let entry = db::activity_log::NewEntry {
+        source: log::source::CALENDAR.to_string(),
+        source_id: String::new(),
+        source_name: "Calendar".to_string(),
+        folder: Some(a.summary.chars().take(200).collect()),
+        kind: log::kind::CALENDAR_MAIL.to_string(),
+        trigger: log::trigger::AUTO.to_string(),
+        outcome: if a.outcome == "refused_sender" { log::outcome::BLOCKED } else { log::outcome::OK }.to_string(),
+        summary: format!("{} {}{}", a.method, a.outcome, a.detail.as_ref().map(|d| format!(": {d}")).unwrap_or_default()),
+        changes: u32::from(a.outcome == "applied"),
+        details: serde_json::json!({
+            "counts": { "applied": u32::from(a.outcome == "applied") },
+            "itip": { "method": a.method, "result": a.outcome, "who": a.detail },
+        }),
+        ..Default::default()
+    };
+    log::record(db_pool_manager, user_hash, entry).await;
+}
+
 async fn index_one_body(
     ctx: BodyFetch<'_>,
     folder: &String,
@@ -656,24 +748,37 @@ async fn index_one_body(
             let raw_headers = body.raw_headers.clone();
             let uid = *uid;
             let policy = crate::body_cache::policy();
-            db::pool::with_user_db(db_pool_manager, user_hash, move |conn| {
+            // A calendar answer, update or cancellation (iTIP) for an event
+            // in the user's calendars: applied below.
+            let itip = invite_uid.as_ref().and_then(|_| crate::calendar::invite::calendar_text(&body));
+            let (login, scheduling) = (creds.email.clone(), crate::calendar::scheduling::settings());
+            let excluded = crate::folder_kind::is_excluded(user_hash, &folder);
+            let applied = db::pool::with_user_db(db_pool_manager, user_hash, move |conn| {
                 // Imported mail is old mail: not taken for an invitation.
+                let mut applied = None;
                 if let Some(ref ical) = invite_uid
                     && !db::fetch_import::is_quiet(conn, &folder, uid, None)
                 {
                     let _ = crate::calendar::invite::record_invite_message(conn, &folder, uid, ical);
+                    if let Some(ics) = itip.as_deref().filter(|_| !excluded) {
+                        applied = apply_itip(conn, &folder, uid, &raw_headers, ics, &login, &scheduling.trusted_authserv_ids);
+                    }
                 }
                 let (date_epoch, opened_at): (i64, i64) = conn
                     .query_row("SELECT date_epoch, body_opened_at FROM messages WHERE folder = ?1 AND uid = ?2", rusqlite::params![folder, uid], |r| Ok((r.get(0)?, r.get(1)?)))
                     .unwrap_or((0, 0));
                 if policy.keeps(date_epoch, opened_at, crate::body_cache::now()) {
-                    db::messages::cache_message_body(conn, &folder, uid, CacheMessageBodyParams { html: text_html.as_deref(), text: text_plain.as_deref(), attachments_json: att_json.as_deref(), raw_headers: Some(&raw_headers), email_theme: detected_theme, inline_key: Some(&inline_key), inline_parts: &inline_parts, opened_at: None })
+                    db::messages::cache_message_body(conn, &folder, uid, CacheMessageBodyParams { html: text_html.as_deref(), text: text_plain.as_deref(), attachments_json: att_json.as_deref(), raw_headers: Some(&raw_headers), email_theme: detected_theme, inline_key: Some(&inline_key), inline_parts: &inline_parts, opened_at: None })?;
                 } else {
-                    db::messages::record_uncached_body(conn, &folder, uid, text_plain.as_deref(), text_html.as_deref(), att_json.as_deref())
+                    db::messages::record_uncached_body(conn, &folder, uid, text_plain.as_deref(), text_html.as_deref(), att_json.as_deref())?;
                 }
+                Ok(applied)
             })
             .await
             .map_err(|e| format!("DB error: {e}"))?;
+            if let Some(a) = applied {
+                finish_itip(db_pool_manager, user_hash, &creds.email, a).await;
+            }
         }
 
         let msg = db::pool::with_user_db(db_pool_manager, user_hash, {

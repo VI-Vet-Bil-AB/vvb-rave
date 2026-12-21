@@ -34,6 +34,7 @@ fn row(id: &str, uid: &str, f: &Fields, rid: Option<&str>) -> CalendarEvent {
         created_by: None,
         updated_by: None,
         shared: None,
+        guests: vec![],
     }
 }
 

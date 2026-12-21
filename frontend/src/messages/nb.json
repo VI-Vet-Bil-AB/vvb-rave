@@ -2947,7 +2947,9 @@
         "mirror": "Speilede slettinger",
         "importCleanup": "Fjern importert e-post i kilden",
         "spam": "Søppelpostrapport",
-        "quiet": "Stille sjekker"
+        "quiet": "Stille sjekker",
+        "invitations": "Invitasjoner",
+        "calendarMail": "Kalendersvar"
       },
       "triggers": {
         "auto": "automatisk",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "slettet for godt her",
         "imported": "{count, plural, one {# melding importert} other {# meldinger importert}}",
         "alreadyHere": "{count} allerede her",
-        "importFailed": "{count} mislyktes"
+        "importFailed": "{count} mislyktes",
+        "invitationsSent": "{count, plural, one {# gjest fikk e-post} other {# gjester fikk e-post}}",
+        "calendarApplied": "{method} lagt inn i kalenderen",
+        "calendarRefused": "{method} ikke fra riktig avsender, ignorert",
+        "calendarStale": "{method} eldre enn kalenderen, ignorert",
+        "calendarIgnored": "{method} ignorert"
       },
       "retention": {
         "title": "Historikk",
@@ -4062,7 +4069,12 @@
       "ssoPrecondition": "Serveren mangler en SSO-forutsetning (WEBAUTHN_RP_ORIGIN, en brukerkatalog eller en SSO-leverandør).",
       "invitationExistingAccount": "Denne kontoen har logget inn før. Be brukeren koble til SSO fra Innstillinger → Sikkerhet.",
       "ssoRequired": "Det kreves innlogging med enkelt pålogging på denne serveren.",
-      "ssoAdminLockout": "Dette er den siste SSO-leverandøren eller administratorkoblingen som kan logge inn; slå av kun-SSO-innlogging først."
+      "ssoAdminLockout": "Dette er den siste SSO-leverandøren eller administratorkoblingen som kan logge inn; slå av kun-SSO-innlogging først.",
+      "calendarInvitesLimit": "Grensen for invitasjonse-post er nådd for nå (per time eller døgn). Prøv igjen senere.",
+      "calendarInvitesNoSender": "Ingen av adressene dine er arrangør av møtet, så Rave kan ikke sende e-post til gjestene.",
+      "calendarInvitesDemo": "Demoen sender ingen invitasjoner.",
+      "calendarTooManyGuests": "Et møte kan ha maks 100 gjester.",
+      "calendarOrganizerInvalid": "Velg en av dine egne adresser å sende invitasjoner fra."
     }
   },
   "compose": {
@@ -5050,7 +5062,10 @@
       "deleteMessage": "{count, plural, =0 {Kalenderen er tom.} one {Dens # hendelse slettes med den.} other {Dens # hendelser slettes med den.}} Dette kan ikke angres.",
       "deleteConfirm": "Slett",
       "saveFailed": "Kunne ikke lagre kalenderen: {error}",
-      "deleteFailed": "Kunne ikke slette kalenderen: {error}"
+      "deleteFailed": "Kunne ikke slette kalenderen: {error}",
+      "organizer": "Send invitasjoner som",
+      "organizerDefault": "Standardadresse",
+      "organizerHint": "Rave sender e-post til gjestene i kalenderens møter fra denne adressen."
     },
     "quickList": {
       "button": "Kalendere",
@@ -5110,6 +5125,25 @@
       "timesLocked": "Bare {organizer} kan endre tid, gjester eller gjentakelse, eller slette den.",
       "changedBy": "Sist endret av {login}",
       "chooseCalendar": "Kalender"
+    },
+    "invitations": {
+      "notice": "Rave sender invitasjoner på e-post til {count, plural, one {# gjest} other {# gjester}} fra {from}.",
+      "noticeUpdate": "Rave sender endringen på e-post til {count, plural, one {# gjest} other {# gjester}} fra {from}.",
+      "send": "Send e-post til gjestene",
+      "notSending": "Gjestene får ingen e-post denne gangen.",
+      "demo": "Demoen sender ingen invitasjoner; gjestene lagres med hendelsen.",
+      "tooMany": "Maks {max} gjester kan inviteres på e-post.",
+      "queued": "Invitasjoner til {count, plural, one {# gjest} other {# gjester}} ligger i utboksen.",
+      "cancelQueued": "Avlysninger til {count, plural, one {# gjest} other {# gjester}} ligger i utboksen.",
+      "notSent": "Gjestene fikk ingen e-post: {reason}",
+      "guests": "Gjester",
+      "partstat": {
+        "accepted": "Godtatt",
+        "declined": "Avslått",
+        "tentative": "Kanskje",
+        "needsAction": "Ikke svart ennå",
+        "delegated": "Delegert"
+      }
     }
   },
   "demo": {

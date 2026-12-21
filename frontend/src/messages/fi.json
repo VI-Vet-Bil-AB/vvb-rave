@@ -2947,7 +2947,9 @@
         "mirror": "Peilatut poistot",
         "importCleanup": "Poista tuotu posti lähteestä",
         "spam": "Roskapostiraportti",
-        "quiet": "Hiljaiset tarkistukset"
+        "quiet": "Hiljaiset tarkistukset",
+        "invitations": "Kutsut",
+        "calendarMail": "Kalenterivastaukset"
       },
       "triggers": {
         "auto": "automaattinen",
@@ -3002,7 +3004,12 @@
         "mirrorDeleted": "poistettu pysyvästi täällä",
         "imported": "{count, plural, one {# viesti tuotu} other {# viestiä tuotu}}",
         "alreadyHere": "{count} jo täällä",
-        "importFailed": "{count} epäonnistui"
+        "importFailed": "{count} epäonnistui",
+        "invitationsSent": "{count, plural, one {# vieraalle lähetetty} other {# vieraalle lähetetty}}",
+        "calendarApplied": "{method} viety kalenteriin",
+        "calendarRefused": "{method} ei oikealta lähettäjältä, ohitettu",
+        "calendarStale": "{method} kalenteria vanhempi, ohitettu",
+        "calendarIgnored": "{method} ohitettu"
       },
       "retention": {
         "title": "Historia",
@@ -4062,7 +4069,12 @@
       "ssoPrecondition": "Palvelimelta puuttuu SSO-edellytys (WEBAUTHN_RP_ORIGIN, käyttäjähakemisto tai SSO-palveluntarjoaja).",
       "invitationExistingAccount": "Tämä tili on kirjautunut aiemmin. Pyydä käyttäjää yhdistämään SSO kohdasta Asetukset → Tietoturva.",
       "ssoRequired": "Tälle palvelimelle kirjautuminen vaatii kertakirjautumisen.",
-      "ssoAdminLockout": "Tämä on viimeinen SSO-palveluntarjoaja tai ylläpitäjän linkki, jolla voi kirjautua; poista vain SSO -kirjautuminen käytöstä ensin."
+      "ssoAdminLockout": "Tämä on viimeinen SSO-palveluntarjoaja tai ylläpitäjän linkki, jolla voi kirjautua; poista vain SSO -kirjautuminen käytöstä ensin.",
+      "calendarInvitesLimit": "Kutsusähköpostien raja on toistaiseksi täynnä (tunnissa tai vuorokaudessa). Yritä myöhemmin uudelleen.",
+      "calendarInvitesNoSender": "Mikään osoitteistasi ei ole tämän kokouksen järjestäjä, joten Rave ei voi lähettää vieraille sähköpostia.",
+      "calendarInvitesDemo": "Demo ei lähetä kutsuja.",
+      "calendarTooManyGuests": "Kokouksessa voi olla enintään 100 vierasta.",
+      "calendarOrganizerInvalid": "Valitse jokin omista osoitteistasi kutsujen lähettäjäksi."
     }
   },
   "compose": {
@@ -5050,7 +5062,10 @@
       "deleteMessage": "{count, plural, =0 {Kalenteri on tyhjä.} one {Sen # tapahtuma poistetaan sen mukana.} other {Sen # tapahtumaa poistetaan sen mukana.}} Tätä ei voi perua.",
       "deleteConfirm": "Poista",
       "saveFailed": "Kalenterin tallennus epäonnistui: {error}",
-      "deleteFailed": "Kalenterin poisto epäonnistui: {error}"
+      "deleteFailed": "Kalenterin poisto epäonnistui: {error}",
+      "organizer": "Lähetä kutsut osoitteesta",
+      "organizerDefault": "Oletusosoite",
+      "organizerHint": "Rave lähettää tämän kalenterin kokousten vieraille sähköpostia tästä osoitteesta."
     },
     "quickList": {
       "button": "Kalenterit",
@@ -5110,6 +5125,25 @@
       "timesLocked": "Vain {organizer} voi muuttaa aikaa, vieraita tai toistoa tai poistaa tapahtuman.",
       "changedBy": "Viimeksi muuttanut: {login}",
       "chooseCalendar": "Kalenteri"
+    },
+    "invitations": {
+      "notice": "Rave lähettää kutsut sähköpostilla {count, plural, one {# vieraalle} other {# vieraalle}} osoitteesta {from}.",
+      "noticeUpdate": "Rave lähettää muutoksen sähköpostilla {count, plural, one {# vieraalle} other {# vieraalle}} osoitteesta {from}.",
+      "send": "Lähetä vieraille sähköposti",
+      "notSending": "Vieraille ei lähetetä sähköpostia tällä kertaa.",
+      "demo": "Demo ei lähetä kutsuja; vieraat tallennetaan tapahtuman mukana.",
+      "tooMany": "Sähköpostilla voi kutsua enintään {max} vierasta.",
+      "queued": "Kutsut {count, plural, one {# vieraalle} other {# vieraalle}} ovat lähtevien kansiossa.",
+      "cancelQueued": "Peruutukset {count, plural, one {# vieraalle} other {# vieraalle}} ovat lähtevien kansiossa.",
+      "notSent": "Vieraille ei lähetetty sähköpostia: {reason}",
+      "guests": "Vieraat",
+      "partstat": {
+        "accepted": "Hyväksytty",
+        "declined": "Hylätty",
+        "tentative": "Ehkä",
+        "needsAction": "Ei vielä vastausta",
+        "delegated": "Delegoitu"
+      }
     }
   },
   "demo": {
