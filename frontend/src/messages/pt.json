@@ -3296,7 +3296,11 @@
       "encryptedPart": "Parte criptografada",
       "decryptedPart": "Parte descriptografada (não assinada)",
       "partFailed": "Esta parte não pôde ser descriptografada (pode estar criptografada para outra pessoa)",
-      "fileFailed": "não pôde ser descriptografado"
+      "fileFailed": "não pôde ser descriptografado",
+      "decryptedFiles": "Anexos descriptografados (a assinatura de cada arquivo é verificada separadamente)",
+      "filesSigned": "{signed} de {total} arquivos têm uma assinatura válida",
+      "fileSigned": "Assinado",
+      "fileNoKey": "Sem chave"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatário} other {# destinatários}}",

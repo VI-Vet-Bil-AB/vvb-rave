@@ -64,9 +64,11 @@ export function encryptedAttachments(message: Pick<MessageDetail, "attachments">
 }
 
 /** The status line of a signature, as for PGP/MIME. */
-export function PgpStatusLine({ status, from, source = null, className, testId }: {
+export function PgpStatusLine({ status, from, source = null, className, testId, label }: {
   status: PgpVerified;
   from: string | null;
+  /** Text in place of the status's own (several files' statuses summed up). */
+  label?: ReactNode;
   /** Where the sender's key came from (WKD or a key server), shown with a good signature. */
   source?: KeySource | null;
   className?: string;
@@ -95,7 +97,9 @@ export function PgpStatusLine({ status, from, source = null, className, testId }
         <ShieldAlert className="size-4 text-muted-foreground shrink-0" />
       )}
       <span className="text-xs font-medium">
-        {status === "valid"
+        {label !== undefined
+          ? label
+          : status === "valid"
           ? <>
               {t("signedBy", { address: from ?? t("unknownSigner") })}
               <PgpKeySourceNote source={source} />
@@ -158,6 +162,43 @@ export function PgpDecryptBox({ label, hasKeys, decrypting, error, onDecrypt }: 
       {error && <p className="text-xs text-red-700 dark:text-red-300 mt-2" role="alert">{t("decryptFailed")}</p>}
     </div>
   );
+}
+
+/** A decrypted file's own signature status, on its chip. */
+function FileStatus({ status }: { status: PgpVerified }) {
+  const t = useTranslations("reader.pgp");
+  const Icon = status === "valid" ? ShieldCheck : status === "invalid" ? ShieldOff : ShieldAlert;
+  return (
+    <span
+      data-testid="pgp-file-status"
+      data-status={status}
+      className={cn(
+        "inline-flex items-center gap-1 rounded px-1 font-medium",
+        status === "valid" ? "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300"
+          : status === "invalid" ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"
+          : "text-muted-foreground",
+      )}
+    >
+      <Icon className="size-3 shrink-0" />
+      {status === "valid" ? t("fileSigned")
+        : status === "invalid" ? t("invalidSignature")
+        : status === "no_key" ? t("fileNoKey")
+        : t("notSigned")}
+    </span>
+  );
+}
+
+const WORST: PgpVerified[] = ["invalid", "no_key", "unsigned", "idle", "valid"];
+
+/**
+ * The files' statuses summed up: "Signed by" only when every file has a
+ * good signature, none when no file is signed, else the worst status with
+ * how many of them are signed.
+ */
+export function filesSummary(statuses: PgpVerified[]): { status: PgpVerified; signed: number; total: number } | null {
+  if (statuses.length === 0 || statuses.every((s) => s === "unsigned")) return null;
+  const status = WORST.find((w) => statuses.includes(w)) ?? "unsigned";
+  return { status, signed: statuses.filter((s) => s === "valid").length, total: statuses.length };
 }
 
 type Decrypted = { text: string; verified: PgpVerified };
@@ -366,13 +407,25 @@ export function InlinePgpView({ message, source, files, body }: {
       onDecrypt={handleDecrypt}
     />
   );
-  const fileStatus = decryptedFiles.find((f) => f.verified !== "unsigned")?.verified;
+  const summary = filesSummary(decryptedFiles.map((f) => f.verified));
+  // Files have their own signatures: a status for each, and the text's
+  // status (above the text) never stands for them.
   const decryptedFileList = (decryptedFiles.length > 0 || failedFiles.length > 0) && (
-    <>
-      {fileStatus && (
-        <PgpStatusLine status={fileStatus} from={message.from_address ?? null} source={keySource} className="mx-4 mt-4" testId="inline-pgp-files-status" />
+    <div data-testid="inline-pgp-files">
+      <div className="mx-4 mt-4 text-xs text-muted-foreground">{t("decryptedFiles")}</div>
+      {summary && (
+        <PgpStatusLine
+          status={summary.status}
+          from={message.from_address ?? null}
+          source={keySource}
+          className="mx-4 mt-2"
+          testId="inline-pgp-files-status"
+          label={summary.status === "valid" ? undefined : t("filesSigned", { signed: summary.signed, total: summary.total })}
+        />
       )}
-      {decryptedFiles.length > 0 && <LocalFiles files={decryptedFiles} testId="pgp-attachments" />}
+      {decryptedFiles.length > 0 && (
+        <LocalFiles files={decryptedFiles} testId="pgp-attachments" badge={(i) => <FileStatus status={decryptedFiles[i].verified} />} />
+      )}
       {failedFiles.length > 0 && (
         <ul className="flex flex-wrap gap-2 border-b border-border px-4 py-2" data-testid="inline-pgp-files-failed">
           {failedFiles.map((name, i) => (
@@ -384,7 +437,7 @@ export function InlinePgpView({ message, source, files, body }: {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
   const partFailed = (
     <div className="flex items-center gap-2 border-b border-border bg-muted p-3 text-xs font-medium" data-testid="inline-pgp-part-failed">
@@ -416,12 +469,12 @@ export function InlinePgpView({ message, source, files, body }: {
         ) : (s.kind === "signed" || (decrypted && status !== "unsigned")) && (
           <PgpStatusLine status={status} from={message.from_address ?? null} source={keySource} className="mx-4 mt-4" testId="inline-pgp-status" />
         )}
-        {decryptedFileList}
         {content !== undefined && (
           <div className="p-4" data-testid="inline-pgp-block" data-kind={s.kind}>
             <Text text={content} />
           </div>
         )}
+        {decryptedFileList}
       </div>
     );
   }

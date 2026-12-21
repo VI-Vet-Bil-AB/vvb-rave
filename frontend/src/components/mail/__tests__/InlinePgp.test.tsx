@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MessageDetail } from "@/types/message";
-import { InlinePgpView, encryptedAttachments, inlinePgpSource } from "../ReadingPane/InlinePgp";
+import { InlinePgpView, encryptedAttachments, filesSummary, inlinePgpSource } from "../ReadingPane/InlinePgp";
 
 const SIGNED = "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\nSigned words\n-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n";
 const ENCRYPTED = "-----BEGIN PGP MESSAGE-----\n\nhIwD\n-----END PGP MESSAGE-----\n";
@@ -224,6 +224,53 @@ describe("inline PGP in the reading pane", () => {
     const box = await decryptWith("wrong");
     expect(await within(box).findByRole("alert")).toBeTruthy();
     expect(screen.getByTestId("inline-pgp-decrypt")).toBeTruthy();
+  });
+
+  it("sums up files' statuses: Signed by only when every file is good", () => {
+    expect(filesSummary([])).toBeNull();
+    expect(filesSummary(["unsigned", "unsigned"])).toBeNull();
+    expect(filesSummary(["valid", "valid"])).toEqual({ status: "valid", signed: 2, total: 2 });
+    expect(filesSummary(["valid", "unsigned"])).toEqual({ status: "unsigned", signed: 1, total: 2 });
+    expect(filesSummary(["valid", "no_key", "invalid"])).toEqual({ status: "invalid", signed: 1, total: 3 });
+  });
+
+  it("gives each decrypted file its own status, the text's status not covering them", async () => {
+    crypto.decrypt.mockResolvedValue({ text: "Secret words", verified: "valid" });
+    crypto.decryptFile.mockImplementation(async ({ filename }: { filename: string }) => ({
+      filename: filename.replace(/\.pgp$/, ""),
+      contentType: "application/pdf",
+      data: new Uint8Array([1]),
+      verified: filename === "signed.pdf.pgp" ? "valid" : "unsigned",
+    }));
+    show(message(`\n${ENCRYPTED}`, [att("1", "signed.pdf.pgp"), att("2", "loose.pdf.pgp")] as MessageDetail["attachments"]));
+    await decryptWith("pw");
+    expect(await screen.findByText("Secret words")).toBeTruthy();
+    expect(screen.getByTestId("inline-pgp").getAttribute("data-layout")).toBe("whole");
+    // The text's own status, then the text, then the files with theirs.
+    const textStatus = screen.getByTestId("inline-pgp-status");
+    expect(textStatus.getAttribute("data-status")).toBe("valid");
+    const files = screen.getByTestId("inline-pgp-files");
+    expect(textStatus.compareDocumentPosition(screen.getByTestId("inline-pgp-block")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("inline-pgp-block").compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(files).getByText(/checked on its own/)).toBeTruthy();
+    // Not every file is signed: no "Signed by" over them.
+    const summary = within(files).getByTestId("inline-pgp-files-status");
+    expect(summary.getAttribute("data-status")).toBe("unsigned");
+    expect(summary.textContent).toContain("1 of 2 files have a valid signature");
+    expect(summary.textContent).not.toContain("Signed by");
+    const chips = within(files).getAllByTestId("pgp-file-status");
+    expect(chips.map((c) => c.getAttribute("data-status"))).toEqual(["valid", "unsigned"]);
+    expect(chips[0].closest("button")?.textContent).toContain("signed.pdf");
+    expect(chips[1].closest("button")?.textContent).toContain("loose.pdf");
+  });
+
+  it("says Signed by over the files when every one is good", async () => {
+    crypto.decryptFile.mockResolvedValue({ filename: "a.pdf", contentType: "application/pdf", data: new Uint8Array([1]), verified: "valid" });
+    show(message("Files.", [att("1", "a.pdf.pgp")] as MessageDetail["attachments"]));
+    await decryptWith("pw");
+    const summary = await screen.findByTestId("inline-pgp-files-status");
+    expect(summary.getAttribute("data-status")).toBe("valid");
+    expect(summary.textContent).toContain("Signed by anna@example.com");
   });
 
   it("finds armor in an HTML-only body", () => {

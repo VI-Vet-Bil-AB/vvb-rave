@@ -200,7 +200,8 @@ encrypting, verifying and decrypting all happen there.
   in an HTML message without a text part is found too.
 - Files encrypted one by one (`report.pdf.pgp`, `.gpg`, an `.asc` that is not a key or a
   signature) are offered for decryption with the same passphrase and listed decrypted under the
-  message, to open or save; nothing decrypted goes back to the server. Which attachments are
+  message, to open or save, each with its own signature status (*Signed by* above them only
+  when every file has a good signature); nothing decrypted goes back to the server. Which attachments are
   encrypted is told from their data, so a detached signature (`release.tar.gz.asc`) or a public
   key sent along (`pubkey.gpg`) is left as it is. A block or file your key cannot open (one
   encrypted for someone else) is marked *could not be decrypted*; the rest is still shown.

@@ -3296,7 +3296,11 @@
       "encryptedPart": "Parte cifrada",
       "decryptedPart": "Parte descifrada (sin firmar)",
       "partFailed": "Esta parte no se pudo descifrar (puede estar cifrada para otra persona)",
-      "fileFailed": "no se pudo descifrar"
+      "fileFailed": "no se pudo descifrar",
+      "decryptedFiles": "Adjuntos descifrados (la firma de cada archivo se comprueba por separado)",
+      "filesSigned": "{signed} de {total} archivos tienen una firma válida",
+      "fileSigned": "Firmado",
+      "fileNoKey": "Sin clave"
     },
     "recipients": {
       "title": "{count, plural, one {# destinatario} other {# destinatarios}}",

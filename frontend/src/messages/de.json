@@ -3296,7 +3296,11 @@
       "encryptedPart": "Verschlüsselter Teil",
       "decryptedPart": "Entschlüsselter Teil (nicht signiert)",
       "partFailed": "Dieser Teil konnte nicht entschlüsselt werden (er ist vielleicht für jemand anderen verschlüsselt)",
-      "fileFailed": "konnte nicht entschlüsselt werden"
+      "fileFailed": "konnte nicht entschlüsselt werden",
+      "decryptedFiles": "Entschlüsselte Anhänge (die Signatur jeder Datei wird einzeln geprüft)",
+      "filesSigned": "{signed} von {total} Dateien haben eine gültige Signatur",
+      "fileSigned": "Signiert",
+      "fileNoKey": "Kein Schlüssel"
     },
     "recipients": {
       "title": "{count, plural, one {# Empfänger} other {# Empfänger}}",

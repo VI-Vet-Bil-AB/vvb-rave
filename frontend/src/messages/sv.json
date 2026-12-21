@@ -3296,7 +3296,11 @@
       "encryptedPart": "Krypterad del",
       "decryptedPart": "Dekrypterad del (inte signerad)",
       "partFailed": "Den här delen kunde inte dekrypteras (den kan vara krypterad för någon annan)",
-      "fileFailed": "kunde inte dekrypteras"
+      "fileFailed": "kunde inte dekrypteras",
+      "decryptedFiles": "Dekrypterade bilagor (varje fils signatur kontrolleras för sig)",
+      "filesSigned": "{signed} av {total} filer har en giltig signatur",
+      "fileSigned": "Signerad",
+      "fileNoKey": "Ingen nyckel"
     },
     "recipients": {
       "title": "{count, plural, one {# mottagare} other {# mottagare}}",

@@ -3296,7 +3296,11 @@
       "encryptedPart": "Kryptert del",
       "decryptedPart": "Dekryptert del (ikke signert)",
       "partFailed": "Denne delen kunne ikke dekrypteres (den kan være kryptert for noen andre)",
-      "fileFailed": "kunne ikke dekrypteres"
+      "fileFailed": "kunne ikke dekrypteres",
+      "decryptedFiles": "Dekrypterte vedlegg (hver fils signatur kontrolleres for seg)",
+      "filesSigned": "{signed} av {total} filer har en gyldig signatur",
+      "fileSigned": "Signert",
+      "fileNoKey": "Ingen nøkkel"
     },
     "recipients": {
       "title": "{count, plural, one {# mottaker} other {# mottakere}}",

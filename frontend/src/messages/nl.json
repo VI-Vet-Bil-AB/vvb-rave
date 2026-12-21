@@ -3296,7 +3296,11 @@
       "encryptedPart": "Versleuteld deel",
       "decryptedPart": "Ontsleuteld deel (niet ondertekend)",
       "partFailed": "Dit deel kon niet worden ontsleuteld (het is misschien voor iemand anders versleuteld)",
-      "fileFailed": "kon niet worden ontsleuteld"
+      "fileFailed": "kon niet worden ontsleuteld",
+      "decryptedFiles": "Ontsleutelde bijlagen (de handtekening van elk bestand wordt apart gecontroleerd)",
+      "filesSigned": "{signed} van {total} bestanden hebben een geldige handtekening",
+      "fileSigned": "Ondertekend",
+      "fileNoKey": "Geen sleutel"
     },
     "recipients": {
       "title": "{count, plural, one {# ontvanger} other {# ontvangers}}",

@@ -3296,7 +3296,11 @@
       "encryptedPart": "Encrypted part",
       "decryptedPart": "Decrypted part (not signed)",
       "partFailed": "This part could not be decrypted (it may be encrypted for someone else)",
-      "fileFailed": "could not be decrypted"
+      "fileFailed": "could not be decrypted",
+      "decryptedFiles": "Decrypted attachments (each file's signature is checked on its own)",
+      "filesSigned": "{signed} of {total} files have a valid signature",
+      "fileSigned": "Signed",
+      "fileNoKey": "No key"
     },
     "recipients": {
       "title": "{count, plural, one {# Recipient} other {# Recipients}}",
