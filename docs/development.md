@@ -104,7 +104,7 @@ one line in the registry:
    `#[derive(Deserialize)] struct Args` for the arguments (`run!(handler, no_args)` for none).
    Then add `domain::NAME` to `TOOLS` in `tools.rs`, where it should appear in `tools/list`.
 2. **Scope.** Use an existing scope from `auth::app_tokens` when the tool fits one. A new scope
-   goes in `MCP_SCOPES` and in Settings → AI agents (with its translations), and is never ticked
+   goes in `MCP_SCOPES` and in Settings → Apps & access (`frontend/src/hooks/useAppTokens.ts` and `settings.agents.scopes`, with its translations), and is never ticked
    for existing tokens. `run_checked` in `mcp/mod.rs` refuses a tool whose scope the token lacks
    and checks the mail login before the handler runs (every call counts against the rate limit);
    a tool that reaches other people (sends mail or a chat message, mails an event's guests) also

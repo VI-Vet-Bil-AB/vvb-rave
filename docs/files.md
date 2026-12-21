@@ -310,8 +310,9 @@ https://mail.example.com/dav/files/
 (with `BASE_PATH`, under it: `https://example.com/webmail/dav/files/`). Off unless Files is on,
 and never in the demo.
 
-**Sign in with an app password, not your account password.** In Settings → Security →
-*Files on your computer*, create an app password for each device (name it after the device).
+**Sign in with an app password, not your account password.** In Settings → Apps & access,
+*Give access* → *My files on a computer* makes an app password for each device (name it after
+the device, and choose under *Expires* whether it stops working on a given day).
 Creating one asks for your password again (and your second step, if you have one), as changes to
 how you sign in do; you are not asked again for ten minutes. The page shows the address and your user name (your Rave login); the password is shown once.
 Your account password never works for WebDAV, so two-step verification is not bypassed; the

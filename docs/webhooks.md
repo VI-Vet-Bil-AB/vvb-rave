@@ -468,7 +468,7 @@ Do the real work after answering, or in the background.
   it may hold a token.
 - **Re-authentication** guards everything that sends more of your data somewhere new (see
   [Setting one up](#setting-one-up)). Changes are written to the activity log under
-  Settings → AI agents → Activity.
+  Settings → Apps & access → Activity.
 - **Limits**: 5 hooks per user, 8 deliveries in flight on the server, one in flight per hook,
   15 s per attempt, one test every 5 seconds per hook.
 - The hook is a nudge, not an authorization: a receiver that acts on mail should read it through
