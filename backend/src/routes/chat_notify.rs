@@ -19,7 +19,7 @@ use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::chat::joined;
+use crate::matrix::chat::joined;
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;

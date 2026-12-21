@@ -15,7 +15,7 @@ use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::matrix::special::without_keys;
 
-use super::chat::joined;
+use crate::matrix::chat::joined;
 
 /// Longest wait for an event the homeserver must be asked for.
 const FETCH: std::time::Duration = std::time::Duration::from_secs(5);

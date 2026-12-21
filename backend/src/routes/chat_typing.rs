@@ -23,7 +23,7 @@ use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
 
-use super::chat::joined;
+use crate::matrix::chat::joined;
 
 #[derive(Deserialize)]
 pub struct TypingBody {

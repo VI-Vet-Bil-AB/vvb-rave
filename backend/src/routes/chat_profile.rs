@@ -41,7 +41,7 @@ use crate::error::AppError;
 use crate::matrix::bridges::login_for;
 use crate::matrix::{self, Account};
 
-use super::chat::joined;
+use crate::matrix::chat::joined;
 use super::chat_new::contacts_of;
 
 /// Longest wait for the bridge's contact list (the panel shows without it).

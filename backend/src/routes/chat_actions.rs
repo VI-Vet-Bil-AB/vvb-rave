@@ -56,7 +56,7 @@ use crate::error::AppError;
 use crate::matrix::rooms::{avatar_path, event_shown, valid_mxc};
 use crate::matrix::UserClient;
 
-use super::chat::joined;
+use crate::matrix::chat::joined;
 
 /// The room's network does not do this (or not any more for this message).
 const CHAT_NOT_SUPPORTED: &str = "CHAT_NOT_SUPPORTED";
@@ -294,7 +294,7 @@ pub async fn unreact(
 pub async fn edit(
     Extension(session): Extension<SessionState>,
     Path((id, event)): Path<(String, String)>,
-    Json(b): Json<super::chat_compose::SendBody>,
+    Json(b): Json<crate::matrix::chat::send::SendBody>,
 ) -> Result<Response, AppError> {
     let (c, room) = joined(&session.user_hash, &id).await?;
     let (t, ev) = item(&c, &room, &event).await?;
@@ -321,7 +321,7 @@ pub async fn edit(
     if let Some(code) = edit_refusal(features.as_ref(), u64::from(ev.timestamp().0), crate::matrix::now_ms(), edits) {
         return Err(refused(StatusCode::FORBIDDEN, code, "This message can no longer be edited"));
     }
-    let content = super::chat_compose::content(&b)?;
+    let content = crate::matrix::chat::send::content(&b)?;
     t.edit(&ev.identifier(), EditedContent::RoomMessage(content)).await.map_err(timeline_failed)?;
     Ok(Json(json!({ "status": "queued" })).into_response())
 }
@@ -582,7 +582,7 @@ pub(super) async fn check_visible(user: &str, c: &UserClient, room: &str, event:
     if let Some(history) = histories.get(room) {
         let not_found = || AppError::NotFound("No such message".into());
         if !history.events.contains(event) { return Err(not_found()) }
-        let joined = super::chat::joined_room(&c.client, room)?;
+        let joined = crate::matrix::chat::joined_room(&c.client, room)?;
         let ev = tokio::time::timeout(SAVED_FETCH, joined.load_or_fetch_event(&event_id(event)?, None)).await
             .map_err(|_| not_found())?.map_err(|_| not_found())?;
         let raw: Value = ev.raw().deserialize_as().unwrap_or_default();

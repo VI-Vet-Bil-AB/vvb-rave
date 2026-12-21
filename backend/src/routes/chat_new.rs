@@ -55,7 +55,7 @@ use crate::matrix::{self, boards, Account, UserClient};
 use crate::tasks::shared;
 
 use super::chat::{account_client, client, login_error};
-use super::chat_direct::{dm_lock, existing, remember_dm, wait_joined};
+use crate::matrix::chat::direct::{dm_lock, existing, remember_dm, wait_joined};
 
 const CHAT_ADDRESS_INVALID: &str = "CHAT_ADDRESS_INVALID";
 const CHAT_ADDRESS_PERSON: &str = "CHAT_ADDRESS_PERSON";
