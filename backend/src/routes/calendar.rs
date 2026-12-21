@@ -315,92 +315,89 @@ pub async fn update_event(
     Json(UpdateEventBody { event: mut body, time_zone }): Json<UpdateEventBody>,
 ) -> Result<Response, AppError> {
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?;
-    if is_graph_event(&db_pool_manager, &session.user_hash, &id).await? {
-        let current = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-            let id = id.clone();
-            move |conn| crate::calendar::store::get_event(conn, &id)
-        })
-        .await
-        .map_err(AppError::InternalError)?
-        .ok_or_else(|| AppError::NotFound(format!("Event '{id}' not found")))?;
-        let zone = form_zone(&db_pool_manager, &session.user_hash, time_zone.as_deref()).await;
-        let input = crate::calendar::caldav_accounts::edit::EventInput {
-            title: body.title.unwrap_or(current.title),
-            description: body.description.unwrap_or(current.description),
-            location: body.location.unwrap_or(current.location),
-            start: body.start_time.unwrap_or(current.start_time),
-            end: body.end_time.unwrap_or(current.end_time),
-            all_day: body.all_day.unwrap_or(current.all_day),
-            zone,
-            meeting_url: None,
-            attendees: attendee_list(&body.attendees.unwrap_or(current.attendees)),
-            rule: body.recurrence_rule,
-            reminder_minutes: body.reminder_minutes,
-        };
-        let new_id = graph_service()?.update_event(&session.user_hash, &id, &input, scope).await.map_err(caldav_refusal)?;
-        return google_event_response(&db_pool_manager, &session.user_hash, new_id).await;
+    let home = event_home(&db_pool_manager, &session.user_hash, &id).await?;
+    if let EventHome::Rave = home {
+        return update_rave_event(&db_pool_manager, &session, id, body, time_zone, scope).await;
     }
-    if crate::calendar::store::parse_cal_id(&id).is_some() {
-        let svc = caldav_service()?;
-        let current = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-            let id = id.clone();
-            move |conn| crate::calendar::store::get_event(conn, &id)
-        })
-        .await
-        .map_err(AppError::InternalError)?
-        .ok_or_else(|| AppError::NotFound(format!("Event '{id}' not found")))?;
-        let me = my_addresses(&db_pool_manager, &session).await;
-        let zone = form_zone(&db_pool_manager, &session.user_hash, time_zone.as_deref()).await;
-        let input = crate::calendar::caldav_accounts::edit::EventInput {
-            title: body.title.unwrap_or(current.title),
-            description: body.description.unwrap_or(current.description),
-            location: body.location.unwrap_or(current.location),
-            start: body.start_time.unwrap_or(current.start_time),
-            end: body.end_time.unwrap_or(current.end_time),
-            all_day: body.all_day.unwrap_or(current.all_day),
-            zone,
-            meeting_url: body.meeting_url,
-            attendees: attendee_list(&body.attendees.unwrap_or(current.attendees)),
-            rule: body.recurrence_rule,
-            reminder_minutes: body.reminder_minutes,
-        };
-        let new_id = svc.update_event(&session.user_hash, &id, &input, scope, &me).await.map_err(caldav_refusal)?;
-        return google_event_response(&db_pool_manager, &session.user_hash, new_id).await;
+    // Refused before anything is read where the calendar cannot be written.
+    match home {
+        EventHome::CalDav => {
+            caldav_service()?;
+        }
+        EventHome::Google { .. } if crate::calendar::google::global().is_none() => {
+            return Err(AppError::ServiceUnavailable("Google calendars are not set up".to_string()));
+        }
+        _ => {}
     }
-    if let Some((account_id, event_id)) = crate::calendar::google::parse_id(&id) {
-        let g = crate::calendar::google::global()
-            .ok_or_else(|| AppError::ServiceUnavailable("Google calendars are not set up".to_string()))?;
-        // Changed fields over the event as it is now.
-        let current = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-            let id = id.clone();
-            move |conn| crate::calendar::store::get_event(conn, &id)
-        })
-        .await
-        .map_err(AppError::InternalError)?
-        .ok_or_else(|| AppError::NotFound(format!("Event '{id}' not found")))?;
-        let input = crate::calendar::google::EventInput {
-            title: body.title.unwrap_or(current.title),
-            description: body.description.unwrap_or(current.description),
-            location: body.location.unwrap_or(current.location),
-            start_time: body.start_time.unwrap_or(current.start_time),
-            end_time: body.end_time.unwrap_or(current.end_time),
-            all_day: body.all_day.unwrap_or(current.all_day),
-            attendees: attendee_list(&body.attendees.unwrap_or(current.attendees)),
-            time_zone,
-            recurrence: body.recurrence_rule,
-            quiet,
-        };
-        let new_id = g
-            .update_event(&db_pool_manager, &session.user_hash, account_id, &event_id, &input, scope)
-            .await
-            .map_err(|e| {
+    // Changed fields over the event as it is now.
+    let current = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
+        let id = id.clone();
+        move |conn| crate::calendar::store::get_event(conn, &id)
+    })
+    .await
+    .map_err(AppError::InternalError)?
+    .ok_or_else(|| AppError::NotFound(format!("Event '{id}' not found")))?;
+    let new_id = match home {
+        EventHome::Graph | EventHome::CalDav => {
+            let zone = form_zone(&db_pool_manager, &session.user_hash, time_zone.as_deref()).await;
+            let graph = matches!(home, EventHome::Graph);
+            let input = crate::calendar::caldav_accounts::edit::EventInput {
+                title: body.title.unwrap_or(current.title),
+                description: body.description.unwrap_or(current.description),
+                location: body.location.unwrap_or(current.location),
+                start: body.start_time.unwrap_or(current.start_time),
+                end: body.end_time.unwrap_or(current.end_time),
+                all_day: body.all_day.unwrap_or(current.all_day),
+                zone,
+                meeting_url: if graph { None } else { body.meeting_url },
+                attendees: attendee_list(&body.attendees.unwrap_or(current.attendees)),
+                rule: body.recurrence_rule,
+                reminder_minutes: body.reminder_minutes,
+            };
+            if graph {
+                graph_service()?.update_event(&session.user_hash, &id, &input, scope).await.map_err(caldav_refusal)?
+            } else {
+                let svc = caldav_service()?;
+                let me = my_addresses(&db_pool_manager, &session).await;
+                svc.update_event(&session.user_hash, &id, &input, scope, &me).await.map_err(caldav_refusal)?
+            }
+        }
+        EventHome::Google { account_id, event_id } => {
+            let g = crate::calendar::google::global()
+                .ok_or_else(|| AppError::ServiceUnavailable("Google calendars are not set up".to_string()))?;
+            let input = crate::calendar::google::EventInput {
+                title: body.title.unwrap_or(current.title),
+                description: body.description.unwrap_or(current.description),
+                location: body.location.unwrap_or(current.location),
+                start_time: body.start_time.unwrap_or(current.start_time),
+                end_time: body.end_time.unwrap_or(current.end_time),
+                all_day: body.all_day.unwrap_or(current.all_day),
+                attendees: attendee_list(&body.attendees.unwrap_or(current.attendees)),
+                time_zone,
+                recurrence: body.recurrence_rule,
+                quiet,
+            };
+            g.update_event(&db_pool_manager, &session.user_hash, account_id, &event_id, &input, scope).await.map_err(|e| {
                 tracing::warn!(error = %e, "Updating Google event failed");
                 google_refusal(e)
-            })?;
-        return google_event_response(&db_pool_manager, &session.user_hash, new_id).await;
-    }
+            })?
+        }
+        EventHome::Rave => unreachable!("handled above"),
+    };
+    google_event_response(&db_pool_manager, &session.user_hash, new_id).await
+}
+
+/// A change to an event of Rave's own calendars.
+async fn update_rave_event(
+    db_pool_manager: &db::pool::DbPoolManager,
+    session: &SessionState,
+    id: String,
+    mut body: UpdateEvent,
+    time_zone: Option<String>,
+    scope: db::calendar_series::Scope,
+) -> Result<Response, AppError> {
     body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
-    let updated = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
+    let updated = db::pool::with_user_db(db_pool_manager, &session.user_hash, {
         let id = id.clone();
         move |conn| {
             db::calendar::remember_time_zone(conn, body.time_zone.as_deref())?;
@@ -427,6 +424,31 @@ fn read_only() -> AppError {
 /// Microsoft calendars (not in demo mode, nor without Microsoft sign-in).
 fn graph_service() -> Result<&'static Arc<crate::calendar::graph_accounts::GraphAccounts>, AppError> {
     crate::calendar::graph_accounts::global().ok_or_else(read_only)
+}
+
+/// Which calendar an event id is in: what the event routes dispatch on.
+enum EventHome {
+    /// An Outlook / Microsoft 365 calendar (`cal:` of a Microsoft account).
+    Graph,
+    /// Another `cal:` calendar: a CalDAV server's (subscriptions are refused
+    /// there as read-only).
+    CalDav,
+    Google { account_id: i64, event_id: String },
+    /// Rave's own calendars.
+    Rave,
+}
+
+async fn event_home(pool: &db::pool::DbPoolManager, user_hash: &str, id: &str) -> Result<EventHome, AppError> {
+    if is_graph_event(pool, user_hash, id).await? {
+        return Ok(EventHome::Graph);
+    }
+    if crate::calendar::store::parse_cal_id(id).is_some() {
+        return Ok(EventHome::CalDav);
+    }
+    if let Some((account_id, event_id)) = crate::calendar::google::parse_id(id) {
+        return Ok(EventHome::Google { account_id, event_id });
+    }
+    Ok(EventHome::Rave)
 }
 
 /// Whether an id names an event of an Outlook / Microsoft 365 calendar.
@@ -538,22 +560,25 @@ pub async fn delete_event(
     Path(id): Path<String>,
     Query(ScopeQuery { scope, quiet }): Query<ScopeQuery>,
 ) -> Result<Response, AppError> {
-    if is_graph_event(&db_pool_manager, &session.user_hash, &id).await? {
-        graph_service()?.delete_event(&session.user_hash, &id, scope).await.map_err(caldav_refusal)?;
-        return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
-    }
-    if crate::calendar::store::parse_cal_id(&id).is_some() {
-        let me = my_addresses(&db_pool_manager, &session).await;
-        caldav_service()?.delete_event(&session.user_hash, &id, scope, &me).await.map_err(caldav_refusal)?;
-        return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
-    }
-    if let Some((account_id, event_id)) = crate::calendar::google::parse_id(&id) {
-        let g = crate::calendar::google::global()
-            .ok_or_else(|| AppError::ServiceUnavailable("Google calendars are not set up".to_string()))?;
-        g.delete_event(&db_pool_manager, &session.user_hash, account_id, &event_id, scope, quiet)
-            .await
-            .map_err(google_refusal)?;
-        return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+    match event_home(&db_pool_manager, &session.user_hash, &id).await? {
+        EventHome::Graph => {
+            graph_service()?.delete_event(&session.user_hash, &id, scope).await.map_err(caldav_refusal)?;
+            return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+        }
+        EventHome::CalDav => {
+            let me = my_addresses(&db_pool_manager, &session).await;
+            caldav_service()?.delete_event(&session.user_hash, &id, scope, &me).await.map_err(caldav_refusal)?;
+            return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+        }
+        EventHome::Google { account_id, event_id } => {
+            let g = crate::calendar::google::global()
+                .ok_or_else(|| AppError::ServiceUnavailable("Google calendars are not set up".to_string()))?;
+            g.delete_event(&db_pool_manager, &session.user_hash, account_id, &event_id, scope, quiet)
+                .await
+                .map_err(google_refusal)?;
+            return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+        }
+        EventHome::Rave => {}
     }
     let deleted = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
         let id = id.clone();
@@ -826,30 +851,32 @@ pub async fn respond(
     Path(id): Path<String>,
     Json(body): Json<RespondBody>,
 ) -> Result<Response, AppError> {
-    if is_graph_event(&services.db_pool_manager, &session.user_hash, &id).await? {
-        graph_service()?.respond(&session.user_hash, &id, &body.response).await.map_err(caldav_refusal)?;
-        return Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": "microsoft" })).into_response());
-    }
-    if crate::calendar::store::parse_cal_id(&id).is_some() {
-        let answer = match body.response.as_str() {
-            "accepted" => crate::calendar::invite::PartStat::Accepted,
-            "tentative" => crate::calendar::invite::PartStat::Tentative,
-            "declined" => crate::calendar::invite::PartStat::Declined,
-            _ => return Err(AppError::BadRequest("Unknown response".to_string())),
-        };
-        let me = my_addresses(&services.db_pool_manager, &session).await;
-        let done = caldav_service()?.respond(&session.user_hash, &id, answer.as_str(), &me).await.map_err(caldav_refusal)?;
-        let (via, organizer) = if done.scheduled {
-            ("caldav", None)
-        } else {
-            let gate = gate.as_ref().map(|Extension(g)| g);
-            let organizer = crate::routes::messages::invite::mail_reply(&services, &session, &done.ics, &done.attendee, answer, gate).await?;
-            ("mail", Some(organizer))
-        };
-        return Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": via, "organizer": organizer })).into_response());
-    }
-    let (account_id, event_id) =
-        crate::calendar::google::parse_id(&id).ok_or_else(|| AppError::BadRequest("Only Google and CalDAV events can be answered here".to_string()))?;
+    let (account_id, event_id) = match event_home(&services.db_pool_manager, &session.user_hash, &id).await? {
+        EventHome::Graph => {
+            graph_service()?.respond(&session.user_hash, &id, &body.response).await.map_err(caldav_refusal)?;
+            return Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": "microsoft" })).into_response());
+        }
+        EventHome::CalDav => {
+            let answer = match body.response.as_str() {
+                "accepted" => crate::calendar::invite::PartStat::Accepted,
+                "tentative" => crate::calendar::invite::PartStat::Tentative,
+                "declined" => crate::calendar::invite::PartStat::Declined,
+                _ => return Err(AppError::BadRequest("Unknown response".to_string())),
+            };
+            let me = my_addresses(&services.db_pool_manager, &session).await;
+            let done = caldav_service()?.respond(&session.user_hash, &id, answer.as_str(), &me).await.map_err(caldav_refusal)?;
+            let (via, organizer) = if done.scheduled {
+                ("caldav", None)
+            } else {
+                let gate = gate.as_ref().map(|Extension(g)| g);
+                let organizer = crate::routes::messages::invite::mail_reply(&services, &session, &done.ics, &done.attendee, answer, gate).await?;
+                ("mail", Some(organizer))
+            };
+            return Ok(Json(serde_json::json!({ "status": "ok", "response": body.response, "via": via, "organizer": organizer })).into_response());
+        }
+        EventHome::Google { account_id, event_id } => (account_id, event_id),
+        EventHome::Rave => return Err(AppError::BadRequest("Only Google and CalDAV events can be answered here".to_string())),
+    };
     let g = crate::calendar::google::global()
         .ok_or_else(|| AppError::ServiceUnavailable("Google calendars are not set up".to_string()))?;
     g.respond(&services.db_pool_manager, &session.user_hash, account_id, &event_id, &body.response)
