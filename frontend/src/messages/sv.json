@@ -5171,6 +5171,8 @@
     "invitations": {
       "notice": "Rave mejlar inbjudningar till {count, plural, one {# gäst} other {# gäster}} från {from}.",
       "noticeUpdate": "Rave mejlar ändringen till {count, plural, one {# gäst} other {# gäster}} från {from}.",
+      "cancelNotice": "Rave mejlar en avbokning till {count, plural, one {# gäst} other {# gäster}} från {from}.",
+      "cancelDemo": "Demon skickar inga avbokningar.",
       "send": "Mejla gästerna",
       "notSending": "Gästerna mejlas inte den här gången.",
       "demo": "Demon skickar inga inbjudningar; gästerna sparas med händelsen.",

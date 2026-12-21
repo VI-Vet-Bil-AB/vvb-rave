@@ -10,6 +10,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useDeleteEvent } from "@/hooks/useCalendar";
 import { formatTime, formatDateISO } from "./calendarUtils";
+import { CancellationNoticeFor } from "./InvitationNotice";
 import type { RecurrenceScope } from "@/types/calendar";
 import { useTranslations } from "@/lib/i18n";
 import { formatCalendarDate } from "@/lib/i18n/format";
@@ -54,6 +55,9 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
   const ref = useRef<HTMLDivElement>(null);
   const deleteEvent = useDeleteEvent();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Whether deleting a meeting emails its guests a cancellation (where Rave sends them).
+  const [sendCancel, setSendCancel] = useState(true);
+  const quiet = sendCancel ? undefined : true;
 
   const handleClose = useCallback(() => {
     setConfirmDelete(false);
@@ -114,7 +118,10 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
               </button>}
               {!state.timesLocked && <button
                 type="button"
-                onClick={() => setConfirmDelete(true)}
+                onClick={() => {
+                  setSendCancel(true);
+                  setConfirmDelete(true);
+                }}
                 className="flex w-full items-center gap-2.5 px-3 py-1.5 text-sm text-destructive hover:bg-destructive/10"
               >
                 <Trash2 className="size-3.5 shrink-0" />
@@ -128,6 +135,9 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
               <p className="mb-2 truncate text-xs text-muted-foreground">
                 {t("confirmDelete", { title: state.eventTitle })}
               </p>
+              <div className="mb-2 empty:hidden">
+                <CancellationNoticeFor eventId={state.eventId} send={sendCancel} onSendChange={setSendCancel} />
+              </div>
               <div className="flex flex-col gap-1">
                 {(["this", "following", "all"] as RecurrenceScope[]).map((scope) => (
                   <button
@@ -135,7 +145,7 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
                     type="button"
                     disabled={deleteEvent.isPending}
                     onClick={() =>
-                      deleteEvent.mutate({ id: state.eventId, scope }, { onSuccess: () => { selectEvent(null); handleClose(); } })
+                      deleteEvent.mutate({ id: state.eventId, scope, quiet }, { onSuccess: () => { selectEvent(null); handleClose(); } })
                     }
                     className="rounded px-2 py-1 text-left text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
                   >
@@ -158,6 +168,9 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
               <p className="mb-2 truncate text-xs text-muted-foreground">
                 {t("confirmDelete", { title: state.eventTitle })}
               </p>
+              <div className="mb-2 empty:hidden">
+                <CancellationNoticeFor eventId={state.eventId} send={sendCancel} onSendChange={setSendCancel} />
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -170,7 +183,7 @@ export function CalendarContextMenu({ state, onClose, timeFormat, onAddSticker, 
                   type="button"
                   disabled={deleteEvent.isPending}
                   onClick={() => {
-                    deleteEvent.mutate(state.eventId, {
+                    deleteEvent.mutate({ id: state.eventId, quiet }, {
                       onSuccess: () => { selectEvent(null); handleClose(); },
                     });
                   }}

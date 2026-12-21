@@ -18,7 +18,7 @@ import { useGoogleCalendars,
   useUpdateEvent,
   useCalendarEvent,
 } from "@/hooks/useCalendar";
-import { getEventColorClasses, isRecurringEvent, shiftEnd, subscriptionCalendarId, toLocalInput,
+import { getEventColorClasses, isRecurringEvent, shiftEnd, toLocalInput,
   EVENT_COLORS,
   REMINDER_OPTIONS,
   formatDateTimeLocal,
@@ -35,7 +35,7 @@ import { sameRule } from "@/lib/recurrence";
 import type { RecurrenceScope, UpdateEventRequest } from "@/types/calendar";
 import { RepeatField } from "./RepeatField";
 import { RecurringScope } from "./RecurringScope";
-import { InvitationNotice, type SchedulingTarget } from "./InvitationNotice";
+import { InvitationNotice, eventSchedulingTarget, type SchedulingTarget } from "./InvitationNotice";
 const TARGET_KEY = "rav-calendar-target";
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -290,19 +290,9 @@ export function EventForm() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (showEventForm) setSendInvites(true);
   }, [showEventForm, editingEventId]);
-  // The calendar whose invitations Rave may send: Rave's own, or a CalDAV one
-  // (the server tells whether it does that itself). Google and Outlook mail
-  // their guests themselves; someone else's meeting is not the user's to send.
-  // In a calendar shared with the user, only a meeting they made (from their
-  // own account).
+  // The calendar whose invitations Rave may send (`eventSchedulingTarget`).
   const schedulingTarget = useMemo<SchedulingTarget>(() => {
-    if (isEditing) {
-      if (!editingEvent || editingEvent.source === "invite" || editingEvent.guest_copy) return null;
-      if (editingEvent.shared) return editingEvent.shared.mails_guests ? { shared: true } : null;
-      if (editingEvent.calendar_id !== undefined) return { calendar: moveTo ?? editingEvent.calendar_id };
-      const caldavCalendar = editingEvent.source === "caldav" ? subscriptionCalendarId(editingEvent.id) : null;
-      return caldavCalendar !== null ? { caldav: caldavCalendar } : null;
-    }
+    if (isEditing) return eventSchedulingTarget(editingEvent, moveTo);
     const chosen = targetValid ? target : "";
     if (chosen === "") return { calendar: null };
     if (chosen.startsWith("rave:")) return { calendar: Number(chosen.slice(5)) };

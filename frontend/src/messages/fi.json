@@ -5171,6 +5171,8 @@
     "invitations": {
       "notice": "Rave lähettää kutsut sähköpostilla {count, plural, one {# vieraalle} other {# vieraalle}} osoitteesta {from}.",
       "noticeUpdate": "Rave lähettää muutoksen sähköpostilla {count, plural, one {# vieraalle} other {# vieraalle}} osoitteesta {from}.",
+      "cancelNotice": "Rave lähettää peruutuksen sähköpostilla {count, plural, one {# vieraalle} other {# vieraalle}} osoitteesta {from}.",
+      "cancelDemo": "Demo ei lähetä peruutuksia.",
       "send": "Lähetä vieraille sähköposti",
       "notSending": "Vieraille ei lähetetä sähköpostia tällä kertaa.",
       "demo": "Demo ei lähetä kutsuja; vieraat tallennetaan tapahtuman mukana.",

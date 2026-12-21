@@ -34,6 +34,8 @@ vi.mock("@/stores/useUiStore", () => ({
 
 vi.mock("@/hooks/useCalendar", () => ({
   useDeleteEvent: () => mockDeleteEvent,
+  useCalendarEvent: () => ({ data: undefined }),
+  useSchedulingInfo: () => ({ data: undefined }),
 }));
 
 vi.mock("@/lib/motion/AnimatedDiv", () => ({
@@ -96,7 +98,7 @@ describe("CalendarContextMenu", () => {
     // Two delete buttons - first is the initial "Delete", second is confirm "Delete"
     const deleteButtons = screen.getAllByText("Delete");
     fireEvent.click(deleteButtons[deleteButtons.length - 1]);
-    expect(mockDeleteEvent.mutate).toHaveBeenCalledWith("ev-1", expect.any(Object));
+    expect(mockDeleteEvent.mutate).toHaveBeenCalledWith({ id: "ev-1" }, expect.any(Object));
   });
 
   it("Escape in confirm step goes back to main menu without closing", () => {
