@@ -112,28 +112,82 @@ pub fn get_job(conn: &Connection, id: &str) -> Result<Option<JobRow>, String> {
         .map_err(|e| format!("Failed to read tag job: {e}"))
 }
 
-/// The job still running (or cut short by a restart), if any.
-pub fn running_job(conn: &Connection) -> Result<Option<String>, String> {
-    conn.query_row(
-        "SELECT id FROM tag_jobs WHERE state = 'running' ORDER BY created_at LIMIT 1",
-        [],
-        |row| row.get(0),
-    )
-    .optional()
-    .map_err(|e| format!("Failed to read tag jobs: {e}"))
+/// Why reading the jobs failed (the functions moved off `String` errors so far).
+#[derive(Debug)]
+pub enum TagJobsError {
+    Sql(rusqlite::Error),
+}
+
+impl std::fmt::Display for TagJobsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TagJobsError::Sql(e) => write!(f, "tag jobs: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for TagJobsError {}
+
+impl From<rusqlite::Error> for TagJobsError {
+    fn from(e: rusqlite::Error) -> Self {
+        TagJobsError::Sql(e)
+    }
+}
+
+/// For callers still on `String` errors (`db::pool::with_user_db`).
+impl From<TagJobsError> for String {
+    fn from(e: TagJobsError) -> Self {
+        e.to_string()
+    }
+}
+
+/// Kinds of job kept here that run on their own, apart from the tag and bulk
+/// jobs (a mail import, `crate::fetch::mail_import`, takes hours): left out
+/// of [`running_job`] and [`list_jobs`].
+pub const SEPARATE_KINDS: &[&str] = &["mail_import"];
+
+/// The tag or bulk job still running (or cut short by a restart), if any.
+pub fn running_job(conn: &Connection) -> Result<Option<String>, TagJobsError> {
+    Ok(conn
+        .query_row(
+            "SELECT id FROM tag_jobs WHERE state = 'running' AND kind NOT IN (SELECT value FROM json_each(?1)) ORDER BY created_at LIMIT 1",
+            [separate_kinds()],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+fn separate_kinds() -> String {
+    serde_json::to_string(SEPARATE_KINDS).unwrap_or_default()
+}
+
+/// The job of `kind` still running (or cut short by a restart), if any.
+pub fn running_of_kind(conn: &Connection, kind: &str) -> Result<Option<String>, TagJobsError> {
+    Ok(conn.query_row("SELECT id FROM tag_jobs WHERE state = 'running' AND kind = ?1 ORDER BY created_at LIMIT 1", [kind], |row| row.get(0)).optional()?)
+}
+
+/// Every job of `kind` with its plan, newest first.
+pub fn rows_of_kind(conn: &Connection, kind: &str) -> Result<Vec<JobRow>, TagJobsError> {
+    let mut stmt = conn.prepare(&format!("SELECT {COLUMNS} FROM tag_jobs WHERE kind = ?1 ORDER BY created_at DESC, rowid DESC"))?;
+    let rows = stmt.query_map([kind], read_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The jobs of `kind` (as [`rows_of_kind`], at most 50).
+pub fn list_of_kind(conn: &Connection, kind: &str) -> Result<Vec<JobRow>, TagJobsError> {
+    Ok(rows_of_kind(conn, kind)?.into_iter().take(50).collect())
 }
 
 /// Running jobs and those that ended in the last week, newest first.
-pub fn list_jobs(conn: &Connection) -> Result<Vec<TagJob>, String> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {COLUMNS} FROM tag_jobs
-             WHERE state = 'running' OR finished_at IS NULL OR finished_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')
+pub fn list_jobs(conn: &Connection) -> Result<Vec<TagJob>, TagJobsError> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM tag_jobs
+             WHERE (state = 'running' OR finished_at IS NULL OR finished_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days'))
+               AND kind NOT IN (SELECT value FROM json_each(?1))
              ORDER BY created_at DESC LIMIT 20"
-        ))
-        .map_err(|e| format!("Failed to prepare tag jobs: {e}"))?;
-    let rows = stmt.query_map([], read_row).map_err(|e| format!("Failed to list tag jobs: {e}"))?;
-    rows.map(|r| r.map(|r| r.job)).collect::<Result<_, _>>().map_err(|e| format!("Failed to read tag job: {e}"))
+    ))?;
+    let rows = stmt.query_map([separate_kinds()], read_row)?;
+    Ok(rows.map(|r| r.map(|r| r.job)).collect::<Result<_, _>>()?)
 }
 
 pub fn save_plan(conn: &Connection, id: &str, plan: &str) -> Result<(), String> {

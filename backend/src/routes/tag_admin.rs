@@ -628,7 +628,7 @@ pub async fn list_jobs_handler(
     services: AppServices,
 ) -> Result<Response, AppError> {
     let db_pool_manager = &services.db_pool_manager;
-    let jobs = db::pool::with_user_db(db_pool_manager, &session.user_hash, store::list_jobs).await.map_err(db_err)?;
+    let jobs = db::pool::with_user_db(db_pool_manager, &session.user_hash, |c| Ok(store::list_jobs(c)?)).await.map_err(db_err)?;
     if jobs.iter().any(|j| j.state == state::RUNNING) && tag_jobs::running(&session.user_hash).is_none() {
         let ctx = job_ctx(&services, &session)?;
         tag_jobs::resume_pending(ctx).await;
@@ -671,7 +671,8 @@ pub async fn resume_job_handler(
                 return Ok(None);
             }
             let Some(row) = store::get_job(conn, &id)? else { return Ok(Some(false)) };
-            if row.job.state != state::FAILED {
+            // A mail import resumes through its own routes (`/api/mail-import`).
+            if row.job.state != state::FAILED || store::SEPARATE_KINDS.contains(&row.job.kind.as_str()) {
                 return Ok(Some(false));
             }
             store::set_state(conn, &id, state::RUNNING, None)?;
