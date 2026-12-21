@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::auth::session::SessionState;
 use crate::calendar::events::{self, NewEventIn};
 use crate::calendar::ics;
-use crate::calendar::scheduling::{self, own};
+use crate::calendar::scheduling;
 use crate::calendar::sharing::{self, ShareError};
 use crate::db;
 use crate::db::calendar::{CreateEvent, UpdateCalendarSettings, UpdateEvent};
@@ -66,44 +66,7 @@ pub async fn list_events(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Query(params): Query<ListEventsParams>,
 ) -> Result<Response, AppError> {
-    let events = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        let mut events = db::calendar::list_events(conn, &params.start, &params.end)?;
-        for e in &mut events {
-            e.calendars = vec![format!("rave:{}", e.calendar_id.unwrap_or(1))];
-        }
-        // Other calendars' events (Google, subscriptions), minus meetings
-        // already in Rave's own calendar; those name the other calendars
-        // too, so hiding Rave's in the quick list leaves them shown.
-        let own: std::collections::HashMap<String, usize> = events
-            .iter()
-            .enumerate()
-            .filter_map(|(i, e)| e.source_uid.as_ref().map(|u| (format!("{u}|{}", e.start_time), i)))
-            .collect();
-        let remote = crate::calendar::store::events_in_range(conn, &params.start, &params.end).unwrap_or_default();
-        let mut shown = Vec::with_capacity(remote.len());
-        for g in remote {
-            match g.source_uid.as_ref().and_then(|u| own.get(&format!("{u}|{}", g.start_time))) {
-                Some(&at) => {
-                    for c in g.calendars {
-                        if !events[at].calendars.contains(&c) {
-                            events[at].calendars.push(c);
-                        }
-                    }
-                }
-                None => shown.push(g),
-            }
-        }
-        events.extend(shown);
-        Ok(events)
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-
-    // Fetch changes from Google in the background (at most once a minute).
-    if let Some(g) = crate::calendar::google::global() {
-        g.sync_soon(Arc::clone(&db_pool_manager), &session.user_hash);
-    }
-
+    let events = events::list(&db_pool_manager, &session.user_hash, params.start, params.end).await?;
     Ok(Json(serde_json::json!({ "events": events })).into_response())
 }
 
@@ -155,42 +118,7 @@ pub async fn get_event(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Path(id): Path<String>,
 ) -> Result<Response, AppError> {
-    // A shared calendar's event is never reached here (agents use this).
-    if id.starts_with("share:") {
-        return Err(AppError::NotFound(format!("Event '{id}' not found")));
-    }
-    let event = db::pool::with_user_db(&db_pool_manager, &session.user_hash, {
-        let (id, login) = (id.clone(), session.email.clone());
-        move |conn| {
-            if crate::calendar::store::is_remote_id(&id) {
-                crate::calendar::store::get_event(conn, &id)
-            } else {
-                let mut event = db::calendar::get_event(conn, &id)?;
-                // A meeting the user organizes: its guests and their answers.
-                if let Some(e) = event.as_mut() {
-                    let me = scheduling::incoming::own_addresses(conn, &login);
-                    e.guests = own::guest_views(conn, e, &me)?;
-                }
-                Ok(event)
-            }
-        }
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-
-    let Some(mut event) = event else { return Err(AppError::NotFound(format!("Event '{id}' not found"))) };
-    // A CalDAV meeting someone else organizes: no editing, an answer instead.
-    if event.source == "caldav" {
-        let me = my_addresses(&db_pool_manager, &session).await;
-        let eid = id.clone();
-        if let Ok(Some((guest, answer))) =
-            db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |c| crate::calendar::caldav_accounts::edit::viewer_state(c, &eid, &me)).await
-        {
-            event.guest_copy = guest;
-            event.my_response = answer;
-        }
-    }
-    Ok(Json(event).into_response())
+    Ok(Json(events::get(&db_pool_manager, &session, &id).await?).into_response())
 }
 
 pub use crate::calendar::events::GoogleTarget;
@@ -319,33 +247,6 @@ pub(crate) fn caldav_refusal(e: crate::calendar::caldav_accounts::edit::EditErro
         }
         EditError::Internal(m) => AppError::InternalError(m),
     }
-}
-
-/// The user's addresses (identities and login), to know their ATTENDEE line
-/// and to organize meetings as.
-pub(crate) async fn my_addresses(pool: &db::pool::DbPoolManager, session: &SessionState) -> Vec<String> {
-    let mut out: Vec<String> = vec![session.email.clone()];
-    let found = db::pool::with_user_db(pool, &session.user_hash, |c| {
-        let mut all: Vec<String> = db::identities::list_identities(c)?.into_iter().map(|i| i.email).collect();
-        // Connected accounts (mail, Microsoft) and Google accounts: their
-        // addresses are the user's too.
-        let mut st = c
-            .prepare("SELECT username FROM fetch_accounts UNION SELECT email FROM google_accounts")
-            .map_err(|e| e.to_string())?;
-        let more = st.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
-        for a in more {
-            let a = a.map_err(|e| e.to_string())?;
-            if a.contains('@') {
-                all.push(a);
-            }
-        }
-        Ok(all)
-    })
-    .await;
-    if let Ok(found) = found {
-        out.extend(found);
-    }
-    out
 }
 
 /// `DELETE /api/calendar/events/{id}`

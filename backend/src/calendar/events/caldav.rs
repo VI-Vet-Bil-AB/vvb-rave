@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Change, changed_input, current, edit_input, form_zone, invitations_json, saved};
+use super::{Change, changed_input, current, edit_input, form_zone, invitations_json, my_addresses, saved};
 use crate::auth::session::SessionState;
 use crate::calendar::caldav_accounts::edit;
 use crate::calendar::invite::PartStat;
@@ -15,7 +15,7 @@ use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
 use crate::routes::AppServices;
-use crate::routes::calendar::{caldav_refusal, caldav_service, my_addresses};
+use crate::routes::calendar::{caldav_refusal, caldav_service};
 use crate::routes::messages::invite::MailGate;
 
 pub(super) async fn create(services: &AppServices, session: &SessionState, calendar: i64, body: &CreateEvent, time_zone: Option<String>, quiet: bool) -> Result<Value, AppError> {
