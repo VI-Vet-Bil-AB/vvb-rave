@@ -2,18 +2,15 @@
 //! attachment's text, the folders, the user's own addresses and the
 //! address book's suggestions.
 
-use axum::extract::Query;
-use axum::Extension;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mailbox::{drafts_folder, folder_uid_props, message_detail, own_identity, require_folder, sees_folder};
 use super::send::draft_of;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, untrusted, user_configured, user_db, MAX_SEARCH, MAX_BODY_CHARS, MAX_THREAD, MAX_THREAD_BODY_CHARS, MAX_ATTACHMENT_CHARS, MAX_DATA_BYTES};
 use crate::auth::app_tokens::SCOPE_MAIL_READ;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
-use crate::routes;
 use crate::routes::messages::types::{AddressEntry, AttachmentMeta, MessageDetailResponse};
 
 pub(super) const SEARCH_MAIL: ToolDef = ToolDef {
@@ -446,16 +443,9 @@ async fn lookup_contact(ctx: &ToolCtx, a: ContactArgs) -> Result<ToolOutput, Too
     if a.query.trim().is_empty() {
         return Err("Give a name or address".into());
     }
-    let params = routes::contacts::AutocompleteParams { q: Some(a.query), limit: a.limit.unwrap_or(10).clamp(1, 25) };
-    let v = answer(
-        routes::contacts::autocomplete_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Query(params))
-            .await,
-    )
-    .await?;
-    let people: Vec<Value> = v["suggestions"]
-        .as_array()
-        .map(|s| s.iter().map(|p| json!({ "name": p["name"], "address": p["email"], "source": p["source"] })).collect())
-        .unwrap_or_default();
+    let limit = a.limit.unwrap_or(10).clamp(1, 25);
+    let found = outcome(crate::contacts::lookup::autocomplete(&ctx.services.db_pool_manager, &ctx.session.user_hash, Some(&a.query), limit).await).await?;
+    let people: Vec<Value> = found.into_iter().map(|p| json!({ "name": p.name, "address": p.email, "source": p.source })).collect();
     let count = people.len();
     Ok(ToolOutput { text: untrusted(&format!("{count} people."), &json!({ "people": people })), count: Some(count as i64), detail: None })
 }

@@ -12,6 +12,7 @@ use crate::contacts::vcard::Fields;
 use crate::db::contacts::Entry;
 use crate::db::contacts::Contact;
 use crate::contacts::address_books::BookOwner;
+use crate::contacts::lookup::AutocompleteSuggestion;
 use crate::contacts::write::{self, ContactInput, Replacing, contact_refusal, google_contacts, owner_of, save_local};
 use crate::error::AppError;
 
@@ -61,20 +62,6 @@ pub struct ListContactsResponse {
     pub total_count: usize,
 }
 
-/// A single autocomplete suggestion.
-#[derive(Serialize)]
-pub struct AutocompleteSuggestion {
-    pub email: String,
-    pub name: String,
-    pub source: Option<String>,
-    /// Unix time the user last sent mail to this address (0 = never).
-    #[serde(default)]
-    pub last_sent: i64,
-    /// Unix time mail from this address last arrived (0 = never).
-    #[serde(default)]
-    pub last_received: i64,
-}
-
 /// Response envelope for `GET /api/contacts/autocomplete`.
 #[derive(Serialize)]
 pub struct AutocompleteResponse {
@@ -93,31 +80,8 @@ pub async fn list_contacts_handler(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Query(params): Query<ListContactsParams>,
 ) -> Result<Response, AppError> {
-    struct ContactsPage {
-        contacts: Vec<Contact>,
-        total_count: usize,
-    }
-
-    // The Contacts view opening: Google's changes fetched in the background
-    // (with the calendars and tasks, at most once a minute).
-    if params.offset == 0 && params.q.as_deref().is_none_or(|q| q.trim().is_empty())
-        && let Some(g) = crate::calendar::google::global()
-    {
-        g.sync_soon(Arc::clone(&db_pool_manager), &session.user_hash);
-    }
-    let ContactsPage { contacts, total_count } = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        let query = params.q.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty());
-        let limit = params.limit.min(200);
-
-        let mut contacts = db::contacts::list_contacts(conn, query, limit, params.offset)?;
-        // Contacts linked as one person say so (the list shows the person once).
-        crate::contacts::people::annotate(conn, &mut contacts)?;
-        let total_count = db::contacts::count_contacts(conn, query)?;
-
-        Ok(ContactsPage { contacts, total_count })
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
+    let crate::contacts::lookup::ContactsPage { contacts, total_count } =
+        crate::contacts::lookup::list(&db_pool_manager, &session.user_hash, params.q, params.limit, params.offset).await?;
 
     Ok(Json(ListContactsResponse {
         contacts,
@@ -195,81 +159,7 @@ pub async fn autocomplete_handler(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Query(params): Query<AutocompleteParams>,
 ) -> Result<Response, AppError> {
-    let query = params
-        .q
-        .as_deref()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string());
-
-    let Some(query) = query else {
-        return Ok(Json(AutocompleteResponse {
-            suggestions: vec![],
-        })
-        .into_response());
-    };
-
-    let suggestions = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        // Search contacts first
-        let contacts = db::contacts::search_contacts(conn, &query, params.limit)?;
-        let recency = db::contacts::address_recency(conn)?;
-        let when = |email: &str| recency.get(&email.to_lowercase()).copied().unwrap_or((0, 0));
-
-        // Build suggestions from contacts with deduplication by email (lowercase)
-        let mut seen_emails = std::collections::HashSet::new();
-        let mut suggestions: Vec<AutocompleteSuggestion> = Vec::new();
-
-        for c in contacts {
-            if !db::contacts::is_plausible_address(&c.email) {
-                continue;
-            }
-            let email_lower = c.email.to_lowercase();
-            if seen_emails.insert(email_lower) {
-                let (last_sent, last_received) = when(&c.email);
-                suggestions.push(AutocompleteSuggestion {
-                    email: c.email,
-                    name: c.name,
-                    source: Some("contact".to_string()),
-                    last_sent,
-                    last_received,
-                });
-            }
-        }
-
-        // If we haven't hit the limit, also search known addresses
-        if suggestions.len() < params.limit as usize {
-            let remaining = params.limit as usize - suggestions.len();
-            let known = db::contacts::search_known_addresses(conn, &query, remaining as u32)?;
-
-            for k in known {
-                if !db::contacts::is_plausible_address(&k.email) {
-                    continue;
-                }
-                if !db::contacts::is_plausible_address(&k.email) {
-                continue;
-            }
-            let email_lower = k.email.to_lowercase();
-                if seen_emails.insert(email_lower) {
-                    let (last_sent, last_received) = when(&k.email);
-                    suggestions.push(AutocompleteSuggestion {
-                        email: k.email,
-                        name: k.name,
-                        source: Some("known".to_string()),
-                        last_sent,
-                        last_received,
-                    });
-                }
-            }
-        }
-
-        // Truncate to limit in case we went over
-        suggestions.truncate(params.limit as usize);
-
-        Ok(suggestions)
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
-
+    let suggestions = crate::contacts::lookup::autocomplete(&db_pool_manager, &session.user_hash, params.q.as_deref(), params.limit).await?;
     Ok(Json(AutocompleteResponse { suggestions }).into_response())
 }
 
