@@ -22,7 +22,7 @@ holds everything.
   [Repeating events](#repeating-events).
 - **Google calendars** from one or more Google accounts, shown side by side with their own colours.
   Events can be created, changed and deleted from Rave and are written back to Google. Turning a
-  calendar off hides it without touching it in Google. Setting up the Google connection:
+  calendar off takes it out of Rave without touching it in Google. Setting up the Google connection:
   [Google calendars](#google-calendars).
 - **Invitations in mail**: an invitation shows as a card with *Accept*, *Maybe* and *Decline*; the
   answer goes back to the organizer and the event lands in your calendar.
@@ -52,6 +52,30 @@ holds everything.
   progress (filled) or starts within 15 minutes (a ring); its tooltip names the meeting. All-day,
   cancelled and declined events don't count. Right-click or long-press the icon to open the
   meeting, or join it when it has a meeting link.
+
+## Showing and hiding calendars
+
+There are two levels:
+
+- **Off in Settings** (the checkbox or switch at the calendar in Settings → My account →
+  **Accounts**, or under *Tasks in the calendar* in Settings → Calendars for task lists): the
+  calendar is not in Rave at all. Its events are not in the calendar views, the *Calendars* list
+  below, search (the calendar's and *Search everything*), reminders, the meeting dot on the Calendar
+  icon or what agents see through the MCP server, and it is not offered as a calendar for new events.
+  What happens to its copy: a Google calendar's events are removed from Rave and no longer synced
+  (turning it on fetches them again); a CalDAV or Microsoft calendar is no longer synced, its last
+  copy kept hidden and brought up to date as soon as it is on again; a subscription keeps being
+  refreshed on its schedule, but a failing refresh no longer shows in the calendar's warning bar.
+  Rave's own calendar cannot be turned off.
+- **Hidden for now** with **Calendars** in the calendar's toolbar (on phones and narrow windows: in
+  the ☰ drawer). It lists the calendars that are on, grouped as *My calendars* (Rave's own), each
+  Google, CalDAV and Microsoft account, *Subscriptions* and *Tasks* (the task lists shown in the
+  calendar), each with its colour and a checkbox. A click hides or shows that calendar's events at
+  once. ⋯ → *Show only this* hides all the others; *Show all* at the bottom brings them back. The
+  choice is saved with your account, so your other devices show the same. Hiding is a view choice
+  only: the calendar keeps syncing, its events are still found by search, its reminders still
+  come and agents still see it. An event that is in two calendars (the same meeting in two Google
+  accounts, say) stays shown while one of them is.
 
 ## Repeating events
 
@@ -107,8 +131,9 @@ Good to know:
 The list shows when each subscription was last updated, how many events it has, and in words what
 went wrong if a refresh failed (the address is gone, it gives a sign-in page instead of a calendar,
 it is larger than 10 MB, …); the last good copy stays shown meanwhile. *Refresh now* fetches at
-once (at most once a minute). The switch hides a subscription without removing it; removing it
-changes nothing at the source.
+once (at most once a minute). The switch turns a subscription off without removing it (see
+[Showing and hiding calendars](#showing-and-hiding-calendars)); removing it changes nothing at the
+source.
 
 Good to know:
 
@@ -144,7 +169,7 @@ tasks have the same bar in their views. Google calendars are not covered yet.
    says why in words (wrong password, no CalDAV calendars at the address, a certificate the
    server does not trust, ...).
 3. The account appears as a card among your connected accounts. Its calendars are listed with a
-   checkbox to show or hide each one and a colour; task lists and other calendars without events
+   checkbox to turn each one on or off and a colour; task lists and other calendars without events
    are left out; a calendar the server does not let you change is marked *read-only*. The events
    appear in the calendar within a few seconds, marked *From ‹account› · ‹calendar›*.
 4. **New events** can go into any shown calendar you may change: pick it under *Calendar* in the
@@ -363,7 +388,7 @@ For a connected **Microsoft** account (Outlook.com, Hotmail, Live or Microsoft 3
 2. Microsoft asks you to sign in once more and to allow Rave to *read and write your calendars*
    (the mail permissions you gave before are kept). Sign in as the same account: another account
    is refused.
-3. Back in Rave the card lists the account's calendars with a checkbox to show or hide each one
+3. Back in Rave the card lists the account's calendars with a checkbox to turn each one on or off
    and a colour; the default calendar is marked *primary*, calendars Outlook does not let you
    change (birthdays, holidays, calendars shared with you read-only) *read-only*. The events
    appear within a few seconds, marked *From ‹account› · ‹calendar›*.

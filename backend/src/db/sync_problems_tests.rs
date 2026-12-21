@@ -36,6 +36,16 @@ fn a_subscription_counts_once_it_has_not_worked_for_six_hours() {
 }
 
 #[test]
+fn a_subscription_turned_off_does_not_warn() {
+    let c = open_test_db();
+    let id = source(&c, "ics", "Team", "error", Some(NOW - 7 * HOUR), Some("HTTP 404"));
+    c.execute("INSERT INTO cal_calendars (source_id, name, color, visible) VALUES (?1, 'Team', 'blue', 1)", [id]).unwrap();
+    assert_eq!(problems(&c, NOW).unwrap().len(), 1, "shown: warns");
+    c.execute("UPDATE cal_calendars SET visible = 0 WHERE source_id = ?1", [id]).unwrap();
+    assert!(problems(&c, NOW).unwrap().is_empty(), "off: not in the calendar, no warning");
+}
+
+#[test]
 fn a_refused_caldav_password_shows_in_every_view_the_account_feeds() {
     let c = open_test_db();
     let id = source(&c, "caldav", "Work", "needs_auth", Some(NOW - HOUR), Some("401"));

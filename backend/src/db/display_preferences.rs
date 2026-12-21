@@ -133,6 +133,95 @@ const META_ACCOUNT_DOTS: &str = "display.account_dots";
 const META_CALENDAR_HIDDEN_TASK_LISTS: &str = "calendar.hidden_task_lists";
 /// The most task lists kept hidden from the calendar.
 pub const MAX_CALENDAR_HIDDEN_TASK_LISTS: usize = 1000;
+/// Calendars and task lists hidden from the calendar view for now with the
+/// calendar's quick list (issue #171), unlike the switches in Settings, which
+/// take a calendar out of Rave: a JSON array of quick-list keys (see
+/// [`valid_calendar_quick_key`]). Hidden ones are kept, so a new calendar
+/// shows by default. In `user_meta`.
+const META_CALENDAR_QUICK_HIDDEN: &str = "calendar.quick_hidden";
+/// The most calendars kept hidden in the quick list.
+pub const MAX_CALENDAR_QUICK_HIDDEN: usize = 1000;
+/// The longest quick-list key (a Google calendar id is an address).
+const MAX_CALENDAR_QUICK_KEY: usize = 512;
+
+/// Whether `key` names a calendar or task list the quick list can hide:
+/// `rave:<calendar>` (Rave's own; today only `rave:1`, the calendar its
+/// events are in), `google:<account>:<calendar id>`, `cal:<calendar>`
+/// (CalDAV, Microsoft and subscribed calendars, as their event ids name
+/// them), `tasks:<list>`, or `share:<share>` (a calendar shared with the
+/// user, kept for when they exist). A key of a calendar that is gone is
+/// harmless and dropped with the next "Show all" or "Show only this".
+pub fn valid_calendar_quick_key(key: &str) -> bool {
+    let positive = |n: &str| !n.starts_with('+') && n.parse::<i64>().is_ok_and(|n| n > 0);
+    if key.len() > MAX_CALENDAR_QUICK_KEY || key.chars().any(char::is_control) {
+        return false;
+    }
+    match key.split_once(':') {
+        Some(("rave" | "cal" | "tasks" | "share", n)) => positive(n),
+        Some(("google", rest)) => rest.split_once(':').is_some_and(|(account, cal)| positive(account) && !cal.trim().is_empty()),
+        _ => false,
+    }
+}
+
+/// The calendars hidden in the quick list, in stored order, without repeats
+/// or junk.
+pub fn calendar_quick_hidden(conn: &Connection) -> Result<Vec<String>, String> {
+    let stored: Vec<String> = meta_get(conn, META_CALENDAR_QUICK_HIDDEN)?
+        .and_then(|v| serde_json::from_str::<Vec<String>>(&v).ok())
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for key in stored {
+        if valid_calendar_quick_key(&key) && !out.contains(&key) && out.len() < MAX_CALENDAR_QUICK_HIDDEN {
+            out.push(key);
+        }
+    }
+    Ok(out)
+}
+
+fn store_calendar_quick_hidden(conn: &Connection, keys: &[String]) -> Result<(), PrefsError> {
+    let value = serde_json::to_string(keys).map_err(|e| PrefsError::from(e.to_string()))?;
+    Ok(meta_set(conn, META_CALENDAR_QUICK_HIDDEN, &value)?)
+}
+
+/// Replaces the hidden calendars ("Show all", "Show only this").
+fn set_calendar_quick_hidden(conn: &Connection, keys: &[String]) -> Result<(), PrefsError> {
+    if keys.len() > MAX_CALENDAR_QUICK_HIDDEN {
+        return Err(PrefsError::invalid("calendar_quick_hidden", "too many hidden calendars"));
+    }
+    let mut out: Vec<String> = Vec::with_capacity(keys.len());
+    for key in keys {
+        if !valid_calendar_quick_key(key) {
+            return Err(PrefsError::invalid("calendar_quick_hidden", key.chars().take(80).collect::<String>()));
+        }
+        if !out.contains(key) {
+            out.push(key.clone());
+        }
+    }
+    store_calendar_quick_hidden(conn, &out)
+}
+
+/// Shows or hides one calendar in the quick list; the others are left as
+/// they are (two devices changing different calendars both keep theirs).
+fn set_calendar_quick_one(conn: &Connection, choice: &CalendarQuickChoice) -> Result<(), PrefsError> {
+    if !valid_calendar_quick_key(&choice.key) {
+        return Err(PrefsError::invalid("calendar_quick", choice.key.chars().take(80).collect::<String>()));
+    }
+    let mut keys = calendar_quick_hidden(conn)?;
+    let at = keys.iter().position(|k| *k == choice.key);
+    match (at, choice.shown) {
+        (Some(at), true) => {
+            keys.remove(at);
+        }
+        (None, false) => {
+            if keys.len() >= MAX_CALENDAR_QUICK_HIDDEN {
+                return Err(PrefsError::invalid("calendar_quick", "too many hidden calendars"));
+            }
+            keys.push(choice.key.clone());
+        }
+        _ => return Ok(()),
+    }
+    store_calendar_quick_hidden(conn, &keys)
+}
 
 /// The task list ids in a stored hidden list, sorted, without repeats or junk.
 fn parse_task_list_ids(value: &str) -> Vec<i64> {
@@ -345,6 +434,7 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
         .unwrap_or_else(|| crate::db::fetch_accounts::colour::AUTO.to_string());
     prefs.account_dots = meta_get(conn, META_ACCOUNT_DOTS)?.is_none_or(|v| v != "0");
     prefs.calendar_hidden_task_lists = calendar_hidden_task_lists(conn)?;
+    prefs.calendar_quick_hidden = calendar_quick_hidden(conn)?;
     prefs.keyboard_shortcut_overrides = shortcut_overrides(conn)?;
     Ok(prefs)
 }
@@ -472,6 +562,9 @@ pub struct DisplayPreferences {
     pub account_dots: bool,
     /// Task lists whose tasks the calendar leaves out (none by default).
     pub calendar_hidden_task_lists: Vec<i64>,
+    /// Calendars and task lists hidden from the calendar view with its quick
+    /// list (none by default; see [`valid_calendar_quick_key`]).
+    pub calendar_quick_hidden: Vec<String>,
 }
 
 /// A change of one shortcut set's keys (see `change_shortcut_overrides`).
@@ -484,6 +577,13 @@ pub struct ShortcutOverridesChange {
     /// Drop all of the set's changes first ("Reset all").
     #[serde(default)]
     pub reset: bool,
+}
+
+/// One calendar to show or hide in the calendar's quick list.
+#[derive(Debug, Deserialize)]
+pub struct CalendarQuickChoice {
+    pub key: String,
+    pub shown: bool,
 }
 
 /// One task list to show in the calendar or hide from it.
@@ -580,6 +680,12 @@ pub struct UpdateDisplayPreferences {
     /// Shows or hides one task list's tasks in the calendar; other lists are left as they are.
     #[serde(default)]
     pub calendar_task_list: Option<CalendarTaskList>,
+    /// Shows or hides one calendar in the calendar's quick list; others are left as they are.
+    #[serde(default)]
+    pub calendar_quick: Option<CalendarQuickChoice>,
+    /// Replaces the calendars hidden in the quick list ([] shows all).
+    #[serde(default)]
+    pub calendar_quick_hidden: Option<Vec<String>>,
 }
 
 fn deserialize_animation_mode_field<'de, D>(
@@ -678,6 +784,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 mailbox_colour: String::new(),
                 account_dots: true,
                 calendar_hidden_task_lists: Vec::new(),
+                calendar_quick_hidden: Vec::new(),
                 keyboard_shortcut_overrides: BTreeMap::new(),
             })
         },
@@ -730,6 +837,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             mailbox_colour: String::new(),
             account_dots: true,
             calendar_hidden_task_lists: Vec::new(),
+            calendar_quick_hidden: Vec::new(),
             keyboard_shortcut_overrides: BTreeMap::new(),
         }),
         Err(e) => Err(format!("Failed to get display preferences: {e}")),
@@ -999,6 +1107,12 @@ pub fn update_preferences(
     }
     if let Some(choice) = &data.calendar_task_list {
         set_calendar_task_list(conn, choice)?;
+    }
+    if let Some(keys) = &data.calendar_quick_hidden {
+        set_calendar_quick_hidden(conn, keys)?;
+    }
+    if let Some(choice) = &data.calendar_quick {
+        set_calendar_quick_one(conn, choice)?;
     }
     if let Some(change) = &data.shortcut_overrides {
         change_shortcut_overrides(conn, change)?;
@@ -2074,6 +2188,49 @@ mod tests {
         assert!(set(0, false).is_err());
         assert!(set(-5, false).is_err());
         assert_eq!(calendar_hidden_task_lists(&conn).unwrap(), [7], "a rejected value changes nothing");
+    }
+
+    #[test]
+    fn calendar_quick_hidden_defaults_to_none_and_is_kept_in_user_meta() {
+        let conn = crate::db::pool::open_test_db();
+        assert!(get_preferences(&conn).unwrap().calendar_quick_hidden.is_empty(), "every calendar shows");
+        let one = |key: &str, shown: bool| {
+            update_preferences(&conn, &UpdateDisplayPreferences { calendar_quick: Some(CalendarQuickChoice { key: key.into(), shown }), ..Default::default() })
+        };
+        let all = |keys: &[&str]| {
+            update_preferences(&conn, &UpdateDisplayPreferences { calendar_quick_hidden: Some(keys.iter().map(|k| k.to_string()).collect()), ..Default::default() })
+        };
+        assert_eq!(one("cal:4", false).unwrap().calendar_quick_hidden, ["cal:4"]);
+        assert_eq!(one("google:2:holidays@group.v.calendar.google.com", false).unwrap().calendar_quick_hidden, ["cal:4", "google:2:holidays@group.v.calendar.google.com"]);
+        assert_eq!(one("cal:4", false).unwrap().calendar_quick_hidden.len(), 2, "hiding twice keeps one");
+        let prefs = update_preferences(&conn, &UpdateDisplayPreferences { theme: Some("dark".into()), ..Default::default() }).unwrap();
+        assert_eq!(prefs.calendar_quick_hidden.len(), 2, "other updates leave it alone");
+        assert_eq!(calendar_quick_hidden(&conn).unwrap(), prefs.calendar_quick_hidden, "kept in user_meta");
+        assert_eq!(one("cal:4", true).unwrap().calendar_quick_hidden, ["google:2:holidays@group.v.calendar.google.com"]);
+        assert_eq!(all(&["rave:1", "tasks:3", "rave:1", "share:9"]).unwrap().calendar_quick_hidden, ["rave:1", "tasks:3", "share:9"], "replaced, repeats dropped");
+        assert!(all(&[]).unwrap().calendar_quick_hidden.is_empty(), "show all");
+        for bad in ["", "rave", "rave:0", "shared:9", "sub:2", "cal:", "cal:0", "cal:-1", "cal:x", "tasks:+3", "google:2", "google:0:x", "google:2: ", "mail:1", "cal:1\n"] {
+            assert!(one(bad, false).is_err(), "{bad:?} refused");
+            assert!(all(&[bad]).is_err(), "{bad:?} refused in a list");
+        }
+        assert!(all(&[&"x".repeat(600)]).is_err());
+        assert!(calendar_quick_hidden(&conn).unwrap().is_empty(), "a rejected value changes nothing");
+    }
+
+    #[test]
+    fn calendar_quick_hidden_is_bounded_and_ignores_junk() {
+        let conn = crate::db::pool::open_test_db();
+        meta_set(&conn, META_CALENDAR_QUICK_HIDDEN, "not json").unwrap();
+        assert!(calendar_quick_hidden(&conn).unwrap().is_empty());
+        meta_set(&conn, META_CALENDAR_QUICK_HIDDEN, r#"["cal:2","bogus","cal:2","rave:1"]"#).unwrap();
+        assert_eq!(calendar_quick_hidden(&conn).unwrap(), ["cal:2", "rave:1"]);
+        let full: Vec<String> = (1..=MAX_CALENDAR_QUICK_HIDDEN).map(|i| format!("cal:{i}")).collect();
+        meta_set(&conn, META_CALENDAR_QUICK_HIDDEN, &serde_json::to_string(&full).unwrap()).unwrap();
+        let hide = |key: &str| update_preferences(&conn, &UpdateDisplayPreferences { calendar_quick: Some(CalendarQuickChoice { key: key.into(), shown: false }), ..Default::default() });
+        assert!(hide("cal:5000").is_err(), "no more than the bound");
+        assert!(hide("cal:5").is_ok(), "an already hidden calendar is fine");
+        let too_many: Vec<String> = (1..=MAX_CALENDAR_QUICK_HIDDEN as i64 + 1).map(|i| format!("cal:{i}")).collect();
+        assert!(update_preferences(&conn, &UpdateDisplayPreferences { calendar_quick_hidden: Some(too_many), ..Default::default() }).is_err());
     }
 
     #[test]

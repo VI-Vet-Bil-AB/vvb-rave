@@ -3,6 +3,7 @@
 import { useMemo, useRef, useEffect, useLayoutEffect, useState } from "react";
 import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useCalendarEvents } from "@/hooks/useCalendar";
+import { useShownEvents } from "@/hooks/useCalendarQuickList";
 import {
   isRecurringEvent,
   getWeekDays,
@@ -66,7 +67,8 @@ export function WeekView({ weekStartsOn, showWeekNumbers = false, timeFormat, da
   const tasksByDay = useTasksByDay(range.start.slice(0, 10), range.end.slice(0, 10), background);
   const dayNotes = useCalendarDayNotes(range.start.slice(0, 10), range.end.slice(0, 10), background);
   const hasTasks = days.some((d) => (tasksByDay.get(formatDateISO(d))?.length ?? 0) > 0);
-  const events = useMemo(() => data?.events ?? [], [data]);
+  // Without the calendars hidden in the quick list (Calendars in the header).
+  const events = useShownEvents(data?.events);
 
   const hours = getHours();
 

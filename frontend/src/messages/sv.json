@@ -5023,7 +5023,18 @@
       "needsConsent": "Åtkomst till kalendern har inte getts (eller har dragits tillbaka). Logga in igen för att tillåta den; ett jobbkonto kan behöva godkännas av en administratör.",
       "confirmOff": "Stänga av kalendern för {email}? Dess kalendrar försvinner från Rave; inget ändras i Outlook."
     },
-    "moreTasks": "+{count} {count, plural, one {uppgift} other {uppgifter}}"
+    "moreTasks": "+{count} {count, plural, one {uppgift} other {uppgifter}}",
+    "quickList": {
+      "button": "Kalendrar",
+      "buttonHidden": "Kalendrar ({count} dolda)",
+      "myCalendars": "Mina kalendrar",
+      "raveCalendar": "Rave",
+      "subscriptions": "Prenumerationer",
+      "tasks": "Uppgifter",
+      "more": "Mer för {name}",
+      "showOnly": "Visa bara denna",
+      "showAll": "Visa alla"
+    }
   },
   "demo": {
     "banner": "Demo: påhittad e-post, återställs varje timme, inget lämnar den här servern",

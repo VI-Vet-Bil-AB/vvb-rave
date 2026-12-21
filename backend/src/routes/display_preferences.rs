@@ -276,4 +276,17 @@ mod tests {
         );
         assert!(bad.is_err(), "ids only");
     }
+
+    #[test]
+    fn test_calendar_quick_choices_deserialize() {
+        let parsed: UpdateDisplayPreferences = serde_json::from_value(json!({
+            "calendar_quick": { "key": "cal:4", "shown": false },
+            "calendar_quick_hidden": ["rave:1", "tasks:2"]
+        }))
+        .expect("payload should deserialize");
+        let choice = parsed.calendar_quick.expect("calendar_quick");
+        assert_eq!((choice.key.as_str(), choice.shown), ("cal:4", false));
+        assert_eq!(parsed.calendar_quick_hidden.expect("calendar_quick_hidden"), ["rave:1", "tasks:2"]);
+        assert!(serde_json::from_value::<UpdateDisplayPreferences>(json!({ "calendar_quick_hidden": "rave:1" })).is_err(), "a list only");
+    }
 }

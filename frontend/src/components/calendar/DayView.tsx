@@ -3,6 +3,7 @@
 import { useMemo, useRef, useEffect, useLayoutEffect, useState } from "react";
 import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useCalendarEvents } from "@/hooks/useCalendar";
+import { useShownEvents } from "@/hooks/useCalendarQuickList";
 import {
   isRecurringEvent,
   getDayViewRange,
@@ -48,7 +49,8 @@ export function DayView({ timeFormat, date, background = false }: DayViewProps) 
   const { data } = useCalendarEvents(range.start, range.end, { background });
   const openDayNote = useOpenDayNoteAction();
   const dayTasks = useTasksByDay(formatDateISO(selectedDate), formatDateISO(selectedDate), background).get(formatDateISO(selectedDate)) ?? [];
-  const events = useMemo(() => data?.events ?? [], [data]);
+  // Without the calendars hidden in the quick list (Calendars in the header).
+  const events = useShownEvents(data?.events);
 
   const hours = getHours();
 
