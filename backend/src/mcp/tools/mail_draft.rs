@@ -138,7 +138,7 @@ struct NewDraft {
     /// Sanitized already (`super::draft_parts::clean_html`).
     html: Option<String>,
     /// Checked already (`super::draft_parts::collect`).
-    files: Vec<routes::attachments::NewDraftFile>,
+    files: Vec<crate::drafts::attachments::NewDraftFile>,
     in_reply_to: Option<String>,
     references: Option<String>,
     identity: Option<i64>,
@@ -207,7 +207,7 @@ async fn save_draft(ctx: &ToolCtx, d: NewDraft, target: Target) -> Result<(Strin
     let files_size: usize = d.files.iter().map(|f| f.data.len()).sum();
     if !d.files.is_empty() {
         let s = &ctx.services;
-        if let Err(e) = routes::attachments::stage_files(&s.config, &s.db_pool_manager, &ctx.session.user_hash, draft_uuid, d.files).await {
+        if let Err(e) = crate::drafts::attachments::stage_files(&s.config, &s.db_pool_manager, &ctx.session.user_hash, draft_uuid, d.files).await {
             tracing::warn!(error = %e, "MCP: could not put the files on a draft");
             undo_files(ctx, draft_uuid, new_draft, &before).await;
             return Err("Rave could not store the attachments".into());
@@ -272,7 +272,7 @@ changed. Read it again with get_message and give your change once more."
 async fn discard_files(ctx: &ToolCtx, draft_uuid: uuid::Uuid) {
     let id = draft_uuid.to_string();
     let _ = user_db(ctx, move |c| db::drafts::delete_staging(c, &id)).await;
-    if let Ok(dir) = routes::draft_paths::attachment_dir(&ctx.services.config.data_dir, &ctx.session.user_hash, draft_uuid)
+    if let Ok(dir) = crate::drafts::paths::attachment_dir(&ctx.services.config.data_dir, &ctx.session.user_hash, draft_uuid)
         && let Err(e) = tokio::fs::remove_dir_all(&dir).await
         && e.kind() != std::io::ErrorKind::NotFound
     {
