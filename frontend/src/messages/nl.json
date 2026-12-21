@@ -1626,6 +1626,11 @@
         "description": "Koppel Mijn bestanden via WebDAV: een app-wachtwoord per apparaat",
         "keywords": "webdav, koppelen, schijf, finder, verkenner, netwerkschijf, rclone, davfs, synchroniseren, app-wachtwoord"
       },
+      "calendarDav": {
+        "label": "Agenda's op je telefoon",
+        "description": "Agenda's synchroniseren met CalDAV: een app-wachtwoord per apparaat",
+        "keywords": "caldav, agenda, kalender, telefoon, davx5, android, iphone, ios, mac, thunderbird, synchroniseren, app-wachtwoord"
+      },
       "mcp": {
         "label": "AI-agents (MCP)",
         "description": "Laat AI-assistenten zoals Claude in je mail zoeken en concepten schrijven",
@@ -2329,6 +2334,36 @@
       "revoke": "Intrekken",
       "revokeNamed": "{name} intrekken",
       "confirmRevoke": "Het app-wachtwoord voor {name} intrekken? Dat apparaat kan je bestanden dan niet meer openen.",
+      "revoked": "App-wachtwoord ingetrokken",
+      "revokeFailed": "Intrekken mislukt: {error}"
+    },
+    "caldav": {
+      "title": "Agenda's op je telefoon (CalDAV)",
+      "description": "Synchroniseer je agenda's, en de agenda's die met je zijn gedeeld, in beide richtingen met DAVx⁵ op Android, Agenda op iPhone, iPad en Mac, of Thunderbird. Elk apparaat krijgt een eigen app-wachtwoord; je accountwachtwoord werkt daar niet.",
+      "address": "Serveradres",
+      "userName": "Gebruikersnaam",
+      "howToDavx": "DAVx⁵ (Android): voeg een account toe met \"Inloggen met URL en gebruikersnaam\" en kies dan de agenda's om te synchroniseren.",
+      "howToApple": "iPhone, iPad en Mac: Instellingen → Agenda → Accounts → Voeg account toe → Andere → Voeg CalDAV-account toe; Server is het adres hierboven.",
+      "howToThunderbird": "Thunderbird: Nieuwe agenda → Op het netwerk, vul de gebruikersnaam en het adres in; hij vindt je agenda's.",
+      "whatSyncs": "Alleen afspraken (geen taken). Agenda's die alleen-lezen met je zijn gedeeld, blijven op de telefoon alleen-lezen. Rave verstuurt de uitnodigingen voor vergaderingen die je op de telefoon maakt.",
+      "create": "App-wachtwoord maken",
+      "name": "Apparaatnaam",
+      "namePlaceholder": "Apparaat, bijv. Mijn telefoon",
+      "withFiles": "Ook voor Bestanden (WebDAV)",
+      "alsoFiles": "ook Bestanden",
+      "passwordFor": "App-wachtwoord voor {name}",
+      "shownOnce": "Kopieer het nu: het wordt maar één keer getoond. Rave bewaart er alleen een vingerafdruk van. Als je je wachtwoord wijzigt, worden app-wachtwoorden ingetrokken.",
+      "createFailed": "Kon het app-wachtwoord niet maken: {error}",
+      "loading": "App-wachtwoorden laden...",
+      "loadFailed": "Kon de app-wachtwoorden niet laden.",
+      "none": "Geen app-wachtwoorden voor agenda's.",
+      "created": "Gemaakt {time}",
+      "lastUsed": "Laatst gebruikt {ago}",
+      "neverUsed": "Nooit gebruikt",
+      "expired": "Verlopen: lang niet gebruikt. Maak een nieuw app-wachtwoord voor dit apparaat en trek dit in.",
+      "revoke": "Intrekken",
+      "revokeNamed": "{name} intrekken",
+      "confirmRevoke": "Het app-wachtwoord voor {name} intrekken? Dat apparaat kan je agenda's dan niet meer synchroniseren.",
       "revoked": "App-wachtwoord ingetrokken",
       "revokeFailed": "Intrekken mislukt: {error}"
     },

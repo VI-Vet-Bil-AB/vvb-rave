@@ -136,6 +136,16 @@ impl Default for McpState {
 }
 
 impl McpState {
+    /// The session an app password acts as when it must send mail (a CalDAV
+    /// client's meeting, `caldav_server::sched`): the user's kept login, as
+    /// agents use it; `None` when there is none for the configured server.
+    pub fn kept_session(&self, token: &VerifiedToken, config: &crate::config::AppConfig) -> Option<SessionState> {
+        match kept_login((self.creds)(&token.user_hash), (config.imap_host.as_deref(), config.imap_port, config.tls_enabled)) {
+            KeptLogin::Usable(c) => Some(session_for(token, Some(&c), config)),
+            KeptLogin::None | KeptLogin::OtherServer => None,
+        }
+    }
+
     pub fn new(creds: CredsSource) -> Self {
         Self {
             creds,

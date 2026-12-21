@@ -2,6 +2,7 @@
 
 mod activity_log;
 mod calendar;
+mod caldav_server;
 mod config;
 mod contacts;
 mod dav;

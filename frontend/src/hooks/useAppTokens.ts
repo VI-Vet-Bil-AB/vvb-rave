@@ -34,6 +34,14 @@ export function isWebdavToken(scope: string): boolean {
   return scope.split(/\s+/).includes(WEBDAV_SCOPE);
 }
 
+/** The scope of calendar app passwords (Calendars on your phone, CalDAV at `/dav/`). */
+export const CALDAV_SCOPE = "calendar:dav";
+
+/** Whether a token is a calendar app password (alone or together with Files). */
+export function isCaldavToken(scope: string): boolean {
+  return scope.split(/\s+/).includes(CALDAV_SCOPE);
+}
+
 /**
  * The scopes of MCP tokens (Settings → AI agents); see docs/mcp.md. The chat
  * scopes are offered only when the server offers the user chat, the Files
@@ -117,6 +125,22 @@ export function useCreateWebdavPassword() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => withReauth(useSecurityReauthStore, () => apiPost<CreatedAppToken>("/tokens", { name, scope: WEBDAV_SCOPE })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["app-tokens"] }),
+  });
+}
+
+/**
+ * A calendar app password for one phone or calendar app; `withFiles` lets it
+ * reach Files over WebDAV too (one password for DAVx⁵ and a file app). Like a
+ * WebDAV password it needs a recent re-authentication.
+ */
+export function useCreateCaldavPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, withFiles }: { name: string; withFiles: boolean }) =>
+      withReauth(useSecurityReauthStore, () =>
+        apiPost<CreatedAppToken>("/tokens", { name, scope: withFiles ? `${WEBDAV_SCOPE} ${CALDAV_SCOPE}` : CALDAV_SCOPE }),
+      ),
     onSettled: () => qc.invalidateQueries({ queryKey: ["app-tokens"] }),
   });
 }

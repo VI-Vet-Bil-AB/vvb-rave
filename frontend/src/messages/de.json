@@ -1626,6 +1626,11 @@
         "description": "Meine Dateien per WebDAV einbinden: ein App-Passwort pro Gerät",
         "keywords": "webdav, einbinden, laufwerk, finder, explorer, netzlaufwerk, rclone, davfs, sync, app-passwort"
       },
+      "calendarDav": {
+        "label": "Kalender auf dem Telefon",
+        "description": "Kalender mit CalDAV synchronisieren: ein App-Passwort pro Gerät",
+        "keywords": "caldav, kalender, telefon, handy, davx5, android, iphone, ios, mac, thunderbird, synchronisieren, app-passwort"
+      },
       "mcp": {
         "label": "KI-Agenten (MCP)",
         "description": "KI-Assistenten wie Claude E-Mails durchsuchen und Entwürfe schreiben lassen",
@@ -2331,6 +2336,36 @@
       "confirmRevoke": "App-Passwort für {name} widerrufen? Das Gerät kann Ihre Dateien dann nicht mehr öffnen.",
       "revoked": "App-Passwort widerrufen",
       "revokeFailed": "Widerruf fehlgeschlagen: {error}"
+    },
+    "caldav": {
+      "title": "Kalender auf dem Telefon (CalDAV)",
+      "description": "Synchronisiere deine Kalender und die mit dir geteilten Kalender in beide Richtungen mit DAVx⁵ unter Android, Kalender auf iPhone, iPad und Mac oder Thunderbird. Jedes Gerät bekommt ein eigenes App-Passwort; dein Kontopasswort funktioniert dort nicht.",
+      "address": "Serveradresse",
+      "userName": "Benutzername",
+      "howToDavx": "DAVx⁵ (Android): Konto mit „Mit URL und Benutzername anmelden“ hinzufügen und dann die zu synchronisierenden Kalender wählen.",
+      "howToApple": "iPhone, iPad und Mac: Einstellungen → Kalender → Accounts → Account hinzufügen → Andere → CalDAV-Account hinzufügen; Server ist die Adresse oben.",
+      "howToThunderbird": "Thunderbird: Neuer Kalender → Im Netzwerk, Benutzername und Adresse eingeben; er findet deine Kalender.",
+      "whatSyncs": "Nur Termine (keine Aufgaben). Nur lesbar geteilte Kalender bleiben auf dem Telefon schreibgeschützt. Rave verschickt die Einladungen zu Besprechungen, die du auf dem Telefon anlegst.",
+      "create": "App-Passwort erstellen",
+      "name": "Gerätename",
+      "namePlaceholder": "Gerät, z. B. Mein Telefon",
+      "withFiles": "Auch für Dateien (WebDAV)",
+      "alsoFiles": "auch Dateien",
+      "passwordFor": "App-Passwort für {name}",
+      "shownOnce": "Kopiere es jetzt: Es wird nur einmal angezeigt. Rave speichert nur einen Fingerabdruck davon. Eine Passwortänderung widerruft App-Passwörter.",
+      "createFailed": "App-Passwort konnte nicht erstellt werden: {error}",
+      "loading": "App-Passwörter werden geladen...",
+      "loadFailed": "Die App-Passwörter konnten nicht geladen werden.",
+      "none": "Keine App-Passwörter für Kalender.",
+      "created": "Erstellt {time}",
+      "lastUsed": "Zuletzt verwendet {ago}",
+      "neverUsed": "Nie verwendet",
+      "expired": "Abgelaufen: lange nicht verwendet. Erstelle ein neues App-Passwort für dieses Gerät und widerrufe dieses.",
+      "revoke": "Widerrufen",
+      "revokeNamed": "{name} widerrufen",
+      "confirmRevoke": "App-Passwort für {name} widerrufen? Dieses Gerät kann deine Kalender dann nicht mehr synchronisieren.",
+      "revoked": "App-Passwort widerrufen",
+      "revokeFailed": "Widerrufen fehlgeschlagen: {error}"
     },
     "agents": {
       "title": "KI-Agenten (MCP)",

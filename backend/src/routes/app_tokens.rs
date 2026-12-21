@@ -3,14 +3,16 @@
 //! - `GET /api/tokens`: the signed-in user's tokens (never a secret), each
 //!   with `expired` (an agent token unused for 90 days no longer works).
 //! - `POST /api/tokens` `{name, scope?}`: make a badge token (`scope`
-//!   absent or `unread:read`), a WebDAV app password (`files:webdav`, with
-//!   `FILES_ENABLED`, never in the demo; see `crate::webdav`), or
+//!   absent or `unread:read`), an app password (`files:webdav` with
+//!   `FILES_ENABLED`, `calendar:dav` with `CALDAV_SERVER_ENABLED`, or both
+//!   space-separated on one token; never in the demo; see `crate::webdav`
+//!   and `crate::caldav_server`), or
 //!   `{name, scopes: [...]}` an MCP token for AI agents (`crate::mcp`; scopes
 //!   from `app_tokens::MCP_SCOPES`, refused when `MCP_ENABLED` is off). The
-//!   token is in this response only (`Cache-Control: no-store`). A WebDAV
-//!   app password, or an MCP token with `files.write`, needs a recent
+//!   token is in this response only (`Cache-Control: no-store`). An app
+//!   password, or an MCP token with `files.write`, needs a recent
 //!   re-authentication (`POST /api/mfa/reauth`): both can change or delete
-//!   the user's files.
+//!   the user's files or calendars.
 //! - `PATCH /api/tokens/{id}` `{scopes: [...]}`: change an MCP token's
 //!   scopes (never a badge token's). Adding a scope needs a recent
 //!   re-authentication (`POST /api/mfa/reauth`, as for sign-in changes);
@@ -59,6 +61,7 @@ pub async fn list_tokens(
 /// The refusal of a Files scope on a server without Files.
 const FILES_OFF: &str = "Files are not enabled on this server";
 const NOTES_OFF: &str = "Notes are not enabled on this server";
+const CALDAV_OFF: &str = "Calendars on your phone (CalDAV) are not enabled on this server";
 
 #[derive(Deserialize)]
 pub struct CreateTokenRequest {
@@ -71,10 +74,10 @@ pub struct CreateTokenRequest {
 }
 
 /// Whether a new token with `scope` needs the user to have signed in again
-/// lately: it can change or delete their files (a WebDAV app password, an
-/// agent with `files.write`).
+/// lately: it can change or delete their files or calendars (an app
+/// password, an agent with `files.write`).
 fn create_needs_reauth(scope: &str) -> bool {
-    scope == app_tokens::SCOPE_FILES_WEBDAV || app_tokens::has_scope(scope, app_tokens::SCOPE_FILES_WRITE)
+    app_tokens::is_app_password(scope) || app_tokens::has_scope(scope, app_tokens::SCOPE_FILES_WRITE)
 }
 
 pub async fn create_token(
@@ -117,19 +120,28 @@ pub async fn create_token(
         }
         None => {
             let scope = req.scope.unwrap_or_else(|| app_tokens::SCOPE_UNREAD.to_string());
-            if scope == app_tokens::SCOPE_FILES_WEBDAV {
-                // WebDAV app passwords: only where /dav/files/ answers.
-                if !config.files_enabled || config.demo.mode {
+            if scope.trim() == app_tokens::SCOPE_UNREAD {
+                app_tokens::SCOPE_UNREAD.to_string()
+            } else {
+                // App passwords: files:webdav, calendar:dav or both on one
+                // token (one DAVx⁵ account syncing both), each only where
+                // its part of /dav/ answers.
+                let list = app_tokens::dav_scope_list(&scope).map_err(|_| {
+                    AppError::BadRequest(format!(
+                        "Unknown scope; {}, {} or {} is offered",
+                        app_tokens::SCOPE_UNREAD,
+                        app_tokens::SCOPE_FILES_WEBDAV,
+                        app_tokens::SCOPE_CALENDAR_DAV
+                    ))
+                })?;
+                if app_tokens::is_webdav(&list) && (!config.files_enabled || config.demo.mode) {
                     return Err(AppError::BadRequest(FILES_OFF.into()));
                 }
-            } else if scope != app_tokens::SCOPE_UNREAD {
-                return Err(AppError::BadRequest(format!(
-                    "Unknown scope; {} or {} is offered",
-                    app_tokens::SCOPE_UNREAD,
-                    app_tokens::SCOPE_FILES_WEBDAV
-                )));
+                if app_tokens::is_caldav(&list) && !config.caldav_server_on() {
+                    return Err(AppError::BadRequest(CALDAV_OFF.into()));
+                }
+                list
             }
-            scope
         }
     };
     if create_needs_reauth(&scope) && !admin.session_recently_authenticated(&session) {

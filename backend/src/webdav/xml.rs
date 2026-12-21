@@ -45,15 +45,15 @@ pub enum Propfind {
     Props(Vec<Name>),
 }
 
-fn name_of(n: roxmltree::Node) -> Name {
+pub(crate) fn name_of(n: roxmltree::Node) -> Name {
     Name { ns: n.tag_name().namespace().unwrap_or_default().to_string(), local: n.tag_name().name().to_string() }
 }
 
-fn is(n: &roxmltree::Node, local: &str) -> bool {
+pub(crate) fn is(n: &roxmltree::Node, local: &str) -> bool {
     n.is_element() && n.tag_name().name() == local && n.tag_name().namespace() == Some(NS)
 }
 
-fn parse(body: &[u8]) -> Result<roxmltree::Document<'_>, ()> {
+pub(crate) fn parse(body: &[u8]) -> Result<roxmltree::Document<'_>, ()> {
     let text = std::str::from_utf8(body).map_err(|_| ())?;
     let doc = roxmltree::Document::parse(text).map_err(|_| ())?;
     // A prefix bound to no namespace (`xmlns:a=""`) is not namespace-well-formed XML.
@@ -63,7 +63,7 @@ fn parse(body: &[u8]) -> Result<roxmltree::Document<'_>, ()> {
     Ok(doc)
 }
 
-fn blank(body: &[u8]) -> bool {
+pub(crate) fn blank(body: &[u8]) -> bool {
     body.iter().all(u8::is_ascii_whitespace)
 }
 

@@ -583,6 +583,23 @@ async fn app_tokens_keep_working_after_enabling_sso_only() {
         .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
     let token = body["token"].as_str().unwrap().to_string();
+    // A calendar app password (Settings → Security → Calendars on your phone).
+    let calendar = crate::auth::app_tokens::mint();
+    let (id, secret, hash) = (calendar.id.clone(), calendar.secret_sha256.clone(), hash_email(USER));
+    crate::db::server::with_server_db(&env.services.server_db, move |conn| {
+        let row = crate::db::app_tokens::NewToken {
+            id: &id,
+            user_hash: &hash,
+            login: USER,
+            name: "Phone",
+            scope: crate::auth::app_tokens::SCOPE_CALENDAR_DAV,
+            secret_sha256: &secret,
+            created_at: chrono::Utc::now().timestamp(),
+        };
+        crate::db::app_tokens::create(conn, &row, 25)
+    })
+    .await
+    .unwrap();
 
     let (status, body) = env
         .send("PUT", "/api/admin/sso/policy", Some(&admin), Some(json!({ "ssoOnly": true })))
@@ -597,6 +614,17 @@ async fn app_tokens_keep_working_after_enabling_sso_only() {
         .unwrap();
     let response = env.app.clone().oneshot(req).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK, "app tokens (and so WebDAV/agent access) keep working");
+    use base64::Engine;
+    let basic = base64::engine::general_purpose::STANDARD.encode(format!("{USER}:{}", calendar.token));
+    let req = Request::builder()
+        .method("PROPFIND")
+        .uri(format!("/dav/calendars/{USER}/"))
+        .header("authorization", format!("Basic {basic}"))
+        .header("depth", "0")
+        .body(Body::empty())
+        .unwrap();
+    let response = env.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::MULTI_STATUS, "and calendar app passwords (CalDAV)");
 }
 
 #[tokio::test]

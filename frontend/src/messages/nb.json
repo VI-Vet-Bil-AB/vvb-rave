@@ -1626,6 +1626,11 @@
         "description": "Monter Mine filer med WebDAV: ett app-passord per enhet",
         "keywords": "webdav, monter, stasjon, finder, utforsker, nettverksstasjon, rclone, davfs, synk, app-passord"
       },
+      "calendarDav": {
+        "label": "Kalendere på telefonen",
+        "description": "Synkroniser kalendere med CalDAV: ett app-passord per enhet",
+        "keywords": "caldav, kalender, telefon, mobil, davx5, android, iphone, ios, mac, thunderbird, synkronisering, app-passord"
+      },
       "mcp": {
         "label": "KI-agenter (MCP)",
         "description": "La KI-assistenter som Claude søke i e-posten og skrive utkast",
@@ -2330,6 +2335,36 @@
       "revokeNamed": "Trekk tilbake {name}",
       "confirmRevoke": "Trekke tilbake app-passordet for {name}? Enheten kan da ikke lenger åpne filene dine.",
       "revoked": "App-passord trukket tilbake",
+      "revokeFailed": "Kunne ikke trekke tilbake: {error}"
+    },
+    "caldav": {
+      "title": "Kalendere på telefonen (CalDAV)",
+      "description": "Synkroniser kalenderne dine, og kalenderne som er delt med deg, begge veier med DAVx⁵ på Android, Kalender på iPhone, iPad og Mac eller Thunderbird. Hver enhet får sitt eget app-passord; kontopassordet ditt virker ikke der.",
+      "address": "Serveradresse",
+      "userName": "Brukernavn",
+      "howToDavx": "DAVx⁵ (Android): legg til en konto med «Logg inn med URL og brukernavn», og velg så kalenderne som skal synkroniseres.",
+      "howToApple": "iPhone, iPad og Mac: Innstillinger → Kalender → Kontoer → Legg til konto → Annet → Legg til CalDAV-konto; Tjener er adressen over.",
+      "howToThunderbird": "Thunderbird: Ny kalender → På nettverket, skriv inn brukernavnet og adressen; den finner kalenderne dine.",
+      "whatSyncs": "Bare hendelser (ingen oppgaver). Kalendere som er delt med deg med lesetilgang, forblir skrivebeskyttet på telefonen. Rave sender invitasjonene til møter du lager på telefonen.",
+      "create": "Opprett app-passord",
+      "name": "Enhetsnavn",
+      "namePlaceholder": "Enhet, f.eks. Telefonen min",
+      "withFiles": "Også for Filer (WebDAV)",
+      "alsoFiles": "også Filer",
+      "passwordFor": "App-passord for {name}",
+      "shownOnce": "Kopier det nå: det vises bare én gang. Rave lagrer bare et fingeravtrykk av det. Bytter du passord, trekkes app-passordene tilbake.",
+      "createFailed": "Kunne ikke opprette app-passordet: {error}",
+      "loading": "Laster inn app-passord...",
+      "loadFailed": "Kunne ikke laste inn app-passordene.",
+      "none": "Ingen app-passord for kalendere.",
+      "created": "Opprettet {time}",
+      "lastUsed": "Sist brukt {ago}",
+      "neverUsed": "Aldri brukt",
+      "expired": "Utløpt: ikke brukt på lenge. Opprett et nytt app-passord for enheten og trekk tilbake dette.",
+      "revoke": "Trekk tilbake",
+      "revokeNamed": "Trekk tilbake {name}",
+      "confirmRevoke": "Trekke tilbake app-passordet for {name}? Den enheten kan ikke lenger synkronisere kalenderne dine.",
+      "revoked": "App-passordet er trukket tilbake",
       "revokeFailed": "Kunne ikke trekke tilbake: {error}"
     },
     "agents": {

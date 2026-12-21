@@ -1626,6 +1626,11 @@
         "description": "Monta I miei file con WebDAV: una password per app per dispositivo",
         "keywords": "webdav, montare, unità, finder, esplora risorse, unità di rete, rclone, davfs, sincronizzazione, password per app"
       },
+      "calendarDav": {
+        "label": "Calendari sul telefono",
+        "description": "Sincronizza i calendari con CalDAV: una password per app per dispositivo",
+        "keywords": "caldav, calendario, telefono, davx5, android, iphone, ios, mac, thunderbird, sincronizzazione, password per app"
+      },
       "mcp": {
         "label": "Agenti IA (MCP)",
         "description": "Lascia che assistenti IA come Claude cerchino nella posta e scrivano bozze",
@@ -2329,6 +2334,36 @@
       "revoke": "Revoca",
       "revokeNamed": "Revoca {name}",
       "confirmRevoke": "Revocare la password per app di {name}? Quel dispositivo non potrà più aprire i tuoi file.",
+      "revoked": "Password per app revocata",
+      "revokeFailed": "Impossibile revocare: {error}"
+    },
+    "caldav": {
+      "title": "Calendari sul telefono (CalDAV)",
+      "description": "Sincronizza i tuoi calendari, e quelli condivisi con te, in entrambe le direzioni con DAVx⁵ su Android, Calendario su iPhone, iPad e Mac, o Thunderbird. Ogni dispositivo ha la propria password per app; la password dell'account lì non funziona.",
+      "address": "Indirizzo del server",
+      "userName": "Nome utente",
+      "howToDavx": "DAVx⁵ (Android): aggiungi un account con \"Accedi con URL e nome utente\", poi scegli i calendari da sincronizzare.",
+      "howToApple": "iPhone, iPad e Mac: Impostazioni → Calendario → Account → Aggiungi account → Altro → Aggiungi account CalDAV; Server è l'indirizzo qui sopra.",
+      "howToThunderbird": "Thunderbird: Nuovo calendario → Sulla rete, inserisci il nome utente e l'indirizzo; trova i tuoi calendari.",
+      "whatSyncs": "Solo eventi (niente attività). I calendari condivisi con te in sola lettura restano in sola lettura sul telefono. Rave invia gli inviti alle riunioni che crei sul telefono.",
+      "create": "Crea password per app",
+      "name": "Nome del dispositivo",
+      "namePlaceholder": "Dispositivo, ad es. Il mio telefono",
+      "withFiles": "Anche per File (WebDAV)",
+      "alsoFiles": "anche File",
+      "passwordFor": "Password per app per {name}",
+      "shownOnce": "Copiala ora: viene mostrata una sola volta. Rave ne conserva solo un'impronta. Cambiare la password revoca le password per app.",
+      "createFailed": "Impossibile creare la password per app: {error}",
+      "loading": "Caricamento delle password per app...",
+      "loadFailed": "Impossibile caricare le password per app.",
+      "none": "Nessuna password per app per i calendari.",
+      "created": "Creata {time}",
+      "lastUsed": "Ultimo uso {ago}",
+      "neverUsed": "Mai usata",
+      "expired": "Scaduta: non usata da molto tempo. Crea una nuova password per app per questo dispositivo e revoca questa.",
+      "revoke": "Revoca",
+      "revokeNamed": "Revoca {name}",
+      "confirmRevoke": "Revocare la password per app di {name}? Quel dispositivo non potrà più sincronizzare i tuoi calendari.",
       "revoked": "Password per app revocata",
       "revokeFailed": "Impossibile revocare: {error}"
     },

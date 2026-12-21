@@ -48,6 +48,8 @@ pub enum CalendarsError {
     InvalidName,
     /// Not a palette colour.
     InvalidColor,
+    /// A calendar of that uid exists (a CalDAV client's MKCALENDAR).
+    Exists,
     /// The organizer identity is not one of the user's own addresses.
     InvalidOrganizer,
     Db(String),
@@ -61,6 +63,7 @@ impl std::fmt::Display for CalendarsError {
             CalendarsError::Limit => write!(f, "At most {MAX_CALENDARS} calendars"),
             CalendarsError::InvalidName => write!(f, "A calendar needs a name of at most {MAX_NAME} characters"),
             CalendarsError::InvalidColor => write!(f, "Not a calendar colour"),
+            CalendarsError::Exists => write!(f, "A calendar of that name exists"),
             CalendarsError::InvalidOrganizer => write!(f, "Not one of your own addresses"),
             CalendarsError::Db(e) => write!(f, "calendars: {e}"),
         }
@@ -143,16 +146,28 @@ fn checked_color(color: &str) -> Result<String, CalendarsError> {
 
 /// A new calendar, after the others.
 pub fn create(conn: &Connection, name: &str, color: &str) -> Result<Calendar, CalendarsError> {
+    create_as(conn, None, name, color)
+}
+
+/// [`create`] with the collection name a CalDAV client chose (MKCALENDAR;
+/// `crate::caldav_server` checks its shape). `None`: a random one.
+/// [`CalendarsError::Exists`] when the user has a calendar of that uid.
+pub fn create_as(conn: &Connection, uid: Option<&str>, name: &str, color: &str) -> Result<Calendar, CalendarsError> {
     let (name, color) = (checked_name(name)?, checked_color(color)?);
     super::write_atomic_typed(conn, |c| {
         let count: i64 = c.query_row("SELECT COUNT(*) FROM calendars", [], |r| r.get(0))?;
         if count >= MAX_CALENDARS {
             return Err(CalendarsError::Limit);
         }
+        if let Some(uid) = uid
+            && c.query_row("SELECT 1 FROM calendars WHERE uid = ?1", [uid], |_| Ok(())).optional()?.is_some()
+        {
+            return Err(CalendarsError::Exists);
+        }
         c.execute(
             "INSERT INTO calendars (uid, name, color, position)
-             VALUES (lower(hex(randomblob(16))), ?1, ?2, (SELECT COALESCE(MAX(position), 0) + 1 FROM calendars))",
-            params![name, color],
+             VALUES (COALESCE(?3, lower(hex(randomblob(16)))), ?1, ?2, (SELECT COALESCE(MAX(position), 0) + 1 FROM calendars))",
+            params![name, color, uid],
         )?;
         let id = c.last_insert_rowid();
         get(c, id)?.ok_or(CalendarsError::NotFound)
@@ -287,8 +302,7 @@ pub fn fill_colors(conn: &Connection, events: &mut [CalendarEvent]) -> Result<()
 }
 
 /// The calendar's ctag: the last change logged for it (0: none yet). What
-/// the CalDAV server (P2) serves as getctag; only tests read it until then.
-#[cfg(test)]
+/// the CalDAV server serves as getctag and in its sync tokens.
 pub fn ctag(conn: &Connection, id: i64) -> Result<i64, CalendarsError> {
     Ok(conn.query_row("SELECT COALESCE(MAX(seq), 0) FROM calendar_changes WHERE calendar_id = ?1", [id], |r| r.get(0))?)
 }
@@ -297,14 +311,36 @@ pub fn ctag(conn: &Connection, id: i64) -> Result<i64, CalendarsError> {
 /// oldest change left makes a client sync the calendar again.
 pub const CHANGES_KEPT_SECS: i64 = 90 * 24 * 3600;
 
+/// `user_meta` key: the highest change number pruned so far. A CalDAV sync
+/// token below it may have missed changes and is refused (the client syncs
+/// the calendar again).
+pub const META_PRUNED_SEQ: &str = "calendar.changes_pruned_seq";
+
 /// Drops changes older than [`CHANGES_KEPT_SECS`], keeping each calendar's
-/// last one (its ctag).
+/// last one (its ctag), and remembers the highest one dropped
+/// ([`META_PRUNED_SEQ`]).
 pub fn prune_changes(conn: &Connection, now: i64) -> Result<usize, CalendarsError> {
-    Ok(conn.execute(
-        "DELETE FROM calendar_changes WHERE at < ?1
-           AND seq NOT IN (SELECT MAX(seq) FROM calendar_changes GROUP BY calendar_id)",
-        [now - CHANGES_KEPT_SECS],
-    )?)
+    let cut = now - CHANGES_KEPT_SECS;
+    let keep = "SELECT MAX(seq) FROM calendar_changes GROUP BY calendar_id";
+    let top: Option<i64> = conn.query_row(
+        &format!("SELECT MAX(seq) FROM calendar_changes WHERE at < ?1 AND seq NOT IN ({keep})"),
+        [cut],
+        |r| r.get(0),
+    )?;
+    let Some(top) = top else { return Ok(0) };
+    let n = conn.execute(&format!("DELETE FROM calendar_changes WHERE at < ?1 AND seq NOT IN ({keep})"), [cut])?;
+    conn.execute(
+        "INSERT INTO user_meta (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))",
+        params![META_PRUNED_SEQ, top.to_string()],
+    )?;
+    Ok(n)
+}
+
+/// The highest change number pruned ([`META_PRUNED_SEQ`]; 0: none).
+pub fn pruned_seq(conn: &Connection) -> Result<i64, CalendarsError> {
+    let v: Option<String> = conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [META_PRUNED_SEQ], |r| r.get(0)).optional()?;
+    Ok(v.and_then(|v| v.parse().ok()).unwrap_or(0))
 }
 
 #[cfg(test)]

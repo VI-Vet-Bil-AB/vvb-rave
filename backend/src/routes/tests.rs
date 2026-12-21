@@ -9237,6 +9237,7 @@ mod files;
 
 mod files_immich;
 mod webdav;
+mod caldav;
 
 mod files_import;
 mod files_share;

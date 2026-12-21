@@ -24,6 +24,14 @@ pub const SCOPE_UNREAD: &str = "unread:read";
 /// with MCP scopes, so no agent token reaches WebDAV and no app password
 /// reaches MCP or the badge.
 pub const SCOPE_FILES_WEBDAV: &str = "files:webdav";
+/// App passwords for CalDAV (`/dav/calendars/`, see `crate::caldav_server`):
+/// read and change the user's own calendars and those shared with them from
+/// a phone or desktop calendar app. May share a token with
+/// [`SCOPE_FILES_WEBDAV`] (one DAVx⁵ account for both), never with MCP or
+/// badge scopes.
+pub const SCOPE_CALENDAR_DAV: &str = "calendar:dav";
+/// The app-password scopes, in the order a stored scope list has them.
+pub const DAV_SCOPES: &[&str] = &[SCOPE_FILES_WEBDAV, SCOPE_CALENDAR_DAV];
 
 /// MCP tokens (`/api/mcp`, see `crate::mcp`): what an AI agent may do. A
 /// token has either [`SCOPE_UNREAD`] alone or one or more of these, never
@@ -89,16 +97,42 @@ pub fn is_mcp(scope: &str) -> bool {
     scope.split_whitespace().any(|s| MCP_SCOPES.contains(&s))
 }
 
-/// Whether a token is a WebDAV app password.
+/// Whether a token is an app password for Files over WebDAV.
 pub fn is_webdav(scope: &str) -> bool {
     has_scope(scope, SCOPE_FILES_WEBDAV)
 }
 
+/// Whether a token is an app password for calendars over CalDAV.
+pub fn is_caldav(scope: &str) -> bool {
+    has_scope(scope, SCOPE_CALENDAR_DAV)
+}
+
+/// Whether a token is an app password (Files, calendars or both): what
+/// `/dav/` accepts as a Basic password.
+pub fn is_app_password(scope: &str) -> bool {
+    is_webdav(scope) || is_caldav(scope)
+}
+
+/// The stored scope list of a new app password: the DAV scopes asked for
+/// (a space-separated list), in canonical order without duplicates. Err for
+/// an empty list or any other scope.
+pub fn dav_scope_list(requested: &str) -> Result<String, String> {
+    let asked: Vec<&str> = requested.split_whitespace().collect();
+    if let Some(bad) = asked.iter().find(|s| !DAV_SCOPES.contains(s)) {
+        return Err(format!("Unknown scope: {bad}"));
+    }
+    let list: Vec<&str> = DAV_SCOPES.iter().copied().filter(|s| asked.contains(s)).collect();
+    if list.is_empty() {
+        return Err("Choose at least one scope".to_string());
+    }
+    Ok(list.join(" "))
+}
+
 /// Whether the user's own password change revokes the token: agent tokens
-/// (they read mail) and WebDAV app passwords (they read and change files),
-/// not badge tokens (the unread count only).
+/// (they read mail) and app passwords (they read and change files and
+/// calendars), not badge tokens (the unread count only).
 pub fn revoked_by_password_change(scope: &str) -> bool {
-    is_mcp(scope) || is_webdav(scope)
+    is_mcp(scope) || is_app_password(scope)
 }
 
 /// The stored scope list of a new MCP token: the requested MCP scopes in
@@ -127,9 +161,10 @@ pub const MAX_PER_USER: u32 = 25;
 /// Badge tokens do not expire: they read only the unread count.
 pub const MCP_IDLE_EXPIRY_SECS: i64 = 90 * 24 * 3600;
 
-/// How long a WebDAV app password may go unused before it stops working
-/// (seconds; `FILES_WEBDAV_IDLE_DAYS`, 90 days by default; 0: never). An app
-/// password left on a laptop that was sold or lost should not work for ever.
+/// How long an app password (Files or calendars) may go unused before it
+/// stops working (seconds; `FILES_WEBDAV_IDLE_DAYS`, 90 days by default; 0:
+/// never). An app password left on a laptop or phone that was sold or lost
+/// should not work for ever.
 static WEBDAV_IDLE_SECS: AtomicI64 = AtomicI64::new(90 * 24 * 3600);
 
 /// Set from `FILES_WEBDAV_IDLE_DAYS` at start.
@@ -148,7 +183,7 @@ pub fn idle_expired(scope: &str, created_at: i64, last_used_at: Option<i64>, now
 fn idle_expired_after(scope: &str, created_at: i64, last_used_at: Option<i64>, now: i64, webdav_secs: i64) -> bool {
     let limit = if is_mcp(scope) {
         MCP_IDLE_EXPIRY_SECS
-    } else if is_webdav(scope) && webdav_secs > 0 {
+    } else if is_app_password(scope) && webdav_secs > 0 {
         webdav_secs
     } else {
         return false;

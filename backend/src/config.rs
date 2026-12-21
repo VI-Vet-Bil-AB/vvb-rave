@@ -613,6 +613,13 @@ pub struct AppConfig {
     #[serde(default = "default_files_webdav_idle_days")]
     pub files_webdav_idle_days: u64,
 
+    /// `CALDAV_SERVER_ENABLED`: Rave's calendars over CalDAV for phones and
+    /// desktop calendar apps (`/dav/calendars/`, `crate::caldav_server`),
+    /// signed in with calendar app passwords. On by default; never in the
+    /// demo. Independent of `FILES_ENABLED`.
+    #[serde(default = "default_true")]
+    pub caldav_server_enabled: bool,
+
     /// `ITIP_MAX_PER_HOUR`: the most guests Rave mails calendar invitations,
     /// updates and cancellations to per user and hour
     /// (`calendar::scheduling`); over it the event is saved and the guests are
@@ -1360,6 +1367,13 @@ fn default_password_min_length() -> usize {
 
 fn default_password_change_timeout_secs() -> u64 {
     10
+}
+
+impl AppConfig {
+    /// Whether `/dav/calendars/` answers (`CALDAV_SERVER_ENABLED`, never in the demo).
+    pub fn caldav_server_on(&self) -> bool {
+        self.caldav_server_enabled && !self.demo.mode
+    }
 }
 
 #[cfg(test)]

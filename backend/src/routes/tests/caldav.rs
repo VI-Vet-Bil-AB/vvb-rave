@@ -1,0 +1,675 @@
+//! Rave as a CalDAV server (`crate::caldav_server`) through the router, as a
+//! scripted DAV client: discovery from `/.well-known/caldav`, PROPFIND of the
+//! principal, home and calendars, GET/PUT/DELETE with ETags and
+//! preconditions, the REPORTs (calendar-query, calendar-multiget,
+//! sync-collection), MKCALENDAR and PROPPATCH; calendar app passwords (the
+//! Files scope does not reach calendars, a combined one reaches both; the
+//! rate limit); calendars shared with the user (read-only, write, the
+//! organizer rule, revocation at the next request); round trips of what Rave
+//! does not model; the switch and the demo.
+
+use super::*;
+use base64::Engine;
+use serde_json::{Value, json};
+
+const ALICE: &str = "alice@example.com";
+const BOB: &str = "bob@example.com";
+const CAROL: &str = "carol@example.com";
+
+type Auth = (String, String, String);
+
+struct Env {
+    _t: TestEnv,
+    app: Router,
+    services: AppServices,
+    alice: (Auth, String),
+    bob: (Auth, String),
+    carol: (Auth, String),
+}
+
+async fn mint_for(services: &AppServices, hash: &str, login: &str, scope: &str) -> String {
+    let m = crate::auth::app_tokens::mint();
+    let (id, secret, user_hash, scope, login) = (m.id.clone(), m.secret_sha256.clone(), hash.to_string(), scope.to_string(), login.to_string());
+    let created = crate::db::server::with_server_db(&services.server_db, move |conn| {
+        let row = crate::db::app_tokens::NewToken {
+            id: &id,
+            user_hash: &user_hash,
+            login: &login,
+            name: "Phone",
+            scope: &scope,
+            secret_sha256: &secret,
+            created_at: chrono::Utc::now().timestamp(),
+        };
+        crate::db::app_tokens::create(conn, &row, 25)
+    })
+    .await
+    .unwrap();
+    assert!(created);
+    m.token
+}
+
+fn basic(user: &str, pass: &str) -> String {
+    format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{user}:{pass}")))
+}
+
+async fn env_with(change: impl FnOnce(&mut AppConfig)) -> Env {
+    // Not "development": its permissive CORS layer answers every OPTIONS itself.
+    let t = TestEnv::builder(ALICE).config(|c| c.environment = "production".into()).config(change).build();
+    let alice = (t.auth.clone(), t.hash.clone());
+    let bob = t.add_user(BOB);
+    let carol = t.add_user(CAROL);
+    let services = t.services.clone();
+    let logins = [(ALICE, alice.1.clone()), (BOB, bob.1.clone()), (CAROL, carol.1.clone())];
+    crate::db::server::with_server_db(&services.server_db, move |c| {
+        for (login, hash) in &logins {
+            crate::db::server::record_login(c, login, hash, 1)?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let app = create_router(services.clone());
+    Env { _t: t, app, services, alice, bob, carol }
+}
+
+async fn env() -> Env {
+    env_with(|_| {}).await
+}
+
+type Answer = (StatusCode, axum::http::HeaderMap, String);
+
+impl Env {
+    async fn token(&self, who: &(Auth, String), login: &str, scope: &str) -> String {
+        basic(login, &mint_for(&self.services, &who.1, login, scope).await)
+    }
+
+    async fn dav(&self, auth: Option<&str>, method: &str, uri: &str, headers: &[(&str, &str)], body: &str) -> Answer {
+        let mut req = Request::builder().method(method).uri(uri);
+        if let Some(a) = auth {
+            req = req.header("authorization", a);
+        }
+        for (name, value) in headers {
+            req = req.header(*name, *value);
+        }
+        let res = self.app.clone().oneshot(req.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+        let (status, headers) = (res.status(), res.headers().clone());
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        (status, headers, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    async fn call(&self, who: &(Auth, String), method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let mut req = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("x-requested-with", "XMLHttpRequest")
+            .header("content-type", "application/json");
+        for (name, value) in auth_headers(&who.0.0, &who.0.1, &who.0.2) {
+            req = req.header(name, value);
+        }
+        let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
+        let res = self.app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+        let status = res.status();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    async fn uid_of(&self, who: &(Auth, String), id: i64) -> String {
+        let hash = who.1.clone();
+        crate::db::pool::with_user_db(&self.services.db_pool_manager, &hash, move |c| {
+            c.query_row("SELECT uid FROM calendars WHERE id = ?1", [id], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())
+        })
+        .await
+        .unwrap()
+    }
+
+    async fn new_calendar(&self, who: &(Auth, String), name: &str) -> (i64, String) {
+        let (status, v) = self.call(who, "POST", "/api/calendar/calendars", Some(json!({ "name": name, "color": "green" }))).await;
+        assert_eq!(status, StatusCode::CREATED, "{v}");
+        let id = v["id"].as_i64().unwrap();
+        (id, self.uid_of(who, id).await)
+    }
+
+    async fn share(&self, cal: i64, login: &str, role: &str) -> String {
+        let (status, v) = self.call(&self.alice, "POST", &format!("/api/calendar/calendars/{cal}/members"), Some(json!({ "login": login, "role": role }))).await;
+        assert_eq!(status, StatusCode::CREATED, "{v}");
+        v["share"].as_str().unwrap().to_string()
+    }
+}
+
+fn event(uid: &str, start: &str, summary: &str) -> String {
+    format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261201T100000Z\r\nDTSTART:{start}\r\nDURATION:PT1H\r\nSUMMARY:{summary}\r\nX-EXAMPLE-KEEP:yes\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    )
+}
+
+fn with_guest(uid: &str, start: &str, summary: &str) -> String {
+    event(uid, start, summary).replace("X-EXAMPLE-KEEP:yes\r\n", "ORGANIZER:mailto:alice@example.com\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:guest@example.org\r\n")
+}
+
+fn etag(h: &axum::http::HeaderMap) -> Option<String> {
+    h.get("etag").map(|v| v.to_str().unwrap().to_string())
+}
+
+/// The `<D:href>`s of a multistatus with a 200 propstat, and those answered 404.
+fn hrefs(body: &str) -> (Vec<String>, Vec<String>) {
+    let doc = roxmltree::Document::parse(body).unwrap_or_else(|e| panic!("{e}: {body}"));
+    let (mut ok, mut gone) = (Vec::new(), Vec::new());
+    for r in doc.descendants().filter(|n| n.tag_name().name() == "response") {
+        let href = r.children().find(|c| c.tag_name().name() == "href").and_then(|h| h.text()).unwrap_or_default().to_string();
+        let status = r.children().find(|c| c.tag_name().name() == "status").and_then(|s| s.text()).unwrap_or_default();
+        if status.contains("404") { gone.push(href) } else { ok.push(href) }
+    }
+    (ok, gone)
+}
+
+fn sync_token(body: &str) -> String {
+    let doc = roxmltree::Document::parse(body).unwrap();
+    doc.descendants().rfind(|n| n.tag_name().name() == "sync-token").and_then(|n| n.text()).unwrap().to_string()
+}
+
+const PROPS: &str = r#"<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/" xmlns:A="http://apple.com/ns/ical/"><D:prop><D:resourcetype/><D:displayname/><D:current-user-principal/><D:current-user-privilege-set/><C:calendar-home-set/><CS:getctag/><D:sync-token/><A:calendar-color/><C:supported-calendar-component-set/><D:getetag/></D:prop></D:propfind>"#;
+
+#[tokio::test]
+async fn clients_find_the_calendars_from_the_well_known_address() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let (status, h, _) = e.dav(None, "PROPFIND", "/.well-known/caldav", &[], "").await;
+    assert_eq!((status, h["location"].to_str().unwrap()), (StatusCode::MOVED_PERMANENTLY, "/dav/"));
+    let (status, h, _) = e.dav(None, "OPTIONS", "/dav/", &[], "").await;
+    assert_eq!(status, StatusCode::OK);
+    let dav = h["dav"].to_str().unwrap();
+    assert!(dav.contains("calendar-access") && dav.contains("calendar-auto-schedule"), "{dav}");
+    assert!(!h["allow"].to_str().unwrap().contains("LOCK"));
+    // Without credentials: the challenge.
+    assert_eq!(e.dav(None, "PROPFIND", "/dav/", &[("depth", "0")], PROPS).await.0, StatusCode::UNAUTHORIZED);
+
+    let (status, _, body) = e.dav(Some(&a), "PROPFIND", "/dav/", &[("depth", "0")], PROPS).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert!(body.contains("<D:current-user-principal><D:href>/dav/principals/alice@example.com/</D:href>"), "{body}");
+    let (status, _, body) = e.dav(Some(&a), "PROPFIND", "/dav/principals/alice@example.com/", &[("depth", "0")], PROPS).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert!(body.contains("<C:calendar-home-set><D:href>/dav/calendars/alice@example.com/</D:href>"), "{body}");
+    assert!(body.contains("<D:principal/>"));
+
+    let uid = e.uid_of(&e.alice, 1).await;
+    let (status, _, body) = e.dav(Some(&a), "PROPFIND", "/dav/calendars/alice@example.com/", &[("depth", "1")], PROPS).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    let (ok, _) = hrefs(&body);
+    assert!(ok.contains(&format!("/dav/calendars/alice@example.com/{uid}/")), "{body}");
+    assert!(body.contains("<C:calendar/>") && body.contains("<CS:getctag>") && body.contains("<D:sync-token>https://rave/sync/"), "{body}");
+    assert!(body.contains("<D:displayname>Rave</D:displayname>") && body.contains("<D:write-content/>") && body.contains("<C:comp name=\"VEVENT\"/>"), "{body}");
+    assert!(body.contains("<A:calendar-color>#3B82F6FF</A:calendar-color>"), "{body}");
+    // Depth infinity is refused, another user's home is not there.
+    let (status, _, body) = e.dav(Some(&a), "PROPFIND", "/dav/calendars/alice@example.com/", &[("depth", "infinity")], PROPS).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(body.contains("propfind-finite-depth"));
+    assert_eq!(e.dav(Some(&a), "PROPFIND", "/dav/calendars/bob@example.com/", &[("depth", "0")], PROPS).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&a), "PROPFIND", "/dav/principals/bob@example.com/", &[("depth", "0")], PROPS).await.0, StatusCode::NOT_FOUND);
+    // The collection itself, Depth 0 and an allprop.
+    let (status, _, body) = e.dav(Some(&a), "PROPFIND", &format!("/dav/calendars/alice@example.com/{uid}/"), &[("depth", "0")], "").await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert!(body.contains("<D:supported-report-set>") && body.contains("<C:calendar-multiget/>"), "{body}");
+}
+
+#[tokio::test]
+async fn events_are_put_fetched_changed_and_deleted_with_etags() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/phone-1.ics");
+    let body = event("phone-1@example.com", "20270301T090000Z", "Dentist");
+
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res, &[("if-none-match", "*"), ("content-type", "text/calendar")], &body).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let tag = etag(&h).expect("stored as sent: a strong ETag");
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[("if-none-match", "*")], &body).await.0, StatusCode::PRECONDITION_FAILED);
+    let (status, h, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert_eq!((status, got.as_str()), (StatusCode::OK, body.as_str()), "byte for byte");
+    assert_eq!(etag(&h).as_deref(), Some(tag.as_str()));
+    assert!(h["content-type"].to_str().unwrap().starts_with("text/calendar"));
+
+    // The web app shows it, in the default calendar, made by the phone's user.
+    let (status, v) = e.call(&e.alice, "GET", "/api/calendar/events?start=2027-03-01T00:00:00&end=2027-03-02T00:00:00", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let ev = v["events"].as_array().unwrap().iter().find(|x| x["title"] == "Dentist").cloned().expect("listed");
+    assert_eq!((ev["start_time"].as_str(), ev["end_time"].as_str(), ev["calendar_id"].as_i64()), (Some("2027-03-01T09:00:00Z"), Some("2027-03-01T10:00:00Z"), Some(1)));
+
+    // Changed: If-Match must be the current ETag.
+    let changed = body.replace("Dentist", "Dentist (moved)");
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[("if-match", "\"nope\"")], &changed).await.0, StatusCode::PRECONDITION_FAILED);
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res, &[("if-match", &tag)], &changed).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let tag2 = etag(&h).unwrap();
+    assert_ne!(tag, tag2);
+
+    // Changed in Rave: the phone gets the change, and what Rave does not model stays.
+    let id = ev["id"].as_str().unwrap();
+    let (status, v) = e.call(&e.alice, "PUT", &format!("/api/calendar/events/{id}"), Some(json!({ "title": "Tandläkare" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let (_, h, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert!(got.contains("SUMMARY:Tandläkare") && got.contains("X-EXAMPLE-KEEP:yes") && got.contains("DURATION:PT1H"), "{got}");
+    assert_ne!(etag(&h).unwrap(), tag2);
+    let tag3 = etag(&h).unwrap();
+
+    // Not one event, a task, another resource with the same UID.
+    let (status, _, b) = e.dav(Some(&a), "PUT", &format!("/dav/calendars/alice@example.com/{uid}/t.ics"), &[], "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:t\r\nSUMMARY:x\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(b.contains("supported-calendar-component"), "{b}");
+    let (status, _, b) = e.dav(Some(&a), "PUT", &format!("/dav/calendars/alice@example.com/{uid}/x.ics"), &[], "not a calendar").await;
+    assert!(status == StatusCode::FORBIDDEN && b.contains("valid-calendar-data"), "{status} {b}");
+    let (status, _, b) = e.dav(Some(&a), "PUT", &format!("/dav/calendars/alice@example.com/{uid}/other.ics"), &[], &body).await;
+    assert!(status == StatusCode::FORBIDDEN && b.contains("no-uid-conflict") && b.contains("phone-1.ics"), "{status} {b}");
+    assert_eq!(e.dav(Some(&a), "PUT", "/dav/calendars/alice@example.com/nope/x.ics", &[], &body).await.0, StatusCode::NOT_FOUND);
+
+    // Deleted with the right ETag only.
+    assert_eq!(e.dav(Some(&a), "DELETE", &res, &[("if-match", &tag2)], "").await.0, StatusCode::PRECONDITION_FAILED);
+    assert_eq!(e.dav(Some(&a), "DELETE", &res, &[("if-match", &tag3)], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(e.dav(Some(&a), "GET", &res, &[], "").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&a), "DELETE", &res, &[], "").await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn reports_query_multiget_and_sync() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let coll = format!("/dav/calendars/alice@example.com/{uid}/");
+    for (name, start) in [("dec", "20261215T090000Z"), ("jun", "20270615T090000Z")] {
+        assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}{name}.ics"), &[], &event(&format!("{name}@x"), start, name)).await.0, StatusCode::CREATED);
+    }
+    // A weekly series from 2026 reaches into March 2027.
+    let weekly = event("weekly@x", "20260105T080000Z", "weekly").replace("DURATION:PT1H\r\n", "DURATION:PT1H\r\nRRULE:FREQ=WEEKLY\r\n");
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}weekly.ics"), &[], &weekly).await.0, StatusCode::CREATED);
+
+    let query = |start: &str, end: &str| {
+        format!(
+            r#"<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="{start}" end="{end}"/></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>"#
+        )
+    };
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], &query("20261201T000000Z", "20261231T000000Z")).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    let (ok, _) = hrefs(&body);
+    assert!(ok.contains(&format!("{coll}dec.ics")) && ok.contains(&format!("{coll}weekly.ics")) && !ok.contains(&format!("{coll}jun.ics")), "{ok:?}");
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], &query("20270601T000000Z", "20270701T000000Z")).await;
+    let (ok, _) = hrefs(&body);
+    assert!(ok.contains(&format!("{coll}jun.ics")) && !ok.contains(&format!("{coll}dec.ics")), "{ok:?}");
+    // Tasks: none here.
+    let todo = r#"<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO"/></C:comp-filter></C:filter></C:calendar-query>"#;
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], todo).await;
+    assert!(hrefs(&body).0.is_empty(), "{body}");
+    let unsupported = r#"<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:prop-filter name="SUMMARY"><C:text-match>x</C:text-match></C:prop-filter></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>"#;
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], unsupported).await;
+    assert!(status == StatusCode::FORBIDDEN && body.contains("supported-filter"), "{status} {body}");
+
+    // Multiget: with calendar data, an absolute URL too; an unknown href is 404.
+    let multiget = format!(
+        r#"<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/><C:calendar-data/></D:prop><D:href>{coll}dec.ics</D:href><D:href>https://mail.example.com{coll}jun.ics</D:href><D:href>{coll}missing.ics</D:href><D:href>/dav/calendars/bob@example.com/x/y.ics</D:href></C:calendar-multiget>"#
+    );
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], &multiget).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    let (ok, gone) = hrefs(&body);
+    assert_eq!(ok.len(), 2, "{body}");
+    assert_eq!(gone.len(), 2, "{body}");
+    assert!(body.contains("SUMMARY:dec") && body.contains("SUMMARY:jun"), "{body}");
+
+    // Sync: everything first, then only what changed, removals as 404.
+    let sync = |token: &str| format!(r#"<D:sync-collection xmlns:D="DAV:"><D:sync-token>{token}</D:sync-token><D:sync-level>1</D:sync-level><D:prop><D:getetag/></D:prop></D:sync-collection>"#);
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync("")).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert_eq!(hrefs(&body).0.len(), 3, "{body}");
+    let t1 = sync_token(&body);
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&t1)).await;
+    assert_eq!(hrefs(&body), (vec![], vec![]), "nothing changed: {body}");
+    assert_eq!(sync_token(&body), t1);
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}new.ics"), &[], &event("new@x", "20270101T090000Z", "new")).await.0, StatusCode::CREATED);
+    assert_eq!(e.dav(Some(&a), "DELETE", &format!("{coll}dec.ics"), &[], "").await.0, StatusCode::NO_CONTENT);
+    // A web change counts too.
+    let (status, v) = e.call(&e.alice, "POST", "/api/calendar/events", Some(json!({ "title": "Web", "start_time": "2027-02-01T09:00:00", "end_time": "2027-02-01T10:00:00" }))).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&t1)).await;
+    let (ok, gone) = hrefs(&body);
+    assert_eq!(gone, vec![format!("{coll}dec.ics")], "{body}");
+    assert_eq!(ok.len(), 2, "new.ics and the web event: {body}");
+    assert!(ok.contains(&format!("{coll}new.ics")));
+    let t2 = sync_token(&body);
+    assert_ne!(t1, t2);
+    // A limit truncates (507 for the collection) with a token to go on from.
+    let limited = sync(&t1).replace("<D:prop>", "<D:limit><D:nresults>1</D:nresults></D:limit><D:prop>");
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &limited).await;
+    assert!(body.contains("507") && body.contains("number-of-matches-within-limits"), "{body}");
+    let (_, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&sync_token(&body))).await;
+    assert_eq!(hrefs(&body).0.len() + hrefs(&body).1.len(), 2, "the rest: {body}");
+    // Tokens that are not this collection's, or from the future, or pruned away.
+    for bad in ["garbage", "https://rave/sync/other/1", &format!("https://rave/sync/{uid}/999999")] {
+        let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(bad)).await;
+        assert!(status == StatusCode::FORBIDDEN && body.contains("valid-sync-token"), "{bad}: {status} {body}");
+    }
+    let hash = e.alice.1.clone();
+    crate::db::pool::with_user_db(&e.services.db_pool_manager, &hash, |c| {
+        c.execute("UPDATE calendar_changes SET at = 0 WHERE seq <= (SELECT MAX(seq) - 1 FROM calendar_changes)", []).map_err(|x| x.to_string())?;
+        crate::db::calendars::prune_changes(c, chrono::Utc::now().timestamp()).map_err(|x| x.to_string())
+    })
+    .await
+    .unwrap();
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&t1)).await;
+    assert!(status == StatusCode::FORBIDDEN && body.contains("valid-sync-token"), "a pruned token: {status} {body}");
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync("")).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    let fresh = sync_token(&body);
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&fresh)).await;
+    assert_eq!((status, hrefs(&body)), (StatusCode::MULTI_STATUS, (vec![], vec![])), "a fresh token after a resync works");
+    // Other reports are not supported.
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], r#"<C:free-busy-query xmlns:C="urn:ietf:params:xml:ns:caldav"/>"#).await;
+    assert!(status == StatusCode::FORBIDDEN && body.contains("supported-report"), "{status}");
+}
+
+#[tokio::test]
+async fn app_passwords_for_calendars_files_or_both() {
+    let e = env_with(|c| c.files_enabled = true).await;
+    let home = "/dav/calendars/alice@example.com/";
+    let cal = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let files = e.token(&e.alice, ALICE, "files:webdav").await;
+    let both = e.token(&e.alice, ALICE, "files:webdav calendar:dav").await;
+    let badge = e.token(&e.alice, ALICE, "unread:read").await;
+    assert_eq!(e.dav(Some(&cal), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS);
+    assert_eq!(e.dav(Some(&files), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::FORBIDDEN, "a Files app password");
+    assert_eq!(e.dav(Some(&cal), "PROPFIND", "/dav/files/", &[("depth", "0")], "").await.0, StatusCode::FORBIDDEN, "a calendar app password");
+    assert_eq!(e.dav(Some(&both), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS);
+    assert_eq!(e.dav(Some(&both), "PROPFIND", "/dav/files/", &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS);
+    assert_eq!(e.dav(Some(&badge), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(e.dav(Some(&basic(ALICE, "rave_wrong_secret")), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::UNAUTHORIZED);
+    // The account password never works; another login with alice's app password neither.
+    assert_eq!(e.dav(Some(&basic(ALICE, "password")), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::UNAUTHORIZED);
+    let pass = String::from_utf8(base64::engine::general_purpose::STANDARD.decode(cal.trim_start_matches("Basic ")).unwrap()).unwrap();
+    let pass = pass.split_once(':').unwrap().1.to_string();
+    assert_eq!(e.dav(Some(&basic(BOB, &pass)), "PROPFIND", "/dav/calendars/bob@example.com/", &[("depth", "0")], "").await.0, StatusCode::UNAUTHORIZED);
+    // The root lists Files only for an app password that reaches them.
+    let (_, _, body) = e.dav(Some(&cal), "PROPFIND", "/dav/", &[("depth", "1")], "").await;
+    assert!(!body.contains("/dav/files/") && body.contains("current-user-principal"), "{body}");
+    let (_, _, body) = e.dav(Some(&files), "PROPFIND", "/dav/", &[("depth", "1")], "").await;
+    assert!(body.contains("/dav/files/") && !body.contains("current-user-principal"), "{body}");
+
+    // Made in Settings after a fresh confirmation; scopes in canonical order.
+    let (status, v) = e.call(&e.alice, "POST", "/api/tokens", Some(json!({ "name": "Phone", "scope": "calendar:dav" }))).await;
+    assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("REAUTH_REQUIRED")), "{v}");
+    e.services.admin.stamp_ago(&e.alice.0.1, std::time::Duration::from_secs(1));
+    let (status, v) = e.call(&e.alice, "POST", "/api/tokens", Some(json!({ "name": "Phone", "scope": "calendar:dav files:webdav" }))).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!((v["scope"].as_str(), v["login"].as_str()), (Some("files:webdav calendar:dav"), Some(ALICE)));
+    let made = basic(ALICE, v["token"].as_str().unwrap());
+    assert_eq!(e.dav(Some(&made), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS);
+    for bad in ["calendar:dav mail.read", "calendar:write", ""] {
+        let (status, v) = e.call(&e.alice, "POST", "/api/tokens", Some(json!({ "name": "Phone", "scope": bad }))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}: {v}");
+    }
+    // A password change revokes calendar app passwords too.
+    let hash = e.alice.1.clone();
+    let revoked = crate::db::server::with_server_db(&e.services.server_db, move |c| crate::db::app_tokens::revoke_user_mcp(c, &hash)).await.unwrap();
+    assert_eq!(revoked.len(), 4, "calendar, files, both, made; not the badge");
+    assert_eq!(e.dav(Some(&made), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn requests_per_app_password_are_limited() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let other = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let home = "/dav/calendars/alice@example.com/";
+    let mut limited = None;
+    for i in 0..(crate::caldav_server::rate::BURST as usize + 5) {
+        let (status, h, _) = e.dav(Some(&a), "GET", &format!("{home}x/{i}.ics"), &[], "").await;
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            assert!(h.contains_key("retry-after"));
+            limited = Some(i);
+            break;
+        }
+    }
+    // The bucket refills at one request a second while the loop runs.
+    let limited = limited.expect("limited after the burst");
+    assert!(limited >= crate::caldav_server::rate::BURST as usize, "{limited}");
+    assert_eq!(e.dav(Some(&other), "PROPFIND", home, &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS, "per app password");
+}
+
+#[tokio::test]
+async fn calendars_shared_with_the_user_are_read_only_or_writable_by_role() {
+    let e = env().await;
+    let (fam, fam_uid) = e.new_calendar(&e.alice, "Family").await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let c = e.token(&e.carol, CAROL, "calendar:dav").await;
+    let alice_res = |n: &str| format!("/dav/calendars/alice@example.com/{fam_uid}/{n}");
+    assert_eq!(e.dav(Some(&a), "PUT", &alice_res("dinner.ics"), &[], &event("dinner@x", "20270301T170000Z", "Dinner")).await.0, StatusCode::CREATED);
+
+    let share = e.share(fam, BOB, "read").await;
+    let coll = format!("/dav/calendars/bob@example.com/s-{share}/");
+    let (status, _, body) = e.dav(Some(&b), "PROPFIND", "/dav/calendars/bob@example.com/", &[("depth", "1")], PROPS).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert!(hrefs(&body).0.contains(&coll), "{body}");
+    // (The test users' default calendars come from one template database and
+    // share a uid; real ones do not.) Alice's default calendar is not shared.
+    assert_eq!(hrefs(&body).0.len(), 3, "home, bob's own, the share: {body}");
+    assert!(!body.contains(&fam_uid), "the owner's calendar ids are not shown: {body}");
+    assert!(body.contains("Family (alice@example.com)"), "{body}");
+    // Read-only: privileges say so, writes are refused.
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", &coll, &[("depth", "0")], PROPS).await;
+    assert!(body.contains("<D:read/>") && !body.contains("<D:write-content/>"), "{body}");
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", &coll, &[("depth", "1")], PROPS).await;
+    assert!(hrefs(&body).0.contains(&format!("{coll}dinner.ics")), "{body}");
+    let (status, _, got) = e.dav(Some(&b), "GET", &format!("{coll}dinner.ics"), &[], "").await;
+    assert!(status == StatusCode::OK && got.contains("SUMMARY:Dinner"));
+    let (status, _, body) = e.dav(Some(&b), "PUT", &format!("{coll}bob.ics"), &[], &event("bob@x", "20270302T170000Z", "Bob's")).await;
+    assert!(status == StatusCode::FORBIDDEN && body.contains("need-privileges"), "{status} {body}");
+    assert_eq!(e.dav(Some(&b), "DELETE", &format!("{coll}dinner.ics"), &[], "").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav(Some(&b), "DELETE", &coll, &[], "").await.0, StatusCode::FORBIDDEN, "a member does not delete the calendar");
+    // Carol, no member: the share is not there for her, under any path.
+    assert_eq!(e.dav(Some(&c), "PROPFIND", &format!("/dav/calendars/carol@example.com/s-{share}/"), &[("depth", "0")], "").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&c), "GET", &format!("{coll}dinner.ics"), &[], "").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&b), "PROPFIND", &format!("/dav/calendars/bob@example.com/{fam_uid}/"), &[("depth", "0")], "").await.0, StatusCode::NOT_FOUND, "the owner's uid is no path for a member");
+
+    // Write: bob adds an event, alice sees it as his; the organizer rule holds.
+    let (status, v) = e.call(&e.alice, "PUT", &format!("/api/calendar/calendars/{fam}/members/{share}"), Some(json!({ "role": "write" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", &coll, &[("depth", "0")], PROPS).await;
+    assert!(body.contains("<D:write-content/>"), "{body}");
+    assert_eq!(e.dav(Some(&b), "PUT", &format!("{coll}bob.ics"), &[], &event("bob@x", "20270302T170000Z", "Bob's")).await.0, StatusCode::CREATED);
+    let (_, _, got) = e.dav(Some(&a), "GET", &alice_res("bob.ics"), &[], "").await;
+    assert!(got.contains("SUMMARY:Bob's"), "in alice's calendar: {got}");
+    let hash = e.alice.1.clone();
+    let made_by: String = crate::db::pool::with_user_db(&e.services.db_pool_manager, &hash, |c| {
+        c.query_row("SELECT created_by FROM calendar_events WHERE uid = 'bob@x'", [], |r| r.get(0)).map_err(|x| x.to_string())
+    })
+    .await
+    .unwrap();
+    assert_eq!(made_by, BOB);
+    // Alice's meeting with a guest: bob may rename it, not move it or delete it.
+    assert_eq!(e.dav(Some(&a), "PUT", &alice_res("meet.ics"), &[], &with_guest("meet@x", "20270303T090000Z", "Meeting")).await.0, StatusCode::CREATED);
+    let (status, _, body) = e.dav(Some(&b), "PUT", &format!("{coll}meet.ics"), &[], &with_guest("meet@x", "20270303T100000Z", "Meeting")).await;
+    assert!(status == StatusCode::FORBIDDEN && body.contains("scheduling-object-change"), "{status} {body}");
+    assert_eq!(e.dav(Some(&b), "PUT", &format!("{coll}meet.ics"), &[], &with_guest("meet@x", "20270303T090000Z", "Meeting (room 2)")).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(e.dav(Some(&b), "DELETE", &format!("{coll}meet.ics"), &[], "").await.0, StatusCode::FORBIDDEN);
+    // Bob's own meeting: alice (the owner) cannot move it either.
+    assert_eq!(e.dav(Some(&b), "PUT", &format!("{coll}bobmeet.ics"), &[], &with_guest("bobmeet@x", "20270304T090000Z", "Bob's meeting")).await.0, StatusCode::CREATED);
+    assert_eq!(e.dav(Some(&a), "PUT", &alice_res("bobmeet.ics"), &[], &with_guest("bobmeet@x", "20270304T110000Z", "Bob's meeting")).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav(Some(&b), "DELETE", &format!("{coll}bobmeet.ics"), &[], "").await.0, StatusCode::NO_CONTENT);
+    // A member's colour is his own.
+    let patch = r#"<D:propertyupdate xmlns:D="DAV:" xmlns:A="http://apple.com/ns/ical/"><D:set><D:prop><A:calendar-color>#EF4444FF</A:calendar-color></D:prop></D:set></D:propertyupdate>"#;
+    let (status, _, body) = e.dav(Some(&b), "PROPPATCH", &coll, &[], patch).await;
+    assert!(status == StatusCode::MULTI_STATUS && body.contains("200 OK"), "{body}");
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", &coll, &[("depth", "0")], PROPS).await;
+    assert!(body.contains("#EF4444FF"), "{body}");
+    let (_, _, body) = e.dav(Some(&a), "PROPFIND", &format!("/dav/calendars/alice@example.com/{fam_uid}/"), &[("depth", "0")], PROPS).await;
+    assert!(body.contains("#22C55EFF"), "alice's stays green: {body}");
+    let rename = r#"<D:propertyupdate xmlns:D="DAV:"><D:set><D:prop><D:displayname>Mine now</D:displayname></D:prop></D:set></D:propertyupdate>"#;
+    let (_, _, body) = e.dav(Some(&b), "PROPPATCH", &coll, &[], rename).await;
+    assert!(body.contains("403 Forbidden"), "{body}");
+
+    // Removed: the next request finds nothing.
+    let (status, _) = e.call(&e.alice, "DELETE", &format!("/api/calendar/calendars/{fam}/members/{share}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(e.dav(Some(&b), "PROPFIND", &coll, &[("depth", "0")], PROPS).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(Some(&b), "GET", &format!("{coll}dinner.ics"), &[], "").await.0, StatusCode::NOT_FOUND);
+    let (_, _, body) = e.dav(Some(&b), "PROPFIND", "/dav/calendars/bob@example.com/", &[("depth", "1")], PROPS).await;
+    assert!(!body.contains(&share), "{body}");
+}
+
+#[tokio::test]
+async fn calendars_are_made_renamed_and_deleted_from_a_client() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let home = "/dav/calendars/alice@example.com/";
+    let body = r#"<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/"><D:set><D:prop><D:displayname>Trips</D:displayname><A:calendar-color>#14B8A6FF</A:calendar-color><C:supported-calendar-component-set><C:comp name="VEVENT"/><C:comp name="VTODO"/></C:supported-calendar-component-set></D:prop></D:set></C:mkcalendar>"#;
+    let name = "5B2D9C1A-1111-4222-8333-444455556666";
+    assert_eq!(e.dav(Some(&a), "MKCALENDAR", &format!("{home}{name}/"), &[], body).await.0, StatusCode::CREATED);
+    assert_eq!(e.dav(Some(&a), "MKCALENDAR", &format!("{home}{name}/"), &[], body).await.0, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(e.dav(Some(&a), "MKCALENDAR", &format!("{home}s-abc/"), &[], body).await.0, StatusCode::FORBIDDEN);
+    let plain = r#"<D:mkcol xmlns:D="DAV:"><D:set><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:set></D:mkcol>"#;
+    assert_eq!(e.dav(Some(&a), "MKCOL", &format!("{home}folder/"), &[], plain).await.0, StatusCode::FORBIDDEN);
+    let (status, v) = e.call(&e.alice, "GET", "/api/calendar/calendars", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let trips = v["own"].as_array().unwrap().iter().find(|c| c["name"] == "Trips").cloned().expect("made");
+    assert_eq!(trips["color"], "teal");
+    let patch = r#"<D:propertyupdate xmlns:D="DAV:" xmlns:A="http://apple.com/ns/ical/"><D:set><D:prop><D:displayname>Travel</D:displayname><A:calendar-order>7</A:calendar-order><X:other xmlns:X="urn:x">kept? no</X:other></D:prop></D:set></D:propertyupdate>"#;
+    let (status, _, out) = e.dav(Some(&a), "PROPPATCH", &format!("{home}{name}/"), &[], patch).await;
+    assert!(status == StatusCode::MULTI_STATUS && out.contains("200 OK") && !out.contains("403"), "{out}");
+    let (_, v) = e.call(&e.alice, "GET", "/api/calendar/calendars", None).await;
+    assert!(v["own"].as_array().unwrap().iter().any(|c| c["name"] == "Travel"), "{v}");
+    let bad = r#"<D:propertyupdate xmlns:D="DAV:"><D:set><D:prop><D:displayname>X</D:displayname><D:getetag>1</D:getetag></D:prop></D:set></D:propertyupdate>"#;
+    let (_, _, out) = e.dav(Some(&a), "PROPPATCH", &format!("{home}{name}/"), &[], bad).await;
+    assert!(out.contains("403 Forbidden") && out.contains("424 Failed Dependency"), "{out}");
+    let (_, v) = e.call(&e.alice, "GET", "/api/calendar/calendars", None).await;
+    assert!(v["own"].as_array().unwrap().iter().any(|c| c["name"] == "Travel"), "unchanged: {v}");
+
+    assert_eq!(e.dav(Some(&a), "DELETE", &format!("{home}{name}/"), &[], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(e.dav(Some(&a), "PROPFIND", &format!("{home}{name}/"), &[("depth", "0")], "").await.0, StatusCode::NOT_FOUND);
+    let default = e.uid_of(&e.alice, 1).await;
+    assert_eq!(e.dav(Some(&a), "DELETE", &format!("{home}{default}/"), &[], "").await.0, StatusCode::FORBIDDEN, "not the default");
+}
+
+#[tokio::test]
+async fn off_in_the_demo_and_when_switched_off() {
+    let e = env_with(|c| c.caldav_server_enabled = false).await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    assert_eq!(e.dav(Some(&a), "PROPFIND", "/dav/calendars/alice@example.com/", &[("depth", "0")], "").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(None, "PROPFIND", "/.well-known/caldav", &[], "").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(e.dav(None, "OPTIONS", "/dav/", &[], "").await.0, StatusCode::NOT_FOUND, "nothing at /dav/ without Files either");
+    e.services.admin.stamp_ago(&e.alice.0.1, std::time::Duration::from_secs(1));
+    let (status, v) = e.call(&e.alice, "POST", "/api/tokens", Some(json!({ "name": "Phone", "scope": "calendar:dav" }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
+
+    let e = env_with(|c| c.demo.mode = true).await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    for (method, uri) in [("PROPFIND", "/dav/calendars/alice@example.com/"), ("GET", "/.well-known/caldav"), ("OPTIONS", "/dav/")] {
+        let status = e.dav(Some(&a), method, uri, &[("depth", "0")], "").await.0;
+        assert!(matches!(status, StatusCode::NOT_FOUND | StatusCode::FORBIDDEN), "{method} {uri}: {status}");
+    }
+}
+
+#[tokio::test]
+async fn what_rave_does_not_model_survives_a_round_trip() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/series.ics");
+    let obj = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\n\
+BEGIN:VEVENT\r\nUID:series@x\r\nDTSTAMP:20261201T100000Z\r\nDTSTART;TZID=Europe/Stockholm:20270104T090000\r\nDTEND;TZID=Europe/Stockholm:20270104T093000\r\n\
+RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10\r\nRDATE;TZID=Europe/Stockholm:20270107T090000\r\nEXDATE;TZID=Europe/Stockholm:20270111T090000\r\nSUMMARY:Standup\r\nCATEGORIES:Work\r\nATTACH:https://example.com/agenda.pdf\r\nX-CUSTOM;X-PARAM=1:value\r\n\
+BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nDESCRIPTION:a\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-P1D\r\nDESCRIPTION:b\r\nEND:VALARM\r\nEND:VEVENT\r\n\
+BEGIN:VEVENT\r\nUID:series@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID;TZID=Europe/Stockholm:20270118T090000\r\nDTSTART;TZID=Europe/Stockholm:20270118T100000\r\nDTEND;TZID=Europe/Stockholm:20270118T103000\r\nSUMMARY:Standup (late)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res, &[], obj).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_some());
+    assert_eq!(e.dav(Some(&a), "GET", &res, &[], "").await.2, obj);
+    // The web shows the series, the moved occurrence and not the removed one.
+    let (_, v) = e.call(&e.alice, "GET", "/api/calendar/events?start=2027-01-01T00:00:00&end=2027-01-31T00:00:00", None).await;
+    let starts: Vec<&str> = v["events"].as_array().unwrap().iter().filter(|x| x["title"].as_str().unwrap().starts_with("Standup")).map(|x| x["start_time"].as_str().unwrap()).collect();
+    assert!(starts.contains(&"2027-01-04T09:00:00") && starts.contains(&"2027-01-18T10:00:00") && !starts.contains(&"2027-01-11T09:00:00"), "{starts:?}");
+    let master = v["events"].as_array().unwrap().iter().find(|x| x["start_time"] == "2027-01-25T09:00:00").cloned().unwrap();
+    // A web change to the whole series (the place): everything else stays.
+    let id = master["series_id"].as_str().unwrap();
+    let (status, v) = e.call(&e.alice, "PUT", &format!("/api/calendar/events/{id}?scope=all"), Some(json!({ "location": "Room 4" }))).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let (_, _, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    for kept in ["LOCATION:Room 4", "RDATE;TZID=Europe/Stockholm:20270107T090000", "CATEGORIES:Work", "ATTACH:https://example.com/agenda.pdf", "X-CUSTOM;X-PARAM=1:value", "TRIGGER:-P1D", "TRIGGER:-PT5M", "SUMMARY:Standup (late)", "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10"] {
+        assert!(got.contains(kept), "{kept} lost:\n{got}");
+    }
+}
+
+/// The outgoing iTIP log of a user: (method, recipients).
+fn itip_sent(e: &Env, hash: &str) -> Vec<(String, i64)> {
+    let conn = test_open_db(&e._t.data, hash);
+    conn.prepare("SELECT method, recipients FROM itip_log WHERE direction = 'out' ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+/// The users' mail logins kept (as for agents): invitations can go out.
+fn keep_logins(e: &mut Env) {
+    let (host, port, tls) = (e.services.config.imap_host.clone().unwrap_or_default(), e.services.config.imap_port, e.services.config.tls_enabled);
+    let logins = [(e.alice.1.clone(), ALICE), (e.bob.1.clone(), BOB), (e.carol.1.clone(), CAROL)];
+    e.services.mcp = std::sync::Arc::new(crate::mcp::McpState::new(std::sync::Arc::new(move |hash: &str| {
+        logins.iter().find(|(h, _)| h == hash).map(|(_, login)| crate::imap::client::ImapCredentials {
+            host: host.clone(),
+            port,
+            tls,
+            email: (*login).into(),
+            password: "secret".into(),
+        })
+    })));
+    e.services.smtp_client = std::sync::Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
+    e.app = create_router(e.services.clone());
+}
+
+#[tokio::test]
+async fn meetings_from_a_phone_are_sent_by_rave_with_a_schedule_status() {
+    let mut e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = |n: &str| format!("/dav/calendars/alice@example.com/{uid}/{n}");
+    // No kept mail login: nothing is sent, and the phone sees why.
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res("m1.ics"), &[], &with_guest("m1@x", "20270310T090000Z", "Review")).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_none(), "the object changed on the server");
+    let (_, _, got) = e.dav(Some(&a), "GET", &res("m1.ics"), &[], "").await;
+    assert!(got.contains("SCHEDULE-STATUS=5.1") && got.contains("mailto:guest@example.org"), "{got}");
+    assert!(itip_sent(&e, &e.alice.1).is_empty());
+
+    keep_logins(&mut e);
+    let (status, h, _) = e.dav(Some(&a), "PUT", &res("m2.ics"), &[], &with_guest("m2@x", "20270311T090000Z", "Planning")).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_none());
+    let (_, h, got) = e.dav(Some(&a), "GET", &res("m2.ics"), &[], "").await;
+    assert!(got.contains("SCHEDULE-STATUS=1.1") && got.contains("SUMMARY:Planning"), "{got}");
+    assert_eq!(itip_sent(&e, &e.alice.1), [("REQUEST".to_string(), 1)]);
+    // The phone moves it (raising SEQUENCE): an update; the same object again: nothing.
+    let moved = got.replace("20270311T090000Z", "20270311T100000Z").replace("DTSTAMP:", "SEQUENCE:1\r\nDTSTAMP:");
+    let tag = etag(&h).unwrap();
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m2.ics"), &[("if-match", &tag)], &moved).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), 2);
+    let (_, _, now) = e.dav(Some(&a), "GET", &res("m2.ics"), &[], "").await;
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m2.ics"), &[], &now).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), 2, "no change, no mail");
+    // Deleted: a cancellation, unless the client says Schedule-Reply: F.
+    assert_eq!(e.dav(Some(&a), "DELETE", &res("m2.ics"), &[], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).last().unwrap().0, "CANCEL");
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m3.ics"), &[], &with_guest("m3@x", "20270312T090000Z", "Quiet")).await.0, StatusCode::CREATED);
+    let n = itip_sent(&e, &e.alice.1).len();
+    assert_eq!(e.dav(Some(&a), "DELETE", &res("m3.ics"), &[("schedule-reply", "F")], "").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), n);
+    // Someone else's meeting: Rave sends nothing for it.
+    let theirs = with_guest("m4@x", "20270313T090000Z", "Theirs").replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:dave@example.org");
+    assert_eq!(e.dav(Some(&a), "PUT", &res("m4.ics"), &[], &theirs).await.0, StatusCode::CREATED);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), n);
+
+    // A member organizes a meeting in a shared calendar: sent from the member's account.
+    let (fam, _) = e.new_calendar(&e.alice, "Family").await;
+    let share = e.share(fam, BOB, "write").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let bobs = with_guest("m5@x", "20270314T090000Z", "Bob's party").replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:bob@example.com");
+    let (status, _, _) = e.dav(Some(&b), "PUT", &format!("/dav/calendars/bob@example.com/s-{share}/m5.ics"), &[], &bobs).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(itip_sent(&e, &e.bob.1), [("REQUEST".to_string(), 1)]);
+    assert_eq!(itip_sent(&e, &e.alice.1).len(), n, "not from the owner");
+}
