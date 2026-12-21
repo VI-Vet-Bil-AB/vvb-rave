@@ -395,7 +395,7 @@ async fn keep_in_local_calendar(
     })
     .await;
     match result {
-        Ok((calendar, also)) => crate::routes::calendar::notify(services, &session.user_hash, calendar, also).await,
+        Ok((calendar, also)) => crate::calendar::notify(services, &session.user_hash, calendar, also).await,
         Err(e) => tracing::warn!(error = %e, "Keeping the answered invitation in the calendar failed"),
     }
 }

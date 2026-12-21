@@ -15,7 +15,7 @@ use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
 use crate::routes::AppServices;
-use crate::routes::calendar::{caldav_refusal, caldav_service};
+use crate::calendar::errors::{caldav_refusal, caldav_service};
 use crate::routes::messages::invite::MailGate;
 
 pub(super) async fn create(services: &AppServices, session: &SessionState, calendar: i64, body: &CreateEvent, time_zone: Option<String>, quiet: bool) -> Result<Value, AppError> {

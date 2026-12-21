@@ -12,7 +12,7 @@ use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
 use crate::routes::AppServices;
-use crate::routes::calendar::{caldav_refusal, read_only};
+use crate::calendar::errors::{caldav_refusal, read_only};
 
 /// Microsoft calendars (not in demo mode, nor without Microsoft sign-in).
 fn service() -> Result<&'static Arc<GraphAccounts>, AppError> {
