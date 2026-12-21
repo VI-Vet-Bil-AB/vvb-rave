@@ -70,8 +70,10 @@ platform documents, not something Rave has been tried on.
 Push content is always encrypted end to end between your server and the device (RFC 8291); the
 push services see only ciphertext and timing. Details for the app: [privacy of app notifications](android.md#privacy).
 
-[^install-desktop]: Firefox has no PWA install on Linux or macOS. Firefox 143+ on Windows can pin
-    a site to the taskbar as a web app (*Taskbar Tabs*); Rave has not been tried that way.
+[^install-desktop]: Firefox's own web apps (*Web Apps*, also called *Taskbar Tabs*) are on by default
+    on Windows from Firefox 143. On Linux they are off by default and can be turned on with
+    `browser.taskbarTabs.enabled` in `about:config` (not on every distribution yet); macOS has
+    none. Rave has not been tried as a Firefox web app.
     Safari 17+ on macOS Sonoma or later: *File → Add to Dock* (not yet tested with Rave). A
     Rave tab in Firefox still gets Web Push notifications.
 
