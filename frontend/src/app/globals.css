@@ -316,7 +316,8 @@ html[data-contrast="high"] :is(.placeholder\:text-muted-foreground\/50, .placeho
 .dark {
   color-scheme: dark;
 }
-select option {
+select option,
+select optgroup {
   background-color: var(--popover);
   color: var(--popover-foreground);
 }
