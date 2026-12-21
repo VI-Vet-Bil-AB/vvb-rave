@@ -242,7 +242,8 @@ pub struct Estimate {
     /// The All Mail folder (its localised name); empty for `folders`.
     pub folder: String,
     pub messages: u32,
-    /// Estimated from the latest messages' sizes.
+    /// The messages' sizes added up (see [`folder_bytes`]); for Gmail at
+    /// most `storage_used`.
     pub bytes: u64,
     /// What Gmail says the account uses (Drive and Photos included).
     pub storage_used: Option<u64>,
@@ -265,8 +266,48 @@ pub struct Estimate {
     pub prefix: Option<String>,
 }
 
-/// Messages whose sizes the estimate averages.
-const SAMPLE: usize = 500;
+/// Messages whose sizes the estimate adds up one by one (a FETCH of
+/// RFC822.SIZE alone, some 30 bytes an answer: 200 000 are about 6 MB).
+/// Above that, a sample spread over the whole folder.
+pub(super) const EXACT_SIZES: u32 = 200_000;
+/// Messages one size FETCH asks for.
+const SIZE_CHUNK: u32 = 10_000;
+/// Messages the spread sample looks at (All Mail).
+const SAMPLE: u32 = 500;
+
+/// The size of the selected folder's `exists` messages. With `exact`, every
+/// message's RFC822.SIZE added up; otherwise, or when the server refuses
+/// that, `sample` messages spread evenly over the whole folder (not just the
+/// newest, which with their attachments say little about years of mail),
+/// their average times `exists`.
+pub(super) async fn folder_bytes(s: &mut dyn RemoteSession, exists: u32, exact: bool, sample: u32) -> Result<u64, FetchError> {
+    if exists == 0 {
+        return Ok(0);
+    }
+    if exact {
+        let added = async {
+            let mut total = 0u64;
+            for from in (1..=exists).step_by(SIZE_CHUNK as usize) {
+                let seqs: Vec<u32> = (from..=exists.min(from.saturating_add(SIZE_CHUNK - 1))).collect();
+                total += s.fetch_sizes(&seqs).await?.into_iter().map(u64::from).sum::<u64>();
+            }
+            Ok::<_, FetchError>(total)
+        }
+        .await;
+        match added {
+            Ok(total) => return Ok(total),
+            Err(e) => tracing::info!(error = %e, "import estimate: sizes not fetched, sampling instead"),
+        }
+    }
+    let n = sample.clamp(1, exists);
+    let seqs: Vec<u32> = (0..n).map(|i| 1 + (u64::from(i) * u64::from(exists) / u64::from(n)) as u32).collect();
+    let sizes = s.fetch_sizes(&seqs).await?;
+    if sizes.is_empty() {
+        return Ok(0);
+    }
+    let average = sizes.iter().map(|&b| u64::from(b)).sum::<u64>() / sizes.len() as u64;
+    Ok(average * u64::from(exists))
+}
 
 /// Look at the account and estimate the import (kept on the job).
 pub async fn estimate(svc: &FetchService, user: &str, id: i64) -> Result<Estimate, FetchError> {
@@ -276,20 +317,16 @@ pub async fn estimate(svc: &FetchService, user: &str, id: i64) -> Result<Estimat
         Err(e) if e.code == codes::IMPORT_NOT_GMAIL => return super::import_imap::estimate(svc, user, id, &account).await,
         other => other?,
     };
-    let sizes = async {
-        let latest = s.uids_latest(SAMPLE).await?;
-        let mut sizes = Vec::new();
-        for chunk in latest.chunks(BATCH) {
-            sizes.extend(s.fetch_meta(chunk).await?.into_iter().map(|m| m.size as u64));
-        }
+    let looked = async {
+        let bytes = folder_bytes(s.as_mut(), sel.exists, sel.exists <= EXACT_SIZES, SAMPLE).await?;
         let used = s.storage_used().await.unwrap_or(None);
-        Ok::<_, FetchError>((sizes, used))
+        Ok::<_, FetchError>((bytes, used))
     }
     .await;
     s.logout().await;
-    let (sizes, storage_used) = sizes?;
-    let average = if sizes.is_empty() { 0 } else { sizes.iter().sum::<u64>() / sizes.len() as u64 };
-    let bytes = average * sel.exists as u64;
+    let (bytes, storage_used) = looked?;
+    // The account's whole storage (Drive and Photos too): never more than that.
+    let bytes = storage_used.map_or(bytes, |used| bytes.min(used));
     let daily = svc.import_daily_bytes.max(1);
     let days = bytes.div_ceil(daily).max(1) as u32;
     let local_free = match svc.local_login(user) {
@@ -312,7 +349,7 @@ pub async fn estimate(svc: &FetchService, user: &str, id: i64) -> Result<Estimat
         local_free,
         disk_warning: local_free.is_some_and(|free| bytes.saturating_mul(2) > free),
         folders: Vec::new(),
-        average_bytes: average,
+        average_bytes: bytes / u64::from(messages.max(1)),
         prefix: None,
     })
 }
