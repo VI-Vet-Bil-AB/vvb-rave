@@ -44,6 +44,11 @@
 #   rave-admin office install              set it up: ArtCraft's tools and rave-office-convert
 #   rave-admin office remove               stop and remove it
 #
+# With an external mail server (install.sh RAVE_MAIL_SERVER=external) the users
+# and their mail are that server's: adduser, passwd, deluser, list, exists,
+# export, restore, purge, mailhomes, mail-proxy and mail-backup refuse, and
+# backup copies Rave's data and settings only.
+#
 # A login is the user's e-mail address in lower case (anna@example.com).
 # Options: --yes skips confirmations; --password-stdin reads the password
 # from standard input; --no-restart leaves Rave running as it is; --force
@@ -75,7 +80,7 @@ die() {
 note() { echo "rave-admin: $*" >&2; }
 
 usage() {
-  sed -n '6,51p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '6,56p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -112,14 +117,27 @@ set -- "${ARGS[@]+"${ARGS[@]}"}"
 
 # The answers install.sh remembered (RAVE_DOMAIN, RAVE_PORT, RAVE_RELEASE_BASE...).
 RAVE_RELEASE_BASE_ENV=${RAVE_RELEASE_BASE:-}
+# The mail server comes from install.conf only (an install made before it: bundled).
+unset RAVE_MAIL_SERVER
 if [[ -r $INSTALL_CONF ]]; then
   # shellcheck disable=SC1090
   . "$INSTALL_CONF"
 fi
 RAVE_RELEASE_BASE=${RAVE_RELEASE_BASE_ENV:-${RAVE_RELEASE_BASE:-https://github.com/$REPO/releases/download}}
 RAVE_PORT=${RAVE_PORT:-3001}
+RAVE_MAIL_SERVER=${RAVE_MAIL_SERVER:-bundled}
 
 # --- Helpers ----------------------------------------------------------------
+
+external_mail() {
+  [[ $RAVE_MAIL_SERVER == external ]]
+}
+
+# bundled_only <command>: stop when the users and mail are an external server's.
+bundled_only() {
+  external_mail || return 0
+  die "$1 is for the bundled Dovecot, and this install uses your mail server at ${RAVE_IMAP_HOST:-?} (RAVE_MAIL_SERVER=external in $INSTALL_CONF): add users, change passwords and back up mail there. People sign in to Rave with their login on it."
+}
 
 # Rave's own command-line tools, as the rave user (the files they touch are its).
 rave_cli() {
@@ -600,9 +618,14 @@ cmd_backup() {
     BACKUP_RAVE_STOPPED=1
   fi
   trap backup_restart RETURN
-  echo "Copying the user list, mailboxes, Rave data and settings to $out"
-  tar -C /etc/dovecot/auth -czf "$out/dovecot-auth.tar.gz" .
-  tar -C "$MAIL_ROOT" -czf "$out/mail.tar.gz" .
+  if external_mail; then
+    # The users and mail are the mail server's: back them up there.
+    echo "Copying Rave data and settings to $out (users and mail are on ${RAVE_IMAP_HOST:-your mail server}: back them up there)"
+  else
+    echo "Copying the user list, mailboxes, Rave data and settings to $out"
+    tar -C "$DOVECOT_DIR/auth" -czf "$out/dovecot-auth.tar.gz" .
+    tar -C "$MAIL_ROOT" -czf "$out/mail.tar.gz" .
+  fi
   tar -C "$DATA_DIR" -czf "$out/rave-data.tar.gz" .
   local fdir
   fdir=$(files_dir)
@@ -1305,7 +1328,8 @@ cmd_mail_proxy() {
 cmd_reset_mail() {
   local login=${1:-} answer was_active=0
   check_login "$login"
-  user_exists "$login" || die "no user $login (rave-admin list)"
+  # With an external mail server Rave has no user list: any login it has data for.
+  external_mail || user_exists "$login" || die "no user $login (rave-admin list)"
   if ((!YES)); then
     [[ -t 0 ]] || die "no terminal to confirm; use --yes"
     echo "Rave forgets the mail it has cached for $login and its search index, and reads"
@@ -2129,6 +2153,8 @@ migrate_dovecot_shared_mailboxes() {
 run_config_migrations() {
   local m rc failed=0
   for m in "${MIGRATIONS[@]}"; do
+    # The bundled Dovecot's: nothing to change with an external mail server.
+    external_mail && [[ $m == dovecot-* ]] && continue
     [[ -f $MIGRATIONS_STATE ]] && grep -q "^$m " "$MIGRATIONS_STATE" && continue
     rc=0
     "migrate_${m//-/_}" || rc=$?
@@ -2312,6 +2338,8 @@ cmd_status() {
   local u
   printf 'Rave:      %s (previous: %s)\n' "$(current_version)" "$(previous_version || true)"
   for u in rave dovecot rave-office tika caddy rave-mailhomes.path; do
+    # A Dovecot here with an external mail server is not Rave's.
+    [[ $u == dovecot ]] && external_mail && continue
     systemctl cat "$u" >/dev/null 2>&1 || continue
     case $u in
       tika) printf '%-10s %s, network: %s\n' "tika:" "$(systemctl is-active tika || true)" "$(unit_netns_word tika.service tika)" ;;
@@ -2326,11 +2354,19 @@ cmd_status() {
   else
     echo "Health:    no answer on port $RAVE_PORT"
   fi
-  printf 'Users:     %s\n' "$(logins | wc -l)"
+  if external_mail; then
+    printf 'Mail:      IMAP %s:%s, SMTP %s:%s (external)\n' "${RAVE_IMAP_HOST:-?}" "${RAVE_IMAP_PORT:-?}" "${RAVE_SMTP_HOST:-?}" "${RAVE_SMTP_PORT:-?}"
+  else
+    printf 'Users:     %s\n' "$(logins | wc -l)"
+  fi
   printf 'Admins:    %s\n' "$(current_admins | paste -sd, - || true)"
   printf 'Address:   %s (%s)\n' "${RAVE_DOMAIN:-?}" "${RAVE_HTTPS:-?}"
   [[ -f $MAIL_BACKUP_UNIT.timer ]] && printf 'Mail copy: %s\n' "$(mail_backup_last ok | awk '{ print $1 ", " $3 " messages" } END { if (!NR) print "none yet" }')"
-  printf 'Disk:      mail %s, Rave data %s\n' "$(du -sh "$MAIL_ROOT" 2>/dev/null | cut -f1)" "$(du -sh "$DATA_DIR" 2>/dev/null | cut -f1)"
+  if external_mail; then
+    printf 'Disk:      Rave data %s\n' "$(du -sh "$DATA_DIR" 2>/dev/null | cut -f1)"
+  else
+    printf 'Disk:      mail %s, Rave data %s\n' "$(du -sh "$MAIL_ROOT" 2>/dev/null | cut -f1)" "$(du -sh "$DATA_DIR" 2>/dev/null | cut -f1)"
+  fi
 }
 
 # --- Tika: no longer used (0.22) ---------------------------------------------
@@ -3778,6 +3814,11 @@ cmd_chat() {
 
 cmd=${1:-}
 [[ $# -gt 0 ]] && shift
+case $cmd in
+  adduser | passwd | deluser | list | users | exists | export | restore | purge | mailhomes | mail-proxy | mail-backup)
+    bundled_only "$cmd"
+    ;;
+esac
 case $cmd in
   adduser) cmd_adduser "$@" ;;
   passwd) cmd_passwd "$@" ;;
