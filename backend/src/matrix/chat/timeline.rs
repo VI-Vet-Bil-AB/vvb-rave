@@ -1,5 +1,5 @@
 //! Opening a room at once (#101): `GET /api/chat/rooms/{id}/timeline`
-//! renders the room in a background task ([`super::chat::render_page`]); if
+//! renders the room in a background task ([`super::render::render_page`]); if
 //! that takes longer than [`STALE_AFTER`] and Rave has the room's newest page
 //! from before ([`crate::matrix::pages`]), the request answers with that,
 //! filtered as a fresh page would be, marked `stale: true` and `as_of` (ms,
@@ -94,7 +94,7 @@ fn flight(user: &str, c: Arc<UserClient>, room: Room, want: usize) -> Flight {
         let generation = c.pages.generation(&id);
         let out = matrix::timing::background("timeline", async {
             matrix::timing::note(&c.client, c.account, Some(&id));
-            super::chat::render_page(&user, &c, &room, want).await
+            super::render::render_page(&user, &c, &room, want).await
         })
         .await;
         let out = out.map(Arc::new).map_err(|e| e.to_string());
@@ -237,8 +237,8 @@ pub async fn open(user: &str, c: Arc<UserClient>, room: Room, want: usize) -> Re
     }
     let f = flight(user, c.clone(), room, want);
     answer_within(cached, f, STALE_AFTER, |mut page| async move {
-        super::chat::visible_only(user, &c, &id, &mut page).await?;
-        super::chat::show_kept(user, c.account, &mut page.messages).await;
+        super::render::visible_only(user, &c, &id, &mut page).await?;
+        super::render::show_kept(user, c.account, &mut page.messages).await;
         Ok(page)
     })
     .await
@@ -385,7 +385,7 @@ mod tests {
         let cached = Page { messages: vec![msg("$removed", "x"), msg("$kept", "y")], utd: 0, prev_available: true, as_of: 3 };
         let v = answer_within(Some(cached), f, Duration::from_millis(10), |mut p| async move {
             let hidden: crate::matrix::index::Removed = [("!r:example.com".to_string(), "$removed".to_string())].into();
-            super::super::chat::filter_visible(&mut p, "!r:example.com", None, &hidden);
+            super::super::render::filter_visible(&mut p, "!r:example.com", None, &hidden);
             Ok(p)
         })
         .await
@@ -462,7 +462,7 @@ mod tests {
             prev_available: true,
             as_of: 1,
         };
-        super::super::chat::filter_visible(&mut p, "!r:example.com", Some(&history), &Default::default());
+        super::super::render::filter_visible(&mut p, "!r:example.com", Some(&history), &Default::default());
         assert_eq!(p.messages.len(), 1);
         assert_eq!(p.messages[0]["event_id"], "$after");
         assert!(p.messages[0]["in_reply_to"].is_null(), "no quote of a removed message");

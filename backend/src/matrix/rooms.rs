@@ -1331,7 +1331,7 @@ impl RoomMeta {
             }
         };
         let summary = self.summary(user, room, histories.get(room.room_id().as_str())).await;
-        match crate::routes::chat_history::observe(user, identity, self.account(), vec![summary]).await {
+        match crate::matrix::history::observe(user, identity, self.account(), vec![summary]).await {
             Ok(mut summaries) => summaries.pop(),
             Err(error) => {
                 tracing::warn!(%error, "Chat: could not record room metadata");

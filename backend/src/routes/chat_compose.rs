@@ -18,16 +18,12 @@
 use axum::extract::Path;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use matrix_sdk::ruma::OwnedEventId;
-use matrix_sdk::{Room, RoomMemberships};
-use matrix_sdk_ui::timeline::{EventTimelineItem, MsgLikeKind, TimelineDetails, TimelineItemContent};
+use matrix_sdk::RoomMemberships;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::auth::session::SessionState;
 use crate::error::AppError;
-use crate::matrix::rooms::{cap, message_shown, Shown};
-use crate::matrix::UserClient;
 
 use crate::matrix::chat::joined;
 
@@ -37,92 +33,6 @@ const MAX_MEMBERS: usize = 2000;
 /// asked for one, per members request, and how many at once.
 const MAX_PROFILE_LOOKUPS: usize = 300;
 const PROFILE_PARALLEL: usize = 8;
-/// Longest reply preview, in bytes.
-const MAX_PREVIEW: usize = 300;
-
-/// How an answered (or thread) message shows in a quote: its kind and text.
-pub fn embedded_shown(content: &TimelineItemContent) -> Shown {
-    let other = |kind: &'static str| Shown { kind, ..Default::default() };
-    let mut shown = match content {
-        TimelineItemContent::MsgLike(m) => match &m.kind {
-            MsgLikeKind::Message(msg) => {
-                let content = serde_json::to_value(msg.msgtype()).unwrap_or_default();
-                message_shown(&content).unwrap_or_else(|| other("other"))
-            }
-            MsgLikeKind::Sticker(_) => other("sticker"),
-            MsgLikeKind::Poll(p) => Shown { kind: "poll", body: p.fallback_text(), ..Default::default() },
-            MsgLikeKind::Redacted => other("redacted"),
-            MsgLikeKind::UnableToDecrypt(_) => other("utd"),
-            _ => other("other"),
-        },
-        _ => other("other"),
-    };
-    shown.body = shown.body.map(|b| cap(&b, MAX_PREVIEW));
-    shown.formatted = None;
-    shown
-}
-
-/// Whether a thread message's `m.in_reply_to` is only the fallback for
-/// clients without threads (not an answer the sender chose).
-fn falling_back(ev: &EventTimelineItem) -> bool {
-    ev.original_json()
-        .and_then(|r| r.get_field::<Value>("content").ok().flatten())
-        .is_some_and(|c| c["m.relates_to"]["is_falling_back"] == true)
-}
-
-/// A message's `in_reply_to`, `thread_root` and `thread_replies` for the
-/// timeline: the answered message as `{event_id, sender, sender_name, kind,
-/// body, msgtype, filename}` (sender and text null while not loaded); none
-/// for a thread's fallback.
-pub async fn relations_json(c: &UserClient, room: &Room, ev: &EventTimelineItem) -> (Value, Value, Value) {
-    let TimelineItemContent::MsgLike(m) = ev.content() else { return (Value::Null, Value::Null, Value::Null) };
-    let reply = match &m.in_reply_to {
-        None => Value::Null,
-        Some(_) if m.thread_root.is_some() && falling_back(ev) => Value::Null,
-        Some(r) => match &r.event {
-            TimelineDetails::Ready(e) => {
-                let shown = embedded_shown(&e.content);
-                let sender = e.sender.as_str();
-                let name = match &e.sender_profile {
-                    TimelineDetails::Ready(p) if p.display_name.is_some() => c.meta.contact_name(p.display_name.clone().unwrap_or_default(), Some(sender)).await,
-                    _ => c.meta.sender_name(room, sender).await,
-                };
-                json!({
-                    "event_id": r.event_id.as_str(),
-                    "sender": sender,
-                    "sender_name": name,
-                    "own": c.meta.is_own(sender),
-                    "kind": shown.kind,
-                    "body": shown.body,
-                    "msgtype": shown.msgtype,
-                    "filename": shown.filename,
-                })
-            }
-            _ => json!({ "event_id": r.event_id.as_str(), "sender": null, "sender_name": null, "kind": null, "body": null }),
-        },
-    };
-    let root = m.thread_root.as_ref().map_or(Value::Null, |r| json!(r.as_str()));
-    let replies = m.thread_summary.as_ref().map_or(Value::Null, |s| json!(s.num_replies));
-    (reply, root, replies)
-}
-
-/// Answered messages the timeline has not loaded yet (at most a few, in the
-/// background of a timeline request): fetched so the quotes can show them.
-pub fn missing_replies<'a>(items: impl IntoIterator<Item = &'a std::sync::Arc<matrix_sdk_ui::timeline::TimelineItem>>) -> Vec<OwnedEventId> {
-    let mut out = Vec::new();
-    for i in items {
-        let Some(ev) = i.as_event() else { continue };
-        let TimelineItemContent::MsgLike(m) = ev.content() else { continue };
-        if let Some(r) = &m.in_reply_to
-            && matches!(r.event, TimelineDetails::Unavailable | TimelineDetails::Error(_))
-            && !out.contains(&r.event_id)
-        {
-            out.push(r.event_id.clone());
-        }
-    }
-    out
-}
-
 #[derive(Deserialize, Default)]
 pub struct MembersQuery {
     /// Only members whose name or Matrix ID part matches (see [`fold`]).

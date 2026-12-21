@@ -1256,7 +1256,7 @@ impl MatrixManager {
                     Some(m) => m.get_account(&user, account).await,
                     None => None,
                 } {
-                    crate::routes::chat_timeline::warm_up(&user, c).await;
+                    crate::matrix::chat::timeline::warm_up(&user, c).await;
                 }
             }));
         }

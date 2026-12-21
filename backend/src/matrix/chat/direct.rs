@@ -36,7 +36,7 @@ use crate::matrix::bridges::{login_for, LoginError};
 use crate::matrix::{self, Account, UserClient};
 
 use super::joined;
-use crate::routes::chat::login_error;
+use super::login_error;
 
 const CHAT_DIRECT_OWN: &str = "CHAT_DIRECT_OWN";
 const CHAT_DIRECT_NOT_IN_ROOM: &str = "CHAT_DIRECT_NOT_IN_ROOM";

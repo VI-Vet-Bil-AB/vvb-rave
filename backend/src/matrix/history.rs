@@ -7,8 +7,10 @@ use std::time::Duration;
 
 use matrix_sdk::{Client, Room, room::MessagesOptions};
 use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{json, Value};
 
 use crate::db;
+use crate::error::AppError;
 use super::index;
 
 const PAGE_LIMIT: usize = 4;
@@ -683,6 +685,87 @@ async fn live_with_db(
     // Not verified: from before the removal, or the room was cleared after
     // this delivery was dispatched (the indexer still picks the event up).
     Ok(p.observed_at.is_some_and(|observed| observed >= started_at))
+}
+
+pub(crate) fn remember(conn: &Connection, identity: &str, account: &str, rooms: &mut [Value]) -> Result<(), String> {
+    if remember_rooms(conn, identity, account, rooms, false)? {
+        let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
+        remember_rooms(&tx, identity, account, rooms, true)?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn remember_rooms(conn: &Connection, identity: &str, account: &str, rooms: &mut [Value], write: bool) -> Result<bool, String> {
+    let mut changed = false;
+    for room in rooms {
+        if room.is_null() || room["bridge_room"].is_string() { continue; }
+        // A portal receiver is authoritative. The only currently active login
+        // on a network is not enough to identify an old conversation.
+        let receiver = if account == "external" { identity } else { room["history_receiver"].as_str().unwrap_or_default() };
+        let id = room["id"].as_str().unwrap_or_default();
+        let latest = room["ts"].as_i64().unwrap_or_default();
+        let name = room["name"].as_str().unwrap_or(id);
+        let network = room["network"].as_str().unwrap_or("matrix");
+        let shared = room["is_group"].as_bool().unwrap_or(true);
+        let event = room["last"]["event_id"].as_str();
+        let mut cutoff = 0;
+        let mut position: (Option<String>, Option<String>, Option<String>) = (None, None, None);
+        let existing = conn.query_row(
+            "SELECT id,cutoff,active,anchor,page_from,page_anchor,
+                (name,network,receiver,shared,latest) != (?3,?4,?5,?6,?7),
+                EXISTS(SELECT 1 FROM chat_history_events WHERE identity=?1 AND room=?2 AND event=?8 AND verified=1)
+             FROM chat_history WHERE identity=?1 AND room=?2",
+            params![identity,id,name,network,receiver,shared,latest,event],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, bool>(2)?,
+                (r.get(3)?, r.get(4)?, r.get(5)?), r.get::<_, bool>(6)?, r.get::<_, bool>(7)?)),
+        ).optional().map_err(|e| e.to_string())?;
+        if let Some((key, through, active, saved_position, different, visible)) = existing {
+            if through > 0 && !visible {
+                *room = Value::Null;
+                continue;
+            }
+            if active {
+                changed |= different;
+                if different && write {
+                    conn.execute("UPDATE chat_history SET name=?1,network=?2,receiver=?3,shared=?4,latest=?5 WHERE id=?6",
+                        params![name,network,receiver,shared,latest,key]).map_err(|e| e.to_string())?;
+                }
+                room["history_id"] = json!(key);
+                continue;
+            }
+            // A delayed retry using an old selection cannot remove new events.
+            cutoff = through;
+            position = saved_position;
+            if write {
+                conn.execute("DELETE FROM chat_history WHERE id=?", [key]).map_err(|e| e.to_string())?;
+            }
+        }
+        changed = true;
+        if write {
+            conn.execute("INSERT INTO chat_history(identity,account,room,name,network,receiver,shared,latest,cutoff,anchor,page_from,page_anchor)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", params![identity,account,id,name,network,receiver,shared,latest,cutoff,position.0,position.1,position.2])
+                .map_err(|e| e.to_string())?;
+            room["history_id"] = json!(conn.last_insert_rowid());
+        }
+    }
+    Ok(changed)
+}
+
+/// The rooms of a room list recorded in the user's chat history (#82),
+/// each with its `history_id`; rooms whose history the user removed and
+/// that have nothing newer are left out.
+pub(crate) async fn observe(user: &str, identity: String, account: &'static str, mut rooms: Vec<Value>) -> Result<Vec<Value>, AppError> {
+    if rooms.is_empty() { return Ok(rooms); }
+    let db = index::history_db().map_err(AppError::InternalError)?;
+    db::pool::with_user_db(db, user, move |conn| {
+        remember(conn, &identity, account, &mut rooms)?;
+        rooms.retain(|r| !r.is_null());
+        for room in &mut rooms {
+            if let Some(obj) = room.as_object_mut() { obj.remove("history_receiver"); }
+        }
+        Ok(rooms)
+    }).await.map_err(AppError::InternalError)
 }
 
 #[cfg(test)]

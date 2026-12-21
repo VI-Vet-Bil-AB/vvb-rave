@@ -54,7 +54,8 @@ use crate::matrix::bridges::{LoginError, Provisioner};
 use crate::matrix::{self, boards, Account, UserClient};
 use crate::tasks::shared;
 
-use super::chat::{account_client, client, login_error};
+use super::chat::{account_client, client};
+use crate::matrix::chat::login_error;
 use crate::matrix::chat::direct::{dm_lock, existing, remember_dm, wait_joined};
 
 const CHAT_ADDRESS_INVALID: &str = "CHAT_ADDRESS_INVALID";

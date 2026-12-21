@@ -4,8 +4,10 @@
 //! room's timeline, [`search`], [`send`] and [`direct`] chats.
 
 pub mod direct;
+pub mod render;
 pub mod search;
 pub mod send;
+pub mod timeline;
 
 use std::sync::Arc;
 
@@ -14,6 +16,7 @@ use matrix_sdk::{Client, Room};
 use serde_json::{json, Value};
 
 use crate::error::AppError;
+use crate::matrix::bridges::LoginError;
 use crate::matrix::{self, Account, MatrixManager, UserClient};
 
 /// The chat manager; 503 when chat is not set up.
@@ -82,7 +85,7 @@ pub async fn rooms(user: &str) -> Result<Value, AppError> {
             futures::future::join_all(joined.iter().map(|r| c.meta.summary(user, r, histories.get(r.room_id().as_str())))),
         )
         .await;
-        let summaries = match matrix::timing::phase("db", crate::routes::chat_history::observe(user, identity.to_string(), c.account.as_str(), summaries)).await {
+        let summaries = match matrix::timing::phase("db", crate::matrix::history::observe(user, identity.to_string(), c.account.as_str(), summaries)).await {
             Ok(summaries) => summaries,
             Err(error) => {
                 tracing::warn!(%error, "Chat: could not record account metadata");
@@ -130,16 +133,41 @@ async fn invite_json(c: &UserClient, room: &Room) -> Value {
     })
 }
 
+/// A bridge refused a login step or could not be reached.
+pub(crate) const CHAT_BRIDGE_FAILED: &str = "CHAT_BRIDGE_FAILED";
+
+/// A bridge login step or provisioning call that failed, as an API error.
+pub(crate) fn login_error(e: LoginError) -> AppError {
+    match e {
+        LoginError::UnknownBridge => AppError::NotFound("No such bridge".to_string()),
+        LoginError::NoLogin => AppError::NotFound("No such login in progress".to_string()),
+        LoginError::WrongStep => AppError::BadRequest("This login step takes no input".to_string()),
+        // The bridge's own errcode goes along as the detail, so the browser
+        // can put its own text on the ones it knows.
+        LoginError::Bridge(p) if p.is_client_error() => {
+            let refused = AppError::Status { status: axum::http::StatusCode::BAD_REQUEST, code: CHAT_BRIDGE_FAILED, message: p.message };
+            match p.errcode {
+                Some(errcode) => refused.with_code(CHAT_BRIDGE_FAILED).with_detail(errcode),
+                None => refused,
+            }
+        }
+        LoginError::Bridge(p) => {
+            tracing::warn!(error = %p, "Bridge call failed");
+            AppError::Status { status: axum::http::StatusCode::BAD_GATEWAY, code: CHAT_BRIDGE_FAILED, message: p.message }
+        }
+    }
+}
+
 /// Most messages `back` asks for.
 const MAX_BACK: usize = 2000;
 
 /// The loaded timeline of the joined room `id` with at least `back`
 /// messages (at most [`MAX_BACK`]), or the room's start: see
-/// [`crate::routes::chat_timeline::open`].
+/// [`timeline::open`].
 pub async fn timeline(user: &str, id: &str, back: u16) -> Result<Value, AppError> {
     let (c, room) = joined(user, id).await?;
     let want = usize::from(back).min(MAX_BACK);
-    crate::routes::chat_timeline::open(user, c, room, want).await
+    timeline::open(user, c, room, want).await
 }
 
 #[cfg(test)]

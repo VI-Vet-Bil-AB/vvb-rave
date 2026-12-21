@@ -65,7 +65,7 @@
 //!   as_of}`, oldest first. `stale`: answered from Rave's copy of the room's
 //!   newest page because the homeserver was slow (`as_of` when it was
 //!   rendered, ms; else null); the fresh page follows as `ChatTimelineFresh`,
-//!   see [`super::chat_timeline`]. Outgoing messages can include `delivery_status` with
+//!   see [`crate::matrix::chat::timeline`]. Outgoing messages can include `delivery_status` with
 //!   state, delivered and read counts, and total (null when unknown).
 //!   `sender_avatar` as `avatar` below, or null. `kind`:
 //!   `message` (`body` the text), `media` (`msgtype` m.image/m.file/m.video/
@@ -86,7 +86,7 @@
 //!   thread's root event ID for a message in a thread; `thread_replies`: on
 //!   a root, how many answers the server counts (else null).
 //!   `reactions`: `[{key, count, own, senders: [{user_id, name, own}], image,
-//!   shortcode}]` (see [`super::chat_actions::reactions_json`]); `edited`:
+//!   shortcode}]` (see [`crate::matrix::chat::render::reactions_json`]); `edited`:
 //!   the text was corrected (`body`/`formatted` are the latest);
 //!   `editable` / `redactable`: the user may edit / delete it (their own;
 //!   the room's features may still say no, see [`super::chat_actions`]).
@@ -144,7 +144,7 @@
 //!   (`reaction`) or a message was deleted (`redaction`); `ChatTyping {room,
 //!   users}` (see [`super::chat_typing`]); `ChatTimelineFresh {room, back,
 //!   base, messages, utd, prev_available}` after a `stale` timeline (see
-//!   [`super::chat_timeline`]).
+//!   [`crate::matrix::chat::timeline`]).
 //! - `PUT /rooms/{id}/typing` `{typing}`: see [`super::chat_typing`].
 //! - Reactions, edits, deletions, forwarding, marked unread and saved
 //!   messages: see [`super::chat_actions`].
@@ -156,26 +156,19 @@ use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use matrix_sdk::event_cache::PaginationStatus;
 use matrix_sdk::ruma::OwnedEventId;
 use matrix_sdk::room::Receipts;
 use matrix_sdk::Room;
-use matrix_sdk_ui::timeline::{MsgLikeKind, TimelineDetails, TimelineItemContent};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::matrix::bridges::{BridgeLogins, LoginError};
-use crate::matrix::media::media_info;
 use crate::matrix::external::{self, DeviceLogin, OAuthOutcome};
-use crate::matrix::rooms::{cap, message_shown, Shown, MAX_BODY, MEDIA_TYPES};
-use crate::matrix::special;
-use crate::matrix::chat::{self, joined, manager, room_id};
+use crate::matrix::chat::{self, joined, login_error, manager, room_id};
 use crate::matrix::{self, Account, UserClient};
 
-/// A bridge refused a login step or could not be reached.
-const CHAT_BRIDGE_FAILED: &str = "CHAT_BRIDGE_FAILED";
 /// The recovery key did not open secret storage.
 const CHAT_RECOVERY_FAILED: &str = "CHAT_RECOVERY_FAILED";
 /// A verification step could not be taken (none running, no identity, ...).
@@ -616,288 +609,17 @@ pub struct TimelineQuery {
     pub back: u16,
 }
 
-/// Events per back-pagination request.
-const PAGE_EVENTS: u16 = 50;
-/// Longest wait for the timeline to show what a pagination brought.
-const SETTLE: std::time::Duration = std::time::Duration::from_millis(500);
-/// Back-pagination requests per timeline call at most (a room of
-/// reactions and state events does not keep it busy).
-const MAX_PAGES: usize = 20;
-
-/// Whether a timeline item is listed (the timeline route skips the rest).
-fn listed(content: &TimelineItemContent) -> bool {
-    matches!(content, TimelineItemContent::MsgLike(_) | TimelineItemContent::CallInvite | TimelineItemContent::RtcNotification { .. })
-}
-
 /// `GET /api/chat/rooms/{id}/timeline?back=N`: the loaded timeline, messages
 /// only, oldest first, with why a message cannot be read. `back` is a total,
 /// not a step: asking for the same number again (a refetch after a new
 /// message) loads nothing more. A room that takes long to load answers from
-/// its cached page (`stale: true`), see [`super::chat_timeline`].
+/// its cached page (`stale: true`), see [`crate::matrix::chat::timeline`].
 pub async fn timeline(
     Extension(session): Extension<SessionState>,
     Path(id): Path<String>,
     Query(q): Query<TimelineQuery>,
 ) -> Result<Response, AppError> {
     Ok(Json(chat::timeline(&session.user_hash, &id, q.back).await?).into_response())
-}
-
-/// The room's timeline rendered: at least `want` messages, or the room's
-/// start (older ones are paginated from the homeserver), filtered by what
-/// the user may see ([`visible_only`]).
-pub(crate) async fn render_page(user: &str, c: &UserClient, room: &Room, want: usize) -> Result<matrix::pages::Page, AppError> {
-    let id = room.room_id().to_string();
-    if let Err(error) = matrix::timing::phase("history", crate::matrix::history::refresh(user, room, c.account.as_str(), None)).await {
-        tracing::warn!(%error, "Chat: could not refresh timeline visibility");
-    }
-    let t = c.timeline(room.room_id()).await.map_err(AppError::InternalError)?;
-    let mut hit_start = match t.live_back_pagination_status().await {
-        Some((PaginationStatus::Idle { hit_timeline_start }, _)) => hit_timeline_start,
-        _ => false,
-    };
-    // A pagination can come back with nothing new (the SDK first shows what
-    // it held back, or the server sent only state): go on until there are
-    // enough messages, the start or the page limit.
-    let listed_count = |items: &matrix_sdk_ui::eyeball_im::Vector<std::sync::Arc<matrix_sdk_ui::timeline::TimelineItem>>| {
-        items.iter().filter(|i| i.as_event().is_some_and(|e| listed(e.content()))).count()
-    };
-    for _ in 0..MAX_PAGES {
-        if hit_start {
-            break;
-        }
-        let before = t.items().await;
-        if listed_count(&before) >= want {
-            break;
-        }
-        hit_start = matrix::timing::homeserver("messages", t.paginate_backwards(PAGE_EVENTS)).await.map_err(|e| AppError::InternalError(e.to_string()))?;
-        // The timeline takes the new events in a moment after the
-        // pagination returns: wait for them (briefly), or the next round
-        // would count too few and page further than asked.
-        let settle = std::time::Instant::now() + SETTLE;
-        matrix::timing::phase("settle", async {
-            while t.items().await.len() == before.len() && std::time::Instant::now() < settle {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-        })
-        .await;
-    }
-    if hit_start {
-        // The last page, too.
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-    // Answered messages not loaded yet: fetch a few (briefly) for the quotes.
-    let missing = super::chat_compose::missing_replies(&t.items().await);
-    if !missing.is_empty() {
-        let fetch = missing.iter().take(10).map(|e| t.fetch_details_for_event(e));
-        let _ = matrix::timing::homeserver("event", tokio::time::timeout(std::time::Duration::from_secs(2), futures::future::join_all(fetch))).await;
-    }
-    let (mut messages, mut utd) = (Vec::new(), 0usize);
-    let other = |kind: &'static str| Shown { kind, ..Default::default() };
-    let mut names: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    let mut avatars: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
-    // A room bridged to a network: its notices may say what they are only in their text.
-    let bridged = c.meta.network(room).await.is_some_and(|n| n != "matrix");
-    let render = std::time::Instant::now();
-    for item in t.items().await {
-        let Some(ev) = item.as_event() else { continue };
-        let original: serde_json::Value = ev.original_json().and_then(|r| r.deserialize_as().ok()).unwrap_or_default();
-        let latest: serde_json::Value = ev.latest_json().and_then(|r| r.deserialize_as().ok()).unwrap_or_default();
-        // The UTD reason goes into `kind` (`utd:…`).
-        let mut utd_kind = None;
-        // A file's details (crate::matrix::media::media_info), else null.
-        let mut media = serde_json::Value::Null;
-        let shown = match ev.content() {
-            TimelineItemContent::MsgLike(m) => match &m.kind {
-                MsgLikeKind::Message(msg) => {
-                    let mut content = serde_json::to_value(msg.msgtype()).unwrap_or_default();
-                    // Bridges mark calls, profiles and the like outside the
-                    // message type, which the SDK's content does not keep:
-                    // from the event (its latest edit's, once edited).
-                    special::add_raw_fields(&mut content, &special::marker_content(&original, &latest));
-                    c.meta.vet_content(ev.sender().as_str(), &mut content);
-                    if let Some(t) = content["msgtype"].as_str().filter(|t| MEDIA_TYPES.contains(t)) {
-                        media = media_info(t, &content).unwrap_or_default();
-                    }
-                    message_shown(&content).unwrap_or_else(|| other("other"))
-                }
-                MsgLikeKind::Sticker(st) => {
-                    media = serde_json::to_value(st.content()).ok().and_then(|c| media_info("m.sticker", &c)).unwrap_or_default();
-                    Shown { kind: "sticker", body: Some(cap(&st.content().body, MAX_BODY)), ..Default::default() }
-                }
-                MsgLikeKind::Poll(p) => {
-                    Shown { kind: "poll", body: p.fallback_text().map(|t| cap(&t, MAX_BODY)), poll: special::poll(&original["content"]), ..Default::default() }
-                }
-                MsgLikeKind::Redacted => other("redacted"),
-                MsgLikeKind::UnableToDecrypt(e) => {
-                    utd += 1;
-                    utd_kind = Some(format!("utd:{e:?}"));
-                    other("utd")
-                }
-                _ => other("other"),
-            },
-            TimelineItemContent::CallInvite | TimelineItemContent::RtcNotification { .. } => other("call"),
-            _ => continue,
-        };
-        let shown = if bridged { special::bridged_notice(shown) } else { shown };
-        let kind = utd_kind.unwrap_or_else(|| shown.kind.to_string());
-        let sender = ev.sender().as_str();
-        c.meta.learn_own(sender).await;
-        let sender_name = match (names.get(sender), ev.sender_profile()) {
-            (Some(n), _) => n.clone(),
-            // The user: their name on the room's network (RoomMeta::sender_name).
-            (None, _) if ev.is_own() => c.meta.sender_name(room, sender).await,
-            (None, TimelineDetails::Ready(p)) if p.display_name.is_some() => c.meta.contact_name(p.display_name.clone().unwrap_or_default(), Some(sender)).await,
-            (None, _) => c.meta.sender_name(room, sender).await,
-        };
-        names.insert(sender.to_string(), sender_name.clone());
-        let sender_avatar = match (avatars.get(sender), ev.sender_profile()) {
-            (Some(a), _) => a.clone(),
-            (None, _) if ev.is_own() => c.meta.sender_avatar(room, sender).await,
-            (None, TimelineDetails::Ready(p)) if p.avatar_url.is_some() => p.avatar_url.as_ref().and_then(|u| c.meta.avatar_url(u.as_str())),
-            (None, _) => c.meta.sender_avatar(room, sender).await,
-        };
-        avatars.insert(sender.to_string(), sender_avatar.clone());
-        // A bot's or webhook's own name and picture for this message (Slack).
-        let (sender_name, sender_avatar) = match &shown.profile {
-            Some(p) => (p.name.clone().unwrap_or(sender_name), p.avatar.as_deref().and_then(|u| c.meta.avatar_url(u)).or(sender_avatar)),
-            None => (sender_name, sender_avatar),
-        };
-        // A person linked to a contact keeps the contact's name, also over
-        // a message's own (contact_name above gave it already otherwise).
-        let sender_name = match &shown.profile {
-            Some(_) => c.meta.linked_name(sender).await.unwrap_or(sender_name),
-            None => sender_name,
-        };
-        let (in_reply_to, thread_root, thread_replies) = super::chat_compose::relations_json(c, room, ev).await;
-        // The bridge's link previews, from the event as sent or its latest
-        // edit (Slack adds unfurls by editing); their pictures are asked
-        // for by that event's ID.
-        let link_previews = crate::matrix::media::link_previews(crate::matrix::media::previews_content(&latest["content"]));
-        let previews_event = latest["event_id"].as_str().filter(|_| !link_previews.is_empty()).map(str::to_string);
-        let reactions = super::chat_actions::reactions_json(c, room, ev, &mut names).await;
-        messages.push(json!({
-            "event_id": ev.event_id().map(|e| e.to_string()),
-            "sender": sender,
-            "sender_name": sender_name,
-            "sender_avatar": sender_avatar,
-            "own": ev.is_own() || c.meta.is_own(sender),
-            "ts": u64::from(ev.timestamp().0),
-            "body": shown.body,
-            "formatted": shown.formatted,
-            "msgtype": shown.msgtype,
-            "filename": shown.filename,
-            "kind": kind,
-            "call_type": shown.call_type,
-            "call_missed": shown.call_missed,
-            "system": shown.system,
-            "profile_id": shown.profile.as_ref().map(|p| p.id.as_str()),
-            "forwarded": shown.forwarded,
-            "disappearing": shown.disappearing,
-            "poll": shown.poll,
-            "contact": shown.contact,
-            "media": media,
-            "in_reply_to": in_reply_to,
-            "thread_root": thread_root,
-            "thread_replies": thread_replies,
-            "link_previews": link_previews,
-            "previews_event": previews_event,
-            "reactions": reactions,
-            "edited": super::chat_actions::edited(ev) && !shown.hide_edited && !special::hide_edited(&latest),
-            "editable": ev.is_editable(),
-            "redactable": super::chat_actions::redactable(ev),
-        }));
-    }
-    matrix::timing::record("render", render.elapsed());
-    let mut page = matrix::pages::Page { messages, utd, prev_available: !hit_start, as_of: 0 };
-    visible_only(user, c, &id, &mut page).await?;
-    matrix::timing::phase("delivery", c.meta.add_delivery(room, bridged, &mut page.messages)).await;
-    matrix::timing::phase("db", show_kept(user, c.account, &mut page.messages)).await;
-    Ok(page)
-}
-
-/// Keep what the user may see of a page, fresh or cached: not removed
-/// messages, nothing from before a removal of the room's history (#82),
-/// no answers to or threads of hidden messages.
-pub(crate) async fn visible_only(user: &str, c: &UserClient, id: &str, page: &mut matrix::pages::Page) -> Result<(), AppError> {
-    let hidden = matrix::timing::phase("db", crate::matrix::index::removed_or_empty(user, &c.client)).await;
-    let candidates = page.messages.iter().flat_map(|message| [
-        message["event_id"].as_str(),
-        message["in_reply_to"]["event_id"].as_str(),
-        message["thread_root"].as_str(),
-    ]).flatten().map(str::to_owned).collect();
-    let histories = matrix::timing::phase("history", crate::matrix::history::for_events(user, &c.client, candidates)).await.map_err(AppError::InternalError)?;
-    filter_visible(page, id, histories.get(id), &hidden);
-    Ok(())
-}
-
-/// [`visible_only`] with what the database said: the room's visibility
-/// after a removal of its history (if any) and the removed messages.
-pub(crate) fn filter_visible(page: &mut matrix::pages::Page, id: &str, history: Option<&crate::matrix::history::Visibility>, hidden: &crate::matrix::index::Removed) {
-    let messages = &mut page.messages;
-    if let Some(history) = history {
-        let before = messages.len();
-        messages.retain(|m| crate::matrix::history::visible(Some(history), m["event_id"].as_str()));
-        if messages.len() < before { page.prev_available = false; }
-        for m in messages.iter_mut() {
-            if m["in_reply_to"]["event_id"].as_str().is_some_and(|event| !history.events.contains(event) || hidden.contains(&(id.to_string(), event.into()))) {
-                m["in_reply_to"] = serde_json::Value::Null;
-            }
-            if m["thread_root"].as_str().is_some_and(|event| !history.events.contains(event) || hidden.contains(&(id.to_string(), event.into()))) {
-                m["thread_root"] = serde_json::Value::Null;
-            }
-        }
-        page.utd = messages.iter().filter(|m| m["kind"].as_str().is_some_and(|s| s.starts_with("utd"))).count();
-    }
-    messages.retain_mut(|m| {
-        let removed = |field: &str| m[field].as_str().is_some_and(|event| hidden.contains(&(id.to_string(), event.into())));
-        if removed("event_id") {
-            return false;
-        }
-        // Replies remain readable even when the root was removed.
-        if removed("thread_root") {
-            m["thread_root"] = serde_json::Value::Null;
-        }
-        true
-    });
-}
-
-/// Deleted messages the user kept (Settings → Chat → "Keep messages others
-/// delete"; `db::chat_kept`) shown as they were, marked `deleted: {kind,
-/// at}` (`deleted` or `disappeared`, ms) and no longer editable.
-pub(crate) async fn show_kept(user: &str, account: Account, messages: &mut [serde_json::Value]) {
-    let ids: Vec<String> =
-        messages.iter().filter(|m| m["kind"] == "redacted").filter_map(|m| m["event_id"].as_str().map(str::to_string)).collect();
-    if ids.is_empty() {
-        return;
-    }
-    let kept = crate::matrix::index::kept_for(user, account, ids).await;
-    for m in messages.iter_mut() {
-        let Some(k) = m["event_id"].as_str().and_then(|id| kept.get(id)) else { continue };
-        apply_kept(m, k);
-    }
-}
-
-/// A redacted message from the timeline, shown as its kept copy.
-pub fn apply_kept(m: &mut serde_json::Value, k: &crate::db::chat_kept::Kept) {
-    let content: serde_json::Value = k.media.as_deref().and_then(|j| serde_json::from_str(j).ok()).unwrap_or_else(|| {
-        json!({ "msgtype": if k.msgtype.is_empty() { "m.text" } else { k.msgtype.as_str() }, "body": k.body, "filename": k.filename })
-    });
-    let shown = message_shown(&content).unwrap_or(Shown { kind: "text", body: Some(cap(&k.body, MAX_BODY)), ..Default::default() });
-    let media = content["msgtype"].as_str().filter(|t| MEDIA_TYPES.contains(t)).and_then(|t| media_info(t, &content)).unwrap_or_default();
-    // A file's caption is in the index's copy when the file's content has none.
-    let body = shown.body.clone().or_else(|| (!k.body.is_empty()).then(|| cap(&k.body, MAX_BODY)));
-    if let Some(o) = m.as_object_mut() {
-        o.insert("kind".into(), json!(shown.kind));
-        o.insert("body".into(), json!(body));
-        o.insert("formatted".into(), serde_json::Value::Null);
-        o.insert("msgtype".into(), json!(shown.msgtype));
-        o.insert("filename".into(), json!(shown.filename));
-        o.insert("media".into(), media);
-        o.insert("deleted".into(), json!({ "kind": k.kind, "at": k.deleted_at * 1000 }));
-        o.insert("editable".into(), json!(false));
-        o.insert("redactable".into(), json!(false));
-        o.insert("edited".into(), json!(false));
-    }
 }
 
 /// `POST /api/chat/rooms/{id}/messages`: send text (the composer's HTML,
@@ -1025,27 +747,6 @@ pub(super) async fn bridge_ctx(user: &str) -> Result<(&'static std::sync::Arc<Br
     let c = client(user).await?;
     let mxid = c.client.user_id().map(|u| u.to_string()).ok_or_else(|| AppError::NotFound("Chat is not on".to_string()))?;
     Ok((bridges, mxid))
-}
-
-pub(crate) fn login_error(e: LoginError) -> AppError {
-    match e {
-        LoginError::UnknownBridge => AppError::NotFound("No such bridge".to_string()),
-        LoginError::NoLogin => AppError::NotFound("No such login in progress".to_string()),
-        LoginError::WrongStep => AppError::BadRequest("This login step takes no input".to_string()),
-        // The bridge's own errcode goes along as the detail, so the browser
-        // can put its own text on the ones it knows.
-        LoginError::Bridge(p) if p.is_client_error() => {
-            let refused = AppError::Status { status: StatusCode::BAD_REQUEST, code: CHAT_BRIDGE_FAILED, message: p.message };
-            match p.errcode {
-                Some(errcode) => refused.with_code(CHAT_BRIDGE_FAILED).with_detail(errcode),
-                None => refused,
-            }
-        }
-        LoginError::Bridge(p) => {
-            tracing::warn!(error = %p, "Bridge call failed");
-            AppError::Status { status: StatusCode::BAD_GATEWAY, code: CHAT_BRIDGE_FAILED, message: p.message }
-        }
-    }
 }
 
 /// `GET /api/chat/bridges`: the bridges this server runs, each with the
@@ -1258,6 +959,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::matrix::chat::CHAT_BRIDGE_FAILED;
 
     #[test]
     fn a_refused_login_step_carries_the_bridge_errcode_as_detail() {
