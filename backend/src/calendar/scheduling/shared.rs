@@ -40,6 +40,11 @@ pub fn env() -> Option<Env> {
 pub async fn before_member_change(env: &Env, member_hash: &str, id: &str) -> Option<OwnEvent> {
     let (share, event) = sharing::parse_event_id(id)?;
     let s = sharing::resolve(env, member_hash, share).await.ok()?;
+    // Only a member who may change it is about to (read and free/busy
+    // members are refused right after; nothing is read for them).
+    if s.share.role != sharing::Role::Write {
+        return None;
+    }
     let (event, cal) = (event.to_string(), s.calendar_id);
     db::pool::with_user_db(&env.pool, &s.share.owner_hash, move |c| {
         if db::calendars::calendar_of(c, &event).map_err(|e| e.to_string())? != Some(cal) {
@@ -91,7 +96,9 @@ pub async fn reply_in_shared(env: &Env, member_hash: &str, member_login: &str, m
     let member = member_hash.to_string();
     let shares = db::server::with_server_db(&env.server_db, move |c| sharing::shares_for(c, &member)).await.ok()?;
     let now = chrono::Utc::now().timestamp();
-    for s in shares {
+    // Only through a share that may still write there (a member lowered to
+    // read or free/busy no longer changes the owner's calendar).
+    for s in shares.into_iter().filter(|s| s.role == sharing::Role::Write) {
         if !sharing::owner_usable(env, &s.owner_hash).await {
             continue;
         }

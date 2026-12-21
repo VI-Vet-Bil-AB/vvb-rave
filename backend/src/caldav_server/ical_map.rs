@@ -345,7 +345,7 @@ fn shape_of(f: &Fields) -> Option<DtProp> {
 
 /// The last day of an all-day event as stored: the web form's inclusive
 /// `T23:59:59` end, or an imported object's exclusive date.
-fn all_day_last(start: NaiveDate, end: &str) -> NaiveDate {
+pub(crate) fn all_day_last(start: NaiveDate, end: &str) -> NaiveDate {
     let last = match parse_stored_time(end) {
         Some((t, TimeForm::Date)) => t.date().pred_opt().unwrap_or(t.date()),
         Some((t, _)) if t.time() == chrono::NaiveTime::MIN && t.date() > start => t.date().pred_opt().unwrap_or(t.date()),

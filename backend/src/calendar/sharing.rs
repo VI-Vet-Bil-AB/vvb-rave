@@ -55,7 +55,7 @@ pub const MAX_REMINDER: i64 = 28 * 24 * 60;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
-    /// Busy times only (#20; reserved, nothing makes it yet).
+    /// Busy times only (#20): when, never what (`calendar::freebusy`).
     Freebusy,
     Read,
     /// Make, change and delete events (not members, the name, or the calendar).
@@ -80,9 +80,9 @@ impl Role {
         }
     }
 
-    /// The roles an owner can give now (free/busy comes with #20).
+    /// The roles an owner can give.
     pub fn offered(self) -> bool {
-        matches!(self, Role::Read | Role::Write)
+        matches!(self, Role::Freebusy | Role::Read | Role::Write)
     }
 
     /// Titles, places and notes may be seen (not free/busy).
@@ -517,10 +517,25 @@ pub struct Shared {
     pub owner_name: String,
 }
 
+/// Colour of a free/busy calendar the member did not colour themselves (the
+/// owner's colour is not shown to them).
+const FREEBUSY_COLOR: &str = "blue";
+
 impl Shared {
-    /// The colour the member sees it in.
+    /// The colour the member sees it in (their own, else the calendar's;
+    /// a free/busy member never sees the owner's).
     pub fn color(&self) -> String {
-        self.share.member_color.clone().unwrap_or_else(|| self.calendar_color.clone())
+        match &self.share.member_color {
+            Some(c) => c.clone(),
+            None if self.share.role.sees_details() => self.calendar_color.clone(),
+            None => FREEBUSY_COLOR.to_string(),
+        }
+    }
+
+    /// The owner's name for it as the member sees it: nothing for free/busy
+    /// (the app calls it the owner's availability).
+    pub fn shown_name(&self) -> String {
+        if self.share.role.sees_details() { self.name.clone() } else { String::new() }
     }
 }
 
@@ -607,6 +622,72 @@ impl Shared {
             times_locked: can_edit && organizer.as_deref().is_some_and(|o| !o.eq_ignore_ascii_case(&self.share.member_login)),
             organizer,
             mails_guests: can_edit && e.created_by.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(&self.share.member_login)),
+        }
+    }
+
+    /// A busy block of a free/busy calendar as the member sees it. Built
+    /// field by field from the block's times (never from an owner's event),
+    /// so nothing else can come along: no title, notes, place, guests,
+    /// organizer, colour, UID, event id, zone, rule or change times. Its id
+    /// (`share:<share>:busy-<hash of the times>`) names no event: reading,
+    /// changing or deleting it answers as for any event the member cannot
+    /// reach. The app shows it as *Busy* / *Tentative*.
+    fn busy_event(&self, p: &crate::calendar::freebusy::Period) -> CalendarEvent {
+        use sha2::{Digest, Sha256};
+        let (start, end) = match p.days {
+            Some((first, after)) => {
+                let last = after.pred_opt().unwrap_or(first).max(first);
+                (format!("{}T00:00:00", first.format("%Y-%m-%d")), format!("{}T23:59:59", last.format("%Y-%m-%d")))
+            }
+            None => (p.start.format("%Y-%m-%dT%H:%M:%SZ").to_string(), p.end.format("%Y-%m-%dT%H:%M:%SZ").to_string()),
+        };
+        let tentative = p.kind == crate::calendar::freebusy::Kind::Tentative;
+        let mut h = Sha256::new();
+        h.update(format!("{}|{start}|{end}|{tentative}", self.share.id).as_bytes());
+        let hash: String = h.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
+        CalendarEvent {
+            id: event_id(&self.share.id, &format!("busy-{hash}")),
+            title: String::new(),
+            description: String::new(),
+            location: String::new(),
+            start_time: start,
+            end_time: end,
+            all_day: p.days.is_some(),
+            recurrence_rule: None,
+            attendees: "[]".to_string(),
+            organizer: String::new(),
+            status: if tentative { "tentative" } else { "confirmed" }.to_string(),
+            source: "shared-freebusy".to_string(),
+            source_uid: None,
+            source_message_uid: None,
+            source_message_folder: None,
+            meeting_url: None,
+            color: self.share.member_color.clone(),
+            reminder_minutes: None,
+            time_zone: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+            series_id: None,
+            recurrence_id: None,
+            guest_copy: false,
+            exdates: None,
+            my_response: None,
+            calendar_id: None,
+            uid: None,
+            calendars: vec![quick_key(&self.share.id)],
+            guests: Vec::new(),
+            created_by: None,
+            updated_by: None,
+            shared: Some(SharedInfo {
+                share: self.share.id.clone(),
+                owner: self.share.owner_login.clone(),
+                owner_name: self.owner_name.clone(),
+                role: Role::Freebusy,
+                can_edit: false,
+                times_locked: false,
+                organizer: None,
+                mails_guests: false,
+            }),
         }
     }
 
@@ -752,6 +833,58 @@ pub async fn shared_for_dav(env: &Env, member_hash: &str) -> Result<Vec<Shared>,
     Ok(reached)
 }
 
+/// Busy time of a calendar shared with the member (any role: free/busy is
+/// the least a share gives), for CalDAV's free-busy-query and the schedule
+/// outbox. Only [`freebusy::Period`]s leave the owner's database.
+///
+/// [`freebusy::Period`]: crate::calendar::freebusy::Period
+pub async fn busy_of_share(
+    env: &Env,
+    member_hash: &str,
+    share_id: &str,
+    from: chrono::DateTime<chrono::Utc>,
+    to: chrono::DateTime<chrono::Utc>,
+) -> Result<Vec<crate::calendar::freebusy::Period>, ShareError> {
+    let s = resolve(env, member_hash, share_id).await?;
+    let cal = s.calendar_id;
+    on_owner(env, &s, move |c| crate::calendar::freebusy::busy_in(c, &[cal], from, to).map(Ok)).await
+}
+
+/// Busy time of `owner_login` as the member may see it: every calendar that
+/// login shares with the member (any role), merged. `None` when they share
+/// nothing with the member (or are unavailable): answered as an unknown
+/// address, so no one learns who has an account here.
+pub async fn busy_of_owner(
+    env: &Env,
+    member_hash: &str,
+    owner_login: &str,
+    from: chrono::DateTime<chrono::Utc>,
+    to: chrono::DateTime<chrono::Utc>,
+) -> Result<Option<Vec<crate::calendar::freebusy::Period>>, ShareError> {
+    if db::pool::in_agent_task() {
+        return Ok(None);
+    }
+    let me = member_hash.to_string();
+    let theirs: Vec<Share> = server(env, move |c| shares_for(c, &me))
+        .await?
+        .into_iter()
+        .filter(|s| s.owner_login.trim().eq_ignore_ascii_case(owner_login.trim()))
+        .collect();
+    let mut all = Vec::new();
+    let mut reached = false;
+    for s in theirs {
+        match busy_of_share(env, member_hash, &s.id, from, to).await {
+            Ok(p) => {
+                reached = true;
+                all.extend(p);
+            }
+            Err(ShareError::NotFound) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(reached.then(|| crate::calendar::freebusy::merge(all)))
+}
+
 // ---------------------------------------------------------------------------
 // What a member sees and does
 // ---------------------------------------------------------------------------
@@ -786,7 +919,7 @@ pub async fn shared_with_me(env: &Env, member_hash: &str) -> Result<Vec<SharedCa
                 share: s.share.id.clone(),
                 owner_login: s.share.owner_login.clone(),
                 owner_name: s.owner_name.clone(),
-                name: s.name.clone(),
+                name: s.shown_name(),
                 color: s.color(),
                 member_color: s.share.member_color.clone(),
                 role: s.share.role,
@@ -824,27 +957,46 @@ pub async fn shared_with_me(env: &Env, member_hash: &str) -> Result<Vec<SharedCa
     Ok(out.into_iter().map(|(_, c)| c).collect())
 }
 
+/// The listing's range as instants (a day wider either side: the bounds
+/// are the browser's local times).
+fn list_range(start: &str, end: &str) -> Option<(chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)> {
+    let read = |t: &str| crate::mcp::free_time::parse_time(t, chrono_tz::UTC);
+    let (from, to) = (read(start)? - chrono::Duration::days(1), read(end)? + chrono::Duration::days(1));
+    crate::calendar::freebusy::clamp_range(from, to)
+}
+
 /// Events of the calendars shared with the member in a time range (one read
-/// of each owner's database, limited to the shared calendars).
+/// of each owner's database, limited to the shared calendars). Free/busy
+/// calendars give busy blocks only ([`Shared::busy_event`]).
 pub async fn list_events(env: &Env, member_hash: &str, start: &str, end: &str) -> Result<Vec<CalendarEvent>, ShareError> {
-    let (reached, _) = reach_all(env, member_hash, true).await?;
+    let (reached, _) = reach_all(env, member_hash, false).await?;
     let mut by_owner: HashMap<String, Vec<Shared>> = HashMap::new();
     for s in reached {
         by_owner.entry(s.share.owner_hash.clone()).or_default().push(s);
     }
+    let range = list_range(start, end);
     let mut out = Vec::new();
     for (owner, shares) in by_owner {
         let (start, end) = (start.to_string(), end.to_string());
         let found = db::pool::with_user_db(&env.pool, &owner, move |c| {
-            let ids: Vec<i64> = shares.iter().map(|s| s.calendar_id).collect();
-            let events = db::calendar::list_events_in(c, &start, &end, Some(&ids))?;
-            Ok(events
-                .into_iter()
-                .filter_map(|e| {
-                    let s = shares.iter().find(|s| Some(s.calendar_id) == e.calendar_id)?;
+            let (detailed, busy): (Vec<Shared>, Vec<Shared>) = shares.into_iter().partition(|s| s.share.role.sees_details());
+            let mut out = Vec::new();
+            if !detailed.is_empty() {
+                let ids: Vec<i64> = detailed.iter().map(|s| s.calendar_id).collect();
+                let events = db::calendar::list_events_in(c, &start, &end, Some(&ids))?;
+                out.extend(events.into_iter().filter_map(|e| {
+                    let s = detailed.iter().find(|s| Some(s.calendar_id) == e.calendar_id)?;
                     Some(s.project(e))
-                })
-                .collect::<Vec<_>>())
+                }));
+            }
+            if let Some((from, to)) = range {
+                for s in &busy {
+                    for p in crate::calendar::freebusy::busy_in(c, &[s.calendar_id], from, to)? {
+                        out.push(s.busy_event(&p));
+                    }
+                }
+            }
+            Ok(out)
         })
         .await;
         match found {
