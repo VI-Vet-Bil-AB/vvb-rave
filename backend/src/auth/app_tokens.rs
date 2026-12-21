@@ -1,6 +1,7 @@
 //! App tokens: `rave_<id>_<secret>`, a narrow bearer credential a user makes
-//! in Settings → Security for a program of their own (the Linux badge script),
-//! so it needs neither the mail password nor a browser session. The id is
+//! in Settings → Apps & access for a program of their own (the Linux badge
+//! script, an AI agent, a phone's calendar app, a mounted drive), so it needs
+//! neither the mail password nor a browser session. The id is
 //! public (it names the row); the secret is 32 random bytes, base64url, shown
 //! once and stored only as its SHA-256.
 
@@ -191,6 +192,59 @@ fn idle_expired_after(scope: &str, created_at: i64, last_used_at: Option<i64>, n
     last_used_at.unwrap_or(created_at).max(created_at) < now.saturating_sub(limit)
 }
 
+/// What kind of access a token is, as Settings → Apps & access lists it:
+/// `agent` (an MCP token made by hand), `connection` (an app that connected
+/// with OAuth), `caldav` (an app password for calendars, maybe Files too),
+/// `webdav` (an app password for Files) or `badge` (the unread count).
+pub fn kind(scope: &str, oauth: bool) -> &'static str {
+    if oauth {
+        "connection"
+    } else if is_mcp(scope) {
+        "agent"
+    } else if is_caldav(scope) {
+        "caldav"
+    } else if is_webdav(scope) {
+        "webdav"
+    } else {
+        "badge"
+    }
+}
+
+/// Whether a token's own end date (`expires_at`, any kind) has come.
+pub fn past_expiry(expires_at: Option<i64>, now: i64) -> bool {
+    expires_at.is_some_and(|at| at <= now)
+}
+
+/// The user is told this long before a token's end date (seconds; 3 days).
+pub const EXPIRY_WARNING_SECS: i64 = 3 * 24 * 3600;
+
+/// A token past its end date stays listed this long, then goes (30 days).
+pub const EXPIRED_KEEP_SECS: i64 = 30 * 24 * 3600;
+
+/// The latest end date a token may get (seconds ahead; about 10 years).
+pub const MAX_EXPIRY_AHEAD_SECS: i64 = 10 * 366 * 24 * 3600;
+
+/// Why an end date is refused: it has passed, or is absurdly far ahead.
+pub fn expiry_problem(expires_at: i64, now: i64) -> Option<&'static str> {
+    if expires_at <= now {
+        Some("The expiry date has passed")
+    } else if expires_at > now.saturating_add(MAX_EXPIRY_AHEAD_SECS) {
+        Some("The expiry date is too far ahead")
+    } else {
+        None
+    }
+}
+
+/// Whether going from end date `old` to `new` gives the token longer (a
+/// later date, or none): like adding a scope, only after re-authentication.
+pub fn expiry_widens(old: Option<i64>, new: Option<i64>) -> bool {
+    match (old, new) {
+        (Some(_), None) => true,
+        (Some(o), Some(n)) => n > o,
+        (None, _) => false,
+    }
+}
+
 /// A new token: its id, the whole token (shown once) and the secret's hash.
 pub struct Minted {
     pub id: String,
@@ -321,6 +375,9 @@ pub enum BearerRefusal {
     Expired,
     /// An OAuth access token past its lifetime: 401 (the client refreshes it).
     AccessExpired,
+    /// The token's (or the OAuth connection's) own end date, then (Unix
+    /// seconds), has passed: 401 (the user makes a new one).
+    ExpiredOn(i64),
 }
 
 /// Check `Authorization: Bearer rave_…` (the badge API and MCP share this),
@@ -374,6 +431,10 @@ pub async fn verify_token(
             tracing::debug!(%ip, "OAuth access token refused");
             return Err(refuse());
         };
+        // The connection's end comes first: refreshing would not help.
+        if let Some(at) = access.grant.expires_at.filter(|&at| past_expiry(Some(at), chrono::Utc::now().timestamp())) {
+            return Err(BearerRefusal::ExpiredOn(at));
+        }
         if access.expires_at <= chrono::Utc::now().timestamp() {
             return Err(BearerRefusal::AccessExpired);
         }
@@ -402,7 +463,11 @@ pub async fn verify_token(
     if pool.gate().is_closed(&stored.user_hash) || pool.flags().is_disabled(&stored.login) || pool.flags().must_change(&stored.login) {
         return Err(BearerRefusal::Invalid);
     }
-    if idle_expired(&stored.scope, stored.created_at, stored.last_used_at, chrono::Utc::now().timestamp()) {
+    let now = chrono::Utc::now().timestamp();
+    if let Some(at) = stored.expires_at.filter(|&at| past_expiry(Some(at), now)) {
+        return Err(BearerRefusal::ExpiredOn(at));
+    }
+    if idle_expired(&stored.scope, stored.created_at, stored.last_used_at, now) {
         return Err(BearerRefusal::Expired);
     }
     Ok(VerifiedToken { id: stored.id, name: stored.name, user_hash: stored.user_hash, login: stored.login, scope: stored.scope, resource })
@@ -462,6 +527,27 @@ mod tests {
     fn chat_scopes_are_mcp_scopes() {
         assert!(is_mcp(SCOPE_CHAT_READ) && is_mcp(SCOPE_CHAT_SEND));
         assert_eq!(mcp_scope_list(&["chat.send".into(), "chat.read".into(), "mail.read".into()]).unwrap(), "mail.read chat.read chat.send");
+    }
+
+    #[test]
+    fn kinds_and_end_dates() {
+        assert_eq!(kind("mail.read", false), "agent");
+        assert_eq!(kind("mail.read", true), "connection");
+        assert_eq!(kind("calendar:dav files:webdav", false), "caldav");
+        assert_eq!(kind("files:webdav", false), "webdav");
+        assert_eq!(kind(SCOPE_UNREAD, false), "badge");
+        assert!(!past_expiry(None, 100));
+        assert!(!past_expiry(Some(101), 100));
+        assert!(past_expiry(Some(100), 100));
+        assert!(expiry_problem(100, 100).is_some(), "now is past");
+        assert!(expiry_problem(101, 100).is_none());
+        assert!(expiry_problem(100 + MAX_EXPIRY_AHEAD_SECS + 1, 100).is_some());
+        assert!(expiry_widens(Some(10), None), "never ends: longer");
+        assert!(expiry_widens(Some(10), Some(11)));
+        assert!(!expiry_widens(Some(10), Some(9)));
+        assert!(!expiry_widens(Some(10), Some(10)));
+        assert!(!expiry_widens(None, Some(10)), "an end where there was none: shorter");
+        assert!(!expiry_widens(None, None));
     }
 
     #[test]

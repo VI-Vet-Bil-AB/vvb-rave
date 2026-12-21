@@ -612,6 +612,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     files::spawn_sweep(config.clone(), Arc::clone(&db_pool_manager));
     // Files sharing: old log entries and long-dead links.
     files::sharing::spawn_prune(config.clone(), Arc::clone(&server_db));
+    // Apps & access: warn of tokens ending soon, delete those long ended.
+    auth::new_access::spawn_sweep(Arc::clone(&server_db), Arc::clone(&db_pool_manager));
     // Files search: the text inside files, and reading what is not read yet.
     files::text::spawn(config.clone(), search_engine.clone(), Arc::clone(&db_pool_manager));
     // Notes (NOTES_ENABLED): old revisions and the notebook's trash.

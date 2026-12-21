@@ -714,6 +714,7 @@ mod tests {
                         scope: "mail:read",
                         secret_sha256: "00",
                         created_at: 1,
+                        expires_at: None,
                     },
                     10,
                 )

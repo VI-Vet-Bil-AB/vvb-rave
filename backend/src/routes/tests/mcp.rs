@@ -172,6 +172,7 @@ async fn mint_at(server_db: &crate::db::server::ServerDb, user_hash: &str, scope
             scope: &scope,
             secret_sha256: &hash,
             created_at,
+            expires_at: None,
         };
         crate::db::app_tokens::create(conn, &row, 10)
     })
@@ -381,7 +382,7 @@ async fn every_call_is_audited_without_bodies() {
     assert!(!rows[1].3.contains("secret"), "no bodies: {}", rows[1].3);
     assert!(rows[1].3.contains("[15 chars]"));
 
-    // Settings → AI agents reads it with the session.
+    // Settings → Apps & access reads it with the session.
     let mut req = Request::builder().uri("/api/mcp/audit").header("x-requested-with", "XMLHttpRequest");
     for (k, v) in e.t.auth_headers() {
         req = req.header(k, v);
@@ -1897,6 +1898,157 @@ async fn token_scopes_are_changed_by_their_owner_and_widened_only_after_reauth()
     let (status, _) = patch_token(&app, &[], Some(&agent), &agent_id, json!(["mail.read"])).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(stored_scope(&server_db, &agent_id).await, "mail.read mail.send");
+}
+
+async fn patch_raw(app: &Router, headers: &[(&'static str, String)], id: &str, body: Value) -> (StatusCode, Value) {
+    let mut req = Request::builder()
+        .method("PATCH")
+        .uri(format!("/api/tokens/{id}"))
+        .header("x-requested-with", "XMLHttpRequest")
+        .header("content-type", "application/json");
+    for (k, v) in headers {
+        req = req.header(*k, v);
+    }
+    let resp = app.clone().oneshot(req.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+    let status = resp.status();
+    (status, serde_json::from_slice(&resp.into_body().collect().await.unwrap().to_bytes()).unwrap_or(Value::Null))
+}
+
+async fn set_expiry(server_db: &crate::db::server::ServerDb, id: &str, at: Option<i64>) {
+    let id = id.to_string();
+    crate::db::server::with_server_db(server_db, move |c| {
+        c.execute("UPDATE app_tokens SET expires_at = ?2 WHERE id = ?1", rusqlite::params![id, at]).map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+}
+
+async fn stored_token(server_db: &crate::db::server::ServerDb, id: &str) -> crate::db::app_tokens::StoredToken {
+    let id = id.to_string();
+    crate::db::server::with_server_db(server_db, move |c| crate::db::app_tokens::find(c, &id)).await.unwrap().unwrap()
+}
+
+#[tokio::test]
+async fn a_token_past_its_end_date_is_refused_with_the_date() {
+    let e = env(Setup::default()).await;
+    let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" });
+    let id = tokens::parse(&e.token).unwrap().0.to_string();
+    // A date to come: still works.
+    set_expiry(&e.server_db, &id, Some(chrono::Utc::now().timestamp() + 3600)).await;
+    assert_eq!(post(&e.app, Some(&e.token), ping.clone(), &[]).await.0, StatusCode::OK);
+    // Passed (2026-01-20 22:59 UTC), though used a moment ago: refused, with the date.
+    set_expiry(&e.server_db, &id, Some(1_768_949_940)).await;
+    let (status, _, v) = post(&e.app, Some(&e.token), ping, &[]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(v["error"]["code"], "TOKEN_EXPIRED");
+    let text = v["error"]["message"].as_str().unwrap();
+    assert!(text.contains("expired on 2026-01-20 22:59 UTC") && text.contains("Settings → Apps & access"), "{text}");
+}
+
+#[tokio::test]
+async fn tokens_of_every_kind_get_an_end_date_and_are_announced() {
+    let (t, app, headers) = token_app(|_| {});
+    let now = chrono::Utc::now().timestamp();
+    let (status, v) = create_token(&app, &headers, json!({ "name": "Badge", "expires_at": now + 7 * 86400 })).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!((v["kind"].as_str(), v["expires_at"].as_i64()), (Some("badge"), Some(now + 7 * 86400)));
+    let (status, v) = create_token(&app, &headers, json!({ "name": "Claude", "scopes": ["mail.read"], "expires_at": now + 30 * 86400 })).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!(v["kind"], "agent");
+    let agent = v["id"].as_str().unwrap().to_string();
+    assert_eq!(stored_token(&t.services.server_db, &agent).await.expires_at, Some(now + 30 * 86400));
+    // Without one: never.
+    let (_, v) = create_token(&app, &headers, json!({ "name": "Never", "scopes": ["mail.read"] })).await;
+    assert_eq!(v["expires_at"], Value::Null);
+    // A date that has passed, or one centuries away, is refused.
+    for bad in [now - 1, now + 200 * 365 * 86400] {
+        let (status, v) = create_token(&app, &headers, json!({ "name": "x", "expires_at": bad })).await;
+        assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("TOKEN_EXPIRY")), "{v}");
+    }
+
+    // Listed with kind and date.
+    let req = Request::builder().uri("/api/tokens");
+    let req = headers.iter().fold(req, |r, (k, v)| r.header(*k, v)).body(Body::empty()).unwrap();
+    let list: Value = serde_json::from_slice(&app.clone().oneshot(req).await.unwrap().into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let mine = list["tokens"].as_array().unwrap();
+    let claude = mine.iter().find(|t| t["id"] == agent.as_str()).unwrap();
+    assert_eq!((claude["kind"].as_str(), claude["expires_at"].as_i64(), claude["expired"].as_bool()), (Some("agent"), Some(now + 30 * 86400), Some(false)));
+
+    // Each new one is in the Activity log (made asynchronously).
+    let conn = test_open_db(&t.data, &t.hash);
+    let mut entries: Vec<(String, String, String)> = Vec::new();
+    for _ in 0..100 {
+        if let Ok(mut st) = conn.prepare("SELECT source, kind, folder FROM activity_log ORDER BY id") {
+            entries = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        }
+        if entries.len() >= 3 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let mut names: Vec<&str> = entries.iter().map(|(_, _, f)| f.as_str()).collect();
+    names.sort();
+    assert_eq!(names, ["Badge", "Claude", "Never"], "{entries:?}");
+    assert!(entries.iter().all(|(s, k, _)| s == "access" && k == "new_access"));
+}
+
+#[tokio::test]
+async fn an_end_date_moves_earlier_freely_and_later_only_after_reauth() {
+    let (t, app, headers) = token_app(|_| {});
+    let (server_db, admin) = (t.services.server_db.clone(), t.services.admin.clone());
+    let (account_id, user_hash) = (t.auth.1.clone(), t.hash.clone());
+    let now = chrono::Utc::now().timestamp();
+    let agent = tokens::parse(&mint(&server_db, &user_hash, "mail.read").await).unwrap().0.to_string();
+    let badge = tokens::parse(&mint(&server_db, &user_hash, "unread:read").await).unwrap().0.to_string();
+    admin.stamp_ago(&account_id, crate::routes::admin::REAUTH_TTL + std::time::Duration::from_secs(5));
+
+    // Never → a date, then an earlier one: shorter, no password.
+    let (status, v) = patch_raw(&app, &headers, &agent, json!({ "expires_at": now + 30 * 86400 })).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["expires_at"], now + 30 * 86400);
+    let (status, _) = patch_raw(&app, &headers, &agent, json!({ "expires_at": now + 7 * 86400 })).await;
+    assert_eq!(status, StatusCode::OK);
+    // Later, or never: longer, so the password first.
+    for later in [json!(now + 90 * 86400), Value::Null] {
+        let (status, v) = patch_raw(&app, &headers, &agent, json!({ "expires_at": later })).await;
+        assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("REAUTH_REQUIRED")), "{v}");
+    }
+    assert_eq!(stored_token(&server_db, &agent).await.expires_at, Some(now + 7 * 86400));
+    admin.stamp_ago(&account_id, std::time::Duration::from_secs(1));
+    let (status, v) = patch_raw(&app, &headers, &agent, json!({ "expires_at": null })).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(stored_token(&server_db, &agent).await.expires_at, None);
+    // A name alone leaves the date; a date in the past is refused.
+    let (status, _) = patch_raw(&app, &headers, &agent, json!({ "name": "Claude at work" })).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, v) = patch_raw(&app, &headers, &agent, json!({ "expires_at": now - 60 })).await;
+    assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("TOKEN_EXPIRY")));
+    let (status, _) = patch_raw(&app, &headers, &agent, json!({})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "nothing to change");
+
+    // Agents' date changes are in their audit log.
+    let conn = test_open_db(&t.data, &user_hash);
+    let rows: Vec<String> = {
+        let mut st = conn.prepare("SELECT args_summary FROM mcp_audit WHERE tool = 'expiry_changed' ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    let summaries: Vec<Value> = rows.iter().map(|r| serde_json::from_str(r).unwrap()).collect();
+    assert_eq!(
+        summaries,
+        [
+            json!({ "from": null, "to": now + 30 * 86400 }),
+            json!({ "from": now + 30 * 86400, "to": now + 7 * 86400 }),
+            json!({ "from": now + 7 * 86400, "to": null }),
+        ]
+    );
+
+    // Badge tokens and app passwords get a name and a date, never scopes.
+    let (status, v) = patch_raw(&app, &headers, &badge, json!({ "name": "Desktop", "expires_at": now + 86400 })).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let stored = stored_token(&server_db, &badge).await;
+    assert_eq!((stored.name.as_str(), stored.expires_at, stored.scope.as_str()), ("Desktop", Some(now + 86400), "unread:read"));
+    let (status, _) = patch_raw(&app, &headers, &badge, json!({ "scopes": ["mail.read"] })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 // ---------------------------------------------------------------------------

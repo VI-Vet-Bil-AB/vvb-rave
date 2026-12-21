@@ -595,6 +595,7 @@ async fn app_tokens_keep_working_after_enabling_sso_only() {
             scope: crate::auth::app_tokens::SCOPE_CALENDAR_DAV,
             secret_sha256: &secret,
             created_at: chrono::Utc::now().timestamp(),
+            expires_at: None,
         };
         crate::db::app_tokens::create(conn, &row, 25)
     })

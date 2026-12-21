@@ -1,5 +1,5 @@
 //! The AI agents' audit log (table `mcp_audit`, V088): one row per MCP tool
-//! call, shown in Settings → AI agents; and the suspension of agents after
+//! call, shown in Settings → Apps & access; and the suspension of agents after
 //! the mail server rejected the kept login (`mcp_suspension`, V090). See
 //! `crate::mcp`.
 

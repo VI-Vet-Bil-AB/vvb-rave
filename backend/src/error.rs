@@ -339,6 +339,8 @@ pub mod codes {
     // App tokens (routes/app_tokens.rs)
     /// The user has as many app tokens as allowed.
     pub const TOKEN_LIMIT: &str = "TOKEN_LIMIT";
+    /// A token's end date has passed or is too far ahead.
+    pub const TOKEN_EXPIRY: &str = "TOKEN_EXPIRY";
 
     // Tag administration (routes/tag_admin.rs)
     /// Another tag has this name; `detail` has it.
