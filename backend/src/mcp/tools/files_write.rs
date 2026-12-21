@@ -1,21 +1,18 @@
 //! Files tools that change without removing (`files.write`, issue #117):
-//! a new folder, a new small text file, moving or renaming, tags. They run
-//! the Files routes, so the web sees the change at once (realtime event)
+//! a new folder, a new small text file, moving or renaming, tags. They call
+//! `crate::files::ops` as the Files routes do, so the web sees the change at once (realtime event)
 //! and the text index follows. Nothing is ever deleted, trashed or
 //! overwritten: a new file whose name is taken gets a numbered name, and
 //! the user's existing files only move, get a new name or tags.
 
-use axum::Json;
-use axum::extract::Path;
-use axum::Extension;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::files::files_db;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, untrusted, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, outcome, untrusted, user_db};
 use crate::auth::app_tokens::SCOPE_FILES_WRITE;
 use crate::files::db as fdb;
-use crate::routes;
+use crate::files::ops::{self, FileEntry};
 
 /// Largest text file an agent writes, in bytes.
 pub(super) const MAX_TEXT_FILE: usize = 256 * 1024;
@@ -111,18 +108,14 @@ fn tags_schema() -> Value {
     }, "required": ["file_id", "tags"] })
 }
 
-/// The file as the routes answered it, for the agent.
-fn file_result(v: &Value) -> Value {
-    let tags: Vec<&str> = v["tags"].as_array().map(|t| t.iter().filter_map(|t| t["name"].as_str()).collect()).unwrap_or_default();
-    json!({ "id": v["id"], "name": v["name"], "kind": v["kind"], "parent_id": v["parent_id"], "tags": tags })
+/// The file as the Files routes answer it, for the agent.
+fn file_result(f: &FileEntry) -> Value {
+    let tags: Vec<&str> = f.tags.iter().map(|t| t.name.as_str()).collect();
+    json!({ "id": f.id, "name": f.name, "kind": f.kind, "parent_id": f.parent_id, "tags": tags })
 }
 
-fn done(summary: &str, v: &Value) -> ToolOutput {
-    ToolOutput {
-        text: untrusted(summary, &file_result(v)),
-        count: Some(1),
-        detail: Some(json!({ "file_id": v["id"], "name": v["name"] })),
-    }
+fn done(summary: &str, f: &FileEntry) -> ToolOutput {
+    ToolOutput { text: untrusted(summary, &file_result(f)), count: Some(1), detail: Some(json!({ "file_id": f.id, "name": f.name })) }
 }
 
 /// A name the routes check again; here only for a clear message.
@@ -148,9 +141,8 @@ pub(super) struct FolderArgs {
 
 pub(super) async fn create_folder(ctx: &ToolCtx, a: FolderArgs) -> Result<ToolOutput, ToolError> {
     check_name(&a.name)?;
-    let body = routes::files::CreateFolderBody { parent_id: a.parent_id, name: a.name };
-    let v = answer(routes::files::create_folder(Extension(ctx.session.clone()), ctx.services.clone(), Json(body)).await).await?;
-    Ok(done("Folder created:", &v))
+    let f = outcome(ops::create_folder(&ctx.services, &ctx.session, a.parent_id, &a.name).await).await?;
+    Ok(done("Folder created:", &f))
 }
 
 // ---------------------------------------------------------------------------
@@ -212,9 +204,9 @@ pub(super) async fn create_text_file(ctx: &ToolCtx, a: TextFileArgs) -> Result<T
         )
     })?;
     let by = format!("mcp:{}", ctx.token.id);
-    let v = answer(routes::files::save_agent_file(&ctx.services, &ctx.session, a.folder_id, &a.name, mime, a.text.into_bytes(), by).await).await?;
-    let summary = if v["name"].as_str() == Some(a.name.trim()) { "File saved:" } else { "File saved (the name was taken, so it got a new one):" };
-    Ok(done(summary, &v))
+    let f = outcome(ops::save_agent_file(&ctx.services, &ctx.session, a.folder_id, &a.name, mime, a.text.into_bytes(), by).await).await?;
+    let summary = if f.name == a.name.trim() { "File saved:" } else { "File saved (the name was taken, so it got a new one):" };
+    Ok(done(summary, &f))
 }
 
 // ---------------------------------------------------------------------------
@@ -243,9 +235,8 @@ pub(super) async fn move_file(ctx: &ToolCtx, a: MoveArgs) -> Result<ToolOutput, 
     // Moving something in the trash would bring it back by the side door.
     let id = a.file_id;
     files_db(ctx, move |c| fdb::get_live(c, id)).await?;
-    let body = routes::files::PatchFileBody { name: a.name, parent_id: a.folder_id };
-    let v = answer(routes::files::patch(Extension(ctx.session.clone()), ctx.services.clone(), Path(id.to_string()), Json(body)).await).await?;
-    Ok(done("Moved:", &v))
+    let f = outcome(ops::rename_move(&ctx.services, &ctx.session, id, a.name, a.folder_id).await).await?;
+    Ok(done("Moved:", &f))
 }
 
 // ---------------------------------------------------------------------------
@@ -282,12 +273,11 @@ pub(super) async fn file_tags(ctx: &ToolCtx, a: TagArgs, add: bool) -> Result<To
     let id = a.file_id;
     files_db(ctx, move |c| fdb::get(c, id)).await?;
     ids.dedup();
-    let mut last = Value::Null;
+    let mut last = None;
     for tag in ids {
-        let (s, svc, path) = (ctx.session.clone(), ctx.services.clone(), Path((id.to_string(), tag)));
-        let r = if add { routes::files::add_tag(Extension(s), svc, path).await } else { routes::files::remove_tag(Extension(s), svc, path).await };
-        last = answer(r).await?;
+        last = Some(outcome(ops::set_tag(&ctx.services, &ctx.session, id, tag, add).await).await?);
     }
+    let last = last.ok_or_else(|| ToolError::from(format!("Give 1 to {MAX_TAGS} tags")))?;
     Ok(done(if add { "Tagged:" } else { "Untagged:" }, &last))
 }
 

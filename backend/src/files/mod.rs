@@ -20,6 +20,8 @@
 //!   [`mail_thumbs`]: where those of mail attachments are kept.
 //! - [`text`]: the text inside files for search (`crate::search::files`).
 //! - [`sharing`]: public links and shares with other users (server database).
+//! - [`ops`]: a signed-in user's files as the web, WebDAV and AI agents change
+//!   and find them (`crate::routes::files` is the API).
 
 pub mod blank;
 pub mod db;
@@ -29,6 +31,7 @@ pub mod kinds;
 pub mod mail_thumbs;
 pub mod marker;
 pub mod names;
+pub mod ops;
 pub mod query;
 pub mod relocate;
 pub mod retention;
