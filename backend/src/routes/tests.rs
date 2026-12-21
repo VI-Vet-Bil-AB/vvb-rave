@@ -1071,6 +1071,49 @@
     }
 
     #[tokio::test]
+    async fn pgp_keyserver_lookup_only_for_users_with_keys_and_cached() {
+        use crate::pgp_keyserver::{cache, Lookup};
+        // An address only this test uses, its key already in the shared
+        // cache: nothing here goes to the network.
+        let email = "keyserver-cache-test@example.com";
+        let key = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\ncached\n-----END PGP PUBLIC KEY BLOCK-----";
+        cache().put(email, &Lookup::Found { key: key.into(), source: "keys.openpgp.org" }, std::time::Instant::now());
+        let t = TestEnv::builder("alice@example.com")
+            .config(|c| {
+                c.pgp_enabled = true;
+                c.pgp_keyservers = "keys.openpgp.org".into();
+            })
+            .build();
+        let ask = || {
+            let app = create_router(t.services.clone());
+            let mut req = Request::builder()
+                .uri(format!("/api/pgp/keyserver?email={}", email.replace('@', "%40")))
+                .header("x-requested-with", "XMLHttpRequest");
+            for (name, value) in t.auth_headers() {
+                req = req.header(name, value);
+            }
+            async move {
+                let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+                assert_eq!(response.status(), StatusCode::OK);
+                let body = response.into_body().collect().await.unwrap().to_bytes();
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+            }
+        };
+        // No keys of her own: the key servers are not asked (nor the cache).
+        let json = ask().await;
+        assert_eq!(json["found"], false, "{json}");
+
+        // With a key: the cached answer.
+        let conn = test_open_db(&t.data, &t.hash);
+        crate::db::pgp::upsert_key(&conn, "k1", None, "FPR", "PUB", "PRIV").unwrap();
+        drop(conn);
+        let json = ask().await;
+        assert_eq!(json["found"], true, "{json}");
+        assert_eq!(json["public_key"], key);
+        assert_eq!(json["source"], "keys.openpgp.org");
+    }
+
+    #[tokio::test]
     async fn get_folders_returns_200_with_folder_list() {
         let t = TestEnv::builder("alice@example.com").build();
         let (browser_id, account_id, token) = t.auth.clone();

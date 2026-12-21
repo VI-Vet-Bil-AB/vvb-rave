@@ -3288,13 +3288,20 @@
       "verifying": "PGP signed - verifying...",
       "keyViaWkd": "key via WKD",
       "keyFromServer": "key from {server}",
+      "keyOwn": "your own key",
       "notSigned": "Not signed",
       "decryptFailed": "Could not decrypt. Check the passphrase; the message may not be encrypted for your key.",
       "encryptedParts": "Part of this message is PGP encrypted",
       "encryptedFiles": "{count, plural, one {An attachment is PGP encrypted} other {# attachments are PGP encrypted}}",
       "notProtected": "Not signed or encrypted: anyone could have written or changed this text",
       "encryptedPart": "Encrypted part",
-      "decryptedPart": "Decrypted part (not signed)"
+      "decryptedPart": "Decrypted part (not signed)",
+      "partFailed": "This part could not be decrypted (it may be encrypted for someone else)",
+      "fileFailed": "could not be decrypted",
+      "decryptedFiles": "Decrypted attachments (each file's signature is checked on its own)",
+      "filesSigned": "{signed} of {total} files have a valid signature",
+      "fileSigned": "Signed",
+      "fileNoKey": "No key"
     },
     "recipients": {
       "title": "{count, plural, one {# Recipient} other {# Recipients}}",

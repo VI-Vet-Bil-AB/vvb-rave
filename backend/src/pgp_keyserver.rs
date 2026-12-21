@@ -4,6 +4,10 @@
 //! API). The server asks them, never the browser; the browser still checks
 //! that a key it gets carries the address before using it.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
 use url::Url;
 
 /// A key server Rave knows how to ask.
@@ -108,6 +112,129 @@ pub fn valid_email(email: &str) -> bool {
         && !email.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
+/// What the key servers said about an address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lookup {
+    /// A key, and the server it came from.
+    Found { key: String, source: &'static str },
+    /// Every server answered that it has none (404, or no key in its answer).
+    NoKey,
+    /// A server could not be asked or did not answer properly (rate limit,
+    /// server error, timeout): not known, so not cached.
+    Unknown,
+}
+
+/// One server's answer, as [`Lookup::combine`] takes them in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answer {
+    Key(String, &'static str),
+    NoKey,
+    Failed,
+}
+
+impl Lookup {
+    /// The first key found; else no key when every server said so, and
+    /// unknown when one of them failed.
+    pub fn combine(answers: impl IntoIterator<Item = Answer>) -> Lookup {
+        let mut failed = false;
+        for answer in answers {
+            match answer {
+                Answer::Key(key, source) => return Lookup::Found { key, source },
+                Answer::NoKey => {}
+                Answer::Failed => failed = true,
+            }
+        }
+        if failed { Lookup::Unknown } else { Lookup::NoKey }
+    }
+}
+
+/// How long a key found is kept.
+pub const FOUND_TTL: Duration = Duration::from_secs(60 * 60);
+/// How long "no key" is kept: someone may publish one soon.
+pub const NO_KEY_TTL: Duration = Duration::from_secs(15 * 60);
+/// Addresses kept at most (the least recently used go first).
+pub const CACHE_SIZE: usize = 4096;
+
+/// Key server answers per address, shared by all users, so reading a
+/// signed message or writing to a recipient again does not ask again (and
+/// a key server does not see the same address over and over). Only what
+/// is known (found, or no key) is kept.
+pub struct KeyCache {
+    inner: Mutex<CacheInner>,
+    capacity: usize,
+}
+
+#[derive(Default)]
+struct CacheInner {
+    entries: HashMap<String, CacheEntry>,
+    /// Counts uses, for least recently used.
+    tick: u64,
+}
+
+struct CacheEntry {
+    lookup: Lookup,
+    expires: Instant,
+    used: u64,
+}
+
+impl KeyCache {
+    pub fn new(capacity: usize) -> Self {
+        KeyCache { inner: Mutex::new(CacheInner::default()), capacity: capacity.max(1) }
+    }
+
+    /// The answer kept for `email` (lower case), when it has not expired.
+    pub fn get(&self, email: &str, now: Instant) -> Option<Lookup> {
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        inner.tick += 1;
+        let tick = inner.tick;
+        match inner.entries.get_mut(email) {
+            Some(e) if e.expires > now => {
+                e.used = tick;
+                Some(e.lookup.clone())
+            }
+            Some(_) => {
+                inner.entries.remove(email);
+                None
+            }
+            None => None,
+        }
+    }
+
+    /// Keeps an answer: a key for [`FOUND_TTL`], no key for [`NO_KEY_TTL`],
+    /// an unknown one not at all.
+    pub fn put(&self, email: &str, lookup: &Lookup, now: Instant) {
+        let ttl = match lookup {
+            Lookup::Found { .. } => FOUND_TTL,
+            Lookup::NoKey => NO_KEY_TTL,
+            Lookup::Unknown => return,
+        };
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        inner.tick += 1;
+        let tick = inner.tick;
+        if !inner.entries.contains_key(email) && inner.entries.len() >= self.capacity {
+            inner.entries.retain(|_, e| e.expires > now);
+            if inner.entries.len() >= self.capacity {
+                let oldest = inner.entries.iter().min_by_key(|(_, e)| e.used).map(|(k, _)| k.clone());
+                if let Some(oldest) = oldest {
+                    inner.entries.remove(&oldest);
+                }
+            }
+        }
+        inner.entries.insert(email.to_string(), CacheEntry { lookup: lookup.clone(), expires: now + ttl, used: tick });
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.inner.lock().unwrap().entries.len()
+    }
+}
+
+/// The cache all lookups share.
+pub fn cache() -> &'static KeyCache {
+    static CACHE: OnceLock<KeyCache> = OnceLock::new();
+    CACHE.get_or_init(|| KeyCache::new(CACHE_SIZE))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,5 +314,61 @@ mod tests {
             assert!(!valid_email(bad), "{bad:?} must be refused");
         }
         assert!(!valid_email(&format!("{}@example.com", "a".repeat(250))));
+    }
+
+    fn found(n: u8) -> Lookup {
+        Lookup::Found { key: format!("key {n}"), source: "keys.openpgp.org" }
+    }
+
+    #[test]
+    fn answers_combine_to_found_no_key_or_unknown() {
+        let key = || Answer::Key("K".into(), "keys.mailvelope.com");
+        assert_eq!(Lookup::combine([Answer::NoKey, key()]), Lookup::Found { key: "K".into(), source: "keys.mailvelope.com" });
+        assert_eq!(Lookup::combine([Answer::Failed, key()]), Lookup::Found { key: "K".into(), source: "keys.mailvelope.com" });
+        assert_eq!(Lookup::combine([Answer::NoKey, Answer::NoKey]), Lookup::NoKey);
+        // A rate limit or a server error is not "no key".
+        assert_eq!(Lookup::combine([Answer::NoKey, Answer::Failed]), Lookup::Unknown);
+        assert_eq!(Lookup::combine([]), Lookup::NoKey);
+    }
+
+    #[test]
+    fn the_cache_keeps_keys_an_hour_and_no_key_a_quarter() {
+        let cache = KeyCache::new(10);
+        let now = Instant::now();
+        cache.put("a@example.com", &found(1), now);
+        cache.put("b@example.com", &Lookup::NoKey, now);
+        cache.put("c@example.com", &Lookup::Unknown, now);
+        assert_eq!(cache.get("a@example.com", now), Some(found(1)));
+        assert_eq!(cache.get("b@example.com", now), Some(Lookup::NoKey));
+        assert_eq!(cache.get("c@example.com", now), None, "unknown is not kept");
+        let later = now + NO_KEY_TTL + Duration::from_secs(1);
+        assert_eq!(cache.get("b@example.com", later), None, "no key expires after 15 minutes");
+        assert_eq!(cache.get("a@example.com", later), Some(found(1)));
+        assert_eq!(cache.get("a@example.com", now + FOUND_TTL + Duration::from_secs(1)), None, "a key after an hour");
+        assert_eq!(cache.len(), 0, "expired entries are dropped");
+    }
+
+    #[test]
+    fn the_cache_is_bounded_and_drops_the_least_recently_used() {
+        let cache = KeyCache::new(3);
+        let now = Instant::now();
+        for n in 1..=3 {
+            cache.put(&format!("{n}@example.com"), &found(n), now);
+        }
+        // 1 is used again: 2 is now the least recently used.
+        assert!(cache.get("1@example.com", now).is_some());
+        cache.put("4@example.com", &found(4), now);
+        assert_eq!(cache.len(), 3);
+        assert!(cache.get("2@example.com", now).is_none());
+        for n in [1, 3, 4] {
+            assert!(cache.get(&format!("{n}@example.com"), now).is_some(), "{n}");
+        }
+        // Expired ones go before any that is still good.
+        let cache = KeyCache::new(2);
+        cache.put("old@example.com", &Lookup::NoKey, now);
+        cache.put("new@example.com", &found(1), now + NO_KEY_TTL);
+        cache.put("next@example.com", &found(2), now + NO_KEY_TTL + Duration::from_secs(1));
+        assert!(cache.get("new@example.com", now + NO_KEY_TTL + Duration::from_secs(2)).is_some());
+        assert_eq!(cache.len(), 2);
     }
 }

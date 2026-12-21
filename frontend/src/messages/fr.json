@@ -3288,13 +3288,20 @@
       "verifying": "Signé avec PGP – vérification…",
       "keyViaWkd": "clé via WKD",
       "keyFromServer": "clé de {server}",
+      "keyOwn": "votre propre clé",
       "notSigned": "Non signé",
       "decryptFailed": "Déchiffrement impossible. Vérifiez la phrase secrète ; le message n’est peut-être pas chiffré pour votre clé.",
       "encryptedParts": "Une partie de ce message est chiffrée avec PGP",
       "encryptedFiles": "{count, plural, one {Une pièce jointe est chiffrée avec PGP} other {# pièces jointes sont chiffrées avec PGP}}",
       "notProtected": "Ni signé ni chiffré : n’importe qui a pu écrire ou modifier ce texte",
       "encryptedPart": "Partie chiffrée",
-      "decryptedPart": "Partie déchiffrée (non signée)"
+      "decryptedPart": "Partie déchiffrée (non signée)",
+      "partFailed": "Cette partie n'a pas pu être déchiffrée (elle est peut-être chiffrée pour quelqu'un d'autre)",
+      "fileFailed": "n'a pas pu être déchiffrée",
+      "decryptedFiles": "Pièces jointes déchiffrées (la signature de chaque fichier est vérifiée séparément)",
+      "filesSigned": "{signed} fichiers sur {total} ont une signature valide",
+      "fileSigned": "Signé",
+      "fileNoKey": "Pas de clé"
     },
     "recipients": {
       "title": "{count, plural, one {# destinataire} other {# destinataires}}",

@@ -3288,13 +3288,20 @@
       "verifying": "PGP-signerat – verifierar…",
       "keyViaWkd": "nyckel via WKD",
       "keyFromServer": "nyckel från {server}",
+      "keyOwn": "din egen nyckel",
       "notSigned": "Inte signerat",
       "decryptFailed": "Kunde inte dekryptera. Kontrollera lösenfrasen; meddelandet kanske inte är krypterat för din nyckel.",
       "encryptedParts": "En del av meddelandet är PGP-krypterad",
       "encryptedFiles": "{count, plural, one {En bilaga är PGP-krypterad} other {# bilagor är PGP-krypterade}}",
       "notProtected": "Inte signerat eller krypterat: vem som helst kan ha skrivit eller ändrat den här texten",
       "encryptedPart": "Krypterad del",
-      "decryptedPart": "Dekrypterad del (inte signerad)"
+      "decryptedPart": "Dekrypterad del (inte signerad)",
+      "partFailed": "Den här delen kunde inte dekrypteras (den kan vara krypterad för någon annan)",
+      "fileFailed": "kunde inte dekrypteras",
+      "decryptedFiles": "Dekrypterade bilagor (varje fils signatur kontrolleras för sig)",
+      "filesSigned": "{signed} av {total} filer har en giltig signatur",
+      "fileSigned": "Signerad",
+      "fileNoKey": "Ingen nyckel"
     },
     "recipients": {
       "title": "{count, plural, one {# mottagare} other {# mottagare}}",

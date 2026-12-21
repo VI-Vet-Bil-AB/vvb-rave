@@ -2626,6 +2626,12 @@ the user sends their own drafts from Rave."
     let drafts = drafts_folder(ctx).await?;
     let (detail, stored) = stored_draft(ctx, &drafts, uid, "This draft has images in its text; the user has to send it from Rave").await?;
     let raw = stored.raw_headers.as_str();
+    // Set to be signed or encrypted (the user turned PGP on for it): that
+    // needs the user's key and passphrase in the browser, so sending it
+    // here would send it in the clear.
+    if has_header(raw, routes::drafts::DRAFT_PGP_HEADER) {
+        return Err("This draft is set to be signed/encrypted with PGP; send it from Rave.".into());
+    }
     let html = stored.text_html.as_deref().filter(|h| !h.trim().is_empty());
     let from = detail["from_address"].as_str().unwrap_or("").to_lowercase();
     let identity = identities.iter().find(|i| i.shared_mailbox_id.is_none() && i.email.to_lowercase() == from).map(|i| i.id);
@@ -2675,6 +2681,11 @@ the user sends their own drafts from Rave."
         "outbox_id": v["id"],
     });
     Ok(ToolOutput { text: data.to_string(), count: Some(1), detail: Some(audit) })
+}
+
+/// Whether a raw header block has a header, whatever its value (empty too).
+fn has_header(raw_headers: &str, name: &str) -> bool {
+    raw_headers.lines().any(|line| line.split_once(':').is_some_and(|(key, _)| key.trim_end().eq_ignore_ascii_case(name)))
 }
 
 /// `Name <a@example.com>` → `a@example.com`.

@@ -685,6 +685,18 @@ async fn read_greeting(client: &mut async_imap::Client<Stream>) -> Result<(), Fe
     }
 }
 
+/// Empties async-imap's channel of unsolicited responses (untagged answers
+/// that came with another command): whether one says the folder changed
+/// (EXISTS, RECENT or EXPUNGE).
+fn unsolicited_news(session: &async_imap::Session<Stream>) -> bool {
+    use async_imap::types::UnsolicitedResponse as U;
+    let mut news = false;
+    while let Ok(r) = session.unsolicited_responses.try_recv() {
+        news |= matches!(r, U::Exists(_) | U::Recent(_) | U::Expunge(_));
+    }
+    news
+}
+
 /// A logged-in connection. A command that fails or is cut short leaves the
 /// session out of step (untagged answers or the tagged OK still to come), so
 /// the session is dropped then: the next command fails and the caller
@@ -1004,6 +1016,10 @@ impl RemoteSession for RealSession {
             self.budget.reset(META_BUDGET);
             self.limit.set(META_RESPONSE);
             let session = self.session.take().ok_or_else(|| connect_failed(ConnectError::Unreachable))?;
+            // What earlier commands left on async-imap's side channel: the
+            // caller has just fetched, and the channel is bounded (a full
+            // one drops what comes next).
+            unsolicited_news(&session);
             let mut handle = session.idle();
             timed(handle.init()).await?;
             let round = idle_round(due.map(|d| d.saturating_duration_since(tokio::time::Instant::now())), self.idle_renew);
@@ -1023,9 +1039,13 @@ impl RemoteSession for RealSession {
                 r
             };
             let session = timed(handle.done()).await?;
+            // Untagged answers while ending IDLE (or starting it) go to the
+            // side channel, not to `wait`: a message that came then is news.
+            let news = unsolicited_news(&session);
             self.session = Some(session);
             match outcome {
                 Some(r) => return r,
+                None if news => return Ok(true),
                 // The check is due; else IDLE again (renewed).
                 None if due.is_some_and(|d| tokio::time::Instant::now() >= d) => return Ok(false),
                 None => {}
@@ -1662,6 +1682,46 @@ mod tests {
         assert!((2..=3).contains(&n), "no check: renewed until woken, not {n}");
         // The session is usable after it.
         s.select("INBOX").await.unwrap();
+    }
+
+    static NEWS_IDLES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    static NEWS_TAG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+    /// A message that arrives while IDLE is being renewed (an untagged
+    /// EXISTS before DONE's OK) is news: a fetch, not another IDLE.
+    #[tokio::test]
+    async fn news_while_renewing_idle_leads_to_a_fetch() {
+        use std::sync::atomic::Ordering;
+        let port = hostile(|line, tag| {
+            if line.contains("CAPABILITY") {
+                format!("* CAPABILITY IMAP4rev1 IDLE\r\n{tag} OK\r\n").into_bytes()
+            } else if line.ends_with("IDLE") {
+                NEWS_IDLES.fetch_add(1, Ordering::SeqCst);
+                *NEWS_TAG.lock().unwrap() = tag.to_string();
+                b"+ idling\r\n".to_vec()
+            } else if line == "DONE" {
+                format!("* 4 EXISTS\r\n* 1 RECENT\r\n{} OK idle done\r\n", NEWS_TAG.lock().unwrap()).into_bytes()
+            } else {
+                format!("{tag} OK\r\n").into_bytes()
+            }
+        })
+        .await;
+        let c = RealConnector {
+            policy: NetPolicy { allowed_ports: vec![port], allow_private: true, allow_plain: true, extra_ca: None },
+            max_literal: 1 << 20,
+        };
+        let login = RemoteLogin { host: "127.0.0.1".into(), port, security: Security::Plain, username: "u".into(), password: "p".into(), xoauth2: false };
+        let mut s = c.open(&login).await.unwrap();
+        s.idle_renew = Duration::from_millis(150);
+        s.select("INBOX").await.unwrap();
+        let wake = Notify::new();
+        let started = std::time::Instant::now();
+        assert!(s.idle(Some(Duration::from_secs(10)), &wake).await.unwrap(), "news: fetch");
+        assert!(started.elapsed() < Duration::from_secs(5), "at the first renewal, not at the check");
+        assert_eq!(NEWS_IDLES.swap(0, Ordering::SeqCst), 1, "not IDLE again first");
+        // The session is usable after it, and the channel was emptied.
+        s.select("INBOX").await.unwrap();
+        assert!(!unsolicited_news(s.session.as_ref().unwrap()));
     }
 
     /// The patched async-imap refuses the response before growing its buffer

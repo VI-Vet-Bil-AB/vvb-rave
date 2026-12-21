@@ -259,25 +259,33 @@ owner chose to publish, like a website's icon: a look-alike domain can publish a
 
 ## PGP key lookups
 
-Encrypting to someone, or checking a message they signed, needs their public key. The browser
-asks the Rave server, which looks it up; the browser contacts no one else.
+Encrypting to someone, or checking a message they signed, needs their public key. For one of
+your own addresses your own key is used (Settings → My account → PGP keys) and no one is asked.
+Otherwise the browser asks the Rave server, which looks it up; the browser contacts no one else.
 
 1. **WKD** (Web Key Directory): the address's own domain (`openpgpkey.<domain>`, then
    `<domain>`), over https, with the SHA-1 hash of the local part and the local part itself in
    the query. Only the recipient's own mail domain learns of the lookup.
-2. **Public key servers** (`PGP_KEYSERVERS`), only when WKD has no key: keys.openpgp.org by
-   default, and the Mailvelope key server (keys.mailvelope.com) when the administrator adds
-   it. Both only publish keys whose address its owner confirmed. This sends the address in
-   plain text to the key server, from the Rave server's IP address: the key server learns that
-   someone on this server is writing to (or got signed mail from) that address. Lookups only
-   happen for PGP: encrypting a message, or opening a signed or encrypted one. `PGP_KEYSERVERS=off`
-   stops them.
+2. **Public key servers** (`PGP_KEYSERVERS`, default `PGP_KEYSERVERS=keys.openpgp.org`), only
+   when WKD has no key, and only for a user who has PGP keys of their own (Settings → My account
+   → PGP keys): a user without keys never signs or encrypts, so opening signed mail does not send
+   its sender's address to a key server (WKD is still asked). The Mailvelope key server
+   (keys.mailvelope.com) is asked too when the administrator adds it. Both only publish keys
+   whose address its owner confirmed. This sends the address in plain text to the key server,
+   from the Rave server's IP address: the key server learns that someone on this server is
+   writing to (or got signed mail from) that address. Lookups only happen for PGP: encrypting a
+   message, or opening a signed or encrypted one. `PGP_KEYSERVERS=off` stops them.
 
 Both use the same client: https only, no redirects, 10-second timeout, no private or local
 addresses, and a size cap on the answer (64 KB for WKD, 256 KB for a key server). A key from a
 key server is only used when one of its user IDs is the address (the browser checks with
-OpenPGP.js), and Rave says where each key came from. Nothing is cached: each send or opened
-message asks again.
+OpenPGP.js), and Rave says where each key came from.
+
+Key server answers are cached in the Rave server's memory, shared by all its users, so the same
+address is not sent to a key server again and again: a key for an hour, "no key" for 15
+minutes, at most 4096 addresses (the least recently used go first; a restart empties it). An
+answer that says nothing (rate limited, a server error, a timeout) is not cached, and is not
+taken as "no key": the next lookup asks again. WKD lookups are not cached.
 
 ## Two-step verification and passkeys
 

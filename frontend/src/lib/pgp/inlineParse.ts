@@ -96,3 +96,60 @@ export function isEncryptedFileName(name: string | null | undefined): boolean {
 export function messageHasInlinePgp(message: { text?: string | null; html?: string | null }): boolean {
   return hasInlinePgp(message.text) || /-----BEGIN PGP (?:SIGNED )?MESSAGE-----/.test(message.html ?? "");
 }
+
+/**
+ * What OpenPGP data holds, from its armor type or its first packet's tag:
+ * `encrypted` (a message for someone: packet 1, 3, 9, 18 or 20), `signed`
+ * (a signed message that is not encrypted), `signature` (a detached one,
+ * packet 2), `key` (packet 5 or 6), or `unknown` (not OpenPGP). Only an
+ * `encrypted` attachment is offered for decryption; a release's `.asc`
+ * signature or a `pubkey.gpg` sent along is not.
+ */
+export type PgpDataKind = "encrypted" | "signed" | "signature" | "key" | "unknown";
+
+const ENCRYPTED_TAGS = new Set([1, 3, 9, 18, 20]);
+
+function kindOfPacket(first: number | undefined): PgpDataKind {
+  if (first === undefined || (first & 0x80) === 0) return "unknown";
+  // New format: the tag in the low six bits; old format: bits 5-2.
+  const tag = first & 0x40 ? first & 0x3f : (first >> 2) & 0x0f;
+  if (ENCRYPTED_TAGS.has(tag)) return "encrypted";
+  if (tag === 2) return "signature";
+  if (tag === 5 || tag === 6) return "key";
+  if (tag === 4 || tag === 8 || tag === 11) return "signed";
+  return "unknown";
+}
+
+/** The first byte of an armored block's data (after its armor headers), or undefined. */
+function firstArmoredByte(lines: string[]): number | undefined {
+  let i = 1;
+  while (i < lines.length && /^[A-Za-z-]+:/.test(lines[i])) i++;
+  while (i < lines.length && lines[i].trim() === "") i++;
+  const b64 = (lines[i] ?? "").trim().slice(0, 4);
+  if (!/^[A-Za-z0-9+/]{4}$/.test(b64)) return undefined;
+  try {
+    return atob(b64).charCodeAt(0);
+  } catch {
+    return undefined;
+  }
+}
+
+export function pgpDataKind(data: Uint8Array): PgpDataKind {
+  let head = "";
+  for (const b of data.subarray(0, 4096)) head += String.fromCharCode(b);
+  const begin = /^-----BEGIN PGP ([A-Z ,/0-9]+)-----[ \t]*\r?$/m.exec(head);
+  if (begin) {
+    const type = begin[1];
+    if (type === "PUBLIC KEY BLOCK" || type === "PRIVATE KEY BLOCK") return "key";
+    if (type === "SIGNATURE") return "signature";
+    if (type === "SIGNED MESSAGE") return "signed";
+    if (type === "MESSAGE" || type.startsWith("MESSAGE,")) {
+      const lines = head.slice(begin.index).replace(/\r\n?/g, "\n").split("\n");
+      const kind = kindOfPacket(firstArmoredByte(lines));
+      // An armored message whose data cannot be read: let decryption say.
+      return kind === "unknown" ? "encrypted" : kind;
+    }
+    return "unknown";
+  }
+  return kindOfPacket(data[0]);
+}

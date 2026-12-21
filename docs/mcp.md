@@ -331,8 +331,9 @@ UID.
   still in Drafts, as it is stored there (its own text and HTML, not the copy Rave shows). **An
   agent sends only drafts agents made; your own drafts you send yourself.** It goes through the
   Outbox and waits at least a minute (or your undo-send delay if longer), so you can still cancel
-  it there. There is no tool that sends text in one step, and none that forwards. Messages in
-  Drafts are shown without their Message-ID (it carries the draft's id).
+  it there. A draft you set to be signed or encrypted with PGP is refused (that needs your key in
+  the browser): send it from Rave. There is no tool that sends text in one step, and none that
+  forwards. Messages in Drafts are shown without their Message-ID (it carries the draft's id).
 - **`list_calendars`**: the calendars Rave shows (hidden ones left out): Rave's own (`rave`),
   Google (`google:<account>:<calendar>`), CalDAV (`caldav:<n>`), Outlook / Microsoft 365
   (`microsoft:<n>`) and subscriptions (`subscription:<n>`), with the account, whether events can
