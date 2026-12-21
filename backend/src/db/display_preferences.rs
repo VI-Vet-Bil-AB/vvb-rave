@@ -149,15 +149,16 @@ const MAX_CALENDAR_QUICK_KEY: usize = 512;
 /// default V155 made from the one calendar there was before), `google:<account>:<calendar id>`, `cal:<calendar>`
 /// (CalDAV, Microsoft and subscribed calendars, as their event ids name
 /// them), `tasks:<list>`, or `share:<share>` (a calendar shared with the
-/// user, kept for when they exist). A key of a calendar that is gone is
-/// harmless and dropped with the next "Show all" or "Show only this".
+/// user, `calendar::sharing`: 32 hex digits). A key of a calendar that is
+/// gone is harmless and dropped with the next "Show all" or "Show only this".
 pub fn valid_calendar_quick_key(key: &str) -> bool {
     let positive = |n: &str| !n.starts_with('+') && n.parse::<i64>().is_ok_and(|n| n > 0);
     if key.len() > MAX_CALENDAR_QUICK_KEY || key.chars().any(char::is_control) {
         return false;
     }
     match key.split_once(':') {
-        Some(("rave" | "cal" | "tasks" | "share", n)) => positive(n),
+        Some(("rave" | "cal" | "tasks", n)) => positive(n),
+        Some(("share", id)) => crate::calendar::sharing::id_shape_ok(id),
         Some(("google", rest)) => rest.split_once(':').is_some_and(|(account, cal)| positive(account) && !cal.trim().is_empty()),
         _ => false,
     }
@@ -2207,9 +2208,10 @@ mod tests {
         assert_eq!(prefs.calendar_quick_hidden.len(), 2, "other updates leave it alone");
         assert_eq!(calendar_quick_hidden(&conn).unwrap(), prefs.calendar_quick_hidden, "kept in user_meta");
         assert_eq!(one("cal:4", true).unwrap().calendar_quick_hidden, ["google:2:holidays@group.v.calendar.google.com"]);
-        assert_eq!(all(&["rave:1", "tasks:3", "rave:1", "share:9"]).unwrap().calendar_quick_hidden, ["rave:1", "tasks:3", "share:9"], "replaced, repeats dropped");
+        let share = "share:0123456789abcdef0123456789abcdef";
+        assert_eq!(all(&["rave:1", "tasks:3", "rave:1", share]).unwrap().calendar_quick_hidden, ["rave:1", "tasks:3", share], "replaced, repeats dropped");
         assert!(all(&[]).unwrap().calendar_quick_hidden.is_empty(), "show all");
-        for bad in ["", "rave", "rave:0", "shared:9", "sub:2", "cal:", "cal:0", "cal:-1", "cal:x", "tasks:+3", "google:2", "google:0:x", "google:2: ", "mail:1", "cal:1\n"] {
+        for bad in ["", "rave", "rave:0", "shared:9", "share:9", "share:0123456789ABCDEF0123456789ABCDEF", "sub:2", "cal:", "cal:0", "cal:-1", "cal:x", "tasks:+3", "google:2", "google:0:x", "google:2: ", "mail:1", "cal:1\n"] {
             assert!(one(bad, false).is_err(), "{bad:?} refused");
             assert!(all(&[bad]).is_err(), "{bad:?} refused in a list");
         }

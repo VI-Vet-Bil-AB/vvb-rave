@@ -47,6 +47,9 @@ pub struct ExportPlan {
     /// FILES_DIR, when set: a data directory's files are exported from
     /// `FILES_DIR/<its name>` (when there) into its `files/`, as without.
     pub files_dir: Option<PathBuf>,
+    /// Calendars other users share with this one (`calendar::sharing`):
+    /// listed in the manifest only; their events are their owners' data.
+    pub calendar_memberships: Vec<crate::calendar::sharing::Membership>,
 }
 
 /// `manifest.json`, the archive's last entry.
@@ -70,6 +73,9 @@ pub struct Manifest {
     /// Notes (`crate::notebook`), also as Markdown files in
     /// `rave-data/notes/Notes.zip` (as Notes → Export makes it).
     pub notes: u64,
+    /// Calendars other users share with the user (owner, calendar uid,
+    /// role); their events are not in this archive (they are the owners').
+    pub calendar_memberships: Vec<crate::calendar::sharing::Membership>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -113,6 +119,7 @@ impl ExportPlan {
             rave_dirs,
             data_dir: PathBuf::from(data_dir),
             files_dir: files_dir.map(PathBuf::from),
+            calendar_memberships: Vec::new(),
         })
     }
 
@@ -482,6 +489,7 @@ pub fn write_archive<W: Write>(plan: &ExportPlan, out: W) -> io::Result<(Manifes
         rave_data_files: rave_files,
         files,
         notes,
+        calendar_memberships: plan.calendar_memberships.clone(),
     };
     let json = serde_json::to_vec_pretty(&manifest).map_err(io::Error::other)?;
     a.bytes("manifest.json", &json)?;
@@ -697,6 +705,7 @@ mod tests {
             rave_dirs: vec![("rave-data".into(), user_dir)],
             data_dir: data_dir.clone(),
             files_dir: None,
+            calendar_memberships: Vec::new(),
         };
         let root = plan.root();
         let (manifest, gz) = write_archive(&plan, Vec::new()).unwrap();
@@ -736,6 +745,7 @@ mod tests {
             rave_dirs: vec![("rave-data".into(), user_dir)],
             data_dir: data_dir.clone(),
             files_dir: None,
+            calendar_memberships: Vec::new(),
         };
         let root = plan.root();
         let (manifest, gz) = write_archive(&plan, Vec::new()).unwrap();
@@ -780,6 +790,7 @@ mod tests {
             rave_dirs: vec![("rave-data".into(), user_dir.clone())],
             data_dir: data_dir.clone(),
             files_dir: Some(share.clone()),
+            calendar_memberships: Vec::new(),
         };
         let root = plan.root();
         let (manifest, gz) = write_archive(&plan, Vec::new()).unwrap();

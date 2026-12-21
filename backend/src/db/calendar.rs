@@ -65,6 +65,17 @@ pub struct CalendarEvent {
     /// Set by the event listing only.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub calendars: Vec<String>,
+    /// Who made it (a login; V155), when made through Rave since: the
+    /// organizer of a shared calendar's event with guests. Never served.
+    #[serde(skip)]
+    pub created_by: Option<String>,
+    /// Who last changed it through Rave (a login), for "Changed by".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_by: Option<String>,
+    /// An event of a calendar another user shares with this one: whose it
+    /// is and what this user may do with it (`calendar::sharing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shared: Option<crate::calendar::sharing::SharedInfo>,
 }
 
 /// Fields for creating a new calendar event.
@@ -189,7 +200,8 @@ pub struct MeetingTemplate {
 const EVENT_SELECT_COLS: &str = "id, title, description, location, start_time, end_time, \
     all_day, recurrence_rule, attendees, organizer, status, source, source_uid, \
     source_message_uid, source_message_folder, meeting_url, color, reminder_minutes, \
-    created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid";
+    created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid, \
+    created_by, updated_by";
 
 fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
     let all_day_int: i32 = row.get(6)?;
@@ -224,6 +236,9 @@ fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
         calendar_id: row.get(24)?,
         uid: row.get(25)?,
         calendars: Vec::new(),
+        created_by: row.get(26)?,
+        updated_by: row.get(27)?,
+        shared: None,
     })
 }
 
@@ -268,10 +283,28 @@ pub fn list_events(
     start: &str,
     end: &str,
 ) -> Result<Vec<CalendarEvent>, String> {
+    list_events_in(conn, start, end, None)
+}
+
+/// `AND calendar_id IN (...)` for a list of calendars (`None`: all of them).
+fn in_calendars(calendars: Option<&[i64]>) -> String {
+    match calendars {
+        None => String::new(),
+        Some(ids) => {
+            let ids: Vec<String> = ids.iter().map(i64::to_string).collect();
+            format!(" AND calendar_id IN ({})", if ids.is_empty() { "NULL".to_string() } else { ids.join(",") })
+        }
+    }
+}
+
+/// [`list_events`] of some of the user's calendars only (a calendar shared
+/// with another user is read this way: never the owner's other calendars).
+pub fn list_events_in(conn: &Connection, start: &str, end: &str, calendars: Option<&[i64]>) -> Result<Vec<CalendarEvent>, String> {
     let sql = format!(
         "SELECT {EVENT_SELECT_COLS} FROM calendar_events
-         WHERE (end_time >= ?1 OR recurrence_rule IS NOT NULL) AND start_time <= ?2
-         ORDER BY start_time ASC"
+         WHERE (end_time >= ?1 OR recurrence_rule IS NOT NULL) AND start_time <= ?2{}
+         ORDER BY start_time ASC",
+        in_calendars(calendars)
     );
     let mut stmt = conn
         .prepare(&sql)
@@ -614,14 +647,19 @@ pub fn saved_time_zone(conn: &Connection) -> Option<String> {
 /// Events with a reminder that may fire in `(from, to]` (unix seconds): every
 /// series, and single events starting up to the longest reminder (four weeks)
 /// after `to`. Times are compared loosely here; callers check exactly.
-pub fn events_with_reminders(conn: &Connection, from: i64, to: i64) -> Result<Vec<CalendarEvent>, String> {
+/// Only `calendars` when given; `every`: also the timed events without a
+/// reminder of their own (a member of a shared calendar who wants reminders
+/// for all of them).
+pub fn events_with_reminders_in(conn: &Connection, from: i64, to: i64, calendars: Option<&[i64]>, every: bool) -> Result<Vec<CalendarEvent>, String> {
     let day = |t: i64| DateTime::from_timestamp(t, 0).unwrap_or_default().format("%Y-%m-%d").to_string();
     // A day of slack on each side for floating times in any zone.
     let (lo, hi) = (day(from - 24 * 3600), day(to + 30 * 24 * 3600));
+    let own = if every { "1 = 1" } else { "reminder_minutes IS NOT NULL AND reminder_minutes >= 0" };
     let sql = format!(
         "SELECT {EVENT_SELECT_COLS} FROM calendar_events
-         WHERE reminder_minutes IS NOT NULL AND reminder_minutes >= 0 AND all_day = 0 AND status != 'cancelled'
-           AND (recurrence_rule IS NOT NULL OR (start_time >= ?1 AND start_time <= ?2))"
+         WHERE {own} AND all_day = 0 AND status != 'cancelled'
+           AND (recurrence_rule IS NOT NULL OR (start_time >= ?1 AND start_time <= ?2)){}",
+        in_calendars(calendars)
     );
     let mut stmt = conn.prepare(&sql).map_err(|e| format!("Failed to prepare events_with_reminders: {e}"))?;
     let rows = stmt.query_map(params![lo, hi], row_to_event).map_err(|e| format!("Failed to query reminders: {e}"))?;
@@ -653,13 +691,19 @@ pub(crate) fn search_patterns(q: &str) -> Vec<String> {
 /// occurrences as themselves) with every word of `q` in the title, location
 /// or description; the latest `limit` by start.
 pub fn search_events(conn: &Connection, q: &str, limit: usize) -> Result<Vec<CalendarEvent>, String> {
+    search_events_in(conn, q, limit, None)
+}
+
+/// [`search_events`] in some calendars only.
+pub fn search_events_in(conn: &Connection, q: &str, limit: usize, calendars: Option<&[i64]>) -> Result<Vec<CalendarEvent>, String> {
     let patterns = search_patterns(q);
     if patterns.is_empty() {
         return Ok(Vec::new());
     }
     let sql = format!(
-        "SELECT {EVENT_SELECT_COLS} FROM calendar_events WHERE {} ORDER BY start_time DESC LIMIT {}",
+        "SELECT {EVENT_SELECT_COLS} FROM calendar_events WHERE ({}){} ORDER BY start_time DESC LIMIT {}",
         search_where(["title", "location", "description"], patterns.len(), 1),
+        in_calendars(calendars),
         limit.min(500)
     );
     let mut stmt = conn.prepare(&sql).map_err(|e| format!("Failed to prepare search_events: {e}"))?;
@@ -773,6 +817,17 @@ pub fn create_event_in(conn: &Connection, data: &CreateEvent, calendar: Option<i
     .map_err(|e| format!("Failed to create event: {e}"))?;
 
     get_event(conn, &id)?.ok_or_else(|| "Event not found after insert".to_string())
+}
+
+/// Notes who made (when not known yet) and last changed a stored row, through
+/// Rave: for a shared calendar's "Changed by" and its events' organizer.
+pub fn mark_author(conn: &Connection, id: &str, login: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE calendar_events SET updated_by = ?2, created_by = COALESCE(created_by, ?2) WHERE id = ?1",
+        params![id, login],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("Failed to note who changed the event: {e}"))
 }
 
 /// Update an existing calendar event. Returns the updated event, or None if not found.

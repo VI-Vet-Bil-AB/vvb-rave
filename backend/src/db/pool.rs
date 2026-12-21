@@ -377,6 +377,13 @@ pub async fn as_agent<F: std::future::Future>(f: F) -> F::Output {
     AGENT.scope(true, f).await
 }
 
+/// Whether the task running now is an MCP agent's ([`as_agent`]): on the
+/// async side, before any database work (calendars shared with the user are
+/// never an agent's to see, `calendar::sharing`).
+pub fn in_agent_task() -> bool {
+    AGENT.try_with(|a| *a).unwrap_or(false)
+}
+
 /// Whether the database work on this thread is an MCP agent's ([`as_agent`]).
 pub fn by_agent() -> bool {
     AGENT_HERE.with(|a| a.get())

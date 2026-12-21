@@ -1179,10 +1179,21 @@ pub async fn start_export(
     for h in &hashes {
         crate::internal_stats::flush_user(&services.db_pool_manager, h).await;
     }
-    let plan = match ExportPlan::gather(&doveadm, &login, &services.config.data_dir, services.config.files_dir(), &hashes).await {
+    let mut plan = match ExportPlan::gather(&doveadm, &login, &services.config.data_dir, services.config.files_dir(), &hashes).await {
         Ok(p) => p,
         Err(e) => return doveadm_error(e),
     };
+    // Calendars shared with the user: named in the manifest, never copied.
+    let member_of = hashes.clone();
+    plan.calendar_memberships = crate::db::server::with_server_db(&services.server_db, move |c| {
+        let mut all = Vec::new();
+        for h in &member_of {
+            all.extend(crate::calendar::sharing::memberships(c, h)?);
+        }
+        Ok(all)
+    })
+    .await
+    .unwrap_or_default();
     let file_name = plan.file_name();
     let token = state.add_ticket(&session.account_id, plan);
     (StatusCode::OK, Json(serde_json::json!({ "token": token, "fileName": file_name }))).into_response()

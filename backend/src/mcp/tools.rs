@@ -2886,8 +2886,7 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
     let v = answer(
         routes::calendar::create_event(
             Extension(ctx.session.clone()),
-            Extension(ctx.services.db_pool_manager.clone()),
-            Extension(ctx.services.event_bus.clone()),
+            ctx.services.clone(),
             Json(body),
         )
         .await,
@@ -3864,8 +3863,7 @@ async fn update_event(ctx: &ToolCtx, a: UpdateEventArgs) -> Result<ToolOutput, T
     let v = answer(
         routes::calendar::update_event(
             Extension(ctx.session.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Extension(s.event_bus.clone()),
+            s.clone(),
             Path(a.event_id.clone()),
             Query(routes::calendar::ScopeQuery { scope, quiet: told.as_ref().is_some_and(|t| t.quiet) }),
             Json(routes::calendar::UpdateEventBody { event: body, time_zone: zone, calendar_id: None }),
@@ -3909,8 +3907,7 @@ async fn delete_event(ctx: &ToolCtx, a: DeleteEventArgs) -> Result<ToolOutput, T
     answer(
         routes::calendar::delete_event(
             Extension(ctx.session.clone()),
-            Extension(ctx.services.db_pool_manager.clone()),
-            Extension(ctx.services.event_bus.clone()),
+            ctx.services.clone(),
             Path(a.event_id.clone()),
             Query(routes::calendar::ScopeQuery { scope, quiet: told.as_ref().is_some_and(|t| t.quiet) }),
         )

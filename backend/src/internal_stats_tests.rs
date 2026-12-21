@@ -241,6 +241,7 @@ async fn the_counts_are_in_the_users_export() {
         rave_dirs: vec![("rave-data".into(), std::path::Path::new(&e.dir).join(USER))],
         data_dir: std::path::PathBuf::from(&e.dir),
         files_dir: None,
+        calendar_memberships: Vec::new(),
     };
     let (_, gz) = tokio::task::spawn_blocking(move || crate::users::export::write_archive(&plan, Vec::new()).unwrap()).await.unwrap();
     let mut ar = tar::Archive::new(flate2::read::GzDecoder::new(&gz[..]));

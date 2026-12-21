@@ -154,8 +154,9 @@ pub async fn shutdown_user(ctx: &UserServices, user_hash: &str) -> ShutdownRepor
         Ok(n) => report.app_tokens = n,
         Err(e) => tracing::warn!(error = %e, "Shutdown: could not revoke the app tokens"),
     }
-    // Files' links and shares stay: a reset, a disable or a LOGIN_CASE move
-    // is not the user gone (a disabled owner's links do not answer, see
+    // Files' links and shares, and calendar shares, stay: a reset, a disable
+    // or a LOGIN_CASE move is not the user gone (a disabled owner's links do
+    // not answer and their shared calendars show as unavailable, see
     // `files::sharing::owner_active`). They go with the data, in
     // `delete_user_data`.
 
@@ -296,6 +297,13 @@ pub async fn delete_user_data(ctx: &UserServices, user_hash: &str) -> Result<Shu
     let hash = user_hash.to_string();
     if let Err(e) = db::server::with_server_db(&ctx.server_db, move |c| crate::files::sharing::forget_user(c, &hash)).await {
         tracing::warn!(error = %e, "Could not remove a deleted user's file links and shares");
+    }
+    // The calendars they shared go for their members (no transfer yet), and
+    // they leave the calendars shared with them (logged for those owners).
+    let hash = user_hash.to_string();
+    let now = chrono::Utc::now().timestamp();
+    if let Err(e) = db::server::with_server_db(&ctx.server_db, move |c| crate::calendar::sharing::forget_user(c, &hash, now)).await {
+        tracing::warn!(error = %e, "Could not remove a deleted user's calendar shares");
     }
     crate::routes::relay_senders::forget(user_hash);
     tracing::info!("User data deleted");
