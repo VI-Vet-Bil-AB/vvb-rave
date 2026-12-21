@@ -29,6 +29,14 @@ The view and pins follow your mailbox across browsers and the Android app.
   between the three as you write. Recipients complete from your contacts and the
   people you write to most recently (or A–Z). Templates, *Send later*, undo send, a
   reminder when the text mentions an attachment that is not there, and in-browser PGP.
+- PGP (Settings → My account → PGP keys, when the server has `PGP_ENABLED`): *Encrypt & sign*
+  needs each recipient's public key, and checking a signed message needs the sender's. Rave
+  asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
+  public key servers the administrator chose (`PGP_KEYSERVERS`; keys.openpgp.org by default),
+  through the Rave server. A key from a key server is only used when it carries the address.
+  A checked signature says where the key came from (*key via WKD* or *key from
+  keys.openpgp.org*), and sending encrypted mail with a key from a key server says so too.
+  Recipients without a key are listed before anything is sent.
 - Pictures in the message body (inline images): *Insert image* in the editor's toolbar, or paste
   or drop one. A large picture (over 1600 px or 500 KB) is shrunk first to the size you pick
   (small 640 px, medium 1280 px, large 1920 px, or the original; the choice can be remembered),
