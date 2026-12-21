@@ -49,14 +49,14 @@ fn busy() -> AppError {
 }
 
 fn not_found() -> AppError {
-    status(StatusCode::NOT_FOUND, crate::routes::files::codes::NOT_FOUND, "No such import")
+    status(StatusCode::NOT_FOUND, crate::files::ops::codes::NOT_FOUND, "No such import")
 }
 
 /// A folder name from the browser (in the user's language), or the default.
 fn folder_name(raw: Option<&str>, default: String) -> Result<String, AppError> {
     match raw.map(str::trim).filter(|s| !s.is_empty()) {
         Some(n) => names::clean_name(n)
-            .map_err(|e| AppError::BadRequest("This name cannot be used".into()).with_code(crate::routes::files::codes::BAD_NAME).with_detail(e.detail())),
+            .map_err(|e| AppError::BadRequest("This name cannot be used".into()).with_code(crate::files::ops::codes::BAD_NAME).with_detail(e.detail())),
         None => Ok(default),
     }
 }
@@ -181,7 +181,7 @@ pub async fn takeout(
     body: Body,
 ) -> Result<Response, AppError> {
     let max = crate::files::max_upload_bytes(&services.config);
-    let too_large = || status(StatusCode::PAYLOAD_TOO_LARGE, crate::routes::files::codes::TOO_LARGE, "The archive is too large");
+    let too_large = || status(StatusCode::PAYLOAD_TOO_LARGE, crate::files::ops::codes::TOO_LARGE, "The archive is too large");
     let declared = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
     if declared.is_some_and(|n| n > max) {
         return Err(too_large());
@@ -209,7 +209,7 @@ pub async fn takeout(
             let _ = db(&services, &session, move |c| crate::db::write_atomic(c, |c| c.execute("DELETE FROM files_import_jobs WHERE id = ?1", [id]).map(|_| ()).map_err(|e| e.to_string()))).await;
             return Err(match e {
                 fi::takeout::UploadError::TooLarge => too_large(),
-                fi::takeout::UploadError::Body(e) => status(StatusCode::BAD_REQUEST, crate::routes::files::codes::UPLOAD_FAILED, format!("The upload broke off: {e}")),
+                fi::takeout::UploadError::Body(e) => status(StatusCode::BAD_REQUEST, crate::files::ops::codes::UPLOAD_FAILED, format!("The upload broke off: {e}")),
                 fi::takeout::UploadError::Io(e) => AppError::InternalError(format!("Files import: could not store the archive: {e}")),
             });
         }

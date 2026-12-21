@@ -147,7 +147,7 @@ async fn dispatch(services: AppServices, tokens: Arc<AppTokenState>, ip: IpAddr,
         return StatusCode::NOT_FOUND.into_response();
     };
     let ctx = Ctx { services, session, base, names };
-    if let Err(e) = crate::routes::files::store_for(&ctx.services, &ctx.session).await {
+    if let Err(e) = crate::files::ops::store_for(&ctx.services, &ctx.session).await {
         return e.into_response();
     }
     let result = match req.method().as_str() {
@@ -516,7 +516,7 @@ impl Ctx {
     }
 
     async fn publish(&self, folders: Vec<i64>, ids: Vec<i64>) {
-        crate::routes::files::publish(&self.services, &self.session, folders, ids).await;
+        crate::files::ops::publish(&self.services, &self.session, folders, ids).await;
     }
 
     /// The `If` header checked (412 when it does not hold), and its lists
@@ -659,7 +659,7 @@ impl Ctx {
 
     /// `(used, available)` bytes; available `None` without a quota.
     async fn quota(&self) -> Result<(u64, Option<u64>), Fail> {
-        let quota = crate::routes::files::quota(&self.services, &self.session).await?;
+        let quota = crate::files::ops::quota(&self.services, &self.session).await?;
         let used = self.db(|c| fdb::usage(c).map(|u| u.used)).await?;
         Ok((used, quota.map(|q| q.saturating_sub(used))))
     }
@@ -715,7 +715,7 @@ impl Ctx {
             set_etag(res.headers_mut(), &f.etag);
             return Ok(res);
         }
-        let store = crate::routes::files::store_for(&self.services, &self.session).await?;
+        let store = crate::files::ops::store_for(&self.services, &self.session).await?;
         let (id, vid) = (f.id, f.current_version_id);
         let v = self.db(move |c| fdb::version(c, id, vid.ok_or(FilesError::NotFound)?)).await?;
         let path = store.blob_path(&v.sha256);
@@ -807,8 +807,8 @@ impl Ctx {
         E: std::fmt::Display,
     {
         let services = &self.services;
-        let store = crate::routes::files::store_for(services, &self.session).await?;
-        let quota = crate::routes::files::quota(services, &self.session).await?;
+        let store = crate::files::ops::store_for(services, &self.session).await?;
+        let quota = crate::files::ops::quota(services, &self.session).await?;
         let max = crate::files::max_upload_bytes(&services.config);
         let Some(mut ingest) = Ingest::begin(services.db_pool_manager.clone(), self.user(), store, quota, max) else {
             return Err(Fail { retry_after: true, ..Fail::new(StatusCode::SERVICE_UNAVAILABLE) });
@@ -935,11 +935,11 @@ impl Ctx {
         let mut touched = vec![f.parent_id.unwrap_or(0)];
         match gone {
             Some(gone) if !gone.is_empty() => {
-                let store = crate::routes::files::store_for(&self.services, &self.session).await?;
+                let store = crate::files::ops::store_for(&self.services, &self.session).await?;
                 let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&store, &gone)).await;
             }
             Some(_) => {}
-            None => touched.push(crate::routes::files::TRASH),
+            None => touched.push(crate::files::ops::TRASH),
         }
         drop(held);
         self.publish(touched, vec![id]).await;
@@ -1013,10 +1013,10 @@ impl Ctx {
                     })
                     .await?;
                 if !gone.is_empty() {
-                    let store = crate::routes::files::store_for(&self.services, &self.session).await?;
+                    let store = crate::files::ops::store_for(&self.services, &self.session).await?;
                     let _ = tokio::task::spawn_blocking(move || store::remove_blobs(&store, &gone)).await;
                 }
-                (StatusCode::NO_CONTENT, vec![dest_parent, src.parent_id.unwrap_or(0), crate::routes::files::TRASH])
+                (StatusCode::NO_CONTENT, vec![dest_parent, src.parent_id.unwrap_or(0), crate::files::ops::TRASH])
             }
             // Anything else over something: that goes to the trash first.
             Node::Item(d) => {
@@ -1030,7 +1030,7 @@ impl Ctx {
                         })
                     })
                     .await?;
-                (StatusCode::NO_CONTENT, vec![f.parent_id.unwrap_or(0), src.parent_id.unwrap_or(0), crate::routes::files::TRASH])
+                (StatusCode::NO_CONTENT, vec![f.parent_id.unwrap_or(0), src.parent_id.unwrap_or(0), crate::files::ops::TRASH])
             }
             Node::Missing { parent, name } => {
                 let f = self.db(move |c| place(c, src_id, parent, &name, moving, depth == Some(Depth::Zero), now)).await?;

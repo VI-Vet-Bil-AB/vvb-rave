@@ -18,19 +18,12 @@ use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde::Deserialize;
 
-use super::tasks::task_error;
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
-use crate::tasks::marks::{self, DefError, LabelInput, MilestoneInput};
+use crate::tasks::marks::{self, LabelInput, MilestoneInput};
+use crate::tasks::ops::def_error;
 use crate::tasks::Backends;
-
-fn def_error(e: DefError) -> AppError {
-    match e {
-        DefError::Field(f) => AppError::BadRequest(format!("Invalid {f}")).with_code(crate::error::codes::INVALID_SETTING).with_detail(f.to_string()),
-        DefError::Task(e) => task_error(e),
-    }
-}
 
 #[derive(Deserialize)]
 pub struct LabelsBody {

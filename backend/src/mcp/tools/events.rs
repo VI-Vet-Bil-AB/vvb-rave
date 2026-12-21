@@ -1,14 +1,15 @@
 //! Calendar events (`calendar.read`, `calendar.write`): listing them, free
 //! time, creating, changing and deleting events, and answering invitations.
 
-use axum::extract::{Path, Query};
+use axum::extract::Path;
 use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mailbox::fid;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_db, AUDIT_NAME_CHARS, MAX_EVENTS};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, untrusted, user_db, AUDIT_NAME_CHARS, MAX_EVENTS};
 use crate::auth::app_tokens::{SCOPE_CALENDAR_READ, SCOPE_CALENDAR_WRITE, SCOPE_MAIL_SEND};
+use crate::calendar::events;
 use crate::db::calendar_series::Scope;
 use crate::db;
 use crate::routes;
@@ -178,16 +179,8 @@ async fn events_between(ctx: &ToolCtx, start: &str, end: &str, max_days: i64) ->
         (Some(a), Some(b)) if b - a > chrono::Duration::days(max_days) => return Err(format!("At most {max_days} days at a time").into()),
         _ => {}
     }
-    let v = answer(
-        routes::calendar::list_events(
-            Extension(ctx.session.clone()),
-            Extension(ctx.services.db_pool_manager.clone()),
-            Query(routes::calendar::ListEventsParams { start, end }),
-        )
-        .await,
-    )
-    .await?;
-    Ok(v["events"].as_array().cloned().unwrap_or_default())
+    let found = outcome(events::list(&ctx.services.db_pool_manager, &ctx.session.user_hash, start, end).await).await?;
+    Ok(found.into_iter().map(|e| serde_json::to_value(e).unwrap_or(Value::Null)).collect())
 }
 
 #[derive(Deserialize)]
@@ -332,31 +325,31 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
     let mine = my_addresses_lower(ctx).await;
     let others = guests.iter().any(|g| !mine.contains(&g.to_lowercase()));
     let mut told = super::calendars::plan(ctx, target.home, others).await?;
-    let mut body = json!({
-        "title": a.title.trim(),
-        "description": a.description,
-        "location": a.location,
-        "start_time": start,
-        "end_time": end,
-        "all_day": a.all_day,
-        "recurrence_rule": null,
-        "attendees": serde_json::to_string(&guests).unwrap_or_else(|_| "[]".into()),
-        "time_zone": zone.name(),
-        "quiet": super::calendars::quiet(ctx, told.as_ref()),
-    });
-    if let (Some(b), Some(t)) = (body.as_object_mut(), target.body.as_object()) {
-        b.extend(t.clone());
-    }
-    let body = serde_json::from_value(body).map_err(|e| ToolError::from(e.to_string()))?;
-    let v = answer(
-        routes::calendar::create_event(
-            Extension(ctx.session.clone()),
-            ctx.services.clone(),
-            Json(body),
-        )
-        .await,
-    )
-    .await?;
+    // As the web's create form sends it (the fields it leaves out at their defaults).
+    let event = db::calendar::CreateEvent {
+        title: a.title.trim().to_string(),
+        description: a.description,
+        location: a.location,
+        start_time: start,
+        end_time: end,
+        all_day: a.all_day,
+        recurrence_rule: None,
+        attendees: serde_json::to_string(&guests).unwrap_or_else(|_| "[]".into()),
+        organizer: String::new(),
+        status: "confirmed".into(),
+        source: "manual".into(),
+        source_uid: None,
+        source_message_uid: None,
+        source_message_folder: None,
+        meeting_url: None,
+        color: None,
+        reminder_minutes: None,
+        time_zone: None,
+    };
+    let new = events::NewEvent { event, time_zone: Some(zone.name().to_string()), quiet: super::calendars::quiet(ctx, told.as_ref()) };
+    let v = outcome(events::create(&ctx.services, &ctx.session, target.into, new).await).await?;
+    // Counted as the web's create route counts it.
+    ctx.services.db_pool_manager.stats().bump(&ctx.session.user_hash, crate::internal_stats::Key::CalendarCreated);
     super::calendars::charge(ctx, told.as_ref(), &v);
     let mut data = json!({ "id": v["id"], "title": v["title"], "start": v["start_time"], "end": v["end_time"], "all_day": v["all_day"], "time_zone": v["time_zone"], "status": v["status"] });
     let calendar = a.calendar_id.as_deref().map(str::trim).filter(|c| !c.is_empty()).unwrap_or("rave").to_string();
@@ -375,7 +368,7 @@ async fn create_event(ctx: &ToolCtx, a: EventArgs) -> Result<ToolOutput, ToolErr
 
 /// The user's addresses (identities, login, connected accounts), lower case.
 async fn my_addresses_lower(ctx: &ToolCtx) -> Vec<String> {
-    routes::calendar::my_addresses(&ctx.services.db_pool_manager, &ctx.session)
+    events::my_addresses(&ctx.services.db_pool_manager, &ctx.session)
         .await
         .into_iter()
         .map(|m| m.trim().to_lowercase())
@@ -410,19 +403,16 @@ async fn respond(ctx: &ToolCtx, a: RespondArgs) -> Result<ToolOutput, ToolError>
     if !matches!(response.as_str(), "accepted" | "tentative" | "declined") {
         return Err("response must be accepted, tentative or declined".into());
     }
-    let gate = Some(Extension(mail_gate(ctx)));
+    let gate = mail_gate(ctx);
     let v = match (a.event_id, a.folder, a.uid) {
-        (Some(id), None, None) => {
-            let body = serde_json::from_value(json!({ "response": response })).map_err(|e| ToolError::from(e.to_string()))?;
-            answer(routes::calendar::respond(Extension(ctx.session.clone()), ctx.services.clone(), gate, Path(id), Json(body)).await).await?
-        }
+        (Some(id), None, None) => outcome(events::respond(&ctx.services, &ctx.session, Some(&gate), &id, &response).await).await?,
         (None, Some(folder), Some(uid)) => {
             let body = routes::messages::invite::ReplyBody { response: response.to_uppercase(), calendar: None };
             answer(
                 routes::messages::invite::reply_invite(
                     Extension(ctx.session.clone()),
                     ctx.services.clone(),
-                    gate,
+                    Some(Extension(gate)),
                     Path((fid(ctx, &folder), uid)),
                     Json(body),
                 )
@@ -534,8 +524,8 @@ struct Writable {
 /// provider's own "someone else organizes it" (`guest_copy`) decides; in
 /// Rave's own calendar an organizer that is none of the user's addresses does.
 async fn writable_event(ctx: &ToolCtx, id: &str, scope: Option<&str>) -> Result<Writable, ToolError> {
-    let e = answer(routes::calendar::get_event(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(id.to_string())).await)
-        .await?;
+    let e = outcome(events::get(&ctx.services.db_pool_manager, &ctx.session, id).await).await?;
+    let e = serde_json::to_value(e).unwrap_or(Value::Null);
     let remote = crate::calendar::store::is_remote_id(id);
     let mine = my_addresses_lower(ctx).await;
     let someone_elses = |organizer: &str| {
@@ -625,18 +615,8 @@ async fn update_event(ctx: &ToolCtx, a: UpdateEventArgs) -> Result<ToolOutput, T
         };
         zone = Some(z.name().to_string());
     }
-    let s = &ctx.services;
-    let v = answer(
-        routes::calendar::update_event(
-            Extension(ctx.session.clone()),
-            s.clone(),
-            Path(a.event_id.clone()),
-            Query(routes::calendar::ScopeQuery { scope, quiet: super::calendars::quiet(ctx, told.as_ref()) }),
-            Json(routes::calendar::UpdateEventBody { event: body, time_zone: zone, calendar_id: None }),
-        )
-        .await,
-    )
-    .await?;
+    let change = events::Change { event: body, time_zone: zone, calendar_id: None, scope, quiet: super::calendars::quiet(ctx, told.as_ref()) };
+    let v = outcome(events::update(&ctx.services, &ctx.session, a.event_id.clone(), change).await).await?;
     super::calendars::charge(ctx, told.as_ref(), &v);
     let mut data = json!({ "id": v["id"], "title": v["title"], "start": v["start_time"], "end": v["end_time"], "all_day": v["all_day"], "time_zone": v["time_zone"], "status": v["status"] });
     let mut detail = json!({ "event_id": a.event_id, "scope": scope_name(scope) });
@@ -672,16 +652,7 @@ async fn delete_event(ctx: &ToolCtx, a: DeleteEventArgs) -> Result<ToolOutput, T
     let title = cut(event["title"].as_str().unwrap_or(""), AUDIT_NAME_CHARS).0;
     let home = super::calendars::home_of(ctx, &a.event_id).await?;
     let mut told = super::calendars::plan(ctx, home, guests).await?;
-    let v = answer(
-        routes::calendar::delete_event(
-            Extension(ctx.session.clone()),
-            ctx.services.clone(),
-            Path(a.event_id.clone()),
-            Query(routes::calendar::ScopeQuery { scope, quiet: super::calendars::quiet(ctx, told.as_ref()) }),
-        )
-        .await,
-    )
-    .await?;
+    let v = outcome(events::delete(&ctx.services, &ctx.session, &a.event_id, scope, super::calendars::quiet(ctx, told.as_ref())).await).await?;
     super::calendars::charge(ctx, told.as_ref(), &v);
     let mut out = json!({ "status": "deleted", "event_id": a.event_id, "scope": scope_name(scope) });
     let mut detail = json!({ "event_id": a.event_id, "scope": scope_name(scope), "title": title });

@@ -41,6 +41,7 @@ pub mod board_comments;
 pub mod board_digest;
 pub mod boards;
 pub mod bridges;
+pub mod chat;
 pub mod external;
 pub mod gone;
 pub mod history;

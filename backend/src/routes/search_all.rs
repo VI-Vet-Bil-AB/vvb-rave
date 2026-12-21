@@ -213,8 +213,8 @@ async fn chat(session: SessionState, s: AppServices, q: String, limit: usize) ->
     if !s.search_engine.has_chat_index(&session.user_hash) {
         return Ok(None);
     }
-    let params = crate::routes::chat_search::SearchParams { q, limit: Some(limit), ..Default::default() };
-    let mut v = answer(crate::routes::chat_search::search(Extension(session), Extension(s.search_engine), Query(params)).await).await?;
+    let params = crate::matrix::chat::search::SearchParams { q, limit: Some(limit), ..Default::default() };
+    let mut v = crate::matrix::chat::search::search(&session.user_hash, s.search_engine, params).await?;
     // A query with a mail-only operator (in:, is:unread, ...) is not for chat.
     if v["mail_only"].as_bool() == Some(true) {
         return Ok(None);
@@ -234,10 +234,10 @@ async fn files(session: SessionState, s: AppServices, q: String, limit: usize) -
     if !s.config.files_enabled {
         return Ok(None);
     }
-    let params = crate::routes::files::FileSearchQuery { q, offset: None, limit: Some(limit as u32) };
-    let mut v = answer(crate::routes::files::search(Extension(session), s, Query(params)).await).await?;
-    let total = v["total"].as_u64();
-    Ok(Some((array(&mut v, "items"), total)))
+    let r = crate::files::ops::search(&s, &session, &q, None, Some(limit as u32)).await?;
+    let total = r.total as u64;
+    let items = r.items.into_iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)).collect();
+    Ok(Some((items, Some(total))))
 }
 
 async fn notes(session: SessionState, s: AppServices, q: String, limit: usize) -> Result<Found, AppError> {
@@ -246,7 +246,7 @@ async fn notes(session: SessionState, s: AppServices, q: String, limit: usize) -
     if !s.config.notebook_on() {
         return Ok(None);
     }
-    let r = crate::routes::notebook::search_notes(&s, &session, &q, 0, limit as u32, true).await?;
+    let r = crate::notebook::ops::search_notes(&s, &session, &q, 0, limit as u32, true).await?;
     let total = r.total as u64;
     let items = r.items.into_iter().map(|n| serde_json::to_value(n).unwrap_or(Value::Null)).collect();
     Ok(Some((items, Some(total))))
@@ -308,9 +308,9 @@ async fn tasks(session: SessionState, s: AppServices, q: String, limit: usize) -
     test_delay(&session.user_hash, Kind::Tasks).await;
     let pool = s.db_pool_manager.clone();
     let user = session.user_hash.clone();
-    let params = crate::routes::tasks::TasksQuery { q: Some(q.clone()), status: Some("all".to_string()), ..Default::default() };
-    let mut v = answer(crate::routes::tasks::list_tasks(Extension(session), Extension(s.db_pool_manager), Query(params)).await).await?;
-    let found = array(&mut v, "tasks");
+    let params = crate::tasks::ops::TasksQuery { q: Some(q.clone()), status: Some("all".to_string()), ..Default::default() };
+    let found: Vec<Value> =
+        crate::tasks::ops::list(&s.db_pool_manager, &user, params).await?.into_iter().map(|t| serde_json::to_value(t).unwrap_or(Value::Null)).collect();
     let query = crate::tasks::marks::Query::parse(&q);
     // The task search reads titles and notes; comments kept in Rave (tasks of
     // lists other than shared boards) are read here too. A shared board's

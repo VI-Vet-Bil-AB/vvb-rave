@@ -7,6 +7,8 @@
 //! - [`board`], [`order`]: a list shown as a Kanban board (columns, card order).
 //! - [`shared`]: a board shared through a Matrix room (lists of kind `matrix`).
 //! - [`seen`]: what others changed on a shared board since the user last looked.
+//! - [`ops`]: tasks, boards and comments as the web and AI agents change and
+//!   read them, with the API's errors.
 //! - This module: creating, changing, moving and deleting a task in
 //!   whichever kind of list it is, and the three-way merge used when a
 //!   server changed a task since Rave read it.
@@ -23,6 +25,7 @@ pub mod google;
 pub mod hooks;
 pub mod links;
 pub mod marks;
+pub mod ops;
 pub mod order;
 pub mod seen;
 pub mod shared;

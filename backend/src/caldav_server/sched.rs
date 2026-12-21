@@ -91,7 +91,7 @@ pub async fn on_event_changed(services: &AppServices, token: &VerifiedToken, cha
             (services.mcp.login_less_session(token, &services.config), Mode::Hold { share })
         }
     };
-    let me = crate::routes::calendar::my_addresses(&services.db_pool_manager, &session).await;
+    let me = crate::calendar::events::my_addresses(&services.db_pool_manager, &session).await;
     let outcome = match &change.place {
         Place::Own => {
             scheduling::schedule_object(services, &session, change.before.as_deref(), change.after.as_deref(), &change.master_id, &me, &mode).await

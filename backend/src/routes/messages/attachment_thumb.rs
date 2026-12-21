@@ -29,7 +29,7 @@ use crate::error::AppError;
 use crate::files::{kinds, mail_thumbs, thumbs};
 use crate::folder_cipher::FolderId;
 use crate::routes::AppServices;
-use crate::routes::files::codes;
+use crate::files::ops::codes;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct ThumbQuery {

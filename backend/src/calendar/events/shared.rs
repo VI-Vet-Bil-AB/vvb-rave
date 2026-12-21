@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{Change, invitations_json};
+use super::{Change, invitations_json, my_addresses};
 use crate::auth::session::SessionState;
 use crate::calendar::scheduling;
 use crate::calendar::sharing;
@@ -12,7 +12,7 @@ use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
 use crate::routes::AppServices;
-use crate::routes::calendar::{my_addresses, share_error};
+use crate::routes::calendar::share_error;
 
 pub(super) async fn create(services: &AppServices, session: &SessionState, share: &str, body: CreateEvent, quiet: bool) -> Result<Value, AppError> {
     let env = sharing::Env::of(services);

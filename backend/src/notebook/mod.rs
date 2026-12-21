@@ -18,6 +18,8 @@
 //! - [`export`]: a subtree as a zip of Markdown files.
 //! - [`capture`]: notes from outside: a mail as a note, the Inbox.
 //! - [`index`]: the notebook's search index (Tantivy, next to mail's).
+//! - [`ops`]: the notebook as the web and AI agents use it: notes as the API
+//!   gives them, making one, the search, the change events.
 //!
 //! Attachments are blobs of the Files store (`crate::files::store`) and rows
 //! in `file_blobs`, so the Files quota counts them and the Files orphan
@@ -29,6 +31,7 @@ pub mod export;
 pub mod html_md;
 pub mod index;
 pub mod links;
+pub mod ops;
 pub mod sanitize;
 pub mod trilium;
 

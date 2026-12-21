@@ -135,7 +135,7 @@ pub struct NewComment {
 /// Send a comment into the card's thread; returns its event id.
 pub async fn send_comment(room: &Room, root: &str, c: NewComment) -> Result<String, crate::error::AppError> {
     use crate::error::AppError;
-    let b = crate::routes::chat_compose::SendBody {
+    let b = crate::matrix::chat::send::SendBody {
         body: c.body,
         formatted: c.formatted,
         plain: c.plain,
@@ -145,7 +145,7 @@ pub async fn send_comment(room: &Room, root: &str, c: NewComment) -> Result<Stri
         thread: Some(root.to_string()),
         also_in_room: false,
     };
-    let content = crate::routes::chat_compose::content(&b)?;
+    let content = crate::matrix::chat::send::content(&b)?;
     let reply = Reply { event_id: event_id(root).map_err(AppError::BadRequest)?, enforce_thread: EnforceThread::Threaded(ReplyWithinThread::No), add_mentions: AddMentions::No };
     let full = room.make_reply_event(content, reply).await.map_err(|e| {
         tracing::debug!(error = %e, "Boards: comment thread root");

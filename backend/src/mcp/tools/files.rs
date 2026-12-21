@@ -1,23 +1,20 @@
 //! Files tools (`files.read`, issue #117): agents list, search and read the
-//! user's own files (`crate::files`, `routes::files`): a folder, Recent and
+//! user's own files (`crate::files`, `crate::files::ops`): a folder, Recent and
 //! the trash, the Files search with its operators, a file's details
 //! (versions, tags, the mail it was saved from), the text Rave read from it
 //! for the search, and the bytes of small files. Only with `FILES_ENABLED`
 //! (`super::offered`). File names and contents come from anyone who sent
 //! the user a file: everything is wrapped as untrusted data.
 
-use axum::Extension;
-use axum::extract::Query;
 use base64::Engine;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, untrusted};
 use crate::auth::app_tokens::{self, SCOPE_FILES_READ, SCOPE_MAIL_READ};
 use crate::files::db::{self as fdb, FileRow, FilesError, VersionRow};
 use crate::files::{kinds, store};
-use crate::routes;
 
 /// Most items one list_files or search_files call returns.
 pub(super) const MAX_ITEMS: u32 = 200;
@@ -223,7 +220,7 @@ pub(super) fn row_view(f: &FileRow, tags: &[String], path: Option<&str>) -> Valu
 
 /// The folders each row is in (`Projects/Specs`; empty at the top).
 fn paths_of(all: &[FileRow]) -> std::collections::HashMap<i64, String> {
-    routes::files::paths(all)
+    crate::files::ops::paths(all)
 }
 
 fn tag_names(tags: &mut std::collections::HashMap<i64, Vec<crate::db::tags::MessageTag>>, id: i64) -> Vec<String> {
@@ -339,39 +336,35 @@ pub(super) struct SearchArgs {
 pub(super) async fn search_files(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOutput, ToolError> {
     let limit = a.limit.unwrap_or(20).clamp(1, MAX_SEARCH);
     let offset = a.offset.unwrap_or(0);
-    let q = routes::files::FileSearchQuery { q: a.query, offset: Some(offset), limit: Some(limit) };
-    let found = answer(routes::files::search(Extension(ctx.session.clone()), ctx.services.clone(), Query(q)).await).await?;
-    let items: Vec<Value> = found["items"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .map(|i| {
-                    let mut v = json!({
-                        "id": i["id"],
-                        "name": i["name"],
-                        "kind": i["kind"],
-                        "type": i["file_type"],
-                        "modified": time(i["modified_at"].as_i64().unwrap_or(0)),
-                        "path": i["path"],
-                        "tags": i["tags"].as_array().map(|t| t.iter().filter_map(|t| t["name"].as_str()).collect::<Vec<_>>()).unwrap_or_default(),
-                        "source": i["source"],
-                    });
-                    if i["kind"] == "file" {
-                        v["size"] = i["size"].clone();
-                        v["mime"] = i["mime"].clone();
-                    }
-                    if let Some(s) = i["snippet"].as_str() {
-                        v["snippet"] = json!(s);
-                    }
-                    if !i["trashed_at"].is_null() {
-                        v["trashed"] = time(i["trashed_at"].as_i64().unwrap_or(0));
-                    }
-                    v
-                })
-                .collect()
+    let found = outcome(crate::files::ops::search(&ctx.services, &ctx.session, &a.query, Some(offset), Some(limit)).await).await?;
+    let items: Vec<Value> = found
+        .items
+        .iter()
+        .map(|i| {
+            let mut v = json!({
+                "id": i.id,
+                "name": i.name,
+                "kind": i.kind,
+                "type": i.file_type,
+                "modified": time(i.modified_at),
+                "path": i.path,
+                "tags": i.tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+                "source": i.source,
+            });
+            if i.kind == "file" {
+                v["size"] = json!(i.size);
+                v["mime"] = json!(i.mime);
+            }
+            if let Some(s) = &i.snippet {
+                v["snippet"] = json!(s);
+            }
+            if let Some(t) = i.trashed_at {
+                v["trashed"] = time(t);
+            }
+            v
         })
-        .unwrap_or_default();
-    let total = found["total"].as_u64().unwrap_or(0) as usize;
+        .collect();
+    let total = found.total as usize;
     let shown = items.len();
     let data = json!({ "items": items, "total": total, "next_offset": page_info(total, offset as usize, shown) });
     let summary = format!("{shown} of {total} matching files and folders:");

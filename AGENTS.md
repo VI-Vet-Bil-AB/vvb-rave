@@ -65,8 +65,7 @@ the rest:
 - **Handler bodies with a second caller** (MCP, WebDAV, workers): move them out of
   `routes/` into the feature module and call that from both. Template: `tasks/mod.rs`,
   `filters.rs`, `tags.rs`, `outbox.rs`. Still called through their routes by MCP tools: the
-  message routes (`get_message`, search, bulk move and flags, snooze), drafts, contacts,
-  files, calendar events, task routes and chat.
+  message routes (`get_message`, search, bulk move and flags, snooze) and drafts.
 - **`Result<_, String>` in database code:** when you change a function, return a typed
   error instead (`DbError`, `From` impls) rather than adding more strings.
 - **Frontend:** a component you change that's over ~800 lines (ComposeDialog, NoteEditor,

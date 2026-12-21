@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{Change, invitations_json};
+use super::{Change, invitations_json, my_addresses};
 use crate::auth::session::SessionState;
 use crate::calendar::scheduling::{self, own};
 use crate::calendar::sharing::{self, ShareError};
@@ -12,7 +12,7 @@ use crate::db::calendar::{CalendarEvent, CreateEvent, UpdateEvent};
 use crate::db::calendars::CalendarsError;
 use crate::error::AppError;
 use crate::routes::AppServices;
-use crate::routes::calendar::{calendars_error, my_addresses, notify, prune_changes, share_error};
+use crate::routes::calendar::{calendars_error, notify, prune_changes, share_error};
 
 pub(super) async fn create(services: &AppServices, session: &SessionState, calendar: Option<i64>, body: CreateEvent, quiet: bool) -> Result<Value, AppError> {
     let pool = &services.db_pool_manager;

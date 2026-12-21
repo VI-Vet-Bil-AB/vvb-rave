@@ -1,17 +1,15 @@
 //! Tasks (`tasks.read`, `tasks.write`): listing, reading, creating,
 //! changing, claiming and deleting tasks in any kind of list (`crate::tasks`).
 
-use axum::extract::{Path, Query};
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::events::user_zone;
 use super::mailbox::fid;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, parse, answer, cut, untrusted, user_db, AUDIT_NAME_CHARS, MAX_TASKS, MAX_TASK_CHANGES};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, parse, cut, outcome, untrusted, user_db, AUDIT_NAME_CHARS, MAX_TASKS, MAX_TASK_CHANGES};
 use crate::auth::app_tokens::{SCOPE_MAIL_READ, SCOPE_TASKS_READ, SCOPE_TASKS_WRITE};
 use crate::db;
-use crate::routes;
+use crate::tasks::ops::{self, MailRef, TaskBody, TasksQuery};
 
 pub(super) const LIST_TASKS: ToolDef = ToolDef {
     name: "list_tasks",
@@ -340,8 +338,12 @@ fn key_of_cursor(c: &str) -> Option<TaskKey> {
     Some((v[0].as_i64()?, v[1].as_i64()?, v[2].as_str()?.to_string()))
 }
 
+/// A task as the web's routes answer it, for the rows built from it.
+fn task_json(t: crate::tasks::store::TaskView) -> Value {
+    serde_json::to_value(t).unwrap_or(Value::Null)
+}
+
 async fn list_tasks(ctx: &ToolCtx, a: ListTasksArgs) -> Result<ToolOutput, ToolError> {
-    let pool = || Extension(ctx.services.db_pool_manager.clone());
     let archived = a.archived.as_deref().unwrap_or("include");
     if !matches!(archived, "include" | "exclude" | "only") {
         return Err("archived is include, exclude or only".into());
@@ -350,8 +352,9 @@ async fn list_tasks(ctx: &ToolCtx, a: ListTasksArgs) -> Result<ToolOutput, ToolE
         Some(c) => Some(key_of_cursor(c).ok_or("Invalid cursor: pass next_cursor of the previous page")?),
         None => None,
     };
-    let lists = answer(routes::tasks::lists(Extension(ctx.session.clone()), pool()).await).await?;
-    let q = routes::tasks::TasksQuery {
+    let pool = &ctx.services.db_pool_manager;
+    let lists = outcome(ops::lists(pool, &ctx.session.user_hash).await).await?;
+    let q = TasksQuery {
         list_id: a.list_id,
         status: Some(a.status.unwrap_or_else(|| "open".to_string())),
         due_from: a.due_from,
@@ -361,9 +364,10 @@ async fn list_tasks(ctx: &ToolCtx, a: ListTasksArgs) -> Result<ToolOutput, ToolE
         milestone: a.milestone,
         number: a.number,
     };
-    let v = answer(routes::tasks::list_tasks(Extension(ctx.session.clone()), pool(), Query(q)).await).await?;
-    let mut all = v["tasks"].as_array().cloned().unwrap_or_default();
-    let lists = lists["lists"].as_array().cloned().unwrap_or_default();
+    let tasks = outcome(ops::list(pool, &ctx.session.user_hash, q).await).await?;
+    // Read as the routes answer them (the rows are made from that).
+    let mut all: Vec<Value> = tasks.into_iter().map(|t| serde_json::to_value(t).unwrap_or(Value::Null)).collect();
+    let lists: Vec<Value> = lists.into_iter().map(|l| serde_json::to_value(l).unwrap_or(Value::Null)).collect();
     // The boards of the lists asked for: their columns, where each card is.
     let wanted: Vec<(i64, String)> = lists
         .iter()
@@ -480,7 +484,7 @@ async fn create_task(ctx: &ToolCtx, a: CreateTaskArgs) -> Result<ToolOutput, Too
             .into());
     }
     let mail = match (&a.folder, a.uid) {
-        (Some(f), Some(uid)) => Some(routes::tasks::MailRef { folder_id: fid(ctx, f), uid }),
+        (Some(f), Some(uid)) => Some(MailRef { folder_id: fid(ctx, f), uid }),
         (None, None) => None,
         _ => return Err("Give both folder and uid of the message, or neither".into()),
     };
@@ -513,7 +517,7 @@ async fn create_task(ctx: &ToolCtx, a: CreateTaskArgs) -> Result<ToolOutput, Too
         }
         None => (None, None, None),
     };
-    let body = routes::tasks::TaskBody {
+    let body = TaskBody {
         list_id: a.list_id,
         title: Some(title),
         notes: a.notes,
@@ -528,7 +532,7 @@ async fn create_task(ctx: &ToolCtx, a: CreateTaskArgs) -> Result<ToolOutput, Too
         milestone: a.milestone.map(Some),
         ..Default::default()
     };
-    let v = answer(routes::tasks::create_task(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Json(body)).await).await?;
+    let v = task_json(outcome(ops::create(&ctx.services.db_pool_manager, &ctx.session, body).await).await?);
     let mut data = task_row(ctx, &v);
     if let (Some(t), Some(id)) = (&target, v["id"].as_str()) {
         data = super::board::place(ctx, id, column, t).await.map_err(|e| ToolError { message: format!("The task was made ({id}), but not moved on the board: {}", e.message), ..e })?;
@@ -546,11 +550,8 @@ struct CompleteArgs {
 }
 
 async fn complete_task(ctx: &ToolCtx, a: CompleteArgs) -> Result<ToolOutput, ToolError> {
-    let body = routes::tasks::TaskBody { completed: Some(a.completed.unwrap_or(true)), ..Default::default() };
-    let v = answer(
-        routes::tasks::update_task(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(a.task_id.clone()), Json(body)).await,
-    )
-    .await?;
+    let body = TaskBody { completed: Some(a.completed.unwrap_or(true)), ..Default::default() };
+    let v = task_json(outcome(ops::update(&ctx.services.db_pool_manager, &ctx.session, &a.task_id, body).await).await?);
     let done = v["completed"].as_bool().unwrap_or(false);
     Ok(ToolOutput {
         text: json!({ "status": if done { "completed" } else { "open" }, "task_id": v["id"] }).to_string(),
@@ -652,7 +653,7 @@ or add text with notes_append.",
         };
         return Ok((said, row, json!({ "task_id": a.task_id, "archived": archive })));
     }
-    let mut body = routes::tasks::TaskBody {
+    let mut body = TaskBody {
         title: a.title,
         notes: a.notes,
         notes_append: a.notes_append,
@@ -674,10 +675,7 @@ or add text with notes_append.",
         Some(None) => body.due = Some(None),
         None => {}
     }
-    let v = answer(
-        routes::tasks::update_task(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(a.task_id.clone()), Json(body)).await,
-    )
-    .await?;
+    let v = task_json(outcome(ops::update(&ctx.services.db_pool_manager, &ctx.session, &a.task_id, body).await).await?);
     let mut row = match &target {
         Some(t) => super::board::place(ctx, &a.task_id, column, t).await.map_err(|e| ToolError { message: format!("The task was changed, but not moved on the board: {}", e.message), ..e })?,
         None => {
@@ -768,7 +766,7 @@ async fn claim_task(ctx: &ToolCtx, a: ClaimArgs) -> Result<ToolOutput, ToolError
     let user = ctx.session.user_hash.clone();
     let (mut got, mut task) = match crate::tasks::claim(pool, &user, &a.task_id).await {
         Ok(x) => x,
-        Err(e) => return Err(answer(Err(routes::tasks::task_error(e))).await.err().unwrap_or_else(|| ToolError::from("The task was not claimed"))),
+        Err(e) => return Err(outcome::<()>(Err(ops::task_error(e))).await.err().unwrap_or_else(|| ToolError::from("The task was not claimed"))),
     };
     let id = task.id.clone();
     let shared = {
@@ -861,8 +859,7 @@ struct TaskIdArgs {
 async fn delete_task(ctx: &ToolCtx, a: TaskIdArgs) -> Result<ToolOutput, ToolError> {
     let id = a.task_id.clone();
     let title = user_db(ctx, move |c| crate::tasks::store::task(c, &id)).await?.map(|t| t.title).unwrap_or_default();
-    answer(routes::tasks::delete_task(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(a.task_id.clone())).await)
-        .await?;
+    outcome(ops::delete(&ctx.services.db_pool_manager, &ctx.session.user_hash, &a.task_id).await).await?;
     Ok(ToolOutput {
         text: json!({ "status": "deleted", "task_id": a.task_id }).to_string(),
         count: Some(1),

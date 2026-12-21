@@ -20,7 +20,8 @@ use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
 use super::AppServices;
-use super::files::{files_error, parse_id, run, status};
+use super::files::parse_id;
+use crate::files::ops::{files_error, run, status};
 use crate::auth::session::SessionState;
 use crate::db::server::with_server_db;
 use crate::error::AppError;
@@ -615,7 +616,7 @@ pub async fn shared_content(
     if f.is_folder() {
         return Err(share_not_found());
     }
-    let store = owner_store(&services, &share.owner_hash).await.ok_or_else(super::files::storage_unavailable)?;
+    let store = owner_store(&services, &share.owner_hash).await.ok_or_else(crate::files::ops::storage_unavailable)?;
     let mut res = super::files::blob_response(&store.blob_path(&v.sha256), &f, headers.get(header::RANGE), "attachment").await?;
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
     let sid = share.id.clone();

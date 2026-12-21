@@ -17,7 +17,7 @@ use matrix_sdk::ruma::{OwnedEventId, UInt};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::chat::joined;
+use crate::matrix::chat::joined;
 use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::matrix::media::{self, FetchError, FileRefusal};
@@ -729,7 +729,7 @@ pub async fn send_attachment(
             data: t,
         })
     });
-    let reply = super::chat_compose::reply_for(u.reply_to.as_deref(), u.thread.as_deref())?;
+    let reply = crate::matrix::chat::send::reply_for(u.reply_to.as_deref(), u.thread.as_deref())?;
     let mut config = AttachmentConfig::new().info(info).thumbnail(thumbnail).reply(reply);
     if let Some(caption) = u.caption.filter(|c| !c.trim().is_empty()) {
         config = config.caption(Some(TextMessageEventContent::markdown(caption)));

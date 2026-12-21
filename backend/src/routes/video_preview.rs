@@ -235,7 +235,7 @@ pub async fn file(
         return Err(unavailable());
     }
     let id = super::files::parse_id(&id)?;
-    let (f, v) = super::files::run(&services, &session, move |c| {
+    let (f, v) = crate::files::ops::run(&services, &session, move |c| {
         let f = fdb::get(c, id)?;
         let vid = q.version.or(f.current_version_id).ok_or(fdb::FilesError::NotFound)?;
         Ok((f.clone(), fdb::version(c, id, vid)?))
@@ -247,7 +247,7 @@ pub async fn file(
     if !crate::ocr::video::is_video(&f.mime, Some(&f.name)) {
         return Err(not_a_video());
     }
-    let store = super::files::store_for(&services, &session).await?;
+    let store = crate::files::ops::store_for(&services, &session).await?;
     // A blob's name is the SHA-256 of its content: the cache key.
     respond(&services.config, &session.user_hash, &v.sha256, Input::File(store.blob_path(&v.sha256)), &f.name, &headers, None).await
 }

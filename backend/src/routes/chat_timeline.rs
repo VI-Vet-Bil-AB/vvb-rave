@@ -282,7 +282,7 @@ pub async fn warm_up(user: &str, c: Arc<UserClient>) {
     let started = std::time::Instant::now();
     let mut warmed = 0;
     for id in &rooms {
-        let Ok(room) = super::chat::joined_room(&c.client, id) else {
+        let Ok(room) = crate::matrix::chat::joined_room(&c.client, id) else {
             // Left meanwhile.
             c.pages.forget(id).await;
             continue;

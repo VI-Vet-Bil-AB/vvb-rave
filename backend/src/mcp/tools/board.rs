@@ -1,22 +1,20 @@
 //! Board columns in the task tools (docs/tasks.md "Boards"): where each card
 //! of a list shown as a board is (`list_tasks`), and moving a card to a
-//! column (`create_task`, `update_task`) through the web's own route
-//! (`PUT /api/tasks/{id}/place`, [`board::move_card`]), so the task's status,
+//! column (`create_task`, `update_task`) as the web's own route does
+//! (`crate::tasks::ops::place`, [`board::move_card`]), so the task's status,
 //! X-RAVE-COLUMN, its list's server and a shared board's room change as when
 //! the user drags the card.
 
 use std::collections::HashMap;
 
-use axum::extract::Path;
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::tasks::task_row;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, untrusted, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, untrusted, user_db};
 use crate::auth::app_tokens::SCOPE_TASKS_WRITE;
-use crate::routes;
-use crate::tasks::board::{self, Board, Column, Role};
+use crate::tasks::board::{self, Board, Column, ColumnInput, Role};
+use crate::tasks::ops::{self, Placing};
 use crate::tasks::store;
 
 pub(super) const SET_BOARD_COLUMNS: ToolDef = ToolDef {
@@ -214,6 +212,11 @@ impl Target {
     }
 }
 
+/// The board as the web's routes answer it, for the rows built from it.
+fn board_json(view: board::BoardView) -> Value {
+    serde_json::to_value(view).unwrap_or(Value::Null)
+}
+
 /// Move a card to column `column` (an id; `None`: its own) at the target's
 /// end of it, as the web's board does. Returns the task's row as
 /// [`super::task_row`] makes it, with where it now is on the board.
@@ -227,11 +230,8 @@ pub(super) async fn place(ctx: &ToolCtx, task_id: &str, column: Option<String>, 
         })?,
     };
     let before = if target.top { p.order[to].iter().find(|t| *t != task_id).cloned() } else { None };
-    let body = serde_json::from_value(json!({ "column": p.columns[to].id, "before": before })).map_err(|e| ToolError::from(e.to_string()))?;
-    let v = answer(
-        routes::tasks::place_task(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(task_id.to_string()), Json(body)).await,
-    )
-    .await?;
+    let placing = Placing { column: Some(p.columns[to].id.clone()), after: None, before, archived: None };
+    let v = board_json(outcome(ops::place(&ctx.services.db_pool_manager, &ctx.session.user_hash, task_id, placing).await).await?);
     // The board as the move left it: cards column by column, in order.
     let cards = v["cards"].as_array().cloned().unwrap_or_default();
     let card = cards.iter().find(|c| c["id"] == task_id).ok_or("The task is no longer on the board")?;
@@ -249,11 +249,8 @@ pub(super) async fn place(ctx: &ToolCtx, task_id: &str, column: Option<String>, 
 /// changes in its room; hooks and the card's history see it). Returns the
 /// task's row as [`super::task_row`] makes it, with where it now is.
 pub(super) async fn set_archived(ctx: &ToolCtx, task_id: &str, archived: bool) -> Result<Value, ToolError> {
-    let body = serde_json::from_value(json!({ "archived": archived })).map_err(|e| ToolError::from(e.to_string()))?;
-    let v = answer(
-        routes::tasks::place_task(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(task_id.to_string()), Json(body)).await,
-    )
-    .await?;
+    let placing = Placing { column: None, after: None, before: None, archived: Some(archived) };
+    let v = board_json(outcome(ops::place(&ctx.services.db_pool_manager, &ctx.session.user_hash, task_id, placing).await).await?);
     let cards = v["cards"].as_array().cloned().unwrap_or_default();
     let Some(card) = cards.iter().find(|c| c["id"] == task_id) else { return Ok(json!({ "id": task_id, "archived": archived })) };
     let mut row = task_row(ctx, card);
@@ -295,10 +292,10 @@ fn role_of(status: Option<&str>) -> Result<Option<&'static str>, ToolError> {
 pub(super) async fn set_columns(ctx: &ToolCtx, list_id: i64, columns: Vec<ColumnArg>) -> Result<Value, ToolError> {
     let mut input = Vec::with_capacity(columns.len());
     for c in &columns {
-        input.push(json!({ "id": c.id.as_deref().map(str::trim).filter(|i| !i.is_empty()), "name": c.name, "role": role_of(c.status.as_deref())? }));
+        let id = c.id.as_deref().map(str::trim).filter(|i| !i.is_empty()).map(str::to_string);
+        input.push(ColumnInput { id, name: c.name.clone(), role: role_of(c.status.as_deref())?.map(str::to_string) });
     }
-    let body = serde_json::from_value(json!({ "columns": input })).map_err(|e| ToolError::from(e.to_string()))?;
-    answer(routes::tasks::put_board(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone()), Path(list_id), Json(body)).await)
+    outcome(ops::set_board(&ctx.services.db_pool_manager, &ctx.session.user_hash, list_id, input).await)
         .await
         .map_err(|e| ToolError {
             message: format!("{} (at most {} columns; one per status; a column without a status needs a name)", e.message, board::MAX_COLUMNS),

@@ -1,5 +1,5 @@
-//! Settings tools (`settings.read`): the vacation reply (read through its
-//! route), filters (`crate::filters`) and tags. Agents change only filters, and only
+//! Settings tools (`settings.read`): the vacation reply (`db::vacation`),
+//! filters (`crate::filters`) and tags. Agents change only filters, and only
 //! their own (`filters.write`, see `super::filters`).
 //! They are the user's own configuration, but free text the user typed (and
 //! filter values copied from mail), so they are wrapped as data with the
@@ -7,15 +7,14 @@
 
 use std::collections::HashMap;
 
-use axum::Extension;
 use serde_json::{Value, json};
 
 use super::events::user_zone;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, user_configured, user_db};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, user_configured, user_db};
 use crate::auth::app_tokens::SCOPE_SETTINGS_READ;
 use crate::db;
 use crate::db::filters::{FilterAction, FilterCondition};
-use crate::routes;
+use crate::error::AppError;
 
 pub(super) const GET_VACATION: ToolDef = ToolDef {
     name: "get_vacation",
@@ -55,7 +54,8 @@ pub(super) const LIST_TAGS: ToolDef = ToolDef {
 };
 
 pub(super) async fn get_vacation(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
-    let v = answer(routes::vacation::get_vacation_handler(Extension(ctx.session.clone()), Extension(ctx.services.db_pool_manager.clone())).await).await?;
+    let read = db::pool::with_user_db(&ctx.services.db_pool_manager, &ctx.session.user_hash, db::vacation::get_vacation).await;
+    let v = serde_json::to_value(outcome(read.map_err(AppError::InternalError)).await?).unwrap_or(Value::Null);
     let zone = user_zone(ctx, None).await?;
     let today = chrono::Utc::now().with_timezone(&zone).format("%Y-%m-%d").to_string();
     let date = |k: &str| v[k].as_str().filter(|d| !d.is_empty()).map(str::to_string);

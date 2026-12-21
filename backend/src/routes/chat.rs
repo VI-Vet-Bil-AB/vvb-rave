@@ -157,9 +157,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use matrix_sdk::event_cache::PaginationStatus;
-use matrix_sdk::ruma::{OwnedEventId, RoomId};
+use matrix_sdk::ruma::OwnedEventId;
 use matrix_sdk::room::Receipts;
-use matrix_sdk::{Client, Room};
+use matrix_sdk::Room;
 use matrix_sdk_ui::timeline::{MsgLikeKind, TimelineDetails, TimelineItemContent};
 use serde::Deserialize;
 use serde_json::json;
@@ -171,7 +171,8 @@ use crate::matrix::media::media_info;
 use crate::matrix::external::{self, DeviceLogin, OAuthOutcome};
 use crate::matrix::rooms::{cap, message_shown, Shown, MAX_BODY, MEDIA_TYPES};
 use crate::matrix::special;
-use crate::matrix::{self, Account, MatrixManager, UserClient};
+use crate::matrix::chat::{self, joined, manager, room_id};
+use crate::matrix::{self, Account, UserClient};
 
 /// A bridge refused a login step or could not be reached.
 const CHAT_BRIDGE_FAILED: &str = "CHAT_BRIDGE_FAILED";
@@ -179,10 +180,6 @@ const CHAT_BRIDGE_FAILED: &str = "CHAT_BRIDGE_FAILED";
 const CHAT_RECOVERY_FAILED: &str = "CHAT_RECOVERY_FAILED";
 /// A verification step could not be taken (none running, no identity, ...).
 const CHAT_VERIFY_FAILED: &str = "CHAT_VERIFY_FAILED";
-
-fn manager() -> Result<&'static std::sync::Arc<MatrixManager>, AppError> {
-    matrix::global().ok_or_else(|| AppError::ServiceUnavailable("Chat is not set up".to_string()))
-}
 
 pub(crate) async fn client(user: &str) -> Result<std::sync::Arc<UserClient>, AppError> {
     manager()?.get(user).await.ok_or_else(|| AppError::NotFound("Matrix is not connected".to_string()))
@@ -193,22 +190,6 @@ pub(crate) async fn account_client(user: &str, account: Account) -> Result<std::
         .get_account(user, account)
         .await
         .ok_or_else(|| AppError::NotFound("Matrix is not connected".to_string()))
-}
-
-/// The joined room `id` among the user's accounts, with its account's client.
-pub(crate) async fn joined(user: &str, id: &str) -> Result<(std::sync::Arc<UserClient>, Room), AppError> {
-    let rid = room_id(id)?;
-    let clients = manager()?.all(user).await;
-    if clients.is_empty() {
-        return Err(AppError::NotFound("Matrix is not connected".to_string()));
-    }
-    for c in clients {
-        if let Ok(room) = joined_room(&c.client, rid.as_str()) {
-            matrix::timing::note(&c.client, c.account, Some(rid.as_str()));
-            return Ok((c, room));
-        }
-    }
-    Err(AppError::NotFound("No such chat".to_string()))
 }
 
 /// A room the user is in or invited to, among their accounts.
@@ -226,18 +207,6 @@ async fn any_room(user: &str, id: &str) -> Result<(std::sync::Arc<UserClient>, R
 pub struct AccountQuery {
     #[serde(default)]
     pub account: Account,
-}
-
-fn room_id(id: &str) -> Result<&RoomId, AppError> {
-    <&RoomId>::try_from(id).map_err(|_| AppError::BadRequest("bad room id".to_string()))
-}
-
-/// A room the user has joined; 404 for one unknown, invited or left.
-pub(crate) fn joined_room(client: &Client, id: &str) -> Result<Room, AppError> {
-    client
-        .get_room(room_id(id)?)
-        .filter(|r| r.state() == matrix_sdk::RoomState::Joined)
-        .ok_or_else(|| AppError::NotFound("No such chat".to_string()))
 }
 
 #[derive(Deserialize)]
@@ -613,82 +582,9 @@ pub async fn verify_action(Extension(session): Extension<SessionState>, Json(b):
 }
 
 /// `GET /api/chat/rooms`: joined rooms of all the user's accounts, newest
-/// first, and the invites.
+/// first, and the invites ([`crate::matrix::chat::rooms`]).
 pub async fn rooms(Extension(session): Extension<SessionState>) -> Result<Response, AppError> {
-    let clients = manager()?.all(&session.user_hash).await;
-    if clients.is_empty() {
-        return Err(AppError::NotFound("Matrix is not connected".to_string()));
-    }
-    let (mut rooms, mut invite_list) = (Vec::new(), Vec::new());
-    for c in &clients {
-        let Some(identity) = c.client.user_id() else { continue };
-        // The external account's homeserver is the one a slow list waits on.
-        if c.account == Account::External || clients.len() == 1 {
-            matrix::timing::note(&c.client, c.account, None);
-        }
-        // When visibility is unavailable, skip this account rather than
-        // showing a removed conversation from its cached summary.
-        let histories = match matrix::timing::phase("history", crate::matrix::history::rooms(&session.user_hash, &c.client, None)).await {
-            Ok(histories) => histories,
-            Err(error) => {
-                tracing::warn!(%error, "Chat: could not read account visibility");
-                continue;
-            }
-        };
-        // Shared task boards are in Tasks, not here.
-        let joined: Vec<Room> = c.client.joined_rooms().into_iter().filter(|r| !crate::matrix::boards::is_board(r)).collect();
-        let hidden = matrix::timing::phase("db", crate::matrix::index::removed_or_empty(&session.user_hash, &c.client)).await;
-        let summaries = matrix::timing::phase(
-            if c.account == Account::External { "summaries_external" } else { "summaries_main" },
-            futures::future::join_all(joined.iter().map(|r| c.meta.summary(&session.user_hash, r, histories.get(r.room_id().as_str())))),
-        )
-        .await;
-        let summaries = match matrix::timing::phase("db", super::chat_history::observe(&session.user_hash, identity.to_string(), c.account.as_str(), summaries)).await {
-            Ok(summaries) => summaries,
-            Err(error) => {
-                tracing::warn!(%error, "Chat: could not record account metadata");
-                continue;
-            }
-        };
-        for mut summary in summaries {
-            if hidden.contains(&(summary["id"].as_str().unwrap_or_default().into(), summary["last"]["event_id"].as_str().unwrap_or_default().into())) {
-                summary["last"] = serde_json::Value::Null;
-            }
-            rooms.push(summary);
-        }
-        for r in c.client.invited_rooms().into_iter().filter(|r| !crate::matrix::boards::is_board(r)) {
-            invite_list.push(matrix::timing::phase("invites", invite_json(c, &r)).await);
-        }
-    }
-    rooms.sort_by_key(|r| std::cmp::Reverse(r["ts"].as_u64().unwrap_or(0)));
-    // Status updates (WhatsApp's status broadcast) only when the user shows them (#152).
-    if !manager()?.shows_status_updates(&session.user_hash).await {
-        rooms.retain(|r| r["status_broadcast"] != true);
-    }
-    // The bridges' management rooms (their bots' notices) are not chats.
-    let (bridge_rooms, rooms): (Vec<_>, Vec<_>) = rooms.into_iter().partition(|r| r["bridge_room"].is_string());
-    Ok(Json(json!({ "rooms": rooms, "invites": invite_list.len(), "invite_list": invite_list, "bridge_rooms": bridge_rooms })).into_response())
-}
-
-/// An invite as `/rooms` lists it.
-async fn invite_json(c: &UserClient, room: &Room) -> serde_json::Value {
-    let details = room.invite_details().await.ok();
-    let inviter = details.as_ref().and_then(|d| d.inviter.as_ref());
-    let inviter_id = inviter.map(|m| m.user_id().to_string());
-    let homeserver = match c.account {
-        Account::External => c.client.user_id().map(|u| u.server_name().to_string()),
-        Account::Main => None,
-    };
-    json!({
-        "id": room.room_id().as_str(),
-        "name": c.meta.room_name(room).await,
-        "inviter": inviter_id,
-        "inviter_name": inviter.and_then(|m| m.display_name().map(str::to_string)),
-        "direct": room.is_direct().await.unwrap_or(false),
-        "account": c.account,
-        "homeserver": homeserver,
-        "network": c.meta.network(room).await,
-    })
+    Ok(Json(chat::rooms(&session.user_hash).await?).into_response())
 }
 
 /// `POST /api/chat/rooms/{id}/join`: accept an invite.
@@ -720,8 +616,6 @@ pub struct TimelineQuery {
     pub back: u16,
 }
 
-/// Most messages `back` asks for.
-const MAX_BACK: usize = 2000;
 /// Events per back-pagination request.
 const PAGE_EVENTS: u16 = 50;
 /// Longest wait for the timeline to show what a pagination brought.
@@ -745,10 +639,7 @@ pub async fn timeline(
     Path(id): Path<String>,
     Query(q): Query<TimelineQuery>,
 ) -> Result<Response, AppError> {
-    let (c, room) = joined(&session.user_hash, &id).await?;
-    let want = usize::from(q.back).min(MAX_BACK);
-    let page = super::chat_timeline::open(&session.user_hash, c, room, want).await?;
-    Ok(Json(page).into_response())
+    Ok(Json(chat::timeline(&session.user_hash, &id, q.back).await?).into_response())
 }
 
 /// The room's timeline rendered: at least `want` messages, or the room's
@@ -1011,14 +902,14 @@ pub fn apply_kept(m: &mut serde_json::Value, k: &crate::db::chat_kept::Kept) {
 
 /// `POST /api/chat/rooms/{id}/messages`: send text (the composer's HTML,
 /// or Markdown), a reply or a thread message through the SDK's send queue
-/// (see [`super::chat_compose`]).
+/// (see [`crate::matrix::chat::send`]).
 pub async fn send(
     Extension(session): Extension<SessionState>,
     Path(id): Path<String>,
-    Json(b): Json<super::chat_compose::SendBody>,
+    Json(b): Json<crate::matrix::chat::send::SendBody>,
 ) -> Result<Response, AppError> {
     let (c, room) = joined(&session.user_hash, &id).await?;
-    super::chat_compose::send_message(&c, &room, b).await?;
+    crate::matrix::chat::send::send_message(&c, &room, b).await?;
     Ok(Json(json!({ "status": "queued" })).into_response())
 }
 
@@ -1405,16 +1296,6 @@ mod tests {
         assert!(connect_try("user-a-test", "password", MAX_PASSWORD_TRIES).is_err());
         assert!(connect_try("user-a-test", "lookup", MAX_LOOKUPS).is_ok());
         assert!(connect_try("user-b-test", "password", MAX_PASSWORD_TRIES).is_ok());
-    }
-
-    #[tokio::test]
-    async fn unknown_rooms_are_not_found() {
-        // Never contacted: no room is known.
-        let client = Client::builder().homeserver_url("http://127.0.0.1:9").build().await.unwrap();
-        assert!(matches!(joined_room(&client, "!nope:chat.example.com"), Err(AppError::NotFound(_))));
-        assert!(matches!(joined_room(&client, "not a room"), Err(AppError::BadRequest(_))));
-        let resp = joined_room(&client, "!nope:chat.example.com").err().unwrap().into_response();
-        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 }
 

@@ -3,19 +3,17 @@
 //! on a shared board the card's thread in the board's room, as untrusted
 //! data (other people wrote them; the summary never quotes them);
 //! `add_task_comment` (tasks.write) adds one as the user, marked as an
-//! agent's on a shared board, through the web's own route;
+//! agent's on a shared board, as the web's own route does (`crate::tasks::ops`);
 //! `list_board_activity` (tasks.read) reads a shared board's activity log
 //! (every card's history and comments, newest first), as untrusted data too.
 
-use axum::response::IntoResponse;
-use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{ToolDef, answer, untrusted, ToolCtx, ToolError};
+use super::{ToolDef, outcome, untrusted, ToolCtx, ToolError};
 use crate::auth::app_tokens::{SCOPE_TASKS_READ, SCOPE_TASKS_WRITE};
 use crate::mcp::ToolOutput;
-use crate::routes::task_comments::{self, CommentBody};
+use crate::tasks::ops::{self, ActivityQuery, CommentBody};
 
 pub(super) const LIST_TASK_COMMENTS: ToolDef = ToolDef {
     name: "list_task_comments",
@@ -120,8 +118,7 @@ fn row(c: &Value, shared: bool) -> Value {
 
 pub(super) async fn list_task_comments(ctx: &ToolCtx, a: ListArgs) -> Result<ToolOutput, ToolError> {
     let limit = a.limit.unwrap_or(50).clamp(1, MAX_COMMENTS);
-    let r = task_comments::list_for(&ctx.services.db_pool_manager, &ctx.session.user_hash, &a.task_id).await.map(|v| Json(v).into_response());
-    let v = answer(r).await?;
+    let v = outcome(ops::list_for(&ctx.services.db_pool_manager, &ctx.session.user_hash, &a.task_id).await).await?;
     let shared = v["shared"] == true;
     let all = v["comments"].as_array().cloned().unwrap_or_default();
     let total = all.len();
@@ -142,8 +139,7 @@ pub(super) struct AddArgs {
 
 pub(super) async fn add_task_comment(ctx: &ToolCtx, a: AddArgs) -> Result<ToolOutput, ToolError> {
     let body = CommentBody { body: a.text, formatted: None, plain: false, mentions: a.mentions };
-    let r = task_comments::add_for(&ctx.services.db_pool_manager, &ctx.session.user_hash, &a.task_id, body, true).await.map(|v| Json(v).into_response());
-    let v = answer(r).await?;
+    let v = outcome(ops::add_for(&ctx.services.db_pool_manager, &ctx.session.user_hash, &a.task_id, body, true).await).await?;
     let id = v["event_id"].as_str().or_else(|| v["comment"]["event_id"].as_str()).unwrap_or_default().to_string();
     Ok(ToolOutput {
         text: format!("Comment added to the task (comment id {id})."),
@@ -191,9 +187,8 @@ fn activity_row(e: &Value) -> Value {
 
 pub(super) async fn list_board_activity(ctx: &ToolCtx, a: ActivityArgs) -> Result<ToolOutput, ToolError> {
     let limit = a.limit.unwrap_or(50).clamp(1, MAX_ACTIVITY);
-    let q = task_comments::ActivityQuery { from: a.cursor, limit: Some(limit), kinds: Some(a.kinds.join(",")), sender: a.person };
-    let r = task_comments::activity_for(&ctx.services.db_pool_manager, &ctx.session.user_hash, a.list_id, q).await.map(|v| Json(v).into_response());
-    let v = answer(r).await?;
+    let q = ActivityQuery { from: a.cursor, limit: Some(limit), kinds: Some(a.kinds.join(",")), sender: a.person };
+    let v = outcome(ops::activity_for(&ctx.services.db_pool_manager, &ctx.session.user_hash, a.list_id, q).await).await?;
     let rows: Vec<Value> = v["entries"].as_array().map(|a| a.iter().map(activity_row).collect()).unwrap_or_default();
     let n = rows.len();
     let more = !v["next"].is_null();

@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 use super::{ToolCtx, ToolDef, ToolError, ToolOutput, untrusted, user_db};
 use crate::auth::app_tokens::{SCOPE_CALENDAR_READ, SCOPE_MAIL_SEND};
+use crate::calendar::events::{GoogleTarget, NewEventIn};
 
 pub(super) const LIST_CALENDARS: ToolDef = ToolDef {
     name: "list_calendars",
@@ -60,11 +61,11 @@ pub(super) async fn home_of(ctx: &ToolCtx, id: &str) -> Result<Home, ToolError> 
     })
 }
 
-/// Where `create_event` puts a new event: the calendar and the fields of
-/// the web's create body that choose it.
+/// Where `create_event` puts a new event: the calendar, as the agent is
+/// told of it and as `calendar::events::create` takes it.
 pub(super) struct Target {
     pub home: Home,
-    pub body: Value,
+    pub into: NewEventIn,
 }
 
 const NOT_A_CALENDAR: &str = "Not a calendar the user can add events to: give a calendar_id from list_calendars (one with writable true), \
@@ -95,7 +96,7 @@ pub(super) fn event_calendar(event: &Value, default: i64) -> Value {
 pub(super) async fn target(ctx: &ToolCtx, calendar_id: Option<&str>) -> Result<Target, ToolError> {
     let id = calendar_id.map(str::trim).unwrap_or("rave");
     if id.is_empty() || id == "rave" {
-        return Ok(Target { home: Home::Rave, body: json!({}) });
+        return Ok(Target { home: Home::Rave, into: NewEventIn::Rave(None) });
     }
     if let Some(n) = id.strip_prefix("rave:") {
         let cal: i64 = n.parse().map_err(|_| ToolError::from(NOT_A_CALENDAR))?;
@@ -103,7 +104,7 @@ pub(super) async fn target(ctx: &ToolCtx, calendar_id: Option<&str>) -> Result<T
         if !found {
             return Err(NOT_A_CALENDAR.into());
         }
-        return Ok(Target { home: Home::Rave, body: json!({ "calendar": cal }) });
+        return Ok(Target { home: Home::Rave, into: NewEventIn::Rave(Some(cal)) });
     }
     if let Some(rest) = id.strip_prefix("google:") {
         let (account, cal) = rest.split_once(':').ok_or(NOT_A_CALENDAR)?;
@@ -123,14 +124,14 @@ pub(super) async fn target(ctx: &ToolCtx, calendar_id: Option<&str>) -> Result<T
         })
         .await?;
         return match role.as_deref() {
-            Some("owner" | "writer") => Ok(Target { home: Home::Google, body: json!({ "google": { "account_id": account, "calendar_id": cal } }) }),
+            Some("owner" | "writer") => Ok(Target { home: Home::Google, into: NewEventIn::Google(GoogleTarget { account_id: account, calendar_id: cal }) }),
             _ => Err(NOT_A_CALENDAR.into()),
         };
     }
-    let (kind, field, num) = if let Some(n) = id.strip_prefix("caldav:") {
-        ("caldav", "caldav", n)
+    let (kind, num) = if let Some(n) = id.strip_prefix("caldav:") {
+        ("caldav", n)
     } else if let Some(n) = id.strip_prefix("microsoft:") {
-        ("graph", "graph", n)
+        ("graph", n)
     } else {
         return Err(NOT_A_CALENDAR.into());
     };
@@ -150,8 +151,8 @@ pub(super) async fn target(ctx: &ToolCtx, calendar_id: Option<&str>) -> Result<T
     if !ok {
         return Err(NOT_A_CALENDAR.into());
     }
-    let home = if kind == "graph" { Home::Microsoft } else { Home::CalDav(cal) };
-    Ok(Target { home, body: json!({ field: cal }) })
+    let (home, into) = if kind == "graph" { (Home::Microsoft, NewEventIn::Graph(cal)) } else { (Home::CalDav(cal), NewEventIn::CalDav(cal)) };
+    Ok(Target { home, into })
 }
 
 /// `list_calendars`: the calendars shown in Rave, with whether events can
