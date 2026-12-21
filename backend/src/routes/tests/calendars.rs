@@ -130,6 +130,9 @@ async fn calendars_are_made_changed_and_deleted_with_their_events() {
         e.events().await.iter().map(|v| (v["title"].as_str().unwrap().to_string(), v["calendar_id"].as_i64().unwrap())).collect();
     listed.sort();
     assert_eq!(listed, [("Mine".to_string(), 1), ("Practice".to_string(), family)]);
+    // The quick list hides them by their own calendar's key.
+    let keys: Vec<Value> = e.events().await.iter().map(|v| v["calendars"].clone()).collect();
+    assert!(keys.contains(&json!([format!("rave:{family}")])) && keys.contains(&json!(["rave:1"])), "{keys:?}");
 
     // Moved to the default and back, with a change at the same time.
     let id = home["id"].as_str().unwrap();
