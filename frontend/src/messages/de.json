@@ -7024,5 +7024,34 @@
     "fix": "Beheben",
     "details": "Details",
     "dismiss": "Ausblenden"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Nur belegte Zeiten",
+      "view": "Kann ansehen",
+      "edit": "Kann bearbeiten",
+      "manage": "Kann verwalten",
+      "owner": "Eigentümer"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Sieht, wann du belegt bist, nie Titel, Orte, Notizen oder Gäste",
+        "view": "Sieht jeden Termin mit Notizen und Gästen",
+        "edit": "Legt außerdem Termine an, ändert und löscht sie"
+      },
+      "board": {
+        "view": "Sieht die Karten",
+        "edit": "Legt Karten an, ändert und verschiebt sie",
+        "manage": "Auch Spalten und wer auf dem Board ist",
+        "owner": "Alles, auch wer es noch besitzt"
+      },
+      "files": {
+        "view": "Öffnet und lädt herunter, kann nichts ändern"
+      },
+      "mailbox": {
+        "view": "Liest die Mails und markiert sie gelesen oder ungelesen",
+        "edit": "Ändert, verschiebt und löscht auch Mails und sendet als das Postfach"
+      }
+    }
   }
 }

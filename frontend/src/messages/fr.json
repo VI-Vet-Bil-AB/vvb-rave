@@ -7024,5 +7024,34 @@
     "fix": "Corriger",
     "details": "Détails",
     "dismiss": "Masquer"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Créneaux occupés seulement",
+      "view": "Peut voir",
+      "edit": "Peut modifier",
+      "manage": "Peut gérer",
+      "owner": "Propriétaire"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Voit quand vous êtes occupé, jamais les titres, lieux, notes ou invités",
+        "view": "Voit chaque événement, avec ses notes et ses invités",
+        "edit": "Ajoute, modifie et supprime aussi des événements"
+      },
+      "board": {
+        "view": "Voit les cartes",
+        "edit": "Ajoute, modifie et déplace des cartes",
+        "manage": "Aussi les colonnes, et qui est sur le tableau",
+        "owner": "Tout, y compris qui d'autre en est propriétaire"
+      },
+      "files": {
+        "view": "L'ouvre et le télécharge, sans pouvoir le modifier"
+      },
+      "mailbox": {
+        "view": "Lit le courrier et le marque lu ou non lu",
+        "edit": "Modifie, classe et supprime aussi le courrier, et envoie au nom de la boîte"
+      }
+    }
   }
 }

@@ -7024,5 +7024,34 @@
     "fix": "Åtgärda",
     "details": "Detaljer",
     "dismiss": "Dölj"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Bara upptagen-tider",
+      "view": "Kan visa",
+      "edit": "Kan ändra",
+      "manage": "Kan hantera",
+      "owner": "Ägare"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ser när du är upptagen, aldrig rubriker, platser, anteckningar eller gäster",
+        "view": "Ser varje händelse, med anteckningar och gäster",
+        "edit": "Lägger också till, ändrar och tar bort händelser"
+      },
+      "board": {
+        "view": "Ser korten",
+        "edit": "Lägger till, ändrar och flyttar kort",
+        "manage": "Även kolumner och vilka som är med på tavlan",
+        "owner": "Allt, även vilka fler som äger den"
+      },
+      "files": {
+        "view": "Öppnar och laddar ner, kan inte ändra"
+      },
+      "mailbox": {
+        "view": "Läser posten och markerar den läst eller oläst",
+        "edit": "Ändrar, sorterar och tar också bort post, och skickar som postlådan"
+      }
+    }
   }
 }

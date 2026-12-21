@@ -7024,5 +7024,34 @@
     "fix": "Solucionar",
     "details": "Detalles",
     "dismiss": "Ocultar"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Solo horas ocupadas",
+      "view": "Puede ver",
+      "edit": "Puede editar",
+      "manage": "Puede gestionar",
+      "owner": "Propietario"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ve cuándo estás ocupado, nunca títulos, lugares, notas ni invitados",
+        "view": "Ve cada evento, con sus notas e invitados",
+        "edit": "También añade, cambia y elimina eventos"
+      },
+      "board": {
+        "view": "Ve las tarjetas",
+        "edit": "Añade, cambia y mueve tarjetas",
+        "manage": "También columnas y quién está en el tablero",
+        "owner": "Todo, incluido quién más es propietario"
+      },
+      "files": {
+        "view": "Lo abre y descarga, no puede cambiarlo"
+      },
+      "mailbox": {
+        "view": "Lee el correo y lo marca como leído o no leído",
+        "edit": "También cambia, archiva y elimina correo, y envía como el buzón"
+      }
+    }
   }
 }

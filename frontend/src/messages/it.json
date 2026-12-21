@@ -7024,5 +7024,34 @@
     "fix": "Risolvi",
     "details": "Dettagli",
     "dismiss": "Nascondi"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Solo orari occupati",
+      "view": "Può vedere",
+      "edit": "Può modificare",
+      "manage": "Può gestire",
+      "owner": "Proprietario"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Vede quando sei occupato, mai titoli, luoghi, note o invitati",
+        "view": "Vede ogni evento, con note e invitati",
+        "edit": "Aggiunge, modifica ed elimina anche eventi"
+      },
+      "board": {
+        "view": "Vede le schede",
+        "edit": "Aggiunge, modifica e sposta schede",
+        "manage": "Anche colonne e chi è nella bacheca",
+        "owner": "Tutto, anche chi altro ne è proprietario"
+      },
+      "files": {
+        "view": "Lo apre e lo scarica, non può modificarlo"
+      },
+      "mailbox": {
+        "view": "Legge la posta e la segna come letta o non letta",
+        "edit": "Modifica, archivia ed elimina anche la posta e invia come la casella"
+      }
+    }
   }
 }

@@ -7024,5 +7024,34 @@
     "fix": "Corrigir",
     "details": "Detalhes",
     "dismiss": "Ocultar"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Apenas horários ocupados",
+      "view": "Pode ver",
+      "edit": "Pode editar",
+      "manage": "Pode gerir",
+      "owner": "Proprietário"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Vê quando está ocupado, nunca títulos, locais, notas ou convidados",
+        "view": "Vê todos os eventos, com notas e convidados",
+        "edit": "Também adiciona, altera e elimina eventos"
+      },
+      "board": {
+        "view": "Vê os cartões",
+        "edit": "Adiciona, altera e move cartões",
+        "manage": "Também colunas e quem está no quadro",
+        "owner": "Tudo, incluindo quem mais é proprietário"
+      },
+      "files": {
+        "view": "Abre e transfere, não pode alterar"
+      },
+      "mailbox": {
+        "view": "Lê o correio e marca-o como lido ou não lido",
+        "edit": "Também altera, arquiva e elimina correio, e envia como a caixa"
+      }
+    }
   }
 }

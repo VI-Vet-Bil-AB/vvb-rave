@@ -7024,5 +7024,34 @@
     "fix": "Fix",
     "details": "Details",
     "dismiss": "Dismiss"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Busy times only",
+      "view": "Can view",
+      "edit": "Can edit",
+      "manage": "Can manage",
+      "owner": "Owner"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Sees when you are busy, never titles, places, notes or guests",
+        "view": "Sees every event, with its notes and guests",
+        "edit": "Also adds, changes and deletes events"
+      },
+      "board": {
+        "view": "Sees the cards",
+        "edit": "Adds, changes and moves cards",
+        "manage": "Also columns, and who is on the board",
+        "owner": "Everything, including who else owns it"
+      },
+      "files": {
+        "view": "Opens and downloads it, cannot change it"
+      },
+      "mailbox": {
+        "view": "Reads the mail and marks it read or unread",
+        "edit": "Also changes, files and deletes mail, and sends as the mailbox"
+      }
+    }
   }
 }

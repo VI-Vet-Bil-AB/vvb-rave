@@ -7024,5 +7024,34 @@
     "fix": "Oplossen",
     "details": "Details",
     "dismiss": "Verbergen"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Alleen bezette tijden",
+      "view": "Kan bekijken",
+      "edit": "Kan bewerken",
+      "manage": "Kan beheren",
+      "owner": "Eigenaar"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ziet wanneer je bezet bent, nooit titels, plaatsen, notities of gasten",
+        "view": "Ziet elke afspraak, met notities en gasten",
+        "edit": "Voegt ook afspraken toe, wijzigt en verwijdert ze"
+      },
+      "board": {
+        "view": "Ziet de kaarten",
+        "edit": "Voegt kaarten toe, wijzigt en verplaatst ze",
+        "manage": "Ook kolommen, en wie er op het bord staat",
+        "owner": "Alles, ook wie het nog meer bezit"
+      },
+      "files": {
+        "view": "Opent en downloadt het, kan het niet wijzigen"
+      },
+      "mailbox": {
+        "view": "Leest de mail en markeert die als gelezen of ongelezen",
+        "edit": "Wijzigt, verplaatst en verwijdert ook mail en verstuurt als de mailbox"
+      }
+    }
   }
 }

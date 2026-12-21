@@ -7024,5 +7024,34 @@
     "fix": "Korjaa",
     "details": "Tiedot",
     "dismiss": "Piilota"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Vain varatut ajat",
+      "view": "Voi katsoa",
+      "edit": "Voi muokata",
+      "manage": "Voi hallita",
+      "owner": "Omistaja"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Näkee, milloin olet varattu, ei koskaan otsikoita, paikkoja, muistiinpanoja tai vieraita",
+        "view": "Näkee jokaisen tapahtuman muistiinpanoineen ja vieraineen",
+        "edit": "Myös lisää, muuttaa ja poistaa tapahtumia"
+      },
+      "board": {
+        "view": "Näkee kortit",
+        "edit": "Lisää, muuttaa ja siirtää kortteja",
+        "manage": "Myös sarakkeet ja ketkä ovat taululla",
+        "owner": "Kaiken, myös ketkä muut omistavat sen"
+      },
+      "files": {
+        "view": "Avaa ja lataa, ei voi muuttaa"
+      },
+      "mailbox": {
+        "view": "Lukee postin ja merkitsee sen luetuksi tai lukemattomaksi",
+        "edit": "Myös muuttaa, siirtää ja poistaa postia ja lähettää postilaatikon nimissä"
+      }
+    }
   }
 }

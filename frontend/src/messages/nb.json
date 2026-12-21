@@ -7024,5 +7024,34 @@
     "fix": "Fiks",
     "details": "Detaljer",
     "dismiss": "Skjul"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Bare opptatte tider",
+      "view": "Kan se",
+      "edit": "Kan redigere",
+      "manage": "Kan administrere",
+      "owner": "Eier"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ser når du er opptatt, aldri titler, steder, notater eller gjester",
+        "view": "Ser hver hendelse, med notater og gjester",
+        "edit": "Legger også til, endrer og sletter hendelser"
+      },
+      "board": {
+        "view": "Ser kortene",
+        "edit": "Legger til, endrer og flytter kort",
+        "manage": "Også kolonner og hvem som er med på tavlen",
+        "owner": "Alt, også hvem andre som eier den"
+      },
+      "files": {
+        "view": "Åpner og laster ned, kan ikke endre"
+      },
+      "mailbox": {
+        "view": "Leser posten og merker den lest eller ulest",
+        "edit": "Endrer, arkiverer og sletter også post, og sender som postkassen"
+      }
+    }
   }
 }
