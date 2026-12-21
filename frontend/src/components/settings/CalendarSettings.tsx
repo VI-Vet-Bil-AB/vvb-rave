@@ -11,6 +11,7 @@ import { useCalendarSettings, useUpdateCalendarSettings } from "@/hooks/useCalen
 import { useUiStore } from "@/stores/useUiStore";
 import { useTranslations } from "@/lib/i18n";
 import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
+import { SharingPointer } from "./sharing/SharingPointer";
 
 /**
  * Which task lists' due tasks the calendar shows (all by default, so a new
@@ -89,6 +90,8 @@ export function CalendarSettings() {
           {t("ownCalendarsHint")}
         </p>
       </SettingsSection>
+
+      <SharingPointer id="setting-calendar-sharing" what="calendar" />
 
       <SettingsSection title={t("accountsMoved")} card={false}>
         <p className="text-sm text-muted-foreground">

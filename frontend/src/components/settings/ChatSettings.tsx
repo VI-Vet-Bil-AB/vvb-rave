@@ -40,6 +40,7 @@ import { ChatHistory } from "./ChatHistory";
 import { ChatSearchIndexSetting } from "./ChatSearchIndex";
 import { announceChatConnect, MatrixAccountSection } from "./MatrixAccount";
 import { SegmentedControl, SettingsLoading, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
+import { SharingPointer } from "./sharing/SharingPointer";
 import { useSavePrefs } from "./useSavePrefs";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { cn } from "@/lib/utils";
@@ -513,6 +514,7 @@ export function ChatSettings() {
       {chatIsOn(state) && <ChatSearchIndexSetting />}
       {chatIsOn(state) && <ChatKeepDeletedSetting />}
       {chatIsOn(state) && <MutedChats />}
+      <SharingPointer id="setting-chat-board-sharing" what="board" target="setting-board-sharing" />
     </SettingsPage>
   );
 }

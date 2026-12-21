@@ -70,6 +70,15 @@ vCard and CSV import and export, filters, and duplicates found and merged. More 
 Lists of Rave's own, CalDAV task lists and Google Tasks; any list as a Kanban board, and boards
 shared with other people over chat. More in [Tasks and boards](tasks.md).
 
+### Sharing
+
+Calendars, boards, files and shared mailboxes are shared with one dialog: the same people
+suggestions (those you already share with and your contacts, never a list of the server's
+users), the same access names (*Busy times only*, *Can view*, *Can edit*, *Can manage*,
+*Owner*; each kind offers only those it has) and a link to all your sharing. Settings →
+**Sharing** shows everything shared with you and everything you share in one place, with your
+public links, and where each kind is shared from.
+
 ### Files
 
 Your own files next to the mail, when the administrator turns Files on: folders, versions, a

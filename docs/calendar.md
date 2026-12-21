@@ -109,28 +109,33 @@ Answering a meeting invitation in a mail (*Going?* on the invitation card) keeps
 in your calendar: with more than one calendar, a choice next to the answers says which one (an
 updated invitation stays where you had it unless you choose another). *Add to calendar* under an
 `.ics` attachment has the same choice, which also offers the calendars others share with you with
-*Read and edit*.
+*Can edit*.
 
 ## Sharing your calendars
 
 Each of your own calendars can be shared with other users of the same Rave server; the events stay
 in your calendar, nothing is copied.
 
-- ⋯ at the calendar in **Calendars** → **Share…** opens its members. Type the login of the user
-  you want to add (Rave does not list its users to you; a login that is not on this server is
-  refused, and many failed tries in a row are slowed down), choose **Free/busy only**, **Read** or
-  **Read and edit**, and **Add**. A calendar can have up to 20 members, and a user can be in up to 50 calendars
+- ⋯ at the calendar in **Calendars** → **Share…** opens its members. Start typing in *Share with*:
+  people you already share calendars, files or a shared mailbox with and your own contacts are
+  suggested, or type the whole login (Rave does not list its users to you; a login that is not on
+  this server is refused, and many failed tries in a row are slowed down). Choose the access,
+  **Busy times only**, **Can view** or **Can edit**, and **Add**. A calendar can have up to 20 members, and a user can be in up to 50 calendars
   shared with them.
-- **Free/busy only** members see when you are busy, nothing else (see [Free/busy](#freebusy)
+- **Busy times only** members see when you are busy, nothing else (see [Free/busy](#freebusy)
   below).
-- **Read** members see **every event** of the calendar, with its notes, place and guests; there is
-  no private event yet. **Read and edit** members can also add, change and delete events. In a
+- **Can view** members see **every event** of the calendar, with its notes, place and guests; there is
+  no private event yet. **Can edit** members can also add, change and delete events. In a
   meeting with guests, only its organizer (whoever made it) changes the time, the guests or the
   repetition, or deletes it; others can still change its title, place and notes.
-- Changing a member's role or removing them takes effect at once, on their open devices too.
+- Changing a member's access or removing them takes effect at once, on their open devices too.
   The **Log** tab lists who added, changed, removed or left, kept for a year. A calendar you
   share shows a people icon in the list.
 - Deleting a shared calendar removes it for its members first.
+- Settings → **Sharing** lists your calendars with their members; **Stop sharing** there removes
+  everyone from a calendar at once (each removal is in the log), and **Manage…** opens the same
+  dialog. Calendars shared with you are listed there too, with **Open** (the calendar opens with
+  that calendar marked in *Calendars*) and **Leave**.
 
 Calendars shared with you are under **Shared with me** in **Calendars**, with the owner's name
 below each. ⋯ there has **My colour** (yours only; the owner and other members keep theirs),
@@ -149,7 +154,7 @@ their events.
 
 ### Free/busy
 
-Shared **Free/busy only**, a calendar shows its members when its owner is busy, never what for:
+Shared with **Busy times only**, a calendar shows its members when its owner is busy, never what for:
 
 - It is listed under **Shared with me** as *Availability* with the owner's name below, and its
   events show as hatched grey blocks titled *Busy* (or *Tentative* for an event marked tentative).
@@ -163,8 +168,8 @@ Shared **Free/busy only**, a calendar shows its members when its owner is busy, 
   and holidays do not block whole days.
 - Free/busy calendars are not in *Search everything*, give no reminders, are never seen by
   agents (MCP), and are not offered as calendars on the member's phone.
-- Raising a member to **Read** shows them every event at once; lowering a member to **Free/busy
-  only** hides the details at once, on their open devices and on their phone at its next request.
+- Raising a member to **Can view** shows them every event at once; lowering a member to **Busy
+  times only** hides the details at once, on their open devices and on their phone at its next request.
 
 ## Invitations
 
@@ -251,8 +256,8 @@ round at the phone's next sync.
 - Your calendars, each with its name and colour. Renaming or recolouring one in the app changes it
   in Rave; a calendar made in the app (iOS, Thunderbird) becomes a new Rave calendar, and deleting
   one in the app deletes it with its events (not the calendar new events go into).
-- Calendars shared with you, named *Family (Alice)*. With *Read* they are read-only in the app
-  too; with *Read and edit* you can add and change events, and the same rule as in Rave holds: only
+- Calendars shared with you, named *Family (Alice)*. With *Can view* they are read-only in the app
+  too; with *Can edit* you can add and change events, and the same rule as in Rave holds: only
   a meeting's organizer changes its time or guests or deletes it. Your colour for a shared calendar
   is your own. Removing you from a calendar takes it off the phone at its next sync.
 - Everything the app keeps in an event (attachments' links, several reminders, categories, a
@@ -264,8 +269,8 @@ round at the phone's next sync.
 - **Free/busy**: apps can ask when one of your calendars, or one shared with you, is busy (the
   CalDAV *free-busy-query*). When you add guests on an iPhone or Mac, Calendar shows their
   *Availability* for those who are users of this Rave and share at least one calendar with you
-  (any role, *Free/busy only* too), and your own; anyone else shows as unknown, so the phone
-  never learns who has an account here. A calendar shared with you *Free/busy only* is not
+  (any role, *Busy times only* too), and your own; anyone else shows as unknown, so the phone
+  never learns who has an account here. A calendar shared with you with *Busy times only* is not
   synced as a calendar to the phone.
 - **Invitations**: meetings you make, change or delete on the phone are mailed to their guests by
   Rave, as if you had done it in Rave (see [Invitations](#invitations)), so the phone does not send

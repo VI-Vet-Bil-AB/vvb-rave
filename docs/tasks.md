@@ -296,7 +296,10 @@ another.
 
 A **shared board** is a board several people work on together. It lives in a Matrix room, so it
 needs [chat](chat.md) to be on: either the account of this server's chat or your own Matrix
-account. Other Rave users (and Matrix users of other apps) on the board see the same cards,
+account. Without chat, *Share…* above a list says so (switch chat on in Settings → Chat, or ask
+the administrator when the server has no chat). Settings → **Sharing** lists the boards you own
+or manage under *What I share* and the others, with pending invitations (*Join*, *Decline*),
+under *Shared with me*, each with **Open** and **People…**. Other Rave users (and Matrix users of other apps) on the board see the same cards,
 columns and order.
 
 - **Making one.** The people button above the lists (*New shared board*): a name, the chat account
@@ -342,8 +345,9 @@ columns and order.
   assigned to you in a list you share stays assigned to you on the board, and when you leave a
   board your cards stay assigned to you in the list kept.
 - **Reminders and mail links** stay your own: they are not shared with the board.
-- **Roles** follow the room's power levels: **Owner** (everything), **Manager** (rename, columns,
-  invite, remove people, change notices), **Member** (cards), **Viewer** (read only). The people
+- **Access** follows the room's power levels, named as everywhere in Rave: **Owner** (everything),
+  **Can manage** (rename, columns, invite, remove people, change notices), **Can edit** (cards),
+  **Can view** (read only). The people
   button above an open board lists who is on it, with their role; owners change roles there.
 - **Change notices.** By default the board posts a short, grouped note to its room when cards are
   added, moved, done or deleted (at most one per board a minute), so people in other Matrix apps

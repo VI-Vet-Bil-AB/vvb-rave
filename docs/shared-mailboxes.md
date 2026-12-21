@@ -25,10 +25,14 @@ server accepts (the same domain as the users).
 Add members from the mailbox's card. At most 20 people per mailbox; there is no limit on the
 number of mailboxes. Each member has one role:
 
-| Role | What the member can do |
+| Access | What the member can do |
 |---|---|
-| **Read** | See every folder and message; marking mail read or unread is shared, so it changes for everyone |
-| **Read and send** | Also move, delete, flag and file mail, make folders, and send as the mailbox's address |
+| **Can view** | See every folder and message; marking mail read or unread is shared, so it changes for everyone |
+| **Can edit** | Also move, delete, flag and file mail, make folders, and send as the mailbox's address |
+
+(These are the names used for every kind of sharing in Rave; the server stores them as `read`
+and `send`.) Members see the mailbox in Settings → **Sharing** under *Shared with me*, with
+**Open**; they cannot leave it themselves, only an administrator removes them.
 
 Removing a member takes the mailbox away within seconds: Rave first stops letting them in, then
 takes their rights on the mail server, and then deletes their copy of its messages (cache and
@@ -44,22 +48,22 @@ get no menus or drag and drop there.
   folders the shared address is not offered unless you pick it under *From*.
 - **Sending**: mail sent as the shared address goes through the mailbox's own connected account
   (below), never through your login, and the copy lands in the mailbox's Sent folder. A member
-  whose role changes to *Read* while mail waits in the outbox cannot send it any more.
+  whose access changes to *Can view* while mail waits in the outbox cannot send it any more.
 - **Search** finds messages in the shared mailbox too. Every member has their own index.
 - **Notifications** for new mail in the shared Inbox come as push notifications (like your own
   Inbox, within about 30 s); the unread badge counts only your own mail.
 - Snooze, mute, follow-up reminders, filters, filter suggestions and *Empty trash
   automatically* apply only to your own mailbox. AI agents (MCP) and webhooks do not see shared
   mailboxes, and addresses in them are not suggested as your own contacts.
-- **Unsubscribe** takes the shared address off a mailing list, so only members with *Read and
-  send* can use it there.
+- **Unsubscribe** takes the shared address off a mailing list, so only members with *Can edit*
+  can use it there.
 
 ## Connected accounts
 
 A shared mailbox gets mail sent to its address. On its card under **Connected accounts** you can
 also connect other accounts for it, the same way as under Settings → Accounts
 ([Accounts](other-accounts.md)): their mail is fetched into the shared mailbox, and an account
-marked *Members send through it* is what members with *Read and send* send through. Without
+marked *Members send through it* is what members with *Can edit* send through. Without
 one, members can read but not send. Only administrators connect, change or remove these
 accounts.
 
