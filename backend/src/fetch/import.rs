@@ -259,9 +259,6 @@ pub struct Estimate {
     /// messages and whether each is chosen (`messages` and `bytes` count the
     /// chosen ones).
     pub folders: Vec<super::import_plan::PlanFolder>,
-    /// Folders import: the average message size the estimate used, so the
-    /// browser can estimate again for other folders.
-    pub average_bytes: u64,
     /// Folders import: where the source's own folders go here (none: at the top).
     pub prefix: Option<String>,
 }
@@ -349,7 +346,6 @@ pub async fn estimate(svc: &FetchService, user: &str, id: i64) -> Result<Estimat
         local_free,
         disk_warning: local_free.is_some_and(|free| bytes.saturating_mul(2) > free),
         folders: Vec::new(),
-        average_bytes: bytes / u64::from(messages.max(1)),
         prefix: None,
     })
 }

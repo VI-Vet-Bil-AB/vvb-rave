@@ -111,6 +111,8 @@ export interface ImportPlanFolder {
   target: string | null;
   target_display: string | null;
   messages: number | null;
+  /** Its messages' size in bytes, when looked at (Drafts: not). */
+  bytes?: number | null;
   chosen: boolean;
   /** The folder here is made by the import. */
   new_here: boolean;
@@ -133,8 +135,6 @@ export interface ImportEstimate {
   disk_warning: boolean;
   /** Folders: the account's folders, where each goes here and whether it is chosen. */
   folders?: ImportPlanFolder[];
-  /** Folders: the average message size, to estimate other choices. */
-  average_bytes?: number;
   /** Folders: where the source's own folders go here. */
   prefix?: string | null;
 }

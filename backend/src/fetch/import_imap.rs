@@ -57,8 +57,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use sha2::{Digest, Sha256};
 
 use super::import::{
-    budget_wait, dbq, is_lockout, is_throttled, local_free, short, too_large, Clock, Estimate, Outcome, RunState, BATCH, DAY, INDEX_BACKLOG,
-    INDEX_MAX_WAITS, INDEX_WAIT, MAX_TRIES, OAUTH_RECONNECT, QUIET_KEEP, WINDOW,
+    budget_wait, dbq, folder_bytes, is_lockout, is_throttled, local_free, short, too_large, Clock, Estimate, Outcome, RunState, BATCH, DAY,
+    EXACT_SIZES, INDEX_BACKLOG, INDEX_MAX_WAITS, INDEX_WAIT, MAX_TRIES, OAUTH_RECONNECT, QUIET_KEEP, WINDOW,
 };
 use super::import_plan::{self, Here, PlanFolder, Role};
 use super::matching::{local_copies, own_addresses, same_message};
@@ -71,9 +71,9 @@ use crate::imap::client::ImapCredentials;
 
 /// The header that finds an imported message here after a crash.
 pub const IMPORT_ID_HEADER: &str = "X-Rave-Import-Id";
-/// Messages whose sizes the estimate averages, and at most per folder.
-const SAMPLE: usize = 500;
-const SAMPLE_PER_FOLDER: usize = 100;
+/// Messages per folder whose sizes the estimate averages when the account
+/// is too large to add up every message (see `EXACT_SIZES`).
+const SAMPLE_PER_FOLDER: u32 = 100;
 /// Keywords carried over per message.
 const MAX_KEYWORDS: usize = 20;
 /// Throttling answers in a row (each after a wait) to the same message
@@ -176,7 +176,9 @@ pub async fn estimate(svc: &FetchService, user: &str, id: i64, account: &FetchAc
     let mut s = svc.connector.connect(&login).await?;
     let looked = async {
         let mut plan = import_plan::plan(&s.list_folders().await?, &here, prefix.as_deref(), &choices);
-        let mut sizes: Vec<u64> = Vec::new();
+        // Every message's size up to EXACT_SIZES messages in all; a folder
+        // past that is sampled. Drafts are not imported: not looked at.
+        let mut exact_left = EXACT_SIZES;
         for f in plan.iter_mut() {
             let sel = match s.examine(&f.name).await {
                 Ok(sel) => sel,
@@ -185,19 +187,22 @@ pub async fn estimate(svc: &FetchService, user: &str, id: i64, account: &FetchAc
                 Err(e) => return Err(e),
             };
             f.messages = Some(sel.exists);
-            if f.chosen && sel.exists > 0 && sizes.len() < SAMPLE {
-                let latest = s.uids_latest(SAMPLE_PER_FOLDER.min(SAMPLE - sizes.len())).await?;
-                sizes.extend(s.fetch_meta(&latest).await?.into_iter().map(|m| m.size as u64));
+            if f.role != Role::Drafts {
+                let exact = sel.exists <= exact_left;
+                if exact {
+                    exact_left -= sel.exists;
+                }
+                f.bytes = Some(folder_bytes(s.as_mut(), sel.exists, exact, SAMPLE_PER_FOLDER).await?);
             }
         }
-        Ok::<_, FetchError>((plan, sizes))
+        Ok::<_, FetchError>(plan)
     }
     .await;
     s.logout().await;
-    let (plan, sizes) = looked?;
-    let average = if sizes.is_empty() { 0 } else { sizes.iter().sum::<u64>() / sizes.len() as u64 };
-    let messages: u32 = plan.iter().filter(|f| f.chosen).filter_map(|f| f.messages).sum();
-    let bytes = average * messages as u64;
+    let plan = looked?;
+    let chosen = || plan.iter().filter(|f| f.chosen);
+    let messages: u32 = chosen().filter_map(|f| f.messages).sum();
+    let bytes: u64 = chosen().filter_map(|f| f.bytes).sum();
     let daily = svc.import_daily_bytes.max(1);
     let local_free = local_free(svc, user).await;
     let now = super::now();
@@ -213,7 +218,6 @@ pub async fn estimate(svc: &FetchService, user: &str, id: i64, account: &FetchAc
         local_free,
         disk_warning: local_free.is_some_and(|free| bytes.saturating_mul(2) > free),
         folders: plan,
-        average_bytes: average,
         prefix,
     })
 }
