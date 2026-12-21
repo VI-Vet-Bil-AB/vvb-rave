@@ -83,6 +83,28 @@ describe("guessing a language", () => {
     expect(guessLanguage(hl, "server:\n  port: 8080\n  hosts:\n    - a.example.com\n    - b.example.com\nlogging:\n  level: debug\n")).toBe("yaml");
   });
 
+  it("guesses HTML and XML by their first tag, and not Markdown or code with a tag in it", async () => {
+    const { guessLanguage } = await import("../syntax");
+    const hl = await loadHighlighter();
+    // An alarm mail as a bridge passes it on: the whole HTML document.
+    const mail = [
+      "<!DOCTYPE html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>ALARM: High CPU</title></head>',
+      "<body>",
+      '  <table style="width:100%"><tr><td><b>Alarm name:</b></td><td>High CPU on web-1</td></tr>',
+      "  <tr><td><b>State change:</b></td><td>OK -&gt; ALARM</td></tr></table>",
+      '  <p>Sent by <a href="https://example.com/alarms">example.com</a></p>',
+      "</body></html>",
+    ].join("\n");
+    expect(guessLanguage(hl, mail)).toBe("xml");
+    expect(guessLanguage(hl, '<!-- report -->\n<table border="1">\n  <tr><td>a</td><td>b</td></tr>\n</table>\n')).toBe("xml");
+    expect(guessLanguage(hl, '<?xml version="1.0"?>\n<config>\n  <entry key="port">8080</entry>\n</config>\n')).toBe("xml");
+    const md = "# Notes\n\nSee the <b>bold</b> part and the [link](https://example.com).\n\n- one\n- two\n";
+    expect(guessLanguage(hl, md)).not.toBe("xml");
+    const ts = 'import { render } from "react-dom";\n\nexport function App() {\n  return <div className="app">Hello</div>;\n}\n';
+    expect(guessLanguage(hl, ts)).not.toBe("xml");
+  });
+
   it("loads the highlighter again after the chunk failed, instead of failing until a reload", async () => {
     vi.resetModules();
     let fail = true;

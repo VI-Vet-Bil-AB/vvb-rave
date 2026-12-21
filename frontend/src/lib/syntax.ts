@@ -163,7 +163,11 @@ export function useCodeColours(ref: RefObject<HTMLElement | null>, content: unkn
   }, [ref, content]);
 }
 
-/** The languages a guess picks from (those a snippet can be): highlight.js names. */
+/**
+ * The languages a guess picks from (those a snippet can be): highlight.js names. HTML and XML
+ * ("xml") are guessed only by their first tag (GUESS_FAMILIES): their score is high for any text
+ * with a few tags in it (Markdown, JSX).
+ */
 export const GUESS_LANGUAGES = [
   "typescript", "javascript", "python", "rust", "go", "java", "c", "cpp", "csharp", "bash", "sql", "yaml", "json",
   "css", "markdown", "diff",
@@ -205,6 +209,9 @@ export function guessLanguage(hl: Highlighter, text: string): string | null {
 
 /** Lines that only some languages write: a match limits the guess to them. */
 const GUESS_FAMILIES: { test: (text: string) => boolean; languages: string[] }[] = [
+  // A document that starts with a tag (after comments): `<!DOCTYPE html>`, `<?xml …?>`, `<html>`,
+  // `<table …>`. HTML is highlight.js's "xml".
+  { test: (t) => /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s|\?xml\s|[a-z][\w:-]*[\s/>])/i.test(t), languages: ["xml"] },
   { test: (t) => /^package \w+\s*$/m.test(t) && /^func /m.test(t), languages: ["go"] },
   { test: (t) => /^\s*(pub(\([\w:]+\))?\s+)?(fn|impl|use|mod|struct|enum)\s+[\w:{<]/m.test(t) && /::|let mut |->|&self|&mut |\b\w+!\(|\.unwrap\(\)|\b(Option|Result|Vec)</.test(t), languages: ["rust"] },
   {
