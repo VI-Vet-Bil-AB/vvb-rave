@@ -318,6 +318,10 @@ async fn create_event_in(
     }
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?.filter(|r| !r.is_empty());
     checked_guests(Some(&body.attendees))?;
+    // Becomes the event's iCalendar UID (what its guests' invitations carry).
+    if body.source_uid.as_deref().is_some_and(|u| !uid_ok(u)) {
+        return Err(AppError::BadRequest("Invalid source_uid".to_string()));
+    }
 
     if let Some(target) = google {
         let g = crate::calendar::google::global()
@@ -442,6 +446,14 @@ async fn reload(pool: &db::pool::DbPoolManager, user: &str, event: db::calendar:
         Ok(Some(e)) => e,
         _ => event,
     }
+}
+
+/// Longest UID a new event may be given.
+const MAX_UID_LEN: usize = 255;
+
+/// A UID as an iCalendar line carries it: printable, one line, not too long.
+fn uid_ok(uid: &str) -> bool {
+    uid.len() <= MAX_UID_LEN && !uid.chars().any(char::is_control)
 }
 
 /// More guests than an event may have are refused before anything is saved.
