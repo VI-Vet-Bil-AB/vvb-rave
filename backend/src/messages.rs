@@ -1,8 +1,8 @@
 //! Reading one message as the reading pane shows it: the body from the
 //! cache or the server (then cached and indexed), its conversation, and what
-//! the reader needs around it (sender trust, remote images, unsubscribe).
-//! Here for every caller: the web (`routes::messages`) and AI agents
-//! (`crate::mcp`).
+//! the reader needs around it (sender trust, remote images, unsubscribe);
+//! moving messages and setting their flags. Here for every caller: the web
+//! (`routes::messages`) and AI agents (`crate::mcp`).
 
 use std::sync::Arc;
 
@@ -12,9 +12,11 @@ use crate::db::messages::CacheMessageBodyParams;
 use crate::email_theme;
 use crate::error::AppError;
 use crate::link_proxy::LinkProxySecret;
-use crate::routes::messages::types::{AttachmentMeta, EmailTheme, MessageDetailResponse, ThreadMessage, parse_address_list, parse_flags};
+use crate::routes::messages::types::{AttachmentMeta, BulkMessageOpResponse, EmailTheme, MessageDetailResponse, ThreadMessage, parse_address_list, parse_flags};
 use crate::routes::AppServices;
-use crate::routes::messages::{PreparedBody, build_creds, cipher_for, may_read, prepare_body_for_cache, thread_message};
+use crate::routes::messages::{
+    PreparedBody, build_creds, cipher_for, may_change, may_read, may_set_flags, prepare_body_for_cache, remove_from_search_index, thread_message, validate_flags,
+};
 use crate::search::engine::IndexableMessage;
 
 /// Resolved message body, either read from cache or freshly fetched from IMAP.
@@ -482,6 +484,207 @@ pub(crate) async fn read(
         fetched_from: msg.fetched_from,
         sender_trust,
     })
+}
+
+
+/// Add `flags` to messages in `folder` (UIDs), or remove them, in one IMAP
+/// command and one database transaction, as `PATCH
+/// /api/messages/{folder}/flags/bulk` does for the web and `set_flags` for
+/// AI agents. In a shared mailbox `\Seen` alone needs only reading it.
+/// `failed_uids`: those not in the cache.
+pub(crate) async fn set_flags(
+    session: &SessionState,
+    services: &AppServices,
+    folder: &str,
+    uids: Vec<u32>,
+    flags: Vec<String>,
+    add: bool,
+) -> Result<BulkMessageOpResponse, AppError> {
+    let AppServices { imap_client, db_pool_manager, .. } = services;
+    validate_flags(&flags)?;
+    may_set_flags(session, folder, &flags)?;
+
+    if uids.is_empty() {
+        return Ok(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None });
+    }
+
+    let creds = build_creds(session);
+    let flag_refs: Vec<&str> = flags.iter().map(|s| s.as_str()).collect();
+
+    // IMAP UID commands silently skip UIDs that don't exist in the mailbox,
+    // so it's safe to send the full (possibly-bogus) UID set in one command.
+    if add {
+        imap_client
+            .add_flags_bulk(&creds, folder, &uids, &flag_refs)
+            .await
+            .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?;
+    } else {
+        imap_client
+            .remove_flags_bulk(&creds, folder, &uids, &flag_refs)
+            .await
+            .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?;
+    }
+
+    let folder = folder.to_string();
+    let failed_uids = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
+        let tx = crate::db::write_tx(conn).map_err(|e| format!("Transaction error: {e}"))?;
+
+        let found = db::messages::filter_existing_uids(&tx, &folder, &uids)?;
+        let mut failed_uids: Vec<u32> = uids.iter().copied().filter(|u| !found.contains(u)).collect();
+        failed_uids.sort_unstable();
+
+        for uid in uids.iter().filter(|u| found.contains(u)) {
+            let current_flags_csv: String = tx
+                .query_row(
+                    "SELECT flags FROM messages WHERE folder = ?1 AND uid = ?2",
+                    rusqlite::params![&folder, uid],
+                    |row| row.get(0),
+                )
+                .unwrap_or_default();
+
+            let mut current_flags: Vec<String> = if current_flags_csv.is_empty() {
+                vec![]
+            } else {
+                current_flags_csv.split(',').map(|s| s.to_string()).collect()
+            };
+
+            if add {
+                for flag in &flags {
+                    if !current_flags.contains(flag) {
+                        current_flags.push(flag.clone());
+                    }
+                }
+            } else {
+                current_flags.retain(|f| !flags.contains(f));
+            }
+
+            let new_flags_csv = current_flags.join(",");
+            db::messages::update_message_flags(&tx, &folder, *uid, &new_flags_csv)?;
+        }
+
+        db::folders::refresh_unread_count(&tx, &folder)?;
+
+        tx.commit()
+            .map_err(|e| format!("Transaction commit error: {e}"))?;
+        Ok(failed_uids)
+    })
+    .await
+    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
+
+    Ok(BulkMessageOpResponse { failed_uids, filter_suggestion: None })
+}
+
+/// Move messages (UIDs in `from_folder`) to `to_folder` in one IMAP command
+/// and one database transaction, as `POST /api/messages/move/bulk` does for
+/// the web and `move`/`archive` for AI agents. Both folders must be ones the
+/// user may change; the user's own moves count towards filter suggestions
+/// (#89). `failed_uids`: those not in the cache or that the
+/// server says it did not move.
+pub(crate) async fn move_messages(
+    session: &SessionState,
+    services: &AppServices,
+    from_folder: &str,
+    to_folder: &str,
+    uids: Vec<u32>,
+) -> Result<BulkMessageOpResponse, AppError> {
+    may_change(session, from_folder)?;
+    may_change(session, to_folder)?;
+    let AppServices { config, imap_client, db_pool_manager, search_engine, .. } = services;
+    let (from_folder, to_folder) = (from_folder.to_string(), to_folder.to_string());
+
+    if uids.is_empty() {
+        return Ok(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None });
+    }
+
+    let creds = build_creds(session);
+
+    // Filed by hand: counted for filter suggestions (#89), read before the
+    // move drops the rows.
+    let senders = if from_folder == to_folder {
+        Vec::new()
+    } else {
+        let messages = uids.iter().map(|uid| (*uid, from_folder.clone())).collect();
+        crate::routes::filter_suggestions::senders_of(session, db_pool_manager, messages, None).await
+    };
+    let filed_into = to_folder.clone();
+
+    // Move on IMAP server. IMAP UID commands silently skip UIDs that don't
+    // exist in the mailbox, so it's safe to send the full (possibly-bogus)
+    // UID set in one command.
+    let pairs = imap_client
+        .move_message_bulk(&creds, &from_folder, &uids, &to_folder)
+        .await
+        .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?;
+    // What the server moved, when it says (UIDPLUS COPYUID): a UID the cache
+    // still had but the server did not is gone already; its stale row is
+    // dropped below and it is reported as not found, not as moved.
+    let moved: Option<std::collections::HashSet<u32>> =
+        (!pairs.is_empty()).then(|| pairs.iter().map(|(uid, _)| *uid).collect());
+
+    remove_from_search_index(search_engine, &session.user_hash, &from_folder, uids.clone()).await;
+
+    let user = session.user_hash.clone();
+    let stats = db_pool_manager.stats().clone();
+    let failed_uids = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
+        // Moved into the inbox by hand: a muted conversation leaves it there.
+        crate::mute::note_move(conn, &user, &from_folder, &uids, &to_folder);
+        let tx = crate::db::write_tx(conn).map_err(|e| format!("Transaction error: {e}"))?;
+
+        let found = db::messages::filter_existing_uids(&tx, &from_folder, &uids)?;
+        let was_moved = |u: &u32| moved.as_ref().is_none_or(|m| m.contains(u));
+        let mut failed_uids: Vec<u32> = uids.iter().copied().filter(|u| !found.contains(u) || !was_moved(u)).collect();
+        let moved_count = found.iter().filter(|u| was_moved(u)).count() as u64;
+        stats.removed(&tx, &user, &from_folder, Some(&to_folder), moved_count);
+        failed_uids.sort_unstable();
+        failed_uids.dedup();
+
+        // Moved out of the Snoozed folder by hand: no longer snoozed.
+        db::snooze::cancel_for_uids(&tx, &from_folder, &uids)?;
+
+        let mut unread_moved = 0i32;
+        for uid in uids.iter().filter(|u| found.contains(u)) {
+            let was_unread = db::messages::get_single_message(&tx, &from_folder, *uid)?
+                .map(|m| !m.flags.contains("\\Seen"))
+                .unwrap_or(false);
+            if was_unread && was_moved(uid) {
+                unread_moved += 1;
+            }
+
+            // Delete from source folder cache. We don't keep the row in the
+            // destination because the UID changes after an IMAP MOVE, and a
+            // stale UID would cause 404s when trying to fetch the message body.
+            db::messages::delete_message(&tx, &from_folder, *uid)?;
+        }
+
+        // Refresh source folder unread count (now accurate since the rows are gone).
+        db::folders::refresh_unread_count(&tx, &from_folder)?;
+
+        // Bump destination folder unread count by however many moved messages were unread.
+        if unread_moved > 0 {
+            db::folders::adjust_unread_count(&tx, &to_folder, unread_moved)?;
+        }
+
+        // Invalidate destination folder cache so the next list request forces
+        // an IMAP resync and picks up the moved messages with their new UIDs.
+        db::folders::invalidate_folder_freshness(&tx, &to_folder)?;
+
+        tx.commit()
+            .map_err(|e| format!("Transaction commit error: {e}"))?;
+        Ok(failed_uids)
+    })
+    .await
+    .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
+
+    let filter_suggestion = crate::routes::filter_suggestions::after_user_action(
+        session,
+        config,
+        db_pool_manager,
+        senders,
+        crate::filter_suggest::Kind::Folder,
+        filed_into,
+    )
+    .await;
+    Ok(BulkMessageOpResponse { failed_uids, filter_suggestion })
 }
 
 #[cfg(test)]
