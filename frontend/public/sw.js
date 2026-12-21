@@ -4,24 +4,38 @@ const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 // Android and in the installed app, and keeps the app shell so it starts without
 // waiting for the network:
 // - build files (/_next/static/, hashed and never changed) and icons: from the
-//   cache, fetched once;
-// - pages: from the network, the cached copy only when the network fails or is
-//   slow (so a new deploy is picked up at once);
+//   cache, fetched once. Not worker scripts: a worker reads its chunk list
+//   from its own address (Turbopack's "#params=…"), the cache ignores that
+//   part, and a cached answer keeps the address it was stored under, so the
+//   worker started with an older build's chunks, which the server no longer
+//   has (#185);
+// - pages: from the network. The cached copy only when the network fails, or
+//   when it is slow (a phone waking up) and the copy belongs to the build the
+//   server sent last: a page of an older build would load chunks the server no
+//   longer has. When a page from the network shows a new build, the pages of
+//   older builds are dropped and open tabs are told (they reload into it);
 // - the API is never touched (mail data is kept by the app in IndexedDB).
-const STATIC_CACHE = "rave-static-v1";
-const PAGE_CACHE = "rave-pages-v2";
+// v2: drops v1, which could hold worker scripts with an older build's address
+// and the HTML page an older server sent for a missing chunk.
+const STATIC_CACHE = "rave-static-v2";
+// v3: pages carry the build they belong to (BUILD_HEADER).
+const PAGE_CACHE = "rave-pages-v3";
+// The build the server sent last (one entry, BUILD_KEY).
+const META_CACHE = "rave-meta-v1";
 // Things shared to the installed app (Web Share Target, see the manifest's
 // share_target) wait here until the app has put them in a new message.
 const SHARE_CACHE = "rave-share-v1";
 const MAX_STATIC = 300;
 const MAX_PAGES = 40;
 const PAGE_TIMEOUT_MS = 3000;
+const BUILD_HEADER = "x-rave-build";
+const BUILD_KEY = `${self.registration.scope}__build`;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
   event.waitUntil(
     (async () => {
-      const keep = new Set([STATIC_CACHE, PAGE_CACHE, SHARE_CACHE]);
+      const keep = new Set([STATIC_CACHE, PAGE_CACHE, META_CACHE, SHARE_CACHE]);
       for (const name of await caches.keys()) {
         if (name.startsWith("rave-") && !keep.has(name)) await caches.delete(name);
       }
@@ -36,6 +50,11 @@ function isStatic(path) {
     /^\/(icon|apple-touch-icon|favicon)[^/]*\.(png|svg|ico)$/.test(path.slice(BASE.length)) ||
     path.endsWith(".woff2")
   );
+}
+
+/** Worker scripts are left to the browser (see the top). */
+function isWorkerScript(request, url) {
+  return request.destination === "worker" || request.destination === "sharedworker" || url.hash !== "";
 }
 
 function isPage(request, path) {
@@ -67,41 +86,115 @@ function pageCacheKey(request) {
   return url.origin + url.pathname;
 }
 
+/**
+ * The build id in a page of the app (Next puts it in the page's data as
+ * "b":"rave-…", see next.config.ts), or null (not an app page, or a .txt
+ * payload, which has none).
+ */
+function buildOf(text) {
+  const m = /\\?"b\\?"\s*:\s*\\?"(rave-[0-9a-z]+-[0-9a-z]+)\\?"/.exec(text);
+  return m ? m[1] : null;
+}
+
+/**
+ * Whether a cached page may answer while the network has not (yet). When the
+ * network failed (offline, the server restarting): any copy, better than
+ * nothing. When it is only slow: a copy of the build the server sent last,
+ * never one of an older build (its chunks are gone from the server).
+ */
+function mayServeCached({ networkFailed, cachedBuild, currentBuild }) {
+  if (networkFailed) return true;
+  return !!cachedBuild && cachedBuild === currentBuild;
+}
+
+let currentBuildMemo;
+async function currentBuild() {
+  if (currentBuildMemo === undefined) {
+    const res = await (await caches.open(META_CACHE)).match(BUILD_KEY);
+    currentBuildMemo = res ? (await res.text()) || null : null;
+  }
+  return currentBuildMemo;
+}
+
+/** Tell open tabs which build the server has now (they reload into a new one). */
+async function announceBuild(build, client) {
+  const targets = client ? [client] : await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const c of targets) c.postMessage({ type: "rave-build", build });
+}
+
+/**
+ * Keep a page from the network, marked with its build. A page of a new build
+ * drops the pages of older builds (a slow network must not bring them back)
+ * and is announced to open tabs.
+ */
+async function storePage(cache, key, res) {
+  const text = await res.text();
+  const build = buildOf(text);
+  const headers = new Headers(res.headers);
+  // The text is already decoded: no encoding or length of the wire copy.
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  if (build) headers.set(BUILD_HEADER, build);
+  await cache.put(key, new Response(text, { status: res.status, statusText: res.statusText, headers }));
+  if (build && build !== (await currentBuild())) {
+    currentBuildMemo = build;
+    await (await caches.open(META_CACHE)).put(BUILD_KEY, new Response(build));
+    for (const req of await cache.keys()) {
+      if (req.url === key) continue;
+      const old = await cache.match(req);
+      if (!old || old.headers.get(BUILD_HEADER) !== build) await cache.delete(req);
+    }
+    await announceBuild(build);
+  }
+  void trim(cache, MAX_PAGES);
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(STATIC_CACHE);
   const hit = await cache.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok && res.type === "basic") {
+  // Never an HTML page as a build file (an older server answered a missing
+  // chunk with the app's page).
+  const type = res.headers?.get("content-type") || "";
+  if (res.ok && res.type === "basic" && !type.startsWith("text/html")) {
     await cache.put(request, res.clone());
     void trim(cache, MAX_STATIC);
   }
   return res;
 }
 
-async function networkFirst(request) {
-  const cache = await caches.open(PAGE_CACHE);
+function networkFirst(event) {
+  const request = event.request;
   const key = pageCacheKey(request);
+  const cacheP = caches.open(PAGE_CACHE);
+  // Stored (and a new build announced) even after a cached copy has answered:
+  // the worker is kept alive until then.
   const network = fetch(request).then(async (res) => {
-    if (res.ok && res.type === "basic") {
-      await cache.put(key, res.clone());
-      void trim(cache, MAX_PAGES);
-    }
+    if (res.ok && res.type === "basic") await storePage(await cacheP, key, res.clone());
     return res;
   });
-  // A slow network (a phone waking up) falls back to the cached page after a
-  // moment; the fresh copy is still stored for next time.
-  const timeout = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT_MS));
-  try {
-    const res = await Promise.race([network, timeout.then(() => undefined)]);
-    if (res) return res;
-    const cached = await cache.match(key);
-    return cached || (await network);
-  } catch {
-    const cached = await cache.match(key);
-    if (cached) return cached;
-    throw new Error("offline and not cached");
-  }
+  event.waitUntil(network.catch(() => {}));
+  return (async () => {
+    const cache = await cacheP;
+    const cachedIf = async (networkFailed) => {
+      const cached = await cache.match(key);
+      if (!cached) return undefined;
+      const cachedBuild = cached.headers?.get(BUILD_HEADER) || null;
+      return mayServeCached({ networkFailed, cachedBuild, currentBuild: await currentBuild() }) ? cached : undefined;
+    };
+    const timeout = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT_MS));
+    try {
+      const res = await Promise.race([network, timeout.then(() => undefined)]);
+      if (res) return res;
+      // Slow: a copy of the current build, else keep waiting.
+      return (await cachedIf(false)) || (await network);
+    } catch {
+      const cached = await cachedIf(true);
+      if (cached) return cached;
+      throw new Error("offline and not cached");
+    }
+  })();
 }
 
 self.addEventListener("fetch", (event) => {
@@ -113,11 +206,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.method !== "GET") return;
+  if (isWorkerScript(request, url)) return;
   if (isStatic(url.pathname)) {
     event.respondWith(cacheFirst(request));
   } else if (isPage(request, url.pathname)) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(event));
   }
+});
+
+// A tab asks which build the server sent last (it may have started from a
+// cached page before the announcement could reach it).
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "rave-build?") return;
+  event.waitUntil(
+    (async () => {
+      const build = await currentBuild();
+      if (build && event.source) await announceBuild(build, event.source);
+    })(),
+  );
 });
 
 // --- Web Share Target ---

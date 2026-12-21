@@ -757,7 +757,26 @@ pub fn create_router(svc: AppServices) -> Router {
     let (app, rules) = app_routes(&config).into_parts();
 
     let index_path = Path::new(&config.static_dir).join("index.html");
-    let static_service = ServeDir::new(&config.static_dir).fallback(ServeFile::new(index_path));
+    // The start page for a path that is no file of the web app (a page route
+    // the app handles itself), but a plain 404 for build files and other
+    // assets. A tab still running the previous build asks for chunks this
+    // build no longer has: answered with the HTML page (200), the browser got
+    // a script that does not parse (or a worker's importScripts failed)
+    // instead of a load error the app can see, and the answer was even kept as
+    // an immutable build file.
+    let index_page = ServeFile::new(index_path);
+    let app_page_fallback = tower::service_fn(move |req: axum::extract::Request| {
+        use axum::response::IntoResponse;
+        use tower::ServiceExt;
+        let index_page = index_page.clone();
+        async move {
+            if is_asset_path(req.uri().path()) {
+                return Ok::<_, std::convert::Infallible>(axum::http::StatusCode::NOT_FOUND.into_response());
+            }
+            Ok(index_page.oneshot(req).await?.into_response())
+        }
+    });
+    let static_service = ServeDir::new(&config.static_dir).fallback(app_page_fallback);
 
     let demo_state = crate::demo::DemoState::new(&config, crate::demo::Policy::new(rules));
     let mut inner = app
@@ -900,6 +919,23 @@ async fn deny_framing(framing_allowed: bool, csp_enabled: bool, req: axum::extra
     resp
 }
 
+/// Whether a path (below BASE_PATH) names a build file or another asset rather
+/// than a page: anything under `/_next/`, and files with an asset extension.
+fn is_asset_path(path: &str) -> bool {
+    if path.starts_with("/_next/") || path.contains("/_next/static/") {
+        return true;
+    }
+    let last = path.rsplit('/').next().unwrap_or("");
+    let Some((_, ext)) = last.rsplit_once('.') else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "js" | "mjs" | "css" | "map" | "json" | "txt" | "wasm" | "woff" | "woff2" | "ttf" | "otf" | "png" | "jpg" | "jpeg"
+            | "gif" | "webp" | "avif" | "svg" | "ico" | "webmanifest"
+    )
+}
+
 /// Cache rules for the web app's files. Hashed build output under `/_next/static/`
 /// never changes, so browsers may keep it for good; everything else (the pages,
 /// sw.js, the manifest, icons) must be revalidated, or a browser guesses a cache
@@ -910,7 +946,10 @@ async fn static_cache_headers(req: axum::extract::Request, next: middleware::Nex
     if path.contains("/api/") || resp.headers().contains_key(axum::http::header::CACHE_CONTROL) {
         return resp;
     }
-    let value = if path.contains("/_next/static/") {
+    // Only a build file that was found may be kept for good: a 404 for one an
+    // older build asked for must not stick.
+    let found = resp.status().is_success() || resp.status() == axum::http::StatusCode::NOT_MODIFIED;
+    let value = if path.contains("/_next/static/") && found {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"

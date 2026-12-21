@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useUiStore } from "@/stores/useUiStore";
 import { useComposeStore } from "@/stores/useComposeStore";
+import { handleAssetLoadFailure, isAssetLoadError } from "@/lib/appBuild";
 
 /**
  * A part of the app loaded on first use, tried again until it comes: loaded while
@@ -19,7 +20,8 @@ import { useComposeStore } from "@/stores/useComposeStore";
  * view kept its spinner for good. Waits 1, 2, 4 … up to 15 s between tries, and
  * tries at once when the browser comes back online or the tab is shown again.
  * A chunk the server no longer has (a new version was deployed) reloads the
- * page once, so the new version's files are used.
+ * page once into the new version (lib/appBuild), or offers to while a
+ * message is being written.
  */
 export function retryImport<T>(load: () => Promise<T>): () => Promise<T> {
   return () =>
@@ -46,12 +48,8 @@ export function retryImport<T>(load: () => Promise<T>): () => Promise<T> {
             resolve(v);
           },
           (e: unknown) => {
-            const msg = String((e as Error)?.message ?? e);
-            if (/Loading chunk .* failed|ChunkLoadError/.test(msg) && /404/.test(msg) && typeof window !== "undefined" && !sessionStorage.getItem("rave.chunkReload")) {
-              sessionStorage.setItem("rave.chunkReload", "1");
-              window.location.reload();
-              return;
-            }
+            // A new build is out: reloads into it (once), or offers to.
+            if (isAssetLoadError(e) && typeof window !== "undefined") void handleAssetLoadFailure();
             timer = setTimeout(again, wait);
             wait = Math.min(wait * 2, 15_000);
           },
