@@ -674,6 +674,85 @@ async fn meetings_from_a_phone_are_sent_by_rave_with_a_schedule_status() {
     assert_eq!(itip_sent(&e, &e.alice.1).len(), n, "not from the owner");
 }
 
+/// What a REPLY by mail leaves (`scheduling::incoming`): a guest's answer.
+fn answered(e: &Env, uid: &str, answers: &str) {
+    let conn = test_open_db(&e._t.data, &e.alice.1);
+    let n = conn.execute("UPDATE calendar_events SET guest_status = ?2 WHERE uid = ?1 AND series_id IS NULL", [uid, answers]).unwrap();
+    assert_eq!(n, 1);
+}
+
+fn partstat_of(object: &str, guest: &str) -> String {
+    let unfolded = object.replace("\r\n ", "");
+    let line = unfolded.lines().find(|l| l.starts_with("ATTENDEE") && l.ends_with(guest)).unwrap_or_else(|| panic!("{guest}: {object}"));
+    line.split(';').find_map(|p| p.strip_prefix("PARTSTAT=")).map(|p| p.split(':').next().unwrap().to_string()).unwrap_or_else(|| "NEEDS-ACTION".into())
+}
+
+#[tokio::test]
+async fn the_organizers_phone_sees_the_guests_answers() {
+    let mut e = env().await;
+    keep_logins(&mut e);
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/m.ics");
+    let two = with_guest("m@x", "20270310T090000Z", "Review").replace("ATTENDEE", "ATTENDEE;CN=Other:mailto:other@example.org\r\nATTENDEE");
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[], &two).await.0, StatusCode::CREATED);
+    let (_, h, sent) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert_eq!(partstat_of(&sent, "mailto:guest@example.org"), "NEEDS-ACTION");
+    let before = etag(&h).unwrap();
+
+    // The guest accepts by mail: the phone finds a new ETag and the answer.
+    answered(&e, "m@x", r#"{"guest@example.org":{"partstat":"ACCEPTED","dtstamp":"20270301T100000Z"}}"#);
+    let (_, h, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert_ne!(etag(&h).unwrap(), before);
+    assert_eq!(partstat_of(&got, "mailto:guest@example.org"), "ACCEPTED", "{got}");
+    assert_eq!(partstat_of(&got, "mailto:other@example.org"), "NEEDS-ACTION");
+    let multiget = format!(
+        r#"<?xml version="1.0"?><C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-data/></D:prop><D:href>{res}</D:href></C:calendar-multiget>"#
+    );
+    let (_, _, rep) = e.dav(Some(&a), "REPORT", &format!("/dav/calendars/alice@example.com/{uid}/"), &[("depth", "1")], &multiget).await;
+    assert!(rep.contains("PARTSTAT=ACCEPTED;SCHEDULE-STATUS=1.1:mailto:guest@example.org"), "{rep}");
+
+    // The phone renames it (sending its copy back): the answer stays.
+    let tag = etag(&h).unwrap();
+    let renamed = got.replace("SUMMARY:Review", "SUMMARY:Review (agenda)");
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[("if-match", &tag)], &renamed).await.0, StatusCode::NO_CONTENT);
+    let (_, _, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert!(got.contains("SUMMARY:Review (agenda)"), "{got}");
+    assert_eq!(partstat_of(&got, "mailto:guest@example.org"), "ACCEPTED", "{got}");
+
+    // A guest taken off: their answer goes with them.
+    answered(&e, "m@x", r#"{"guest@example.org":{"partstat":"ACCEPTED"},"other@example.org":{"partstat":"DECLINED"}}"#);
+    let (_, _, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert_eq!(partstat_of(&got, "mailto:other@example.org"), "DECLINED", "{got}");
+    let without_other = got.replace("\r\n ", "").lines().filter(|l| !l.ends_with("mailto:other@example.org")).collect::<Vec<_>>().join("\r\n") + "\r\n";
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[], &without_other).await.0, StatusCode::NO_CONTENT);
+    let stored: Option<String> = test_open_db(&e._t.data, &e.alice.1)
+        .query_row("SELECT guest_status FROM calendar_events WHERE uid = 'm@x'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stored.as_deref(), Some(r#"{"guest@example.org":{"partstat":"ACCEPTED"}}"#));
+    let (_, _, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert!(!got.contains("other@example.org"), "{got}");
+
+    // A new time: everyone is asked again, even though the phone's copy still says ACCEPTED.
+    let moved = got.replace("20270310T090000Z", "20270310T100000Z").replace("DTSTAMP:", "SEQUENCE:1\r\nDTSTAMP:");
+    assert!(moved.contains("PARTSTAT=ACCEPTED"));
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[], &moved).await.0, StatusCode::NO_CONTENT);
+    let (_, _, got) = e.dav(Some(&a), "GET", &res, &[], "").await;
+    assert_eq!(partstat_of(&got, "mailto:guest@example.org"), "NEEDS-ACTION", "{got}");
+    let conn = test_open_db(&e._t.data, &e.alice.1);
+    let stored: Option<String> = conn.query_row("SELECT guest_status FROM calendar_events WHERE uid = 'm@x'", [], |r| r.get(0)).unwrap();
+    assert_eq!(stored, None);
+
+    // Someone else's meeting (Rave sent nothing): the object says what it says.
+    let theirs = with_guest("t@x", "20270311T090000Z", "Theirs")
+        .replace("ORGANIZER:mailto:alice@example.com", "ORGANIZER:mailto:dave@example.org")
+        .replace("ATTENDEE;PARTSTAT=NEEDS-ACTION", "ATTENDEE;PARTSTAT=TENTATIVE");
+    let other = format!("/dav/calendars/alice@example.com/{uid}/t.ics");
+    assert_eq!(e.dav(Some(&a), "PUT", &other, &[], &theirs).await.0, StatusCode::CREATED);
+    let (_, _, got) = e.dav(Some(&a), "GET", &other, &[], "").await;
+    assert_eq!(partstat_of(&got, "mailto:guest@example.org"), "TENTATIVE", "{got}");
+}
+
 // ---------------------------------------------------------------------------
 // Free/busy (#20)
 // ---------------------------------------------------------------------------

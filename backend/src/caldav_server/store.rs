@@ -270,3 +270,31 @@ pub fn delete(conn: &Connection, calendar: i64, master_id: &str) -> Result<bool,
     Ok(n > 0)
 }
 
+/// After a client changed a meeting (`before` → `after`, as the client
+/// sees them): the guests' stored answers still hold for guests who stay,
+/// and none hold after a significant change (new time, place, repetition:
+/// RFC 5546 §2.1.4, they are asked again), as the web form does. Writes
+/// only when something changes (each write bumps the revision).
+pub fn keep_answers(conn: &Connection, master_id: &str, before: &str, after: &str) -> Result<(), String> {
+    use crate::calendar::scheduling::{significant_change, Object};
+    let stored: Option<Option<String>> =
+        conn.query_row("SELECT guest_status FROM calendar_events WHERE id = ?1", [master_id], |r| r.get(0)).optional().map_err(sql)?;
+    let Some(Some(json)) = stored else { return Ok(()) };
+    let statuses = crate::calendar::scheduling::own::read_statuses(Some(&json));
+    if statuses.is_empty() {
+        return Ok(());
+    }
+    let (Some(b), Some(a)) = (Object::parse(before, None), Object::parse(after, None)) else { return Ok(()) };
+    let kept: crate::calendar::scheduling::own::Statuses = if significant_change(&b, &a) {
+        Default::default()
+    } else {
+        let guests: Vec<String> = a.guests().into_iter().map(|g| g.email).collect();
+        statuses.iter().filter(|(k, _)| guests.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect()
+    };
+    if kept == statuses {
+        return Ok(());
+    }
+    let json = (!kept.is_empty()).then(|| serde_json::to_string(&kept).unwrap_or_default());
+    conn.execute("UPDATE calendar_events SET guest_status = ?2 WHERE id = ?1", params![master_id, json]).map_err(sql)?;
+    Ok(())
+}

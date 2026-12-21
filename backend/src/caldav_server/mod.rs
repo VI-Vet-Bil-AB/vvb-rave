@@ -817,6 +817,9 @@ impl Ctx {
                     }
                 };
                 let id = store::put(c, coll.cal_id, existing.as_ref().map(|r| r.master_id.as_str()), &n, &projected, &raw, &actor).map_err(Fail::internal)?;
+                if let Some(b) = before.as_deref() {
+                    store::keep_answers(c, &id, b, &raw).map_err(Fail::internal)?;
+                }
                 let after = render(c, coll, &id)?;
                 let etag = store::find(c, coll.cal_id, &n).map_err(Fail::internal)?.map(|r| r.etag).unwrap_or_default();
                 Ok((existing.is_none(), etag, before, after, id, before_event))
