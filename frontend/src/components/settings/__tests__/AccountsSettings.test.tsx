@@ -7,6 +7,7 @@ import type { FetchAccount } from "@/hooks/useFetchAccounts";
 import type { GoogleAccount } from "@/hooks/useGoogleCalendars";
 import type { Identity } from "@/types/identity";
 import { useSettingsTarget } from "@/lib/settingsTarget";
+import { searchSettings, SETTINGS_INDEX } from "@/lib/settingsRegistry";
 import { addTargetId } from "@/lib/addSources";
 import { useCalDavDialog } from "@/hooks/useCalDavAccounts";
 import { AccountsSettings } from "../accounts/AccountsSettings";
@@ -1099,6 +1100,40 @@ describe("Accounts", () => {
       } finally {
         Object.defineProperty(window, "location", { configurable: true, value: loc });
       }
+    });
+
+    it("has a settings-search entry for every choice in + Add", async () => {
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [whatsapp, { ...whatsapp, id: "signal", name: "Signal bridge", network: "signal", logins: [] }];
+      capabilities = [...capabilities, "calendar_caldav"];
+      caldav = { available: true, accounts: [] };
+      renderIt();
+      await screen.findByRole("article", { name: "WhatsApp: +46 70 000 00 00" });
+      fireEvent.click(screen.getByTestId("accounts-add"));
+      const chooser = await screen.findByTestId("add-chooser");
+      const choices = within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice")!);
+      expect(choices).toEqual(expect.arrayContaining(["gmail", "imap", "google", "caldav", "subscription", "immich", "rave", "chat-whatsapp", "chat-signal"]));
+      const indexed = new Set(SETTINGS_INDEX.map((e) => e.id));
+      for (const c of choices) expect(indexed.has(addTargetId(c)), c).toBe(true);
+    });
+
+    it.each([
+      ["gmail", "gmail"],
+      ["whatsapp", "chat-whatsapp"],
+      ["immich", "immich"],
+      ["ics", "subscription"],
+    ])("a search for %s opens + Add at its choice", async (query, choice) => {
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [whatsapp];
+      const [hit] = searchSettings(query);
+      expect(hit.tab).toBe("accounts");
+      expect(hit.id).toBe(addTargetId(choice));
+      act(() => useSettingsTarget.getState().request(hit.id));
+      renderIt();
+      const chooser = await screen.findByTestId("add-chooser");
+      const button = within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === choice)!;
+      expect(button.id).toBe(hit.id);
+      await waitFor(() => expect(document.activeElement).toBe(button));
     });
 
     it("opens + Add at a feature's group when a feature tab asks", async () => {
