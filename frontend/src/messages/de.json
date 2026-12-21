@@ -597,8 +597,6 @@
       "outcomeExpired": "Die Anmeldung hat zu lange gedauert; versuch es erneut",
       "outcomeFailed": "Google hat die Anmeldung nicht akzeptiert; versuch es erneut",
       "outcomeUnavailable": "Google-Kalender sind auf diesem Server nicht eingerichtet",
-      "accountsMoved": "Google-Kalender und Abonnements",
-      "accountsMovedHint": "Google-Konten und ihre Kalender findest du unter <link>Mein Konto › Konten</link>, zusammen mit dem Rest jedes Kontos. Kalenderabonnements (.ics- und webcal://-Adressen) sind auf derselben Seite, unter den Konten.",
       "ownCalendars": "Eigene Kalender",
       "ownCalendarsHint": "Weitere Kalender, zum Beispiel einen für die Familie, legst du im Kalender an: „Neuer Kalender“ steht unter deinen Kalendern. Zum Teilen öffnest du dort das ⋯-Menü des Kalenders und wählst „Teilen…“. Alle, mit denen du teilst, brauchen eine eigene Rave-Anmeldung und bekommen „Lesen“, „Lesen und bearbeiten“ oder „Nur frei/gebucht“.",
       "outcomeConnectedWhat": "{account} verbunden: {what}",
@@ -1585,8 +1583,8 @@
       },
       "addAccount": {
         "label": "Konto hinzufügen",
-        "description": "Ein weiteres Konto mit seiner E-Mail-Adresse verbinden",
-        "keywords": "neues Konto, verbinden, mit Google anmelden, mit Microsoft anmelden"
+        "description": "Jede Art von Konto: E-Mail, Kalender und Kontakte, Chat, Fotos oder ein weiteres Rave-Postfach",
+        "keywords": "neues konto, verbinden, mit google anmelden, mit microsoft anmelden"
       },
       "accountSmtp": {
         "label": "Über ein Konto senden",
@@ -1777,6 +1775,111 @@
         "label": "Aktivität aufbewahren",
         "description": "Wie viele Tage das Aktivitätsprotokoll aufbewahrt wird",
         "keywords": "Aufbewahrung, Tage, Verlauf"
+      },
+      "addGmail": {
+        "label": "Gmail hinzufügen",
+        "description": "E-Mail eines Gmail- oder Google-Workspace-Kontos, auf Wunsch mit Kalendern, Kontakten und Aufgaben",
+        "keywords": "konto hinzufügen, verbinden, e-mail"
+      },
+      "addMicrosoft": {
+        "label": "Outlook oder Microsoft 365 hinzufügen",
+        "description": "E-Mail von Outlook.com, Hotmail oder Microsoft 365, auf Wunsch mit Kalender",
+        "keywords": "konto hinzufügen, verbinden, e-mail"
+      },
+      "addImap": {
+        "label": "Anderes E-Mail-Konto hinzufügen (IMAP)",
+        "description": "E-Mail von jedem anderen Mailserver abrufen und darüber senden",
+        "keywords": "andere e-mail, arbeitskonto, eigene domain, web.de, konto hinzufügen"
+      },
+      "addGoogle": {
+        "label": "Google-Kalender und -Kontakte hinzufügen",
+        "description": "Kalender, Kontakte, Aufgaben oder Drive eines Google-Kontos, ohne seine E-Mail",
+        "keywords": "google kalender, google kontakte, synchronisieren"
+      },
+      "addCaldav": {
+        "label": "Kalender- und Kontaktkonto hinzufügen (CalDAV/CardDAV)",
+        "description": "Kalender und Adressbücher von Nextcloud, iCloud, Fastmail und anderen Servern",
+        "keywords": "kalenderkonto, adressbuch, kontakte"
+      },
+      "addSubscription": {
+        "label": "Kalender abonnieren (ICS)",
+        "description": "Ein Kalenderlink (ICS oder webcal), etwa Feiertage oder der Spielplan eines Teams",
+        "keywords": "abonnement, kalenderlink, feiertage"
+      },
+      "addImmich": {
+        "label": "Immich verbinden",
+        "description": "Deine Fotos und Alben von einem Immich-Server",
+        "keywords": "fotos, bilder, galerie, alben"
+      },
+      "addRave": {
+        "label": "Bei einem weiteren Rave-Postfach anmelden",
+        "description": "Ein zweites Postfach auf diesem oder einem anderen Rave-Server, gewechselt über das Kontomenü",
+        "keywords": "weiteres postfach, konto wechseln, mehrere konten"
+      },
+      "addChatWhatsapp": {
+        "label": "WhatsApp hinzufügen",
+        "description": "Deine Chats auf WhatsApp in Rave",
+        "keywords": "chat, brücke, verbinden, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Signal hinzufügen",
+        "description": "Deine Chats auf Signal in Rave",
+        "keywords": "chat, brücke, verbinden, signal"
+      },
+      "addChatTelegram": {
+        "label": "Telegram hinzufügen",
+        "description": "Deine Chats auf Telegram in Rave",
+        "keywords": "chat, brücke, verbinden, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Google Messages hinzufügen",
+        "description": "Deine Chats auf Google Messages in Rave",
+        "keywords": "chat, brücke, verbinden, google messages"
+      },
+      "addChatSlack": {
+        "label": "Slack hinzufügen",
+        "description": "Deine Chats auf Slack in Rave",
+        "keywords": "chat, brücke, verbinden, slack"
+      },
+      "addChatFacebook": {
+        "label": "Messenger hinzufügen",
+        "description": "Deine Chats auf Messenger in Rave",
+        "keywords": "chat, brücke, verbinden, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Instagram hinzufügen",
+        "description": "Deine Chats auf Instagram in Rave",
+        "keywords": "chat, brücke, verbinden, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "LinkedIn hinzufügen",
+        "description": "Deine Chats auf LinkedIn in Rave",
+        "keywords": "chat, brücke, verbinden, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Bluesky hinzufügen",
+        "description": "Deine Chats auf Bluesky in Rave",
+        "keywords": "chat, brücke, verbinden, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "X hinzufügen",
+        "description": "Deine Chats auf X in Rave",
+        "keywords": "chat, brücke, verbinden, x"
+      },
+      "calendarAccounts": {
+        "label": "Kalenderkonten",
+        "description": "Woher die Kalender kommen: Google, Microsoft, CalDAV und Abonnements, mit + Hinzufügen",
+        "keywords": "google kalender, abonnement, kalender hinzufügen, kalender importieren"
+      },
+      "contactsAccounts": {
+        "label": "Kontaktkonten",
+        "description": "Woher die Adressbücher kommen: Google und CardDAV, mit + Hinzufügen",
+        "keywords": "google kontakte, adressbuch, kontakte hinzufügen, kontakte importieren"
+      },
+      "chatAccounts": {
+        "label": "Chat-Konten",
+        "description": "Deine Konten bei WhatsApp, Signal, Slack und anderen, mit + Hinzufügen",
+        "keywords": "chat hinzufügen, erneut anmelden, brücke"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Die behaltenen Nachrichten konnten nicht gelöscht werden: {error}",
       "betaBadge": "Beta",
       "betaText": "Chat ist neu und noch in der Beta. Er wird täglich genutzt, aber rechne mit Ecken und Kanten; was funktioniert, unterscheidet sich je nach Netzwerk.",
-      "betaReport": "Problem melden",
-      "accountsTitle": "Chat-Konten",
-      "accountsMoved": "Deine Konten bei WhatsApp, Signal, Slack und anderen Netzwerken findest du unter Einstellungen → Konten, bei deinen anderen Konten. Eines, das sich neu anmelden muss, steht auch hier.",
-      "openAccounts": "Konten öffnen"
+      "betaReport": "Problem melden"
     },
     "chatMatrix": {
       "title": "Ihr Matrix-Konto",
@@ -3191,6 +3291,21 @@
         "description": "Ältere Einträge und ihre Nachrichtendetails werden entfernt. Das ändert nie, was abgerufen, aufgeräumt oder gespiegelt wird.",
         "days": "{count, plural, one {# Tag} other {# Tage}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Konten",
+      "none": "Noch keine.",
+      "open": "In Konten verwalten",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Kalender- und Kontaktkonto",
+      "kindSubscription": "Abonnement",
+      "calendarDescription": "Die Kalender deiner Google- und Microsoft-Konten, Kalender- und Kontaktkonten und Abonnements. Sie werden unter Einstellungen → Konten hinzugefügt und verwaltet.",
+      "contactsDescription": "Die Adressbücher deiner Google-Konten und Kalender- und Kontaktkonten. Sie werden unter Einstellungen → Konten hinzugefügt und verwaltet.",
+      "chatDescription": "Deine Konten bei WhatsApp, Signal, Slack und anderen Netzwerken. Sie werden unter Einstellungen → Konten hinzugefügt und verwaltet.",
+      "addCalendar": "Kalender hinzufügen",
+      "addContacts": "Kontakte hinzufügen",
+      "addChat": "Chat-Konto hinzufügen"
     }
   },
   "mailList": {

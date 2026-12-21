@@ -66,7 +66,11 @@ of account. It opens a chooser grouped by what an account brings:
 - **Another Rave mailbox**: signing in to a second mailbox on this or another Rave server.
 
 What this server cannot add (CalDAV not set up, no Google sign-in) is shown greyed, with why; in
-the public demo only *Another Rave mailbox* can be picked. The page below it:
+the public demo only *Another Rave mailbox* can be picked. The search in Settings finds each kind
+by name ("gmail", "outlook", "whatsapp", "immich", "caldav", "ics"…) and opens the chooser at that
+choice. Settings → Calendar, Contacts and Chat each have an **Accounts** section too: the accounts
+that feature gets its data from, and a *+ Add* that opens the chooser at that feature's group. The
+page below it:
 
 - **Your accounts**: one list of cards. Each card has chips for what the account brings — *Mail*,
   *Calendar*, *Contacts*, *Tasks*, *Chat*, *Photos* — green when on, red for a problem, grey when

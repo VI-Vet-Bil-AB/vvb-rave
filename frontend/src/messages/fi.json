@@ -597,8 +597,6 @@
       "outcomeExpired": "Kirjautuminen kesti liian kauan; yritä uudelleen",
       "outcomeFailed": "Google ei hyväksynyt kirjautumista; yritä uudelleen",
       "outcomeUnavailable": "Google-kalentereita ei ole määritetty tällä palvelimella",
-      "accountsMoved": "Google-kalenterit ja tilaukset",
-      "accountsMovedHint": "Google-tilit ja niiden kalenterit ovat kohdassa <link>Oma tili › Tilit</link> yhdessä kunkin tilin muiden asetusten kanssa. Kalenteritilaukset (.ics- ja webcal://-osoitteet) ovat samalla sivulla tilien alapuolella.",
       "ownCalendars": "Omat kalenterit",
       "ownCalendarsHint": "Luo lisää kalentereita, esimerkiksi perheelle, Kalenterissa: ”Uusi kalenteri” on kalenteriesi alla. Jaa kalenteri avaamalla sen ⋯-valikko ja valitsemalla ”Jaa…”. Jokainen, jolle jaat, tarvitsee oman Rave-tunnuksen ja saa oikeuden ”Luku”, ”Luku ja muokkaus” tai ”Vain vapaa/varattu”.",
       "outcomeConnectedWhat": "{account} yhdistetty: {what}",
@@ -1585,7 +1583,7 @@
       },
       "addAccount": {
         "label": "Lisää tili",
-        "description": "Yhdistä toinen tili sen sähköpostiosoitteella",
+        "description": "Kaikenlaiset tilit: sähköposti, kalenterit ja yhteystiedot, chat, kuvat tai toinen Rave-postilaatikko",
         "keywords": "uusi tili, yhdistä, kirjaudu googlella, kirjaudu microsoftilla"
       },
       "accountSmtp": {
@@ -1777,6 +1775,111 @@
         "label": "Säilytä toiminta",
         "description": "Kuinka monta päivää toimintaloki säilytetään",
         "keywords": "säilytys, päivät, historia"
+      },
+      "addGmail": {
+        "label": "Lisää Gmail",
+        "description": "Gmail- tai Google Workspace -tilin sähköposti ja halutessasi sen kalenterit, yhteystiedot ja tehtävät",
+        "keywords": "lisää tili, yhdistä, sähköposti"
+      },
+      "addMicrosoft": {
+        "label": "Lisää Outlook tai Microsoft 365",
+        "description": "Outlook.comin, Hotmailin tai Microsoft 365:n sähköposti ja halutessasi kalenteri",
+        "keywords": "lisää tili, yhdistä, sähköposti"
+      },
+      "addImap": {
+        "label": "Lisää muu sähköpostitili (IMAP)",
+        "description": "Hae sähköpostit mistä tahansa postipalvelimesta ja lähetä sen kautta",
+        "keywords": "muu sähköposti, työtili, oma verkkotunnus, lisää tili"
+      },
+      "addGoogle": {
+        "label": "Lisää Google-kalenterit ja -yhteystiedot",
+        "description": "Google-tilin kalenterit, yhteystiedot, tehtävät tai Drive ilman sähköpostia",
+        "keywords": "google kalenteri, google yhteystiedot, synkronoi"
+      },
+      "addCaldav": {
+        "label": "Lisää kalenteri- ja yhteystietotili (CalDAV/CardDAV)",
+        "description": "Kalenterit ja osoitekirjat Nextcloudista, iCloudista, Fastmailista ja muilta palvelimilta",
+        "keywords": "kalenteritili, osoitekirja, yhteystiedot"
+      },
+      "addSubscription": {
+        "label": "Tilaa kalenteri (ICS)",
+        "description": "Kalenterilinkki (ICS tai webcal), esimerkiksi pyhäpäivät tai joukkueen ohjelma",
+        "keywords": "tilaus, kalenterilinkki, pyhäpäivät"
+      },
+      "addImmich": {
+        "label": "Yhdistä Immich",
+        "description": "Kuvasi ja albumisi Immich-palvelimelta",
+        "keywords": "kuvat, valokuvat, galleria, albumit"
+      },
+      "addRave": {
+        "label": "Kirjaudu toiseen Rave-postilaatikkoon",
+        "description": "Toinen postilaatikko tällä tai toisella Rave-palvelimella, vaihdettavissa tilivalikosta",
+        "keywords": "toinen postilaatikko, vaihda tiliä, useita tilejä"
+      },
+      "addChatWhatsapp": {
+        "label": "Lisää WhatsApp",
+        "description": "WhatsApp-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Lisää Signal",
+        "description": "Signal-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, signal"
+      },
+      "addChatTelegram": {
+        "label": "Lisää Telegram",
+        "description": "Telegram-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Lisää Google Messages",
+        "description": "Google Messages-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, google messages"
+      },
+      "addChatSlack": {
+        "label": "Lisää Slack",
+        "description": "Slack-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, slack"
+      },
+      "addChatFacebook": {
+        "label": "Lisää Messenger",
+        "description": "Messenger-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Lisää Instagram",
+        "description": "Instagram-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Lisää LinkedIn",
+        "description": "LinkedIn-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Lisää Bluesky",
+        "description": "Bluesky-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Lisää X",
+        "description": "X-keskustelusi Ravessa",
+        "keywords": "chat, silta, yhdistä, x"
+      },
+      "calendarAccounts": {
+        "label": "Kalenteritilit",
+        "description": "Mistä kalenterit tulevat: Google, Microsoft, CalDAV ja tilaukset, ja + Lisää",
+        "keywords": "google kalenteri, tilaus, lisää kalenteri, tuo kalenteri"
+      },
+      "contactsAccounts": {
+        "label": "Yhteystietotilit",
+        "description": "Mistä osoitekirjat tulevat: Google ja CardDAV, ja + Lisää",
+        "keywords": "google yhteystiedot, osoitekirja, lisää yhteystietoja, tuo yhteystiedot"
+      },
+      "chatAccounts": {
+        "label": "Chat-tilit",
+        "description": "Tilisi WhatsAppissa, Signalissa, Slackissa ja muissa, ja + Lisää",
+        "keywords": "lisää chat, kirjaudu uudelleen, silta"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Säilytettyjä viestejä ei voitu poistaa: {error}",
       "betaBadge": "Beta",
       "betaText": "Chat on uusi ja vielä beetavaiheessa. Sitä käytetään päivittäin, mutta varaudu karheisiin kohtiin, ja toimivat ominaisuudet vaihtelevat verkoittain.",
-      "betaReport": "Ilmoita ongelmasta",
-      "accountsTitle": "Chat-tilit",
-      "accountsMoved": "WhatsApp-, Signal-, Slack- ja muiden verkkojen tilisi ovat kohdassa Asetukset → Tilit muiden tiliesi kanssa. Tili, johon pitää kirjautua uudelleen, näkyy myös täällä.",
-      "openAccounts": "Avaa Tilit"
+      "betaReport": "Ilmoita ongelmasta"
     },
     "chatMatrix": {
       "title": "Matrix-tilisi",
@@ -3191,6 +3291,21 @@
         "description": "Vanhemmat merkinnät ja niiden viestitiedot poistetaan. Tämä ei koskaan muuta sitä, mitä noudetaan, siivotaan tai peilataan.",
         "days": "{count, plural, one {# päivä} other {# päivää}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Tilit",
+      "none": "Ei vielä yhtään.",
+      "open": "Hallitse Tileissä",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Kalenteri- ja yhteystietotili",
+      "kindSubscription": "Tilaus",
+      "calendarDescription": "Google- ja Microsoft-tiliesi, kalenteri- ja yhteystietotiliesi ja tilaustesi kalenterit. Ne lisätään ja niitä hallitaan kohdassa Asetukset → Tilit.",
+      "contactsDescription": "Google-tiliesi ja kalenteri- ja yhteystietotiliesi osoitekirjat. Ne lisätään ja niitä hallitaan kohdassa Asetukset → Tilit.",
+      "chatDescription": "Tilisi WhatsAppissa, Signalissa, Slackissa ja muissa verkoissa. Ne lisätään ja niitä hallitaan kohdassa Asetukset → Tilit.",
+      "addCalendar": "Lisää kalenteri",
+      "addContacts": "Lisää yhteystietoja",
+      "addChat": "Lisää chat-tili"
     }
   },
   "mailList": {

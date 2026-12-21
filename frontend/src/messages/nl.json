@@ -597,8 +597,6 @@
       "outcomeExpired": "Het inloggen duurde te lang; probeer het opnieuw",
       "outcomeFailed": "Google heeft het inloggen niet geaccepteerd; probeer het opnieuw",
       "outcomeUnavailable": "Google-agenda's zijn niet ingesteld op deze server",
-      "accountsMoved": "Google-agenda's en abonnementen",
-      "accountsMovedHint": "Google-accounts en hun agenda's staan onder <link>Mijn account › Accounts</link>, bij de rest van elk account. Agenda-abonnementen (.ics- en webcal://-adressen) staan op dezelfde pagina, onder de accounts.",
       "ownCalendars": "Je eigen agenda's",
       "ownCalendarsHint": "Maak meer agenda's, bijvoorbeeld een voor het gezin, in Agenda: ‘Nieuwe agenda’ staat onder je agenda's. Deel er een via het ⋯-menu daar en kies ‘Delen…’. Iedereen met wie je deelt heeft een eigen Rave-login nodig en krijgt ‘Lezen’, ‘Lezen en bewerken’ of ‘Alleen beschikbaarheid’.",
       "outcomeConnectedWhat": "{account} gekoppeld: {what}",
@@ -1585,7 +1583,7 @@
       },
       "addAccount": {
         "label": "Account toevoegen",
-        "description": "Een ander account koppelen met het e-mailadres",
+        "description": "Elk soort account: mail, agenda's en contacten, chat, foto's of een andere Rave-mailbox",
         "keywords": "nieuw account, koppelen, inloggen met google, inloggen met microsoft"
       },
       "accountSmtp": {
@@ -1777,6 +1775,111 @@
         "label": "Activiteit bewaren",
         "description": "Hoeveel dagen het activiteitenlogboek bewaard blijft",
         "keywords": "bewaartermijn, dagen, geschiedenis"
+      },
+      "addGmail": {
+        "label": "Gmail toevoegen",
+        "description": "Mail van een Gmail- of Google Workspace-account, en als je wilt de agenda's, contacten en taken",
+        "keywords": "account toevoegen, koppelen, mail"
+      },
+      "addMicrosoft": {
+        "label": "Outlook of Microsoft 365 toevoegen",
+        "description": "Mail van Outlook.com, Hotmail of Microsoft 365, en als je wilt de agenda",
+        "keywords": "account toevoegen, koppelen, mail"
+      },
+      "addImap": {
+        "label": "Ander mailaccount toevoegen (IMAP)",
+        "description": "Mail ophalen van elke andere mailserver en erdoor versturen",
+        "keywords": "andere mail, werkaccount, eigen domein, account toevoegen"
+      },
+      "addGoogle": {
+        "label": "Google-agenda's en -contacten toevoegen",
+        "description": "De agenda's, contacten, taken of Drive van een Google-account, zonder de mail",
+        "keywords": "google agenda, google contacten, synchroniseren"
+      },
+      "addCaldav": {
+        "label": "Agenda- en contactenaccount toevoegen (CalDAV/CardDAV)",
+        "description": "Agenda's en adresboeken van Nextcloud, iCloud, Fastmail en andere servers",
+        "keywords": "agenda-account, adresboek, contacten"
+      },
+      "addSubscription": {
+        "label": "Abonneren op een agenda (ICS)",
+        "description": "Een agendalink (ICS of webcal), zoals feestdagen of het schema van een team",
+        "keywords": "abonnement, agendalink, feestdagen"
+      },
+      "addImmich": {
+        "label": "Immich koppelen",
+        "description": "Je foto's en albums van een Immich-server",
+        "keywords": "foto's, afbeeldingen, galerij, albums"
+      },
+      "addRave": {
+        "label": "Inloggen op een andere Rave-mailbox",
+        "description": "Een tweede mailbox op deze of een andere Rave-server, te kiezen in het accountmenu",
+        "keywords": "andere mailbox, account wisselen, meerdere accounts"
+      },
+      "addChatWhatsapp": {
+        "label": "WhatsApp toevoegen",
+        "description": "Je chats op WhatsApp in Rave",
+        "keywords": "chat, brug, koppelen, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Signal toevoegen",
+        "description": "Je chats op Signal in Rave",
+        "keywords": "chat, brug, koppelen, signal"
+      },
+      "addChatTelegram": {
+        "label": "Telegram toevoegen",
+        "description": "Je chats op Telegram in Rave",
+        "keywords": "chat, brug, koppelen, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Google Messages toevoegen",
+        "description": "Je chats op Google Messages in Rave",
+        "keywords": "chat, brug, koppelen, google messages"
+      },
+      "addChatSlack": {
+        "label": "Slack toevoegen",
+        "description": "Je chats op Slack in Rave",
+        "keywords": "chat, brug, koppelen, slack"
+      },
+      "addChatFacebook": {
+        "label": "Messenger toevoegen",
+        "description": "Je chats op Messenger in Rave",
+        "keywords": "chat, brug, koppelen, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Instagram toevoegen",
+        "description": "Je chats op Instagram in Rave",
+        "keywords": "chat, brug, koppelen, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "LinkedIn toevoegen",
+        "description": "Je chats op LinkedIn in Rave",
+        "keywords": "chat, brug, koppelen, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Bluesky toevoegen",
+        "description": "Je chats op Bluesky in Rave",
+        "keywords": "chat, brug, koppelen, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "X toevoegen",
+        "description": "Je chats op X in Rave",
+        "keywords": "chat, brug, koppelen, x"
+      },
+      "calendarAccounts": {
+        "label": "Agenda-accounts",
+        "description": "Waar de agenda's vandaan komen: Google, Microsoft, CalDAV en abonnementen, met + Toevoegen",
+        "keywords": "google agenda, abonnement, agenda toevoegen, agenda importeren"
+      },
+      "contactsAccounts": {
+        "label": "Contactenaccounts",
+        "description": "Waar de adresboeken vandaan komen: Google en CardDAV, met + Toevoegen",
+        "keywords": "google contacten, adresboek, contacten toevoegen, contacten importeren"
+      },
+      "chatAccounts": {
+        "label": "Chataccounts",
+        "description": "Je accounts op WhatsApp, Signal, Slack en andere, met + Toevoegen",
+        "keywords": "chat toevoegen, opnieuw inloggen, brug"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Kon de bewaarde berichten niet verwijderen: {error}",
       "betaBadge": "Bèta",
       "betaText": "Chat is nieuw en nog in bèta. Het wordt dagelijks gebruikt, maar reken op ruwe randjes, en wat werkt verschilt per netwerk.",
-      "betaReport": "Een probleem melden",
-      "accountsTitle": "Chataccounts",
-      "accountsMoved": "Je accounts op WhatsApp, Signal, Slack en andere netwerken staan onder Instellingen → Accounts, bij je andere accounts. Een account dat opnieuw moet aanmelden, staat ook hier.",
-      "openAccounts": "Accounts openen"
+      "betaReport": "Een probleem melden"
     },
     "chatMatrix": {
       "title": "Je Matrix-account",
@@ -3191,6 +3291,21 @@
         "description": "Oudere items en hun berichtgegevens worden verwijderd. Dat verandert nooit wat er wordt opgehaald, opgeruimd of gespiegeld.",
         "days": "{count, plural, one {# dag} other {# dagen}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Accounts",
+      "none": "Nog geen.",
+      "open": "Beheren in Accounts",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Agenda- en contactenaccount",
+      "kindSubscription": "Abonnement",
+      "calendarDescription": "De agenda's van je Google- en Microsoft-accounts, agenda- en contactenaccounts en abonnementen. Ze worden toegevoegd en beheerd onder Instellingen → Accounts.",
+      "contactsDescription": "De adresboeken van je Google-accounts en agenda- en contactenaccounts. Ze worden toegevoegd en beheerd onder Instellingen → Accounts.",
+      "chatDescription": "Je accounts op WhatsApp, Signal, Slack en andere netwerken. Ze worden toegevoegd en beheerd onder Instellingen → Accounts.",
+      "addCalendar": "Agenda toevoegen",
+      "addContacts": "Contacten toevoegen",
+      "addChat": "Chataccount toevoegen"
     }
   },
   "mailList": {

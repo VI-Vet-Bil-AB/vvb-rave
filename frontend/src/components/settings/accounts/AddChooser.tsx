@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { CalendarPlus, CalendarSync, Images, Inbox, Mail } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
+import { addTargetId } from "@/lib/addSources";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -43,25 +44,43 @@ export function AddChooser({
   choices,
   notes,
   intro,
+  focus,
   onClose,
 }: {
   choices: AddChoice[];
   notes?: Partial<Record<ChoiceGroup, ReactNode>>;
   /** A line on top (the demo saying it cannot connect anywhere). */
   intro?: ReactNode;
+  /** A choice to start at (from the settings search): focused once drawn. */
+  focus?: string | null;
   onClose: () => void;
 }) {
   const t = useTranslations("settings.accounts.chooser");
+  useEffect(() => {
+    if (!focus) return;
+    // After the dialog has put its own first focus.
+    // A group ("group-chat"): its first choice. Chat choices may still be loading: tried for about two seconds.
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const find = () => {
+      const el = document.getElementById(addTargetId(focus));
+      const target = el && (el.matches("button, li") ? el : el.querySelector<HTMLElement>("button"));
+      if (target) target.focus();
+      else if (++tries < 40) timer = setTimeout(find, 50);
+    };
+    timer = setTimeout(find, 50);
+    return () => clearTimeout(timer);
+  }, [focus]);
   return (
     <Dialog title={t("title")} description={t("description")} size="lg" onClose={onClose} testId="add-chooser">
-      <div className="space-y-5">
+      <div className="space-y-5" id={addTargetId()}>
         {intro}
         {GROUPS.map((g) => {
           const items = choices.filter((c) => c.group === g);
           const note = notes?.[g];
           if (items.length === 0 && !note) return null;
           return (
-            <section key={g} aria-labelledby={`add-group-${g}`} data-testid="add-group" data-group={g} className="space-y-2">
+            <section key={g} id={addTargetId(`group-${g}`)} aria-labelledby={`add-group-${g}`} data-testid="add-group" data-group={g} className="space-y-2">
               <h3 id={`add-group-${g}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {t(`group.${g}` as "group.mail")}
               </h3>
@@ -71,10 +90,13 @@ export function AddChooser({
                     <li key={c.id}>
                       <button
                         type="button"
-                        disabled={c.disabled}
+                        // Focusable when it cannot be picked, so a search that lands on it shows why.
+                        aria-disabled={c.disabled || undefined}
+                        id={addTargetId(c.id)}
                         data-testid="add-choice"
                         data-choice={c.id}
                         onClick={() => {
+                          if (c.disabled) return;
                           onClose();
                           c.onPick();
                         }}

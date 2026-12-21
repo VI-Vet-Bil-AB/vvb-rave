@@ -597,8 +597,6 @@
       "outcomeExpired": "The login took too long; try again",
       "outcomeFailed": "Google did not accept the login; try again",
       "outcomeUnavailable": "Google calendars are not set up on this server",
-      "accountsMoved": "Google calendars and subscriptions",
-      "accountsMovedHint": "Google accounts and their calendars are under <link>My account › Accounts</link>, with the rest of each account. Calendar subscriptions (.ics and webcal:// addresses) are on the same page, below the accounts.",
       "ownCalendars": "Your own calendars",
       "ownCalendarsHint": "Make more calendars, for example one for the family, in Calendar: “New calendar” is under your calendars. To share one, open its ⋯ menu there and choose “Share…”. Everyone you share with needs their own Rave login, and gets “Read”, “Read and edit” or “Free/busy only”.",
       "outcomeConnectedWhat": "{account} connected: {what}",
@@ -1585,7 +1583,7 @@
       },
       "addAccount": {
         "label": "Add account",
-        "description": "Connect another account with its email address",
+        "description": "Any account: mail, calendars and contacts, chat, photos or another Rave mailbox",
         "keywords": "new account, connect, sign in with google, sign in with microsoft"
       },
       "accountSmtp": {
@@ -1777,6 +1775,111 @@
         "label": "Keep activity for",
         "description": "How many days the Activity log keeps",
         "keywords": "retention, days, history"
+      },
+      "addGmail": {
+        "label": "Add Gmail",
+        "description": "Mail from a Gmail or Google Workspace account, with its calendars, contacts and tasks if you like",
+        "keywords": "gmail, google, googlemail, google workspace, g suite, sign in with google, add account, connect"
+      },
+      "addMicrosoft": {
+        "label": "Add Outlook or Microsoft 365",
+        "description": "Mail from Outlook.com, Hotmail or Microsoft 365, with its calendar if you like",
+        "keywords": "outlook, hotmail, live, msn, microsoft, microsoft 365, o365, exchange, sign in with microsoft, add account"
+      },
+      "addImap": {
+        "label": "Add another mail account (IMAP)",
+        "description": "Fetch mail from any other mail server and send through it",
+        "keywords": "imap, pop, pop3, smtp, other mail, work account, own domain, yahoo, icloud mail, gmx, proton, add account"
+      },
+      "addGoogle": {
+        "label": "Add Google calendars and contacts",
+        "description": "A Google account's calendars, contacts, tasks or Drive, without its mail",
+        "keywords": "google calendar, gcal, google contacts, google tasks, google drive, drive import, sync"
+      },
+      "addCaldav": {
+        "label": "Add a calendar & contacts account (CalDAV/CardDAV)",
+        "description": "Calendars and address books from Nextcloud, iCloud, Fastmail and other servers",
+        "keywords": "caldav, carddav, nextcloud, owncloud, icloud, fastmail, radicale, baikal, synology, mailbox.org, calendar account, address book, contacts"
+      },
+      "addSubscription": {
+        "label": "Subscribe to a calendar (ICS)",
+        "description": "A calendar link (ICS or webcal), such as holidays or a team's schedule",
+        "keywords": "ics, ical, icalendar, webcal, subscribe, subscription, calendar link, url, holidays, feed"
+      },
+      "addImmich": {
+        "label": "Connect Immich",
+        "description": "Your photos and albums from an Immich server",
+        "keywords": "immich, photos, pictures, images, gallery, albums, photo library"
+      },
+      "addRave": {
+        "label": "Sign in to another Rave mailbox",
+        "description": "A second mailbox on this or another Rave server, switched to from the account menu",
+        "keywords": "another mailbox, second mailbox, switch account, multiple accounts, add account, sign in"
+      },
+      "addChatWhatsapp": {
+        "label": "Add WhatsApp",
+        "description": "Your WhatsApp chats in Rave",
+        "keywords": "whatsapp, wa, qr code, pairing code, phone"
+      },
+      "addChatSignal": {
+        "label": "Add Signal",
+        "description": "Your Signal chats in Rave",
+        "keywords": "signal, qr code, phone"
+      },
+      "addChatTelegram": {
+        "label": "Add Telegram",
+        "description": "Your Telegram chats in Rave",
+        "keywords": "telegram, tg, phone"
+      },
+      "addChatGmessages": {
+        "label": "Add Google Messages",
+        "description": "Your Google Messages chats in Rave",
+        "keywords": "google messages, sms, rcs, text messages, android messages"
+      },
+      "addChatSlack": {
+        "label": "Add Slack",
+        "description": "Your Slack chats in Rave",
+        "keywords": "slack, workspace"
+      },
+      "addChatFacebook": {
+        "label": "Add Messenger",
+        "description": "Your Messenger chats in Rave",
+        "keywords": "messenger, facebook, fb, meta"
+      },
+      "addChatInstagram": {
+        "label": "Add Instagram",
+        "description": "Your Instagram chats in Rave",
+        "keywords": "instagram, ig, direct messages, meta"
+      },
+      "addChatLinkedin": {
+        "label": "Add LinkedIn",
+        "description": "Your LinkedIn chats in Rave",
+        "keywords": "linkedin, messages"
+      },
+      "addChatBluesky": {
+        "label": "Add Bluesky",
+        "description": "Your Bluesky chats in Rave",
+        "keywords": "bluesky, bsky, at protocol"
+      },
+      "addChatTwitter": {
+        "label": "Add X",
+        "description": "Your X chats in Rave",
+        "keywords": "x, twitter, direct messages"
+      },
+      "calendarAccounts": {
+        "label": "Calendar accounts",
+        "description": "Where the calendars come from: Google, Microsoft, CalDAV and subscriptions, with + Add",
+        "keywords": "google calendar, outlook calendar, caldav, ics, webcal, subscription, add calendar, import calendar"
+      },
+      "contactsAccounts": {
+        "label": "Contacts accounts",
+        "description": "Where the address books come from: Google and CardDAV, with + Add",
+        "keywords": "google contacts, carddav, address book, add contacts, import contacts, sync contacts"
+      },
+      "chatAccounts": {
+        "label": "Chat accounts",
+        "description": "Your WhatsApp, Signal, Slack and other accounts, with + Add",
+        "keywords": "whatsapp, signal, telegram, slack, messenger, sms, bridge, add chat, sign in again"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Could not delete the kept messages: {error}",
       "betaBadge": "Beta",
       "betaText": "Chat is new and still in beta. It is used every day, but expect rough edges, and what works differs between networks.",
-      "betaReport": "Report a problem",
-      "accountsTitle": "Chat accounts",
-      "accountsMoved": "Your accounts on WhatsApp, Signal, Slack and other networks are under Settings → Accounts, with your other accounts. One that needs signing in again is also listed here.",
-      "openAccounts": "Open Accounts"
+      "betaReport": "Report a problem"
     },
     "chatMatrix": {
       "title": "Your Matrix account",
@@ -3191,6 +3291,21 @@
         "description": "Older entries and their message details are removed. This never changes what is fetched, cleaned up or mirrored.",
         "days": "{count, plural, one {# day} other {# days}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Accounts",
+      "none": "None yet.",
+      "open": "Manage in Accounts",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Calendar & contacts account",
+      "kindSubscription": "Subscription",
+      "calendarDescription": "The calendars of your Google and Microsoft accounts, calendar & contacts accounts and subscriptions. They are added and managed under Settings → Accounts.",
+      "contactsDescription": "The address books of your Google accounts and calendar & contacts accounts. They are added and managed under Settings → Accounts.",
+      "chatDescription": "Your accounts on WhatsApp, Signal, Slack and other networks. They are added and managed under Settings → Accounts.",
+      "addCalendar": "Add calendar",
+      "addContacts": "Add contacts",
+      "addChat": "Add chat account"
     }
   },
   "mailList": {

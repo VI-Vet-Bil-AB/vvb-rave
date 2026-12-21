@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useDemo } from "@/components/shared/DemoLocked";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import { CHAT_ROOMS_KEY, fetchRooms, findChatRoom, loginSignedOut, loginState, useChatBridges, useChatState } from "@/hooks/useChat";
+import { addTargetId } from "@/lib/addSources";
 import { networkName } from "@/lib/chat";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -235,17 +236,18 @@ export function useChatAccountRemoval() {
  * The networks Rave can bridge that this server has not set up, so users see
  * they exist: each with what the server's admin does to add it.
  */
-export function MoreNetworks({ have }: { have: string[] }) {
+export function MoreNetworks({ have, highlight }: { have: string[]; /** A chooser source a search pointed at ("chat-telegram"): open, at that network. */ highlight?: string | null }) {
   const t = useTranslations("settings.chat");
   const missing = STACK_NETWORKS.filter((n) => !have.includes(n));
   if (missing.length === 0) return null;
+  const pointed = missing.some((n) => highlight === `chat-${n}`);
   return (
-    <details className="group" data-testid="chat-more-networks">
+    <details className="group" data-testid="chat-more-networks" open={pointed || undefined}>
       <summary className="cursor-pointer text-xs text-muted-foreground">{t("moreNetworks", { count: missing.length })}</summary>
       <p className="mt-2 text-xs text-muted-foreground">{t("moreNetworksDescription")}</p>
       <ul className="mt-2 space-y-2">
         {missing.map((n) => (
-          <li key={n} className="flex items-start gap-3" data-testid="chat-more-network" data-network={n}>
+          <li key={n} id={addTargetId(`chat-${n}`)} tabIndex={-1} className="flex items-start gap-3" data-testid="chat-more-network" data-network={n}>
             <NetworkIcon network={n} className="size-6 shrink-0" />
             <div className="min-w-0 text-sm">
               <div className="flex items-center gap-2 font-medium">

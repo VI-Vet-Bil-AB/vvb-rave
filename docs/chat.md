@@ -528,7 +528,8 @@ passing drop, such as a network outage; the bridge reconnects by itself), *Conne
 (another error, with what the bridge says about it) or *Needs signing in again*. The last means the
 network ended the bridge's session (bad credentials, or signed out from the phone): **Sign in
 again** on the card starts a new sign-in for that account. Settings → Chat lists such an account
-too, with the same *Sign in again*, and *Open Accounts* for the rest. While an account needs
+too (its *Accounts* section lists every chat account), with the same *Sign in again*, and *+ Add
+chat account* opens the chooser at the chat networks. While an account needs
 signing in again, a small notice above the chat list says so and leads to Settings → Chat.
 
 Every bridge also has a chat with its bot (the *management room*), where it posts notices such as

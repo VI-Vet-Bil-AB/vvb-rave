@@ -19,6 +19,7 @@ import { useCalendarSubscriptions, useSubscriptionDialog } from "@/hooks/useCale
 import { useChatState } from "@/hooks/useChat";
 import { networkName } from "@/lib/chat";
 import { getLocale, translate, useTranslations } from "@/lib/i18n";
+import { addTargetId } from "@/lib/addSources";
 import { useSettingsTarget } from "@/lib/settingsTarget";
 import { formatDate } from "../format";
 import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
@@ -150,6 +151,8 @@ export function AccountsSettings() {
   // An administrator exported this mailbox: told here until dismissed.
   const exportNotice = useExportNotice();
   const [choosing, setChoosing] = useState(false);
+  // The choice a settings search pointed at ("gmail", "chat-whatsapp").
+  const [pickAt, setPickAt] = useState<string | null>(null);
   // Adding a mail or Google account (the form under the heading); `mail`: ticked to start.
   const [adding, setAdding] = useState<{ mail: boolean } | null>(null);
   const [addingMailbox, setAddingMailbox] = useState(false);
@@ -216,6 +219,17 @@ export function AccountsSettings() {
     ...Object.fromEntries(chat.cards.map((c) => [c.key, [`account-card-${c.key}`]])),
   };
   const claimed = target ? Object.keys(claims).filter((k) => claims[k].includes(target)) : [];
+  // A search result for a kind of account ("gmail", "whatsapp"): the chooser, at that choice.
+  const addTarget = target && (target === addTargetId() || target.startsWith(`${addTargetId()}-`)) ? target : null;
+  useEffect(() => {
+    if (loading || !addTarget) return;
+    const source = addTarget === addTargetId() ? null : addTarget.slice(addTargetId().length + 1);
+    // Once per request (cleared below), like the cards a search opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPickAt(source);
+    setChoosing(true);
+    useSettingsTarget.getState().clear();
+  }, [loading, addTarget, targetSeq]);
   const claimedKey = claimed.join(",");
   useEffect(() => {
     if (loading || !claimedKey) return;
@@ -306,13 +320,19 @@ export function AccountsSettings() {
       onPick: openCalDav,
       ...(!caldav.data?.available ? off(notHere) : {}),
     },
-    ...(subscriptions.data?.available || demo
-      ? [{ id: "subscription", group: "calendar" as const, icon: CHOICE_ICONS.subscription, label: tch("subscription"), hint: tch("subscriptionHint"), onPick: () => openSubscription() }]
-      : []),
+    {
+      id: "subscription",
+      group: "calendar",
+      icon: CHOICE_ICONS.subscription,
+      label: tch("subscription"),
+      hint: tch("subscriptionHint"),
+      onPick: () => openSubscription(),
+      ...(!subscriptions.data?.available && !demo ? off(notHere) : {}),
+    },
     ...chat.bridges.map((b) => {
       const network = bridgeNetwork(b);
       return {
-        id: `chat-${b.id}`,
+        id: `chat-${network}`,
         group: "chat" as const,
         icon: <NetworkIcon network={network} className="size-6" />,
         label: networkName(network),
@@ -321,25 +341,22 @@ export function AccountsSettings() {
         disabled: !!b.error,
       };
     }),
-    ...(immich.available || demo
-      ? [
-          {
-            id: "immich",
-            group: "photos" as const,
-            icon: CHOICE_ICONS.immich,
-            label: tch("immich"),
-            hint: immichAccount ? tch("immichConnected") : tch("immichHint"),
-            onPick: openImmich,
-            disabled: !!immichAccount,
-          },
-        ]
-      : []),
+    {
+      id: "immich",
+      group: "photos",
+      icon: CHOICE_ICONS.immich,
+      label: tch("immich"),
+      hint: immichAccount ? tch("immichConnected") : tch("immichHint"),
+      onPick: openImmich,
+      disabled: !!immichAccount,
+      ...(!immich.available && !demo ? off(notHere) : {}),
+    },
     { id: "rave", group: "rave", icon: CHOICE_ICONS.rave, label: tch("rave"), hint: tch("raveHint"), onPick: () => setAddingMailbox(true) },
   ];
   const choices = demo ? offered.map((c) => (c.id === "rave" ? c : { ...c, disabled: true })) : offered;
   const chooserNotes: Partial<Record<ChoiceGroup, ReactNode>> = {};
   if (chat.available && chat.bridges.length > 0) {
-    chooserNotes.chat = <MoreNetworks have={chat.bridges.flatMap((b) => [b.id.toLowerCase(), bridgeNetwork(b)])} />;
+    chooserNotes.chat = <MoreNetworks have={chat.bridges.flatMap((b) => [b.id.toLowerCase(), bridgeNetwork(b)])} highlight={pickAt} />;
   } else if (!chat.available && chatState?.mode && !demo) {
     // Chat is set up on the server but off for this user (or without bridges).
     chooserNotes.chat = (
@@ -453,8 +470,12 @@ export function AccountsSettings() {
         <AddChooser
           choices={choices}
           notes={chooserNotes}
+          focus={pickAt}
           intro={demo ? <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{td("lockedServers")}</p> : undefined}
-          onClose={() => setChoosing(false)}
+          onClose={() => {
+            setChoosing(false);
+            setPickAt(null);
+          }}
         />
       )}
       <CalDavDialog />

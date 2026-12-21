@@ -19,57 +19,15 @@ import { useSetRoomNotify } from "@/hooks/useChatNotify";
 import { roomNotify } from "@/lib/chatBadge";
 import { isSnoozed, mutedRooms } from "@/lib/chatNotify";
 import { NetworkBetaBadge } from "./BridgeLoginDialog";
-import { bridgeNetwork, BridgeLoginHost, useBridgeLoginDialog, useChatAccounts } from "./accounts/ChatAccounts";
+import { BridgeLoginHost } from "./accounts/ChatAccounts";
+import { ChatAccountsSection } from "./accounts/FeatureAccounts";
 import { ChatKeepDeletedSetting } from "./ChatKeepDeleted";
 import { ChatHistory } from "./ChatHistory";
 import { ChatSearchIndexSetting } from "./ChatSearchIndex";
 import { announceChatConnect, MatrixAccountSection } from "./MatrixAccount";
-import { SegmentedControl, SettingsLoading, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
+import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 import { useSavePrefs } from "./useSavePrefs";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
-import { useUiStore } from "@/stores/useUiStore";
-
-/**
- * Chat accounts moved to Settings → Accounts: this says so and links there.
- * An account that lost its login is listed with *Sign in again*, which opens
- * the same sign-in dialog as on Accounts.
- */
-function ChatAccountsPointer() {
-  const t = useTranslations("settings.chat");
-  const { cards, loading, failed } = useChatAccounts();
-  const openLogin = useBridgeLoginDialog((s) => s.open);
-  const signedOut = cards.filter((c) => c.error && !c.bridge.error);
-  return (
-    <SettingsSection id="setting-chat-networks" title={t("accountsTitle")} description={t("accountsMoved")}>
-      {loading && (
-        <div className="p-4">
-          <SettingsLoading label={t("loadingNetworks")} />
-        </div>
-      )}
-      {failed && <p className="p-4 text-sm text-destructive">{t("loadFailed")}</p>}
-      {signedOut.map(({ key, bridge, login }) => {
-        const network = bridgeNetwork(bridge);
-        return (
-          <div key={key} className="flex flex-wrap items-center gap-3 p-4" data-testid="chat-signed-out" data-bridge={bridge.id}>
-            <NetworkIcon network={network} className="size-7" />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{login.name}</div>
-              <div className="text-xs font-medium text-destructive">{t("stateSignedOut")}</div>
-            </div>
-            <Button size="sm" onClick={() => openLogin(bridge.id)} aria-label={t("signInAgainNamed", { name: login.name, network: networkName(network) })}>
-              {t("signInAgain")}
-            </Button>
-          </div>
-        );
-      })}
-      <div className="p-4">
-        <Button variant="outline" size="sm" onClick={() => useUiStore.getState().setSettingsTab("accounts")} data-testid="chat-open-accounts">
-          {t("openAccounts")}
-        </Button>
-      </div>
-    </SettingsSection>
-  );
-}
 
 /**
  * The networks Rave supports, shown where the connect list is not (chat off,
@@ -335,7 +293,7 @@ export function ChatSettings() {
         </SettingsSection>
       )}
       {state.connected && state.bridges_available && !demo ? (
-        <ChatAccountsPointer />
+        <ChatAccountsSection />
       ) : (
         !serverOff && <SupportedNetworks reason={demo ? "demo" : state.mode === "internal" && !state.connected ? "off" : "none"} />
       )}

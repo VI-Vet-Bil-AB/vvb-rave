@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useContactSettings, useUpdateContactSettings } from "@/hooks/useContactMerge";
 import { useTranslations } from "@/lib/i18n";
 import { errorMessage } from "@/lib/apiErrors";
+import { ContactsAccounts } from "./accounts/FeatureAccounts";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 const VALID = /^[1-9][0-9]{0,2}$/;
@@ -73,6 +74,7 @@ export function ContactsSettings() {
           {update.isError && <p className="mt-1 text-xs text-destructive">{errorMessage(update.error)}</p>}
         </SettingsRow>
       </SettingsSection>
+      <ContactsAccounts />
     </SettingsPage>
   );
 }

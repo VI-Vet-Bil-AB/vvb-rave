@@ -597,8 +597,6 @@
       "outcomeExpired": "L'accesso ha richiesto troppo tempo; riprova",
       "outcomeFailed": "Google non ha accettato l'accesso; riprova",
       "outcomeUnavailable": "I calendari Google non sono configurati su questo server",
-      "accountsMoved": "Calendari Google e iscrizioni",
-      "accountsMovedHint": "Gli account Google e i loro calendari si trovano in <link>Il mio account › Account</link>, insieme al resto di ogni account. Le iscrizioni ai calendari (indirizzi .ics e webcal://) sono nella stessa pagina, sotto gli account.",
       "ownCalendars": "I tuoi calendari",
       "ownCalendarsHint": "Crea altri calendari, per esempio uno per la famiglia, in Calendario: «Nuovo calendario» è sotto i tuoi calendari. Per condividerne uno, apri il suo menu ⋯ e scegli «Condividi…». Ogni persona con cui condividi ha bisogno di un proprio accesso a Rave e riceve «Lettura», «Lettura e modifica» o «Solo disponibilità».",
       "outcomeConnectedWhat": "{account} collegato: {what}",
@@ -1585,7 +1583,7 @@
       },
       "addAccount": {
         "label": "Aggiungi account",
-        "description": "Collega un altro account con il suo indirizzo email",
+        "description": "Qualsiasi account: posta, calendari e contatti, chat, foto o un'altra casella Rave",
         "keywords": "nuovo account, collega, accedi con google, accedi con microsoft"
       },
       "accountSmtp": {
@@ -1777,6 +1775,111 @@
         "label": "Conserva l'attività per",
         "description": "Per quanti giorni viene conservato il registro attività",
         "keywords": "conservazione, giorni, cronologia"
+      },
+      "addGmail": {
+        "label": "Aggiungi Gmail",
+        "description": "La posta di un account Gmail o Google Workspace e, se vuoi, i suoi calendari, contatti e attività",
+        "keywords": "aggiungi account, collega, posta"
+      },
+      "addMicrosoft": {
+        "label": "Aggiungi Outlook o Microsoft 365",
+        "description": "La posta di Outlook.com, Hotmail o Microsoft 365 e, se vuoi, il suo calendario",
+        "keywords": "aggiungi account, collega, posta"
+      },
+      "addImap": {
+        "label": "Aggiungi un altro account di posta (IMAP)",
+        "description": "Scarica la posta da qualsiasi altro server e invia tramite esso",
+        "keywords": "altra posta, account di lavoro, dominio proprio, libero, aggiungi account"
+      },
+      "addGoogle": {
+        "label": "Aggiungi calendari e contatti Google",
+        "description": "Calendari, contatti, attività o Drive di un account Google, senza la posta",
+        "keywords": "calendario google, contatti google, sincronizza"
+      },
+      "addCaldav": {
+        "label": "Aggiungi un account calendario e contatti (CalDAV/CardDAV)",
+        "description": "Calendari e rubriche da Nextcloud, iCloud, Fastmail e altri server",
+        "keywords": "account calendario, rubrica, contatti"
+      },
+      "addSubscription": {
+        "label": "Iscriviti a un calendario (ICS)",
+        "description": "Un link di calendario (ICS o webcal), come le festività o il calendario di una squadra",
+        "keywords": "iscrizione, link calendario, festività"
+      },
+      "addImmich": {
+        "label": "Collega Immich",
+        "description": "Le tue foto e i tuoi album da un server Immich",
+        "keywords": "foto, immagini, galleria, album"
+      },
+      "addRave": {
+        "label": "Accedi a un'altra casella Rave",
+        "description": "Una seconda casella su questo o un altro server Rave, da scegliere nel menu dell'account",
+        "keywords": "altra casella, cambia account, più account"
+      },
+      "addChatWhatsapp": {
+        "label": "Aggiungi WhatsApp",
+        "description": "Le tue chat di WhatsApp in Rave",
+        "keywords": "chat, bridge, collega, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Aggiungi Signal",
+        "description": "Le tue chat di Signal in Rave",
+        "keywords": "chat, bridge, collega, signal"
+      },
+      "addChatTelegram": {
+        "label": "Aggiungi Telegram",
+        "description": "Le tue chat di Telegram in Rave",
+        "keywords": "chat, bridge, collega, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Aggiungi Google Messages",
+        "description": "Le tue chat di Google Messages in Rave",
+        "keywords": "chat, bridge, collega, google messages"
+      },
+      "addChatSlack": {
+        "label": "Aggiungi Slack",
+        "description": "Le tue chat di Slack in Rave",
+        "keywords": "chat, bridge, collega, slack"
+      },
+      "addChatFacebook": {
+        "label": "Aggiungi Messenger",
+        "description": "Le tue chat di Messenger in Rave",
+        "keywords": "chat, bridge, collega, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Aggiungi Instagram",
+        "description": "Le tue chat di Instagram in Rave",
+        "keywords": "chat, bridge, collega, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Aggiungi LinkedIn",
+        "description": "Le tue chat di LinkedIn in Rave",
+        "keywords": "chat, bridge, collega, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Aggiungi Bluesky",
+        "description": "Le tue chat di Bluesky in Rave",
+        "keywords": "chat, bridge, collega, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Aggiungi X",
+        "description": "Le tue chat di X in Rave",
+        "keywords": "chat, bridge, collega, x"
+      },
+      "calendarAccounts": {
+        "label": "Account calendario",
+        "description": "Da dove vengono i calendari: Google, Microsoft, CalDAV e iscrizioni, con + Aggiungi",
+        "keywords": "calendario google, iscrizione, aggiungi calendario, importa calendario"
+      },
+      "contactsAccounts": {
+        "label": "Account contatti",
+        "description": "Da dove vengono le rubriche: Google e CardDAV, con + Aggiungi",
+        "keywords": "contatti google, rubrica, aggiungi contatti, importa contatti"
+      },
+      "chatAccounts": {
+        "label": "Account chat",
+        "description": "I tuoi account WhatsApp, Signal, Slack e altri, con + Aggiungi",
+        "keywords": "aggiungi chat, accedi di nuovo, bridge"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Impossibile eliminare i messaggi conservati: {error}",
       "betaBadge": "Beta",
       "betaText": "La chat è nuova ed è ancora in beta. Viene usata ogni giorno, ma aspettati qualche imperfezione, e ciò che funziona cambia da rete a rete.",
-      "betaReport": "Segnala un problema",
-      "accountsTitle": "Account di chat",
-      "accountsMoved": "I tuoi account WhatsApp, Signal, Slack e di altre reti sono in Impostazioni → Account, con gli altri account. Uno che deve accedere di nuovo compare anche qui.",
-      "openAccounts": "Apri Account"
+      "betaReport": "Segnala un problema"
     },
     "chatMatrix": {
       "title": "Il tuo account Matrix",
@@ -3191,6 +3291,21 @@
         "description": "Le voci più vecchie e i dettagli dei loro messaggi vengono rimossi. Questo non cambia mai cosa viene scaricato, pulito o replicato.",
         "days": "{count, plural, one {# giorno} other {# giorni}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Account",
+      "none": "Nessuno per ora.",
+      "open": "Gestisci in Account",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Account calendario e contatti",
+      "kindSubscription": "Iscrizione",
+      "calendarDescription": "I calendari dei tuoi account Google e Microsoft, degli account calendario e contatti e delle iscrizioni. Si aggiungono e gestiscono in Impostazioni → Account.",
+      "contactsDescription": "Le rubriche dei tuoi account Google e degli account calendario e contatti. Si aggiungono e gestiscono in Impostazioni → Account.",
+      "chatDescription": "I tuoi account WhatsApp, Signal, Slack e di altre reti. Si aggiungono e gestiscono in Impostazioni → Account.",
+      "addCalendar": "Aggiungi calendario",
+      "addContacts": "Aggiungi contatti",
+      "addChat": "Aggiungi account chat"
     }
   },
   "mailList": {

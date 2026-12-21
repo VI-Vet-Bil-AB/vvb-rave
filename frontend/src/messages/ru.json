@@ -597,8 +597,6 @@
       "outcomeExpired": "Время входа истекло; повторите попытку",
       "outcomeFailed": "Google отклонил вход; повторите попытку",
       "outcomeUnavailable": "Календари Google не настроены на этом сервере",
-      "accountsMoved": "Календари Google и подписки",
-      "accountsMovedHint": "Аккаунты Google и их календари находятся в разделе <link>Мой аккаунт › Аккаунты</link> вместе с остальными настройками аккаунтов. Подписки на календари (адреса .ics и webcal://) находятся там же под списком аккаунтов.",
       "ownCalendars": "Свои календари",
       "ownCalendarsHint": "Создавайте дополнительные календари, например семейный, в разделе «Календарь»: пункт «Новый календарь» находится под вашими календарями. Чтобы поделиться календарём, откройте там его меню ⋯ и выберите «Поделиться…». Каждому, с кем вы делитесь, нужна своя учётная запись Rave; он получает «Чтение», «Чтение и редактирование» или «Только занятость».",
       "outcomeConnectedWhat": "{account} подключён: {what}",
@@ -1585,8 +1583,8 @@
       },
       "addAccount": {
         "label": "Добавить аккаунт",
-        "description": "Подключение другого аккаунта по его адресу",
-        "keywords": "новый аккаунт, подключение, вход через google, вход через microsoft"
+        "description": "Любой аккаунт: почта, календари и контакты, чат, фото или другой ящик Rave",
+        "keywords": "новый аккаунт, подключить, войти через google, войти через microsoft"
       },
       "accountSmtp": {
         "label": "Отправка через аккаунт",
@@ -1777,6 +1775,111 @@
         "label": "Хранить активность",
         "description": "Сколько дней хранится журнал активности",
         "keywords": "хранение, дни, история"
+      },
+      "addGmail": {
+        "label": "Добавить Gmail",
+        "description": "Почта аккаунта Gmail или Google Workspace, а при желании его календари, контакты и задачи",
+        "keywords": "добавить аккаунт, подключить, почта, гмейл"
+      },
+      "addMicrosoft": {
+        "label": "Добавить Outlook или Microsoft 365",
+        "description": "Почта Outlook.com, Hotmail или Microsoft 365, а при желании и календарь",
+        "keywords": "добавить аккаунт, подключить, почта, аутлук"
+      },
+      "addImap": {
+        "label": "Добавить другой почтовый аккаунт (IMAP)",
+        "description": "Забирать почту с любого другого сервера и отправлять через него",
+        "keywords": "другая почта, рабочий аккаунт, свой домен, яндекс, mail.ru, добавить аккаунт"
+      },
+      "addGoogle": {
+        "label": "Добавить календари и контакты Google",
+        "description": "Календари, контакты, задачи или Диск аккаунта Google без его почты",
+        "keywords": "календарь google, контакты google, синхронизация"
+      },
+      "addCaldav": {
+        "label": "Добавить аккаунт календарей и контактов (CalDAV/CardDAV)",
+        "description": "Календари и адресные книги из Nextcloud, iCloud, Fastmail и других серверов",
+        "keywords": "аккаунт календаря, адресная книга, контакты"
+      },
+      "addSubscription": {
+        "label": "Подписаться на календарь (ICS)",
+        "description": "Ссылка на календарь (ICS или webcal), например праздники или расписание команды",
+        "keywords": "подписка, ссылка на календарь, праздники"
+      },
+      "addImmich": {
+        "label": "Подключить Immich",
+        "description": "Ваши фото и альбомы с сервера Immich",
+        "keywords": "фото, фотографии, галерея, альбомы"
+      },
+      "addRave": {
+        "label": "Войти в другой ящик Rave",
+        "description": "Второй ящик на этом или другом сервере Rave, переключение через меню аккаунта",
+        "keywords": "другой ящик, сменить аккаунт, несколько аккаунтов"
+      },
+      "addChatWhatsapp": {
+        "label": "Добавить WhatsApp",
+        "description": "Ваши чаты WhatsApp в Rave",
+        "keywords": "чат, мост, подключить, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Добавить Signal",
+        "description": "Ваши чаты Signal в Rave",
+        "keywords": "чат, мост, подключить, signal"
+      },
+      "addChatTelegram": {
+        "label": "Добавить Telegram",
+        "description": "Ваши чаты Telegram в Rave",
+        "keywords": "чат, мост, подключить, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Добавить Google Messages",
+        "description": "Ваши чаты Google Messages в Rave",
+        "keywords": "чат, мост, подключить, google messages"
+      },
+      "addChatSlack": {
+        "label": "Добавить Slack",
+        "description": "Ваши чаты Slack в Rave",
+        "keywords": "чат, мост, подключить, slack"
+      },
+      "addChatFacebook": {
+        "label": "Добавить Messenger",
+        "description": "Ваши чаты Messenger в Rave",
+        "keywords": "чат, мост, подключить, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Добавить Instagram",
+        "description": "Ваши чаты Instagram в Rave",
+        "keywords": "чат, мост, подключить, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Добавить LinkedIn",
+        "description": "Ваши чаты LinkedIn в Rave",
+        "keywords": "чат, мост, подключить, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Добавить Bluesky",
+        "description": "Ваши чаты Bluesky в Rave",
+        "keywords": "чат, мост, подключить, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Добавить X",
+        "description": "Ваши чаты X в Rave",
+        "keywords": "чат, мост, подключить, x"
+      },
+      "calendarAccounts": {
+        "label": "Аккаунты календарей",
+        "description": "Откуда берутся календари: Google, Microsoft, CalDAV и подписки, с кнопкой + Добавить",
+        "keywords": "календарь google, подписка, добавить календарь, импорт календаря"
+      },
+      "contactsAccounts": {
+        "label": "Аккаунты контактов",
+        "description": "Откуда берутся адресные книги: Google и CardDAV, с кнопкой + Добавить",
+        "keywords": "контакты google, адресная книга, добавить контакты, импорт контактов"
+      },
+      "chatAccounts": {
+        "label": "Аккаунты чатов",
+        "description": "Ваши аккаунты WhatsApp, Signal, Slack и других сетей, с кнопкой + Добавить",
+        "keywords": "добавить чат, войти снова, мост"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Не удалось удалить сохранённые сообщения: {error}",
       "betaBadge": "Бета-версия",
       "betaText": "Чат — новая функция на стадии бета-тестирования. Она используется ежедневно, но возможны недоработки, а возможности разных сетей различаются.",
-      "betaReport": "Сообщить о проблеме",
-      "accountsTitle": "Аккаунты чата",
-      "accountsMoved": "Ваши аккаунты WhatsApp, Signal, Slack и других сетей находятся в «Настройки → Аккаунты», вместе с остальными. Аккаунт, в который нужно войти заново, показан и здесь.",
-      "openAccounts": "Открыть «Аккаунты»"
+      "betaReport": "Сообщить о проблеме"
     },
     "chatMatrix": {
       "title": "Ваш аккаунт Matrix",
@@ -3191,6 +3291,21 @@
         "description": "Более старые записи и сведения об их письмах удаляются. Это никогда не меняет то, что получается, очищается или зеркалируется.",
         "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дн.}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Аккаунты",
+      "none": "Пока нет.",
+      "open": "Управлять в разделе «Аккаунты»",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Аккаунт календарей и контактов",
+      "kindSubscription": "Подписка",
+      "calendarDescription": "Календари ваших аккаунтов Google и Microsoft, аккаунтов календарей и контактов и подписок. Они добавляются и настраиваются в Настройки → Аккаунты.",
+      "contactsDescription": "Адресные книги ваших аккаунтов Google и аккаунтов календарей и контактов. Они добавляются и настраиваются в Настройки → Аккаунты.",
+      "chatDescription": "Ваши аккаунты WhatsApp, Signal, Slack и других сетей. Они добавляются и настраиваются в Настройки → Аккаунты.",
+      "addCalendar": "Добавить календарь",
+      "addContacts": "Добавить контакты",
+      "addChat": "Добавить аккаунт чата"
     }
   },
   "mailList": {

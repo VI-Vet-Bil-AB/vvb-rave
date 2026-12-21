@@ -7,6 +7,7 @@ import type { FetchAccount } from "@/hooks/useFetchAccounts";
 import type { GoogleAccount } from "@/hooks/useGoogleCalendars";
 import type { Identity } from "@/types/identity";
 import { useSettingsTarget } from "@/lib/settingsTarget";
+import { addTargetId } from "@/lib/addSources";
 import { useCalDavDialog } from "@/hooks/useCalDavAccounts";
 import { AccountsSettings } from "../accounts/AccountsSettings";
 import { CARDS_STORAGE_KEY } from "../accounts/useCardsOpen";
@@ -489,7 +490,7 @@ describe("Accounts", () => {
     const chooser = await screen.findByTestId("add-chooser");
     expect(within(chooser).getByText("Not available in the demo: it can't connect to other servers")).toBeTruthy();
     const choices = within(chooser).getAllByTestId("add-choice");
-    const enabled = choices.filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.getAttribute("data-choice"));
+    const enabled = choices.filter((b) => !b.hasAttribute("aria-disabled")).map((b) => b.getAttribute("data-choice"));
     expect(enabled).toEqual(["rave"]);
     expect(choices.map((b) => b.getAttribute("data-choice"))).toEqual(expect.arrayContaining(["gmail", "imap", "subscription"]));
     fireEvent.click(choices.find((b) => b.getAttribute("data-choice") === "imap")!);
@@ -1063,10 +1064,10 @@ describe("Accounts", () => {
       expect((await screen.findByTestId("mailbox-explained")).textContent).toMatch(/what other mail apps connect to \(IMAPS\)/);
       fireEvent.click(screen.getByTestId("accounts-add"));
       const chooser = await screen.findByTestId("add-chooser");
-      expect(within(chooser).getAllByTestId("add-group").map((g) => g.getAttribute("data-group"))).toEqual(["mail", "calendar", "rave"]);
-      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "google", "caldav", "rave"]);
+      expect(within(chooser).getAllByTestId("add-group").map((g) => g.getAttribute("data-group"))).toEqual(["mail", "calendar", "photos", "rave"]);
+      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "google", "caldav", "subscription", "immich", "rave"]);
       // Calendar & contacts accounts are not set up here: shown, not offered.
-      expect((within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "caldav") as HTMLButtonElement).disabled).toBe(true);
+      expect(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "caldav")!.getAttribute("aria-disabled")).toBe("true");
     });
 
     it("connects Google for calendar & contacts only, asking for just the ticked parts", async () => {
@@ -1098,6 +1099,14 @@ describe("Accounts", () => {
       } finally {
         Object.defineProperty(window, "location", { configurable: true, value: loc });
       }
+    });
+
+    it("opens + Add at a feature's group when a feature tab asks", async () => {
+      act(() => useSettingsTarget.getState().request(addTargetId("group-calendar")));
+      renderIt();
+      const chooser = await screen.findByTestId("add-chooser");
+      await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("google"));
+      expect(chooser.contains(document.activeElement)).toBe(true);
     });
 
     it("lists chat accounts as cards and adds one from the chooser, in the bridge's own sign-in", async () => {

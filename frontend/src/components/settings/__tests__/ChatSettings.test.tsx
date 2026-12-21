@@ -10,6 +10,7 @@ import type { BridgeLoginStatus, BridgeStep, ChatBridge, ChatRoom } from "@/type
 import { answerConfirm } from "@/test/confirm";
 import { closesOnEscape, expectFocusTrapped, expectNoAxeViolations, openDialog as openModal } from "@/test/dialog";
 import { useUiStore } from "@/stores/useUiStore";
+import { useSettingsTarget } from "@/lib/settingsTarget";
 import { toast } from "sonner";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -222,9 +223,16 @@ describe("ChatSettings networks", () => {
     // Signal has no account yet: no card, only a way to add one.
     expect(screen.getByRole("button", { name: "Add Signal account" })).toBeTruthy();
     // Settings → Chat keeps how chat behaves and leads to the accounts.
-    expect(screen.queryByTestId("chat-signed-out")).toBeNull();
+    const listed = within(screen.getByTestId("feature-accounts")).getAllByTestId("feature-account");
+    expect(listed.map((li) => li.textContent)).toEqual(["+46 70 000 00 00WhatsApp"]);
+    expect(listed[0].hasAttribute("data-problem")).toBe(false);
     fireEvent.click(screen.getByTestId("chat-open-accounts"));
     expect(useUiStore.getState().settingsTab).toBe("accounts");
+    // + Add chat account: Accounts, with + Add open at the chat networks.
+    act(() => useUiStore.getState().setSettingsTab("chat"));
+    fireEvent.click(screen.getByTestId("chat-accounts-add"));
+    expect(useUiStore.getState().settingsTab).toBe("accounts");
+    expect(useSettingsTarget.getState().id).toBe("setting-add-group-chat");
   });
 
   it("marks only networks with a known issue as beta, linking to the GitHub issue", async () => {
@@ -299,7 +307,7 @@ describe("ChatSettings networks", () => {
     act(() => useBridgeLoginDialog.getState().close());
     await waitFor(() => expect(screen.queryByTestId("bridge-login-dialog")).toBeNull());
     // Settings → Chat lists the same signed-out login and opens the same sign-in.
-    const out = screen.getAllByTestId("chat-signed-out");
+    const out = within(screen.getByTestId("feature-accounts")).getAllByTestId("feature-account").filter((li) => li.hasAttribute("data-problem"));
     expect(out).toHaveLength(1);
     fireEvent.click(within(out[0]).getByRole("button", { name: "Sign in to +46 70 000 00 00 on WhatsApp again" }));
     expect(await screen.findByTestId("bridge-login-dialog")).toBeTruthy();

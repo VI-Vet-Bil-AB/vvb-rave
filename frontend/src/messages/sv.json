@@ -597,8 +597,6 @@
       "outcomeExpired": "Inloggningen tog för lång tid; försök igen",
       "outcomeFailed": "Google godtog inte inloggningen; försök igen",
       "outcomeUnavailable": "Google-kalendrar är inte konfigurerade på den här servern",
-      "accountsMoved": "Google-kalendrar och prenumerationer",
-      "accountsMovedHint": "Google-konton och deras kalendrar finns under <link>Mitt konto › Konton</link>, tillsammans med resten av kontot. Kalenderprenumerationer (.ics- och webcal://-adresser) finns på samma sida, under kontona.",
       "ownCalendars": "Egna kalendrar",
       "ownCalendarsHint": "Skapa fler kalendrar, till exempel en för familjen, i Kalender: ”Ny kalender” finns under dina kalendrar. Dela en genom att öppna dess ⋯-meny där och välja ”Dela…”. Alla du delar med behöver en egen Rave-inloggning och får ”Läsa”, ”Läsa och redigera” eller ”Bara ledig/upptagen”.",
       "outcomeConnectedWhat": "{account} är anslutet: {what}",
@@ -1585,8 +1583,8 @@
       },
       "addAccount": {
         "label": "Lägg till konto",
-        "description": "Anslut ett annat konto med dess e-postadress",
-        "keywords": "nytt konto, anslut, konto, logga in med google, logga in med microsoft, app-lösenord"
+        "description": "Alla slags konton: e-post, kalendrar och kontakter, chatt, foton eller en annan Rave-brevlåda",
+        "keywords": "nytt konto, anslut, logga in med google, logga in med microsoft"
       },
       "accountSmtp": {
         "label": "Skicka via ett konto",
@@ -1777,6 +1775,111 @@
         "label": "Spara aktivitet i",
         "description": "Hur många dagar aktivitetsloggen sparas",
         "keywords": "lagring, dagar, historik"
+      },
+      "addGmail": {
+        "label": "Lägg till Gmail",
+        "description": "E-post från ett Gmail- eller Google Workspace-konto, och om du vill dess kalendrar, kontakter och uppgifter",
+        "keywords": "lägg till konto, anslut, e-post"
+      },
+      "addMicrosoft": {
+        "label": "Lägg till Outlook eller Microsoft 365",
+        "description": "E-post från Outlook.com, Hotmail eller Microsoft 365, och om du vill dess kalender",
+        "keywords": "lägg till konto, anslut, e-post"
+      },
+      "addImap": {
+        "label": "Lägg till ett annat e-postkonto (IMAP)",
+        "description": "Hämta e-post från vilken e-postserver som helst och skicka genom den",
+        "keywords": "annan e-post, jobbkonto, egen domän, lägg till konto"
+      },
+      "addGoogle": {
+        "label": "Lägg till Google-kalendrar och kontakter",
+        "description": "Ett Google-kontos kalendrar, kontakter, uppgifter eller Drive, utan dess e-post",
+        "keywords": "google kalender, google kontakter, synka"
+      },
+      "addCaldav": {
+        "label": "Lägg till ett kalender- och kontaktkonto (CalDAV/CardDAV)",
+        "description": "Kalendrar och adressböcker från Nextcloud, iCloud, Fastmail och andra servrar",
+        "keywords": "kalenderkonto, adressbok, kontakter"
+      },
+      "addSubscription": {
+        "label": "Prenumerera på en kalender (ICS)",
+        "description": "En kalenderlänk (ICS eller webcal), till exempel helgdagar eller ett lags schema",
+        "keywords": "prenumeration, kalenderlänk, helgdagar"
+      },
+      "addImmich": {
+        "label": "Anslut Immich",
+        "description": "Dina foton och album från en Immich-server",
+        "keywords": "foton, bilder, galleri, album"
+      },
+      "addRave": {
+        "label": "Logga in i en annan Rave-brevlåda",
+        "description": "En andra brevlåda på den här eller en annan Rave-server, som du byter till från kontomenyn",
+        "keywords": "annan brevlåda, byt konto, flera konton"
+      },
+      "addChatWhatsapp": {
+        "label": "Lägg till WhatsApp",
+        "description": "Dina chattar på WhatsApp i Rave",
+        "keywords": "chatt, brygga, anslut, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Lägg till Signal",
+        "description": "Dina chattar på Signal i Rave",
+        "keywords": "chatt, brygga, anslut, signal"
+      },
+      "addChatTelegram": {
+        "label": "Lägg till Telegram",
+        "description": "Dina chattar på Telegram i Rave",
+        "keywords": "chatt, brygga, anslut, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Lägg till Google Messages",
+        "description": "Dina chattar på Google Messages i Rave",
+        "keywords": "chatt, brygga, anslut, google messages"
+      },
+      "addChatSlack": {
+        "label": "Lägg till Slack",
+        "description": "Dina chattar på Slack i Rave",
+        "keywords": "chatt, brygga, anslut, slack"
+      },
+      "addChatFacebook": {
+        "label": "Lägg till Messenger",
+        "description": "Dina chattar på Messenger i Rave",
+        "keywords": "chatt, brygga, anslut, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Lägg till Instagram",
+        "description": "Dina chattar på Instagram i Rave",
+        "keywords": "chatt, brygga, anslut, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Lägg till LinkedIn",
+        "description": "Dina chattar på LinkedIn i Rave",
+        "keywords": "chatt, brygga, anslut, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Lägg till Bluesky",
+        "description": "Dina chattar på Bluesky i Rave",
+        "keywords": "chatt, brygga, anslut, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Lägg till X",
+        "description": "Dina chattar på X i Rave",
+        "keywords": "chatt, brygga, anslut, x"
+      },
+      "calendarAccounts": {
+        "label": "Kalenderkonton",
+        "description": "Var kalendrarna kommer från: Google, Microsoft, CalDAV och prenumerationer, med + Lägg till",
+        "keywords": "google kalender, outlook kalender, prenumeration, lägg till kalender, importera kalender"
+      },
+      "contactsAccounts": {
+        "label": "Kontaktkonton",
+        "description": "Var adressböckerna kommer från: Google och CardDAV, med + Lägg till",
+        "keywords": "google kontakter, adressbok, lägg till kontakter, importera kontakter"
+      },
+      "chatAccounts": {
+        "label": "Chattkonton",
+        "description": "Dina konton på WhatsApp, Signal, Slack och andra, med + Lägg till",
+        "keywords": "lägg till chatt, logga in igen, brygga"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Kunde inte radera de behållna meddelandena: {error}",
       "betaBadge": "Beta",
       "betaText": "Chatten är ny och fortfarande i beta. Den används varje dag, men räkna med skavanker, och vad som fungerar skiljer sig mellan nätverken.",
-      "betaReport": "Rapportera ett problem",
-      "accountsTitle": "Chattkonton",
-      "accountsMoved": "Dina konton på WhatsApp, Signal, Slack och andra nätverk finns under Inställningar → Konton, med dina andra konton. Ett som behöver loggas in igen visas också här.",
-      "openAccounts": "Öppna Konton"
+      "betaReport": "Rapportera ett problem"
     },
     "chatMatrix": {
       "title": "Ditt Matrix-konto",
@@ -3191,6 +3291,21 @@
         "description": "Äldre poster och deras meddelandeuppgifter tas bort. Det ändrar aldrig vad som hämtas, rensas eller speglas.",
         "days": "{count, plural, one {# dag} other {# dagar}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Konton",
+      "none": "Inga än.",
+      "open": "Hantera under Konton",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Kalender- och kontaktkonto",
+      "kindSubscription": "Prenumeration",
+      "calendarDescription": "Kalendrarna från dina Google- och Microsoft-konton, kalender- och kontaktkonton och prenumerationer. De läggs till och hanteras under Inställningar → Konton.",
+      "contactsDescription": "Adressböckerna från dina Google-konton och kalender- och kontaktkonton. De läggs till och hanteras under Inställningar → Konton.",
+      "chatDescription": "Dina konton på WhatsApp, Signal, Slack och andra nätverk. De läggs till och hanteras under Inställningar → Konton.",
+      "addCalendar": "Lägg till kalender",
+      "addContacts": "Lägg till kontakter",
+      "addChat": "Lägg till chattkonto"
     }
   },
   "mailList": {

@@ -597,8 +597,6 @@
       "outcomeExpired": "O login demorou demais; tente novamente",
       "outcomeFailed": "O Google não aceitou o login; tente novamente",
       "outcomeUnavailable": "As agendas do Google não estão configuradas neste servidor",
-      "accountsMoved": "Agendas do Google e assinaturas",
-      "accountsMovedHint": "As contas do Google e as agendas delas ficam em <link>Minha conta › Contas</link>, com o restante de cada conta. As assinaturas de agenda (endereços .ics e webcal://) ficam na mesma página, abaixo das contas.",
       "ownCalendars": "Os seus calendários",
       "ownCalendarsHint": "Crie mais calendários, por exemplo um para a família, na Agenda: «Novo calendário» está por baixo dos seus calendários. Para partilhar um, abra o menu ⋯ dele e escolha «Partilhar…». Cada pessoa com quem partilha precisa da sua própria conta Rave e recebe «Leitura», «Leitura e edição» ou «Apenas disponibilidade».",
       "outcomeConnectedWhat": "{account} ligada: {what}",
@@ -1585,8 +1583,8 @@
       },
       "addAccount": {
         "label": "Adicionar conta",
-        "description": "Conectar outra conta com o endereço de e-mail dela",
-        "keywords": "nova conta, conectar, fazer login com google, fazer login com microsoft"
+        "description": "Qualquer conta: e-mail, agendas e contatos, chat, fotos ou outra caixa do Rave",
+        "keywords": "nova conta, conectar, entrar com google, entrar com microsoft"
       },
       "accountSmtp": {
         "label": "Enviar por uma conta",
@@ -1777,6 +1775,111 @@
         "label": "Guardar a atividade durante",
         "description": "Quantos dias o registo de atividade é guardado",
         "keywords": "retenção, dias, histórico"
+      },
+      "addGmail": {
+        "label": "Adicionar Gmail",
+        "description": "O e-mail de uma conta Gmail ou Google Workspace e, se quiser, suas agendas, contatos e tarefas",
+        "keywords": "adicionar conta, conectar, e-mail"
+      },
+      "addMicrosoft": {
+        "label": "Adicionar Outlook ou Microsoft 365",
+        "description": "O e-mail do Outlook.com, Hotmail ou Microsoft 365 e, se quiser, sua agenda",
+        "keywords": "adicionar conta, conectar, e-mail"
+      },
+      "addImap": {
+        "label": "Adicionar outra conta de e-mail (IMAP)",
+        "description": "Buscar e-mail de qualquer outro servidor e enviar por ele",
+        "keywords": "outro e-mail, conta de trabalho, domínio próprio, adicionar conta"
+      },
+      "addGoogle": {
+        "label": "Adicionar agendas e contatos do Google",
+        "description": "Agendas, contatos, tarefas ou Drive de uma conta Google, sem o e-mail",
+        "keywords": "google agenda, contatos do google, sincronizar"
+      },
+      "addCaldav": {
+        "label": "Adicionar conta de agenda e contatos (CalDAV/CardDAV)",
+        "description": "Agendas e catálogos de endereços do Nextcloud, iCloud, Fastmail e outros servidores",
+        "keywords": "conta de agenda, catálogo de endereços, contatos"
+      },
+      "addSubscription": {
+        "label": "Assinar uma agenda (ICS)",
+        "description": "Um link de agenda (ICS ou webcal), como feriados ou a programação de um time",
+        "keywords": "assinatura, link de agenda, feriados"
+      },
+      "addImmich": {
+        "label": "Conectar Immich",
+        "description": "Suas fotos e álbuns de um servidor Immich",
+        "keywords": "fotos, imagens, galeria, álbuns"
+      },
+      "addRave": {
+        "label": "Entrar em outra caixa do Rave",
+        "description": "Uma segunda caixa neste ou em outro servidor Rave, trocada pelo menu da conta",
+        "keywords": "outra caixa, trocar de conta, várias contas"
+      },
+      "addChatWhatsapp": {
+        "label": "Adicionar WhatsApp",
+        "description": "Suas conversas do WhatsApp no Rave",
+        "keywords": "chat, conversa, ponte, conectar, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Adicionar Signal",
+        "description": "Suas conversas do Signal no Rave",
+        "keywords": "chat, conversa, ponte, conectar, signal"
+      },
+      "addChatTelegram": {
+        "label": "Adicionar Telegram",
+        "description": "Suas conversas do Telegram no Rave",
+        "keywords": "chat, conversa, ponte, conectar, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Adicionar Google Messages",
+        "description": "Suas conversas do Google Messages no Rave",
+        "keywords": "chat, conversa, ponte, conectar, google messages"
+      },
+      "addChatSlack": {
+        "label": "Adicionar Slack",
+        "description": "Suas conversas do Slack no Rave",
+        "keywords": "chat, conversa, ponte, conectar, slack"
+      },
+      "addChatFacebook": {
+        "label": "Adicionar Messenger",
+        "description": "Suas conversas do Messenger no Rave",
+        "keywords": "chat, conversa, ponte, conectar, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Adicionar Instagram",
+        "description": "Suas conversas do Instagram no Rave",
+        "keywords": "chat, conversa, ponte, conectar, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "Adicionar LinkedIn",
+        "description": "Suas conversas do LinkedIn no Rave",
+        "keywords": "chat, conversa, ponte, conectar, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Adicionar Bluesky",
+        "description": "Suas conversas do Bluesky no Rave",
+        "keywords": "chat, conversa, ponte, conectar, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "Adicionar X",
+        "description": "Suas conversas do X no Rave",
+        "keywords": "chat, conversa, ponte, conectar, x"
+      },
+      "calendarAccounts": {
+        "label": "Contas de agenda",
+        "description": "De onde vêm as agendas: Google, Microsoft, CalDAV e assinaturas, com + Adicionar",
+        "keywords": "google agenda, assinatura, adicionar agenda, importar agenda"
+      },
+      "contactsAccounts": {
+        "label": "Contas de contatos",
+        "description": "De onde vêm os catálogos de endereços: Google e CardDAV, com + Adicionar",
+        "keywords": "contatos do google, catálogo de endereços, adicionar contatos, importar contatos"
+      },
+      "chatAccounts": {
+        "label": "Contas de chat",
+        "description": "Suas contas no WhatsApp, Signal, Slack e outras, com + Adicionar",
+        "keywords": "adicionar chat, entrar de novo, ponte"
       }
     },
     "mailbox": {
@@ -2955,10 +3058,7 @@
       "keepDeletedPurgeFailed": "Não foi possível apagar as mensagens mantidas: {error}",
       "betaBadge": "Beta",
       "betaText": "O chat é novo e ainda está em beta. É usado todos os dias, mas conte com algumas arestas por limar, e o que funciona varia entre redes.",
-      "betaReport": "Comunicar um problema",
-      "accountsTitle": "Contas de chat",
-      "accountsMoved": "Suas contas do WhatsApp, Signal, Slack e outras redes ficam em Configurações → Contas, junto com suas outras contas. Uma que precise entrar de novo também aparece aqui.",
-      "openAccounts": "Abrir Contas"
+      "betaReport": "Comunicar um problema"
     },
     "chatMatrix": {
       "title": "A sua conta Matrix",
@@ -3191,6 +3291,21 @@
         "description": "As entradas mais antigas e os detalhes das suas mensagens são removidos. Isto nunca altera o que é obtido, limpo ou espelhado.",
         "days": "{count, plural, one {# dia} other {# dias}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Contas",
+      "none": "Nenhuma ainda.",
+      "open": "Gerenciar em Contas",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Conta de agenda e contatos",
+      "kindSubscription": "Assinatura",
+      "calendarDescription": "As agendas das suas contas Google e Microsoft, contas de agenda e contatos e assinaturas. Elas são adicionadas e gerenciadas em Configurações → Contas.",
+      "contactsDescription": "Os catálogos de endereços das suas contas Google e contas de agenda e contatos. Eles são adicionados e gerenciados em Configurações → Contas.",
+      "chatDescription": "Suas contas no WhatsApp, Signal, Slack e outras redes. Elas são adicionadas e gerenciadas em Configurações → Contas.",
+      "addCalendar": "Adicionar agenda",
+      "addContacts": "Adicionar contatos",
+      "addChat": "Adicionar conta de chat"
     }
   },
   "mailList": {
