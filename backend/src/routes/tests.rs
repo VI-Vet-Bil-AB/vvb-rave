@@ -7051,6 +7051,52 @@
             assert_eq!(status, StatusCode::OK);
         }
 
+        /// The import estimate is the mail's real size, not the newest
+        /// messages' average times the count; for Gmail at most the storage
+        /// the account uses; folder by folder for any other server.
+        #[tokio::test]
+        async fn the_import_estimate_counts_the_real_size() {
+            let s = setup(true);
+            let (_, created) = call_json(s.app.clone(), "POST", "/api/fetch-accounts", auth(&s), NEW).await;
+            let id = created["id"].as_i64().unwrap();
+            let sized = |folder: &str, n: usize, big: usize| {
+                for i in 0..n {
+                    s.remote.add(folder, None, &format!("Mail {i}"), 3000 - i as i64, &[]);
+                }
+                let mut st = s.remote.state.lock().unwrap();
+                for (i, m) in st.folders.get_mut(folder).unwrap().messages.values_mut().enumerate() {
+                    m.reported_size = Some(if i + big >= n { 30_000_000 } else { 50_000 });
+                }
+            };
+            let path = format!("/api/fetch-accounts/{id}/import/estimate");
+
+            // Any IMAP server: each folder's own size.
+            sized("INBOX", 40, 2);
+            let (status, est) = call_json(s.app.clone(), "POST", &path, auth(&s), "").await;
+            assert_eq!(status, StatusCode::OK, "{est}");
+            assert_eq!(est["kind"], "folders");
+            let inbox = est["folders"].as_array().unwrap().iter().find(|f| f["name"] == "INBOX").unwrap();
+            assert_eq!((&inbox["messages"], &inbox["bytes"]), (&serde_json::json!(40), &serde_json::json!(38 * 50_000 + 2 * 30_000_000)));
+            assert!(est.get("average_bytes").is_none());
+
+            // Gmail: 600 messages in All Mail, the 3 newest big.
+            sized("[Gmail]/All Mail", 600, 3);
+            {
+                let mut st = s.remote.state.lock().unwrap();
+                st.capabilities.push("X-GM-EXT-1".into());
+                st.storage_used = Some(1 << 30);
+            }
+            let real = 597 * 50_000 + 3 * 30_000_000;
+            let (status, est) = call_json(s.app.clone(), "POST", &path, auth(&s), "").await;
+            assert_eq!(status, StatusCode::OK, "{est}");
+            assert_eq!((&est["kind"], &est["messages"], &est["bytes"]), (&serde_json::json!("gmail"), &serde_json::json!(600), &serde_json::json!(real)));
+
+            // Never more than Gmail says the account uses.
+            s.remote.state.lock().unwrap().storage_used = Some(100_000_000);
+            let (_, est) = call_json(s.app.clone(), "POST", &path, auth(&s), "").await;
+            assert_eq!((&est["bytes"], &est["storage_used"]), (&serde_json::json!(100_000_000), &serde_json::json!(100_000_000)));
+        }
+
         #[tokio::test]
         async fn accounts_per_user_are_limited() {
             let s = setup(true);
