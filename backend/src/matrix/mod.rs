@@ -573,7 +573,8 @@ impl MatrixManager {
                 }
             };
             for room in c.client.joined_rooms().into_iter().filter(|r| !boards::is_board(r)) {
-                let (unread, notifications) = (room.num_unread_messages(), room.num_unread_notifications());
+                // Calls answered on the phone leave no unread chat (`unread_counts`).
+                let (unread, notifications) = c.meta.unread_counts(&room).await;
                 if crate::unread_badge::chat_room_unread(unread, notifications) == 0 || room.is_low_priority() {
                     continue;
                 }
