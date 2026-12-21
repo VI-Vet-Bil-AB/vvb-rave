@@ -3288,6 +3288,7 @@
       "verifying": "PGP-signert – bekrefter …",
       "keyViaWkd": "nøkkel via WKD",
       "keyFromServer": "nøkkel fra {server}",
+      "keyOwn": "din egen nøkkel",
       "notSigned": "Ikke signert",
       "decryptFailed": "Kunne ikke dekryptere. Sjekk passfrasen; meldingen er kanskje ikke kryptert for nøkkelen din.",
       "encryptedParts": "En del av meldingen er PGP-kryptert",

@@ -3288,6 +3288,7 @@
       "verifying": "PGP-ondertekend - controleren...",
       "keyViaWkd": "sleutel via WKD",
       "keyFromServer": "sleutel van {server}",
+      "keyOwn": "je eigen sleutel",
       "notSigned": "Niet ondertekend",
       "decryptFailed": "Ontsleutelen mislukt. Controleer de wachtwoordzin; het bericht is misschien niet voor jouw sleutel versleuteld.",
       "encryptedParts": "Een deel van dit bericht is met PGP versleuteld",

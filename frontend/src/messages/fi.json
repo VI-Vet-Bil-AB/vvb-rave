@@ -3288,6 +3288,7 @@
       "verifying": "PGP-allekirjoitettu – tarkistetaan...",
       "keyViaWkd": "avain WKD:n kautta",
       "keyFromServer": "avain palvelimelta {server}",
+      "keyOwn": "oma avaimesi",
       "notSigned": "Ei allekirjoitettu",
       "decryptFailed": "Salauksen purku epäonnistui. Tarkista tunnuslause; viestiä ei ehkä ole salattu avaimellesi.",
       "encryptedParts": "Osa viestistä on PGP-salattu",

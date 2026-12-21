@@ -3288,6 +3288,7 @@
       "verifying": "Firmato con PGP - verifica in corso...",
       "keyViaWkd": "chiave tramite WKD",
       "keyFromServer": "chiave da {server}",
+      "keyOwn": "la tua chiave",
       "notSigned": "Non firmato",
       "decryptFailed": "Impossibile decrittografare. Controlla la passphrase; il messaggio potrebbe non essere crittografato per la tua chiave.",
       "encryptedParts": "Parte di questo messaggio è crittografata con PGP",

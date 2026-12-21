@@ -31,8 +31,9 @@ The view and pins follow your mailbox across browsers and the Android app.
   reminder when the text mentions an attachment that is not there, and in-browser
   [PGP](#pgp).
 - PGP (Settings → My account → PGP keys, when the server has `PGP_ENABLED`): *Encrypt & sign*
-  needs each recipient's public key, and checking a signed message needs the sender's. Rave
-  asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
+  needs each recipient's public key, and checking a signed message needs the sender's. For
+  your own addresses Rave takes your own key (one assigned to that identity, or whose user IDs
+  carry the address; *your own key*); for others it asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
   public key servers the administrator chose (`PGP_KEYSERVERS`; keys.openpgp.org by default),
   through the Rave server (only once you have PGP keys of your own). A key from a key server is
   only used when it carries the address.

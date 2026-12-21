@@ -3288,6 +3288,7 @@
       "verifying": "PGP-signerat – verifierar…",
       "keyViaWkd": "nyckel via WKD",
       "keyFromServer": "nyckel från {server}",
+      "keyOwn": "din egen nyckel",
       "notSigned": "Inte signerat",
       "decryptFailed": "Kunde inte dekryptera. Kontrollera lösenfrasen; meddelandet kanske inte är krypterat för din nyckel.",
       "encryptedParts": "En del av meddelandet är PGP-krypterad",

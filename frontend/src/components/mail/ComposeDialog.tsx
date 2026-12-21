@@ -780,7 +780,7 @@ export function ComposeDialog() {
           return { mode: "sign", signature, ciphertext: null, micalg, signed_part: part, inline: false, files: [] };
         });
       } else {
-        // Encrypt: look up recipient public keys (WKD, then the server's key servers).
+        // Encrypt: look up recipient public keys (your own, WKD, then the server's key servers).
         const senderEmail = identities?.find((i) => i.id === fromIdentityId)?.email ?? "";
         const recipients = [...new Set(
           [...to.split(","), ...cc.split(","), ...bcc.split(",")]
@@ -798,8 +798,8 @@ export function ComposeDialog() {
           const found = results[i];
           if (found) {
             pubKeys.push(found.key);
-            // Say where a key not from the address's own domain came from.
-            if (found.source !== "wkd") {
+            // Say where a key not from the address's own domain (or your own keys) came from.
+            if (found.source !== "wkd" && found.source !== "own") {
               toast.info(translate("compose.pgp")("keyFromServer", { address: recipients[i], server: found.source }));
             }
           } else {

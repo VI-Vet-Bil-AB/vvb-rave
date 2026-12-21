@@ -259,8 +259,9 @@ owner chose to publish, like a website's icon: a look-alike domain can publish a
 
 ## PGP key lookups
 
-Encrypting to someone, or checking a message they signed, needs their public key. The browser
-asks the Rave server, which looks it up; the browser contacts no one else.
+Encrypting to someone, or checking a message they signed, needs their public key. For one of
+your own addresses your own key is used (Settings → My account → PGP keys) and no one is asked.
+Otherwise the browser asks the Rave server, which looks it up; the browser contacts no one else.
 
 1. **WKD** (Web Key Directory): the address's own domain (`openpgpkey.<domain>`, then
    `<domain>`), over https, with the SHA-1 hash of the local part and the local part itself in

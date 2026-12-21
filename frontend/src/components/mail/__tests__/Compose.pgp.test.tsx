@@ -126,6 +126,15 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
     );
   });
 
+  it("encrypts to the user's own key for a recipient who is the user, without a note", async () => {
+    h.lookup.mockResolvedValue({ key: "MY-OTHER-PUBLIC-KEY", source: "own" });
+    await sendWith("encrypt");
+    expect(h.encrypt).toHaveBeenLastCalledWith(
+      expect.objectContaining({ publicKeyArmoreds: ["MY-PUBLIC-KEY", "MY-OTHER-PUBLIC-KEY"] }),
+    );
+    expect(h.toast.info).not.toHaveBeenCalled();
+  });
+
   it("a failure sends nothing, says why and opens the message again", async () => {
     h.sign.mockRejectedValue(new Error("Incorrect key passphrase"));
     await sendWith("sign");

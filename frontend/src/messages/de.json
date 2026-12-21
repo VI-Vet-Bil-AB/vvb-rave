@@ -3288,6 +3288,7 @@
       "verifying": "PGP-signiert - wird geprüft...",
       "keyViaWkd": "Schlüssel über WKD",
       "keyFromServer": "Schlüssel von {server}",
+      "keyOwn": "Ihr eigener Schlüssel",
       "notSigned": "Nicht signiert",
       "decryptFailed": "Entschlüsselung fehlgeschlagen. Prüfe die Passphrase; die Nachricht ist vielleicht nicht für deinen Schlüssel verschlüsselt.",
       "encryptedParts": "Ein Teil dieser Nachricht ist PGP-verschlüsselt",

@@ -3288,6 +3288,7 @@
       "verifying": "PGP signed - verifying...",
       "keyViaWkd": "key via WKD",
       "keyFromServer": "key from {server}",
+      "keyOwn": "your own key",
       "notSigned": "Not signed",
       "decryptFailed": "Could not decrypt. Check the passphrase; the message may not be encrypted for your key.",
       "encryptedParts": "Part of this message is PGP encrypted",
