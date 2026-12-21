@@ -178,6 +178,12 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
 - **Before you save**, the event form says *Rave will email invitations to 3 guests from
   alice@example.com*. Untick *Email the guests* to save without telling them this time (fixing a
   typo in the notes, say).
+- **Before you delete**, the confirmation says *Rave will email a cancellation to 3 guests from
+  alice@example.com*, with the same *Email the guests* box. Untick it to delete the meeting (one
+  occurrence, the following ones or the whole series) without telling the guests: a meeting that
+  was never sent, or one you already called off in person. The box is ticked again each time.
+  Where Google, Outlook or the calendar server mail the guests, the confirmation says nothing and
+  they decide.
 - **From which address**: the calendar's organizer address, chosen under ⋯ at the calendar in
   *Calendars* → *Rename or recolour…* → *Send invitations as*, else your default address. The
   address of a shared mailbox never sends invitations. The mail goes through the outbox like any
