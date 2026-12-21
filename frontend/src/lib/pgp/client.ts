@@ -2,6 +2,7 @@
 
 import type { DecryptResult, SignResult } from '@/types/pgp';
 import { randomUUID } from "@/lib/uuid";
+import { handleAssetLoadFailure, isAssetLoadError } from "@/lib/appBuild";
 
 type PendingRequest = {
   resolve: (value: unknown) => void;
@@ -33,6 +34,10 @@ function getWorker(): Worker {
     worker.onerror = (err) => {
       // Reject all pending requests if the worker crashes.
       const error = new Error(`PGP worker error: ${err.message}`);
+      // Its scripts did not load: after a deploy the tab may still run the
+      // previous build, whose worker chunks are gone. Switch to the new one
+      // (reload once, or offer to).
+      if (isAssetLoadError(err.message) || !err.message) void handleAssetLoadFailure();
       for (const handlers of pending.values()) {
         handlers.reject(error);
       }
