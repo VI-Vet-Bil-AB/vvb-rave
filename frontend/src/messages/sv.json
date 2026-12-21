@@ -2241,17 +2241,11 @@
         "membersCount": "{count} av {max}",
         "noMembers": "Inga medlemmar ännu.",
         "pendingRemoval": "Tas bort",
-        "roleFor": "Roll för {login}",
-        "role": "Roll",
-        "roleRead": "Läsa",
-        "roleSend": "Läsa och skicka",
-        "roleHint": "Läsa: läsa och markera som läst (lässtatus är gemensam). Läsa och skicka: även flagga, flytta, ta bort, sortera i mappar och skicka som brevlådan.",
+        "roleHint": "Kan visa: läsa och markera som läst (lässtatus är gemensam). Kan ändra: även flagga, flytta, ta bort, sortera i mappar och skicka som brevlådan.",
         "removeMember": "Ta bort {login}",
         "remove": "Ta bort",
         "confirmRemove": "Ta bort {login} från {name}? Deras kopia av brevlådan försvinner direkt.",
         "removedToast": "{login} borttagen",
-        "memberLogin": "Användare att lägga till",
-        "chooseUser": "Välj en användare",
         "addMember": "Lägg till medlem",
         "addedToast": "{login} tillagd",
         "accounts": "Anslutna konton",
@@ -5219,22 +5213,13 @@
       "membersTab": "Medlemmar",
       "logTab": "Logg",
       "notice": "Medlemmar ser alla händelser i kalendern, med anteckningar och gäster. Medlemmar som får redigera kan också lägga till, ändra och ta bort händelser.",
-      "login": "Inloggning",
-      "loginPlaceholder": "namn@example.com",
-      "role": "Roll",
-      "roleOf": "Roll för {login}",
-      "roleRead": "Läsa",
-      "roleWrite": "Läsa och redigera",
-      "roleFreebusy": "Bara ledig/upptagen",
       "noticeFreebusy": "Bara ledig/upptagen: medlemmen ser när du är upptagen eller preliminärt upptagen i kalendern, aldrig rubriker, platser, anteckningar eller gäster. Hen kan inte ändra något.",
       "busy": "Upptagen",
       "tentative": "Preliminär",
       "freebusyEvent": "Bara ledig/upptagen-tider delas med dig.",
       "availability": "Tillgänglighet",
-      "add": "Lägg till",
       "members": "Medlemmar",
       "noMembers": "Inte delad med någon än.",
-      "removeOf": "Ta bort {login}",
       "addFailed": "Kunde inte dela kalendern: {error}",
       "saveFailed": "Kunde inte spara: {error}",
       "logEmpty": "Inget har hänt än.",
@@ -5673,8 +5658,6 @@
       "youAre": "Du är {role} som {account}.",
       "me": "(du)",
       "invitedState": "Inbjuden: {id}",
-      "roleOf": "Roll för {person}",
-      "remove": "Ta bort {person}",
       "invite": "Bjud in någon",
       "notices": "Ändringsnotiser i chatten",
       "noticesHint": "Skriver en kort sammanfattning i tavlans rum när kort läggs till, flyttas eller blir klara.",
@@ -5689,13 +5672,7 @@
       "remote": "Den här serverns chatt når inte personer på andra Matrix-servrar.",
       "conflict": "Någon annan ändrade samma kort samtidigt: deras ändring behölls.",
       "moveLost": "{name} flyttade ”{title}” samtidigt; det stannar i {column}.",
-      "gone": "Du är inte längre med på en delad tavla: korten behölls som en egen lista.",
-      "roles": {
-        "owner": "Ägare",
-        "manager": "Ansvarig",
-        "member": "Medlem",
-        "viewer": "Läsare"
-      }
+      "gone": "Du är inte längre med på en delad tavla: korten behölls som en egen lista."
     },
     "marks": {
       "edit": "Etiketter och milstolpar",
@@ -6655,10 +6632,7 @@
       "title": "Dela ”{name}”",
       "people": "Personer på den här servern",
       "peopleHint": "De ser den under Delat med mig och kan öppna och ladda ner den, inte ändra den.",
-      "login": "Deras adress",
-      "loginPlaceholder": "namn@example.com",
       "share": "Dela",
-      "readOnly": "Kan visa",
       "stopSharing": "Sluta dela med {login}",
       "sharedWith": "Delad med {login}",
       "publicLinks": "Publika länkar",
@@ -7050,18 +7024,32 @@
       },
       "mailbox": {
         "view": "Läser posten och markerar den läst eller oläst",
-        "edit": "Ändrar, sorterar och tar också bort post, och skickar som postlådan"
+        "edit": "Ändrar, sorterar och tar också bort post, och skickar som brevlådan"
       }
     },
     "picker": {
       "seenIn": {
         "calendar": "en kalender",
         "files": "filer",
-        "mailbox": "en delad postlåda"
+        "mailbox": "en delad brevlåda"
       },
       "youShare": "Ni delar {where}",
       "contact": "Kontakt",
       "typed": "Dela med {who}"
+    },
+    "dialog": {
+      "person": "Dela med",
+      "personPlaceholder": "Namn eller adress (namn@example.com)",
+      "personMatrixPlaceholder": "Namn, Matrix-id eller adress",
+      "level": "Åtkomst",
+      "levelOf": "Åtkomst för {who}",
+      "add": "Lägg till",
+      "remove": "Ta bort {who}",
+      "you": "(du)",
+      "invitedState": "Inbjuden: {who}",
+      "removing": "Tas bort…",
+      "unknownLevel": "Annan",
+      "allSharing": "Allt du delar"
     }
   }
 }

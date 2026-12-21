@@ -419,11 +419,11 @@ describe("shared boards", () => {
     api.put.mockResolvedValue({ status: "ok" });
     fireEvent.click(await screen.findByTestId("board-people"));
     const dialog = await screen.findByTestId("board-sharing-dialog");
-    await within(dialog).findByRole("combobox", { name: "Role of Bo" });
+    await within(dialog).findByRole("combobox", { name: "Access for Bo" });
     expectModalDialog(dialog, { name: /Garden/ });
     expectFocusTrapped(dialog);
     await expectNoAxeViolations(dialog);
-    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Role of Bo" }), { target: { value: "viewer" } });
+    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Access for Bo" }), { target: { value: "view" } });
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/tasks/lists/9/members/%40bo%3Achat.example.com", { role: "viewer" }));
     fireEvent.click(within(dialog).getByRole("switch", { name: "Change notices in the chat" }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/tasks/lists/9/sharing", { notices: false }));

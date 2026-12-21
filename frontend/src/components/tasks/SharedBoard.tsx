@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
 import { useChatState, chatIsOn } from "@/hooks/useChat";
 import { PersonPicker } from "@/components/sharing/PersonPicker";
+import { AddPerson, MemberList, ShareDialog, useLevelLabel, type ShareMember } from "@/components/sharing/ShareDialog";
+import { commonLevel, levelsFor, rawLevel } from "@/lib/sharing";
 import {
   boardErrorMessage,
   useAnswerInvite,
@@ -27,8 +29,6 @@ import {
 import type { ChatAccount } from "@/types/chat";
 import type { BoardMemberRole, TaskList } from "@/types/task";
 import { BoardNotifyLevelPicker } from "./CardComments";
-
-const ROLES: BoardMemberRole[] = ["owner", "manager", "member", "viewer"];
 
 const fieldClass =
   "h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 dark:bg-input/30";
@@ -484,93 +484,72 @@ function LeaveBoard({ list, onLeft }: { list: TaskList; onLeft: () => void }) {
   );
 }
 
-/** A shared board's people (invite, roles, remove), its change notices, and leaving it. */
+/** A shared board's people (invite, levels, remove: the shared ShareDialog), its change notices, and leaving it. */
 export function BoardSharingDialog({ list, onClose, onLeft }: { list: TaskList; onClose: () => void; onLeft: () => void }) {
   const t = useTranslations("tasks.shared");
-  const tr = useTranslations("tasks.shared.roles");
-  const tc = useTranslations("common");
+  const level = useLevelLabel();
   const { data, isLoading } = useBoardMembers(list.id);
   const change = useChangeMembers(list.id);
   const notices = useSetBoardNotices(list.id);
-  const [inviting, setInviting] = useState(false);
+  const { data: chat } = useChatState();
   const shared = list.shared;
   const account = shared?.account ?? "main";
   const internal = useBoardAccounts().find((a) => a.account === account)?.internal ?? false;
   if (!shared) return null;
+  const members: ShareMember[] = (data?.members ?? []).map((m) => ({
+    key: m.user_id,
+    who: m.user_id,
+    name: m.name,
+    level: commonLevel("board", m.role),
+    state: m.membership === "invite" ? "invited" : "active",
+    me: m.me,
+  }));
   return (
-    <Modal
+    <ShareDialog
       title={t("sharing", { board: list.name })}
       onClose={onClose}
       testId="board-sharing-dialog"
-      // A list of people: focus starts on the dialog, not on the first member's role.
+      // A list of people: focus starts on the dialog, not on the first member's level.
       initialFocus={false}
-      footer={
-        <Button variant="outline" onClick={onClose}>
-          {tc("close")}
-        </Button>
-      }
     >
-      <p className="text-xs text-muted-foreground">{t("youAre", { role: tr(shared.role), account: shared.user_id })}</p>
-      {isLoading ? (
-        <Loader2 className="size-5 animate-spin text-muted-foreground" />
-      ) : (
-        <ul className="divide-y divide-border rounded-md border border-border" data-testid="board-members">
-          {(data?.members ?? []).map((m) => (
-            <li key={m.user_id} className="flex items-center gap-2 px-2 py-1.5 text-sm">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">
-                  {m.name ?? m.user_id}
-                  {m.me && <span className="text-muted-foreground"> {t("me")}</span>}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">{m.membership === "invite" ? t("invitedState", { id: m.user_id }) : m.user_id}</span>
-              </span>
-              {data?.can_set_roles && !m.me && m.membership === "join" ? (
-                <select
-                  aria-label={t("roleOf", { person: m.name ?? m.user_id })}
-                  className={fieldClass}
-                  value={m.role}
-                  disabled={change.isPending}
-                  onChange={(e) => change.mutate({ user: m.user_id, role: e.target.value as BoardMemberRole })}
-                >
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {tr(r)}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="text-xs text-muted-foreground">{tr(m.role)}</span>
-              )}
-              {data?.can_remove && !m.me && (
-                <Button variant="ghost" size="icon" aria-label={t("remove", { person: m.name ?? m.user_id })} disabled={change.isPending} onClick={() => change.mutate({ remove: m.user_id })}>
-                  <X className="size-4" />
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {data?.can_invite &&
-        (inviting ? (
-          <PeoplePicker account={account} picked={(data?.members ?? []).map((m) => m.user_id)} onPick={(id) => change.mutate({ invite: id }, { onSuccess: () => setInviting(false) })} />
-        ) : (
-          <Button variant="outline" size="sm" className="self-start" onClick={() => setInviting(true)}>
-            <UserPlus className="size-4" />
-            {t("invite")}
-          </Button>
-        ))}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm">
-          <span id="board-notices-label" className="block">
-            {t("notices")}
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-muted-foreground">{t("youAre", { role: level(commonLevel("board", shared.role)), account: shared.user_id })}</p>
+        <MemberList
+          kind="board"
+          members={members}
+          loading={isLoading}
+          busy={change.isPending}
+          levelsOf={(m) => (data?.can_set_roles && !m.me && m.state === "active" ? levelsFor("board") : null)}
+          onChange={(m, l) => change.mutate({ user: m.who, role: rawLevel("board", l) as BoardMemberRole })}
+          canRemove={(m) => !!data?.can_remove && !m.me}
+          onRemove={(m) => change.mutate({ remove: m.who })}
+          rowTestId="board-member"
+        />
+        {data?.can_invite && (
+          <AddPerson
+            kind="board"
+            source={{ type: "matrix", account, internalServer: internal ? chat?.server_name : null }}
+            levels={[]}
+            exclude={members.map((m) => m.who)}
+            pickAdds
+            submitLabel={t("invite")}
+            submitIcon={<UserPlus className="size-4" />}
+            onAdd={(who) => change.mutateAsync({ invite: who })}
+          />
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm">
+            <span id="board-notices-label" className="block">
+              {t("notices")}
+            </span>
+            <span className="block text-xs text-muted-foreground">{t("noticesHint")}</span>
           </span>
-          <span className="block text-xs text-muted-foreground">{t("noticesHint")}</span>
-        </span>
-        <Switch checked={shared.notices} disabled={!shared.can_manage || notices.isPending} onChange={(on) => notices.mutate(on)} aria-labelledby="board-notices-label" />
+          <Switch checked={shared.notices} disabled={!shared.can_manage || notices.isPending} onChange={(on) => notices.mutate(on)} aria-labelledby="board-notices-label" />
+        </div>
+        <BoardNotifyLevelPicker listId={list.id} />
+        <PrivacyNote internal={internal} />
+        <LeaveBoard list={list} onLeft={onLeft} />
       </div>
-      <BoardNotifyLevelPicker listId={list.id} />
-      <PrivacyNote internal={internal} />
-      <LeaveBoard list={list} onLeft={onLeft} />
-    </Modal>
+    </ShareDialog>
   );
 }

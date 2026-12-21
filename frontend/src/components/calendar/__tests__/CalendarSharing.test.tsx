@@ -138,8 +138,8 @@ describe("the share dialog", () => {
     // No user directory: the login is typed.
     expect(within(dialog).queryByRole("listbox")).toBeNull();
     await within(dialog).findByText("carol@example.com");
-    fireEvent.change(within(dialog).getByLabelText("Login"), { target: { value: " bob@example.com " } });
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Role" }), { target: { value: "write" } });
+    fireEvent.change(within(dialog).getByLabelText("Share with"), { target: { value: " bob@example.com " } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Access" }), { target: { value: "edit" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/calendar/calendars/7/members", { login: "bob@example.com", role: "write" }));
   });
@@ -151,14 +151,14 @@ describe("the share dialog", () => {
     openMenu("Club");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Share…" }));
     const dialog = await screen.findByTestId("calendar-share-dialog");
-    const pick = within(dialog).getByRole("combobox", { name: "Role" });
-    expect(Array.from(pick.querySelectorAll("option")).map((o) => o.textContent)).toEqual(["Free/busy only", "Read", "Read and edit"]);
+    const pick = within(dialog).getByRole("combobox", { name: "Access" });
+    expect(Array.from(pick.querySelectorAll("option")).map((o) => o.textContent)).toEqual(["Busy times only", "Can view", "Can edit"]);
     // A member who has it shows it.
-    const carols = await within(dialog).findByRole("combobox", { name: "Role of carol@example.com" });
-    expect((carols as HTMLSelectElement).value).toBe("freebusy");
-    fireEvent.change(pick, { target: { value: "freebusy" } });
+    const carols = await within(dialog).findByRole("combobox", { name: "Access for carol@example.com" });
+    expect((carols as HTMLSelectElement).value).toBe("busy");
+    fireEvent.change(pick, { target: { value: "busy" } });
     expect(within(dialog).getByTestId("share-notice").textContent).toMatch(/never titles, places, notes or guests/);
-    fireEvent.change(within(dialog).getByLabelText("Login"), { target: { value: "bob@example.com" } });
+    fireEvent.change(within(dialog).getByLabelText("Share with"), { target: { value: "bob@example.com" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/calendar/calendars/7/members", { login: "bob@example.com", role: "freebusy" }));
   });
@@ -172,8 +172,8 @@ describe("the share dialog", () => {
     openMenu("Club");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Share…" }));
     const dialog = await screen.findByTestId("calendar-share-dialog");
-    const role = await within(dialog).findByRole("combobox", { name: "Role of carol@example.com" });
-    fireEvent.change(role, { target: { value: "read" } });
+    const role = await within(dialog).findByRole("combobox", { name: "Access for carol@example.com" });
+    fireEvent.change(role, { target: { value: "view" } });
     await waitFor(() => expect(api.put).toHaveBeenCalledWith(`/calendar/calendars/7/members/${carol}`, { role: "read" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove carol@example.com" }));
     await waitFor(() => expect(api.del).toHaveBeenCalledWith(`/calendar/calendars/7/members/${carol}`));
@@ -197,8 +197,8 @@ describe("the share dialog", () => {
     const lines = within(log).getAllByRole("listitem").map((li) => li.querySelector("span")?.textContent);
     expect(lines).toEqual([
       "bob@example.com left",
-      "alice@example.com changed bob@example.com to Read and edit",
-      "alice@example.com added bob@example.com (Read)",
+      "alice@example.com changed bob@example.com to Can edit",
+      "alice@example.com added bob@example.com (Can view)",
     ]);
   });
 
