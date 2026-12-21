@@ -2918,7 +2918,7 @@
       "apiKey": "API-avain",
       "apiKeyHint": "Luo avain Immichissä kohdassa Tilin asetukset → API-avaimet ja anna sille vain nämä oikeudet:",
       "permissions": "Oikeudet",
-      "permissionsHint": "asset.read ja asset.view tarvitaan. Ilman asset.downloadia voit vain selata; ilman album.readia albumeja ei ole.",
+      "permissionsHint": "asset.read ja asset.view tarvitaan. Ilman asset.download voit vain selata; ilman album.read ei ole albumeja; ilman person.read ei voi suodattaa henkilöiden mukaan.",
       "chipBrowse": "Selaus",
       "chipDownload": "Lataus",
       "chipNoDownload": "Ei latausta",
@@ -2938,7 +2938,9 @@
       "problemKeyRejected": "Immich ei enää hyväksy tätä API-avainta (se on poistettu tai vanhentunut). Luo uusi avain Immichissä ja valitse Vaihda avain.",
       "problemAddressRefused": "Palvelimen osoite ei ole enää sallittu täällä: ylläpitäjä on muuttanut, millä yksityisillä palvelimilla Immich saa olla. Yhdistä sallittu osoite valitsemalla Vaihda avain tai kysy ylläpitäjältä.",
       "problemUnreadable": "Tallennettua yhteyttä ei voi enää lukea tällä palvelimella (sen tiedot on siirretty tai avaintiedosto on vaihtunut). Yhdistä uudelleen valitsemalla Vaihda avain.",
-      "problemUnreachable": "Immich-palvelimeen ei juuri nyt saatu yhteyttä. Kuvat näkyvät taas, kun se vastaa."
+      "problemUnreachable": "Immich-palvelimeen ei juuri nyt saatu yhteyttä. Kuvat näkyvät taas, kun se vastaa.",
+      "chipPeople": "Henkilöt",
+      "noPeopleKey": "Tämä avain ei voi lukea henkilöitä (person.read), joten kuvia ei voi suodattaa sen mukaan, kuka niissä on. Lisää oikeus avaimelle Immichissä ja käytä sitten Vaihda avain."
     },
     "notes": {
       "title": "Muistiinpanot",
@@ -6572,7 +6574,27 @@
       "searchPlaceholder": "Hae Immichistä (esim. ranta auringonlaskussa)",
       "searchLabel": "Hae Immichistä",
       "problem": "Immich ei toimi tallennetulla yhteydellä. Korjaa se kohdassa Asetukset → Tilit.",
-      "chatPhotosOnly": "Kuvat lähetetään Immichin esikatselukuvana (noin 1440 px), ei alkuperäisenä. Videoita ei voi lähettää täältä: tallenna video ensin Tiedostoihin ja lähetä se sieltä."
+      "chatPhotosOnly": "Kuvat lähetetään Immichin esikatselukuvana (noin 1440 px), ei alkuperäisenä. Videoita ei voi lähettää täältä: tallenna video ensin Tiedostoihin ja lähetä se sieltä.",
+      "people": "Henkilöt",
+      "peopleCount": "{count, plural, one {# henkilö} other {# henkilöä}}",
+      "peopleSearch": "Etsi henkilö",
+      "noPeople": "Ei henkilöitä",
+      "unnamedPerson": "Nimetön henkilö",
+      "clearPeople": "Tyhjennä henkilöt",
+      "peopleMax": "Enintään {count} henkilöä kerrallaan",
+      "peopleNeedPermission": "API-avaimelta puuttuu person.read",
+      "dates": "Päivämäärät",
+      "from": "Alkaen",
+      "to": "Asti",
+      "clearDates": "Tyhjennä päivämäärät",
+      "upTo": "{date} asti",
+      "between": "{from} – {to}",
+      "fromDate": "{date} alkaen",
+      "toDate": "{date} asti",
+      "removeFilter": "Poista {name}",
+      "clearFilters": "Tyhjennä suodattimet",
+      "jumpTo": "Siirry kuukauteen",
+      "newest": "Uusimmat"
     },
     "share": {
       "open": "Jaa…",

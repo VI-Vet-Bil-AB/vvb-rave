@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowLeft, Download, Eye, FolderInput, Images, Loader2, Mail, MoreHorizontal, Paperclip } from "lucide-react";
+import { useState } from "react";
+import { Download, Eye, FolderInput, Images, Loader2, Mail, MoreHorizontal, Paperclip } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { toast } from "sonner";
 import { Sheet } from "@/components/ui/Sheet";
@@ -12,19 +12,16 @@ import {
   immichOriginalPath,
   immichThumbUrl,
   useImmichAccount,
-  useImmichAlbums,
-  useImmichAssets,
-  type ImmichFilter,
 } from "@/hooks/useImmich";
 import { attachSharedFiles } from "@/hooks/useShareLaunch";
 import { downloadViaLink } from "@/lib/api";
 import { errorMessage } from "@/lib/apiErrors";
 import { isEditableImage } from "@/lib/imageEdit";
 import { useTranslations } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { useComposeStore } from "@/stores/useComposeStore";
 import type { Attachment } from "@/types/message";
 import type { ImmichAccountView, ImmichAlbum, ImmichAsset } from "@/types/files";
+import { ImmichBrowser, MonthHeading } from "./ImmichBrowser";
 import { fileDate, fileSize } from "./parts";
 import { PlaceGrid, type PlaceTile } from "./PlaceGrid";
 import { SaveToFilesDialog, type ImmichRef } from "./SaveToFilesDialog";
@@ -154,14 +151,13 @@ function AlbumGrid({ albums, onOpen, isMobile }: { albums: ImmichAlbum[]; onOpen
   return <PlaceGrid label={t("albums")} isMobile={isMobile} groups={[{ key: "albums", tiles }]} />;
 }
 
-const SELECT = "h-8 rounded-md border border-border bg-background px-2 text-sm";
-
 /**
- * The Immich place: the user's Immich server's timeline and albums as
- * tiles, searched with the Files search box (Immich's smart search where
- * the server has it), each photo previewed, downloaded, saved to Files, put
- * on a mail, or quick-edited into a copy in Files. Nothing is changed in
- * Immich.
+ * The Immich place: the user's Immich server's timeline (under its months,
+ * with a month to jump to) and albums as tiles, filtered by people and
+ * dates and searched with the Files search box (Immich's smart search where
+ * the server has it), all at once (ImmichBrowser), each photo previewed,
+ * downloaded, saved to Files, put on a mail, or quick-edited into a copy in
+ * Files. Nothing is changed in Immich.
  */
 export function ImmichView({ isMobile, query }: { isMobile: boolean; query: string }) {
   const t = useTranslations("files.immich");
@@ -173,23 +169,12 @@ export function ImmichView({ isMobile, query }: { isMobile: boolean; query: stri
   const unusable = !!problem && problem !== "unreachable";
   const view: ImmichAccountView | null = unusable ? null : (account.data?.account ?? null);
   const canDownload = !!view?.can_download;
-  const [tab, setTab] = useState<"timeline" | "albums">("timeline");
-  const [album, setAlbum] = useState<ImmichAlbum | null>(null);
-  const [type, setType] = useState<"" | "image" | "video">("");
-  const filter: ImmichFilter = useMemo(
-    () => ({ q: query || undefined, album: album?.id, type: type || undefined }),
-    [query, album, type],
-  );
-  const showAlbums = tab === "albums" && !album && !query;
-  const assets = useImmichAssets(filter, !!view && !showAlbums);
-  const albums = useImmichAlbums(!!view?.can_albums && tab === "albums");
-  const items = useMemo(() => (assets.data?.pages ?? []).flatMap((p) => p.items), [assets.data]);
-  const smart = assets.data?.pages[0]?.smart ?? false;
-  const [preview, setPreview] = useState<number | null>(null);
+  // The preview: the photos listed when it opened (to step through) and which.
+  const [preview, setPreview] = useState<{ items: ImmichAsset[]; index: number } | null>(null);
   const [saving, setSaving] = useState<ImmichRef | null>(null);
 
-  const handlers: Handlers = {
-    preview: (i) => setPreview(i),
+  const handlersFor = (items: ImmichAsset[]): Handlers => ({
+    preview: (index) => setPreview({ items, index }),
     save: (a) => setSaving({ assetId: a.id, filename: a.filename }),
     mail: (a, newMail) => {
       const id = toast.loading(t("fetching", { name: a.filename }));
@@ -198,7 +183,8 @@ export function ImmichView({ isMobile, query }: { isMobile: boolean; query: stri
         (e) => toast.error(errorMessage(e), { id }),
       );
     },
-  };
+  });
+  const handlers = handlersFor([]);
 
   if (account.isLoading) {
     return (
@@ -215,7 +201,7 @@ export function ImmichView({ isMobile, query }: { isMobile: boolean; query: stri
     );
   if (!view) return <p className="p-6 text-center text-sm text-muted-foreground">{t("notConnected")}</p>;
 
-  const tile = (a: ImmichAsset, index: number): PlaceTile => ({
+  const tile = (a: ImmichAsset, index: number, handlers: Handlers): PlaceTile => ({
     key: a.id,
     name: a.filename,
     meta: [a.size > 0 ? fileSize(a.size) : null, fileDate(a.date)].filter(Boolean).join(" · "),
@@ -225,77 +211,34 @@ export function ImmichView({ isMobile, query }: { isMobile: boolean; query: stri
     actions: <AssetActions a={a} index={index} handlers={handlers} isMobile={isMobile} canDownload={canDownload} />,
     dragOut: canDownload ? { mime: a.content_type, name: a.filename, path: immichOriginalPath(a, true) } : undefined,
   });
-  const shown = preview !== null ? items[preview] : null;
+  const items = preview?.items ?? [];
+  const shown = preview ? items[preview.index] : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="immich-view">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        {album ? (
-          <button type="button" onClick={() => setAlbum(null)} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm hover:bg-accent">
-            <ArrowLeft className="size-4" aria-hidden />
-            <span className="max-w-60 truncate font-medium">{album.name || t("untitled")}</span>
-          </button>
-        ) : (
-          <div role="group" aria-label={t("showAs")} className="flex rounded-md border border-border">
-            <button type="button" aria-pressed={tab === "timeline"} onClick={() => setTab("timeline")} className={cn("rounded-l-md px-2.5 py-1 text-xs", tab === "timeline" && "bg-accent font-medium")}>
-              {t("timeline")}
-            </button>
-            {view.can_albums && (
-              <button type="button" aria-pressed={tab === "albums"} onClick={() => setTab("albums")} className={cn("rounded-r-md px-2.5 py-1 text-xs", tab === "albums" && "bg-accent font-medium")}>
-                {t("albums")}
-              </button>
-            )}
-          </div>
-        )}
-        {!showAlbums && (
-          <select aria-label={t("type")} value={type} onChange={(e) => setType(e.target.value as "" | "image" | "video")} className={SELECT}>
-            <option value="">{t("allTypes")}</option>
-            <option value="image">{t("onlyPhotos")}</option>
-            <option value="video">{t("onlyVideos")}</option>
-          </select>
-        )}
-        {query && !showAlbums && <span className="text-xs text-muted-foreground">{smart ? t("smartSearch") : t("nameSearch")}</span>}
-        {!canDownload && <span className="text-xs text-muted-foreground">{t("browseOnly")}</span>}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {showAlbums ? (
-          albums.isLoading ? (
-            <div className="flex justify-center p-6">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : albums.isError ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">{errorMessage(albums.error)}</p>
-          ) : (albums.data?.items.length ?? 0) === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">{t("noAlbums")}</p>
-          ) : (
-            <AlbumGrid albums={albums.data!.items} onOpen={setAlbum} isMobile={isMobile} />
-          )
-        ) : assets.isLoading ? (
-          <div className="flex justify-center p-6">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
-        ) : assets.isError ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">{errorMessage(assets.error)}</p>
-        ) : items.length === 0 ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">{query ? tf("noResults") : t("empty")}</p>
-        ) : (
-          <PlaceGrid label={album?.name || t("timeline")} isMobile={isMobile} groups={[{ key: "all", tiles: items.map(tile) }]} />
-        )}
-        {!showAlbums && assets.hasNextPage && (
-          <div className="flex justify-center p-3">
-            <button
-              type="button"
-              onClick={() => void assets.fetchNextPage()}
-              disabled={assets.isFetchingNextPage}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1 text-sm hover:bg-accent disabled:opacity-60"
-            >
-              {assets.isFetchingNextPage && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-              {tf("loadMore")}
-            </button>
-          </div>
-        )}
-      </div>
-      {preview !== null && shown && (
+      <ImmichBrowser
+        view={view}
+        q={query}
+        variant="place"
+        status={!canDownload && <span className="text-xs text-muted-foreground">{t("browseOnly")}</span>}
+        renderAlbums={(albums, open) => <AlbumGrid albums={albums} onOpen={open} isMobile={isMobile} />}
+        renderGroups={(groups, all, label) => {
+          const h = handlersFor(all);
+          let index = 0;
+          return (
+            <PlaceGrid
+              label={label}
+              isMobile={isMobile}
+              groups={groups.map((g) => ({
+                key: g.month || "all",
+                header: g.month ? <MonthHeading month={g.month} /> : undefined,
+                tiles: g.items.map((a) => tile(a, index++, h)),
+              }))}
+            />
+          );
+        }}
+      />
+      {preview && shown && (
         <AttachmentPreviewer
           attachments={items.map((a) => asAttachment(a, canDownload))}
           baseUrl={BASE}
@@ -304,7 +247,7 @@ export function ImmichView({ isMobile, query }: { isMobile: boolean; query: stri
             const a = items.find((x) => x.id === att.id) ?? shown;
             return previewUrl(a, canDownload);
           }}
-          initialIndex={preview}
+          initialIndex={preview.index}
           onClose={() => setPreview(null)}
           imageEdit={(att) => {
             const a = items.find((x) => x.id === att.id);

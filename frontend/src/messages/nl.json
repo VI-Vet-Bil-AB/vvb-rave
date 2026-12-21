@@ -2918,7 +2918,7 @@
       "apiKey": "API-sleutel",
       "apiKeyHint": "Maak in Immich een sleutel aan onder Accountinstellingen → API-sleutels en geef die alleen deze rechten:",
       "permissions": "Rechten",
-      "permissionsHint": "asset.read en asset.view zijn nodig. Zonder asset.download kun je alleen bladeren; zonder album.read zijn er geen albums.",
+      "permissionsHint": "asset.read en asset.view zijn nodig. Zonder asset.download kunt u alleen bladeren; zonder album.read zijn er geen albums; zonder person.read geen filter op personen.",
       "chipBrowse": "Bladeren",
       "chipDownload": "Downloaden",
       "chipNoDownload": "Geen downloads",
@@ -2938,7 +2938,9 @@
       "problemKeyRejected": "Immich accepteert deze API-sleutel niet meer (hij is verwijderd of verlopen). Maak in Immich een nieuwe sleutel en kies Sleutel wijzigen.",
       "problemAddressRefused": "Dit serveradres is hier niet meer toegestaan: de beheerder heeft gewijzigd op welke privéhosts Immich mag staan. Verbind via Sleutel wijzigen een toegestaan adres, of vraag het de beheerder.",
       "problemUnreadable": "De opgeslagen verbinding kan op deze server niet meer worden gelezen (de gegevens zijn verplaatst of het sleutelbestand is gewijzigd). Verbind opnieuw via Sleutel wijzigen.",
-      "problemUnreachable": "De Immich-server was zojuist niet bereikbaar. De foto's verschijnen weer zodra hij antwoordt."
+      "problemUnreachable": "De Immich-server was zojuist niet bereikbaar. De foto's verschijnen weer zodra hij antwoordt.",
+      "chipPeople": "Personen",
+      "noPeopleKey": "Deze sleutel kan geen personen lezen (person.read), dus foto's kunnen niet worden gefilterd op wie erop staat. Voeg de machtiging in Immich aan de sleutel toe en gebruik daarna Sleutel wijzigen."
     },
     "notes": {
       "title": "Notities",
@@ -6572,7 +6574,27 @@
       "searchPlaceholder": "Zoeken in Immich (bijv. strand bij zonsondergang)",
       "searchLabel": "Zoeken in Immich",
       "problem": "Immich werkt niet met de opgeslagen verbinding. Los het op via Instellingen → Accounts.",
-      "chatPhotosOnly": "Foto's gaan als de voorbeeldafbeelding van Immich (ongeveer 1440 px), niet het origineel. Video's kunnen hier niet worden verstuurd: bewaar de video eerst in Bestanden en verstuur hem van daaruit."
+      "chatPhotosOnly": "Foto's gaan als de voorbeeldafbeelding van Immich (ongeveer 1440 px), niet het origineel. Video's kunnen hier niet worden verstuurd: bewaar de video eerst in Bestanden en verstuur hem van daaruit.",
+      "people": "Personen",
+      "peopleCount": "{count, plural, one {# persoon} other {# personen}}",
+      "peopleSearch": "Persoon zoeken",
+      "noPeople": "Geen personen",
+      "unnamedPerson": "Naamloze persoon",
+      "clearPeople": "Personen wissen",
+      "peopleMax": "Hoogstens {count} personen tegelijk",
+      "peopleNeedPermission": "De API-sleutel mist person.read",
+      "dates": "Datums",
+      "from": "Van",
+      "to": "Tot",
+      "clearDates": "Datums wissen",
+      "upTo": "Tot en met {date}",
+      "between": "{from} – {to}",
+      "fromDate": "Vanaf {date}",
+      "toDate": "Tot {date}",
+      "removeFilter": "{name} verwijderen",
+      "clearFilters": "Filters wissen",
+      "jumpTo": "Naar maand gaan",
+      "newest": "Nieuwste"
     },
     "share": {
       "open": "Delen…",

@@ -2918,7 +2918,7 @@
       "apiKey": "API-nøkkel",
       "apiKeyHint": "Lag en nøkkel i Immich under Kontoinnstillinger → API-nøkler og gi den bare disse tillatelsene:",
       "permissions": "Tillatelser",
-      "permissionsHint": "asset.read og asset.view trengs. Uten asset.download kan du bare bla; uten album.read er det ingen album.",
+      "permissionsHint": "asset.read og asset.view trengs. Uten asset.download kan du bare bla; uten album.read er det ingen album; uten person.read ingen filtrering på personer.",
       "chipBrowse": "Bla",
       "chipDownload": "Last ned",
       "chipNoDownload": "Ingen nedlasting",
@@ -2938,7 +2938,9 @@
       "problemKeyRejected": "Immich godtar ikke lenger denne API-nøkkelen (den er slettet eller utløpt). Lag en ny nøkkel i Immich og bruk Bytt nøkkel.",
       "problemAddressRefused": "Serveradressen er ikke lenger tillatt her: administratoren har endret hvilke private verter Immich kan ligge på. Bruk Bytt nøkkel for å koble til en tillatt adresse, eller spør administratoren.",
       "problemUnreadable": "Den lagrede tilkoblingen kan ikke lenger leses på denne serveren (dataene er flyttet eller nøkkelfilen er endret). Bruk Bytt nøkkel for å koble til igjen.",
-      "problemUnreachable": "Immich-serveren kunne ikke nås akkurat nå. Bildene vises igjen når den svarer."
+      "problemUnreachable": "Immich-serveren kunne ikke nås akkurat nå. Bildene vises igjen når den svarer.",
+      "chipPeople": "Personer",
+      "noPeopleKey": "Denne nøkkelen kan ikke lese personer (person.read), så bilder kan ikke filtreres etter hvem som er med. Legg til tillatelsen på nøkkelen i Immich, og bruk så Bytt nøkkel."
     },
     "notes": {
       "title": "Notater",
@@ -6572,7 +6574,27 @@
       "searchPlaceholder": "Søk i Immich (f.eks. strand i solnedgang)",
       "searchLabel": "Søk i Immich",
       "problem": "Immich fungerer ikke med den lagrede tilkoblingen. Rett det i Innstillinger → Kontoer.",
-      "chatPhotosOnly": "Bilder sendes som Immichs forhåndsvisning (ca. 1440 px), ikke originalen. Videoer kan ikke sendes herfra: lagre videoen i Filer først og send den derfra."
+      "chatPhotosOnly": "Bilder sendes som Immichs forhåndsvisning (ca. 1440 px), ikke originalen. Videoer kan ikke sendes herfra: lagre videoen i Filer først og send den derfra.",
+      "people": "Personer",
+      "peopleCount": "{count, plural, one {# person} other {# personer}}",
+      "peopleSearch": "Finn en person",
+      "noPeople": "Ingen personer",
+      "unnamedPerson": "Person uten navn",
+      "clearPeople": "Fjern personer",
+      "peopleMax": "Høyst {count} personer om gangen",
+      "peopleNeedPermission": "API-nøkkelen mangler person.read",
+      "dates": "Datoer",
+      "from": "Fra",
+      "to": "Til",
+      "clearDates": "Fjern datoer",
+      "upTo": "Til og med {date}",
+      "between": "{from} – {to}",
+      "fromDate": "Fra {date}",
+      "toDate": "Til {date}",
+      "removeFilter": "Fjern {name}",
+      "clearFilters": "Fjern filtre",
+      "jumpTo": "Gå til måned",
+      "newest": "Nyeste"
     },
     "share": {
       "open": "Del…",

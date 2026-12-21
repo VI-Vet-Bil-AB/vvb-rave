@@ -161,4 +161,45 @@ describe("Immich in Files", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Settings → Accounts/);
     expect(requests(fetchMock, "GET", "/files/sources/immich/assets")).toHaveLength(0);
   });
+
+  describe("browsing (#189)", () => {
+    const at = (y: number, m: number, d = 15) => new Date(y, m - 1, d, 12).getTime() / 1000;
+    const OLD = [
+      immichAsset({ id: BEACH, filename: "beach.jpg", date: at(2024, 5) }),
+      immichAsset({ id: "e1d2c3b4-0000-4000-8000-000000000001", filename: "garden.jpg", date: at(2024, 5, 2) }),
+      immichAsset({ id: "e1d2c3b4-0000-4000-8000-000000000002", filename: "snow.jpg", date: at(2019, 1) }),
+    ];
+
+    it("shows the months in the Files place and jumps to one", async () => {
+      const { fetchMock } = stubFilesServer({ immich: { assets: OLD } });
+      renderQ(<ImmichView isMobile={false} query="" />);
+      await screen.findAllByTestId("place-tile");
+      expect(screen.getAllByTestId("immich-month").map((h) => h.textContent)).toEqual(["May 2024", "January 2019"]);
+      const jump = (await screen.findByRole("combobox", { name: "Jump to month" })) as HTMLSelectElement;
+      await waitFor(() => expect(jump.options.length).toBe(3));
+      expect([...jump.options].map((o) => o.textContent)).toEqual(["Newest", "May 2024 · 2", "January 2019 · 1"]);
+      fireEvent.change(jump, { target: { value: "2019-01" } });
+      await waitFor(() => expect(screen.getAllByTestId("place-tile").map((t) => t.getAttribute("title"))).toEqual(["snow.jpg"]));
+      const last = requests(fetchMock, "GET", "/files/sources/immich/assets").at(-1)!;
+      expect(new URL(last.url, "http://x").searchParams.get("before")).toBe(String(new Date(2019, 1, 1).getTime() / 1000));
+      expect(screen.getByTestId("immich-filter-chips").textContent).toMatch(/Up to January 2019/);
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+      await waitFor(() => expect(screen.getAllByTestId("place-tile")).toHaveLength(3));
+    });
+
+    it("shows the months in a picker and keeps to the dates chosen", async () => {
+      const { fetchMock } = stubFilesServer({ immich: { assets: OLD } });
+      renderQ(<AttachFromFilesDialog onAttach={vi.fn()} onAttachImmich={vi.fn()} onClose={vi.fn()} tab="immich" />);
+      await screen.findByRole("button", { name: "beach.jpg" });
+      expect(screen.getAllByTestId("immich-month").map((h) => h.textContent)).toEqual(["May 2024", "January 2019"]);
+      fireEvent.click(screen.getByTestId("immich-dates-button"));
+      fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2024-05-10" } });
+      await waitFor(() => expect(screen.queryByRole("button", { name: "snow.jpg" })).toBeNull());
+      expect(screen.queryByRole("button", { name: "garden.jpg" })).toBeNull();
+      expect(screen.getByRole("button", { name: "beach.jpg" })).toBeTruthy();
+      const p = new URL(requests(fetchMock, "GET", "/files/sources/immich/assets").at(-1)!.url, "http://x").searchParams;
+      expect(p.get("after")).toBe(String(new Date(2024, 4, 10).getTime() / 1000));
+      expect(p.get("type")).toBeNull();
+    });
+  });
 });

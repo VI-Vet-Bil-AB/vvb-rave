@@ -2918,7 +2918,7 @@
       "apiKey": "API key",
       "apiKeyHint": "Create a key in Immich under Account settings → API keys and give it only these permissions:",
       "permissions": "Permissions",
-      "permissionsHint": "asset.read and asset.view are needed. Without asset.download you can only browse; without album.read there are no albums.",
+      "permissionsHint": "asset.read and asset.view are needed. Without asset.download you can only browse; without album.read there are no albums; without person.read no filtering by people.",
       "chipBrowse": "Browse",
       "chipDownload": "Download",
       "chipNoDownload": "No downloads",
@@ -2938,7 +2938,9 @@
       "problemKeyRejected": "Immich no longer accepts this API key (it was deleted or has expired). Create a new key in Immich and use Change key.",
       "problemAddressRefused": "This server address is no longer allowed here: the administrator has changed which private hosts Immich may be on. Use Change key to connect an allowed address, or ask the administrator.",
       "problemUnreadable": "The saved connection can no longer be read on this server (its data has moved or its key file has changed). Use Change key to connect again.",
-      "problemUnreachable": "The Immich server could not be reached just now. Photos show again when it answers."
+      "problemUnreachable": "The Immich server could not be reached just now. Photos show again when it answers.",
+      "chipPeople": "People",
+      "noPeopleKey": "This key cannot read people (person.read), so photos cannot be filtered by who is in them. Add the permission to the key in Immich, then use Change key."
     },
     "notes": {
       "title": "Notes",
@@ -6572,7 +6574,27 @@
       "searchPlaceholder": "Search Immich (e.g. beach at sunset)",
       "searchLabel": "Search Immich",
       "problem": "Immich does not work with the saved connection. Fix it in Settings → Accounts.",
-      "chatPhotosOnly": "Photos go as Immich's preview picture (about 1440 px), not the original. Videos can't be sent from here: save one to Files first and send it from there."
+      "chatPhotosOnly": "Photos go as Immich's preview picture (about 1440 px), not the original. Videos can't be sent from here: save one to Files first and send it from there.",
+      "people": "People",
+      "peopleCount": "{count, plural, one {# person} other {# people}}",
+      "peopleSearch": "Find a person",
+      "noPeople": "No people",
+      "unnamedPerson": "Unnamed person",
+      "clearPeople": "Clear people",
+      "peopleMax": "At most {count} people at once",
+      "peopleNeedPermission": "The API key lacks person.read",
+      "dates": "Dates",
+      "from": "From",
+      "to": "To",
+      "clearDates": "Clear dates",
+      "upTo": "Up to {date}",
+      "between": "{from} – {to}",
+      "fromDate": "From {date}",
+      "toDate": "Until {date}",
+      "removeFilter": "Remove {name}",
+      "clearFilters": "Clear filters",
+      "jumpTo": "Jump to month",
+      "newest": "Newest"
     },
     "share": {
       "open": "Share…",
