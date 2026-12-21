@@ -15,7 +15,8 @@ holds everything.
 
 - **Month, week and day views**, with week numbers if you want them and stickers on days
   (birthdays, holidays).
-- **Rave's own calendar**: events stored on your Rave server, with recurrence (daily, weekly,
+- **Rave's own calendars**: events stored on your Rave server, in one calendar or several of your
+  own (Family, Work…, see [Your own calendars](#your-own-calendars)), with recurrence (daily, weekly,
   monthly, yearly and the usual rules), all-day events, location, a meeting link and a description.
   Repeating events can be created and changed one occurrence at a time, from one occurrence on, or
   all at once, in Rave's own calendar and in Google calendars alike. See
@@ -44,8 +45,8 @@ holds everything.
   address in iCal format" (Google, Outlook, Proton). Rave fetches it on a schedule (every 6 hours
   unless you choose otherwise, from hourly to weekly) and asks the server only for what changed.
   See [Subscribing to a calendar](#subscribing-to-a-calendar).
-- **Import** an `.ics` file (an export from another calendar, a booking confirmation) into Rave's
-  own calendar. Very large or hostile files are capped (2 MB, 5,000 events) so an import cannot
+- **Import** an `.ics` file (an export from another calendar, a booking confirmation) into one of
+  Rave's own calendars. Very large or hostile files are capped (2 MB, 5,000 events) so an import cannot
   overload the server.
 - **Meeting templates** for events you create often.
 - A dot on the Calendar icon (the left rail, the phone's bottom bar) while a meeting is in
@@ -66,16 +67,40 @@ There are two levels:
   (turning it on fetches them again); a CalDAV or Microsoft calendar is no longer synced, its last
   copy kept hidden and brought up to date as soon as it is on again; a subscription keeps being
   refreshed on its schedule, but a failing refresh no longer shows in the calendar's warning bar.
-  Rave's own calendar cannot be turned off.
+  Rave's own calendars cannot be turned off.
 - **Hidden for now** with **Calendars** in the calendar's toolbar (on phones and narrow windows: in
   the ☰ drawer). It lists the calendars that are on, grouped as *My calendars* (Rave's own), each
   Google, CalDAV and Microsoft account, *Subscriptions* and *Tasks* (the task lists shown in the
-  calendar), each with its colour and a checkbox. A click hides or shows that calendar's events at
+  calendar), each with its colour and a checkbox; each of your own calendars has a row of its own. A click hides or shows that calendar's events at
   once. ⋯ → *Show only this* hides all the others; *Show all* at the bottom brings them back. The
   choice is saved with your account, so your other devices show the same. Hiding is a view choice
   only: the calendar keeps syncing, its events are still found by search, its reminders still
   come and agents still see it. An event that is in two calendars (the same meeting in two Google
   accounts, say) stays shown while one of them is.
+
+## Your own calendars
+
+Everyone starts with one calendar on the Rave server, shown as *Rave* until you name it; your
+events from before there could be several are in it. You can add more (up to 50) for family,
+work or a club, each with a name and a colour:
+
+- **New calendar** under *My calendars* in **Calendars** (the calendar's toolbar) makes one.
+- ⋯ at a calendar → **Rename or recolour…** changes its name and colour. Events that have no
+  colour of their own follow their calendar's colour, so recolouring a calendar recolours them;
+  an event you gave another colour keeps it.
+- ⋯ → **Use for new events** makes it the calendar new events go into unless you choose another.
+  That calendar cannot be deleted.
+- ⋯ → **Delete calendar…** asks first and says how many events go with it: the events are deleted
+  together with the calendar, at once and for good (there is no trash for them). Make another
+  calendar the one for new events first if you want to delete the current one.
+
+With more than one calendar, the new-event form has a **Calendar** choice (next to your Google,
+CalDAV and Microsoft calendars, if any), and an event of one of your calendars can be moved to
+another from its edit form; a repeating event moves with all its occurrences. Changes show at once
+on your other open devices. An `.ics` import (`POST /api/calendar/events/import-ics`) goes into the
+calendar new events go into, or into the one named with `?calendar=<id>`. Agents (MCP) see which
+calendar each event is in (`rave` for the one new events go into, `rave:<id>` for the others) and
+can create events in any of them.
 
 ## Repeating events
 
