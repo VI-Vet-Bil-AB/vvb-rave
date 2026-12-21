@@ -22,6 +22,10 @@ pub(crate) const READ_KEY: &str = "read-only-key";
 pub(crate) const BEACH: &str = "c4e997f9-d8df-49de-996f-28e9e108c41e";
 pub(crate) const CLIP: &str = "d0c9946f-49e1-4a25-aac9-f96b687c068d";
 pub(crate) const ALBUM: &str = "1d5591ba-d99e-4ba9-ab46-eb1ae474cc84";
+/// A person Immich recognised (in the beach photo only).
+pub(crate) const PERSON: &str = "5b1e6a3c-2f4d-4e8a-9b7c-1a2b3c4d5e6f";
+/// A person hidden in Immich.
+pub(crate) const HIDDEN_PERSON: &str = "6c2f7b4d-3a5e-4f9b-8c8d-2b3c4d5e6f70";
 pub(crate) const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 /// An asset whose original breaks off after a few bytes.
 pub(crate) const BROKEN: &str = "0b0b0b0b-0000-4000-8000-000000000000";
@@ -48,7 +52,7 @@ pub(crate) struct Mock {
 
 fn permissions(key: &str) -> Option<Vec<&'static str>> {
     match key {
-        KEY => Some(vec!["asset.read", "asset.view", "asset.download", "album.read"]),
+        KEY => Some(vec!["asset.read", "asset.view", "asset.download", "album.read", "person.read"]),
         VIEW_KEY => Some(vec!["asset.read", "asset.view"]),
         READ_KEY => Some(vec!["asset.read"]),
         "all-key" => Some(vec!["all"]),
@@ -121,6 +125,17 @@ pub(crate) async fn serve(mock: Mock) -> String {
                 if let Some(n) = body["originalFileName"].as_str() {
                     items.retain(|a| a["originalFileName"].as_str().unwrap().contains(n));
                 }
+                // Only the beach photo has someone in it.
+                if body["personIds"].is_array() {
+                    items.retain(|a| a["id"] == BEACH && body["personIds"].as_array().unwrap().iter().all(|p| *p == PERSON));
+                }
+                // Times as Immich writes them compare as text.
+                if let Some(t) = body["takenBefore"].as_str() {
+                    items.retain(|a| a["fileCreatedAt"].as_str().unwrap() < t);
+                }
+                if let Some(t) = body["takenAfter"].as_str() {
+                    items.retain(|a| a["fileCreatedAt"].as_str().unwrap() >= t);
+                }
                 // Page 1 says there is a page 2 (as Immich does, a string); page 2 ends.
                 let next = if body["page"].is_null() && body["cursor"].is_null() { json!("2") } else { Value::Null };
                 Json(json!({"albums": {"total": 0, "count": 0, "items": [], "facets": []},
@@ -136,6 +151,60 @@ pub(crate) async fn serve(mock: Mock) -> String {
                 }
                 m.bodies.lock().unwrap().push(("smart".into(), body.clone()));
                 Json(json!({"albums": {"items": []}, "assets": {"items": [assets()[0]], "nextPage": null}})).into_response()
+            }),
+        )
+        .route(
+            "/api/timeline/buckets",
+            get(|State(m): State<Mock>, h: HeaderMap, q: axum::extract::Query<std::collections::HashMap<String, String>>| async move {
+                if let Some(r) = refuse(&h, "asset.read") {
+                    return r;
+                }
+                let mut q: Vec<(String, String)> = q.0.into_iter().collect();
+                q.sort();
+                m.bodies.lock().unwrap().push(("buckets".into(), json!(q)));
+                if q.iter().any(|(k, _)| k == "personId") {
+                    return Json(json!([{"timeBucket": "2026-10-01", "count": 1}])).into_response();
+                }
+                Json(json!([
+                    {"timeBucket": "2026-09-01", "count": 1},
+                    {"timeBucket": "2026-10-01T00:00:00.000Z", "count": 1},
+                    {"timeBucket": "2019-02-01", "count": 0},
+                    {"timeBucket": "nonsense", "count": 3}
+                ]))
+                .into_response()
+            }),
+        )
+        .route(
+            "/api/people",
+            get(|h: HeaderMap, q: axum::extract::Query<std::collections::HashMap<String, String>>| async move {
+                if let Some(r) = refuse(&h, "person.read") {
+                    return r;
+                }
+                // Two pages, as a large library has.
+                if q.get("page").map(String::as_str) == Some("2") {
+                    return Json(json!({"total": 3, "hidden": 1, "hasNextPage": false, "people": [
+                        {"id": "7d3a8c5e-4b6f-4a0c-9d9e-3c4d5e6f7081", "name": "", "isHidden": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+                    ]}))
+                    .into_response();
+                }
+                Json(json!({"total": 3, "hidden": 1, "hasNextPage": true, "people": [
+                    {"id": PERSON, "name": " Alex ", "isHidden": false, "isFavorite": true, "thumbnailPath": "/data/thumbs/secret.jpeg", "updatedAt": "2026-12-01T10:00:00.000Z"},
+                    {"id": HIDDEN_PERSON, "name": "Hidden", "isHidden": true},
+                    {"id": "../x", "name": "Bad"}
+                ]}))
+                .into_response()
+            }),
+        )
+        .route(
+            "/api/people/{id}/thumbnail",
+            get(|Path(id): Path<String>, h: HeaderMap| async move {
+                if let Some(r) = refuse(&h, "person.read") {
+                    return r;
+                }
+                if id != PERSON {
+                    return (StatusCode::BAD_REQUEST, Json(json!({"message": "Not found or no person.read access"}))).into_response();
+                }
+                ([("content-type", "image/jpeg")], b"face-jpeg".to_vec()).into_response()
             }),
         )
         .route(
@@ -360,6 +429,54 @@ fn search_bodies_follow_what_is_asked() {
 }
 
 #[test]
+fn people_and_time_spans_go_with_the_other_filters() {
+    let s = Search {
+        q: Some("beach".into()),
+        album: Some(ALBUM.into()),
+        people: vec![PERSON.into(), "../x".into(), PERSON.into(), HIDDEN_PERSON.into()],
+        after: Some(1_704_067_200),
+        before: Some(1_706_745_600),
+        media: Some("image".into()),
+        size: 60,
+        ..Default::default()
+    };
+    // All together in one smart search, as Immich's own search does.
+    let (path, body) = search_request(&s, true);
+    assert_eq!(path, "/search/smart");
+    assert_eq!(
+        body,
+        json!({"size": 60, "withExif": true, "query": "beach", "albumIds": [ALBUM], "personIds": [PERSON, HIDDEN_PERSON],
+               "takenAfter": "2024-01-01T00:00:00.000Z", "takenBefore": "2024-02-01T00:00:00.000Z", "type": "IMAGE"})
+    );
+    // And without words, on the timeline (never `order`, which a cursor refuses).
+    let (path, body) = search_request(&Search { q: None, ..s.clone() }, true);
+    assert_eq!(path, "/search/metadata");
+    assert!(body.get("order").is_none() && body["personIds"].is_array() && body["takenBefore"].is_string());
+    // At most MAX_PEOPLE; times outside what Immich takes are left out.
+    let many = Search { people: (0..20).map(|i| format!("00000000-0000-4000-8000-{i:012}")).collect(), before: Some(i64::MAX), after: Some(-100_000_000_000), size: 10, ..Default::default() };
+    let (_, body) = search_request(&many, false);
+    assert_eq!(body["personIds"].as_array().unwrap().len(), MAX_PEOPLE);
+    assert!(body.get("takenBefore").is_none() && body.get("takenAfter").is_none());
+    assert_eq!(iso_time(0).as_deref(), Some("1970-01-01T00:00:00.000Z"));
+}
+
+#[test]
+fn months_are_read_from_the_time_buckets() {
+    let m = months_of(&json!([
+        {"timeBucket": "2024-01-01", "count": 3},
+        {"timeBucket": "2025-06-01T00:00:00.000Z", "count": 2},
+        {"timeBucket": "2025-06-01", "count": 1},
+        {"timeBucket": "2025-13-01", "count": 1},
+        {"timeBucket": "20x5-01-01", "count": 1},
+        {"timeBucket": "2023-02-01", "count": 0},
+        {"count": 4}
+    ]))
+    .unwrap();
+    assert_eq!(m, vec![ImmichMonth { month: "2025-06".into(), count: 3 }, ImmichMonth { month: "2024-01".into(), count: 3 }]);
+    assert_eq!(months_of(&json!({"buckets": []})), Err(Fail::NotImmich));
+}
+
+#[test]
 fn the_next_page_is_a_cursor_or_a_number() {
     assert_eq!(next_token(&json!({"nextPage": "2", "nextCursor": null})), Some("p:2".into()));
     assert_eq!(next_token(&json!({"nextPage": 3})), Some("p:3".into()));
@@ -470,11 +587,26 @@ async fn searches_albums_thumbnails_and_originals() {
     assert!(err.starts_with("Immich: the original broke off"), "{err}");
     assert!(!err.contains("127.0.0.1") && !err.contains("/api/assets"), "{err}");
 
+    // The months, the people (hidden ones left out, every page read) and a face.
+    let months = svc.months(&c, None, None).await.unwrap();
+    assert_eq!(months.iter().map(|m| m.month.as_str()).collect::<Vec<_>>(), ["2026-10", "2026-09"]);
+    assert_eq!(svc.months(&c, Some(ALBUM), Some(PERSON)).await.unwrap().len(), 1);
+    let asked: Vec<Value> = mock.bodies.lock().unwrap().iter().filter(|(k, _)| k == "buckets").map(|(_, v)| v.clone()).collect();
+    assert_eq!(asked, vec![json!([["visibility", "timeline"]]), json!([["albumId", ALBUM], ["personId", PERSON]])]);
+    let people = svc.people(&c).await.unwrap();
+    assert_eq!(people.iter().map(|p| (p.id.as_str(), p.name.as_str())).collect::<Vec<_>>(), [(PERSON, "Alex"), ("7d3a8c5e-4b6f-4a0c-9d9e-3c4d5e6f7081", "")]);
+    assert!(people[0].favorite && people[0].version.starts_with("2026-12-01"));
+    let (face, mime) = svc.person_thumbnail(&c, PERSON).await.unwrap();
+    assert_eq!((face.as_slice(), mime.as_str()), (b"face-jpeg".as_slice(), "image/jpeg"));
+    assert_eq!(svc.person_thumbnail(&c, MISSING).await.unwrap_err(), Fail::NotFound);
+    assert_eq!(svc.person_thumbnail(&c, "../../x").await.unwrap_err(), Fail::NotFound);
+
     // A narrower key: Immich's refusal names the permission.
     let view = conn(&svc, &base, VIEW_KEY);
     assert_eq!(svc.original_bytes(&view, BEACH, 100).await.unwrap_err(), Fail::Missing("asset.download".into()));
     assert_eq!(svc.albums(&view).await.unwrap_err(), Fail::Missing("album.read".into()));
     assert!(svc.thumbnail(&view, BEACH, ThumbSize::Thumbnail).await.is_ok());
+    assert_eq!(svc.people(&view).await.unwrap_err(), Fail::Missing("person.read".into()));
 }
 
 #[test]

@@ -10,8 +10,9 @@
 //!   permission and names the key's own. Rave needs `asset.read` and
 //!   `asset.view` ([`REQUIRED`]); `asset.download` ([`DOWNLOAD`]) for Save to
 //!   Files, attaching, downloading and quick edits; `album.read`
-//!   ([`ALBUMS`]) for albums. A key with Immich's `all` works, and is shown
-//!   as broader than needed.
+//!   ([`ALBUMS`]) for albums; `person.read` ([`PEOPLE`]) for the people
+//!   filter (#189). A key with Immich's `all` works, and is shown as broader
+//!   than needed.
 //! - Read-only towards Immich: nothing is uploaded, changed or deleted there.
 //! - Targets: public hosts over https; private ones (the usual LAN server)
 //!   only when the administrator lists them in `IMMICH_ALLOWED_PRIVATE_HOSTS`
@@ -21,10 +22,18 @@
 //! - Only with Files (`FILES_ENABLED`), never in DEMO_MODE.
 //!
 //! Tested against Immich 3.4; the endpoints used are stable since Immich 2.
-//! Search pages: Immich 3.2 deprecated `page` for `cursor` (and refuses a
-//! cursor together with the deprecated `order`), so Rave sends neither
-//! `order` nor dates and follows whichever of `nextCursor` / `nextPage` the
-//! server answers with ([`next_token`]).
+//! Search pages: Immich 3.2 added a second search shape (`filter`, `orderBy`,
+//! `cursor`) and deprecated the flat fields (`albumIds`, `personIds`,
+//! `takenAfter`, `takenBefore`, `type`, `page`, `order`), refusing any of
+//! them next to a cursor. The flat fields still work, alone, on every Immich
+//! since 1.1xx, so Rave sends only those (never `order`: newest first is the
+//! default) and follows whichever of `nextCursor` / `nextPage` the server
+//! answers with ([`next_token`]).
+//!
+//! The months of the timeline (#189) come from `GET /api/timeline/buckets`
+//! (`asset.read`; months as `YYYY-MM-DD`, one album or one person), the
+//! people from `GET /api/people` (`person.read`), each face from
+//! `GET /api/people/{id}/thumbnail`.
 
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -45,6 +54,8 @@ pub const REQUIRED: &[&str] = &["asset.read", "asset.view"];
 pub const DOWNLOAD: &str = "asset.download";
 /// Albums.
 pub const ALBUMS: &str = "album.read";
+/// People (faces) to filter by.
+pub const PEOPLE: &str = "person.read";
 /// Immich's permission for everything.
 pub const ALL: &str = "all";
 
@@ -60,6 +71,10 @@ pub const MAX_URL_LEN: usize = 2048;
 pub const MAX_KEY_LEN: usize = 512;
 /// Longest search text sent.
 pub const MAX_QUERY_CHARS: usize = 500;
+/// People in one search at most.
+pub const MAX_PEOPLE: usize = 10;
+/// People listed at most (Immich's pages of 500).
+pub const MAX_PERSONS_LISTED: usize = 2000;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// A JSON request or a thumbnail, start to end.
@@ -343,6 +358,67 @@ impl Immich {
         Ok(out)
     }
 
+    /// The months that have photos, newest first, each with how many
+    /// (`GET /api/timeline/buckets`): the whole timeline, one album's or one
+    /// person's.
+    pub async fn months(&self, conn: &Conn, album: Option<&str>, person: Option<&str>) -> Result<Vec<ImmichMonth>, Fail> {
+        let mut url = Self::api(conn, "/timeline/buckets")?;
+        {
+            let mut q = url.query_pairs_mut();
+            match album.and_then(|a| checked_id(a).ok()) {
+                Some(a) => {
+                    q.append_pair("albumId", a);
+                }
+                // The timeline as Immich shows it: not the archive, nor the
+                // hidden halves of live photos.
+                None => {
+                    q.append_pair("visibility", "timeline");
+                }
+            }
+            if let Some(p) = person.and_then(|p| checked_id(p).ok()) {
+                q.append_pair("personId", p);
+            }
+        }
+        let resp = self.send(conn, self.client.get(url).header(reqwest::header::ACCEPT, "application/json")).await?;
+        let v = read_json(resp).await?;
+        months_of(&v)
+    }
+
+    /// The people Immich recognised (`GET /api/people`), not the hidden
+    /// ones, as Immich orders them (named and favourites first), at most
+    /// [`MAX_PERSONS_LISTED`].
+    pub async fn people(&self, conn: &Conn) -> Result<Vec<ImmichPerson>, Fail> {
+        let mut out: Vec<ImmichPerson> = Vec::new();
+        let mut page = 1u32;
+        loop {
+            let v = self.get_json(conn, &format!("/people?withHidden=false&size=500&page={page}")).await?;
+            let list = v["people"].as_array().ok_or(Fail::NotImmich)?;
+            for p in list.iter().filter_map(person_of) {
+                if !out.iter().any(|x| x.id == p.id) {
+                    out.push(p);
+                }
+            }
+            if list.is_empty() || v["hasNextPage"].as_bool() != Some(true) || out.len() >= MAX_PERSONS_LISTED {
+                break;
+            }
+            page += 1;
+        }
+        out.truncate(MAX_PERSONS_LISTED);
+        Ok(out)
+    }
+
+    /// A person's face (`GET /api/people/{id}/thumbnail`): its bytes and type.
+    pub async fn person_thumbnail(&self, conn: &Conn, id: &str) -> Result<(Vec<u8>, String), Fail> {
+        let url = Self::api(conn, &format!("/people/{}/thumbnail", checked_id(id)?))?;
+        let resp = self.send(conn, self.client.get(url)).await?;
+        let mime = content_type(&resp);
+        if !THUMB_TYPES.contains(&mime.as_str()) {
+            return Err(Fail::NotImmich);
+        }
+        let bytes = read_limited(resp, MAX_THUMB_BYTES).await?;
+        Ok((bytes, mime))
+    }
+
     /// One asset's thumbnail (`thumbnail`, about 250 px, WebP) or preview
     /// (`preview`, about 1440 px, JPEG): its bytes and type.
     pub async fn thumbnail(&self, conn: &Conn, id: &str, size: ThumbSize) -> Result<(Vec<u8>, String), Fail> {
@@ -585,11 +661,18 @@ fn classify(e: &reqwest::Error) -> Fail {
 // ---------------------------------------------------------------------------
 
 /// What to list: words (smart search, else the file name), one album,
-/// pictures or videos only, and where the last page ended.
+/// people (photos with all of them), taken in a time span, pictures or
+/// videos only, and where the last page ended. All of them together.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Search {
     pub q: Option<String>,
     pub album: Option<String>,
+    /// Immich person ids (at most [`MAX_PEOPLE`]).
+    pub people: Vec<String>,
+    /// Taken at or after, seconds.
+    pub after: Option<i64>,
+    /// Taken before, seconds.
+    pub before: Option<i64>,
     /// `image` or `video`.
     pub media: Option<String>,
     /// [`next_token`] of the page before.
@@ -616,6 +699,21 @@ pub fn search_request(s: &Search, smart: bool) -> (&'static str, Value) {
     if let Some(a) = s.album.as_deref().and_then(|a| checked_id(a).ok()) {
         body["albumIds"] = json!([a]);
     }
+    let mut people: Vec<&str> = Vec::new();
+    for p in s.people.iter().filter_map(|p| checked_id(p).ok()) {
+        if !people.contains(&p) && people.len() < MAX_PEOPLE {
+            people.push(p);
+        }
+    }
+    if !people.is_empty() {
+        body["personIds"] = json!(people);
+    }
+    if let Some(t) = s.after.and_then(iso_time) {
+        body["takenAfter"] = json!(t);
+    }
+    if let Some(t) = s.before.and_then(iso_time) {
+        body["takenBefore"] = json!(t);
+    }
     match s.media.as_deref() {
         Some("image") => body["type"] = json!("IMAGE"),
         Some("video") => body["type"] = json!("VIDEO"),
@@ -634,6 +732,52 @@ pub fn search_request(s: &Search, smart: bool) -> (&'static str, Value) {
         _ => {}
     }
     (path, body)
+}
+
+/// A time in seconds as Immich takes it (`2024-05-01T00:00:00.000Z`);
+/// `None` outside the years 1000–9999.
+pub fn iso_time(secs: i64) -> Option<String> {
+    let d = chrono::DateTime::from_timestamp(secs, 0)?;
+    use chrono::Datelike;
+    (1000..=9999).contains(&d.year()).then(|| d.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
+}
+
+/// The months of `GET /api/timeline/buckets` (`[{timeBucket, count}]`,
+/// `timeBucket` as `2024-05-01` or, before Immich 1.133, a whole time),
+/// newest first, months with nothing left out.
+pub fn months_of(v: &Value) -> Result<Vec<ImmichMonth>, Fail> {
+    let list = v.as_array().ok_or(Fail::NotImmich)?;
+    let mut out: Vec<ImmichMonth> = Vec::new();
+    for b in list {
+        let Some(tb) = b["timeBucket"].as_str() else { continue };
+        let month = tb.get(..7).unwrap_or_default();
+        let ok = month.len() == 7 && month.as_bytes()[4] == b'-' && month.bytes().enumerate().all(|(i, c)| i == 4 || c.is_ascii_digit());
+        let count = b["count"].as_u64().unwrap_or(0);
+        if !ok || count == 0 || !(1..=12).contains(&month[5..].parse::<u32>().unwrap_or(0)) {
+            continue;
+        }
+        match out.iter_mut().find(|m| m.month == month) {
+            Some(m) => m.count += count,
+            None => out.push(ImmichMonth { month: month.to_string(), count }),
+        }
+    }
+    out.sort_by(|a, b| b.month.cmp(&a.month));
+    Ok(out)
+}
+
+/// A person as Rave lists them; `None` for one without an id or hidden.
+fn person_of(v: &Value) -> Option<ImmichPerson> {
+    let id = checked_id(v["id"].as_str()?).ok()?.to_string();
+    if v["isHidden"].as_bool() == Some(true) {
+        return None;
+    }
+    let version = v["updatedAt"].as_str().unwrap_or_default();
+    Some(ImmichPerson {
+        id,
+        name: v["name"].as_str().unwrap_or_default().trim().chars().take(200).collect(),
+        favorite: v["isFavorite"].as_bool().unwrap_or(false),
+        version: version.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.')).take(64).collect(),
+    })
 }
 
 /// Where the next page starts: `c:<cursor>` when Immich gives a cursor,
@@ -748,6 +892,30 @@ pub struct ImmichAlbum {
     pub updated: i64,
 }
 
+/// A month of the timeline with photos.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct ImmichMonth {
+    /// `2024-05`.
+    pub month: String,
+    pub count: u64,
+}
+
+/// Someone Immich recognised in the photos.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct ImmichPerson {
+    /// Immich's id (a UUID).
+    pub id: String,
+    /// Empty: not named in Immich.
+    pub name: String,
+    pub favorite: bool,
+    /// Changes with the face shown (pass as `v` to the thumbnail).
+    pub version: String,
+}
+
 /// A page of assets.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssetsPage {
@@ -829,6 +997,8 @@ pub struct ImmichAccountView {
     pub can_download: bool,
     /// `album.read`: albums.
     pub can_albums: bool,
+    /// `person.read`: the people filter.
+    pub can_people: bool,
     /// The key may do everything (`all`): a narrower one is better.
     pub broad: bool,
     pub version: String,
@@ -844,6 +1014,7 @@ impl Stored {
             permissions: self.permissions.split_whitespace().map(str::to_string).collect(),
             can_download: may(&self.permissions, DOWNLOAD),
             can_albums: may(&self.permissions, ALBUMS),
+            can_people: may(&self.permissions, PEOPLE),
             broad: self.permissions.split_whitespace().any(|p| p == ALL),
             version: self.version.clone(),
             smart_search: self.smart_search,

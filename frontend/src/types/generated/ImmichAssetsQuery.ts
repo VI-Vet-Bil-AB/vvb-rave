@@ -10,6 +10,18 @@ q?: string,
  */
 album?: string, 
 /**
+ * People's ids, comma-separated: photos with all of them.
+ */
+people?: string, 
+/**
+ * Taken at or after (seconds).
+ */
+after?: number, 
+/**
+ * Taken before (seconds).
+ */
+before?: number, 
+/**
  * `image` or `video`.
  */
 type?: string, 

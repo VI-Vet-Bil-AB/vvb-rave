@@ -218,7 +218,7 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
     }
     if (path === "/files/sources/immich/account" && method === "GET") {
       const account: ImmichAccountView | null = immich
-        ? { host: "https://photos.example.com", key_name: "Rave", permissions: ["asset.read", "asset.view", "asset.download", "album.read"], can_download: true, can_albums: true, broad: false, version: "3.4.2", smart_search: true, connected_at: 1765000000, ...immich.account }
+        ? { host: "https://photos.example.com", key_name: "Rave", permissions: ["asset.read", "asset.view", "asset.download", "album.read", "person.read"], can_download: true, can_albums: true, can_people: true, broad: false, version: "3.4.2", smart_search: true, connected_at: 1765000000, ...immich.account }
         : null;
       return json(200, { available: capabilities.includes("immich"), allows_private: false, account, problem: immich?.problem ?? null });
     }

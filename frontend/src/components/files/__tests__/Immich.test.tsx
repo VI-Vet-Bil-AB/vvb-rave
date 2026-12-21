@@ -132,7 +132,7 @@ describe("Immich in Files", () => {
       <ImmichCard
         open
         onToggle={vi.fn()}
-        account={{ host: "https://photos.example.com", key_name: "Rave", permissions: ["all"], can_download: true, can_albums: true, broad: true, version: "3.4.2", smart_search: true, connected_at: 1765000000 }}
+        account={{ host: "https://photos.example.com", key_name: "Rave", permissions: ["all"], can_download: true, can_albums: true, can_people: true, broad: true, version: "3.4.2", smart_search: true, connected_at: 1765000000 }}
       />,
     );
     expect(screen.getByText("https://photos.example.com · Immich 3.4.2")).toBeTruthy();
@@ -147,7 +147,7 @@ describe("Immich in Files", () => {
         open
         onToggle={vi.fn()}
         problem="key_rejected"
-        account={{ host: "https://photos.example.com", key_name: "Rave", permissions: ["asset.read", "asset.view"], can_download: false, can_albums: false, broad: false, version: "3.4.2", smart_search: false, connected_at: 1765000000 }}
+        account={{ host: "https://photos.example.com", key_name: "Rave", permissions: ["asset.read", "asset.view"], can_download: false, can_albums: false, can_people: false, broad: false, version: "3.4.2", smart_search: false, connected_at: 1765000000 }}
       />,
     );
     expect(screen.getByRole("alert").textContent).toMatch(/no longer accepts this API key/);

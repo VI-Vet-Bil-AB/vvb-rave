@@ -5,7 +5,7 @@
 //! the Files switch.
 
 use super::*;
-use crate::immich::tests::{ALBUM, BEACH, KEY, MISSING, Mock, READ_KEY, VIEW_KEY, serve};
+use crate::immich::tests::{ALBUM, BEACH, KEY, MISSING, Mock, PERSON, READ_KEY, VIEW_KEY, serve};
 use serde_json::json;
 use std::sync::atomic::Ordering;
 
@@ -69,7 +69,7 @@ fn picture() -> Vec<u8> {
 #[tokio::test]
 async fn off_without_files() {
     let e = env(false);
-    for uri in ["/api/files/sources/immich/account", "/api/files/sources/immich/assets", "/api/files/sources/immich/albums"] {
+    for uri in ["/api/files/sources/immich/account", "/api/files/sources/immich/assets", "/api/files/sources/immich/albums", "/api/files/sources/immich/people", "/api/files/sources/immich/timeline"] {
         let (status, body) = e.json("GET", uri, None).await;
         assert_eq!((status, code(&body)), (StatusCode::NOT_FOUND, "FILES_DISABLED"), "{uri}");
     }
@@ -178,7 +178,14 @@ async fn a_view_only_key_browses_but_does_not_download() {
     let e = env(true);
     let (status, body) = e.connect(&base, VIEW_KEY).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!((body["account"]["can_download"].as_bool(), body["account"]["can_albums"].as_bool()), (Some(false), Some(false)));
+    assert_eq!((body["account"]["can_download"].as_bool(), body["account"]["can_albums"].as_bool(), body["account"]["can_people"].as_bool()), (Some(false), Some(false), Some(false)));
+    let (status, body) = e.json("GET", "/api/files/sources/immich/people", None).await;
+    assert_eq!((status, body["error"]["detail"].as_str()), (StatusCode::FORBIDDEN, Some("person.read")));
+    let (status, body) = e.json("GET", &format!("/api/files/sources/immich/timeline?person={PERSON}"), None).await;
+    assert_eq!((status, body["error"]["detail"].as_str()), (StatusCode::FORBIDDEN, Some("person.read")));
+    assert_eq!(e.raw("GET", &format!("/api/files/sources/immich/people/{PERSON}/thumb"), &[], Body::empty()).await.0, StatusCode::FORBIDDEN);
+    // The months of the whole timeline need nothing more.
+    assert_eq!(e.json("GET", "/api/files/sources/immich/timeline", None).await.0, StatusCode::OK);
     assert_eq!(e.json("GET", "/api/files/sources/immich/assets", None).await.0, StatusCode::OK);
     assert_eq!(e.raw("GET", &format!("/api/files/sources/immich/assets/{BEACH}/thumb"), &[], Body::empty()).await.0, StatusCode::OK);
     let (status, body) = e.json("GET", "/api/files/sources/immich/albums", None).await;
@@ -309,4 +316,55 @@ async fn a_photo_is_attached_to_a_note_by_the_server() {
     assert_eq!(e.connect(&base, VIEW_KEY).await.0, StatusCode::OK);
     let (status, body) = e.json("POST", &uri, Some(json!({ "immich_asset_id": BEACH }))).await;
     assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "IMMICH_PERMISSION"), "{body}");
+}
+
+/// #189: months to jump to, the people to filter by, and every filter in one search.
+#[tokio::test]
+async fn months_people_and_filters_together() {
+    let mock = Mock::default();
+    let base = serve(mock.clone()).await;
+    let e = env(true);
+    let (_, body) = e.connect(&base, KEY).await;
+    assert_eq!(body["account"]["can_people"].as_bool(), Some(true));
+
+    let (status, body) = e.json("GET", "/api/files/sources/immich/timeline", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["months"], json!([{"month": "2026-10", "count": 1}, {"month": "2026-09", "count": 1}]));
+    let (_, body) = e.json("GET", &format!("/api/files/sources/immich/timeline?album={ALBUM}&person={PERSON}"), None).await;
+    assert_eq!(body["months"], json!([{"month": "2026-10", "count": 1}]));
+    let (status, _) = e.json("GET", "/api/files/sources/immich/timeline?person=../x", None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (status, body) = e.json("GET", "/api/files/sources/immich/people", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["items"][0], json!({"id": PERSON, "name": "Alex", "favorite": true, "version": "2026-12-01T10:00:00.000Z"}));
+    assert_eq!(body["items"].as_array().unwrap().len(), 2, "hidden people are left out");
+    assert!(!body.to_string().contains("/data/thumbs"), "Immich's paths stay there");
+    let (status, h, bytes) = e.raw("GET", &format!("/api/files/sources/immich/people/{PERSON}/thumb?v=x"), &[], Body::empty()).await;
+    assert_eq!((status, bytes.as_slice()), (StatusCode::OK, b"face-jpeg".as_slice()));
+    assert_eq!((h["content-type"].to_str().unwrap(), h["cache-control"].to_str().unwrap()), ("image/jpeg", "private, max-age=86400"));
+    let (status, _, _) = e.raw("GET", &format!("/api/files/sources/immich/people/{MISSING}/thumb"), &[], Body::empty()).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // A person and a month: only the photo with them, taken before November.
+    let nov = 1_793_491_200; // 2026-11-01T00:00:00Z
+    let (status, body) = e.json("GET", &format!("/api/files/sources/immich/assets?people={PERSON}&before={nov}&after=1"), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["items"].as_array().unwrap().iter().map(|a| a["id"].as_str().unwrap()).collect::<Vec<_>>(), [BEACH]);
+    let sent = mock.bodies.lock().unwrap().last().unwrap().1.clone();
+    assert_eq!((&sent["personIds"], &sent["takenBefore"], &sent["takenAfter"]), (&json!([PERSON]), &json!("2026-11-01T00:00:00.000Z"), &json!("1970-01-01T00:00:01.000Z")));
+    // Before October: the beach photo is not there.
+    let (_, body) = e.json("GET", &format!("/api/files/sources/immich/assets?people={PERSON}&before=1790812800"), None).await;
+    assert_eq!(body["items"].as_array().unwrap().len(), 0);
+    // Smart search with people and dates in the same request.
+    let (_, body) = e.json("GET", &format!("/api/files/sources/immich/assets?q=sunset&people={PERSON}&after=1"), None).await;
+    assert_eq!(body["smart"].as_bool(), Some(true));
+    let (kind, sent) = mock.bodies.lock().unwrap().last().unwrap().clone();
+    assert_eq!((kind.as_str(), &sent["query"], &sent["personIds"]), ("smart", &json!("sunset"), &json!([PERSON])));
+    // Not ids, or too many: refused before Immich is asked.
+    let (status, _) = e.json("GET", "/api/files/sources/immich/assets?people=../x", None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let many = (0..11).map(|i| format!("00000000-0000-4000-8000-{i:012}")).collect::<Vec<_>>().join(",");
+    let (status, _) = e.json("GET", &format!("/api/files/sources/immich/assets?people={many}"), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

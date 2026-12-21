@@ -17,6 +17,10 @@ can_download: boolean,
  */
 can_albums: boolean, 
 /**
+ * `person.read`: the people filter.
+ */
+can_people: boolean, 
+/**
  * The key may do everything (`all`): a narrower one is better.
  */
 broad: boolean, version: string, smart_search: boolean, connected_at: number, };

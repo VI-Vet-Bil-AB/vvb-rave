@@ -5,10 +5,17 @@
 //! - `GET /api/files/sources/immich/account` → [`ImmichAccountResponse`];
 //!   `PUT` `{url, api_key}` checks the key with Immich and stores it;
 //!   `DELETE` forgets it (nothing changes in Immich).
-//! - `GET /api/files/sources/immich/assets?q=&album=&type=image|video&next=&limit=`
+//! - `GET /api/files/sources/immich/assets?q=&album=&people=&after=&before=&type=image|video&next=&limit=`
 //!   → [`ImmichAssetsResponse`], newest first; words go to Immich's smart
-//!   search when the server has it, else to the file name.
+//!   search when the server has it, else to the file name. People
+//!   (comma-separated ids), the time span (seconds) and the rest all apply
+//!   together (#189).
 //! - `GET /api/files/sources/immich/albums` → [`ImmichAlbumsResponse`].
+//! - `GET /api/files/sources/immich/timeline?album=&person=` →
+//!   [`ImmichTimelineResponse`]: the months with photos (to jump to one).
+//! - `GET /api/files/sources/immich/people` → [`ImmichPeopleResponse`]
+//!   (`person.read`); `GET .../people/{id}/thumb?v=`: a face, as the
+//!   assets' thumbnails are served.
 //! - `GET /api/files/sources/immich/assets/{id}/thumb?size=thumbnail|preview&v=`:
 //!   Immich's own thumbnail (WebP) or preview (JPEG), at most
 //!   [`THUMBS_PER_USER`] per user at once (a gate of their own, apart from
@@ -33,7 +40,7 @@ use super::AppServices;
 use crate::auth::session::SessionState;
 use crate::error::{AppError, codes};
 use crate::files::image_edit::ImageOp;
-use crate::immich::{self, Conn, Fail, Immich, ImmichAccountView, ImmichAlbum, ImmichAsset, Search, Stored, ThumbSize};
+use crate::immich::{self, Conn, Fail, Immich, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, Search, Stored, ThumbSize};
 
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
@@ -83,6 +90,15 @@ pub struct ImmichAssetsQuery {
     /// One album's id.
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub album: Option<String>,
+    /// People's ids, comma-separated: photos with all of them.
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub people: Option<String>,
+    /// Taken at or after (seconds).
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub after: Option<i64>,
+    /// Taken before (seconds).
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub before: Option<i64>,
     /// `image` or `video`.
     #[serde(rename = "type")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
@@ -110,6 +126,33 @@ pub struct ImmichAssetsResponse {
 #[cfg_attr(feature = "ts-export", ts(export))]
 pub struct ImmichAlbumsResponse {
     pub items: Vec<ImmichAlbum>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct ImmichTimelineQuery {
+    /// One album's months.
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub album: Option<String>,
+    /// One person's months.
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub person: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct ImmichTimelineResponse {
+    /// Newest first.
+    pub months: Vec<ImmichMonth>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct ImmichPeopleResponse {
+    pub items: Vec<ImmichPerson>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -250,7 +293,8 @@ pub async fn disconnect(Extension(session): Extension<SessionState>, services: A
 /// `GET /api/files/sources/immich/assets`
 pub async fn assets(Extension(session): Extension<SessionState>, services: AppServices, Query(q): Query<ImmichAssetsQuery>) -> Result<Json<ImmichAssetsResponse>, AppError> {
     let (svc, conn, s) = connection(&services, &session.user_hash).await?;
-    let search = Search { q: q.q, album: q.album, media: q.media, next: q.next, size: q.limit.unwrap_or(100) };
+    let people = people_of(q.people.as_deref())?;
+    let search = Search { q: q.q, album: q.album, people, after: q.after, before: q.before, media: q.media, next: q.next, size: q.limit.unwrap_or(100) };
     let page = match svc.search(&conn, &search, s.smart_search).await {
         // Smart search turned off on the server since: by file name.
         Err(Fail::NotFound | Fail::Unreachable(_)) if s.smart_search && search.q.as_deref().is_some_and(|q| !q.trim().is_empty()) && search.next.is_none() => {
@@ -260,6 +304,54 @@ pub async fn assets(Extension(session): Extension<SessionState>, services: AppSe
     }
     .map_err(fail_error)?;
     Ok(Json(ImmichAssetsResponse { items: page.items, next: page.next, smart: page.smart }))
+}
+
+/// The `people` of a search: ids, comma-separated, at most
+/// [`immich::MAX_PEOPLE`]; one that is not an id is refused.
+fn people_of(raw: Option<&str>) -> Result<Vec<String>, AppError> {
+    let ids: Vec<String> = raw.unwrap_or_default().split(',').map(str::trim).filter(|p| !p.is_empty()).map(str::to_string).collect();
+    if ids.len() > immich::MAX_PEOPLE {
+        return Err(AppError::BadRequest(format!("at most {} people", immich::MAX_PEOPLE)));
+    }
+    if ids.iter().any(|p| immich::checked_id(p).is_err()) {
+        return Err(AppError::BadRequest("people are Immich ids".into()));
+    }
+    Ok(ids)
+}
+
+/// `GET /api/files/sources/immich/timeline`
+pub async fn timeline(Extension(session): Extension<SessionState>, services: AppServices, Query(q): Query<ImmichTimelineQuery>) -> Result<Json<ImmichTimelineResponse>, AppError> {
+    for id in [&q.album, &q.person].into_iter().flatten() {
+        immich::checked_id(id).map_err(|_| AppError::BadRequest("album and person are Immich ids".into()))?;
+    }
+    let (svc, conn, s) = connection(&services, &session.user_hash).await?;
+    if q.album.is_some() {
+        needs(&s, immich::ALBUMS)?;
+    }
+    if q.person.is_some() {
+        needs(&s, immich::PEOPLE)?;
+    }
+    let months = svc.months(&conn, q.album.as_deref(), q.person.as_deref()).await.map_err(fail_error)?;
+    Ok(Json(ImmichTimelineResponse { months }))
+}
+
+/// `GET /api/files/sources/immich/people`
+pub async fn people(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Json<ImmichPeopleResponse>, AppError> {
+    let (svc, conn, s) = connection(&services, &session.user_hash).await?;
+    needs(&s, immich::PEOPLE)?;
+    Ok(Json(ImmichPeopleResponse { items: svc.people(&conn).await.map_err(fail_error)? }))
+}
+
+/// `GET /api/files/sources/immich/people/{id}/thumb`
+pub async fn person_thumb(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
+    immich::checked_id(&id).map_err(fail_error)?;
+    let (svc, conn, s) = connection(&services, &session.user_hash).await?;
+    needs(&s, immich::PEOPLE)?;
+    let _slot = THUMB_SLOTS.slot(&session.user_hash).await;
+    let (bytes, mime) = svc.person_thumbnail(&conn, &id).await.map_err(fail_error)?;
+    let mut res = super::untrusted::file_response(bytes, &mime, "person");
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=86400"));
+    Ok(res)
 }
 
 /// `GET /api/files/sources/immich/albums`
@@ -400,6 +492,9 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/sources/immich/account", get(account).put(connect).delete(disconnect))
         .route("/files/sources/immich/assets", get(assets))
         .route("/files/sources/immich/albums", get(albums))
+        .route("/files/sources/immich/timeline", get(timeline))
+        .route("/files/sources/immich/people", get(people))
+        .route("/files/sources/immich/people/{id}/thumb", get(person_thumb))
         .route("/files/sources/immich/assets/{id}/thumb", get(thumb))
         .route("/files/sources/immich/assets/{id}/original", get(original))
         .route("/files/sources/immich/save", post(save))
