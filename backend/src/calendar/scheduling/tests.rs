@@ -495,3 +495,44 @@ fn incoming_messages_for_the_users_own_meetings_are_only_replies() {
     assert_eq!(a.outcome, "ignored");
     assert_eq!(status(&conn, &id), "confirmed");
 }
+
+// ---------------------------------------------------------------------------
+// Review fixes
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_sender_is_the_one_parsed_from_mailbox() {
+    use incoming::from_mailbox;
+    assert_eq!(from_mailbox("From: Bob <Bob@Example.com>\r\nTo: alice@example.com\r\n").as_deref(), Some("bob@example.com"));
+    assert_eq!(from_mailbox("from: bob@example.com\r\n").as_deref(), Some("bob@example.com"));
+    // A display name that looks like an address names nobody.
+    assert_eq!(from_mailbox("From: \"bob@example.com, x\" <mallory@example.net>\r\n").as_deref(), Some("mallory@example.net"));
+    assert_eq!(from_mailbox("From: \"dave@example.org,\" <mallory@example.net>\r\n").as_deref(), Some("mallory@example.net"));
+    // Several mailboxes, several From headers, none: no sender.
+    assert_eq!(from_mailbox("From: bob@example.com, mallory@example.net\r\n"), None);
+    assert_eq!(from_mailbox("From: bob@example.com\r\nFrom: mallory@example.net\r\n"), None);
+    assert_eq!(from_mailbox("Sender: bob@example.com\r\n"), None);
+    assert_eq!(from_mailbox("From: undisclosed-recipients:;\r\n"), None);
+}
+
+#[test]
+fn a_display_name_or_a_sender_header_never_passes_for_the_sender() {
+    let conn = db();
+    let (id, uid) = organized(&conn);
+    let ics = reply_from(&uid, "bob@example.com", "DECLINED", "20261221T110000Z");
+    let a = incoming::apply(&conn, &mail("From: \"bob@example.com, x\" <mallory@example.net>\r\n", &ics, "<f1@example.net>"), &me(), 1).unwrap().unwrap();
+    assert_eq!(a.outcome, "refused_sender");
+    let b = incoming::apply(&conn, &mail("From: mallory@example.net\r\nSender: bob@example.com\r\n", &ics, "<f2@example.net>"), &me(), 2).unwrap().unwrap();
+    assert_eq!(b.outcome, "refused_sender", "Sender: does not count");
+    let c = incoming::apply(&conn, &mail("From: bob@example.com, mallory@example.net\r\n", &ics, "<f3@example.net>"), &me(), 3).unwrap().unwrap();
+    assert_eq!(c.outcome, "refused_sender");
+    assert!(own::load_master(&conn, &id).unwrap().unwrap().statuses.values().all(|s| s.partstat == "NEEDS-ACTION"));
+    // The organizer's cancellation of a meeting the user attends: the same.
+    let inv = accepted_invitation(&conn);
+    let cancel = from_dave("CANCEL", 2, "20261221T090000Z", "STATUS:CANCELLED\r\n");
+    let d = incoming::apply(&conn, &mail("From: \"dave@example.org,\" <mallory@example.net>\r\n", &cancel, "<f4@example.net>"), &me(), 4).unwrap().unwrap();
+    assert_eq!(d.outcome, "refused_sender");
+    let e = incoming::apply(&conn, &mail("From: mallory@example.net\r\nSender: dave@example.org\r\n", &cancel, "<f5@example.net>"), &me(), 5).unwrap().unwrap();
+    assert_eq!(e.outcome, "refused_sender");
+    assert_eq!(status(&conn, &inv), "confirmed");
+}

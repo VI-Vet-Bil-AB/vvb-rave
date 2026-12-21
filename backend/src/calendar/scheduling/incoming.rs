@@ -2,6 +2,10 @@
 //! mail with a calendar part), applied to events already in Rave's own
 //! calendars, never creating one:
 //!
+//! - **Who sent it** is the mail's From: exactly one mailbox, parsed as a
+//!   header (a display name never counts). `Sender:` does not count (anyone
+//!   can add one). Without `TRUSTED_AUTHSERV_IDS` (or the user's trusted
+//!   servers) a forged From is not caught by DMARC, so the From alone decides.
 //! - **REPLY** to a meeting the user organizes: the guest's answer (PARTSTAT)
 //!   is recorded when the mail's From or Sender is that guest, the guest is
 //!   invited, SEQUENCE is not older than the event's and DTSTAMP is newer
@@ -9,10 +13,10 @@
 //!   (RECURRENCE-ID) is not recorded (answers are kept per meeting).
 //! - **REQUEST** for a meeting the user is a guest of (an invitation they
 //!   answered, kept in Rave's calendar): the update is applied when the
-//!   mail's From or Sender is the meeting's organizer, the organizer is the
-//!   same, and SEQUENCE is newer (or equal with a newer DTSTAMP). The
-//!   user's own answer stays. A REQUEST for an unknown UID is a new
-//!   invitation: left to the invitation card's "Add to calendar".
+//!   mail is from the meeting's organizer, the organizer is the same, and
+//!   SEQUENCE is newer (or equal with a newer DTSTAMP). The user's own
+//!   answer stays. A REQUEST for an unknown UID is a new invitation: left
+//!   to the invitation card's "Add to calendar".
 //! - **CANCEL** from the organizer of such a meeting: the event (or the one
 //!   occurrence) is marked cancelled, never deleted; the user removes it.
 //! - Mail that failed DMARC at a trusted server applies nothing; links are
@@ -73,24 +77,29 @@ pub struct Applied {
     pub detail: Option<String>,
 }
 
-/// The addresses in the mail's From and Sender headers, lower case.
-pub fn sender_addresses(raw_headers: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for h in ["From", "Sender"] {
-        let Some(v) = crate::mcp::reply_identity::extract_header(raw_headers, h) else { continue };
-        for part in v.split(',') {
-            let part = part.trim();
-            let addr = match (part.rfind('<'), part.rfind('>')) {
-                (Some(a), Some(b)) if a < b => &part[a + 1..b],
-                _ => part,
-            };
-            let addr = addr.trim().trim_matches('"').to_lowercase();
-            if addr.contains('@') && !out.contains(&addr) {
-                out.push(addr);
-            }
-        }
+/// The mail's sender: the one mailbox of its one From header, parsed as a
+/// header (quoted display names, comments, groups), lower case. `None`
+/// when there is no From, more than one From header, or a From with
+/// several mailboxes or none: such a mail answers nothing. `Sender:` is not
+/// read (anyone can add one, and nothing checks it).
+pub fn from_mailbox(raw_headers: &str) -> Option<String> {
+    let froms = raw_headers
+        .split('\n')
+        .filter(|l| l.get(..5).is_some_and(|h| h.eq_ignore_ascii_case("from:")))
+        .count();
+    if froms != 1 {
+        return None;
     }
-    out
+    let mut raw = raw_headers.trim_end_matches(['\r', '\n']).to_string();
+    raw.push_str("\r\n\r\n");
+    let parsed = mail_parser::MessageParser::default().parse_headers(raw.as_bytes())?;
+    let mut mailboxes = parsed.from()?.iter();
+    let only = mailboxes.next()?;
+    if mailboxes.next().is_some() {
+        return None;
+    }
+    let address = only.address()?.trim().to_lowercase();
+    super::plain_address(&address).then_some(address)
 }
 
 /// An iCalendar date or date-time (`RECURRENCE-ID` value, with its TZID) in
@@ -173,7 +182,7 @@ fn apply_with(
     if seen {
         return Ok(None);
     }
-    let senders = sender_addresses(mail.raw_headers);
+    let sender = from_mailbox(mail.raw_headers);
     let sequence = obj.sequence();
     let dtstamp = first.value("DTSTAMP").map(|s| s.trim().to_string()).unwrap_or_default();
     let ev = find(conn, &obj.uid)?;
@@ -186,12 +195,12 @@ fn apply_with(
         calendar: ev.as_ref().and_then(|e| e.master.calendar_id),
         detail: None,
     };
-    let peer = senders.first().cloned().unwrap_or_default();
+    let peer = sender.clone().unwrap_or_default();
     let Some(ev) = ev else {
         log(conn, &a, &key, &rid_key, sequence, &peer, now)?;
         return Ok(Some(a));
     };
-    let msg = Msg { senders: &senders, dmarc_failed: mail.dmarc_failed, sequence, dtstamp: &dtstamp, ics: mail.ics };
+    let msg = Msg { sender: sender.as_deref(), dmarc_failed: mail.dmarc_failed, sequence, dtstamp: &dtstamp, ics: mail.ics };
     a.outcome = match method.as_str() {
         "REPLY" => reply(conn, &ev, &first, &msg, rid.is_some(), me, &mut a.detail)?,
         _ => organizer_change(conn, &ev, &obj, &method, &msg, rid.as_ref())?,
@@ -202,8 +211,8 @@ fn apply_with(
 
 /// What an incoming message says about itself.
 struct Msg<'a> {
-    /// From and Sender, lower case.
-    senders: &'a [String],
+    /// The From mailbox, lower case ([`from_mailbox`]).
+    sender: Option<&'a str>,
     dmarc_failed: bool,
     sequence: i64,
     dtstamp: &'a str,
@@ -219,7 +228,7 @@ fn reply(
     me: &[String],
     detail: &mut Option<String>,
 ) -> Result<&'static str, String> {
-    let Msg { senders, dmarc_failed, sequence, dtstamp, .. } = *msg;
+    let Msg { sender, dmarc_failed, sequence, dtstamp, .. } = *msg;
     if !ev.i_organize {
         return Ok("ignored");
     }
@@ -227,7 +236,7 @@ fn reply(
     let who = address_of(line.value());
     let partstat = line.param("PARTSTAT").unwrap_or_default().to_ascii_uppercase();
     *detail = Some(format!("{who} {partstat}"));
-    if dmarc_failed || !senders.contains(&who) || !ev.guests(me).contains(&who) {
+    if dmarc_failed || sender != Some(who.as_str()) || !ev.guests(me).contains(&who) {
         return Ok("refused_sender");
     }
     if occurrence || !matches!(partstat.as_str(), "ACCEPTED" | "DECLINED" | "TENTATIVE" | "DELEGATED" | "NEEDS-ACTION") {
@@ -259,7 +268,7 @@ fn organizer_change(
     msg: &Msg<'_>,
     rid: Option<&(String, Option<String>)>,
 ) -> Result<&'static str, String> {
-    let Msg { senders, dmarc_failed, sequence, dtstamp, ics } = *msg;
+    let Msg { sender, dmarc_failed, sequence, dtstamp, ics } = *msg;
     if ev.i_organize {
         return Ok("ignored");
     }
@@ -268,7 +277,7 @@ fn organizer_change(
         return Ok("ignored");
     }
     let named = obj.organizer();
-    if dmarc_failed || !senders.contains(&organizer) || named.as_deref().is_some_and(|n| n != organizer) {
+    if dmarc_failed || sender != Some(organizer.as_str()) || named.as_deref().is_some_and(|n| n != organizer) {
         return Ok("refused_sender");
     }
     let stored_stamp: Option<String> = conn

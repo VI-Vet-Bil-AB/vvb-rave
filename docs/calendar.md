@@ -194,8 +194,11 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
 - **Answers**: when a guest answers, *Accepted*, *Declined* or *Maybe* shows next to their address
   in the event. Rave applies answers as the mail arrives (when Settings → Search → *Search
   indexing* is *Full text*, as it is for new users), else when you open the mail. Only an answer
-  that comes from the guest's own address counts, and one that fails the sender check (DMARC at a server you trust,
-  see [Sender check](privacy-security.md#sender-check)) is ignored.
+  whose From is the guest's own address (one address, not a name that looks like one; a
+  `Sender:` header does not count) counts, and one that fails the sender check (DMARC at a server
+  you trust, see [Sender check](privacy-security.md#sender-check)) is ignored. Without a trusted
+  server (`TRUSTED_AUTHSERV_IDS`, or one you trusted yourself) a forged From is not caught, so
+  the From address alone decides.
 - **Meetings you are invited to**: once an invitation is in your calendar (you answered it with
   the card's buttons), an update from its organizer moves the event and a cancellation marks it
   cancelled, in the same way. Only mail from the organizer's address does that, and an

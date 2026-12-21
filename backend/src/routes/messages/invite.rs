@@ -43,30 +43,12 @@ impl MailGate {
     }
 }
 
-/// The addresses in a From or Sender header value (`Name <a@b>, c@d`).
-fn header_addresses(value: &str) -> Vec<String> {
-    value
-        .split(',')
-        .filter_map(|part| {
-            let part = part.trim();
-            let addr = match (part.rfind('<'), part.rfind('>')) {
-                (Some(a), Some(b)) if a < b => &part[a + 1..b],
-                _ => part,
-            };
-            let addr = addr.trim().trim_matches('"');
-            addr.contains('@').then(|| addr.to_lowercase())
-        })
-        .collect()
-}
-
-/// Whether `organizer` sent the mail (its From or Sender): an invitation
-/// whose ORGANIZER is someone else would have the reply go to an address the
-/// sender chose.
+/// Whether `organizer` sent the mail: its one From mailbox, parsed as a
+/// header (`calendar::scheduling::incoming::from_mailbox`; `Sender:` does
+/// not count). An invitation whose ORGANIZER is someone else would have the
+/// reply go to an address the sender chose.
 fn organizer_sent_it(raw_headers: &str, organizer: &str) -> bool {
-    let organizer = organizer.trim().to_lowercase();
-    ["From", "Sender"].iter().any(|h| {
-        crate::mcp::reply_identity::extract_header(raw_headers, h).is_some_and(|v| header_addresses(&v).contains(&organizer))
-    })
+    crate::calendar::scheduling::incoming::from_mailbox(raw_headers).is_some_and(|f| f == organizer.trim().to_lowercase())
 }
 
 async fn load(services: &AppServices, session: &SessionState, folder_id: &FolderId, uid: u32) -> Result<(String, Invite), AppError> {
@@ -488,7 +470,13 @@ mod tests {
     fn the_organizer_has_to_be_the_sender() {
         let raw = "From: \"Bob Organizer\" <Bob@example.com>\r\nSender: calendar@example.org\r\nTo: alice@example.com\r\n";
         assert!(organizer_sent_it(raw, "bob@example.com"));
-        assert!(organizer_sent_it(raw, "calendar@example.org"), "Sender counts");
+        assert!(!organizer_sent_it(raw, "calendar@example.org"), "Sender does not count");
+        // A display name that looks like an address is not the sender.
+        assert!(!organizer_sent_it("From: \"bob@example.com,\" <mallory@example.net>\r\n", "bob@example.com"));
+        assert!(!organizer_sent_it("From: \"bob@example.com, x\" <mallory@example.net>\r\n", "bob@example.com"));
+        // More than one From mailbox or header: nobody.
+        assert!(!organizer_sent_it("From: bob@example.com, mallory@example.net\r\n", "bob@example.com"));
+        assert!(!organizer_sent_it("From: bob@example.com\r\nFrom: mallory@example.net\r\n", "bob@example.com"));
         assert!(!organizer_sent_it(raw, "alice@example.com"), "a recipient is not the sender");
         assert!(!organizer_sent_it(raw, "mallory@example.net"));
         assert!(!organizer_sent_it("Subject: x\r\n", "bob@example.com"), "no From");
