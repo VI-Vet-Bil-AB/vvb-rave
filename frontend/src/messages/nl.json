@@ -599,6 +599,8 @@
       "outcomeUnavailable": "Google-agenda's zijn niet ingesteld op deze server",
       "accountsMoved": "Google-agenda's en abonnementen",
       "accountsMovedHint": "Google-accounts en hun agenda's staan onder <link>Mijn account › Accounts</link>, bij de rest van elk account. Agenda-abonnementen (.ics- en webcal://-adressen) staan op dezelfde pagina, onder de accounts.",
+      "ownCalendars": "Je eigen agenda's",
+      "ownCalendarsHint": "Maak meer agenda's, bijvoorbeeld een voor het gezin, in Agenda: ‘Nieuwe agenda’ staat onder je agenda's in de lijst links. Deel er een via het ⋯-menu daar en kies ‘Delen…’. Iedereen met wie je deelt heeft een eigen Rave-login nodig en krijgt ‘Lezen’, ‘Lezen en bewerken’ of ‘Alleen beschikbaarheid’.",
       "outcomeConnectedWhat": "{account} gekoppeld: {what}",
       "featureCalendars": "agenda's",
       "featureContacts": "contacten",

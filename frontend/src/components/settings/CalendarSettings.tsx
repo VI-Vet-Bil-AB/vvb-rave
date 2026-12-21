@@ -84,6 +84,12 @@ export function CalendarSettings() {
 
       <CalendarTaskLists />
 
+      <SettingsSection title={t("ownCalendars")} card={false}>
+        <p className="text-sm text-muted-foreground" data-testid="own-calendars-hint">
+          {t("ownCalendarsHint")}
+        </p>
+      </SettingsSection>
+
       <SettingsSection title={t("accountsMoved")} card={false}>
         <p className="text-sm text-muted-foreground">
           {t.rich("accountsMovedHint", {

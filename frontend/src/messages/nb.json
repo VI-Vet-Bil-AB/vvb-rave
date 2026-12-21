@@ -599,6 +599,8 @@
       "outcomeUnavailable": "Google-kalendere er ikke satt opp på denne serveren",
       "accountsMoved": "Google-kalendere og abonnementer",
       "accountsMovedHint": "Google-kontoer og kalenderne deres finner du under <link>Min konto › Kontoer</link>, sammen med resten av hver konto. Kalenderabonnementer (.ics- og webcal://-adresser) er på samme side, under kontoene.",
+      "ownCalendars": "Dine egne kalendere",
+      "ownCalendarsHint": "Lag flere kalendere, for eksempel en for familien, i Kalender: «Ny kalender» står under kalenderne dine i listen til venstre. Del en ved å åpne ⋯-menyen der og velge «Del…». Alle du deler med, trenger sin egen Rave-pålogging og får «Lese», «Lese og redigere» eller «Bare ledig/opptatt».",
       "outcomeConnectedWhat": "{account} er koblet til: {what}",
       "featureCalendars": "kalendere",
       "featureContacts": "kontakter",

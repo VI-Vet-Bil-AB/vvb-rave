@@ -599,6 +599,8 @@
       "outcomeUnavailable": "I calendari Google non sono configurati su questo server",
       "accountsMoved": "Calendari Google e iscrizioni",
       "accountsMovedHint": "Gli account Google e i loro calendari si trovano in <link>Il mio account › Account</link>, insieme al resto di ogni account. Le iscrizioni ai calendari (indirizzi .ics e webcal://) sono nella stessa pagina, sotto gli account.",
+      "ownCalendars": "I tuoi calendari",
+      "ownCalendarsHint": "Crea altri calendari, per esempio uno per la famiglia, in Calendario: «Nuovo calendario» è sotto i tuoi calendari nell’elenco a sinistra. Per condividerne uno, apri il suo menu ⋯ e scegli «Condividi…». Ogni persona con cui condividi ha bisogno di un proprio accesso a Rave e riceve «Lettura», «Lettura e modifica» o «Solo disponibilità».",
       "outcomeConnectedWhat": "{account} collegato: {what}",
       "featureCalendars": "calendari",
       "featureContacts": "contatti",

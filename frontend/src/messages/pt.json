@@ -599,6 +599,8 @@
       "outcomeUnavailable": "As agendas do Google não estão configuradas neste servidor",
       "accountsMoved": "Agendas do Google e assinaturas",
       "accountsMovedHint": "As contas do Google e as agendas delas ficam em <link>Minha conta › Contas</link>, com o restante de cada conta. As assinaturas de agenda (endereços .ics e webcal://) ficam na mesma página, abaixo das contas.",
+      "ownCalendars": "Os seus calendários",
+      "ownCalendarsHint": "Crie mais calendários, por exemplo um para a família, na Agenda: «Novo calendário» está por baixo dos seus calendários na lista à esquerda. Para partilhar um, abra o menu ⋯ dele e escolha «Partilhar…». Cada pessoa com quem partilha precisa da sua própria conta Rave e recebe «Leitura», «Leitura e edição» ou «Apenas disponibilidade».",
       "outcomeConnectedWhat": "{account} ligada: {what}",
       "featureCalendars": "calendários",
       "featureContacts": "contactos",
