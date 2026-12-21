@@ -724,6 +724,8 @@ FETCH_MAX_ACCOUNTS=10
 FETCH_MAX_MESSAGE_MB=50
 FETCH_MAX_PARALLEL_DOWNLOADS=4
 #FETCH_IMPORT_DAILY_MB=2048
+# Minutes between checks besides IDLE (0: none while IDLE works; max 1440).
+#FETCH_POLL_MINUTES=5
 
 # "Sign in with Google" / "Sign in with Microsoft" (README of deploy/stack,
 # "Connecting accounts"); the redirect URIs are set above from RAVE_DOMAIN.

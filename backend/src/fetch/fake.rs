@@ -96,6 +96,8 @@ pub struct FakeState {
     pub fail_metas: u32,
     /// The folder is removed at the source on its n-th SELECT/EXAMINE.
     pub remove_on_select: Option<(String, usize)>,
+    /// The `check` of every IDLE (the fake waits for it, or for a wake).
+    pub idles: Vec<Option<Duration>>,
 }
 
 /// The connection dropping, as the real session reports it.
@@ -628,9 +630,16 @@ impl RemoteSession for FakeSession {
         Ok(())
     }
 
-    async fn idle(&mut self, timeout: Duration, wake: &Notify) -> Result<bool, FetchError> {
+    async fn idle(&mut self, check: Option<Duration>, wake: &Notify) -> Result<bool, FetchError> {
+        self.server.state.lock().unwrap().idles.push(check);
+        let sleep = async {
+            match check {
+                Some(c) => tokio::time::sleep(c).await,
+                None => std::future::pending().await,
+            }
+        };
         tokio::select! {
-            _ = tokio::time::sleep(timeout) => {}
+            _ = sleep => {}
             _ = wake.notified() => {}
         }
         Ok(false)

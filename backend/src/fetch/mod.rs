@@ -250,6 +250,9 @@ pub struct FetchService {
     /// Bytes an import may download from one account in 24 hours
     /// (FETCH_IMPORT_DAILY_MB; Gmail allows about 2.5 GB a day).
     pub import_daily_bytes: u64,
+    /// The interval of the checks that do not wait for IDLE
+    /// (FETCH_POLL_MINUTES); `None`: none while IDLE works.
+    pub poll: Option<std::time::Duration>,
     pub(crate) workers: worker::Workers,
 }
 
@@ -285,6 +288,15 @@ pub async fn init(
     svc.downloads = Arc::new(tokio::sync::Semaphore::new(config.fetch_max_parallel_downloads.max(1) as usize));
     svc.max_accounts = config.fetch_max_accounts;
     svc.import_daily_bytes = u64::from(config.fetch_import_daily_mb.max(1)) * 1024 * 1024;
+    svc.poll = config.fetch_poll();
+    if config.fetch_poll_minutes > crate::config::FETCH_POLL_MAX_MINUTES {
+        tracing::warn!(minutes = config.fetch_poll_minutes, max = crate::config::FETCH_POLL_MAX_MINUTES, "FETCH_POLL_MINUTES is above its maximum; using the maximum");
+    }
+    match svc.poll {
+        Some(p) if p != remote::DEFAULT_POLL => tracing::info!(minutes = p.as_secs() / 60, "Other accounts: checked every FETCH_POLL_MINUTES besides IDLE"),
+        Some(_) => {}
+        None => tracing::info!("Other accounts: no periodic check while IDLE works (FETCH_POLL_MINUTES=0)"),
+    }
     let svc = Arc::new(svc);
     if !svc.oauth.is_empty() {
         let ids: Vec<&str> = svc.oauth.iter().map(|p| p.id).collect();
@@ -345,6 +357,7 @@ impl FetchService {
             http: oauth::http_client(),
             account_locks: Mutex::new(HashMap::new()),
             import_daily_bytes: import::DEFAULT_DAILY_BYTES,
+            poll: Some(remote::DEFAULT_POLL),
             workers: worker::Workers::default(),
         }
     }

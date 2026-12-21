@@ -208,9 +208,12 @@ pub trait RemoteSession: Send {
     /// deliberately no plain EXPUNGE here.
     async fn uid_expunge(&mut self, uids: &[u32]) -> Result<(), FetchError>;
     /// IDLE in the selected folder until the server reports a change (true),
-    /// `timeout` passes or `wake` is notified (false). Servers without IDLE
-    /// just wait.
-    async fn idle(&mut self, timeout: Duration, wake: &Notify) -> Result<bool, FetchError>;
+    /// `check` passes or `wake` is notified (false). `None`: no time limit
+    /// while IDLE works. IDLE is renewed (DONE, IDLE) at least every
+    /// `IDLE_RENEW`, so a long `check` never lets the server drop the
+    /// connection for idling. Servers without IDLE just wait `check`, or
+    /// `DEFAULT_POLL` when it is `None`.
+    async fn idle(&mut self, check: Option<Duration>, wake: &Notify) -> Result<bool, FetchError>;
     async fn logout(&mut self);
     /// CAPABILITY (upper case).
     async fn capabilities(&mut self) -> Result<Vec<String>, FetchError> {
@@ -496,6 +499,20 @@ pub struct RealConnector {
 }
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// The interval of the checks that do not wait for IDLE unless
+/// FETCH_POLL_MINUTES says otherwise, and the poll of servers without IDLE
+/// when it is 0.
+pub const DEFAULT_POLL: Duration = Duration::from_secs(5 * 60);
+/// The longest one IDLE command is left running: servers may log out a
+/// client idle for 30 minutes (RFC 2177 asks clients to renew IDLE at least
+/// every 29), and NAT routers drop quiet connections too.
+pub const IDLE_RENEW: Duration = Duration::from_secs(25 * 60);
+
+/// How long the next IDLE command runs: until the check is due, `left`, but
+/// never longer than `renew` (`IDLE_RENEW`).
+fn idle_round(left: Option<Duration>, renew: Duration) -> Duration {
+    left.map_or(renew, |l| l.min(renew))
+}
 /// Most UIDs a search keeps, folders a listing keeps.
 const MAX_SEARCH: usize = 200_000;
 const MAX_FOLDERS: usize = 10_000;
@@ -555,6 +572,12 @@ fn too_many() -> FetchError {
 #[async_trait]
 impl RemoteConnector for RealConnector {
     async fn connect(&self, login: &RemoteLogin) -> Result<Box<dyn RemoteSession>, FetchError> {
+        Ok(Box::new(self.open(login).await?))
+    }
+}
+
+impl RealConnector {
+    async fn open(&self, login: &RemoteLogin) -> Result<RealSession, FetchError> {
         self.policy.check(login)?;
         // Resolve once, check the addresses and connect to exactly those (no
         // second lookup that could answer differently).
@@ -641,7 +664,16 @@ impl RemoteConnector for RealConnector {
             Ok(Err((e, _))) => return Err(protocol(e)),
             Ok(Ok(s)) => s,
         };
-        Ok(Box::new(RealSession { session: Some(session), idle_capable: None, budget, limit, max_literal: self.max_literal, top_uid: None, caps: None }))
+        Ok(RealSession {
+            session: Some(session),
+            idle_capable: None,
+            idle_renew: IDLE_RENEW,
+            budget,
+            limit,
+            max_literal: self.max_literal,
+            top_uid: None,
+            caps: None,
+        })
     }
 }
 
@@ -661,6 +693,8 @@ struct RealSession {
     /// `None` while IDLE holds it, and after a broken command.
     session: Option<async_imap::Session<Stream>>,
     idle_capable: Option<bool>,
+    /// `IDLE_RENEW` (shorter in tests).
+    idle_renew: Duration,
     budget: Budget,
     limit: ResponseLimit,
     max_literal: u64,
@@ -950,7 +984,7 @@ impl RemoteSession for RealSession {
         self.check(r)
     }
 
-    async fn idle(&mut self, timeout: Duration, wake: &Notify) -> Result<bool, FetchError> {
+    async fn idle(&mut self, check: Option<Duration>, wake: &Notify) -> Result<bool, FetchError> {
         if self.idle_capable.is_none() {
             let s = self.s(META_BUDGET)?;
             let r = timed(s.capabilities()).await;
@@ -959,34 +993,44 @@ impl RemoteSession for RealSession {
         }
         if self.idle_capable == Some(false) {
             tokio::select! {
-                _ = tokio::time::sleep(timeout) => {}
+                _ = tokio::time::sleep(check.unwrap_or(DEFAULT_POLL)) => {}
                 _ = wake.notified() => {}
             }
             return Ok(false);
         }
-        // What the server may say while we wait: a few lines of news.
-        self.budget.reset(META_BUDGET);
-        self.limit.set(META_RESPONSE);
-        let session = self.session.take().ok_or_else(|| connect_failed(ConnectError::Unreachable))?;
-        let mut handle = session.idle();
-        timed(handle.init()).await?;
-        let new_data = {
-            // Dropping `stop` ends the wait.
-            let (wait, stop) = handle.wait();
-            let r = tokio::select! {
-                r = tokio::time::timeout(timeout, wait) => match r {
-                    Ok(Ok(async_imap::extensions::idle::IdleResponse::NewData(_))) => Ok(true),
-                    Ok(Ok(_)) | Err(_) => Ok(false),
-                    Ok(Err(e)) => Err(protocol(e)),
-                },
-                _ = wake.notified() => Ok(false),
+        let due = check.map(|c| tokio::time::Instant::now() + c);
+        loop {
+            // What the server may say while we wait: a few lines of news.
+            self.budget.reset(META_BUDGET);
+            self.limit.set(META_RESPONSE);
+            let session = self.session.take().ok_or_else(|| connect_failed(ConnectError::Unreachable))?;
+            let mut handle = session.idle();
+            timed(handle.init()).await?;
+            let round = idle_round(due.map(|d| d.saturating_duration_since(tokio::time::Instant::now())), self.idle_renew);
+            // Some(news) ends the wait; None: this IDLE ran its round.
+            let outcome = {
+                // Dropping `stop` ends the wait.
+                let (wait, stop) = handle.wait();
+                let r = tokio::select! {
+                    r = tokio::time::timeout(round, wait) => match r {
+                        Ok(Ok(async_imap::extensions::idle::IdleResponse::NewData(_))) => Some(Ok(true)),
+                        Ok(Ok(_)) | Err(_) => None,
+                        Ok(Err(e)) => Some(Err(protocol(e))),
+                    },
+                    _ = wake.notified() => Some(Ok(false)),
+                };
+                drop(stop);
+                r
             };
-            drop(stop);
-            r
-        };
-        let session = timed(handle.done()).await?;
-        self.session = Some(session);
-        new_data
+            let session = timed(handle.done()).await?;
+            self.session = Some(session);
+            match outcome {
+                Some(r) => return r,
+                // The check is due; else IDLE again (renewed).
+                None if due.is_some_and(|d| tokio::time::Instant::now() >= d) => return Ok(false),
+                None => {}
+            }
+        }
     }
 
     async fn capabilities(&mut self) -> Result<Vec<String>, FetchError> {
@@ -1555,7 +1599,69 @@ mod tests {
         let mut s = session_with(port, BODY_LIMIT).await;
         s.select("INBOX").await.unwrap();
         let wake = Notify::new();
-        fails_fast(s.idle(Duration::from_secs(60), &wake)).await;
+        fails_fast(s.idle(Some(Duration::from_secs(60)), &wake)).await;
+    }
+
+    #[test]
+    fn an_idle_round_ends_at_the_check_or_the_renewal() {
+        let m = |n: u64| Duration::from_secs(n * 60);
+        assert_eq!(idle_round(Some(m(5)), IDLE_RENEW), m(5), "a check before the renewal");
+        assert_eq!(idle_round(Some(m(1440)), IDLE_RENEW), IDLE_RENEW, "a long check: renewed meanwhile");
+        assert_eq!(idle_round(None, IDLE_RENEW), IDLE_RENEW, "no check: renewed all the same");
+        assert_eq!(idle_round(Some(Duration::ZERO), IDLE_RENEW), Duration::ZERO);
+        assert!(IDLE_RENEW < m(29), "inside RFC 2177's 29 minutes");
+    }
+
+    /// The IDLE commands the server below got, and the tag of the last one
+    /// (its DONE is answered with it).
+    static IDLES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    static IDLE_TAG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+    /// IDLE is renewed every `idle_renew` until the check is due, and
+    /// without a check until something wakes the task.
+    #[tokio::test]
+    async fn idle_is_renewed_until_the_check() {
+        use std::sync::atomic::Ordering;
+        let port = hostile(|line, tag| {
+            if line.contains("CAPABILITY") {
+                format!("* CAPABILITY IMAP4rev1 IDLE\r\n{tag} OK\r\n").into_bytes()
+            } else if line.ends_with("IDLE") {
+                IDLES.fetch_add(1, Ordering::SeqCst);
+                *IDLE_TAG.lock().unwrap() = tag.to_string();
+                b"+ idling\r\n".to_vec()
+            } else if line == "DONE" {
+                format!("{} OK idle done\r\n", IDLE_TAG.lock().unwrap()).into_bytes()
+            } else {
+                format!("{tag} OK\r\n").into_bytes()
+            }
+        })
+        .await;
+        let c = RealConnector {
+            policy: NetPolicy { allowed_ports: vec![port], allow_private: true, allow_plain: true, extra_ca: None },
+            max_literal: 1 << 20,
+        };
+        let login = RemoteLogin { host: "127.0.0.1".into(), port, security: Security::Plain, username: "u".into(), password: "p".into(), xoauth2: false };
+        let mut s = c.open(&login).await.unwrap();
+        assert_eq!(s.idle_renew, IDLE_RENEW);
+        s.idle_renew = Duration::from_millis(150);
+        s.select("INBOX").await.unwrap();
+        let wake = Notify::new();
+
+        let started = std::time::Instant::now();
+        assert!(!s.idle(Some(Duration::from_millis(500)), &wake).await.unwrap());
+        assert!(started.elapsed() >= Duration::from_millis(500), "waited for the check");
+        let n = IDLES.swap(0, Ordering::SeqCst);
+        assert!((3..=4).contains(&n), "150 + 150 + 150 (+ 50) ms, not {n}");
+
+        let (r, ()) = tokio::join!(s.idle(None, &wake), async {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            wake.notify_one();
+        });
+        assert!(!r.unwrap());
+        let n = IDLES.swap(0, Ordering::SeqCst);
+        assert!((2..=3).contains(&n), "no check: renewed until woken, not {n}");
+        // The session is usable after it.
+        s.select("INBOX").await.unwrap();
     }
 
     /// The patched async-imap refuses the response before growing its buffer
