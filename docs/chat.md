@@ -159,6 +159,15 @@ The ☰ above the chat list (the **+** beside *Chat* on a wide screen) has two e
   the new one comes last in the chat. The message's own buttons (react, answer, ⋮) sit in the
   snippet's header beside its own. Code blocks in messages are coloured too when they name their language
   (```` ```rust ````, sent to Matrix as its `language-rust` class).
+- **Emails posted to a channel.** Slack lets a channel get email at its own address (AWS
+  CloudWatch alarms through SNS, forms); the bridge passes each on as a file of the mail's HTML
+  named after its subject. Rave shows such a file (an HTML file, or one whose text is a whole HTML
+  document) as a small email card, as Slack does: an envelope, the subject and the time. Clicking
+  it opens the email beside the chat, where threads open: subject and date, and the body as the
+  reading pane shows mail, in the same sandboxed frame, with remote images as Settings → Reading →
+  *Remote images* says (the file carries no sender, so *Only from known senders* holds them back
+  until **Show images**). **View source** shows the HTML as a snippet; **Download** saves it as
+  an `.html` file. The sender and recipient are not in the file, so they are not shown.
 - **Voice messages** from the microphone button, sent as voice notes.
 - **@-mentions** of anyone in the chat, and emoji.
 - **Typed or pasted mentions.** A name written as `@Name` without picking it from the list (a
