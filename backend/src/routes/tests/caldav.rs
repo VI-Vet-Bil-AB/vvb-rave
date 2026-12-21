@@ -422,6 +422,96 @@ async fn control_characters_never_break_a_reports_xml() {
     assert!(body.contains("X-EXAMPLE-KEEP:y es") && body.chars().all(crate::caldav_server::ical_map::xml_char), "{body:?}");
 }
 
+/// Makes the object of `uid` about `mb` MB bigger (an X- property), past what a PUT may send.
+async fn inflate(e: &Env, uid: &str, mb: usize) {
+    let (hash, uid) = (e.alice.1.clone(), uid.to_string());
+    crate::db::pool::with_user_db(&e.services.db_pool_manager, &hash, move |c| {
+        c.execute(
+            "UPDATE calendar_events SET raw_ical = replace(raw_ical, 'X-EXAMPLE-KEEP:yes', 'X-EXAMPLE-KEEP:' || hex(zeroblob(?2))) WHERE uid = ?1",
+            rusqlite::params![uid, mb * 1024 * 1024 / 2],
+        )
+        .map_err(|x| x.to_string())
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn objects_calendars_and_answers_have_a_size_limit() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let coll = format!("/dav/calendars/alice@example.com/{uid}/");
+    let max = crate::caldav_server::ical_map::MAX_OBJECT_BYTES;
+    let sized = |name: &str, bytes: usize| {
+        let base = event(&format!("{name}@x"), "20270301T090000Z", name);
+        base.replace("X-EXAMPLE-KEEP:yes", &format!("X-EXAMPLE-KEEP:{}", "y".repeat(bytes - base.len() + 3)))
+    };
+    // One object: up to the limit the collection says.
+    let (_, _, body) = e.dav(Some(&a), "PROPFIND", &coll, &[("depth", "0")], r#"<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:max-resource-size/></D:prop></D:propfind>"#).await;
+    assert!(body.contains(&format!("<C:max-resource-size>{max}</C:max-resource-size>")), "{body}");
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}big.ics"), &[], &sized("big", max)).await.0, StatusCode::CREATED);
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}huge.ics"), &[], &sized("huge", max + 1)).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+
+    // Answers: two objects of 9 MB (stored before the limit) are more than one answer carries.
+    for name in ["one", "two"] {
+        assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}{name}.ics"), &[], &event(&format!("{name}@x"), "20270302T090000Z", name)).await.0, StatusCode::CREATED);
+    }
+    let sync = |token: &str| format!(r#"<D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:sync-token>{token}</D:sync-token><D:sync-level>1</D:sync-level><D:prop><D:getetag/><C:calendar-data/></D:prop></D:sync-collection>"#);
+    let t0 = sync_token(&e.dav(Some(&a), "REPORT", &coll, &[], &sync("")).await.2);
+    inflate(&e, "one@x", 9).await;
+    inflate(&e, "two@x", 9).await;
+    let multiget = format!(r#"<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-data/></D:prop><D:href>{coll}one.ics</D:href><D:href>{coll}two.ics</D:href></C:calendar-multiget>"#);
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &multiget).await;
+    assert!(status == StatusCode::INSUFFICIENT_STORAGE && body.contains("number-of-matches-within-limits"), "{status} {}", &body[..body.len().min(300)]);
+    let one = multiget.replace(&format!("<D:href>{coll}two.ics</D:href>"), "");
+    assert_eq!(e.dav(Some(&a), "REPORT", &coll, &[], &one).await.0, StatusCode::MULTI_STATUS, "one at a time");
+    let propfind = r#"<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/><C:calendar-data/></D:prop></D:propfind>"#;
+    assert_eq!(e.dav(Some(&a), "PROPFIND", &coll, &[("depth", "1")], propfind).await.0, StatusCode::INSUFFICIENT_STORAGE);
+    let query = r#"<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"/></C:filter></C:calendar-query>"#;
+    assert_eq!(e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], query).await.0, StatusCode::INSUFFICIENT_STORAGE);
+    // sync-collection is cut with a token to go on from, the first one and after a token.
+    for start in ["", t0.as_str()] {
+        let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(start)).await;
+        assert_eq!(status, StatusCode::MULTI_STATUS);
+        assert!(body.contains("507") && body.contains("number-of-matches-within-limits"), "cut ({start})");
+        let (ok, _) = hrefs(&body);
+        let first: Vec<&String> = ok.iter().filter(|h| h.ends_with("/one.ics") || h.ends_with("/two.ics")).collect();
+        assert_eq!(first.len(), 1, "one of the two ({start}): {ok:?}");
+        let (status, _, rest) = e.dav(Some(&a), "REPORT", &coll, &[], &sync(&sync_token(&body))).await;
+        assert_eq!(status, StatusCode::MULTI_STATUS);
+        let (ok, _) = hrefs(&rest);
+        let other = if first[0].ends_with("/one.ics") { "/two.ics" } else { "/one.ics" };
+        assert!(ok.iter().any(|h| h.ends_with(other)) && !rest.contains("number-of-matches-within-limits"), "the rest ({start}): {ok:?}");
+    }
+
+    // A calendar: 50 MB of objects. Past it a new object is refused, a change that does not grow one goes.
+    let hash = e.alice.1.clone();
+    crate::db::pool::with_user_db(&e.services.db_pool_manager, &hash, |c| {
+        c.execute("UPDATE calendar_events SET raw_ical = raw_ical || hex(zeroblob(16 * 1024 * 1024)) WHERE uid = 'big@x'", []).map_err(|x| x.to_string())
+    })
+    .await
+    .unwrap();
+    let (status, _, body) = e.dav(Some(&a), "PUT", &format!("{coll}new.ics"), &[], &event("new@x", "20270303T090000Z", "new")).await;
+    assert!(status == StatusCode::INSUFFICIENT_STORAGE && body.contains("quota-not-exceeded"), "{status} {body}");
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}one.ics"), &[], &event("one@x", "20270302T090000Z", "one (smaller)")).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}new.ics"), &[], &event("new@x", "20270303T090000Z", "new")).await.0, StatusCode::CREATED, "room again");
+}
+
+#[tokio::test]
+async fn requests_in_progress_per_app_password_are_limited() {
+    let e = env().await;
+    let token = mint_for(&e.services, &e.alice.1, ALICE, "calendar:dav").await;
+    let a = basic(ALICE, &token);
+    let id = token.strip_prefix("rave_").and_then(|t| t.split_once('_')).map(|(id, _)| id.to_string()).unwrap();
+    let held: Vec<_> = (0..crate::caldav_server::rate::MAX_IN_FLIGHT).map(|_| crate::caldav_server::rate::in_flight().enter(&id).unwrap()).collect();
+    let (status, h, _) = e.dav(Some(&a), "PROPFIND", "/dav/calendars/alice@example.com/", &[("depth", "0")], "").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(h.contains_key("retry-after"));
+    drop(held);
+    assert_eq!(e.dav(Some(&a), "PROPFIND", "/dav/calendars/alice@example.com/", &[("depth", "0")], "").await.0, StatusCode::MULTI_STATUS);
+}
+
 #[tokio::test]
 async fn app_passwords_for_calendars_files_or_both() {
     let e = env_with(|c| c.files_enabled = true).await;

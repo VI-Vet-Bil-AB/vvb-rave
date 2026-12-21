@@ -17,6 +17,10 @@ use crate::db::calendar::{self as cal, CalendarEvent};
 
 /// Resources one calendar may hold (as the CalDAV client's limit).
 pub const MAX_RESOURCES: i64 = 20_000;
+/// Bytes of objects from calendar apps (`raw_ical`) one calendar may hold:
+/// years of a busy calendar written by Outlook, far below
+/// [`MAX_RESOURCES`] × [`super::ical_map::MAX_OBJECT_BYTES`].
+pub const MAX_CALENDAR_BYTES: i64 = 50 * 1024 * 1024;
 /// Bumped when [`super::ical_map::render`] writes objects differently, so
 /// clients fetch them again.
 const RENDER_VERSION: &str = "2";
@@ -92,6 +96,19 @@ pub fn name_of_uid(conn: &Connection, calendar: i64, uid: &str) -> Result<Option
 /// How many resources a calendar holds.
 pub fn count(conn: &Connection, calendar: i64) -> Result<i64, String> {
     conn.query_row("SELECT COUNT(*) FROM calendar_events WHERE calendar_id = ?1 AND series_id IS NULL", [calendar], |r| r.get(0)).map_err(sql)
+}
+
+/// Bytes of the objects from calendar apps a calendar holds (see [`MAX_CALENDAR_BYTES`]).
+pub fn stored_bytes(conn: &Connection, calendar: i64) -> Result<i64, String> {
+    conn.query_row("SELECT COALESCE(SUM(octet_length(raw_ical)), 0) FROM calendar_events WHERE calendar_id = ?1", [calendar], |r| r.get(0)).map_err(sql)
+}
+
+/// Bytes of the object a resource holds now (0 without one).
+pub fn object_bytes(conn: &Connection, master_id: &str) -> Result<i64, String> {
+    conn.query_row("SELECT COALESCE(octet_length(raw_ical), 0) FROM calendar_events WHERE id = ?1", [master_id], |r| r.get(0))
+        .optional()
+        .map(Option::unwrap_or_default)
+        .map_err(sql)
 }
 
 /// A resource's rows: the master (as stored, not an occurrence), its changed

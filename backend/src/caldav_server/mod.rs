@@ -41,10 +41,12 @@
 //!   and for logins that share a calendar with them (iOS *Availability*),
 //!   anyone else 3.7 as an unknown address. Free/busy calendars are never
 //!   listed as calendar collections.
-//! - **Limits**: 300 requests per app password per 5 minutes ([`rate`]),
-//!   objects ≤ 1 MB, XML bodies ≤ 256 kB, multiget ≤ 1000 hrefs, 20 000
-//!   events per calendar. Off with `CALDAV_SERVER_ENABLED=false`; always off
-//!   in the demo.
+//! - **Limits**: 300 requests per app password per 5 minutes and 4 at once
+//!   ([`rate`]), objects ≤ 512 kB, XML bodies ≤ 256 kB, multiget ≤ 1000
+//!   hrefs, 20 000 events and 50 MB of objects per calendar, 16 MB of
+//!   calendar data per answer ([`MAX_RESPONSE_BYTES`]: sync-collection is cut
+//!   with a token to go on from, other reports refused with 507). Off with
+//!   `CALDAV_SERVER_ENABLED=false`; always off in the demo.
 //!
 //! [`SCOPE_CALENDAR_DAV`]: crate::auth::app_tokens::SCOPE_CALENDAR_DAV
 
@@ -86,6 +88,11 @@ const INBOX: &str = "inbox";
 const OUTBOX: &str = "outbox";
 /// Most attendees asked about in one VFREEBUSY request.
 const MAX_FREEBUSY_ATTENDEES: usize = 100;
+/// Calendar data (bytes) in one answer: a REPORT or PROPFIND over it is
+/// refused with 507 `number-of-matches-within-limits`, a sync-collection is
+/// cut with a token to go on from. Clients fetch data in batches (DAVx⁵
+/// multigets ten objects, iOS and Thunderbird a few dozen), far below it.
+pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 /// What sync tokens start with (then `<collection>/<change>`).
 const TOKEN_PREFIX: &str = "https://rave/sync/";
 
@@ -252,6 +259,23 @@ fn multistatus(body: String) -> Response {
     let mut res = (StatusCode::MULTI_STATUS, body).into_response();
     res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/xml; charset=utf-8"));
     res
+}
+
+/// Calendar data put into one answer so far (see [`MAX_RESPONSE_BYTES`]).
+#[derive(Default)]
+struct Budget(usize);
+
+impl Budget {
+    /// Counts an object; `false`: the answer is over the limit with it.
+    fn spend(&mut self, body: Option<&str>) -> bool {
+        self.0 += body.map_or(0, str::len);
+        self.0 <= MAX_RESPONSE_BYTES
+    }
+}
+
+/// 507 for an answer that would carry more than [`MAX_RESPONSE_BYTES`].
+fn too_much() -> Fail {
+    Fail::cond(StatusCode::INSUFFICIENT_STORAGE, false, "number-of-matches-within-limits", None)
 }
 
 fn status_response(href: &str, status: &str) -> String {
@@ -588,6 +612,11 @@ fn write_all(responses: &[wx::Response], extra: &str) -> String {
 /// A request below `/dav/principals/` or `/dav/calendars/`, its app
 /// password checked (scope `calendar:dav`) by `crate::webdav`.
 pub async fn handle(services: AppServices, token: VerifiedToken, req: Request) -> Response {
+    let Some(_slot) = rate::in_flight().enter(&token.id) else {
+        let mut res = StatusCode::TOO_MANY_REQUESTS.into_response();
+        res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("5"));
+        return res;
+    };
     if !rate::global().take(&token.id) {
         let mut res = StatusCode::TOO_MANY_REQUESTS.into_response();
         res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
@@ -718,9 +747,13 @@ impl Ctx {
                             return Ok(Vec::new());
                         }
                         let list = store::list(c, coll.cal_id).map_err(Fail::internal)?;
+                        let mut budget = Budget::default();
                         list.into_iter()
                             .map(|r| {
                                 let body = if data { render(c, coll, &r.master_id)? } else { None };
+                                if !budget.spend(body.as_deref()) {
+                                    return Err(too_much());
+                                }
                                 Ok((r, body))
                             })
                             .collect::<Result<Vec<_>, Fail>>()
@@ -823,6 +856,15 @@ impl Ctx {
                         None
                     }
                 };
+                // The calendar's objects stay within their budget (a change that does not grow one always goes).
+                let held = match &existing {
+                    Some(r) => store::object_bytes(c, &r.master_id).map_err(Fail::internal)?,
+                    None => 0,
+                };
+                let grows = raw.len() as i64 - held;
+                if grows > 0 && store::stored_bytes(c, coll.cal_id).map_err(Fail::internal)? + grows > store::MAX_CALENDAR_BYTES {
+                    return Err(Fail::cond(StatusCode::INSUFFICIENT_STORAGE, false, "quota-not-exceeded", None));
+                }
                 let id = store::put(c, coll.cal_id, existing.as_ref().map(|r| r.master_id.as_str()), &n, &projected, &raw, &actor).map_err(Fail::internal)?;
                 if let Some(b) = before.as_deref() {
                     store::keep_answers(c, &id, b, &raw).map_err(Fail::internal)?;
@@ -1070,9 +1112,15 @@ impl Ctx {
             .with_coll(name, move |c, coll| {
                 let by_name: HashMap<String, store::Resource> = store::list(c, coll.cal_id).map_err(Fail::internal)?.into_iter().map(|r| (r.name.clone(), r)).collect();
                 let mut out = HashMap::new();
+                let mut budget = Budget::default();
                 for n in names {
-                    if let Some(r) = by_name.get(&n) {
+                    if let Some(r) = by_name.get(&n)
+                        && !out.contains_key(&n)
+                    {
                         let body = if data { render(c, coll, &r.master_id)? } else { None };
+                        if !budget.spend(body.as_deref()) {
+                            return Err(too_much());
+                        }
                         out.insert(n, (r.clone(), body));
                     }
                 }
@@ -1110,11 +1158,15 @@ impl Ctx {
                     }
                 };
                 let mut out = Vec::new();
+                let mut budget = Budget::default();
                 for r in store::list(c, coll.cal_id).map_err(Fail::internal)? {
                     if in_range.as_ref().is_some_and(|s| !s.contains(&r.master_id)) || filter.uid.as_ref().is_some_and(|u| !u.matches(&r.uid)) {
                         continue;
                     }
                     let body = if data { render(c, coll, &r.master_id)? } else { None };
+                    if !budget.spend(body.as_deref()) {
+                        return Err(too_much());
+                    }
                     out.push((r, body));
                 }
                 Ok(out)
@@ -1140,18 +1192,15 @@ impl Ctx {
             .with_coll(name, move |c, coll| {
                 let top = coll.ctag.max(coll.pruned);
                 let all = store::list(c, coll.cal_id).map_err(Fail::internal)?;
+                let mut budget = Budget::default();
                 let Some(since) = given else {
                     if limit.is_some_and(|l| l < all.len()) {
                         return Err(Fail::cond(StatusCode::INSUFFICIENT_STORAGE, false, "number-of-matches-within-limits", None));
                     }
-                    let items = all
-                        .into_iter()
-                        .map(|r| {
-                            let body = if data { render(c, coll, &r.master_id)? } else { None };
-                            Ok((r, body))
-                        })
-                        .collect::<Result<Vec<_>, Fail>>()?;
-                    return Ok((items, Vec::new(), top, false));
+                    if !data {
+                        return Ok((all.into_iter().map(|r| (r, None)).collect(), Vec::new(), top, false));
+                    }
+                    return first_sync(c, coll, all, top).map(|(items, next)| (items, Vec::new(), next, next != top));
                 };
                 if since < coll.pruned || since > top {
                     return Err(Fail::cond(StatusCode::FORBIDDEN, false, "valid-sync-token", None));
@@ -1166,14 +1215,22 @@ impl Ctx {
                 }
                 let by_name: HashMap<String, store::Resource> = all.into_iter().map(|r| (r.name.clone(), r)).collect();
                 let (mut items, mut gone) = (Vec::new(), Vec::new());
-                for (href, _) in changes {
+                let mut last = since;
+                for (href, seq) in changes {
                     match by_name.get(&href) {
                         Some(r) => {
                             let body = if data { render(c, coll, &r.master_id)? } else { None };
+                            // Past the budget: cut here, the rest from the next request (one object at least).
+                            if !budget.spend(body.as_deref()) && !(items.is_empty() && gone.is_empty()) {
+                                next = last;
+                                truncated = true;
+                                break;
+                            }
                             items.push((r.clone(), body));
                         }
                         None => gone.push(href),
                     }
+                    last = seq;
                 }
                 Ok((items, gone, next, truncated))
             })
@@ -1350,6 +1407,41 @@ fn query_window(start: Option<chrono::NaiveDateTime>, end: Option<chrono::NaiveD
     let lo = start.map_or(first.to_string(), |s| fmt(s - chrono::Duration::days(1)).max(first.to_string()));
     let hi = end.map_or(last.to_string(), |e| fmt(e + chrono::Duration::days(1)).min(last.to_string()));
     (lo, hi)
+}
+
+/// Resources with their objects (`None`: not asked for).
+type Items = Vec<(store::Resource, Option<String>)>;
+
+/// The first sync-collection of a calendar with calendar data: everything,
+/// or, past [`MAX_RESPONSE_BYTES`], the resources in the order of their last
+/// change up to a change to go on from (a token there gives the rest as
+/// changes after it). Resources whose changes were pruned from the log
+/// share the oldest token and come whole, or the answer is refused (507;
+/// the client lists ETags and fetches with multiget instead). Returns the
+/// resources and the token's change.
+fn first_sync(c: &Connection, coll: &Coll, all: Vec<store::Resource>, top: i64) -> Result<(Items, i64), Fail> {
+    let logged: HashMap<String, i64> = store::changes_since(c, coll.cal_id, coll.pruned).map_err(Fail::internal)?.into_iter().collect();
+    let mut keyed: Vec<(i64, store::Resource)> = all.into_iter().map(|r| (logged.get(&r.name).copied().unwrap_or(coll.pruned), r)).collect();
+    keyed.sort_by_key(|(k, _)| *k);
+    let mut budget = Budget::default();
+    let mut items = Vec::with_capacity(keyed.len());
+    // Where the last run of resources with the same change starts: a cut can only go there.
+    let mut boundary = 0;
+    for (i, (key, r)) in keyed.iter().enumerate() {
+        if i > 0 && *key != keyed[i - 1].0 {
+            boundary = i;
+        }
+        let body = render(c, coll, &r.master_id)?;
+        if !budget.spend(body.as_deref()) {
+            if boundary == 0 {
+                return Err(too_much());
+            }
+            items.truncate(boundary);
+            return Ok((items, keyed[boundary - 1].0));
+        }
+        items.push((r.clone(), body));
+    }
+    Ok((items, top))
 }
 
 /// A resource as a client gets it.

@@ -22,8 +22,10 @@ use crate::calendar::ical_edit::{self as ie, Component, Dt, DtProp, Ical};
 use crate::calendar::{feed, ics, tz};
 use crate::db::calendar::{format_stored_time, parse_stored_time, CalendarEvent, TimeForm};
 
-/// Largest object a client may PUT (bytes).
-pub const MAX_OBJECT_BYTES: usize = 1024 * 1024;
+/// Largest object a client may PUT (bytes). Large enough for a long meeting
+/// series whose hundreds of changed occurrences each repeat the guest list
+/// and an HTML description (as Outlook writes them); attachments are links.
+pub const MAX_OBJECT_BYTES: usize = 512 * 1024;
 /// Changed occurrences (VEVENTs with RECURRENCE-ID) in one object.
 pub const MAX_OVERRIDES: usize = 1000;
 /// Longest text kept (characters) for the title and place.
