@@ -137,6 +137,10 @@ pub fn capabilities(config: &AppConfig, fetch: bool, office_preview: bool) -> Ve
     if config.files_enabled && !config.demo.mode {
         capabilities.push("files_webdav");
     }
+    // Calendars over CalDAV (/dav/calendars/, calendar app passwords); never in the demo.
+    if config.caldav_server_on() {
+        capabilities.push("calendar_dav");
+    }
     // Notes (NOTES_ENABLED, on by default): the notebook; not in the demo.
     if config.notebook_on() {
         capabilities.push("notebook");
