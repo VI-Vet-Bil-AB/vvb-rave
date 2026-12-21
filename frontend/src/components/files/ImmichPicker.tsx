@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Loader2, Search } from "lucide-react";
+import { Check, Images, Loader2, Search } from "lucide-react";
 import { useState } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { immichAttachable, immichInsertable, immichThumbUrl, useImmichAccount } from "@/hooks/useImmich";
@@ -9,7 +9,7 @@ import { MAX_ATTACHMENT_BYTES } from "@/lib/draftUpload";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { ImmichAsset } from "@/types/files";
+import type { ImmichAlbum, ImmichAsset } from "@/types/files";
 import { ImmichBrowser, MonthHeading } from "./ImmichBrowser";
 import { FileTypeIcon, fileDate } from "./parts";
 
@@ -29,12 +29,32 @@ function Thumb({ asset }: { asset: ImmichAsset }) {
   );
 }
 
+function AlbumTile({ album, onOpen }: { album: ImmichAlbum; onOpen: () => void }) {
+  const t = useTranslations("files.immich");
+  const { target, url, onError } = useThumbnail(album.cover ? immichThumbUrl({ id: album.cover, version: String(album.updated) }) : null);
+  const name = album.name || t("untitled");
+  return (
+    <button type="button" onClick={onOpen} aria-label={name} title={name} className="flex w-full min-w-0 flex-col gap-1 rounded-md p-1 text-left hover:bg-accent">
+      <span ref={target} className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-muted">
+        {url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- served by the API, not a static asset
+          <img src={url} alt="" decoding="async" draggable={false} onError={onError} className="size-full object-cover" />
+        ) : (
+          <Images className="size-8 text-muted-foreground" aria-hidden />
+        )}
+      </span>
+      <span className="truncate text-xs font-medium">{name}</span>
+      <span className="truncate text-xs text-muted-foreground">{t("photos", { count: album.count })}</span>
+    </button>
+  );
+}
+
 /**
  * Photos of the user's Immich server to pick (Attach from Files → Immich,
  * Insert pictures → Immich, chat + → From Immich): the timeline newest
- * first under its months, within dates, with a month to jump to, or what
- * the search finds (smart search where the server has it), all at once
- * (ImmichBrowser). `picked` by id. With
+ * first under its months, or an album, within dates, with a month to
+ * jump to, or what the search finds (smart search where the
+ * server has it), all at once (ImmichBrowser). `picked` by id. With
  * `imagesOnly` (Insert image, chat) only pictures are listed and pickable,
  * whatever their size: their preview goes in, not the original.
  */
@@ -119,6 +139,15 @@ export function ImmichPicker({
               </section>
             ))}
           </div>
+        )}
+        renderAlbums={(albums, open) => (
+          <ul className={GRID} aria-label={t("albums")}>
+            {albums.map((al) => (
+              <li key={al.id}>
+                <AlbumTile album={al} onOpen={() => open(al)} />
+              </li>
+            ))}
+          </ul>
         )}
       />
     </div>

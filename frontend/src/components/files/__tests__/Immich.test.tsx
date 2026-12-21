@@ -201,5 +201,17 @@ describe("Immich in Files", () => {
       expect(p.get("after")).toBe(String(new Date(2024, 4, 10).getTime() / 1000));
       expect(p.get("type")).toBeNull();
     });
+
+    it("has albums in the pickers", async () => {
+      const { fetchMock } = stubFilesServer({ immich: { assets: ASSETS, albums: ALBUMS } });
+      renderQ(<AttachFromFilesDialog onAttach={vi.fn()} onAttachImmich={vi.fn()} onClose={vi.fn()} tab="immich" mode="insertImages" />);
+      fireEvent.click(await screen.findByRole("button", { name: "Albums" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Summer trip" }));
+      await waitFor(() => expect(requests(fetchMock, "GET", "/files/sources/immich/assets").some((r) => r.url.includes("album=1d5591ba"))).toBe(true));
+      expect(await screen.findByRole("button", { name: "beach.jpg" })).toBeTruthy();
+      // Back to the albums from the album.
+      fireEvent.click(screen.getByRole("button", { name: "Summer trip" }));
+      expect(await screen.findByRole("list", { name: "Albums" })).toBeTruthy();
+    });
   });
 });
