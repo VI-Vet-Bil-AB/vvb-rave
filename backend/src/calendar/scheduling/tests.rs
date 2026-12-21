@@ -252,36 +252,43 @@ fn the_calendars_organizer_identity_sends_else_the_default_else_the_login() {
 fn a_new_own_event_with_guests_is_organized_by_the_user_and_invites_them() {
     let conn = db();
     let id = new_event(&conn, &["bob@example.com", "carol@example.com"]);
-    let p = own::prepare(&conn, None, Some(&id), &me(), ME, now(), None).unwrap().expect("guests to tell");
+    let p = own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().expect("guests to tell");
     assert_eq!(p.messages.len(), 1);
     let m = &p.messages[0];
     assert_eq!((m.method, m.sequence), (Method::Request, 0));
     assert!(m.ics.contains("ORGANIZER") && m.ics.contains("mailto:alice@example.com"), "{}", m.ics);
     assert!(m.ics.contains("LOCATION:Room 1"));
     let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert!(!ev.i_organize, "not until something went out");
+    own::record_sent(&conn, &p, true).unwrap();
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
     assert!(ev.i_organize);
     assert_eq!(ev.master.organizer, ME);
+    assert_eq!(ev.statuses["bob@example.com"].sent, Some(0));
 
     // Moved: SEQUENCE raised, every guest asked again.
     conn.execute(
         "UPDATE calendar_events SET guest_status = ?2 WHERE id = ?1",
-        [&id, r#"{"bob@example.com":{"partstat":"ACCEPTED","dtstamp":"20261221T090000Z"}}"#],
+        [&id, r#"{"bob@example.com":{"partstat":"ACCEPTED","dtstamp":"20261221T090000Z","sent":0}}"#],
     )
     .unwrap();
     let before = own::load_by_id(&conn, &id).unwrap();
     let change = db::calendar::UpdateEvent { start_time: Some("2027-01-05T11:00:00Z".into()), end_time: Some("2027-01-05T12:00:00Z".into()), ..Default::default() };
     db::calendar::update_event(&conn, &id, &change).unwrap();
-    let p = own::prepare(&conn, before, Some(&id), &me(), ME, now(), None).unwrap().unwrap();
+    let p = own::prepare(&conn, before, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
     assert_eq!((p.messages[0].method, p.messages[0].sequence), (Method::Request, 1));
     assert!(p.messages[0].ics.contains("SEQUENCE:1"));
     let ev = own::load_master(&conn, &id).unwrap().unwrap();
     assert_eq!(ev.sequence, 1);
-    assert!(ev.statuses.is_empty(), "answers reset after a significant change");
+    assert_eq!(ev.statuses["bob@example.com"].partstat, "ACCEPTED", "kept until the update goes out");
+    own::record_sent(&conn, &p, true).unwrap();
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert_eq!(ev.statuses["bob@example.com"], own::GuestStatus { partstat: "NEEDS-ACTION".into(), dtstamp: None, sent: Some(1) }, "asked again");
 
     // Deleted: a cancellation.
     let before = own::load_by_id(&conn, &id).unwrap();
     db::calendar::delete_event(&conn, &id).unwrap();
-    let p = own::prepare(&conn, before, None, &me(), ME, now(), None).unwrap().unwrap();
+    let p = own::prepare(&conn, before, None, &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
     assert_eq!((p.messages[0].method, p.messages[0].sequence), (Method::Cancel, 2));
 }
 
@@ -289,11 +296,11 @@ fn a_new_own_event_with_guests_is_organized_by_the_user_and_invites_them() {
 fn an_event_without_guests_or_someone_elses_is_left_alone() {
     let conn = db();
     let id = new_event(&conn, &[]);
-    assert!(own::prepare(&conn, None, Some(&id), &me(), ME, now(), None).unwrap().is_none());
+    assert!(own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().is_none());
     let invited = accepted_invitation(&conn);
     let before = own::load_by_id(&conn, &invited).unwrap();
     db::calendar::update_event(&conn, &invited, &db::calendar::UpdateEvent { title: Some("Mine now?".into()), ..Default::default() }).unwrap();
-    assert!(own::prepare(&conn, before, Some(&invited), &me(), ME, now(), None).unwrap().is_none(), "an accepted invitation is the organizer's");
+    assert!(own::prepare(&conn, before, Some(&invited), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().is_none(), "an accepted invitation is the organizer's");
 }
 
 fn request(to: &[&str]) -> Message {
@@ -350,7 +357,8 @@ fn queue_takes_only_plain_addresses_and_never_mails_the_sender() {
 /// An own event Alice organizes with Bob and Carol invited; returns (id, uid).
 fn organized(conn: &Connection) -> (String, String) {
     let id = new_event(conn, &["bob@example.com", "carol@example.com"]);
-    own::prepare(conn, None, Some(&id), &me(), ME, now(), None).unwrap();
+    let p = own::prepare(conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    own::record_sent(conn, &p, true).unwrap();
     let uid = own::load_master(conn, &id).unwrap().unwrap().uid();
     (id, uid)
 }
@@ -401,7 +409,7 @@ fn a_reply_from_someone_else_or_failing_dmarc_is_refused() {
     let stranger = reply_from(&uid, "frank@example.com", "ACCEPTED", "20261221T110000Z");
     let a = incoming::apply(&conn, &mail("From: frank@example.com\r\n", &stranger, "<m3@example.com>"), &me(), 3).unwrap().unwrap();
     assert_eq!(a.outcome, "refused_sender");
-    assert!(own::load_master(&conn, &id).unwrap().unwrap().statuses.is_empty());
+    assert!(own::load_master(&conn, &id).unwrap().unwrap().statuses.values().all(|s| s.partstat == "NEEDS-ACTION"));
 }
 
 #[test]
@@ -494,4 +502,190 @@ fn incoming_messages_for_the_users_own_meetings_are_only_replies() {
     let a = incoming::apply(&conn, &mail("From: bob@example.com\r\n", &cancel, "<x1@example.com>"), &me(), 1).unwrap().unwrap();
     assert_eq!(a.outcome, "ignored");
     assert_eq!(status(&conn, &id), "confirmed");
+}
+
+// ---------------------------------------------------------------------------
+// Review fixes
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_sender_is_the_one_parsed_from_mailbox() {
+    use incoming::from_mailbox;
+    assert_eq!(from_mailbox("From: Bob <Bob@Example.com>\r\nTo: alice@example.com\r\n").as_deref(), Some("bob@example.com"));
+    assert_eq!(from_mailbox("from: bob@example.com\r\n").as_deref(), Some("bob@example.com"));
+    // A display name that looks like an address names nobody.
+    assert_eq!(from_mailbox("From: \"bob@example.com, x\" <mallory@example.net>\r\n").as_deref(), Some("mallory@example.net"));
+    assert_eq!(from_mailbox("From: \"dave@example.org,\" <mallory@example.net>\r\n").as_deref(), Some("mallory@example.net"));
+    // Several mailboxes, several From headers, none: no sender.
+    assert_eq!(from_mailbox("From: bob@example.com, mallory@example.net\r\n"), None);
+    assert_eq!(from_mailbox("From: bob@example.com\r\nFrom: mallory@example.net\r\n"), None);
+    assert_eq!(from_mailbox("Sender: bob@example.com\r\n"), None);
+    assert_eq!(from_mailbox("From: undisclosed-recipients:;\r\n"), None);
+}
+
+#[test]
+fn a_display_name_or_a_sender_header_never_passes_for_the_sender() {
+    let conn = db();
+    let (id, uid) = organized(&conn);
+    let ics = reply_from(&uid, "bob@example.com", "DECLINED", "20261221T110000Z");
+    let a = incoming::apply(&conn, &mail("From: \"bob@example.com, x\" <mallory@example.net>\r\n", &ics, "<f1@example.net>"), &me(), 1).unwrap().unwrap();
+    assert_eq!(a.outcome, "refused_sender");
+    let b = incoming::apply(&conn, &mail("From: mallory@example.net\r\nSender: bob@example.com\r\n", &ics, "<f2@example.net>"), &me(), 2).unwrap().unwrap();
+    assert_eq!(b.outcome, "refused_sender", "Sender: does not count");
+    let c = incoming::apply(&conn, &mail("From: bob@example.com, mallory@example.net\r\n", &ics, "<f3@example.net>"), &me(), 3).unwrap().unwrap();
+    assert_eq!(c.outcome, "refused_sender");
+    assert!(own::load_master(&conn, &id).unwrap().unwrap().statuses.values().all(|s| s.partstat == "NEEDS-ACTION"));
+    // The organizer's cancellation of a meeting the user attends: the same.
+    let inv = accepted_invitation(&conn);
+    let cancel = from_dave("CANCEL", 2, "20261221T090000Z", "STATUS:CANCELLED\r\n");
+    let d = incoming::apply(&conn, &mail("From: \"dave@example.org,\" <mallory@example.net>\r\n", &cancel, "<f4@example.net>"), &me(), 4).unwrap().unwrap();
+    assert_eq!(d.outcome, "refused_sender");
+    let e = incoming::apply(&conn, &mail("From: mallory@example.net\r\nSender: dave@example.org\r\n", &cancel, "<f5@example.net>"), &me(), 5).unwrap().unwrap();
+    assert_eq!(e.outcome, "refused_sender");
+    assert_eq!(status(&conn, &inv), "confirmed");
+}
+
+#[test]
+fn removed_occurrences_are_not_a_significant_change() {
+    let base = [START, END, "RRULE:FREQ=WEEKLY;COUNT=5", ORG, BOB];
+    let a = obj(&base);
+    let one_less = obj(&[START, END, "RRULE:FREQ=WEEKLY;COUNT=5", "EXDATE:20270112T090000Z", ORG, BOB]);
+    assert!(!significant_change(&a, &one_less), "an occurrence removed");
+    assert!(significant_change(&one_less, &a), "an occurrence back");
+    let moved = obj(&["DTSTART:20270105T100000Z", "DTEND:20270105T110000Z", "RRULE:FREQ=WEEKLY;COUNT=5", "EXDATE:20270112T090000Z", ORG, BOB]);
+    assert!(significant_change(&a, &moved), "removed and moved");
+}
+
+/// A weekly meeting Alice organizes with Bob and Carol, invited (SEQUENCE 0).
+fn weekly(conn: &Connection) -> (String, String) {
+    let ev: db::calendar::CreateEvent = serde_json::from_value(serde_json::json!({
+        "title": "Weekly", "start_time": "2027-01-05T09:00:00Z", "end_time": "2027-01-05T10:00:00Z",
+        "recurrence_rule": "FREQ=WEEKLY;COUNT=5", "attendees": "[\"bob@example.com\",\"carol@example.com\"]"
+    }))
+    .unwrap();
+    let id = db::calendar::create_event_in(conn, &ev, None).unwrap().id;
+    let p = own::prepare(conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    own::record_sent(conn, &p, true).unwrap();
+    let uid = own::load_master(conn, &id).unwrap().unwrap().uid();
+    (id, uid)
+}
+
+#[test]
+fn removing_an_occurrence_keeps_the_answers_and_later_replies_current() {
+    let conn = db();
+    let (id, uid) = weekly(&conn);
+    let ics = reply_from(&uid, "bob@example.com", "ACCEPTED", "20261221T110000Z");
+    assert_eq!(incoming::apply(&conn, &mail("From: bob@example.com\r\n", &ics, "<s1@example.com>"), &me(), 1).unwrap().unwrap().outcome, "applied");
+    let before = own::load_by_id(&conn, &id).unwrap();
+    let occ = db::calendar::occurrence_id(&id, "2027-01-12T09:00:00Z");
+    assert!(db::calendar_series::delete_scoped(&conn, &occ, db::calendar_series::Scope::This).unwrap());
+    let p = own::prepare(&conn, before, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    let sent: Vec<(Method, i64)> = p.messages.iter().map(|m| (m.method, m.sequence)).collect();
+    assert_eq!(sent, [(Method::Cancel, 0)], "that occurrence's cancellation alone, at the SEQUENCE the guests have");
+    own::record_sent(&conn, &p, true).unwrap();
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert_eq!(ev.sequence, 0);
+    assert_eq!(ev.statuses["bob@example.com"].partstat, "ACCEPTED");
+    // Carol answers the invitation she has (SEQUENCE 0).
+    let ics = reply_from(&uid, "carol@example.com", "ACCEPTED", "20261222T110000Z");
+    let a = incoming::apply(&conn, &mail("From: carol@example.com\r\n", &ics, "<s2@example.com>"), &me(), 2).unwrap().unwrap();
+    assert_eq!(a.outcome, "applied");
+}
+
+#[test]
+fn a_change_not_sent_keeps_the_answers_until_the_update_goes_out() {
+    let conn = db();
+    let (id, uid) = weekly(&conn);
+    let ics = reply_from(&uid, "bob@example.com", "ACCEPTED", "20261221T110000Z");
+    assert_eq!(incoming::apply(&conn, &mail("From: bob@example.com\r\n", &ics, "<t1@example.com>"), &me(), 1).unwrap().unwrap().outcome, "applied");
+    // Moved without telling the guests (quiet: prepared, nothing recorded as sent).
+    let before = own::load_by_id(&conn, &id).unwrap();
+    let change = db::calendar::UpdateEvent { start_time: Some("2027-01-05T11:00:00Z".into()), end_time: Some("2027-01-05T12:00:00Z".into()), ..Default::default() };
+    db::calendar_series::update_scoped(&conn, &id, &change, db::calendar_series::Scope::All).unwrap();
+    own::prepare(&conn, before, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert_eq!((ev.sequence, ev.statuses["bob@example.com"].partstat.as_str()), (1, "ACCEPTED"));
+    // Carol answers what she has: still current.
+    let ics = reply_from(&uid, "carol@example.com", "TENTATIVE", "20261222T110000Z");
+    assert_eq!(incoming::apply(&conn, &mail("From: carol@example.com\r\n", &ics, "<t2@example.com>"), &me(), 2).unwrap().unwrap().outcome, "applied");
+    // A later change goes out: SEQUENCE 1, both asked again.
+    let before = own::load_by_id(&conn, &id).unwrap();
+    db::calendar_series::update_scoped(&conn, &id, &db::calendar::UpdateEvent { title: Some("Weekly sync".into()), ..Default::default() }, db::calendar_series::Scope::All).unwrap();
+    let p = own::prepare(&conn, before, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    assert_eq!((p.messages[0].method, p.messages[0].sequence), (Method::Request, 1));
+    own::record_sent(&conn, &p, true).unwrap();
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert!(ev.statuses.values().all(|s| s.partstat == "NEEDS-ACTION" && s.sent == Some(1)), "{:?}", ev.statuses);
+    // Now an answer to SEQUENCE 0 is old.
+    let old = reply_from(&uid, "carol@example.com", "DECLINED", "20261223T110000Z");
+    assert_eq!(incoming::apply(&conn, &mail("From: carol@example.com\r\n", &old, "<t3@example.com>"), &me(), 3).unwrap().unwrap().outcome, "stale");
+    let new = old.replace("SEQUENCE:0", "SEQUENCE:1").replace("20261223T110000Z", "20261223T120000Z");
+    assert_eq!(incoming::apply(&conn, &mail("From: carol@example.com\r\n", &new, "<t4@example.com>"), &me(), 4).unwrap().unwrap().outcome, "applied");
+}
+
+#[test]
+fn nothing_marks_the_user_organizer_before_something_went_out() {
+    let conn = db();
+    let id = new_event(&conn, &["bob@example.com"]);
+    let p = own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    // Quiet (or refused): record_sent is never called.
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert!(!ev.i_organize && ev.master.organizer.is_empty());
+    // Held (waiting for a sign-in): organized, no SEQUENCE noted yet.
+    own::record_sent(&conn, &p, false).unwrap();
+    let ev = own::load_master(&conn, &id).unwrap().unwrap();
+    assert!(ev.i_organize && ev.statuses.is_empty());
+}
+
+#[test]
+fn a_deleted_meetings_guests_count_against_the_limit() {
+    let conn = db();
+    let id = new_event(&conn, &["bob@example.com", "carol@example.com"]);
+    let before = own::load_by_id(&conn, &id).unwrap();
+    db::calendar::delete_event(&conn, &id).unwrap();
+    let p = own::prepare(&conn, before, None, &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    assert_eq!(p.guests, 2);
+}
+
+#[test]
+fn a_cancellation_goes_only_where_something_was_sent() {
+    let conn = db();
+    let sender = Sender { identity_id: None, email: ME.into(), name: String::new() };
+    let b = obj(&[START, END, "SUMMARY:Planning", ORG, BOB]);
+    let cancel = plan(Some(&b), None, &me(), now());
+    assert_eq!(cancel[0].method, Method::Cancel);
+    assert!(deliver::without_unsent_cancels(&conn, cancel.clone()).unwrap().is_empty(), "never invited");
+    deliver::queue(&conn, &sender, &plan(None, Some(&b), &me(), now()), "ev", 1, &settings(10, 10)).unwrap();
+    assert_eq!(deliver::without_unsent_cancels(&conn, cancel).unwrap().len(), 1);
+}
+
+#[test]
+fn an_until_in_an_invitation_is_utc_for_a_zoned_start_and_a_date_for_a_day() {
+    let conn = db();
+    let ev: db::calendar::CreateEvent = serde_json::from_value(serde_json::json!({
+        "title": "Daily", "start_time": "2027-01-05T09:00:00", "end_time": "2027-01-05T10:00:00",
+        "recurrence_rule": "FREQ=DAILY;UNTIL=20270110T235959", "attendees": "[\"bob@example.com\"]"
+    }))
+    .unwrap();
+    let ev = db::calendar::CreateEvent { time_zone: Some("Europe/Stockholm".into()), ..ev };
+    let id = db::calendar::create_event_in(&conn, &ev, None).unwrap().id;
+    let p = own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    let ics = &p.messages[0].ics;
+    assert!(ics.contains("DTSTART;TZID=Europe/Stockholm:20270105T090000"), "{ics}");
+    assert!(ics.contains("RRULE:FREQ=DAILY;UNTIL=20270110T225959Z"), "{ics}");
+    let day: db::calendar::CreateEvent = serde_json::from_value(serde_json::json!({
+        "title": "Holiday", "start_time": "2027-01-05", "end_time": "2027-01-05", "all_day": true,
+        "recurrence_rule": "FREQ=DAILY;UNTIL=20270110T235959", "attendees": "[\"bob@example.com\"]"
+    }))
+    .unwrap();
+    let id = db::calendar::create_event_in(&conn, &day, None).unwrap().id;
+    let p = own::prepare(&conn, None, Some(&id), &me(), (ME, &own::Authors::owner_only(ME)), now(), None).unwrap().unwrap();
+    assert!(p.messages[0].ics.contains("RRULE:FREQ=DAILY;UNTIL=20270110\r\n"), "{}", p.messages[0].ics);
+}
+
+#[test]
+fn a_time_that_is_not_ascii_is_shown_as_it_is() {
+    assert_eq!(when_of("20261208T0é000"), "20261208T0é000");
+    assert_eq!(when_of("2026120é"), "2026120é");
+    assert_eq!(when_of("20261208T180000Z"), "2026-12-08 18:00 UTC");
 }

@@ -1,6 +1,7 @@
 //! Meetings in shared calendars (calendar sharing, P1): the event is the
 //! owner's (their database), and its organizer is who made it through Rave
-//! (`created_by`), else the owner (`calendar::sharing::organizer_of`).
+//! (`created_by`) while they may still change the calendar, else the owner
+//! (`calendar::sharing::organizer_of`).
 //!
 //! - **Out**: a member who organizes a meeting in a calendar shared with
 //!   them mails its guests from their own account (the identity with their
@@ -84,7 +85,7 @@ pub async fn schedule_member(
     .ok()
     .flatten()?;
     let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet: false };
-    own::run(services, session, &shared.share.owner_hash, change, Some(sender), mode).await
+    own::run(services, session, (&shared.share.owner_hash, &shared.share.owner_login), change, Some(sender), mode).await
 }
 
 /// An answer (REPLY) that named no event of the member's own calendars:

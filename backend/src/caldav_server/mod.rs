@@ -307,6 +307,8 @@ struct Coll {
     access: Access,
     owner_login: String,
     owner_hash: String,
+    /// Who may organize its events now (`sharing::Organizers`).
+    organizers: sharing::Organizers,
     is_default: bool,
     /// The calendar's newest change, and the highest pruned one.
     ctag: i64,
@@ -339,7 +341,7 @@ fn palette_color(v: &str) -> Option<&'static str> {
     Some(crate::calendar::store::nearest_color(&v[..7]))
 }
 
-fn own_coll(c: &Connection, uid: &str, login: &str, user_hash: &str) -> Result<Option<Coll>, String> {
+fn own_coll(c: &Connection, uid: &str, login: &str, user_hash: &str, writers: &HashMap<String, Vec<String>>) -> Result<Option<Coll>, String> {
     let row: Option<(i64, String, String, i64, bool)> = c
         .query_row("SELECT id, name, color, position, is_default FROM calendars WHERE uid = ?1", [uid], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0))
@@ -357,6 +359,7 @@ fn own_coll(c: &Connection, uid: &str, login: &str, user_hash: &str) -> Result<O
         access: Access::Own,
         owner_login: login.to_string(),
         owner_hash: user_hash.to_string(),
+        organizers: sharing::Organizers { owner: login.to_string(), members: writers.get(uid).cloned().unwrap_or_default() },
         is_default,
         ctag,
         pruned,
@@ -375,6 +378,7 @@ fn shared_coll(c: &Connection, s: &sharing::Shared) -> Result<Coll, String> {
         access: if s.share.role == sharing::Role::Write { Access::Write } else { Access::Read },
         owner_login: s.share.owner_login.clone(),
         owner_hash: s.share.owner_hash.clone(),
+        organizers: s.organizers.clone(),
         is_default: false,
         ctag,
         pruned,
@@ -672,9 +676,10 @@ impl Ctx {
             .map_err(share_fail)?;
             return out;
         }
+        let writers = sharing::writers_of(&self.env(), &self.user_hash).await.map_err(share_fail)?;
         let (uid, login, hash) = (name.to_string(), self.login.clone(), self.user_hash.clone());
         crate::db::pool::with_user_db(&self.services.db_pool_manager, &self.user_hash, move |c| {
-            let Some(coll) = own_coll(c, &uid, &login, &hash)? else { return Ok(Err(Fail::not_found())) };
+            let Some(coll) = own_coll(c, &uid, &login, &hash, &writers)? else { return Ok(Err(Fail::not_found())) };
             Ok(f(c, &coll).map(|t| (coll, t)))
         })
         .await
@@ -683,12 +688,13 @@ impl Ctx {
 
     /// Every collection of the home: own calendars, then shared ones.
     async fn collections(&self) -> Result<Vec<Coll>, Fail> {
+        let writers = sharing::writers_of(&self.env(), &self.user_hash).await.map_err(share_fail)?;
         let (login, hash) = (self.login.clone(), self.user_hash.clone());
         let mut out = crate::db::pool::with_user_db(&self.services.db_pool_manager, &self.user_hash, move |c| {
             let uids: Vec<String> = crate::db::calendars::list(c).map_err(|e| e.to_string())?.into_iter().map(|cal| cal.uid).collect();
             let mut out = Vec::new();
             for uid in uids {
-                out.extend(own_coll(c, &uid, &login, &hash)?);
+                out.extend(own_coll(c, &uid, &login, &hash, &writers)?);
             }
             Ok(out)
         })
@@ -850,8 +856,8 @@ impl Ctx {
                         if loaded.master.uid.as_deref() != Some(projected.uid.as_str()) {
                             return Err(Fail::cond(StatusCode::FORBIDDEN, true, "no-uid-conflict", Some(&format!("{me}{}", enc(&n)))));
                         }
-                        organizer_check(&loaded, &projected, &actor, &coll.owner_login)?;
-                        loaded.render(&coll.owner_login)
+                        organizer_check(&loaded, &projected, &actor, &coll.organizers)?;
+                        loaded.render(&coll.organizers)
                     }
                     None => {
                         if store::count(c, coll.cal_id).map_err(Fail::internal)? >= store::MAX_RESOURCES {
@@ -919,8 +925,8 @@ impl Ctx {
                 let r = store::find(c, coll.cal_id, &n).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
                 check_preconditions(Some(&r.etag), matches.as_deref(), false)?;
                 let loaded = store::load(c, coll.cal_id, &r.master_id).map_err(Fail::internal)?.ok_or_else(Fail::not_found)?;
-                sharing::check_organizer(&loaded.master, None, &actor, &coll.owner_login).map_err(organizer_fail)?;
-                let before = loaded.render(&coll.owner_login);
+                sharing::check_organizer(&loaded.master, None, &actor, &coll.organizers).map_err(organizer_fail)?;
+                let before = loaded.render(&coll.organizers);
                 let before_event = match coll.access {
                     Access::Own => None,
                     Access::Read | Access::Write => crate::calendar::scheduling::own::load_master(c, &r.master_id).map_err(Fail::internal)?,
@@ -1461,7 +1467,7 @@ fn first_sync(c: &Connection, coll: &Coll, all: Vec<store::Resource>, top: i64) 
 /// A resource as a client gets it.
 fn render(c: &Connection, coll: &Coll, master_id: &str) -> Result<Option<String>, Fail> {
     let Some(l) = store::load(c, coll.cal_id, master_id).map_err(Fail::internal)? else { return Ok(None) };
-    Ok(l.render(&coll.owner_login))
+    Ok(l.render(&coll.organizers))
 }
 
 /// `If-Match` / `If-None-Match: *` against the resource's current ETag (`None`: not there).
@@ -1501,7 +1507,7 @@ fn timing_key(f: &Fields) -> TimingKey {
 /// The organizer rule for a PUT over an existing event: someone who does not
 /// organize an event with guests may change its title, place and notes, not
 /// its times, guests, repetition or changed occurrences.
-fn organizer_check(current: &store::Loaded, new: &Projected, actor: &str, owner_login: &str) -> Result<(), Fail> {
+fn organizer_check(current: &store::Loaded, new: &Projected, actor: &str, who: &sharing::Organizers) -> Result<(), Fail> {
     let m = &new.master;
     let change = UpdateEvent {
         start_time: Some(m.start.clone()),
@@ -1511,8 +1517,8 @@ fn organizer_check(current: &store::Loaded, new: &Projected, actor: &str, owner_
         recurrence_rule: Some(m.rule.clone().unwrap_or_default()),
         ..Default::default()
     };
-    sharing::check_organizer(&current.master, Some(&change), actor, owner_login).map_err(organizer_fail)?;
-    let Some(organizer) = sharing::organizer_of(&current.master, owner_login) else { return Ok(()) };
+    sharing::check_organizer(&current.master, Some(&change), actor, who).map_err(organizer_fail)?;
+    let Some(organizer) = sharing::organizer_of(&current.master, who) else { return Ok(()) };
     if organizer.eq_ignore_ascii_case(actor) {
         return Ok(());
     }

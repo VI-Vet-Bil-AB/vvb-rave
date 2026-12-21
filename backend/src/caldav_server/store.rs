@@ -23,7 +23,7 @@ pub const MAX_RESOURCES: i64 = 20_000;
 pub const MAX_CALENDAR_BYTES: i64 = 50 * 1024 * 1024;
 /// Bumped when [`super::ical_map::render`] writes objects differently, so
 /// clients fetch them again.
-const RENDER_VERSION: &str = "3";
+const RENDER_VERSION: &str = "4";
 
 /// The name of a master row's resource, as the triggers log it.
 const NAME_SQL: &str = "COALESCE(m.dav_href, m.uid || '.ics', m.id || '.ics')";
@@ -127,9 +127,10 @@ impl Loaded {
     /// The object a client gets: the rows (and the last object a client
     /// sent) with the guests' answers on their ATTENDEE lines. A meeting
     /// that names no organizer is its organizer's by the sharing rules
-    /// (`sharing::organizer_of`: who made it, else the calendar's owner).
-    pub fn render(&self, owner_login: &str) -> Option<String> {
-        let organizer = crate::calendar::sharing::organizer_of(&self.master, owner_login).unwrap_or_else(|| owner_login.to_string());
+    /// (`sharing::organizer_of`: who made it while they may still change
+    /// the calendar, else the calendar's owner).
+    pub fn render(&self, who: &crate::calendar::sharing::Organizers) -> Option<String> {
+        let organizer = crate::calendar::sharing::organizer_of(&self.master, who).unwrap_or_else(|| who.owner.clone());
         let text = super::ical_map::render(&self.master, &self.overrides, self.raw.as_deref(), &organizer)?;
         Some(match &self.answers {
             Some(answers) => super::ical_map::with_answers(&text, answers),
@@ -281,7 +282,7 @@ pub fn put(conn: &Connection, calendar: i64, existing: Option<&str>, name: &str,
     // The client's SEQUENCE (it raises it for its changes): the scheduling
     // engine goes on from it when the web changes the event later.
     tx.execute(
-        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5, created_by = COALESCE(created_by, ?5),
+        "UPDATE calendar_events SET uid = ?2, raw_ical = ?3, raw_timing = ?4, updated_by = ?5,
                 sequence = MAX(sequence, ?6)
          WHERE id = ?1",
         params![master, p.uid, raw, p.raw_timing as i32, actor, sequence_of(raw, &p.uid)],

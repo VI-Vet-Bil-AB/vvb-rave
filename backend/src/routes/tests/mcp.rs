@@ -3696,6 +3696,36 @@ async fn guests_are_told_only_with_mail_send() {
 }
 
 #[tokio::test]
+async fn an_agent_without_mail_send_never_makes_rave_mail_guests() {
+    let e = env(Setup::default()).await;
+    let e = Env { token: mint(&e.server_db, &e.user_hash, "calendar.read calendar.write").await, ..e };
+    let master = {
+        let conn = e.db();
+        let ev: crate::db::calendar::CreateEvent = serde_json::from_value(json!({
+            "title": "Standup", "start_time": "2027-04-02T10:00:00", "end_time": "2027-04-02T11:00:00", "recurrence_rule": "FREQ=DAILY;COUNT=5"
+        }))
+        .unwrap();
+        crate::db::calendar::create_event_in(&conn, &ev, None).unwrap().id
+    };
+    let occ = crate::db::calendar::occurrence_id(&master, "2027-04-04T10:00:00");
+    let out_rows = |e: &Env| -> i64 { e.db().query_row("SELECT COUNT(*) FROM itip_log WHERE direction = 'out'", [], |r| r.get(0)).unwrap() };
+    // Guests for the whole series (quiet: the token may not send).
+    let (err, text) = tool(&e, "update_event", json!({ "event_id": occ, "scope": "all", "attendees": ["victim@example.org"], "description": "agent text" })).await;
+    assert!(!err && text.contains("The guests were not told"), "{text}");
+    // This occurrence's own guest list emptied: the series' guests are still Rave's to mail.
+    let (err, text) = tool(&e, "update_event", json!({ "event_id": occ, "scope": "this", "attendees": [] })).await;
+    assert!(!err && text.contains("The guests were not told"), "{text}");
+    let (err, text) = tool(&e, "update_event", json!({ "event_id": occ, "scope": "this", "title": "Agent says hi" })).await;
+    assert!(!err && text.contains("The guests were not told"), "{text}");
+    assert_eq!(data_of(&text)["guests"]["guests_told"], false);
+    let (err, text) = tool(&e, "delete_event", json!({ "event_id": occ, "scope": "this" })).await;
+    assert!(!err, "{text}");
+    assert_eq!(out_rows(&e), 0, "a token without mail.send made Rave mail");
+    let outbox: i64 = e.db().query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0)).unwrap();
+    assert_eq!(outbox, 0);
+}
+
+#[tokio::test]
 async fn tasks_are_deleted() {
     let e = env(Setup { scopes: "tasks.read tasks.write", ..Setup::default() }).await;
     let (_, text) = tool(&e, "create_task", json!({ "title": "Throw away" })).await;

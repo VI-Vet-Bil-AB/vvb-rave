@@ -318,6 +318,10 @@ async fn create_event_in(
     }
     body.recurrence_rule = checked_rule(body.recurrence_rule.take())?.filter(|r| !r.is_empty());
     checked_guests(Some(&body.attendees))?;
+    // Becomes the event's iCalendar UID (what its guests' invitations carry).
+    if body.source_uid.as_deref().is_some_and(|u| !uid_ok(u)) {
+        return Err(AppError::BadRequest("Invalid source_uid".to_string()));
+    }
 
     if let Some(target) = google {
         let g = crate::calendar::google::global()
@@ -413,7 +417,7 @@ async fn create_event_in(
         db::calendar::remember_time_zone(conn, body.time_zone.as_deref())?;
         let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
         let event = db::calendar::create_event_in(&tx, &body, Some(calendar))?;
-        db::calendar::mark_author(&tx, &event.id, &login)?;
+        db::calendar::mark_created(&tx, &event.id, &login)?;
         let event = db::calendar::get_event(&tx, &event.id)?.ok_or("Event not found after insert")?;
         tx.commit().map_err(|e| e.to_string())?;
         prune_changes(conn);
@@ -442,6 +446,14 @@ async fn reload(pool: &db::pool::DbPoolManager, user: &str, event: db::calendar:
         Ok(Some(e)) => e,
         _ => event,
     }
+}
+
+/// Longest UID a new event may be given.
+const MAX_UID_LEN: usize = 255;
+
+/// A UID as an iCalendar line carries it: printable, one line, not too long.
+fn uid_ok(uid: &str) -> bool {
+    uid.len() <= MAX_UID_LEN && !uid.chars().any(char::is_control)
 }
 
 /// More guests than an event may have are refused before anything is saved.
@@ -677,6 +689,8 @@ async fn update_rave_event(
 ) -> Result<db::calendar::CalendarEvent, AppError> {
     body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
     let login = session.email.clone();
+    // Who may organize the events of each of the user's shared calendars.
+    let writers = sharing::writers_of(&sharing::Env::of(services), &session.user_hash).await.map_err(share_error)?;
     let updated = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, {
         let id = id.clone();
         move |conn| {
@@ -687,7 +701,8 @@ async fn update_rave_event(
             if let Some(current) = db::calendar::get_event(&tx, &id)? {
                 let leaves = calendar_id.is_some_and(|to| Some(to) != current.calendar_id);
                 let change = (!leaves).then_some(&body);
-                if let Err(e) = sharing::check_organizer(&current, change, &login, &login) {
+                let who = sharing::organizers_of_calendar(&tx, current.calendar_id, &login, &writers);
+                if let Err(e) = sharing::check_organizer(&current, change, &login, &who) {
                     return Ok(Err(Refused::Share(e)));
                 }
             }
@@ -701,7 +716,7 @@ async fn update_rave_event(
             };
             db::calendar::remember_time_zone(&tx, body.time_zone.as_deref())?;
             let Some(updated) = db::calendar_series::update_scoped(&tx, &id, &body, scope)? else { return Ok(Ok(None)) };
-            db::calendar::mark_author(&tx, &updated.id, &login)?;
+            db::calendar::mark_updated(&tx, &updated.id, &login)?;
             let mut updated: Vec<_> = db::calendar::get_event(&tx, &updated.id)?.into_iter().collect();
             db::calendars::fill_colors(&tx, &mut updated).map_err(|e| e.to_string())?;
             tx.commit().map_err(|e| e.to_string())?;
@@ -938,9 +953,9 @@ pub async fn delete_event(
         let id = id.clone();
         move |conn| {
             let tx = db::write_tx(conn).map_err(|e| e.to_string())?;
-            // Only its organizer deletes an event with guests (`calendar::sharing`).
+            // The owner may always delete (`calendar::sharing::check_organizer`).
             if let Some(current) = db::calendar::get_event(&tx, &id)?
-                && let Err(e) = sharing::check_organizer(&current, None, &login, &login)
+                && let Err(e) = sharing::check_organizer(&current, None, &login, &sharing::Organizers::owner_only(&login))
             {
                 return Ok(Err(e));
             }

@@ -137,6 +137,29 @@ pub fn sent_since(conn: &Connection, since: i64) -> Result<i64, Refusal> {
     )?)
 }
 
+/// Whether anything for this UID ever went to the outbox (queued, or
+/// released after waiting).
+pub(super) fn ever_sent(conn: &Connection, uid: &str) -> Result<bool, Refusal> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM itip_log WHERE direction = 'out' AND ical_uid = ?1 AND outcome IN ('queued', 'released'))",
+        [uid],
+        |r| r.get(0),
+    )?)
+}
+
+/// The messages without cancellations of events nothing was ever sent for:
+/// nobody was told of them, so nobody needs telling they are off.
+pub(super) fn without_unsent_cancels(conn: &Connection, messages: Vec<Message>) -> Result<Vec<Message>, Refusal> {
+    let mut out = Vec::with_capacity(messages.len());
+    for m in messages {
+        if m.method == super::Method::Cancel && !ever_sent(conn, &m.uid)? {
+            continue;
+        }
+        out.push(m);
+    }
+    Ok(out)
+}
+
 /// Whether `adding` more recipients stays within the limits.
 pub fn check_limits(conn: &Connection, now: i64, adding: usize, s: &Settings) -> Result<(), Refusal> {
     let adding = adding as i64;
@@ -260,14 +283,17 @@ pub enum SendAs {
 }
 
 /// Queue a change's messages and start the outbox. `guests`: how many the
-/// event has (over [`MAX_GUESTS`] nothing is sent); `target`: the event's
-/// id for the log. With [`Mode::Hold`] the messages wait for the user's next
-/// sign-in instead (outcome `held`; the session only names the user).
+/// event has or had (over [`MAX_GUESTS`] nothing is sent); `target`: the
+/// event's id for the log. A cancellation of an event nothing was ever sent
+/// for is left out. With [`Mode::Hold`] the messages wait for the user's
+/// next sign-in instead (outcome `held`; the session only names the user);
+/// `current`: the whole event as an invitation now, which what already
+/// waits for it is brought up to ([`super::held::hold`]).
 pub async fn send(
     services: &crate::routes::AppServices,
     session: &SessionState,
     from: SendAs,
-    messages: Vec<Message>,
+    (messages, current): (Vec<Message>, Option<Message>),
     guests: usize,
     target: &str,
     mode: &Mode,
@@ -282,7 +308,7 @@ pub async fn send(
         return Outcome { status: "none", guests: 0, method: None, from: None, code: None };
     }
     match mode {
-        Mode::Hold { share } => return hold(services, session, from, messages, target, share.as_deref()).await,
+        Mode::Hold { share } => return hold(services, session, from, messages, target, share.as_deref(), current).await,
         Mode::Skip => return Outcome { status: "skipped", guests: 0, method: None, from: None, code: None },
         Mode::Now => {}
     }
@@ -290,7 +316,7 @@ pub async fn send(
     let login = session.email.clone();
     let target = target.to_string();
     let now = chrono::Utc::now().timestamp();
-    let msgs = messages.clone();
+    let msgs = messages;
     let result = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
         let sender = match from {
             SendAs::Calendar(id) => organizer_for(conn, id, &login),
@@ -298,17 +324,21 @@ pub async fn send(
         };
         let sender = match sender {
             Ok(s) => s,
-            Err(r) => return Ok(Err((r, None))),
+            Err(r) => return Ok(Err((r, None, msgs))),
+        };
+        let msgs = match without_unsent_cancels(conn, msgs) {
+            Ok(m) => m,
+            Err(r) => return Ok(Err((r, Some(sender.email), Vec::new()))),
         };
         Ok(match queue(conn, &sender, &msgs, &target, now, &settings) {
-            Ok(ids) => Ok((sender, ids)),
-            Err(r) => Err((r, Some(sender.email))),
+            Ok(ids) => Ok((sender, ids, msgs)),
+            Err(r) => Err((r, Some(sender.email), msgs)),
         })
     })
     .await;
-    let (sender, ids) = match result {
+    let (sender, ids, messages) = match result {
         Ok(Ok(done)) => done,
-        Ok(Err((r, from))) => {
+        Ok(Err((r, from, messages))) => {
             if let Refusal::Db(e) = &r {
                 tracing::warn!(error = %e, "Queueing calendar invitations failed");
             }
@@ -320,6 +350,9 @@ pub async fn send(
             return Outcome::refused(&Refusal::Db(e), None);
         }
     };
+    if messages.is_empty() {
+        return Outcome { status: "none", guests: 0, method: None, from: None, code: None };
+    }
     if !ids.is_empty() {
         services.outbox_worker_manager.ensure_worker(crate::routes::send::SendCredentials::for_session(session)).notify_one();
         for id in &ids {
@@ -344,7 +377,15 @@ pub async fn send(
 
 /// [`send`] with [`Mode::Hold`]: the messages wait (coalesced with what
 /// already waits for the event, [`super::held::hold`]).
-async fn hold(services: &crate::routes::AppServices, session: &SessionState, from: SendAs, messages: Vec<Message>, target: &str, share: Option<&str>) -> Outcome {
+async fn hold(
+    services: &crate::routes::AppServices,
+    session: &SessionState,
+    from: SendAs,
+    messages: Vec<Message>,
+    target: &str,
+    share: Option<&str>,
+    current: Option<Message>,
+) -> Outcome {
     let login = session.email.clone();
     let target = match share {
         Some(s) => format!("share:{s}:{target}"),
@@ -361,7 +402,7 @@ async fn hold(services: &crate::routes::AppServices, session: &SessionState, fro
             Ok(s) => s,
             Err(r) => return Ok(Err((r, None))),
         };
-        Ok(match super::held::hold(conn, &sender, &msgs, &target, now) {
+        Ok(match super::held::hold(conn, &sender, &msgs, &target, now, current.as_ref()) {
             Ok(n) => Ok((sender, n)),
             Err(r) => Err((r, Some(sender.email))),
         })

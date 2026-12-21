@@ -189,13 +189,19 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
   address of a shared mailbox never sends invitations. The mail goes through the outbox like any
   other (and through that address's own mail server, if it has one); it is not copied to Sent.
 - **What the guests get**: a new time, place or repetition asks them again (their answers go back
-  to *No answer yet*); a new title or notes only informs them. A guest you remove gets a
-  cancellation, and deleting one occurrence of a repeating meeting cancels only that one.
+  to *No answer yet* once the update is emailed; a change you keep to yourself leaves them as
+  they are); a new title or notes only informs them. A guest you remove gets a cancellation (the
+  form says so, also when you remove every guest), and deleting one occurrence of a repeating
+  meeting cancels only that one and keeps the answers. Someone never emailed about a meeting is
+  never emailed its cancellation.
 - **Answers**: when a guest answers, *Accepted*, *Declined* or *Maybe* shows next to their address
   in the event. Rave applies answers as the mail arrives (when Settings → Search → *Search
   indexing* is *Full text*, as it is for new users), else when you open the mail. Only an answer
-  that comes from the guest's own address counts, and one that fails the sender check (DMARC at a server you trust,
-  see [Sender check](privacy-security.md#sender-check)) is ignored.
+  whose From is the guest's own address (one address, not a name that looks like one; a
+  `Sender:` header does not count) counts, and one that fails the sender check (DMARC at a server
+  you trust, see [Sender check](privacy-security.md#sender-check)) is ignored. Without a trusted
+  server (`TRUSTED_AUTHSERV_IDS`, or one you trusted yourself) a forged From is not caught, so
+  the From address alone decides.
 - **Meetings you are invited to**: once an invitation is in your calendar (you answered it with
   the card's buttons), an update from its organizer moves the event and a cancellation marks it
   cancelled, in the same way. Only mail from the organizer's address does that, and an
@@ -206,11 +212,13 @@ their guests themselves, and Rave leaves it to them, so nobody gets two invitati
   guests were not emailed; save it again later to send the change.
 - What was sent and what came back shows under Settings → Server → Activity (*Invitations*,
   *Calendar replies*).
-- **Shared calendars**: a meeting belongs to whoever made it. When you make one in a calendar
-  someone shares with you, Rave mails its guests from your own address (your outbox, your limits),
-  and the answers that come to you show on the event in the shared calendar. Nobody else mails for
-  it: not the calendar's owner and not another member, even when they change its title or notes;
-  the same goes the other way for the owner's meetings.
+- **Shared calendars**: a meeting belongs to whoever made it (changing it never makes it yours).
+  When you make one in a calendar someone shares with you, Rave mails its guests from your own
+  address (your outbox, your limits), and the answers that come to you show on the event in the
+  shared calendar. Nobody else mails for it: not the calendar's owner and not another member, even
+  when they change its title or notes; the same goes the other way for the owner's meetings. Once
+  its maker may no longer change the calendar (removed, or made a reader), the meeting is the
+  owner's. The owner may always delete an event of their calendar.
 - Agents (MCP) tell guests the same way, but only with the scope `mail.send`.
 - Not in the public demo: events keep their guests, nobody is mailed.
 

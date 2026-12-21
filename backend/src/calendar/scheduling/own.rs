@@ -3,7 +3,7 @@
 //! its guests get, its SEQUENCE and the guests' answers (V156); and
 //! [`schedule_own`], which the event routes call after every write.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::{Duration, NaiveDate, Utc};
 use chrono_tz::Tz;
@@ -32,6 +32,17 @@ pub struct GuestStatus {
     /// DTSTAMP of the REPLY that set it: an older one is not applied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dtstamp: Option<String>,
+    /// The SEQUENCE of the last invitation (REQUEST) Rave queued for this
+    /// guest: their answer to it, or to a later one, is current. `None`
+    /// (answers kept before this was recorded): the event's SEQUENCE.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent: Option<i64>,
+}
+
+impl GuestStatus {
+    fn needs_action() -> GuestStatus {
+        GuestStatus { partstat: "NEEDS-ACTION".into(), ..Default::default() }
+    }
 }
 
 pub type Statuses = BTreeMap<String, GuestStatus>;
@@ -241,6 +252,34 @@ fn people(organizer: &Sender, guests: &[String], statuses: &Statuses) -> Vec<Str
     out
 }
 
+/// A stored repeat rule as the guests get it: UNTIL in the form RFC 5545
+/// §3.3.10 asks for with the event's DTSTART — a date for an all-day event,
+/// UTC for a zoned or UTC start (a floating UNTIL is the event's wall-clock
+/// time, so read in its zone), floating only with a floating start.
+fn itip_rule(rule: &str, e: &CalendarEvent, zone: Option<Tz>) -> String {
+    let start_form = parse_stored_time(&e.start_time).map(|(_, f)| f);
+    rule.split(';')
+        .map(|part| {
+            let Some((k, v)) = part.split_once('=').filter(|(k, _)| k.eq_ignore_ascii_case("UNTIL")) else { return part.to_string() };
+            let v = v.trim();
+            if e.all_day {
+                return format!("{k}={}", v.get(..8).unwrap_or(v));
+            }
+            let floating = v.len() == 15 && v.is_ascii() && v.as_bytes()[8] == b'T';
+            let local = floating.then(|| chrono::NaiveDateTime::parse_from_str(v, "%Y%m%dT%H%M%S").ok()).flatten();
+            match (local, start_form, zone) {
+                (Some(t), Some(TimeForm::Floating), Some(z)) => {
+                    let at = crate::calendar::tz::to_utc(z, t).map_or(t, |u| u.naive_utc());
+                    format!("{k}={}", at.format("%Y%m%dT%H%M%SZ"))
+                }
+                (Some(_), Some(TimeForm::Utc), _) => crate::db::calendar::utc_until(part),
+                _ => part.to_string(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
 /// The event's iCalendar object as its guests get it (no METHOD: `plan`
 /// adds it), with `sequence` and the guests' answers.
 pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i64, now: chrono::DateTime<Utc>) -> String {
@@ -266,7 +305,7 @@ pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i6
     head(&mut lines);
     lines.extend(times(m, zone));
     if let Some(rule) = m.recurrence_rule.as_deref().filter(|r| !r.trim().is_empty()) {
-        lines.push(format!("RRULE:{}", rule.trim().trim_start_matches("RRULE:")));
+        lines.push(format!("RRULE:{}", itip_rule(rule.trim().trim_start_matches("RRULE:"), m, zone)));
         for x in m.exdates.as_deref().map(parse_exdates).unwrap_or_default() {
             if let Some(l) = dt_line("EXDATE", &x, m.all_day, zone) {
                 lines.push(l);
@@ -297,29 +336,58 @@ pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i6
 // After a write
 // ---------------------------------------------------------------------------
 
-/// Whether `login` organizes the event in the calendar it is in: who made it
-/// through Rave, else (no author) the calendar's owner — `member` is false
-/// for the owner's own write.
-fn organizes(ev: &OwnEvent, login: &str, member: bool) -> bool {
-    match ev.master.created_by.as_deref() {
-        Some(by) => by.eq_ignore_ascii_case(login),
-        None => !member,
+/// Who may organize the events of the database [`prepare`] reads: its
+/// owner's login and the current `write` members of each shared calendar
+/// (`calendar::sharing::writers_of`).
+#[derive(Debug, Clone, Default)]
+pub struct Authors {
+    pub owner: String,
+    pub writers: HashMap<String, Vec<String>>,
+}
+
+impl Authors {
+    /// The owner alone (calendars shared with nobody who may write).
+    #[cfg(test)]
+    pub fn owner_only(owner: &str) -> Authors {
+        Authors { owner: owner.to_string(), writers: HashMap::new() }
     }
+}
+
+/// Whether `login` organizes the event in the calendar it is in: who made it
+/// through Rave while they may still change that calendar, else the
+/// calendar's owner (`calendar::sharing::Organizers`).
+fn organizes(conn: &Connection, ev: &OwnEvent, login: &str, authors: &Authors) -> bool {
+    let who = crate::calendar::sharing::organizers_of_calendar(conn, ev.master.calendar_id, &authors.owner, &authors.writers);
+    who.organizer(ev.master.created_by.as_deref()).eq_ignore_ascii_case(login)
 }
 
 /// What [`prepare`] decided: the messages and who sends them.
 pub(super) struct Prepared {
     pub(super) messages: Vec<super::Message>,
     pub(super) calendar: i64,
+    /// The guests the event has or had (the most of before and after): over
+    /// [`super::MAX_GUESTS`] nothing is sent, a cancellation neither.
     pub(super) guests: usize,
     pub(super) target: String,
+    /// The master the event has now (`None`: deleted), the address it is
+    /// organized from and its SEQUENCE before the change: what
+    /// [`record_sent`] needs once the messages went out.
+    pub(super) master: Option<String>,
+    pub(super) organizer: String,
+    pub(super) old_sequence: i64,
+    /// The whole event as an invitation to every guest now (not sent
+    /// itself): what invitations still held for it are brought up to
+    /// ([`super::held::hold`]).
+    pub(super) current: Option<super::Message>,
 }
 
 /// Plan a change of an own event and keep its scheduling state: SEQUENCE
-/// raised for a significant change (and the guests' answers back to
-/// NEEDS-ACTION), the user marked as organizer, the DTSTAMP. `before`: the
-/// event as it was (None: new); `after`: the master id it has now (None:
-/// deleted). Nothing for an event without guests or someone else's.
+/// raised for a significant change (not for occurrences only removed), the
+/// answers of guests no longer invited dropped, the DTSTAMP. The guests'
+/// answers are set back to NEEDS-ACTION, and the user marked as organizer,
+/// only once an invitation actually goes out ([`record_sent`]). `before`:
+/// the event as it was (None: new); `after`: the master id it has now
+/// (None: deleted). Nothing for an event without guests or someone else's.
 ///
 /// `sender`: who organizes when the event is in someone else's calendar
 /// (a member of a shared calendar, [`super::shared`]); `None`: the
@@ -327,13 +395,15 @@ pub(super) struct Prepared {
 /// organizer mails its guests: who made it through Rave (`created_by`),
 /// else the calendar's owner (`calendar::sharing::organizer_of`) — so the
 /// owner never mails for a meeting a member organizes, nor a member for
-/// one the owner or another member organizes.
+/// one the owner or another member organizes. A meeting made by someone
+/// who may no longer change the calendar is the owner's (`authors`, with
+/// `login` the one changing it).
 pub(super) fn prepare(
     conn: &Connection,
     before: Option<OwnEvent>,
     after: Option<&str>,
     me: &[String],
-    login: &str,
+    (login, authors): (&str, &Authors),
     now: chrono::DateTime<Utc>,
     sender: Option<&Sender>,
 ) -> Result<Option<Prepared>, String> {
@@ -342,7 +412,7 @@ pub(super) fn prepare(
         None => None,
     };
     let Some(base) = after.as_ref().or(before.as_ref()) else { return Ok(None) };
-    if base.someone_elses(me) || !organizes(base, login, sender.is_some()) {
+    if base.someone_elses(me) || !organizes(conn, base, login, authors) {
         return Ok(None);
     }
     let old_guests = before.as_ref().map(|b| b.guests(me)).unwrap_or_default();
@@ -369,16 +439,14 @@ pub(super) fn prepare(
         if significant {
             sequence += 1;
         }
-        // The answers of guests still invited; all asked again after a significant change.
-        let statuses: Statuses = if significant {
-            Statuses::new()
-        } else {
-            a.statuses.iter().filter(|(k, _)| new_guests.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect()
-        };
+        // The answers of guests still invited. After a significant change
+        // they are asked again once the update goes out (`record_sent`):
+        // until then their answers to what they have still count.
+        let statuses: Statuses = a.statuses.iter().filter(|(k, _)| new_guests.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
         let json = (!statuses.is_empty()).then(|| serde_json::to_string(&statuses).unwrap_or_default());
         conn.execute(
-            "UPDATE calendar_events SET sequence = ?2, dtstamp = ?3, i_organize = 1, organizer = ?4, guest_status = ?5 WHERE id = ?1",
-            params![a.master.id, sequence, ie::stamp(now), sender.email, json],
+            "UPDATE calendar_events SET sequence = ?2, dtstamp = ?3, guest_status = ?4 WHERE id = ?1",
+            params![a.master.id, sequence, ie::stamp(now), json],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -389,7 +457,47 @@ pub(super) fn prepare(
     let after_obj = after.as_ref().and_then(|a| Object::parse(&render(a, &sender, &new_guests, sequence, now), None));
     let messages = plan(before_obj.as_ref(), after_obj.as_ref(), &me, now);
     let target = after.as_ref().or(before.as_ref()).map(|e| e.master.id.clone()).unwrap_or_default();
-    Ok(Some(Prepared { messages, calendar, guests: new_guests.len(), target }))
+    Ok(Some(Prepared {
+        messages,
+        calendar,
+        guests: old_guests.len().max(new_guests.len()),
+        target,
+        master: after.as_ref().map(|a| a.master.id.clone()),
+        organizer: sender.email,
+        old_sequence: old_seq,
+        current: after_obj.as_ref().and_then(|a| super::current_request(a, &me, now)),
+    }))
+}
+
+/// After a change's messages went out (`queued`; `held` with `queued`
+/// false): the user organizes the meeting now (`i_organize`, `organizer`),
+/// and every guest a whole-event invitation was queued for has its
+/// SEQUENCE noted (`GuestStatus::sent`); a guest who gets a higher SEQUENCE
+/// than they had (a significant change) is asked again (NEEDS-ACTION).
+/// Nothing is written for an event that is gone.
+pub(super) fn record_sent(conn: &Connection, p: &Prepared, queued: bool) -> Result<(), String> {
+    let Some(id) = p.master.as_deref() else { return Ok(()) };
+    let Some(ev) = load_master(conn, id)? else { return Ok(()) };
+    let mut statuses = ev.statuses.clone();
+    if queued {
+        for m in p.messages.iter().filter(|m| m.method == super::Method::Request && m.recurrence_id.is_empty()) {
+            for g in &m.to {
+                let st = statuses.entry(g.clone()).or_insert_with(GuestStatus::needs_action);
+                let had = st.sent.unwrap_or(p.old_sequence);
+                if m.sequence > had {
+                    *st = GuestStatus::needs_action();
+                }
+                st.sent = Some(m.sequence.max(st.sent.unwrap_or(0)));
+            }
+        }
+    }
+    let json = (!statuses.is_empty()).then(|| serde_json::to_string(&statuses).unwrap_or_default());
+    conn.execute(
+        "UPDATE calendar_events SET i_organize = 1, organizer = ?2, guest_status = ?3 WHERE id = ?1",
+        params![id, p.organizer, json],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
 }
 
 /// One write's scheduling: the event as it was (`before`, `None` for a
@@ -423,17 +531,17 @@ pub async fn schedule_own(
     quiet: bool,
 ) -> Option<Outcome> {
     let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet };
-    run(services, session, &session.user_hash, change, None, &deliver::Mode::Now).await
+    run(services, session, (&session.user_hash, &session.email), change, None, &deliver::Mode::Now).await
 }
 
 /// [`schedule_own`] for an event in the database of `events_of` (the user's
-/// own, or a shared calendar's owner's): its state is kept there, the mail
-/// goes out from the session's user, as `sender` when given; with
-/// [`deliver::Mode::Hold`] it waits for the user's next sign-in.
+/// own, or a shared calendar's owner's: `(hash, login)`): its state is kept
+/// there, the mail goes out from the session's user, as `sender` when
+/// given; with [`deliver::Mode::Hold`] it waits for the user's next sign-in.
 pub(super) async fn run(
     services: &crate::routes::AppServices,
     session: &crate::auth::session::SessionState,
-    events_of: &str,
+    (events_of, owner_login): (&str, &str),
     change: Change,
     sender: Option<Sender>,
     mode: &deliver::Mode,
@@ -441,6 +549,15 @@ pub(super) async fn run(
     let now = Utc::now();
     let login = session.email.clone();
     let Change { before, after, me, quiet } = change;
+    // Who may organize there: a meeting made by a member who may no longer
+    // change the calendar is the owner's.
+    let authors = match crate::calendar::sharing::writers_of(&crate::calendar::sharing::Env::of(services), events_of).await {
+        Ok(writers) => Authors { owner: owner_login.to_string(), writers },
+        Err(e) => {
+            tracing::warn!(error = ?e, "Scheduling: reading the calendar's members failed");
+            return None;
+        }
+    };
     let (me_c, after_ids, sender_c) = (me, after, sender.clone());
     let prepared = db::pool::with_user_db(&services.db_pool_manager, events_of, move |conn| {
         let mut out = Vec::new();
@@ -453,7 +570,7 @@ pub(super) async fn run(
                 (Some(b), Some(i)) if b.master.id != *i => None,
                 _ => before.take(),
             };
-            if let Some(p) = prepare(conn, b, id.as_deref(), &me_c, &login, now, sender_c.as_ref())? {
+            if let Some(p) = prepare(conn, b, id.as_deref(), &me_c, (&login, &authors), now, sender_c.as_ref())? {
                 out.push(p);
             }
         }
@@ -479,8 +596,16 @@ pub(super) async fn run(
                 Some(s) => deliver::SendAs::Address(s.email.clone()),
                 None => deliver::SendAs::Calendar(p.calendar),
             };
-            deliver::send(services, session, from, p.messages, p.guests, &p.target, mode).await
+            let current = p.current.clone();
+            deliver::send(services, session, from, (p.messages.clone(), current), p.guests, &p.target, mode).await
         };
+        if matches!(outcome.status, "queued" | "held") && outcome.guests > 0 {
+            let queued = outcome.status == "queued";
+            let written = db::pool::with_user_db(&services.db_pool_manager, events_of, move |conn| record_sent(conn, &p, queued)).await;
+            if let Err(e) = written {
+                tracing::warn!(error = %e, "Scheduling: noting the invitations sent failed");
+            }
+        }
         total = Some(match total {
             None => outcome,
             Some(mut t) if t.status == outcome.status => {

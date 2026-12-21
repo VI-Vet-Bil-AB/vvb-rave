@@ -515,6 +515,8 @@ pub struct Shared {
     pub calendar_color: String,
     /// The owner's display name (their default identity's), else the login.
     pub owner_name: String,
+    /// Who may organize its events now (the owner, its `write` members).
+    pub organizers: Organizers,
 }
 
 /// Colour of a free/busy calendar the member did not colour themselves (the
@@ -575,13 +577,66 @@ fn guests(attendees: &str) -> Vec<String> {
     v
 }
 
+/// Who may organize the events of one calendar: its owner and the members
+/// who may change it now (`write`). A meeting made by someone no longer
+/// among them (a member removed, lowered to read, gone) is the owner's.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Organizers {
+    /// The owner's login.
+    pub owner: String,
+    /// The logins of the calendar's current `write` members.
+    pub members: Vec<String>,
+}
+
+impl Organizers {
+    /// Only the owner (a calendar shared with nobody who may write).
+    pub fn owner_only(owner: &str) -> Organizers {
+        Organizers { owner: owner.to_string(), members: Vec::new() }
+    }
+
+    /// Who organizes an event made by `created_by` (through Rave): that
+    /// login while it is the owner or a current `write` member, else the owner.
+    pub fn organizer(&self, created_by: Option<&str>) -> String {
+        match created_by.map(str::trim).filter(|c| !c.is_empty()) {
+            Some(by) if by.eq_ignore_ascii_case(&self.owner) || self.members.iter().any(|m| m.eq_ignore_ascii_case(by)) => by.to_string(),
+            _ => self.owner.clone(),
+        }
+    }
+}
+
+/// The current `write` members of each of an owner's calendars (by
+/// calendar UID), from the server database.
+pub fn writers_in(conn: &Connection, owner_hash: &str) -> Result<HashMap<String, Vec<String>>, String> {
+    let mut out: HashMap<String, Vec<String>> = HashMap::new();
+    for s in shares_of_owner(conn, owner_hash)? {
+        if s.role == Role::Write {
+            out.entry(s.calendar_uid).or_default().push(s.member_login);
+        }
+    }
+    Ok(out)
+}
+
+/// [`writers_in`] through the environment.
+pub async fn writers_of(env: &Env, owner_hash: &str) -> Result<HashMap<String, Vec<String>>, ShareError> {
+    let owner = owner_hash.to_string();
+    server(env, move |c| writers_in(c, &owner)).await
+}
+
+/// The organizers of the owner's calendar with this `calendars.id` (read
+/// from the owner's database `conn`), given [`writers_of`].
+pub fn organizers_of_calendar(conn: &Connection, calendar_id: Option<i64>, owner_login: &str, writers: &HashMap<String, Vec<String>>) -> Organizers {
+    let uid: Option<String> = calendar_id.and_then(|id| conn.query_row("SELECT uid FROM calendars WHERE id = ?1", [id], |r| r.get(0)).optional().ok().flatten());
+    Organizers { owner: owner_login.to_string(), members: uid.and_then(|u| writers.get(&u).cloned()).unwrap_or_default() }
+}
+
 /// Who organizes an event with guests in a calendar: who made it through
-/// Rave, else the calendar's owner. `None` without guests.
-pub fn organizer_of(e: &CalendarEvent, owner_login: &str) -> Option<String> {
+/// Rave while they may still change the calendar, else the calendar's
+/// owner ([`Organizers::organizer`]). `None` without guests.
+pub fn organizer_of(e: &CalendarEvent, who: &Organizers) -> Option<String> {
     if guests(&e.attendees).is_empty() {
         return None;
     }
-    Some(e.created_by.clone().unwrap_or_else(|| owner_login.to_string()))
+    Some(who.organizer(e.created_by.as_deref()))
 }
 
 fn same_time(a: &str, b: &str) -> bool {
@@ -594,10 +649,15 @@ fn same_time(a: &str, b: &str) -> bool {
 /// Refuses a change to an event with guests by someone other than its
 /// organizer when it moves the times, changes the guests or the repetition
 /// (`change` `None`: deleting it, or moving it out of the calendar). Every
-/// writer is held to it, the owner too.
-pub fn check_organizer(current: &CalendarEvent, change: Option<&UpdateEvent>, actor: &str, owner_login: &str) -> Result<(), ShareError> {
-    let Some(organizer) = organizer_of(current, owner_login) else { return Ok(()) };
+/// writer is held to it, the owner too, except that the owner may always
+/// delete an event of their calendar or move it out.
+pub fn check_organizer(current: &CalendarEvent, change: Option<&UpdateEvent>, actor: &str, who: &Organizers) -> Result<(), ShareError> {
+    let Some(organizer) = organizer_of(current, who) else { return Ok(()) };
     if organizer.eq_ignore_ascii_case(actor) {
+        return Ok(());
+    }
+    // The owner may always take an event out of their own calendar.
+    if change.is_none() && who.owner.eq_ignore_ascii_case(actor) {
         return Ok(());
     }
     let Some(ch) = change else { return Err(ShareError::NotOrganizer) };
@@ -611,7 +671,7 @@ pub fn check_organizer(current: &CalendarEvent, change: Option<&UpdateEvent>, ac
 
 impl Shared {
     fn info(&self, e: &CalendarEvent) -> SharedInfo {
-        let organizer = organizer_of(e, &self.share.owner_login);
+        let organizer = organizer_of(e, &self.organizers);
         let can_edit = self.share.role == Role::Write;
         SharedInfo {
             share: self.share.id.clone(),
@@ -621,7 +681,7 @@ impl Shared {
             can_edit,
             times_locked: can_edit && organizer.as_deref().is_some_and(|o| !o.eq_ignore_ascii_case(&self.share.member_login)),
             organizer,
-            mails_guests: can_edit && e.created_by.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(&self.share.member_login)),
+            mails_guests: can_edit && self.organizers.organizer(e.created_by.as_deref()).eq_ignore_ascii_case(&self.share.member_login),
         }
     }
 
@@ -716,6 +776,7 @@ impl Shared {
 /// One owner's calendars as their shares name them, read in one go from the
 /// owner's database: each share reached, or `None` (its calendar gone).
 async fn open_owner(env: &Env, owner_hash: &str, shares: Vec<Share>) -> Result<Vec<(Share, Option<Shared>)>, ShareError> {
+    let writers = writers_of(env, owner_hash).await?;
     let uids: Vec<String> = shares.iter().map(|s| s.calendar_uid.clone()).collect();
     let (cals, owner_name) = db::pool::with_user_db(&env.pool, owner_hash, move |c| {
         let mut out = HashMap::new();
@@ -744,6 +805,7 @@ async fn open_owner(env: &Env, owner_hash: &str, shares: Vec<Share>) -> Result<V
                 name: name.clone(),
                 calendar_color: color.clone(),
                 owner_name: owner_name.clone().unwrap_or_else(|| s.owner_login.clone()),
+                organizers: Organizers { owner: s.owner_login.clone(), members: writers.get(&s.calendar_uid).cloned().unwrap_or_default() },
                 share: s.clone(),
             });
             (s, shared)
@@ -1114,7 +1176,7 @@ pub async fn create_event(env: &Env, member_hash: &str, member_login: &str, shar
     let event = on_owner(env, &s, move |c| {
         let tx = db::write_tx(c).map_err(sql)?;
         let e = db::calendar::create_event_in(&tx, &body, Some(cal))?;
-        db::calendar::mark_author(&tx, &e.id, &login)?;
+        db::calendar::mark_created(&tx, &e.id, &login)?;
         let e = db::calendar::get_event(&tx, &e.id)?;
         tx.commit().map_err(sql)?;
         Ok(Ok(e.map(|e| shared.project(e))))
@@ -1133,18 +1195,18 @@ pub async fn update_event(env: &Env, member_hash: &str, member_login: &str, id: 
     writable(&s)?;
     body.color = None;
     body.reminder_minutes = None;
-    let (event, cal, login, owner_login, shared) = (event.to_string(), s.calendar_id, member_login.to_string(), s.share.owner_login.clone(), s.clone());
+    let (event, cal, login, who, shared) = (event.to_string(), s.calendar_id, member_login.to_string(), s.organizers.clone(), s.clone());
     let updated = on_owner(env, &s, move |c| {
         let tx = db::write_tx(c).map_err(sql)?;
         if db::calendars::calendar_of(&tx, &event).map_err(|e| e.to_string())? != Some(cal) {
             return Ok(Err(ShareError::EventNotFound));
         }
         let Some(current) = db::calendar::get_event(&tx, &event)? else { return Ok(Err(ShareError::EventNotFound)) };
-        if let Err(e) = check_organizer(&current, Some(&body), &login, &owner_login) {
+        if let Err(e) = check_organizer(&current, Some(&body), &login, &who) {
             return Ok(Err(e));
         }
         let Some(updated) = db::calendar_series::update_scoped(&tx, &event, &body, scope)? else { return Ok(Err(ShareError::EventNotFound)) };
-        db::calendar::mark_author(&tx, &updated.id, &login)?;
+        db::calendar::mark_updated(&tx, &updated.id, &login)?;
         let updated = db::calendar::get_event(&tx, &updated.id)?;
         tx.commit().map_err(sql)?;
         Ok(Ok(updated.map(|e| shared.project(e))))
@@ -1159,14 +1221,14 @@ pub async fn delete_event(env: &Env, member_hash: &str, member_login: &str, id: 
     let (share, event) = parse_event_id(id).ok_or(ShareError::EventNotFound)?;
     let s = resolve(env, member_hash, share).await?;
     writable(&s)?;
-    let (event, cal, login, owner_login) = (event.to_string(), s.calendar_id, member_login.to_string(), s.share.owner_login.clone());
+    let (event, cal, login, who) = (event.to_string(), s.calendar_id, member_login.to_string(), s.organizers.clone());
     on_owner(env, &s, move |c| {
         let tx = db::write_tx(c).map_err(sql)?;
         if db::calendars::calendar_of(&tx, &event).map_err(|e| e.to_string())? != Some(cal) {
             return Ok(Err(ShareError::EventNotFound));
         }
         let Some(current) = db::calendar::get_event(&tx, &event)? else { return Ok(Err(ShareError::EventNotFound)) };
-        if let Err(e) = check_organizer(&current, None, &login, &owner_login) {
+        if let Err(e) = check_organizer(&current, None, &login, &who) {
             return Ok(Err(e));
         }
         if !db::calendar_series::delete_scoped(&tx, &event, scope)? {

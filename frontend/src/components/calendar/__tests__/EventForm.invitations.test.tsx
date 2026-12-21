@@ -164,6 +164,46 @@ describe("EventForm invitations", () => {
     expect(updateEvent.mutate.mock.calls[0][0]).toMatchObject({ id: "e1", quiet: true });
   });
 
+  it("tells the guests taken off get a cancellation, with the box to keep quiet", () => {
+    editing.event = {
+      id: "e3",
+      title: "Planning",
+      description: "",
+      location: "",
+      start_time: "2026-12-23T09:00:00",
+      end_time: "2026-12-23T10:00:00",
+      all_day: false,
+      recurrence_rule: null,
+      attendees: '["bob@example.com","carol@example.com"]',
+      organizer: "alice@example.com",
+      status: "confirmed",
+      source: "manual",
+      source_uid: null,
+      meeting_url: null,
+      color: null,
+      reminder_minutes: null,
+      created_at: "",
+      updated_at: "",
+      calendar_id: 3,
+    };
+    state.editingEventId = "e3";
+    const { unmount } = render(<EventForm />);
+    // Every guest typed away.
+    fireEvent.change(document.getElementById("event-attendees")!, { target: { value: "" } });
+    expect(screen.getByTestId("invitation-notice").textContent).toContain("Rave will email a cancellation to 2 guests from alice@example.com.");
+    fireEvent.click(screen.getByTestId("invitation-send"));
+    submit();
+    expect(updateEvent.mutate.mock.calls[0][0]).toMatchObject({ id: "e3", attendees: "[]", quiet: true });
+    unmount();
+    // The attendees field taken away: the same notice.
+    updateEvent.mutate.mockClear();
+    render(<EventForm />);
+    fireEvent.click(screen.getByLabelText("Remove attendees"));
+    expect(screen.getByTestId("invitation-notice").textContent).toContain("Rave will email a cancellation to 2 guests");
+    submit();
+    expect(updateEvent.mutate.mock.calls[0][0].quiet).toBeUndefined();
+  });
+
   it("does not offer to send for someone else's meeting", () => {
     editing.event = {
       id: "e2",

@@ -181,6 +181,18 @@ async fn more_than_a_hundred_guests_is_refused() {
 }
 
 #[tokio::test]
+async fn a_uid_that_cannot_be_an_icalendar_line_is_refused() {
+    let e = env();
+    for bad in ["two\r\nATTENDEE:mailto:eve@example.com".to_string(), "x".repeat(256)] {
+        let (status, v) = e.meeting(&["bob@example.com"], json!({ "source_uid": bad })).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
+    }
+    assert!(e.sent().is_empty());
+    let (status, v) = e.meeting(&["bob@example.com"], json!({ "source_uid": "meeting-1@example.com" })).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+}
+
+#[tokio::test]
 async fn the_demo_never_mails_guests() {
     let e = env_with(|c| c.demo.mode = true);
     let (status, v) = e.meeting(&["bob@example.com"], json!({})).await;
