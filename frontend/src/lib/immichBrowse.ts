@@ -1,5 +1,5 @@
 /*
- * Browsing Immich (#189): the pure parts shared by the Files place and the
+ * Browsing Immich: the pure parts shared by the Files place and the
  * pickers. Filters into the request (people, a time span, words, an album
  * and the type, all at once), photos grouped under their month, and the
  * month or the dates to start from.

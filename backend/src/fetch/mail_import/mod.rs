@@ -1,4 +1,4 @@
-//! Import mail from a file (#175, #119): a Google Takeout archive or its
+//! Import mail from a file: a Google Takeout archive or its
 //! `.mbox`, any other mbox (Thunderbird, Apple Mail, mutt), or an Outlook
 //! `.pst` file, into the mailbox here, in the background.
 //!

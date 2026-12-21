@@ -744,13 +744,12 @@ confirm a batch.
 
 ### Importing mail from a file (Takeout, mbox, Outlook)
 
-The engine is in place; its page comes with *Import & export*
-([#192](https://github.com/henrikekblad/rave/issues/192)). Until then it runs through the API below.
+The engine is in place; its page comes with *Import & export* in a later release. Until then it runs through the API below.
 It imports into the mailbox here, in the background, with the same rules as the imports above
 (quiet, nothing twice, Stop and Resume, one at a time per user, waiting for your login when the
 server has none).
 
-- **Google Takeout** ([#175](https://github.com/henrikekblad/rave/issues/175)): the Takeout zip as it
+- **Google Takeout**: the Takeout zip as it
   is, or the `.mbox` from it. Each message goes where the [Gmail import](#importing-a-whole-gmail-account)
   puts it, by its `X-Gmail-Labels:` header: Inbox, Sent or Archive, labels and the inbox categories
   as tags, read and starred from the labels, the original arrival time. Spam, Trash, drafts and
@@ -763,7 +762,7 @@ server has none).
   Thunderbird's `X-Mozilla-Status` and mutt's `Status`/`X-Status`, keywords from `X-Mozilla-Keys`
   and `X-Keywords`; messages marked deleted but not yet compacted away are skipped. A message
   starts at a `From ` line with a time on it; `>From ` lines lose one `>`.
-- **Outlook .pst** ([#119](https://github.com/henrikekblad/rave/issues/119)): the mail folders
+- **Outlook .pst**: the mail folders
   under *Top of Personal Folders* with their hierarchy; Deleted Items is not ticked, the Outbox
   (unsent mail) never imported. Read state, follow-up flags, replied and forwarded, the delivery
   time and Outlook's categories (as tags) are kept. Each message is written as RFC 5322 again:

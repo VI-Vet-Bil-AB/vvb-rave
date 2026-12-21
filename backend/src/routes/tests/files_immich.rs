@@ -318,7 +318,7 @@ async fn a_photo_is_attached_to_a_note_by_the_server() {
     assert_eq!((status, code(&body)), (StatusCode::FORBIDDEN, "IMMICH_PERMISSION"), "{body}");
 }
 
-/// #189: months to jump to, the people to filter by, and every filter in one search.
+/// Months to jump to, the people to filter by, and every filter in one search.
 #[tokio::test]
 async fn months_people_and_filters_together() {
     let mock = Mock::default();

@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * Browsing Immich (#189), shared by the Files place (ImmichView) and the
+ * Browsing Immich, shared by the Files place (ImmichView) and the
  * pickers (ImmichPicker: Attach from Files, Insert pictures, chat): the
  * Timeline and Albums tabs, the people filter, a month to jump to, a time
  * span, and the photos under their months. All filters go into one request

@@ -1,4 +1,4 @@
-//! Outlook data files (.pst) as a mail import's source (#119), read with
+//! Outlook data files (.pst) as a mail import's source, read with
 //! craft-pst: a page or a block at a time over the file, never the whole of
 //! it in memory, with caps on what one item, attachment or listing may take.
 //!

@@ -11,7 +11,7 @@
 //!   `asset.view` ([`REQUIRED`]); `asset.download` ([`DOWNLOAD`]) for Save to
 //!   Files, attaching, downloading and quick edits; `album.read`
 //!   ([`ALBUMS`]) for albums; `person.read` ([`PEOPLE`]) for the people
-//!   filter (#189). A key with Immich's `all` works, and is shown as broader
+//!   filter. A key with Immich's `all` works, and is shown as broader
 //!   than needed.
 //! - Read-only towards Immich: nothing is uploaded, changed or deleted there.
 //! - Targets: public hosts over https; private ones (the usual LAN server)
@@ -30,7 +30,7 @@
 //! default) and follows whichever of `nextCursor` / `nextPage` the server
 //! answers with ([`next_token`]).
 //!
-//! The months of the timeline (#189) come from `GET /api/timeline/buckets`
+//! The months of the timeline come from `GET /api/timeline/buckets`
 //! (`asset.read`; months as `YYYY-MM-DD`, one album or one person), the
 //! people from `GET /api/people` (`person.read`), each face from
 //! `GET /api/people/{id}/thumbnail`.

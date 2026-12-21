@@ -1,4 +1,4 @@
-//! Import mail from a file (#175, #119; `crate::fetch::mail_import`): a
+//! Import mail from a file (`crate::fetch::mail_import`): a
 //! Google Takeout archive or `.mbox`, any mbox, or an Outlook `.pst` file.
 //! Part of other accounts: 404 `FETCH_DISABLED` when they are off.
 //!

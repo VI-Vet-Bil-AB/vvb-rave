@@ -9,7 +9,7 @@
 //!   → [`ImmichAssetsResponse`], newest first; words go to Immich's smart
 //!   search when the server has it, else to the file name. People
 //!   (comma-separated ids), the time span (seconds) and the rest all apply
-//!   together (#189).
+//!   together.
 //! - `GET /api/files/sources/immich/albums` → [`ImmichAlbumsResponse`].
 //! - `GET /api/files/sources/immich/timeline?album=&person=` →
 //!   [`ImmichTimelineResponse`]: the months with photos (to jump to one).

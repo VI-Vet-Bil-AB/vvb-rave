@@ -165,7 +165,7 @@ describe("Immich in Files", () => {
     expect(requests(fetchMock, "GET", "/files/sources/immich/assets")).toHaveLength(0);
   });
 
-  describe("browsing (#189)", () => {
+  describe("browsing", () => {
     const PERSON = "5b1e6a3c-2f4d-4e8a-9b7c-1a2b3c4d5e6f";
     const at = (y: number, m: number, d = 15) => new Date(y, m - 1, d, 12).getTime() / 1000;
     const OLD = [
