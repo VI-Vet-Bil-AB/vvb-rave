@@ -717,6 +717,36 @@ async fn on_owner<T: Send + 'static>(
     db::pool::with_user_db(&env.pool, &s.share.owner_hash, f).await.map_err(ShareError::Db)?
 }
 
+/// A calendar shared with the caller, for the CalDAV server
+/// (`crate::caldav_server`): the share is read again now (member, owner
+/// usable, calendar there; never cached, so a removed member or a lowered
+/// role counts at the next request) and `f` runs on the owner's database
+/// with the calendar as reached. Free/busy shares are not served there.
+/// `f` must limit itself to `Shared::calendar_id`. The only way the DAV
+/// server reaches another user's database.
+pub async fn on_shared_calendar<T: Send + 'static>(
+    env: &Env,
+    member_hash: &str,
+    share_id: &str,
+    f: impl FnOnce(&Connection, &Shared) -> Result<T, String> + Send + 'static,
+) -> Result<(Shared, T), ShareError> {
+    let s = resolve(env, member_hash, share_id).await?;
+    if !s.share.role.sees_details() {
+        return Err(ShareError::NotFound);
+    }
+    let shared = s.clone();
+    let out = on_owner(env, &s, move |c| f(c, &shared).map(Ok)).await?;
+    Ok((s, out))
+}
+
+/// The calendars shared with the member that the CalDAV server lists
+/// (read and write shares of available owners), oldest first.
+pub async fn shared_for_dav(env: &Env, member_hash: &str) -> Result<Vec<Shared>, ShareError> {
+    let (mut reached, _) = reach_all(env, member_hash, true).await?;
+    reached.sort_by(|a, b| a.share.created_at.cmp(&b.share.created_at).then_with(|| a.share.id.cmp(&b.share.id)));
+    Ok(reached)
+}
+
 // ---------------------------------------------------------------------------
 // What a member sees and does
 // ---------------------------------------------------------------------------

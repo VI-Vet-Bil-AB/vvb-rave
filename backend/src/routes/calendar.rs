@@ -885,7 +885,7 @@ fn calendars_error(e: CalendarsError) -> AppError {
         CalendarsError::IsDefault => status(axum::http::StatusCode::CONFLICT, codes::CALENDAR_IS_DEFAULT, e),
         CalendarsError::Limit => status(axum::http::StatusCode::CONFLICT, codes::CALENDAR_LIMIT, e),
         CalendarsError::InvalidName => status(axum::http::StatusCode::BAD_REQUEST, codes::CALENDAR_NAME_INVALID, e),
-        CalendarsError::InvalidColor => AppError::BadRequest(e.to_string()),
+        CalendarsError::InvalidColor | CalendarsError::Exists => AppError::BadRequest(e.to_string()),
         CalendarsError::Db(m) => AppError::InternalError(format!("Database error: {m}")),
     }
 }

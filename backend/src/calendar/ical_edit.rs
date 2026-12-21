@@ -55,6 +55,11 @@ impl Line {
         self.text[..semi.unwrap_or(colon).min(colon)].trim().to_ascii_uppercase()
     }
 
+    /// The line unfolded (name, parameters and value).
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
     pub fn value(&self) -> &str {
         let (colon, _) = self.split_points();
         self.text.get(colon + 1..).unwrap_or("")
