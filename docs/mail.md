@@ -28,7 +28,8 @@ The view and pins follow your mailbox across browsers and the Android app.
   view the reading pane choice opens a window). The buttons in compose's title bar move a draft
   between the three as you write. Recipients complete from your contacts and the
   people you write to most recently (or A–Z). Templates, *Send later*, undo send, a
-  reminder when the text mentions an attachment that is not there, and in-browser PGP.
+  reminder when the text mentions an attachment that is not there, and in-browser
+  [PGP](#pgp).
 - Pictures in the message body (inline images): *Insert image* in the editor's toolbar, or paste
   or drop one. A large picture (over 1600 px or 500 KB) is shrunk first to the size you pick
   (small 640 px, medium 1280 px, large 1920 px, or the original; the choice can be remembered),
@@ -168,6 +169,50 @@ The view and pins follow your mailbox across browsers and the Android app.
 <p align="center">
   <img src="screenshots/desktop-pdf-preview.webp" alt="A PDF invoice opened in the attachment preview" width="70%">
 </p>
+
+## PGP
+
+With `PGP_ENABLED` on, Settings → *PGP keys* makes or imports your OpenPGP key; the private
+key is stored encrypted with its passphrase and only ever unlocked in your browser. Signing,
+encrypting, verifying and decrypting all happen there.
+
+**Reading.** Rave reads both kinds of PGP mail:
+
+- *PGP/MIME* (the whole message signed or encrypted as one part, as Thunderbird, Mailvelope,
+  Proton and Rave send it): a line above the message says whether the signature is good, and an
+  encrypted message asks for your key's passphrase.
+- *Inline PGP* (armored blocks in the text, as older mail programs and `gpg --clearsign` make
+  them): a `-----BEGIN PGP SIGNED MESSAGE-----` block is checked against the sender's key, a
+  `-----BEGIN PGP MESSAGE-----` block is decrypted with your passphrase (one passphrase opens
+  every encrypted block and file of the message). When the whole text is one block it is shown
+  like PGP/MIME. When only part of it is signed or encrypted (a mailing list's footer, a line
+  someone added above a forwarded block), each block is framed with its own status and the text
+  around it is marked *Not signed or encrypted*: only what is inside a green frame was signed.
+  Dash-escaped lines, `Hash` and `Charset` armor headers and Latin-1 text are handled, and armor
+  in an HTML message without a text part is found too.
+- Files encrypted one by one (`report.pdf.pgp`, `.gpg`, an `.asc` that is not a key or a
+  signature) are offered for decryption with the same passphrase and listed decrypted under the
+  message, to open or save; nothing decrypted goes back to the server.
+
+The sender's key is looked up by WKD (Web Key Directory) from the From address; without one the
+signature shows as *No key to verify signature*.
+
+**Writing.** The lock button in compose's toolbar goes from off to *Sign only* to *Encrypt &
+sign*. Next to it, while it is on, *PGP/MIME* / *Inline* chooses how for this message:
+
+- *PGP/MIME* (the default) signs or encrypts the whole message as it is: text, HTML,
+  pictures and attachments.
+- *Inline* sends plain text: an HTML message is turned into text (formatting is lost, pictures
+  in the text go as attachments; compose says so). Encrypted, the text is one armored block and
+  each attachment goes as its own encrypted `name.pgp`. Signed, the text gets a cleartext
+  signature and each attachment goes as it is with a detached signature `name.sig` beside it
+  (`gpg --verify name.sig name` checks it); lines starting `From ` are dash-escaped so a server
+  that writes mbox files cannot break the signature. Inline is for recipients whose mail program
+  does not read PGP/MIME; the subject is never encrypted either way.
+
+Drafts keep the choice (sign or encrypt, PGP/MIME or inline), and a reply to a message with
+inline PGP is set to inline. Encrypted mail goes to every recipient that has a key in WKD and to
+you; Rave asks before sending when some recipients have none.
 
 ## Mute and follow-up reminders
 
