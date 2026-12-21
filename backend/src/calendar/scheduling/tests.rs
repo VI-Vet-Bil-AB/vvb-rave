@@ -252,7 +252,7 @@ fn the_calendars_organizer_identity_sends_else_the_default_else_the_login() {
 fn a_new_own_event_with_guests_is_organized_by_the_user_and_invites_them() {
     let conn = db();
     let id = new_event(&conn, &["bob@example.com", "carol@example.com"]);
-    let p = own::prepare(&conn, None, Some(&id), &me(), ME, now()).unwrap().expect("guests to tell");
+    let p = own::prepare(&conn, None, Some(&id), &me(), ME, now(), None).unwrap().expect("guests to tell");
     assert_eq!(p.messages.len(), 1);
     let m = &p.messages[0];
     assert_eq!((m.method, m.sequence), (Method::Request, 0));
@@ -271,7 +271,7 @@ fn a_new_own_event_with_guests_is_organized_by_the_user_and_invites_them() {
     let before = own::load_by_id(&conn, &id).unwrap();
     let change = db::calendar::UpdateEvent { start_time: Some("2027-01-05T11:00:00Z".into()), end_time: Some("2027-01-05T12:00:00Z".into()), ..Default::default() };
     db::calendar::update_event(&conn, &id, &change).unwrap();
-    let p = own::prepare(&conn, before, Some(&id), &me(), ME, now()).unwrap().unwrap();
+    let p = own::prepare(&conn, before, Some(&id), &me(), ME, now(), None).unwrap().unwrap();
     assert_eq!((p.messages[0].method, p.messages[0].sequence), (Method::Request, 1));
     assert!(p.messages[0].ics.contains("SEQUENCE:1"));
     let ev = own::load_master(&conn, &id).unwrap().unwrap();
@@ -281,7 +281,7 @@ fn a_new_own_event_with_guests_is_organized_by_the_user_and_invites_them() {
     // Deleted: a cancellation.
     let before = own::load_by_id(&conn, &id).unwrap();
     db::calendar::delete_event(&conn, &id).unwrap();
-    let p = own::prepare(&conn, before, None, &me(), ME, now()).unwrap().unwrap();
+    let p = own::prepare(&conn, before, None, &me(), ME, now(), None).unwrap().unwrap();
     assert_eq!((p.messages[0].method, p.messages[0].sequence), (Method::Cancel, 2));
 }
 
@@ -289,11 +289,11 @@ fn a_new_own_event_with_guests_is_organized_by_the_user_and_invites_them() {
 fn an_event_without_guests_or_someone_elses_is_left_alone() {
     let conn = db();
     let id = new_event(&conn, &[]);
-    assert!(own::prepare(&conn, None, Some(&id), &me(), ME, now()).unwrap().is_none());
+    assert!(own::prepare(&conn, None, Some(&id), &me(), ME, now(), None).unwrap().is_none());
     let invited = accepted_invitation(&conn);
     let before = own::load_by_id(&conn, &invited).unwrap();
     db::calendar::update_event(&conn, &invited, &db::calendar::UpdateEvent { title: Some("Mine now?".into()), ..Default::default() }).unwrap();
-    assert!(own::prepare(&conn, before, Some(&invited), &me(), ME, now()).unwrap().is_none(), "an accepted invitation is the organizer's");
+    assert!(own::prepare(&conn, before, Some(&invited), &me(), ME, now(), None).unwrap().is_none(), "an accepted invitation is the organizer's");
 }
 
 fn request(to: &[&str]) -> Message {
@@ -350,7 +350,7 @@ fn queue_takes_only_plain_addresses_and_never_mails_the_sender() {
 /// An own event Alice organizes with Bob and Carol invited; returns (id, uid).
 fn organized(conn: &Connection) -> (String, String) {
     let id = new_event(conn, &["bob@example.com", "carol@example.com"]);
-    own::prepare(conn, None, Some(&id), &me(), ME, now()).unwrap();
+    own::prepare(conn, None, Some(&id), &me(), ME, now(), None).unwrap();
     let uid = own::load_master(conn, &id).unwrap().unwrap().uid();
     (id, uid)
 }

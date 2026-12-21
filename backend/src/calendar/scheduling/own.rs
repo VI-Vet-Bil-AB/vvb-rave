@@ -297,6 +297,16 @@ pub fn render(ev: &OwnEvent, organizer: &Sender, guests: &[String], sequence: i6
 // After a write
 // ---------------------------------------------------------------------------
 
+/// Whether `login` organizes the event in the calendar it is in: who made it
+/// through Rave, else (no author) the calendar's owner — `member` is false
+/// for the owner's own write.
+fn organizes(ev: &OwnEvent, login: &str, member: bool) -> bool {
+    match ev.master.created_by.as_deref() {
+        Some(by) => by.eq_ignore_ascii_case(login),
+        None => !member,
+    }
+}
+
 /// What [`prepare`] decided: the messages and who sends them.
 pub(super) struct Prepared {
     pub(super) messages: Vec<super::Message>,
@@ -310,13 +320,29 @@ pub(super) struct Prepared {
 /// NEEDS-ACTION), the user marked as organizer, the DTSTAMP. `before`: the
 /// event as it was (None: new); `after`: the master id it has now (None:
 /// deleted). Nothing for an event without guests or someone else's.
-pub(super) fn prepare(conn: &Connection, before: Option<OwnEvent>, after: Option<&str>, me: &[String], login: &str, now: chrono::DateTime<Utc>) -> Result<Option<Prepared>, String> {
+///
+/// `sender`: who organizes when the event is in someone else's calendar
+/// (a member of a shared calendar, [`super::shared`]); `None`: the
+/// calendar's organizer ([`deliver::organizer_for`]). Only the event's
+/// organizer mails its guests: who made it through Rave (`created_by`),
+/// else the calendar's owner (`calendar::sharing::organizer_of`) — so the
+/// owner never mails for a meeting a member organizes, nor a member for
+/// one the owner or another member organizes.
+pub(super) fn prepare(
+    conn: &Connection,
+    before: Option<OwnEvent>,
+    after: Option<&str>,
+    me: &[String],
+    login: &str,
+    now: chrono::DateTime<Utc>,
+    sender: Option<&Sender>,
+) -> Result<Option<Prepared>, String> {
     let after = match after {
         Some(id) => load_master(conn, id)?,
         None => None,
     };
     let Some(base) = after.as_ref().or(before.as_ref()) else { return Ok(None) };
-    if base.someone_elses(me) {
+    if base.someone_elses(me) || !organizes(base, login, sender.is_some()) {
         return Ok(None);
     }
     let old_guests = before.as_ref().map(|b| b.guests(me)).unwrap_or_default();
@@ -325,9 +351,9 @@ pub(super) fn prepare(conn: &Connection, before: Option<OwnEvent>, after: Option
         return Ok(None);
     }
     let calendar = base.calendar_id();
-    let sender = match deliver::organizer_for(conn, calendar, login) {
-        Ok(s) => s,
-        Err(_) => deliver::Sender { identity_id: None, email: login.to_lowercase(), name: String::new() },
+    let sender = match sender {
+        Some(s) => s.clone(),
+        None => deliver::organizer_for(conn, calendar, login).unwrap_or_else(|_| deliver::Sender { identity_id: None, email: login.to_lowercase(), name: String::new() }),
     };
     let mut me = me.to_vec();
     me.push(sender.email.clone());
@@ -366,6 +392,17 @@ pub(super) fn prepare(conn: &Connection, before: Option<OwnEvent>, after: Option
     Ok(Some(Prepared { messages, calendar, guests: new_guests.len(), target }))
 }
 
+/// One write's scheduling: the event as it was (`before`, `None` for a
+/// new one), its master ids now (`after`: none when deleted, two when
+/// "this and following" split it), the user's addresses and whether to
+/// keep quiet.
+pub(super) struct Change {
+    pub(super) before: Option<OwnEvent>,
+    pub(super) after: Vec<String>,
+    pub(super) me: Vec<String>,
+    pub(super) quiet: bool,
+}
+
 /// After an event of Rave's own calendars was written: send what its guests
 /// must be told (REQUEST, CANCEL) through the outbox, as the calendar's
 /// organizer. `before`: the event as it was before the write (load it with
@@ -374,10 +411,9 @@ pub(super) fn prepare(conn: &Connection, before: Option<OwnEvent>, after: Option
 /// `quiet`: the user chose not to tell the guests this time (or an agent
 /// may not send mail): the state is kept, nothing is sent.
 ///
-/// The entry point for every writer of Rave's own events: the web, agents
-/// (through the routes), and later CalDAV clients (P2) and members of
-/// shared calendars (P1, with the member's own session: they organize what
-/// they invite to).
+/// The entry point for every writer of the user's own events: the web,
+/// agents (through the routes), and later CalDAV clients (P2). Members of
+/// shared calendars go through [`super::shared::schedule_member`].
 pub async fn schedule_own(
     services: &crate::routes::AppServices,
     session: &crate::auth::session::SessionState,
@@ -386,10 +422,25 @@ pub async fn schedule_own(
     me: &[String],
     quiet: bool,
 ) -> Option<Outcome> {
+    let change = Change { before, after: after.to_vec(), me: me.to_vec(), quiet };
+    run(services, session, &session.user_hash, change, None).await
+}
+
+/// [`schedule_own`] for an event in the database of `events_of` (the user's
+/// own, or a shared calendar's owner's): its state is kept there, the mail
+/// goes out from the session's user, as `sender` when given.
+pub(super) async fn run(
+    services: &crate::routes::AppServices,
+    session: &crate::auth::session::SessionState,
+    events_of: &str,
+    change: Change,
+    sender: Option<Sender>,
+) -> Option<Outcome> {
     let now = Utc::now();
     let login = session.email.clone();
-    let (me_c, after_ids) = (me.to_vec(), after.to_vec());
-    let prepared = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |conn| {
+    let Change { before, after, me, quiet } = change;
+    let (me_c, after_ids, sender_c) = (me, after, sender.clone());
+    let prepared = db::pool::with_user_db(&services.db_pool_manager, events_of, move |conn| {
         let mut out = Vec::new();
         let mut before = before;
         let ids: Vec<Option<String>> = if after_ids.is_empty() { vec![None] } else { after_ids.into_iter().map(Some).collect() };
@@ -400,7 +451,7 @@ pub async fn schedule_own(
                 (Some(b), Some(i)) if b.master.id != *i => None,
                 _ => before.take(),
             };
-            if let Some(p) = prepare(conn, b, id.as_deref(), &me_c, &login, now)? {
+            if let Some(p) = prepare(conn, b, id.as_deref(), &me_c, &login, now, sender_c.as_ref())? {
                 out.push(p);
             }
         }
@@ -422,7 +473,11 @@ pub async fn schedule_own(
         let outcome = if quiet {
             Outcome { status: "skipped", guests: 0, method: None, from: None, code: None }
         } else {
-            deliver::send(services, session, deliver::SendAs::Calendar(p.calendar), p.messages, p.guests, &p.target).await
+            let from = match &sender {
+                Some(s) => deliver::SendAs::Address(s.email.clone()),
+                None => deliver::SendAs::Calendar(p.calendar),
+            };
+            deliver::send(services, session, from, p.messages, p.guests, &p.target).await
         };
         total = Some(match total {
             None => outcome,

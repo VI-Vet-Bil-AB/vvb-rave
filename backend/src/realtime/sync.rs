@@ -631,7 +631,7 @@ pub(crate) fn apply_itip(
     ics: &str,
     login: &str,
     admin_ids: &[String],
-) -> Option<crate::calendar::scheduling::incoming::Applied> {
+) -> Option<ItipApplied> {
     use crate::calendar::scheduling::incoming;
     let m = db::messages::get_single_message(conn, folder, uid).ok().flatten()?;
     if m.date_epoch < crate::body_cache::now() - ITIP_MAX_AGE_SECS {
@@ -651,12 +651,36 @@ pub(crate) fn apply_itip(
     let me = incoming::own_addresses(conn, login);
     let mail = incoming::Mail { message_id: m.message_id.as_deref(), raw_headers, ics, dmarc_failed };
     match incoming::apply(conn, &mail, &me, crate::body_cache::now()) {
-        Ok(a) => a,
+        // An answer for no event of the user's own: perhaps a meeting they
+        // organize in a calendar shared with them ([`finish_itip`]).
+        Ok(Some(a)) if a.outcome == "no_event" && a.method == "REPLY" => Some(ItipApplied { applied: a, shared: Some((me, incoming::OwnedMail::of(&mail))) }),
+        Ok(a) => a.map(|applied| ItipApplied { applied, shared: None }),
         Err(e) => {
             tracing::warn!(error = %e, "Calendar: applying an incoming answer or update failed");
             None
         }
     }
+}
+
+/// What [`apply_itip`] did, and an answer still to look for in the
+/// calendars shared with the user (their addresses and the mail).
+pub(crate) struct ItipApplied {
+    applied: crate::calendar::scheduling::incoming::Applied,
+    shared: Option<(Vec<String>, crate::calendar::scheduling::incoming::OwnedMail)>,
+}
+
+/// After [`apply_itip`]: an answer that named no event of the user's own is
+/// recorded on the meeting they organize in a calendar shared with them;
+/// then the activity log.
+pub(crate) async fn finish_itip(db_pool_manager: &db::pool::DbPoolManager, user_hash: &str, login: &str, done: ItipApplied) {
+    use crate::calendar::scheduling::shared;
+    let ItipApplied { mut applied, shared: pending } = done;
+    if let (Some((me, mail)), Some(env)) = (pending, shared::env())
+        && let Some(a) = shared::reply_in_shared(&env, user_hash, login, me, mail).await
+    {
+        applied = a;
+    }
+    record_itip(db_pool_manager, user_hash, applied).await;
 }
 
 /// An applied (or refused) calendar message in the activity log.
@@ -753,7 +777,7 @@ async fn index_one_body(
             .await
             .map_err(|e| format!("DB error: {e}"))?;
             if let Some(a) = applied {
-                record_itip(db_pool_manager, user_hash, a).await;
+                finish_itip(db_pool_manager, user_hash, &creds.email, a).await;
             }
         }
 

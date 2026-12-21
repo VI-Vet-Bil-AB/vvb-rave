@@ -32,6 +32,7 @@
 pub mod deliver;
 pub mod incoming;
 pub mod own;
+pub mod shared;
 
 #[cfg(test)]
 mod tests;

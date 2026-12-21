@@ -38,6 +38,25 @@ pub struct Mail<'a> {
     pub dmarc_failed: bool,
 }
 
+/// A [`Mail`] kept for applying later (a shared calendar's owner's database).
+#[derive(Debug, Clone)]
+pub struct OwnedMail {
+    pub message_id: Option<String>,
+    pub raw_headers: String,
+    pub ics: String,
+    pub dmarc_failed: bool,
+}
+
+impl OwnedMail {
+    pub fn of(m: &Mail<'_>) -> OwnedMail {
+        OwnedMail { message_id: m.message_id.map(str::to_string), raw_headers: m.raw_headers.to_string(), ics: m.ics.to_string(), dmarc_failed: m.dmarc_failed }
+    }
+
+    pub fn mail(&self) -> Mail<'_> {
+        Mail { message_id: self.message_id.as_deref(), raw_headers: &self.raw_headers, ics: &self.ics, dmarc_failed: self.dmarc_failed }
+    }
+}
+
 /// What became of an incoming message.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Applied {
@@ -115,6 +134,22 @@ fn log(conn: &Connection, a: &Applied, key: &str, rid: &str, sequence: i64, peer
 /// Apply an incoming iTIP message (see the module). `me`: the user's
 /// addresses. `None`: not an iTIP message Rave applies, or already done.
 pub fn apply(conn: &Connection, mail: &Mail<'_>, me: &[String], now: i64) -> Result<Option<Applied>, String> {
+    apply_with(conn, mail, me, now, load_by_uid)
+}
+
+/// [`apply`] to the event with the master id `master` (a meeting the user
+/// organizes in a calendar shared with them: the owner's database).
+pub fn apply_to(conn: &Connection, mail: &Mail<'_>, me: &[String], master: &str, now: i64) -> Result<Option<Applied>, String> {
+    apply_with(conn, mail, me, now, |c, _| super::own::load_master(c, master))
+}
+
+fn apply_with(
+    conn: &Connection,
+    mail: &Mail<'_>,
+    me: &[String],
+    now: i64,
+    find: impl FnOnce(&Connection, &str) -> Result<Option<OwnEvent>, String>,
+) -> Result<Option<Applied>, String> {
     if mail.ics.len() > MAX_INCOMING_BYTES {
         return Ok(None);
     }
@@ -141,7 +176,7 @@ pub fn apply(conn: &Connection, mail: &Mail<'_>, me: &[String], now: i64) -> Res
     let senders = sender_addresses(mail.raw_headers);
     let sequence = obj.sequence();
     let dtstamp = first.value("DTSTAMP").map(|s| s.trim().to_string()).unwrap_or_default();
-    let ev = load_by_uid(conn, &obj.uid)?;
+    let ev = find(conn, &obj.uid)?;
     let mut a = Applied {
         method: method.clone(),
         uid: obj.uid.clone(),

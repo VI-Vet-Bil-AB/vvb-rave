@@ -390,7 +390,15 @@ async fn create_event_in(
         let done = sharing::create_event(&env, &session.user_hash, &session.email, &share, body).await.map_err(share_error)?;
         sharing::changed(&env, &services.event_bus, &done.shared.share.owner_hash, &[done.shared.calendar_id], &[]).await;
         let event = done.event.ok_or_else(|| AppError::InternalError("Event not found after insert".to_string()))?;
-        return Ok((axum::http::StatusCode::CREATED, Json(event)).into_response());
+        // The member organizes it: its guests are invited from the member's account.
+        let me = my_addresses(&db_pool_manager, &session).await;
+        let after: Vec<String> = scheduling::shared::owner_id(&event.id).into_iter().collect();
+        let invitations = scheduling::shared::schedule_member(services, &session, &done.shared, None, &after, &me, quiet).await;
+        let event = match invitations {
+            Some(_) => sharing::get_event(&env, &session.user_hash, &event.id).await.unwrap_or(event),
+            None => event,
+        };
+        return Ok((axum::http::StatusCode::CREATED, Json(invitations_json(&event, invitations))).into_response());
     }
 
     let login = session.email.clone();
@@ -546,12 +554,24 @@ pub async fn update_event(
             // Moving to another calendar is not offered for a shared calendar's events.
             body.time_zone = db::calendar::valid_time_zone(time_zone.as_deref());
             let env = sharing::Env::of(&services);
+            let before = scheduling::shared::before_member_change(&env, &session.user_hash, &id).await;
             let done = sharing::update_event(&env, &session.user_hash, &session.email, &id, body, scope).await.map_err(share_error)?;
             sharing::changed(&env, &services.event_bus, &done.shared.share.owner_hash, &[done.shared.calendar_id], &[]).await;
-            return match done.event {
-                Some(e) => Ok(Json(e).into_response()),
-                None => Err(AppError::NotFound(format!("Event '{id}' not found"))),
+            let Some(event) = done.event else { return Err(AppError::NotFound(format!("Event '{id}' not found"))) };
+            // Its guests are told only when the member organizes it (`prepare`).
+            let mut after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
+            if let Some(master) = scheduling::shared::owner_id(event.series_id.as_deref().unwrap_or(&event.id))
+                && !after.contains(&master)
+            {
+                after.push(master);
+            }
+            let me = my_addresses(&db_pool_manager, &session).await;
+            let invitations = scheduling::shared::schedule_member(&services, &session, &done.shared, before, &after, &me, quiet).await;
+            let event = match invitations {
+                Some(_) => sharing::get_event(&env, &session.user_hash, &event.id).await.unwrap_or(event),
+                None => event,
             };
+            return Ok(Json(invitations_json(&event, invitations)).into_response());
         }
         _ => {}
     }
@@ -870,9 +890,14 @@ pub async fn delete_event(
     match event_home(&db_pool_manager, &session.user_hash, &id).await? {
         EventHome::Shared => {
             let env = sharing::Env::of(&services);
+            let before = scheduling::shared::before_member_change(&env, &session.user_hash, &id).await;
             let s = sharing::delete_event(&env, &session.user_hash, &session.email, &id, scope).await.map_err(share_error)?;
             sharing::changed(&env, &services.event_bus, &s.share.owner_hash, &[s.calendar_id], &[]).await;
-            return Ok(Json(serde_json::json!({ "status": "deleted" })).into_response());
+            // Gone, or (one occurrence) changed: the master's id tells which.
+            let after: Vec<String> = before.iter().map(|b| b.master.id.clone()).collect();
+            let me = my_addresses(&db_pool_manager, &session).await;
+            let invitations = scheduling::shared::schedule_member(&services, &session, &s, before, &after, &me, quiet).await;
+            return Ok(Json(invitations_json(&serde_json::json!({ "status": "deleted" }), invitations)).into_response());
         }
         EventHome::Graph => {
             graph_service()?.delete_event(&session.user_hash, &id, scope).await.map_err(caldav_refusal)?;
@@ -1094,6 +1119,9 @@ pub struct SchedulingQuery {
     /// A CalDAV calendar (`cal_calendars.id`).
     #[serde(default)]
     pub caldav: Option<i64>,
+    /// A meeting in a calendar shared with the user (`?shared=true`).
+    #[serde(default)]
+    pub shared: bool,
 }
 
 /// `GET /api/calendar/scheduling?calendar=<id>` or `?caldav=<id>`: who mails
@@ -1111,6 +1139,13 @@ pub async fn scheduling_info(
     let demo = services.config.demo.mode;
     let login = session.email.clone();
     let pool = services.db_pool_manager.clone();
+    // A meeting the user makes in a calendar shared with them: from their own account.
+    if q.shared {
+        let from = db::pool::with_user_db(&pool, &session.user_hash, move |c| Ok(scheduling::deliver::sender_for_address(c, &login, &login).ok()))
+            .await
+            .map_err(AppError::InternalError)?;
+        return Ok(Json(serde_json::json!({ "by": "rave", "from": from, "demo": demo, "limits": limits })).into_response());
+    }
     if let Some(cal) = q.caldav {
         let by = match crate::calendar::caldav_accounts::global() {
             Some(svc) => match svc.schedules(&session.user_hash, cal).await {

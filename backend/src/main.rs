@@ -333,6 +333,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
 
     // The server database (users, administrators' log), migrated now.
     let server_db = Arc::new(db::server::ServerDb::open(&config.data_dir)?);
+    // Answers to meetings members organize in shared calendars reach the owner's calendar.
+    calendar::scheduling::shared::set_env(calendar::sharing::Env { server_db: server_db.clone(), pool: db_pool_manager.clone() });
     // The built-in OCR's languages, from the users' interface languages
     // (unless OCR_LANGS sets them), before any attachment is read.
     if let Some(ocr) = search::extract::global().and_then(|x| x.ocr.clone()) {

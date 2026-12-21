@@ -981,7 +981,7 @@ pub async fn get_message(
                 .await
                 .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
                 if let Some(a) = applied {
-                    crate::realtime::sync::record_itip(&db_pool_manager, &session.user_hash, a).await;
+                    crate::realtime::sync::finish_itip(&db_pool_manager, &session.user_hash, &session.email, a).await;
                 }
             }
 
