@@ -76,7 +76,8 @@ list, and writes `rave.env` with `IMAP_HOST`, `SMTP_HOST` and the rest pointing 
 (and that ManageSieve and LMTP listen, when set); if they do not, it warns, and Rave is installed
 all the same. The choice is kept: re-running `install.sh` and `rave-admin update` never add
 Dovecot later, and `install.sh` refuses to switch an install between the two in either
-direction (install afresh instead).
+direction (install afresh instead), also when `install.conf` is gone from a machine with the
+bundled Dovecot. A mail server given by IP address has its certificate checked for that address.
 
 What is not there, because it belongs to the bundled Dovecot (see
 [What Rave uses from the mail server](../../docs/mail-server.md) for what your server can add):
