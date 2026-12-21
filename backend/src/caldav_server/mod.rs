@@ -869,7 +869,12 @@ impl Ctx {
                 if grows > 0 && store::stored_bytes(c, coll.cal_id).map_err(Fail::internal)? + grows > store::MAX_CALENDAR_BYTES {
                     return Err(Fail::cond(StatusCode::INSUFFICIENT_STORAGE, false, "quota-not-exceeded", None));
                 }
+                let colors = match &existing {
+                    Some(r) => store::override_colors(c, &r.master_id).map_err(Fail::internal)?,
+                    None => Vec::new(),
+                };
                 let id = store::put(c, coll.cal_id, existing.as_ref().map(|r| r.master_id.as_str()), &n, &projected, &raw, &actor).map_err(Fail::internal)?;
+                store::restore_override_colors(c, &id, &colors).map_err(Fail::internal)?;
                 if let Some(b) = before.as_deref() {
                     store::keep_answers(c, &id, b, &raw).map_err(Fail::internal)?;
                 }

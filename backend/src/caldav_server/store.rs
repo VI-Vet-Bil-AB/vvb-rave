@@ -23,7 +23,7 @@ pub const MAX_RESOURCES: i64 = 20_000;
 pub const MAX_CALENDAR_BYTES: i64 = 50 * 1024 * 1024;
 /// Bumped when [`super::ical_map::render`] writes objects differently, so
 /// clients fetch them again.
-const RENDER_VERSION: &str = "2";
+const RENDER_VERSION: &str = "3";
 
 /// The name of a master row's resource, as the triggers log it.
 const NAME_SQL: &str = "COALESCE(m.dav_href, m.uid || '.ics', m.id || '.ics')";
@@ -125,9 +125,12 @@ pub struct Loaded {
 
 impl Loaded {
     /// The object a client gets: the rows (and the last object a client
-    /// sent) with the guests' answers on their ATTENDEE lines.
-    pub fn render(&self, organizer: &str) -> Option<String> {
-        let text = super::ical_map::render(&self.master, &self.overrides, self.raw.as_deref(), organizer)?;
+    /// sent) with the guests' answers on their ATTENDEE lines. A meeting
+    /// that names no organizer is its organizer's by the sharing rules
+    /// (`sharing::organizer_of`: who made it, else the calendar's owner).
+    pub fn render(&self, owner_login: &str) -> Option<String> {
+        let organizer = crate::calendar::sharing::organizer_of(&self.master, owner_login).unwrap_or_else(|| owner_login.to_string());
+        let text = super::ical_map::render(&self.master, &self.overrides, self.raw.as_deref(), &organizer)?;
         Some(match &self.answers {
             Some(answers) => super::ical_map::with_answers(&text, answers),
             None => text,
@@ -312,6 +315,29 @@ pub fn delete(conn: &Connection, calendar: i64, master_id: &str) -> Result<bool,
         let n = tx.execute("DELETE FROM calendar_events WHERE id = ?1 AND calendar_id = ?2", params![master_id, calendar]).map_err(sql)?;
         Ok(n > 0)
     })
+}
+
+/// The colours the web gave changed occurrences of a series (a client's
+/// object does not carry them), by RECURRENCE-ID as stored.
+pub fn override_colors(conn: &Connection, master_id: &str) -> Result<Vec<(String, String)>, String> {
+    let mut st = conn
+        .prepare("SELECT recurrence_id, color FROM calendar_events WHERE series_id = ?1 AND recurrence_id IS NOT NULL AND color IS NOT NULL")
+        .map_err(sql)?;
+    let rows = st.query_map([master_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(sql)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(sql)
+}
+
+/// After a PUT replaced the changed occurrences: the colours of those that
+/// are still there (same RECURRENCE-ID) back on them.
+pub fn restore_override_colors(conn: &Connection, master_id: &str, colors: &[(String, String)]) -> Result<(), String> {
+    for (rid, color) in colors {
+        conn.execute(
+            "UPDATE calendar_events SET color = ?3 WHERE series_id = ?1 AND recurrence_id = ?2 AND color IS NOT ?3",
+            params![master_id, rid, color],
+        )
+        .map_err(sql)?;
+    }
+    Ok(())
 }
 
 /// After a client changed a meeting (`before` → `after`, as the client

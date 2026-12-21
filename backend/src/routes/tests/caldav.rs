@@ -549,6 +549,65 @@ async fn concurrent_writes_with_the_same_precondition_succeed_once() {
 }
 
 #[tokio::test]
+async fn organizers_and_occurrence_colours_survive_the_round_trip() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let coll = format!("/dav/calendars/alice@example.com/{uid}/");
+    let hash = e.alice.1.clone();
+    let sql = |q: &'static str| {
+        let (hash, services) = (hash.clone(), e.services.clone());
+        async move { crate::db::pool::with_user_db(&services.db_pool_manager, &hash, move |c| c.execute(q, []).map_err(|x| x.to_string())).await.unwrap() }
+    };
+
+    // An ORGANIZER without guests is the client's to keep: served as sent.
+    let lone = event("lone@x", "20270301T090000Z", "Lone").replace("X-EXAMPLE-KEEP:yes", "ORGANIZER:mailto:alice@example.com");
+    let (status, h, _) = e.dav(Some(&a), "PUT", &format!("{coll}lone.ics"), &[], &lone).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(etag(&h).is_some(), "stored as sent");
+    assert_eq!(e.dav(Some(&a), "GET", &format!("{coll}lone.ics"), &[], "").await.2, lone);
+
+    // Changed occurrences keep the colour the web gave them while they are there.
+    let series = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\n\
+BEGIN:VEVENT\r\nUID:col@x\r\nDTSTAMP:20261201T100000Z\r\nDTSTART:20270104T090000Z\r\nDTEND:20270104T100000Z\r\nRRULE:FREQ=WEEKLY;COUNT=5\r\nSUMMARY:Weekly\r\nEND:VEVENT\r\n\
+BEGIN:VEVENT\r\nUID:col@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID:20270111T090000Z\r\nDTSTART:20270111T110000Z\r\nDTEND:20270111T120000Z\r\nSUMMARY:Weekly (late)\r\nEND:VEVENT\r\n\
+BEGIN:VEVENT\r\nUID:col@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID:20270118T090000Z\r\nDTSTART:20270118T110000Z\r\nDTEND:20270118T120000Z\r\nSUMMARY:Weekly (late again)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}col.ics"), &[], series).await.0, StatusCode::CREATED);
+    sql("UPDATE calendar_events SET color = 'red' WHERE series_id IS NOT NULL AND uid = 'col@x'").await;
+    let changed = series.replace("SUMMARY:Weekly\r\n", "SUMMARY:Weekly sync\r\n").replace("SUMMARY:Weekly (late again)", "SUMMARY:Weekly (later)");
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}col.ics"), &[], &changed).await.0, StatusCode::NO_CONTENT);
+    let colours = || {
+        let (hash, services) = (hash.clone(), e.services.clone());
+        async move {
+            crate::db::pool::with_user_db(&services.db_pool_manager, &hash, |c| {
+                let mut st = c.prepare("SELECT recurrence_id, color FROM calendar_events WHERE series_id IS NOT NULL AND uid = 'col@x' ORDER BY recurrence_id").unwrap();
+                Ok(st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))).unwrap().map(Result::unwrap).collect::<Vec<_>>())
+            })
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(colours().await, [("2027-01-11T09:00:00Z".to_string(), Some("red".to_string())), ("2027-01-18T09:00:00Z".to_string(), Some("red".to_string()))]);
+    // One changed occurrence back to the series' times: its row and colour go.
+    let from = changed.find("BEGIN:VEVENT\r\nUID:col@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID:20270118").unwrap();
+    let to = from + changed[from..].find("END:VEVENT\r\n").unwrap() + "END:VEVENT\r\n".len();
+    let fewer = format!("{}{}", &changed[..from], &changed[to..]);
+    assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}col.ics"), &[], &fewer).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(colours().await, [("2027-01-11T09:00:00Z".to_string(), Some("red".to_string()))]);
+
+    // A meeting that names no organizer is its maker's, not the calendar owner's.
+    let (fam, _) = e.new_calendar(&e.alice, "Family").await;
+    let share = e.share(fam, BOB, "write").await;
+    let b = e.token(&e.bob, BOB, "calendar:dav").await;
+    let res = format!("/dav/calendars/bob@example.com/s-{share}/bobs.ics");
+    assert_eq!(e.dav(Some(&b), "PUT", &res, &[], &event("bobs@x", "20270305T090000Z", "Bob's")).await.0, StatusCode::CREATED);
+    sql("UPDATE calendar_events SET attendees = '[\"guest@example.org\"]', organizer = '', raw_ical = NULL, created_by = 'bob@example.com' WHERE uid = 'bobs@x'").await;
+    let (status, _, got) = e.dav(Some(&b), "GET", &res, &[], "").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(got.contains("ORGANIZER:mailto:bob@example.com") && !got.contains("ORGANIZER:mailto:alice"), "{got}");
+}
+
+#[tokio::test]
 async fn app_passwords_for_calendars_files_or_both() {
     let e = env_with(|c| c.files_enabled = true).await;
     let home = "/dav/calendars/alice@example.com/";

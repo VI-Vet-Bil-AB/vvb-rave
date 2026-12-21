@@ -523,16 +523,25 @@ pub fn generate(master: &CalendarEvent, overrides: &[CalendarEvent], organizer: 
 }
 
 /// Each VEVENT of an object by occurrence (`None`: the master), with its
-/// fields.
+/// fields. An ORGANIZER without guests counts for nothing (Rave writes one
+/// only with guests), so an object that names one is not taken as changed
+/// and keeps it.
 fn by_occurrence(cal: &Ical) -> Vec<(Option<String>, Fields, Component)> {
     let Some(master) = cal.components().find(|c| c.kind() == "VEVENT" && c.get("RECURRENCE-ID").is_none()) else { return Vec::new() };
-    let Some((mf, shape)) = fields_of(cal, master) else { return Vec::new() };
+    let Some((mut mf, shape)) = fields_of(cal, master) else { return Vec::new() };
+    let lone_organizer = |f: &mut Fields| {
+        if f.attendees.is_empty() {
+            f.organizer.clear();
+        }
+    };
+    lone_organizer(&mut mf);
     let form = parse_stored_time(&mf.start).map_or(TimeForm::Floating, |(_, f)| f);
     let mut out = vec![(None, mf, master.clone())];
     for c in cal.components().filter(|c| c.kind() == "VEVENT" && c.get("RECURRENCE-ID").is_some()) {
         if let (Some(rid), Some((mut f, _))) = (rid_of(cal, c, shape, form), fields_of(cal, c)) {
             f.rule = None;
             f.exdates.clear();
+            lone_organizer(&mut f);
             out.push((Some(rid), f, c.clone()));
         }
     }
