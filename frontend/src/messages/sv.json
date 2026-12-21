@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Importera kontots Drive till Filer, enbart läsning: inget ändras hos Google."
       },
-      "addImmich": "Anslut Immich"
+      "addImmich": "Anslut Immich",
+      "signInError": {
+        "partLogin": "Servern godtog inte användarnamnet eller lösenordet.",
+        "partServer": "Rave nådde inte servern. Kontrollera servernamnet och porten.",
+        "partTls": "Den säkra anslutningen misslyckades: krypteringsinställningen passar inte porten, eller så är serverns certifikat inte betrott.",
+        "tried": "Användarnamn som provades: {usernames}.",
+        "forms": "Kontrollera lösenordet. Servrar vill ha olika användarnamn: hela adressen, bara delen före @ eller en aliasadress.",
+        "signedInAs": "Servern godtog inte hela adressen som användarnamn, men väl ”{username}”: det sparas."
+      }
     },
     "admin": {
       "title": "Användare",

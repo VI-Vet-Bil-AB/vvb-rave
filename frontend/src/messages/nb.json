@@ -2096,7 +2096,15 @@
         "title": "Google Disk",
         "description": "Importer kontoens Disk til Filer, kun lesing: ingenting endres hos Google."
       },
-      "addImmich": "Koble til Immich"
+      "addImmich": "Koble til Immich",
+      "signInError": {
+        "partLogin": "Serveren godtok ikke brukernavnet eller passordet.",
+        "partServer": "Rave fikk ikke kontakt med serveren. Sjekk servernavnet og porten.",
+        "partTls": "Den sikre tilkoblingen mislyktes: krypteringsvalget passer ikke til porten, eller serverens sertifikat er ikke klarert.",
+        "tried": "Brukernavn som ble prøvd: {usernames}.",
+        "forms": "Sjekk passordet. Servere vil ha ulike brukernavn: hele adressen, bare delen før @ eller en aliasadresse.",
+        "signedInAs": "Serveren godtok ikke hele adressen som brukernavn, men godtok «{username}»: det lagres."
+      }
     },
     "admin": {
       "title": "Brukere",

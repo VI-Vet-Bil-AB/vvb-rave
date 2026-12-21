@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Importar el Drive de esta cuenta a Archivos, solo lectura: en Google no cambia nada."
       },
-      "addImmich": "Conectar Immich"
+      "addImmich": "Conectar Immich",
+      "signInError": {
+        "partLogin": "El servidor rechazó el nombre de usuario o la contraseña.",
+        "partServer": "Rave no pudo conectar con el servidor. Revisa el nombre del servidor y el puerto.",
+        "partTls": "La conexión segura falló: el cifrado elegido no corresponde al puerto, o el certificado del servidor no es de confianza.",
+        "tried": "Nombre de usuario probado: {usernames}.",
+        "forms": "Revisa la contraseña. Cada servidor espera un nombre de usuario distinto: la dirección completa, solo la parte antes de @ o una dirección alias.",
+        "signedInAs": "El servidor no aceptó la dirección completa como nombre de usuario, pero sí «{username}»: es el que se guarda."
+      }
     },
     "admin": {
       "title": "Usuarios",

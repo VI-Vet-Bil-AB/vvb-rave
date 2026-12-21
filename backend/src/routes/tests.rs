@@ -6766,6 +6766,50 @@
             assert_eq!(s.remote.state.lock().unwrap().logins, 0);
         }
 
+        const OWN: &str = r#"{"name":"Work","host":"mail.example.com","port":993,"security":"tls","username":"alice@example.com","password":"secret","fetch_spam":false}"#;
+
+        #[tokio::test]
+        async fn a_refused_address_is_tried_once_more_as_the_part_before_the_at() {
+            let s = setup(true);
+            s.remote.state.lock().unwrap().username = Some("alice".into());
+            let (status, body) = call_json(s.app.clone(), "POST", "/api/fetch-accounts/test", auth(&s), OWN).await;
+            assert_eq!((status, &body["signed_in_as"]), (StatusCode::OK, &serde_json::json!("alice")), "{body}");
+            let (status, created) = call_json(s.app.clone(), "POST", "/api/fetch-accounts", auth(&s), OWN).await;
+            assert_eq!(status, StatusCode::CREATED, "{created}");
+            // Saved with the username that worked; its address stays the identity.
+            assert_eq!(created["username"], "alice");
+            let (_, ids) = call_json(s.app.clone(), "GET", "/api/identities", auth(&s), "").await;
+            let ids = ids["identities"].as_array().cloned().unwrap_or_default();
+            assert!(ids.iter().any(|i| i["email"] == "alice@example.com" && i["account_id"] == created["id"]), "{ids:?}");
+            // Test, then add (each the address and its retry); the first fetch after it may sign in as "alice" too.
+            let tried = s.remote.state.lock().unwrap().usernames.clone();
+            assert_eq!(tried[..4], ["alice@example.com", "alice", "alice@example.com", "alice"]);
+            assert!(tried[4..].iter().all(|u| u == "alice"), "{tried:?}");
+        }
+
+        #[tokio::test]
+        async fn a_refused_login_names_the_usernames_tried_and_tries_at_most_one_more() {
+            let s = setup(true);
+            s.remote.state.lock().unwrap().username = Some("al".into());
+            let (status, body) = call_json(s.app.clone(), "POST", "/api/fetch-accounts", auth(&s), OWN).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            assert_eq!(body["error"]["code"], "FETCH_AUTH_FAILED");
+            assert_eq!(body["error"]["detail"], "alice@example.com, alice");
+            assert_eq!(s.remote.state.lock().unwrap().usernames.len(), 2);
+            // A wrong password at Gmail: the full address only, no second try.
+            s.remote.state.lock().unwrap().usernames.clear();
+            let (_, body) = call_json(s.app.clone(), "POST", "/api/fetch-accounts", auth(&s), &NEW.replace("secret", "nope")).await;
+            assert_eq!((&body["error"]["code"], &body["error"]["detail"]), (&serde_json::json!("FETCH_AUTH_FAILED"), &serde_json::json!("anna@gmail.com")));
+            assert_eq!(s.remote.state.lock().unwrap().usernames, ["anna@gmail.com"]);
+            // A server that is down is not tried again under another name.
+            s.remote.state.lock().unwrap().usernames.clear();
+            s.remote.state.lock().unwrap().username = None;
+            s.remote.state.lock().unwrap().connect_error = Some(crate::fetch::FetchError::new("SERVER_TLS_FAILED", "tls"));
+            let (_, body) = call_json(s.app.clone(), "POST", "/api/fetch-accounts/test", auth(&s), OWN).await;
+            assert_eq!(body["error"]["code"], "SERVER_TLS_FAILED");
+            assert_eq!(s.remote.state.lock().unwrap().usernames.len(), 1);
+        }
+
         /// A token endpoint answering every request with `body` (JSON).
         async fn fake_token_endpoint(body: String) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
             use tokio::io::{AsyncReadExt, AsyncWriteExt};

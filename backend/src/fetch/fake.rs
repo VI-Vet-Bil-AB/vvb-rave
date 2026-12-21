@@ -40,7 +40,11 @@ pub struct FakeFolder {
 pub struct FakeState {
     pub folders: BTreeMap<String, FakeFolder>,
     pub password: String,
+    /// The only username the server takes (None: any).
+    pub username: Option<String>,
     pub logins: u32,
+    /// Every username a login was tried with.
+    pub usernames: Vec<String>,
     /// Every host a connection was tried to.
     pub hosts: Vec<String>,
     /// (from folder, uids, to folder) of every move (UID MOVE, or the
@@ -280,7 +284,8 @@ impl RemoteConnector for FakeRemote {
     async fn connect(&self, login: &RemoteLogin) -> Result<Box<dyn RemoteSession>, FetchError> {
         let mut s = self.state.lock().unwrap();
         s.hosts.push(login.host.clone());
-        if login.password != s.password {
+        s.usernames.push(login.username.clone());
+        if login.password != s.password || s.username.as_ref().is_some_and(|u| *u != login.username) {
             return Err(FetchError::new(codes::AUTH_FAILED, "rejected"));
         }
         if let Some(e) = s.connect_error.clone() {

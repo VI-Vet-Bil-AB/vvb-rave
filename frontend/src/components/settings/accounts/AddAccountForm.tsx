@@ -12,6 +12,7 @@ import { CheckRow, fieldLabelClass, inputClass } from "../SettingsUi";
 import { DeliverFolderPicker } from "./DeliverFolder";
 import { ExistingMailChoice, type ExistingMail } from "./ExistingMailChoice";
 import { ProviderIcon } from "./ProviderIcon";
+import { SignInError } from "./SignInError";
 import { DEFAULT_PORT, PROVIDER_NAME, ServerFields, type ServerState } from "./SignInForm";
 import { googlePasswordRefused, nameTaken, type AccountsContext, type Provider } from "./model";
 
@@ -67,7 +68,7 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
   const [backfillDays, setBackfillDays] = useState("7");
   const [usePassword, setUsePassword] = useState(false);
   const [server, setServer] = useState<ServerState>({ host: "", port: "993", security: "tls", username: "", password: "" });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [googleRefused, setGoogleRefused] = useState(false);
   const autoconfig = useAutoconfig();
   const save = useSaveFetchAccount();
@@ -168,13 +169,16 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
       {
         onSuccess: (created) => {
           toast.success(!receive ? t("addedNoFetch") : existing === "all" ? ti("addedOffered") : to("added"));
+          // The server took only the part before @ as the username.
+          const typed = server.username.trim();
+          if (typed.includes("@") && created.username === typed.split("@")[0]) toast.success(t("signInError.signedInAs", { username: created.username }));
           if (created.send_error) toast.error(t("sendNotOn", { reason: created.send_error.message }));
           // The calendar needs Google's own sign-in: that comes next.
           if (wantsCalendar) connectGoogle.mutate(email.trim(), { onError: (e) => toast.error(errorMessage(e)) });
           onDone();
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
           setGoogleRefused(googlePasswordRefused(e, server.host));
         },
       },
@@ -326,12 +330,8 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
         )}
       </div>
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      {error && googleRefused && <p className="text-xs text-amber-700 dark:text-amber-400">{to("hintAppPasswordGoogle")}</p>}
+      <SignInError error={error} />
+      {!!error && googleRefused && <p className="text-xs text-amber-700 dark:text-amber-400">{to("hintAppPasswordGoogle")}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         {!viaOauth && (

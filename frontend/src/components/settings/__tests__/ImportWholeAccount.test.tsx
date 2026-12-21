@@ -161,7 +161,7 @@ describe("Import the whole account", () => {
     fireEvent.change(await screen.findByLabelText("Password or app password"), { target: { value: "normal-password" } });
     fireEvent.click(screen.getByRole("button", { name: /^Add account$/ }));
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/rejected the username or password/);
+    expect(alert.textContent).toMatch(/refused the username or password/);
     // Once, right after the error (no longer above the fields).
     const hints = screen.getAllByText(/Turn on 2-Step Verification first/);
     expect(hints).toHaveLength(1);
@@ -173,7 +173,7 @@ describe("Import the whole account", () => {
     fireEvent.change(await screen.findByLabelText("Password or app password"), { target: { value: "pw" } });
     fireEvent.click(screen.getByRole("button", { name: /^Add account$/ }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/rejected the username or password/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/refused the username or password/);
     expect(screen.queryByText(/2-Step Verification/)).toBeNull();
   });
 

@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Importer le Drive de ce compte dans Fichiers, en lecture seule : rien ne change chez Google."
       },
-      "addImmich": "Connecter Immich"
+      "addImmich": "Connecter Immich",
+      "signInError": {
+        "partLogin": "Le serveur a refusé le nom d’utilisateur ou le mot de passe.",
+        "partServer": "Rave n’a pas pu joindre le serveur. Vérifiez le nom du serveur et le port.",
+        "partTls": "La connexion sécurisée a échoué : le chiffrement choisi ne correspond pas au port, ou le certificat du serveur n’est pas reconnu.",
+        "tried": "Nom d’utilisateur essayé : {usernames}.",
+        "forms": "Vérifiez le mot de passe. Les serveurs attendent des noms d’utilisateur différents : l’adresse complète, seulement la partie avant @, ou une adresse alias.",
+        "signedInAs": "Le serveur n’a pas accepté l’adresse complète comme nom d’utilisateur, mais a accepté « {username} » : c’est celui qui est enregistré."
+      }
     },
     "admin": {
       "title": "Utilisateurs",

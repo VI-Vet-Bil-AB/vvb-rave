@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Das Drive dieses Kontos in Dateien importieren, nur lesend: Bei Google ändert sich nichts."
       },
-      "addImmich": "Immich verbinden"
+      "addImmich": "Immich verbinden",
+      "signInError": {
+        "partLogin": "Der Server hat den Benutzernamen oder das Passwort abgelehnt.",
+        "partServer": "Rave hat den Server nicht erreicht. Prüfe den Servernamen und den Port.",
+        "partTls": "Die sichere Verbindung ist fehlgeschlagen: Die Verschlüsselung passt nicht zum Port, oder dem Zertifikat des Servers wird nicht vertraut.",
+        "tried": "Versuchter Benutzername: {usernames}.",
+        "forms": "Prüfe das Passwort. Server erwarten unterschiedliche Benutzernamen: die ganze Adresse, nur den Teil vor dem @ oder eine Alias-Adresse.",
+        "signedInAs": "Der Server hat die ganze Adresse als Benutzernamen nicht angenommen, aber „{username}“: Das wird gespeichert."
+      }
     },
     "admin": {
       "title": "Benutzer",

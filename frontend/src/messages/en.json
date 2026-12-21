@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Import this account's Drive into Files, read only: nothing changes at Google."
       },
-      "addImmich": "Connect Immich"
+      "addImmich": "Connect Immich",
+      "signInError": {
+        "partLogin": "The server refused the username or password.",
+        "partServer": "Rave could not reach the server. Check the server name and the port.",
+        "partTls": "The secure connection failed: the encryption setting does not match the port, or the server's certificate is not trusted.",
+        "tried": "Username tried: {usernames}.",
+        "forms": "Check the password. Servers differ in the username they want: the full address, only the part before @, or an alias address.",
+        "signedInAs": "The server did not take the full address as the username, but took “{username}”: that is saved."
+      }
     },
     "admin": {
       "title": "Users",

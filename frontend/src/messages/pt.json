@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Importar o Drive desta conta para Arquivos, só leitura: nada muda no Google."
       },
-      "addImmich": "Ligar Immich"
+      "addImmich": "Ligar Immich",
+      "signInError": {
+        "partLogin": "O servidor recusou o nome de utilizador ou a palavra-passe.",
+        "partServer": "O Rave não conseguiu chegar ao servidor. Verifique o nome do servidor e a porta.",
+        "partTls": "A ligação segura falhou: a encriptação escolhida não corresponde à porta, ou o certificado do servidor não é de confiança.",
+        "tried": "Nome de utilizador tentado: {usernames}.",
+        "forms": "Verifique a palavra-passe. Cada servidor espera um nome de utilizador diferente: o endereço completo, só a parte antes de @ ou um endereço alternativo.",
+        "signedInAs": "O servidor não aceitou o endereço completo como nome de utilizador, mas aceitou «{username}»: é esse que fica guardado."
+      }
     },
     "admin": {
       "title": "Usuários",

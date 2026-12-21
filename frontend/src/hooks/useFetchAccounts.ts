@@ -212,6 +212,8 @@ export interface FetchTestResult {
   spam_folder: string | null;
   trash_folder: string | null;
   all_mail: boolean;
+  /** The server refused the username given but took the part before @ (that one). */
+  signed_in_as?: string;
 }
 
 export interface AutoconfigResult {

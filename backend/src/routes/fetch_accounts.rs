@@ -398,6 +398,61 @@ pub struct TestResult {
     pub trash_folder: Option<String>,
     /// Cleanup would look at All Mail (Gmail) rather than INBOX and Sent.
     pub all_mail: bool,
+    /// The server refused the username given but took this form of it (the
+    /// part before @, see [`username_variant`]); absent when it took the
+    /// username as given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signed_in_as: Option<String>,
+}
+
+/// Providers whose IMAP login is always the full address: no other form is tried there.
+fn full_address_only(host: &str) -> bool {
+    let h = host.trim().to_ascii_lowercase();
+    ["gmail.com", "googlemail.com", "outlook.com", "office365.com", "icloud.com", "me.com", "yahoo.com", "aol.com"]
+        .iter()
+        .any(|d| h == *d || h.ends_with(&format!(".{d}")))
+}
+
+/// The other form of a username worth one more try after the server refused
+/// it: the part before @ of a full address (many servers want only that).
+/// None for a username without @, and for providers that always want the
+/// full address.
+pub(crate) fn username_variant(username: &str, host: &str) -> Option<String> {
+    let (local, domain) = username.trim().split_once('@')?;
+    if local.is_empty() || domain.is_empty() || full_address_only(host) {
+        return None;
+    }
+    Some(local.to_string())
+}
+
+/// A refused login: `FETCH_AUTH_FAILED` with the username(s) tried as its
+/// detail ("alice@example.com" or "alice@example.com, alice"), so the form
+/// can say which one the server refused and suggest the other forms. Only
+/// the usernames: never the password.
+fn refused_as(tried: &[&str]) -> FetchError {
+    FetchError::new(codes::AUTH_FAILED, "The other server rejected the username or password").with_detail(tried.join(", "))
+}
+
+/// [`try_login`], and when the server refuses a password login, at most one
+/// more attempt with the part before @ ([`username_variant`]); never more,
+/// as some servers lock an account after a few failures. A lockout or any
+/// other failure is not retried. On success, `signed_in_as` names the form
+/// that worked when it was not the one given.
+async fn try_login_forms(svc: &FetchService, login: &RemoteLogin) -> Result<TestResult, FetchError> {
+    match try_login(svc, login).await {
+        Err(e) if e.is_auth() && !login.xoauth2 => {
+            let Some(variant) = username_variant(&login.username, &login.host) else {
+                return Err(refused_as(&[&login.username]));
+            };
+            let other = RemoteLogin { username: variant.clone(), ..login.clone() };
+            match try_login(svc, &other).await {
+                Ok(r) => Ok(TestResult { signed_in_as: Some(variant), ..r }),
+                Err(e2) if e2.is_auth() => Err(refused_as(&[&login.username, &variant])),
+                Err(e2) => Err(e2),
+            }
+        }
+        other => other,
+    }
 }
 
 async fn try_login(svc: &FetchService, login: &RemoteLogin) -> Result<TestResult, FetchError> {
@@ -412,6 +467,7 @@ async fn try_login(svc: &FetchService, login: &RemoteLogin) -> Result<TestResult
         spam_folder: crate::fetch::cycle::folder_for(&folders, crate::fetch::deliver::Role::Spam),
         trash_folder: trash,
         all_mail: folders.iter().any(|f| f.has("\\All") && sources.contains(&f.name)),
+        signed_in_as: None,
     })
 }
 
@@ -480,7 +536,13 @@ pub async fn test_connection(
 ) -> Result<Response, AppError> {
     let svc = service(fetch)?;
     let login = login_from(&svc, &session.user_hash, &input.account, input.id, &session.email).await?;
-    Ok(Json(try_login(&svc, &login).await?).into_response())
+    // A saved account's stored password is tried as it is: no other username.
+    let r = if input.id.is_some() && input.account.password.as_deref().is_none_or(str::is_empty) {
+        try_login(&svc, &login).await.map_err(|e| if e.is_auth() { refused_as(&[&login.username]) } else { e })?
+    } else {
+        try_login_forms(&svc, &login).await?
+    };
+    Ok(Json(r).into_response())
 }
 
 /// `POST /api/fetch-accounts`: the login is tried before the account is saved.
@@ -493,10 +555,15 @@ pub async fn create(
 ) -> Result<Response, AppError> {
     let svc = service(fetch)?;
     note(&svc, &session);
-    let f = fields(&svc, &input, &session.email)?;
+    let mut f = fields(&svc, &input, &session.email)?;
     check_limit(&svc, &session.user_hash).await?;
     let login = login_from(&svc, &session.user_hash, &input, None, &session.email).await?;
-    try_login(&svc, &login).await?;
+    // The address typed stays the account's sender identity when the server
+    // only took the part before @ as its username.
+    let address = f.username.clone();
+    if let Some(variant) = try_login_forms(&svc, &login).await?.signed_in_as {
+        f.username = variant;
+    }
     let seal = svc.sealer(&session.user_hash);
     let password = login.password.clone();
     let now = crate::fetch::now();
@@ -506,7 +573,7 @@ pub async fn create(
         .await
         .map_err(AppError::InternalError)?;
     let account = svc.load(&session.user_hash, id).await?;
-    link_new_account(&svc.db, &session.user_hash, &account, &input.sender_name).await.map_err(AppError::InternalError)?;
+    link_new_account_as(&svc.db, &session.user_hash, &account, &input.sender_name, &address).await.map_err(AppError::InternalError)?;
     if input.import_whole {
         db::pool::with_user_db(&svc.db, &session.user_hash, move |c| db::fetch_import::offer(c, id, now))
             .await
@@ -542,7 +609,19 @@ pub async fn link_new_account(
     account: &FetchAccount,
     sender_name: &str,
 ) -> Result<Option<i64>, String> {
-    let (id, email, name) = (account.id, account.username.clone(), sender_name.trim().chars().take(100).collect::<String>());
+    link_new_account_as(dbm, user_hash, account, sender_name, &account.username).await
+}
+
+/// [`link_new_account`] with the address its identity gets (the one typed,
+/// when the server signs in with only the part before @).
+pub async fn link_new_account_as(
+    dbm: &db::pool::DbPoolManager,
+    user_hash: &str,
+    account: &FetchAccount,
+    sender_name: &str,
+    address: &str,
+) -> Result<Option<i64>, String> {
+    let (id, email, name) = (account.id, address.trim().to_string(), sender_name.trim().chars().take(100).collect::<String>());
     let account_name = account.name.clone();
     let identity = db::pool::with_user_db(dbm, user_hash, move |c| {
         db::fetch_accounts::link_calendars(c)?;
@@ -765,7 +844,7 @@ pub async fn update(
         || f.username != old.username;
     if login_changed {
         let login = login_from(&svc, &session.user_hash, &input, Some(id), &session.email).await?;
-        try_login(&svc, &login).await?;
+        try_login(&svc, &login).await.map_err(|e| if e.is_auth() && !login.xoauth2 { refused_as(&[&login.username]) } else { e })?;
     }
     let sealed = new_password.map(|p| svc.seal_secret(&session.user_hash, id, p.as_bytes()));
     let now = crate::fetch::now();
@@ -1512,6 +1591,20 @@ mod tests {
     /// Server time: what the cutoff falls back to without any zone.
     fn server_day(now: DateTime<Utc>) -> i64 {
         first_instant(&chrono::Local, now.with_timezone(&chrono::Local).date_naive()).unwrap()
+    }
+
+    #[test]
+    fn only_the_part_before_the_at_is_tried_as_another_username() {
+        assert_eq!(username_variant("alice@example.com", "mail.example.com").as_deref(), Some("alice"));
+        assert_eq!(username_variant(" alice@example.com ", "mail.example.com").as_deref(), Some("alice"));
+        // Already without @, or nothing before or after it: nothing else to try.
+        assert_eq!(username_variant("alice", "mail.example.com"), None);
+        assert_eq!(username_variant("@example.com", "mail.example.com"), None);
+        assert_eq!(username_variant("alice@", "mail.example.com"), None);
+        // Providers that always take the full address.
+        for host in ["imap.gmail.com", "outlook.office365.com", "imap-mail.outlook.com", "imap.mail.me.com", "imap.mail.yahoo.com"] {
+            assert_eq!(username_variant("alice@example.com", host), None, "{host}");
+        }
     }
 
     #[test]

@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "De Drive van dit account importeren in Bestanden, alleen lezen: bij Google verandert niets."
       },
-      "addImmich": "Immich koppelen"
+      "addImmich": "Immich koppelen",
+      "signInError": {
+        "partLogin": "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
+        "partServer": "Rave kon de server niet bereiken. Controleer de servernaam en de poort.",
+        "partTls": "De beveiligde verbinding is mislukt: de versleuteling past niet bij de poort, of het certificaat van de server wordt niet vertrouwd.",
+        "tried": "Geprobeerde gebruikersnaam: {usernames}.",
+        "forms": "Controleer het wachtwoord. Servers verwachten verschillende gebruikersnamen: het volledige adres, alleen het deel vóór de @ of een aliasadres.",
+        "signedInAs": "De server nam het volledige adres niet aan als gebruikersnaam, maar wel ‘{username}’: dat wordt opgeslagen."
+      }
     },
     "admin": {
       "title": "Gebruikers",

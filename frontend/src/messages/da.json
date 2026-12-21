@@ -2096,7 +2096,15 @@
         "title": "Google Drev",
         "description": "Importér kontoens Drev til Filer, kun læsning: intet ændres hos Google."
       },
-      "addImmich": "Forbind Immich"
+      "addImmich": "Forbind Immich",
+      "signInError": {
+        "partLogin": "Serveren afviste brugernavnet eller adgangskoden.",
+        "partServer": "Rave kunne ikke nå serveren. Tjek servernavnet og porten.",
+        "partTls": "Den sikre forbindelse mislykkedes: krypteringsindstillingen passer ikke til porten, eller serverens certifikat er ikke betroet.",
+        "tried": "Brugernavn, der blev prøvet: {usernames}.",
+        "forms": "Tjek adgangskoden. Servere vil have forskellige brugernavne: hele adressen, kun delen før @ eller en aliasadresse.",
+        "signedInAs": "Serveren godtog ikke hele adressen som brugernavn, men tog imod »{username}«: det gemmes."
+      }
     },
     "admin": {
       "title": "Brugere",

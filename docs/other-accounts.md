@@ -159,6 +159,17 @@ password for IMAP:
 | Yahoo | An app password (Account security → Generate app password) |
 | Most hosting companies (One.com, Loopia, Binero, ...) | The mailbox password |
 
+When signing in fails, the form says which part failed: the **username or password** (with the
+username that was tried), the **server** (it could not be reached: the server name or the port is
+wrong, or the server is down), or the **secure connection** (the encryption does not match the
+port, or the server's certificate is not trusted). Servers differ in the username they want: the
+full address, only the part before @, or an alias address. When a server refuses the full address
+(`alice@example.com`), Rave tries once more with only the part before @ (`alice`) and keeps that
+username when it works; the account's address stays `alice@example.com`. Never more than that one
+extra attempt, as some servers lock an account after a few failed logins, and never at providers
+that always take the full address (Gmail, Outlook, iCloud, Yahoo, AOL). *Test* on an account's card
+does the same for a new password.
+
 Options:
 
 - **Also fetch its spam folder**: the source's spam folder (`\Junk`, or one named Spam, Junk,

@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Importa il Drive di questo account in File, in sola lettura: su Google non cambia nulla."
       },
-      "addImmich": "Collega Immich"
+      "addImmich": "Collega Immich",
+      "signInError": {
+        "partLogin": "Il server ha rifiutato il nome utente o la password.",
+        "partServer": "Rave non è riuscito a raggiungere il server. Controlla il nome del server e la porta.",
+        "partTls": "La connessione sicura non è riuscita: la cifratura scelta non corrisponde alla porta, oppure il certificato del server non è attendibile.",
+        "tried": "Nome utente provato: {usernames}.",
+        "forms": "Controlla la password. I server vogliono nomi utente diversi: l’indirizzo completo, solo la parte prima della @ o un indirizzo alias.",
+        "signedInAs": "Il server non ha accettato l’indirizzo completo come nome utente, ma ha accettato «{username}»: viene salvato quello."
+      }
     },
     "admin": {
       "title": "Utenti",

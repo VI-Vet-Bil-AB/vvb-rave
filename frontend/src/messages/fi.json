@@ -2096,7 +2096,15 @@
         "title": "Google Drive",
         "description": "Tuo tämän tilin Drive Tiedostoihin, vain luku: Googlessa ei muutu mitään."
       },
-      "addImmich": "Yhdistä Immich"
+      "addImmich": "Yhdistä Immich",
+      "signInError": {
+        "partLogin": "Palvelin hylkäsi käyttäjätunnuksen tai salasanan.",
+        "partServer": "Rave ei saanut yhteyttä palvelimeen. Tarkista palvelimen nimi ja portti.",
+        "partTls": "Suojattu yhteys epäonnistui: salausasetus ei sovi porttiin, tai palvelimen varmenteeseen ei luoteta.",
+        "tried": "Kokeiltu käyttäjätunnus: {usernames}.",
+        "forms": "Tarkista salasana. Palvelimet haluavat eri käyttäjätunnuksia: koko osoitteen, vain @-merkkiä edeltävän osan tai aliasosoitteen.",
+        "signedInAs": "Palvelin ei hyväksynyt koko osoitetta käyttäjätunnukseksi, mutta hyväksyi ”{username}”: se tallennetaan."
+      }
     },
     "admin": {
       "title": "Käyttäjät",
