@@ -307,6 +307,8 @@ async fn worker_loop(user_hash: String, shared_creds: Arc<RwLock<ImapCredentials
             search: Some(search_engine.clone()),
         })
         .await;
+        // A mail import from a file a restart (or a missing login) left running.
+        crate::fetch::mail_import::resume_pending(&user_hash).await;
         let max_uid_before = inbox_max_uid(&db_pool_manager, &user_hash).await;
 
         match tokio::time::timeout(
