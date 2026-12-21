@@ -1,7 +1,7 @@
 "use client";
 
 import { descriptionToPlain } from "./EventDescription";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { AnimatePresence } from "framer-motion";
 import { X, Plus, MapPin, AlignLeft, Link, Users, Bell, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useUiStore } from "@/stores/useUiStore";
 import { useCalDavAccounts } from "@/hooks/useCalDavAccounts";
 import { useGraphCalendars } from "@/hooks/useGraphCalendars";
+import { useOwnCalendarList } from "@/hooks/useOwnCalendars";
 import { useGoogleCalendars,
   useCreateEvent,
   useUpdateEvent,
@@ -126,8 +127,19 @@ export function EventForm() {
   const isPending = createEvent.isPending || updateEvent.isPending;
 
   const [form, setForm] = useState<FormState>(FORM_DEFAULTS);
-  // Which calendar a new event goes into: "" (Rav), "<account>|<calendar id>"
-  // (Google), "caldav:<calendar>" or "graph:<calendar>" (Outlook / Microsoft 365).
+  // Rave's own calendars: "" is the default, "rave:<id>" another of them.
+  const own = useOwnCalendarList();
+  const tq = useTranslations("calendar.quickList");
+  const ownLabel = (c: { name: string }) => c.name || tq("raveCalendar");
+  const ownOf = useCallback(
+    (key: string) => (key === "" ? own.find((c) => c.default) : own.find((c) => `rave:${c.id}` === key)),
+    [own],
+  );
+  // Which own calendar an event being changed moves to (null: where it is).
+  const [moveTo, setMoveTo] = useState<number | null>(null);
+  // Which calendar a new event goes into: "" (Rave's default), "rave:<id>"
+  // (another of Rave's own), "<account>|<calendar id>" (Google),
+  // "caldav:<calendar>" or "graph:<calendar>" (Outlook / Microsoft 365).
   const [target, setTarget] = useState<string>(() => {
     try {
       return localStorage.getItem(TARGET_KEY) ?? "";
@@ -158,7 +170,18 @@ export function EventForm() {
     ],
     [google, caldav, graph],
   );
-  const targetValid = target === "" || writableCalendars.some((c) => c.key === target);
+  const targetValid = target === "" || (target.startsWith("rave:") ? !!ownOf(target) : writableCalendars.some((c) => c.key === target));
+  const editingOwnCalendar = isEditing ? editingEvent?.calendar_id : undefined;
+  // The own calendar the event is (or goes) in: an event without a colour of its own takes its colour.
+  const formCalendar = isEditing
+    ? own.find((c) => c.id === (moveTo ?? editingOwnCalendar))
+    : ownOf(targetValid ? target : "");
+  const calendarColor = formCalendar?.color;
+  /** A new calendar for the form: the colour follows it unless the user picked another. */
+  const chooseCalendar = (next: typeof formCalendar, apply: () => void) => {
+    apply();
+    if (next) setForm((f) => (f.color === (calendarColor ?? "blue") ? { ...f, color: next.color } : f));
+  };
 
   const showField = (field: keyof OptionalFields) =>
     setForm((f) => ({ ...f, visible: { ...f.visible, [field]: true } }));
@@ -179,6 +202,11 @@ export function EventForm() {
     });
   };
 
+  // Read when the form opens, not a reason to reset it.
+  const calendarColorRef = useRef(calendarColor);
+  useEffect(() => {
+    calendarColorRef.current = calendarColor;
+  }, [calendarColor]);
   useEffect(() => {
     if (!showEventForm) return;
 
@@ -232,10 +260,12 @@ export function EventForm() {
 
       setForm({
         ...FORM_DEFAULTS,
+        color: calendarColorRef.current ?? FORM_DEFAULTS.color,
         startTime: formatDateTimeLocal(start),
         endTime: formatDateTimeLocal(end),
       });
     }
+    setMoveTo(null);
   }, [showEventForm, editingEvent, selectedDate]);
 
   // Changing a repeating event first asks which occurrences it applies to.
@@ -286,11 +316,13 @@ export function EventForm() {
             end_time: formattedEnd,
             all_day: allDay,
             meeting_url: meetingUrl.trim() || undefined,
-            color,
+            // The calendar's colour: none of its own, so it follows the calendar's.
+            color: calendarColor && color === calendarColor ? "" : color,
             reminder_minutes: reminderMinutes ?? undefined,
             attendees: attendeesJson,
             // Only a changed repetition is sent ("" ends it).
             recurrence_rule: ruleChanged ? rule : undefined,
+            calendar_id: moveTo !== null && moveTo !== editingOwnCalendar ? moveTo : undefined,
         };
         if (editingEvent && isRecurringEvent(editingEvent)) {
           setPendingUpdate(update);
@@ -306,15 +338,17 @@ export function EventForm() {
         }
         const caldavCalendar = chosen.startsWith("caldav:") ? Number(chosen.slice(7)) : undefined;
         const graphCalendar = chosen.startsWith("graph:") ? Number(chosen.slice(6)) : undefined;
+        const ownCalendar = chosen.startsWith("rave:") ? Number(chosen.slice(5)) : undefined;
         const [accountId, ...calParts] = chosen.split("|");
         createEvent.mutate(
           {
             google:
-              chosen && caldavCalendar === undefined && graphCalendar === undefined
+              chosen && caldavCalendar === undefined && graphCalendar === undefined && ownCalendar === undefined
                 ? { account_id: Number(accountId), calendar_id: calParts.join("|") }
                 : undefined,
             caldav: caldavCalendar,
             graph: graphCalendar,
+            calendar: ownCalendar,
             time_zone: browserTimeZone(),
             title: title.trim(),
             description: description.trim(),
@@ -323,7 +357,7 @@ export function EventForm() {
             end_time: formattedEnd,
             all_day: allDay,
             meeting_url: meetingUrl.trim() || undefined,
-            color,
+            color: calendarColor && color === calendarColor ? "" : color,
             reminder_minutes: reminderMinutes ?? undefined,
             attendees: attendeesJson,
             recurrence_rule: rule || undefined,
@@ -332,7 +366,7 @@ export function EventForm() {
         );
       }
     },
-    [form, isEditing, editingEventId, editingEvent, createEvent, updateEvent, closeEventForm, target, targetValid, ruleChanged, onSaveError],
+    [form, isEditing, editingEventId, editingEvent, createEvent, updateEvent, closeEventForm, target, targetValid, ruleChanged, onSaveError, calendarColor, moveTo, editingOwnCalendar],
   );
 
   const addButtons = [
@@ -373,16 +407,50 @@ export function EventForm() {
           aria-label={tf("titleLabel")}
         />
 
-        {/* Calendar (new events only; an event stays in its calendar) */}
-        {!isEditing && writableCalendars.length > 0 && (
+        {/* Calendar: where a new event goes; an event of Rave's own calendars can move between them */}
+        {isEditing && editingOwnCalendar !== undefined && own.length > 1 && (
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{tf("calendar")}</span>
+            <select
+              value={moveTo ?? editingOwnCalendar}
+              onChange={(e) => {
+                const id = Number(e.target.value);
+                chooseCalendar(own.find((c) => c.id === id), () => setMoveTo(id));
+              }}
+              className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+              data-testid="event-calendar-move"
+            >
+              {own.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {ownLabel(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!isEditing && (writableCalendars.length > 0 || own.length > 1) && (
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">{tf("calendar")}</span>
             <select
               value={targetValid ? target : ""}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(e) => {
+                const key = e.target.value;
+                chooseCalendar(ownOf(key), () => setTarget(key));
+              }}
               className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+              data-testid="event-calendar-target"
             >
-              <option value="">{tf("thisServer")}</option>
+              {own.length > 1 ? (
+                <optgroup label={tf("thisServer")}>
+                  {own.map((c) => (
+                    <option key={c.id} value={c.default ? "" : `rave:${c.id}`}>
+                      {ownLabel(c)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                <option value="">{tf("thisServer")}</option>
+              )}
               {Object.entries(
                 writableCalendars.reduce<Record<string, typeof writableCalendars>>((acc, c) => {
                   (acc[c.account] ??= []).push(c);

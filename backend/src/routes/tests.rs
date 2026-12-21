@@ -9269,6 +9269,8 @@ mod chat_search;
 #[cfg(feature = "matrix")]
 mod chat_state;
 
+mod calendars;
+
 mod route_table;
 
 mod shared_access;

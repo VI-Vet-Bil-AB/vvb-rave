@@ -11,6 +11,7 @@ import { applyBoardUpdate, showTaskNotify, type BoardUpdateEvent, type TaskNotif
 import { applyJobProgress } from "@/hooks/useTagJobs";
 import { applyFilesChanged, type FilesChangedEvent } from "@/hooks/useFiles";
 import { applyNotebookChanged, type NotebookChangedEvent } from "@/hooks/useNotebook";
+import { applyCalendarChanged, type CalendarChangedEvent } from "@/hooks/useOwnCalendars";
 import { sentFolderName } from "@/lib/folders";
 import type { TagJob } from "@/types/generated/TagJob";
 import { INITIAL_LIVE_PROBE, LIVE_OPEN_TIMEOUT_MS, nextLiveProbe, type LiveEvent } from "@/lib/liveUpdates";
@@ -36,7 +37,7 @@ export interface MailEvent {
 
 interface WebSocketMessage {
   accountId: string;
-  event: MailEvent | ChatWsEvent | BoardUpdateEvent | TaskNotifyEvent | FilesChangedEvent | NotebookChangedEvent;
+  event: MailEvent | ChatWsEvent | BoardUpdateEvent | TaskNotifyEvent | FilesChangedEvent | NotebookChangedEvent | CalendarChangedEvent;
 }
 
 /** Hidden for at least this long, the page may have missed pushed events. */
@@ -198,6 +199,11 @@ export function useWebSocket(onEvent?: (event: MailEvent) => void) {
           // Notes changed (here, on another device, by an agent or an import): what is shown loads again.
           if (mailEvent.type === "NotebookChanged") {
             applyNotebookChanged(queryClient);
+            return;
+          }
+          // Rave's own calendars changed (here, on another device, by an agent or an invitation): the calendar loads again.
+          if (mailEvent.type === "CalendarChanged") {
+            applyCalendarChanged(queryClient);
             return;
           }
 

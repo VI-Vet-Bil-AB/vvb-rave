@@ -51,8 +51,15 @@ pub struct CalendarEvent {
     /// tentative, declined, needsAction): present when you can answer it there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub my_response: Option<String>,
+    /// The own calendar (`calendars.id`, V155) an event of Rave's is in;
+    /// none for other calendars' events.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calendar_id: Option<i64>,
+    /// The iCalendar UID (Rave's own events; a changed occurrence has its series').
+    #[serde(skip)]
+    pub uid: Option<String>,
     /// The calendars the event is shown from, as the calendar's quick list
-    /// names them (`rave:1`, `google:<account>:<calendar>`, `cal:<calendar>`;
+    /// names them (`rave:<calendar>`, `google:<account>:<calendar>`, `cal:<calendar>`;
     /// see `db::display_preferences::valid_calendar_quick_key`): more than
     /// one when the same meeting is in several calendars and listed once.
     /// Set by the event listing only.
@@ -182,7 +189,7 @@ pub struct MeetingTemplate {
 const EVENT_SELECT_COLS: &str = "id, title, description, location, start_time, end_time, \
     all_day, recurrence_rule, attendees, organizer, status, source, source_uid, \
     source_message_uid, source_message_folder, meeting_url, color, reminder_minutes, \
-    created_at, updated_at, time_zone, series_id, recurrence_id, exdates";
+    created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid";
 
 fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
     let all_day_int: i32 = row.get(6)?;
@@ -214,6 +221,8 @@ fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<CalendarEvent> {
         guest_copy: false,
         exdates: row.get(23)?,
         my_response: None,
+        calendar_id: row.get(24)?,
+        uid: row.get(25)?,
         calendars: Vec::new(),
     })
 }
@@ -291,6 +300,7 @@ pub fn list_events(
             e.recurrence_rule = Some(rule.clone());
         }
     }
+    super::calendars::fill_colors(conn, &mut events).map_err(|e| e.to_string())?;
     Ok(events)
 }
 
@@ -656,12 +666,22 @@ pub fn search_events(conn: &Connection, q: &str, limit: usize) -> Result<Vec<Cal
     let rows = stmt
         .query_map(rusqlite::params_from_iter(patterns.iter()), row_to_event)
         .map_err(|e| format!("Failed to search events: {e}"))?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("Failed to read event row: {e}"))
+    let mut events = rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("Failed to read event row: {e}"))?;
+    super::calendars::fill_colors(conn, &mut events).map_err(|e| e.to_string())?;
+    Ok(events)
 }
 
 /// Get a single event by ID: a stored row (an event, a series' master or a
 /// changed occurrence), or an occurrence of a series by its occurrence id.
+/// Without a colour of its own it has its calendar's.
 pub fn get_event(conn: &Connection, id: &str) -> Result<Option<CalendarEvent>, String> {
+    let found = stored_or_occurrence(conn, id)?;
+    let mut events: Vec<CalendarEvent> = found.into_iter().collect();
+    super::calendars::fill_colors(conn, &mut events).map_err(|e| e.to_string())?;
+    Ok(events.pop())
+}
+
+fn stored_or_occurrence(conn: &Connection, id: &str) -> Result<Option<CalendarEvent>, String> {
     if let Some(mut row) = get_row(conn, id)? {
         if row.recurrence_rule.is_none()
             && let Some(sid) = &row.series_id
@@ -701,9 +721,18 @@ pub(crate) fn get_row(conn: &Connection, id: &str) -> Result<Option<CalendarEven
     }
 }
 
-/// Create a new calendar event. Generates a UUID for the ID.
+/// Create a new calendar event in the default calendar. Generates a UUID for the ID.
+#[cfg(test)]
 pub fn create_event(conn: &Connection, data: &CreateEvent) -> Result<CalendarEvent, String> {
+    create_event_in(conn, data, None)
+}
+
+/// Create a new calendar event in one of the user's calendars (`None`: the
+/// default). An unknown calendar is refused.
+pub fn create_event_in(conn: &Connection, data: &CreateEvent, calendar: Option<i64>) -> Result<CalendarEvent, String> {
+    let calendar = super::calendars::resolve(conn, calendar).map_err(|e| e.to_string())?;
     let id = Uuid::new_v4().to_string();
+    let uid = data.source_uid.clone().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| format!("{id}@rave"));
     let now: String = conn
         .query_row("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now')", [], |row| row.get(0))
         .map_err(|e| format!("Failed to get current time: {e}"))?;
@@ -713,8 +742,8 @@ pub fn create_event(conn: &Connection, data: &CreateEvent) -> Result<CalendarEve
             (id, title, description, location, start_time, end_time, all_day,
              recurrence_rule, attendees, organizer, status, source, source_uid,
              source_message_uid, source_message_folder, meeting_url, color,
-             reminder_minutes, created_at, updated_at, time_zone)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
+             reminder_minutes, created_at, updated_at, time_zone, calendar_id, uid)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
         params![
             id,
             data.title,
@@ -732,11 +761,13 @@ pub fn create_event(conn: &Connection, data: &CreateEvent) -> Result<CalendarEve
             data.source_message_uid,
             data.source_message_folder,
             data.meeting_url.as_deref().and_then(|u| crate::calendar::safe_link(u, false)),
-            data.color,
+            data.color.as_deref().filter(|c| !c.is_empty()),
             data.reminder_minutes,
             now,
             now,
             valid_time_zone(data.time_zone.as_deref()),
+            calendar,
+            uid,
         ],
     )
     .map_err(|e| format!("Failed to create event: {e}"))?;
@@ -779,7 +810,12 @@ pub fn update_event(
         values.push(Box::new(crate::calendar::safe_link(v, false)));
         idx += 1;
     }
-    maybe_set!(color, "color");
+    if let Some(ref v) = data.color {
+        // Empty: the event takes its calendar's colour.
+        sets.push(format!("color = ?{idx}"));
+        values.push(Box::new(Some(v.clone()).filter(|v| !v.is_empty())));
+        idx += 1;
+    }
     if let Some(ref v) = data.recurrence_rule {
         // An empty rule: the event no longer repeats.
         sets.push(format!("recurrence_rule = ?{idx}"));

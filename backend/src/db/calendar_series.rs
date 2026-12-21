@@ -304,16 +304,34 @@ fn merged(base: &CalendarEvent, data: &UpdateEvent) -> CalendarEvent {
     e
 }
 
-/// Write a whole event row (insert or replace) with the series columns.
+/// Write a whole event row (insert, or update every column Rave models) with
+/// the series columns. Columns the row has beyond those (V155: the CalDAV
+/// href and object, who changed it) are kept; its calendar and UID are the
+/// event's (a new row of a series has the master's).
 fn write_row(conn: &Connection, e: &CalendarEvent) -> Result<(), String> {
+    let calendar = match e.calendar_id {
+        Some(c) => c,
+        None => crate::db::calendars::default_id(conn).map_err(|e| e.to_string())?,
+    };
+    let uid = e.uid.clone().unwrap_or_else(|| format!("{}@rave", e.series_id.as_deref().unwrap_or(&e.id)));
     conn.execute(
-        "INSERT OR REPLACE INTO calendar_events
+        "INSERT INTO calendar_events
             (id, title, description, location, start_time, end_time, all_day, recurrence_rule, attendees, organizer,
              status, source, source_uid, source_message_uid, source_message_folder, meeting_url, color, reminder_minutes,
-             created_at, updated_at, time_zone, series_id, recurrence_id, exdates)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+             created_at, updated_at, time_zone, series_id, recurrence_id, exdates, calendar_id, uid)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, NULLIF(?17, ''), ?18,
                  COALESCE(NULLIF(?19, ''), strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
-                 ?20, ?21, ?22, ?23)",
+                 ?20, ?21, ?22, ?23, ?24, ?25)
+         ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title, description = excluded.description, location = excluded.location,
+            start_time = excluded.start_time, end_time = excluded.end_time, all_day = excluded.all_day,
+            recurrence_rule = excluded.recurrence_rule, attendees = excluded.attendees, organizer = excluded.organizer,
+            status = excluded.status, source = excluded.source, source_uid = excluded.source_uid,
+            source_message_uid = excluded.source_message_uid, source_message_folder = excluded.source_message_folder,
+            meeting_url = excluded.meeting_url, color = excluded.color, reminder_minutes = excluded.reminder_minutes,
+            created_at = excluded.created_at, updated_at = excluded.updated_at, time_zone = excluded.time_zone,
+            series_id = excluded.series_id, recurrence_id = excluded.recurrence_id, exdates = excluded.exdates,
+            calendar_id = excluded.calendar_id, uid = excluded.uid",
         params![
             e.id,
             e.title,
@@ -338,6 +356,8 @@ fn write_row(conn: &Connection, e: &CalendarEvent) -> Result<(), String> {
             e.series_id,
             e.recurrence_id,
             e.exdates,
+            calendar,
+            uid,
         ],
     )
     .map(|_| ())
@@ -379,33 +399,34 @@ fn times(e: &CalendarEvent) -> Option<(NaiveDateTime, NaiveDateTime, TimeForm)> 
 /// empty rule ends the repetition. Returns the changed event (for "all", the
 /// edited occurrence where it still exists, else the master).
 pub fn update_scoped(conn: &Connection, id: &str, data: &UpdateEvent, scope: Scope) -> Result<Option<CalendarEvent>, String> {
-    let tx = crate::db::write_tx(conn).map_err(|e| e.to_string())?;
-    let out = match locate(&tx, id)? {
-        None => return Ok(None),
-        Some(Target::Single) => {
-            let updated = super::calendar::update_event(&tx, id, data)?;
-            // A rule given to a single event: its UNTIL fitted to the start.
-            match updated {
-                Some(e) if e.recurrence_rule.is_some() => {
-                    let form = parse_stored_time(&e.start_time).map_or(TimeForm::Floating, |(_, f)| f);
-                    let rule = localize_until(e.recurrence_rule.as_deref().unwrap_or_default(), form, e.time_zone.as_deref());
-                    tx.execute("UPDATE calendar_events SET recurrence_rule = ?2 WHERE id = ?1", params![id, rule]).map_err(|e| e.to_string())?;
-                    get_row(&tx, id)?
+    // One write, also as part of a caller's transaction (a move to another calendar first).
+    crate::db::write_atomic(conn, |tx| {
+        let out = match locate(tx, id)? {
+            None => return Ok(None),
+            Some(Target::Single) => {
+                let updated = super::calendar::update_event(tx, id, data)?;
+                // A rule given to a single event: its UNTIL fitted to the start.
+                match updated {
+                    Some(e) if e.recurrence_rule.is_some() => {
+                        let form = parse_stored_time(&e.start_time).map_or(TimeForm::Floating, |(_, f)| f);
+                        let rule = localize_until(e.recurrence_rule.as_deref().unwrap_or_default(), form, e.time_zone.as_deref());
+                        tx.execute("UPDATE calendar_events SET recurrence_rule = ?2 WHERE id = ?1", params![id, rule]).map_err(|e| e.to_string())?;
+                        get_row(tx, id)?
+                    }
+                    other => other,
                 }
-                other => other,
             }
-        }
-        Some(Target::Occurrence { master, rid, changed }) => {
-            let first = parse_stored_time(&rid).map(|(t, _)| t) == parse_stored_time(&master.start_time).map(|(t, _)| t);
-            match scope {
-                Scope::This => Some(update_this(&tx, &master, &rid, changed.as_deref(), data)?),
-                Scope::Following if !first => Some(update_following(&tx, &master, &rid, changed.as_deref(), data)?),
-                _ => Some(update_all(&tx, &master, &rid, changed.as_deref(), data)?),
+            Some(Target::Occurrence { master, rid, changed }) => {
+                let first = parse_stored_time(&rid).map(|(t, _)| t) == parse_stored_time(&master.start_time).map(|(t, _)| t);
+                match scope {
+                    Scope::This => Some(update_this(tx, &master, &rid, changed.as_deref(), data)?),
+                    Scope::Following if !first => Some(update_following(tx, &master, &rid, changed.as_deref(), data)?),
+                    _ => Some(update_all(tx, &master, &rid, changed.as_deref(), data)?),
+                }
             }
-        }
-    };
-    tx.commit().map_err(|e| e.to_string())?;
-    Ok(out)
+        };
+        Ok(out)
+    })
 }
 
 fn update_this(conn: &Connection, master: &CalendarEvent, rid: &str, changed: Option<&CalendarEvent>, data: &UpdateEvent) -> Result<CalendarEvent, String> {
@@ -445,6 +466,8 @@ fn update_following(
     };
     let mut new = merged(&base, data);
     new.id = Uuid::new_v4().to_string();
+    // A series of its own from here on: a new iCalendar object.
+    new.uid = Some(format!("{}@rave", new.id));
     new.series_id = None;
     new.recurrence_id = None;
     new.created_at = String::new();
@@ -478,6 +501,7 @@ fn update_following(
             let r = o.recurrence_id.clone().unwrap_or_default();
             o.id = occurrence_id(&new.id, &r);
             o.series_id = Some(new.id.clone());
+            o.uid = new.uid.clone();
             write_row(conn, &o)?;
         }
     }

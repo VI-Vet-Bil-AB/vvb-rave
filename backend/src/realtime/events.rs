@@ -112,6 +112,12 @@ pub enum MailEvent {
     /// another device, by an agent or an import: `ids` the notes added,
     /// changed, moved or removed (empty: many; load the tree again).
     NotebookChanged { ids: Vec<String> },
+    /// Rave's own calendars changed (`crate::routes::calendar`), here, on
+    /// another device, by an agent or an invitation: `calendars` whose
+    /// events or settings changed and `removed` the calendars that are gone
+    /// (`rave:<id>`, as the calendar's quick list names them). The calendar
+    /// loads again; nothing is notified.
+    CalendarChanged { calendars: Vec<String>, removed: Vec<String> },
     /// A new Matrix message in one of the user's rooms (feature `matrix`).
     #[cfg(feature = "matrix")]
     ChatMessage {

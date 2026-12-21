@@ -15,6 +15,7 @@ import { MonthView } from "./MonthView";
 import { WeekView } from "./WeekView";
 import { DayView } from "./DayView";
 import { EventForm } from "./EventForm";
+import { OwnCalendarEditorHost } from "./OwnCalendarDialog";
 import { EventDetail } from "./EventDetail";
 import { createFadeSlideVariants } from "@/lib/motion/variants";
 import { getMotionTokens } from "@/lib/motion/config";
@@ -357,6 +358,7 @@ export function CalendarPanel() {
       </div>
 
       <EventForm />
+      <OwnCalendarEditorHost />
       <EventDetail timeFormat={timeFormat} />
     </AnimatedDiv>
   );

@@ -145,8 +145,8 @@ pub const MAX_CALENDAR_QUICK_HIDDEN: usize = 1000;
 const MAX_CALENDAR_QUICK_KEY: usize = 512;
 
 /// Whether `key` names a calendar or task list the quick list can hide:
-/// `rave:<calendar>` (Rave's own; today only `rave:1`, the calendar its
-/// events are in), `google:<account>:<calendar id>`, `cal:<calendar>`
+/// `rave:<calendar>` (Rave's own calendars, `calendars.id`; `rave:1` is the
+/// default V155 made from the one calendar there was before), `google:<account>:<calendar id>`, `cal:<calendar>`
 /// (CalDAV, Microsoft and subscribed calendars, as their event ids name
 /// them), `tasks:<list>`, or `share:<share>` (a calendar shared with the
 /// user, kept for when they exist). A key of a calendar that is gone is

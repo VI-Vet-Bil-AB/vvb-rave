@@ -103,6 +103,10 @@ PUT /api/calendar/caldav/{id}/contacts | restore_sessions csrf auth | rate - | d
 POST /api/calendar/caldav/{id}/refresh | restore_sessions csrf auth | rate - | demo refused
 PUT /api/calendar/caldav/{id}/task-lists/{list} | restore_sessions csrf auth | rate - | demo refused
 PUT /api/calendar/caldav/{id}/tasks | restore_sessions csrf auth | rate - | demo refused
+GET /api/calendar/calendars | restore_sessions csrf auth | rate - | demo read
+POST /api/calendar/calendars | restore_sessions csrf auth | rate - | demo write cap calendars 5
+DELETE /api/calendar/calendars/{id} | restore_sessions csrf auth | rate - | demo write
+PUT /api/calendar/calendars/{id} | restore_sessions csrf auth | rate - | demo write
 GET /api/calendar/events | restore_sessions csrf auth | rate - | demo read
 POST /api/calendar/events | restore_sessions csrf auth | rate - | demo write cap calendar_events 150
 POST /api/calendar/events/import-ics | restore_sessions csrf auth | rate - | demo refused

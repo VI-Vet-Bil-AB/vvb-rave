@@ -3518,6 +3518,47 @@ async fn calendars_are_listed_and_new_events_go_to_writable_ones() {
     }
 }
 
+/// Rave's own calendars for agents: the default as `rave`, the others as
+/// `rave:<n>`; events land in the one named and say which they are in.
+#[tokio::test]
+async fn own_calendars_are_listed_and_events_go_into_the_one_named() {
+    let e = env(Setup::default()).await;
+    let family = crate::db::calendars::create(&e.db(), "Family", "green").unwrap().id;
+    let (err, text) = tool(&e, "list_calendars", json!({})).await;
+    assert!(!err, "{text}");
+    let own: Vec<(String, String)> = data_of(&text)["calendars"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["kind"] == "rave")
+        .map(|c| (c["id"].as_str().unwrap().to_string(), c["name"].as_str().unwrap().to_string()))
+        .collect();
+    assert_eq!(own, [("rave".to_string(), "Rave".to_string()), (format!("rave:{family}"), "Family".to_string())]);
+
+    let new = |calendar: &str| json!({ "title": "Practice", "start": "2027-04-01T18:00", "end": "2027-04-01T19:00", "calendar_id": calendar });
+    let (err, text) = tool(&e, "create_event", new(&format!("rave:{family}"))).await;
+    assert!(!err, "{text}");
+    let id = data_of(&text)["id"].as_str().unwrap().to_string();
+    assert_eq!(crate::db::calendar::get_event(&e.db(), &id).unwrap().unwrap().calendar_id, Some(family));
+    for refused in ["rave:999", "rave:x", "rave:"] {
+        let (err, text) = tool(&e, "create_event", new(refused)).await;
+        assert!(err && text.contains("Not a calendar the user can add events to"), "{refused}: {text}");
+    }
+    let (err, text) = tool(&e, "create_event", new("rave")).await;
+    assert!(!err, "{text}");
+
+    let (err, text) = tool(&e, "list_events", json!({ "start": "2027-04-01", "end": "2027-04-02" })).await;
+    assert!(!err, "{text}");
+    let mut listed: Vec<(String, String)> = data_of(&text)["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["id"].as_str().unwrap().to_string(), v["calendar_id"].as_str().unwrap().to_string()))
+        .collect();
+    listed.retain(|(i, _)| *i == id);
+    assert_eq!(listed, [(id.clone(), format!("rave:{family}"))]);
+}
+
 #[tokio::test]
 async fn guests_are_told_only_with_mail_send() {
     let e = env(Setup { limits: McpLimits { sends_per_hour: 1, ..Default::default() }, ..Default::default() }).await;
