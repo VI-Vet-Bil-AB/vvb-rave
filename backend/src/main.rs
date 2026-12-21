@@ -227,6 +227,12 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     mcp::oauth::log_at_start(&config);
     // The administrator made on the first-run page, if any (routes::setup).
     routes::setup::load(&config);
+    // Calendar invitations: the limits, and the servers whose DMARC results count.
+    calendar::scheduling::configure(calendar::scheduling::Settings {
+        per_hour: config.itip_max_per_hour.min(i64::MAX as u64) as i64,
+        per_day: config.itip_max_per_day.min(i64::MAX as u64) as i64,
+        trusted_authserv_ids: sender_trust::parse_id_list(&config.trusted_authserv_ids),
+    });
     if config.demo.mode {
         tracing::warn!(user = ?config.demo.user, "DEMO_MODE: public demo, uploads, other servers and account changes are refused");
     }

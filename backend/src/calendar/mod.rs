@@ -9,6 +9,7 @@ pub mod ical_edit;
 pub mod ics;
 pub mod invite;
 pub mod reminders;
+pub mod scheduling;
 pub mod store;
 pub mod subscriptions;
 pub mod tz;

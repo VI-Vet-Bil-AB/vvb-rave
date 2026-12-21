@@ -152,6 +152,7 @@ pub async fn enqueue_handler(
             pgp_json: pgp_json.as_deref(),
             send_after: &send_after,
             scheduled,
+            calendar: None,
         })
         .and_then(|entry| {
             // "Remind me if no reply in N days": starts when the message goes.

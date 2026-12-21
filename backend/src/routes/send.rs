@@ -295,9 +295,11 @@ pub(crate) async fn send_and_keep(
     }
 
     // Best-effort: append a copy to the Sent folder via IMAP.
-    // Don't fail the send if this fails.
+    // Don't fail the send if this fails. Invitations, updates and
+    // cancellations Rave sends for the user's calendar get none (calendar
+    // programs keep none either; the event shows what was sent).
     let mut copy = None;
-    {
+    if !crate::calendar::scheduling::is_organizer_message(message.calendar.as_deref()) {
         let imap_creds = creds.imap_login();
 
         match build_rfc822_bytes(&message, &message_id) {

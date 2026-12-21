@@ -288,4 +288,38 @@ mod tests {
         let count: i64 = conn.query_row("SELECT COUNT(*) FROM calendars", [], |r| r.get(0)).unwrap();
         assert_eq!(count, 1);
     }
+    /// V156 (scheduling): existing events start at SEQUENCE 0, organized by
+    /// nobody yet, and the outbox and iTIP log take what Rave sends.
+    #[test]
+    fn scheduling_migration_keeps_events_and_adds_the_itip_log() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        embedded::migrations::runner().set_target(refinery::Target::Version(155)).run(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO calendar_events (id, title, start_time, end_time, attendees) VALUES ('a', 'Planning', '2027-01-05T09:00:00Z', '2027-01-05T10:00:00Z', '[\"bob@example.com\"]');",
+        )
+        .unwrap();
+        run_user_migrations(&mut conn).unwrap();
+        let row: (i64, Option<String>, i64, Option<String>, i64) = conn
+            .query_row("SELECT sequence, dtstamp, i_organize, guest_status, revision FROM calendar_events WHERE id = 'a'", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })
+            .unwrap();
+        assert_eq!(row, (0, None, 0, None, 1));
+        conn.execute(
+            "INSERT INTO itip_log (at, direction, method, ical_uid, sequence, message_id, peer, target, outcome) VALUES (1, 'in', 'REPLY', 'a@rave', 0, '<m@example.com>', 'bob@example.com', 'a', 'applied')",
+            [],
+        )
+        .unwrap();
+        let again = conn.execute(
+            "INSERT INTO itip_log (at, direction, method, ical_uid, sequence, message_id, peer, target, outcome) VALUES (2, 'in', 'REPLY', 'a@rave', 0, '<m@example.com>', 'bob@example.com', 'a', 'applied')",
+            [],
+        );
+        assert!(again.is_err(), "one message is applied once");
+        assert!(conn.execute("INSERT INTO itip_log (at, direction, method, ical_uid, sequence, message_id, peer, target, outcome) VALUES (1, 'sideways', 'REPLY', 'u', 0, 'm', 'p', 't', 'o')", []).is_err());
+        let with_calendar: i64 = conn.query_row("SELECT COUNT(calendar) FROM outbox", [], |r| r.get(0)).unwrap();
+        assert_eq!(with_calendar, 0, "the outbox has its calendar column");
+        let organizer: Option<i64> = conn.query_row("SELECT organizer_identity_id FROM calendars WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert!(organizer.is_none());
+    }
 }

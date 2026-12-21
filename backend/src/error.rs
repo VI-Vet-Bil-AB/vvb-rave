@@ -416,6 +416,19 @@ pub mod codes {
     /// A CalDAV server refused or failed a change; `detail` is the fetch code
     /// (`auth`, `denied`, `connect`...).
     pub const CALENDAR_SERVER_FAILED: &str = "CALENDAR_SERVER_FAILED";
+    /// Invitations were not sent: the user has sent as many as allowed this
+    /// hour or day (`ITIP_MAX_PER_HOUR` / `ITIP_MAX_PER_DAY`). The event is saved.
+    pub const CALENDAR_INVITES_LIMIT: &str = "CALENDAR_INVITES_LIMIT";
+    /// Invitations were not sent: no identity of the user sends as the
+    /// meeting's organizer address. The event is saved.
+    pub const CALENDAR_INVITES_NO_SENDER: &str = "CALENDAR_INVITES_NO_SENDER";
+    /// Invitations are not sent in the demo. The event is saved.
+    pub const CALENDAR_INVITES_DEMO: &str = "CALENDAR_INVITES_DEMO";
+    /// More guests than one event may have (100).
+    pub const CALENDAR_TOO_MANY_GUESTS: &str = "CALENDAR_TOO_MANY_GUESTS";
+    /// The identity chosen to organize a calendar's meetings is not one of
+    /// the user's own addresses.
+    pub const CALENDAR_ORGANIZER_INVALID: &str = "CALENDAR_ORGANIZER_INVALID";
     /// A CardDAV contact changed on its server meanwhile; Rave has reloaded it.
     pub const CONTACT_CONFLICT: &str = "CONTACT_CONFLICT";
     /// A contact with nothing to know it by: it needs a name, an address, a
