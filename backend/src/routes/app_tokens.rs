@@ -1,22 +1,30 @@
-//! Settings → Security → App tokens (session auth + CSRF):
+//! Settings → Apps & access (session auth + CSRF): everything that gets into
+//! the user's Rave without their password, in one list.
 //!
-//! - `GET /api/tokens`: the signed-in user's tokens (never a secret), each
-//!   with `expired` (an agent token unused for 90 days no longer works).
-//! - `POST /api/tokens` `{name, scope?}`: make a badge token (`scope`
-//!   absent or `unread:read`), an app password (`files:webdav` with
+//! - `GET /api/tokens`: the signed-in user's tokens of every kind (never a
+//!   secret), each with `kind` (`agent`, `connection`, `caldav`, `webdav`,
+//!   `badge`), `expires_at` (its own end date, or null) and `expired` (past
+//!   that date, or an agent token or app password unused too long).
+//! - `POST /api/tokens` `{name, scope?, expires_at?}`: make a badge token
+//!   (`scope` absent or `unread:read`), an app password (`files:webdav` with
 //!   `FILES_ENABLED`, `calendar:dav` with `CALDAV_SERVER_ENABLED`, or both
 //!   space-separated on one token; never in the demo; see `crate::webdav`
 //!   and `crate::caldav_server`), or
-//!   `{name, scopes: [...]}` an MCP token for AI agents (`crate::mcp`; scopes
-//!   from `app_tokens::MCP_SCOPES`, refused when `MCP_ENABLED` is off). The
-//!   token is in this response only (`Cache-Control: no-store`). An app
-//!   password, or an MCP token with `files.write`, needs a recent
-//!   re-authentication (`POST /api/mfa/reauth`): both can change or delete
-//!   the user's files or calendars.
-//! - `PATCH /api/tokens/{id}` `{scopes: [...]}`: change an MCP token's
-//!   scopes (never a badge token's). Adding a scope needs a recent
+//!   `{name, scopes: [...], expires_at?}` an MCP token for AI agents
+//!   (`crate::mcp`; scopes from `app_tokens::MCP_SCOPES`, refused when
+//!   `MCP_ENABLED` is off). `expires_at` (Unix seconds) is when it stops
+//!   working; absent or null: never. The token is in this response only
+//!   (`Cache-Control: no-store`). An app password, or an MCP token with
+//!   `files.write`, needs a recent re-authentication (`POST /api/mfa/reauth`):
+//!   both can change or delete the user's files or calendars. Every new
+//!   token is announced with a Web Push and an Activity log entry
+//!   (`auth::new_access`).
+//! - `PATCH /api/tokens/{id}` `{scopes?, name?, expires_at?}`: change an MCP
+//!   token's scopes (never another kind's), any token's name or end date
+//!   (`null`: never). More scopes, a later end date or none need a recent
 //!   re-authentication (`POST /api/mfa/reauth`, as for sign-in changes);
-//!   removing one does not. The change goes into the agents' audit log.
+//!   fewer, or an earlier date, do not. Agents' scope and end date changes
+//!   go into the agents' audit log.
 //! - `DELETE /api/tokens/{id}`: revoke one; an open badge stream with it ends.
 //!
 //! Tokens are also revoked when an administrator disables the user, resets
@@ -71,6 +79,29 @@ pub struct CreateTokenRequest {
     /// MCP scopes: makes an MCP token instead of a badge token.
     #[serde(default)]
     pub scopes: Option<Vec<String>>,
+    /// When it stops working (Unix seconds); absent or null: never.
+    #[serde(default)]
+    pub expires_at: Option<i64>,
+}
+
+/// A name for a token: trimmed, not empty, not too long, no control characters.
+fn token_name(name: &str) -> Result<String, AppError> {
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        return Err(AppError::BadRequest("Enter a name".into()).with_code(codes::NAME_REQUIRED));
+    }
+    if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
+        return Err(AppError::BadRequest("The name is too long".into()).with_code(codes::NAME_TOO_LONG));
+    }
+    Ok(name)
+}
+
+/// An end date for a token: in the future, and not absurdly far ahead.
+fn check_expiry(expires_at: Option<i64>, now: i64) -> Result<(), AppError> {
+    match expires_at.and_then(|at| app_tokens::expiry_problem(at, now)) {
+        Some(problem) => Err(AppError::BadRequest(problem.into()).with_code(codes::TOKEN_EXPIRY)),
+        None => Ok(()),
+    }
 }
 
 /// Whether a new token with `scope` needs the user to have signed in again
@@ -85,15 +116,12 @@ pub async fn create_token(
     Extension(server_db): Extension<Arc<ServerDb>>,
     Extension(config): Extension<Arc<crate::config::AppConfig>>,
     Extension(admin): Extension<Arc<AdminState>>,
+    Extension(pool): Extension<Arc<crate::db::pool::DbPoolManager>>,
     Json(req): Json<CreateTokenRequest>,
 ) -> Result<Response, AppError> {
-    let name = req.name.trim().to_string();
-    if name.is_empty() {
-        return Err(AppError::BadRequest("Enter a name".into()).with_code(codes::NAME_REQUIRED));
-    }
-    if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
-        return Err(AppError::BadRequest("The name is too long".into()).with_code(codes::NAME_TOO_LONG));
-    }
+    let name = token_name(&req.name)?;
+    let now = chrono::Utc::now().timestamp();
+    check_expiry(req.expires_at, now)?;
     let scope = match req.scopes {
         Some(scopes) => {
             if !config.mcp_enabled {
@@ -149,10 +177,9 @@ pub async fn create_token(
     }
 
     let minted = app_tokens::mint();
-    let now = chrono::Utc::now().timestamp();
     let (id, user_hash, login, hash) =
         (minted.id.clone(), session.user_hash.clone(), session.email.clone(), minted.secret_sha256.clone());
-    let (n, s) = (name.clone(), scope.clone());
+    let (n, s, expires_at) = (name.clone(), scope.clone(), req.expires_at);
     let created = with_server_db(&server_db, move |c| {
         let row = store::NewToken {
             id: &id,
@@ -162,6 +189,7 @@ pub async fn create_token(
             scope: &s,
             secret_sha256: &hash,
             created_at: now,
+            expires_at,
         };
         store::create(c, &row, app_tokens::MAX_PER_USER)
     })
@@ -176,12 +204,22 @@ pub async fn create_token(
     }
     // The id is public; the token itself is never logged.
     tracing::info!(token = %minted.id, "App token created");
+    let kind = app_tokens::kind(&scope, false);
+    {
+        let (user_hash, id, name, scope) = (session.user_hash.clone(), minted.id.clone(), name.clone(), scope.clone());
+        tokio::spawn(async move {
+            crate::auth::new_access::announce(&pool, &user_hash, &crate::auth::new_access::Made { id: &id, name: &name, kind, scope: &scope }).await;
+        });
+    }
     let body = serde_json::json!({
         "id": minted.id,
         "name": name,
         "scope": scope,
+        "kind": kind,
         "created_at": now,
         "last_used_at": null,
+        "expires_at": req.expires_at,
+        "expired": false,
         "token": minted.token,
         // The user name a WebDAV client signs in with (with the token as its password).
         "login": session.email,
@@ -209,7 +247,19 @@ pub async fn revoke_token(
 
 #[derive(Deserialize)]
 pub struct UpdateTokenRequest {
-    pub scopes: Vec<String>,
+    /// New MCP scopes (agent tokens and connections only).
+    #[serde(default)]
+    pub scopes: Option<Vec<String>>,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// A new end date: absent leaves it, `null` means never.
+    #[serde(default, deserialize_with = "double_option")]
+    pub expires_at: Option<Option<i64>>,
+}
+
+/// Tells a field that is absent (`None`) from one that is `null` (`Some(None)`).
+fn double_option<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>, D::Error> {
+    Option::<i64>::deserialize(d).map(Some)
 }
 
 pub async fn update_token(
@@ -221,54 +271,103 @@ pub async fn update_token(
     Path(id): Path<String>,
     Json(req): Json<UpdateTokenRequest>,
 ) -> Result<Response, AppError> {
-    if !config.mcp_enabled {
+    if req.scopes.is_none() && req.name.is_none() && req.expires_at.is_none() {
+        return Err(AppError::BadRequest("Nothing to change".into()));
+    }
+    if req.scopes.is_some() && !config.mcp_enabled {
         return Err(AppError::NotFound("AI agents (MCP) are turned off on this server".into()).with_code(codes::MCP_DISABLED));
     }
-    let scope = app_tokens::mcp_scope_list(&req.scopes).map_err(AppError::BadRequest)?;
+    let name = req.name.as_deref().map(token_name).transpose()?;
+    let now = chrono::Utc::now().timestamp();
+    check_expiry(req.expires_at.flatten(), now)?;
     let token_id = id.clone();
     let stored = with_server_db(&server_db, move |c| store::find(c, &token_id)).await.map_err(db_error)?;
     let Some(stored) = stored.filter(|t| t.user_hash == session.user_hash) else {
         return Err(AppError::NotFound("No such token".into()));
     };
-    // A badge token never becomes an agent token.
-    if !app_tokens::is_mcp(&stored.scope) {
-        return Err(AppError::BadRequest("Only an agent token's permissions can be changed".into()));
+    let scope = match &req.scopes {
+        Some(scopes) => {
+            let scope = app_tokens::mcp_scope_list(scopes).map_err(AppError::BadRequest)?;
+            // A badge token or app password never becomes an agent token.
+            if !app_tokens::is_mcp(&stored.scope) {
+                return Err(AppError::BadRequest("Only an agent token's permissions can be changed".into()));
+            }
+            check_new_scopes(&config, &session, &stored.scope, &scope).await?;
+            Some(scope)
+        }
+        None => None,
+    };
+    let new_scope = scope.as_deref().unwrap_or(&stored.scope);
+    let new_expiry = req.expires_at.unwrap_or(stored.expires_at);
+    let new_name = name.as_deref().unwrap_or(&stored.name);
+    let unchanged = new_scope == stored.scope && new_expiry == stored.expires_at && new_name == stored.name;
+    let answer = |scope: &str, name: &str, expires_at: Option<i64>| {
+        Json(serde_json::json!({ "id": stored.id, "scope": scope, "name": name, "expires_at": expires_at })).into_response()
+    };
+    if unchanged {
+        return Ok(answer(&stored.scope, &stored.name, stored.expires_at));
     }
-    // New Files scopes only with Files on (as when creating).
-    if !config.files_enabled && scope.split(' ').any(|s| s.starts_with("files.") && !stored.scope.split(' ').any(|o| o == s)) {
-        return Err(AppError::BadRequest(FILES_OFF.into()));
-    }
-    // New notes scopes only with Notes on.
-    if !config.notebook_on() && scope.split(' ').any(|s| s.starts_with("notes.") && !stored.scope.split(' ').any(|o| o == s)) {
-        return Err(AppError::BadRequest(NOTES_OFF.into()));
-    }
-    // New chat scopes only where the user is offered chat (as when creating).
-    #[cfg(feature = "matrix")]
-    if scope.split(' ').any(|s| s.starts_with("chat.") && !stored.scope.split(' ').any(|o| o == s))
-        && !crate::routes::chat::chat_available(&session.user_hash).await
-    {
-        return Err(AppError::BadRequest("Chat is not set up on this server".into()));
-    }
-    let unchanged = serde_json::json!({ "id": stored.id, "scope": stored.scope });
-    if stored.scope == scope {
-        return Ok(Json(unchanged).into_response());
-    }
-    if app_tokens::widens(&stored.scope, &scope) && !admin.session_recently_authenticated(&session) {
+    let widens = app_tokens::widens(&stored.scope, new_scope) || app_tokens::expiry_widens(stored.expires_at, new_expiry);
+    if widens && !admin.session_recently_authenticated(&session) {
         return Ok(json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }
-    let (user_hash, token_id, old, new) = (session.user_hash.clone(), id.clone(), stored.scope.clone(), scope.clone());
-    let changed = with_server_db(&server_db, move |c| store::set_scope(c, &user_hash, &token_id, &old, &new)).await.map_err(db_error)?;
+    let (user_hash, token_id) = (session.user_hash.clone(), id.clone());
+    let (old_scope, old_expires_at) = (stored.scope.clone(), stored.expires_at);
+    let (scope_set, name_set) = (scope.clone().filter(|s| *s != stored.scope), name.clone().filter(|n| *n != stored.name));
+    let expiry_set = req.expires_at.filter(|e| *e != stored.expires_at);
+    let changed = with_server_db(&server_db, move |c| {
+        let change = store::Change {
+            old_scope: &old_scope,
+            old_expires_at,
+            scope: scope_set.as_deref(),
+            name: name_set.as_deref(),
+            expires_at: expiry_set,
+        };
+        store::update(c, &user_hash, &token_id, &change)
+    })
+    .await
+    .map_err(db_error)?;
     if !changed {
         return Err(AppError::BadRequest("The token changed meanwhile; reload and try again".into()));
     }
-    tracing::info!(token = %id, "App token scopes changed");
-    audit_scope_change(&pool, &session.user_hash, &stored, &scope).await;
-    Ok(Json(serde_json::json!({ "id": id, "scope": scope })).into_response())
+    tracing::info!(token = %id, "App token changed");
+    // Agents' permissions and lifetime go into their audit log.
+    if app_tokens::is_mcp(&stored.scope) {
+        if new_scope != stored.scope {
+            let summary = serde_json::json!({ "from": stored.scope, "to": new_scope });
+            audit_change(&pool, &session.user_hash, &stored, SCOPES_CHANGED, summary).await;
+        }
+        if new_expiry != stored.expires_at {
+            let summary = serde_json::json!({ "from": stored.expires_at, "to": new_expiry });
+            audit_change(&pool, &session.user_hash, &stored, EXPIRY_CHANGED, summary).await;
+        }
+    }
+    Ok(answer(new_scope, new_name, new_expiry))
 }
 
-/// One row in the agents' activity log: which token, its old and new scopes.
-async fn audit_scope_change(pool: &crate::db::pool::DbPoolManager, user_hash: &str, token: &store::StoredToken, scope: &str) {
-    let summary = serde_json::json!({ "from": token.scope, "to": scope }).to_string();
+/// New Files, notes or chat scopes only where the server (and, for chat,
+/// the user) has them, as when creating.
+async fn check_new_scopes(config: &crate::config::AppConfig, session: &SessionState, old: &str, new: &str) -> Result<(), AppError> {
+    let added = |prefix: &str| new.split(' ').any(|s| s.starts_with(prefix) && !old.split(' ').any(|o| o == s));
+    if !config.files_enabled && added("files.") {
+        return Err(AppError::BadRequest(FILES_OFF.into()));
+    }
+    if !config.notebook_on() && added("notes.") {
+        return Err(AppError::BadRequest(NOTES_OFF.into()));
+    }
+    #[cfg(feature = "matrix")]
+    if added("chat.") && !crate::routes::chat::chat_available(&session.user_hash).await {
+        return Err(AppError::BadRequest("Chat is not set up on this server".into()));
+    }
+    #[cfg(not(feature = "matrix"))]
+    let _ = session;
+    Ok(())
+}
+
+/// One row in the agents' activity log: which token, and what changed
+/// (`{from, to}`) under the pseudo-tool `what`.
+async fn audit_change(pool: &crate::db::pool::DbPoolManager, user_hash: &str, token: &store::StoredToken, what: &'static str, summary: serde_json::Value) {
+    let summary = summary.to_string();
     let (token_id, token_name) = (token.id.clone(), token.name.clone());
     let result = crate::db::pool::with_user_db(pool, user_hash, move |conn| {
         crate::db::mcp_audit::record(
@@ -277,7 +376,7 @@ async fn audit_scope_change(pool: &crate::db::pool::DbPoolManager, user_hash: &s
                 at: chrono::Utc::now().timestamp(),
                 token_id: &token_id,
                 token_name: &token_name,
-                tool: SCOPES_CHANGED,
+                tool: what,
                 args_summary: &summary,
                 outcome: "ok",
                 result_count: None,
@@ -289,12 +388,15 @@ async fn audit_scope_change(pool: &crate::db::pool::DbPoolManager, user_hash: &s
     })
     .await;
     if let Err(e) = result {
-        tracing::warn!(error = %e, "Could not log the token's scope change");
+        tracing::warn!(error = %e, "Could not log the token's change");
     }
 }
 
 /// The activity log's name for a change of a token's scopes (not a tool).
 pub const SCOPES_CHANGED: &str = "scopes_changed";
+
+/// The activity log's name for a change of a token's end date (not a tool).
+pub const EXPIRY_CHANGED: &str = "expiry_changed";
 
 /// This module's routes (`routes::registry`): signed in, with CSRF.
 pub(crate) fn routes() -> crate::routes::Routes {

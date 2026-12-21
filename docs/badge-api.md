@@ -1,8 +1,8 @@
 # Badge API and app tokens
 
-A user can make **app tokens** under My account → Security → App tokens: narrow tokens
+A user can make **app tokens** under Settings → Apps & access (*Give access* → *A program that shows my unread count*): narrow tokens
 (`rave_<id>_<secret>`) for programs of their own that can only read the unread count, so those
-programs need no mail password. The token is shown once; Rave keeps only its SHA-256. With
+programs need no mail password. The token is shown once; Rave keeps only its SHA-256. It may get a day it stops working (*Expires*); without one it works until revoked. With
 `Authorization: Bearer <token>` (no cookies or session):
 
 | Endpoint | Answer |
@@ -15,8 +15,8 @@ subscribed folders except junk, trash, drafts and sent, plus `chat`, the unread 
 Chat icon counts (without chats that are off, low priority, or on a network or login whose
 notifications are off in Settings → Chat; 0 without chat). The stream sends a new count at once
 after mail changes and about a second after chat changes, one count for a burst of messages;
-a change to the chat notification settings shows with the next keep-alive. Tokens for AI agents (Settings → AI agents, [MCP](mcp.md)) are separate: they cannot read
-the badge, and badge tokens cannot use MCP. A wrong or revoked token gets 401, too many failures from one address 429. Tokens are
+a change to the chat notification settings shows with the next keep-alive. Tokens for AI agents (also in Settings → Apps & access, [MCP](mcp.md)) are separate: they cannot read
+the badge, and badge tokens cannot use MCP. A wrong or revoked token gets 401, too many failures from one address 429. A token past its end date gets 401 too. Tokens are
 revoked by the user, or when an administrator disables the user, resets their password or deletes
 their data. While a client asks, Rave keeps the mailbox synced in the background (as for push
 notifications; not with `BACKGROUND_WATCH=false`), so the count is fresh without a Rave window. Example: the Linux badge script in

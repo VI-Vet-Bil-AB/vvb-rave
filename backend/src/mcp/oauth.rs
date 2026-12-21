@@ -35,7 +35,7 @@
 //!   `crate::db::oauth`), so it works exactly like an agent token for
 //!   scopes, the audit log, rate limits, the 90-day idle expiry and
 //!   revocation on a password change, and is listed, edited and revoked in
-//!   Settings → AI agents.
+//!   Settings → Apps & access.
 //! - Only with `MCP_OAUTH_ENABLED=true` (off by default) and `MCP_ENABLED`; never in
 //!   DEMO_MODE; only with Rave's public address configured
 //!   (`WEBAUTHN_RP_ORIGIN`, the issuer and the resource): never taken from
@@ -636,6 +636,9 @@ pub struct ConsentBody {
     approve: bool,
     #[serde(default)]
     scopes: Vec<String>,
+    /// When the connection ends (Unix seconds; absent or null: never).
+    #[serde(default)]
+    expires_at: Option<i64>,
 }
 
 /// The authorization answer's address: the redirect URI with `params` and `iss` added.
@@ -680,6 +683,10 @@ pub async fn consent(
         return Err(consent_refused(format!("The app did not ask for {}", cut(bad, 40))));
     }
     let scope = app_tokens::mcp_scope_list(&body.scopes).map_err(AppError::BadRequest)?;
+    let now = chrono::Utc::now().timestamp();
+    if let Some(problem) = body.expires_at.and_then(|at| app_tokens::expiry_problem(at, now)) {
+        return Err(AppError::BadRequest(problem.into()).with_code(codes::TOKEN_EXPIRY));
+    }
     // Sending in the user's name or changing their files: only right after
     // they signed in again (as when a token is made with or gets more
     // permissions), so a stolen session cannot.
@@ -689,7 +696,6 @@ pub async fn consent(
         return Ok(crate::routes::auth::json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }
     let code = random(CODE_PREFIX);
-    let now = chrono::Utc::now().timestamp();
     let row = store::Code {
         client_id: req.client.client_id.clone(),
         user_hash: session.user_hash.clone(),
@@ -699,6 +705,7 @@ pub async fn consent(
         code_challenge: req.code_challenge.clone(),
         resource: req.resource.clone(),
         expires_at: now + CODE_TTL,
+        grant_expires_at: body.expires_at,
     };
     let (hash, user_hash, client_id) = (hash_secret(&code), session.user_hash.clone(), req.client.client_id.clone());
     let made = with_server_db(&services.server_db, move |c| {
@@ -824,12 +831,18 @@ async fn revoke_on_replay(services: &AppServices, state: &AppTokenState, grant: 
     }
 }
 
-fn token_answer(access: &str, refresh: &str, scope: &str) -> Response {
+/// When a new access (or refresh) token of a connection ending at `end`
+/// expires: `ttl` from `now`, but never after the connection.
+fn capped(now: i64, ttl: i64, end: Option<i64>) -> i64 {
+    end.map_or(now + ttl, |end| (now + ttl).min(end))
+}
+
+fn token_answer(access: &str, refresh: &str, scope: &str, expires_in: i64) -> Response {
     no_store(
         axum::Json(json!({
             "access_token": access,
             "token_type": "Bearer",
-            "expires_in": ACCESS_TTL,
+            "expires_in": expires_in.max(0),
             "refresh_token": refresh,
             "scope": scope,
         }))
@@ -933,7 +946,12 @@ async fn exchange_code(
                 state.announce_revoked(&old);
             }
             tracing::info!(token = %grant_id, client = %client.client_id, "OAuth: app connected");
-            token_answer(&access, &refresh, &code.scope)
+            let pool = services.db_pool_manager.clone();
+            let (user_hash, name, scope, id) = (code.user_hash.clone(), client.client_name.clone(), code.scope.clone(), grant_id.clone());
+            tokio::spawn(async move {
+                crate::auth::new_access::announce(&pool, &user_hash, &crate::auth::new_access::Made { id: &id, name: &name, kind: "connection", scope: &scope }).await;
+            });
+            token_answer(&access, &refresh, &code.scope, capped(now, ACCESS_TTL, code.grant_expires_at) - now)
         }
         Ok(store::Exchanged::Refused(resp)) => resp,
         Ok(store::Exchanged::AtLimit) => invalid_grant("The user has as many app tokens as allowed"),
@@ -984,11 +1002,15 @@ async fn refresh(
         Err(e) => return db_failed(e),
     };
     let (grant, resource) = match found {
-        store::TakenRefresh::Fresh { grant, resource } => (grant, resource),
+        store::TakenRefresh::Fresh { grant, resource } => (*grant, resource),
         other => return refresh_refused(services, state, other).await,
     };
     if !user_open(&services.db_pool_manager, &grant.user_hash, &grant.login) {
         return invalid_grant("The user can no longer be signed in to");
+    }
+    if let Some(end) = grant.expires_at.filter(|&end| app_tokens::past_expiry(Some(end), now)) {
+        let on = chrono::DateTime::from_timestamp(end, 0).unwrap_or_default().format("%Y-%m-%d %H:%M UTC");
+        return invalid_grant(&format!("The connection ended on {on}, as the user chose; connect the app again"));
     }
     if app_tokens::idle_expired(&grant.scope, grant.created_at, grant.last_used_at, now) {
         return invalid_grant("The connection expired after 90 days without use; connect the app again");
@@ -1001,12 +1023,14 @@ async fn refresh(
     };
     let (access, next) = (random(ACCESS_PREFIX), random(REFRESH_PREFIX));
     let (ah, rh, access_scope) = (hash_secret(&access), hash_secret(&next), narrower.clone());
+    // Neither token outlives the connection.
+    let (access_until, refresh_until) = (capped(now, ACCESS_TTL, grant.expires_at), capped(now, REFRESH_TTL, grant.expires_at));
     let rotated = with_server_db(&services.server_db, move |c| {
-        store::rotate(c, &hash, &client_id, (&ah, now + ACCESS_TTL, access_scope.as_deref()), (&rh, now + REFRESH_TTL), now)
+        store::rotate(c, &hash, &client_id, (&ah, access_until, access_scope.as_deref()), (&rh, refresh_until), now)
     })
     .await;
     match rotated {
-        Ok(store::Rotated::Done) => token_answer(&access, &next, narrower.as_deref().unwrap_or(&grant.scope)),
+        Ok(store::Rotated::Done) => token_answer(&access, &next, narrower.as_deref().unwrap_or(&grant.scope), access_until - now),
         Ok(store::Rotated::NotFresh(now_is)) => refresh_refused(services, state, *now_is).await,
         Err(e) => db_failed(e),
     }

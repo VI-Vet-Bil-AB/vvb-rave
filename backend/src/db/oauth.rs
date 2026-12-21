@@ -170,14 +170,16 @@ pub struct Code {
     pub code_challenge: String,
     pub resource: String,
     pub expires_at: i64,
+    /// The end the user chose for the connection (`None`: never).
+    pub grant_expires_at: Option<i64>,
 }
 
 pub fn create_code(conn: &Connection, code_sha256: &str, c: &Code, now: i64) -> Result<(), String> {
     conn.execute("DELETE FROM oauth_codes WHERE expires_at < ?1", [now - USED_CODE_KEEP_SECS]).map_err(sql)?;
     conn.execute(
-        "INSERT INTO oauth_codes (code_sha256, client_id, user_hash, login, scope, redirect_uri, code_challenge, resource, created_at, expires_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-        params![code_sha256, c.client_id, c.user_hash, c.login, c.scope, c.redirect_uri, c.code_challenge, c.resource, now, c.expires_at],
+        "INSERT INTO oauth_codes (code_sha256, client_id, user_hash, login, scope, redirect_uri, code_challenge, resource, created_at, expires_at, grant_expires_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        params![code_sha256, c.client_id, c.user_hash, c.login, c.scope, c.redirect_uri, c.code_challenge, c.resource, now, c.expires_at, c.grant_expires_at],
     )
     .map(|_| ())
     .map_err(sql)
@@ -224,7 +226,7 @@ pub fn exchange_code<E>(
     let tx = super::write_tx(conn).map_err(sql)?;
     let row = tx
         .query_row(
-            "SELECT client_id, user_hash, login, scope, redirect_uri, code_challenge, resource, expires_at, used_at, grant_id
+            "SELECT client_id, user_hash, login, scope, redirect_uri, code_challenge, resource, expires_at, used_at, grant_id, grant_expires_at
              FROM oauth_codes WHERE code_sha256 = ?1",
             [code_sha256],
             |r| {
@@ -238,6 +240,7 @@ pub fn exchange_code<E>(
                         code_challenge: r.get(5)?,
                         resource: r.get(6)?,
                         expires_at: r.get(7)?,
+                        grant_expires_at: r.get(10)?,
                     },
                     r.get::<_, Option<i64>>(8)?,
                     r.get::<_, Option<String>>(9)?,
@@ -281,13 +284,16 @@ pub fn exchange_code<E>(
         // Never matches a hash: a connection is no rave_ token.
         secret_sha256: "",
         created_at: g.now,
+        expires_at: code.grant_expires_at,
     };
     if !super::app_tokens::create(&tx, &row, max_tokens)? {
         return Err("The token limit changed during the exchange".into());
     }
     tx.execute("UPDATE app_tokens SET oauth_client_id = ?2 WHERE id = ?1", params![g.grant_id, g.client_id]).map_err(sql)?;
     tx.execute("UPDATE oauth_codes SET grant_id = ?2 WHERE code_sha256 = ?1", params![code_sha256, g.grant_id]).map_err(sql)?;
-    insert_pair(&tx, g.grant_id, g.client_id, &code.resource, (g.access_sha256, g.access_expires_at, None), (g.refresh_sha256, g.refresh_expires_at), g.now)?;
+    // Neither token outlives the connection.
+    let cap = |at: i64| code.grant_expires_at.map_or(at, |end| at.min(end));
+    insert_pair(&tx, g.grant_id, g.client_id, &code.resource, (g.access_sha256, cap(g.access_expires_at), None), (g.refresh_sha256, cap(g.refresh_expires_at)), g.now)?;
     touch_client(&tx, g.client_id, g.now)?;
     tx.commit().map_err(sql)?;
     Ok(Exchanged::Created { code, replaced })
@@ -343,7 +349,7 @@ pub fn find_access(conn: &Connection, token_sha256: &str) -> Result<Option<Acces
 #[derive(Debug)]
 pub enum TakenRefresh {
     /// Valid and unused: its connection and resource.
-    Fresh { grant: super::app_tokens::StoredToken, resource: String },
+    Fresh { grant: Box<super::app_tokens::StoredToken>, resource: String },
     /// The one just before the live token, again within
     /// [`REFRESH_GRACE_SECS`] while its successor is unused: refused, but
     /// the connection stays.
@@ -394,7 +400,7 @@ pub fn find_refresh(conn: &Connection, token_sha256: &str, client_id: &str, now:
         return Ok(TakenRefresh::Invalid);
     }
     match super::app_tokens::find(conn, &grant_id)? {
-        Some(grant) if grant.oauth_client_id.as_deref() == Some(client_id) => Ok(TakenRefresh::Fresh { grant, resource }),
+        Some(grant) if grant.oauth_client_id.as_deref() == Some(client_id) => Ok(TakenRefresh::Fresh { grant: Box::new(grant), resource }),
         _ => Ok(TakenRefresh::Invalid),
     }
 }
@@ -507,6 +513,7 @@ mod tests {
             code_challenge: "x".repeat(43),
             resource: "https://mail.example.com/api/mcp".into(),
             expires_at: at + 60,
+            grant_expires_at: None,
         }
     }
 
@@ -536,6 +543,28 @@ mod tests {
 
     fn reg(c: &Connection, id: &str, at: i64, from: &str, max: u32) -> Result<Registered, String> {
         register_client(c, &client(id, at), from, max, 20)
+    }
+
+    #[tokio::test]
+    async fn a_connection_with_an_end_date_caps_its_tokens() {
+        let db = ServerDb::open_in_memory();
+        with_server_db(&db, |c| {
+            reg(c, "c1", 0, "192.0.2.1", 10)?;
+            create_code(c, "h1", &Code { grant_expires_at: Some(1000), ..code("c1", 100) }, 100)?;
+            assert!(matches!(exchange_code(c, "h1", ok, &grant("g1", "c1", "a1", "r1", 101), 10)?, Exchanged::Created { .. }));
+            assert_eq!(crate::db::app_tokens::find(c, "g1")?.unwrap().expires_at, Some(1000), "the connection ends then");
+            assert_eq!(find_access(c, "a1")?.unwrap().expires_at, 1000, "the access token with it, not an hour later");
+            let refresh: i64 = c.query_row("SELECT expires_at FROM oauth_tokens WHERE token_sha256 = 'r1'", [], |r| r.get(0)).map_err(sql)?;
+            assert_eq!(refresh, 1000);
+            // Without one: as before.
+            create_code(c, "h2", &code("c1", 100), 100)?;
+            exchange_code(c, "h2", ok, &grant("g2", "c1", "a2", "r2", 101), 10)?;
+            assert_eq!(crate::db::app_tokens::find(c, "g2")?.unwrap().expires_at, None);
+            assert_eq!(find_access(c, "a2")?.unwrap().expires_at, 101 + 3600);
+            Ok(())
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]
@@ -646,6 +675,7 @@ mod tests {
                 scope: "unread:read",
                 secret_sha256: "00",
                 created_at: 1,
+                expires_at: None,
             };
             assert!(crate::db::app_tokens::create(c, &badge, 2)?);
             assert!(matches!(connect(c, "g3", "c2", "a3", "r3", 102, 2)?, Exchanged::AtLimit));

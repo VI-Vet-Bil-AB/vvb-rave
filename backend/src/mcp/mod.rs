@@ -258,7 +258,7 @@ impl McpState {
 
 fn unauthorized(scope_error: bool, metadata: Option<&str>) -> Response {
     let (status, code, msg) = if scope_error {
-        (StatusCode::FORBIDDEN, "INSUFFICIENT_SCOPE", "This token is not an MCP token; create one under Settings → AI agents")
+        (StatusCode::FORBIDDEN, "INSUFFICIENT_SCOPE", "This token is not an MCP token; create one under Settings → Apps & access")
     } else {
         (StatusCode::UNAUTHORIZED, "UNAUTHORIZED", "Invalid or revoked token")
     };
@@ -377,7 +377,14 @@ pub async fn post(
         Err(BearerRefusal::Expired) => {
             return invalid_token(
                 "TOKEN_EXPIRED",
-                "This agent token expired after 90 days without use; the user can create a new one in Rave under Settings → AI agents",
+                "This agent token expired after 90 days without use; the user can create a new one in Rave under Settings → Apps & access",
+            );
+        }
+        Err(BearerRefusal::ExpiredOn(at)) => {
+            let on = chrono::DateTime::from_timestamp(at, 0).unwrap_or_default().format("%Y-%m-%d %H:%M UTC");
+            return invalid_token(
+                "TOKEN_EXPIRED",
+                &format!("This agent token expired on {on}; the user can create a new one in Rave under Settings → Apps & access"),
             );
         }
         Err(BearerRefusal::AccessExpired) => return invalid_token("TOKEN_EXPIRED", "The access token expired; refresh it"),
@@ -754,7 +761,7 @@ async fn call(services: &AppServices, token: &VerifiedToken, name: &str, args: V
 async fn run_checked(services: &AppServices, token: &VerifiedToken, def: &'static tools::ToolDef, args: &Value) -> Result<ToolReply, ToolError> {
     if !app_tokens::has_scope(&token.scope, def.scope) {
         return Err(format!(
-            "This token does not have the scope {}. The user can create a token with it in Rave under Settings → AI agents.",
+            "This token does not have the scope {}. The user can create a token with it in Rave under Settings → Apps & access.",
             def.scope
         )
         .into());
@@ -795,7 +802,7 @@ async fn run_checked(services: &AppServices, token: &VerifiedToken, def: &'stati
     outcome
 }
 
-/// `GET /api/mcp/audit?limit=N` (session): the latest tool calls, for Settings → AI agents.
+/// `GET /api/mcp/audit?limit=N` (session): the latest tool calls, for Settings → Apps & access.
 pub async fn audit_log(
     Extension(session): Extension<SessionState>,
     services: AppServices,

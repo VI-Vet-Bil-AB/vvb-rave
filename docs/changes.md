@@ -338,7 +338,20 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   changes are audited with the MCP activity (`webhook_changed`). A password change pauses the
   user's hooks, `shutdown_user` too; a hook can be tied to an agent token and is turned off when it
   is revoked. `WEBHOOKS_ENABLED=false` and `DEMO_MODE` turn it off.
-- **App tokens and the badge API** (Settings → Security → App tokens): tokens for the user's own
+- **Apps & access** (Settings → Apps & access): every row of `app_tokens` (agent tokens, OAuth
+  connections, CalDAV and WebDAV app passwords, badge tokens) in one list with its `kind`, made
+  from one *Give access* chooser. Any of them may have an absolute end date (`expires_at`, V023,
+  server database): `POST /api/tokens…` take `expires_at` (Unix seconds or null; past or more
+  than ten years ahead is `TOKEN_EXPIRY`), `PATCH /api/tokens/{id}` changes `name`, `scopes`
+  (agent tokens) and `expires_at`, in one compare-and-set, needing a recent sign-in when it adds
+  a scope or moves the date later (`expiry_changed` in the MCP activity for agent tokens).
+  `verify_token` refuses a token past its date before idle expiry (MCP answers with the date).
+  An OAuth connection takes its end date from the consent (`oauth_codes.grant_expires_at`), and
+  its access and refresh tokens are capped at it. An hourly sweep sends a Web Push three days
+  before the date (`expiry_warned_at`, reset when the date changes) and deletes tokens 30 days
+  after it. Every new token, app password or connection is announced with a Web Push and an
+  Activity entry (source `access`, kind `new_access`).
+- **App tokens and the badge API** (now in Settings → Apps & access): tokens for the user's own
   programs, `rave_<id>_<secret>` with 32 random bytes of secret, scope `unread:read` only, at most
   10 per user. They live in the server database (`app_tokens`, V010) with the SHA-256 of the secret,
   never the secret; the token is shown once on creation (`Cache-Control: no-store`).

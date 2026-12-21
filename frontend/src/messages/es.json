@@ -1185,7 +1185,7 @@
       "contacts": "Contactos",
       "signin": "Inicio de sesión",
       "security": "Seguridad",
-      "agents": "Agentes de IA",
+      "access": "Apps y acceso",
       "pgp": "Claves PGP",
       "status": "Estado",
       "activity": "Actividad",
@@ -1617,6 +1617,11 @@
         "label": "Proveedores SSO",
         "description": "Configurar proveedores OpenID Connect para el inicio de sesión único",
         "keywords": "sso, oidc, inicio de sesión único, openid, autenticación, proveedor de identidad, admin"
+      },
+      "appsAccess": {
+        "label": "Apps y acceso",
+        "description": "Agentes, apps conectadas y contraseñas de aplicación que entran sin tu contraseña",
+        "keywords": "webdav, caldav, token, mcp, contraseña de aplicación, agente, oauth, apps conectadas, caducidad, revocar, acceso"
       },
       "appTokens": {
         "label": "Tokens de aplicación",
@@ -2462,6 +2467,71 @@
       "connectorTitle": "claude.ai y otras apps que inician sesión",
       "connectorHint": "En claude.ai: Configuración → Conectores → Añadir conector personalizado, pega esta dirección y haz clic en Conectar. Inicias sesión en Rave y eliges lo que puede hacer la app; la conexión aparece después en Tokens de agentes."
     },
+    "access": {
+      "title": "Apps y acceso",
+      "description": "Todo lo que entra en tu Rave sin tu contraseña: agentes de IA, apps que se conectaron iniciando sesión y contraseñas de aplicación para calendarios, archivos y el número de no leídos. Revoca lo que ya no uses.",
+      "webhooksLink": "Los webhooks, que en cambio envían novedades hacia fuera, tienen su propia pestaña.",
+      "give": "Dar acceso",
+      "cancel": "Cancelar",
+      "chooseTitle": "¿Para qué es?",
+      "choose": {
+        "caldav": "Calendarios en mi teléfono",
+        "caldavHint": "Una contraseña de aplicación para DAVx⁵, Calendario en iPhone, iPad y Mac, o Thunderbird",
+        "webdav": "Mis archivos en un ordenador",
+        "webdavHint": "Una contraseña de aplicación para abrir Mis archivos como unidad en Finder, el Explorador, un gestor de archivos de Linux o rclone",
+        "agent": "Un agente de IA",
+        "agentHint": "Un token para Claude Desktop, Claude Code u otro cliente MCP, solo con los permisos que marques",
+        "badge": "Un programa que muestra mis no leídos",
+        "badgeHint": "Un token para el script rave-badge en Linux o un programa propio; no puede leer ni enviar correo",
+        "badgeHintApp": "Un token para un programa propio; no puede leer ni enviar correo"
+      },
+      "createdTitle": "Acceso para {name}",
+      "listTitle": "Con acceso",
+      "listDescription": "Los usados más recientemente primero. Las apps que se conectan iniciando sesión (como claude.ai) aparecen aquí una vez conectadas.",
+      "none": "Nada tiene acceso sin tu contraseña.",
+      "loading": "Cargando…",
+      "loadFailed": "No se pudo cargar la lista.",
+      "filterLabel": "Mostrar",
+      "filterAll": "Todos",
+      "kinds": {
+        "agent": "Agente de IA",
+        "connection": "App conectada",
+        "caldav": "Calendarios del teléfono (CalDAV)",
+        "webdav": "Archivos en un ordenador (WebDAV)",
+        "badge": "Contador de no leídos"
+      },
+      "created": "Creado {time}",
+      "lastUsed": "Usado por última vez {ago}",
+      "neverUsed": "Nunca usado",
+      "expires": "Caduca el {date}",
+      "ended": "Caducó el {date}. Dale una fecha posterior, o revócalo y crea uno nuevo.",
+      "edit": "Editar",
+      "editNamed": "Editar {name}",
+      "revoke": "Revocar",
+      "revokeNamed": "Revocar {name}",
+      "confirmRevoke": "¿Revocar «{name}»? Lo que lo usa pierde el acceso al instante.",
+      "revoked": "Acceso revocado",
+      "revokeFailed": "No se pudo revocar: {error}",
+      "name": "Nombre",
+      "updated": "Guardado",
+      "updateFailed": "No se pudo guardar: {error}",
+      "widenNote": "Más permisos o una fecha de fin posterior vuelven a pedir tu contraseña.",
+      "reauthTitle": "Confirma que eres tú",
+      "reauthDescription": "Vuelve a escribir tu contraseña, y tu segundo paso si tienes uno, para dar acceso a una app o agente, o más acceso. No se te volverá a pedir durante diez minutos.",
+      "addressesTitle": "Direcciones",
+      "addressesDescription": "Dónde se conectan tus apps. Cada una necesita además su propio acceso de la lista de arriba.",
+      "badgeAddressHint": "La dirección de Rave, para el script rave-badge y otros programas que leen el número de no leídos.",
+      "expiry": {
+        "label": "Caduca",
+        "never": "Nunca",
+        "days": "{count, plural, one {# día} other {# días}}",
+        "date": "En una fecha",
+        "dateLabel": "Último día",
+        "neverHint": "Aun así deja de funcionar tras mucho tiempo sin uso.",
+        "dateHint": "Funciona hasta el final de ese día.",
+        "past": "Ese día ya pasó; elige uno posterior."
+      }
+    },
     "webhooks": {
       "title": "Webhooks",
       "description": "Rave avisa a un servicio tuyo (Home Assistant, n8n, tu propio script) cuando llega correo nuevo o un mensaje de chat, o cuando cambia una tarea. Para correo y chat envía quién, dónde y cuándo, nunca el contenido; el servicio lee después lo que necesita mediante MCP con su propio token.",
@@ -2570,7 +2640,9 @@
       "deleteNamed": "Eliminar {name}",
       "howTitle": "Cómo funciona",
       "howBody": "Rave envía un POST con un cuerpo JSON pequeño y una firma HMAC-SHA256. Un envío fallido se reintenta con pausas crecientes durante hasta un día; tras muchos fallos seguidos el webhook se desactiva y recibes un aviso.",
-      "howMcp": "Para actuar sobre el correo, da al receptor un token de agente (Configuración → Agentes de IA) con solo los permisos que necesita, como mail.read, y deja que obtenga el mensaje por su carpeta y UID."
+      "howMcp": "Para actuar sobre el correo, da al receptor un token de agente (Configuración → Apps y acceso) con solo los permisos que necesita, como mail.read, y deja que obtenga el mensaje por su carpeta y UID.",
+      "linkedToken": "Para el token de agente {name}",
+      "linkedTokenGone": "un token que ya no existe"
     },
     "tags": {
       "title": "Etiquetas",
@@ -2987,7 +3059,8 @@
         "spam": "Aviso de spam",
         "quiet": "Comprobaciones tranquilas",
         "invitations": "Invitaciones",
-        "calendarMail": "Respuestas del calendario"
+        "calendarMail": "Respuestas del calendario",
+        "newAccess": "Nuevo acceso"
       },
       "triggers": {
         "auto": "automático",
@@ -3047,7 +3120,8 @@
         "calendarApplied": "{method} aplicado al calendario",
         "calendarRefused": "{method} no viene del remitente correcto, ignorado",
         "calendarStale": "{method} más antiguo que el calendario, ignorado",
-        "calendarIgnored": "{method} ignorado"
+        "calendarIgnored": "{method} ignorado",
+        "newAccess": "Tipo: {kind}"
       },
       "retention": {
         "title": "Historial",
@@ -3993,6 +4067,7 @@
       "deletionPending": "Este usuario ya está eliminado",
       "notPending": "Este usuario no está pendiente de eliminación",
       "tokenLimit": "Tienes todos los tokens de aplicación permitidos. Revoca uno primero",
+      "tokenExpiry": "La fecha de fin ya pasó o está demasiado lejos. Elige otra",
       "fetchImportNotGmail": "La importación de toda la cuenta solo funciona con Gmail; para otros servidores, consulta imapsync",
       "fetchImportNoAllMail": "Gmail no muestra Todos por IMAP: activa «Mostrar en IMAP» para Todos en la configuración de Gmail (Etiquetas)",
       "fetchImportBusy": "Se está importando otra cuenta; de una en una",
@@ -5240,7 +5315,8 @@
     "accountsIntro": "En tu propio Rave añades aquí Gmail, Outlook y otras cuentas; la demo no puede conectarse a otros servidores.",
     "tabOff": "Esto está desactivado en la demo.",
     "tabSignin": "Aquí ves los buzones con sesión iniciada en Rave en este navegador, inicias sesión en otro y cierras sesión.",
-    "tabSecurity": "Aquí cambias tu contraseña y gestionas el inicio de sesión en dos pasos, las llaves de acceso, los dispositivos conectados y las contraseñas de aplicación.",
+    "tabSecurity": "Aquí cambias tu contraseña y gestionas el inicio de sesión en dos pasos, las llaves de acceso y los dispositivos conectados.",
+    "tabAccess": "Aquí das a apps, agentes de IA y dispositivos acceso a tu Rave sin tu contraseña, y ves y revocas lo que tiene acceso.",
     "tabNotifications": "Aquí eliges qué carpetas avisan del correo nuevo, fijas las horas de silencio y activas las notificaciones push."
   },
   "archiveTags": {
@@ -6185,7 +6261,7 @@
     "reconnect": "Esta app ya está conectada; si lo permites, se sustituye esa conexión.",
     "scopesLabel": "Lo que puede hacer la app",
     "sendNeedsPassword": "Permitir que envíe pide tu contraseña de nuevo.",
-    "manage": "Puedes cambiar o revocar esto en cualquier momento en Configuración → Agentes de IA.",
+    "manage": "Puedes cambiar o revocar esto en cualquier momento en Configuración → Apps y acceso.",
     "allow": "Permitir",
     "deny": "Denegar",
     "loading": "Comprobando la solicitud…",

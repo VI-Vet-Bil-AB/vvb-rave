@@ -1185,7 +1185,7 @@
       "contacts": "Kontakter",
       "signin": "Login",
       "security": "Sikkerhed",
-      "agents": "AI-agenter",
+      "access": "Apps og adgang",
       "pgp": "PGP-nøgler",
       "status": "Status",
       "activity": "Aktivitet",
@@ -1617,6 +1617,11 @@
         "label": "SSO-udbydere",
         "description": "Konfigurer OpenID Connect-udbydere til enkeltlogon",
         "keywords": "sso, oidc, enkeltlogon, openid, godkendelse, identitetsudbyder, admin"
+      },
+      "appsAccess": {
+        "label": "Apps og adgang",
+        "description": "Agenter, forbundne apps og app-adgangskoder, der kommer ind uden din adgangskode",
+        "keywords": "webdav, caldav, token, mcp, app-adgangskode, agent, oauth, forbundne apps, udløb, tilbagekald, adgang"
       },
       "appTokens": {
         "label": "App-tokens",
@@ -2462,6 +2467,71 @@
       "connectorTitle": "claude.ai og andre apps, der logger ind",
       "connectorHint": "I claude.ai: Indstillinger → Connectors → Tilføj brugerdefineret connector, indsæt denne adresse, og klik på Forbind. Du logger ind i Rave og vælger, hvad appen må; forbindelsen vises derefter under Agenttokens."
     },
+    "access": {
+      "title": "Apps og adgang",
+      "description": "Alt, der kommer ind i din Rave uden din adgangskode: AI-agenter, apps, der har forbundet ved at logge ind, og app-adgangskoder til kalendere, filer og antallet af ulæste. Tilbagekald det, du ikke bruger længere.",
+      "webhooksLink": "Webhooks, som i stedet sender nyt ud, har deres egen fane.",
+      "give": "Giv adgang",
+      "cancel": "Annullér",
+      "chooseTitle": "Hvad skal den bruges til?",
+      "choose": {
+        "caldav": "Kalendere på min telefon",
+        "caldavHint": "En app-adgangskode til DAVx⁵, Kalender på iPhone, iPad og Mac eller Thunderbird",
+        "webdav": "Mine filer på en computer",
+        "webdavHint": "En app-adgangskode til at åbne Mine filer som et drev i Finder, Stifinder, en Linux-filhåndtering eller rclone",
+        "agent": "En AI-agent",
+        "agentHint": "Et token til Claude Desktop, Claude Code eller en anden MCP-klient med kun de tilladelser, du sætter flueben ved",
+        "badge": "Et program, der viser antallet af ulæste",
+        "badgeHint": "Et token til scriptet rave-badge på Linux eller et eget program; det kan ikke læse eller sende mail",
+        "badgeHintApp": "Et token til et eget program; det kan ikke læse eller sende mail"
+      },
+      "createdTitle": "Adgang for {name}",
+      "listTitle": "Har adgang",
+      "listDescription": "Senest brugte først. Apps, der forbinder ved at logge ind (som claude.ai), vises her, når de er forbundet.",
+      "none": "Intet har adgang uden din adgangskode.",
+      "loading": "Indlæser…",
+      "loadFailed": "Kunne ikke indlæse listen.",
+      "filterLabel": "Vis",
+      "filterAll": "Alle",
+      "kinds": {
+        "agent": "AI-agent",
+        "connection": "Forbundet app",
+        "caldav": "Telefonkalendere (CalDAV)",
+        "webdav": "Filer på en computer (WebDAV)",
+        "badge": "Ulæst-tæller"
+      },
+      "created": "Oprettet {time}",
+      "lastUsed": "Sidst brugt {ago}",
+      "neverUsed": "Aldrig brugt",
+      "expires": "Udløber {date}",
+      "ended": "Udløb {date}. Giv den en senere dato, eller tilbagekald den og opret en ny.",
+      "edit": "Redigér",
+      "editNamed": "Redigér {name}",
+      "revoke": "Tilbagekald",
+      "revokeNamed": "Tilbagekald {name}",
+      "confirmRevoke": "Tilbagekald “{name}”? Det, der bruger den, mister adgangen med det samme.",
+      "revoked": "Adgang tilbagekaldt",
+      "revokeFailed": "Kunne ikke tilbagekalde: {error}",
+      "name": "Navn",
+      "updated": "Gemt",
+      "updateFailed": "Kunne ikke gemme: {error}",
+      "widenNote": "Flere tilladelser eller en senere slutdato kræver din adgangskode igen.",
+      "reauthTitle": "Bekræft, at det er dig",
+      "reauthDescription": "Indtast din adgangskode igen, og dit andet trin hvis du har et, for at give en app eller agent adgang eller mere af den. Du bliver ikke spurgt igen de næste ti minutter.",
+      "addressesTitle": "Adresser",
+      "addressesDescription": "Hvor dine apps forbinder. Hver af dem skal også have sin egen adgang fra listen ovenfor.",
+      "badgeAddressHint": "Raves adresse, til scriptet rave-badge og andre programmer, der læser antallet af ulæste.",
+      "expiry": {
+        "label": "Udløber",
+        "never": "Aldrig",
+        "days": "{count, plural, one {# dag} other {# dage}}",
+        "date": "På en dato",
+        "dateLabel": "Sidste dag",
+        "neverHint": "Den holder stadig op med at virke efter lang tid uden brug.",
+        "dateHint": "Den virker til slutningen af den dag.",
+        "past": "Den dag er forbi; vælg en senere."
+      }
+    },
     "webhooks": {
       "title": "Webhooks",
       "description": "Rave fortæller en tjeneste hos dig (Home Assistant, n8n, dit eget script), når der kommer ny post eller en chatbesked, eller når en opgave ændres. For post og chat sender Rave hvem, hvor og hvornår, aldrig indholdet; tjenesten læser så det, den har brug for, via MCP med sit eget token.",
@@ -2570,7 +2640,9 @@
       "deleteNamed": "Slet {name}",
       "howTitle": "Sådan virker det",
       "howBody": "Rave sender en POST med en lille JSON-body og en HMAC-SHA256-signatur. En mislykket leverance prøves igen med voksende pauser i op til et døgn; efter mange fejl i træk slås webhooken fra, og du får besked.",
-      "howMcp": "For at handle på posten giver du modtageren et agenttoken (Indstillinger → AI-agenter) med kun de tilladelser, den har brug for, f.eks. mail.read, og lader den hente beskeden via mappe og UID."
+      "howMcp": "For at handle på posten giver du modtageren et agenttoken (Indstillinger → Apps og adgang) med kun de tilladelser, den har brug for, f.eks. mail.read, og lader den hente beskeden via mappe og UID.",
+      "linkedToken": "Til agent-tokenet {name}",
+      "linkedTokenGone": "et token, der ikke findes længere"
     },
     "tags": {
       "title": "Etiketter",
@@ -2987,7 +3059,8 @@
         "spam": "Spamrapport",
         "quiet": "Stille tjek",
         "invitations": "Invitationer",
-        "calendarMail": "Kalendersvar"
+        "calendarMail": "Kalendersvar",
+        "newAccess": "Ny adgang"
       },
       "triggers": {
         "auto": "automatisk",
@@ -3047,7 +3120,8 @@
         "calendarApplied": "{method} indført i kalenderen",
         "calendarRefused": "{method} ikke fra den rette afsender, ignoreret",
         "calendarStale": "{method} ældre end kalenderen, ignoreret",
-        "calendarIgnored": "{method} ignoreret"
+        "calendarIgnored": "{method} ignoreret",
+        "newAccess": "Type: {kind}"
       },
       "retention": {
         "title": "Historik",
@@ -3993,6 +4067,7 @@
       "deletionPending": "Denne bruger er allerede slettet",
       "notPending": "Denne bruger venter ikke på sletning",
       "tokenLimit": "Du har så mange app-tokens, som er tilladt. Tilbagekald et først",
+      "tokenExpiry": "Slutdatoen er passeret eller ligger for langt ude. Vælg en anden",
       "fetchImportNotGmail": "Import af hele kontoen virker kun med Gmail; for andre servere, se imapsync",
       "fetchImportNoAllMail": "Gmail viser ikke Alle mails via IMAP: slå \"Vis i IMAP\" til for Alle mails i Gmails indstillinger (Etiketter)",
       "fetchImportBusy": "En anden konto er ved at blive importeret; én ad gangen",
@@ -5240,7 +5315,8 @@
     "accountsIntro": "I din egen Rave tilføjer du Gmail, Outlook og andre konti her; demoen kan ikke forbinde til andre servere.",
     "tabOff": "Dette er slået fra i demoen.",
     "tabSignin": "Her ser du de postkasser, der er logget ind i Rave i denne browser, logger ind i en anden og logger ud.",
-    "tabSecurity": "Her skifter du adgangskode og administrerer totrinslogin, adgangsnøgler, loggede enheder og app-adgangskoder.",
+    "tabSecurity": "Her skifter du adgangskode og administrerer totrinslogin, adgangsnøgler og loggede enheder.",
+    "tabAccess": "Her giver du apps, AI-agenter og enheder adgang til din Rave uden din adgangskode, og ser og tilbagekalder det, der har adgang.",
     "tabNotifications": "Her vælger du, hvilke mapper der giver besked om ny post, indstiller stille timer og slår push-notifikationer til."
   },
   "archiveTags": {
@@ -6185,7 +6261,7 @@
     "reconnect": "Appen er allerede forbundet; hvis du tillader, erstattes den forbindelse.",
     "scopesLabel": "Hvad appen må",
     "sendNeedsPassword": "Hvis du lader den sende, beder Rave om din adgangskode igen.",
-    "manage": "Du kan til enhver tid ændre eller tilbagekalde dette under Indstillinger → AI-agenter.",
+    "manage": "Du kan til enhver tid ændre eller tilbagekalde dette under Indstillinger → Apps og adgang.",
     "allow": "Tillad",
     "deny": "Afvis",
     "loading": "Kontrollerer anmodningen…",

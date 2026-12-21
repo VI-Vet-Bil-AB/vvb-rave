@@ -1,0 +1,428 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Bot, CalendarDays, HardDrive, KeyRound, Plug, Plus, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  ACCESS_KINDS,
+  MCP_SCOPES,
+  accessKind,
+  isWebdavToken,
+  useAppTokens,
+  useRevokeAppToken,
+  useUpdateAppToken,
+  widensExpiry,
+  widensScopes,
+  type AccessKind,
+  type AppToken,
+  type CreatedAppToken,
+  type McpScope,
+  type TokenChange,
+} from "@/hooks/useAppTokens";
+import { useChatAvailable } from "@/hooks/useChat";
+import { useFilesEnabled } from "@/hooks/useFiles";
+import { useServerCapability } from "@/hooks/usePgp";
+import { reauthenticateSecurity, useAccessReauthStore } from "@/hooks/useReauth";
+import { useSettingsRequirements } from "@/hooks/useSettingsRequirements";
+import { ApiRequestError } from "@/lib/apiErrors";
+import { useTranslations } from "@/lib/i18n";
+import { isNativeApp } from "@/lib/nativeBridge";
+import { cn } from "@/lib/utils";
+import { useUiStore } from "@/stores/useUiStore";
+import { confirmDialog } from "@/components/shared/ConfirmDialog";
+import { formatAgo, formatDate, formatDateTime } from "../format";
+import { ReauthPrompt } from "../ReauthDialog";
+import { SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
+import { AgentAuditSection, AgentSetupSection, CopyButton, ScopeChips, ScopeFields, mcpEndpoint, offeredScopes, scopesOf } from "./agents";
+import { AgentForm, BadgeForm, CaldavForm, WebdavForm, type GiveKind } from "./AccessForms";
+import { CaldavHowTo, CopyField, WebdavHowTo, caldavUrl, raveUrl, webdavUrl } from "./dav";
+import { ExpiryField, expiryAt, expiryOf, type Expiry } from "./ExpiryField";
+
+/** More rows than this: a filter by kind above the list. */
+const FILTER_FROM = 8;
+
+const ICONS: Record<AccessKind, LucideIcon> = { agent: Bot, connection: Plug, caldav: CalendarDays, webdav: HardDrive, badge: KeyRound };
+
+/** Most recently used first; one never used counts from when it was made. */
+export function byLastUse(a: AppToken, b: AppToken): number {
+  return (b.last_used_at ?? b.created_at) - (a.last_used_at ?? a.created_at) || b.created_at - a.created_at;
+}
+
+/** Asked for when an app password is made, or a token gets more (mounted only while asking). */
+function AccessReauthDialog() {
+  const t = useTranslations("settings.access");
+  const open = useAccessReauthStore((s) => s.pending !== null);
+  if (!open) return null;
+  return (
+    <ReauthPrompt
+      store={useAccessReauthStore}
+      reauthenticate={reauthenticateSecurity}
+      title={t("reauthTitle")}
+      description={t("reauthDescription")}
+      idPrefix="access-reauth"
+    />
+  );
+}
+
+/**
+ * Settings → Apps & access: everything that gets into the user's Rave without
+ * their password, in one list (AI agents' tokens, apps connected by signing
+ * in, app passwords for calendars and Files, unread-count tokens), each with
+ * when it was made, last used and stops working. "Give access" asks what for
+ * and shows only that kind's form; a token is shown once, the server keeps a
+ * hash. Webhooks send out rather than let in, so they keep their own tab.
+ */
+export function AccessSettings() {
+  const t = useTranslations("settings.access");
+  const ta = useTranslations("settings.agents");
+  const has = useSettingsRequirements();
+  const mcp = useServerCapability("mcp", false);
+  const webdav = useServerCapability("files_webdav", false);
+  const caldav = useServerCapability("calendar_dav", false);
+  const setSettingsTab = useUiStore((s) => s.setSettingsTab);
+  const tokens = useAppTokens();
+  const revoke = useRevokeAppToken();
+  const [giving, setGiving] = useState<GiveKind | "choose" | null>(null);
+  const [created, setCreated] = useState<{ token: CreatedAppToken; kind: GiveKind } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [filter, setFilter] = useState<AccessKind | "all">("all");
+
+  const offered: GiveKind[] = [...(caldav ? (["caldav"] as const) : []), ...(webdav ? (["webdav"] as const) : []), ...(mcp ? (["agent"] as const) : []), "badge"];
+  const rows = [...(tokens.data ?? [])].sort(byLastUse);
+  const kindsHere = ACCESS_KINDS.filter((k) => rows.some((r) => accessKind(r) === k));
+  const shown = filter === "all" ? rows : rows.filter((r) => accessKind(r) === filter);
+
+  const onCreated = (token: CreatedAppToken, kind: GiveKind) => {
+    setCreated({ token, kind });
+    setGiving(null);
+  };
+
+  const remove = async (token: AppToken) => {
+    const message = accessKind(token) === "connection" ? ta("confirmDisconnect", { name: token.name }) : t("confirmRevoke", { name: token.name });
+    if (!(await confirmDialog({ message, confirmLabel: t("revoke"), destructive: true }))) return;
+    revoke.mutate(token.id, {
+      onSuccess: () => toast.success(t("revoked")),
+      onError: (err) => toast.error(t("revokeFailed", { error: err.message })),
+    });
+  };
+
+  const giveButton = giving === null && (
+    <Button variant="outline" size="sm" onClick={() => setGiving("choose")} data-testid="give-access">
+      <Plus className="size-4" />
+      {t("give")}
+    </Button>
+  );
+
+  return (
+    <SettingsPage
+      title={t("title")}
+      description={
+        <>
+          {t("description")}
+          {has("webhooks") && (
+            <>
+              {" "}
+              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setSettingsTab("webhooks")}>
+                {t("webhooksLink")}
+              </button>
+            </>
+          )}
+        </>
+      }
+      actions={giveButton}
+    >
+      {giving === "choose" && (
+        <SettingsSection title={t("chooseTitle")} actions={<Button variant="ghost" size="sm" onClick={() => setGiving(null)}>{t("cancel")}</Button>}>
+          {offered.map((kind) => {
+            const Icon = ICONS[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => setGiving(kind)}
+                data-testid={`give-${kind}`}
+                className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-accent/50"
+              >
+                <span className="rounded-md bg-muted p-1.5 text-muted-foreground">
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{t(`choose.${kind}`)}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {kind === "badge" && isNativeApp() ? t("choose.badgeHintApp") : t(`choose.${kind}Hint`)}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </SettingsSection>
+      )}
+      {giving !== null && giving !== "choose" && (
+        <SettingsSection title={t(`choose.${giving}`)}>
+          {giving === "badge" && <BadgeForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
+          {giving === "webdav" && <WebdavForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
+          {giving === "caldav" && <CaldavForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
+          {giving === "agent" && <AgentForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
+        </SettingsSection>
+      )}
+      {created && <CreatedPanel token={created.token} kind={created.kind} onDone={() => setCreated(null)} />}
+
+      <SettingsSection
+        id="setting-access"
+        title={t("listTitle")}
+        description={t("listDescription")}
+        actions={
+          rows.length > FILTER_FROM && (
+            <SegmentedControl
+              ariaLabel={t("filterLabel")}
+              value={filter}
+              options={[{ value: "all" as const, label: t("filterAll") }, ...kindsHere.map((k) => ({ value: k, label: t(`kinds.${k}`) }))]}
+              onChange={setFilter}
+            />
+          )
+        }
+      >
+        {tokens.isLoading && (
+          <div className="p-4">
+            <SettingsLoading label={t("loading")} />
+          </div>
+        )}
+        {tokens.isError && <p className="p-4 text-sm text-destructive">{t("loadFailed")}</p>}
+        {tokens.data?.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t("none")}</p>}
+        {shown.map((token) => (
+          <AccessRow
+            key={token.id}
+            token={token}
+            editing={editing === token.id}
+            onEdit={() => setEditing(token.id)}
+            onDone={() => setEditing(null)}
+            onRevoke={() => void remove(token)}
+            revoking={revoke.isPending && revoke.variables === token.id}
+          />
+        ))}
+      </SettingsSection>
+
+      <SettingsSection id="setting-access-addresses" title={t("addressesTitle")} description={t("addressesDescription")}>
+        {caldav && <AddressRow id="setting-calendar-dav" label={t("kinds.caldav")} value={caldavUrl()} testId="caldav-url" />}
+        {webdav && <AddressRow id="setting-files-webdav" label={t("kinds.webdav")} value={webdavUrl()} testId="webdav-url" />}
+        {mcp && <AddressRow id="setting-mcp-endpoint" label={ta("endpoint")} hint={ta("endpointHint")} value={mcpEndpoint()} testId="mcp-endpoint" />}
+        <AddressRow id="setting-app-tokens" label={t("kinds.badge")} hint={t("badgeAddressHint")} value={raveUrl() || "/"} testId="rave-url" />
+      </SettingsSection>
+
+      {mcp && <AgentSetupSection token={created?.kind === "agent" ? created.token.token : null} />}
+      {mcp && <AgentAuditSection enabled />}
+      <AccessReauthDialog />
+    </SettingsPage>
+  );
+}
+
+function AddressRow({ id, label, hint, value, testId }: { id: string; label: string; hint?: string; value: string; testId: string }) {
+  return (
+    <div id={id} className="scroll-mt-6 space-y-1.5 p-4">
+      <div className="text-sm font-medium">{label}</div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 select-all break-all rounded-md border border-border bg-muted px-2 py-1 font-mono text-xs" data-testid={testId}>
+          {value}
+        </code>
+        <CopyButton text={value} label={label} />
+      </div>
+    </div>
+  );
+}
+
+/** The new token or app password, shown once, with what to do with it. */
+function CreatedPanel({ token, kind, onDone }: { token: CreatedAppToken; kind: GiveKind; onDone: () => void }) {
+  const t = useTranslations("settings.access");
+  const tc = useTranslations("common");
+  const ta = useTranslations("settings.agents");
+  const tb = useTranslations("settings.appTokens");
+  const tw = useTranslations("settings.webdav");
+  const tcal = useTranslations("settings.caldav");
+  const testId = { agent: "new-mcp-token", badge: "new-app-token", webdav: "new-webdav-password", caldav: "new-caldav-password" }[kind];
+  return (
+    <SettingsSection title={t("createdTitle", { name: token.name })}>
+      <div className="space-y-3 p-4" data-testid={testId}>
+        {kind === "agent" && (
+          <>
+            <p className="text-sm">{ta("createdFor", { name: token.name })}</p>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm">{token.token}</code>
+              <CopyButton text={token.token} label={ta("tokenLabel")} />
+            </div>
+          </>
+        )}
+        {kind === "badge" && (
+          <>
+            <p className="text-sm">{tb("createdFor", { name: token.name })}</p>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm">{token.token}</code>
+              <CopyButton text={token.token} label={tb("name")} />
+            </div>
+          </>
+        )}
+        {kind === "webdav" && (
+          <>
+            <WebdavHowTo login={token.login} />
+            <CopyField label={tw("passwordFor", { name: token.name })} value={token.token} testId="webdav-password" />
+          </>
+        )}
+        {kind === "caldav" && (
+          <>
+            <CaldavHowTo login={token.login} />
+            <CopyField label={tcal("passwordFor", { name: token.name })} value={token.token} testId="caldav-password" />
+          </>
+        )}
+        <p role="note" className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          {kind === "webdav" ? tw("shownOnce") : kind === "caldav" ? tcal("shownOnce") : ta("shownOnce")}
+        </p>
+        <div className="flex justify-end">
+          <Button size="sm" onClick={onDone}>
+            {tc("done")}
+          </Button>
+        </div>
+      </div>
+    </SettingsSection>
+  );
+}
+
+/** One thing with access: what it is, when made and used, when it stops; Edit and Revoke. */
+function AccessRow({
+  token,
+  editing,
+  onEdit,
+  onDone,
+  onRevoke,
+  revoking,
+}: {
+  token: AppToken;
+  editing: boolean;
+  onEdit: () => void;
+  onDone: () => void;
+  onRevoke: () => void;
+  revoking: boolean;
+}) {
+  const t = useTranslations("settings.access");
+  const ta = useTranslations("settings.agents");
+  const tw = useTranslations("settings.webdav");
+  const tcal = useTranslations("settings.caldav");
+  const kind = accessKind(token);
+  const Icon = ICONS[kind];
+  const [shownAt] = useState(() => Date.now() / 1000);
+  const ended = token.expires_at != null && token.expires_at <= shownAt;
+  const idleText = kind === "webdav" ? tw("expired") : kind === "caldav" ? tcal("expired") : ta("expired");
+  return (
+    <div data-testid="access-row" data-kind={kind}>
+      <div className="flex items-center gap-3 p-4">
+        <div className="rounded-md bg-muted p-1.5 text-muted-foreground">
+          <Icon className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="truncate text-sm font-medium">{token.name}</span>
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground" data-testid="access-kind">
+              {t(`kinds.${kind}`)}
+            </span>
+          </div>
+          {(kind === "agent" || kind === "connection") && <ScopeChips scope={token.scope} />}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("created", { time: formatDateTime(token.created_at) })}
+            {" · "}
+            {token.last_used_at ? t("lastUsed", { ago: formatAgo(token.last_used_at).toLocaleLowerCase() }) : t("neverUsed")}
+            {token.expires_at != null && !ended && (
+              <span data-testid="access-expires">
+                {" · "}
+                {t("expires", { date: formatDate(token.expires_at) })}
+              </span>
+            )}
+            {kind === "caldav" && isWebdavToken(token.scope) && ` · ${tcal("alsoFiles")}`}
+          </p>
+          {token.expired && (
+            <p className="mt-1 text-xs text-destructive" data-testid="access-expired">
+              {ended ? t("ended", { date: formatDate(token.expires_at as number) }) : idleText}
+            </p>
+          )}
+        </div>
+        {!editing && (
+          <Button variant="outline" size="sm" onClick={onEdit} aria-label={t("editNamed", { name: token.name })}>
+            {t("edit")}
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={onRevoke} disabled={revoking} aria-label={t("revokeNamed", { name: token.name })}>
+          {t("revoke")}
+        </Button>
+      </div>
+      {editing && <EditForm token={token} kind={kind} onDone={onDone} />}
+    </div>
+  );
+}
+
+/** Edit what this kind has: an agent's (or connection's) permissions, and any token's name and end date. */
+function EditForm({ token, kind, onDone }: { token: AppToken; kind: AccessKind; onDone: () => void }) {
+  const t = useTranslations("settings.access");
+  const tc = useTranslations("common");
+  const update = useUpdateAppToken();
+  const agent = kind === "agent" || kind === "connection";
+  const offered = offeredScopes(useChatAvailable(), useFilesEnabled());
+  // A scope the token has stays offered (to untick) even where it is no longer offered for new tokens.
+  const editOffered = MCP_SCOPES.filter((s) => offered.includes(s) || scopesOf(token.scope).includes(s));
+  const [name, setName] = useState(token.name);
+  const [scopes, setScopes] = useState<McpScope[]>(scopesOf(token.scope));
+  const [expiry, setExpiry] = useState<Expiry>(expiryOf(token.expires_at));
+  // The date is sent only once touched: a token made "in 30 days" ends at that hour, not at the end of the day shown.
+  const [expiryTouched, setExpiryTouched] = useState(false);
+  const toggle = (s: McpScope) => setScopes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+  const at = expiryAt(expiry);
+
+  const change: TokenChange = { id: token.id };
+  if (name.trim() && name.trim() !== token.name) change.name = name.trim();
+  const ordered = MCP_SCOPES.filter((s) => scopes.includes(s));
+  if (agent && ordered.join(" ") !== scopesOf(token.scope).join(" ")) change.scopes = ordered;
+  if (expiryTouched && at !== undefined && at !== (token.expires_at ?? null)) change.expires_at = at;
+  const widens = (change.scopes !== undefined && widensScopes(token.scope, change.scopes)) || (change.expires_at !== undefined && widensExpiry(token.expires_at, change.expires_at));
+  const valid = !!name.trim() && (!agent || scopes.length > 0) && (!expiryTouched || at !== undefined);
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    if (Object.keys(change).length === 1) return onDone();
+    update.mutate(change, {
+      onSuccess: () => {
+        toast.success(t("updated"));
+        onDone();
+      },
+      onError: (err) => {
+        // The re-authentication was cancelled: nothing changed, the form stays open.
+        if (err instanceof ApiRequestError && err.code === "REAUTH_REQUIRED") return;
+        toast.error(t("updateFailed", { error: err.message }));
+      },
+    });
+  };
+
+  return (
+    <form onSubmit={save} className={cn("space-y-4 px-4 pb-4")} data-testid="access-edit-form">
+      <Input value={name} onChange={(e) => setName(e.target.value)} aria-label={t("name")} maxLength={64} />
+      {agent && <ScopeFields offered={editOffered} scopes={scopes} toggle={toggle} />}
+      <ExpiryField
+        idPrefix={`edit-${token.id}`}
+        value={expiry}
+        onChange={(e) => {
+          setExpiry(e);
+          setExpiryTouched(true);
+        }}
+        neverHint={kind !== "badge"}
+      />
+      {widens && <p className="text-xs text-muted-foreground">{t("widenNote")}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={!valid || update.isPending}>
+          {tc("save")}
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onDone}>
+          {tc("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}

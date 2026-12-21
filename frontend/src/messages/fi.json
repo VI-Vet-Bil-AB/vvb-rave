@@ -1185,7 +1185,7 @@
       "contacts": "Yhteystiedot",
       "signin": "Kirjautuminen",
       "security": "Suojaus",
-      "agents": "Tekoälyagentit",
+      "access": "Sovellukset ja pääsy",
       "pgp": "PGP-avaimet",
       "status": "Tila",
       "activity": "Toiminta",
@@ -1617,6 +1617,11 @@
         "label": "SSO-palvelut",
         "description": "Määritä OpenID Connect -palvelut kertakirjautumista varten",
         "keywords": "sso, oidc, kertakirjautuminen, openid, todennus, identiteettipalvelu, admin"
+      },
+      "appsAccess": {
+        "label": "Sovellukset ja pääsy",
+        "description": "Agentit, yhdistetyt sovellukset ja sovellussalasanat, jotka pääsevät sisään ilman salasanaasi",
+        "keywords": "webdav, caldav, tunnus, token, mcp, sovellussalasana, agentti, oauth, yhdistetyt sovellukset, vanheneminen, peruuta, pääsy"
       },
       "appTokens": {
         "label": "Sovellustunnukset",
@@ -2462,6 +2467,71 @@
       "connectorTitle": "claude.ai ja muut sovellukset, jotka kirjautuvat",
       "connectorHint": "claude.ai:ssa: Asetukset → Liittimet → Lisää mukautettu liitin, liitä tämä osoite ja valitse Yhdistä. Kirjaudut Raveen ja valitset, mitä sovellus saa tehdä; yhteys näkyy sitten kohdassa Agenttien tunnukset."
     },
+    "access": {
+      "title": "Sovellukset ja pääsy",
+      "description": "Kaikki, mikä pääsee Raveesi ilman salasanaasi: tekoälyagentit, kirjautumalla yhdistetyt sovellukset sekä sovellussalasanat kalentereille, tiedostoille ja lukemattomien määrälle. Peruuta se, mitä et enää käytä.",
+      "webhooksLink": "Webhookeilla, jotka päinvastoin lähettävät uutisia ulos, on oma välilehtensä.",
+      "give": "Anna pääsy",
+      "cancel": "Peruuta",
+      "chooseTitle": "Mihin se on?",
+      "choose": {
+        "caldav": "Kalenterit puhelimessani",
+        "caldavHint": "Sovellussalasana DAVx⁵:lle, iPhonen, iPadin ja Macin Kalenterille tai Thunderbirdille",
+        "webdav": "Tiedostoni tietokoneella",
+        "webdavHint": "Sovellussalasana, jolla Omat tiedostot avautuvat asemana Finderissa, Resurssienhallinnassa, Linuxin tiedostonhallinnassa tai rclonessa",
+        "agent": "Tekoälyagentti",
+        "agentHint": "Tunnus Claude Desktopille, Claude Codelle tai muulle MCP-asiakkaalle vain valitsemillasi oikeuksilla",
+        "badge": "Ohjelma, joka näyttää lukemattomien määrän",
+        "badgeHint": "Tunnus rave-badge-skriptille Linuxissa tai omalle ohjelmalle; se ei voi lukea eikä lähettää postia",
+        "badgeHintApp": "Tunnus omalle ohjelmalle; se ei voi lukea eikä lähettää postia"
+      },
+      "createdTitle": "Pääsy: {name}",
+      "listTitle": "Pääsy annettu",
+      "listDescription": "Viimeksi käytetyt ensin. Kirjautumalla yhdistävät sovellukset (kuten claude.ai) näkyvät täällä, kun ne on yhdistetty.",
+      "none": "Millään ei ole pääsyä ilman salasanaasi.",
+      "loading": "Ladataan…",
+      "loadFailed": "Luetteloa ei voitu ladata.",
+      "filterLabel": "Näytä",
+      "filterAll": "Kaikki",
+      "kinds": {
+        "agent": "Tekoälyagentti",
+        "connection": "Yhdistetty sovellus",
+        "caldav": "Puhelimen kalenterit (CalDAV)",
+        "webdav": "Tiedostot tietokoneella (WebDAV)",
+        "badge": "Lukemattomien laskuri"
+      },
+      "created": "Luotu {time}",
+      "lastUsed": "Viimeksi käytetty {ago}",
+      "neverUsed": "Ei koskaan käytetty",
+      "expires": "Vanhenee {date}",
+      "ended": "Vanheni {date}. Anna myöhempi päivä tai peruuta se ja luo uusi.",
+      "edit": "Muokkaa",
+      "editNamed": "Muokkaa: {name}",
+      "revoke": "Peruuta",
+      "revokeNamed": "Peruuta {name}",
+      "confirmRevoke": "Peruutetaanko ”{name}”? Sitä käyttävä menettää pääsyn heti.",
+      "revoked": "Pääsy peruutettu",
+      "revokeFailed": "Peruutus epäonnistui: {error}",
+      "name": "Nimi",
+      "updated": "Tallennettu",
+      "updateFailed": "Tallennus epäonnistui: {error}",
+      "widenNote": "Lisäoikeudet tai myöhempi päättymispäivä kysyvät salasanaasi uudelleen.",
+      "reauthTitle": "Vahvista, että se olet sinä",
+      "reauthDescription": "Anna salasanasi uudelleen ja toinen vaiheesi, jos sinulla on sellainen, antaaksesi sovellukselle tai agentille pääsyn tai lisää sitä. Sitä ei kysytä uudelleen kymmeneen minuuttiin.",
+      "addressesTitle": "Osoitteet",
+      "addressesDescription": "Mihin sovelluksesi yhdistävät. Jokainen tarvitsee myös oman pääsyn yllä olevasta luettelosta.",
+      "badgeAddressHint": "Raven osoite rave-badge-skriptille ja muille ohjelmille, jotka lukevat lukemattomien määrän.",
+      "expiry": {
+        "label": "Vanhenee",
+        "never": "Ei koskaan",
+        "days": "{count, plural, one {# päivä} other {# päivää}}",
+        "date": "Päivänä",
+        "dateLabel": "Viimeinen päivä",
+        "neverHint": "Se lakkaa silti toimimasta, kun sitä ei ole käytetty pitkään aikaan.",
+        "dateHint": "Se toimii sen päivän loppuun.",
+        "past": "Se päivä on mennyt; valitse myöhempi."
+      }
+    },
     "webhooks": {
       "title": "Webhookit",
       "description": "Rave kertoo sinun palvelullesi (Home Assistant, n8n, oma skriptisi), kun uutta postia tai chat-viesti saapuu tai kun tehtävä muuttuu. Postista ja chatista se lähettää kuka, missä ja milloin, ei koskaan sisältöä; palvelu lukee sitten tarvitsemansa MCP:n kautta omalla tunnuksellaan.",
@@ -2570,7 +2640,9 @@
       "deleteNamed": "Poista {name}",
       "howTitle": "Näin se toimii",
       "howBody": "Rave lähettää POST-pyynnön, jossa on pieni JSON-sisältö ja HMAC-SHA256-allekirjoitus. Epäonnistunutta toimitusta yritetään uudelleen kasvavin tauoin enintään vuorokauden ajan; monen peräkkäisen virheen jälkeen webhook poistetaan käytöstä ja saat ilmoituksen.",
-      "howMcp": "Jos haluat toimia postin pohjalta, anna vastaanottajalle agentin tunnus (Asetukset → Tekoälyagentit), jolla on vain tarvittavat oikeudet, kuten mail.read, ja anna sen hakea viesti kansion ja UID:n perusteella."
+      "howMcp": "Jos haluat toimia postin pohjalta, anna vastaanottajalle agentin tunnus (Asetukset → Sovellukset ja pääsy), jolla on vain tarvittavat oikeudet, kuten mail.read, ja anna sen hakea viesti kansion ja UID:n perusteella.",
+      "linkedToken": "Agenttitunnukselle {name}",
+      "linkedTokenGone": "tunnus, jota ei enää ole"
     },
     "tags": {
       "title": "Tunnisteet",
@@ -2987,7 +3059,8 @@
         "spam": "Roskapostiraportti",
         "quiet": "Hiljaiset tarkistukset",
         "invitations": "Kutsut",
-        "calendarMail": "Kalenterivastaukset"
+        "calendarMail": "Kalenterivastaukset",
+        "newAccess": "Uusi pääsy"
       },
       "triggers": {
         "auto": "automaattinen",
@@ -3047,7 +3120,8 @@
         "calendarApplied": "{method} viety kalenteriin",
         "calendarRefused": "{method} ei oikealta lähettäjältä, ohitettu",
         "calendarStale": "{method} kalenteria vanhempi, ohitettu",
-        "calendarIgnored": "{method} ohitettu"
+        "calendarIgnored": "{method} ohitettu",
+        "newAccess": "Tyyppi: {kind}"
       },
       "retention": {
         "title": "Historia",
@@ -3993,6 +4067,7 @@
       "deletionPending": "Tämä käyttäjä on jo poistettu",
       "notPending": "Tämä käyttäjä ei odota poistamista",
       "tokenLimit": "Sinulla on jo suurin sallittu määrä sovellustunnuksia. Mitätöi ensin jokin",
+      "tokenExpiry": "Päättymispäivä on mennyt tai liian kaukana. Valitse toinen",
       "fetchImportNotGmail": "Koko tilin tuonti toimii vain Gmailin kanssa; muille palvelimille katso imapsync",
       "fetchImportNoAllMail": "Gmail ei näytä Kaikki viestit -kansiota IMAPin kautta: ota Gmailin asetuksissa (Tunnisteet) käyttöön ”Näytä IMAPissa” Kaikki viestit -kohdalle",
       "fetchImportBusy": "Toista tiliä tuodaan parhaillaan; yksi kerrallaan",
@@ -5240,7 +5315,8 @@
     "accountsIntro": "Omassa Ravessasi lisäät täällä Gmailin, Outlookin ja muita tilejä; demo ei voi yhdistää muihin palvelimiin.",
     "tabOff": "Tämä on poistettu käytöstä demossa.",
     "tabSignin": "Täällä näet postilaatikot, jotka ovat kirjautuneina Raveen tässä selaimessa, kirjaudut toiseen ja kirjaudut ulos.",
-    "tabSecurity": "Täällä vaihdat salasanasi ja hallitset kaksivaiheista kirjautumista, pääsyavaimia, kirjautuneita laitteita ja sovellussalasanoja.",
+    "tabSecurity": "Täällä vaihdat salasanasi ja hallitset kaksivaiheista kirjautumista, pääsyavaimia ja kirjautuneita laitteita.",
+    "tabAccess": "Täällä annat sovelluksille, tekoälyagenteille ja laitteille pääsyn Raveesi ilman salasanaasi sekä näet ja peruutat pääsyt.",
     "tabNotifications": "Täällä valitset, mistä kansioista tulee ilmoitus uudesta postista, asetat hiljaiset tunnit ja otat push-ilmoitukset käyttöön."
   },
   "archiveTags": {
@@ -6185,7 +6261,7 @@
     "reconnect": "Sovellus on jo yhdistetty; salliminen korvaa sen yhteyden.",
     "scopesLabel": "Mitä sovellus saa tehdä",
     "sendNeedsPassword": "Jos sallit sen lähettää, Rave kysyy salasanaasi uudelleen.",
-    "manage": "Voit muuttaa tai perua tämän milloin tahansa kohdassa Asetukset → Tekoälyagentit.",
+    "manage": "Voit muuttaa tai perua tämän milloin tahansa kohdassa Asetukset → Sovellukset ja pääsy.",
     "allow": "Salli",
     "deny": "Estä",
     "loading": "Tarkistetaan pyyntöä…",

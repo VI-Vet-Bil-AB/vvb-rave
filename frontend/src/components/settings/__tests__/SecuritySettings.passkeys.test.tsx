@@ -9,7 +9,6 @@ const { apiGet, apiPost, apiDelete } = vi.hoisted(() => ({ apiGet: vi.fn(), apiP
 vi.mock("@/lib/api", () => ({ apiGet, apiPost, apiDelete, apiPut: vi.fn() }));
 vi.mock("@/hooks/usePgp", () => ({ useServerCapability: () => false }));
 vi.mock("../SessionsSettings", () => ({ SessionsSettings: () => null }));
-vi.mock("../AppTokensSettings", () => ({ AppTokensSettings: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The real capability check; the ceremony's binary conversions are not under test.
 vi.mock("@/lib/webauthn", async (importOriginal) => ({

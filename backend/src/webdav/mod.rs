@@ -8,7 +8,7 @@
 //!   the app password for both and hands those on.
 //! - **Auth:** HTTP Basic, the user name is the Rave login and the password an
 //!   app password (an app token with [`SCOPE_FILES_WEBDAV`], made in
-//!   Settings → Security → *Files on your computer*; a `calendar:dav`-only
+//!   Settings → Apps & access (*Files on a computer*); a `calendar:dav`-only
 //!   one gets 403 here), never the account
 //!   password, so two-step verification holds. Failures count in the app
 //!   tokens' per-address limiter (429 once over). No cookies, so no CSRF.

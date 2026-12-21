@@ -2,18 +2,30 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
-import { useAgentsReauthStore, useSecurityReauthStore, withReauth } from "@/hooks/useReauth";
+import { useAccessReauthStore, withReauth } from "@/hooks/useReauth";
 import { useAuthStore } from "@/stores/useAuthStore";
+
+/**
+ * What a token is for (Settings → Apps & access): an AI agent's token, an app
+ * that connected by signing in (OAuth), a calendar app password (maybe Files
+ * too), a Files app password, or a token that reads only the unread count.
+ */
+export type AccessKind = "agent" | "connection" | "caldav" | "webdav" | "badge";
+export const ACCESS_KINDS: readonly AccessKind[] = ["agent", "connection", "caldav", "webdav", "badge"];
 
 /** An app token as listed (the token itself is only in the create response). */
 export interface AppToken {
   id: string;
   name: string;
   scope: string;
+  /** Sent by servers since Apps & access; older answers are told apart by scope ([`accessKind`]). */
+  kind?: AccessKind;
   /** Unix seconds. */
   created_at: number;
   last_used_at: number | null;
-  /** An agent token unused for 90 days: it no longer works. */
+  /** When it stops working (Unix seconds); null or absent: never. */
+  expires_at?: number | null;
+  /** It no longer works: past `expires_at`, or unused too long (agent tokens 90 days, app passwords the server's limit). */
   expired?: boolean;
   /** A connection an app made by signing in with OAuth (claude.ai): no token to copy; revoking disconnects it. */
   oauth?: boolean;
@@ -95,9 +107,19 @@ export function isMcpToken(scope: string): boolean {
   return scope.split(/\s+/).some((s) => (MCP_SCOPES as readonly string[]).includes(s));
 }
 
+/** What a token is for, from the server's `kind` or else its scope. */
+export function accessKind(token: Pick<AppToken, "kind" | "scope" | "oauth">): AccessKind {
+  if (token.kind) return token.kind;
+  if (token.oauth) return "connection";
+  if (isMcpToken(token.scope)) return "agent";
+  if (isCaldavToken(token.scope)) return "caldav";
+  if (isWebdavToken(token.scope)) return "webdav";
+  return "badge";
+}
+
 /**
- * Tokens for the user's own programs: badge tokens (Settings → Security) and
- * AI agents' MCP tokens (Settings → AI agents), told apart by their scope.
+ * Everything that gets in without the password (Settings → Apps & access):
+ * agent tokens, OAuth connections, app passwords and badge tokens.
  */
 export function useAppTokens(enabled = true) {
   const account = useAuthStore((s) => s.activeAccountId);
@@ -108,23 +130,26 @@ export function useAppTokens(enabled = true) {
   });
 }
 
+/** A badge token: reads only the unread count. */
 export function useCreateAppToken() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => apiPost<CreatedAppToken>("/tokens", { name }),
+    mutationFn: ({ name, expires_at = null }: { name: string; expires_at?: number | null }) =>
+      apiPost<CreatedAppToken>("/tokens", { name, expires_at }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["app-tokens"] }),
   });
 }
 
 /**
  * A WebDAV app password for one device. It can change and delete files, so
- * the server wants a recent re-authentication: on REAUTH_REQUIRED Settings →
- * Security's reauth dialog asks and the request is sent again.
+ * the server wants a recent re-authentication: on REAUTH_REQUIRED the Apps &
+ * access reauth dialog asks and the request is sent again.
  */
 export function useCreateWebdavPassword() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => withReauth(useSecurityReauthStore, () => apiPost<CreatedAppToken>("/tokens", { name, scope: WEBDAV_SCOPE })),
+    mutationFn: ({ name, expires_at = null }: { name: string; expires_at?: number | null }) =>
+      withReauth(useAccessReauthStore, () => apiPost<CreatedAppToken>("/tokens", { name, scope: WEBDAV_SCOPE, expires_at })),
     onSettled: () => qc.invalidateQueries({ queryKey: ["app-tokens"] }),
   });
 }
@@ -137,20 +162,20 @@ export function useCreateWebdavPassword() {
 export function useCreateCaldavPassword() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, withFiles }: { name: string; withFiles: boolean }) =>
-      withReauth(useSecurityReauthStore, () =>
-        apiPost<CreatedAppToken>("/tokens", { name, scope: withFiles ? `${WEBDAV_SCOPE} ${CALDAV_SCOPE}` : CALDAV_SCOPE }),
+    mutationFn: ({ name, withFiles, expires_at = null }: { name: string; withFiles: boolean; expires_at?: number | null }) =>
+      withReauth(useAccessReauthStore, () =>
+        apiPost<CreatedAppToken>("/tokens", { name, scope: withFiles ? `${WEBDAV_SCOPE} ${CALDAV_SCOPE}` : CALDAV_SCOPE, expires_at }),
       ),
     onSettled: () => qc.invalidateQueries({ queryKey: ["app-tokens"] }),
   });
 }
 
-/** An agent token. One with `files.write` needs a recent re-authentication (the agents' reauth dialog asks, then it is sent again). */
+/** An agent token. One with `files.write` needs a recent re-authentication (the reauth dialog asks, then it is sent again). */
 export function useCreateMcpToken() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, scopes }: { name: string; scopes: McpScope[] }) =>
-      withReauth(useAgentsReauthStore, () => apiPost<CreatedAppToken>("/tokens", { name, scopes })),
+    mutationFn: ({ name, scopes, expires_at = null }: { name: string; scopes: McpScope[]; expires_at?: number | null }) =>
+      withReauth(useAccessReauthStore, () => apiPost<CreatedAppToken>("/tokens", { name, scopes, expires_at })),
     onSettled: () => qc.invalidateQueries({ queryKey: ["app-tokens"] }),
   });
 }
@@ -161,16 +186,32 @@ export function widensScopes(old: string, next: readonly string[]): boolean {
   return next.some((s) => !had.includes(s));
 }
 
+/** Whether going from end date `old` to `next` gives longer (a later date, or none): the server then asks for the password again. */
+export function widensExpiry(old: number | null | undefined, next: number | null): boolean {
+  if (old === null || old === undefined) return false;
+  return next === null || next > old;
+}
+
+/** A change to a token: an agent's permissions, and any token's name or end date (null: never). */
+export interface TokenChange {
+  id: string;
+  scopes?: McpScope[];
+  name?: string;
+  expires_at?: number | null;
+}
+
 /**
- * Change an agent token's permissions. Adding one needs a recent
- * re-authentication: on REAUTH_REQUIRED the agents' reauth dialog asks and
- * the change is sent again.
+ * Change a token. More permissions or a later end date need a recent
+ * re-authentication: on REAUTH_REQUIRED the reauth dialog asks and the change
+ * is sent again.
  */
-export function useUpdateTokenScopes() {
+export function useUpdateAppToken() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, scopes }: { id: string; scopes: McpScope[] }) =>
-      withReauth(useAgentsReauthStore, () => apiPatch<{ id: string; scope: string }>(`/tokens/${encodeURIComponent(id)}`, { scopes })),
+    mutationFn: ({ id, ...change }: TokenChange) =>
+      withReauth(useAccessReauthStore, () =>
+        apiPatch<{ id: string; scope: string; name: string; expires_at: number | null }>(`/tokens/${encodeURIComponent(id)}`, change),
+      ),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["app-tokens"] });
       qc.invalidateQueries({ queryKey: ["mcp-audit"] });

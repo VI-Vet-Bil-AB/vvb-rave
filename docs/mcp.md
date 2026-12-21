@@ -10,11 +10,13 @@ only the permissions you choose, and that you can revoke at any time.
 
 ## Setting it up
 
-1. In Rave, open **Settings → AI agents** and click **New agent token**.
+1. In Rave, open **Settings → Apps & access**, click **Give access** and choose **An AI agent**.
 2. Give it a name (e.g. *Claude on my laptop*) and tick what the agent may do (see
    [Scopes](#scopes)). *Read mail*, *Write drafts*, *Read calendar*, *Read tasks*, *Read
    contacts* and *Read settings* are ticked to start with; *Send drafts* and the permissions
-   that change the calendar, tasks, contacts or filters are not.
+   that change the calendar, tasks, contacts or filters are not. Under **Expires** choose
+   *Never* (the default), 7, 30 or 90 days, or a day: the token stops working at the end of
+   that day (see [Security model](#security-model)).
 3. Copy the token: it is shown only once. Rave keeps only its SHA-256.
 4. Give your client the endpoint shown on the same page, `https://<your Rave>/api/mcp`, and the
    token as a bearer header. The page has ready-made snippets with the token filled in.
@@ -60,8 +62,8 @@ only to `localhost` or `127.0.0.1`, for trying it): without one the OAuth endpoi
 Settings shows no OAuth, and Rave logs a warning at start. Agent tokens work either way.
 
 1. In claude.ai: **Settings → Connectors → Add custom connector**. Give it a name and paste the
-   MCP endpoint, `https://<your Rave>/api/mcp` (Settings → AI agents shows it with a copy
-   button). Leave the advanced OAuth settings empty: the app registers itself.
+   MCP endpoint, `https://<your Rave>/api/mcp` (Settings → Apps & access shows it under
+   Addresses, with a copy button). Leave the advanced OAuth settings empty: the app registers itself.
 2. Click **Connect**. Rave opens in a browser window; sign in if you are not signed in already.
 3. Rave asks: which app (the name it gave itself, which Rave cannot check), the account it
    gets, where it sends you back to (scheme, host and port; an address with letters from other
@@ -70,13 +72,14 @@ Settings shows no OAuth, and Rave logs a warning at start. Agent tokens work eit
    ticked: tick what it needs. Reconnecting an app ticks what it had before. Sending
    (`mail.send`, `chat.send`) is never ticked by itself, and allowing it, or changing files
    (`files.write`), asks for your password again (and your second factor, if you have one), as
-   giving a token more permissions does.
+   giving a token more permissions does. **Expires** sets when the connection ends (*Never* by
+   default); after that day the app cannot refresh its access and has to be connected again.
    Click **Allow** (or **Deny**).
-4. The connection shows up under **Agent tokens** as a *Connected app*, named after the app. It
-   works exactly like a token: the same scopes (**Edit permissions** changes them), the same
-   activity log, rate limits and 90-day idle expiry, and it is revoked the same ways (**Revoke**,
-   changing your password, an administrator disabling you). Connecting the same app again
-   replaces its connection.
+4. The connection shows up in Settings → Apps & access as a *Connected app*, named after the
+   app. It works exactly like a token: the same scopes (**Edit** changes them and the end
+   date), the same activity log, rate limits and 90-day idle expiry, and it is revoked the same
+   ways (**Revoke**, changing your password, an administrator disabling you). Connecting the
+   same app again replaces its connection.
 
 Only allow apps you just added yourself: anyone can register an app with any name and send you
 a link that asks Rave to connect it to your account. Check the address Rave will send you back
@@ -162,14 +165,15 @@ agents, so your password is never sent to another server.
 New tokens have the reading scopes ticked (`mail.read`, `calendar.read`, `tasks.read`,
 `contacts.read`, `settings.read`) and `mail.draft`; `mail.organize`, `mail.send` and the scopes
 that change the calendar, tasks, contacts or filters are not ticked. Tokens made before a scope existed do
-not get it: add it with **Edit permissions** on the token, or create a new token.
+not get it: add it with **Edit** on the token, or create a new token.
 
-**Edit permissions** on a token in Settings → AI agents changes its scopes; the token itself stays
-the same, so the agent keeps working with the new permissions from its next call. Removing a
-permission takes effect at once. Adding one asks for your password again (and your second step,
-if you have one), as changes to how you sign in do; you are not asked again for ten minutes.
-Each change is logged under Activity as `scopes_changed` with the old and new scopes. Badge
-tokens have no permissions to edit and never become agent tokens.
+**Edit** on a token in Settings → Apps & access changes its name, scopes and end date; the token
+itself stays the same, so the agent keeps working with the new permissions from its next call.
+Removing a permission or moving the end date earlier takes effect at once. Adding a permission,
+or moving the end date later (or to *Never*), asks for your password again (and your second
+step, if you have one), as changes to how you sign in do; you are not asked again for ten
+minutes. Each change is logged under Activity as `scopes_changed` or `expiry_changed` with the
+old and new values. Badge tokens have no permissions to edit and never become agent tokens.
 
 `files.read` and `files.write` are offered only when the server has Files (`FILES_ENABLED`),
 and neither is ticked for a new token: your files are often private documents. Creating a token
@@ -220,7 +224,7 @@ Events with guests work the same way: an invitation, update or cancellation is m
 people, so it goes out only for a token with `mail.send` as well, and counts against the send
 limit (see [Events with guests](#events-with-guests)).
 
-An agent sees only the tools its token allows. Badge tokens (Settings → Security → App tokens,
+An agent sees only the tools its token allows. Badge tokens (Settings → Apps & access,
 see [badge API](badge-api.md)) are separate: they cannot use MCP, and agent tokens cannot read
 the badge.
 
@@ -751,12 +755,21 @@ to a chat room. [`contrib/webhook-mcp-mail`](../contrib/webhook-mcp-mail/) is a 
 ## Security model
 
 - **Tokens** are `rave_<id>_<secret>` with 256 random bits, shown once and stored as SHA-256,
-  limited to 25 per user (badge and agent tokens and WebDAV app passwords together). Revoke one in Settings → AI agents;
+  limited to 25 per user (badge and agent tokens and WebDAV app passwords together). Revoke one in Settings → Apps & access;
   it stops working at once. Changing your password in Rave revokes all agent tokens (not badge
   tokens). An administrator disabling, resetting or deleting a user revokes all their tokens;
   while a user has to change a password an administrator set, their tokens are refused.
-- **Idle expiry**: an agent token unused for 90 days stops working, and Settings → AI agents
-  shows it as expired; create a new one. (Badge tokens do not expire.)
+- **End date**: any token, app password or connection can be given a day it stops working
+  (*Expires* when it is made, or **Edit** later). From then on it is refused with the date
+  (`This agent token expired on 2026-03-01 23:59 UTC`); a connection's access and refresh
+  tokens never outlast it, and refreshing after it says the connection ended. Three days
+  before, Rave sends a push notification; 30 days after, the token is deleted. Moving the date
+  later asks for your password again, as adding a permission does.
+- **Idle expiry**: an agent token unused for 90 days stops working, and Settings → Apps & access
+  shows it as expired; create a new one. (Badge tokens do not expire for lack of use.)
+- **New access is announced**: creating any token, app password or connection sends a push
+  notification (*New access to your Rave*) and adds an entry to Settings → Activity, so access
+  you did not give yourself does not go unnoticed.
 - **Suspension**: when the mail server rejects the login Rave keeps, agents are refused until
   you sign in to Rave again (see [The mail login](#the-mail-login)).
 - **Least privilege**: scopes per token; the default cannot send, organise, or change the
@@ -779,7 +792,7 @@ to a chat room. [`contrib/webhook-mcp-mail`](../contrib/webhook-mcp-mail/) is a 
   with its title or name (cut at 80 characters). A sent draft is logged with its recipients (addresses only), its
   subject (cut at 80 characters) and the Outbox id; an invitation answer with the organizer's
   address and how it went (`mail`, `google`, `caldav`, `microsoft`). Calls refused by the rate
-  limit write one *limited* entry per minute, however many there were. Settings → AI agents shows
+  limit write one *limited* entry per minute, however many there were. Settings → Apps & access shows
   the latest 100; entries are kept 30 days (at most 50 000 per user).
 - **No cookies**: the endpoint takes only the bearer token, and that is what keeps web pages
   out: a page in your browser cannot use your Rave session on it. As a second line, a request

@@ -76,7 +76,12 @@ async fn authenticate(
         Err(app_tokens::BearerRefusal::RateLimited) => {
             return Err(Box::new(json_error(StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many failed attempts; wait a few minutes")));
         }
-        Err(app_tokens::BearerRefusal::Invalid | app_tokens::BearerRefusal::Expired | app_tokens::BearerRefusal::AccessExpired) => return Err(Box::new(unauthorized())),
+        Err(
+            app_tokens::BearerRefusal::Invalid
+            | app_tokens::BearerRefusal::Expired
+            | app_tokens::BearerRefusal::AccessExpired
+            | app_tokens::BearerRefusal::ExpiredOn(_),
+        ) => return Err(Box::new(unauthorized())),
     };
     // A genuine token, but not for this (an MCP token; not a guess, so not counted).
     if !app_tokens::has_scope(&token.scope, app_tokens::SCOPE_UNREAD) {
@@ -316,7 +321,7 @@ impl BadgeStream {
     async fn still_valid(&self) -> bool {
         let id = self.user.id.clone();
         user_open(&self.pool, &self.user)
-            && with_server_db(&self.server_db, move |c| db::app_tokens::exists(c, &id)).await.unwrap_or(true)
+            && with_server_db(&self.server_db, move |c| db::app_tokens::usable(c, &id, chrono::Utc::now().timestamp())).await.unwrap_or(true)
     }
 }
 
@@ -569,6 +574,7 @@ mod tests {
                 scope: "contacts:read",
                 secret_sha256: &hash,
                 created_at: 1,
+                expires_at: None,
             };
             db::app_tokens::create(c, &row, 10)
         })

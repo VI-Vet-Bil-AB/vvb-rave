@@ -52,6 +52,10 @@ pub mod source {
     pub const ACCOUNT: &str = "account";
     /// The calendar's invitations (id: '', the event's title as the folder).
     pub const CALENDAR: &str = "calendar";
+    /// Apps & access: new agent tokens, OAuth connections, app passwords and
+    /// badge tokens (id: '', the token's name as the folder;
+    /// `crate::auth::new_access`).
+    pub const ACCESS: &str = "access";
 }
 
 /// Jobs.
@@ -74,6 +78,9 @@ pub mod kind {
     /// An answer, update or cancellation that came by mail, applied to an
     /// event (or refused: wrong sender).
     pub const CALENDAR_MAIL: &str = "calendar_mail";
+    /// Something new may get in without the password: a token, an app
+    /// password or a connection was made.
+    pub const NEW_ACCESS: &str = "new_access";
     // "quiet": uneventful automatic checks, one row per hour
     // (`db::activity_log::note_quiet`).
 }

@@ -729,6 +729,62 @@ async fn an_expired_access_token_says_so() {
 }
 
 #[tokio::test]
+async fn a_connection_ends_on_the_date_the_user_chose() {
+    let e = env().await;
+    let client_id = public_client(&e).await;
+    let now = chrono::Utc::now().timestamp();
+    // The consent names the end; a date that has passed is refused.
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/api/oauth/consent")
+        .header("content-type", "application/json")
+        .header("x-requested-with", "XMLHttpRequest");
+    for (k, v) in &e.session {
+        req = req.header(*k, v);
+    }
+    let body = |end: i64| json!({ "request": auth_query(&client_id, &[]), "approve": true, "scopes": ["mail.read"], "expires_at": end }).to_string();
+    let past = call(&e.app, req.body(Body::from(body(now - 60))).unwrap()).await;
+    assert_eq!((past.status, past.json["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("TOKEN_EXPIRY")), "{}", past.text);
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/api/oauth/consent")
+        .header("content-type", "application/json")
+        .header("x-requested-with", "XMLHttpRequest");
+    for (k, v) in &e.session {
+        req = req.header(*k, v);
+    }
+    let end = now + 1800;
+    let a = call(&e.app, req.body(Body::from(body(end))).unwrap()).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+    let code = param(a.json["redirect"].as_str().unwrap(), "code").unwrap();
+    let a = token(
+        &e,
+        &[("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", REDIRECT), ("client_id", &client_id), ("code_verifier", VERIFIER), ("resource", MCP)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+    // Half an hour left: the access token lasts that, not an hour.
+    let expires_in = a.json["expires_in"].as_i64().unwrap();
+    assert!((1700..=1800).contains(&expires_in), "{expires_in}");
+    let (access, refresh_token) = (a.json["access_token"].as_str().unwrap().to_string(), a.json["refresh_token"].as_str().unwrap().to_string());
+    let listed = connections(&e).await;
+    assert_eq!((listed[0]["expires_at"].as_i64(), listed[0]["kind"].as_str()), (Some(end), Some("connection")));
+    assert_eq!(mcp(&e, Some(&access), "tools/list").await.status, StatusCode::OK);
+
+    // The end passes: the access token is refused with the date, and refreshing does not help.
+    crate::db::server::with_server_db(&e.server_db, |c| c.execute("UPDATE app_tokens SET expires_at = 100", []).map_err(|e| e.to_string()))
+        .await
+        .unwrap();
+    let refused = mcp(&e, Some(&access), "tools/list").await;
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+    assert!(refused.text.contains("expired on 1970-01-01"), "{}", refused.text);
+    let r = refresh(&e, &client_id, &refresh_token, None).await;
+    assert_eq!((r.status, r.json["error"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_grant")));
+    assert!(r.text.contains("ended on"), "{}", r.text);
+}
+
+#[tokio::test]
 async fn revocation_endpoint() {
     let e = env().await;
     let client_id = public_client(&e).await;

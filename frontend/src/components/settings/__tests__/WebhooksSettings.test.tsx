@@ -35,6 +35,9 @@ vi.mock("@/hooks/useWebhooks", async (importOriginal) => {
     useMailFolders: () => ({ names: h.folders, excluded: (f: string) => f === "Sent" }),
   };
 });
+vi.mock("@/hooks/useAppTokens", () => ({
+  useAppTokens: (enabled = true) => ({ data: enabled ? [{ id: "t1", name: "Mail agent", scope: "mail.read", created_at: 1, last_used_at: null }] : undefined }),
+}));
 vi.mock("@/hooks/useMfa", () => ({ useMfaStatus: () => ({ data: { totp_enabled: false, passkey_count: 0, second_factor_count: 0 } }) }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 
@@ -73,6 +76,15 @@ describe("WebhooksSettings", () => {
     for (const f of [h.create, h.update, h.rotate, h.remove, h.test, h.redeliver, h.toastError, h.toastSuccess]) f.mockReset();
     h.list = list([hook()]);
     h.deliveries = { attempts: [], events: [] };
+  });
+
+  it("names the agent token a hook belongs to", () => {
+    h.list = list([hook({ id: "h1", token_id: "t1" }), hook({ id: "h2", name: "Other", token_id: "gone" }), hook({ id: "h3", name: "Plain" })]);
+    render(<WebhooksSettings />);
+    const rows = screen.getAllByTestId("webhook-row");
+    expect(within(rows[0]).getByTestId("webhook-token").textContent).toBe("For the agent token Mail agent");
+    expect(within(rows[1]).getByTestId("webhook-token").textContent).toMatch(/no longer there/);
+    expect(within(rows[2]).queryByTestId("webhook-token")).toBeNull();
   });
 
   it("lists hooks with their state and never a full URL", () => {

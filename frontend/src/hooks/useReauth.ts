@@ -83,8 +83,11 @@ export const useSecurityReauthStore = createReauthStore();
 
 export const reauthenticateSecurity = reauthAt("/mfa/reauth");
 
-/** Settings → AI agents: giving a token more permissions (same re-authentication). */
-export const useAgentsReauthStore = createReauthStore();
+/**
+ * Settings → Apps & access: an app password, an agent token that changes
+ * files, more permissions or a later end date for a token (same re-authentication).
+ */
+export const useAccessReauthStore = createReauthStore();
 
 /** Settings → Webhooks: a new hook, a new address, more events, turning one on (same re-authentication). */
 export const useWebhooksReauthStore = createReauthStore();

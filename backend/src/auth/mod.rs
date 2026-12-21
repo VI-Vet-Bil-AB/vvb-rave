@@ -3,6 +3,7 @@ pub mod csrf;
 pub mod oidc;
 pub mod imap_auth;
 pub mod middleware;
+pub mod new_access;
 pub mod password_change;
 pub mod session;
 pub mod session_persist;

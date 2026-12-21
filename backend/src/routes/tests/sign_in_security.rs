@@ -605,6 +605,7 @@ async fn resetting_two_step_signs_the_user_out_unless_kept() {
                     scope: "unread:read",
                     secret_sha256: "00",
                     created_at: 1,
+                    expires_at: None,
                 },
                 10,
             )

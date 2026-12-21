@@ -32,6 +32,7 @@ async fn mint(services: &AppServices, hash: &str, scope: &str) -> String {
             scope: &scope,
             secret_sha256: &secret,
             created_at: chrono::Utc::now().timestamp(),
+            expires_at: None,
         };
         crate::db::app_tokens::create(conn, &row, 10)
     })

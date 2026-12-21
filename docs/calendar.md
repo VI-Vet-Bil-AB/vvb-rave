@@ -229,10 +229,11 @@ sync both ways with DAVx⁵ on Android, Calendar on iPhone, iPad and Mac, Thunde
 CalDAV apps. Events you add, change or delete on the phone are in Rave at once, and the other way
 round at the phone's next sync.
 
-**Set it up** under Settings → Security → *Calendars on your phone*:
+**Set it up** under Settings → Apps & access:
 
-1. *Create app password*, name it after the device (*My phone*) and copy the password: it is
-   shown only once. Tick *Also for Files (WebDAV)* if the same app should also reach
+1. *Give access* → *Calendars on my phone*, name it after the device (*My phone*), choose under
+   *Expires* whether it stops working on a given day, and copy the password: it is shown only
+   once. Tick *Also for Files (WebDAV)* if the same app should also reach
    [Files](files.md#mount-on-your-computer-webdav) (DAVx⁵ with a file app, say). Creating one asks
    for your password again.
 2. In the app, sign in with the server address shown there (`https://mail.example.com/dav/`), your

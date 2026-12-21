@@ -16,7 +16,7 @@
 //! ```
 //!
 //! - **Auth**: HTTP Basic, the login and an app password with
-//!   [`SCOPE_CALENDAR_DAV`] (Settings → Security → *Calendars on your
+//!   [`SCOPE_CALENDAR_DAV`] (Settings → Apps & access, *Calendars on my
 //!   phone*), checked by `crate::webdav` before this module is reached; the
 //!   account password never works, so two-step verification and SSO-only
 //!   accounts hold. `{login}` must be the token's login (else 404).

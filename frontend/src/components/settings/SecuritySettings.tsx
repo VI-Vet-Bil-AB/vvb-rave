@@ -28,9 +28,6 @@ import { apiPost } from "@/lib/api";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
 import { SsoAccountLinkingCard } from "./SsoSettingsCard";
 import { SessionsSettings } from "./SessionsSettings";
-import { AppTokensSettings } from "./AppTokensSettings";
-import { WebdavSettings } from "./WebdavSettings";
-import { CaldavSettings } from "./CaldavSettings";
 import { SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "./SettingsUi";
 import { Button } from "@/components/ui/button";
 import { AlertDialog } from "@/components/ui/AlertDialog";
@@ -558,12 +555,6 @@ export function SecuritySettings() {
 
 
       <SessionsSettings />
-
-      <AppTokensSettings />
-
-      <WebdavSettings />
-
-      <CaldavSettings />
 
       <SecurityReauthDialog />
 
