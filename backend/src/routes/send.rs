@@ -562,7 +562,7 @@ pub async fn send_message_handler(
         .map_err(AppError::InternalError)?;
         match outcome {
             db::outbox::DraftResend::Sending => {
-                return Err(AppError::BadRequest(crate::routes::outbox::DRAFT_IN_FLIGHT.to_string()));
+                return Err(AppError::BadRequest(crate::outbox::DRAFT_IN_FLIGHT.to_string()));
             }
             // The web client sends through the Outbox and is told there; a
             // direct-API caller sees the queue change on its next list.

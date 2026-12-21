@@ -44,6 +44,7 @@ mod network_fs;
 mod ocr;
 mod pgp_keyserver;
 mod office_preview;
+mod outbox;
 mod sieve;
 mod smtp;
 mod auth;

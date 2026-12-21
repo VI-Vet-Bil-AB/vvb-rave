@@ -1,14 +1,13 @@
 //! Sending (`mail.send`): an agent's own draft, through the Outbox with a
 //! delay the user can still cancel in.
 
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mail_draft::stored_bcc;
 use super::mail_read::address_list;
 use super::mailbox::{drafts_folder, message_detail, own_identity};
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, user_db, SEND_DELAY_SECS};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, user_db, SEND_DELAY_SECS};
 use crate::auth::app_tokens::SCOPE_MAIL_SEND;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
@@ -103,38 +102,27 @@ the user sends their own drafts from Rave."
     let (to, cc) = (address_list(&detail["to_addresses"]), address_list(&detail["cc_addresses"]));
     let text = stored.text_plain.clone().unwrap_or_else(|| crate::snippet::body_text(None, html));
     let send_at = (chrono::Utc::now() + chrono::Duration::seconds(SEND_DELAY_SECS)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let req: routes::send::SendRequest = serde_json::from_value(json!({
-        "to": to,
-        "cc": cc,
-        "bcc": bcc,
-        "subject": detail["subject"],
-        "text_body": text,
-        "html_body": html,
-        "in_reply_to": extract_header(raw, "In-Reply-To"),
-        "references": extract_header(raw, "References"),
-        "draft_id": id,
-        "from_identity_id": identity,
-        "pgp": null,
-        "send_at": send_at,
-    }))
-    .map_err(|e| ToolError::from(e.to_string()))?;
+    let req = routes::send::SendRequest {
+        to: to.clone(),
+        cc: cc.clone(),
+        bcc: bcc.clone(),
+        subject: detail["subject"].as_str().unwrap_or_default().to_string(),
+        text_body: Some(text),
+        html_body: html.map(str::to_string),
+        in_reply_to: extract_header(raw, "In-Reply-To"),
+        references: extract_header(raw, "References"),
+        draft_id: Some(id),
+        from_identity_id: identity,
+        pgp: None,
+        send_at: Some(send_at),
+        follow_up_days: None,
+    };
     let s = &ctx.services;
-    let v = answer(
-        routes::outbox::enqueue_handler(
-            Extension(ctx.session.clone()),
-            Extension(s.config.clone()),
-            Extension(s.outbox_worker_manager.clone()),
-            Extension(s.event_bus.clone()),
-            Extension(s.db_pool_manager.clone()),
-            Json(req),
-        )
-        .await,
-    )
-    .await?;
+    let queued = outcome(crate::outbox::enqueue(&ctx.session, &s.config, &s.outbox_worker_manager, &s.event_bus, &s.db_pool_manager, req).await).await?;
     let data = json!({
         "status": "queued",
-        "outbox_id": v["id"],
-        "send_after": v["send_after"],
+        "outbox_id": queued.id,
+        "send_after": queued.send_after,
         "note": "It waits in the Outbox until then; the user can still cancel it there.",
     });
     // The audit log: where it went (addresses only), never the body.
@@ -142,7 +130,7 @@ the user sends their own drafts from Rave."
     let audit = json!({
         "recipients": recipients,
         "subject": cut(detail["subject"].as_str().unwrap_or(""), 80).0,
-        "outbox_id": v["id"],
+        "outbox_id": queued.id,
     });
     Ok(ToolOutput { text: data.to_string(), count: Some(1), detail: Some(audit) })
 }
