@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   encrypt: vi.fn(),
   lookup: vi.fn(),
   inline: vi.fn(),
+  keyForAddress: vi.fn(),
+  identities: [] as { id: number; email: string }[],
   mobile: false,
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() }),
 }));
@@ -37,10 +39,10 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   apiGet: vi.fn(async () => ({ private_key_enc: "MY-PRIVATE-KEY" })),
 }));
-vi.mock("@/lib/pgp/client", () => ({ signContent: h.sign, encryptMessage: h.encrypt }));
+vi.mock("@/lib/pgp/client", () => ({ signContent: h.sign, encryptMessage: h.encrypt, keyForAddress: h.keyForAddress }));
 vi.mock("@/lib/pgp/lookup", () => ({ lookupPublicKey: h.lookup }));
 vi.mock("@/lib/pgp/inlineSend", () => ({ buildInlinePgp: h.inline }));
-vi.mock("@/hooks/useIdentities", () => ({ useIdentities: () => ({ data: [] }) }));
+vi.mock("@/hooks/useIdentities", () => ({ useIdentities: () => ({ data: h.identities }) }));
 vi.mock("@/hooks/useDisplayPreferences", () => ({ useDisplayPreferences: () => ({ data: { undo_send_delay: 5 } }) }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => h.mobile }));
 vi.mock("@/hooks/useAutocomplete", () => ({ useAutocomplete: () => ({ results: [] }) }));
@@ -81,6 +83,9 @@ beforeEach(() => {
   h.lookup.mockReset();
   h.lookup.mockResolvedValue({ key: "BOB-PUBLIC-KEY", source: "wkd" });
   h.toast.info.mockReset();
+  h.identities = [];
+  h.keyForAddress.mockReset();
+  h.keyForAddress.mockResolvedValue(null);
   h.inline.mockReset();
   h.inline.mockImplementation(async (p: { mode: string }) => ({ mode: p.mode, inline: true, files: [], signature: null, ciphertext: null, micalg: "pgp-sha256", signed_part: null }));
 });
@@ -133,6 +138,32 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
       expect.objectContaining({ publicKeyArmoreds: ["MY-PUBLIC-KEY", "MY-OTHER-PUBLIC-KEY"] }),
     );
     expect(h.toast.info).not.toHaveBeenCalled();
+  });
+
+  it("looks keys up by bare address, each once, not for addresses the user's key covers", async () => {
+    h.identities = [{ id: 1, email: "alice@example.com" }, { id: 2, email: "support@example.com" }];
+    // The key carries alice@example.com, not support@example.com.
+    h.keyForAddress.mockImplementation(async ({ email }: { email: string }) => (email === "alice@example.com" ? "MY-PUBLIC-KEY" : null));
+    h.lookup.mockImplementation(async (address: string) =>
+      address === "support@example.com" ? { key: "SUPPORT-KEY", source: "own" } : address === "bob@example.com" ? { key: "BOB-PUBLIC-KEY", source: "wkd" } : null,
+    );
+    act(() => useComposeStore.getState().openCompose());
+    renderWithIntl(<ComposeDialog />);
+    act(() =>
+      useComposeStore.setState({
+        to: '"Svensson, Bob" <bob@example.com>, Alice <alice@example.com>',
+        cc: "BOB@example.com, Support <support@example.com>, Carol <carol@example.com>",
+        subject: "Hello", body: "Some text", isHtml: false, pgpMode: "encrypt",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/ }));
+    fireEvent.change(screen.getByPlaceholderText("Key passphrase"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Encrypt & Send" }));
+    await waitFor(() => expect(h.lookup).toHaveBeenCalledTimes(3));
+    await flush();
+    expect(h.lookup.mock.calls.map((c) => c[0]).sort()).toEqual(["bob@example.com", "carol@example.com", "support@example.com"]);
+    // Carol has no key: the dialog names her as written.
+    expect(await screen.findByText(/Carol <carol@example.com>/)).toBeTruthy();
   });
 
   it("a failure sends nothing, says why and opens the message again", async () => {

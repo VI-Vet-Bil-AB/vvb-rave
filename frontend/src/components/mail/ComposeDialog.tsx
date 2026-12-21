@@ -48,10 +48,11 @@ import {
 } from "@/hooks/useCompose";
 import { useIdentities } from "@/hooks/useIdentities";
 import { usePgpKeys, useServerCapability } from "@/hooks/usePgp";
-import { signContent, encryptMessage } from "@/lib/pgp/client";
+import { signContent, encryptMessage, keyForAddress } from "@/lib/pgp/client";
 import { buildInlinePgp } from "@/lib/pgp/inlineSend";
 import { draftPgpValue } from "@/lib/pgp/draftPgp";
 import { lookupPublicKey } from "@/lib/pgp/lookup";
+import { encryptionRecipients } from "@/lib/pgp/recipients";
 import type { PgpKeyRecord, PgpSendRequest } from "@/types/pgp";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
 import { cn } from "@/lib/utils";
@@ -780,16 +781,29 @@ export function ComposeDialog() {
           return { mode: "sign", signature, ciphertext: null, micalg, signed_part: part, inline: false, files: [] };
         });
       } else {
-        // Encrypt: look up recipient public keys (your own, WKD, then the server's key servers).
-        const senderEmail = identities?.find((i) => i.id === fromIdentityId)?.email ?? "";
-        const recipients = [...new Set(
-          [...to.split(","), ...cc.split(","), ...bcc.split(",")]
-            .map((r) => r.trim())
-            .filter((r) => r && r !== senderEmail)
-        )];
+        // Encrypt: look up recipient public keys (your own, WKD, then the server's key servers),
+        // by bare address. Your own addresses this key covers (the sender, the identity it is
+        // assigned to, or one its user IDs carry) need none: it is in already.
+        const lower = (a: string) => a.trim().toLowerCase();
+        const covered = new Set<string>();
+        const senderEmail = identities?.find((i) => i.id === fromIdentityId)?.email;
+        if (senderEmail) covered.add(lower(senderEmail));
+        for (const i of identities ?? []) {
+          if (key.identity_id != null && i.id === key.identity_id) covered.add(lower(i.email));
+        }
+        const listed = encryptionRecipients([to, cc, bcc], covered);
+        const mine = new Set((identities ?? []).map((i) => lower(i.email)));
+        const coversMine = await Promise.all(
+          listed.map((r) =>
+            mine.has(lower(r.address))
+              ? keyForAddress({ armored: key.public_key, email: r.address }).catch(() => null)
+              : null,
+          ),
+        );
+        const recipients = listed.filter((_, i) => !coversMine[i]);
 
         const results = await Promise.all(
-          recipients.map((r) => lookupPublicKey(r).catch(() => null))
+          recipients.map((r) => lookupPublicKey(r.address).catch(() => null))
         );
 
         const pubKeys: string[] = [key.public_key];
@@ -800,10 +814,11 @@ export function ComposeDialog() {
             pubKeys.push(found.key);
             // Say where a key not from the address's own domain (or your own keys) came from.
             if (found.source !== "wkd" && found.source !== "own") {
-              toast.info(translate("compose.pgp")("keyFromServer", { address: recipients[i], server: found.source }));
+              toast.info(translate("compose.pgp")("keyFromServer", { address: recipients[i].address, server: found.source }));
             }
           } else {
-            missingRecipients.push(recipients[i]);
+            // Shown with the name; looked up by the address.
+            missingRecipients.push(recipients[i].label);
           }
         }
 
