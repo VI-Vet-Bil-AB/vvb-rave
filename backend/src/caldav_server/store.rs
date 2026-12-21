@@ -165,12 +165,6 @@ pub fn changes_since(conn: &Connection, calendar: i64, since: i64) -> Result<Vec
     rows.collect::<Result<Vec<_>, _>>().map_err(sql)
 }
 
-/// Masters with an occurrence in `[start, end]` (stored-time strings).
-pub fn in_range(conn: &Connection, calendar: i64, start: &str, end: &str) -> Result<std::collections::HashSet<String>, String> {
-    let events = cal::list_events_in(conn, start, end, Some(&[calendar]))?;
-    Ok(events.into_iter().map(|e| e.series_id.unwrap_or(e.id)).collect())
-}
-
 fn json(list: &[String]) -> String {
     serde_json::to_string(list).unwrap_or_else(|_| "[]".to_string())
 }

@@ -49,6 +49,7 @@
 //! [`SCOPE_CALENDAR_DAV`]: crate::auth::app_tokens::SCOPE_CALENDAR_DAV
 
 pub mod ical_map;
+pub mod range;
 pub mod rate;
 pub mod sched;
 pub mod store;
@@ -1097,12 +1098,9 @@ impl Ctx {
                 let in_range = match filter.range {
                     None => None,
                     Some((start, end)) => {
-                        // Stored times are compared as text, floating ones on the
-                        // owner's clock: a day either side, never too few.
-                        let fmt = |t: chrono::NaiveDateTime| t.format("%Y-%m-%dT%H:%M:%S").to_string();
-                        let lo = start.map_or("1900-01-01T00:00:00".to_string(), |s| fmt(s - chrono::Duration::days(1)));
-                        let hi = end.map_or("2200-12-31T23:59:59".to_string(), |e| fmt(e + chrono::Duration::days(1)));
-                        Some(store::in_range(c, coll.cal_id, &lo, &hi).map_err(Fail::internal)?)
+                        let (lo, hi) = query_window(start, end);
+                        let deadline = std::time::Instant::now() + range::MAX_QUERY_TIME;
+                        Some(range::masters_in(c, coll.cal_id, &lo, &hi, deadline).map_err(Fail::internal)?)
                     }
                 };
                 let mut out = Vec::new();
@@ -1333,6 +1331,19 @@ impl Ctx {
 /// A display name for a calendar (the calendars table's limit).
 fn ical_map_clip(s: &str) -> String {
     crate::calendar::ics::clip_chars(s.trim(), crate::db::calendars::MAX_NAME)
+}
+
+/// The stored-time strings a query's time-range is looked for in. Stored
+/// times are compared as text, floating ones on the owner's clock: a day
+/// either side, never too few. An open end is the last year an event may
+/// be stored in (the search stops at a series' first occurrence, so a wide
+/// range costs no more than a narrow one); an open start the first.
+fn query_window(start: Option<chrono::NaiveDateTime>, end: Option<chrono::NaiveDateTime>) -> (String, String) {
+    let fmt = |t: chrono::NaiveDateTime| t.format("%Y-%m-%dT%H:%M:%S").to_string();
+    let (first, last) = ("1900-01-01T00:00:00", "2200-12-31T23:59:59");
+    let lo = start.map_or(first.to_string(), |s| fmt(s - chrono::Duration::days(1)).max(first.to_string()));
+    let hi = end.map_or(last.to_string(), |e| fmt(e + chrono::Duration::days(1)).min(last.to_string()));
+    (lo, hi)
 }
 
 /// A resource as a client gets it.

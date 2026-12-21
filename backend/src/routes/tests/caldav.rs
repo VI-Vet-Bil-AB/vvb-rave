@@ -364,6 +364,33 @@ async fn reports_query_multiget_and_sync() {
 }
 
 #[tokio::test]
+async fn a_start_only_time_range_finds_every_series_with_an_occurrence_after_it() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let coll = format!("/dav/calendars/alice@example.com/{uid}/");
+    let series = |name: &str, start: &str, rule: &str| event(&format!("{name}@x"), start, name).replace("DURATION:PT1H\r\n", &format!("DURATION:PT1H\r\nRRULE:{rule}\r\n"));
+    let objects = [
+        // Hourly since 2000: the listing's expansion gives up long before 2026.
+        ("hourly", series("hourly", "20000101T000000Z", "FREQ=HOURLY")),
+        ("weekly", series("weekly", "19900101T090000Z", "FREQ=WEEKLY")),
+        ("ended", series("ended", "20200101T090000Z", "FREQ=WEEKLY;COUNT=3")),
+        ("far", event("far@x", "21500101T090000Z", "far")),
+        ("past", event("past@x", "20200101T090000Z", "past")),
+    ];
+    for (name, obj) in &objects {
+        assert_eq!(e.dav(Some(&a), "PUT", &format!("{coll}{name}.ics"), &[], obj).await.0, StatusCode::CREATED, "{name}");
+    }
+    // DAVx⁵ with a past-event limit asks a range with a start only.
+    let query = r#"<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="20261201T000000Z"/></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>"#;
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &coll, &[("depth", "1")], query).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    let mut found: Vec<String> = hrefs(&body).0.iter().filter_map(|h| h.strip_prefix(&coll).map(str::to_string)).collect();
+    found.sort();
+    assert_eq!(found, ["far.ics", "hourly.ics", "weekly.ics"], "{body}");
+}
+
+#[tokio::test]
 async fn app_passwords_for_calendars_files_or_both() {
     let e = env_with(|c| c.files_enabled = true).await;
     let home = "/dav/calendars/alice@example.com/";
