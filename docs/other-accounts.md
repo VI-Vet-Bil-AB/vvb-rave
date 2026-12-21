@@ -201,8 +201,12 @@ entered for: change the server, port, security or username and it must be typed 
 
 - For each fetched folder (INBOX, and the spam folder if chosen), a server task keeps an IMAP IDLE
   connection to the source. It also checks every 5 minutes, in case IDLE misses something or the
-  server has no IDLE. Dropped connections are retried with backoff (5 s up to 10 min). A rejected
-  login waits 30 minutes, so the provider does not lock the account.
+  server has no IDLE; `FETCH_POLL_MINUTES` changes that (for example `30` for a server that limits
+  how often a client may connect, or `0` for no such check while IDLE works; servers without IDLE
+  are then still checked every 5 minutes). IDLE is renewed every 25 minutes at the latest whatever
+  the setting, so the source does not drop the connection for idling. Dropped connections are
+  retried with backoff (5 s up to 10 min). A rejected login waits 30 minutes, so the provider does
+  not lock the account.
 - What has been fetched is kept in a ledger: account, remote folder and UID, Message-ID, size and
   time. The row is written as `pending` before the message is delivered and gets its result after;
   after a crash in between, the next run looks for the message here (Rave's cache, then the mail
@@ -515,10 +519,11 @@ deleting at the source is not something to find out about afterwards.
   whose every copy here is in the Trash goes too, if it was moved there after you turned this
   choice on; what was in the Trash before stays. Moved back out of the Trash before the next run,
   it stays at the source.
-- **When**: on the account's next fetch run, which is at most about 5 minutes away (also *Fetch
-  now*), whatever the message's age. At most 200 messages per run; the rest follow in the next
-  runs. When the other server fails, Rave tries again after 5 minutes, then waits longer each time
-  up to 6 hours; fetching goes on meanwhile.
+- **When**: on the account's next fetch run, which is at most about 5 minutes away
+  (`FETCH_POLL_MINUTES`; with `0`, at the next new mail at the source), also *Fetch now*, whatever
+  the message's age. At most 200 messages per run; the rest follow in the next runs. When the other
+  server fails, Rave tries again after 5 minutes, then waits longer each time up to 6 hours;
+  fetching goes on meanwhile.
 - **Where it goes**: as with cleanup, to the folder marked `\Trash`, or the one picked as the
   trash (Gmail: moved from All Mail, so every label goes and Gmail deletes it for good after 30
   days), moved as described above. It is never expunged outright: an account without a trash
@@ -916,6 +921,7 @@ GreenMail test account fails; real servers (Gmail, Outlook, Dovecot, ...) send t
 | `FETCH_MAX_MESSAGE_MB` | `50` | Larger messages are not fetched (they stay at the source). |
 | `FETCH_MAX_ACCOUNTS` | `10` | Most other accounts per user. |
 | `FETCH_MAX_PARALLEL_DOWNLOADS` | `4` | Message bodies fetched at once, server-wide. |
+| `FETCH_POLL_MINUTES` | `5` | How often each fetched folder is checked besides IDLE (the only check on servers without IDLE). `0`: none while IDLE works (servers without IDLE still every 5 minutes); at most `1440`. IDLE is renewed every 25 minutes at the latest whatever the value. |
 | `FETCH_IMPORT_DAILY_MB` | `2048` | *Import the whole account* (Gmail and other servers): the most downloaded from one account in 24 hours (import and ongoing fetch together). Gmail allows about 2500 MB a day. |
 | `LMTP_HOST` | none | Deliver fetched mail over LMTP to this host (recommended; see above). |
 | `LMTP_PORT` | `24` | |

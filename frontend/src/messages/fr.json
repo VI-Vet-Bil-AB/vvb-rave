@@ -3286,6 +3286,8 @@
       "invalidSignature": "Signature non valide",
       "noKey": "Aucune clé pour vérifier la signature",
       "verifying": "Signé avec PGP – vérification…",
+      "keyViaWkd": "clé via WKD",
+      "keyFromServer": "clé de {server}",
       "notSigned": "Non signé",
       "decryptFailed": "Déchiffrement impossible. Vérifiez la phrase secrète ; le message n’est peut-être pas chiffré pour votre clé.",
       "encryptedParts": "Une partie de ce message est chiffrée avec PGP",
@@ -4164,7 +4166,8 @@
       "send": "{mode, select, encrypt {Chiffrer et envoyer} other {Signer et envoyer}}",
       "missingKeysTitle": "Aucune clé trouvée pour certains destinataires",
       "missingKeysDescription": "Les destinataires suivants n’ont pas de clé PGP et ne pourront pas déchiffrer ce message :",
-      "failed": "L’opération PGP a échoué"
+      "failed": "L’opération PGP a échoué",
+      "keyFromServer": "Chiffrement pour {address} avec la clé trouvée sur {server}"
     },
     "toast": {
       "alsoScheduled": "Ce message était aussi programmé dans la boîte d’envoi ; cette copie a été annulée pour qu’il ne parte qu’une fois",

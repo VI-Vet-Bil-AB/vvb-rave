@@ -19,10 +19,12 @@ vi.mock("@/lib/pgp/client", () => ({
   decryptInline: crypto.decrypt,
   decryptFile: crypto.decryptFile,
 }));
+vi.mock("@/lib/pgp/lookup", () => ({
+  lookupPublicKey: async () => ({ key: "KEY", source: "keys.openpgp.org" }),
+}));
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   apiGet: async (path: string) => {
-    if (path.startsWith("/pgp/wkd")) return { found: true, public_key: "KEY" };
     if (path === "/pgp/keys") return { keys: [{ id: "k1", identity_id: null, fingerprint: "F", public_key: "P", created_at: 0 }] };
     if (path === "/pgp/keys/k1") return { id: "k1", private_key_enc: "PRIV" };
     return {};
@@ -70,6 +72,8 @@ describe("inline PGP in the reading pane", () => {
     expect(screen.getByTestId("inline-pgp").getAttribute("data-layout")).toBe("parts");
     expect(within(block).getByText("Signed words")).toBeTruthy();
     expect(within(block).getByText(/Signed by anna@example.com/)).toBeTruthy();
+    // Where the key came from, as for PGP/MIME (WKD, else a key server).
+    expect(block.textContent).toContain("key from keys.openpgp.org");
     // The unsigned text is outside the verified block, each piece marked.
     expect(within(block).queryByText(/Intro added/)).toBeNull();
     const loose = screen.getAllByTestId("inline-pgp-unprotected");

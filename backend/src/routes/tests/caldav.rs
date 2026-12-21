@@ -583,6 +583,7 @@ BEGIN:VEVENT\r\nUID:series@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID;TZID=E
     let (_, v) = e.call(&e.alice, "GET", "/api/calendar/events?start=2027-01-01T00:00:00&end=2027-01-31T00:00:00", None).await;
     let starts: Vec<&str> = v["events"].as_array().unwrap().iter().filter(|x| x["title"].as_str().unwrap().starts_with("Standup")).map(|x| x["start_time"].as_str().unwrap()).collect();
     assert!(starts.contains(&"2027-01-04T09:00:00") && starts.contains(&"2027-01-18T10:00:00") && !starts.contains(&"2027-01-11T09:00:00"), "{starts:?}");
+    assert!(starts.contains(&"2027-01-07T09:00:00"), "the RDATE: {starts:?}");
     let master = v["events"].as_array().unwrap().iter().find(|x| x["start_time"] == "2027-01-25T09:00:00").cloned().unwrap();
     // A web change to the whole series (the place): everything else stays.
     let id = master["series_id"].as_str().unwrap();
@@ -592,6 +593,38 @@ BEGIN:VEVENT\r\nUID:series@x\r\nDTSTAMP:20261201T100000Z\r\nRECURRENCE-ID;TZID=E
     for kept in ["LOCATION:Room 4", "RDATE;TZID=Europe/Stockholm:20270107T090000", "CATEGORIES:Work", "ATTACH:https://example.com/agenda.pdf", "X-CUSTOM;X-PARAM=1:value", "TRIGGER:-P1D", "TRIGGER:-PT5M", "SUMMARY:Standup (late)", "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10"] {
         assert!(got.contains(kept), "{kept} lost:\n{got}");
     }
+}
+
+#[tokio::test]
+async fn rdate_occurrences_from_a_phone_are_listed_opened_and_found() {
+    let e = env().await;
+    let a = e.token(&e.alice, ALICE, "calendar:dav").await;
+    let uid = e.uid_of(&e.alice, 1).await;
+    let res = format!("/dav/calendars/alice@example.com/{uid}/clinic.ics");
+    // An appointment series as Apple Calendar writes one: no rule, extra dates.
+    let obj = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\n\
+BEGIN:VEVENT\r\nUID:clinic@x\r\nDTSTAMP:20261201T100000Z\r\nDTSTART;TZID=Europe/Stockholm:20270301T090000\r\nDTEND;TZID=Europe/Stockholm:20270301T100000\r\n\
+RDATE;TZID=Europe/Stockholm:20270315T140000,20270322T090000\r\nRDATE;VALUE=PERIOD:20270324T080000Z/PT2H\r\nEXDATE;TZID=Europe/Stockholm:20270322T090000\r\nSUMMARY:Clinic\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    assert_eq!(e.dav(Some(&a), "PUT", &res, &[], obj).await.0, StatusCode::CREATED);
+
+    let (_, v) = e.call(&e.alice, "GET", "/api/calendar/events?start=2027-03-10T00:00:00&end=2027-03-31T00:00:00", None).await;
+    let shown: Vec<(&str, &str)> = v["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|x| x["title"] == "Clinic")
+        .map(|x| (x["start_time"].as_str().unwrap(), x["end_time"].as_str().unwrap()))
+        .collect();
+    assert_eq!(shown, [("2027-03-15T14:00:00", "2027-03-15T15:00:00"), ("2027-03-24T09:00:00", "2027-03-24T11:00:00")]);
+    let id = v["events"].as_array().unwrap().iter().find(|x| x["start_time"] == "2027-03-15T14:00:00").unwrap()["id"].as_str().unwrap().to_string();
+    let (status, one) = e.call(&e.alice, "GET", &format!("/api/calendar/events/{id}"), None).await;
+    assert_eq!((status, one["start_time"].as_str()), (StatusCode::OK, Some("2027-03-15T14:00:00")), "{one}");
+
+    // A time-range query finds the resource by an RDATE occurrence alone.
+    let query = r#"<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="20270315T000000Z" end="20270316T000000Z"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"#;
+    let (status, _, body) = e.dav(Some(&a), "REPORT", &format!("/dav/calendars/alice@example.com/{uid}/"), &[("depth", "1")], query).await;
+    assert_eq!(status, StatusCode::MULTI_STATUS);
+    assert!(hrefs(&body).0.iter().any(|h| h.ends_with("/clinic.ics")), "{body}");
 }
 
 /// The outgoing iTIP log of a user: (method, recipients).

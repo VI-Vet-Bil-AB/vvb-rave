@@ -83,6 +83,15 @@ export type WkdLookupResponse = {
   public_key: string | null;
 };
 
+/** Key server lookup (PGP_KEYSERVERS) from the backend, after WKD found none. */
+export type KeyServerLookupResponse = {
+  found: boolean;
+  /** Armored public key as the key server sent it (not checked yet). */
+  public_key: string | null;
+  /** The key server it came from, e.g. `keys.openpgp.org`. */
+  source: string | null;
+};
+
 /** Result of a client-side decrypt operation. */
 export type DecryptResult = {
   text: string;

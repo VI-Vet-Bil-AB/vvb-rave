@@ -1,8 +1,10 @@
 //! Background fetching: one task per (user, account, remote folder).
 //!
-//! Each task logs in, fetches what is new, then IDLEs in the folder for up
-//! to 5 minutes (the poll that catches what IDLE missed, and the only check
-//! on servers without IDLE) and fetches again. A dropped connection is
+//! Each task logs in, fetches what is new, then IDLEs in the folder until
+//! the server reports news or the check is due (FETCH_POLL_MINUTES, 5 by
+//! default: the poll that catches what IDLE missed, and the only check on
+//! servers without IDLE) and fetches again; IDLE itself is renewed at least
+//! every 25 minutes (`remote::IDLE_RENEW`). A dropped connection is
 //! reconnected with backoff (5 s doubling to 10 min, starting over only
 //! after a session that held for 2 minutes or a whole IDLE; a rejected
 //! login waits 30 minutes so the other server does not lock the account).
@@ -27,8 +29,7 @@ use super::import;
 use super::{codes, FetchError, FetchService};
 use crate::db;
 
-/// How long a task IDLEs before checking anyway.
-pub const POLL: Duration = Duration::from_secs(5 * 60);
+use super::remote::DEFAULT_POLL;
 const TICK: Duration = Duration::from_secs(60);
 const MAX_BACKOFF: Duration = Duration::from_secs(600);
 const AUTH_RETRY: Duration = Duration::from_secs(30 * 60);
@@ -456,6 +457,14 @@ impl FetchService {
         log::record(&self.db, user, entry).await;
     }
 
+    /// How long a folder task waits for the user's login here before trying
+    /// again (it logs in at the source each time): the check interval, but
+    /// never more often than `DEFAULT_POLL`, so a short FETCH_POLL_MINUTES
+    /// does not log in at the source every minute while there is no login.
+    fn needs_login_retry(&self) -> Duration {
+        self.poll.map_or(DEFAULT_POLL, |p| p.max(DEFAULT_POLL))
+    }
+
     /// Keep one remote folder of an account fetched.
     async fn folder_task(self: Arc<Self>, user: String, id: i64, role: Role, wake: Arc<Notify>) {
         let mut backoff = Duration::from_secs(5);
@@ -470,7 +479,7 @@ impl FetchService {
             let (wait, error) = match self.watch_folder(&user, id, role, &wake, &mut folder, &mut state).await {
                 Ok(()) => return,
                 Err(e) if e.is_auth() => (AUTH_RETRY, e),
-                Err(e) if e.code == codes::NEEDS_LOGIN => (POLL, e),
+                Err(e) if e.code == codes::NEEDS_LOGIN => (self.needs_login_retry(), e),
                 Err(e) => {
                     // A failure after a session that held starts the backoff over.
                     if state.held(super::now()) {
@@ -636,7 +645,7 @@ impl FetchService {
                     return Err(fail(e).await);
                 }
             }
-            if let Err(e) = session.idle(POLL, wake).await {
+            if let Err(e) = session.idle(self.poll, wake).await {
                 return Err(fail(e).await);
             }
             state.idled = true;
@@ -702,5 +711,92 @@ mod backoff_tests {
         assert!(!RetryState::default().held(now), "never got in");
         let retrying = RetryState { failed: true, up_since: Some(now - STABLE_SESSION), ..RetryState::default() };
         assert!(!retrying.held(now), "its run failed: still the same outage");
+    }
+}
+
+#[cfg(test)]
+mod poll_tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use tokio::sync::Notify;
+
+    use super::DEFAULT_POLL;
+    use crate::db;
+    use crate::db::fetch_accounts::{self as fa, AccountFields};
+    use crate::fetch::deliver::Role;
+    use crate::fetch::fake::{service, FakeRemote};
+    use crate::imap::client::ImapCredentials;
+
+    const USER: &str = "ab12cd";
+
+    /// The IDLE of a folder task with `poll` as the check interval: what
+    /// the other server was asked to wait for.
+    async fn idle_check(poll: Option<Duration>) -> Option<Duration> {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_str().unwrap().to_string();
+        crate::auth::user_data::provision_user_data(&dir, USER).unwrap();
+        let db = Arc::new(db::pool::DbPoolManager::new(dir, 2, Duration::from_secs(600), 10));
+        let remote = FakeRemote::new();
+        let mut svc = service(db, remote.clone(), None);
+        svc.poll = poll;
+        svc.note_session(USER, ImapCredentials { host: "mail.here".into(), port: 993, tls: true, email: "anna@here".into(), password: "pw".into() });
+        let f = AccountFields {
+            name: "Other".into(),
+            host: "imap.example.com".into(),
+            port: 993,
+            security: "tls".into(),
+            username: "anna@example.com".into(),
+            auth: "password".into(),
+            fetch_spam: false,
+            enabled: true,
+            apply_filters: true,
+            cleanup_days: None,
+            backfill_days: None,
+            local_login: "anna@here".into(),
+            deliver_folder: None,
+            mirror_deletes: None,
+        };
+        let seal = svc.sealer(USER);
+        let created = crate::fetch::now() - 3600;
+        let id = db::pool::with_user_db(&svc.db, USER, move |c| fa::insert_account_sealed(c, &f, |id| seal(id, b"secret"), created)).await.unwrap();
+        let svc = Arc::new(svc);
+        let task = tokio::spawn(Arc::clone(&svc).folder_task(USER.into(), id, Role::Inbox, Arc::new(Notify::new())));
+        let started = std::time::Instant::now();
+        let check = loop {
+            if let Some(c) = remote.state.lock().unwrap().idles.first() {
+                break *c;
+            }
+            assert!(started.elapsed() < Duration::from_secs(20), "the task never got to IDLE");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        task.abort();
+        check
+    }
+
+    /// FETCH_POLL_MINUTES reaches the IDLE of the folder tasks.
+    #[tokio::test]
+    async fn the_check_interval_reaches_the_idle() {
+        assert_eq!(idle_check(Some(DEFAULT_POLL)).await, Some(DEFAULT_POLL));
+        assert_eq!(idle_check(Some(Duration::from_secs(30 * 60))).await, Some(Duration::from_secs(30 * 60)));
+        assert_eq!(idle_check(None).await, None, "0: IDLE without a check");
+    }
+
+    /// A task without the user's login here tries again at the check
+    /// interval, but never more often than every 5 minutes.
+    #[test]
+    fn the_retry_for_a_login_follows_the_interval() {
+        let retry = |poll| {
+            let tmp = tempfile::tempdir().unwrap();
+            let db = Arc::new(db::pool::DbPoolManager::new(tmp.path().to_str().unwrap().to_string(), 2, Duration::from_secs(600), 10));
+            let mut svc = service(db, FakeRemote::new(), None);
+            svc.poll = poll;
+            svc.needs_login_retry()
+        };
+        let m = |n: u64| Duration::from_secs(n * 60);
+        assert_eq!(retry(Some(DEFAULT_POLL)), DEFAULT_POLL);
+        assert_eq!(retry(Some(m(60))), m(60));
+        assert_eq!(retry(Some(m(1))), DEFAULT_POLL);
+        assert_eq!(retry(None), DEFAULT_POLL);
     }
 }

@@ -535,6 +535,36 @@ impl Ical {
     pub fn dts(&self, line: &Line) -> Vec<DtProp> {
         line.value().split(',').filter_map(|v| DtProp::read(v.trim(), line, self)).collect()
     }
+
+    /// All values of an RDATE line with the end of each PERIOD value
+    /// (`start/end` or `start/duration`); `None` for a date or date-time.
+    pub fn periods(&self, line: &Line) -> Vec<(DtProp, Option<PeriodEnd>)> {
+        line.value()
+            .split(',')
+            .filter_map(|v| {
+                let v = v.trim();
+                let start = DtProp::read(v, line, self)?;
+                let end = v.split_once('/').and_then(|(_, end)| {
+                    let end = end.trim();
+                    if end.trim_start_matches(['+', '-']).starts_with(['P', 'p']) {
+                        super::ics::parse_duration_seconds(end).map(PeriodEnd::Seconds)
+                    } else {
+                        DtProp::read(end, line, self).map(|e| PeriodEnd::At(e.dt))
+                    }
+                });
+                Some((start, end))
+            })
+            .collect()
+    }
+}
+
+/// The end of an RDATE PERIOD value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PeriodEnd {
+    /// `start/end`: the end as written (the line's TZID, or UTC).
+    At(Dt),
+    /// `start/duration`, in seconds.
+    Seconds(i64),
 }
 
 /// A date or date-time as written.

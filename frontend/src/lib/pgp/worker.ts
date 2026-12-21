@@ -2,6 +2,7 @@ import * as openpgp from 'openpgp';
 import type { DecryptResult, SignResult } from '@/types/pgp';
 import { micalgOf, readDecryptedBody } from './mime';
 import { decryptFile, decryptInlineText, encryptFile, signCleartext, signFile, verifyCleartext } from './inline';
+import { hasAddress } from './keyAddress';
 
 type WorkerRequest =
   | { type: 'generate'; name: string; email: string; passphrase: string }
@@ -16,6 +17,8 @@ type WorkerRequest =
   /** part: the MIME body to sign as it is (from POST /api/messages/pgp-body). */
   | { type: 'sign'; privateKeyArmored: string; passphrase: string; part: string }
   | { type: 'verify'; publicKeyArmored: string; contentB64: string; signature: string }
+  /** From a key server: the first key whose user IDs carry `email`, armored, or null. */
+  | { type: 'keyForAddress'; armored: string; email: string }
   | {
       type: 'encrypt';
       publicKeyArmoreds: string[];
@@ -129,6 +132,10 @@ self.onmessage = async (event: MessageEvent<{ id: string } & WorkerRequest>) => 
       });
       const valid = await verifyResult.signatures[0]?.verified.catch(() => false);
       result = { verified: valid ? 'valid' : 'invalid' };
+    } else if (req.type === 'keyForAddress') {
+      const keys = await openpgp.readKeys({ armoredKeys: req.armored });
+      const match = keys.find((k) => hasAddress(k.users.map((u) => u.userID?.email ?? ''), req.email));
+      result = match && !match.isPrivate() ? match.armor() : null;
     } else if (req.type === 'encrypt') {
       const pubKeys = await Promise.all(
         req.publicKeyArmoreds.map((a) => openpgp.readKey({ armoredKey: a })),

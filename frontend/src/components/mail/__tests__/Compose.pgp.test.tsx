@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   fetchPgpBody: vi.fn(),
   sign: vi.fn(),
   encrypt: vi.fn(),
-  wkd: vi.fn(),
+  lookup: vi.fn(),
   inline: vi.fn(),
   mobile: false,
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() }),
@@ -38,7 +38,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   apiGet: vi.fn(async () => ({ private_key_enc: "MY-PRIVATE-KEY" })),
 }));
 vi.mock("@/lib/pgp/client", () => ({ signContent: h.sign, encryptMessage: h.encrypt }));
-vi.mock("@/lib/pgp/wkd", () => ({ lookupWkd: h.wkd }));
+vi.mock("@/lib/pgp/lookup", () => ({ lookupPublicKey: h.lookup }));
 vi.mock("@/lib/pgp/inlineSend", () => ({ buildInlinePgp: h.inline }));
 vi.mock("@/hooks/useIdentities", () => ({ useIdentities: () => ({ data: [] }) }));
 vi.mock("@/hooks/useDisplayPreferences", () => ({ useDisplayPreferences: () => ({ data: { undo_send_delay: 5 } }) }));
@@ -78,8 +78,9 @@ beforeEach(() => {
   h.fetchPgpBody.mockResolvedValue({ part: PART });
   h.sign.mockResolvedValue({ signature: "SIGNATURE", micalg: "pgp-sha512" });
   h.encrypt.mockResolvedValue({ ciphertext: "CIPHERTEXT" });
-  h.wkd.mockReset();
-  h.wkd.mockResolvedValue("BOB-PUBLIC-KEY");
+  h.lookup.mockReset();
+  h.lookup.mockResolvedValue({ key: "BOB-PUBLIC-KEY", source: "wkd" });
+  h.toast.info.mockReset();
   h.inline.mockReset();
   h.inline.mockImplementation(async (p: { mode: string }) => ({ mode: p.mode, inline: true, files: [], signature: null, ciphertext: null, micalg: "pgp-sha256", signed_part: null }));
 });
@@ -109,6 +110,20 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
       expect.objectContaining({ content: PART, publicKeyArmoreds: ["MY-PUBLIC-KEY", "BOB-PUBLIC-KEY"] }),
     );
     expect(h.enqueue.mock.calls[0][0].pgp).toMatchObject({ mode: "encrypt", ciphertext: "CIPHERTEXT" });
+    // A key from WKD (the address's own domain) is not announced.
+    expect(h.toast.info).not.toHaveBeenCalled();
+  });
+
+  it("says when a recipient's key came from a key server", async () => {
+    h.lookup.mockResolvedValue({ key: "BOB-SERVER-KEY", source: "keys.openpgp.org" });
+    await sendWith("encrypt");
+    expect(h.lookup).toHaveBeenCalledWith("bob@example.com");
+    expect(h.encrypt).toHaveBeenLastCalledWith(
+      expect.objectContaining({ publicKeyArmoreds: ["MY-PUBLIC-KEY", "BOB-SERVER-KEY"] }),
+    );
+    expect(h.toast.info).toHaveBeenCalledWith(
+      "Encrypting to bob@example.com with the key found on keys.openpgp.org",
+    );
   });
 
   it("a failure sends nothing, says why and opens the message again", async () => {
@@ -215,7 +230,7 @@ describe("the OpenPGP questions are dialogs stacked over compose", () => {
   });
 
   it("recipients without a key: an alertdialog that lists them and starts on Cancel", async () => {
-    h.wkd.mockResolvedValue(null);
+    h.lookup.mockResolvedValue(null);
     openCompose("encrypt");
     fireEvent.click(screen.getByRole("button", { name: /^Send$/ }));
     fireEvent.change(screen.getByLabelText("Key passphrase"), { target: { value: "secret" } });

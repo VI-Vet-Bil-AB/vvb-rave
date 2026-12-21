@@ -30,6 +30,14 @@ The view and pins follow your mailbox across browsers and the Android app.
   people you write to most recently (or A–Z). Templates, *Send later*, undo send, a
   reminder when the text mentions an attachment that is not there, and in-browser
   [PGP](#pgp).
+- PGP (Settings → My account → PGP keys, when the server has `PGP_ENABLED`): *Encrypt & sign*
+  needs each recipient's public key, and checking a signed message needs the sender's. Rave
+  asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
+  public key servers the administrator chose (`PGP_KEYSERVERS`; keys.openpgp.org by default),
+  through the Rave server. A key from a key server is only used when it carries the address.
+  A checked signature says where the key came from (*key via WKD* or *key from
+  keys.openpgp.org*), and sending encrypted mail with a key from a key server says so too.
+  Recipients without a key are listed before anything is sent.
 - Pictures in the message body (inline images): *Insert image* in the editor's toolbar, or paste
   or drop one. A large picture (over 1600 px or 500 KB) is shrunk first to the size you pick
   (small 640 px, medium 1280 px, large 1920 px, or the original; the choice can be remembered),
@@ -194,8 +202,9 @@ encrypting, verifying and decrypting all happen there.
   signature) are offered for decryption with the same passphrase and listed decrypted under the
   message, to open or save; nothing decrypted goes back to the server.
 
-The sender's key is looked up by WKD (Web Key Directory) from the From address; without one the
-signature shows as *No key to verify signature*.
+The sender's key is looked up from the From address as described above (WKD, then the key
+servers), and inline status lines say where it came from too; without one the signature shows
+as *No key to verify signature*.
 
 **Writing.** The lock button in compose's toolbar goes from off to *Sign only* to *Encrypt &
 sign*. Next to it, while it is on, *PGP/MIME* / *Inline* chooses how for this message:
@@ -211,8 +220,8 @@ sign*. Next to it, while it is on, *PGP/MIME* / *Inline* chooses how for this me
   does not read PGP/MIME; the subject is never encrypted either way.
 
 Drafts keep the choice (sign or encrypt, PGP/MIME or inline), and a reply to a message with
-inline PGP is set to inline. Encrypted mail goes to every recipient that has a key in WKD and to
-you; Rave asks before sending when some recipients have none.
+inline PGP is set to inline. Encrypted mail goes to every recipient whose key is found (WKD or a
+key server) and to you; Rave asks before sending when some recipients have none.
 
 ## Mute and follow-up reminders
 

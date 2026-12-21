@@ -2433,6 +2433,61 @@ async fn agents_see_filter_and_set_labels_milestones_and_numbers() {
 }
 
 #[tokio::test]
+async fn a_refused_create_task_makes_nothing_and_a_refused_update_changes_nothing() {
+    let e = env(Setup { scopes: "tasks.read tasks.write", ..Setup::default() }).await;
+    let (err, text) = tool(&e, "create_task", json!({ "title": "Fix login" })).await;
+    assert!(!err, "{text}");
+    let made = data_of(&text);
+    let (id, list) = (made["id"].as_str().unwrap().to_string(), made["list_id"].as_i64().unwrap());
+    let (err, text) = tool(&e, "set_board_labels", json!({ "list_id": list, "labels": [{ "name": "Bug" }] })).await;
+    assert!(!err, "{text}");
+    let (err, text) = tool(&e, "set_board_milestones", json!({ "list_id": list, "milestones": [{ "name": "0.15" }] })).await;
+    assert!(!err, "{text}");
+    let count = |e: &Env| e.db().query_row("SELECT COUNT(*) FROM tasks", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(&e), 1);
+    // An unknown label, milestone, column, link or assignee: an error, and no task made
+    // (an agent that tries again leaves no duplicates).
+    for (args, says) in [
+        (json!({ "title": "Write guide", "labels": ["Bug", "Nope"] }), "No such label on this board: Nope"),
+        (json!({ "title": "Write guide", "labels": ["Bug"], "milestone": "9.9" }), "No such milestone on this board: 9.9"),
+        (json!({ "title": "Write guide", "column": "Nowhere" }), "No such column"),
+        (json!({ "title": "Write guide", "assignees": ["@someone:example.com"] }), "can be assigned"),
+    ] {
+        for _ in 0..2 {
+            let (err, text) = tool(&e, "create_task", args.clone()).await;
+            assert!(err, "{args}: {text}");
+            assert!(text.contains(says), "{args}: {text}");
+        }
+        assert_eq!(count(&e), 1, "{args}");
+    }
+    // A refused update leaves the task as it was: not the title changed and the label refused.
+    let before = raw_task(&e, &id);
+    for args in [
+        json!({ "task_id": id, "title": "Fix the login", "labels": ["Nope"] }),
+        json!({ "task_id": id, "title": "Fix the login", "labels": ["Bug"], "milestone": "9.9" }),
+        json!({ "task_id": id, "title": "Fix the login", "assignees": ["@someone:example.com"] }),
+        json!({ "task_id": id, "title": "Fix the login", "links": [{ "type": "blocks", "card": 99 }] }),
+    ] {
+        let (err, text) = tool(&e, "update_task", args.clone()).await;
+        assert!(err, "{args}: {text}");
+        assert_eq!(raw_task(&e, &id), before, "{args}");
+    }
+    let (_, text) = tool(&e, "update_tasks", json!({ "changes": [
+        { "task_id": id, "title": "Fix the login", "labels": ["Nope"] },
+        { "task_id": id, "priority": 1, "milestone": "9.9" }
+    ] })).await;
+    assert_eq!(data_of(&text)["failed"], 2, "{text}");
+    assert_eq!(raw_task(&e, &id), before);
+    let row = listed(&e, &id).await;
+    assert_eq!(row["title"], "Fix login");
+    assert!(row.get("labels").is_none() && row.get("milestone").is_none(), "{row}");
+    // What the board has still goes through, all of it.
+    let (err, text) = tool(&e, "create_task", json!({ "title": "Write guide", "labels": ["bug"], "milestone": "0.15" })).await;
+    assert!(!err, "{text}");
+    assert_eq!(count(&e), 2);
+}
+
+#[tokio::test]
 async fn an_agent_archives_the_done_cards_as_a_release() {
     let e = env(Setup { scopes: "tasks.read tasks.write", ..Setup::default() }).await;
     let mut ids = Vec::new();

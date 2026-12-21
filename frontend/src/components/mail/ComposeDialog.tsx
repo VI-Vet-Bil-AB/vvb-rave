@@ -49,9 +49,9 @@ import {
 import { useIdentities } from "@/hooks/useIdentities";
 import { usePgpKeys, useServerCapability } from "@/hooks/usePgp";
 import { signContent, encryptMessage } from "@/lib/pgp/client";
-import { lookupWkd } from "@/lib/pgp/wkd";
 import { buildInlinePgp } from "@/lib/pgp/inlineSend";
 import { draftPgpValue } from "@/lib/pgp/draftPgp";
+import { lookupPublicKey } from "@/lib/pgp/lookup";
 import type { PgpKeyRecord, PgpSendRequest } from "@/types/pgp";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
 import { cn } from "@/lib/utils";
@@ -780,7 +780,7 @@ export function ComposeDialog() {
           return { mode: "sign", signature, ciphertext: null, micalg, signed_part: part, inline: false, files: [] };
         });
       } else {
-        // Encrypt: look up recipient public keys via WKD.
+        // Encrypt: look up recipient public keys (WKD, then the server's key servers).
         const senderEmail = identities?.find((i) => i.id === fromIdentityId)?.email ?? "";
         const recipients = [...new Set(
           [...to.split(","), ...cc.split(","), ...bcc.split(",")]
@@ -789,14 +789,19 @@ export function ComposeDialog() {
         )];
 
         const results = await Promise.all(
-          recipients.map((r) => lookupWkd(r).catch(() => null))
+          recipients.map((r) => lookupPublicKey(r).catch(() => null))
         );
 
         const pubKeys: string[] = [key.public_key];
         const missingRecipients: string[] = [];
         for (let i = 0; i < recipients.length; i++) {
-          if (results[i]) {
-            pubKeys.push(results[i]!);
+          const found = results[i];
+          if (found) {
+            pubKeys.push(found.key);
+            // Say where a key not from the address's own domain came from.
+            if (found.source !== "wkd") {
+              toast.info(translate("compose.pgp")("keyFromServer", { address: recipients[i], server: found.source }));
+            }
           } else {
             missingRecipients.push(recipients[i]);
           }

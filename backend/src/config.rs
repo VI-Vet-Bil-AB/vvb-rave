@@ -200,6 +200,12 @@ pub struct AppConfig {
     #[serde(default = "default_pgp_enabled")]
     pub pgp_enabled: bool,
 
+    /// Public key servers asked for a recipient's key when WKD has none
+    /// (`PGP_KEYSERVERS`): comma-separated names, asked in order
+    /// (`crate::pgp_keyserver::parse_list`). `off` or empty asks none.
+    #[serde(default = "default_pgp_keyservers", deserialize_with = "string_or_bool")]
+    pub pgp_keyservers: String,
+
     /// ManageSieve server hostname. When set, filter rules are pushed as Sieve scripts
     /// in addition to being stored in SQLite. The IDLE filter application skips rules
     /// that are Sieve-capable when this is configured.
@@ -362,6 +368,15 @@ pub struct AppConfig {
     /// locks IMAP for up to a day when it is exceeded.
     #[serde(default = "default_fetch_import_daily_mb")]
     pub fetch_import_daily_mb: u32,
+
+    /// Minutes between the checks of each fetched folder that do not wait
+    /// for IDLE: the safety net in case IDLE misses something, and the only
+    /// check on servers without IDLE. 0: no such check while IDLE works
+    /// (servers without IDLE are still checked every 5 minutes). At most
+    /// 1440; IDLE is renewed at least every 25 minutes whatever this is.
+    /// Read through `fetch_poll`.
+    #[serde(default = "default_fetch_poll_minutes")]
+    pub fetch_poll_minutes: u32,
 
     /// FOR TESTING ONLY: allow other accounts over unencrypted IMAP (e.g. a
     /// GreenMail test server). Never set this in production: the password and
@@ -1181,6 +1196,16 @@ impl AppConfig {
     pub fn extract_max_bytes(&self) -> u64 {
         self.extract_max_bytes.unwrap_or_else(default_extract_max_bytes)
     }
+
+    /// `FETCH_POLL_MINUTES` as the interval of the checks that do not wait
+    /// for IDLE: `None` for 0 (no such check while IDLE works), else 1 to
+    /// `FETCH_POLL_MAX_MINUTES` minutes.
+    pub fn fetch_poll(&self) -> Option<std::time::Duration> {
+        match self.fetch_poll_minutes {
+            0 => None,
+            m => Some(std::time::Duration::from_secs(u64::from(m.min(FETCH_POLL_MAX_MINUTES)) * 60)),
+        }
+    }
 }
 
 fn default_server_search() -> String {
@@ -1285,6 +1310,13 @@ fn default_fetch_import_daily_mb() -> u32 {
     2048
 }
 
+fn default_fetch_poll_minutes() -> u32 {
+    5
+}
+
+/// Longest `FETCH_POLL_MINUTES` (a day); larger values are cut to it.
+pub const FETCH_POLL_MAX_MINUTES: u32 = 1440;
+
 fn default_lmtp_port() -> u16 {
     24
 }
@@ -1295,6 +1327,10 @@ fn default_lmtp_recipient() -> String {
 
 fn default_pgp_enabled() -> bool {
     true
+}
+
+fn default_pgp_keyservers() -> String {
+    "keys.openpgp.org".to_string()
 }
 
 fn default_push_subject() -> String {
@@ -1488,6 +1524,20 @@ impl AppConfig {
         Ok(())
     }
 
+    /// The key servers PGP_KEYSERVERS names, in order; none without PGP.
+    pub fn pgp_keyservers(&self) -> Vec<crate::pgp_keyserver::KeyServer> {
+        if !self.pgp_enabled {
+            return Vec::new();
+        }
+        crate::pgp_keyserver::parse_list(&self.pgp_keyservers).unwrap_or_default()
+    }
+
+    /// An unknown name in PGP_KEYSERVERS stops the server: a typo would
+    /// otherwise turn the lookups off without a word.
+    pub fn check_pgp_keyservers(&self) -> Result<(), String> {
+        crate::pgp_keyserver::parse_list(&self.pgp_keyservers).map(|_| ())
+    }
+
     /// LOGIN_CASE=lower (see `login_case`). Checked at start by
     /// [`AppConfig::check_login_case`].
     pub fn lower_logins(&self) -> bool {
@@ -1572,6 +1622,7 @@ mod tests {
         assert_eq!((config.fetch_max_message_mb, config.fetch_max_accounts, config.fetch_max_parallel_downloads), (50, 10, 4));
         assert_eq!(config.fetch_allowed_ports, "993,143");
         assert_eq!(config.fetch_import_daily_mb, 2048);
+        assert_eq!(config.fetch_poll(), Some(std::time::Duration::from_secs(5 * 60)));
         assert!(!config.fetch_allow_private_hosts);
         assert!(!config.fetch_allow_plain_imap);
         assert!(config.lmtp_host.is_none());
@@ -1592,6 +1643,28 @@ mod tests {
         assert!(!config.files_public_links, "public links are off unless an administrator turns them on");
         assert!(config.files_sharing, "sharing between users is on with Files");
         assert!(!config.lower_logins() && config.check_login_case().is_ok());
+        assert_eq!(config.pgp_keyservers(), vec![crate::pgp_keyserver::KeyServer::OpenPgp]);
+        assert!(config.check_pgp_keyservers().is_ok());
+    }
+
+    #[test]
+    fn pgp_keyservers_setting() {
+        use crate::pgp_keyserver::KeyServer;
+        let both: AppConfig = Figment::new()
+            .merge(("pgp_keyservers", "keys.mailvelope.com,keys.openpgp.org"))
+            .extract()
+            .unwrap();
+        assert_eq!(both.pgp_keyservers(), vec![KeyServer::Mailvelope, KeyServer::OpenPgp]);
+        let off: AppConfig = Figment::new().merge(("pgp_keyservers", "off")).extract().unwrap();
+        assert!(off.pgp_keyservers().is_empty() && off.check_pgp_keyservers().is_ok());
+        // Env::raw() turns PGP_KEYSERVERS=false into a boolean.
+        let off: AppConfig = Figment::new().merge(("pgp_keyservers", false)).extract().unwrap();
+        assert!(off.pgp_keyservers().is_empty() && off.check_pgp_keyservers().is_ok());
+        let no_pgp: AppConfig = Figment::new().merge(("pgp_enabled", false)).extract().unwrap();
+        assert!(no_pgp.pgp_keyservers().is_empty(), "no lookups without PGP");
+        let typo: AppConfig = Figment::new().merge(("pgp_keyservers", "keys.opengpg.org")).extract().unwrap();
+        assert!(typo.check_pgp_keyservers().is_err());
+        assert!(typo.pgp_keyservers().is_empty());
     }
 
     #[test]
@@ -1752,6 +1825,25 @@ mod tests {
         assert_eq!(config.db_pool_idle_timeout_secs, 120);
         assert_eq!(config.db_pool_max_users, 50);
         assert_eq!(config.fetch_allowed_ports, "3143", "a single port is read as a number");
+    }
+
+    #[test]
+    fn the_fetch_poll_interval() {
+        use std::time::Duration;
+        let poll = |m: Option<u32>| {
+            let f = match m {
+                Some(m) => Figment::new().merge(("fetch_poll_minutes", m)),
+                None => Figment::new(),
+            };
+            f.extract::<AppConfig>().unwrap().fetch_poll()
+        };
+        assert_eq!(poll(None), Some(Duration::from_secs(300)), "5 minutes by default");
+        assert_eq!(poll(Some(1)), Some(Duration::from_secs(60)), "1 is the shortest");
+        assert_eq!(poll(Some(30)), Some(Duration::from_secs(1800)));
+        assert_eq!(poll(Some(1440)), Some(Duration::from_secs(1440 * 60)));
+        assert_eq!(poll(Some(100_000)), Some(Duration::from_secs(1440 * 60)), "cut to a day");
+        assert_eq!(poll(Some(0)), None, "0: no check while IDLE works");
+        assert!(Figment::new().merge(("fetch_poll_minutes", -1i64)).extract::<AppConfig>().is_err(), "not negative");
     }
 
     #[test]

@@ -12,7 +12,9 @@ import type { MimeFile } from "@/lib/mime";
 import type { MessageDetail } from "@/types/message";
 import type { AttachmentMeta } from "@/types/generated/AttachmentMeta";
 import type { PgpKeyRecord } from "@/types/pgp";
+import { lookupPublicKey, type KeySource } from "@/lib/pgp/lookup";
 import { LinkifiedText } from "../LinkifiedText";
+import { PgpKeySourceNote } from "../PgpKeySourceNote";
 import { LocalFiles } from "./LocalFiles";
 
 export type PgpVerified = "idle" | "valid" | "invalid" | "no_key" | "unsigned";
@@ -51,9 +53,11 @@ export function encryptedAttachments(message: Pick<MessageDetail, "attachments">
 }
 
 /** The status line of a signature, as for PGP/MIME. */
-export function PgpStatusLine({ status, from, className, testId }: {
+export function PgpStatusLine({ status, from, source = null, className, testId }: {
   status: PgpVerified;
   from: string | null;
+  /** Where the sender's key came from (WKD or a key server), shown with a good signature. */
+  source?: KeySource | null;
   className?: string;
   testId?: string;
 }) {
@@ -81,7 +85,10 @@ export function PgpStatusLine({ status, from, className, testId }: {
       )}
       <span className="text-xs font-medium">
         {status === "valid"
-          ? t("signedBy", { address: from ?? t("unknownSigner") })
+          ? <>
+              {t("signedBy", { address: from ?? t("unknownSigner") })}
+              <PgpKeySourceNote source={source} />
+            </>
           : status === "invalid"
           ? t("invalidSignature")
           : status === "no_key"
@@ -153,19 +160,22 @@ function Text({ text, muted }: { text: string; muted?: boolean }) {
   );
 }
 
-/** The sender's public key from WKD (undefined while looking, null when there is none). */
-function useSenderKey(from: string | null): string | null | undefined {
-  const [key, setKey] = useState<{ from: string | null; key: string | null } | null>(null);
+/**
+ * The sender's public key, looked up as for PGP/MIME (WKD, then the key
+ * servers): undefined while looking, null when there is none.
+ */
+function useSenderKey(from: string | null): { key: string; source: KeySource } | null | undefined {
+  const [found, setFound] = useState<{ from: string | null; key: { key: string; source: KeySource } | null } | null>(null);
   useEffect(() => {
     let live = true;
     if (!from) return;
-    apiGet<{ found: boolean; public_key: string | null }>(`/pgp/wkd?email=${encodeURIComponent(from)}`)
-      .then((r) => { if (live) setKey({ from, key: r.found ? r.public_key : null }); })
-      .catch(() => { if (live) setKey({ from, key: null }); });
+    lookupPublicKey(from)
+      .then((r) => { if (live) setFound({ from, key: r }); })
+      .catch(() => { if (live) setFound({ from, key: null }); });
     return () => { live = false; };
   }, [from]);
   if (!from) return null;
-  return key?.from === from ? key.key : undefined;
+  return found?.from === from ? found.key : undefined;
 }
 
 /**
@@ -185,7 +195,9 @@ export function InlinePgpView({ message, source, files, body }: {
   const t = useTranslations("reader.pgp");
   const { data: pgpKeys } = usePgpKeys();
   const segments = useMemo<InlineSegment[]>(() => (source ? splitInlinePgp(source) : []), [source]);
-  const senderKey = useSenderKey(message.from_address ?? null);
+  const sender = useSenderKey(message.from_address ?? null);
+  const senderKey = sender === undefined ? undefined : sender?.key ?? null;
+  const keySource = sender?.source ?? null;
   const [verified, setVerified] = useState<Record<number, Decrypted>>({});
   const [decrypted, setDecrypted] = useState<Record<number, Decrypted> | null>(null);
   const [decryptedFiles, setDecryptedFiles] = useState<DecryptedFile[]>([]);
@@ -281,7 +293,7 @@ export function InlinePgpView({ message, source, files, body }: {
   const decryptedFileList = decryptedFiles.length > 0 && (
     <>
       {fileStatus && (
-        <PgpStatusLine status={fileStatus} from={message.from_address ?? null} className="mx-4 mt-4" testId="inline-pgp-files-status" />
+        <PgpStatusLine status={fileStatus} from={message.from_address ?? null} source={keySource} className="mx-4 mt-4" testId="inline-pgp-files-status" />
       )}
       <LocalFiles files={decryptedFiles} testId="pgp-attachments" />
     </>
@@ -306,7 +318,7 @@ export function InlinePgpView({ message, source, files, body }: {
       <div data-testid="inline-pgp" data-layout="whole">
         {decryptBox}
         {(s.kind === "signed" || (decrypted && status !== "unsigned")) && (
-          <PgpStatusLine status={status} from={message.from_address ?? null} className="mx-4 mt-4" testId="inline-pgp-status" />
+          <PgpStatusLine status={status} from={message.from_address ?? null} source={keySource} className="mx-4 mt-4" testId="inline-pgp-status" />
         )}
         {decryptedFileList}
         {content !== undefined && (
@@ -353,7 +365,7 @@ export function InlinePgpView({ message, source, files, body }: {
               )}
             >
               {s.kind === "signed" || (decrypted && status !== "unsigned") ? (
-                <PgpStatusLine status={status} from={message.from_address ?? null} className="rounded-none border-0 border-b" />
+                <PgpStatusLine status={status} from={message.from_address ?? null} source={keySource} className="rounded-none border-0 border-b" />
               ) : (
                 <div className="flex items-center gap-2 border-b border-border bg-blue-50 p-3 text-xs font-medium dark:bg-blue-950">
                   <Lock className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />

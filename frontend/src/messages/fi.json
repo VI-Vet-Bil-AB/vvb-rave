@@ -3286,6 +3286,8 @@
       "invalidSignature": "Virheellinen allekirjoitus",
       "noKey": "Ei avainta allekirjoituksen tarkistamiseen",
       "verifying": "PGP-allekirjoitettu – tarkistetaan...",
+      "keyViaWkd": "avain WKD:n kautta",
+      "keyFromServer": "avain palvelimelta {server}",
       "notSigned": "Ei allekirjoitettu",
       "decryptFailed": "Salauksen purku epäonnistui. Tarkista tunnuslause; viestiä ei ehkä ole salattu avaimellesi.",
       "encryptedParts": "Osa viestistä on PGP-salattu",
@@ -4164,7 +4166,8 @@
       "send": "{mode, select, encrypt {Salaa ja lähetä} other {Allekirjoita ja lähetä}}",
       "missingKeysTitle": "Joillekin vastaanottajille ei löytynyt avainta",
       "missingKeysDescription": "Seuraavilla vastaanottajilla ei ole PGP-avainta, eivätkä he pysty purkamaan tämän viestin salausta:",
-      "failed": "PGP-toiminto epäonnistui"
+      "failed": "PGP-toiminto epäonnistui",
+      "keyFromServer": "Salataan vastaanottajalle {address} palvelimelta {server} löytyneellä avaimella"
     },
     "toast": {
       "alsoScheduled": "Tämä viesti oli myös ajastettu Lähtevät-kansioon; se kopio peruttiin, joten viesti lähtee vain kerran",

@@ -3286,6 +3286,8 @@
       "invalidSignature": "Ungültige Signatur",
       "noKey": "Kein Schlüssel zum Prüfen der Signatur",
       "verifying": "PGP-signiert - wird geprüft...",
+      "keyViaWkd": "Schlüssel über WKD",
+      "keyFromServer": "Schlüssel von {server}",
       "notSigned": "Nicht signiert",
       "decryptFailed": "Entschlüsselung fehlgeschlagen. Prüfe die Passphrase; die Nachricht ist vielleicht nicht für deinen Schlüssel verschlüsselt.",
       "encryptedParts": "Ein Teil dieser Nachricht ist PGP-verschlüsselt",
@@ -4164,7 +4166,8 @@
       "send": "{mode, select, encrypt {Verschlüsseln und senden} other {Signieren und senden}}",
       "missingKeysTitle": "Für einige Empfänger wurde kein Schlüssel gefunden",
       "missingKeysDescription": "Die folgenden Empfänger haben keinen PGP-Schlüssel und können diese Nachricht nicht entschlüsseln:",
-      "failed": "PGP-Vorgang fehlgeschlagen"
+      "failed": "PGP-Vorgang fehlgeschlagen",
+      "keyFromServer": "Verschlüsselt für {address} mit dem Schlüssel von {server}"
     },
     "toast": {
       "alsoScheduled": "Diese Nachricht war auch im Postausgang geplant; diese Kopie wurde abgebrochen, damit sie nur einmal gesendet wird",

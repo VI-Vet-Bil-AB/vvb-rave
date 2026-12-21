@@ -24,6 +24,8 @@ It asks:
 - **The host name** people open Rave on (`mail.example.com`).
 - **OCR** for scanned PDFs and photos, **IMAPS** for native mail apps, and a **first user** who
   becomes an administrator (a random password is printed once).
+- **The mail server**, in the advanced settings: `bundled` (Dovecot in the container, the
+  default) or `external`, your own IMAP and SMTP server ([below](#using-an-existing-mail-server)).
 
 Then it downloads the Debian 13 template if needed, creates and starts an unprivileged container
 (with *nesting*, which systemd needs for the services' sandboxing), and runs the installer in
@@ -41,12 +43,34 @@ If a step fails, the script names it, shows the end of its log (`/tmp/rave-lxc-<
 host; `RAVE_LXC_LOG` picks another path) and keeps the container so you can look inside with
 `pct enter <CTID>`. Please attach that output and the log to an issue.
 
+## Using an existing mail server
+
+If you run a mail server already (mox, Stalwart, Dovecot with Postfix...), the container can
+hold Rave alone, in front of it: no Dovecot is installed, and people sign in with the login and
+password they have on that server. Choose `external` in the advanced settings, or set it
+beforehand:
+
+```bash
+RAVE_MAIL_SERVER=external RAVE_IMAP_HOST=mail.example.com RAVE_DOMAIN=webmail.example.com \
+  bash proxmox-rave.sh
+```
+
+IMAP is IMAPS on 993 and SMTP is STARTTLS on 587 unless you say otherwise (`RAVE_IMAP_TLS`,
+`RAVE_IMAP_PORT`, `RAVE_SMTP_HOST`, `RAVE_SMTP_TLS`, `RAVE_SMTP_PORT`); ManageSieve
+(`RAVE_SIEVE_HOST`) and LMTP (`RAVE_LMTP_HOST`) are optional; `RAVE_MAIL_CA_CERT` names a PEM file
+on the Proxmox host to trust for a self-signed certificate (it is copied into the container). The
+script passes them to the installer, which checks at the end that IMAP and SMTP answer and warns
+if not. Users and passwords are then your server's: `rave-admin adduser` and the other user
+commands refuse, and Administration in the web (users, sign-on providers, shared mailboxes) is
+off. What else is not there and why: [Using an existing mail server](../deploy/lxc/README.md#using-an-existing-mail-server);
+what Rave uses from your server: [mail-server.md](mail-server.md).
+
 ## What is in the container
 
 | Service | Port | |
 |---|---|---|
 | Rave | 3001 | The webmail. With `caddy`, only on localhost behind Caddy on 80/443. |
-| Dovecot 2.4 | localhost only (IMAPS 993 if chosen) | The mailboxes, `/srv/vmail`. |
+| Dovecot 2.4 | localhost only (IMAPS 993 if chosen) | The mailboxes, `/srv/vmail`. Not with an [existing mail server](#using-an-existing-mail-server). |
 | Office previews | localhost only | On by default (Rave 0.19 and later; `RAVE_OFFICE=0` leaves it out): Rave's `rave-office-convert` with ArtCraft's command-line tools turns Word, Excel, PowerPoint, OpenDocument text and spreadsheet, and RTF attachments and files into PDF for the preview. It runs without any network of its own and reaches nothing. `rave-admin office remove` takes it away, `office install` brings it back ([details](../deploy/lxc/README.md#office-previews)). |
 | Chat (optional) | localhost only | The internal Matrix homeserver and the WhatsApp, Signal and other bridges, after `rave-admin chat enable` (or `RAVE_CHAT=1` for the script). |
 
@@ -70,7 +94,8 @@ pct exec <id> -- rave-admin list
 ```
 
 The login is the user's e-mail address. Administrators can also add users in the web
-(Settings → Administration → Users). All commands: `rave-admin help`.
+(Settings → Administration → Users). All commands: `rave-admin help`. With an
+[existing mail server](#using-an-existing-mail-server) the users are that server's.
 
 Two-step verification (an authenticator app or a passkey) is optional for everyone's mail. Only
 the Users tab asks administrators for it, if you answered `true` to the installer's question

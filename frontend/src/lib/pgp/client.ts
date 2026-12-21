@@ -157,3 +157,9 @@ export function signFile(params: {
 }): Promise<{ signature: string }> {
   return call({ type: 'signFile', ...params });
 }
+
+/** The key among `armored` (from a key server) whose user IDs carry `email`,
+ *  armored, or null when none does. */
+export function keyForAddress(params: { armored: string; email: string }): Promise<string | null> {
+  return call({ type: 'keyForAddress', ...params });
+}
