@@ -49,8 +49,8 @@ export const BUSY_COLOR = "busy";
 
 /** Neutral hatched look of a busy block (`.calendar-busy-hatch` in globals.css). */
 const BUSY_CLASSES = {
-  bg: "calendar-busy-hatch border-l-[3px] border-dashed border-muted-foreground/60",
-  text: "text-muted-foreground",
+  bg: "calendar-busy-hatch border-l-[3px] border-dashed border-muted-foreground",
+  text: "text-foreground",
   dot: "calendar-busy-hatch border border-muted-foreground/60",
 } as const;
 
