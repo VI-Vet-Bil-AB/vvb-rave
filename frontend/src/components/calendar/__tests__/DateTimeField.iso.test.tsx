@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { setDateFormat } from "@/lib/dateLocale";
-import { DateTimeField } from "../DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 
 describe("DateTimeField with the ISO date format", () => {
   beforeEach(() => {

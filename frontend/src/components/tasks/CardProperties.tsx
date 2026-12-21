@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Bell, CalendarClock, Flag, Link2, Mail, Milestone, Plus, Tag, UserPlus, X } from "lucide-react";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { openTaskMail } from "@/hooks/useTasks";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";

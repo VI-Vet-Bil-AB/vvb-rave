@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { SettingsLoading, SettingsPage, SettingsRow, SettingsSection, fieldLabelClass, inputClass } from "./SettingsUi";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { useTranslations } from "@/lib/i18n";
 
 export function VacationSettings() {

@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { useSeeCard } from "@/hooks/useBoardSeen";
 import { rememberTaskList, useArchiveCard, useBoard, useCreateTask, useDeleteTask, useMoveCard, useUpdateTask, stillAsSaved } from "@/hooks/useTasks";

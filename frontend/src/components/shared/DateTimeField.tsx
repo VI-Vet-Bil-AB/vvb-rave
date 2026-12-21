@@ -27,6 +27,7 @@ export function DateTimeField({
   className,
   disabled,
   min,
+  max,
 }: {
   id?: string;
   value: string;
@@ -40,6 +41,8 @@ export function DateTimeField({
   disabled?: boolean;
   /** Earliest value, in the same form as `value` (passed to the browser's picker). */
   min?: string;
+  /** Latest value, in the same form as `value` (passed to the browser's picker). */
+  max?: string;
 }) {
   const t = useTranslations("calendar.dateField");
   const iso = getDateFormat() === "iso";
@@ -63,6 +66,7 @@ export function DateTimeField({
         autoFocus={autoFocus}
         disabled={disabled}
         min={min}
+        max={max}
         className={className}
       />
     );
@@ -120,6 +124,7 @@ export function DateTimeField({
         type={nativeType}
         value={value}
         min={min}
+        max={max}
         onChange={(e) => e.target.value && onChange(e.target.value)}
         tabIndex={-1}
         aria-hidden

@@ -5,7 +5,7 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/input";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { useRelease, useSaveLabels, useSaveMilestones } from "@/hooks/useBoardMarks";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";

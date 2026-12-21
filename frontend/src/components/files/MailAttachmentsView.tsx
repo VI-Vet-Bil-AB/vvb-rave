@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Download, Eye, FilePen, FolderInput, Loader2
 import { DropdownMenu } from "radix-ui";
 import { toast } from "sonner";
 import { Sheet } from "@/components/ui/Sheet";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { AttachmentPreviewer } from "@/components/mail/ReadingPane/AttachmentPreviewer";
 import { useMailAttachments, type MailAttachmentFilter } from "@/hooks/useFiles";
 import { useFetchAccounts } from "@/hooks/useFetchAccounts";

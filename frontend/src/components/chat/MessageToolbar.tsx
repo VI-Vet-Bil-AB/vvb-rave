@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/Sheet";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { fromLocalInputValue, toLocalInputValue } from "@/lib/snooze";
 import { reminderTime, type ReminderPick } from "@/lib/chatActions";
 import { formatSnoozeTime } from "@/lib/snooze";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Popover } from "radix-ui";
 import { CalendarClock, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import {
   formatSendTime,
   fromLocalInputValue,

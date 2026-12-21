@@ -27,7 +27,7 @@ import { createScaleFadeVariants } from "@/lib/motion/variants";
 import { AnimatedDiv } from "@/lib/motion/AnimatedDiv";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { DateTimeField } from "./DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { EventWindow } from "./EventWindow";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useTranslations } from "@/lib/i18n";

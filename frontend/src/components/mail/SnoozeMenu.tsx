@@ -12,7 +12,7 @@ import {
   toLocalInputValue,
   tomorrowMorning,
 } from "@/lib/snooze";
-import { DateTimeField } from "@/components/calendar/DateTimeField";
+import { DateTimeField } from "@/components/shared/DateTimeField";
 import { translate, useTranslations } from "@/lib/i18n";
 import { rememberUndo } from "@/lib/shortcuts/handlers";
 
