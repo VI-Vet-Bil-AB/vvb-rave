@@ -111,9 +111,12 @@ The view and pins follow your mailbox across browsers and the Android app.
   subscribed folder except Junk, Trash, Drafts and Sent, as the tab title does. Right-click it,
   long-press it or press Shift+F10 on it for *Mark all as read*, which asks first and leaves those
   folders as they are.
-  From another view a tap on it shows Mail as you left it; with Mail shown and unread mail, a
-  tap opens the oldest unread message in those folders, so tapping again and again works
-  through them oldest first (as the Chat and Tasks icons do with their unread chats and boards).
+  From another view a tap on it shows Mail as you left it; with Mail already shown it opens
+  nothing (on a phone it goes back to the message list). Settings → Reading → *Click again for
+  the next unread* (off by default) makes a tap with Mail shown and unread mail open the oldest
+  unread message in those folders, so tapping again and again works through them oldest first;
+  the Chat and Tasks icons then do the same with their unread chats and changed boards. The tap
+  that brings you to Mail never opens one, and a double-click counts as one tap.
 - Stars, snooze, undo, and several accounts side by side.
 - [Mute a conversation, and follow-up reminders](#mute-and-follow-up-reminders).
 - Selecting messages: a checkbox at each row's left edge (or a click on the sender's circle),

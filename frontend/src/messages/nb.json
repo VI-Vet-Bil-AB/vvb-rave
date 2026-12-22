@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Hva leseruten viser når du sletter den åpne meldingen eller merker den som søppelpost, også med en hurtigtast.",
       "afterDeleteNext": "Åpne neste melding",
       "afterDeleteList": "Tilbake til meldingslisten",
+      "navNextUnread": "Klikk igjen for neste uleste",
+      "navNextUnreadDescription": "Når E-post, Chat eller Oppgaver allerede vises, åpner et nytt klikk på ikonet den eldste uleste meldingen, chatten som har ventet lengst eller neste tavle med endringer, og flere klikk går gjennom dem. Et dobbeltklikk teller som ett klikk. Slått av viser ikonet bare sin visning.",
       "snooze": "Utsett e-post",
       "snoozeDescription": "Utsett skjuler e-post til senere; den kommer tilbake som ulest med et varsel.",
       "snoozeOpen": "Åpne Utsatt",
@@ -1410,6 +1412,11 @@
         "label": "Etter Slett eller Søppelpost",
         "description": "Åpne neste melding eller gå tilbake til listen",
         "keywords": "slett, søppelpost, spam, neste, liste, lukk"
+      },
+      "navNextUnread": {
+        "label": "Klikk igjen for neste uleste",
+        "description": "Et nytt klikk på E-post, Chat eller Oppgaver åpner neste uleste",
+        "keywords": "neste uleste, e-postikon, åpne eldste uleste, trykk igjen, klikk igjen, chatikon, oppgaveikon, dobbeltklikk"
       },
       "quickFilters": {
         "label": "Hurtigfiltre",

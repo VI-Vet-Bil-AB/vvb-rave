@@ -67,6 +67,8 @@ export interface DisplayPreferences {
   keyboard_shortcut_overrides?: Record<string, Record<string, string[]>>;
   /** Gmail's advanced keys (the ? list's switch); on unless switched off. */
   keyboard_advanced?: boolean;
+  /** Clicking Mail, Chat or Tasks again opens the next unread (off unless switched on, #164). */
+  nav_next_unread?: boolean;
   /** Quick filter chips shown above the list (lib/quickFilters.ts): null = all, "" = none, else a comma list. */
   quick_filters?: string | null;
   /** Where sender images come from (lib/senderImages.ts): a comma list, "" = none. */
@@ -165,6 +167,7 @@ interface UpdateDisplayPreferences {
   shortcut_overrides?: ShortcutChange;
   /** Gmail's advanced keys on or off (the ? list's switch). */
   keyboard_advanced?: boolean;
+  nav_next_unread?: boolean;
   /** null goes back to the default (all chips). */
   quick_filters?: string | null;
   sender_images?: string;

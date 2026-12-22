@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Ce qu'affiche le lecteur quand vous supprimez le message ouvert ou le marquez comme spam, aussi avec un raccourci clavier.",
       "afterDeleteNext": "Ouvrir le message suivant",
       "afterDeleteList": "Revenir à la liste des messages",
+      "navNextUnread": "Cliquer à nouveau pour le prochain non lu",
+      "navNextUnreadDescription": "Quand Messagerie, Chat ou Tâches est déjà affiché, un nouveau clic sur son icône ouvre le plus ancien message non lu, la discussion qui attend depuis le plus longtemps ou le tableau suivant avec des modifications, et les clics suivants les parcourent. Un double-clic compte pour un seul clic. Désactivé, l’icône affiche seulement sa vue.",
       "snooze": "Mettre des e-mails en attente",
       "snoozeDescription": "La mise en attente masque un e-mail jusqu’à plus tard ; il revient non lu avec une notification.",
       "snoozeOpen": "Ouvrir En attente",
@@ -1410,6 +1412,11 @@
         "label": "Après Supprimer ou Spam",
         "description": "Ouvrir le message suivant ou revenir à la liste",
         "keywords": "supprimer, indésirable, spam, suivant, liste, fermer"
+      },
+      "navNextUnread": {
+        "label": "Cliquer à nouveau pour le prochain non lu",
+        "description": "Un nouveau clic sur Messagerie, Chat ou Tâches ouvre le prochain non lu",
+        "keywords": "prochain non lu, icône messagerie, ouvrir le plus ancien non lu, toucher à nouveau, cliquer à nouveau, icône chat, icône tâches, double-clic"
       },
       "quickFilters": {
         "label": "Filtres rapides",

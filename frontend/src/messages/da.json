@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Hvad læseruden viser, når du sletter den åbne besked eller markerer den som spam, også med en genvejstast.",
       "afterDeleteNext": "Åbn næste besked",
       "afterDeleteList": "Tilbage til beskedlisten",
+      "navNextUnread": "Klik igen for næste ulæste",
+      "navNextUnreadDescription": "Når Mail, Chat eller Opgaver allerede vises, åbner et nyt klik på ikonet den ældste ulæste besked, den chat der har ventet længst eller næste tavle med ændringer, og flere klik går dem igennem. Et dobbeltklik tæller som ét klik. Slået fra viser ikonet kun sin visning.",
       "snooze": "Udsæt mail",
       "snoozeDescription": "Udsæt skjuler mail til senere; den kommer tilbage som ulæst med en notifikation.",
       "snoozeOpen": "Åbn Udsat",
@@ -1410,6 +1412,11 @@
         "label": "Efter Slet eller Spam",
         "description": "Åbn næste besked eller gå tilbage til listen",
         "keywords": "slet, spam, uønsket, næste, liste, luk"
+      },
+      "navNextUnread": {
+        "label": "Klik igen for næste ulæste",
+        "description": "Et nyt klik på Mail, Chat eller Opgaver åbner næste ulæste",
+        "keywords": "næste ulæste, mailikon, åbn ældste ulæste, tryk igen, klik igen, chatikon, opgaveikon, dobbeltklik"
       },
       "quickFilters": {
         "label": "Hurtigfiltre",

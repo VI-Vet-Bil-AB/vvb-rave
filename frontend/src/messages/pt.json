@@ -199,6 +199,8 @@
       "afterDeleteDescription": "O que o leitor mostra quando você exclui a mensagem aberta ou a marca como spam, também com um atalho de teclado.",
       "afterDeleteNext": "Abrir a próxima mensagem",
       "afterDeleteList": "Voltar à lista de mensagens",
+      "navNextUnread": "Clicar de novo para o próximo não lido",
+      "navNextUnreadDescription": "Quando E-mail, Chat ou Tarefas já está aberto, um novo clique no ícone abre a mensagem não lida mais antiga, o chat que espera há mais tempo ou o próximo quadro com alterações, e os cliques seguintes percorrem-nos. Um clique duplo conta como um clique. Desativado, o ícone apenas mostra a sua vista.",
       "snooze": "Adiar e-mail",
       "snoozeDescription": "Adiar esconde o e-mail até mais tarde; volta por ler com uma notificação.",
       "snoozeOpen": "Abrir Adiados",
@@ -1410,6 +1412,11 @@
         "label": "Depois de Excluir ou Spam",
         "description": "Abrir a próxima mensagem ou voltar à lista",
         "keywords": "excluir, apagar, spam, lixo eletrônico, próxima, lista, fechar"
+      },
+      "navNextUnread": {
+        "label": "Clicar de novo para o próximo não lido",
+        "description": "Um novo clique em E-mail, Chat ou Tarefas abre o próximo não lido",
+        "keywords": "próximo não lido, ícone de e-mail, abrir o não lido mais antigo, tocar de novo, clicar de novo, ícone de chat, ícone de tarefas, clique duplo"
       },
       "quickFilters": {
         "label": "Filtros rápidos",

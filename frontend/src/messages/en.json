@@ -199,6 +199,8 @@
       "afterDeleteDescription": "What the reader shows once you delete the open message or mark it as junk, also with a keyboard shortcut.",
       "afterDeleteNext": "Open next message",
       "afterDeleteList": "Return to message list",
+      "navNextUnread": "Click again for the next unread",
+      "navNextUnreadDescription": "When Mail, Chat or Tasks is already shown, clicking its icon again opens the oldest unread message, the chat waiting longest or the next board with changes, and further clicks work through them. A double-click counts as one click. Switched off, the icon only shows its view.",
       "snooze": "Snooze mail",
       "snoozeDescription": "Snooze hides mail until later; it comes back unread with a notification.",
       "snoozeOpen": "Open Snoozed",
@@ -1410,6 +1412,11 @@
         "label": "After Delete or Junk",
         "description": "Open the next message or return to the list",
         "keywords": "delete, junk, spam, next, list, advance, close"
+      },
+      "navNextUnread": {
+        "label": "Click again for the next unread",
+        "description": "Clicking Mail, Chat or Tasks again opens the next unread",
+        "keywords": "next unread, mail icon, open oldest unread, tap again, click again, chat icon, tasks icon, double-click"
       },
       "quickFilters": {
         "label": "Quick filters",

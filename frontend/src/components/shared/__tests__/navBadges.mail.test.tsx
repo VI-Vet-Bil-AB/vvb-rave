@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 import { useUiStore } from "@/stores/useUiStore";
@@ -13,6 +13,7 @@ import { useUiStore } from "@/stores/useUiStore";
  */
 
 const mail = vi.hoisted(() => ({ unread: 12, mutate: vi.fn(), isPending: false }));
+const display = vi.hoisted(() => ({ nextUnread: true }));
 vi.mock("@/hooks/useNavBadges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useNavBadges")>()),
   useMailUnread: () => mail.unread,
@@ -20,11 +21,12 @@ vi.mock("@/hooks/useNavBadges", async (importOriginal) => ({
 }));
 vi.mock("@/hooks/useDisplayPreferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useDisplayPreferences")>()),
-  useDisplayPreferences: () => ({ data: { mobile_nav_tabs: '["calendar"]', mobile_compose: "fab" } }),
+  useDisplayPreferences: () => ({ data: { mobile_nav_tabs: '["calendar"]', mobile_compose: "fab", nav_next_unread: display.nextUnread } }),
   useUpdateDisplayPreferences: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/useChatBadge", () => ({ useChatUnread: () => 0, useMarkAllChatsRead: () => ({ mutate: vi.fn(), isPending: false }), useOpenNextUnreadChat: () => () => false, showChatList: vi.fn() }));
-vi.mock("@/hooks/useMobileNav", () => ({ useMobileNav: () => ({ navigateTo: vi.fn() }) }));
+const nav = vi.hoisted(() => ({ navigateTo: vi.fn() }));
+vi.mock("@/hooks/useMobileNav", () => ({ useMobileNav: () => ({ navigateTo: nav.navigateTo }) }));
 vi.mock("@/hooks/useChat", () => ({ useChatConnected: () => false }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -44,6 +46,7 @@ beforeEach(() => {
   mail.isPending = false;
   mail.mutate.mockReset();
   toast.success.mockReset();
+  display.nextUnread = true;
   act(() => useUiStore.setState({ viewMode: "calendar" }));
 });
 
@@ -204,6 +207,72 @@ describe("Tapping the Mail icon with unread mail", () => {
     act(() => useUiStore.setState({ viewMode: "calendar" }));
     renderWithIntl(withQuery(<NavRail />));
     fireEvent.click(screen.getByRole("link", { name: "Mail" }));
+    await waitFor(() => expect(useUiStore.getState().viewMode).toBe("mail"));
+    expect(api.apiPost).not.toHaveBeenCalled();
+  });
+});
+
+describe("Mail icon with \"Click again for the next unread\" off or a double-click (#164)", () => {
+  beforeEach(() => {
+    nav.navigateTo.mockReset();
+    api.apiPost.mockReset();
+    api.apiPost.mockResolvedValue({ folder: "Work", uid: 7 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("off (the default): in Mail the click opens nothing (the rail)", async () => {
+    display.nextUnread = false;
+    act(() => useUiStore.setState({ viewMode: "mail", activeFolder: "INBOX", selectedMessageUid: null }));
+    renderWithIntl(withQuery(<NavRail />));
+    fireEvent.click(screen.getByRole("link", { name: "Mail, 12 unread" }));
+    await act(async () => {});
+    expect(api.apiPost).not.toHaveBeenCalled();
+    expect([useUiStore.getState().viewMode, useUiStore.getState().selectedMessageUid]).toEqual(["mail", null]);
+  });
+
+  it("off on the phone: the tab goes back to the mail list and opens nothing", async () => {
+    display.nextUnread = false;
+    act(() => useUiStore.setState({ viewMode: "mail", activeFolder: "INBOX", selectedMessageUid: 3 }));
+    renderWithIntl(withQuery(<BottomTabBar />));
+    fireEvent.click(screen.getByRole("button", { name: "Mail, 12 unread" }));
+    await waitFor(() => expect(nav.navigateTo).toHaveBeenCalledWith("list"));
+    expect(api.apiPost).not.toHaveBeenCalled();
+    expect(useUiStore.getState().selectedMessageUid).toBe(3);
+  });
+
+  it("on: a double-click from another view only shows Mail; a later click opens the oldest unread (the rail)", async () => {
+    act(() => useUiStore.setState({ viewMode: "calendar", activeFolder: "INBOX", selectedMessageUid: null }));
+    renderWithIntl(withQuery(<NavRail />));
+    const button = screen.getByRole("link", { name: "Mail, 12 unread" });
+    fireEvent.click(button);
+    await waitFor(() => expect(useUiStore.getState().viewMode).toBe("mail"));
+    vi.setSystemTime(Date.now() + 200);
+    fireEvent.click(button);
+    await act(async () => {});
+    expect(api.apiPost).not.toHaveBeenCalled();
+    expect(useUiStore.getState().selectedMessageUid).toBeNull();
+
+    vi.setSystemTime(Date.now() + 1000);
+    fireEvent.click(button);
+    await waitFor(() => expect(useUiStore.getState().selectedMessageUid).toBe(7));
+    expect(api.apiPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("on: a double-tap in Mail opens one message, not two (the phone's tab)", async () => {
+    act(() => useUiStore.setState({ viewMode: "mail", activeFolder: "INBOX", selectedMessageUid: null }));
+    renderWithIntl(withQuery(<BottomTabBar />));
+    const tab = screen.getByRole("button", { name: "Mail, 12 unread" });
+    fireEvent.click(tab);
+    fireEvent.click(tab);
+    await waitFor(() => expect(useUiStore.getState().selectedMessageUid).toBe(7));
+    expect(api.apiPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("on: the switch-in tap from another view opens nothing (the phone's tab)", async () => {
+    act(() => useUiStore.setState({ viewMode: "contacts", activeFolder: "INBOX", selectedMessageUid: null }));
+    renderWithIntl(withQuery(<BottomTabBar />));
+    fireEvent.click(screen.getByRole("button", { name: "Mail, 12 unread" }));
     await waitFor(() => expect(useUiStore.getState().viewMode).toBe("mail"));
     expect(api.apiPost).not.toHaveBeenCalled();
   });

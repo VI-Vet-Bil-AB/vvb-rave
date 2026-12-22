@@ -393,9 +393,11 @@ On a shared board, cards someone else changed since you last looked are marked:
   cards, *Mark all read* takes all the marks).
 - The **Tasks icon** counts the changed cards on all your shared boards, like the unread count on
   Mail. It updates as changes come in; nothing is pushed to your devices for it. From mail or
-  another view, clicking it (or tapping the Tasks tab on a phone) shows Tasks as you left it. Once
-  you are in Tasks, with a count a click opens the next board with changes, as a board with
-  **Changed** on; click again for the board after it. Without one it goes back to mail as before.
+  another view, clicking it (or tapping the Tasks tab on a phone) shows Tasks as you left it; a
+  click in Tasks goes back to mail (on a phone the tab stays on Tasks). With Settings → Reading →
+  *Click again for the next unread* on (off by default), a click in Tasks with a count opens the
+  next board with changes instead, as a board with **Changed** on; click again for the board
+  after it. A double-click counts as one click.
 - **Right-click** the Tasks icon (long press on a phone) for **Mark all as seen**, which asks first
   and then marks every shared board as seen, and for each board with changes (*Open Garden (3)*).
 - Rave keeps what you have seen on the server, so your phone and your computer agree.
