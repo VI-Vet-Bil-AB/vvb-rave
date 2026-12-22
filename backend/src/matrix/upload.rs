@@ -141,9 +141,90 @@ fn upload_timeout(size: u64) -> Duration {
     Duration::from_secs(600 + size / (1024 * 1024))
 }
 
+/// Why one upload to the homeserver failed, and whether another may work.
+#[derive(Debug)]
+enum PostError {
+    /// 401 for this access token: it may have expired (an account that
+    /// signs in with refresh tokens).
+    Unauthorized { token: String },
+    /// 429: try again after this long (`Retry-After`, else the body's
+    /// `retry_after_ms`).
+    RateLimited(Option<Duration>),
+    Other(UploadError),
+}
+
+impl From<UploadError> for PostError {
+    fn from(e: UploadError) -> Self {
+        PostError::Other(e)
+    }
+}
+
+impl From<PostError> for UploadError {
+    fn from(e: PostError) -> Self {
+        match e {
+            PostError::Unauthorized { .. } => UploadError::Failed("status 401 Unauthorized".into()),
+            PostError::RateLimited(_) => UploadError::Failed("status 429 Too Many Requests".into()),
+            PostError::Other(e) => e,
+        }
+    }
+}
+
+/// The wait a rate-limited upload is tried again after when the homeserver
+/// gives none.
+const RETRY_WAIT: Duration = Duration::from_secs(2);
+/// A longer wait than this is not waited for: the upload fails.
+const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
+
+/// How long a 429 asks to wait: `Retry-After` in seconds, else the Matrix
+/// error's `retry_after_ms`.
+fn retry_after(header: Option<&str>, body: &[u8]) -> Option<Duration> {
+    if let Some(secs) = header.and_then(|h| h.trim().parse::<u64>().ok()) {
+        return Some(Duration::from_secs(secs));
+    }
+    let v: serde_json::Value = serde_json::from_slice(body).ok()?;
+    v["retry_after_ms"].as_u64().map(Duration::from_millis)
+}
+
+/// Run one upload `attempt` (from the staged file each time), and once more
+/// after a 401 with a refreshed access token (through the SDK, which keeps
+/// the new one; or the one another request refreshed meanwhile), and once
+/// more after a 429 when its wait is at most [`MAX_RETRY_WAIT`]. The
+/// SDK's own requests refresh by themselves; this upload goes around them.
+async fn with_retry<T, F, Fut>(client: &Client, mut attempt: F) -> Result<T, UploadError>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<T, PostError>>,
+{
+    let (mut refreshed, mut waited) = (false, false);
+    loop {
+        match attempt().await {
+            Ok(v) => return Ok(v),
+            Err(PostError::Unauthorized { token }) if !refreshed => {
+                refreshed = true;
+                // Refreshed by another request since: use that token.
+                if client.access_token().is_some_and(|t| t == token) {
+                    if let Err(e) = client.refresh_access_token().await {
+                        tracing::debug!(error = %e, "Chat: no new access token for the upload");
+                        return Err(PostError::Unauthorized { token }.into());
+                    }
+                }
+            }
+            Err(PostError::RateLimited(after)) if !waited => {
+                waited = true;
+                let wait = after.unwrap_or(RETRY_WAIT);
+                if wait > MAX_RETRY_WAIT {
+                    return Err(PostError::RateLimited(after).into());
+                }
+                tokio::time::sleep(wait).await;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+}
+
 /// POST a body of `len` bytes to the homeserver's media endpoint; its
 /// `mxc://` URI.
-async fn post_media(client: &Client, body: matrix_sdk::reqwest::Body, len: u64, content_type: &str) -> Result<OwnedMxcUri, UploadError> {
+async fn post_media(client: &Client, body: matrix_sdk::reqwest::Body, len: u64, content_type: &str) -> Result<OwnedMxcUri, PostError> {
     let token = client.access_token().ok_or_else(|| UploadError::Failed("not signed in".into()))?;
     let mut url = client.homeserver();
     url.path_segments_mut().map_err(|_| UploadError::Failed("bad homeserver URL".into()))?.pop_if_empty().extend(["_matrix", "media", "v3", "upload"]);
@@ -151,7 +232,7 @@ async fn post_media(client: &Client, body: matrix_sdk::reqwest::Body, len: u64, 
         .http_client()
         .raw()
         .post(url)
-        .bearer_auth(token)
+        .bearer_auth(&token)
         .header("Content-Type", content_type)
         .header("Content-Length", len.to_string())
         .timeout(upload_timeout(len))
@@ -162,31 +243,46 @@ async fn post_media(client: &Client, body: matrix_sdk::reqwest::Body, len: u64, 
     let status = resp.status();
     if status.as_u16() == 413 {
         let max = client.load_or_fetch_max_upload_size().await.map(u64::from).unwrap_or(len.saturating_sub(1));
-        return Err(UploadError::TooLarge { max });
+        return Err(UploadError::TooLarge { max }.into());
+    }
+    if status.as_u16() == 401 {
+        return Err(PostError::Unauthorized { token });
+    }
+    if status.as_u16() == 429 {
+        let header = resp.headers().get("Retry-After").and_then(|h| h.to_str().ok()).map(str::to_string);
+        let body = resp.bytes().await.unwrap_or_default();
+        return Err(PostError::RateLimited(retry_after(header.as_deref(), &body)));
     }
     if !status.is_success() {
-        return Err(UploadError::Failed(format!("status {status}")));
+        return Err(UploadError::Failed(format!("status {status}")).into());
     }
     let body = resp.bytes().await.map_err(|e| UploadError::Failed(e.without_url().to_string()))?;
     let v: serde_json::Value = serde_json::from_slice(&body).map_err(|e| UploadError::Failed(e.to_string()))?;
     let uri = OwnedMxcUri::from(v["content_uri"].as_str().unwrap_or_default());
     if !uri.is_valid() {
-        return Err(UploadError::Failed("no content_uri".into()));
+        return Err(UploadError::Failed("no content_uri".into()).into());
     }
     Ok(uri)
 }
 
 /// Upload a staged file as it is.
 pub async fn upload_plain(client: &Client, staged: &Staged, content_type: &str) -> Result<OwnedMxcUri, UploadError> {
-    let file = tokio::fs::File::open(&staged.path).await.map_err(|e| UploadError::Io(e.to_string()))?;
-    post_media(client, matrix_sdk::reqwest::Body::from(file), staged.size, content_type).await
+    with_retry(client, || async move {
+        let file = tokio::fs::File::open(&staged.path).await.map_err(|e| UploadError::Io(e.to_string()))?;
+        post_media(client, matrix_sdk::reqwest::Body::from(file), staged.size, content_type).await
+    })
+    .await
 }
 
 /// Upload a staged file encrypted (an encrypted room's attachment): read
 /// and encrypted a chunk at a time in a blocking thread while the
 /// ciphertext streams to the homeserver; the key, IV and hash for the
-/// message at the end.
+/// message at the end. A second try encrypts again (new key).
 pub async fn upload_encrypted(client: &Client, staged: &Staged) -> Result<EncryptedFile, UploadError> {
+    with_retry(client, || encrypted_once(client, staged)).await
+}
+
+async fn encrypted_once(client: &Client, staged: &Staged) -> Result<EncryptedFile, PostError> {
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(8);
     let path = staged.path.clone();
     let encrypt = tokio::task::spawn_blocking(move || {
@@ -294,6 +390,7 @@ mod tests {
     use super::*;
     use matrix_sdk::attachment::{BaseAudioInfo, BaseFileInfo, BaseImageInfo};
     use matrix_sdk::ruma::UInt;
+    use std::sync::Arc;
 
     #[test]
     fn limit_from_the_environment() {
@@ -427,5 +524,119 @@ mod tests {
         assert_eq!(v["msgtype"], "m.audio");
         assert!(v["org.matrix.msc3245.voice"].is_object());
         assert_eq!(v["org.matrix.msc1767.audio"]["duration"], 2000);
+    }
+
+    #[test]
+    fn a_rate_limit_says_how_long_to_wait() {
+        assert_eq!(retry_after(Some(" 3 "), b""), Some(Duration::from_secs(3)));
+        assert_eq!(retry_after(None, br#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":1500}"#), Some(Duration::from_millis(1500)));
+        assert_eq!(retry_after(Some("Wed, 21 Oct 2015 07:28:00 GMT"), b"{}"), None);
+        assert_eq!(retry_after(None, b"not json"), None);
+    }
+
+    /// A homeserver whose media upload answers with `answer(attempt, token)`
+    /// (attempt from 0), recording each attempt's token and body length, and
+    /// whose token refresh hands out `new`.
+    async fn homeserver(answer: fn(usize, &str) -> axum::response::Response) -> (String, Arc<std::sync::Mutex<Vec<(String, usize)>>>) {
+        use axum::{Json, Router, http::HeaderMap, routing::{get, post}};
+        use serde_json::json;
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = Arc::clone(&seen);
+        let app = Router::new()
+            .route("/_matrix/client/versions", get(|| async { Json(json!({"versions": ["v1.11"]})) }))
+            .route("/_matrix/client/v3/refresh", post(|| async { Json(json!({"access_token": "new", "refresh_token": "r2"})) }))
+            .route(
+                "/_matrix/media/v3/upload",
+                post(move |headers: HeaderMap, body: Bytes| {
+                    let token = headers.get("authorization").and_then(|h| h.to_str().ok()).unwrap_or_default().trim_start_matches("Bearer ").to_string();
+                    let n = {
+                        let mut l = log.lock().unwrap();
+                        l.push((token.clone(), body.len()));
+                        l.len() - 1
+                    };
+                    async move { answer(n, &token) }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (url, seen)
+    }
+
+    async fn client(url: &str, refresh_token: Option<&str>) -> Client {
+        let client = Client::builder().homeserver_url(url).build().await.unwrap();
+        client
+            .restore_session(matrix_sdk::authentication::matrix::MatrixSession {
+                meta: matrix_sdk::SessionMeta { user_id: matrix_sdk::ruma::UserId::parse("@alice:chat.example.com").unwrap(), device_id: "DEV1".into() },
+                tokens: matrix_sdk::SessionTokens { access_token: "old".into(), refresh_token: refresh_token.map(str::to_string) },
+            })
+            .await
+            .unwrap();
+        client
+    }
+
+    fn ok() -> axum::response::Response {
+        use axum::response::IntoResponse;
+        axum::Json(serde_json::json!({"content_uri": "mxc://chat.example.com/abc"})).into_response()
+    }
+
+    fn status(code: u16, body: &str) -> axum::response::Response {
+        axum::response::Response::builder().status(code).header("Content-Type", "application/json").body(axum::body::Body::from(body.to_string())).unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_expired_token_is_refreshed_and_the_staged_file_sent_again() {
+        let (url, seen) = homeserver(|_, token| if token == "new" { ok() } else { status(401, r#"{"errcode":"M_UNKNOWN_TOKEN","soft_logout":true}"#) }).await;
+        let c = client(&url, Some("r1")).await;
+        let dir = tempfile::tempdir().unwrap();
+        let staged = stage(dir.path(), chunks(&[b"hello"]), 100).await.unwrap();
+        let uri = upload_plain(&c, &staged, "text/plain").await.unwrap();
+        assert_eq!(uri.as_str(), "mxc://chat.example.com/abc");
+        assert_eq!(*seen.lock().unwrap(), vec![("old".to_string(), 5), ("new".to_string(), 5)], "the whole file both times");
+        assert_eq!(c.access_token().as_deref(), Some("new"), "the SDK keeps the new token");
+
+        // Encrypted: encrypted again for the second try.
+        seen.lock().unwrap().clear();
+        let c = client(&url, Some("r1")).await;
+        let file = upload_encrypted(&c, &staged).await.unwrap();
+        assert_eq!(file.url.as_str(), "mxc://chat.example.com/abc");
+        assert_eq!(*seen.lock().unwrap(), vec![("old".to_string(), 5), ("new".to_string(), 5)]);
+    }
+
+    #[tokio::test]
+    async fn without_a_refresh_token_or_after_one_refresh_a_401_fails() {
+        let (url, seen) = homeserver(|_, _| status(401, r#"{"errcode":"M_UNKNOWN_TOKEN"}"#)).await;
+        let dir = tempfile::tempdir().unwrap();
+        let staged = stage(dir.path(), chunks(&[b"hello"]), 100).await.unwrap();
+        // No refresh token (a password sign-in): one try.
+        let c = client(&url, None).await;
+        assert!(matches!(upload_plain(&c, &staged, "text/plain").await, Err(UploadError::Failed(_))));
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        // Refreshed, still refused: two tries, not more.
+        seen.lock().unwrap().clear();
+        let c = client(&url, Some("r1")).await;
+        assert!(matches!(upload_plain(&c, &staged, "text/plain").await, Err(UploadError::Failed(_))));
+        assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_rate_limited_upload_waits_once() {
+        let (url, seen) = homeserver(|n, _| if n == 0 { status(429, r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":10}"#) } else { ok() }).await;
+        let dir = tempfile::tempdir().unwrap();
+        let staged = stage(dir.path(), chunks(&[b"hello"]), 100).await.unwrap();
+        let c = client(&url, None).await;
+        upload_plain(&c, &staged, "text/plain").await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 2);
+
+        // Twice limited: given up after the one wait.
+        let (url, seen) = homeserver(|_, _| status(429, r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":10}"#)).await;
+        let c = client(&url, None).await;
+        assert!(matches!(upload_plain(&c, &staged, "text/plain").await, Err(UploadError::Failed(_))));
+        assert_eq!(seen.lock().unwrap().len(), 2);
+        // A wait longer than a minute is not waited for.
+        let (url, seen) = homeserver(|_, _| status(429, r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":3600000}"#)).await;
+        let c = client(&url, None).await;
+        assert!(matches!(upload_plain(&c, &staged, "text/plain").await, Err(UploadError::Failed(_))));
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 }
