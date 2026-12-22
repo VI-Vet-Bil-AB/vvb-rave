@@ -2519,7 +2519,10 @@
       "chatSettings": "Chattinställningar",
       "chatSettingsLink": "Hur chatten beter sig (statusuppdateringar, historik, sökning): Inställningar → Chatt",
       "details": "Detaljer",
-      "showDetails": "Detaljer om {name}"
+      "showDetails": "Detaljer om {name}",
+      "filterLabel": "Visa",
+      "filterAll": "Alla",
+      "filterAttention": "Behöver åtgärdas ({count})"
     },
     "admin": {
       "title": "Användare",

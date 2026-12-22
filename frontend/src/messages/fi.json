@@ -2519,7 +2519,10 @@
       "chatSettings": "Chatin asetukset",
       "chatSettingsLink": "Miten chat toimii (tilapäivitykset, historia, haku): Asetukset → Chat",
       "details": "Tiedot",
-      "showDetails": "Tiedot: {name}"
+      "showDetails": "Tiedot: {name}",
+      "filterLabel": "Näytä",
+      "filterAll": "Kaikki",
+      "filterAttention": "Vaatii toimia ({count})"
     },
     "admin": {
       "title": "Käyttäjät",

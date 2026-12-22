@@ -2519,7 +2519,10 @@
       "chatSettings": "Chatindstillinger",
       "chatSettingsLink": "Hvordan chat opfører sig (statusopdateringer, historik, søgning): Indstillinger → Chat",
       "details": "Detaljer",
-      "showDetails": "Detaljer om {name}"
+      "showDetails": "Detaljer om {name}",
+      "filterLabel": "Vis",
+      "filterAll": "Alle",
+      "filterAttention": "Kræver handling ({count})"
     },
     "admin": {
       "title": "Brugere",

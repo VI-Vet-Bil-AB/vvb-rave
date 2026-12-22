@@ -2519,7 +2519,10 @@
       "chatSettings": "Chatinstellingen",
       "chatSettingsLink": "Hoe chat werkt (statusupdates, geschiedenis, zoeken): Instellingen → Chat",
       "details": "Details",
-      "showDetails": "Details van {name}"
+      "showDetails": "Details van {name}",
+      "filterLabel": "Toon",
+      "filterAll": "Alle",
+      "filterAttention": "Actie nodig ({count})"
     },
     "admin": {
       "title": "Gebruikers",

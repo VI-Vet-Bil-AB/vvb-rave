@@ -34,7 +34,7 @@ import { focusSettingsTarget } from "@/lib/settingsTarget";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { formatAgo, formatDate, formatDateTime } from "../format";
 import { ReauthPrompt } from "../ReauthDialog";
-import { SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
+import { LIST_FILTER_FROM, SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
 import { AgentAuditSection, AgentSetupSection, CopyButton, ScopeChips, ScopeFields, mcpEndpoint, offeredScopes, scopesOf } from "./agents";
 import { AgentForm, BadgeForm, CaldavForm, WebdavForm, type GiveKind } from "./AccessForms";
 import { CaldavHowTo, CopyField, WebdavHowTo, caldavUrl, raveUrl, webdavUrl } from "./dav";
@@ -43,7 +43,6 @@ import { WebhooksSection } from "../WebhooksSettings";
 import { AddChooser, type AddChoice } from "../accounts/AddChooser";
 
 /** More rows than this: a filter by kind above the list. */
-const FILTER_FROM = 8;
 
 const ICONS: Record<AccessKind, LucideIcon> = { agent: Bot, connection: Plug, caldav: CalendarDays, webdav: HardDrive, badge: KeyRound };
 
@@ -198,7 +197,7 @@ export function AccessSettings() {
         title={t("listTitle")}
         description={t("listDescription")}
         actions={
-          rows.length > FILTER_FROM && (
+          rows.length > LIST_FILTER_FROM && (
             <SegmentedControl
               ariaLabel={t("filterLabel")}
               value={filter}

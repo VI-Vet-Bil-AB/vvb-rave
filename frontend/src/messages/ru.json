@@ -2519,7 +2519,10 @@
       "chatSettings": "Настройки чата",
       "chatSettingsLink": "Как работает чат (статусы, история, поиск): Настройки → Чат",
       "details": "Подробности",
-      "showDetails": "Подробности: {name}"
+      "showDetails": "Подробности: {name}",
+      "filterLabel": "Показать",
+      "filterAll": "Все",
+      "filterAttention": "Требует внимания ({count})"
     },
     "admin": {
       "title": "Пользователи",

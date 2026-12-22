@@ -244,6 +244,8 @@ describe("ChatSettings networks", () => {
     expect(listed[0].hasAttribute("data-problem")).toBe(false);
     fireEvent.click(screen.getByTestId("chat-open-accounts"));
     expect(useUiStore.getState().settingsTab).toBe("accounts");
+    // Opened filtered to the chat accounts.
+    expect(useUiStore.getState().settingsQuery).toBe("show=chat");
     // + Add chat account: Accounts, with + Add open at the chat networks.
     act(() => useUiStore.getState().setSettingsTab("chat"));
     fireEvent.click(screen.getByTestId("chat-accounts-add"));

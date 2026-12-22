@@ -2519,7 +2519,10 @@
       "chatSettings": "Chat settings",
       "chatSettingsLink": "How chat behaves (status updates, history, search): Settings → Chat",
       "details": "Details",
-      "showDetails": "Details of {name}"
+      "showDetails": "Details of {name}",
+      "filterLabel": "Show",
+      "filterAll": "All",
+      "filterAttention": "Needs attention ({count})"
     },
     "admin": {
       "title": "Users",

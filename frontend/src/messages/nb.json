@@ -2519,7 +2519,10 @@
       "chatSettings": "Chatinnstillinger",
       "chatSettingsLink": "Hvordan chat oppfører seg (statusoppdateringer, historikk, søk): Innstillinger → Chat",
       "details": "Detaljer",
-      "showDetails": "Detaljer om {name}"
+      "showDetails": "Detaljer om {name}",
+      "filterLabel": "Vis",
+      "filterAll": "Alle",
+      "filterAttention": "Trenger tiltak ({count})"
     },
     "admin": {
       "title": "Brukere",

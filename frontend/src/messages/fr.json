@@ -2519,7 +2519,10 @@
       "chatSettings": "Réglages du chat",
       "chatSettingsLink": "Comportement du chat (statuts, historique, recherche) : Réglages → Chat",
       "details": "Détails",
-      "showDetails": "Détails de {name}"
+      "showDetails": "Détails de {name}",
+      "filterLabel": "Afficher",
+      "filterAll": "Tous",
+      "filterAttention": "Action requise ({count})"
     },
     "admin": {
       "title": "Utilisateurs",

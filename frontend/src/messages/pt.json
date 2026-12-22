@@ -2519,7 +2519,10 @@
       "chatSettings": "Configurações do chat",
       "chatSettingsLink": "Como o chat se comporta (status, histórico, busca): Configurações → Chat",
       "details": "Detalhes",
-      "showDetails": "Detalhes de {name}"
+      "showDetails": "Detalhes de {name}",
+      "filterLabel": "Mostrar",
+      "filterAll": "Todas",
+      "filterAttention": "Requer atenção ({count})"
     },
     "admin": {
       "title": "Usuários",

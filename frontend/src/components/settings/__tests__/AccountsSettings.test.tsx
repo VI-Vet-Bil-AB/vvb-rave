@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useUiStore } from "@/stores/useUiStore";
 import type { FetchAccount } from "@/hooks/useFetchAccounts";
 import type { GoogleAccount } from "@/hooks/useGoogleCalendars";
 import type { Identity } from "@/types/identity";
@@ -11,6 +12,7 @@ import { searchSettings, SETTINGS_INDEX } from "@/lib/settingsRegistry";
 import { addTargetId } from "@/lib/addSources";
 import { useCalDavDialog } from "@/hooks/useCalDavAccounts";
 import { AccountsSettings } from "../accounts/AccountsSettings";
+import { useBridgeLoginDialog } from "../accounts/ChatAccounts";
 import { CARDS_STORAGE_KEY } from "../accounts/useCardsOpen";
 import { answerConfirm } from "@/test/confirm";
 
@@ -159,6 +161,8 @@ describe("Accounts", () => {
     chatState = null;
     chatBridges = [];
     useCalDavDialog.setState({ open: false });
+    // A sign-in left open by an earlier test would cover the page.
+    useBridgeLoginDialog.setState({ bridge: null });
     window.history.replaceState(null, "", "/mail#/settings/accounts");
     api.get.mockImplementation(async (path: string) => {
       if (path === "/health") return { status: "ok", capabilities };
@@ -1738,6 +1742,59 @@ describe("Accounts", () => {
       // Collapsed until opened; the details hold the rest.
       expect(isOpen(row("Work"))).toBe(false);
       expect(within(row("Work")).getByTestId("card-body").childElementCount).toBe(0);
+    });
+
+    describe("the filter above a long list", () => {
+      const connected = () => within(document.getElementById("setting-connected-accounts")!);
+      const shown = () => connected().getAllByTestId("account-card").map((r) => r.getAttribute("aria-label"));
+      const pressed = () => connected().getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+
+      it("filters by what accounts bring, Needs attention first; an account shows under each kind it brings; kept in the query", async () => {
+        act(() => useUiStore.setState({ settingsTab: "accounts", settingsQuery: "" }));
+        chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+        chatBridges = [
+          bridge("whatsapp", "WhatsApp", { id: "46701234560", name: "+46701234560", state: "BAD_CREDENTIALS" }),
+          ...[1, 2, 3, 4, 5].map((n) => ({ ...bridge(`signal${n}`, "Signal", { id: `u${n}`, name: `Alice ${n}`, state: "CONNECTED" }), network: "signal" })),
+        ];
+        renderIt();
+        await waitFor(() => expect(shown()).toHaveLength(10));
+        const filter = connected().getByRole("group", { name: "Show" });
+        const labels = within(filter).getAllByRole("button").map((b) => b.textContent);
+        expect(labels.slice(0, 3)).toEqual(["Needs attention (1)", "All", "Mail"]);
+        expect(labels).toContain("Chat");
+        expect(labels).not.toContain("Photos");
+        expect(pressed()).toEqual(["All"]);
+        fireEvent.click(within(filter).getByRole("button", { name: "Chat" }));
+        expect(useUiStore.getState().settingsQuery).toBe("show=chat");
+        await waitFor(() => expect(shown()).toHaveLength(6));
+        expect(shown().every((l) => /^(WhatsApp|Signal): /.test(l!))).toBe(true);
+        // Gmail brings mail and a calendar: under both.
+        fireEvent.click(within(filter).getByRole("button", { name: "Calendar" }));
+        await waitFor(() => expect(shown()).toContain("Gmail"));
+        expect(shown()).not.toContain("Work");
+        fireEvent.click(within(filter).getByRole("button", { name: "Mail" }));
+        await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(["Gmail", "Work", "Mailbox"])));
+        fireEvent.click(within(filter).getByRole("button", { name: "Needs attention (1)" }));
+        await waitFor(() => expect(shown()).toEqual(["WhatsApp: +46701234560"]));
+        fireEvent.click(within(filter).getByRole("button", { name: "All" }));
+        expect(useUiStore.getState().settingsQuery).toBe("");
+        await waitFor(() => expect(shown()).toHaveLength(10));
+      });
+
+      it("has no filter for a short list, but one opened filtered (Settings → Calendar's link) keeps it to turn off", async () => {
+        act(() => useUiStore.setState({ settingsTab: "accounts", settingsQuery: "" }));
+        const first = renderIt();
+        await screen.findByRole("article", { name: "Gmail" });
+        expect(connected().queryByRole("group", { name: "Show" })).toBeNull();
+        first.unmount();
+        act(() => useUiStore.getState().setSettingsTabQuery("accounts", "show=calendar"));
+        renderIt();
+        await screen.findByRole("article", { name: "Gmail" });
+        expect(pressed()).toEqual(["Calendar"]);
+        expect(shown()).not.toContain("Mailbox");
+        fireEvent.click(connected().getByRole("button", { name: "All" }));
+        await waitFor(() => expect(shown()).toContain("Mailbox"));
+      });
     });
   });
 });

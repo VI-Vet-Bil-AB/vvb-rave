@@ -18,6 +18,7 @@ import { SettingsSection } from "../SettingsUi";
 import { CHOICE_ICONS, type ChoiceGroup } from "./AddChooser";
 import { bridgeNetwork, useBridgeLoginDialog, useChatAccounts } from "./ChatAccounts";
 import { ProviderIcon } from "./ProviderIcon";
+import { accountsQuery } from "./rowOrder";
 
 /** One connected account as a feature's settings list it. */
 export interface FeatureAccountRow {
@@ -100,7 +101,7 @@ export function FeatureAccounts({
         )}
         {children}
         <div className="p-4">
-          <Button variant="outline" size="sm" onClick={() => useUiStore.getState().setSettingsTab("accounts")} data-testid={`${feature}-open-accounts`}>
+          <Button variant="outline" size="sm" onClick={() => useUiStore.getState().setSettingsTabQuery("accounts", accountsQuery(feature))} data-testid={`${feature}-open-accounts`}>
             {t("open")}
           </Button>
         </div>

@@ -2519,7 +2519,10 @@
       "chatSettings": "Chat-Einstellungen",
       "chatSettingsLink": "Wie sich Chat verhält (Statusmeldungen, Verlauf, Suche): Einstellungen → Chat",
       "details": "Details",
-      "showDetails": "Details zu {name}"
+      "showDetails": "Details zu {name}",
+      "filterLabel": "Zeigen",
+      "filterAll": "Alle",
+      "filterAttention": "Handlung nötig ({count})"
     },
     "admin": {
       "title": "Benutzer",

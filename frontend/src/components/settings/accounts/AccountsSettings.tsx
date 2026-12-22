@@ -22,7 +22,7 @@ import { getLocale, translate, useTranslations } from "@/lib/i18n";
 import { addTargetId } from "@/lib/addSources";
 import { focusSettingsTarget, useSettingsTarget } from "@/lib/settingsTarget";
 import { formatDate } from "../format";
-import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
+import { LIST_FILTER_FROM, SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
 import { AccountCard, accountProblem, accountTone } from "./AccountCard";
 import { AccountsOverview, type AddressAdding, type OverviewRow } from "./AccountsOverview";
 import { AddAccountForm } from "./AddAccountForm";
@@ -37,7 +37,7 @@ import { MailboxCard } from "./MailboxCard";
 import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey, type AccountsContext } from "./model";
 import { OutgoingServerCard } from "./OutgoingServerCard";
 import { ProviderIcon } from "./ProviderIcon";
-import { caldavKinds, connectedKinds, sortRows } from "./rowOrder";
+import { accountsQuery, caldavKinds, connectedKinds, filterChoices, filterRows, showOfQuery, sortRows, type AccountsShow } from "./rowOrder";
 import { useCardsOpen } from "./useCardsOpen";
 import { FeatureImportExport } from "../import/FeatureImportExport";
 
@@ -130,6 +130,7 @@ export function AccountsSettings() {
   // The public demo cannot connect to other servers: the chooser shows what
   // could be added, nothing pickable, and a line on top says what this page is for.
   const demo = useDemo();
+  const settingsQuery = useUiStore((s) => s.settingsQuery);
   const td = useTranslations("demo");
   // The demo lists its example accounts (never fetched; the feature is off there).
   const listAccounts = fetchEnabled || demo;
@@ -237,6 +238,8 @@ export function AccountsSettings() {
   useEffect(() => {
     if (loading || !claimedKey) return;
     for (const k of claimedKey.split(",")) openCard(k);
+    // A filter could hide it: show them all.
+    if (useUiStore.getState().settingsQuery) useUiStore.getState().setSettingsTabQuery("accounts", "");
     // Done: a later visit to this tab does not open it again (asked again, seq, does).
     useSettingsTarget.getState().clear();
   }, [loading, claimedKey, targetSeq, openCard]);
@@ -446,6 +449,14 @@ export function AccountsSettings() {
       : []),
   ]);
 
+  // A long list gets a filter (kept in the page's query, so the feature tabs' links can open it filtered);
+  // a list opened filtered keeps it, to be turned off.
+  const filter = filterChoices(accountRows, showOfQuery(settingsQuery));
+  const shownRows = filterRows(accountRows, filter.show);
+  const filterOn = accountRows.length > LIST_FILTER_FROM || filter.show !== "all";
+  const showLabel = (v: AccountsShow) =>
+    v === "all" ? t("filterAll") : v === "attention" ? t("filterAttention", { count: filter.attention }) : t(`parts.${v}`);
+
   const nothingYet = accounts.length === 0 && caldavAccounts.length === 0 && !immichAccount && chat.cards.length === 0;
 
   return (
@@ -476,9 +487,24 @@ export function AccountsSettings() {
       {fetch.isError && fetchEnabled && <p className="text-sm text-destructive">{t("loadFailed")}</p>}
       {adding && <AddAccountForm ctx={ctx} mail={adding.mail} onDone={() => setAdding(null)} />}
 
-      <SettingsSection id="setting-connected-accounts" title={t("connected")} description={t("connectedDescription")} card={false}>
+      <SettingsSection
+        id="setting-connected-accounts"
+        title={t("connected")}
+        description={t("connectedDescription")}
+        card={false}
+        actions={
+          filterOn && (
+            <SegmentedControl
+              ariaLabel={t("filterLabel")}
+              value={filter.show}
+              options={filter.choices.map((v) => ({ value: v, label: showLabel(v) }))}
+              onChange={(v) => useUiStore.getState().setSettingsTabQuery("accounts", accountsQuery(v))}
+            />
+          )
+        }
+      >
         <div className="space-y-4">
-          {accountRows.map((r) => (
+          {shownRows.map((r) => (
             <Fragment key={r.key}>{r.node}</Fragment>
           ))}
           {nothingYet && <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("none")}</div>}

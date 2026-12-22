@@ -96,6 +96,13 @@ page below it:
   *Remove*; *Sync now* for a calendar & contacts account; the bridge chat and Chat settings for a
   chat account). Rows that need you (red first, then yellow) come first, then the mailbox, then
   the rest as added.
+
+  With more than eight accounts a filter sits above the list: *Needs attention (n)* (when any),
+  *All*, then *Mail*, *Calendar*, *Contacts*, *Chat* and *Photos* for the kinds you have. An
+  account shows under every kind it brings (a Google account under Mail, Calendar and Contacts;
+  tasks count as Calendar). The filter is part of the page's address (`#/settings/accounts?show=chat`),
+  and *Manage in Accounts* on Settings → Calendar, Contacts and Chat opens the list filtered to
+  that kind (with the filter shown, however short the list, to turn it off).
   - **Mailbox** (the first card): the mailbox on this Rave server you sign in with. Mail from all
     your accounts is kept in it, and it is what other mail apps (Thunderbird, a phone's mail app)
     connect to over IMAPS. Links to Security (signing in and out), Filters, Vacation and Server → Status
