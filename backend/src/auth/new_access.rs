@@ -6,8 +6,8 @@
 //! working. An hourly sweep also deletes tokens 30 days after their end date
 //! (they stay listed as expired until then).
 //!
-//! Pushes are in English, as the server's other notices are, and open the
-//! tab. Announcing never fails what was made: a failure is logged.
+//! Pushes are in the user's language ([`crate::push_text`]) and open the
+//! tab; Activity log entries are in English. Announcing never fails what was made: a failure is logged.
 
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ pub struct Made<'a> {
     pub scope: &'a str,
 }
 
-/// How the push names a kind.
+/// How the Activity log names a kind.
 fn kind_text(kind: &str) -> &'static str {
     match kind {
         "agent" => "AI agent token",
@@ -65,9 +65,8 @@ pub async fn announce(pool: &DbPoolManager, user_hash: &str, made: &Made<'_>) {
         crate::activity_log::record(pool, user_hash, entry(made)).await;
     }
     if let Some(push) = crate::web_push::global() {
-        let title = format!("New access to your Rave: {}", made.name);
-        let body = format!("A new {} was made. Not you? Revoke it under Settings → Apps & access.", kind_text(made.kind));
-        if let Err(e) = push.push_notice(user_hash, &format!("rav-access-{}", made.id), &title, &body, TAB_HASH).await {
+        let notice = crate::push_text::Notice::NewAccess { name: made.name, kind: made.kind };
+        if let Err(e) = push.push_notice(user_hash, &format!("rav-access-{}", made.id), &notice, TAB_HASH).await {
             tracing::debug!(error = %e, "Apps & access: notice push failed");
         }
     }
@@ -100,12 +99,8 @@ async fn warn_expiring(server_db: &ServerDb, pool: &DbPoolManager, now: i64) {
     let Some(push) = crate::web_push::global() else { return };
     for t in found {
         let day = local_day(pool, &t.user_hash, t.expires_at).await;
-        let title = format!("{} stops working on {day}", t.name);
-        let body = format!(
-            "The {} ends then. Give it a later date under Settings → Apps & access, or make a new one.",
-            kind_text(crate::auth::app_tokens::kind(&t.scope, t.oauth))
-        );
-        if let Err(e) = push.push_notice(&t.user_hash, &format!("rav-access-end-{}", t.id), &title, &body, TAB_HASH).await {
+        let notice = crate::push_text::Notice::AccessEnds { name: &t.name, kind: crate::auth::app_tokens::kind(&t.scope, t.oauth), day: &day };
+        if let Err(e) = push.push_notice(&t.user_hash, &format!("rav-access-end-{}", t.id), &notice, TAB_HASH).await {
             tracing::debug!(error = %e, "Apps & access: notice push failed");
         }
     }

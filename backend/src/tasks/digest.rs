@@ -53,12 +53,14 @@ pub enum Change {
 }
 
 impl Change {
-    fn verb(self) -> &'static str {
+    /// The catalog key of its words ([`crate::push_text`]): `board.did.<key>`
+    /// for one card by name, `board.did.<key>Many` for a count.
+    fn key(self) -> &'static str {
         match self {
             Change::Added => "added",
             Change::Moved => "moved",
             Change::Changed => "changed",
-            Change::Commented => "commented on",
+            Change::Commented => "commented",
             Change::Archived => "archived",
             Change::Restored => "restored",
             Change::Deleted => "deleted",
@@ -165,23 +167,26 @@ pub struct Bundle {
 }
 
 impl Bundle {
-    /// "Alex moved 3 cards, commented on #42; Bob added #7" (English: the
-    /// push; the open Rave words it from [`Bundle::actors`]).
-    pub fn text(&self) -> String {
+    /// "Alex moved 3 cards, commented on #42; Bob added #7" in the language
+    /// of `tx` (the push; the open Rave words it from [`Bundle::actors`]).
+    pub fn text(&self, tx: &crate::push_text::Texts) -> String {
         self.actors
             .iter()
             .map(|a| {
                 let did = a
                     .changes
                     .iter()
-                    .map(|d| match (&d.card, d.count) {
-                        (Some(c), _) => format!("{} {c}", d.change.verb()),
-                        (None, 1) => format!("{} a card", d.change.verb()),
-                        (None, n) => format!("{} {n} cards", d.change.verb()),
+                    .map(|d| {
+                        let key = d.change.key();
+                        match (&d.card, d.count) {
+                            (Some(c), _) => tx.get(&format!("board.did.{key}"), &[("card", c)]),
+                            (None, 1) => tx.get(&format!("board.did.{key}"), &[("card", tx.raw("board.aCard"))]),
+                            (None, n) => tx.plural(&format!("board.did.{key}Many"), n as u64, &[]),
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
-                let who = if a.agent { format!("{} (agent)", a.name) } else { a.name.clone() };
+                let who = if a.agent { tx.get("board.agent", &[("name", &a.name)]) } else { a.name.clone() };
                 format!("{who} {did}")
             })
             .collect::<Vec<_>>()

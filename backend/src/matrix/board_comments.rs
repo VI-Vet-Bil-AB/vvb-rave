@@ -384,13 +384,15 @@ async fn notify(l: &Live<'_>, event: &str, task: &str, title: &str, reason: Reas
         )
         .await;
     if let Some(push) = crate::web_push::global() {
+        use crate::push_text::BoardNotice;
         let card = crate::calendar::ics::clip_chars(title.trim(), 80);
-        let (head, body) = match reason {
-            Reason::Assigned => (format!("{name} assigned you a card"), card),
-            Reason::Comment => (format!("{name} commented on \u{201c}{card}\u{201d}"), preview.unwrap_or_default()),
-            Reason::Mention => (format!("{name} mentioned you on \u{201c}{card}\u{201d}"), preview.unwrap_or_default()),
+        let preview = preview.unwrap_or_default();
+        let notice = match reason {
+            Reason::Assigned => BoardNotice::Assigned { by: &name, card: &card },
+            Reason::Comment => BoardNotice::Commented { by: &name, card: &card, preview: &preview },
+            Reason::Mention => BoardNotice::Mentioned { by: &name, card: &card, preview: &preview },
         };
-        if let Err(e) = push.push_task(l.user, l.list, task, &head, &body).await {
+        if let Err(e) = push.push_task(l.user, l.list, task, &notice).await {
             tracing::warn!(error = %e, "Boards: task push failed");
         }
     }
