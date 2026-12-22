@@ -40,6 +40,8 @@ export interface FetchAccount {
   trash_folder?: string | null;
   /** Its dot's colour on message rows where the inbox mixes accounts (lib/accountColours.ts): "auto", "none" or a colour. */
   colour?: string;
+  /** Its fetched inbox mail is scanned for spam when the server scans (`FetchAccountsResponse.spam_scan`). */
+  spam_scan?: boolean;
   /** Left at the source, not delivered here (refused here, or too large), and the latest reason. */
   not_delivered: number;
   last_not_delivered: string | null;
@@ -156,6 +158,8 @@ export interface FetchAccountsResponse {
   allow_plain: boolean;
   /** OAuth sign-in offered for these providers. */
   oauth?: string[];
+  /** Fetched inbox mail is scanned for spam with Rspamd (RSPAMD_SCAN); each account can turn it off. */
+  spam_scan?: boolean;
 }
 
 /**
@@ -195,6 +199,8 @@ export interface FetchAccountInput {
   deliver_folder?: string | null;
   /** Delete at the source too; left out, the saved level stays (off for a new account). */
   mirror_deletes?: MirrorLevel;
+  /** Scan its fetched inbox mail for spam; left out, the saved setting stays (on for a new account). */
+  spam_scan?: boolean;
   /** New accounts: also send through the account as its address. */
   send?: boolean;
   /** New accounts: the sender name of the account's identity. */

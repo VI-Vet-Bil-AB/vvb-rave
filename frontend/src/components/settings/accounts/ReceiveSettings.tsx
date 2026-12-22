@@ -112,6 +112,7 @@ export function ReceiveSettings({ mail, ctx }: { mail: FetchAccount; ctx: Accoun
   const [cleanupDays, setCleanupDays] = useState(String(mail.cleanup_days ?? SUGGESTED_DAYS));
   const mirror = mail.mirror_deletes ?? "off";
   const sieveDecides = ctx.lmtp && mail.apply_filters;
+  const scanned = mail.spam_scan !== false;
 
   const patch = (p: Partial<FetchAccountInput>) =>
     save.mutate({ id: mail.id, input: accountInput(mail, p) }, { onError: (e) => toast.error(errorMessage(e)) });
@@ -126,6 +127,11 @@ export function ReceiveSettings({ mail, ctx }: { mail: FetchAccount; ctx: Accoun
         <CheckRow checked={ctx.lmtp && mail.apply_filters} disabled={!ctx.lmtp || save.isPending} onChange={() => patch({ apply_filters: !mail.apply_filters })}>
           {to("applyFilters")}
         </CheckRow>
+        {ctx.spamScan && (
+          <CheckRow checked={scanned} disabled={save.isPending} onChange={() => patch({ spam_scan: !scanned })}>
+            {to("spamScan")}
+          </CheckRow>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 py-2">
           <label htmlFor={`deliver-${mail.id}`} className="text-sm">
             {t("deliverTo")}
@@ -192,6 +198,7 @@ export function ReceiveSettings({ mail, ctx }: { mail: FetchAccount; ctx: Accoun
             : ctx.lmtp
               ? to("deliveryLmtp")
               : to("deliveryAppend")}
+        {ctx.spamScan && scanned && ` ${to("spamScanExplained")}`}
         {mail.cleanup_days != null && ` ${to("cleanupExplained")}`}
         {mirror !== "off" && ` ${to("mirrorExplained")}`}
         {mirror === "trash" && ` ${to("mirrorTrashExplained")}`}

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
@@ -87,6 +87,7 @@ let capabilities: string[] = [];
 let exportedAt: number | null = null;
 let googleConfigured = true;
 let caldav: { available: boolean; accounts: unknown[] } = { available: false, accounts: [] };
+let spamScan = false;
 
 function renderIt(locale: "en" | "sv" = "en") {
   return renderWithIntl(
@@ -126,12 +127,13 @@ describe("Accounts", () => {
     exportedAt = null;
     googleConfigured = true;
     caldav = { available: false, accounts: [] };
+    spamScan = false;
     useCalDavDialog.setState({ open: false });
     window.history.replaceState(null, "", "/mail#/settings/accounts");
     api.get.mockImplementation(async (path: string) => {
       if (path === "/health") return { status: "ok", capabilities };
       if (path === "/account/export-notice") return { exportedAt };
-      if (path === "/fetch-accounts") return { accounts, lmtp: true, allow_plain: false, oauth };
+      if (path === "/fetch-accounts") return { accounts, lmtp: true, allow_plain: false, oauth, spam_scan: spamScan };
       if (path === "/identities") return { identities };
       if (path === "/calendar/google") return { configured: googleConfigured, accounts: calendars };
       if (path === "/calendar/microsoft") return graph;
@@ -833,6 +835,24 @@ describe("Accounts", () => {
     expect(plan.textContent).toContain("2 of them were fetched but are no longer here and were not deleted here, so they stay.");
     expect(plan.textContent).toContain("Gone — a@x ([Gmail]/All Mail): fetched, but missing here");
     expect(plan.textContent).toContain("fetched, then deleted by another mail program (not from the Trash)");
+  });
+
+  it("offers spam scanning per account only where the server scans", async () => {
+    api.put.mockResolvedValue({});
+    renderIt();
+    let d = await card("Work");
+    expect(within(d).queryByRole("checkbox", { name: "Scan for spam with Rspamd" })).toBeNull();
+    cleanup();
+
+    spamScan = true;
+    accounts = [gmail, { ...work, spam_scan: true }];
+    renderIt();
+    d = await card("Work");
+    const scan = within(d).getByRole("checkbox", { name: "Scan for spam with Rspamd" });
+    expect(scan.getAttribute("aria-checked")).toBe("true");
+    expect(within(d).getByTestId("delivery-hint").textContent).toContain("Marked as spam by Rspamd");
+    fireEvent.click(scan);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/fetch-accounts/2", expect.objectContaining({ spam_scan: false })));
   });
 
   it("turns on deleting at the source, with the Trash as an extra opt-in", async () => {

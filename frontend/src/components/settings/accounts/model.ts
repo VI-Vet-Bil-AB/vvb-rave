@@ -98,6 +98,8 @@ export interface AccountsContext {
   oauth: string[];
   /** Google calendars are set up here. */
   googleConfigured: boolean;
+  /** Fetched inbox mail is scanned for spam (RSPAMD_SCAN): each account has a switch. */
+  spamScan: boolean;
   /** This server has a default outgoing server (SMTP_HOST, capability smtp_default). */
   smtpDefault: boolean;
   /** Every address, for what routes through an account. */
