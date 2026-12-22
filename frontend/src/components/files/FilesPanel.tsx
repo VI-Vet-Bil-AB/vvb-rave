@@ -12,6 +12,7 @@ import {
   Download,
   Eye,
   FilePen,
+  FileText,
   FolderInput,
   FolderOpen,
   FolderPlus,
@@ -66,6 +67,7 @@ import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocke
 import { useUiStore } from "@/stores/useUiStore";
 import type { FileEntry, FileSort, UploadConflict } from "@/types/files";
 import { FileDetails } from "./FileDetails";
+import { DocumentBulkDialog } from "./DocumentBulkDialog";
 import { FileGrid, FilesViewToggle } from "./FileGrid";
 import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } from "./FilesImport";
 import { FilePreview } from "./FilePreview";
@@ -171,6 +173,8 @@ export function FilesPanel() {
   const [detailsId, setDetailsId] = useState<number | null>(null);
   const [preview, setPreview] = useState<{ files: FileEntry[]; id: number } | null>(null);
   const [pending, setPending] = useState<Pending>(null);
+  // The selected files' document type, correspondent or date at once.
+  const [docBulk, setDocBulk] = useState<number[] | null>(null);
   // Back from Google's consent for a Drive import: the import dialog again,
   // with the account just connected (Files → Import started it).
   const [driveReturn, setDriveReturn] = useState<string | null>(() => driveConnectReturn()?.email ?? null);
@@ -823,6 +827,18 @@ export function FilesPanel() {
                   <FolderInput className="size-4" />
                   {!isMobile && t("moveTo")}
                 </Button>
+                {selectedItems.some((i) => i.kind === "file") && (
+                  <Button
+                    variant="ghost"
+                    size={isMobile ? "icon-sm" : "sm"}
+                    aria-label={t("document.bulk")}
+                    title={t("document.bulkHint")}
+                    onClick={() => setDocBulk(selectedItems.filter((i) => i.kind === "file").map((i) => i.id))}
+                  >
+                    <FileText className="size-4" />
+                    {!isMobile && t("document.bulk")}
+                  </Button>
+                )}
                 <TagMenu
                   align="end"
                   applied={appliedAll}
@@ -995,6 +1011,7 @@ export function FilesPanel() {
       {driveReturn !== null && (
         <FilesImportDialog connected={driveReturn} onClose={() => setDriveReturn(null)} onOpenFolder={(id) => goTo({ kind: "folder", id })} />
       )}
+      {docBulk && <DocumentBulkDialog ids={docBulk} onClose={() => setDocBulk(null)} />}
       {pending?.kind === "share" && <ShareDialog item={pending.item} onClose={() => setPending(null)} />}
       {pending?.kind === "shareId" && <ShareDialog item={{ id: pending.id, name: pending.name }} onClose={() => setPending(null)} />}
       <UploadTray />

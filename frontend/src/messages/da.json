@@ -2145,6 +2145,16 @@
         "label": "Tilføj en udgående server (SMTP)",
         "description": "En adresse, der sender via Mailgun, din udbyder eller en anden SMTP-server",
         "keywords": "smtp, udgående server, send via, send som, ekstern smtp, tilføj server"
+      },
+      "documentFields": {
+        "label": "Dokumentfelter",
+        "description": "Dokumenttyper, korrespondenter og egne felter",
+        "keywords": "paperless, dokumenttype, korrespondent, egne felter, asn, arkivnummer, faktura, kvittering, beløb, dato"
+      },
+      "documentRules": {
+        "label": "Dokumentregler",
+        "description": "Angiv felter, etiketter eller flyt nye filer automatisk",
+        "keywords": "paperless, regler, automatisk, matchning, arbejdsgang, faktura, kvittering"
       }
     },
     "mailbox": {
@@ -3501,7 +3511,84 @@
       "scans": "Scanninger og fotos af dokumenter",
       "searchablePdf": "Gør scanninger søgbare",
       "searchablePdfHint": "Når Rave læser teksten i en scanning eller et foto af et dokument, gemmes den som en PDF, du kan søge i og kopiere tekst fra, som en ny version: siderne ser ens ud, med teksten på. Et foto bliver til en PDF (kvittering.jpg bliver kvittering.pdf). Originalen bliver som versionen før og gemmes for altid; gendan den for at få den tilbage. Gælder filer, der tilføjes eller ændres, efter at dette er slået til.",
-      "searchablePdfNoOcr": "Kræver tekstgenkendelse (OCR), som er slået fra på denne server: intet laves, før en administrator slår den til."
+      "searchablePdfNoOcr": "Kræver tekstgenkendelse (OCR), som er slået fra på denne server: intet laves, før en administrator slår den til.",
+      "docFields": {
+        "title": "Dokumentfelter",
+        "description": "Dokumenttyper, korrespondenter og egne felter til at beskrive dine dokumenter, som i Paperless. Angiv dem i en fils detaljer eller på flere filer fra markeringen. Søg med type:, correspondent:, field:, asn:, amount> og date:.",
+        "types": "Dokumenttyper",
+        "correspondents": "Korrespondenter",
+        "fields": "Egne felter",
+        "fieldsHint": "Felter du selv bestemmer, som fakturanummer, beløb eller forfaldsdato.",
+        "rules": "Dokumentregler",
+        "rulesHint": "Når en fil tilføjes, og dens tekst er læst, angiver hver regel, hvis betingelser er opfyldt, sine felter, etiketter eller flytter filen, i denne rækkefølge. Filer, der allerede findes, ændres ikke.",
+        "noTypes": "Ingen dokumenttyper endnu.",
+        "noCorrespondents": "Ingen korrespondenter endnu. De tilføjes også, når du skriver en ny på en fil.",
+        "noFields": "Ingen egne felter endnu.",
+        "noRules": "Ingen regler endnu.",
+        "newType": "Ny dokumenttype",
+        "newCorrespondent": "Ny korrespondent",
+        "newField": "Nyt felt",
+        "add": "Tilføj",
+        "rename": "Nyt navn",
+        "renameItem": "Omdøb {name}",
+        "deleteItem": "Slet {name}",
+        "count": "{count, plural, one {# fil} other {# filer}}",
+        "confirmDelete": "Slet {name}? {count, plural, one {# fil beholder} other {# filer beholder}} sine andre felter.",
+        "confirmDeleteField": "Slet feltet {name} og dets værdier på {count, plural, one {# fil} other {# filer}}?",
+        "confirmDeleteRule": "Slet reglen {name}?",
+        "kind": "Type",
+        "currency": "Valuta",
+        "options": "Valgmuligheder, én pr. linje",
+        "optionsOf": "Valgmuligheder for {name}, én pr. linje",
+        "newRule": "Ny regel",
+        "editRule": "Rediger regel",
+        "saveRule": "Gem reglen",
+        "ruleOn": "{name} til",
+        "moveUp": "Flyt op",
+        "moveDown": "Flyt ned",
+        "conditions": "Betingelser",
+        "actions": "Handlinger",
+        "matchMode": "Hvilke betingelser",
+        "matchAll": "alle skal gælde",
+        "matchAny": "én gælder",
+        "addCondition": "Tilføj betingelse",
+        "addAction": "Tilføj handling",
+        "removeCondition": "Fjern betingelsen",
+        "removeAction": "Fjern handlingen",
+        "condition": "Betingelse",
+        "action": "Handling",
+        "value": "Værdi",
+        "fieldValue": "Feltets værdi",
+        "choose": "Vælg…",
+        "chooseFolder": "Vælg mappe",
+        "useFolder": "Brug denne mappe",
+        "yes": "Ja",
+        "no": "Nej",
+        "stop": "Stop her: senere regler køres ikke på en fil, som denne regel ramte",
+        "kinds": {
+          "string": "Tekst",
+          "number": "Tal",
+          "monetary": "Beløb",
+          "date": "Dato",
+          "boolean": "Ja/nej",
+          "url": "Webadresse",
+          "select": "Valg"
+        },
+        "cond": {
+          "text": "Teksten indeholder",
+          "name": "Navnet indeholder",
+          "regex": "Teksten matcher (regulært udtryk)",
+          "sender": "Mailens afsender indeholder",
+          "folder": "Lagt i mappen"
+        },
+        "act": {
+          "type": "Angiv dokumenttype",
+          "correspondent": "Angiv korrespondent",
+          "tag": "Tilføj etiket",
+          "move": "Flyt til mappe",
+          "field": "Angiv felt"
+        }
+      }
     },
     "activity": {
       "title": "Aktivitet",
@@ -4796,7 +4883,9 @@
       "mailImportGone": "Filen findes ikke længere. Vælg den igen.",
       "mailImportNoRoom": "Der er ikke plads nok til dette: på serverens disk til filen, eller i din postkasse til dens mail.",
       "mailImportBusy": "En anden mailimport kører. Der kører kun én ad gangen; stop den, eller vent til den er færdig.",
-      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede."
+      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede.",
+      "docNameTaken": "“{detail}” er allerede på listen.",
+      "docAsnTaken": "Det ASN er allerede på “{detail}”."
     }
   },
   "compose": {
@@ -6931,7 +7020,10 @@
       "modified": "Ændret",
       "size": "Størrelse",
       "type": "Type",
-      "actions": "Handlinger"
+      "actions": "Handlinger",
+      "docDate": "Dato",
+      "correspondent": "Korrespondent",
+      "docType": "Dokumenttype"
     },
     "types": {
       "folder": "Mappe",
@@ -7338,7 +7430,36 @@
     "linkToFile": "{count, plural, =0 {Link til filen} one {Link til filen} other {Link til filerne}}",
     "linkToFileHint": "Et link til filen i Filer åbner den, som den er til den tid, også efter senere ændringer; Vedhæft gemmer filen i noten, som den er nu",
     "pickFile": "Vælg en fil i Filer",
-    "pickConfirm": "Vælg"
+    "pickConfirm": "Vælg",
+    "document": {
+      "title": "Dokument",
+      "date": "Dato",
+      "dateHint": "Ikke angivet: lister viser, hvornår den blev tilføjet.",
+      "dateAuto": "Læst fra teksten.",
+      "readDate": "Læs datoen fra teksten",
+      "noDateFound": "Der blev ikke fundet nogen dato i filens tekst.",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttype",
+      "none": "Ingen",
+      "asn": "ASN",
+      "asnHint": "Arkivnummer: nummeret på papirkopien",
+      "nextAsn": "Næste ledige nummer",
+      "addField": "Tilføj felt",
+      "removeField": "Fjern {name}",
+      "notes": "Noter",
+      "notePlaceholder": "Skriv en note…",
+      "addNote": "Tilføj note",
+      "deleteNote": "Slet noten",
+      "noteBy": "{author}, {date}",
+      "agent": "en agent",
+      "bulk": "Dokument",
+      "bulkHint": "Angiv dokumenttype, korrespondent eller dato for de valgte filer",
+      "bulkTitle": "Dokumentfelter for {count, plural, one {# fil} other {# filer}}",
+      "bulkDone": "{count, plural, one {# fil} other {# filer}} opdateret",
+      "keep": "Behold",
+      "clear": "Ryd",
+      "apply": "Anvend"
+    }
   },
   "imageMenu": {
     "label": "Billede",

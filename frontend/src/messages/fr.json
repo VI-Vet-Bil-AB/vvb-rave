@@ -2145,6 +2145,16 @@
         "label": "Ajouter un serveur sortant (SMTP)",
         "description": "Une adresse qui envoie via Mailgun, votre fournisseur ou un autre serveur SMTP",
         "keywords": "smtp, serveur sortant, envoyer via, envoyer en tant que, smtp externe, ajouter un serveur"
+      },
+      "documentFields": {
+        "label": "Champs de document",
+        "description": "Types de document, correspondants et champs personnalisés",
+        "keywords": "paperless, type de document, correspondant, champs personnalisés, asn, numéro d’archive, facture, reçu, montant, date"
+      },
+      "documentRules": {
+        "label": "Règles de documents",
+        "description": "Définir des champs, des étiquettes ou déplacer les nouveaux fichiers automatiquement",
+        "keywords": "paperless, règles, automatique, correspondance, flux de travail, facture, reçu"
       }
     },
     "mailbox": {
@@ -3501,7 +3511,84 @@
       "scans": "Numérisations et photos de documents",
       "searchablePdf": "Rendre les numérisations consultables",
       "searchablePdfHint": "Quand Rave lit le texte d’une numérisation ou d’une photo d’un document, il l’enregistre comme un PDF dans lequel vous pouvez chercher et copier du texte, en tant que nouvelle version : les pages restent identiques, avec le texte dessus. Une photo devient un PDF (recu.jpg devient recu.pdf). L’original reste la version précédente, conservée définitivement ; restaurez-la pour le récupérer. Pour les fichiers ajoutés ou modifiés après l’activation.",
-      "searchablePdfNoOcr": "Nécessite la reconnaissance de texte (OCR), désactivée sur ce serveur : rien n’est créé tant qu’un administrateur ne l’active pas."
+      "searchablePdfNoOcr": "Nécessite la reconnaissance de texte (OCR), désactivée sur ce serveur : rien n’est créé tant qu’un administrateur ne l’active pas.",
+      "docFields": {
+        "title": "Champs de document",
+        "description": "Types de document, correspondants et champs personnalisés pour décrire vos documents, comme dans Paperless. Définissez-les dans les détails d’un fichier ou sur plusieurs fichiers depuis la sélection. Recherchez avec type:, correspondent:, field:, asn:, amount> et date:.",
+        "types": "Types de document",
+        "correspondents": "Correspondants",
+        "fields": "Champs personnalisés",
+        "fieldsHint": "Des champs à vous, comme un numéro de facture, un montant ou une date d’échéance.",
+        "rules": "Règles de documents",
+        "rulesHint": "Quand un fichier est ajouté et que son texte a été lu, chaque règle dont les conditions sont remplies définit ses champs, ses étiquettes ou déplace le fichier, dans cet ordre. Les fichiers déjà présents ne changent pas.",
+        "noTypes": "Aucun type de document pour l’instant.",
+        "noCorrespondents": "Aucun correspondant pour l’instant. Ils sont aussi ajoutés quand vous en tapez un nouveau sur un fichier.",
+        "noFields": "Aucun champ personnalisé pour l’instant.",
+        "noRules": "Aucune règle pour l’instant.",
+        "newType": "Nouveau type de document",
+        "newCorrespondent": "Nouveau correspondant",
+        "newField": "Nouveau champ",
+        "add": "Ajouter",
+        "rename": "Nouveau nom",
+        "renameItem": "Renommer {name}",
+        "deleteItem": "Supprimer {name}",
+        "count": "{count, plural, one {# fichier} other {# fichiers}}",
+        "confirmDelete": "Supprimer {name} ? {count, plural, one {# fichier garde} other {# fichiers gardent}} leurs autres champs.",
+        "confirmDeleteField": "Supprimer le champ {name} et ses valeurs sur {count, plural, one {# fichier} other {# fichiers}} ?",
+        "confirmDeleteRule": "Supprimer la règle {name} ?",
+        "kind": "Genre",
+        "currency": "Devise",
+        "options": "Options, une par ligne",
+        "optionsOf": "Options de {name}, une par ligne",
+        "newRule": "Nouvelle règle",
+        "editRule": "Modifier la règle",
+        "saveRule": "Enregistrer la règle",
+        "ruleOn": "{name} activée",
+        "moveUp": "Monter",
+        "moveDown": "Descendre",
+        "conditions": "Conditions",
+        "actions": "Actions",
+        "matchMode": "Quelles conditions",
+        "matchAll": "toutes doivent être remplies",
+        "matchAny": "une seule suffit",
+        "addCondition": "Ajouter une condition",
+        "addAction": "Ajouter une action",
+        "removeCondition": "Retirer la condition",
+        "removeAction": "Retirer l’action",
+        "condition": "Condition",
+        "action": "Action",
+        "value": "Valeur",
+        "fieldValue": "Valeur du champ",
+        "choose": "Choisir…",
+        "chooseFolder": "Choisir un dossier",
+        "useFolder": "Utiliser ce dossier",
+        "yes": "Oui",
+        "no": "Non",
+        "stop": "S’arrêter ici : les règles suivantes ne s’appliquent pas à un fichier qui a rempli celle-ci",
+        "kinds": {
+          "string": "Texte",
+          "number": "Nombre",
+          "monetary": "Montant",
+          "date": "Date",
+          "boolean": "Oui/non",
+          "url": "Adresse web",
+          "select": "Choix"
+        },
+        "cond": {
+          "text": "Le texte contient",
+          "name": "Le nom contient",
+          "regex": "Le texte correspond à (expression régulière)",
+          "sender": "L’expéditeur du courriel contient",
+          "folder": "Ajouté au dossier"
+        },
+        "act": {
+          "type": "Définir le type de document",
+          "correspondent": "Définir le correspondant",
+          "tag": "Ajouter une étiquette",
+          "move": "Déplacer vers un dossier",
+          "field": "Définir un champ"
+        }
+      }
     },
     "activity": {
       "title": "Activité",
@@ -4796,7 +4883,9 @@
       "mailImportGone": "Le fichier n’est plus là. Choisissez-le à nouveau.",
       "mailImportNoRoom": "Il n’y a pas assez de place : sur le disque du serveur pour le fichier, ou dans votre boîte pour ses e-mails.",
       "mailImportBusy": "Un autre import d’e-mails est en cours. Un seul à la fois ; arrêtez-le ou attendez qu’il soit terminé.",
-      "mailImportUpload": "L’envoi n’a pas abouti. Choisissez à nouveau le fichier pour reprendre là où il s’est arrêté."
+      "mailImportUpload": "L’envoi n’a pas abouti. Choisissez à nouveau le fichier pour reprendre là où il s’est arrêté.",
+      "docNameTaken": "« {detail} » est déjà dans la liste.",
+      "docAsnTaken": "Cet ASN est déjà sur « {detail} »."
     }
   },
   "compose": {
@@ -6931,7 +7020,10 @@
       "modified": "Modifié",
       "size": "Taille",
       "type": "Type",
-      "actions": "Actions"
+      "actions": "Actions",
+      "docDate": "Date",
+      "correspondent": "Correspondant",
+      "docType": "Type de document"
     },
     "types": {
       "folder": "Dossier",
@@ -7338,7 +7430,36 @@
     "linkToFile": "{count, plural, =0 {Lien vers le fichier} one {Lien vers le fichier} other {Liens vers les fichiers}}",
     "linkToFileHint": "Un lien vers le fichier dans Fichiers l’ouvre tel qu’il est alors, même après des modifications ; Joindre garde le fichier dans la note tel qu’il est maintenant",
     "pickFile": "Choisir un fichier dans Fichiers",
-    "pickConfirm": "Choisir"
+    "pickConfirm": "Choisir",
+    "document": {
+      "title": "Document",
+      "date": "Date",
+      "dateHint": "Non définie : les listes affichent la date d’ajout.",
+      "dateAuto": "Lue dans le texte.",
+      "readDate": "Lire la date dans le texte",
+      "noDateFound": "Aucune date trouvée dans le texte du fichier.",
+      "correspondent": "Correspondant",
+      "type": "Type de document",
+      "none": "Aucun",
+      "asn": "ASN",
+      "asnHint": "Numéro d’archive : le numéro sur la copie papier",
+      "nextAsn": "Prochain numéro libre",
+      "addField": "Ajouter un champ",
+      "removeField": "Retirer {name}",
+      "notes": "Notes",
+      "notePlaceholder": "Écrire une note…",
+      "addNote": "Ajouter une note",
+      "deleteNote": "Supprimer la note",
+      "noteBy": "{author}, {date}",
+      "agent": "un agent",
+      "bulk": "Document",
+      "bulkHint": "Définir le type de document, le correspondant ou la date des fichiers sélectionnés",
+      "bulkTitle": "Champs de document de {count, plural, one {# fichier} other {# fichiers}}",
+      "bulkDone": "{count, plural, one {# fichier mis à jour} other {# fichiers mis à jour}}",
+      "keep": "Ne pas changer",
+      "clear": "Effacer",
+      "apply": "Appliquer"
+    }
   },
   "imageMenu": {
     "label": "Image",

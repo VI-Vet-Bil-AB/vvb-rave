@@ -2145,6 +2145,16 @@
         "label": "Postausgangsserver hinzufügen (SMTP)",
         "description": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet",
         "keywords": "SMTP, Postausgangsserver, senden über, senden als, externer SMTP, Server hinzufügen"
+      },
+      "documentFields": {
+        "label": "Dokumentfelder",
+        "description": "Dokumenttypen, Korrespondenten und eigene Felder",
+        "keywords": "paperless, Dokumenttyp, Korrespondent, eigene Felder, asn, Archivseriennummer, Rechnung, Beleg, Betrag, Datum"
+      },
+      "documentRules": {
+        "label": "Dokumentregeln",
+        "description": "Felder setzen, Tags vergeben oder neue Dateien automatisch verschieben",
+        "keywords": "paperless, Regeln, automatisch, Zuweisung, Workflow, Rechnung, Beleg"
       }
     },
     "mailbox": {
@@ -3501,7 +3511,84 @@
       "scans": "Scans und Fotos von Dokumenten",
       "searchablePdf": "Scans durchsuchbar machen",
       "searchablePdfHint": "Wenn Rave den Text eines Scans oder eines Fotos eines Dokuments liest, speichert es ihn als PDF, in dem du suchen und Text kopieren kannst, als neue Version: Die Seiten sehen gleich aus, mit dem Text darauf. Ein Foto wird zum PDF (beleg.jpg wird beleg.pdf). Das Original bleibt als vorherige Version dauerhaft erhalten; stelle es wieder her, um es zurückzubekommen. Für Dateien, die hinzugefügt oder geändert werden, nachdem dies eingeschaltet ist.",
-      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet."
+      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet.",
+      "docFields": {
+        "title": "Dokumentfelder",
+        "description": "Dokumenttypen, Korrespondenten und eigene Felder, um deine Dokumente zu beschreiben, wie in Paperless. Setze sie in den Details einer Datei oder für mehrere Dateien aus der Auswahl. Suche mit type:, correspondent:, field:, asn:, amount> und date:.",
+        "types": "Dokumenttypen",
+        "correspondents": "Korrespondenten",
+        "fields": "Eigene Felder",
+        "fieldsHint": "Felder nach deiner Wahl, etwa Rechnungsnummer, Betrag oder Fälligkeitsdatum.",
+        "rules": "Dokumentregeln",
+        "rulesHint": "Wenn eine Datei hinzugefügt und ihr Text gelesen wurde, setzt jede Regel, deren Bedingungen zutreffen, ihre Felder, Tags oder verschiebt die Datei, in dieser Reihenfolge. Bereits vorhandene Dateien werden nicht geändert.",
+        "noTypes": "Noch keine Dokumenttypen.",
+        "noCorrespondents": "Noch keine Korrespondenten. Sie werden auch hinzugefügt, wenn du bei einer Datei einen neuen eingibst.",
+        "noFields": "Noch keine eigenen Felder.",
+        "noRules": "Noch keine Regeln.",
+        "newType": "Neuer Dokumenttyp",
+        "newCorrespondent": "Neuer Korrespondent",
+        "newField": "Neues Feld",
+        "add": "Hinzufügen",
+        "rename": "Neuer Name",
+        "renameItem": "{name} umbenennen",
+        "deleteItem": "{name} löschen",
+        "count": "{count, plural, one {# Datei} other {# Dateien}}",
+        "confirmDelete": "{name} löschen? {count, plural, one {# Datei behält} other {# Dateien behalten}} ihre anderen Felder.",
+        "confirmDeleteField": "Das Feld {name} und seine Werte bei {count, plural, one {# Datei} other {# Dateien}} löschen?",
+        "confirmDeleteRule": "Die Regel {name} löschen?",
+        "kind": "Art",
+        "currency": "Währung",
+        "options": "Optionen, eine pro Zeile",
+        "optionsOf": "Optionen von {name}, eine pro Zeile",
+        "newRule": "Neue Regel",
+        "editRule": "Regel bearbeiten",
+        "saveRule": "Regel speichern",
+        "ruleOn": "{name} an",
+        "moveUp": "Nach oben",
+        "moveDown": "Nach unten",
+        "conditions": "Bedingungen",
+        "actions": "Aktionen",
+        "matchMode": "Welche Bedingungen",
+        "matchAll": "alle müssen zutreffen",
+        "matchAny": "eine trifft zu",
+        "addCondition": "Bedingung hinzufügen",
+        "addAction": "Aktion hinzufügen",
+        "removeCondition": "Bedingung entfernen",
+        "removeAction": "Aktion entfernen",
+        "condition": "Bedingung",
+        "action": "Aktion",
+        "value": "Wert",
+        "fieldValue": "Wert des Felds",
+        "choose": "Auswählen…",
+        "chooseFolder": "Ordner wählen",
+        "useFolder": "Diesen Ordner verwenden",
+        "yes": "Ja",
+        "no": "Nein",
+        "stop": "Hier aufhören: spätere Regeln laufen nicht auf einer Datei, auf die diese Regel zutraf",
+        "kinds": {
+          "string": "Text",
+          "number": "Zahl",
+          "monetary": "Betrag",
+          "date": "Datum",
+          "boolean": "Ja/Nein",
+          "url": "Webadresse",
+          "select": "Auswahl"
+        },
+        "cond": {
+          "text": "Text enthält",
+          "name": "Name enthält",
+          "regex": "Text passt zu (regulärer Ausdruck)",
+          "sender": "Absender der Mail enthält",
+          "folder": "Abgelegt in Ordner"
+        },
+        "act": {
+          "type": "Dokumenttyp setzen",
+          "correspondent": "Korrespondent setzen",
+          "tag": "Tag hinzufügen",
+          "move": "In Ordner verschieben",
+          "field": "Feld setzen"
+        }
+      }
     },
     "activity": {
       "title": "Aktivität",
@@ -4796,7 +4883,9 @@
       "mailImportGone": "Die Datei ist nicht mehr da. Wähle sie erneut aus.",
       "mailImportNoRoom": "Dafür ist nicht genug Platz: auf der Festplatte des Servers für die Datei oder in deinem Postfach für ihre E-Mails.",
       "mailImportBusy": "Ein anderer E-Mail-Import läuft. Es läuft immer nur einer; halte ihn an oder warte, bis er fertig ist.",
-      "mailImportUpload": "Der Upload ist nicht durchgegangen. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist."
+      "mailImportUpload": "Der Upload ist nicht durchgegangen. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist.",
+      "docNameTaken": "„{detail}“ ist bereits in der Liste.",
+      "docAsnTaken": "Diese ASN hat bereits „{detail}“."
     }
   },
   "compose": {
@@ -6931,7 +7020,10 @@
       "modified": "Geändert",
       "size": "Größe",
       "type": "Art",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "docDate": "Datum",
+      "correspondent": "Korrespondent",
+      "docType": "Dokumenttyp"
     },
     "types": {
       "folder": "Ordner",
@@ -7338,7 +7430,36 @@
     "linkToFile": "{count, plural, =0 {Auf die Datei verlinken} one {Auf die Datei verlinken} other {Auf die Dateien verlinken}}",
     "linkToFileHint": "Ein Link auf die Datei in Dateien öffnet sie so, wie sie dann ist, auch nach späteren Änderungen; Anhängen behält die Datei in der Notiz, wie sie jetzt ist",
     "pickFile": "Datei in Dateien auswählen",
-    "pickConfirm": "Auswählen"
+    "pickConfirm": "Auswählen",
+    "document": {
+      "title": "Dokument",
+      "date": "Datum",
+      "dateHint": "Nicht gesetzt: Listen zeigen, wann sie hinzugefügt wurde.",
+      "dateAuto": "Aus dem Text gelesen.",
+      "readDate": "Datum aus dem Text lesen",
+      "noDateFound": "Im Text der Datei wurde kein Datum gefunden.",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttyp",
+      "none": "Keiner",
+      "asn": "ASN",
+      "asnHint": "Archivseriennummer: die Nummer auf der Papierkopie",
+      "nextAsn": "Nächste freie Nummer",
+      "addField": "Feld hinzufügen",
+      "removeField": "{name} entfernen",
+      "notes": "Notizen",
+      "notePlaceholder": "Notiz schreiben…",
+      "addNote": "Notiz hinzufügen",
+      "deleteNote": "Notiz löschen",
+      "noteBy": "{author}, {date}",
+      "agent": "ein Agent",
+      "bulk": "Dokument",
+      "bulkHint": "Dokumenttyp, Korrespondent oder Datum der ausgewählten Dateien setzen",
+      "bulkTitle": "Dokumentfelder von {count, plural, one {# Datei} other {# Dateien}}",
+      "bulkDone": "{count, plural, one {# Datei} other {# Dateien}} aktualisiert",
+      "keep": "Beibehalten",
+      "clear": "Leeren",
+      "apply": "Anwenden"
+    }
   },
   "imageMenu": {
     "label": "Bild",

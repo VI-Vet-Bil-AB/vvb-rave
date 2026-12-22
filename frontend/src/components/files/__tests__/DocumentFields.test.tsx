@@ -1,0 +1,175 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DocumentSection } from "../DocumentSection";
+import { DocumentBulkDialog } from "../DocumentBulkDialog";
+import { ApiRequestError } from "@/lib/apiErrors";
+
+const m = vi.hoisted(() => ({
+  patch: vi.fn(),
+  readDate: vi.fn(),
+  addNote: vi.fn(),
+  deleteNote: vi.fn(),
+  bulk: vi.fn(),
+  nextAsn: vi.fn(),
+  doc: { current: null as unknown },
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+}));
+
+const LISTS = {
+  types: [
+    { id: 1, name: "Invoice", count: 3 },
+    { id: 2, name: "Receipt", count: 1 },
+  ],
+  correspondents: [{ id: 5, name: "Example Power", count: 2 }],
+  fields: [
+    { id: 10, name: "Amount", kind: "monetary", options: [], currency: "EUR", count: 1 },
+    { id: 11, name: "Paid", kind: "boolean", options: [], currency: "", count: 0 },
+    { id: 12, name: "Status", kind: "select", options: ["Open", "Done"], currency: "", count: 0 },
+  ],
+};
+
+const doc = (over: Record<string, unknown> = {}) => ({
+  file_id: 7,
+  date: "2026-03-14",
+  date_auto: true,
+  correspondent_id: 5,
+  correspondent: "Example Power",
+  type_id: 1,
+  doc_type: "Invoice",
+  asn: null,
+  fields: [{ field_id: 10, value: "120.50", currency: "EUR" }],
+  notes: [{ id: 3, body: "Paid by card", author: "alex@example.com", created_at: 1767225600 }],
+  ...over,
+});
+
+vi.mock("@/hooks/useDocFields", () => ({
+  useDocLists: () => ({ data: LISTS }),
+  useFileDocument: () => ({ data: m.doc.current }),
+  usePatchDocument: () => ({ mutate: m.patch, isPending: false }),
+  useReadDocumentDate: () => ({ mutate: m.readDate, isPending: false }),
+  useAddDocNote: () => ({ mutate: m.addNote, isPending: false }),
+  useDeleteDocNote: () => ({ mutate: m.deleteNote, isPending: false }),
+  useBulkDocument: () => ({ mutate: m.bulk, isPending: false }),
+  fetchNextAsn: m.nextAsn,
+}));
+
+vi.mock("sonner", () => ({ toast: { success: m.toastSuccess, error: m.toastError, info: vi.fn() } }));
+
+const section = () => screen.getByTestId("file-document");
+
+describe("the Document section of a file's details", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.doc.current = doc();
+  });
+
+  it("shows the file's date, correspondent, type, fields and notes", () => {
+    render(<DocumentSection fileId={7} />);
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("2026-03-14");
+    expect(screen.getByTestId("doc-date-hint").textContent).toBe("Read from the text.");
+    expect((screen.getByLabelText("Correspondent") as HTMLInputElement).value).toBe("Example Power");
+    expect((screen.getByLabelText("Document type") as HTMLSelectElement).value).toBe("1");
+    expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("120.50");
+    expect(within(section()).getByText("EUR")).toBeTruthy();
+    expect(screen.getAllByTestId("doc-field")).toHaveLength(1);
+    expect(screen.getByTestId("doc-note").textContent).toContain("Paid by card");
+    expect(screen.getByTestId("doc-note").textContent).toContain("alex@example.com");
+  });
+
+  it("saves each change on its own", () => {
+    render(<DocumentSection fileId={7} />);
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-04-01" } });
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { date: "2026-04-01" } });
+
+    fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "2" } });
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { type_id: 2 } });
+    fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "" } });
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { type_id: null } });
+
+    // A text field saves when it is left, and only when it changed.
+    const corr = screen.getByLabelText("Correspondent");
+    fireEvent.blur(corr);
+    expect(m.patch).toHaveBeenCalledTimes(3);
+    fireEvent.change(corr, { target: { value: "  Example Water " } });
+    fireEvent.keyDown(corr, { key: "Enter" });
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { correspondent: "Example Water" } });
+
+    const amount = screen.getByLabelText("Amount");
+    fireEvent.change(amount, { target: { value: "" } });
+    fireEvent.blur(amount);
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { fields: [{ field_id: 10, value: null, currency: undefined }] } });
+  });
+
+  it("adds a field, sets it and removes another", () => {
+    render(<DocumentSection fileId={7} />);
+    fireEvent.change(screen.getByLabelText("Add field"), { target: { value: "12" } });
+    const status = screen.getByLabelText("Status");
+    fireEvent.change(status, { target: { value: "Done" } });
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { fields: [{ field_id: 12, value: "Done", currency: undefined }] } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Amount" }));
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { fields: [{ field_id: 10, value: null }] } });
+  });
+
+  it("gives the next free ASN and reads the date again", async () => {
+    m.nextAsn.mockResolvedValue(42);
+    render(<DocumentSection fileId={7} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next free number" }));
+    await vi.waitFor(() => expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { asn: 42 } }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Read the date from the text" }));
+    expect(m.readDate).toHaveBeenCalledWith(7, expect.anything());
+    const { onError } = m.readDate.mock.calls[0][1];
+    onError(new ApiRequestError({ code: "DOC_NO_DATE", message: "No date" }, 422));
+    expect(m.toastError).toHaveBeenCalledWith("No date found in the file's text.");
+  });
+
+  it("hides the next-number button when the file has an ASN, and tells when there is no date", () => {
+    m.doc.current = doc({ asn: 17, date: null, date_auto: false });
+    render(<DocumentSection fileId={7} />);
+    expect((screen.getByLabelText("ASN") as HTMLInputElement).value).toBe("17");
+    expect(screen.queryByRole("button", { name: "Next free number" })).toBeNull();
+    expect(screen.getByTestId("doc-date-hint").textContent).toBe("Not set: lists show when it was added.");
+  });
+
+  it("adds and deletes notes", () => {
+    render(<DocumentSection fileId={7} />);
+    const box = screen.getByRole("textbox", { name: "Add note" });
+    fireEvent.change(box, { target: { value: "Filed in the blue binder" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(m.addNote).toHaveBeenCalledWith({ id: 7, body: "Filed in the blue binder" }, expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
+    expect(m.deleteNote).toHaveBeenCalledWith({ id: 7, note: 3 });
+  });
+});
+
+describe("setting document fields on several files", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("sends only what is changed", () => {
+    const onClose = vi.fn();
+    render(<DocumentBulkDialog ids={[1, 2, 3]} onClose={onClose} />);
+    expect(screen.getByText("Document fields of 3 files")).toBeTruthy();
+    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Correspondent"), { target: { value: " Example Bank " } });
+    fireEvent.click(apply);
+    expect(m.bulk).toHaveBeenCalledWith({ ids: [1, 2, 3], type_id: 2, correspondent: "Example Bank" }, expect.anything());
+    m.bulk.mock.calls[0][1].onSuccess({ updated: 3 });
+    expect(m.toastSuccess).toHaveBeenCalledWith("3 files updated");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("clears the type and correspondent and sets the date", () => {
+    render(<DocumentBulkDialog ids={[4]} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "clear" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Clear" }));
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-01-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(m.bulk).toHaveBeenCalledWith({ ids: [4], type_id: null, correspondent: null, date: "2026-01-31" }, expect.anything());
+  });
+});

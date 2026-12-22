@@ -13,6 +13,8 @@ vi.mock("@/hooks/useFiles", () => ({
   useFilesSettings: () => ({ data: state.data }),
   useUpdateFilesSettings: () => ({ mutate, isPending: false }),
 }));
+// Document fields have tests of their own (DocumentFieldsSettings.test.tsx).
+vi.mock("../DocumentFieldsSettings", () => ({ DocumentFieldsSettings: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("FilesSettings", () => {

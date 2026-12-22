@@ -242,6 +242,8 @@ export const SERVER_ERROR_KEYS = {
   MAIL_IMPORT_NO_ROOM: "mailImportNoRoom",
   MAIL_IMPORT_BUSY: "mailImportBusy",
   MAIL_IMPORT_UPLOAD: "mailImportUpload",
+  DOC_NAME_TAKEN: "docNameTaken",
+  DOC_ASN_TAKEN: "docAsnTaken",
 } as const;
 
 type ServerErrorCode = keyof typeof SERVER_ERROR_KEYS;

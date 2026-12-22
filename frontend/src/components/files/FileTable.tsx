@@ -16,6 +16,12 @@ import type { FileEntry, FileSort } from "@/types/files";
 import type { MessageTag } from "@/types/generated/MessageTag";
 import { FileTags, FileTypeIcon, fileDate, fileSize, useFileTypeLabel } from "./parts";
 
+/** A document date (`YYYY-MM-DD`) as seconds at local midnight, for `fileDate`. */
+export function docDateSeconds(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).getTime() / 1000;
+}
+
 /** An action on an item: in its ⋯ menu (a sheet on phones). */
 export interface FileAction {
   key: string;
@@ -420,6 +426,8 @@ export function FileTable({
   };
 
   const canDrag = !!onMoveInto && !isMobile;
+  // Document columns (date, correspondent, type) when any item here has document fields.
+  const docCols = !isMobile && items.some((i) => i.document);
 
   const dragStart = useDragItems(items, selected);
   const { dropOn, dropProps } = useFolderDrop(dropOnFolders, onMoveInto);
@@ -452,6 +460,9 @@ export function FileTable({
             {!isMobile && <SortHeader column="modified" label={t("columns.modified")} sort={sort} order={order} onSort={onSort} className="w-28 @2xl/files:w-36" />}
             {!isMobile && <SortHeader column="size" label={t("columns.size")} sort={sort} order={order} onSort={onSort} className="hidden w-20 text-right @xl/files:table-cell" />}
             {!isMobile && <SortHeader column="type" label={t("columns.type")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @3xl/files:table-cell" />}
+            {docCols && <SortHeader column="date" label={t("columns.docDate")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @2xl/files:table-cell" />}
+            {docCols && <th className="hidden w-36 px-2 py-2 font-medium @4xl/files:table-cell">{t("columns.correspondent")}</th>}
+            {docCols && <th className="hidden w-28 px-2 py-2 font-medium @5xl/files:table-cell">{t("columns.docType")}</th>}
             <th className="w-10 px-2 py-2">
               <span className="sr-only">{t("columns.actions")}</span>
             </th>
@@ -553,6 +564,13 @@ export function FileTable({
                   {!isMobile && <td className="truncate px-2 py-1.5 text-xs text-muted-foreground">{fileDate(item.modified_at)}</td>}
                   {!isMobile && <td className="hidden px-2 py-1.5 text-right text-xs text-muted-foreground @xl/files:table-cell">{item.kind === "folder" ? "—" : fileSize(item.size)}</td>}
                   {!isMobile && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @3xl/files:table-cell">{typeLabel(item.file_type)}</td>}
+                  {docCols && (
+                    <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @2xl/files:table-cell" data-testid="file-doc-date">
+                      {item.document?.date ? fileDate(docDateSeconds(item.document.date)) : ""}
+                    </td>
+                  )}
+                  {docCols && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @4xl/files:table-cell" title={item.document?.correspondent ?? undefined}>{item.document?.correspondent ?? ""}</td>}
+                  {docCols && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @5xl/files:table-cell">{item.document?.doc_type ?? ""}</td>}
                   <td className="w-10 px-1 py-1">
                     <ActionsMenu item={item} actions={actionsFor(item)} isMobile={isMobile} />
                   </td>

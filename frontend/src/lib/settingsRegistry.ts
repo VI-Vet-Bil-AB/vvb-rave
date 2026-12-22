@@ -409,6 +409,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "notes", id: "setting-notes-export", key: "notesExport", requires: "notebook" },
   // Files
   { tab: "files", id: "setting-searchable-pdf", key: "searchablePdf", requires: "files" },
+  { tab: "files", id: "setting-document-fields", key: "documentFields", requires: "files" },
+  { tab: "files", id: "setting-doc-rules", key: "documentRules", requires: "files" },
   { tab: "chat", id: "setting-chat", key: "chat", requires: "chat" },
   { tab: "chat", id: "setting-chat-networks", key: "chatAccounts", requires: "chat" },
   { tab: "chat", id: "setting-chat-layout", key: "chatLayout", requires: "chat" },

@@ -2145,6 +2145,16 @@
         "label": "Uitgaande server toevoegen (SMTP)",
         "description": "Een adres dat verstuurt via Mailgun, je provider of een andere SMTP-server",
         "keywords": "smtp, uitgaande server, verzenden via, verzenden als, externe smtp, server toevoegen"
+      },
+      "documentFields": {
+        "label": "Documentvelden",
+        "description": "Documenttypen, correspondenten en eigen velden",
+        "keywords": "paperless, documenttype, correspondent, eigen velden, asn, archiefnummer, factuur, bon, bedrag, datum"
+      },
+      "documentRules": {
+        "label": "Documentregels",
+        "description": "Velden en labels instellen of nieuwe bestanden automatisch verplaatsen",
+        "keywords": "paperless, regels, automatisch, matching, workflow, factuur, bon"
       }
     },
     "mailbox": {
@@ -3501,7 +3511,84 @@
       "scans": "Scans en foto's van documenten",
       "searchablePdf": "Scans doorzoekbaar maken",
       "searchablePdfHint": "Als Rave de tekst van een scan of een foto van een document leest, bewaart het die als een pdf waarin je kunt zoeken en tekst kunt kopiëren, als nieuwe versie: de pagina's zien er hetzelfde uit, met de tekst erop. Een foto wordt een pdf (bon.jpg wordt bon.pdf). Het origineel blijft als de vorige versie, voorgoed bewaard; zet die terug om het terug te krijgen. Voor bestanden die worden toegevoegd of gewijzigd nadat dit is ingeschakeld.",
-      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt."
+      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt.",
+      "docFields": {
+        "title": "Documentvelden",
+        "description": "Documenttypen, correspondenten en eigen velden om je documenten te beschrijven, zoals in Paperless. Stel ze in bij de details van een bestand, of voor meerdere bestanden vanuit de selectie. Zoek met type:, correspondent:, field:, asn:, amount> en date:.",
+        "types": "Documenttypen",
+        "correspondents": "Correspondenten",
+        "fields": "Eigen velden",
+        "fieldsHint": "Velden die je zelf kiest, zoals factuurnummer, bedrag of vervaldatum.",
+        "rules": "Documentregels",
+        "rulesHint": "Als een bestand wordt toegevoegd en de tekst is gelezen, stelt elke regel waarvan de voorwaarden gelden zijn velden en labels in of verplaatst het bestand, in deze volgorde. Bestanden die er al zijn, veranderen niet.",
+        "noTypes": "Nog geen documenttypen.",
+        "noCorrespondents": "Nog geen correspondenten. Ze worden ook toegevoegd als je bij een bestand een nieuwe typt.",
+        "noFields": "Nog geen eigen velden.",
+        "noRules": "Nog geen regels.",
+        "newType": "Nieuw documenttype",
+        "newCorrespondent": "Nieuwe correspondent",
+        "newField": "Nieuw veld",
+        "add": "Toevoegen",
+        "rename": "Nieuwe naam",
+        "renameItem": "{name} hernoemen",
+        "deleteItem": "{name} verwijderen",
+        "count": "{count, plural, one {# bestand} other {# bestanden}}",
+        "confirmDelete": "{name} verwijderen? {count, plural, one {# bestand houdt} other {# bestanden houden}} hun andere velden.",
+        "confirmDeleteField": "Het veld {name} en de waarden ervan bij {count, plural, one {# bestand} other {# bestanden}} verwijderen?",
+        "confirmDeleteRule": "De regel {name} verwijderen?",
+        "kind": "Soort",
+        "currency": "Valuta",
+        "options": "Opties, één per regel",
+        "optionsOf": "Opties van {name}, één per regel",
+        "newRule": "Nieuwe regel",
+        "editRule": "Regel bewerken",
+        "saveRule": "Regel opslaan",
+        "ruleOn": "{name} aan",
+        "moveUp": "Omhoog",
+        "moveDown": "Omlaag",
+        "conditions": "Voorwaarden",
+        "actions": "Acties",
+        "matchMode": "Welke voorwaarden",
+        "matchAll": "alle moeten gelden",
+        "matchAny": "één is genoeg",
+        "addCondition": "Voorwaarde toevoegen",
+        "addAction": "Actie toevoegen",
+        "removeCondition": "Voorwaarde verwijderen",
+        "removeAction": "Actie verwijderen",
+        "condition": "Voorwaarde",
+        "action": "Actie",
+        "value": "Waarde",
+        "fieldValue": "Waarde van het veld",
+        "choose": "Kiezen…",
+        "chooseFolder": "Map kiezen",
+        "useFolder": "Deze map gebruiken",
+        "yes": "Ja",
+        "no": "Nee",
+        "stop": "Hier stoppen: latere regels gelden niet voor een bestand waarop deze regel van toepassing was",
+        "kinds": {
+          "string": "Tekst",
+          "number": "Getal",
+          "monetary": "Bedrag",
+          "date": "Datum",
+          "boolean": "Ja/nee",
+          "url": "Webadres",
+          "select": "Keuze"
+        },
+        "cond": {
+          "text": "Tekst bevat",
+          "name": "Naam bevat",
+          "regex": "Tekst komt overeen met (reguliere expressie)",
+          "sender": "Afzender van de mail bevat",
+          "folder": "Toegevoegd aan map"
+        },
+        "act": {
+          "type": "Documenttype instellen",
+          "correspondent": "Correspondent instellen",
+          "tag": "Label toevoegen",
+          "move": "Naar map verplaatsen",
+          "field": "Veld instellen"
+        }
+      }
     },
     "activity": {
       "title": "Activiteit",
@@ -4796,7 +4883,9 @@
       "mailImportGone": "Het bestand is er niet meer. Kies het opnieuw.",
       "mailImportNoRoom": "Hier is niet genoeg ruimte voor: op de schijf van de server voor het bestand, of in je mailbox voor de e-mail erin.",
       "mailImportBusy": "Er loopt al een andere e-mailimport. Er loopt er één tegelijk; stop die of wacht tot hij klaar is.",
-      "mailImportUpload": "De upload is niet gelukt. Kies het bestand opnieuw om verder te gaan waar hij stopte."
+      "mailImportUpload": "De upload is niet gelukt. Kies het bestand opnieuw om verder te gaan waar hij stopte.",
+      "docNameTaken": "‘{detail}’ staat al in de lijst.",
+      "docAsnTaken": "Dat ASN heeft ‘{detail}’ al."
     }
   },
   "compose": {
@@ -6931,7 +7020,10 @@
       "modified": "Gewijzigd",
       "size": "Grootte",
       "type": "Soort",
-      "actions": "Acties"
+      "actions": "Acties",
+      "docDate": "Datum",
+      "correspondent": "Correspondent",
+      "docType": "Documenttype"
     },
     "types": {
       "folder": "Map",
@@ -7338,7 +7430,36 @@
     "linkToFile": "{count, plural, =0 {Naar het bestand linken} one {Naar het bestand linken} other {Naar de bestanden linken}}",
     "linkToFileHint": "Een link naar het bestand in Bestanden opent het zoals het dan is, ook na latere wijzigingen; Bijvoegen bewaart het bestand in de notitie zoals het nu is",
     "pickFile": "Kies een bestand in Bestanden",
-    "pickConfirm": "Kiezen"
+    "pickConfirm": "Kiezen",
+    "document": {
+      "title": "Document",
+      "date": "Datum",
+      "dateHint": "Niet ingesteld: lijsten tonen wanneer het is toegevoegd.",
+      "dateAuto": "Uit de tekst gelezen.",
+      "readDate": "Datum uit de tekst lezen",
+      "noDateFound": "Geen datum gevonden in de tekst van het bestand.",
+      "correspondent": "Correspondent",
+      "type": "Documenttype",
+      "none": "Geen",
+      "asn": "ASN",
+      "asnHint": "Archiefnummer: het nummer op de papieren kopie",
+      "nextAsn": "Volgende vrije nummer",
+      "addField": "Veld toevoegen",
+      "removeField": "{name} verwijderen",
+      "notes": "Notities",
+      "notePlaceholder": "Schrijf een notitie…",
+      "addNote": "Notitie toevoegen",
+      "deleteNote": "Notitie verwijderen",
+      "noteBy": "{author}, {date}",
+      "agent": "een agent",
+      "bulk": "Document",
+      "bulkHint": "Documenttype, correspondent of datum van de geselecteerde bestanden instellen",
+      "bulkTitle": "Documentvelden van {count, plural, one {# bestand} other {# bestanden}}",
+      "bulkDone": "{count, plural, one {# bestand} other {# bestanden}} bijgewerkt",
+      "keep": "Zo laten",
+      "clear": "Wissen",
+      "apply": "Toepassen"
+    }
   },
   "imageMenu": {
     "label": "Afbeelding",

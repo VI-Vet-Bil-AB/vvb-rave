@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { useFilesSettings, useUpdateFilesSettings } from "@/hooks/useFiles";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
+import { DocumentFieldsSettings } from "./DocumentFieldsSettings";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 /**
@@ -42,6 +43,7 @@ export function FilesSettings() {
           />
         </SettingsRow>
       </SettingsSection>
+      <DocumentFieldsSettings />
     </SettingsPage>
   );
 }

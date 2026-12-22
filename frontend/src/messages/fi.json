@@ -2145,6 +2145,16 @@
         "label": "Lisää lähtevän postin palvelin (SMTP)",
         "description": "Osoite, joka lähettää Mailgunin, palveluntarjoajasi tai muun SMTP-palvelimen kautta",
         "keywords": "smtp, lähtevän postin palvelin, lähetä kautta, lähetä nimellä, ulkoinen smtp, lisää palvelin"
+      },
+      "documentFields": {
+        "label": "Asiakirjakentät",
+        "description": "Asiakirjatyypit, kirjeenvaihtajat ja omat kentät",
+        "keywords": "paperless, asiakirjatyyppi, kirjeenvaihtaja, omat kentät, asn, arkistonumero, lasku, kuitti, summa, päivämäärä"
+      },
+      "documentRules": {
+        "label": "Asiakirjasäännöt",
+        "description": "Aseta kentät, tunnisteet tai siirrä uudet tiedostot automaattisesti",
+        "keywords": "paperless, säännöt, automaattinen, täsmäys, työnkulku, lasku, kuitti"
       }
     },
     "mailbox": {
@@ -3501,7 +3511,84 @@
       "scans": "Skannaukset ja asiakirjojen valokuvat",
       "searchablePdf": "Tee skannauksista haettavia",
       "searchablePdfHint": "Kun Rave lukee skannauksen tai asiakirjan valokuvan tekstin, se tallentaa sen uutena versiona PDF:nä, josta voit hakea ja kopioida tekstiä: sivut näyttävät samalta, teksti niiden päällä. Valokuvasta tulee PDF (kuitti.jpg muuttuu kuitti.pdf:ksi). Alkuperäinen jää edelliseksi versioksi ja säilyy pysyvästi; palauta se saadaksesi sen takaisin. Koskee tiedostoja, jotka lisätään tai joita muutetaan, kun tämä on päällä.",
-      "searchablePdfNoOcr": "Vaatii tekstintunnistuksen (OCR), joka on pois päältä tällä palvelimella: mitään ei tehdä ennen kuin ylläpitäjä ottaa sen käyttöön."
+      "searchablePdfNoOcr": "Vaatii tekstintunnistuksen (OCR), joka on pois päältä tällä palvelimella: mitään ei tehdä ennen kuin ylläpitäjä ottaa sen käyttöön.",
+      "docFields": {
+        "title": "Asiakirjakentät",
+        "description": "Asiakirjatyypit, kirjeenvaihtajat ja omat kentät asiakirjojesi kuvaamiseen, kuten Paperlessissa. Aseta ne tiedoston tiedoissa tai useille tiedostoille valinnasta. Hae ehdoilla type:, correspondent:, field:, asn:, amount> ja date:.",
+        "types": "Asiakirjatyypit",
+        "correspondents": "Kirjeenvaihtajat",
+        "fields": "Omat kentät",
+        "fieldsHint": "Itse valitsemasi kentät, kuten laskun numero, summa tai eräpäivä.",
+        "rules": "Asiakirjasäännöt",
+        "rulesHint": "Kun tiedosto lisätään ja sen teksti on luettu, jokainen sääntö, jonka ehdot täyttyvät, asettaa kenttänsä, tunnisteensa tai siirtää tiedoston, tässä järjestyksessä. Jo olevia tiedostoja ei muuteta.",
+        "noTypes": "Ei vielä asiakirjatyyppejä.",
+        "noCorrespondents": "Ei vielä kirjeenvaihtajia. Ne lisätään myös, kun kirjoitat uuden tiedostoon.",
+        "noFields": "Ei vielä omia kenttiä.",
+        "noRules": "Ei vielä sääntöjä.",
+        "newType": "Uusi asiakirjatyyppi",
+        "newCorrespondent": "Uusi kirjeenvaihtaja",
+        "newField": "Uusi kenttä",
+        "add": "Lisää",
+        "rename": "Uusi nimi",
+        "renameItem": "Nimeä {name} uudelleen",
+        "deleteItem": "Poista {name}",
+        "count": "{count, plural, one {# tiedosto} other {# tiedostoa}}",
+        "confirmDelete": "Poistetaanko {name}? {count, plural, one {# tiedosto säilyttää} other {# tiedostoa säilyttää}} muut kenttänsä.",
+        "confirmDeleteField": "Poistetaanko kenttä {name} ja sen arvot ({count, plural, one {# tiedosto} other {# tiedostoa}})?",
+        "confirmDeleteRule": "Poistetaanko sääntö {name}?",
+        "kind": "Laji",
+        "currency": "Valuutta",
+        "options": "Vaihtoehdot, yksi riviä kohden",
+        "optionsOf": "Kentän {name} vaihtoehdot, yksi riviä kohden",
+        "newRule": "Uusi sääntö",
+        "editRule": "Muokkaa sääntöä",
+        "saveRule": "Tallenna sääntö",
+        "ruleOn": "{name} käytössä",
+        "moveUp": "Siirrä ylös",
+        "moveDown": "Siirrä alas",
+        "conditions": "Ehdot",
+        "actions": "Toiminnot",
+        "matchMode": "Mitkä ehdot",
+        "matchAll": "kaikkien on täytyttävä",
+        "matchAny": "yksi riittää",
+        "addCondition": "Lisää ehto",
+        "addAction": "Lisää toiminto",
+        "removeCondition": "Poista ehto",
+        "removeAction": "Poista toiminto",
+        "condition": "Ehto",
+        "action": "Toiminto",
+        "value": "Arvo",
+        "fieldValue": "Kentän arvo",
+        "choose": "Valitse…",
+        "chooseFolder": "Valitse kansio",
+        "useFolder": "Käytä tätä kansiota",
+        "yes": "Kyllä",
+        "no": "Ei",
+        "stop": "Pysähdy tähän: myöhempiä sääntöjä ei ajeta tiedostolle, johon tämä sääntö osui",
+        "kinds": {
+          "string": "Teksti",
+          "number": "Luku",
+          "monetary": "Summa",
+          "date": "Päivämäärä",
+          "boolean": "Kyllä/ei",
+          "url": "Verkko-osoite",
+          "select": "Valinta"
+        },
+        "cond": {
+          "text": "Teksti sisältää",
+          "name": "Nimi sisältää",
+          "regex": "Teksti vastaa (säännöllinen lauseke)",
+          "sender": "Sähköpostin lähettäjä sisältää",
+          "folder": "Lisätty kansioon"
+        },
+        "act": {
+          "type": "Aseta asiakirjatyyppi",
+          "correspondent": "Aseta kirjeenvaihtaja",
+          "tag": "Lisää tunniste",
+          "move": "Siirrä kansioon",
+          "field": "Aseta kenttä"
+        }
+      }
     },
     "activity": {
       "title": "Toiminta",
@@ -4796,7 +4883,9 @@
       "mailImportGone": "Tiedostoa ei ole enää. Valitse se uudelleen.",
       "mailImportNoRoom": "Tilaa ei ole tarpeeksi: palvelimen levyllä tiedostolle tai postilaatikossasi sen viesteille.",
       "mailImportBusy": "Toinen sähköpostin tuonti on käynnissä. Vain yksi kerrallaan; pysäytä se tai odota, kunnes se on valmis.",
-      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi."
+      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi.",
+      "docNameTaken": "”{detail}” on jo luettelossa.",
+      "docAsnTaken": "Tämä ASN on jo tiedostolla ”{detail}”."
     }
   },
   "compose": {
@@ -6931,7 +7020,10 @@
       "modified": "Muokattu",
       "size": "Koko",
       "type": "Tyyppi",
-      "actions": "Toiminnot"
+      "actions": "Toiminnot",
+      "docDate": "Päivämäärä",
+      "correspondent": "Kirjeenvaihtaja",
+      "docType": "Asiakirjatyyppi"
     },
     "types": {
       "folder": "Kansio",
@@ -7338,7 +7430,36 @@
     "linkToFile": "{count, plural, =0 {Linkitä tiedostoon} one {Linkitä tiedostoon} other {Linkitä tiedostoihin}}",
     "linkToFileHint": "Linkki Tiedostojen tiedostoon avaa sen sellaisena kuin se silloin on, myös myöhempien muutosten jälkeen; Liitä säilyttää tiedoston muistiinpanossa sellaisena kuin se nyt on",
     "pickFile": "Valitse tiedosto Tiedostoista",
-    "pickConfirm": "Valitse"
+    "pickConfirm": "Valitse",
+    "document": {
+      "title": "Asiakirja",
+      "date": "Päivämäärä",
+      "dateHint": "Ei asetettu: luettelot näyttävät lisäyspäivän.",
+      "dateAuto": "Luettu tekstistä.",
+      "readDate": "Lue päivämäärä tekstistä",
+      "noDateFound": "Tiedoston tekstistä ei löytynyt päivämäärää.",
+      "correspondent": "Kirjeenvaihtaja",
+      "type": "Asiakirjatyyppi",
+      "none": "Ei mitään",
+      "asn": "ASN",
+      "asnHint": "Arkistonumero: paperikopion numero",
+      "nextAsn": "Seuraava vapaa numero",
+      "addField": "Lisää kenttä",
+      "removeField": "Poista {name}",
+      "notes": "Muistiinpanot",
+      "notePlaceholder": "Kirjoita muistiinpano…",
+      "addNote": "Lisää muistiinpano",
+      "deleteNote": "Poista muistiinpano",
+      "noteBy": "{author}, {date}",
+      "agent": "agentti",
+      "bulk": "Asiakirja",
+      "bulkHint": "Aseta valittujen tiedostojen asiakirjatyyppi, kirjeenvaihtaja tai päivämäärä",
+      "bulkTitle": "Asiakirjakentät: {count, plural, one {# tiedosto} other {# tiedostoa}}",
+      "bulkDone": "{count, plural, one {# tiedosto päivitetty} other {# tiedostoa päivitetty}}",
+      "keep": "Pidä ennallaan",
+      "clear": "Tyhjennä",
+      "apply": "Käytä"
+    }
   },
   "imageMenu": {
     "label": "Kuva",

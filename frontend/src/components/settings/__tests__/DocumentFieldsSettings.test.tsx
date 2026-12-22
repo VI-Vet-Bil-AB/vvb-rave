@@ -1,0 +1,155 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DocumentFieldsSettings } from "../DocumentFieldsSettings";
+import { answerConfirm } from "@/test/confirm";
+
+const m = vi.hoisted(() => ({
+  addNamed: vi.fn(),
+  renameNamed: vi.fn(),
+  deleteNamed: vi.fn(),
+  addField: vi.fn(),
+  updateField: vi.fn(),
+  deleteField: vi.fn(),
+  saveRule: vi.fn(),
+  deleteRule: vi.fn(),
+  reorder: vi.fn(),
+}));
+
+const LISTS = {
+  types: [
+    { id: 1, name: "Invoice", count: 3 },
+    { id: 2, name: "Contract", count: 0 },
+  ],
+  correspondents: [{ id: 5, name: "Example Power", count: 2 }],
+  fields: [{ id: 12, name: "Status", kind: "select", options: ["Open", "Done"], currency: "", count: 4 }],
+};
+
+const RULES = [
+  { id: 1, name: "Power bills", enabled: true, match_all: true, stop: false, conditions: [{ kind: "text", value: "example power" }], actions: [{ kind: "type", id: 1 }] },
+  { id: 2, name: "Receipts", enabled: false, match_all: true, stop: false, conditions: [{ kind: "name", value: "receipt" }], actions: [{ kind: "type", id: 2 }] },
+];
+
+vi.mock("@/hooks/useDocFields", () => ({
+  useDocLists: () => ({ data: LISTS }),
+  useDocRules: () => ({ data: { rules: RULES } }),
+  useAddNamed: () => ({ mutate: m.addNamed, isPending: false }),
+  useRenameNamed: () => ({ mutate: m.renameNamed, isPending: false }),
+  useDeleteNamed: () => ({ mutate: m.deleteNamed, isPending: false }),
+  useAddDocField: () => ({ mutate: m.addField, isPending: false }),
+  useUpdateDocField: () => ({ mutate: m.updateField, isPending: false }),
+  useDeleteDocField: () => ({ mutate: m.deleteField, isPending: false }),
+  useSaveDocRule: () => ({ mutate: m.saveRule, isPending: false }),
+  useDeleteDocRule: () => ({ mutate: m.deleteRule, isPending: false }),
+  useReorderDocRules: () => ({ mutate: m.reorder, isPending: false }),
+}));
+
+vi.mock("@/hooks/useTags", () => ({
+  useTags: () => ({ data: { tags: [{ id: "t1", name: "Bills" }] } }),
+}));
+
+vi.mock("@/hooks/useFiles", async (orig) => ({
+  ...(await orig<typeof import("@/hooks/useFiles")>()),
+  useFileDetail: () => ({ data: undefined }),
+}));
+
+describe("Settings → Files → Document fields", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("adds, renames and deletes document types", async () => {
+    render(<DocumentFieldsSettings />);
+    const types = screen.getByTestId("doc-list-types");
+    expect(within(types).getAllByTestId("doc-list-item").map((r) => r.textContent)).toEqual(["Invoice3 files", "Contract0 files"]);
+
+    fireEvent.change(within(types).getByLabelText("New document type"), { target: { value: " Payslip " } });
+    fireEvent.click(within(types).getByRole("button", { name: "Add" }));
+    expect(m.addNamed).toHaveBeenCalledWith({ list: "types", name: "Payslip" }, expect.anything());
+
+    fireEvent.click(within(types).getByRole("button", { name: "Rename Invoice" }));
+    const name = within(types).getByLabelText("New name");
+    fireEvent.change(name, { target: { value: "Bill" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(m.renameNamed).toHaveBeenCalledWith({ list: "types", id: 1, name: "Bill" }, expect.anything());
+
+    // An unused one goes at once; one in use is asked about first.
+    fireEvent.click(within(types).getByRole("button", { name: "Delete Contract" }));
+    await vi.waitFor(() => expect(m.deleteNamed).toHaveBeenCalledWith({ list: "types", id: 2 }));
+    fireEvent.click(within(types).getByRole("button", { name: "Delete Invoice" }));
+    expect(await answerConfirm("Delete")).toContain("3 files keep their other fields");
+    expect(m.deleteNamed).toHaveBeenLastCalledWith({ list: "types", id: 1 });
+  });
+
+  it("adds correspondents", () => {
+    render(<DocumentFieldsSettings />);
+    const list = screen.getByTestId("doc-list-correspondents");
+    const input = within(list).getByLabelText("New correspondent");
+    fireEvent.change(input, { target: { value: "Example Bank" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(m.addNamed).toHaveBeenCalledWith({ list: "correspondents", name: "Example Bank" }, expect.anything());
+  });
+
+  it("adds custom fields of each kind and edits a select's options", async () => {
+    render(<DocumentFieldsSettings />);
+    const fields = screen.getByTestId("doc-fields");
+    expect(within(fields).getByTestId("doc-field-def").textContent).toContain("Choice");
+
+    fireEvent.change(within(fields).getByLabelText("New field"), { target: { value: "Total" } });
+    fireEvent.change(within(fields).getByLabelText("Kind"), { target: { value: "monetary" } });
+    fireEvent.change(within(fields).getByLabelText("Currency"), { target: { value: "sek" } });
+    fireEvent.click(within(fields).getByRole("button", { name: "Add" }));
+    expect(m.addField).toHaveBeenCalledWith({ name: "Total", kind: "monetary", options: [], currency: "SEK" }, expect.anything());
+
+    // A select needs its options before it can be added.
+    fireEvent.change(within(fields).getByLabelText("Kind"), { target: { value: "select" } });
+    const add = within(fields).getByRole("button", { name: "Add" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(within(fields).getByLabelText("Options, one per line"), { target: { value: "Low\n\n High \n" } });
+    fireEvent.click(add);
+    expect(m.addField).toHaveBeenLastCalledWith({ name: "Total", kind: "select", options: ["Low", "High"], currency: "" }, expect.anything());
+
+    const opts = within(fields).getByLabelText("Options of Status, one per line");
+    fireEvent.change(opts, { target: { value: "Open\nDone\nLate" } });
+    fireEvent.blur(opts);
+    expect(m.updateField).toHaveBeenCalledWith({ id: 12, patch: { options: ["Open", "Done", "Late"] } });
+
+    fireEvent.click(within(fields).getByRole("button", { name: "Delete Status" }));
+    expect(await answerConfirm("Delete")).toContain("on 4 files");
+    expect(m.deleteField).toHaveBeenCalledWith(12);
+  });
+
+  it("lists rules, turns one on, orders them and makes a new one", () => {
+    render(<DocumentFieldsSettings />);
+    const rules = screen.getByTestId("doc-rules");
+    expect(within(rules).getAllByTestId("doc-rule").map((r) => r.textContent)).toEqual(["Power bills", "Receipts"]);
+
+    fireEvent.click(within(rules).getByRole("checkbox", { name: "Receipts on" }));
+    expect(m.saveRule).toHaveBeenCalledWith({ id: 2, body: expect.objectContaining({ name: "Receipts", enabled: true }) });
+
+    fireEvent.click(within(rules).getAllByRole("button", { name: "Move down" })[0]);
+    expect(m.reorder).toHaveBeenCalledWith([2, 1]);
+
+    fireEvent.click(screen.getByRole("button", { name: "New rule" }));
+    const dialog = screen.getByTestId("doc-rule-dialog");
+    const save = within(dialog).getByRole("button", { name: "Save rule" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Example Power" } });
+    fireEvent.change(within(dialog).getAllByLabelText("Value")[0], { target: { value: "Example Power AB" } });
+    // The first action sets a document type; pick it.
+    fireEvent.change(within(dialog).getAllByLabelText("Value")[1], { target: { value: "1" } });
+    fireEvent.click(save);
+    expect(m.saveRule).toHaveBeenLastCalledWith(
+      {
+        id: undefined,
+        body: {
+          name: "Example Power",
+          enabled: true,
+          match_all: true,
+          stop: false,
+          conditions: [{ kind: "text", value: "Example Power AB" }],
+          actions: [{ kind: "type", id: 1 }],
+        },
+      },
+      expect.anything(),
+    );
+  });
+});
