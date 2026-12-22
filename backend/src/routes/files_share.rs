@@ -440,7 +440,20 @@ pub async fn shared_content(
     let mut res = super::files::blob_response(&store.blob_path(&v.sha256), &f, headers.get(header::RANGE), "attachment").await?;
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
     let sid = share.id.clone();
-    let _ = server(&services, move |c| sh::touch_share(c, &sid, now())).await;
+    // A person outside Rave's downloads are in the owner's sharing log (who
+    // took which file when); a ranged request that goes on from the middle
+    // is the same download.
+    let first = headers.get(header::RANGE).and_then(|r| r.to_str().ok()).is_none_or(|r| r.trim_start().starts_with("bytes=0-"));
+    let download = (session.is_external() && first)
+        .then(|| (share.owner_hash.clone(), format!("{} file={} \"{}\"", session.email, f.id, f.name.replace('"', "'"))));
+    let _ = server(&services, move |c| {
+        sh::touch_share(c, &sid, now())?;
+        if let Some((owner, detail)) = download {
+            sh::log(c, &owner, None, Some(&sid), "external_download", Some(&detail), now());
+        }
+        Ok(())
+    })
+    .await;
     Ok(res)
 }
 

@@ -137,18 +137,14 @@ fn account_used_response() -> Response {
     )
 }
 
-async fn send_invite_email(
+/// How a signed-in user's mail to someone goes out: their configured "Send
+/// through" server for their address (the default stack has no shared
+/// SMTP_HOST), else the account's own SMTP server.
+pub(crate) async fn session_smtp_credentials(
     services: &AppServices,
     session: &SessionState,
-    login: &str,
-    provider_name: &str,
-    url: &str,
-    expires_at: i64,
-) -> Result<(), String> {
-    // Prefer the administrator's configured "Send through" server (the
-    // default stack has no shared SMTP_HOST), then the signed-in account's
-    // own SMTP server.
-    let creds = match crate::smtp::identity::credentials(
+) -> Result<crate::smtp::client::SmtpCredentials, String> {
+    Ok(match crate::smtp::identity::credentials(
         &services.db_pool_manager,
         &session.user_hash,
         None,
@@ -171,7 +167,18 @@ async fn send_invite_email(
             .await
             .map_err(|e| e.to_string())?
             .ok_or_else(|| "SMTP server is not configured".to_string())?,
-    };
+    })
+}
+
+async fn send_invite_email(
+    services: &AppServices,
+    session: &SessionState,
+    login: &str,
+    provider_name: &str,
+    url: &str,
+    expires_at: i64,
+) -> Result<(), String> {
+    let creds = session_smtp_credentials(services, session).await?;
     let until = chrono::DateTime::from_timestamp(expires_at, 0).unwrap_or_default().format("%Y-%m-%d %H:%M UTC");
     let message = SendableMessage {
         from: session.email.clone(),

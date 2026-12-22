@@ -9513,6 +9513,7 @@ mod caldav;
 
 mod files_import;
 mod files_share;
+mod files_external;
 mod notebook;
 mod notebook_capture;
 

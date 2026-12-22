@@ -221,6 +221,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     config.check_custom_servers()?;
     config.check_pgp_keyservers()?;
     config.check_demo()?;
+    config.check_files_external()?;
     config.check_cookie_secure()?;
     network_fs::warn_if_network(&config.data_dir);
     // Held while the server runs: `files-move` refuses beside it.
@@ -266,7 +267,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create the in-memory session store with the configured timeout, optionally
     // backed by encrypted files so sessions survive a restart.
-    let mut session_store = SessionStore::new(Duration::from_secs(config.session_timeout_hours * 3600));
+    let mut session_store = SessionStore::new(Duration::from_secs(config.session_timeout_hours * 3600)).with_external_timeout(config.files_external_idle());
     if config.session_persist {
         let dir = std::path::Path::new(&config.data_dir).join("sessions");
         session_store = session_store.with_persistence(crate::auth::session_persist::SessionPersist::new(dir)?);
@@ -679,6 +680,28 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
+    // People outside Rave on a listener of their own (FILES_EXTERNAL_BIND):
+    // only their routes, so only that port need be reachable from outside.
+    let _external_listener = match config.files_external_bind() {
+        Some(bind) if config.files_external_on() => {
+            let external_app = routes::create_external_router(services.clone());
+            let listener = tokio::net::TcpListener::bind(bind).await?;
+            tracing::info!(bind = %bind, url = ?config.files_external_url(), "Listening for people outside Rave (their routes only)");
+            Some(tokio::spawn(async move {
+                if let Err(e) = axum::serve(listener, external_app.into_make_service_with_connect_info::<std::net::SocketAddr>())
+                    .with_graceful_shutdown(shutdown::global().requested())
+                    .await
+                {
+                    tracing::warn!(error = %e, "The listener for people outside Rave stopped");
+                }
+            }))
+        }
+        Some(bind) => {
+            tracing::warn!(bind = %bind, "FILES_EXTERNAL_BIND is set but sharing with people outside Rave is off (FILES_EXTERNAL_USERS, FILES_SHARING, FILES_ENABLED): not listening there");
+            None
+        }
+        None => None,
+    };
     let app = routes::create_router(services);
 
     // Bind to the configured host and port.
