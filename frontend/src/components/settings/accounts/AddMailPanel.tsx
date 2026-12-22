@@ -5,6 +5,7 @@ import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useOAuthStart, useSaveFetchAccount } from "@/hooks/useFetchAccounts";
+import { calendarOn } from "@/hooks/useGoogleCalendars";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { CheckRow } from "../SettingsUi";
@@ -48,8 +49,9 @@ export function AddMailPanel({ account, ctx, onCancel }: { account: ConnectedAcc
   const signIn = () => {
     setError(null);
     oauthStart.mutate(
-      // Sending through the account is on by default, as when adding an account.
-      { provider: "google", options: { ...options, login_hint: account.email, calendar: true, send: ctx.identitySmtp } },
+      // Sending through the account is on by default, as when adding an account. The calendar as it is: one turned
+      // off stays off.
+      { provider: "google", options: { ...options, login_hint: account.email, calendar: calendarOn(account.calendar), send: ctx.identitySmtp } },
       { onError: (e) => setError(errorMessage(e)) },
     );
   };

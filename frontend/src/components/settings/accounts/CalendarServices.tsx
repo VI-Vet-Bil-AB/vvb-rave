@@ -390,8 +390,9 @@ export function GoogleTasksService({ account, ctx }: { account: ConnectedAccount
   const tasks = cal.tasks;
   const on = !!tasks?.enabled;
   const needsScope = tasks?.status === "needs_scope" || (on && cal.tasks_scope === false);
+  // The calendar as it is: one turned off stays off (and one never granted is not asked for).
   const approve = () =>
-    connect.mutate({ hint: cal.email, tasks: true }, { onError: (e) => toast.error(errorMessage(e)) });
+    connect.mutate({ hint: cal.email, calendar: calendarOn(cal), tasks: true }, { onError: (e) => toast.error(errorMessage(e)) });
   const switchOn = () =>
     toggle.mutate(
       { id: cal.id, enabled: true },
@@ -505,7 +506,9 @@ function GoogleContactsService({ account, ctx }: { account: ConnectedAccount; ct
   const contacts = cal.contacts;
   const on = !!contacts?.enabled;
   const needsScope = contacts?.status === "needs_scope" || (on && cal.contacts_scope === false);
-  const approve = () => connect.mutate({ hint: cal.email, contacts: true }, { onError: (e) => toast.error(errorMessage(e)) });
+  // The calendar as it is: one turned off stays off (and one never granted is not asked for).
+  const approve = () =>
+    connect.mutate({ hint: cal.email, calendar: calendarOn(cal), contacts: true }, { onError: (e) => toast.error(errorMessage(e)) });
   const switchOn = () =>
     toggle.mutate(
       { id: cal.id, enabled: true },

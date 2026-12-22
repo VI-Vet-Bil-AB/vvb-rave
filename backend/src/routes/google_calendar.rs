@@ -3,8 +3,10 @@
 //! - `GET  /api/calendar/google`                 accounts and their calendars
 //! - `GET  /api/calendar/google/connect?hint=&tasks=&contacts=&drive=&calendar=&return=` Google's login URL (`hint`:
 //!   the address to sign in as; `tasks`, `contacts`, `drive`: also ask for those scopes, `drive` alone without the
-//!   calendar's; `calendar=0`: not the calendar's either; `return`: where the browser goes afterwards, `settings`
-//!   (default) or `files-import`). Calendar, Tasks and Contacts asked for and granted are turned on.
+//!   calendar's; `calendar=0`: not the calendar's either, `calendar=1`: the calendar's by name, needed to turn on the
+//!   calendar of a hinted account that has it off when asking for another part; `return`: where the browser goes
+//!   afterwards, `settings` (default) or `files-import`). Calendar, Tasks and Contacts asked for and granted are turned
+//!   on.
 //! - `GET  /api/calendar/google/callback`        where Google returns the browser (no session header)
 //! - `PUT  /api/calendar/google/calendars`       show or hide a calendar
 //! - `POST /api/calendar/google/sync`            sync now
@@ -54,7 +56,8 @@ pub struct ConnectQuery {
     contacts: Option<String>,
     /// `1`: also ask for Google Drive, read only (`crate::files_import::drive`).
     drive: Option<String>,
-    /// `0`: do not ask for the calendar (the user left Calendars unticked).
+    /// `0`: do not ask for the calendar (the user left Calendars unticked);
+    /// `1`: ask for it by name (see [`leaves_out_calendar`]).
     calendar: Option<String>,
     /// Where to return to (`google::ReturnTo`, allow-listed): `settings`
     /// (default) or `files-import`. Anything else is refused.
@@ -70,8 +73,30 @@ pub(crate) fn return_target(v: Option<&str>) -> Result<google::ReturnTo, AppErro
     }
 }
 
+/// Whether a connect leaves the calendar out: when it was left unticked
+/// (`calendar=0`), and, unless it is asked for by name (`calendar=1`), when
+/// the connect is for another part (Tasks, Contacts, Drive) of a hinted
+/// account whose calendar is off or was never granted. The callback turns on
+/// what was asked for (`turn_on_asked`): a calendar the user turned off must
+/// not come back on, and resync, because Tasks or Contacts needed a scope.
+pub(crate) fn leaves_out_calendar(conn: &rusqlite::Connection, calendar: Option<&str>, hint: Option<&str>, others: bool) -> Result<bool, String> {
+    use rusqlite::OptionalExtension;
+    match calendar {
+        Some("0" | "false") => return Ok(true),
+        Some("1" | "true") => return Ok(false),
+        _ => {}
+    }
+    let Some(hint) = hint.map(str::trim).filter(|h| others && !h.is_empty()) else { return Ok(false) };
+    let account: Option<(bool, Option<String>)> = conn
+        .query_row("SELECT calendar, scopes FROM google_accounts WHERE lower(email) = lower(?1)", [hint], |r| Ok((r.get::<_, i64>(0)? != 0, r.get(1)?)))
+        .optional()
+        .map_err(|e| e.to_string())?;
+    Ok(account.is_some_and(|(on, scopes)| !on || !google::has_calendar_scope(scopes.as_deref())))
+}
+
 pub async fn connect(
     Extension(session): Extension<SessionState>,
+    Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
     Extension(config): Extension<Arc<crate::config::AppConfig>>,
     crate::routes::SecureCookies(secure): crate::routes::SecureCookies,
     Query(q): Query<ConnectQuery>,
@@ -81,7 +106,11 @@ pub async fn connect(
     let (verifier, challenge) = crate::fetch::oauth::pkce_pair();
     let yes = |v: &Option<String>| matches!(v.as_deref(), Some("1" | "true"));
     let (app, tasks, contacts, drive) = (yes(&q.app), yes(&q.tasks), yes(&q.contacts), yes(&q.drive));
-    let no_calendar = matches!(q.calendar.as_deref(), Some("0" | "false"));
+    let (calendar, hint) = (q.calendar.clone(), q.hint.clone());
+    let others = tasks || contacts || drive;
+    let no_calendar = db::pool::with_user_db(&pool, &session.user_hash, move |c| leaves_out_calendar(c, calendar.as_deref(), hint.as_deref(), others))
+        .await
+        .map_err(AppError::InternalError)?;
     if no_calendar && !tasks && !contacts && !drive {
         return Err(AppError::BadRequest("Nothing to connect".to_string()));
     }
@@ -370,6 +399,33 @@ pub(crate) fn routes() -> crate::routes::Routes {
 mod tests {
     use super::*;
     use google::{Connected, Features, ReturnTo};
+
+    #[test]
+    fn a_connect_for_another_part_leaves_out_a_calendar_that_is_off() {
+        let conn = db::pool::open_test_db();
+        conn.execute_batch(&format!(
+            "INSERT INTO google_accounts (id, email, refresh_token_enc, calendar) VALUES (1, 'off@example.com', x'00', 0), (2, 'on@example.com', x'00', 1);
+             INSERT INTO google_accounts (id, email, refresh_token_enc, calendar, scopes) VALUES (3, 'never@example.com', x'00', 1, 'openid email {}');",
+            google::TASKS_SCOPE
+        ))
+        .unwrap();
+        let out = |calendar: Option<&str>, hint: Option<&str>, others: bool| leaves_out_calendar(&conn, calendar, hint, others).unwrap();
+        // Tasks or Contacts for an account with its calendar off, or never granted: left out.
+        assert!(out(None, Some("off@example.com"), true));
+        assert!(out(None, Some("OFF@Example.com"), true), "the address in any case");
+        assert!(out(None, Some("never@example.com"), true));
+        // Asked for by name (the calendar's own switch): asked for.
+        assert!(!out(Some("1"), Some("off@example.com"), true));
+        assert!(!out(Some("true"), Some("never@example.com"), true));
+        // On: asked for, as before; unticked: left out, as before.
+        assert!(!out(None, Some("on@example.com"), true));
+        assert!(out(Some("0"), Some("on@example.com"), true));
+        // A plain connect is the calendar's own: asked for.
+        assert!(!out(None, Some("off@example.com"), false));
+        // A new account, or none hinted: asked for.
+        assert!(!out(None, Some("new@example.com"), true));
+        assert!(!out(None, None, true));
+    }
 
     #[test]
     fn a_connect_returns_only_to_an_allow_listed_target() {
