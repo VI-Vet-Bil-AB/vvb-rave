@@ -42,8 +42,9 @@ export function openAccountsAdd(group?: ChoiceGroup) {
  * The accounts a feature (Calendar, Contacts, Chat) gets its data from, on
  * that feature's settings tab: the ones connected, a "+ Add" that opens the
  * chooser on Settings → Accounts at the feature's group, and a way to the
- * Accounts page where they are managed. One look on every tab. `children`
- * is the place for the feature's import and export links.
+ * Accounts page where they are managed. One look on every tab. The
+ * feature's import and export choices are a section of their own beside it
+ * (import/FeatureImportExport).
  */
 export function FeatureAccounts({
   id,
@@ -63,7 +64,7 @@ export function FeatureAccounts({
   group: ChoiceGroup;
   addLabel: string;
   loading?: boolean;
-  /** Import and export for this feature (later). */
+  /** More under the list (a load error). */
   children?: ReactNode;
 }) {
   const t = useTranslations("settings.featureAccounts");

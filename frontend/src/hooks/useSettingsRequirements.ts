@@ -6,8 +6,10 @@ import { isNativeApp } from "@/lib/nativeBridge";
 import type { SettingsRequirement } from "@/lib/settingsRegistry";
 import { useAuthStore } from "@/stores/useAuthStore";
 
-/** Whether this server and account have what a settings tab or setting needs (see SettingsRequirement). */
-export function useSettingsRequirements(): (r: SettingsRequirement) => boolean {
+type Met = Record<Exclude<SettingsRequirement, "chat">, boolean>;
+
+/** The requirements the server's capabilities and the account answer (all but chat, which asks the chat server). */
+function useCapabilityRequirements(): Met {
   const pgp = useServerCapability("pgp");
   const passwordChange = useServerCapability("password_change", false);
   const fetchAccounts = useServerCapability("fetch_accounts", false);
@@ -18,30 +20,42 @@ export function useSettingsRequirements(): (r: SettingsRequirement) => boolean {
   const filesWebdav = useServerCapability("files_webdav", false);
   const calendarDav = useServerCapability("calendar_dav", false);
   const notebook = useServerCapability("notebook", false);
-  const chat = useChatSettingsShown();
+  const files = useServerCapability("files", false);
+  const demo = useServerCapability("demo", false);
   const isAdmin = useAuthStore((s) => s.accounts.find((a) => a.id === s.activeAccountId)?.isAdmin ?? false);
-  return (r: SettingsRequirement) =>
-    r === "pgp"
-      ? pgp
-      : r === "fetch_accounts"
-        ? fetchAccounts
-        : r === "identity_smtp"
-          ? identitySmtp
-          : r === "admin"
-            ? adminCapable && isAdmin
-            : r === "browser"
-              ? !isNativeApp()
-              : r === "mcp"
-                ? mcp
-                : r === "chat"
-                  ? chat
-                  : r === "webhooks"
-                    ? webhooks
-                    : r === "files_webdav"
-                      ? filesWebdav
-                      : r === "calendar_dav"
-                        ? calendarDav
-                        : r === "notebook"
-                        ? notebook
-                        : passwordChange;
+  // Mail from a file: part of other accounts, and never in the demo (its routes are hidden there).
+  const mailFiles = fetchAccounts && !demo;
+  return {
+    pgp,
+    password_change: passwordChange,
+    fetch_accounts: fetchAccounts,
+    identity_smtp: identitySmtp,
+    admin: adminCapable && isAdmin,
+    browser: !isNativeApp(),
+    mcp,
+    webhooks,
+    files_webdav: filesWebdav,
+    calendar_dav: calendarDav,
+    notebook,
+    files,
+    mail_files: mailFiles,
+    takeout: mailFiles || files,
+  };
+}
+
+/** Whether this server and account have what a settings tab or setting needs (see SettingsRequirement). */
+export function useSettingsRequirements(): (r: SettingsRequirement) => boolean {
+  const met = useCapabilityRequirements();
+  const chat = useChatSettingsShown();
+  return (r: SettingsRequirement) => (r === "chat" ? chat : met[r]);
+}
+
+/**
+ * As `useSettingsRequirements`, for what imports and exports need (never
+ * chat): without asking the chat server, so a feature's settings tab that
+ * lists its imports does not load chat state.
+ */
+export function useImportRequirements(): (r: SettingsRequirement) => boolean {
+  const met = useCapabilityRequirements();
+  return (r: SettingsRequirement) => (r === "chat" ? false : met[r]);
 }

@@ -237,6 +237,10 @@ export const SERVER_ERROR_KEYS = {
   LINK_LOCKED: "linkLocked",
   LINK_BUSY: "linkBusy",
   LINK_PASSWORD_REQUIRED: "linkPasswordRequired",
+  MAIL_IMPORT_GONE: "mailImportGone",
+  MAIL_IMPORT_NO_ROOM: "mailImportNoRoom",
+  MAIL_IMPORT_BUSY: "mailImportBusy",
+  MAIL_IMPORT_UPLOAD: "mailImportUpload",
 } as const;
 
 type ServerErrorCode = keyof typeof SERVER_ERROR_KEYS;

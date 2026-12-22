@@ -1192,7 +1192,8 @@
       "about": "Om Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Noter"
+      "notes": "Noter",
+      "import": "Import og eksport"
     },
     "panel": {
       "title": "Indstillinger",
@@ -1879,6 +1880,106 @@
         "label": "Chatkonti",
         "description": "Dine konti på WhatsApp, Signal, Slack og andre, med + Tilføj",
         "keywords": "tilføj chat, log ind igen, bro"
+      },
+      "importExport": {
+        "label": "Import og eksport",
+        "description": "Flyt din mail, dine kontakter, kalendere, filer og noter ind i Rave, eller tag dem ud",
+        "keywords": "import, eksport, export, importér, eksportér, flyt, migrér, skift, flyt til rave, sikkerhedskopi, backup, download"
+      },
+      "importGmail": {
+        "label": "Importér fra Gmail",
+        "description": "En Gmail-kontos hele postkasse, dens kontakter, kalendere og Drev",
+        "keywords": "gmail, google, google workspace, google drive, importér mail, migrér, flyt fra gmail"
+      },
+      "importOutlook": {
+        "label": "Importér fra Outlook",
+        "description": "En Outlook.com- eller Microsoft 365-postkasse og dens kalendere; kontakter som CSV-fil",
+        "keywords": "outlook, hotmail, live, microsoft, microsoft 365, o365, exchange, importér mail, migrér"
+      },
+      "importImap": {
+        "label": "Importér fra en anden mailserver",
+        "description": "Alle mapper i en IMAP-konto",
+        "keywords": "imap, mailserver, anden udbyder, yahoo, icloud mail, gmx, fastmail, importér mail, migrér"
+      },
+      "importTakeout": {
+        "label": "Importér et Google Takeout-arkiv",
+        "description": "Takeout-zipfilen: dens mail, Drev-filer, kontakter og kalendere",
+        "keywords": "takeout, google takeout, zip, arkiv, gmail-eksport, mbox"
+      },
+      "importDrive": {
+        "label": "Importér et Google Drev",
+        "description": "Kopiér dit Google Drev til Filer",
+        "keywords": "google drev, google drive, drev, drive, gdrive, dokumenter, importér filer"
+      },
+      "importMbox": {
+        "label": "Importér en mbox-fil",
+        "description": "Mail fra Thunderbird, Apple Mail, mutt og andre",
+        "keywords": "mbox, thunderbird, apple mail, mutt, mailarkiv, importér mail"
+      },
+      "importEml": {
+        "label": "Importér .eml-beskeder",
+        "description": "Gemte beskeder: én .eml-fil eller en zip med flere",
+        "keywords": "eml, beskedfil, gemt besked, rfc822, importér mail"
+      },
+      "importPst": {
+        "label": "Importér en Outlook-datafil (.pst)",
+        "description": "Mailen i en Outlook .pst-fil",
+        "keywords": "pst, outlook, outlook-datafil, personlige mapper, arkiv, importér mail"
+      },
+      "importVcf": {
+        "label": "Importér kontakter (.vcf)",
+        "description": "vCard-filer fra enhver adressebog",
+        "keywords": "vcf, vcard, adressebog, importér kontakter, icloud-kontakter, google-kontakter"
+      },
+      "importCsv": {
+        "label": "Importér kontakter (.csv)",
+        "description": "Et regneark med kontakter: Outlook, Google eller dine egne kolonner",
+        "keywords": "csv, regneark, excel, outlook-kontakter, importér kontakter"
+      },
+      "importIcs": {
+        "label": "Importér en kalenderfil",
+        "description": "Begivenheder fra en .ics-fil ind i en af dine kalendere",
+        "keywords": "ics, ical, icalendar, kalenderfil, begivenheder, importér kalender"
+      },
+      "importTrilium": {
+        "label": "Importér noter fra Trilium",
+        "description": "Noter eksporteret fra Trilium (en zip)",
+        "keywords": "trilium, noter, notesbog, zip, importér noter"
+      },
+      "importPgp": {
+        "label": "Importér en PGP-nøgle",
+        "description": "Din private nøgle fra et andet mailprogram",
+        "keywords": "pgp, gpg, gnupg, openpgp, privat nøgle, importér nøgle"
+      },
+      "exportMail": {
+        "label": "Eksportér mail (mbox)",
+        "description": "En mappe som én mbox-fil",
+        "keywords": "eksport, export, eksportér, mbox, sikkerhedskopi, backup, download mail, arkiv"
+      },
+      "exportContacts": {
+        "label": "Eksportér kontakter",
+        "description": "Alle kontakter som vCard (.vcf) eller CSV",
+        "keywords": "eksport, export, eksportér, vcf, vcard, csv, sikkerhedskopi, backup, download kontakter"
+      },
+      "exportCalendars": {
+        "label": "Eksportér kalendere",
+        "description": "Kopiér dine kalendere med en vilkårlig CalDAV-app",
+        "keywords": "eksport, export, eksportér, caldav, ics, sikkerhedskopi, backup, kalenderapp"
+      },
+      "exportFiles": {
+        "label": "Eksportér filer",
+        "description": "Kopiér alle dine filer med en vilkårlig WebDAV-app",
+        "keywords": "eksport, export, eksportér, webdav, sikkerhedskopi, backup, download filer"
+      },
+      "exportNotes": {
+        "label": "Eksportér noter",
+        "description": "Alle noter som Markdown i en zip",
+        "keywords": "eksport, export, eksportér, markdown, zip, sikkerhedskopi, backup, noter"
+      },
+      "exportPgp": {
+        "label": "Eksportér en offentlig PGP-nøgle",
+        "description": "Den offentlige del af dine nøgler (.asc), til at give til andre",
+        "keywords": "eksport, export, eksportér, pgp, gpg, offentlig nøgle, asc"
       }
     },
     "mailbox": {
@@ -4392,7 +4493,11 @@
       "calendarInvitesDemo": "Demoen sender ingen invitationer.",
       "calendarInvitesExpired": "Invitationerne ventede i 14 dage på, at du loggede ind, og blev ikke sendt.",
       "calendarTooManyGuests": "Et møde kan højst have 100 gæster.",
-      "calendarOrganizerInvalid": "Vælg en af dine egne adresser at sende invitationer fra."
+      "calendarOrganizerInvalid": "Vælg en af dine egne adresser at sende invitationer fra.",
+      "mailImportGone": "Filen findes ikke længere. Vælg den igen.",
+      "mailImportNoRoom": "Der er ikke plads nok til dette: på serverens disk til filen, eller i din postkasse til dens mail.",
+      "mailImportBusy": "En anden mailimport kører. Der kører kun én ad gangen; stop den, eller vent til den er færdig.",
+      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede."
     }
   },
   "compose": {
@@ -6804,7 +6909,9 @@
       "connectExpired": "Login hos Google tog for lang tid; prøv igen.",
       "connectFailed": "Google godtog ikke login; prøv igen.",
       "connectUnavailable": "Login med Google er ikke sat op på denne server.",
-      "demoOff": "Import er slået fra i demoen: den kan ikke forbinde til Google eller modtage uploads. I din egen Rave henter du filer hertil fra Google Drev eller fra et Takeout-arkiv uden at logge ind hos Google."
+      "demoOff": "Import er slået fra i demoen: den kan ikke forbinde til Google eller modtage uploads. I din egen Rave henter du filer hertil fra Google Drev eller fra et Takeout-arkiv uden at logge ind hos Google.",
+      "moreWays": "Mail, kontakter, kalendere og noter fra andre steder:",
+      "moreWaysLink": "Indstillinger → Import og eksport"
     },
     "saveEditedImageHint": "Det redigerede billede gemmes som en ny fil med et link til dets besked.",
     "dragItems": "{count, plural, one {# element} other {# elementer}}",
@@ -6927,7 +7034,9 @@
     },
     "insertInNote": "Indsæt fra Filer",
     "linkToFile": "{count, plural, =0 {Link til filen} one {Link til filen} other {Link til filerne}}",
-    "linkToFileHint": "Et link til filen i Filer åbner den, som den er til den tid, også efter senere ændringer; Vedhæft gemmer filen i noten, som den er nu"
+    "linkToFileHint": "Et link til filen i Filer åbner den, som den er til den tid, også efter senere ændringer; Vedhæft gemmer filen i noten, som den er nu",
+    "pickFile": "Vælg en fil i Filer",
+    "pickConfirm": "Vælg"
   },
   "imageMenu": {
     "label": "Billede",
@@ -7232,5 +7341,303 @@
     "fix": "Ret",
     "details": "Detaljer",
     "dismiss": "Skjul"
+  },
+  "importExport": {
+    "title": "Import og eksport",
+    "description": "Flyt til Rave: vælg, hvor dine data er nu, og se, hvad der kommer med og hvordan. Længere nede står alt, du kan tage ud igen.",
+    "demo": "Demoen kan ikke importere noget eller forbinde til andre servere; denne side viser, hvad din egen Rave-server tilbyder.",
+    "pickTitle": "Tag dine data med ind",
+    "pickDescription": "Hvor er de nu?",
+    "openAll": "Hele Import og eksport",
+    "fromSource": "Fra {name}",
+    "checklist": "Hvad der kan komme med",
+    "openPgp": "Åbn PGP-nøgler",
+    "group": {
+      "accounts": "En konto, du logger ind på",
+      "archives": "En eksport eller et arkiv",
+      "files": "En fil"
+    },
+    "feature": {
+      "mail": "Tag mail ind fra en anden konto eller en fil, og tag den ud igen som mbox.",
+      "calendar": "Tag kalendere ind fra en fil eller en anden konto, og kopiér dem ud med en vilkårlig kalenderapp.",
+      "contacts": "Tag kontakter ind fra en fil eller en anden konto, og tag dem ud som vCard eller CSV.",
+      "files": "Tag et Google Drev eller et Takeout-arkiv ind, og kopiér dine filer ud med en vilkårlig WebDAV-app.",
+      "notes": "Tag noter ind fra Trilium, og tag dem ud som Markdown."
+    },
+    "source": {
+      "gmail": {
+        "name": "Gmail",
+        "short": "Gmail",
+        "hint": "Mail, kontakter, kalendere og Drev",
+        "intro": "Tilføj din Google-konto én gang: dens mail kan importeres helt, dens kalendere og kontakter synkroniseres, og dens Drev kan kopieres til Filer."
+      },
+      "outlook": {
+        "name": "Outlook eller Microsoft 365",
+        "short": "Outlook",
+        "hint": "Mail og kalendere; kontakter som CSV",
+        "intro": "Tilføj din Microsoft-konto: dens mail kan importeres helt, og dens kalendere synkroniseres. Kontakter kommer med som en CSV-fil eksporteret fra Outlook."
+      },
+      "imap": {
+        "name": "En anden mailserver (IMAP)",
+        "short": "IMAP",
+        "hint": "Alle mapper; kalendere og kontakter via CalDAV",
+        "intro": "Enhver udbyder med IMAP: tilføj kontoen, og importér derefter de mapper, du vælger. Kalendere og adressebøger kommer fra en CalDAV/CardDAV-konto."
+      },
+      "takeout": {
+        "name": "Google Takeout",
+        "short": "Takeout",
+        "hint": "Arkivet, Google laver af din konto",
+        "intro": "Uden at logge ind hos Google herfra: vælg Mail, Drev, Kontakter og Kalender på takeout.google.com, download zipfilen, og tag hver del ind nedenfor."
+      },
+      "drive": {
+        "name": "Google Drev",
+        "short": "Google Drev",
+        "hint": "Dit Drev kopieret til Filer",
+        "intro": "Kopieres én gang til en mappe i Filer, kun læsning hos Google. Google Docs, Sheets og Slides bliver til Office-filer."
+      },
+      "trilium": {
+        "name": "Trilium",
+        "short": "Trilium",
+        "hint": "Noter eksporteret som zip",
+        "intro": "Noter med deres træ, vedhæftninger og links, fra en Trilium-eksport."
+      },
+      "mbox": {
+        "name": "mbox-fil",
+        "short": "mbox",
+        "hint": "Thunderbird, Apple Mail, mutt",
+        "intro": "Mail gemt som mbox: hver fil (eller mappe i en zip) bliver en mappe her."
+      },
+      "eml": {
+        "name": "Beskeder (.eml)",
+        "short": ".eml",
+        "hint": "Én gemt besked eller en zip med flere",
+        "intro": "Gemte beskeder, én .eml-fil eller mange i en zip."
+      },
+      "pst": {
+        "name": "Outlook-datafil (.pst)",
+        "short": ".pst",
+        "hint": "Mailen i et Outlook-arkiv",
+        "intro": "Mailmapperne i en Outlook .pst-fil med læsestatus, flag og kategorier."
+      },
+      "vcf": {
+        "name": "Kontakter (.vcf)",
+        "short": ".vcf",
+        "hint": "vCard fra enhver adressebog",
+        "intro": "vCard-filer fra iCloud, Google, Outlook, en telefon eller et andet mailprogram."
+      },
+      "csv": {
+        "name": "Kontakter (.csv)",
+        "short": ".csv",
+        "hint": "Et regneark med kontakter",
+        "intro": "CSV fra Outlook og Google genkendes; for andre kolonner angiver du, hvilken der er hvilken."
+      },
+      "ics": {
+        "name": "Kalenderfil (.ics)",
+        "short": ".ics",
+        "hint": "Begivenheder fra en anden kalender",
+        "intro": "Begivenheder fra en .ics-fil ind i en af dine kalendere. Vil du følge en kalender, der hele tiden ændres, så abonnér i stedet på dens link under Indstillinger → Konti."
+      },
+      "pgp": {
+        "name": "PGP-nøgle",
+        "short": "PGP-nøgle",
+        "hint": "Din nøgle fra et andet mailprogram",
+        "intro": "Din private nøgle (ASCII-armeret, med dens adgangssætning), så du kan læse og signere krypteret mail her."
+      }
+    },
+    "part": {
+      "mail": "Mail",
+      "contacts": "Kontakter",
+      "calendars": "Kalendere",
+      "files": "Filer",
+      "notes": "Noter",
+      "keys": "Nøgler"
+    },
+    "note": {
+      "gmailMail": "Alle beskeder, med Gmail-etiketterne som etiketter og læst og stjernemarkeret bevaret; intet importeres to gange.",
+      "googleContacts": "De synkroniseres fra Google-kontoen (slå Kontakter til på dens kort).",
+      "googleCalendars": "De synkroniseres fra Google-kontoen, begge veje.",
+      "drive": "Kopieres til en mappe i Filer.",
+      "outlookMail": "Alle de mapper, du vælger, med læst og markeret bevaret.",
+      "outlookCalendars": "De synkroniseres fra Microsoft-kontoen.",
+      "outlookContacts": "I Outlook: Personer → Administrer → Eksportér kontakter (en .csv-fil). Importér den derefter her.",
+      "imapMail": "Alle de mapper, du vælger, placeret som mapperne her (Indbakke, Sendt, Arkiv…).",
+      "dav": "De synkroniseres fra en CalDAV/CardDAV-konto (Nextcloud, iCloud, Fastmail…).",
+      "takeoutMail": "Mail fra Takeout: zipfilen, som den er, eller .mbox-filen i den. Gmail-etiketter bliver til etiketter her.",
+      "takeoutFiles": "Drev fra Takeout, ind i en mappe i Filer.",
+      "takeoutContacts": "Takeouts Kontakter-mappe har én .vcf-fil pr. etiket: importér All Contacts.vcf.",
+      "takeoutCalendars": "Takeouts Kalender-mappe har én .ics-fil pr. kalender: importér hver af dem.",
+      "trilium": "Eksportér i Trilium den øverste note med alle dens undernoter som HTML eller Markdown.",
+      "pgp": "PGP-nøgler importeres, oprettes og eksporteres på deres egen fane."
+    },
+    "seeAlso": {
+      "takeout": "Eller importér et Takeout-arkiv i stedet",
+      "pst": "Eller importér en Outlook-datafil (.pst)",
+      "mbox": "Eller importér mbox-filer gemt af dit mailprogram"
+    },
+    "hint": {
+      "vcf": "En kontakt, der allerede er her (samme adresse, eller navn og telefon), får kun det, den mangler, så det ændrer intet at importere en fil igen.",
+      "csv": "Layouts fra Outlook og Google genkendes; for andre kolonner angiver du, hvilken der er hvilken. Kontakter, der allerede er her, får kun det, de mangler."
+    },
+    "choose": {
+      "vcf": "Importér en .vcf-fil",
+      "csv": "Importér en .csv-fil"
+    },
+    "export": {
+      "title": "Tag dine data ud",
+      "description": "Alt, du kan eksportere, efter type. Intet her sletter noget.",
+      "folder": "Mappe",
+      "mbox": "Eksportér som mbox",
+      "openAccess": "Konfigurér under Apps og adgang",
+      "openPgp": "Åbn PGP-nøgler",
+      "mail": {
+        "short": "Eksportér mail",
+        "title": "Mail",
+        "description": "En mappe som én mbox-fil (samtaler og valgte beskeder fra deres menu). Enhver mailapp kan også kopiere hele din postkasse via IMAP."
+      },
+      "contacts": {
+        "short": "Eksportér kontakter",
+        "title": "Kontakter",
+        "description": "Alle dine kontakter som vCard (.vcf) eller CSV. En gruppes medlemmer fra siden Kontakter."
+      },
+      "calendars": {
+        "short": "Eksportér kalendere",
+        "title": "Kalendere",
+        "description": "Enhver kalenderapp (Thunderbird, Apple Kalender, DAVx⁵) kopierer dine kalendere via CalDAV med en app-adgangskode."
+      },
+      "files": {
+        "short": "Eksportér filer",
+        "title": "Filer",
+        "description": "Enhver WebDAV-app (en filhåndtering, rclone) kopierer alle dine filer med en app-adgangskode."
+      },
+      "notes": {
+        "short": "Eksportér noter",
+        "title": "Noter",
+        "description": "Alle noter som Markdown-filer i en zip, med vedhæftningerne ved siden af."
+      },
+      "pgp": {
+        "short": "Eksportér en offentlig nøgle",
+        "title": "PGP-nøgler",
+        "description": "Den offentlige del af hver nøgle (.asc), fra PGP-nøgler."
+      }
+    },
+    "running": {
+      "title": "Kører nu",
+      "working": "Arbejder…",
+      "progress": "Importerer {name}",
+      "open": "Vis"
+    },
+    "ics": {
+      "hint": "Begivenheder, der allerede er her, springes over, så den samme fil kan importeres igen. Op til {max}.",
+      "choose": "Importér en .ics-fil",
+      "tooLarge": "Filen er større end {max}.",
+      "failed": "Importen mislykkedes: {error}",
+      "done": "{created, plural, one {# begivenhed importeret} other {# begivenheder importeret}}, {skipped, plural, one {# sprunget over} other {# sprunget over}}"
+    },
+    "accounts": {
+      "mailNone": {
+        "gmail": "Tilføj først din Gmail-konto; derefter kan hele dens postkasse importeres her.",
+        "microsoft": "Tilføj først din Outlook- eller Microsoft 365-konto; derefter kan hele dens postkasse importeres her.",
+        "imap": "Tilføj først kontoen (serveren, dit brugernavn og din adgangskode); derefter kan alle mapper importeres her."
+      },
+      "add": {
+        "gmail": "Tilføj Gmail",
+        "microsoft": "Tilføj Outlook eller Microsoft 365",
+        "imap": "Tilføj en mailkonto",
+        "google": "Forbind en Google-konto",
+        "caldav": "Tilføj en kalender- og kontaktkonto"
+      },
+      "mailHint": "Importér hele kontoen, som på dens kort under Indstillinger → Konti:",
+      "addAnother": "Tilføj en konto mere",
+      "syncedFrom": "Synkroniseres fra {accounts}.",
+      "googleNotSetUp": "Login med Google er ikke sat op på denne server: brug i stedet et Takeout-arkiv med .vcf- og .ics-filer.",
+      "googleNone": {
+        "calendars": "Forbind din Google-konto med Kalender markeret, så synkroniseres dens kalendere.",
+        "contacts": "Forbind din Google-konto med Kontakter markeret, så synkroniseres dens kontakter."
+      },
+      "microsoftNotSetUp": "Microsoft-kalendere er ikke sat op på denne server: eksportér kalenderen fra Outlook som en .ics-fil, og importér den.",
+      "microsoftNone": "Tilføj din Microsoft-konto med dens kalender, så synkroniseres dens kalendere.",
+      "davNotSetUp": "Kalender- og kontaktkonti er ikke tilgængelige på denne server.",
+      "davNone": "Tilføj udbyderens CalDAV/CardDAV-konto, så synkroniseres dens kalendere og adressebøger."
+    },
+    "mailFile": {
+      "hint": {
+        "takeout": "Takeout-zipfilen, som Google lavede den, eller .mbox-filen fra dens Mail-mappe.",
+        "mbox": "En mbox-fil, eller en zip med flere (en zippet Mail-mappe fra en Thunderbird-profil virker også).",
+        "eml": "Én .eml-fil, eller en zip med mange.",
+        "pst": "En Outlook .pst-fil. Har den en adgangskode, skal den først fjernes i Outlook."
+      },
+      "upload": "Upload fra denne enhed",
+      "fromFiles": "Vælg i Filer",
+      "limit": "Op til {max}",
+      "tooLarge": "Filen er større end {max}.",
+      "uploadFailed": "Uploaden stoppede: {error}. Vælg filen igen for at fortsætte, hvor den stoppede.",
+      "sending": "Uploader {name}",
+      "sendingProgress": "Uploader {name}: {done} af {total}",
+      "pauseUpload": "Pause",
+      "partly": "{done} af {total} uploadet",
+      "continue": "Fortsæt",
+      "continueHint": "Vælg den samme fil igen: uploaden fortsætter, hvor den stoppede.",
+      "sent": "Uploadet, {size}",
+      "onServer": "På serveren, {size}",
+      "use": "Importér",
+      "removeNamed": "Fjern {name}",
+      "inspecting": "Kigger på {name}…",
+      "inspectFailed": "{name} kunne ikke læses: {error}",
+      "chooseAnother": "Vælg en anden fil",
+      "noFolders": "Der blev ikke fundet mail i denne fil.",
+      "foldersLegend": "Mapper, der skal importeres, og hvor hver af dem havner",
+      "notImported": "Importeres ikke",
+      "byLabels": "Efter dens Gmail-etiketter",
+      "into": "Ind i {folder}",
+      "intoNew": "Ind i {folder} (ny)",
+      "messages": "{count, plural, one {# besked} other {# beskeder}}",
+      "prefix": "Læg dem under en mappe (valgfrit)",
+      "prefixPlaceholder": "Importeret",
+      "needed": "Op til {size} mail",
+      "room": "{size} ledigt i din postkasse",
+      "noRoom": "Der er måske ikke plads til dette i din postkasse. Beskeder, der allerede er her, springes over, så der kan stadig være plads; løber den tør for plads, stopper importen og kan genoptages, når du har frigjort plads.",
+      "start": "Start import",
+      "startAnyway": "Start alligevel",
+      "dryRunStart": "Tæl kun",
+      "dryRunHint": "Læs filen, og tæl, hvad der ville blive importeret, uden at gemme noget",
+      "dryRun": "Kun optælling",
+      "state": {
+        "running": "Kører",
+        "done": "Færdig",
+        "failed": "Mislykkedes",
+        "cancelled": "Stoppet"
+      },
+      "format": {
+        "mbox": "mbox",
+        "zip": "Zip-arkiv",
+        "pst": "Outlook-datafil"
+      },
+      "from": {
+        "upload": "uploadet",
+        "files": "fra Filer",
+        "server": "på serveren"
+      },
+      "underPrefix": "under {prefix}",
+      "progressLabel": "Importerer {name}",
+      "progressMessages": "{done} af {total} beskeder",
+      "progressBytes": "{done} af {total} læst, {count, plural, one {# besked} other {# beskeder}}",
+      "progressCount": "{count, plural, one {# besked} other {# beskeder}} indtil nu",
+      "reading": "i {folder}",
+      "stopping": "stopper…",
+      "failures": "{count, plural, one {# problem} other {# problemer}}",
+      "stop": "Stop",
+      "resume": "Fortsæt",
+      "remove": "Fjern",
+      "countImported": "{count, plural, one {# importeret} other {# importeret}}",
+      "countAlreadyHere": "{count, plural, one {# fandtes allerede her} other {# fandtes allerede her}}",
+      "countDeletedHere": "{count, plural, one {# slettet her før} other {# slettet her før}}",
+      "countDrafts": "{count, plural, one {# kladde udeladt} other {# kladder udeladt}}",
+      "countSpamTrash": "{count, plural, one {# i spam eller papirkurv udeladt} other {# i spam eller papirkurv udeladt}}",
+      "countChats": "{count, plural, one {# chat udeladt} other {# chats udeladt}}",
+      "countDeleted": "{count, plural, one {# markeret som slettet} other {# markeret som slettet}}",
+      "countNotMail": "{count, plural, one {# element, der ikke er mail} other {# elementer, der ikke er mail}}",
+      "countTooLarge": "{count, plural, one {# for stor} other {# for store}}",
+      "countFailed": "{count, plural, one {# mislykkedes} other {# mislykkedes}}"
+    }
   }
 }

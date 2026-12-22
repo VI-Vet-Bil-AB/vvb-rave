@@ -1192,7 +1192,8 @@
       "about": "Over Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notities"
+      "notes": "Notities",
+      "import": "Importeren & exporteren"
     },
     "panel": {
       "title": "Instellingen",
@@ -1879,6 +1880,106 @@
         "label": "Chataccounts",
         "description": "Je accounts op WhatsApp, Signal, Slack en andere, met + Toevoegen",
         "keywords": "chat toevoegen, opnieuw inloggen, brug"
+      },
+      "importExport": {
+        "label": "Importeren & exporteren",
+        "description": "Breng je e-mail, contacten, agenda's, bestanden en notities naar Rave, of neem ze weer mee",
+        "keywords": "importeren, exporteren, verhuizen, migreren, overstappen, overzetten, naar rave, back-up, downloaden, import, export"
+      },
+      "importGmail": {
+        "label": "Importeren uit Gmail",
+        "description": "De hele mailbox van een Gmail-account, met contacten, agenda's en Drive",
+        "keywords": "gmail, google, google workspace, e-mail importeren, migreren, overstappen van gmail"
+      },
+      "importOutlook": {
+        "label": "Importeren uit Outlook",
+        "description": "Een mailbox van Outlook.com of Microsoft 365 met de agenda's; contacten als CSV-bestand",
+        "keywords": "outlook, hotmail, live, microsoft, microsoft 365, o365, exchange, e-mail importeren, migreren"
+      },
+      "importImap": {
+        "label": "Importeren van een andere mailserver",
+        "description": "Alle mappen van een IMAP-account",
+        "keywords": "imap, mailserver, andere provider, yahoo, icloud mail, gmx, ziggo, kpn, fastmail, e-mail importeren, migreren"
+      },
+      "importTakeout": {
+        "label": "Een Google Takeout-archief importeren",
+        "description": "Het Takeout-zipbestand: de e-mail, Drive-bestanden, contacten en agenda's",
+        "keywords": "takeout, google takeout, zip, archief, gmail-export, mbox"
+      },
+      "importDrive": {
+        "label": "Een Google Drive importeren",
+        "description": "Kopieer je Google Drive naar Bestanden",
+        "keywords": "google drive, drive, gdrive, documenten, bestanden importeren"
+      },
+      "importMbox": {
+        "label": "Een mbox-bestand importeren",
+        "description": "E-mail uit Thunderbird, Apple Mail, mutt en andere",
+        "keywords": "mbox, thunderbird, apple mail, mutt, e-mailarchief, e-mail importeren"
+      },
+      "importEml": {
+        "label": ".eml-berichten importeren",
+        "description": "Opgeslagen berichten: één .eml-bestand of een zip ervan",
+        "keywords": "eml, berichtbestand, opgeslagen bericht, rfc822, e-mail importeren"
+      },
+      "importPst": {
+        "label": "Een Outlook-gegevensbestand importeren (.pst)",
+        "description": "De e-mail in een Outlook-.pst-bestand",
+        "keywords": "pst, outlook, outlook-gegevensbestand, persoonlijke mappen, archief, e-mail importeren"
+      },
+      "importVcf": {
+        "label": "Contacten importeren (.vcf)",
+        "description": "vCard-bestanden uit elk adresboek",
+        "keywords": "vcf, vcard, adresboek, contacten importeren, icloud contacten, google contacten"
+      },
+      "importCsv": {
+        "label": "Contacten importeren (.csv)",
+        "description": "Een contactenspreadsheet: Outlook, Google of je eigen kolommen",
+        "keywords": "csv, spreadsheet, excel, outlook contacten, contacten importeren"
+      },
+      "importIcs": {
+        "label": "Een agendabestand importeren",
+        "description": "Afspraken uit een .ics-bestand in een van je agenda's",
+        "keywords": "ics, ical, icalendar, agendabestand, afspraken, agenda importeren"
+      },
+      "importTrilium": {
+        "label": "Notities importeren uit Trilium",
+        "description": "Notities die uit Trilium zijn geëxporteerd (een zip)",
+        "keywords": "trilium, notities, notitieboek, zip, notities importeren"
+      },
+      "importPgp": {
+        "label": "Een PGP-sleutel importeren",
+        "description": "Je privésleutel uit een ander mailprogramma",
+        "keywords": "pgp, gpg, gnupg, openpgp, privésleutel, sleutel importeren"
+      },
+      "exportMail": {
+        "label": "E-mail exporteren (mbox)",
+        "description": "Een map als één mbox-bestand",
+        "keywords": "exporteren, export, mbox, back-up, e-mail downloaden, archief"
+      },
+      "exportContacts": {
+        "label": "Contacten exporteren",
+        "description": "Alle contacten als vCard (.vcf) of CSV",
+        "keywords": "exporteren, export, vcf, vcard, csv, back-up, contacten downloaden"
+      },
+      "exportCalendars": {
+        "label": "Agenda's exporteren",
+        "description": "Kopieer je agenda's met elke CalDAV-app",
+        "keywords": "exporteren, export, caldav, ics, back-up, agenda-app"
+      },
+      "exportFiles": {
+        "label": "Bestanden exporteren",
+        "description": "Kopieer al je bestanden met elke WebDAV-app",
+        "keywords": "exporteren, export, webdav, back-up, bestanden downloaden"
+      },
+      "exportNotes": {
+        "label": "Notities exporteren",
+        "description": "Elke notitie als Markdown in een zip",
+        "keywords": "exporteren, export, markdown, zip, back-up, notities"
+      },
+      "exportPgp": {
+        "label": "Een openbare PGP-sleutel exporteren",
+        "description": "Het openbare deel van je sleutels (.asc), om aan anderen te geven",
+        "keywords": "exporteren, export, pgp, gpg, openbare sleutel, asc"
       }
     },
     "mailbox": {
@@ -4392,7 +4493,11 @@
       "calendarInvitesDemo": "De demo verstuurt geen uitnodigingen.",
       "calendarInvitesExpired": "De uitnodigingen hebben 14 dagen op je aanmelding gewacht en zijn niet verstuurd.",
       "calendarTooManyGuests": "Een afspraak kan hoogstens 100 gasten hebben.",
-      "calendarOrganizerInvalid": "Kies een van je eigen adressen om uitnodigingen vanaf te versturen."
+      "calendarOrganizerInvalid": "Kies een van je eigen adressen om uitnodigingen vanaf te versturen.",
+      "mailImportGone": "Het bestand is er niet meer. Kies het opnieuw.",
+      "mailImportNoRoom": "Hier is niet genoeg ruimte voor: op de schijf van de server voor het bestand, of in je mailbox voor de e-mail erin.",
+      "mailImportBusy": "Er loopt al een andere e-mailimport. Er loopt er één tegelijk; stop die of wacht tot hij klaar is.",
+      "mailImportUpload": "De upload is niet gelukt. Kies het bestand opnieuw om verder te gaan waar hij stopte."
     }
   },
   "compose": {
@@ -6804,7 +6909,9 @@
       "connectExpired": "Het inloggen bij Google duurde te lang; probeer het opnieuw.",
       "connectFailed": "Google heeft de aanmelding niet geaccepteerd; probeer het opnieuw.",
       "connectUnavailable": "Inloggen met Google is niet ingesteld op deze server.",
-      "demoOff": "Importeren staat uit in de demo: die kan geen verbinding maken met Google en geen uploads aannemen. In je eigen Rave haal je hier bestanden op uit Google Drive, of uit een Takeout-archief zonder bij Google in te loggen."
+      "demoOff": "Importeren staat uit in de demo: die kan geen verbinding maken met Google en geen uploads aannemen. In je eigen Rave haal je hier bestanden op uit Google Drive, of uit een Takeout-archief zonder bij Google in te loggen.",
+      "moreWays": "E-mail, contacten, agenda's en notities van elders:",
+      "moreWaysLink": "Instellingen → Importeren & exporteren"
     },
     "saveEditedImageHint": "De bewerkte afbeelding wordt opgeslagen als nieuw bestand met een link naar het bericht.",
     "dragItems": "{count, plural, one {# item} other {# items}}",
@@ -6927,7 +7034,9 @@
     },
     "insertInNote": "Invoegen uit Bestanden",
     "linkToFile": "{count, plural, =0 {Naar het bestand linken} one {Naar het bestand linken} other {Naar de bestanden linken}}",
-    "linkToFileHint": "Een link naar het bestand in Bestanden opent het zoals het dan is, ook na latere wijzigingen; Bijvoegen bewaart het bestand in de notitie zoals het nu is"
+    "linkToFileHint": "Een link naar het bestand in Bestanden opent het zoals het dan is, ook na latere wijzigingen; Bijvoegen bewaart het bestand in de notitie zoals het nu is",
+    "pickFile": "Kies een bestand in Bestanden",
+    "pickConfirm": "Kiezen"
   },
   "imageMenu": {
     "label": "Afbeelding",
@@ -7232,5 +7341,303 @@
     "fix": "Oplossen",
     "details": "Details",
     "dismiss": "Verbergen"
+  },
+  "importExport": {
+    "title": "Importeren & exporteren",
+    "description": "Overstappen naar Rave: kies waar je gegevens nu staan en zie wat er meekomt en hoe. Daaronder alles wat je weer mee kunt nemen.",
+    "demo": "De demo kan niets importeren en geen verbinding maken met andere servers; deze pagina laat zien wat een eigen Rave-server biedt.",
+    "pickTitle": "Je gegevens meenemen",
+    "pickDescription": "Waar staan ze nu?",
+    "openAll": "Alles van Importeren & exporteren",
+    "fromSource": "Uit {name}",
+    "checklist": "Wat er mee kan komen",
+    "openPgp": "PGP-sleutels openen",
+    "group": {
+      "accounts": "Een account waarop je inlogt",
+      "archives": "Een export of archief",
+      "files": "Een bestand"
+    },
+    "feature": {
+      "mail": "Haal e-mail binnen uit een ander account of een bestand, en neem die weer mee als mbox.",
+      "calendar": "Haal agenda's binnen uit een bestand of een ander account, en kopieer ze weer met elke agenda-app.",
+      "contacts": "Haal contacten binnen uit een bestand of een ander account, en neem ze weer mee als vCard of CSV.",
+      "files": "Haal een Google Drive of een Takeout-archief binnen, en kopieer je bestanden weer met elke WebDAV-app.",
+      "notes": "Haal notities binnen uit Trilium, en neem ze weer mee als Markdown."
+    },
+    "source": {
+      "gmail": {
+        "name": "Gmail",
+        "short": "Gmail",
+        "hint": "E-mail, contacten, agenda's en Drive",
+        "intro": "Voeg je Google-account één keer toe: de e-mail kan volledig worden geïmporteerd, de agenda's en contacten worden gesynchroniseerd en de Drive kan naar Bestanden worden gekopieerd."
+      },
+      "outlook": {
+        "name": "Outlook of Microsoft 365",
+        "short": "Outlook",
+        "hint": "E-mail en agenda's; contacten als CSV",
+        "intro": "Voeg je Microsoft-account toe: de e-mail kan volledig worden geïmporteerd en de agenda's worden gesynchroniseerd. Contacten komen mee als CSV-bestand dat je uit Outlook exporteert."
+      },
+      "imap": {
+        "name": "Andere mailserver (IMAP)",
+        "short": "IMAP",
+        "hint": "Alle mappen; agenda's en contacten via CalDAV",
+        "intro": "Elke provider met IMAP: voeg het account toe en importeer dan elke map die je kiest. Agenda's en adresboeken komen uit een CalDAV/CardDAV-account."
+      },
+      "takeout": {
+        "name": "Google Takeout",
+        "short": "Takeout",
+        "hint": "Het archief dat Google van je account maakt",
+        "intro": "Zonder hier bij Google in te loggen: kies op takeout.google.com Mail, Drive, Contacten en Agenda, download de zip en haal elk deel hieronder binnen."
+      },
+      "drive": {
+        "name": "Google Drive",
+        "short": "Google Drive",
+        "hint": "Je Drive gekopieerd naar Bestanden",
+        "intro": "Eén keer gekopieerd naar een map in Bestanden, bij Google alleen gelezen. Google Documenten, Spreadsheets en Presentaties worden Office-bestanden."
+      },
+      "trilium": {
+        "name": "Trilium",
+        "short": "Trilium",
+        "hint": "Notities geëxporteerd als zip",
+        "intro": "Notities met hun boomstructuur, bijlagen en links, uit een Trilium-export."
+      },
+      "mbox": {
+        "name": "mbox-bestand",
+        "short": "mbox",
+        "hint": "Thunderbird, Apple Mail, mutt",
+        "intro": "E-mail opgeslagen als mbox: elk bestand (of elke map in een zip) wordt hier een map."
+      },
+      "eml": {
+        "name": "Berichten (.eml)",
+        "short": ".eml",
+        "hint": "Eén opgeslagen bericht of een zip ervan",
+        "intro": "Opgeslagen berichten, één .eml-bestand of veel in een zip."
+      },
+      "pst": {
+        "name": "Outlook-gegevensbestand (.pst)",
+        "short": ".pst",
+        "hint": "De e-mail in een Outlook-archief",
+        "intro": "De e-mailmappen van een Outlook-.pst-bestand met hun leesstatus, markeringen en categorieën."
+      },
+      "vcf": {
+        "name": "Contacten (.vcf)",
+        "short": ".vcf",
+        "hint": "vCard uit elk adresboek",
+        "intro": "vCard-bestanden uit iCloud, Google, Outlook, een telefoon of een ander mailprogramma."
+      },
+      "csv": {
+        "name": "Contacten (.csv)",
+        "short": ".csv",
+        "hint": "Een contactenspreadsheet",
+        "intro": "De CSV van Outlook en Google wordt herkend; bij andere kolommen geef je aan welke wat is."
+      },
+      "ics": {
+        "name": "Agendabestand (.ics)",
+        "short": ".ics",
+        "hint": "Afspraken uit een andere agenda",
+        "intro": "Afspraken uit een .ics-bestand in een van je agenda's. Wil je een agenda volgen die steeds verandert, abonneer je dan op de link bij Instellingen → Accounts."
+      },
+      "pgp": {
+        "name": "PGP-sleutel",
+        "short": "PGP-sleutel",
+        "hint": "Je sleutel uit een ander mailprogramma",
+        "intro": "Je privésleutel (ASCII-armored, met de wachtwoordzin), om hier versleutelde e-mail te lezen en te ondertekenen."
+      }
+    },
+    "part": {
+      "mail": "E-mail",
+      "contacts": "Contacten",
+      "calendars": "Agenda's",
+      "files": "Bestanden",
+      "notes": "Notities",
+      "keys": "Sleutels"
+    },
+    "note": {
+      "gmailMail": "Elk bericht met zijn Gmail-labels als labels, gelezen en met ster blijven behouden; niets wordt twee keer geïmporteerd.",
+      "googleContacts": "Ze worden gesynchroniseerd vanuit het Google-account (zet Contacten aan op de kaart).",
+      "googleCalendars": "Ze worden gesynchroniseerd vanuit het Google-account, in beide richtingen.",
+      "drive": "Gekopieerd naar een map in Bestanden.",
+      "outlookMail": "Elke map die je kiest, gelezen en gemarkeerd blijven behouden.",
+      "outlookCalendars": "Ze worden gesynchroniseerd vanuit het Microsoft-account.",
+      "outlookContacts": "In Outlook: Personen → Beheren → Contactpersonen exporteren (een .csv-bestand). Importeer het daarna hier.",
+      "imapMail": "Elke map die je kiest, ingedeeld zoals de mappen hier (Inbox, Verzonden, Archief…).",
+      "dav": "Ze worden gesynchroniseerd vanuit een CalDAV/CardDAV-account (Nextcloud, iCloud, Fastmail…).",
+      "takeoutMail": "Mail uit Takeout: de zip zoals hij is, of de .mbox erin. Gmail-labels worden labels.",
+      "takeoutFiles": "Drive uit Takeout, naar een map in Bestanden.",
+      "takeoutContacts": "De map Contacten in Takeout heeft een .vcf-bestand per label: importeer All Contacts.vcf.",
+      "takeoutCalendars": "De map Agenda in Takeout heeft een .ics-bestand per agenda: importeer ze een voor een.",
+      "trilium": "Exporteer in Trilium de bovenste notitie met alle onderliggende notities als HTML of Markdown.",
+      "pgp": "PGP-sleutels worden op een eigen tabblad geïmporteerd, aangemaakt en geëxporteerd."
+    },
+    "seeAlso": {
+      "takeout": "Of importeer in plaats daarvan een Takeout-archief",
+      "pst": "Of importeer een Outlook-gegevensbestand (.pst)",
+      "mbox": "Of importeer mbox-bestanden die je mailprogramma heeft opgeslagen"
+    },
+    "hint": {
+      "vcf": "Een contact dat hier al staat (hetzelfde adres, of naam en telefoon) krijgt alleen wat het mist, dus een bestand opnieuw importeren verandert niets.",
+      "csv": "De indelingen van Outlook en Google worden herkend; bij andere kolommen geef je aan welke wat is. Contacten die hier al staan krijgen alleen wat ze missen."
+    },
+    "choose": {
+      "vcf": "Een .vcf-bestand importeren",
+      "csv": "Een .csv-bestand importeren"
+    },
+    "export": {
+      "title": "Je gegevens meenemen",
+      "description": "Alles wat je kunt exporteren, per soort. Hier wordt niets verwijderd.",
+      "folder": "Map",
+      "mbox": "Exporteren als mbox",
+      "openAccess": "Instellen in Apps & toegang",
+      "openPgp": "PGP-sleutels openen",
+      "mail": {
+        "short": "E-mail exporteren",
+        "title": "E-mail",
+        "description": "Een map als één mbox-bestand (gesprekken en geselecteerde berichten via hun menu). Elke mailapp kan ook je hele mailbox kopiëren via IMAP."
+      },
+      "contacts": {
+        "short": "Contacten exporteren",
+        "title": "Contacten",
+        "description": "Al je contacten als vCard (.vcf) of CSV. De leden van een groep via de pagina Contacten."
+      },
+      "calendars": {
+        "short": "Agenda's exporteren",
+        "title": "Agenda's",
+        "description": "Elke agenda-app (Thunderbird, Apple Agenda, DAVx⁵) kopieert je agenda's via CalDAV met een app-wachtwoord."
+      },
+      "files": {
+        "short": "Bestanden exporteren",
+        "title": "Bestanden",
+        "description": "Elke WebDAV-app (een bestandsbeheerder, rclone) kopieert al je bestanden met een app-wachtwoord."
+      },
+      "notes": {
+        "short": "Notities exporteren",
+        "title": "Notities",
+        "description": "Elke notitie als Markdown-bestand in een zip, met de bijlagen ernaast."
+      },
+      "pgp": {
+        "short": "Een openbare sleutel exporteren",
+        "title": "PGP-sleutels",
+        "description": "Het openbare deel van elke sleutel (.asc), via PGP-sleutels."
+      }
+    },
+    "running": {
+      "title": "Nu bezig",
+      "working": "Bezig…",
+      "progress": "{name} importeren",
+      "open": "Tonen"
+    },
+    "ics": {
+      "hint": "Afspraken die hier al staan worden overgeslagen, dus hetzelfde bestand kan opnieuw worden geïmporteerd. Tot {max}.",
+      "choose": "Een .ics-bestand importeren",
+      "tooLarge": "Het bestand is groter dan {max}.",
+      "failed": "Het importeren is mislukt: {error}",
+      "done": "{created, plural, one {# afspraak geïmporteerd} other {# afspraken geïmporteerd}}, {skipped, plural, one {# overgeslagen} other {# overgeslagen}}"
+    },
+    "accounts": {
+      "mailNone": {
+        "gmail": "Voeg eerst je Gmail-account toe; daarna kan de hele mailbox hier worden geïmporteerd.",
+        "microsoft": "Voeg eerst je Outlook- of Microsoft 365-account toe; daarna kan de hele mailbox hier worden geïmporteerd.",
+        "imap": "Voeg eerst het account toe (de server, je gebruikersnaam en wachtwoord); daarna kan elke map hier worden geïmporteerd."
+      },
+      "add": {
+        "gmail": "Gmail toevoegen",
+        "microsoft": "Outlook of Microsoft 365 toevoegen",
+        "imap": "Een e-mailaccount toevoegen",
+        "google": "Een Google-account koppelen",
+        "caldav": "Een agenda- en contactenaccount toevoegen"
+      },
+      "mailHint": "Importeer het hele account, zoals op de kaart bij Instellingen → Accounts:",
+      "addAnother": "Nog een account toevoegen",
+      "syncedFrom": "Gesynchroniseerd vanuit {accounts}.",
+      "googleNotSetUp": "Inloggen met Google is niet ingesteld op deze server: gebruik in plaats daarvan een Takeout-archief met .vcf- en .ics-bestanden.",
+      "googleNone": {
+        "calendars": "Koppel je Google-account met Agenda aangevinkt, dan worden de agenda's gesynchroniseerd.",
+        "contacts": "Koppel je Google-account met Contacten aangevinkt, dan worden de contacten gesynchroniseerd."
+      },
+      "microsoftNotSetUp": "Microsoft-agenda's zijn niet ingesteld op deze server: exporteer de agenda uit Outlook als .ics-bestand en importeer dat.",
+      "microsoftNone": "Voeg je Microsoft-account toe met de agenda, dan worden de agenda's gesynchroniseerd.",
+      "davNotSetUp": "Agenda- en contactenaccounts zijn niet beschikbaar op deze server.",
+      "davNone": "Voeg het CalDAV/CardDAV-account van de provider toe, dan worden de agenda's en adresboeken gesynchroniseerd."
+    },
+    "mailFile": {
+      "hint": {
+        "takeout": "De Takeout-zip zoals Google hem maakte, of de .mbox uit de map Mail.",
+        "mbox": "Een mbox-bestand, of een zip met meerdere (de gezipte Mail-map van een Thunderbird-profiel werkt ook).",
+        "eml": "Eén .eml-bestand, of een zip met veel.",
+        "pst": "Een Outlook-.pst-bestand. Bij een bestand met wachtwoord moet dat eerst in Outlook worden verwijderd."
+      },
+      "upload": "Uploaden vanaf dit apparaat",
+      "fromFiles": "Kiezen in Bestanden",
+      "limit": "Tot {max}",
+      "tooLarge": "Het bestand is groter dan {max}.",
+      "uploadFailed": "De upload is gestopt: {error}. Kies het bestand opnieuw om verder te gaan waar hij stopte.",
+      "sending": "{name} uploaden",
+      "sendingProgress": "{name} uploaden: {done} van {total}",
+      "pauseUpload": "Pauzeren",
+      "partly": "{done} van {total} geüpload",
+      "continue": "Doorgaan",
+      "continueHint": "Kies hetzelfde bestand opnieuw: de upload gaat verder waar hij stopte.",
+      "sent": "Geüpload, {size}",
+      "onServer": "Op de server, {size}",
+      "use": "Importeren",
+      "removeNamed": "{name} verwijderen",
+      "inspecting": "{name} bekijken…",
+      "inspectFailed": "{name} kon niet worden gelezen: {error}",
+      "chooseAnother": "Een ander bestand kiezen",
+      "noFolders": "Geen e-mail gevonden in dit bestand.",
+      "foldersLegend": "Te importeren mappen, en waar elke map heen gaat",
+      "notImported": "Niet geïmporteerd",
+      "byLabels": "Volgens de Gmail-labels",
+      "into": "Naar {folder}",
+      "intoNew": "Naar {folder} (nieuw)",
+      "messages": "{count, plural, one {# bericht} other {# berichten}}",
+      "prefix": "Onder een map plaatsen (optioneel)",
+      "prefixPlaceholder": "Geïmporteerd",
+      "needed": "Tot {size} aan e-mail",
+      "room": "{size} vrij in je mailbox",
+      "noRoom": "Dit past misschien niet in je mailbox. Berichten die hier al staan worden overgeslagen, dus het kan toch passen; raakt de ruimte op, dan stopt de import en kun je hem hervatten nadat je ruimte hebt gemaakt.",
+      "start": "Import starten",
+      "startAnyway": "Toch starten",
+      "dryRunStart": "Alleen tellen",
+      "dryRunHint": "Het bestand lezen en tellen wat er geïmporteerd zou worden, zonder iets op te slaan",
+      "dryRun": "Alleen tellen",
+      "state": {
+        "running": "Bezig",
+        "done": "Klaar",
+        "failed": "Mislukt",
+        "cancelled": "Gestopt"
+      },
+      "format": {
+        "mbox": "mbox",
+        "zip": "Zip-archief",
+        "pst": "Outlook-gegevensbestand"
+      },
+      "from": {
+        "upload": "geüpload",
+        "files": "uit Bestanden",
+        "server": "op de server"
+      },
+      "underPrefix": "onder {prefix}",
+      "progressLabel": "{name} importeren",
+      "progressMessages": "{done} van {total} berichten",
+      "progressBytes": "{done} van {total} gelezen, {count, plural, one {# bericht} other {# berichten}}",
+      "progressCount": "{count, plural, one {# bericht} other {# berichten}} tot nu toe",
+      "reading": "in {folder}",
+      "stopping": "stoppen…",
+      "failures": "{count, plural, one {# probleem} other {# problemen}}",
+      "stop": "Stoppen",
+      "resume": "Hervatten",
+      "remove": "Verwijderen",
+      "countImported": "{count, plural, one {# geïmporteerd} other {# geïmporteerd}}",
+      "countAlreadyHere": "{count, plural, one {# stond hier al} other {# stonden hier al}}",
+      "countDeletedHere": "{count, plural, one {# hier eerder verwijderd} other {# hier eerder verwijderd}}",
+      "countDrafts": "{count, plural, one {# concept weggelaten} other {# concepten weggelaten}}",
+      "countSpamTrash": "{count, plural, one {# in spam of prullenbak weggelaten} other {# in spam of prullenbak weggelaten}}",
+      "countChats": "{count, plural, one {# chat weggelaten} other {# chats weggelaten}}",
+      "countDeleted": "{count, plural, one {# gemarkeerd als verwijderd} other {# gemarkeerd als verwijderd}}",
+      "countNotMail": "{count, plural, one {# item dat geen e-mail is} other {# items die geen e-mail zijn}}",
+      "countTooLarge": "{count, plural, one {# te groot} other {# te groot}}",
+      "countFailed": "{count, plural, one {# mislukt} other {# mislukt}}"
+    }
   }
 }

@@ -1192,7 +1192,8 @@
       "about": "Über Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "import": "Import & Export"
     },
     "panel": {
       "title": "Einstellungen",
@@ -1879,6 +1880,106 @@
         "label": "Chat-Konten",
         "description": "Deine Konten bei WhatsApp, Signal, Slack und anderen, mit + Hinzufügen",
         "keywords": "chat hinzufügen, erneut anmelden, brücke"
+      },
+      "importExport": {
+        "label": "Import & Export",
+        "description": "Bring deine E-Mails, Kontakte, Kalender, Dateien und Notizen zu Rave oder nimm sie wieder mit",
+        "keywords": "importieren, exportieren, umziehen, migrieren, wechseln, übernehmen, zu rave wechseln, sicherung, backup, herunterladen, import, export"
+      },
+      "importGmail": {
+        "label": "Aus Gmail importieren",
+        "description": "Das ganze Postfach eines Gmail-Kontos, seine Kontakte, Kalender und Drive",
+        "keywords": "gmail, google, google workspace, e-mail importieren, migrieren, von gmail umziehen"
+      },
+      "importOutlook": {
+        "label": "Aus Outlook importieren",
+        "description": "Ein Postfach von Outlook.com oder Microsoft 365 mit seinen Kalendern; Kontakte als CSV-Datei",
+        "keywords": "outlook, hotmail, live, microsoft, microsoft 365, o365, exchange, e-mail importieren, migrieren"
+      },
+      "importImap": {
+        "label": "Von einem anderen Mailserver importieren",
+        "description": "Alle Ordner eines IMAP-Kontos",
+        "keywords": "imap, mailserver, anderer anbieter, yahoo, icloud mail, gmx, web.de, fastmail, e-mail importieren, migrieren"
+      },
+      "importTakeout": {
+        "label": "Google-Takeout-Archiv importieren",
+        "description": "Die Takeout-ZIP-Datei: ihre E-Mails, Drive-Dateien, Kontakte und Kalender",
+        "keywords": "takeout, google takeout, zip, archiv, gmail-export, mbox"
+      },
+      "importDrive": {
+        "label": "Google Drive importieren",
+        "description": "Dein Google Drive in Dateien kopieren",
+        "keywords": "google drive, drive, gdrive, dokumente, dateien importieren"
+      },
+      "importMbox": {
+        "label": "mbox-Datei importieren",
+        "description": "E-Mails aus Thunderbird, Apple Mail, mutt und anderen",
+        "keywords": "mbox, thunderbird, apple mail, mutt, e-mail-archiv, e-mail importieren"
+      },
+      "importEml": {
+        "label": ".eml-Nachrichten importieren",
+        "description": "Gespeicherte Nachrichten: eine .eml-Datei oder eine ZIP-Datei davon",
+        "keywords": "eml, nachrichtendatei, gespeicherte nachricht, rfc822, e-mail importieren"
+      },
+      "importPst": {
+        "label": "Outlook-Datendatei importieren (.pst)",
+        "description": "Die E-Mails in einer Outlook-.pst-Datei",
+        "keywords": "pst, outlook, outlook-datendatei, persönliche ordner, archiv, e-mail importieren"
+      },
+      "importVcf": {
+        "label": "Kontakte importieren (.vcf)",
+        "description": "vCard-Dateien aus jedem Adressbuch",
+        "keywords": "vcf, vcard, adressbuch, kontakte importieren, icloud kontakte, google kontakte"
+      },
+      "importCsv": {
+        "label": "Kontakte importieren (.csv)",
+        "description": "Eine Kontakttabelle: Outlook, Google oder eigene Spalten",
+        "keywords": "csv, tabelle, excel, outlook kontakte, kontakte importieren"
+      },
+      "importIcs": {
+        "label": "Kalenderdatei importieren",
+        "description": "Termine aus einer .ics-Datei in einen deiner Kalender",
+        "keywords": "ics, ical, icalendar, kalenderdatei, termine, kalender importieren"
+      },
+      "importTrilium": {
+        "label": "Notizen aus Trilium importieren",
+        "description": "Aus Trilium exportierte Notizen (eine ZIP-Datei)",
+        "keywords": "trilium, notizen, notizbuch, zip, notizen importieren"
+      },
+      "importPgp": {
+        "label": "PGP-Schlüssel importieren",
+        "description": "Dein privater Schlüssel aus einem anderen E-Mail-Programm",
+        "keywords": "pgp, gpg, gnupg, openpgp, privater schlüssel, schlüssel importieren"
+      },
+      "exportMail": {
+        "label": "E-Mails exportieren (mbox)",
+        "description": "Ein Ordner als eine mbox-Datei",
+        "keywords": "exportieren, export, mbox, sicherung, backup, e-mails herunterladen, archiv"
+      },
+      "exportContacts": {
+        "label": "Kontakte exportieren",
+        "description": "Alle Kontakte als vCard (.vcf) oder CSV",
+        "keywords": "exportieren, export, vcf, vcard, csv, sicherung, backup, kontakte herunterladen"
+      },
+      "exportCalendars": {
+        "label": "Kalender exportieren",
+        "description": "Kopiere deine Kalender mit jeder CalDAV-App",
+        "keywords": "exportieren, export, caldav, ics, sicherung, backup, kalender-app"
+      },
+      "exportFiles": {
+        "label": "Dateien exportieren",
+        "description": "Kopiere alle deine Dateien mit jeder WebDAV-App",
+        "keywords": "exportieren, export, webdav, sicherung, backup, dateien herunterladen"
+      },
+      "exportNotes": {
+        "label": "Notizen exportieren",
+        "description": "Jede Notiz als Markdown in einer ZIP-Datei",
+        "keywords": "exportieren, export, markdown, zip, sicherung, backup, notizen"
+      },
+      "exportPgp": {
+        "label": "Öffentlichen PGP-Schlüssel exportieren",
+        "description": "Der öffentliche Teil deiner Schlüssel (.asc), zum Weitergeben",
+        "keywords": "exportieren, export, pgp, gpg, öffentlicher schlüssel, asc"
       }
     },
     "mailbox": {
@@ -4392,7 +4493,11 @@
       "calendarInvitesDemo": "Die Demo verschickt keine Einladungen.",
       "calendarInvitesExpired": "Die Einladungen haben 14 Tage auf deine Anmeldung gewartet und wurden nicht verschickt.",
       "calendarTooManyGuests": "Ein Termin kann höchstens 100 Gäste haben.",
-      "calendarOrganizerInvalid": "Wähle eine deiner eigenen Adressen als Absender der Einladungen."
+      "calendarOrganizerInvalid": "Wähle eine deiner eigenen Adressen als Absender der Einladungen.",
+      "mailImportGone": "Die Datei ist nicht mehr da. Wähle sie erneut aus.",
+      "mailImportNoRoom": "Dafür ist nicht genug Platz: auf der Festplatte des Servers für die Datei oder in deinem Postfach für ihre E-Mails.",
+      "mailImportBusy": "Ein anderer E-Mail-Import läuft. Es läuft immer nur einer; halte ihn an oder warte, bis er fertig ist.",
+      "mailImportUpload": "Der Upload ist nicht durchgegangen. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist."
     }
   },
   "compose": {
@@ -6804,7 +6909,9 @@
       "connectExpired": "Die Anmeldung bei Google hat zu lange gedauert; versuche es erneut.",
       "connectFailed": "Google hat die Anmeldung nicht akzeptiert; versuche es erneut.",
       "connectUnavailable": "Die Anmeldung mit Google ist auf diesem Server nicht eingerichtet.",
-      "demoOff": "Importieren ist in der Demo ausgeschaltet: Sie kann keine Verbindung zu Google herstellen und keine Uploads annehmen. In deinem eigenen Rave holst du hier Dateien aus Google Drive oder aus einem Takeout-Archiv, ohne dich bei Google anzumelden."
+      "demoOff": "Importieren ist in der Demo ausgeschaltet: Sie kann keine Verbindung zu Google herstellen und keine Uploads annehmen. In deinem eigenen Rave holst du hier Dateien aus Google Drive oder aus einem Takeout-Archiv, ohne dich bei Google anzumelden.",
+      "moreWays": "E-Mails, Kontakte, Kalender und Notizen von anderswo:",
+      "moreWaysLink": "Einstellungen → Import & Export"
     },
     "saveEditedImageHint": "Das bearbeitete Bild wird als neue Datei mit einem Link zu seiner Nachricht gespeichert.",
     "dragItems": "{count, plural, one {# Element} other {# Elemente}}",
@@ -6927,7 +7034,9 @@
     },
     "insertInNote": "Aus Dateien einfügen",
     "linkToFile": "{count, plural, =0 {Auf die Datei verlinken} one {Auf die Datei verlinken} other {Auf die Dateien verlinken}}",
-    "linkToFileHint": "Ein Link auf die Datei in Dateien öffnet sie so, wie sie dann ist, auch nach späteren Änderungen; Anhängen behält die Datei in der Notiz, wie sie jetzt ist"
+    "linkToFileHint": "Ein Link auf die Datei in Dateien öffnet sie so, wie sie dann ist, auch nach späteren Änderungen; Anhängen behält die Datei in der Notiz, wie sie jetzt ist",
+    "pickFile": "Datei in Dateien auswählen",
+    "pickConfirm": "Auswählen"
   },
   "imageMenu": {
     "label": "Bild",
@@ -7232,5 +7341,303 @@
     "fix": "Beheben",
     "details": "Details",
     "dismiss": "Ausblenden"
+  },
+  "importExport": {
+    "title": "Import & Export",
+    "description": "Umzug zu Rave: Wähle, wo deine Daten jetzt sind, und sieh, was wie herüberkommt. Darunter alles, was du wieder mitnehmen kannst.",
+    "demo": "Die Demo kann nichts importieren und sich nicht mit anderen Servern verbinden; diese Seite zeigt, was ein eigener Rave-Server bietet.",
+    "pickTitle": "Deine Daten mitbringen",
+    "pickDescription": "Wo sind sie jetzt?",
+    "openAll": "Ganz Import & Export",
+    "fromSource": "Aus {name}",
+    "checklist": "Was herüberkommen kann",
+    "openPgp": "PGP-Schlüssel öffnen",
+    "group": {
+      "accounts": "Ein Konto, bei dem du dich anmeldest",
+      "archives": "Ein Export oder Archiv",
+      "files": "Eine Datei"
+    },
+    "feature": {
+      "mail": "Hol E-Mails aus einem anderen Konto oder einer Datei und nimm sie als mbox wieder mit.",
+      "calendar": "Hol Kalender aus einer Datei oder einem anderen Konto und kopiere sie mit jeder Kalender-App wieder heraus.",
+      "contacts": "Hol Kontakte aus einer Datei oder einem anderen Konto und nimm sie als vCard oder CSV wieder mit.",
+      "files": "Hol ein Google Drive oder ein Takeout-Archiv und kopiere deine Dateien mit jeder WebDAV-App wieder heraus.",
+      "notes": "Hol Notizen aus Trilium und nimm sie als Markdown wieder mit."
+    },
+    "source": {
+      "gmail": {
+        "name": "Gmail",
+        "short": "Gmail",
+        "hint": "E-Mails, Kontakte, Kalender und Drive",
+        "intro": "Füge dein Google-Konto einmal hinzu: Seine E-Mails lassen sich vollständig importieren, seine Kalender und Kontakte werden synchronisiert und sein Drive kann in Dateien kopiert werden."
+      },
+      "outlook": {
+        "name": "Outlook oder Microsoft 365",
+        "short": "Outlook",
+        "hint": "E-Mails und Kalender; Kontakte als CSV",
+        "intro": "Füge dein Microsoft-Konto hinzu: Seine E-Mails lassen sich vollständig importieren und seine Kalender werden synchronisiert. Kontakte kommen als CSV-Datei, die du aus Outlook exportierst."
+      },
+      "imap": {
+        "name": "Anderer Mailserver (IMAP)",
+        "short": "IMAP",
+        "hint": "Alle Ordner; Kalender und Kontakte über CalDAV",
+        "intro": "Jeder Anbieter mit IMAP: Füge das Konto hinzu und importiere dann jeden Ordner, den du wählst. Kalender und Adressbücher kommen aus einem CalDAV/CardDAV-Konto."
+      },
+      "takeout": {
+        "name": "Google Takeout",
+        "short": "Takeout",
+        "hint": "Das Archiv, das Google von deinem Konto erstellt",
+        "intro": "Ohne dich von hier aus bei Google anzumelden: Wähle auf takeout.google.com Mail, Drive, Kontakte und Kalender, lade die ZIP-Datei herunter und bring jeden Teil unten herein."
+      },
+      "drive": {
+        "name": "Google Drive",
+        "short": "Google Drive",
+        "hint": "Dein Drive in Dateien kopiert",
+        "intro": "Einmal in einen Ordner in Dateien kopiert, bei Google nur gelesen. Google Docs, Tabellen und Präsentationen werden zu Office-Dateien."
+      },
+      "trilium": {
+        "name": "Trilium",
+        "short": "Trilium",
+        "hint": "Als ZIP-Datei exportierte Notizen",
+        "intro": "Notizen mit ihrem Baum, Anhängen und Links aus einem Trilium-Export."
+      },
+      "mbox": {
+        "name": "mbox-Datei",
+        "short": "mbox",
+        "hint": "Thunderbird, Apple Mail, mutt",
+        "intro": "Als mbox gespeicherte E-Mails: Jede Datei (oder jeder Ordner in einer ZIP-Datei) wird hier zu einem Ordner."
+      },
+      "eml": {
+        "name": "Nachrichten (.eml)",
+        "short": ".eml",
+        "hint": "Eine gespeicherte Nachricht oder eine ZIP-Datei davon",
+        "intro": "Gespeicherte Nachrichten, eine .eml-Datei oder viele in einer ZIP-Datei."
+      },
+      "pst": {
+        "name": "Outlook-Datendatei (.pst)",
+        "short": ".pst",
+        "hint": "Die E-Mails in einem Outlook-Archiv",
+        "intro": "Die E-Mail-Ordner einer Outlook-.pst-Datei mit Lesestatus, Markierungen und Kategorien."
+      },
+      "vcf": {
+        "name": "Kontakte (.vcf)",
+        "short": ".vcf",
+        "hint": "vCard aus jedem Adressbuch",
+        "intro": "vCard-Dateien aus iCloud, Google, Outlook, einem Telefon oder einem anderen E-Mail-Programm."
+      },
+      "csv": {
+        "name": "Kontakte (.csv)",
+        "short": ".csv",
+        "hint": "Eine Kontakttabelle",
+        "intro": "Die CSV von Outlook und Google wird erkannt; bei anderen Spalten gibst du an, welche was ist."
+      },
+      "ics": {
+        "name": "Kalenderdatei (.ics)",
+        "short": ".ics",
+        "hint": "Termine aus einem anderen Kalender",
+        "intro": "Termine aus einer .ics-Datei in einen deiner Kalender. Um einem Kalender zu folgen, der sich laufend ändert, abonniere stattdessen seinen Link unter Einstellungen → Konten."
+      },
+      "pgp": {
+        "name": "PGP-Schlüssel",
+        "short": "PGP-Schlüssel",
+        "hint": "Dein Schlüssel aus einem anderen E-Mail-Programm",
+        "intro": "Dein privater Schlüssel (ASCII-armored, mit seiner Passphrase), um hier verschlüsselte E-Mails zu lesen und zu signieren."
+      }
+    },
+    "part": {
+      "mail": "E-Mails",
+      "contacts": "Kontakte",
+      "calendars": "Kalender",
+      "files": "Dateien",
+      "notes": "Notizen",
+      "keys": "Schlüssel"
+    },
+    "note": {
+      "gmailMail": "Jede Nachricht mit ihren Labels als Tags, gelesen und markiert bleiben erhalten; nichts wird doppelt importiert.",
+      "googleContacts": "Sie werden aus dem Google-Konto synchronisiert (schalte Kontakte auf seiner Karte ein).",
+      "googleCalendars": "Sie werden aus dem Google-Konto synchronisiert, in beide Richtungen.",
+      "drive": "In einen Ordner in Dateien kopiert.",
+      "outlookMail": "Jeder Ordner, den du wählst, gelesen und markiert bleiben erhalten.",
+      "outlookCalendars": "Sie werden aus dem Microsoft-Konto synchronisiert.",
+      "outlookContacts": "In Outlook: Personen → Verwalten → Kontakte exportieren (eine .csv-Datei). Importiere sie dann hier.",
+      "imapMail": "Jeder Ordner, den du wählst, eingeordnet wie die Ordner hier (Posteingang, Gesendet, Archiv…).",
+      "dav": "Sie werden aus einem CalDAV/CardDAV-Konto synchronisiert (Nextcloud, iCloud, Fastmail…).",
+      "takeoutMail": "Mail aus Takeout: die ZIP-Datei, wie sie ist, oder die .mbox darin. Labels werden zu Tags.",
+      "takeoutFiles": "Drive aus Takeout, in einen Ordner in Dateien.",
+      "takeoutContacts": "Der Ordner Kontakte in Takeout hat eine .vcf-Datei pro Label: Importiere All Contacts.vcf.",
+      "takeoutCalendars": "Der Ordner Kalender in Takeout hat eine .ics-Datei pro Kalender: Importiere jede davon.",
+      "trilium": "Exportiere in Trilium die oberste Notiz mit allen Unternotizen als HTML oder Markdown.",
+      "pgp": "PGP-Schlüssel werden in einem eigenen Tab importiert, erzeugt und exportiert."
+    },
+    "seeAlso": {
+      "takeout": "Oder importiere stattdessen ein Takeout-Archiv",
+      "pst": "Oder importiere eine Outlook-Datendatei (.pst)",
+      "mbox": "Oder importiere mbox-Dateien, die dein E-Mail-Programm gespeichert hat"
+    },
+    "hint": {
+      "vcf": "Ein Kontakt, der schon hier ist (gleiche Adresse oder Name und Telefon), bekommt nur, was ihm fehlt; ein erneuter Import derselben Datei ändert also nichts.",
+      "csv": "Die Layouts von Outlook und Google werden erkannt; bei anderen Spalten gibst du an, welche was ist. Kontakte, die schon hier sind, bekommen nur, was ihnen fehlt."
+    },
+    "choose": {
+      "vcf": ".vcf-Datei importieren",
+      "csv": ".csv-Datei importieren"
+    },
+    "export": {
+      "title": "Deine Daten mitnehmen",
+      "description": "Alles, was du exportieren kannst, nach Art. Hier wird nichts gelöscht.",
+      "folder": "Ordner",
+      "mbox": "Als mbox exportieren",
+      "openAccess": "In Apps & Zugriff einrichten",
+      "openPgp": "PGP-Schlüssel öffnen",
+      "mail": {
+        "short": "E-Mails exportieren",
+        "title": "E-Mails",
+        "description": "Ein Ordner als eine mbox-Datei (Unterhaltungen und ausgewählte Nachrichten über ihr Menü). Jede E-Mail-App kann außerdem dein ganzes Postfach über IMAP kopieren."
+      },
+      "contacts": {
+        "short": "Kontakte exportieren",
+        "title": "Kontakte",
+        "description": "Alle deine Kontakte als vCard (.vcf) oder CSV. Die Mitglieder einer Gruppe über die Seite Kontakte."
+      },
+      "calendars": {
+        "short": "Kalender exportieren",
+        "title": "Kalender",
+        "description": "Jede Kalender-App (Thunderbird, Apple Kalender, DAVx⁵) kopiert deine Kalender über CalDAV mit einem App-Passwort."
+      },
+      "files": {
+        "short": "Dateien exportieren",
+        "title": "Dateien",
+        "description": "Jede WebDAV-App (ein Dateimanager, rclone) kopiert alle deine Dateien mit einem App-Passwort."
+      },
+      "notes": {
+        "short": "Notizen exportieren",
+        "title": "Notizen",
+        "description": "Jede Notiz als Markdown-Datei in einer ZIP-Datei, die Anhänge daneben."
+      },
+      "pgp": {
+        "short": "Öffentlichen Schlüssel exportieren",
+        "title": "PGP-Schlüssel",
+        "description": "Der öffentliche Teil jedes Schlüssels (.asc), über PGP-Schlüssel."
+      }
+    },
+    "running": {
+      "title": "Läuft gerade",
+      "working": "Wird bearbeitet…",
+      "progress": "{name} wird importiert",
+      "open": "Anzeigen"
+    },
+    "ics": {
+      "hint": "Termine, die schon hier sind, werden übersprungen; dieselbe Datei lässt sich also erneut importieren. Bis zu {max}.",
+      "choose": ".ics-Datei importieren",
+      "tooLarge": "Die Datei ist größer als {max}.",
+      "failed": "Der Import ist fehlgeschlagen: {error}",
+      "done": "{created, plural, one {# Termin importiert} other {# Termine importiert}}, {skipped, plural, one {# übersprungen} other {# übersprungen}}"
+    },
+    "accounts": {
+      "mailNone": {
+        "gmail": "Füge zuerst dein Gmail-Konto hinzu; dann lässt sich sein ganzes Postfach hier importieren.",
+        "microsoft": "Füge zuerst dein Outlook- oder Microsoft-365-Konto hinzu; dann lässt sich sein ganzes Postfach hier importieren.",
+        "imap": "Füge zuerst das Konto hinzu (Server, Benutzername und Passwort); dann lässt sich jeder Ordner hier importieren."
+      },
+      "add": {
+        "gmail": "Gmail hinzufügen",
+        "microsoft": "Outlook oder Microsoft 365 hinzufügen",
+        "imap": "E-Mail-Konto hinzufügen",
+        "google": "Google-Konto verbinden",
+        "caldav": "Kalender- und Kontaktkonto hinzufügen"
+      },
+      "mailHint": "Importiere das ganze Konto, wie auf seiner Karte unter Einstellungen → Konten:",
+      "addAnother": "Weiteres Konto hinzufügen",
+      "syncedFrom": "Synchronisiert aus {accounts}.",
+      "googleNotSetUp": "Die Google-Anmeldung ist auf diesem Server nicht eingerichtet: Verwende stattdessen ein Takeout-Archiv mit .vcf- und .ics-Dateien.",
+      "googleNone": {
+        "calendars": "Verbinde dein Google-Konto mit Häkchen bei Kalender, dann werden seine Kalender synchronisiert.",
+        "contacts": "Verbinde dein Google-Konto mit Häkchen bei Kontakte, dann werden seine Kontakte synchronisiert."
+      },
+      "microsoftNotSetUp": "Microsoft-Kalender sind auf diesem Server nicht eingerichtet: Exportiere den Kalender aus Outlook als .ics-Datei und importiere ihn.",
+      "microsoftNone": "Füge dein Microsoft-Konto mit seinem Kalender hinzu, dann werden seine Kalender synchronisiert.",
+      "davNotSetUp": "Kalender- und Kontaktkonten sind auf diesem Server nicht verfügbar.",
+      "davNone": "Füge das CalDAV/CardDAV-Konto des Anbieters hinzu, dann werden seine Kalender und Adressbücher synchronisiert."
+    },
+    "mailFile": {
+      "hint": {
+        "takeout": "Die Takeout-ZIP-Datei, wie Google sie erstellt hat, oder die .mbox aus ihrem Ordner Mail.",
+        "mbox": "Eine mbox-Datei oder eine ZIP-Datei mit mehreren (der gezippte Mail-Ordner eines Thunderbird-Profils geht auch).",
+        "eml": "Eine .eml-Datei oder eine ZIP-Datei mit vielen.",
+        "pst": "Eine Outlook-.pst-Datei. Bei einer mit Passwort muss es zuerst in Outlook entfernt werden."
+      },
+      "upload": "Von diesem Gerät hochladen",
+      "fromFiles": "In Dateien auswählen",
+      "limit": "Bis zu {max}",
+      "tooLarge": "Die Datei ist größer als {max}.",
+      "uploadFailed": "Der Upload wurde unterbrochen: {error}. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist.",
+      "sending": "{name} wird hochgeladen",
+      "sendingProgress": "{name} wird hochgeladen: {done} von {total}",
+      "pauseUpload": "Pausieren",
+      "partly": "{done} von {total} hochgeladen",
+      "continue": "Weiter",
+      "continueHint": "Wähle dieselbe Datei erneut aus: Der Upload geht dort weiter, wo er stehen geblieben ist.",
+      "sent": "Hochgeladen, {size}",
+      "onServer": "Auf dem Server, {size}",
+      "use": "Importieren",
+      "removeNamed": "{name} entfernen",
+      "inspecting": "{name} wird angesehen…",
+      "inspectFailed": "{name} konnte nicht gelesen werden: {error}",
+      "chooseAnother": "Andere Datei auswählen",
+      "noFolders": "In dieser Datei wurden keine E-Mails gefunden.",
+      "foldersLegend": "Zu importierende Ordner und wohin jeder kommt",
+      "notImported": "Nicht importiert",
+      "byLabels": "Nach seinen Gmail-Labels",
+      "into": "In {folder}",
+      "intoNew": "In {folder} (neu)",
+      "messages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
+      "prefix": "Unter einem Ordner ablegen (optional)",
+      "prefixPlaceholder": "Importiert",
+      "needed": "Bis zu {size} an E-Mails",
+      "room": "{size} frei in deinem Postfach",
+      "noRoom": "Das passt vielleicht nicht in dein Postfach. Nachrichten, die schon hier sind, werden übersprungen, es kann also trotzdem passen; geht der Platz aus, hält der Import an und lässt sich fortsetzen, sobald du Platz geschaffen hast.",
+      "start": "Import starten",
+      "startAnyway": "Trotzdem starten",
+      "dryRunStart": "Nur zählen",
+      "dryRunHint": "Die Datei lesen und zählen, was importiert würde, ohne etwas zu speichern",
+      "dryRun": "Nur zählen",
+      "state": {
+        "running": "Läuft",
+        "done": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Angehalten"
+      },
+      "format": {
+        "mbox": "mbox",
+        "zip": "ZIP-Archiv",
+        "pst": "Outlook-Datendatei"
+      },
+      "from": {
+        "upload": "hochgeladen",
+        "files": "aus Dateien",
+        "server": "auf dem Server"
+      },
+      "underPrefix": "unter {prefix}",
+      "progressLabel": "{name} wird importiert",
+      "progressMessages": "{done} von {total} Nachrichten",
+      "progressBytes": "{done} von {total} gelesen, {count, plural, one {# Nachricht} other {# Nachrichten}}",
+      "progressCount": "Bisher {count, plural, one {# Nachricht} other {# Nachrichten}}",
+      "reading": "in {folder}",
+      "stopping": "wird angehalten…",
+      "failures": "{count, plural, one {# Problem} other {# Probleme}}",
+      "stop": "Anhalten",
+      "resume": "Fortsetzen",
+      "remove": "Entfernen",
+      "countImported": "{count, plural, one {# importiert} other {# importiert}}",
+      "countAlreadyHere": "{count, plural, one {# schon vorhanden} other {# schon vorhanden}}",
+      "countDeletedHere": "{count, plural, one {# hier früher gelöscht} other {# hier früher gelöscht}}",
+      "countDrafts": "{count, plural, one {# Entwurf ausgelassen} other {# Entwürfe ausgelassen}}",
+      "countSpamTrash": "{count, plural, one {# in Spam oder Papierkorb ausgelassen} other {# in Spam oder Papierkorb ausgelassen}}",
+      "countChats": "{count, plural, one {# Chat ausgelassen} other {# Chats ausgelassen}}",
+      "countDeleted": "{count, plural, one {# als gelöscht markiert} other {# als gelöscht markiert}}",
+      "countNotMail": "{count, plural, one {# Element, das keine E-Mail ist} other {# Elemente, die keine E-Mails sind}}",
+      "countTooLarge": "{count, plural, one {# zu groß} other {# zu groß}}",
+      "countFailed": "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
+    }
   }
 }

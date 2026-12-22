@@ -32,6 +32,7 @@ import { CalendarSettings } from "./CalendarSettings";
 import { ContactsSettings } from "./ContactsSettings";
 import { SignInSettings } from "./SignInSettings";
 import { AccountsSettings } from "./accounts/AccountsSettings";
+import { ImportExportSettings } from "./import/ImportExportSettings";
 import { SecuritySettings } from "./SecuritySettings";
 import { PgpSettings } from "./PgpSettings";
 import { StatusSettings } from "./StatusSettings";
@@ -56,6 +57,7 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   search: () => <SearchSettings />,
   notifications: () => <NotificationSettings />,
   accounts: () => <AccountsSettings />,
+  import: () => <ImportExportSettings />,
   templates: () => <TemplateSettings />,
   tags: () => <TagsSettings />,
   filters: () => <FiltersSettings />,

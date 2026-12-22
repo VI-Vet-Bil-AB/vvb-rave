@@ -9,6 +9,7 @@ import { formatWeekday } from "@/lib/i18n/format";
 import { useCalendarSettings, useUpdateCalendarSettings } from "@/hooks/useCalendar";
 import { useTranslations } from "@/lib/i18n";
 import { CalendarAccounts } from "./accounts/FeatureAccounts";
+import { FeatureImportExport } from "./import/FeatureImportExport";
 import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 /**
@@ -90,6 +91,7 @@ export function CalendarSettings() {
       </SettingsSection>
 
       <CalendarAccounts />
+      <FeatureImportExport feature="calendar" />
     </SettingsPage>
   );
 }

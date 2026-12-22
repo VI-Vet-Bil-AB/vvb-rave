@@ -38,6 +38,7 @@ import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey,
 import { OutgoingServerCard } from "./OutgoingServerCard";
 import { ProviderIcon } from "./ProviderIcon";
 import { useCardsOpen } from "./useCardsOpen";
+import { FeatureImportExport } from "../import/FeatureImportExport";
 
 /** Back from a provider's sign-in: `?fetch_oauth=<outcome>` (mail) or `?google=<outcome>` (calendar). */
 const MAIL_OUTCOMES = {
@@ -434,6 +435,8 @@ export function AccountsSettings() {
       </SettingsSection>
 
       <CalendarSubscriptions add={false} />
+
+      <FeatureImportExport feature="mail" />
 
       <SettingsSection
         id={OVERVIEW_ID}

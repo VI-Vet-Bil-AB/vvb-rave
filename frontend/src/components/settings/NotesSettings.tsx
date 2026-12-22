@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "@/lib/i18n";
+import { FeatureImportExport } from "./import/FeatureImportExport";
 import { SettingsPage, SettingsSection } from "./SettingsUi";
 import { NotesExportButton, TriliumImport } from "./TriliumImport";
 
@@ -16,6 +17,7 @@ export function NotesSettings() {
       <SettingsSection id="setting-notes-export" title={ts("exportTitle")} description={ts("exportDescription")} card={false}>
         <NotesExportButton />
       </SettingsSection>
+      <FeatureImportExport feature="notes" />
     </SettingsPage>
   );
 }
