@@ -1305,26 +1305,68 @@ impl MirrorOwners {
     }
 }
 
+/// The ledger rows looked at per run for each kind of candidate, newest
+/// deletion first: rows kept by a copy here only the Rust checks can judge
+/// (`MirrorOwners::blocking_copy`) are read again each run, so a long tail
+/// of them is not; the oldest wait until the newer ones are settled.
+const MIRROR_SCAN_ROWS: usize = 1000;
+
 /// The account's fetched messages whose deletion here is still to be mirrored
-/// (at most `limit`, oldest fetched first): deleted for good here since
+/// (at most `limit`, latest deleted first): deleted for good here since
 /// `since` with no copy left in Rave's cache, and with `trash`, those whose
 /// every copy here is in the Trash. Copies and deletions that are another
 /// account's (`MirrorOwners`) do not count either way.
+#[cfg(test)]
 pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: bool, limit: usize) -> Result<Vec<MirrorCandidate>, String> {
     let owners = MirrorOwners::load(conn, account_id)?;
+    mirror_candidates_for(conn, &owners, since, trash, limit)
+}
+
+/// `mirror_candidates` with the account's `MirrorOwners` loaded already.
+pub fn mirror_candidates_for(conn: &Connection, owners: &MirrorOwners, since: i64, trash: bool, limit: usize) -> Result<Vec<MirrorCandidate>, String> {
+    use rusqlite::types::Value;
+    let account_id = owners.account_id;
+    let folders = crate::db::folders::get_all_folders(conn)?;
+    let trash_folders: Vec<String> = folders.iter().filter(|f| crate::folder_kind::is_trash(&f.name, &f.flags)).map(|f| f.name.clone()).collect();
+    // A copy here that keeps the message whatever the checks below say: in
+    // no Sent folder, and not in a folder another account delivers into as
+    // that account's mail (nor in the Trash, for the Trash level). Rows with
+    // one are left out by the query, so they are not read again every run.
+    let sent: Vec<Value> = folders.iter().filter(|f| is_sent_folder(&f.name, &f.flags)).map(|f| Value::Text(f.name.clone())).collect();
+    let theirs: Vec<Value> = folders
+        .iter()
+        .flat_map(|f| owners.other_accounts.iter().filter(|(_, a)| a.delivers_into(&f.name)).map(|(name, _)| Value::Text(format!("{}\u{1f}{name}", f.name))))
+        .collect();
+    let marks = |from: usize, n: usize| (from..from + n.max(1)).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+    let or_none = |list: &[Value]| if list.is_empty() { vec![Value::Text(String::new())] } else { list.to_vec() };
+    let kept = |skip_trash: bool, first: usize| {
+        let (sent_n, theirs_n) = (sent.len().max(1), theirs.len().max(1));
+        let trash_rule = if skip_trash { format!(" AND m.folder NOT IN ({})", marks(first + sent_n + theirs_n, trash_folders.len())) } else { String::new() };
+        format!(
+            "NOT EXISTS (SELECT 1 FROM messages m WHERE m.message_id = l.message_key AND m.folder NOT IN ({}) AND m.folder || char(31) || COALESCE(m.fetched_from, '') NOT IN ({}){trash_rule})",
+            marks(first, sent.len()),
+            marks(first + sent_n, theirs.len()),
+        )
+    };
+    let scan = MIRROR_SCAN_ROWS.max(limit) as i64;
+
     let mut out: Vec<MirrorCandidate> = Vec::new();
+    let mut args: Vec<Value> = vec![Value::Integer(account_id), Value::Integer(since), Value::Integer(scan)];
+    args.extend(or_none(&sent));
+    args.extend(or_none(&theirs));
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT DISTINCT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity, l.result FROM fetch_tombstones t
+            "SELECT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity, l.result FROM fetch_tombstones t
              JOIN fetch_ledger l ON l.message_key = t.message_key
-             WHERE {MIRRORABLE} AND t.origin IN ('{}', '{}') AND t.deleted_at >= ?2
-             ORDER BY l.id",
+             WHERE {MIRRORABLE} AND t.origin IN ('{}', '{}') AND t.deleted_at >= ?2 AND {}
+             GROUP BY l.id ORDER BY MAX(t.deleted_at) DESC, l.id LIMIT ?3",
             origin::USER,
-            origin::TRASH
+            origin::TRASH,
+            kept(false, 4),
         ))
         .map_err(err("mirror candidates"))?;
     let rows: Vec<CandidateRow> = stmt
-        .query_map(params![account_id, since], candidate_row)
+        .query_map(rusqlite::params_from_iter(args.iter()), candidate_row)
         .map_err(err("mirror candidates"))?
         .collect::<Result<_, _>>()
         .map_err(err("mirror candidates"))?;
@@ -1361,30 +1403,27 @@ pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: 
         }
         out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Deleted, proof: copies, waive_sent });
     }
-    if !trash || out.len() >= limit {
+    if !trash || out.len() >= limit || trash_folders.is_empty() {
         return Ok(out);
     }
-    let trash_folders: Vec<String> = crate::db::folders::get_all_folders(conn)?
-        .into_iter()
-        .filter(|f| crate::folder_kind::is_trash(&f.name, &f.flags))
-        .map(|f| f.name)
-        .collect();
-    if trash_folders.is_empty() {
-        return Ok(out);
-    }
-    let marks = vec!["?"; trash_folders.len()].join(", ");
+    let mut args: Vec<Value> = vec![Value::Integer(account_id), Value::Integer(scan)];
+    args.extend(trash_folders.iter().map(|f| Value::Text(f.clone())));
+    let first = 3 + trash_folders.len();
+    args.extend(or_none(&sent));
+    args.extend(or_none(&theirs));
+    args.extend(trash_folders.iter().map(|f| Value::Text(f.clone())));
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT DISTINCT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity, l.result FROM messages t
+            "SELECT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity, l.result FROM messages t
              JOIN fetch_ledger l ON l.message_key = t.message_id
-             WHERE {MIRRORABLE} AND t.folder IN ({marks})
-             ORDER BY l.id"
+             WHERE {MIRRORABLE} AND t.folder IN ({}) AND {}
+             GROUP BY l.id ORDER BY MAX(t.uid) DESC, l.id LIMIT ?2",
+            marks(3, trash_folders.len()),
+            kept(true, first),
         ))
         .map_err(err("mirror candidates"))?;
-    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&account_id];
-    args.extend(trash_folders.iter().map(|f| f as &dyn rusqlite::ToSql));
     let rows: Vec<CandidateRow> = stmt
-        .query_map(args.as_slice(), candidate_row)
+        .query_map(rusqlite::params_from_iter(args.iter()), candidate_row)
         .map_err(err("mirror candidates"))?
         .collect::<Result<_, _>>()
         .map_err(err("mirror candidates"))?;
@@ -1807,6 +1846,28 @@ mod tests {
         assert!(!MirrorOwners::waives_sent("lmtp", "[Gmail]/Alla mail"));
         assert!(!MirrorOwners::waives_sent("append", "INBOX.Sent"));
         assert!(!MirrorOwners::waives_sent("append", "Sent Mail"));
+    }
+
+    /// Messages kept by a copy in another folder are not read again every
+    /// run: however many there are, they do not hide one that can go.
+    #[test]
+    fn many_kept_messages_do_not_hide_one_that_can_go() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        let gone = fetched(&conn, home, "<gone@x>", "lmtp");
+        copy_here(&conn, "INBOX", 1, "<gone@x>", "carol@example.com", Some("Home"));
+        delete_here(&conn, "INBOX", 1, 150);
+        let tx = conn.unchecked_transaction().unwrap();
+        for i in 0..MIRROR_SCAN_ROWS as u32 + 5 {
+            let key = format!("<kept{i}@x>");
+            fetched(&tx, home, &key, "lmtp");
+            copy_here(&tx, "INBOX", 10 + i, &key, "carol@example.com", Some("Home"));
+            copy_here(&tx, "Archive", 10 + i, &key, "carol@example.com", None);
+            delete_here(&tx, "INBOX", 10 + i, 200);
+        }
+        tx.commit().unwrap();
+        assert_eq!(candidates(&conn, home, true), vec![(gone, MirrorReason::Deleted)]);
+        assert_eq!(mirror_candidates(&conn, home, 100, true, 1).unwrap().len(), 1);
     }
 
     /// The safeguard stands for every copy that may be the account's own: one
