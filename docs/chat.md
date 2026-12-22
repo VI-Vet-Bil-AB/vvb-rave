@@ -134,9 +134,11 @@ The ☰ above the chat list (the **+** beside *Chat* on a wide screen) has two e
   has no links or quotes) is greyed out.
 - **+** for the camera, photos and videos, recording an audio or video clip, and uploading files;
   drop or paste files into the chat too. Files wait in the composer until you send. Uploads are up
-  to 50 MB each, less where the network takes less.
+  to 50 MB each unless the administrator set another limit (`CHAT_MAX_UPLOAD_MB`), less where the
+  homeserver or the network takes less; a file over the limit is refused before it is uploaded,
+  with the limit named ([Large files](#large-files)).
 - **From Files and From Immich.** With [Files](files.md) on, **+** also offers **From Files**: pick
-  one or more files of any type (up to 50 MB each) and they are sent as the files themselves,
+  one or more files of any type (up to the same limit) and they are sent as the files themselves,
   the same way as files from your computer, with the same limits and messages for what a network
   does not take. With an [Immich](files.md#immich) server connected whose key may download,
   **From Immich** picks photos, sent as Immich's preview (about 1440 px JPEG), never the
@@ -660,6 +662,47 @@ open faster next time. Settings → Chat → **Keep media** (30 days, 90 days, 1
 says how long a file nobody opened stays in that cache; the chat itself keeps it. Limits for
 administrators are in the [stack guide](../deploy/stack/README.md#chat).
 
+### Large files
+
+How large a file you can send is the smallest of three limits, and Rave names it when a file is
+over it, before anything is uploaded:
+
+- this server's, `CHAT_MAX_UPLOAD_MB` (50 MB unless the administrator raised it);
+- the homeserver's: the internal one follows `CHAT_MAX_UPLOAD_MB`, your own Matrix account's
+  server has its own;
+- the network's, as its bridge reports it:
+
+  | Network | Largest file sent from Rave |
+  | --- | --- |
+  | WhatsApp | 2000 MB (videos in another format than H.264 are converted first) |
+  | Telegram | 2000 MB; pictures over 10 MB go as files |
+  | Slack | 1 GB |
+  | Signal, Google Messages | 100 MB |
+  | X | pictures 5 MB, videos 15 MB, files and audio 100 MB (encrypted chats only) |
+  | Messenger, Instagram | 25 MB (encrypted Messenger chats 100 MB) |
+  | LinkedIn | 20 MB |
+  | Bluesky | no files |
+
+Rave streams a file to its disk and from there to the homeserver, encrypting it on the way in an
+encrypted chat, so a large file does not take that much memory in Rave (about 20 MB more for a
+1 GB file). The internal homeserver does hold an upload in memory while it takes it (up to about
+four times the file's size), which is worth knowing before raising the limit. Some bridges hold the
+whole file in memory while they pass it on (Signal, Google Messages, Messenger, Instagram, X: two to
+four times the file, within their 100 MB); WhatsApp, Telegram, Slack and LinkedIn stream it.
+
+The homeserver keeps every file sent in its media store, so a large file takes its size on the
+server's disk for as long as the chat exists. For a file of 100 MB or more sent to a bridged chat
+of this server's own homeserver, Rave asks whether to keep a copy here (the default is not to).
+Not kept, the file is deleted from the homeserver once the bridge reports it delivered to the
+network, and the message shows *Sent, not kept on this server* instead of a download; the
+network keeps its copy, and a thumbnail stays. Plain Matrix chats always keep their files, since
+the other members fetch them from the server.
+
+Rave serves files up to `MATRIX_MEDIA_MAX_MB` (200 MB by default) and holds each in memory while
+it does; a server that takes larger uploads may want a larger value there for files received.
+Offering a link instead of a file over the limit only works where Rave is reachable from the
+internet, so it is not done.
+
 ## Privacy and security
 
 - **The bridges hold your network sessions on this server.** A WhatsApp or Signal bridge is a
@@ -739,7 +782,8 @@ is closed:
 - The first message in a chat that was just created may come without a push notification.
 - If more than 5 chats (or over half of them) disappear from the server at once, Rave takes it as
   a server error and removes none of them from the list.
-- Pictures and files are held whole in the server's memory while they are served.
+- Pictures and files are held whole in the server's memory while they are served (not while they
+  are sent: [Large files](#large-files)).
 - History depends on the network: WhatsApp sends about three months from the phone; Signal's
   history transfer is untested; the others bring up to `CHAT_BACKFILL_MESSAGES` per chat
   ([History](#history)).
