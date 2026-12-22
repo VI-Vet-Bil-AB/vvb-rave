@@ -6869,6 +6869,17 @@
         "presentation": "Naamloze presentatie"
       }
     },
+    "scan": {
+      "menu": "Document scannen",
+      "title": "Scan opslaan",
+      "defaultName": "Scan {date}",
+      "hintScanner": "Eén pdf. Rave leest de tekst na het uploaden, zodat je erop kunt zoeken.",
+      "hintCamera": "{count, plural, one {Eén foto} other {# foto's, één per pagina}}. Rave leest de tekst na het uploaden, zodat je erop kunt zoeken.",
+      "busy": "Er is al een scan geopend.",
+      "unsupported": "Deze telefoon kan niet scannen (geen camera-app).",
+      "tooLarge": "De scan is te groot (maximaal 50 MB).",
+      "failed": "De scan kon niet worden gelezen. Probeer het opnieuw."
+    },
     "cannotMoveIntoItself": "Een map kan niet naar zichzelf of naar een map daarbinnen worden verplaatst.",
     "saveToFilesTitle": "Opslaan in Bestanden",
     "saveToDefault": "Opslaan in “Mijn bestanden › Saved from mail”",

@@ -6869,6 +6869,17 @@
         "presentation": "Présentation sans titre"
       }
     },
+    "scan": {
+      "menu": "Scanner un document",
+      "title": "Enregistrer le scan",
+      "defaultName": "Scan {date}",
+      "hintScanner": "Un PDF. Rave lit son texte après l’envoi, pour que vous puissiez le rechercher.",
+      "hintCamera": "{count, plural, one {Une photo} other {# photos, une par page}}. Rave lit le texte après l’envoi, pour que vous puissiez le rechercher.",
+      "busy": "Un scan est déjà ouvert.",
+      "unsupported": "Ce téléphone ne peut pas scanner (pas d’app appareil photo).",
+      "tooLarge": "Le scan est trop volumineux (50 Mo au maximum).",
+      "failed": "Le scan n’a pas pu être lu. Réessayez."
+    },
     "cannotMoveIntoItself": "Un dossier ne peut pas être déplacé dans lui-même ni dans un dossier qu’il contient.",
     "saveToFilesTitle": "Enregistrer dans Fichiers",
     "saveToDefault": "Enregistrer dans « Mes fichiers › Saved from mail »",

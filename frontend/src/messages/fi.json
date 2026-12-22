@@ -6869,6 +6869,17 @@
         "presentation": "Nimetön esitys"
       }
     },
+    "scan": {
+      "menu": "Skannaa asiakirja",
+      "title": "Tallenna skannaus",
+      "defaultName": "Skannaus {date}",
+      "hintScanner": "Yksi PDF. Rave lukee sen tekstin latauksen jälkeen, joten voit hakea sitä.",
+      "hintCamera": "{count, plural, one {Yksi kuva} other {# kuvaa, yksi sivua kohden}}. Rave lukee tekstin latauksen jälkeen, joten voit hakea sitä.",
+      "busy": "Skannaus on jo auki.",
+      "unsupported": "Tällä puhelimella ei voi skannata (ei kamerasovellusta).",
+      "tooLarge": "Skannaus on liian suuri (enintään 50 Mt).",
+      "failed": "Skannausta ei voitu lukea. Yritä uudelleen."
+    },
     "cannotMoveIntoItself": "Kansiota ei voi siirtää itseensä eikä sen sisällä olevaan kansioon.",
     "saveToFilesTitle": "Tallenna Tiedostoihin",
     "saveToDefault": "Tallenna kansioon ”Omat tiedostot › Saved from mail”",

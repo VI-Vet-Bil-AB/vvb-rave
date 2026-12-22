@@ -6869,6 +6869,17 @@
         "presentation": "Unavngiven præsentation"
       }
     },
+    "scan": {
+      "menu": "Scan et dokument",
+      "title": "Gem scanningen",
+      "defaultName": "Scanning {date}",
+      "hintScanner": "Én PDF. Rave læser teksten efter uploaden, så du kan søge efter den.",
+      "hintCamera": "{count, plural, one {Ét billede} other {# billeder, ét pr. side}}. Rave læser teksten efter uploaden, så du kan søge efter den.",
+      "busy": "En scanning er allerede åben.",
+      "unsupported": "Denne telefon kan ikke scanne (ingen kamera-app).",
+      "tooLarge": "Scanningen er for stor (højst 50 MB).",
+      "failed": "Scanningen kunne ikke læses. Prøv igen."
+    },
     "cannotMoveIntoItself": "En mappe kan ikke flyttes ind i sig selv eller i en mappe inde i den.",
     "saveToFilesTitle": "Gem i Filer",
     "saveToDefault": "Gem i “Mine filer › Saved from mail”",

@@ -3,7 +3,9 @@ import {
   attachmentToFile,
   clearPendingCompose,
   isAppHash,
+  hasPendingScan,
   isNativeApp,
+  onAppMessage,
   parseAppMessage,
   pendingCompose,
   postToApp,
@@ -11,6 +13,8 @@ import {
   resetUnreadReport,
   savePendingCompose,
   setNativeDeviceId,
+  startScan,
+  takePendingScan,
 } from "../nativeBridge";
 import { pushEndpointHeader } from "../pushSignOut";
 import { installFakeBridge, type FakeBridge } from "@/test/fakeNativeBridge";
@@ -114,12 +118,72 @@ describe("the Android app bridge", () => {
 
 describe("in-app chat sign-in messages", () => {
   it("parses capabilities and bridge-login results, keeping only string fields", () => {
-    expect(parseAppMessage(JSON.stringify({ type: "capabilities", bridge_login: true }))).toEqual({ type: "capabilities", bridge_login: true });
-    expect(parseAppMessage(JSON.stringify({ type: "capabilities" }))).toEqual({ type: "capabilities", bridge_login: false });
+    expect(parseAppMessage(JSON.stringify({ type: "capabilities", bridge_login: true }))).toEqual({ type: "capabilities", bridge_login: true, scan: false });
+    expect(parseAppMessage(JSON.stringify({ type: "capabilities", scan: true }))).toEqual({ type: "capabilities", bridge_login: false, scan: true });
+    expect(parseAppMessage(JSON.stringify({ type: "capabilities" }))).toEqual({ type: "capabilities", bridge_login: false, scan: false });
     expect(
       parseAppMessage(JSON.stringify({ type: "bridge-login-result", id: "a", status: "ok", fields: { d: "xoxd-1", n: 5 } })),
     ).toEqual({ type: "bridge-login-result", id: "a", status: "ok", fields: { d: "xoxd-1" } });
     expect(parseAppMessage(JSON.stringify({ type: "bridge-login-result", id: "a", status: "weird" }))).toBeNull();
     expect(parseAppMessage(JSON.stringify({ type: "bridge-login-result", status: "ok" }))).toBeNull();
+  });
+});
+
+describe("scan messages", () => {
+  const PDF = { name: "scan.pdf", type: "application/pdf", data: "JVBERi0=" };
+
+  afterEach(() => {
+    takePendingScan();
+  });
+
+  it("parses scan results: files only when ok, an ok without files is an error", () => {
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "ok", method: "scanner", files: [PDF, { name: "x" }, null] }))).toEqual({
+      type: "scan-result",
+      id: "s1",
+      status: "ok",
+      method: "scanner",
+      files: [PDF],
+    });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "cancelled", method: "camera", files: [PDF] }))).toEqual({
+      type: "scan-result",
+      id: "s1",
+      status: "cancelled",
+      method: "camera",
+      files: [],
+    });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "ok", files: [] }))).toMatchObject({ status: "error", method: null });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "ok", method: "magic", files: [PDF] }))).toMatchObject({ method: null });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "too-large" }))).toMatchObject({ status: "too-large" });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "weird" }))).toBeNull();
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", status: "ok", files: [PDF] }))).toBeNull();
+  });
+
+  it("asks the app for a scan and takes the answer to that request", async () => {
+    bridge = installFakeBridge();
+    const scanning = startScan();
+    expect(bridge.sent).toHaveLength(1);
+    const req = bridge.sent[0] as { type: string; id: string };
+    expect(req.type).toBe("scan");
+    bridge.send({ type: "scan-result", id: "someone-else", status: "cancelled" });
+    bridge.send({ type: "scan-result", id: req.id, status: "ok", method: "scanner", files: [PDF] });
+    await expect(scanning).resolves.toEqual({ status: "ok", method: "scanner", files: [PDF] });
+    // An answer to a request is not a scan waiting for Files.
+    expect(hasPendingScan()).toBe(false);
+  });
+
+  it("is unsupported outside the app", async () => {
+    await expect(startScan()).resolves.toEqual({ status: "unsupported", method: null, files: [] });
+  });
+
+  it("keeps a scan the app started itself for Files, once", () => {
+    bridge = installFakeBridge();
+    const off = onAppMessage(() => {});
+    bridge.send({ type: "scan-result", id: "", status: "cancelled", method: "scanner" });
+    expect(hasPendingScan()).toBe(false);
+    bridge.send({ type: "scan-result", id: "", status: "ok", method: "camera", files: [PDF] });
+    expect(hasPendingScan()).toBe(true);
+    expect(takePendingScan()).toEqual({ status: "ok", method: "camera", files: [PDF] });
+    expect(takePendingScan()).toBeNull();
+    off();
   });
 });

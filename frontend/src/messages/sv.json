@@ -6869,6 +6869,17 @@
         "presentation": "Namnlös presentation"
       }
     },
+    "scan": {
+      "menu": "Skanna ett dokument",
+      "title": "Spara skanningen",
+      "defaultName": "Skanning {date}",
+      "hintScanner": "En PDF. Rave läser texten efter uppladdningen, så att du kan söka efter den.",
+      "hintCamera": "{count, plural, one {En bild} other {# bilder, en per sida}}. Rave läser texten efter uppladdningen, så att du kan söka efter den.",
+      "busy": "En skanning är redan öppen.",
+      "unsupported": "Den här telefonen kan inte skanna (ingen kameraapp).",
+      "tooLarge": "Skanningen är för stor (högst 50 MB).",
+      "failed": "Skanningen kunde inte läsas. Försök igen."
+    },
     "cannotMoveIntoItself": "En mapp kan inte flyttas in i sig själv eller i en mapp inuti den.",
     "saveToFilesTitle": "Spara i Filer",
     "saveToDefault": "Spara i ”Mina filer › Saved from mail”",

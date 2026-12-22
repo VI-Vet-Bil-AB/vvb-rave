@@ -6869,6 +6869,17 @@
         "presentation": "Presentación sin título"
       }
     },
+    "scan": {
+      "menu": "Escanear un documento",
+      "title": "Guardar el escaneo",
+      "defaultName": "Escaneo {date}",
+      "hintScanner": "Un PDF. Rave lee su texto tras subirlo, para que puedas buscarlo.",
+      "hintCamera": "{count, plural, one {Una foto} other {# fotos, una por página}}. Rave lee el texto tras subirlo, para que puedas buscarlo.",
+      "busy": "Ya hay un escaneo abierto.",
+      "unsupported": "Este teléfono no puede escanear (no hay app de cámara).",
+      "tooLarge": "El escaneo es demasiado grande (máximo 50 MB).",
+      "failed": "No se pudo leer el escaneo. Inténtalo de nuevo."
+    },
     "cannotMoveIntoItself": "Una carpeta no puede moverse dentro de sí misma ni de una carpeta que contiene.",
     "saveToFilesTitle": "Guardar en Archivos",
     "saveToDefault": "Guardar en «Mis archivos › Saved from mail»",

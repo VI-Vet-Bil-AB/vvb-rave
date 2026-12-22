@@ -11,6 +11,7 @@ import { getLayout } from "@/lib/layout";
 import {
   attachmentToFile,
   clearPendingCompose,
+  hasPendingScan,
   isAppHash,
   isNativeApp,
   onAppMessage,
@@ -211,6 +212,10 @@ export function useNativeBridge(): void {
           break;
         case "back":
           postToApp({ type: "back-result", handled: handleBack() });
+          break;
+        case "scan-result":
+          // A scan from the app's shortcut waits for Files (FilesPanel asks where it goes).
+          if (hasPendingScan() && !window.location.hash.startsWith("#/files")) window.location.hash = "#/files";
           break;
       }
     });

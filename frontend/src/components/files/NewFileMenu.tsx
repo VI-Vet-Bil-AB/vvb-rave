@@ -1,7 +1,7 @@
 "use client";
 
 import { DropdownMenu } from "radix-ui";
-import { ChevronDown, Plus, Upload } from "lucide-react";
+import { ChevronDown, Plus, ScanLine, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/Sheet";
 import { DemoLocked, LOCKED_CLASS } from "@/components/shared/DemoLocked";
@@ -72,10 +72,24 @@ export function NewFileMenu({ kinds, demo, onPick }: { kinds: readonly NewFileKi
 }
 
 /**
- * What the round ＋ offers on a phone when documents can be created there:
- * Upload files, then each kind of new document.
+ * What the round ＋ offers on a phone when documents can be created there
+ * (or scanned, in the Android app): Upload files, Scan, then each kind of
+ * new document.
  */
-export function NewFileSheet({ kinds, onUpload, onPick, onClose }: { kinds: readonly NewFileKind[]; onUpload: () => void; onPick: (kind: NewFileKind) => void; onClose: () => void }) {
+export function NewFileSheet({
+  kinds,
+  onUpload,
+  onScan,
+  onPick,
+  onClose,
+}: {
+  kinds: readonly NewFileKind[];
+  onUpload: () => void;
+  /** Scan a document (only in the Android app). */
+  onScan?: () => void;
+  onPick: (kind: NewFileKind) => void;
+  onClose: () => void;
+}) {
   const t = useTranslations("files");
   const choose = (then: () => void) => () => {
     onClose();
@@ -90,6 +104,14 @@ export function NewFileSheet({ kinds, onUpload, onPick, onClose }: { kinds: read
             {t("uploadFiles")}
           </button>
         </li>
+        {onScan && (
+          <li>
+            <button type="button" onClick={choose(onScan)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm hover:bg-accent" data-testid="files-scan">
+              <ScanLine className="size-5 shrink-0" aria-hidden />
+              {t("scan.menu")}
+            </button>
+          </li>
+        )}
         {kinds.map((kind) => (
           <li key={kind.type}>
             <button

@@ -20,6 +20,7 @@ import {
   Loader2,
   Pencil,
   RotateCcw,
+  ScanLine,
   Share2,
   Tag,
   Trash2,
@@ -77,6 +78,7 @@ import { ChatFilesView } from "./ChatFilesView";
 import { ImmichView } from "./ImmichView";
 import { LoadMore, NameDialog, TagMenu } from "./parts";
 import { NewFileMenu, NewFileSheet } from "./NewFileMenu";
+import { useScanAvailable, useScanFlow } from "./ScanSaveDialog";
 import { UploadTray } from "./UploadTray";
 import { ShareDialog } from "./ShareDialog";
 import { SharedByMeView, SharedWithMeView } from "./SharedViews";
@@ -382,6 +384,12 @@ export function FilesPanel() {
   // works here (none without the editors, as Edit decides).
   const newKinds = canUpload ? NEW_FILE_KINDS.filter((k) => editorOf(`new.${k.ext}`)) : [];
   const pickNew = (file: NewFileKind) => setPending({ kind: "newFile", file });
+  // Scan (Android app): into the folder open, then the folder and name are asked.
+  const scanAvailable = useScanAvailable();
+  const canScan = scanAvailable && canUpload && !demo;
+  const scanFlow = useScanFlow(folderId);
+  // The ＋ on a phone opens its sheet when there is more than Upload to offer.
+  const fabSheet = newKinds.length > 0 || canScan;
   // The command palette's New and Upload, from any view (lib/crossView): offered in a folder of My files.
   const newAction = (type: NewFileType) => {
     const kind = newKinds.find((k) => k.type === type);
@@ -742,6 +750,16 @@ export function FilesPanel() {
                     <FolderUp className="size-4" />
                     {t("uploadFolder")}
                   </DropdownMenu.Item>
+                  {canScan && (
+                    <DropdownMenu.Item
+                      onSelect={scanFlow.run}
+                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent"
+                      data-testid="files-scan"
+                    >
+                      <ScanLine className="size-4" />
+                      {t("scan.menu")}
+                    </DropdownMenu.Item>
+                  )}
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
@@ -836,8 +854,8 @@ export function FilesPanel() {
         )}
         {isMobile && canUpload && (
           <AddFab
-            label={newKinds.length > 0 ? t("new.fabLabel") : t("uploadFiles")}
-            onClick={() => (demo ? toast.info(translate("demo")("lockedUploads")) : newKinds.length > 0 ? setNewSheet(true) : fileInput.current?.click())}
+            label={fabSheet ? t("new.fabLabel") : t("uploadFiles")}
+            onClick={() => (demo ? toast.info(translate("demo")("lockedUploads")) : fabSheet ? setNewSheet(true) : fileInput.current?.click())}
             covered={selected.size > 0 || newSheet}
             testId="files-fab"
           />
@@ -885,7 +903,10 @@ export function FilesPanel() {
           onSubmit={(name) => createFolder.mutate({ parent: folderId, name }, { onSuccess: () => setPending(null) })}
         />
       )}
-      {newSheet && <NewFileSheet kinds={newKinds} onUpload={() => fileInput.current?.click()} onPick={pickNew} onClose={() => setNewSheet(false)} />}
+      {newSheet && (
+        <NewFileSheet kinds={newKinds} onUpload={() => fileInput.current?.click()} onScan={canScan ? scanFlow.run : undefined} onPick={pickNew} onClose={() => setNewSheet(false)} />
+      )}
+      {scanFlow.dialog}
       {pending?.kind === "newFile" && (
         <NameDialog
           title={t(`new.title.${pending.file.type}`)}

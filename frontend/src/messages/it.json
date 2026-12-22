@@ -6869,6 +6869,17 @@
         "presentation": "Presentazione senza titolo"
       }
     },
+    "scan": {
+      "menu": "Scansiona un documento",
+      "title": "Salva la scansione",
+      "defaultName": "Scansione {date}",
+      "hintScanner": "Un PDF. Rave ne legge il testo dopo il caricamento, così puoi cercarlo.",
+      "hintCamera": "{count, plural, one {Una foto} other {# foto, una per pagina}}. Rave legge il testo dopo il caricamento, così puoi cercarlo.",
+      "busy": "Una scansione è già aperta.",
+      "unsupported": "Questo telefono non può scansionare (nessuna app fotocamera).",
+      "tooLarge": "La scansione è troppo grande (al massimo 50 MB).",
+      "failed": "Impossibile leggere la scansione. Riprova."
+    },
     "cannotMoveIntoItself": "Una cartella non può essere spostata in se stessa né in una cartella al suo interno.",
     "saveToFilesTitle": "Salva in File",
     "saveToDefault": "Salva in «I miei file › Saved from mail»",
