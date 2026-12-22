@@ -308,4 +308,17 @@ describe("selecting search results on a phone", () => {
     expect(screen.queryByTestId("selection-app-bar")).toBeNull();
     expect(screen.getByTestId("search-bar")).toBeTruthy();
   });
+
+  it("while hits are selected a tap toggles one instead of opening it, and opens again once none is (#166)", () => {
+    render(<SearchResults />);
+    fireEvent.click(within(row(1, "Work")).getByTestId("avatar-toggle"));
+    fireEvent.click(row(3, "Work"));
+    expect(selected()).toEqual(["1:Work", "3:Work"]);
+    fireEvent.click(row(1, "Work"));
+    fireEvent.click(row(3, "Work"));
+    expect(selected()).toEqual([]);
+    expect(useUiStore.getState().selectedMessageUid).toBeNull();
+    fireEvent.click(row(2, "INBOX"));
+    expect(useUiStore.getState().selectedMessageUid).toBe(2);
+  });
 });

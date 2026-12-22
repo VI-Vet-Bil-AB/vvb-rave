@@ -279,6 +279,10 @@
       "swipeActionsDescription": "Sveip på en melding i listen. Arkiver sletter i stedet når kontoen ikke har noen arkivmappe.",
       "swipeRight": "Sveip mot høyre",
       "swipeLeft": "Sveip mot venstre",
+      "pressAndHold": "Trykk og hold",
+      "pressAndHoldDescription": "Når du trykker og holder på en melding i listen. Med Velg åpner en sveip satt til Meny fortsatt menyen.",
+      "pressAndHoldMenu": "Meny (flere handlinger)",
+      "pressAndHoldSelect": "Velg",
       "swipeReader": "Sveip i en åpen melding",
       "swipeReaderDescription": "Forrige og neste følger rekkefølgen i listen meldingen ble åpnet fra.",
       "swipeRightReader": "Sveip mot høyre i en åpen melding",
@@ -1435,6 +1439,11 @@
         "label": "Sveipehandlinger",
         "description": "Sveip på en melding i listen",
         "keywords": "sveip, bevegelse, arkiver, telefon, meny, langt trykk, flere handlinger, høyreklikk"
+      },
+      "pressAndHold": {
+        "label": "Trykk og hold",
+        "description": "Når du trykker og holder på en melding i listen",
+        "keywords": "langt trykk, trykk og hold, velg, merk, markeringsmodus, flere, telefon, mobil, meny, long press, select"
       },
       "swipeReader": {
         "label": "Sveip i en åpen melding",

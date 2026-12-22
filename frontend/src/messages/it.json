@@ -279,6 +279,10 @@
       "swipeActionsDescription": "Scorrere un messaggio nell'elenco. Archivia elimina invece se l'account non ha una cartella Archivio.",
       "swipeRight": "Scorri a destra",
       "swipeLeft": "Scorri a sinistra",
+      "pressAndHold": "Tieni premuto",
+      "pressAndHoldDescription": "Tenere premuto un messaggio nell’elenco. Con Seleziona, uno scorrimento impostato su Menu apre ancora il menu.",
+      "pressAndHoldMenu": "Menu (altre azioni)",
+      "pressAndHoldSelect": "Seleziona",
       "swipeReader": "Scorri in un messaggio aperto",
       "swipeReaderDescription": "Precedente e successivo seguono l'ordine dell'elenco da cui è stato aperto il messaggio.",
       "swipeRightReader": "Scorri a destra in un messaggio aperto",
@@ -1435,6 +1439,11 @@
         "label": "Azioni di scorrimento",
         "description": "Scorrere un messaggio nell'elenco",
         "keywords": "scorri, swipe, gesto, archivia, telefono, menu, pressione prolungata, altre azioni, clic destro"
+      },
+      "pressAndHold": {
+        "label": "Tieni premuto",
+        "description": "Tenere premuto un messaggio nell’elenco",
+        "keywords": "pressione prolungata, tieni premuto, seleziona, modalità selezione, più messaggi, telefono, menu, long press, select"
       },
       "swipeReader": {
         "label": "Scorri in un messaggio aperto",

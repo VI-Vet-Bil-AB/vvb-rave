@@ -279,6 +279,10 @@
       "swipeActionsDescription": "När du sveper över ett meddelande i listan. Arkivera tar bort i stället om kontot saknar arkivmapp.",
       "swipeRight": "Svep åt höger",
       "swipeLeft": "Svep åt vänster",
+      "pressAndHold": "Tryck och håll",
+      "pressAndHoldDescription": "När du trycker och håller på ett meddelande i listan. Med Markera öppnar ett svep inställt på Meny fortfarande menyn.",
+      "pressAndHoldMenu": "Meny (fler åtgärder)",
+      "pressAndHoldSelect": "Markera",
       "swipeReader": "Svep i ett öppet meddelande",
       "swipeReaderDescription": "Föregående och nästa följer ordningen i listan som meddelandet öppnades från.",
       "swipeRightReader": "Svep åt höger i ett öppet meddelande",
@@ -1435,6 +1439,11 @@
         "label": "Svepåtgärder",
         "description": "När du sveper över ett meddelande i listan",
         "keywords": "svep, svepa, gest, arkivera, telefon, mobil, meny, långtryck, hålla ned, fler åtgärder, högerklick"
+      },
+      "pressAndHold": {
+        "label": "Tryck och håll",
+        "description": "När du trycker och håller på ett meddelande i listan",
+        "keywords": "långtryck, tryck och håll, hålla ned, markera, välja, markeringsläge, flera, telefon, mobil, meny, long press, select"
       },
       "swipeReader": {
         "label": "Svep i ett öppet meddelande",

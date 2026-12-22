@@ -73,3 +73,17 @@ export function rowMenuActions({
 export function deletesForever(folder: string, folders: SwipeFolders): boolean {
   return !folders.trash || folder === folders.trash;
 }
+
+/**
+ * What pressing and holding a message row does on a touch screen (Settings →
+ * Mobile, issue #166): open the row's menu, or select the row (and, during a
+ * selection, toggle it). Right-click and Shift+F10 open the menu either way.
+ */
+export const LONG_PRESS_ACTIONS = ["menu", "select"] as const;
+export type LongPressAction = (typeof LONG_PRESS_ACTIONS)[number];
+export const DEFAULT_LONG_PRESS: LongPressAction = "menu";
+
+/** The stored value, or the default for anything else. */
+export function parseLongPress(value: string | null | undefined): LongPressAction {
+  return (LONG_PRESS_ACTIONS as readonly string[]).includes(value ?? "") ? (value as LongPressAction) : DEFAULT_LONG_PRESS;
+}

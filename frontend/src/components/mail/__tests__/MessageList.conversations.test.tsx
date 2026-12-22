@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUiStore } from "@/stores/useUiStore";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
 
@@ -17,6 +17,8 @@ const { mockUseMessages, mockUseMessage, mockUseThreads, updateFlags, lines, tag
   lines: { all: [] as { key: string; start: number; size: number }[] },
 }));
 
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => phone.value }));
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count, estimateSize, getItemKey, getScrollElement }: {
     count: number;
@@ -82,6 +84,11 @@ vi.mock("@/hooks/useSnooze", () => ({
   useSnoozeTimes: () => new Map(),
 }));
 vi.mock("../BulkActionBar", () => ({ BulkActionBar: () => null }));
+// The row menu's own contents are tested in MessageRowMenu.test.tsx.
+vi.mock("../MessageRowMenu", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../MessageRowMenu")>()),
+  MessageRowMenu: () => <div data-testid="row-menu-items" />,
+}));
 vi.mock("@/hooks/useFolders", () => ({ useFolders: () => ({ data: { folders: [{ name: "INBOX" }, { name: "Sent" }] } }) }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: undefined }),
@@ -281,6 +288,72 @@ describe("expandable conversation rows", () => {
     rerender(<MessageList />);
     expect(useUiStore.getState().selectedMessageUid).toBe(975);
     expect(selectedLine()).toBe("sub:INBOX:975");
+  });
+
+  describe("on a phone while messages are selected (#166)", () => {
+    beforeEach(() => {
+      phone.value = true;
+      useUiStore.setState({ selectedMessageUid: null, selectedMessageUids: [1000], longPress: "menu" });
+    });
+    afterEach(() => {
+      phone.value = false;
+      vi.useRealTimers();
+    });
+    const rowOf = (uid: number) => document.querySelector(`[data-row-uid="${uid}"] [role="row"]`) as HTMLElement;
+
+    it("a tap on a row adds it to the selection or takes it out instead of opening it", () => {
+      render(<MessageList />);
+      fireEvent.click(rowOf(999));
+      expect(useUiStore.getState().selectedMessageUids).toEqual([1000, 999]);
+      fireEvent.click(rowOf(1000));
+      fireEvent.click(rowOf(999));
+      expect(useUiStore.getState().selectedMessageUids).toEqual([]);
+      expect(useUiStore.getState().selectedMessageUid).toBeNull();
+      // Nothing selected: a tap opens again.
+      fireEvent.click(rowOf(999));
+      expect(useUiStore.getState().selectedMessageUid).toBe(999);
+    });
+
+    it("a tap on a message of an expanded conversation does nothing (it is not selectable on its own)", () => {
+      render(<MessageList />);
+      fireEvent.click(toggleOf(998)!);
+      fireEvent.click(document.querySelector('[data-sub-row="Sent:980"] [data-testid="conversation-sub-row"]')!);
+      expect(useUiStore.getState().activeFolder).toBe("INBOX");
+      expect(useUiStore.getState().selectedMessageUid).toBeNull();
+      expect(useUiStore.getState().selectedMessageUids).toEqual([1000]);
+    });
+
+    it("with Press and hold set to Select, a long press starts the selection with the row and toggles during one", () => {
+      vi.useFakeTimers();
+      useUiStore.setState({ selectedMessageUids: [], longPress: "select" });
+      render(<MessageList />);
+      const hold = (uid: number) => {
+        const el = rowOf(uid);
+        fireEvent(el, Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 10 }), { pointerType: "touch" }));
+        act(() => vi.advanceTimersByTime(500));
+        fireEvent(el, Object.assign(new MouseEvent("pointerup", { bubbles: true, clientX: 10, clientY: 10 }), { pointerType: "touch" }));
+        fireEvent.click(el);
+      };
+      hold(999);
+      expect(useUiStore.getState().selectedMessageUids).toEqual([999]);
+      expect(useUiStore.getState().selectedMessageUid).toBeNull();
+      hold(997);
+      hold(999);
+      expect(useUiStore.getState().selectedMessageUids).toEqual([997]);
+      // No menu opened.
+      expect(screen.queryByTestId("row-menu-items")).toBeNull();
+    });
+
+    it("with Press and hold on Menu (the default), a long press opens the row's menu", () => {
+      vi.useFakeTimers();
+      useUiStore.setState({ selectedMessageUids: [] });
+      render(<MessageList />);
+      const el = rowOf(999);
+      fireEvent(el, Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 10 }), { pointerType: "touch" }));
+      act(() => vi.advanceTimersByTime(500));
+      expect(useUiStore.getState().selectedMessageUids).toEqual([]);
+      expect(screen.getByTestId("row-menu-items")).toBeTruthy();
+    });
   });
 
   it("expands the open message's conversation by itself, highlights and scrolls to the message", () => {

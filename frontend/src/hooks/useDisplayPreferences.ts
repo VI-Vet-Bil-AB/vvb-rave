@@ -6,6 +6,7 @@ import { apiGet, apiPut } from "@/lib/api";
 import { useServerCapability } from "@/hooks/usePgp";
 import type { AnimationMode } from "@/lib/motion/config";
 import type { AfterDelete, ReadingPanePosition } from "@/stores/useUiStore";
+import type { LongPressAction } from "@/lib/rowMenu";
 import type { ReaderSwipeAction, SwipeAction } from "@/lib/swipe";
 import { parseShortcutOverrides, type ShortcutPresetId } from "@/lib/shortcuts/presets";
 import { withShortcutChange, type ShortcutChange } from "@/lib/shortcuts/customize";
@@ -76,6 +77,8 @@ export interface DisplayPreferences {
   list_avatars_wide?: boolean;
   /** After Delete or Junk in the reader: open the next message (default) or return to the list. */
   after_delete?: AfterDelete;
+  /** Press and hold on a message row (touch): open its menu (default) or select it. */
+  long_press?: LongPressAction;
   /** Text on the reading pane's buttons: the three reply buttons (auto, default), all, or none. */
   reading_pane_buttons?: ReadingPaneButtons;
   /** Chat message layout: per network (auto, default), bubbles or compact. */
@@ -171,6 +174,7 @@ interface UpdateDisplayPreferences {
   list_avatars_phone?: boolean;
   list_avatars_wide?: boolean;
   after_delete?: AfterDelete;
+  long_press?: LongPressAction;
   reading_pane_buttons?: ReadingPaneButtons;
   chat_layout?: ChatLayoutPref;
   chat_media_retention?: ChatMediaRetention;

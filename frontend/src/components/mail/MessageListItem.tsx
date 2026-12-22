@@ -57,6 +57,8 @@ interface MessageListItemProps {
   accountDots?: boolean;
   /** Opens the row's action menu (long press, right-click, Shift+F10); none without it. */
   onOpenMenu?: (message: MessageHeader, at: MenuPoint, row: HTMLElement) => void;
+  /** Press and hold set to Select (issue #166): a long press with a finger or pen toggles the row instead of opening its menu. */
+  onHold?: (message: MessageHeader) => void;
 }
 
 export function messageRowHeight(density: MessageListItemProps["density"], mobile = false) {
@@ -218,6 +220,7 @@ export const MessageListItem = memo(function MessageListItem({
   onToggleExpand,
   accountDots = false,
   onOpenMenu,
+  onHold,
 }: MessageListItemProps) {
   // Also re-renders this memoized row when the language changes.
   const t = useTranslations("mailList");
@@ -307,7 +310,8 @@ export const MessageListItem = memo(function MessageListItem({
     () => (onOpenMenu ? (at: MenuPoint, row: HTMLElement) => onOpenMenu(message, at, row) : undefined),
     [onOpenMenu, message],
   );
-  const menu = useRowMenuTrigger(openMenu);
+  const hold = useMemo(() => (onHold ? () => onHold(message) : undefined), [onHold, message]);
+  const menu = useRowMenuTrigger(openMenu, hold);
   const click = (e: React.MouseEvent) => {
     if (menu.swallowClick()) return;
     onClick(e);
@@ -516,7 +520,7 @@ export const MessageListItem = memo(function MessageListItem({
         className={cn(
           "group/row relative flex cursor-pointer items-start gap-3 border-b border-border px-3 py-2.5 outline-none transition-colors",
           // A long press opens the row's menu, not the phone's text selection or callout.
-          openMenu && "select-none [-webkit-touch-callout:none]",
+          (openMenu || hold) && "select-none [-webkit-touch-callout:none]",
           !suppressHover && "active:bg-accent/70",
           isSelected && SELECTED_BG,
         )}

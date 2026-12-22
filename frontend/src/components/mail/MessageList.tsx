@@ -228,6 +228,15 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   // leave the list), and not in Drafts (a draft opens in the composer). The message
   // stays unread until the user picks it.
   const isMobile = useIsMobile();
+  // Messages are selected on a phone: a tap on a row selects instead of opening (issue #166).
+  const isMobileRef = useRef(isMobile);
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+  });
+  const isPhoneSelecting = useCallback(
+    () => isMobileRef.current && useUiStore.getState().selectedMessageUids.length > 0,
+    [],
+  );
   const listAvatarsPhone = useUiStore((s) => s.listAvatarsPhone);
   const listAvatarsWide = useUiStore((s) => s.listAvatarsWide);
   const showAvatars = showListAvatars({ list_avatars_phone: listAvatarsPhone, list_avatars_wide: listAvatarsWide }, isMobile);
@@ -606,9 +615,12 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   const openSubRow = useCallback((m: ThreadMessage) => {
     if (showingPreviousRef.current) return;
     const ui = useUiStore.getState();
+    // While selecting on a phone a tap selects; a conversation's lines are not
+    // selectable on their own, so the tap does nothing (issue #166).
+    if (isPhoneSelecting()) return;
     if (m.folder_name !== ui.activeFolder) ui.setActiveFolder(m.folder_name);
     ui.selectMessage(m.uid);
-  }, []);
+  }, [isPhoneSelecting]);
 
   // Refresh the virtualizer's estimates when the rows or their layout change.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Changing sizeOf invalidates the virtualizer's size estimates.
@@ -817,10 +829,22 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     [handleBulkToggle, isTagView],
   );
 
+  // Press and hold set to Select (issue #166): a long press starts the
+  // selection with the row, and during one toggles it, as a tap does then.
+  const longPress = useUiStore((s) => s.longPress);
+  const holdRow = useCallback((message: MessageHeader) => handleBulkToggle(message, false), [handleBulkToggle]);
+
   // A row's click: one function per message for as long as the list is shown,
   // so the memoized rows are not all drawn again on every scroll step.
   const openRow = (message: MessageHeader, e: React.MouseEvent) => {
     if (showingPrevious) return;
+    // While messages are selected on a phone, a tap adds the row to the
+    // selection or takes it out (as in Gmail) instead of opening it; wider
+    // layouts keep click = open, with Ctrl/⌘-click to toggle (issue #166).
+    if (isPhoneSelecting()) {
+      handleBulkToggle(message, false);
+      return;
+    }
     const isDraftMessage = message.flags.includes("\\Draft");
     const scheduledFor = message.folder_name === activeFolder ? scheduledDrafts.get(message.uid) : undefined;
     if (isDraftMessage && scheduledFor) {
@@ -1132,6 +1156,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                       onToggleExpand={canExpand ? toggleConversation : undefined}
                       accountDots={accountDots}
                       onOpenMenu={showingPrevious ? undefined : openRowMenu}
+                      onHold={longPress === "select" && !showingPrevious ? holdRow : undefined}
                     />
                   </AnimatedDiv>
                 );

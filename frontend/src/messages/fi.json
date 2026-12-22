@@ -279,6 +279,10 @@
       "swipeActionsDescription": "Viestin pyyhkäiseminen luettelossa. Arkistointi poistaa viestin, jos tilillä ei ole arkistokansiota.",
       "swipeRight": "Pyyhkäisy oikealle",
       "swipeLeft": "Pyyhkäisy vasemmalle",
+      "pressAndHold": "Paina pitkään",
+      "pressAndHoldDescription": "Viestin painaminen pitkään listassa. Valitse-asetuksella Valikoksi asetettu pyyhkäisy avaa yhä valikon.",
+      "pressAndHoldMenu": "Valikko (lisää toimintoja)",
+      "pressAndHoldSelect": "Valitse",
       "swipeReader": "Pyyhkäisy avatussa viestissä",
       "swipeReaderDescription": "Edellinen ja seuraava noudattavat sen luettelon järjestystä, josta viesti avattiin.",
       "swipeRightReader": "Pyyhkäisy oikealle avatussa viestissä",
@@ -1435,6 +1439,11 @@
         "label": "Pyyhkäisytoiminnot",
         "description": "Viestin pyyhkäiseminen luettelossa",
         "keywords": "pyyhkäisy, ele, arkistoi, puhelin, valikko, pitkä painallus, lisää toimintoja, hiiren oikea painike"
+      },
+      "pressAndHold": {
+        "label": "Paina pitkään",
+        "description": "Viestin painaminen pitkään listassa",
+        "keywords": "pitkä painallus, paina pitkään, valitse, valintatila, useita, puhelin, valikko, long press, select"
       },
       "swipeReader": {
         "label": "Pyyhkäisy avatussa viestissä",
