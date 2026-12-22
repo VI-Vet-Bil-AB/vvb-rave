@@ -555,3 +555,43 @@ async fn removing_rows_waits_for_the_users_lock() {
     assert_eq!(e.dav("GET", "/dav/files/.~doc.tmp", &[], b"").await.0, StatusCode::NOT_FOUND);
     assert_eq!(e.dav("GET", "/dav/files/doc.txt", &[], b"").await.2, "saved");
 }
+
+/// A retention lock holds over WebDAV too: DELETE and MOVE out answer 403
+/// (clients show it as "permission denied"), saves and the save pattern
+/// of desktop programs keep working, scratch files come and go.
+#[tokio::test]
+async fn a_retention_lock_holds_over_webdav() {
+    let e = env(|_| {}).await;
+    e.dav("MKCOL", "/dav/files/Bookkeeping", &[], b"").await;
+    e.dav("MKCOL", "/dav/files/Other", &[], b"").await;
+    e.dav("PUT", "/dav/files/Bookkeeping/ledger.ods", &[], b"v1").await;
+    let books: i64 = e.db().query_row("SELECT id FROM files WHERE name = 'Bookkeeping'", [], |r| r.get(0)).unwrap();
+    crate::files::retention_lock::set(&e.db(), books, Some(7), crate::files::now()).unwrap();
+
+    assert_eq!(e.dav("DELETE", "/dav/files/Bookkeeping/ledger.ods", &[], b"").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav("DELETE", "/dav/files/Bookkeeping/", &[], b"").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav("MOVE", "/dav/files/Bookkeeping/ledger.ods", &[("destination", "/dav/files/Other/ledger.ods")], b"").await.0, StatusCode::FORBIDDEN);
+    // The locked folder itself may move: its lock goes with it.
+    assert_eq!(e.dav("MOVE", "/dav/files/Bookkeeping/", &[("destination", "/dav/files/Other/Bookkeeping/")], b"").await.0, StatusCode::CREATED);
+    assert_eq!(e.dav("MOVE", "/dav/files/Other/Bookkeeping/ledger.ods", &[("destination", "/dav/files/Other/ledger.ods")], b"").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav("MOVE", "/dav/files/Other/Bookkeeping/", &[("destination", "/dav/files/Bookkeeping/")], b"").await.0, StatusCode::CREATED);
+    // A folder moved over it would put it in the trash.
+    assert_eq!(e.dav("MOVE", "/dav/files/Other/", &[("destination", "/dav/files/Bookkeeping/")], b"").await.0, StatusCode::FORBIDDEN);
+    assert_eq!(e.dav("GET", "/dav/files/Bookkeeping/ledger.ods", &[], b"").await.2, "v1");
+
+    // Saves are new versions, the old ones stay; renames are fine.
+    assert!(e.dav("PUT", "/dav/files/Bookkeeping/ledger.ods", &[], b"v2").await.0.is_success());
+    assert_eq!(e.versions("ledger.ods").len(), 2);
+    // The save pattern: a temporary file moved over the document.
+    e.dav("PUT", "/dav/files/Bookkeeping/.~ledger.tmp", &[], b"v3").await;
+    assert_eq!(e.dav("MOVE", "/dav/files/Bookkeeping/.~ledger.tmp", &[("destination", "/dav/files/Bookkeeping/ledger.ods")], b"").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(e.versions("ledger.ods").len(), 3);
+    assert_eq!(e.dav("MOVE", "/dav/files/Bookkeeping/ledger.ods", &[("destination", "/dav/files/Bookkeeping/ledger-2026.ods")], b"").await.0, StatusCode::CREATED);
+    // Scratch files are not documents: deleted as before.
+    e.dav("PUT", "/dav/files/Bookkeeping/.DS_Store", &[], b"x").await;
+    assert_eq!(e.dav("DELETE", "/dav/files/Bookkeeping/.DS_Store", &[], b"").await.0, StatusCode::NO_CONTENT);
+    e.dav("PUT", "/dav/files/Bookkeeping/~WRD0001.tmp", &[], b"t").await;
+    assert_eq!(e.dav("DELETE", "/dav/files/Bookkeeping/~WRD0001.tmp", &[], b"").await.0, StatusCode::NO_CONTENT);
+    let trashed: i64 = e.db().query_row("SELECT COUNT(*) FROM files WHERE trashed_at IS NOT NULL", [], |r| r.get(0)).unwrap();
+    assert_eq!(trashed, 0);
+}

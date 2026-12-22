@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost, apiPut, downloadViaLink } from "@/lib/api";
 import type { AdminLogEntry, AdminSsoLink, AdminUsers, ExportTicket, InvitationResult, OneTimePassword, SsoInvitation } from "@/types/admin";
 import { createReauthStore, reauthAt, withReauth } from "@/hooks/useReauth";
+import type { LockedFolder } from "@/types/files";
 
 /**
  * The admin routes want the password entered again every ten minutes
@@ -101,6 +102,20 @@ export const useExportUser = () =>
 export const useSetFilesQuota = () =>
   useAdminMutation(({ login, quotaMb }: { login: string; quotaMb: number | null }) =>
     apiPut<{ quotaMb: number | null }>(userPath(login, "files-quota"), { quotaMb }),
+  );
+/** A user's folders with a Files retention lock (null: none asked for). */
+export function useUserRetentionLocks(login: string | null) {
+  return useQuery({
+    queryKey: ["admin", "files-retention", login],
+    queryFn: () => adminCall(() => apiGet<LockedFolder[]>(userPath(login ?? "", "files-retention"))),
+    enabled: login != null,
+    retry: false,
+  });
+}
+/** Lift a folder's retention lock (in the user's Activity log too). */
+export const useLiftRetentionLock = () =>
+  useAdminMutation(({ login, folderId }: { login: string; folderId: number }) =>
+    apiDelete<{ folderId: number }>(`${userPath(login, "files-retention")}/${folderId}`),
   );
 /** A user's single sign-on links (null: none asked for). */
 export function useUserSsoLinks(login: string | null) {

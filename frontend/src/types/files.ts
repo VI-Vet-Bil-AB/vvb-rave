@@ -37,6 +37,9 @@ export type { ImmichPeopleResponse } from "./generated/ImmichPeopleResponse";
 export type { ImmichAccountView } from "./generated/ImmichAccountView";
 export type { ImmichAccountResponse } from "./generated/ImmichAccountResponse";
 export type { ImmichProblem } from "./generated/ImmichProblem";
+export type { LockedFolder } from "./generated/LockedFolder";
+export type { RetentionAnswer } from "./generated/RetentionAnswer";
+export type { RetentionBody } from "./generated/RetentionBody";
 
 /** `file_type` of a file (a folder's is `folder`). */
 export type FileKind = "docs" | "sheets" | "slides" | "pdf" | "images" | "other" | "folder";

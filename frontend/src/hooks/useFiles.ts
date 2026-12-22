@@ -332,9 +332,12 @@ export const useTrashFiles = () => useFilesMutation((ids: number[]) => each(ids,
 
 export const useRestoreFiles = () => useFilesMutation((ids: number[]) => each(ids, (id) => apiPost(`/files/${id}/restore`, {})));
 
-/** Delete for good: the given items of the trash, or all of it. */
+/**
+ * Delete for good: the given items of the trash, or all of it. `kept`: what
+ * a retention lock holds stays when everything is emptied.
+ */
 export const useEmptyFileTrash = () =>
-  useFilesMutation((ids?: number[]) => apiPost("/files/trash/empty", ids ? { ids } : {}));
+  useFilesMutation((ids?: number[]) => apiPost<{ removed: number; kept?: number }>("/files/trash/empty", ids ? { ids } : {}));
 
 export const useFileTag = () =>
   useFilesMutation(({ ids, tagId, on }: { ids: number[]; tagId: string; on: boolean }) =>
@@ -361,10 +364,10 @@ export const usePinVersion = () =>
  */
 export const useSaveAttachmentToFiles = () =>
   useFilesMutation(
-    ({ folder, uid, attachmentId, parent, name, imageOps }: { folder: string; uid: number; attachmentId: string; parent?: number | null; name?: string; imageOps?: ImageOp[] }) =>
+    ({ folder, uid, attachmentId, parent, name, imageOps, allowDuplicate }: { folder: string; uid: number; attachmentId: string; parent?: number | null; name?: string; imageOps?: ImageOp[]; allowDuplicate?: boolean }) =>
       apiPost<FileEntry>(
         `/messages/${encodeURIComponent(folder)}/${uid}/attachments/${encodeURIComponent(attachmentId)}/save-to-files`,
-        { ...(parent != null ? { parent_id: parent } : {}), ...(name ? { name } : {}), ...(imageOps?.length ? { image_ops: imageOps } : {}) },
+        { ...(parent != null ? { parent_id: parent } : {}), ...(name ? { name } : {}), ...(imageOps?.length ? { image_ops: imageOps } : {}), ...(allowDuplicate ? { allow_duplicate: true } : {}), },
       ),
     { quiet: true },
   );
@@ -375,11 +378,12 @@ export const useSaveAttachmentToFiles = () =>
  */
 export const useSaveBodyImageToFiles = () =>
   useFilesMutation(
-    ({ folder, uid, src, parent, name }: { folder: string; uid: number; src: string; parent?: number | null; name?: string }) =>
+    ({ folder, uid, src, parent, name, allowDuplicate }: { folder: string; uid: number; src: string; parent?: number | null; name?: string; allowDuplicate?: boolean }) =>
       apiPost<FileEntry>(`/messages/${encodeURIComponent(folder)}/${uid}/images/save-to-files`, {
         src,
         ...(parent != null ? { parent_id: parent } : {}),
         ...(name ? { name } : {}),
+        ...(allowDuplicate ? { allow_duplicate: true } : {}),
       }),
     { quiet: true },
   );
@@ -387,12 +391,13 @@ export const useSaveBodyImageToFiles = () =>
 /** Save a file posted in a chat to My files (no folder: *Saved from chat*). */
 export const useSaveChatFileToFiles = () =>
   useFilesMutation(
-    ({ roomId, eventId, parent, name }: { roomId: string; eventId: string; parent?: number | null; name?: string }) =>
+    ({ roomId, eventId, parent, name, allowDuplicate }: { roomId: string; eventId: string; parent?: number | null; name?: string; allowDuplicate?: boolean }) =>
       apiPost<FileEntry>("/files/sources/chat-files/save", {
         room_id: roomId,
         event_id: eventId,
         ...(parent != null ? { parent_id: parent } : {}),
         ...(name ? { name } : {}),
+        ...(allowDuplicate ? { allow_duplicate: true } : {}),
       }),
     { quiet: true },
   );

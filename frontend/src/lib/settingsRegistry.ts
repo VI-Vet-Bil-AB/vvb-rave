@@ -410,6 +410,9 @@ export const SETTINGS_INDEX: IndexDef[] = [
   // Files
   { tab: "files", id: "setting-searchable-pdf", key: "searchablePdf", requires: "files" },
   { tab: "files", id: "setting-scan-folders", key: "scanFolders", requires: "files" },
+  { tab: "files", id: "setting-files-retention", key: "filesRetention", requires: "files" },
+  { tab: "files", id: "setting-files-duplicates", key: "filesDuplicates", requires: "files" },
+  { tab: "files", id: "setting-files-views", key: "filesViews", requires: "files" },
   { tab: "chat", id: "setting-chat", key: "chat", requires: "chat" },
   { tab: "chat", id: "setting-chat-networks", key: "chatAccounts", requires: "chat" },
   { tab: "chat", id: "setting-chat-layout", key: "chatLayout", requires: "chat" },

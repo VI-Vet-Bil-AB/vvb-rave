@@ -16,13 +16,14 @@ type Call = {
   resolve: (files?: { id: number }[]) => void;
   reject: (e: unknown) => void;
   signal?: AbortSignal;
+  allowDuplicate?: boolean;
 };
 const calls = vi.hoisted(() => [] as Call[]);
 vi.mock("@/lib/filesUpload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/filesUpload")>()),
-  uploadOne: (item: UploadItem, parent: number | null, conflict: UploadConflict, progress: Call["progress"], signal?: AbortSignal) =>
+  uploadOne: (item: UploadItem, parent: number | null, conflict: UploadConflict, progress: Call["progress"], signal?: AbortSignal, allowDuplicate?: boolean) =>
     new Promise((resolve, reject) => {
-      const call: Call = { item, parent, conflict, progress, resolve: (files = []) => resolve({ files, folders: [] }), reject, signal };
+      const call: Call = { item, parent, conflict, progress, resolve: (files = []) => resolve({ files, folders: [] }), reject, signal, allowDuplicate };
       signal?.addEventListener("abort", () => reject(new UploadAborted()));
       calls.push(call);
     }),
@@ -195,6 +196,35 @@ describe("the upload tray", () => {
     await act(async () => last().reject(new ApiRequestError({ code: "FILES_QUOTA_EXCEEDED", message: "Your files are at their quota" }, 507)));
     await waitFor(() => expect(screen.getAllByTestId("upload-row").map((r) => r.dataset.status)).toEqual(["error", "error", "error"]));
     expect(calls).toHaveLength(1);
+  });
+
+  it("says where a file already in Files is, opens it, or uploads it anyway", async () => {
+    const { useUiStore } = await import("@/stores/useUiStore");
+    render(<UploadTray />);
+    act(() => useUploadStore.getState().enqueue({ items: [item("scan.pdf"), item("other.pdf")], emptyFolders: [] }, null));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    const existing = { id: 42, parent_id: 7, name: "a.pdf", path: "Receipts/2026/a.pdf", kind: "file" };
+    await act(async () =>
+      last().reject(new ApiRequestError({ code: "FILES_DUPLICATE", message: "Already in Files: Receipts/2026/a.pdf", detail: "Receipts/2026/a.pdf" }, 409, { existing })),
+    );
+    // The next file goes on; the duplicate waits for a choice.
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => last().resolve());
+    const row = screen.getAllByTestId("upload-row")[0];
+    expect(row.dataset.status).toBe("duplicate");
+    expect(within(row).getByText("Already in Files: Receipts/2026/a.pdf")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "1 file already in Files" })).toBeTruthy();
+
+    fireEvent.click(within(row).getByRole("button", { name: "Open" }));
+    expect(useUiStore.getState().filesPlace).toBe("7");
+    expect(useUiStore.getState().filesFocus).toBe(42);
+
+    fireEvent.click(within(row).getByRole("button", { name: "Upload anyway" }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(last().item.path).toBe("scan.pdf");
+    expect(last().allowDuplicate).toBe(true);
+    await act(async () => last().resolve());
+    await waitFor(() => expect(screen.getAllByTestId("upload-row").map((r) => r.dataset.status)).toEqual(["done", "done"]));
   });
 
   it("cancels the file going up", async () => {

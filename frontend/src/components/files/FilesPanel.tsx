@@ -788,6 +788,7 @@ export function FilesPanel() {
         <div className="relative">
           <FilesSearchBar
             value={place.kind === "search" ? place.query : virtual ? mailQuery : ""}
+            canSaveView={place.kind === "search"}
           onSearch={(q) => {
             if (virtual) setMailQuery(q);
             else if (q) goTo({ kind: "search", query: q });
@@ -989,7 +990,14 @@ export function FilesPanel() {
           destructive
           pending={emptyTrash.isPending}
           onCancel={() => setPending(null)}
-          onConfirm={() => emptyTrash.mutate(undefined, { onSuccess: () => setPending(null) })}
+          onConfirm={() =>
+            emptyTrash.mutate(undefined, {
+              onSuccess: (r) => {
+                setPending(null);
+                if (r?.kept) toast.info(t("keptByRetention", { count: r.kept }));
+              },
+            })
+          }
         />
       )}
       {driveReturn !== null && (

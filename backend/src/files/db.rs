@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::names::{self, NameError};
+use super::retention_lock;
 use crate::db::tags::MessageTag;
 
 pub const KIND_FILE: &str = "file";
@@ -28,6 +29,9 @@ pub enum FilesError {
     NotInTrash,
     OverQuota,
     TooLarge,
+    /// Held by a folder's retention lock until then (unix seconds): not
+    /// deleted, moved out or its versions removed (`super::retention_lock`).
+    Retained(i64),
     Db(String),
 }
 
@@ -346,6 +350,29 @@ pub fn live_contents(conn: &Connection) -> R<Vec<crate::search::files::LiveFile>
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+/// A live file (not in the trash) whose current version has these exact
+/// bytes, the newest such: the duplicate check on intake. Looked up through
+/// `file_versions_sha` (V148), so it costs one index probe per version with
+/// the bytes, whatever the number of files.
+pub fn live_with_content(conn: &Connection, sha256: &str) -> R<Option<FileRow>> {
+    let cols = COLS.split(", ").map(|c| format!("f.{c}")).collect::<Vec<_>>().join(", ");
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {cols} FROM file_versions v JOIN files f ON f.id = v.file_id AND f.current_version_id = v.id
+                 WHERE v.sha256 = ?1 AND f.kind = 'file' AND f.trashed_at IS NULL ORDER BY f.id DESC LIMIT 1"
+            ),
+            [sha256],
+            row,
+        )
+        .optional()?)
+}
+
+/// The path of an item below My files, its name included (`Receipts/2026/a.pdf`).
+pub fn display_path(conn: &Connection, id: i64) -> R<String> {
+    Ok(path_of(conn, id)?.into_iter().map(|f| f.name).collect::<Vec<_>>().join("/"))
 }
 
 // ---------------------------------------------------------------------------
@@ -680,6 +707,10 @@ pub fn replace_all_versions(conn: &Connection, file_id: i64, content: &NewConten
         if f.is_folder() {
             return Ok(None);
         }
+        // A held file keeps its versions (scratch names never are held).
+        if retention_lock::file_held(c, file_id, now)?.is_some() {
+            return Ok(None);
+        }
         let kept: bool = c.query_row(
             "SELECT EXISTS (SELECT 1 FROM file_versions v WHERE v.file_id = ?1 AND (v.created_by != ?2 OR v.pinned OR v.conflict
                OR EXISTS (SELECT 1 FROM file_versions b WHERE b.base_version_id = v.id AND b.conflict)))",
@@ -793,8 +824,10 @@ pub fn version_from(conn: &Connection, dest: i64, src: i64, created_by: &str, no
 /// A file moved over another ([`version_from`]) leaves where it was:
 /// deleted when it had one version (its bytes are now the destination's
 /// newest, so nothing is lost), otherwise put in the trash so its history
-/// is kept. Returns the blobs no version uses any more.
-pub fn retire_moved(conn: &Connection, id: i64, now: i64) -> R<Vec<String>> {
+/// is kept. Returns the blobs no version uses any more. A file a retention
+/// lock holds goes only when `dest` (which has its bytes now) is held at
+/// least as long: the save pattern of desktop programs in a locked folder.
+pub fn retire_moved(conn: &Connection, id: i64, dest: i64, now: i64) -> R<Vec<String>> {
     tx(conn, |c| {
         let f = get_live(c, id)?;
         let count: i64 = c.query_row("SELECT COUNT(*) FROM file_versions WHERE file_id = ?1", [id], |r| r.get(0))?;
@@ -802,7 +835,14 @@ pub fn retire_moved(conn: &Connection, id: i64, now: i64) -> R<Vec<String>> {
             trash(c, id, now)?;
             return Ok(Vec::new());
         }
-        purge(c, &[id])
+        let mut holds = retention_lock::Holds::load(c)?;
+        if let Some(until) = holds.held_until(c, &f, now)? {
+            let kept = holds.held_until(c, &get_live(c, dest)?, now)?;
+            if kept.is_none_or(|k| k < until) {
+                return Err(FilesError::Retained(until));
+            }
+        }
+        purge_unchecked(c, &[id])
     })
 }
 
@@ -842,23 +882,28 @@ pub fn pin_version(conn: &Connection, file_id: i64, version_id: i64, pinned: boo
     version(conn, file_id, version_id)
 }
 
-/// Remove versions (never a file's current one). Returns blobs to remove.
+/// Remove versions (never a file's current one, nor one of a file a
+/// retention lock holds). Returns blobs to remove.
 pub fn delete_versions(conn: &Connection, ids: &[i64]) -> R<Vec<String>> {
+    let now = super::now();
     tx(conn, |c| {
+        let mut holds = retention_lock::Holds::load(c)?;
         let mut shas = Vec::new();
         for id in ids {
-            let sha: Option<String> = c
+            let row: Option<(String, i64)> = c
                 .query_row(
-                    "SELECT v.sha256 FROM file_versions v JOIN files f ON f.id = v.file_id
+                    "SELECT v.sha256, v.file_id FROM file_versions v JOIN files f ON f.id = v.file_id
                      WHERE v.id = ?1 AND (f.current_version_id IS NULL OR f.current_version_id <> v.id)",
                     [id],
-                    |r| r.get(0),
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
-            if let Some(sha) = sha {
-                c.execute("DELETE FROM file_versions WHERE id = ?1", [id])?;
-                shas.push(sha);
+            let Some((sha, file)) = row else { continue };
+            if !holds.is_empty() && holds.held_until(c, &get(c, file)?, now)?.is_some() {
+                continue;
             }
+            c.execute("DELETE FROM file_versions WHERE id = ?1", [id])?;
+            shas.push(sha);
         }
         release(c, &shas)
     })
@@ -888,6 +933,10 @@ pub fn rename_move(conn: &Connection, id: i64, name: Option<&str>, parent: Optio
         if parent.is_some() && target != f.parent_id && f.is_folder() && depth(c, target)? + height(c, id)? > MAX_TREE_DEPTH {
             return Err(too_deep());
         }
+        // Out of a locked folder (or into a shorter lock): not while held.
+        if target != f.parent_id {
+            retention_lock::check_move(c, id, target, now)?;
+        }
         let name = name.clone().unwrap_or_else(|| f.name.clone());
         if let Some(other) = child_named(c, target, &name)?
             && other.id != id
@@ -910,6 +959,7 @@ const SUBTREE: &str = "WITH RECURSIVE sub(id) AS (SELECT ?1 UNION ALL SELECT f.i
 pub fn trash(conn: &Connection, id: i64, now: i64) -> R<FileRow> {
     tx(conn, |c| {
         get_live(c, id)?;
+        retention_lock::check_removable(c, id, retention_lock::Part::Live, now)?;
         c.execute(
             &format!("{SUBTREE} UPDATE files SET trashed_at = ?2, trashed_by = ?1 WHERE id IN sub AND trashed_at IS NULL"),
             params![id, now],
@@ -950,11 +1000,35 @@ const GROUP: &str = "WITH RECURSIVE sub(id) AS (SELECT ?1 UNION ALL SELECT f.id 
 /// Delete items for good with everything that went to the trash with them,
 /// their versions and tags. What was trashed on its own from inside one
 /// before keeps its own entry in the trash, moved to the top. Returns the
-/// blobs no version uses any more.
+/// blobs no version uses any more. Refused for an item with a file a
+/// retention lock holds (nothing deleted then).
 pub fn purge(conn: &Connection, ids: &[i64]) -> R<Vec<String>> {
+    let now = super::now();
+    tx(conn, |c| {
+        for id in ids {
+            retention_lock::check_removable(c, *id, retention_lock::Part::Group, now)?;
+        }
+        purge_unchecked(c, ids)
+    })
+}
+
+/// Delete a desktop client's scratch file for good, held or not: only for
+/// what `crate::webdav` takes as a throwaway (a lock or metadata file, or
+/// a `*.tmp` WebDAV wrote minutes ago with one version), never a document.
+pub fn purge_scratch(conn: &Connection, id: i64) -> R<Vec<String>> {
+    purge_unchecked(conn, &[id])
+}
+
+/// [`purge`] without asking the retention lock (the caller did).
+fn purge_unchecked(conn: &Connection, ids: &[i64]) -> R<Vec<String>> {
     tx(conn, |c| {
         let mut shas = Vec::new();
         for id in ids {
+            let folders: Vec<i64> = c
+                .prepare(&format!("{GROUP} SELECT id FROM files WHERE id IN sub AND kind = 'folder'"))?
+                .query_map([id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            retention_lock::forget(c, &folders)?;
             c.execute(&format!("{GROUP} UPDATE files SET parent_id = NULL WHERE parent_id IN sub AND id NOT IN sub"), [id])?;
             let mut stmt = c.prepare(&format!("{GROUP} SELECT v.sha256 FROM file_versions v WHERE v.file_id IN sub"))?;
             shas.extend(stmt.query_map([id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
@@ -965,10 +1039,15 @@ pub fn purge(conn: &Connection, ids: &[i64]) -> R<Vec<String>> {
 }
 
 /// Empty the trash: everything, or the items `only` lists (which must be
-/// in the trash). Returns the blobs to remove.
+/// in the trash). Returns the blobs to remove. Emptying everything leaves
+/// what a retention lock holds; naming such an item is refused.
 pub fn empty_trash(conn: &Connection, only: Option<&[i64]>) -> R<Vec<String>> {
+    let now = super::now();
     tx(conn, |c| {
-        let roots: Vec<i64> = list_trash(c)?.into_iter().map(|f| f.id).collect();
+        let mut roots: Vec<i64> = list_trash(c)?.into_iter().map(|f| f.id).collect();
+        if only.is_none() {
+            roots.retain(|id| retention_lock::check_removable(c, *id, retention_lock::Part::Group, now).is_ok());
+        }
         let ids: Vec<i64> = match only {
             Some(only) => {
                 if let Some(bad) = only.iter().find(|id| !roots.contains(id)) {
@@ -1068,6 +1147,34 @@ mod tests {
         let gone = purge(&conn, &[f2.id]).unwrap();
         assert_eq!(gone, ["ab".repeat(32)]);
         assert_eq!(usage(&conn).unwrap(), Usage::default());
+    }
+
+    /// The duplicate check: a live file whose current version has the bytes,
+    /// not an older version, a folder or the trash; through the sha index.
+    #[test]
+    fn a_live_file_with_the_same_bytes_is_found_by_the_sha_index() {
+        let conn = open_test_db();
+        let d = create_folder(&conn, None, "Receipts", 1).unwrap();
+        let (f, _) = add_file(&conn, Some(d.id), "a.pdf", &content("ab", 10), OnExisting::Rename, None, 1).unwrap();
+        let sha = |s: &str| s.repeat(32);
+        assert_eq!(live_with_content(&conn, &sha("ab")).unwrap().map(|r| r.id), Some(f.id));
+        assert_eq!(display_path(&conn, f.id).unwrap(), "Receipts/a.pdf");
+        assert_eq!(live_with_content(&conn, &sha("cd")).unwrap(), None);
+        // An older version is not what Files has now.
+        add_version(&conn, f.id, &content("cd", 5), f.current_version_id, false, None, 2).unwrap();
+        assert_eq!(live_with_content(&conn, &sha("ab")).unwrap(), None);
+        assert!(live_with_content(&conn, &sha("cd")).unwrap().is_some());
+        trash(&conn, d.id, 3).unwrap();
+        assert_eq!(live_with_content(&conn, &sha("cd")).unwrap(), None, "in the trash");
+        let plan: Vec<String> = conn
+            .prepare("EXPLAIN QUERY PLAN SELECT f.id FROM file_versions v JOIN files f ON f.id = v.file_id AND f.current_version_id = v.id WHERE v.sha256 = ?1 AND f.kind = 'file' AND f.trashed_at IS NULL")
+            .unwrap()
+            .query_map(["x"], |r| r.get::<_, String>(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(plan.iter().any(|p| p.contains("file_versions_sha")), "{plan:?}");
+        assert!(!plan.iter().any(|p| p.starts_with("SCAN")), "{plan:?}");
     }
 
     /// An editor's autosaves of one session take each other's place; an
@@ -1287,13 +1394,13 @@ mod tests {
         let f = version_from(&conn, a.id, tmp.id, "webdav", 4).unwrap();
         assert_eq!((f.id, f.size), (a.id, 6));
         assert_eq!(versions(&conn, a.id).unwrap().len(), 2);
-        assert!(retire_moved(&conn, tmp.id, 4).unwrap().is_empty(), "its blob is the new version's");
+        assert!(retire_moved(&conn, tmp.id, a.id, 4).unwrap().is_empty(), "its blob is the new version's");
         assert!(matches!(get(&conn, tmp.id), Err(FilesError::NotFound)));
         assert_eq!(refcount(&conn, "bb"), Some(1));
         // One with a history goes to the trash instead.
         let (h, _) = add_file(&conn, None, "h.txt", &content("cc", 1), OnExisting::Fail, None, 5).unwrap();
         add_version(&conn, h.id, &content("dd", 1), h.current_version_id, false, None, 5).unwrap();
-        retire_moved(&conn, h.id, 6).unwrap();
+        retire_moved(&conn, h.id, a.id, 6).unwrap();
         assert_eq!(get(&conn, h.id).unwrap().trashed_by, Some(h.id));
 
         // An empty WebDAV placeholder is replaced; an empty web upload is not.

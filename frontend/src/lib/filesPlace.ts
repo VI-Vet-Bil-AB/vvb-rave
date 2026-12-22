@@ -51,6 +51,8 @@ export const FILES_OPERATORS: ReadonlySet<string> = new Set([
   "smaller",
   "before",
   "after",
+  "sort",
+  "order",
 ]);
 
 /** The operators are syntax (always English); their descriptions are files.search.tip.<desc>. */
@@ -62,7 +64,27 @@ export const FILES_SEARCH_TIPS = [
   { operator: "in:", example: "in:Projects/Specs  or  in:trash", desc: "in" },
   { operator: "larger: / smaller:", example: "larger:10M  smaller:500k", desc: "size" },
   { operator: "after: / before:", example: "after:2026-12-01  before:last-week", desc: "date" },
+  { operator: "sort:", example: "sort:newest|oldest|name|largest|smallest|type", desc: "sort" },
 ] as const;
+
+/** The orders `sort:` takes (backend files/query.rs ResultOrder); none: the best match first. */
+export const FILES_SORTS = ["name", "newest", "oldest", "largest", "smallest", "type"] as const;
+export type FilesSort = (typeof FILES_SORTS)[number];
+
+const SORT_TOKEN = /(^|\s)(?:sort|order):\S*/gi;
+
+/** A query's `sort:` order, if it has a known one. */
+export function sortOfQuery(q: string): FilesSort | null {
+  const m = [...q.matchAll(/(?:^|\s)(?:sort|order):(\S+)/gi)].pop();
+  const v = m?.[1]?.toLowerCase();
+  return v && (FILES_SORTS as readonly string[]).includes(v) ? (v as FilesSort) : null;
+}
+
+/** The query with its `sort:` replaced by `sort` (or taken out for none). */
+export function withSort(q: string, sort: FilesSort | null): string {
+  const rest = q.replace(SORT_TOKEN, " ").replace(/\s+/g, " ").trim();
+  return sort ? `${rest} sort:${sort}`.trim() : rest;
+}
 
 export function parseFilesQuery(q: string): ParsedSearchQuery {
   return parseSearchQuery(q, FILES_OPERATORS);

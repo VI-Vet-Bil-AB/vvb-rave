@@ -742,7 +742,9 @@ With `files.write`:
   agent never replaces a file or adds a version to one. Its version is marked as made by an agent
   (`created_by: agent` in `get_file`), and it counts against your quota.
 - **`move_file`**: moves a file or folder into `folder_id` (`null`: the top of My files), renames
-  it (`name`), or both. Items in the trash are refused.
+  it (`name`), or both. Items in the trash are refused, and so is moving a file a folder's
+  [retention lock](files.md#working-with-files) holds out of that folder (the error says until
+  when); renaming it is fine.
 - **`add_file_tags`**, **`remove_file_tags`**: your existing tags, by name or id. These do
   not make tags; `create_tag` (with `mail.organize`) does.
 

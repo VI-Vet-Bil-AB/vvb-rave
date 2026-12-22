@@ -506,6 +506,12 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, job: i64, root: i64, zi
     let written = sink
         .write(entry_stream(Arc::clone(zip), it.item_id.clone(), declared), mime, "import".into(), move |c, content| {
             let now = super::now();
+            // The same bytes a live file already (another copy in the archive,
+            // or saved before): skipped, not stored twice.
+            if fdb::live_with_content(c, &content.sha256)?.is_some() {
+                db::settle(c, job, &it2.item_id, &skipped(super::DUPLICATE), now).map_err(FilesError::Db)?;
+                return Ok(None);
+            }
             let (at, made) = fdb::ensure_folders(c, Some(root), &levels(&it2.parent_item), now)?;
             super::mark_imported(c, &made)?;
             let (f, _) = fdb::add_file(c, at, &it2.name, content, OnExisting::Rename, quota, now)?;
@@ -519,11 +525,12 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, job: i64, root: i64, zi
                 bytes: content.size,
             };
             db::settle(c, job, &it2.item_id, &s, now).map_err(FilesError::Db)?;
-            Ok((f.parent_id, f.id))
+            Ok(Some((f.parent_id, f.id)))
         })
         .await;
     match written {
-        Ok(Wrote::Ok((parent, fid))) => sink.touched(parent, fid).await,
+        Ok(Wrote::Ok(Some((parent, fid)))) => sink.touched(parent, fid).await,
+        Ok(Wrote::Ok(None)) => {}
         Ok(Wrote::TooLarge) => settle(skipped("too_large")).await?,
         Ok(Wrote::Refused(e)) => settle(Settle { state: item::FAILED, reason: Some(super::short(&format!("{e:?}"))), ..Settle::default() }).await?,
         // A damaged entry: recorded, the rest goes on.

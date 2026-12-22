@@ -2150,6 +2150,21 @@
         "label": "Lägg till en utgående server (SMTP)",
         "description": "En adress som skickar via Mailgun, din leverantör eller en annan SMTP-server",
         "keywords": "smtp, utgående server, skicka via, skicka som, extern smtp, lägg till server"
+      },
+      "filesRetention": {
+        "label": "Bevarandelås",
+        "description": "Mappar som behåller sina filer i flera år",
+        "keywords": "bevarande, behåll i år, bokföring, redovisning, arkiv, kvitton, lås, arkivering, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Dubbletter",
+        "description": "Samma fil tillagd två gånger",
+        "keywords": "dubblett, samma fil, kopia, finns redan, duplicate"
+      },
+      "filesViews": {
+        "label": "Sparade vyer",
+        "description": "Sökningar i Filer sparade under ett namn",
+        "keywords": "sparad vy, sparad sökning, smart mapp, virtuell mapp, filter, saved view"
       }
     },
     "mailbox": {
@@ -2768,7 +2783,14 @@
       "revokeAndRemoveUser": "Återkalla och ta bort användare",
       "invitationRevokedUserRemoved": "Inbjudan till {login} återkallad och användarkontot borttaget.",
       "invitationRevokedUserKept": "Inbjudan för {login} återkallad. Användarkontot behölls eftersom det har använts (loggat in eller har data).",
-      "invitationRevokedUserKeptUnchecked": "Inbjudan för {login} återkallad. Användarkontot behölls eftersom Rave inte kunde kontrollera om det har använts."
+      "invitationRevokedUserKeptUnchecked": "Inbjudan för {login} återkallad. Användarkontot behölls eftersom Rave inte kunde kontrollera om det har använts.",
+      "retentionLocks": "Bevarandelås",
+      "retentionLocksTitle": "Bevarandelås för {login}",
+      "retentionLocksDescription": "Mappar som behåller sina filer i ett antal år. När ett lås hävs kan användaren radera filerna igen; hen ser det i sin aktivitetslogg.",
+      "retentionLocksEmpty": "Ingen mapp har ett bevarandelås.",
+      "liftRetention": "Häv",
+      "confirmLiftRetention": "Häva bevarandelåset på {path} för {login}? Filerna kan då raderas.",
+      "retentionLiftedToast": "Bevarandelåset på {path} är hävt"
     },
     "appTokens": {
       "title": "Apptoken",
@@ -3532,7 +3554,18 @@
         "tagHint": "Läggs på varje fil i en skanning som sparas här.",
         "chooseFolder": "Mapp för skanningar",
         "useFolder": "Använd den här mappen"
-      }
+      },
+      "archive": "Bokföring och arkiv",
+      "retention": "Bevarandelås",
+      "retentionHint": "Mappar som behåller sina filer i ett antal år. Ställ in det i en mapps detaljer (Behåll filer…).",
+      "retentionNone": "Ingen mapp har ett bevarandelås.",
+      "retentionSince": "sedan {date}",
+      "retentionInTrash": "i papperskorgen",
+      "duplicates": "Dubbletter",
+      "duplicatesHint": "När du laddar upp eller sparar en fil som redan finns i Filer (samma innehåll) säger Rave var den ligger och frågar innan en andra kopia läggs till. Filterregler och importer hoppar över sådana filer och räknar dem. Via WebDAV sparas en kopia som du ber om, som på vilken disk som helst.",
+      "views": "Sparade vyer",
+      "viewsHint": "Sökningar i Filer sparade under ett namn, i Filers sidofält. Spara en med bokmärket bredvid sökfältet i Filer.",
+      "viewsNone": "Inga sparade vyer än."
     },
     "activity": {
       "title": "Aktivitet",
@@ -3575,7 +3608,8 @@
         "quiet": "Tysta kontroller",
         "invitations": "Inbjudningar",
         "calendarMail": "Kalendersvar",
-        "newAccess": "Ny åtkomst"
+        "newAccess": "Ny åtkomst",
+        "fileRetention": "Bevarandelås"
       },
       "triggers": {
         "auto": "automatiskt",
@@ -3584,7 +3618,8 @@
         "retry": "nytt försök",
         "resume": "återupptaget",
         "localMove": "du flyttade det här",
-        "settings": "kontoinställningar"
+        "settings": "kontoinställningar",
+        "admin": "en administratör"
       },
       "outcomes": {
         "ok": "Klart",
@@ -3636,7 +3671,11 @@
         "calendarRefused": "{method} inte från rätt avsändare, ignorerat",
         "calendarStale": "{method} äldre än kalendern, ignorerat",
         "calendarIgnored": "{method} ignorerat",
-        "newAccess": "Typ: {kind}"
+        "newAccess": "Typ: {kind}",
+        "retentionSet": "Behåll filer i {years, plural, one {# år} other {# år}}",
+        "retentionChanged": "Från {from} till {to} år",
+        "retentionOff": "Avstängt (var {from} år)",
+        "retentionLifted": "Hävt av en administratör (var {from} år)"
       },
       "retention": {
         "title": "Historik",
@@ -4828,7 +4867,10 @@
       "mailImportGone": "Filen finns inte kvar. Välj den igen.",
       "mailImportNoRoom": "Det finns inte plats för det här: på serverns disk för filen, eller i din brevlåda för e-posten i den.",
       "mailImportBusy": "En annan e-postimport pågår. Bara en körs åt gången; stoppa den eller vänta tills den är klar.",
-      "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade."
+      "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade.",
+      "filesDuplicate": "Finns redan i Filer: {detail}",
+      "filesRetained": "Ett bevarandelås behåller detta till {detail}: det kan inte raderas eller flyttas ut ur sin mapp innan dess.",
+      "filesRetentionFolderOnly": "Bara en mapp kan behålla sina filer i ett antal år."
     }
   },
   "compose": {
@@ -7115,7 +7157,11 @@
       "conflictMessage": "”{name}” finns redan. Vad ska hända med den, och med andra namn som redan är upptagna i den här uppladdningen?",
       "conflictSkip": "Hoppa över dem",
       "conflictVersion": "Ny version",
-      "conflictRename": "Behåll båda"
+      "conflictRename": "Behåll båda",
+      "alreadyIn": "Finns redan i Filer: {path}",
+      "openExisting": "Öppna",
+      "uploadAnyway": "Ladda upp ändå",
+      "someDuplicates": "{count, plural, one {# fil finns redan i Filer} other {# filer finns redan i Filer}}"
     },
     "search": {
       "placeholder": "Sök filer",
@@ -7128,7 +7174,8 @@
         "content": "Ett ord i filens text",
         "in": "I en mapp (dess sökväg), eller i papperskorgen",
         "size": "Större eller mindre än en storlek (k, M, G)",
-        "date": "Ändrad efter eller före ett datum"
+        "date": "Ändrad efter eller före ett datum",
+        "sort": "Ordningen på resultaten (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} av {total}",
@@ -7242,7 +7289,8 @@
         "unsafePath": "en sökväg utanför arkivet (avvisad)",
         "encrypted": "krypterad",
         "link": "en länk",
-        "failed": "misslyckades"
+        "failed": "misslyckades",
+        "duplicate": "finns redan i Filer (samma innehåll)"
       },
       "connectedDrive": "Google Drive är anslutet för {email}. Du kan importera nu.",
       "noDriveGranted": "Google gav inte åtkomst till Drive. Anslut igen och kryssa i rutan för dina Google Drive-filer.",
@@ -7375,7 +7423,51 @@
     "linkToFileHint": "En länk till filen i Filer öppnar den som den är då, även efter senare ändringar; Bifoga sparar filen i anteckningen som den är nu",
     "pickFile": "Välj en fil i Filer",
     "pickConfirm": "Välj",
-    "tagFailed": "Uppladdad, men taggen kunde inte läggas till: {error}"
+    "tagFailed": "Uppladdad, men taggen kunde inte läggas till: {error}",
+    "saveAnyway": "Spara ändå",
+    "keptByRetention": "{count, plural, one {# objekt ligger kvar i papperskorgen: ett bevarandelås behåller det} other {# objekt ligger kvar i papperskorgen: ett bevarandelås behåller dem}}",
+    "retention": {
+      "title": "Bevarandelås",
+      "none": "Inget bevarandelås",
+      "keptYears": "{years, plural, one {Behåller filer i # år} other {Behåller filer i # år}}",
+      "set": "Behåll filer…",
+      "change": "Ändra",
+      "lockedHint": "Filer här kan inte raderas eller flyttas ut ur mappen förrän vid slutet av året de lades till, plus de här åren. Byta namn och nya versioner går bra.",
+      "heldUntil": "Behålls av ett bevarandelås till {date}",
+      "dialogTitle": "Bevarandelås för {name}",
+      "dialogDescription": "Behåll det som ligger i mappen, undermappar också, i ett antal år, som bokföringsregler kräver.",
+      "off": "Inget bevarandelås",
+      "keepFor": "Behåll filer i ett antal år",
+      "years": "År (1 till 30)",
+      "rules": "Varje fil behålls till slutet av året den lades till, plus de här åren: ett kvitto som lades till i mars 2026 med 7 år behålls till och med 2033. Fram till dess kan den inte raderas, flyttas ut ur mappen eller få äldre versioner borttagna. Byta namn och nya versioner går bra.",
+      "shorterNeedsPassword": "Kortare tid eller inget lås kräver ditt lösenord igen, och ändringen syns i din aktivitetslogg.",
+      "setToast": "{name} behåller sina filer i {years, plural, one {# år} other {# år}}",
+      "offToast": "Bevarandelåset på {name} är avstängt",
+      "reauthTitle": "Bekräfta att det är du",
+      "reauthDescription": "Ange ditt lösenord igen, och ditt andra steg om du har ett, för att behålla filer kortare tid. Du blir inte tillfrågad igen på tio minuter."
+    },
+    "views": {
+      "title": "Sparade vyer",
+      "save": "Spara som vy",
+      "saveTitle": "Spara sökningen som vy",
+      "saveDescription": "Vyn visas i Filers sidofält på alla dina enheter och visar det som matchar sökningen när du öppnar den.",
+      "name": "Namn",
+      "namePlaceholder": "Kvitton 2026",
+      "sort": "Ordning",
+      "sorts": {
+        "relevance": "Bästa träff först",
+        "name": "Namn (A till Ö)",
+        "newest": "Nyaste först",
+        "oldest": "Äldsta först",
+        "largest": "Största först",
+        "smallest": "Minsta först",
+        "type": "Efter typ"
+      },
+      "search": "Sökning:",
+      "folderHint": "Lägg in:Mapp/Undermapp i sökningen för att begränsa vyn till en mapp.",
+      "saved": "Vyn ”{name}” sparad",
+      "remove": "Ta bort {name}"
+    }
   },
   "imageMenu": {
     "label": "Bild",

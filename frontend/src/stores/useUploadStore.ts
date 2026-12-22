@@ -2,19 +2,21 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import { translate } from "@/lib/i18n";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
-import { createFolderPaths, MAX_UPLOAD_ITEMS, uploadOne, UploadAborted, type CollectedUpload, type UploadItem } from "@/lib/filesUpload";
+import { createFolderPaths, duplicateOf, MAX_UPLOAD_ITEMS, uploadOne, UploadAborted, type CollectedUpload, type UploadItem } from "@/lib/filesUpload";
 import { apiPut } from "@/lib/api";
-import type { FileUploadResponse, UploadConflict } from "@/types/files";
+import type { FileEntry, FileUploadResponse, UploadConflict } from "@/types/files";
 
 /*
  * Files (issue #79): the upload tray's queue. Files go up one request each,
  * one at a time (a proxy limits a request, and a failure names its file),
  * with their progress; each can be cancelled or tried again. A name that is
  * taken asks once per batch what to do (keep both, a new version, skip),
- * then the answer holds for the rest of that batch.
+ * then the answer holds for the rest of that batch. A file whose bytes are
+ * in My files already is not stored: its row says where (Open), and
+ * Upload anyway sends it again with the check off.
  */
 
-export type UploadStatus = "queued" | "uploading" | "done" | "error" | "cancelled" | "skipped";
+export type UploadStatus = "queued" | "uploading" | "done" | "error" | "cancelled" | "skipped" | "duplicate";
 
 export interface UploadEntry {
   id: number;
@@ -28,6 +30,10 @@ export interface UploadEntry {
   error?: string;
   /** The server's error code (FILES_QUOTA_EXCEEDED, FILES_TOO_LARGE, …). */
   code?: string;
+  /** "duplicate": the file in My files with the same bytes (with its path). */
+  existing?: FileEntry;
+  /** Sent with the duplicate check off (Upload anyway). */
+  allowDuplicate?: boolean;
 }
 
 /** Asked when a name is taken: what to do with it and the rest of the batch (null: skip it). */
@@ -57,7 +63,9 @@ interface UploadState {
   enqueue: (upload: CollectedUpload, parent: number | null, options?: UploadOptions) => void;
   cancel: (id: number) => void;
   retry: (id: number) => void;
-  /** Take away what has finished (done, cancelled, skipped). */
+  /** A duplicate sent again with the check off. */
+  uploadAnyway: (id: number) => void;
+  /** Take away what has finished (done, cancelled, skipped); failures and duplicates stay. */
   clearFinished: () => void;
   /** Empty the tray (cancels what is still going). */
   dismiss: () => void;
@@ -99,12 +107,13 @@ export const useUploadStore = create<UploadState>((set, get) => {
     const batch: Batch = batches.get(entry.batch) ?? { conflict: null, skipTaken: false };
     const controller = new AbortController();
     controllers.set(entry.id, controller);
-    patch(entry.id, { status: "uploading", loaded: 0, error: undefined, code: undefined });
+    patch(entry.id, { status: "uploading", loaded: 0, error: undefined, code: undefined, existing: undefined });
     const onProgress = (loaded: number, total: number) => patch(entry.id, { loaded, total });
+    const anyway = !!entry.allowDuplicate;
     let sent: FileUploadResponse;
     try {
       try {
-        sent = await uploadOne(entry.item, entry.parent, batch.conflict ?? "fail", onProgress, controller.signal);
+        sent = await uploadOne(entry.item, entry.parent, batch.conflict ?? "fail", onProgress, controller.signal, anyway);
       } catch (e) {
         if (!(e instanceof ApiRequestError && e.code === "FILES_NAME_TAKEN") || batch.conflict) throw e;
         // The name is taken: ask once for the batch.
@@ -123,12 +132,13 @@ export const useUploadStore = create<UploadState>((set, get) => {
         batches.set(entry.batch, batch);
         // Cancelled while the question was open.
         if (controller.signal.aborted) throw new UploadAborted();
-        sent = await uploadOne(entry.item, entry.parent, choice, onProgress, controller.signal);
+        sent = await uploadOne(entry.item, entry.parent, choice, onProgress, controller.signal, anyway);
       }
       patch(entry.id, { status: "done", loaded: entry.item.file.size, total: entry.item.file.size });
       if (batch.tagId) await tagUploaded(sent, batch.tagId);
     } catch (e) {
       if (e instanceof UploadAborted) patch(entry.id, { status: "cancelled" });
+      else if (duplicateOf(e)) patch(entry.id, { status: "duplicate", existing: duplicateOf(e)!, code: "FILES_DUPLICATE" });
       else {
         const code = e instanceof ApiRequestError ? e.code : undefined;
         const error = errorMessage(e);
@@ -198,8 +208,12 @@ export const useUploadStore = create<UploadState>((set, get) => {
       patch(id, { status: "queued", loaded: 0, error: undefined, code: undefined });
       void pump();
     },
+    uploadAnyway: (id) => {
+      patch(id, { status: "queued", loaded: 0, error: undefined, code: undefined, existing: undefined, allowDuplicate: true });
+      void pump();
+    },
     clearFinished: () =>
-      set((s) => ({ entries: s.entries.filter((e) => e.status === "queued" || e.status === "uploading" || e.status === "error") })),
+      set((s) => ({ entries: s.entries.filter((e) => e.status === "queued" || e.status === "uploading" || e.status === "error" || e.status === "duplicate") })),
     dismiss: () => {
       for (const c of controllers.values()) c.abort();
       set({ entries: [] });

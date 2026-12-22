@@ -13,7 +13,7 @@ import { StatusBadge } from "../SettingsUi";
 
 type Kind = (typeof ACTIVITY_KINDS)[number];
 type Outcome = (typeof ACTIVITY_OUTCOMES)[number];
-const TRIGGERS = ["auto", "manual", "schedule", "retry", "resume", "local_move", "settings"] as const;
+const TRIGGERS = ["auto", "manual", "schedule", "retry", "resume", "local_move", "settings", "admin"] as const;
 type Trigger = (typeof TRIGGERS)[number];
 const STATUSES = ["moved", "unconfirmed", "failed", "gone", "different", "ambiguous", "unchanged"] as const;
 type Status = (typeof STATUSES)[number];
@@ -101,6 +101,16 @@ export function useEntryResult() {
       case "new_access": {
         const k = e.details?.access?.kind;
         parts.push(t("newAccess", { kind: k && ACCESS_KINDS.includes(k as AccessKind) ? tk(k as AccessKind) : (k ?? "") }));
+        break;
+      }
+      case "file_retention": {
+        const r = e.details?.retention ?? {};
+        const from = typeof r.from === "number" ? r.from : null;
+        const to = typeof r.to === "number" ? r.to : null;
+        if (to === null && from !== null) parts.push(t(r.by === "admin" ? "retentionLifted" : "retentionOff", { from }));
+        else if (to !== null && from === null) parts.push(t("retentionSet", { years: to }));
+        else if (to !== null && from !== null) parts.push(t("retentionChanged", { from, to }));
+        else if (e.summary) parts.push(e.summary);
         break;
       }
       default:

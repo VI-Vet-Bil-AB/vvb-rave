@@ -158,12 +158,13 @@ export async function immichImageForInserting(asset: ImmichAsset): Promise<File>
 export function useSaveImmichToFiles() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ assetId, parent, name, imageOps }: { assetId: string; parent?: number | null; name?: string; imageOps?: ImageOp[] }) =>
+    mutationFn: ({ assetId, parent, name, imageOps, allowDuplicate }: { assetId: string; parent?: number | null; name?: string; imageOps?: ImageOp[]; allowDuplicate?: boolean }) =>
       apiPost<FileEntry>(`${BASE}/save`, {
         asset_id: assetId,
         ...(parent != null ? { parent_id: parent } : {}),
         ...(name ? { name } : {}),
         ...(imageOps?.length ? { image_ops: imageOps } : {}),
+        ...(allowDuplicate ? { allow_duplicate: true } : {}),
       }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["files"] }),
   });

@@ -59,6 +59,7 @@ pub mod files;
 pub mod files_chat;
 pub mod files_immich;
 pub mod files_import;
+pub mod files_retention;
 pub mod files_share;
 pub mod filter_suggestions;
 pub mod filters;
@@ -223,6 +224,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(files_chat::routes())
         .merge(files_immich::routes())
         .merge(files_import::routes())
+        .merge(files_retention::routes())
         .merge(files_share::routes())
         .merge(sharing::routes())
         .merge(notebook::routes())

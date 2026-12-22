@@ -4,9 +4,11 @@
 //! `from:` (the sender, for mail attachments), `larger:`/`smaller:` (`500k`,
 //! `10M`, `1G` or bytes), `before:`/`after:` (as in mail: `2026-12-01`,
 //! `2026-12`, `2026`, `today`, `last-week`, ...), `content:` (words that
-//! must be in the file's text), and free text: words that must all be in
-//! the name or the text (`name:` for the name only). Unknown operators are
-//! free text. The text is the Files search index's (`crate::search::files`);
+//! must be in the file's text), `sort:` (`name`, `newest`, `oldest`,
+//! `largest`, `smallest`, `type`: the order of My files' results instead
+//! of the best match first, for a saved view), and free text: words that
+//! must all be in the name or the text (`name:` for the name only). Unknown
+//! operators are free text. The text is the Files search index's (`crate::search::files`);
 //! where there is none (mail attachments, chat files) free text is matched
 //! against the name only.
 
@@ -35,6 +37,36 @@ pub struct FileQuery {
     pub smaller: Option<u64>,
     pub after: Option<i64>,
     pub before: Option<i64>,
+    /// `sort:`; `None`: the best match first.
+    pub sort: Option<ResultOrder>,
+}
+
+/// `sort:` of a Files search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResultOrder {
+    /// A to Z.
+    Name,
+    /// Last changed first.
+    Newest,
+    Oldest,
+    Largest,
+    Smallest,
+    /// By type (folders, documents, ...), then name.
+    Type,
+}
+
+impl ResultOrder {
+    pub fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "name" => Self::Name,
+            "newest" | "modified" | "date" => Self::Newest,
+            "oldest" => Self::Oldest,
+            "largest" | "size" => Self::Largest,
+            "smallest" => Self::Smallest,
+            "type" | "kind" => Self::Type,
+            _ => return None,
+        })
+    }
 }
 
 /// `500k`, `10M`, `1.5G`, `2048` (bytes); KB/MB/GB too, powers of 1024.
@@ -103,6 +135,7 @@ pub fn parse(input: &str) -> FileQuery {
                 q.from = Some(lower);
                 true
             }
+            ("sort" | "order", false) => ResultOrder::parse(&lower).map(|o| q.sort = Some(o)).is_some(),
             ("larger", false) | ("smaller", true) => parse_size(&value).map(|s| q.larger = Some(s)).is_some(),
             ("smaller", false) | ("larger", true) => parse_size(&value).map(|s| q.smaller = Some(s)).is_some(),
             ("after", n) | ("before", n) => match parse_date_start(&value) {
@@ -233,6 +266,19 @@ mod tests {
         assert!(q.after.is_some() && q.before.is_some());
         assert_eq!(q.from.as_deref(), Some("alice"));
         assert_eq!(parse("in:trash"), FileQuery { trash: true, ..Default::default() });
+        assert_eq!(q.sort, None);
+    }
+
+    #[test]
+    fn sort_orders_a_saved_view() {
+        assert_eq!(parse("in:Receipts sort:newest").sort, Some(ResultOrder::Newest));
+        assert_eq!(parse("sort:NAME").sort, Some(ResultOrder::Name));
+        assert_eq!(parse("sort:size type:pdf").sort, Some(ResultOrder::Largest));
+        // Unknown orders are words, as unknown operators are.
+        let q = parse("sort:random");
+        assert_eq!((q.sort, q.words.as_slice()), (None, &["sort:random".to_string()][..]));
+        // Not a filter: every candidate matches it.
+        assert!(parse("sort:oldest").matches(&cand("a.txt", "", &[])));
     }
 
     #[test]

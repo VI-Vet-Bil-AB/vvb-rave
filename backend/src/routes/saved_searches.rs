@@ -1,7 +1,9 @@
 //! Saved searches: a search kept under a name and listed with the folders
 //! (like Thunderbird's virtual folders or a Gmail filter view). Stored per user,
 //! so every device shows the same ones. `?kind=chat` works on the chat list's
-//! saved filters instead (chips over the chats); mail is the default.
+//! saved filters instead (chips over the chats), `?kind=files` on the saved
+//! views of Files (a Files search with its folder `in:` and order `sort:`,
+//! in the Files sidebar); mail is the default.
 
 use std::sync::Arc;
 
@@ -26,7 +28,7 @@ pub struct SavedSearch {
     query: String,
 }
 
-/// `?kind=mail|chat`: which list (mail when left out).
+/// `?kind=mail|chat|files`: which list (mail when left out).
 #[derive(Deserialize, Default)]
 pub struct KindParam {
     kind: Option<String>,
@@ -37,6 +39,7 @@ impl KindParam {
         match self.kind.as_deref().map(str::trim) {
             None | Some("") | Some("mail") => Ok("mail"),
             Some("chat") => Ok("chat"),
+            Some("files") => Ok("files"),
             Some(_) => Err(AppError::BadRequest("Unknown kind".into())),
         }
     }
@@ -233,6 +236,7 @@ mod tests {
     fn kinds() {
         assert_eq!(KindParam::default().kind().unwrap(), "mail");
         assert_eq!(KindParam { kind: Some("chat".into()) }.kind().unwrap(), "chat");
+        assert_eq!(KindParam { kind: Some("files".into()) }.kind().unwrap(), "files");
         assert!(KindParam { kind: Some("calendar".into()) }.kind().is_err());
     }
 

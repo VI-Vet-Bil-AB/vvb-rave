@@ -2150,6 +2150,21 @@
         "label": "Lisää lähtevän postin palvelin (SMTP)",
         "description": "Osoite, joka lähettää Mailgunin, palveluntarjoajasi tai muun SMTP-palvelimen kautta",
         "keywords": "smtp, lähtevän postin palvelin, lähetä kautta, lähetä nimellä, ulkoinen smtp, lisää palvelin"
+      },
+      "filesRetention": {
+        "label": "Säilytyslukot",
+        "description": "Kansiot, jotka säilyttävät tiedostonsa vuosia",
+        "keywords": "säilytys, säilytä vuosia, kirjanpito, arkisto, kuitit, lukko, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Kaksoiskappaleet",
+        "description": "Sama tiedosto lisätty kahdesti",
+        "keywords": "kaksoiskappale, sama tiedosto, kopio, on jo, duplicate"
+      },
+      "filesViews": {
+        "label": "Tallennetut näkymät",
+        "description": "Nimellä tallennetut Tiedostojen haut",
+        "keywords": "tallennettu näkymä, tallennettu haku, älykansio, virtuaalikansio, suodatin, saved view"
       }
     },
     "mailbox": {
@@ -2768,7 +2783,14 @@
       "revokeAndRemoveUser": "Peru ja poista käyttäjä",
       "invitationRevokedUserRemoved": "Käyttäjän {login} kutsu peruttu ja käyttäjätili poistettu.",
       "invitationRevokedUserKept": "Käyttäjän {login} kutsu peruttu. Käyttäjätili säilytettiin, koska sitä on jo käytetty (kirjauduttu sisään tai siinä on tietoja).",
-      "invitationRevokedUserKeptUnchecked": "Käyttäjän {login} kutsu peruttu. Käyttäjätili säilytettiin, koska Rave ei voinut tarkistaa, onko sitä käytetty."
+      "invitationRevokedUserKeptUnchecked": "Käyttäjän {login} kutsu peruttu. Käyttäjätili säilytettiin, koska Rave ei voinut tarkistaa, onko sitä käytetty.",
+      "retentionLocks": "Säilytyslukot",
+      "retentionLocksTitle": "Käyttäjän {login} säilytyslukot",
+      "retentionLocksDescription": "Kansiot, jotka säilyttävät tiedostonsa tietyn määrän vuosia. Kun lukko poistetaan, käyttäjä voi taas poistaa tiedostot; hän näkee sen toimintalokissaan.",
+      "retentionLocksEmpty": "Millään kansiolla ei ole säilytyslukkoa.",
+      "liftRetention": "Poista",
+      "confirmLiftRetention": "Poistetaanko käyttäjän {login} kansion {path} säilytyslukko? Sen tiedostot voi sitten poistaa.",
+      "retentionLiftedToast": "Kansion {path} säilytyslukko poistettu"
     },
     "appTokens": {
       "title": "Sovellustunnukset",
@@ -3532,7 +3554,18 @@
         "tagHint": "Lisätään jokaiseen tähän tallennetun skannauksen tiedostoon.",
         "chooseFolder": "Kansio skannauksille",
         "useFolder": "Käytä tätä kansiota"
-      }
+      },
+      "archive": "Kirjanpito ja arkistot",
+      "retention": "Säilytyslukot",
+      "retentionHint": "Kansiot, jotka säilyttävät tiedostonsa tietyn määrän vuosia. Aseta kansion tiedoissa (Säilytä tiedostot…).",
+      "retentionNone": "Millään kansiolla ei ole säilytyslukkoa.",
+      "retentionSince": "{date} alkaen",
+      "retentionInTrash": "roskakorissa",
+      "duplicates": "Kaksoiskappaleet",
+      "duplicatesHint": "Kun lähetät tai tallennat tiedoston, joka on jo Tiedostoissa (sama sisältö), Rave kertoo missä se on ja kysyy ennen toisen kopion lisäämistä. Suodatussäännöt ja tuonnit ohittavat tällaiset tiedostot ja laskevat ne. WebDAVin kautta kopio tallennetaan pyydetysti, kuten millä tahansa levyllä.",
+      "views": "Tallennetut näkymät",
+      "viewsHint": "Nimellä tallennetut Tiedostojen haut Tiedostojen sivupalkissa. Tallenna haku hakukentän vieressä olevalla kirjanmerkillä.",
+      "viewsNone": "Ei vielä tallennettuja näkymiä."
     },
     "activity": {
       "title": "Toiminta",
@@ -3575,7 +3608,8 @@
         "quiet": "Hiljaiset tarkistukset",
         "invitations": "Kutsut",
         "calendarMail": "Kalenterivastaukset",
-        "newAccess": "Uusi pääsy"
+        "newAccess": "Uusi pääsy",
+        "fileRetention": "Säilytyslukko"
       },
       "triggers": {
         "auto": "automaattinen",
@@ -3584,7 +3618,8 @@
         "retry": "uusi yritys",
         "resume": "jatkettu",
         "localMove": "siirsit sen täällä",
-        "settings": "tilin asetukset"
+        "settings": "tilin asetukset",
+        "admin": "ylläpitäjä"
       },
       "outcomes": {
         "ok": "Valmis",
@@ -3636,7 +3671,11 @@
         "calendarRefused": "{method} ei oikealta lähettäjältä, ohitettu",
         "calendarStale": "{method} kalenteria vanhempi, ohitettu",
         "calendarIgnored": "{method} ohitettu",
-        "newAccess": "Tyyppi: {kind}"
+        "newAccess": "Tyyppi: {kind}",
+        "retentionSet": "Säilytä tiedostot {years, plural, one {# vuoden} other {# vuotta}}",
+        "retentionChanged": "{from} vuodesta {to} vuoteen",
+        "retentionOff": "Poistettu (oli {from} vuotta)",
+        "retentionLifted": "Ylläpitäjä poisti (oli {from} vuotta)"
       },
       "retention": {
         "title": "Historia",
@@ -4828,7 +4867,10 @@
       "mailImportGone": "Tiedostoa ei ole enää. Valitse se uudelleen.",
       "mailImportNoRoom": "Tilaa ei ole tarpeeksi: palvelimen levyllä tiedostolle tai postilaatikossasi sen viesteille.",
       "mailImportBusy": "Toinen sähköpostin tuonti on käynnissä. Vain yksi kerrallaan; pysäytä se tai odota, kunnes se on valmis.",
-      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi."
+      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi.",
+      "filesDuplicate": "On jo Tiedostoissa: {detail}",
+      "filesRetained": "Säilytyslukko pitää tämän {detail} asti: sitä ei voi poistaa eikä siirtää pois kansiostaan ennen sitä.",
+      "filesRetentionFolderOnly": "Vain kansio voi säilyttää tiedostonsa tietyn määrän vuosia."
     }
   },
   "compose": {
@@ -7115,7 +7157,11 @@
       "conflictMessage": "”{name}” on jo olemassa. Mitä sille tehdään, ja muille tässä lähetyksessä jo varatuille nimille?",
       "conflictSkip": "Ohita ne",
       "conflictVersion": "Uusi versio",
-      "conflictRename": "Säilytä molemmat"
+      "conflictRename": "Säilytä molemmat",
+      "alreadyIn": "On jo Tiedostoissa: {path}",
+      "openExisting": "Avaa",
+      "uploadAnyway": "Lähetä silti",
+      "someDuplicates": "{count, plural, one {# tiedosto on jo Tiedostoissa} other {# tiedostoa on jo Tiedostoissa}}"
     },
     "search": {
       "placeholder": "Hae tiedostoista",
@@ -7128,7 +7174,8 @@
         "content": "Sana tiedoston tekstissä",
         "in": "Kansiossa (sen polku) tai roskakorissa",
         "size": "Suurempi tai pienempi kuin annettu koko (k, M, G)",
-        "date": "Muutettu tietyn päivämäärän jälkeen tai ennen sitä"
+        "date": "Muutettu tietyn päivämäärän jälkeen tai ennen sitä",
+        "sort": "Tulosten järjestys (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown}/{total}",
@@ -7242,7 +7289,8 @@
         "unsafePath": "arkiston ulkopuolinen polku (hylätty)",
         "encrypted": "salattu",
         "link": "linkki",
-        "failed": "epäonnistui"
+        "failed": "epäonnistui",
+        "duplicate": "on jo Tiedostoissa (sama sisältö)"
       },
       "connectedDrive": "Google Drive on yhdistetty tilille {email}. Voit tuoda sen nyt.",
       "noDriveGranted": "Google ei antanut pääsyä Driveen. Yhdistä uudelleen ja valitse Google Drive -tiedostojesi kohta.",
@@ -7375,7 +7423,51 @@
     "linkToFileHint": "Linkki Tiedostojen tiedostoon avaa sen sellaisena kuin se silloin on, myös myöhempien muutosten jälkeen; Liitä säilyttää tiedoston muistiinpanossa sellaisena kuin se nyt on",
     "pickFile": "Valitse tiedosto Tiedostoista",
     "pickConfirm": "Valitse",
-    "tagFailed": "Ladattu, mutta tunnistetta ei voitu lisätä: {error}"
+    "tagFailed": "Ladattu, mutta tunnistetta ei voitu lisätä: {error}",
+    "saveAnyway": "Tallenna silti",
+    "keptByRetention": "{count, plural, one {# kohde jää roskakoriin: säilytyslukko pitää sen} other {# kohdetta jää roskakoriin: säilytyslukko pitää ne}}",
+    "retention": {
+      "title": "Säilytyslukko",
+      "none": "Ei säilytyslukkoa",
+      "keptYears": "{years, plural, one {Säilyttää tiedostot # vuoden} other {Säilyttää tiedostot # vuotta}}",
+      "set": "Säilytä tiedostot…",
+      "change": "Muuta",
+      "lockedHint": "Täällä olevia tiedostoja ei voi poistaa eikä siirtää pois kansiosta ennen lisäysvuoden loppua plus nämä vuodet. Nimeäminen uudelleen ja uudet versiot onnistuvat.",
+      "heldUntil": "Säilytyslukko pitää tämän {date} asti",
+      "dialogTitle": "Säilytyslukko: {name}",
+      "dialogDescription": "Säilytä kansion sisältö alikansioineen tietyn määrän vuosia, kuten kirjanpitosäännöt vaativat.",
+      "off": "Ei säilytyslukkoa",
+      "keepFor": "Säilytä tiedostot tietyn määrän vuosia",
+      "years": "Vuotta (1–30)",
+      "rules": "Jokainen tiedosto säilytetään lisäysvuotensa loppuun plus nämä vuodet: maaliskuussa 2026 lisätty kuitti säilyy 7 vuoden lukolla vuoden 2033 loppuun. Siihen asti sitä ei voi poistaa, siirtää pois kansiosta eikä sen vanhempia versioita voi poistaa. Nimeäminen uudelleen ja uudet versiot onnistuvat.",
+      "shorterNeedsPassword": "Lyhyempi aika tai lukon poisto kysyy salasanasi uudelleen, ja muutos näkyy toimintalokissasi.",
+      "setToast": "{name} säilyttää tiedostonsa {years, plural, one {# vuoden} other {# vuotta}}",
+      "offToast": "Kansion {name} säilytyslukko poistettu",
+      "reauthTitle": "Vahvista, että se olet sinä",
+      "reauthDescription": "Anna salasanasi uudelleen, ja toinen vaihe jos sinulla on sellainen, säilyttääksesi tiedostoja lyhyemmän ajan. Sitä ei kysytä uudelleen kymmeneen minuuttiin."
+    },
+    "views": {
+      "title": "Tallennetut näkymät",
+      "save": "Tallenna näkymäksi",
+      "saveTitle": "Tallenna tämä haku näkymäksi",
+      "saveDescription": "Näkymä näkyy Tiedostojen sivupalkissa kaikilla laitteillasi ja näyttää avattaessa haun osumat.",
+      "name": "Nimi",
+      "namePlaceholder": "Kuitit 2026",
+      "sort": "Järjestys",
+      "sorts": {
+        "relevance": "Paras osuma ensin",
+        "name": "Nimi (A–Ö)",
+        "newest": "Uusimmat ensin",
+        "oldest": "Vanhimmat ensin",
+        "largest": "Suurimmat ensin",
+        "smallest": "Pienimmät ensin",
+        "type": "Tyypin mukaan"
+      },
+      "search": "Haku:",
+      "folderHint": "Rajaa näkymä yhteen kansioon lisäämällä hakuun in:Kansio/Alikansio.",
+      "saved": "Näkymä ”{name}” tallennettu",
+      "remove": "Poista {name}"
+    }
   },
   "imageMenu": {
     "label": "Kuva",
