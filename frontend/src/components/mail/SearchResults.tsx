@@ -9,6 +9,7 @@ import { Chip } from "@/components/ui/Chip";
 import { TagChips } from "./TagChips";
 import { Highlighted } from "./Highlighted";
 import { cn } from "@/lib/utils";
+import { LIST_CURSOR } from "@/lib/selectionTint";
 import { useUiStore } from "@/stores/useUiStore";
 import { useSearch } from "@/hooks/useSearch";
 import { useMessage, useUpdateFlags } from "@/hooks/useMessages";
@@ -713,6 +714,9 @@ export function SearchResults() {
                       );
                     }
                     const result = line.result;
+                    // Under the cursor: no message open (the open one is shown by its own highlight).
+                    const isCursor =
+                      selectedMessageUid === null && activeFolder === result.folder_name && listCursorUid === result.uid;
                     return (
                     <AnimatedDiv
                       key={line.key}
@@ -721,11 +725,8 @@ export function SearchResults() {
                       initial={itemTransition.initial}
                       animate={itemTransition.animate}
                       exit={itemTransition.exit}
-                      className={
-                        activeFolder === result.folder_name && listCursorUid === result.uid
-                          ? "ring-2 ring-inset ring-primary/50"
-                          : undefined
-                      }
+                      data-row-cursor={isCursor ? "true" : undefined}
+                      className={isCursor ? LIST_CURSOR : undefined}
                     >
                       <SearchResultRow
                         result={result}

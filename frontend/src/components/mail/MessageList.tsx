@@ -48,6 +48,7 @@ import { mixesAccounts, useMailSourcesState } from "@/hooks/useMailSources";
 import { emptiableKind } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { LIST_CURSOR } from "@/lib/selectionTint";
 import { useTranslations } from "@/lib/i18n";
 
 /** Faster than this (about 50 rows a second) the list looks up no sender images. */
@@ -1096,7 +1097,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                     data-testid="message-list-row-transition"
                     data-row-uid={String(message.uid)}
                     data-row-cursor={isCursor ? "true" : undefined}
-                    className={isCursor ? "ring-2 ring-inset ring-primary/50" : undefined}
+                    className={isCursor ? LIST_CURSOR : undefined}
                     data-row-changed={changedVisibleDelays.has(key) ? "true" : "false"}
                     data-row-stagger-delay={String(staggerDelay)}
                     variants={rowMotionVariants}

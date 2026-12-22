@@ -691,6 +691,33 @@ select optgroup {
   animation: settings-flash 2s ease-out;
 }
 
+/* The mail list's keyboard cursor (j/k with no message open): a frame and a bar down the
+   left edge in the accent colour with a faint tint, drawn over the row, so it shows whatever
+   the row's own background is (unread, read, starred, selected, hovered) in both themes. The
+   accent is taken a fifth towards the text colour, which keeps it above 3:1 against every
+   row background, the hover colour included, in both themes (non-text contrast). */
+.list-cursor {
+  --list-cursor: color-mix(in oklab, var(--primary) 80%, var(--foreground));
+  position: relative;
+}
+.list-cursor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: color-mix(in oklab, var(--primary) 6%, transparent);
+  box-shadow:
+    inset 4px 0 0 var(--list-cursor),
+    inset 0 0 0 2px var(--list-cursor);
+}
+@media (forced-colors: active) {
+  .list-cursor::after {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* Search terms marked in search results (<mark>). A soft yellow behind the
    normal text colour: readable in both themes (WCAG AA, contrast above 4.5:1). */
 :root {
