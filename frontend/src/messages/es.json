@@ -3740,7 +3740,8 @@
         "invitations": "Invitaciones",
         "calendarMail": "Respuestas del calendario",
         "newAccess": "Nuevo acceso",
-        "fileRetention": "Bloqueo de conservación"
+        "fileRetention": "Bloqueo de conservación",
+        "docRules": "Reglas de documentos"
       },
       "triggers": {
         "auto": "automático",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Conservar archivos {years, plural, one {# año} other {# años}}",
         "retentionChanged": "De {from} a {to} años",
         "retentionOff": "Desactivado (eran {from} años)",
-        "retentionLifted": "Levantado por un administrador (eran {from} años)"
+        "retentionLifted": "Levantado por un administrador (eran {from} años)",
+        "docRulesSkipped": "{count, plural, one {# acción omitida} other {# acciones omitidas}}: {rules}"
       },
       "retention": {
         "title": "Historial",

@@ -3740,7 +3740,8 @@
         "invitations": "Uitnodigingen",
         "calendarMail": "Agenda-antwoorden",
         "newAccess": "Nieuwe toegang",
-        "fileRetention": "Bewaarslot"
+        "fileRetention": "Bewaarslot",
+        "docRules": "Documentregels"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Bestanden {years, plural, one {# jaar} other {# jaar}} bewaren",
         "retentionChanged": "Van {from} naar {to} jaar",
         "retentionOff": "Uitgezet (was {from} jaar)",
-        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)"
+        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)",
+        "docRulesSkipped": "{count, plural, one {# actie overgeslagen} other {# acties overgeslagen}}: {rules}"
       },
       "retention": {
         "title": "Geschiedenis",

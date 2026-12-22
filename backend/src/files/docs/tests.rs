@@ -280,7 +280,8 @@ fn rules_set_fields_tag_and_move_in_order() {
     let x = file(&c, Some(inbox), "x.pdf");
     fdb::trash(&c, bills, 6).unwrap();
     ds::delete_named(&c, List::Correspondents, energy).unwrap();
-    rules::run(&c, x, &Facts { name: "x.pdf", folders: &folders, text: "FAKTURA NR 9", sender: None }, 7).unwrap();
+    let applied = rules::run(&c, x, &Facts { name: "x.pdf", folders: &folders, text: "FAKTURA NR 9", sender: None }, 7).unwrap();
+    assert_eq!(applied.skipped.iter().map(|s| (s.action.as_str(), s.why.as_str())).collect::<Vec<_>>(), [("correspondent", "No such correspondent"), ("move", "No such folder")]);
     assert_eq!(fdb::get(&c, x).unwrap().parent_id, Some(inbox));
     let d = ds::document(&c, x).unwrap();
     assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent), (Some("Invoice"), None));
@@ -379,6 +380,30 @@ fn a_file_processed_by_another_pass_meanwhile_is_not_processed_again() {
     let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
     assert!(p.files.is_empty());
     assert_eq!(ds::document(&c, a).unwrap().summary.doc_type, None, "the rules ran once");
+}
+
+#[test]
+fn skipped_rule_actions_are_in_the_activity_log() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let t = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    let gone = ds::add_named(&c, List::Types, "Old", 1).unwrap();
+    let r = rules::create(&c, &DocRuleBody { name: "Bills".into(), ..rule(vec![cond("name", "bill")], vec![act("type", Some(gone)), act("type", Some(t))]) }, 1).unwrap();
+    ds::delete_named(&c, List::Types, gone).unwrap();
+    let docs = fdb::create_folder(&c, None, "Docs", 1).unwrap().id;
+    let f = file(&c, Some(docs), "bill.pdf");
+    let ok = file(&c, Some(docs), "letter.pdf");
+    auto::process_one(&c, f, "", today, 5).unwrap();
+    auto::process_one(&c, ok, "", today, 5).unwrap();
+    assert_eq!(ds::document(&c, f).unwrap().summary.doc_type.as_deref(), Some("Invoice"), "the other action is done");
+    let page = crate::db::activity_log::list(&c, &crate::db::activity_log::Filter { limit: 10, ..Default::default() }).unwrap();
+    assert_eq!(page.entries.len(), 1, "only the file with a skipped action");
+    let e = &page.entries[0];
+    assert_eq!((e.source.as_str(), e.kind.as_str(), e.outcome.as_str(), e.folder.as_deref()), ("files", "doc_rules", "blocked", Some("Docs/bill.pdf")));
+    assert_eq!(e.details["doc_rules"]["file_id"], f);
+    assert_eq!(e.details["doc_rules"]["skipped"][0]["rule_id"], r.id);
+    assert_eq!(e.details["doc_rules"]["skipped"][0]["action"], "type");
+    assert!(e.summary.contains("Bills"), "{}", e.summary);
 }
 
 #[test]

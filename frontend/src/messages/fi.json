@@ -3740,7 +3740,8 @@
         "invitations": "Kutsut",
         "calendarMail": "Kalenterivastaukset",
         "newAccess": "Uusi pääsy",
-        "fileRetention": "Säilytyslukko"
+        "fileRetention": "Säilytyslukko",
+        "docRules": "Asiakirjasäännöt"
       },
       "triggers": {
         "auto": "automaattinen",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Säilytä tiedostot {years, plural, one {# vuoden} other {# vuotta}}",
         "retentionChanged": "{from} vuodesta {to} vuoteen",
         "retentionOff": "Poistettu (oli {from} vuotta)",
-        "retentionLifted": "Ylläpitäjä poisti (oli {from} vuotta)"
+        "retentionLifted": "Ylläpitäjä poisti (oli {from} vuotta)",
+        "docRulesSkipped": "{count, plural, one {# toiminto ohitettiin} other {# toimintoa ohitettiin}}: {rules}"
       },
       "retention": {
         "title": "Historia",

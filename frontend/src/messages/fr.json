@@ -3740,7 +3740,8 @@
         "invitations": "Invitations",
         "calendarMail": "Réponses d'agenda",
         "newAccess": "Nouvel accès",
-        "fileRetention": "Verrou de conservation"
+        "fileRetention": "Verrou de conservation",
+        "docRules": "Règles de documents"
       },
       "triggers": {
         "auto": "automatique",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Conserver les fichiers {years, plural, one {# an} other {# ans}}",
         "retentionChanged": "De {from} à {to} ans",
         "retentionOff": "Désactivé (était de {from} ans)",
-        "retentionLifted": "Levé par un administrateur (était de {from} ans)"
+        "retentionLifted": "Levé par un administrateur (était de {from} ans)",
+        "docRulesSkipped": "{count, plural, one {# action ignorée} other {# actions ignorées}}: {rules}"
       },
       "retention": {
         "title": "Historique",

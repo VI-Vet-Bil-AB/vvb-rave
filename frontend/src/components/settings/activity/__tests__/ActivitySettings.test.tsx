@@ -117,6 +117,38 @@ describe("ActivitySettings", () => {
     expect(screen.getByText(/days: 30/)).toBeDefined();
   });
 
+  it("shows document rule actions skipped on a file, by rule and action", () => {
+    h.entries = [
+      entry({
+        id: 4,
+        source: "files",
+        source_id: "",
+        source_name: "Files",
+        kind: "doc_rules",
+        trigger: "auto",
+        outcome: "blocked",
+        folder: "Docs/bill.pdf",
+        changes: 0,
+        messages: 0,
+        summary: 'Rule "Bills": type skipped (No such document type)',
+        details: {
+          doc_rules: {
+            file_id: 7,
+            skipped: [
+              { rule_id: 1, rule: "Bills", action: "type", why: "No such document type" },
+              { rule_id: 1, rule: "Bills", action: "move", why: "No such folder" },
+            ],
+          },
+        },
+      }),
+    ];
+    renderIt();
+    expect(list().getByText("Document rules")).toBeDefined();
+    expect(list().getByText("Could not run")).toBeDefined();
+    expect(screen.getByText("2 actions skipped: Bills (Set document type), Bills (Move to folder)")).toBeDefined();
+    expect(screen.getByText(/Docs\/bill\.pdf/)).toBeDefined();
+  });
+
   it("shows failures with their error and retry time, and quiet summaries", () => {
     h.entries = [
       entry({ id: 2, kind: "mirror", trigger: "auto", outcome: "failed", changes: 0, messages: 1, error_code: "FETCH_NO_TRASH", retry_at: now + 300, checks: 3, details: { policy: { level: "deleted" } } }),

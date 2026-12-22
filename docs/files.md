@@ -327,7 +327,10 @@ their name and text. All of it is per user and optional.
   mail sender contains (for files saved from mail) or the file was added to a folder; all or
   any of them. Actions: set the document type, correspondent or a field, add a tag, move to a
   folder. Rules run in their order; *Stop here* keeps later rules off a file the rule matched.
-  An action that cannot be done (a folder that is gone) is skipped and the rest goes on.
+  An action that cannot be done (a folder, type, correspondent, tag or field that is gone) is
+  skipped and the rest goes on; Settings → Server → Activity lists it under *Document rules*
+  with the file and the rule. A rule that names something deleted is marked in Settings and can
+  still be switched off, renamed or deleted; choose something else in it to make it whole again.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
   `files.write`), see [AI agents](mcp.md#files).
 - **Export**: the user export's files manifest has each file's document fields and notes, and

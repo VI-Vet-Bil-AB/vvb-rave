@@ -3740,7 +3740,8 @@
         "invitations": "Приглашения",
         "calendarMail": "Ответы календаря",
         "newAccess": "Новый доступ",
-        "fileRetention": "Блокировка хранения"
+        "fileRetention": "Блокировка хранения",
+        "docRules": "Правила документов"
       },
       "triggers": {
         "auto": "автоматически",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Хранить файлы {years, plural, one {# год} few {# года} many {# лет} other {# года}}",
         "retentionChanged": "С {from} до {to} лет",
         "retentionOff": "Отключена (было {from} лет)",
-        "retentionLifted": "Снята администратором (было {from} лет)"
+        "retentionLifted": "Снята администратором (было {from} лет)",
+        "docRulesSkipped": "{count, plural, one {Пропущено # действие} few {Пропущено # действия} many {Пропущено # действий} other {Пропущено # действия}}: {rules}"
       },
       "retention": {
         "title": "История",

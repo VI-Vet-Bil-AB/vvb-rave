@@ -56,8 +56,9 @@ pub mod source {
     /// badge tokens (id: '', the token's name as the folder;
     /// `crate::auth::new_access`).
     pub const ACCESS: &str = "access";
-    /// Files (id: '', the folder's path as the folder): changes to a
-    /// folder's retention lock (`crate::files::retention_lock`).
+    /// Files (id: '', the folder's or file's path as the folder): changes
+    /// to a folder's retention lock (`crate::files::retention_lock`), and
+    /// document rules' actions skipped on a file (`crate::files::docs::auto`).
     pub const FILES: &str = "files";
 }
 
@@ -87,6 +88,9 @@ pub mod kind {
     /// A folder's retention lock set, changed, turned off or lifted by an
     /// administrator.
     pub const FILE_RETENTION: &str = "file_retention";
+    /// Document rules ran on a new file and some of their actions could not
+    /// be done (what they name was deleted).
+    pub const DOC_RULES: &str = "doc_rules";
     // "quiet": uneventful automatic checks, one row per hour
     // (`db::activity_log::note_quiet`).
 }

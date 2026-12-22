@@ -361,11 +361,34 @@ pub struct Applied {
     pub rules: Vec<i64>,
     /// The folder it was moved from (to publish both).
     pub moved_from: Option<i64>,
+    /// Actions that could not be done.
+    pub skipped: Vec<Skipped>,
+}
+
+/// An action of a matching rule that could not be done (what it names was
+/// deleted, a value no longer fits its field): shown in the Activity log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Skipped {
+    pub rule_id: i64,
+    pub rule: String,
+    /// The action's kind (`type`, `correspondent`, `tag`, `move`, `field`).
+    pub action: String,
+    /// Why, in Rave's words.
+    pub why: String,
+}
+
+fn why(e: &DocError) -> String {
+    match e {
+        DocError::Invalid(why) => why.clone(),
+        DocError::NotFound => "It no longer exists".into(),
+        DocError::Taken(_) | DocError::AsnTaken(_) => "Already taken".into(),
+        DocError::Db(_) => "It could not be saved".into(),
+    }
 }
 
 /// Run the enabled rules on file `id` (in a transaction with the caller's).
 /// An action that no longer fits (a deleted folder, tag or field) is
-/// skipped; the others still run.
+/// skipped (listed in `Applied::skipped`); the others still run.
 pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
     let mut out = Applied::default();
     let facts = facts.lowered();
@@ -397,6 +420,7 @@ pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
             };
             if let Err(e) = done {
                 tracing::debug!(rule = rule.id, action = %a.kind, error = ?e, "Files: a document rule's action was skipped");
+                out.skipped.push(Skipped { rule_id: rule.id, rule: rule.name.clone(), action: a.kind.clone(), why: why(&e) });
             }
         }
         if rule.stop {
@@ -413,9 +437,12 @@ fn move_to(conn: &Connection, id: i64, folder: Option<i64>, now: i64) -> R<Optio
     if f.parent_id == folder {
         return Ok(None);
     }
-    fdb::live_folder(conn, folder)?;
+    fdb::live_folder(conn, folder).map_err(|_| invalid("No such folder"))?;
     let name = fdb::free_name(conn, folder, &f.name)?;
     let rename = (name != f.name).then_some(name.as_str());
-    fdb::rename_move(conn, id, rename, Some(folder), now)?;
+    fdb::rename_move(conn, id, rename, Some(folder), now).map_err(|e| match e {
+        fdb::FilesError::Retained(_) => invalid("A folder's retention lock keeps it where it is"),
+        other => DocError::from(other),
+    })?;
     Ok(Some(f.parent_id.unwrap_or(0)))
 }

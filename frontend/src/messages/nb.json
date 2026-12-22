@@ -3740,7 +3740,8 @@
         "invitations": "Invitasjoner",
         "calendarMail": "Kalendersvar",
         "newAccess": "Ny tilgang",
-        "fileRetention": "Oppbevaringslås"
+        "fileRetention": "Oppbevaringslås",
+        "docRules": "Dokumentregler"
       },
       "triggers": {
         "auto": "automatisk",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Behold filer i {years, plural, one {# år} other {# år}}",
         "retentionChanged": "Fra {from} til {to} år",
         "retentionOff": "Slått av (var {from} år)",
-        "retentionLifted": "Opphevet av en administrator (var {from} år)"
+        "retentionLifted": "Opphevet av en administrator (var {from} år)",
+        "docRulesSkipped": "{count, plural, one {# handling hoppet over} other {# handlinger hoppet over}}: {rules}"
       },
       "retention": {
         "title": "Historikk",

@@ -3740,7 +3740,8 @@
         "invitations": "Einladungen",
         "calendarMail": "Kalenderantworten",
         "newAccess": "Neuer Zugriff",
-        "fileRetention": "Aufbewahrungssperre"
+        "fileRetention": "Aufbewahrungssperre",
+        "docRules": "Dokumentregeln"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Dateien {years, plural, one {# Jahr} other {# Jahre}} aufbewahren",
         "retentionChanged": "Von {from} auf {to} Jahre",
         "retentionOff": "Ausgeschaltet (war {from} Jahre)",
-        "retentionLifted": "Von einem Administrator aufgehoben (war {from} Jahre)"
+        "retentionLifted": "Von einem Administrator aufgehoben (war {from} Jahre)",
+        "docRulesSkipped": "{count, plural, one {# Aktion übersprungen} other {# Aktionen übersprungen}}: {rules}"
       },
       "retention": {
         "title": "Verlauf",

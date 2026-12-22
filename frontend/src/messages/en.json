@@ -3740,7 +3740,8 @@
         "invitations": "Invitations",
         "calendarMail": "Calendar replies",
         "newAccess": "New access",
-        "fileRetention": "Retention lock"
+        "fileRetention": "Retention lock",
+        "docRules": "Document rules"
       },
       "triggers": {
         "auto": "automatic",
@@ -3806,7 +3807,8 @@
         "retentionSet": "Keep files for {years, plural, one {# year} other {# years}}",
         "retentionChanged": "From {from} to {to} years",
         "retentionOff": "Turned off (was {from} years)",
-        "retentionLifted": "Lifted by an administrator (was {from} years)"
+        "retentionLifted": "Lifted by an administrator (was {from} years)",
+        "docRulesSkipped": "{count, plural, one {# action skipped} other {# actions skipped}}: {rules}"
       },
       "retention": {
         "title": "History",

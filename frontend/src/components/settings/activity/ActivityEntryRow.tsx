@@ -23,6 +23,10 @@ const isOutcome = (o: string): o is Outcome => (ACTIVITY_OUTCOMES as readonly st
 const isTrigger = (t: string): t is Trigger => (TRIGGERS as readonly string[]).includes(t);
 const isStatus = (s: string): s is Status => (STATUSES as readonly string[]).includes(s);
 
+/** Document rule actions (backend files::docs::rules), as Settings → Files names them. */
+const ACTIONS = ["type", "correspondent", "tag", "move", "field"] as const;
+type Action = (typeof ACTIONS)[number];
+
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
 
 /** The badge colour of an outcome; `recovered` (a retry that picked up a dropped connection) stays neutral. */
@@ -37,6 +41,7 @@ function tone(outcome: string): "ok" | "warn" | "error" | "muted" {
 export function useEntryResult() {
   const t = useTranslations("settings.activity.result");
   const tk = useTranslations("settings.access.kinds");
+  const ta = useTranslations("settings.files.docFields.act");
   return (e: ActivityEntry): string => {
     const c = e.details?.counts ?? {};
     const p = e.details?.policy ?? {};
@@ -110,6 +115,13 @@ export function useEntryResult() {
         if (to === null && from !== null) parts.push(t(r.by === "admin" ? "retentionLifted" : "retentionOff", { from }));
         else if (to !== null && from === null) parts.push(t("retentionSet", { years: to }));
         else if (to !== null && from !== null) parts.push(t("retentionChanged", { from, to }));
+        else if (e.summary) parts.push(e.summary);
+        break;
+      }
+      case "doc_rules": {
+        const skipped = e.details?.doc_rules?.skipped ?? [];
+        const what = skipped.map((s) => `${s.rule} (${ACTIONS.includes(s.action as Action) ? ta(s.action as Action) : s.action})`);
+        if (skipped.length) parts.push(t("docRulesSkipped", { count: skipped.length, rules: [...new Set(what)].join(", ") }));
         else if (e.summary) parts.push(e.summary);
         break;
       }

@@ -59,8 +59,38 @@ pub fn process_one(conn: &Connection, id: i64, text: &str, today: chrono::NaiveD
     let sender = sender_of(conn, &f.source);
     let facts = rules::Facts { name: &f.name, folders: &folders, text, sender: sender.as_deref() };
     let applied = rules::run(conn, id, &facts, now)?;
+    if !applied.skipped.is_empty() {
+        // Where it is now (a rule may have moved it).
+        let path = crate::files::db::path_of(conn, id)?.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join("/");
+        // Recording never stops the rules' changes.
+        if let Err(e) = crate::db::activity_log::insert(conn, &skipped_entry(id, &path, &applied.skipped), now) {
+            tracing::warn!(error = %e, "Activity log: could not record skipped document rule actions");
+        }
+    }
     store::mark_processed(conn, id, now)?;
     Ok(applied.moved_from)
+}
+
+/// The Activity log entry for rule actions skipped on the file at `path`
+/// (English, as the log is; the app shows its own line from `details`).
+pub fn skipped_entry(file_id: i64, path: &str, skipped: &[rules::Skipped]) -> crate::db::activity_log::NewEntry {
+    use crate::activity_log::{clean, kind, outcome, source, trigger};
+    let summary = skipped.iter().map(|s| format!("Rule \"{}\": {} skipped ({})", s.rule, s.action, s.why)).collect::<Vec<_>>().join("; ");
+    crate::db::activity_log::NewEntry {
+        source: source::FILES.to_string(),
+        source_id: String::new(),
+        source_name: "Files".to_string(),
+        folder: Some(path.chars().take(200).collect()),
+        kind: kind::DOC_RULES.to_string(),
+        trigger: trigger::AUTO.to_string(),
+        outcome: outcome::BLOCKED.to_string(),
+        summary: clean(&summary),
+        details: serde_json::json!({ "doc_rules": {
+            "file_id": file_id,
+            "skipped": skipped.iter().map(|s| serde_json::json!({ "rule_id": s.rule_id, "rule": s.rule, "action": s.action, "why": s.why })).collect::<Vec<_>>(),
+        } }),
+        ..Default::default()
+    }
 }
 
 /// Process what is waiting in the user's files: those whose text is read
