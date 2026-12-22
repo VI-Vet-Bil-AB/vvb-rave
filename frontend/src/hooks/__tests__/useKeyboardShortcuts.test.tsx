@@ -37,6 +37,7 @@ const { mockUiState, mockSearchData, mockMessages, updateFlags, removeTag } = vi
     setTagMenuOpen: vi.fn(),
     setSnoozeMenuOpen: vi.fn(),
     setListCursor: vi.fn(),
+    setListCursorToFirst: vi.fn(),
     setSearchSeed: vi.fn(),
     setSearchQuery: vi.fn(),
     setActiveTag: vi.fn(),
@@ -1016,9 +1017,13 @@ describe("useKeyboardShortcuts", () => {
         press("s");
         expect(mockUiState.setSearchQuery).toHaveBeenLastCalledWith("is:starred");
         expect(mockUiState.setSearchActive).toHaveBeenLastCalledWith(true);
+        // The results' first row takes the cursor (useFirstRowCursor), as in Gmail.
+        expect(mockUiState.setListCursorToFirst).toHaveBeenCalledTimes(1);
+        expect(mockUiState.setListCursorToFirst).toHaveBeenLastCalledWith(true);
         press("g");
         press("a");
         expect(mockUiState.setSearchQuery).toHaveBeenLastCalledWith("in:all");
+        expect(mockUiState.setListCursorToFirst).toHaveBeenCalledTimes(2);
         act(() => {
           vi.runAllTimers();
         });
@@ -1063,6 +1068,8 @@ describe("useKeyboardShortcuts", () => {
         press("g");
         press("l");
         expect(mockUiState.setSearchSeed).toHaveBeenCalledWith({ view: "mail", query: "label:" });
+        // g l goes to the field: no cursor in the list.
+        expect(mockUiState.setListCursorToFirst).not.toHaveBeenCalled();
         act(() => {
           vi.runAllTimers();
         });

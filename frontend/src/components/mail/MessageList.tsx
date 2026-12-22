@@ -49,6 +49,7 @@ import { emptiableKind } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LIST_CURSOR } from "@/lib/selectionTint";
+import { useFirstRowCursor } from "@/hooks/useFirstRowCursor";
 import { useTranslations } from "@/lib/i18n";
 
 /** Faster than this (about 50 rows a second) the list looks up no sender images. */
@@ -254,6 +255,17 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     if (isDraftsFolder(activeFolder)) return;
     autoOpenMessage(newestUid);
   }, [activeFolder, activeYear, activeSource, listFilters, newestUid, isTagView, isMobile, autoOpenMessage]);
+
+  // Otherwise the list's cursor starts on its first row (after the effect
+  // above, which may have opened the newest message instead).
+  const firstRowReady = isTagView
+    ? !tagQuery.isLoading && !tagQuery.isError && !tagQuery.isPlaceholderData
+    : !folderQuery.isPending && !folderQuery.isError && !showingPrevious;
+  const isOnScreen = useCallback(
+    (uid: number) => messages.some((m) => m.uid === uid && m.folder_name === activeFolder),
+    [messages, activeFolder],
+  );
+  useFirstRowCursor(messages[0], firstRowReady, isOnScreen);
 
   // A row's action menu (long press, right-click, Shift+F10, or a swipe set to Menu).
   const [rowMenu, setRowMenu] = useState<RowMenuTarget | null>(null);

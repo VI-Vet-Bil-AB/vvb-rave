@@ -278,7 +278,8 @@ export function useKeyboardShortcuts() {
 
     /**
      * Show the mail a search finds as the list (Gmail's g s, g a): the
-     * results, with the focus left where it was, so j/k go on to them.
+     * results, with the focus left where it was and the cursor on the first
+     * of them (useFirstRowCursor), so x, o and j/k go on from there.
      */
     function goSearch(query: string) {
       const ui = useUiStore.getState();
@@ -286,6 +287,7 @@ export function useKeyboardShortcuts() {
       ui.setActiveTag(null);
       ui.setSearchQuery(query);
       ui.setSearchActive(true);
+      ui.setListCursorToFirst(true);
       ui.setMobileSearchOpen(true);
       ui.setMobilePanelView("list");
       const el = document.activeElement as HTMLElement | null;

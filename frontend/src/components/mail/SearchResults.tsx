@@ -31,6 +31,7 @@ import { formatFolderName } from "./FolderTree";
 import { SearchQuickFilterChips } from "./QuickFilterChips";
 import { AvatarSelectToggle } from "./SenderAvatar";
 import { RowCheckbox } from "./MessageListItem";
+import { useFirstRowCursor } from "@/hooks/useFirstRowCursor";
 import { BulkActionBar } from "./BulkActionBar";
 import { SelectAllCheckbox } from "./SelectAllCheckbox";
 import { SelectAllMatchingBanner } from "./SelectAllMatchingBanner";
@@ -320,6 +321,7 @@ export function SearchResults() {
     data,
     isLoading,
     isError,
+    isPlaceholderData,
     isFetchingNextPage,
     hasNextPage,
     serverHitsMerged,
@@ -430,6 +432,17 @@ export function SearchResults() {
     setSearchOrder(order, at);
   }, [lines, highlightIdx, setSearchOrder]);
   useEffect(() => () => setSearchOrder(null), [setSearchOrder]);
+
+  // Entered by a g-jump (g s, g a): the cursor starts on the first result.
+  const isOnScreen = useCallback(
+    (uid: number) =>
+      lines.some((l) => {
+        const m = l.kind === "hit" ? l.result : l.message;
+        return m.folder_name === activeFolder && m.uid === uid;
+      }),
+    [lines, activeFolder],
+  );
+  useFirstRowCursor(results[0], hasValidCommittedSearch && !isLoading && !isError && !isPlaceholderData, isOnScreen);
 
   // Scroll the open line into view: the open hit, or the open message's line
   // in its expanded hit (once more when that turns up, its conversation loaded).

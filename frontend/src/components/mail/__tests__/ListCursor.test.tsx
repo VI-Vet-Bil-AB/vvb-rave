@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUiStore } from "@/stores/useUiStore";
 
 // The list's keyboard cursor (#156): drawn over the row, so it shows on
-// unread, read, starred and selected rows in every layout.
+// unread, read, starred and selected rows in every layout; and a list just
+// entered (page load, another folder, g i) puts it on its first row, as Gmail
+// does, unless the folder opened its newest message in the reading pane.
 
 const { mockUseMessages } = vi.hoisted(() => ({ mockUseMessages: vi.fn() }));
 
@@ -127,6 +129,11 @@ function Mail() {
 const rowOf = (uid: number) => document.querySelector(`[data-row-uid="${uid}"]`) as HTMLElement;
 const cursorRows = () =>
   Array.from(document.querySelectorAll<HTMLElement>(".list-cursor")).map((el) => el.dataset.rowUid);
+const pressKey = (key: string) =>
+  act(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
+
 beforeEach(() => {
   vi.useFakeTimers();
   setMessages(MESSAGES);
@@ -141,6 +148,7 @@ beforeEach(() => {
     effectiveAnimationMode: "off",
     selectedMessageUid: null,
     listCursorUid: null,
+    listCursorToFirst: false,
     selectedMessageUids: [],
     bulkSelectMode: false,
     searchActive: false,
@@ -210,5 +218,76 @@ describe("the cursor is drawn over its row", () => {
     expect(rule).toContain("z-index: 1");
     expect(rule).toContain("pointer-events: none");
     expect(rule).toMatch(/box-shadow:\s*inset 4px 0 0 var\(--list-cursor\),\s*inset 0 0 0 2px var\(--list-cursor\)/);
+  });
+});
+
+describe("a list just entered puts the cursor on its first row", () => {
+  it("on page load, so x selects the first row at once", () => {
+    useUiStore.setState({ listCursorToFirst: true });
+    render(<Mail />);
+    expect(useUiStore.getState().listCursorUid).toBe(10);
+    expect(cursorRows()).toEqual(["10"]);
+    expect(useUiStore.getState().listCursorToFirst).toBe(false);
+    pressKey("x");
+    expect(useUiStore.getState().selectedMessageUids).toHaveLength(1);
+    // j goes on to the second row.
+    pressKey("j");
+    expect(useUiStore.getState().listCursorUid).toBe(9);
+  });
+
+  it("after g i, also in the folder already open, with the cursor further down", () => {
+    useUiStore.setState({ listCursorUid: 8 });
+    render(<Mail />);
+    pressKey("g");
+    pressKey("i");
+    expect(useUiStore.getState().activeFolder).toBe("INBOX");
+    expect(useUiStore.getState().listCursorUid).toBe(10);
+    expect(useUiStore.getState().selectedMessageUid).toBeNull();
+  });
+
+  it("in another folder once its own rows are there, not on the previous folder's rows", () => {
+    const { rerender } = render(<Mail />);
+    // The previous folder's rows stay on screen while the new folder loads.
+    setMessages(MESSAGES, true);
+    act(() => useUiStore.getState().setActiveFolder("Archive"));
+    expect(useUiStore.getState().listCursorUid).toBeNull();
+    expect(useUiStore.getState().listCursorToFirst).toBe(true);
+    setMessages([3, 2].map((uid) => ({ ...message(uid), folder_name: "Archive" })));
+    rerender(<Mail />);
+    expect(useUiStore.getState().listCursorUid).toBe(3);
+    expect(useUiStore.getState().activeFolder).toBe("Archive");
+  });
+
+  it("not when the folder opens its newest message in the reading pane: j/k step through messages", () => {
+    useUiStore.setState({ readingPane: "right", listCursorToFirst: true });
+    render(<Mail />);
+    expect(useUiStore.getState().selectedMessageUid).toBe(10);
+    expect(useUiStore.getState().listCursorUid).toBeNull();
+    pressKey("j");
+    expect(useUiStore.getState().selectedMessageUid).toBe(9);
+  });
+
+  it("not with keyboard shortcuts off, nor while messages are selected", () => {
+    useUiStore.setState({ shortcutPreset: "off", listCursorToFirst: true });
+    const { unmount } = render(<Mail />);
+    expect(useUiStore.getState().listCursorUid).toBeNull();
+    unmount();
+    useUiStore.setState({ shortcutPreset: "gmail", listCursorToFirst: true, selectedMessageUids: [9] });
+    render(<Mail />);
+    expect(useUiStore.getState().listCursorUid).toBeNull();
+  });
+
+  it("leaves the focus in a text field alone", () => {
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    try {
+      input.focus();
+      useUiStore.setState({ listCursorToFirst: true });
+      render(<Mail />);
+      expect(useUiStore.getState().listCursorUid).toBe(10);
+      expect(document.activeElement).toBe(input);
+    } finally {
+      input.remove();
+    }
   });
 });
