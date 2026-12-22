@@ -2861,7 +2861,6 @@
       "description": "Tudo o que entra no seu Rave sem a sua senha: agentes de IA, apps que se conectaram fazendo login e senhas de app para agendas, arquivos e o número de não lidos. Revogue o que você não usa mais.",
       "webhooksLink": "Os webhooks, mais abaixo, ao contrário enviam novidades para fora.",
       "give": "Dar acesso",
-      "cancel": "Cancelar",
       "chooseTitle": "Para que é?",
       "choose": {
         "caldav": "Agendas no meu celular",
@@ -2872,7 +2871,9 @@
         "agentHint": "Um token para Claude Desktop, Claude Code ou outro cliente MCP, só com as permissões que você marcar",
         "badge": "Um programa que mostra meus não lidos",
         "badgeHint": "Um token para o script rave-badge no Linux ou um programa seu; ele não lê nem envia e-mail",
-        "badgeHintApp": "Um token para um programa seu; ele não lê nem envia e-mail"
+        "badgeHintApp": "Um token para um programa seu; ele não lê nem envia e-mail",
+        "webhook": "Um webhook",
+        "webhookHint": "O Rave avisa o Home Assistant, o n8n ou um script seu sobre e-mails novos, mensagens de chat e tarefas alteradas; nada entra"
       },
       "createdTitle": "Acesso para {name}",
       "listTitle": "Com acesso",
@@ -2919,6 +2920,13 @@
         "neverHint": "Mesmo assim para de funcionar depois de muito tempo sem uso.",
         "dateHint": "Funciona até o fim desse dia.",
         "past": "Esse dia já passou; escolha um posterior."
+      },
+      "chooseDescription": "Deixe um agente, app ou programa entrar sem a sua senha, ou envie novidades para fora com um webhook.",
+      "group": {
+        "agents": "Agentes de IA",
+        "apps": "Calendários e arquivos em outros apps",
+        "unread": "Contagem de não lidos",
+        "out": "Envio para fora"
       }
     },
     "webhooks": {

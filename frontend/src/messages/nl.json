@@ -2861,7 +2861,6 @@
       "description": "Alles wat zonder je wachtwoord in je Rave komt: AI-agents, apps die verbonden zijn door in te loggen, en app-wachtwoorden voor agenda's, bestanden en het aantal ongelezen. Trek in wat je niet meer gebruikt.",
       "webhooksLink": "Webhooks, verderop, sturen juist nieuws naar buiten.",
       "give": "Toegang geven",
-      "cancel": "Annuleren",
       "chooseTitle": "Waarvoor is het?",
       "choose": {
         "caldav": "Agenda's op mijn telefoon",
@@ -2872,7 +2871,9 @@
         "agentHint": "Een token voor Claude Desktop, Claude Code of een andere MCP-client, met alleen de rechten die je aanvinkt",
         "badge": "Een programma dat mijn ongelezen telt",
         "badgeHint": "Een token voor het script rave-badge op Linux of een eigen programma; het kan geen mail lezen of versturen",
-        "badgeHintApp": "Een token voor een eigen programma; het kan geen mail lezen of versturen"
+        "badgeHintApp": "Een token voor een eigen programma; het kan geen mail lezen of versturen",
+        "webhook": "Een webhook",
+        "webhookHint": "Rave meldt nieuwe mail, chatberichten en gewijzigde taken aan Home Assistant, n8n of een eigen script; er komt niets binnen"
       },
       "createdTitle": "Toegang voor {name}",
       "listTitle": "Met toegang",
@@ -2919,6 +2920,13 @@
         "neverHint": "Het stopt toch na lange tijd zonder gebruik.",
         "dateHint": "Het werkt tot het einde van die dag.",
         "past": "Die dag is voorbij; kies een latere."
+      },
+      "chooseDescription": "Laat een agent, app of programma binnen zonder je wachtwoord, of stuur nieuws naar buiten met een webhook.",
+      "group": {
+        "agents": "AI-agenten",
+        "apps": "Agenda's en bestanden in andere apps",
+        "unread": "Aantal ongelezen",
+        "out": "Naar buiten sturen"
       }
     },
     "webhooks": {

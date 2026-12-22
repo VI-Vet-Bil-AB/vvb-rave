@@ -2861,7 +2861,6 @@
       "description": "Kaikki, mikä pääsee Raveesi ilman salasanaasi: tekoälyagentit, kirjautumalla yhdistetyt sovellukset sekä sovellussalasanat kalentereille, tiedostoille ja lukemattomien määrälle. Peruuta se, mitä et enää käytä.",
       "webhooksLink": "Alempana olevat webhookit päinvastoin lähettävät uutisia ulos.",
       "give": "Anna pääsy",
-      "cancel": "Peruuta",
       "chooseTitle": "Mihin se on?",
       "choose": {
         "caldav": "Kalenterit puhelimessani",
@@ -2872,7 +2871,9 @@
         "agentHint": "Tunnus Claude Desktopille, Claude Codelle tai muulle MCP-asiakkaalle vain valitsemillasi oikeuksilla",
         "badge": "Ohjelma, joka näyttää lukemattomien määrän",
         "badgeHint": "Tunnus rave-badge-skriptille Linuxissa tai omalle ohjelmalle; se ei voi lukea eikä lähettää postia",
-        "badgeHintApp": "Tunnus omalle ohjelmalle; se ei voi lukea eikä lähettää postia"
+        "badgeHintApp": "Tunnus omalle ohjelmalle; se ei voi lukea eikä lähettää postia",
+        "webhook": "Webhook",
+        "webhookHint": "Rave kertoo Home Assistantille, n8n:lle tai omalle skriptillesi uudesta postista, chat-viesteistä ja muuttuneista tehtävistä; mitään ei päästetä sisään"
       },
       "createdTitle": "Pääsy: {name}",
       "listTitle": "Pääsy annettu",
@@ -2919,6 +2920,13 @@
         "neverHint": "Se lakkaa silti toimimasta, kun sitä ei ole käytetty pitkään aikaan.",
         "dateHint": "Se toimii sen päivän loppuun.",
         "past": "Se päivä on mennyt; valitse myöhempi."
+      },
+      "chooseDescription": "Päästä agentti, sovellus tai ohjelma sisään ilman salasanaasi, tai lähetä uutisia ulos webhookilla.",
+      "group": {
+        "agents": "Tekoälyagentit",
+        "apps": "Kalenterit ja tiedostot muissa sovelluksissa",
+        "unread": "Lukemattomien määrä",
+        "out": "Lähettää ulos"
       }
     },
     "webhooks": {

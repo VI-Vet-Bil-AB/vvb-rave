@@ -2861,7 +2861,6 @@
       "description": "Alles, was ohne dein Passwort in dein Rave kommt: KI-Agenten, Apps, die sich per Anmeldung verbunden haben, und App-Passwörter für Kalender, Dateien und die Zahl der Ungelesenen. Widerrufe, was du nicht mehr brauchst.",
       "webhooksLink": "Webhooks, weiter unten, senden stattdessen Neuigkeiten nach außen.",
       "give": "Zugriff geben",
-      "cancel": "Abbrechen",
       "chooseTitle": "Wofür ist es?",
       "choose": {
         "caldav": "Kalender auf meinem Handy",
@@ -2872,7 +2871,9 @@
         "agentHint": "Ein Token für Claude Desktop, Claude Code oder einen anderen MCP-Client, nur mit den Berechtigungen, die du ankreuzt",
         "badge": "Ein Programm, das meine Ungelesenen zählt",
         "badgeHint": "Ein Token für das Skript rave-badge unter Linux oder ein eigenes Programm; es kann keine Mails lesen oder senden",
-        "badgeHintApp": "Ein Token für ein eigenes Programm; es kann keine Mails lesen oder senden"
+        "badgeHintApp": "Ein Token für ein eigenes Programm; es kann keine Mails lesen oder senden",
+        "webhook": "Ein Webhook",
+        "webhookHint": "Rave meldet Home Assistant, n8n oder einem eigenen Skript neue E-Mails, Chatnachrichten und geänderte Aufgaben; nichts kommt herein"
       },
       "createdTitle": "Zugriff für {name}",
       "listTitle": "Mit Zugriff",
@@ -2919,6 +2920,13 @@
         "neverHint": "Nach langer Zeit ohne Nutzung hört es trotzdem auf zu funktionieren.",
         "dateHint": "Es funktioniert bis zum Ende dieses Tages.",
         "past": "Dieser Tag ist vorbei; wähle einen späteren."
+      },
+      "chooseDescription": "Lass einen Agenten, eine App oder ein Programm ohne dein Passwort herein, oder sende Neuigkeiten mit einem Webhook nach außen.",
+      "group": {
+        "agents": "KI-Agenten",
+        "apps": "Kalender & Dateien in anderen Apps",
+        "unread": "Anzahl ungelesener",
+        "out": "Nach außen senden"
       }
     },
     "webhooks": {

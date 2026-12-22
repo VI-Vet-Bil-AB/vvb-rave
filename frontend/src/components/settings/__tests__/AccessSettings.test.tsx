@@ -51,6 +51,8 @@ vi.mock("../WebhooksSettings", () => ({
 }));
 
 const now = Math.floor(Date.now() / 1000);
+/** A choice in the Give access… chooser, or null. */
+const give = (kind: string) => document.querySelector<HTMLElement>(`[data-testid="give-chooser"] [data-choice="${kind}"]`);
 const DAY = 86_400;
 const TOKEN = "rave_0a1b2c3d4e5f60718a_c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LXNlY3JldA";
 
@@ -128,23 +130,46 @@ describe("AccessSettings", () => {
     expect(screen.queryByRole("button", { name: /Webhooks, further down/ })).toBeNull();
   });
 
-  it("asks what the access is for, offering only what the server has", () => {
+  it("asks what the access is for in the same chooser as Accounts' + Add, offering only what the server has", () => {
     h.caps = new Set(["calendar_dav"]);
     render(<AccessSettings />);
     fireEvent.click(screen.getByTestId("give-access"));
-    expect(screen.getByText("What is it for?")).toBeDefined();
-    expect(screen.getByTestId("give-caldav")).toBeDefined();
-    expect(screen.getByTestId("give-badge")).toBeDefined();
-    expect(screen.queryByTestId("give-agent")).toBeNull();
-    expect(screen.queryByTestId("give-webdav")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByTestId("give-caldav")).toBeNull();
+    const chooser = screen.getByTestId("give-chooser");
+    expect(within(chooser).getByText("What is it for?")).toBeDefined();
+    expect(within(chooser).getAllByTestId("add-group").map((g) => g.getAttribute("data-group"))).toEqual(["apps", "unread"]);
+    expect(give("caldav")).toBeTruthy();
+    expect(give("badge")).toBeTruthy();
+    expect(give("agent")).toBeNull();
+    expect(give("webdav")).toBeNull();
+    expect(give("webhook")).toBeNull();
+    fireEvent.keyDown(chooser, { key: "Escape" });
+    expect(screen.queryByTestId("give-chooser")).toBeNull();
+    // The page top stays as it was: no inline chooser.
+    expect(screen.queryByText("What is it for?")).toBeNull();
+  });
+
+  it("groups every kind, webhooks last, and picking Webhook opens the webhooks section's form", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(<AccessSettings />);
+    fireEvent.click(screen.getByTestId("give-access"));
+    const chooser = screen.getByTestId("give-chooser");
+    const groups = within(chooser).getAllByTestId("add-group");
+    expect(groups.map((g) => g.getAttribute("data-group"))).toEqual(["agents", "apps", "unread", "out"]);
+    expect(groups.map((g) => g.querySelector("h3")?.textContent)).toEqual(["AI agents", "Calendars & files in other apps", "Unread count", "Sending out"]);
+    expect(within(groups[1]).getAllByTestId("add-choice").map((c) => c.getAttribute("data-choice"))).toEqual(["caldav", "webdav"]);
+    expect(give("webhook")!.textContent).toMatch(/nothing gets in/);
+    expect(screen.getByTestId("webhooks-section").getAttribute("data-add")).toBe("0");
+    fireEvent.click(give("webhook")!);
+    expect(screen.queryByTestId("give-chooser")).toBeNull();
+    expect(screen.getByTestId("webhooks-section").getAttribute("data-add")).toBe("1");
+    // No access form of its own for it.
+    expect(document.getElementById("setting-give-form")).toBeNull();
   });
 
   it("creates an agent token with the default permissions and an end date, then shows it once with setup snippets", () => {
     render(<AccessSettings />);
     fireEvent.click(screen.getByTestId("give-access"));
-    fireEvent.click(screen.getByTestId("give-agent"));
+    fireEvent.click(give("agent")!);
     const form = screen.getByTestId("mcp-token-form");
     const box = (label: string) => within(form).getByRole("checkbox", { name: new RegExp(label) });
     expect(box("Read mail").getAttribute("aria-checked")).toBe("true");
@@ -173,7 +198,7 @@ describe("AccessSettings", () => {
   it("needs a name, a permission and a day not yet over", () => {
     render(<AccessSettings />);
     fireEvent.click(screen.getByTestId("give-access"));
-    fireEvent.click(screen.getByTestId("give-agent"));
+    fireEvent.click(give("agent")!);
     const form = screen.getByTestId("mcp-token-form");
     const create = within(form).getByRole("button", { name: "Create" }) as HTMLButtonElement;
     fireEvent.change(within(form).getByLabelText("Token name"), { target: { value: "x" } });
@@ -195,7 +220,7 @@ describe("AccessSettings", () => {
   it("creates app passwords for calendars and files, and a badge token, each with an end date", () => {
     render(<AccessSettings />);
     fireEvent.click(screen.getByTestId("give-access"));
-    fireEvent.click(screen.getByTestId("give-caldav"));
+    fireEvent.click(give("caldav")!);
     let form = screen.getByTestId("caldav-form");
     fireEvent.change(within(form).getByRole("textbox", { name: /name/i }), { target: { value: "Phone" } });
     fireEvent.click(within(form).getByRole("switch"));
@@ -205,7 +230,7 @@ describe("AccessSettings", () => {
     expect(within(screen.getByTestId("new-caldav-password")).getByTestId("caldav-password").textContent).toContain("pw");
 
     fireEvent.click(screen.getByTestId("give-access"));
-    fireEvent.click(screen.getByTestId("give-webdav"));
+    fireEvent.click(give("webdav")!);
     form = screen.getByTestId("webdav-form");
     fireEvent.change(within(form).getByRole("textbox", { name: /name/i }), { target: { value: "Laptop" } });
     fireEvent.click(within(form).getByRole("button", { name: "7 days" }));
@@ -215,7 +240,7 @@ describe("AccessSettings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByTestId("give-access"));
-    fireEvent.click(screen.getByTestId("give-badge"));
+    fireEvent.click(give("badge")!);
     form = screen.getByTestId("badge-token-form");
     // The badge token is never idle-expired: no hint about long unused.
     expect(within(form).queryByText(/long time unused/)).toBeNull();
@@ -308,14 +333,14 @@ describe("AccessSettings", () => {
   it("leaves out the Linux badge script in the app", () => {
     const { unmount } = render(<AccessSettings />);
     fireEvent.click(screen.getByTestId("give-access"));
-    expect(screen.getByTestId("give-badge").textContent).toMatch(/rave-badge script/);
+    expect(give("badge")!.textContent).toMatch(/rave-badge script/);
     unmount();
     const bridge = installFakeBridge();
     try {
       render(<AccessSettings />);
       fireEvent.click(screen.getByTestId("give-access"));
-      expect(screen.getByTestId("give-badge").textContent).not.toMatch(/rave-badge/);
-      expect(screen.getByTestId("give-badge").textContent).toMatch(/cannot read or send mail/);
+      expect(give("badge")!.textContent).not.toMatch(/rave-badge/);
+      expect(give("badge")!.textContent).toMatch(/cannot read or send mail/);
     } finally {
       bridge.remove();
     }
@@ -327,7 +352,7 @@ describe("AccessSettings", () => {
     expect(screen.getByRole("button", { name: /Ge åtkomst/ })).toBeDefined();
     expect(screen.getAllByText("Ansluten app").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId("give-access"));
-    fireEvent.click(screen.getByTestId("give-agent"));
+    fireEvent.click(give("agent")!);
     expect(screen.getByRole("button", { name: "30 dagar" })).toBeDefined();
   });
 });

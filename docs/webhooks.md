@@ -19,7 +19,7 @@ to the Webhooks tab open that section); there are no server-wide hooks.
 ## Setting one up
 
 1. Open **Settings → Apps & access** and click **New webhook** in the *Webhooks* section (or
-   **Give access…** → **A webhook**).
+   **Give access** → **A webhook**).
 2. Give it a name and the address to send to (`https://…`). Rave does not follow redirects, so
    give the final address.
 3. Tick the events (see [Events](#events)). For new mail, choose which folders: the inbox (the

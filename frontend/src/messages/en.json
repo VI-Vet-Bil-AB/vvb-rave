@@ -2861,7 +2861,6 @@
       "description": "Everything that gets into your Rave without your password: AI agents, apps that connected by signing in, and app passwords for calendars, files and the unread count. Revoke what you no longer use.",
       "webhooksLink": "Webhooks, further down, send news out instead.",
       "give": "Give access",
-      "cancel": "Cancel",
       "chooseTitle": "What is it for?",
       "choose": {
         "caldav": "Calendars on my phone",
@@ -2872,7 +2871,9 @@
         "agentHint": "A token for Claude Desktop, Claude Code or another MCP client, with only the permissions you tick",
         "badge": "A program that shows my unread count",
         "badgeHint": "A token for the rave-badge script on Linux or a program of your own; it cannot read or send mail",
-        "badgeHintApp": "A token for a program of your own; it cannot read or send mail"
+        "badgeHintApp": "A token for a program of your own; it cannot read or send mail",
+        "webhook": "A webhook",
+        "webhookHint": "Rave tells Home Assistant, n8n or a script of yours about new mail, chat messages and task changes; nothing gets in"
       },
       "createdTitle": "Access for {name}",
       "listTitle": "With access",
@@ -2919,6 +2920,13 @@
         "neverHint": "It still stops working after a long time unused.",
         "dateHint": "It works until the end of that day.",
         "past": "That day is over; pick a later one."
+      },
+      "chooseDescription": "Let an agent, app or program in without your password, or send news out with a webhook.",
+      "group": {
+        "agents": "AI agents",
+        "apps": "Calendars & files in other apps",
+        "unread": "Unread count",
+        "out": "Sending out"
       }
     },
     "webhooks": {

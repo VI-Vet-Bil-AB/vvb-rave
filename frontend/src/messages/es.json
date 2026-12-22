@@ -2861,7 +2861,6 @@
       "description": "Todo lo que entra en tu Rave sin tu contraseña: agentes de IA, apps que se conectaron iniciando sesión y contraseñas de aplicación para calendarios, archivos y el número de no leídos. Revoca lo que ya no uses.",
       "webhooksLink": "Los webhooks, más abajo, en cambio envían novedades hacia fuera.",
       "give": "Dar acceso",
-      "cancel": "Cancelar",
       "chooseTitle": "¿Para qué es?",
       "choose": {
         "caldav": "Calendarios en mi teléfono",
@@ -2872,7 +2871,9 @@
         "agentHint": "Un token para Claude Desktop, Claude Code u otro cliente MCP, solo con los permisos que marques",
         "badge": "Un programa que muestra mis no leídos",
         "badgeHint": "Un token para el script rave-badge en Linux o un programa propio; no puede leer ni enviar correo",
-        "badgeHintApp": "Un token para un programa propio; no puede leer ni enviar correo"
+        "badgeHintApp": "Un token para un programa propio; no puede leer ni enviar correo",
+        "webhook": "Un webhook",
+        "webhookHint": "Rave avisa a Home Assistant, n8n o un script tuyo del correo nuevo, los mensajes de chat y los cambios en tareas; no entra nada"
       },
       "createdTitle": "Acceso para {name}",
       "listTitle": "Con acceso",
@@ -2919,6 +2920,13 @@
         "neverHint": "Aun así deja de funcionar tras mucho tiempo sin uso.",
         "dateHint": "Funciona hasta el final de ese día.",
         "past": "Ese día ya pasó; elige uno posterior."
+      },
+      "chooseDescription": "Deja entrar a un agente, una app o un programa sin tu contraseña, o envía novedades hacia fuera con un webhook.",
+      "group": {
+        "agents": "Agentes de IA",
+        "apps": "Calendarios y archivos en otras apps",
+        "unread": "Número de no leídos",
+        "out": "Envío hacia fuera"
       }
     },
     "webhooks": {

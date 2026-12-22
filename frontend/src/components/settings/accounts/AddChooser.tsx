@@ -4,15 +4,23 @@ import { useEffect, type ReactNode } from "react";
 import { CalendarPlus, CalendarSync, Images, Inbox, Mail } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { addTargetId } from "@/lib/addSources";
-import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** The groups of the chooser, by what an account brings. */
+/** The groups of Accounts' chooser, by what an account brings. */
 export type ChoiceGroup = "mail" | "calendar" | "chat" | "photos" | "rave";
 
-export interface AddChoice {
+/** Accounts' groups, in their order. */
+export const ACCOUNT_GROUPS: ChoiceGroup[] = ["mail", "calendar", "chat", "photos", "rave"];
+
+/** A group of a chooser: its id and heading. */
+export interface ChooserGroup<G extends string = ChoiceGroup> {
+  id: G;
+  label: string;
+}
+
+export interface AddChoice<G extends string = ChoiceGroup> {
   id: string;
-  group: ChoiceGroup;
+  group: G;
   icon: ReactNode;
   label: string;
   /** What it brings, in a few words. */
@@ -21,8 +29,6 @@ export interface AddChoice {
   /** Shown, but cannot be picked here (with why, in `hint`). */
   disabled?: boolean;
 }
-
-const GROUPS: ChoiceGroup[] = ["mail", "calendar", "chat", "photos", "rave"];
 
 /** Icons for the choices that have no logo of their own. */
 export const CHOICE_ICONS = {
@@ -34,28 +40,41 @@ export const CHOICE_ICONS = {
 } as const;
 
 /**
- * "+ Add" on Settings → Accounts: one place to add any account, grouped by
- * what it brings (mail; calendar & contacts; chat; photos; another Rave
- * mailbox). A group with nothing to offer on this server is left out;
- * `notes` adds a line under a group (chat that is off, networks the server
- * has not set up).
+ * One chooser for adding things, grouped: "+ Add" on Settings → Accounts
+ * (any account, grouped by what it brings: mail; calendar & contacts; chat;
+ * photos; another Rave mailbox) and "Give access…" on Apps & access (AI
+ * agents, apps for calendars and files, the unread count, webhooks). A group
+ * with nothing to offer on this server is left out; `notes` adds a line under
+ * a group (chat that is off, networks the server has not set up). Each
+ * choice's button has the id `targetId(choice)`, so a search result can
+ * open the chooser at it.
  */
-export function AddChooser({
+export function AddChooser<G extends string = ChoiceGroup>({
+  title,
+  description,
+  groups,
   choices,
   notes,
   intro,
   focus,
+  targetId = addTargetId,
+  testId = "add-chooser",
   onClose,
 }: {
-  choices: AddChoice[];
-  notes?: Partial<Record<ChoiceGroup, ReactNode>>;
+  title: string;
+  description?: string;
+  groups: ChooserGroup<G>[];
+  choices: AddChoice<G>[];
+  notes?: Partial<Record<G, ReactNode>>;
   /** A line on top (the demo saying it cannot connect anywhere). */
   intro?: ReactNode;
-  /** A choice to start at (from the settings search): focused once drawn. */
+  /** A choice to start at (from the settings search or a shortcut): focused once drawn. */
   focus?: string | null;
+  /** The element id of a choice ("setting-add-gmail"), and with none of the whole chooser. */
+  targetId?: (choice?: string) => string;
+  testId?: string;
   onClose: () => void;
 }) {
-  const t = useTranslations("settings.accounts.chooser");
   useEffect(() => {
     if (!focus) return;
     // After the dialog has put its own first focus.
@@ -63,26 +82,26 @@ export function AddChooser({
     let tries = 0;
     let timer: ReturnType<typeof setTimeout>;
     const find = () => {
-      const el = document.getElementById(addTargetId(focus));
+      const el = document.getElementById(targetId(focus));
       const target = el && (el.matches("button, li") ? el : el.querySelector<HTMLElement>("button"));
       if (target) target.focus();
       else if (++tries < 40) timer = setTimeout(find, 50);
     };
     timer = setTimeout(find, 50);
     return () => clearTimeout(timer);
-  }, [focus]);
+  }, [focus, targetId]);
   return (
-    <Dialog title={t("title")} description={t("description")} size="lg" onClose={onClose} testId="add-chooser">
-      <div className="space-y-5" id={addTargetId()}>
+    <Dialog title={title} description={description} size="lg" onClose={onClose} testId={testId}>
+      <div className="space-y-5" id={targetId()}>
         {intro}
-        {GROUPS.map((g) => {
+        {groups.map(({ id: g, label }) => {
           const items = choices.filter((c) => c.group === g);
           const note = notes?.[g];
           if (items.length === 0 && !note) return null;
           return (
-            <section key={g} id={addTargetId(`group-${g}`)} aria-labelledby={`add-group-${g}`} data-testid="add-group" data-group={g} className="space-y-2">
-              <h3 id={`add-group-${g}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(`group.${g}` as "group.mail")}
+            <section key={g} id={targetId(`group-${g}`)} aria-labelledby={`${testId}-group-${g}`} data-testid="add-group" data-group={g} className="space-y-2">
+              <h3 id={`${testId}-group-${g}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {label}
               </h3>
               {items.length > 0 && (
                 <ul className="grid gap-2 sm:grid-cols-2">
@@ -92,7 +111,7 @@ export function AddChooser({
                         type="button"
                         // Focusable when it cannot be picked, so a search that lands on it shows why.
                         aria-disabled={c.disabled || undefined}
-                        id={addTargetId(c.id)}
+                        id={targetId(c.id)}
                         data-testid="add-choice"
                         data-choice={c.id}
                         onClick={() => {

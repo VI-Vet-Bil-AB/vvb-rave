@@ -2861,7 +2861,6 @@
       "description": "Tout ce qui entre dans votre Rave sans votre mot de passe : agents IA, apps connectées en vous connectant, et mots de passe d'application pour les agendas, les fichiers et le nombre de non-lus. Révoquez ce que vous n'utilisez plus.",
       "webhooksLink": "Les webhooks, plus bas, envoient au contraire des nouvelles vers l'extérieur.",
       "give": "Donner l'accès",
-      "cancel": "Annuler",
       "chooseTitle": "À quoi sert-il ?",
       "choose": {
         "caldav": "Agendas sur mon téléphone",
@@ -2872,7 +2871,9 @@
         "agentHint": "Un jeton pour Claude Desktop, Claude Code ou un autre client MCP, avec seulement les autorisations que vous cochez",
         "badge": "Un programme qui affiche mes non-lus",
         "badgeHint": "Un jeton pour le script rave-badge sous Linux ou un programme à vous ; il ne peut ni lire ni envoyer de courriel",
-        "badgeHintApp": "Un jeton pour un programme à vous ; il ne peut ni lire ni envoyer de courriel"
+        "badgeHintApp": "Un jeton pour un programme à vous ; il ne peut ni lire ni envoyer de courriel",
+        "webhook": "Un webhook",
+        "webhookHint": "Rave signale à Home Assistant, n8n ou un script à vous le nouveau courrier, les messages de chat et les tâches modifiées ; rien n'entre"
       },
       "createdTitle": "Accès pour {name}",
       "listTitle": "Ont accès",
@@ -2919,6 +2920,13 @@
         "neverHint": "Il cesse quand même de fonctionner après une longue période sans utilisation.",
         "dateHint": "Il fonctionne jusqu'à la fin de ce jour.",
         "past": "Ce jour est passé ; choisissez-en un plus tardif."
+      },
+      "chooseDescription": "Laissez entrer un agent, une app ou un programme sans votre mot de passe, ou envoyez des nouvelles vers l'extérieur avec un webhook.",
+      "group": {
+        "agents": "Agents IA",
+        "apps": "Agendas et fichiers dans d'autres apps",
+        "unread": "Nombre de non-lus",
+        "out": "Envoi vers l'extérieur"
       }
     },
     "webhooks": {

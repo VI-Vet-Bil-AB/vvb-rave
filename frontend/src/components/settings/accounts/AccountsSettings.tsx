@@ -26,7 +26,7 @@ import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
 import { AccountCard, accountProblem } from "./AccountCard";
 import { AccountsOverview, type OverviewRow } from "./AccountsOverview";
 import { AddAccountForm } from "./AddAccountForm";
-import { AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
+import { ACCOUNT_GROUPS, AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
 import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
 import { OVERVIEW_ID } from "./AddressSummary";
 import { CalDavAccountCard } from "./CalDavAccountCard";
@@ -472,6 +472,9 @@ export function AccountsSettings() {
 
       {choosing && (
         <AddChooser
+          title={tch("title")}
+          description={tch("description")}
+          groups={ACCOUNT_GROUPS.map((g) => ({ id: g, label: tch(`group.${g}`) }))}
           choices={choices}
           notes={chooserNotes}
           focus={pickAt}

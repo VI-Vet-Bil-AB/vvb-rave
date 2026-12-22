@@ -2861,7 +2861,6 @@
       "description": "Allt som kommer in i din Rave utan ditt lösenord: AI-agenter, appar som anslutit genom att logga in, och applösenord för kalendrar, filer och antalet olästa. Återkalla det du inte längre använder.",
       "webhooksLink": "Webhooks, längre ner, skickar i stället ut nyheter.",
       "give": "Ge åtkomst",
-      "cancel": "Avbryt",
       "chooseTitle": "Vad är det för?",
       "choose": {
         "caldav": "Kalendrar i min telefon",
@@ -2872,7 +2871,9 @@
         "agentHint": "En token för Claude Desktop, Claude Code eller en annan MCP-klient, med bara de behörigheter du kryssar i",
         "badge": "Ett program som visar antalet olästa",
         "badgeHint": "En token för skriptet rave-badge på Linux eller ett eget program; den kan inte läsa eller skicka e-post",
-        "badgeHintApp": "En token för ett eget program; den kan inte läsa eller skicka e-post"
+        "badgeHintApp": "En token för ett eget program; den kan inte läsa eller skicka e-post",
+        "webhook": "En webhook",
+        "webhookHint": "Rave berättar för Home Assistant, n8n eller ett eget skript om ny e-post, chattmeddelanden och ändrade uppgifter; inget kommer in"
       },
       "createdTitle": "Åtkomst för {name}",
       "listTitle": "Har åtkomst",
@@ -2919,6 +2920,13 @@
         "neverHint": "Den slutar ändå fungera efter lång tid utan användning.",
         "dateHint": "Den fungerar till slutet av den dagen.",
         "past": "Den dagen är förbi; välj en senare."
+      },
+      "chooseDescription": "Släpp in en agent, app eller ett program utan ditt lösenord, eller skicka ut nyheter med en webhook.",
+      "group": {
+        "agents": "AI-agenter",
+        "apps": "Kalendrar och filer i andra appar",
+        "unread": "Antal olästa",
+        "out": "Skickar ut"
       }
     },
     "webhooks": {
