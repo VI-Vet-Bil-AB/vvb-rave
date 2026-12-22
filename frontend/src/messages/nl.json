@@ -157,7 +157,8 @@
       "read": "Markeren als gelezen / ongelezen",
       "star": "Ster toevoegen / verwijderen",
       "spam": "Naar spam verplaatsen",
-      "snooze": "Uitstellen"
+      "snooze": "Uitstellen",
+      "menu": "Menu (meer acties)"
     },
     "reader": {
       "none": "Niets",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Veegacties",
         "description": "Een bericht in de lijst vegen",
-        "keywords": "vegen, gebaar, archiveren, telefoon"
+        "keywords": "vegen, gebaar, archiveren, telefoon, menu, lang indrukken, meer acties, rechtsklik"
       },
       "swipeReader": {
         "label": "Vegen in een geopend bericht",

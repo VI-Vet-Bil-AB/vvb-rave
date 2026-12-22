@@ -157,7 +157,8 @@
       "read": "Merkitse luetuksi / lukemattomaksi",
       "star": "Lisää tähti / poista tähti",
       "spam": "Siirrä roskapostiin",
-      "snooze": "Torkuta"
+      "snooze": "Torkuta",
+      "menu": "Valikko (lisää toimintoja)"
     },
     "reader": {
       "none": "Ei mitään",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Pyyhkäisytoiminnot",
         "description": "Viestin pyyhkäiseminen luettelossa",
-        "keywords": "pyyhkäisy, ele, arkistoi, puhelin"
+        "keywords": "pyyhkäisy, ele, arkistoi, puhelin, valikko, pitkä painallus, lisää toimintoja, hiiren oikea painike"
       },
       "swipeReader": {
         "label": "Pyyhkäisy avatussa viestissä",

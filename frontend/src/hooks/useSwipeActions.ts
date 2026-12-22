@@ -236,10 +236,12 @@ export function useSwipeActions(): {
 /**
  * Everything a message list needs for swiping its rows: the user's actions
  * (undefined when not on a phone) and the snooze sheet a snooze swipe opens.
+ * A swipe set to "Menu" opens the row's action menu (`onMenu`).
  */
 export function useRowSwipe(
   enabled: boolean,
   animationsOff: boolean,
+  onMenu?: (message: MessageHeader) => void,
 ): {
   swipe: RowSwipe | undefined;
   snoozeTarget: MessageHeader | null;
@@ -258,9 +260,13 @@ export function useRowSwipe(
         setSnoozeTarget(message);
         return;
       }
+      if (action === "menu") {
+        onMenu?.(message);
+        return;
+      }
       return run(action, message);
     },
-    [run],
+    [run, onMenu],
   );
 
   const swipe = useMemo<RowSwipe | undefined>(

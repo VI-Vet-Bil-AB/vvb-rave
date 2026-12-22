@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlarmClock, Archive, Mail, MailOpen, ShieldAlert, Star, StarOff, Trash2 } from "lucide-react";
+import { AlarmClock, Archive, Mail, MailOpen, MoreHorizontal, ShieldAlert, Star, StarOff, Trash2 } from "lucide-react";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { removesRow, type SwipeAction } from "@/lib/swipe";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,8 @@ function actionLook(action: SwipeAction, unread: boolean, flagged: boolean) {
       return { label: t("spam"), icon: ShieldAlert, color: "bg-orange-600" };
     case "snooze":
       return { label: t("snooze"), icon: AlarmClock, color: "bg-violet-600" };
+    case "menu":
+      return { label: translate("rowMenu")("moreActions"), icon: MoreHorizontal, color: "bg-slate-600" };
     default:
       return null;
   }

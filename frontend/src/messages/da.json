@@ -157,7 +157,8 @@
       "read": "Markér som læst/ulæst",
       "star": "Stjernemarkér/fjern stjerne",
       "spam": "Flyt til spam",
-      "snooze": "Udsæt"
+      "snooze": "Udsæt",
+      "menu": "Menu (flere handlinger)"
     },
     "reader": {
       "none": "Ingenting",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Strygehandlinger",
         "description": "Når du stryger en besked på listen",
-        "keywords": "stryg, swipe, bevægelse, arkivér, telefon"
+        "keywords": "stryg, swipe, bevægelse, arkivér, telefon, menu, langt tryk, flere handlinger, højreklik"
       },
       "swipeReader": {
         "label": "Stryg i en åben besked",

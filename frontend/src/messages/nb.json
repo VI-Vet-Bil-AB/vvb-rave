@@ -157,7 +157,8 @@
       "read": "Merk som lest / ulest",
       "star": "Stjernemerk / fjern stjerne",
       "spam": "Flytt til søppelpost",
-      "snooze": "Utsett"
+      "snooze": "Utsett",
+      "menu": "Meny (flere handlinger)"
     },
     "reader": {
       "none": "Ingenting",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Sveipehandlinger",
         "description": "Sveip på en melding i listen",
-        "keywords": "sveip, bevegelse, arkiver, telefon"
+        "keywords": "sveip, bevegelse, arkiver, telefon, meny, langt trykk, flere handlinger, høyreklikk"
       },
       "swipeReader": {
         "label": "Sveip i en åpen melding",

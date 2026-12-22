@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MessageHeader, ThreadMessage } from "@/types/message";
 
@@ -24,6 +24,8 @@ vi.mock("@/components/mail/SnoozeMenu", () => ({ useSnoozeWithUndo: () => vi.fn(
 
 import { MessageListItem } from "../MessageListItem";
 import { ConversationSubRow } from "../ConversationSubRow";
+import { SwipeableRow } from "../SwipeableRow";
+import { useRowSwipe } from "@/hooks/useSwipeActions";
 
 const message = {
   uid: 7,
@@ -168,5 +170,43 @@ describe("opening a row's menu", () => {
     expect(onOpenMenu).toHaveBeenCalledWith(line, { x: 10, y: 10 }, el);
     fireEvent.click(el);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Menu swipe", () => {
+  it("shows More actions under the row and opens the menu for it", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
+    Object.defineProperty(window, "innerWidth", { value: 400, configurable: true });
+    const onAction = vi.fn();
+    render(
+      <SwipeableRow right="none" left="menu" unread={false} flagged={false} reducedMotion onAction={onAction}>
+        <div data-testid="r">Row</div>
+      </SwipeableRow>,
+    );
+    const el = screen.getByTestId("r");
+    const touch = (type: string, x?: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "touches", { value: x === undefined ? [] : [{ clientX: x, clientY: 100 }] });
+      act(() => {
+        el.dispatchEvent(e);
+      });
+    };
+    touch("touchstart", 300);
+    touch("touchmove", 285);
+    touch("touchmove", 100);
+    expect(screen.getByTestId("swipe-background").textContent).toBe("More actions");
+    touch("touchend");
+    expect(onAction).toHaveBeenCalledWith("menu");
+    vi.restoreAllMocks();
+  });
+
+  it("useRowSwipe hands a Menu swipe to the list's menu", async () => {
+    const onMenu = vi.fn();
+    const { result } = renderHook(() => useRowSwipe(true, true, onMenu));
+    expect(result.current.swipe?.left).toBe("menu");
+    await act(async () => {
+      await result.current.swipe?.onAction("menu", message);
+    });
+    expect(onMenu).toHaveBeenCalledWith(message);
   });
 });

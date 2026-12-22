@@ -14,8 +14,11 @@ function liveLabels<K extends string>(keys: readonly K[], label: (key: K) => str
   return out;
 }
 
-/** What a swipe can do. Same list as SWIPE_ACTIONS in the backend. */
-export const SWIPE_ACTIONS = ["none", "archive", "delete", "read", "star", "spam", "snooze"] as const;
+/**
+ * What a swipe can do ("menu" opens the row's action menu). Same list as
+ * SWIPE_ACTIONS in the backend.
+ */
+export const SWIPE_ACTIONS = ["none", "archive", "delete", "read", "star", "spam", "snooze", "menu"] as const;
 export type SwipeAction = (typeof SWIPE_ACTIONS)[number];
 
 export const DEFAULT_SWIPE_RIGHT: SwipeAction = "read";

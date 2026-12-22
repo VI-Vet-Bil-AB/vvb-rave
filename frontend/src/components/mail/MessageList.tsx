@@ -254,7 +254,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     autoOpenMessage(newestUid);
   }, [activeFolder, activeYear, activeSource, listFilters, newestUid, isTagView, isMobile, autoOpenMessage]);
 
-  // A row's action menu (long press, right-click, Shift+F10).
+  // A row's action menu (long press, right-click, Shift+F10, or a swipe set to Menu).
   const [rowMenu, setRowMenu] = useState<RowMenuTarget | null>(null);
   const closeRowMenu = useCallback(() => setRowMenu(null), []);
   const openRowMenu = useCallback((message: MessageHeader, at: MenuPoint, row: HTMLElement) => {
@@ -264,9 +264,12 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   const openSubRowMenu = useCallback((m: ThreadMessage, at: MenuPoint, row: HTMLElement) => {
     setRowMenu({ message: threadMessageAsRow(m), single: true, at, returnFocus: row });
   }, []);
+  const swipeMenu = useCallback((message: MessageHeader) => {
+    setRowMenu({ message, single: false, at: { x: 0, y: 0 }, returnFocus: null });
+  }, []);
 
   // Swipe actions on the phone's rows (Settings → Mobile).
-  const { swipe, snoozeTarget, closeSnooze, pickSnooze } = useRowSwipe(isMobile, effectiveAnimationMode === "off");
+  const { swipe, snoozeTarget, closeSnooze, pickSnooze } = useRowSwipe(isMobile, effectiveAnimationMode === "off", swipeMenu);
 
   // Resolve tag name for header display.
   const activeTagName = tagsData?.tags.find((t) => t.id === activeTagId)?.name;

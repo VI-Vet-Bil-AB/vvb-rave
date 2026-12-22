@@ -157,7 +157,8 @@
       "read": "Markera som läst/oläst",
       "star": "Stjärnmärk/ta bort stjärna",
       "spam": "Flytta till skräppost",
-      "snooze": "Snooza"
+      "snooze": "Snooza",
+      "menu": "Meny (fler åtgärder)"
     },
     "reader": {
       "none": "Ingenting",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Svepåtgärder",
         "description": "När du sveper över ett meddelande i listan",
-        "keywords": "svep, svepa, gest, arkivera, telefon, mobil"
+        "keywords": "svep, svepa, gest, arkivera, telefon, mobil, meny, långtryck, hålla ned, fler åtgärder, högerklick"
       },
       "swipeReader": {
         "label": "Svep i ett öppet meddelande",

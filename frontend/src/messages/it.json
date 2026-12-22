@@ -157,7 +157,8 @@
       "read": "Segna come letto / da leggere",
       "star": "Aggiungi / rimuovi stella",
       "spam": "Sposta nello spam",
-      "snooze": "Posticipa"
+      "snooze": "Posticipa",
+      "menu": "Menu (altre azioni)"
     },
     "reader": {
       "none": "Nessuna azione",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Azioni di scorrimento",
         "description": "Scorrere un messaggio nell'elenco",
-        "keywords": "scorri, swipe, gesto, archivia, telefono"
+        "keywords": "scorri, swipe, gesto, archivia, telefono, menu, pressione prolungata, altre azioni, clic destro"
       },
       "swipeReader": {
         "label": "Scorri in un messaggio aperto",

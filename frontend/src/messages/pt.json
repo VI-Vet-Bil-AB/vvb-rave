@@ -157,7 +157,8 @@
       "read": "Marcar como lida / não lida",
       "star": "Adicionar / remover estrela",
       "spam": "Mover para spam",
-      "snooze": "Adiar"
+      "snooze": "Adiar",
+      "menu": "Menu (mais ações)"
     },
     "reader": {
       "none": "Nada",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Ações de deslizar",
         "description": "Deslizar uma mensagem na lista",
-        "keywords": "deslizar, gesto, arquivar, celular"
+        "keywords": "deslizar, gesto, arquivar, celular, menu, toque longo, mais ações, clique direito"
       },
       "swipeReader": {
         "label": "Deslizar em uma mensagem aberta",

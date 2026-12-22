@@ -157,7 +157,8 @@
       "read": "Marcar como leído / no leído",
       "star": "Destacar / quitar destacado",
       "spam": "Mover a spam",
-      "snooze": "Posponer"
+      "snooze": "Posponer",
+      "menu": "Menú (más acciones)"
     },
     "reader": {
       "none": "Nada",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Acciones al deslizar",
         "description": "Al deslizar un mensaje en la lista",
-        "keywords": "deslizar, gesto, archivar, teléfono"
+        "keywords": "deslizar, gesto, archivar, teléfono, menú, pulsación larga, más acciones, clic derecho"
       },
       "swipeReader": {
         "label": "Deslizar en un mensaje abierto",

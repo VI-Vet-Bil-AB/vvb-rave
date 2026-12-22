@@ -157,7 +157,8 @@
       "read": "Mark as read / unread",
       "star": "Star / unstar",
       "spam": "Move to spam",
-      "snooze": "Snooze"
+      "snooze": "Snooze",
+      "menu": "Menu (more actions)"
     },
     "reader": {
       "none": "Nothing",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Swipe actions",
         "description": "Swiping a message in the list",
-        "keywords": "swipe, gesture, archive, phone"
+        "keywords": "swipe, gesture, archive, phone, menu, long press, more actions, right-click"
       },
       "swipeReader": {
         "label": "Swipe in an open message",

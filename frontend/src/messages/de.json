@@ -157,7 +157,8 @@
       "read": "Als gelesen / ungelesen markieren",
       "star": "Markieren / Markierung entfernen",
       "spam": "In Spam verschieben",
-      "snooze": "Zurückstellen"
+      "snooze": "Zurückstellen",
+      "menu": "Menü (weitere Aktionen)"
     },
     "reader": {
       "none": "Nichts",
@@ -1427,7 +1428,7 @@
       "swipeList": {
         "label": "Wischaktionen",
         "description": "Wischen über eine Nachricht in der Liste",
-        "keywords": "wischen, Geste, archivieren, Telefon, Handy"
+        "keywords": "wischen, Geste, archivieren, Telefon, Handy, Menü, lange drücken, weitere Aktionen, Rechtsklick"
       },
       "swipeReader": {
         "label": "Wischen in einer geöffneten Nachricht",
