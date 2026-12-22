@@ -1,6 +1,7 @@
 "use client";
 
 import { Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import { focusSettingsTarget } from "@/lib/settingsTarget";
 import { useUiStore } from "@/stores/useUiStore";
@@ -39,24 +40,23 @@ export function OutgoingServerCard({ server, open, onToggle }: { server: Outgoin
       label={server.name}
       open={open}
       onToggle={onToggle}
-      icon={
+      avatar={
         <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground">
           <Send className="size-4.5" />
         </span>
       }
-      title={server.name}
-      subtitle={t("outgoingSummary", { host: server.host, user: server.username })}
-      summary={
-        <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <ServiceChip tone="ok">{t("chipSending")}</ServiceChip>
-            <span className="text-xs text-muted-foreground">{t("addressCount", { count: server.identities.length })}</span>
-          </div>
-          <UsedBy server={server} />
-        </>
+      name={server.name}
+      identity={server.username}
+      chips={<ServiceChip tone="ok">{t("chipSending")}</ServiceChip>}
+      status={{ tone: "ok", text: t("addressCount", { count: server.identities.length }) }}
+      action={
+        <Button type="button" size="sm" variant="outline" onClick={onToggle} aria-expanded={open} aria-label={t("showDetails", { name: server.name })}>
+          {t("details")}
+        </Button>
       }
     >
       <div className="space-y-1 border-t border-border p-4 text-xs text-muted-foreground">
+        <UsedBy server={server} />
         <p>{t("outgoingServer")}: {server.host} ({server.username})</p>
         <p>{t("outgoingHint")}</p>
       </div>

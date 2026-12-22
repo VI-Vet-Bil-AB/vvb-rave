@@ -654,16 +654,14 @@
       "invalid": "1–3 numeroa, esimerkiksi 358"
     },
     "account": {
-      "title": "Kirjautuminen",
-      "description": "Tässä selaimessa Raveen kirjautuneet postilaatikot, kirjautuminen toiseen ja uloskirjautuminen. Muut tilit, joiden posti tulee tänne, ovat kohdassa Tilit.",
       "accounts": "Kirjautuneena täällä",
       "active": "Aktiivinen",
-      "addAccount": "Kirjaudu toiseen postilaatikkoon",
-      "session": "Istunto",
+      "addAccount": "Kirjaudu toiseen Rave-tiliin",
       "signOut": "Kirjaudu ulos",
-      "signOutAllDescription": "Kirjaa kaikki tilit ulos tässä selaimessa. Muut laitteet ovat kohdassa Suojaus › Istunnot.",
-      "signOutDescription": "Kirjaa ulos tässä selaimessa. Muut laitteet ovat kohdassa Suojaus › Istunnot.",
-      "signOutAll": "Kirjaa kaikki tilit ulos"
+      "signOutAllDescription": "Kirjaa kaikki tilit ulos tässä selaimessa. Muut laitteet ovat alempana kohdassa Istunnot.",
+      "signOutDescription": "Kirjaa ulos tässä selaimessa. Muut laitteet ovat alempana kohdassa Istunnot.",
+      "signOutAll": "Kirjaa kaikki tilit ulos",
+      "sectionDescription": "Rave-tilit, joihin tämä selain on kirjautunut. Muut tilit, joiden posti tulee tänne, ovat kohdassa Tilit."
     },
     "password": {
       "title": "Salasana",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Suojaus",
       "loading": "Ladataan suojausasetuksia...",
-      "descriptionWithPassword": "Salasanasi, kaksivaiheinen todennus ja missä olet kirjautuneena.",
-      "description": "Raven kaksivaiheinen todennus ja missä olet kirjautuneena.",
+      "descriptionWithPassword": "Kuka on kirjautunut tähän, salasanasi, kaksivaiheinen tunnistautuminen ja missä muualla olet kirjautunut.",
+      "description": "Kuka on kirjautunut tähän, Raven kaksivaiheinen tunnistautuminen ja missä muualla olet kirjautunut.",
       "signIn": "Kirjautuminen",
       "signInDescription": "Kaksivaiheinen todennus suojaa vain Raveen kirjautumista. Sähköpostisovellukset (iOS Mail, Thunderbird, ...) yhdistävät suoraan IMAPin kautta, eikä se vaikuta niihin.",
       "authenticatorApp": "Todennussovellus",
@@ -1221,7 +1219,6 @@
       "vacation": "Lomavastaaja",
       "calendars": "Kalenterit",
       "contacts": "Yhteystiedot",
-      "signin": "Kirjautuminen",
       "security": "Suojaus",
       "access": "Sovellukset ja pääsy",
       "pgp": "PGP-avaimet",
@@ -1232,7 +1229,6 @@
       "tags": "Tunnisteet",
       "about": "Tietoja Ravesta",
       "chat": "Chat",
-      "webhooks": "Webhookit",
       "notes": "Muistiinpanot",
       "import": "Tuonti ja vienti",
       "sharing": "Jakaminen"
@@ -1536,11 +1532,11 @@
       "accounts": {
         "label": "Kirjautuneena täällä",
         "description": "Tässä selaimessa Raveen kirjautuneet postilaatikot",
-        "keywords": "lisää tili, vaihda tiliä, useita, kirjaudu sisään"
+        "keywords": "lisää tili, vaihda tiliä, useita, kirjaudu sisään, sign-in, rave"
       },
       "signOut": {
         "label": "Kirjaudu ulos",
-        "keywords": "uloskirjautuminen, kirjaudu ulos, poistu"
+        "keywords": "uloskirjautuminen, kirjaudu ulos, poistu, sign-in"
       },
       "shortcutSet": {
         "label": "Pikanäppäinsarja",
@@ -1831,7 +1827,7 @@
       "webhooks": {
         "label": "Webhookit",
         "description": "Kerro toiselle palvelulle uudesta postista ja chat-viesteistä",
-        "keywords": "webhook, webhookit, automaatio, home assistant, n8n, zapier, integraatio, takaisinkutsu, ilmoitus, ilmoita"
+        "keywords": "webhook, webhookit, automaatio, home assistant, n8n, zapier, integraatio, takaisinkutsu, ilmoitus, ilmoita, webhook"
       },
       "filterSuggestions": {
         "label": "Ehdota suodattimia",
@@ -2107,6 +2103,16 @@
         "label": "Jaetut taulut",
         "description": "Taulut jaetaan chatin kautta; kaikki jakamisesi ovat kohdassa Jakaminen",
         "keywords": "jaa taulu, taulu, kanban, tehtävät, matrix"
+      },
+      "addAddress": {
+        "label": "Lisää osoite, josta lähetetään",
+        "description": "Alias tai muu osoite, jona lähetät tämän postilaatikon kautta",
+        "keywords": "alias, lähetä nimellä, lähettäjän osoite, muu osoite, lisää osoite, identiteetti"
+      },
+      "addSmtp": {
+        "label": "Lisää lähtevän postin palvelin (SMTP)",
+        "description": "Osoite, joka lähettää Mailgunin, palveluntarjoajasi tai muun SMTP-palvelimen kautta",
+        "keywords": "smtp, lähtevän postin palvelin, lähetä kautta, lähetä nimellä, ulkoinen smtp, lisää palvelin"
       }
     },
     "mailbox": {
@@ -2116,7 +2122,7 @@
       "thisMailbox": "Tämä postilaatikko",
       "server": "Palvelin: {host}",
       "signedIn": "Kirjautuneena",
-      "signInHint": "Sisään- ja uloskirjautuminen on kohdassa <link>Kirjautuminen</link>.",
+      "signInHint": "Sisään- ja uloskirjautuminen on kohdassa <link>Suojaus</link>.",
       "addAddress": "Lisää osoite",
       "noAddresses": "Ei vielä osoitteita.",
       "exportNotice": "Ylläpitäjä vei postilaatikkosi {date}.",
@@ -2457,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Kuvat"
       },
-      "chatCardHint": "Sen keskustelut ovat Chatissa. Chatin toiminta (tilapäivitykset, historia, haku) asetetaan kohdassa Asetukset → Chat.",
       "serviceContactsGoogle": "Google-yhteystiedot, molempiin suuntiin",
       "serviceTasks": "Tehtävät",
       "serviceTasksGoogle": "Google Tasks, molempiin suuntiin",
@@ -2494,8 +2499,30 @@
         "raveHint": "Toinen postilaatikko tällä tai toisella Rave-palvelimella, niiden välillä vaihtamiseen",
         "notOnServer": "Ei käytössä tällä palvelimella",
         "chatOff": "Chat on pois päältä. Ota se käyttöön kohdassa Asetukset → Chat, niin voit lisätä WhatsAppin, Signalin ja muita verkkoja.",
-        "chatNoBridges": "Tälle palvelimelle ei ole määritetty chat-verkkoja. Katso Asetukset → Chat."
-      }
+        "chatNoBridges": "Tälle palvelimelle ei ole määritetty chat-verkkoja. Katso Asetukset → Chat.",
+        "address": "Osoite, josta lähetetään",
+        "addressHint": "Alias tai muu osoite, jona lähetät tämän postilaatikon kautta",
+        "smtp": "Lähetä toisen palvelimen kautta (SMTP)",
+        "smtpHint": "Osoite, joka lähettää Mailgunin, palveluntarjoajasi tai muun SMTP-palvelimen kautta"
+      },
+      "smtpWhich": "Mikä osoite lähettää sen kautta?",
+      "smtpNewAddress": "Uusi osoite",
+      "smtpNext": "Lähtevän postin palvelin kuuluu osoitteelle: tallenna osoite ja määritä sitten palvelin, jonka kautta se lähettää.",
+      "outgoingAdd": "Lähetä osoite toisen palvelimen kautta…",
+      "rowMenu": "Lisää: {name}",
+      "editAccount": "Muokkaa: {name}",
+      "statusChecked": "Haettu {ago}",
+      "statusFetchFailed": "Postia ei saada haettua",
+      "statusSendingOnly": "Vain lähetys",
+      "statusSyncFailed": "Synkronointi ei onnistu",
+      "openChats": "Avaa chatit",
+      "chatSettings": "Chatin asetukset",
+      "chatSettingsLink": "Miten chat toimii (tilapäivitykset, historia, haku): Asetukset → Chat",
+      "details": "Tiedot",
+      "showDetails": "Tiedot: {name}",
+      "filterLabel": "Näytä",
+      "filterAll": "Kaikki",
+      "filterAttention": "Vaatii toimia ({count})"
     },
     "admin": {
       "title": "Käyttäjät",
@@ -2863,9 +2890,8 @@
     "access": {
       "title": "Sovellukset ja pääsy",
       "description": "Kaikki, mikä pääsee Raveesi ilman salasanaasi: tekoälyagentit, kirjautumalla yhdistetyt sovellukset sekä sovellussalasanat kalentereille, tiedostoille ja lukemattomien määrälle. Peruuta se, mitä et enää käytä.",
-      "webhooksLink": "Webhookeilla, jotka päinvastoin lähettävät uutisia ulos, on oma välilehtensä.",
+      "webhooksLink": "Alempana olevat webhookit päinvastoin lähettävät uutisia ulos.",
       "give": "Anna pääsy",
-      "cancel": "Peruuta",
       "chooseTitle": "Mihin se on?",
       "choose": {
         "caldav": "Kalenterit puhelimessani",
@@ -2876,7 +2902,9 @@
         "agentHint": "Tunnus Claude Desktopille, Claude Codelle tai muulle MCP-asiakkaalle vain valitsemillasi oikeuksilla",
         "badge": "Ohjelma, joka näyttää lukemattomien määrän",
         "badgeHint": "Tunnus rave-badge-skriptille Linuxissa tai omalle ohjelmalle; se ei voi lukea eikä lähettää postia",
-        "badgeHintApp": "Tunnus omalle ohjelmalle; se ei voi lukea eikä lähettää postia"
+        "badgeHintApp": "Tunnus omalle ohjelmalle; se ei voi lukea eikä lähettää postia",
+        "webhook": "Webhook",
+        "webhookHint": "Rave kertoo Home Assistantille, n8n:lle tai omalle skriptillesi uudesta postista, chat-viesteistä ja muuttuneista tehtävistä; mitään ei päästetä sisään"
       },
       "createdTitle": "Pääsy: {name}",
       "listTitle": "Pääsy annettu",
@@ -2923,13 +2951,17 @@
         "neverHint": "Se lakkaa silti toimimasta, kun sitä ei ole käytetty pitkään aikaan.",
         "dateHint": "Se toimii sen päivän loppuun.",
         "past": "Se päivä on mennyt; valitse myöhempi."
+      },
+      "chooseDescription": "Päästä agentti, sovellus tai ohjelma sisään ilman salasanaasi, tai lähetä uutisia ulos webhookilla.",
+      "group": {
+        "agents": "Tekoälyagentit",
+        "apps": "Kalenterit ja tiedostot muissa sovelluksissa",
+        "unread": "Lukemattomien määrä",
+        "out": "Lähettää ulos"
       }
     },
     "webhooks": {
       "title": "Webhookit",
-      "description": "Rave kertoo sinun palvelullesi (Home Assistant, n8n, oma skriptisi), kun uutta postia tai chat-viesti saapuu tai kun tehtävä muuttuu. Postista ja chatista se lähettää kuka, missä ja milloin, ei koskaan sisältöä; palvelu lukee sitten tarvitsemansa MCP:n kautta omalla tunnuksellaan.",
-      "listTitle": "Webhookisi",
-      "listDescription": "Jokainen allekirjoitetaan omalla salaisella avaimellaan. Enintään viisi.",
       "create": "Uusi webhook",
       "loading": "Ladataan webhookeja…",
       "loadFailed": "Webhookeja ei voitu ladata",
@@ -3031,11 +3063,12 @@
       "turnOff": "Poista käytöstä",
       "rotate": "Uusi avain",
       "deleteNamed": "Poista {name}",
-      "howTitle": "Näin se toimii",
+      "howTitle": "Näin webhookit toimivat",
       "howBody": "Rave lähettää POST-pyynnön, jossa on pieni JSON-sisältö ja HMAC-SHA256-allekirjoitus. Epäonnistunutta toimitusta yritetään uudelleen kasvavin tauoin enintään vuorokauden ajan; monen peräkkäisen virheen jälkeen webhook poistetaan käytöstä ja saat ilmoituksen.",
       "howMcp": "Jos haluat toimia postin pohjalta, anna vastaanottajalle agentin tunnus (Asetukset → Sovellukset ja pääsy), jolla on vain tarvittavat oikeudet, kuten mail.read, ja anna sen hakea viesti kansion ja UID:n perusteella.",
       "linkedToken": "Agenttitunnukselle {name}",
-      "linkedTokenGone": "tunnus, jota ei enää ole"
+      "linkedTokenGone": "tunnus, jota ei enää ole",
+      "sectionDescription": "Toisin kuin yllä olevat, webhook ei päästä mitään sisään: Rave lähettää ilmoituksen omaan palveluusi (Home Assistant, n8n, oma skripti), kun uutta postia tai chat-viesti saapuu tai tehtävä muuttuu. Postista ja chatista se kertoo kuka, missä ja milloin, ei koskaan sisältöä. Jokainen allekirjoitetaan omalla salaisella avaimellaan. Enintään viisi."
     },
     "tags": {
       "title": "Tunnisteet",
@@ -3395,13 +3428,15 @@
       "readOnly": "Rave ei koskaan muuta mitään Immichissä: muokatut kuvat tallennetaan kopioina Tiedostoihin.",
       "open": "Avaa Tiedostoissa",
       "changeKey": "Vaihda avain",
-      "chipProblem": "Vaatii toimia",
       "problemKeyRejected": "Immich ei enää hyväksy tätä API-avainta (se on poistettu tai vanhentunut). Luo uusi avain Immichissä ja valitse Vaihda avain.",
       "problemAddressRefused": "Palvelimen osoite ei ole enää sallittu täällä: ylläpitäjä on muuttanut, millä yksityisillä palvelimilla Immich saa olla. Yhdistä sallittu osoite valitsemalla Vaihda avain tai kysy ylläpitäjältä.",
       "problemUnreadable": "Tallennettua yhteyttä ei voi enää lukea tällä palvelimella (sen tiedot on siirretty tai avaintiedosto on vaihtunut). Yhdistä uudelleen valitsemalla Vaihda avain.",
       "problemUnreachable": "Immich-palvelimeen ei juuri nyt saatu yhteyttä. Kuvat näkyvät taas, kun se vastaa.",
       "chipPeople": "Henkilöt",
-      "noPeopleKey": "Tämä avain ei voi lukea henkilöitä (person.read), joten kuvia ei voi suodattaa sen mukaan, kuka niissä on. Lisää oikeus avaimelle Immichissä ja käytä sitten Vaihda avain."
+      "noPeopleKey": "Tämä avain ei voi lukea henkilöitä (person.read), joten kuvia ei voi suodattaa sen mukaan, kuka niissä on. Lisää oikeus avaimelle Immichissä ja käytä sitten Vaihda avain.",
+      "statusConnected": "Yhdistetty",
+      "statusUnreachable": "Ei vastaa",
+      "statusProblem": "Yhteys ei onnistu"
     },
     "notes": {
       "title": "Muistiinpanot",
@@ -5779,7 +5814,6 @@
     "receivesDemo": "{name} (demotili)",
     "accountsIntro": "Omassa Ravessasi lisäät täällä Gmailin, Outlookin ja muita tilejä; demo ei voi yhdistää muihin palvelimiin.",
     "tabOff": "Tämä on poistettu käytöstä demossa.",
-    "tabSignin": "Täällä näet postilaatikot, jotka ovat kirjautuneina Raveen tässä selaimessa, kirjaudut toiseen ja kirjaudut ulos.",
     "tabSecurity": "Täällä vaihdat salasanasi ja hallitset kaksivaiheista kirjautumista, pääsyavaimia ja kirjautuneita laitteita.",
     "tabAccess": "Täällä annat sovelluksille, tekoälyagenteille ja laitteille pääsyn Raveesi ilman salasanaasi sekä näet ja peruutat pääsyt.",
     "tabNotifications": "Täällä valitset, mistä saat ilmoituksia (posti, keskustelut, muistutukset, taulut), asetat Älä häiritse -tilan ja näet ilmoituksia saavat laitteet.",

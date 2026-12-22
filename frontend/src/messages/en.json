@@ -654,16 +654,14 @@
       "invalid": "1 to 3 digits, such as 46"
     },
     "account": {
-      "title": "Sign-in",
-      "description": "The mailboxes signed in to Rave in this browser, signing in to another, and signing out. Other accounts whose mail comes here are under Accounts.",
       "accounts": "Signed in here",
       "active": "Active",
-      "addAccount": "Sign in to another mailbox",
-      "session": "Session",
+      "addAccount": "Sign in to another Rave account",
       "signOut": "Sign out",
-      "signOutAllDescription": "Signs out every account in this browser. Other devices are under Security › Sessions.",
-      "signOutDescription": "Signs out in this browser. Other devices are under Security › Sessions.",
-      "signOutAll": "Sign out all accounts"
+      "signOutAllDescription": "Signs out every account in this browser. Other devices are under Sessions below.",
+      "signOutDescription": "Signs out in this browser. Other devices are under Sessions below.",
+      "signOutAll": "Sign out all accounts",
+      "sectionDescription": "The Rave accounts this browser is signed in to. Other accounts whose mail comes here are under Accounts."
     },
     "password": {
       "title": "Password",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Security",
       "loading": "Loading security settings...",
-      "descriptionWithPassword": "Your password, two-factor authentication, and where you are signed in.",
-      "description": "Two-factor authentication for Rave, and where you are signed in.",
+      "descriptionWithPassword": "Who is signed in here, your password, two-factor authentication, and where else you are signed in.",
+      "description": "Who is signed in here, two-factor authentication for Rave, and where else you are signed in.",
       "signIn": "Sign-in",
       "signInDescription": "Two-factor authentication protects your Rave sign-in only. Mail apps (iOS Mail, Thunderbird, ...) connect directly over IMAP and are not affected.",
       "authenticatorApp": "Authenticator app",
@@ -1221,7 +1219,6 @@
       "vacation": "Vacation",
       "calendars": "Calendars",
       "contacts": "Contacts",
-      "signin": "Sign-in",
       "security": "Security",
       "access": "Apps & access",
       "pgp": "PGP keys",
@@ -1232,7 +1229,6 @@
       "tags": "Tags",
       "about": "About Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Notes",
       "import": "Import & export",
       "sharing": "Sharing"
@@ -1536,11 +1532,11 @@
       "accounts": {
         "label": "Signed in here",
         "description": "Mailboxes signed in to Rave in this browser",
-        "keywords": "add account, switch account, multiple, sign in"
+        "keywords": "add account, switch account, multiple, sign in, sign-in, sign in to another rave account, other rave account, accounts in this browser"
       },
       "signOut": {
         "label": "Sign out",
-        "keywords": "log out, logout, sign off"
+        "keywords": "log out, logout, sign off, sign-in, signed in here"
       },
       "shortcutSet": {
         "label": "Shortcut set",
@@ -1831,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Tell another service about new mail and chat messages",
-        "keywords": "webhook, automation, home assistant, n8n, zapier, integration, callback, notify"
+        "keywords": "webhook, automation, home assistant, n8n, zapier, integration, callback, notify, outgoing webhook, send out, events, post, callback url"
       },
       "filterSuggestions": {
         "label": "Suggest filters",
@@ -1896,7 +1892,7 @@
       "addRave": {
         "label": "Sign in to another Rave mailbox",
         "description": "A second mailbox on this or another Rave server, switched to from the account menu",
-        "keywords": "another mailbox, second mailbox, switch account, multiple accounts, add account, sign in"
+        "keywords": "another mailbox, second mailbox, multiple accounts, add account, sign in"
       },
       "addChatWhatsapp": {
         "label": "Add WhatsApp",
@@ -2107,6 +2103,16 @@
         "label": "Where boards are shared",
         "description": "Boards are shared through chat; all your sharing is under Sharing",
         "keywords": "board, tasks, matrix, sharing"
+      },
+      "addAddress": {
+        "label": "Add an address to send from",
+        "description": "An alias, or another address you send as through this mailbox",
+        "keywords": "alias, send as, from address, another address, add address, sender identity"
+      },
+      "addSmtp": {
+        "label": "Add an outgoing server (SMTP)",
+        "description": "An address that sends through Mailgun, your provider or another SMTP server",
+        "keywords": "smtp, outgoing server, send through, send as, external smtp, add server"
       }
     },
     "mailbox": {
@@ -2116,7 +2122,7 @@
       "thisMailbox": "This mailbox",
       "server": "Server: {host}",
       "signedIn": "Signed in",
-      "signInHint": "Signing in and out is under <link>Sign-in</link>.",
+      "signInHint": "Signing in and out is under <link>Security</link>.",
       "addAddress": "Add address",
       "noAddresses": "No addresses yet.",
       "exportNotice": "Your mailbox was exported by an administrator on {date}.",
@@ -2457,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Photos"
       },
-      "chatCardHint": "Its chats are in Chat. How chat behaves (status updates, history, search) is set under Settings → Chat.",
       "serviceContactsGoogle": "Google Contacts, both ways",
       "serviceTasks": "Tasks",
       "serviceTasksGoogle": "Google Tasks, both ways",
@@ -2494,8 +2499,30 @@
         "raveHint": "Another mailbox on this or another Rave server, to switch between them",
         "notOnServer": "Not set up on this server",
         "chatOff": "Chat is off. Turn it on under Settings → Chat to add WhatsApp, Signal and other networks.",
-        "chatNoBridges": "This server has no chat networks set up. See Settings → Chat."
-      }
+        "chatNoBridges": "This server has no chat networks set up. See Settings → Chat.",
+        "address": "Address to send from",
+        "addressHint": "An alias, or another address you send as through this mailbox",
+        "smtp": "Send through another server (SMTP)",
+        "smtpHint": "An address that sends through Mailgun, your provider or another SMTP server"
+      },
+      "smtpWhich": "Which address sends through it?",
+      "smtpNewAddress": "A new address",
+      "smtpNext": "An outgoing server belongs to an address: save the address, then set the server it sends through.",
+      "outgoingAdd": "Send an address through another server…",
+      "rowMenu": "More for {name}",
+      "editAccount": "Edit {name}",
+      "statusChecked": "Checked {ago}",
+      "statusFetchFailed": "Can't fetch mail",
+      "statusSendingOnly": "Sends only",
+      "statusSyncFailed": "Can't sync",
+      "openChats": "Open chats",
+      "chatSettings": "Chat settings",
+      "chatSettingsLink": "How chat behaves (status updates, history, search): Settings → Chat",
+      "details": "Details",
+      "showDetails": "Details of {name}",
+      "filterLabel": "Show",
+      "filterAll": "All",
+      "filterAttention": "Needs attention ({count})"
     },
     "admin": {
       "title": "Users",
@@ -2863,9 +2890,8 @@
     "access": {
       "title": "Apps & access",
       "description": "Everything that gets into your Rave without your password: AI agents, apps that connected by signing in, and app passwords for calendars, files and the unread count. Revoke what you no longer use.",
-      "webhooksLink": "Webhooks, which send news out instead, have their own tab.",
+      "webhooksLink": "Webhooks, further down, send news out instead.",
       "give": "Give access",
-      "cancel": "Cancel",
       "chooseTitle": "What is it for?",
       "choose": {
         "caldav": "Calendars on my phone",
@@ -2876,7 +2902,9 @@
         "agentHint": "A token for Claude Desktop, Claude Code or another MCP client, with only the permissions you tick",
         "badge": "A program that shows my unread count",
         "badgeHint": "A token for the rave-badge script on Linux or a program of your own; it cannot read or send mail",
-        "badgeHintApp": "A token for a program of your own; it cannot read or send mail"
+        "badgeHintApp": "A token for a program of your own; it cannot read or send mail",
+        "webhook": "A webhook",
+        "webhookHint": "Rave tells Home Assistant, n8n or a script of yours about new mail, chat messages and task changes; nothing gets in"
       },
       "createdTitle": "Access for {name}",
       "listTitle": "With access",
@@ -2923,13 +2951,17 @@
         "neverHint": "It still stops working after a long time unused.",
         "dateHint": "It works until the end of that day.",
         "past": "That day is over; pick a later one."
+      },
+      "chooseDescription": "Let an agent, app or program in without your password, or send news out with a webhook.",
+      "group": {
+        "agents": "AI agents",
+        "apps": "Calendars & files in other apps",
+        "unread": "Unread count",
+        "out": "Sending out"
       }
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave tells a service of yours (Home Assistant, n8n, your own script) when new mail or a chat message arrives, or a task changes. For mail and chat it sends who, where and when, never the content; the service then reads what it needs through MCP with its own token.",
-      "listTitle": "Your webhooks",
-      "listDescription": "Each one is signed with its own secret. Up to five.",
       "create": "New webhook",
       "loading": "Loading webhooks…",
       "loadFailed": "The webhooks could not be loaded",
@@ -3031,11 +3063,12 @@
       "turnOff": "Turn off",
       "rotate": "New secret",
       "deleteNamed": "Delete {name}",
-      "howTitle": "How it works",
+      "howTitle": "How webhooks work",
       "howBody": "Rave sends a POST with a small JSON body and an HMAC-SHA256 signature. A failed delivery is retried with growing pauses for up to a day; after many failures in a row the webhook is turned off and you get a notice.",
       "howMcp": "To act on the mail, give the receiver an agent token (Settings → Apps & access) with only the scopes it needs, such as mail.read, and let it fetch the message by its folder and UID.",
       "linkedToken": "For the agent token {name}",
-      "linkedTokenGone": "a token that is no longer there"
+      "linkedTokenGone": "a token that is no longer there",
+      "sectionDescription": "Unlike the list above, a webhook lets nothing in: Rave sends a notice out to a service of yours (Home Assistant, n8n, your own script) when new mail or a chat message arrives, or a task changes. For mail and chat it says who, where and when, never the content. Each one is signed with its own secret. Up to five."
     },
     "tags": {
       "title": "Tags",
@@ -3395,13 +3428,15 @@
       "readOnly": "Rave never changes anything in Immich: edited pictures are saved as copies in Files.",
       "open": "Open in Files",
       "changeKey": "Change key",
-      "chipProblem": "Needs attention",
       "problemKeyRejected": "Immich no longer accepts this API key (it was deleted or has expired). Create a new key in Immich and use Change key.",
       "problemAddressRefused": "This server address is no longer allowed here: the administrator has changed which private hosts Immich may be on. Use Change key to connect an allowed address, or ask the administrator.",
       "problemUnreadable": "The saved connection can no longer be read on this server (its data has moved or its key file has changed). Use Change key to connect again.",
       "problemUnreachable": "The Immich server could not be reached just now. Photos show again when it answers.",
       "chipPeople": "People",
-      "noPeopleKey": "This key cannot read people (person.read), so photos cannot be filtered by who is in them. Add the permission to the key in Immich, then use Change key."
+      "noPeopleKey": "This key cannot read people (person.read), so photos cannot be filtered by who is in them. Add the permission to the key in Immich, then use Change key.",
+      "statusConnected": "Connected",
+      "statusUnreachable": "Not answering",
+      "statusProblem": "Can't connect"
     },
     "notes": {
       "title": "Notes",
@@ -5779,7 +5814,6 @@
     "receivesDemo": "{name} (demo account)",
     "accountsIntro": "In your own Rave you add Gmail, Outlook and other accounts here; the demo can't connect to other servers.",
     "tabOff": "This is turned off in the demo.",
-    "tabSignin": "Here you see the mailboxes signed in to Rave in this browser, sign in to another one and sign out.",
     "tabSecurity": "Here you change your password and manage two-step sign-in, passkeys and signed-in devices.",
     "tabAccess": "Here you give apps, AI agents and devices access to your Rave without your password, and see and revoke what has it.",
     "tabNotifications": "Here you choose what notifies you (mail, chat, reminders, boards), set Do not disturb and see the devices that get notifications.",

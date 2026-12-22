@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,23 +20,24 @@ import { useChatState } from "@/hooks/useChat";
 import { networkName } from "@/lib/chat";
 import { getLocale, translate, useTranslations } from "@/lib/i18n";
 import { addTargetId } from "@/lib/addSources";
-import { useSettingsTarget } from "@/lib/settingsTarget";
+import { focusSettingsTarget, useSettingsTarget } from "@/lib/settingsTarget";
 import { formatDate } from "../format";
-import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
-import { AccountCard, accountProblem } from "./AccountCard";
-import { AccountsOverview, type OverviewRow } from "./AccountsOverview";
+import { LIST_FILTER_FROM, SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
+import { AccountCard, accountProblem, accountTone } from "./AccountCard";
+import { AccountsOverview, type AddressAdding, type OverviewRow } from "./AccountsOverview";
 import { AddAccountForm } from "./AddAccountForm";
-import { AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
-import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
+import { ACCOUNT_GROUPS, AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
+import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, chatRowTone, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
 import { OVERVIEW_ID } from "./AddressSummary";
-import { CalDavAccountCard } from "./CalDavAccountCard";
+import { CalDavAccountCard, caldavTone } from "./CalDavAccountCard";
 import { CalDavDialog } from "./CalDavDialog";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
-import { ImmichCard, ImmichDialog, useImmichDialog } from "./ImmichCard";
+import { ImmichCard, ImmichDialog, immichTone, useImmichDialog } from "./ImmichCard";
 import { MailboxCard } from "./MailboxCard";
 import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey, type AccountsContext } from "./model";
 import { OutgoingServerCard } from "./OutgoingServerCard";
 import { ProviderIcon } from "./ProviderIcon";
+import { accountsQuery, caldavKinds, connectedKinds, filterChoices, filterRows, showOfQuery, sortRows, type AccountsShow } from "./rowOrder";
 import { useCardsOpen } from "./useCardsOpen";
 import { FeatureImportExport } from "../import/FeatureImportExport";
 
@@ -129,6 +130,7 @@ export function AccountsSettings() {
   // The public demo cannot connect to other servers: the chooser shows what
   // could be added, nothing pickable, and a line on top says what this page is for.
   const demo = useDemo();
+  const settingsQuery = useUiStore((s) => s.settingsQuery);
   const td = useTranslations("demo");
   // The demo lists its example accounts (never fetched; the feature is off there).
   const listAccounts = fetchEnabled || demo;
@@ -157,7 +159,8 @@ export function AccountsSettings() {
   // Adding a mail or Google account (the form under the heading); `mail`: ticked to start.
   const [adding, setAdding] = useState<{ mail: boolean } | null>(null);
   const [addingMailbox, setAddingMailbox] = useState(false);
-  const [addingAddress, setAddingAddress] = useState(false);
+  // + Add → Address to send from, or Send through another server: the address form (below the overview's heading).
+  const [addingAddress, setAddingAddress] = useState<AddressAdding | null>(null);
   // Back from a provider's sign-in: which one, until its card is opened.
   const oauthReturn = useRef<"mail" | "calendar" | null>(null);
   const refetchCalendars = google.refetch;
@@ -235,6 +238,8 @@ export function AccountsSettings() {
   useEffect(() => {
     if (loading || !claimedKey) return;
     for (const k of claimedKey.split(",")) openCard(k);
+    // A filter could hide it: show them all.
+    if (useUiStore.getState().settingsQuery) useUiStore.getState().setSettingsTabQuery("accounts", "");
     // Done: a later visit to this tab does not open it again (asked again, seq, does).
     useSettingsTarget.getState().clear();
   }, [loading, claimedKey, targetSeq, openCard]);
@@ -282,6 +287,15 @@ export function AccountsSettings() {
   // The chooser: every kind of account, grouped by what it brings; what this
   // server cannot add is shown greyed with why (all of it in the demo).
   const addMail = (mail: boolean) => () => setAdding({ mail });
+  const addAddress = (kind: AddressAdding) => () => {
+    setAddingAddress(kind);
+    focusSettingsTarget(OVERVIEW_ID);
+  };
+  // The overview's Add address and the outgoing servers' empty state: the chooser at that choice, as the feature tabs' + Add.
+  const chooseAt = (source: string) => () => {
+    setPickAt(source);
+    setChoosing(true);
+  };
   const off = (why: string) => ({ disabled: true, hint: why });
   const notHere = tch("notOnServer");
   const offered: AddChoice[] = [
@@ -304,6 +318,17 @@ export function AccountsSettings() {
       ...(!ctx.fetchEnabled ? off(notHere) : {}),
     },
     { id: "imap", group: "mail", icon: CHOICE_ICONS.imap, label: tch("imap"), hint: tch("imapHint"), onPick: addMail(true), ...(!ctx.fetchEnabled ? off(notHere) : {}) },
+    // Not an account: an address sent from through this mailbox, or through another server (which always belongs to an address).
+    { id: "address", group: "mail", icon: CHOICE_ICONS.address, label: tch("address"), hint: tch("addressHint"), onPick: addAddress("address") },
+    {
+      id: "smtp",
+      group: "mail",
+      icon: CHOICE_ICONS.smtp,
+      label: tch("smtp"),
+      hint: tch("smtpHint"),
+      onPick: addAddress("smtp"),
+      ...(!identitySmtp ? off(notHere) : {}),
+    },
     {
       id: "google",
       group: "calendar",
@@ -355,7 +380,8 @@ export function AccountsSettings() {
     },
     { id: "rave", group: "rave", icon: CHOICE_ICONS.rave, label: tch("rave"), hint: tch("raveHint"), onPick: () => setAddingMailbox(true) },
   ];
-  const choices = demo ? offered.map((c) => (c.id === "rave" ? c : { ...c, disabled: true })) : offered;
+  // The demo connects nowhere; its addresses can still be added, as with the overview's button.
+  const choices = demo ? offered.map((c) => (c.id === "rave" || c.id === "address" ? c : { ...c, disabled: true })) : offered;
   const chooserNotes: Partial<Record<ChoiceGroup, ReactNode>> = {};
   if (chat.available && chat.bridges.length > 0) {
     chooserNotes.chat = <MoreNetworks have={chat.bridges.flatMap((b) => [b.id.toLowerCase(), bridgeNetwork(b)])} highlight={pickAt} />;
@@ -374,6 +400,62 @@ export function AccountsSettings() {
       </button>
     );
   }
+
+  // Every account as a row; those that need the user first.
+  const accountRows = sortRows([
+    {
+      key: MAILBOX_KEY,
+      tone: "ok" as const,
+      kinds: ["mail" as const],
+      node: (
+        <MailboxCard identities={mailboxIdentities} open={cardsOpen.isOpen(MAILBOX_KEY)} onToggle={() => cardsOpen.toggle(MAILBOX_KEY)} smtpDefault={smtpDefault} />
+      ),
+    },
+    ...accounts.map((a) => ({
+      key: a.key,
+      tone: accountTone(a, ctx, demo),
+      kinds: connectedKinds(a),
+      node: <AccountCard account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />,
+    })),
+    ...caldavAccounts.map((a) => ({
+      key: `caldav-${a.id}`,
+      tone: caldavTone(a),
+      kinds: caldavKinds(a),
+      node: <CalDavAccountCard account={a} open={cardsOpen.isOpen(`caldav-${a.id}`)} onToggle={() => cardsOpen.toggle(`caldav-${a.id}`)} />,
+    })),
+    ...chat.cards.map((c) => ({
+      key: c.key,
+      tone: chatRowTone(c.bridge, c.login),
+      kinds: ["chat" as const],
+      node: (
+        <ChatAccountCard
+          bridge={c.bridge}
+          login={c.login}
+          open={cardsOpen.isOpen(c.key)}
+          onToggle={() => cardsOpen.toggle(c.key)}
+          onRemove={chatRemoval.start}
+        />
+      ),
+    })),
+    ...(immichAccount
+      ? [
+          {
+            key: "immich",
+            tone: immichTone(immich.data?.problem ?? null),
+            kinds: ["photos" as const],
+            node: <ImmichCard account={immichAccount} problem={immich.data?.problem ?? null} open={cardsOpen.isOpen("immich")} onToggle={() => cardsOpen.toggle("immich")} />,
+          },
+        ]
+      : []),
+  ]);
+
+  // A long list gets a filter (kept in the page's query, so the feature tabs' links can open it filtered);
+  // a list opened filtered keeps it, to be turned off.
+  const filter = filterChoices(accountRows, showOfQuery(settingsQuery));
+  const shownRows = filterRows(accountRows, filter.show);
+  const filterOn = accountRows.length > LIST_FILTER_FROM || filter.show !== "all";
+  const showLabel = (v: AccountsShow) =>
+    v === "all" ? t("filterAll") : v === "attention" ? t("filterAttention", { count: filter.attention }) : t(`parts.${v}`);
 
   const nothingYet = accounts.length === 0 && caldavAccounts.length === 0 && !immichAccount && chat.cards.length === 0;
 
@@ -405,31 +487,26 @@ export function AccountsSettings() {
       {fetch.isError && fetchEnabled && <p className="text-sm text-destructive">{t("loadFailed")}</p>}
       {adding && <AddAccountForm ctx={ctx} mail={adding.mail} onDone={() => setAdding(null)} />}
 
-      <SettingsSection id="setting-connected-accounts" title={t("connected")} description={t("connectedDescription")} card={false}>
-        <div className="space-y-4">
-          <MailboxCard
-            identities={mailboxIdentities}
-            open={cardsOpen.isOpen(MAILBOX_KEY)}
-            onToggle={() => cardsOpen.toggle(MAILBOX_KEY)}
-            smtpDefault={smtpDefault}
-          />
-          {accounts.map((a) => (
-            <AccountCard key={a.key} account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />
-          ))}
-          {caldavAccounts.map((a) => (
-            <CalDavAccountCard key={a.id} account={a} open={cardsOpen.isOpen(`caldav-${a.id}`)} onToggle={() => cardsOpen.toggle(`caldav-${a.id}`)} />
-          ))}
-          {chat.cards.map((c) => (
-            <ChatAccountCard
-              key={c.key}
-              bridge={c.bridge}
-              login={c.login}
-              open={cardsOpen.isOpen(c.key)}
-              onToggle={() => cardsOpen.toggle(c.key)}
-              onRemove={chatRemoval.start}
+      <SettingsSection
+        id="setting-connected-accounts"
+        title={t("connected")}
+        description={t("connectedDescription")}
+        card={false}
+        actions={
+          filterOn && (
+            <SegmentedControl
+              ariaLabel={t("filterLabel")}
+              value={filter.show}
+              options={filter.choices.map((v) => ({ value: v, label: showLabel(v) }))}
+              onChange={(v) => useUiStore.getState().setSettingsTabQuery("accounts", accountsQuery(v))}
             />
+          )
+        }
+      >
+        <div className="space-y-4">
+          {shownRows.map((r) => (
+            <Fragment key={r.key}>{r.node}</Fragment>
           ))}
-          {immichAccount && <ImmichCard account={immichAccount} problem={immich.data?.problem ?? null} open={cardsOpen.isOpen("immich")} onToggle={() => cardsOpen.toggle("immich")} />}
           {nothingYet && <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("none")}</div>}
           {chat.failed && <p className="text-sm text-destructive">{tchat("loadFailed")}</p>}
         </div>
@@ -446,20 +523,25 @@ export function AccountsSettings() {
         card={false}
         actions={
           !addingAddress && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAddingAddress(true)}>
+            <Button type="button" variant="outline" size="sm" onClick={chooseAt("address")} data-testid="overview-add-address">
               <Plus className="size-4" />
               {tm("addAddress")}
             </Button>
           )
         }
       >
-        <AccountsOverview rows={rows} receiveOptions={receiveOptions} adding={addingAddress} onAddDone={() => setAddingAddress(false)} />
+        <AccountsOverview rows={rows} receiveOptions={receiveOptions} adding={addingAddress} onAddDone={() => setAddingAddress(null)} />
       </SettingsSection>
 
       {identitySmtp && (
         <SettingsSection id="setting-outgoing-servers" title={t("outgoing")} description={t("outgoingDescription")} card={false}>
           {servers.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("outgoingHint")}</div>
+            <div className="space-y-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              <p>{t("outgoingHint")}</p>
+              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={chooseAt("smtp")} data-testid="outgoing-add">
+                {t("outgoingAdd")}
+              </button>
+            </div>
           ) : (
             <div className="space-y-4">
               {servers.map((s) => (
@@ -472,6 +554,9 @@ export function AccountsSettings() {
 
       {choosing && (
         <AddChooser
+          title={tch("title")}
+          description={tch("description")}
+          groups={ACCOUNT_GROUPS.map((g) => ({ id: g, label: tch(`group.${g}`) }))}
           choices={choices}
           notes={chooserNotes}
           focus={pickAt}

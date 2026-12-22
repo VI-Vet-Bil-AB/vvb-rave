@@ -6,8 +6,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { DemoLocked, useDemo } from "@/components/shared/DemoLocked";
+import type { PointMenuItem } from "@/components/shared/PointMenu";
 import {
   useAutoconfig,
+  isSignInError,
   useDeleteFetchAccount,
   useFetchAccounts,
   useSaveFetchAccount,
@@ -31,7 +33,7 @@ import { MailStatus } from "./MailStatus";
 import { GoogleDriveImport } from "./GoogleDriveImport";
 import { ProviderIcon } from "./ProviderIcon";
 import { AddressSummary } from "./AddressSummary";
-import { CardShell, PartChip, revealPart, ServiceChip, type AccountPart } from "./CardShell";
+import { CardShell, PartChip, revealPart, type AccountPart, type RowTone } from "./CardShell";
 import { CalendarService, ContactsService, GoogleTasksService } from "./CalendarServices";
 import { ServiceRow } from "./ServiceRow";
 import { accountInput, nameTaken, routedThrough, routesThrough, sendsThrough, smtpServerName, type AccountsContext, type ConnectedAccount } from "./model";
@@ -441,10 +443,33 @@ export function accountProblem(account: ConnectedAccount): string | null {
 }
 
 /**
- * One connected account as a collapsible card. Its summary line says what it
- * does without opening it: provider, name and address, its services with
- * their state (a failing fetch in red words), the last fetch, its addresses
- * (★ for the default) and those that leave by another route.
+ * How an account's row looks (the list sorts by it): red when only a new
+ * sign-in fixes it, yellow while fetching fails for another reason or a
+ * Google part reports an error, grey when nothing of it is on, else green.
+ */
+export function accountTone(account: ConnectedAccount, ctx: AccountsContext, demo: boolean): RowTone {
+  const mail = account.mail;
+  if (demo && !mail?.enabled) return "ok";
+  if (accountProblem(account) != null) return isSignInError(mail?.last_error_code) ? "broken" : "attention";
+  const cal = account.calendar;
+  if (cal?.contacts?.enabled && cal.contacts.status === "error") return "attention";
+  if (cal?.tasks?.enabled && cal.tasks.status === "error") return "attention";
+  if (!mail?.enabled && !sendsThrough(account, ctx.identities) && !account.calendar) return "off";
+  return "ok";
+}
+
+/** The service an account is on, for a row whose account has no name of its own. */
+function serviceName(account: ConnectedAccount, t: ReturnType<typeof useTranslations<"settings.accounts">>): string {
+  if (account.provider === "google") return account.mail ? "Gmail" : "Google";
+  if (account.provider === "microsoft") return "Outlook";
+  return t("parts.mail");
+}
+
+/**
+ * One connected account as a row: its name (or the service) and address,
+ * the chips for what it brings and how it is doing, Edit (or Sign in again)
+ * and a ⋯ menu (Rename, Sign-in settings, Remove); opened, its fetch status,
+ * addresses and parts.
  */
 export function AccountCard({
   account,
@@ -461,42 +486,70 @@ export function AccountCard({
   const to = useTranslations("settings.otherAccounts");
   const td = useTranslations("demo");
   const tc = useTranslations("common");
+  const tchat = useTranslations("settings.chat");
   const [panel, setPanel] = useState<"remove" | "signin" | "rename" | null>(null);
   const demo = useDemo();
   const mail = account.mail;
   const failing = accountProblem(account) != null;
+  const signInFailed = failing && isSignInError(mail?.last_error_code);
   const sending = sendsThrough(account, ctx.identities);
   // The demo's example accounts are never fetched, yet their mail is in the inbox: labelled, not "Off".
   const demoAccount = demo && !mail?.enabled;
-  const off = !demoAccount && !mail?.enabled && !sending && !account.calendar;
+  const tone = accountTone(account, ctx, demo);
   const cardId = `account-card-${account.key}`;
   const parts = accountParts(account, ctx, { failing, sending, demo: demoAccount }, t);
 
-  const summary = (
-    <>
-      <div className="flex flex-wrap items-center gap-1.5" data-testid="account-parts">
-        {parts.map((p) => (
-          <PartChip key={p.part} part={p.part} label={t(`parts.${p.part}` as "parts.mail")} tone={p.tone} title={p.title} onClick={() => revealPart(cardId, p.part)} />
-        ))}
-        {off && <ServiceChip tone="muted">{t("chipOff")}</ServiceChip>}
-        {demoAccount && <ServiceChip tone="ok">{td("demoAccount")}</ServiceChip>}
-      </div>
-      {demoAccount && (
-        <p className="text-xs text-muted-foreground" data-testid="demo-account-hint">
-          {td("demoAccountHint")}
-        </p>
+  const statusText = demoAccount
+    ? td("demoAccount")
+    : signInFailed
+      ? tchat("stateSignedOut")
+      : failing
+        ? t("statusFetchFailed")
+        : mail?.enabled
+          ? mail.last_ok_at
+            ? t("statusChecked", { ago: formatAgo(mail.last_ok_at).toLocaleLowerCase() })
+            : to("neverFetched")
+          : sending
+            ? t("statusSendingOnly")
+            : account.calendar
+              ? tchat("stateConnected")
+              : t("chipOff");
+
+  const chips = (
+    <span className="flex flex-wrap items-center gap-1.5" data-testid="account-parts">
+      {parts.map((p) => (
+        <PartChip key={p.part} part={p.part} label={t(`parts.${p.part}` as "parts.mail")} tone={p.tone} title={p.title} onClick={() => revealPart(cardId, p.part)} />
+      ))}
+    </span>
+  );
+
+  const menu: PointMenuItem[] = demo
+    ? []
+    : [
+        ...(mail ? [{ key: "rename", label: tc("rename"), icon: <Pencil className="size-4" />, onSelect: () => setPanel("rename") }] : []),
+        ...(mail ? [{ key: "signin", label: t("signInSettingsShort"), icon: <KeyRound className="size-4" />, onSelect: () => setPanel("signin") }] : []),
+        { key: "remove", label: t("remove"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => setPanel("remove") },
+      ];
+
+  const action = demo ? (
+    // The demo's example accounts: shown, never changed. One lock in place
+    // of the actions, which looked usable.
+    <DemoLocked reason="lockedServers" note="popover">
+      {(locked) => (
+        <Button type="button" size="sm" variant="ghost" className="cursor-help gap-1.5 text-xs text-muted-foreground" data-testid="demo-example-account" {...locked}>
+          <Lock className="size-3.5" aria-hidden />
+          {td("exampleAccount")}
+        </Button>
       )}
-      {failing && <p className="line-clamp-2 text-xs text-destructive" data-testid="summary-error">{mail!.last_error}</p>}
-      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-        {mail?.enabled && (
-          <span data-testid="summary-fetch">
-            {mail.last_ok_at ? to("lastFetch", { ago: formatAgo(mail.last_ok_at).toLocaleLowerCase() }) : to("neverFetched")}
-          </span>
-        )}
-        {mail?.enabled && account.identities.length > 0 && <span aria-hidden>·</span>}
-        <AddressSummary identities={account.identities} ownRoute={(r) => mail != null && routesThrough(r, mail.id)} />
-      </p>
-    </>
+    </DemoLocked>
+  ) : signInFailed && mail ? (
+    <Button type="button" size="sm" onClick={() => setPanel("signin")} aria-label={tchat("signInAgainNamed", { name: account.name, network: account.email })}>
+      {tchat("signInAgain")}
+    </Button>
+  ) : (
+    <Button type="button" size="sm" variant="outline" onClick={onToggle} aria-expanded={open} aria-label={t("editAccount", { name: account.name })}>
+      {tc("edit")}
+    </Button>
   );
 
   return (
@@ -505,40 +558,14 @@ export function AccountCard({
       label={account.name}
       open={open}
       onToggle={onToggle}
-      icon={<ProviderIcon provider={account.provider} />}
-      title={account.name}
-      subtitle={account.name !== account.email ? account.email : undefined}
-      summary={summary}
-      actions={
-        demo ? (
-          // The demo's example accounts: shown, never changed. One lock in
-          // place of the sign-in and remove buttons, which looked usable.
-          <DemoLocked reason="lockedServers" note="popover">
-            {(locked) => (
-              <Button type="button" size="sm" variant="ghost" className="cursor-help gap-1.5 text-xs text-muted-foreground" data-testid="demo-example-account" {...locked}>
-                <Lock className="size-3.5" aria-hidden />
-                {td("exampleAccount")}
-              </Button>
-            )}
-          </DemoLocked>
-        ) : (
-          <>
-            {mail && (
-              <Button type="button" size="icon" variant="ghost" aria-label={t("renameAccount", { name: account.name })} title={tc("rename")} onClick={() => setPanel(panel === "rename" ? null : "rename")}>
-                <Pencil className="size-4" />
-              </Button>
-            )}
-            {mail && (
-              <Button type="button" size="icon" variant="ghost" aria-label={t("signInSettings", { name: account.name })} title={t("signInSettingsShort")} onClick={() => setPanel(panel === "signin" ? null : "signin")}>
-                <KeyRound className="size-4" />
-              </Button>
-            )}
-            <Button type="button" size="icon" variant="ghost" aria-label={t("removeTitle", { name: account.name })} title={t("remove")} onClick={() => setPanel(panel === "remove" ? null : "remove")}>
-              <Trash2 className="size-4" />
-            </Button>
-          </>
-        )
-      }
+      avatar={<ProviderIcon provider={account.provider} />}
+      name={account.name !== account.email ? account.name : serviceName(account, t)}
+      identity={account.email}
+      chips={chips}
+      status={{ tone, text: statusText }}
+      action={action}
+      menu={menu}
+      menuLabel={t("rowMenu", { name: account.name })}
       panel={
         <>
           {panel === "rename" && mail && <RenamePanel mail={mail} onDone={() => setPanel(null)} />}
@@ -552,11 +579,18 @@ export function AccountCard({
       }
     >
       <div className="divide-y divide-border border-t border-border">
-        {mail?.enabled && (
-          <div className="space-y-1 px-4 py-3">
-            <MailStatus mail={mail} />
-          </div>
-        )}
+        <div className="space-y-1 px-4 py-3">
+          {demoAccount && (
+            <p className="text-xs text-muted-foreground" data-testid="demo-account-hint">
+              {td("demoAccountHint")}
+            </p>
+          )}
+          {failing && <p className="line-clamp-3 text-xs text-destructive" data-testid="summary-error">{mail!.last_error}</p>}
+          {mail?.enabled && <MailStatus mail={mail} />}
+          <p className="text-xs text-muted-foreground">
+            <AddressSummary identities={account.identities} ownRoute={(r) => mail != null && routesThrough(r, mail.id)} />
+          </p>
+        </div>
         <MailService account={account} ctx={ctx} />
         <CalendarService account={account} ctx={ctx} />
         <GoogleTasksService account={account} ctx={ctx} />

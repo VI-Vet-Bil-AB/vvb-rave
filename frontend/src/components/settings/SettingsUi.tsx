@@ -136,6 +136,9 @@ export function SettingsBlock({
   );
 }
 
+/** A list longer than this gets a filter (a SegmentedControl) above it. */
+export const LIST_FILTER_FROM = 8;
+
 export function SegmentedControl<T extends string>({
   value,
   options,

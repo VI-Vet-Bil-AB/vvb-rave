@@ -30,11 +30,9 @@ export type SettingsTabId =
   | "contacts"
   | "chat"
   | "notes"
-  | "signin"
   | "security"
   | "access"
   | "sharing"
-  | "webhooks"
   | "pgp"
   | "status"
   | "activity"
@@ -96,25 +94,22 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
   {
     // Everything about you: your accounts (the mailbox you sign in to, your
     // other accounts and the servers mail goes out through, with every
-    // address), how you sign in.
+    // address), how you sign in (Security, with the Rave accounts signed in here).
     id: "myAccount",
     tabs: [
       { id: "accounts" },
       // Import & export: moving into Rave (pick the source, get a checklist
       // of what comes over) and everything that can be taken out.
       { id: "import" },
-      { id: "signin" },
       { id: "security" },
       // Apps & access: everything that gets in without the password (AI
       // agents' tokens, apps connected by signing in, app passwords for
-      // calendars and Files, unread-count tokens), in one list.
+      // calendars and Files, unread-count tokens), in one list; below it the
+      // webhooks, which send out (once a tab of their own).
       { id: "access" },
       // Sharing: what others share with you and what you share (calendars,
       // boards, Files, shared mailboxes), next to the other ways in to your data.
       { id: "sharing" },
-      // Webhooks: Home Assistant, n8n and agent runners hear of new mail and
-      // chat messages (they send out, so they are not under Apps & access).
-      { id: "webhooks", requires: "webhooks" },
       { id: "pgp", requires: "pgp" },
     ],
   },
@@ -188,21 +183,34 @@ export const LEGACY_SETTINGS_TABS: Record<string, SettingsTabId> = {
   display: "appearance",
   // Identities, Other accounts, the Google accounts, then Mailbox and
   // Connected accounts all became Accounts (straight there, no chains); the
-  // Account tab (Rave sign-ins) became Sign-in.
+  // Account tab (Rave sign-ins), later Sign-in, is the top of Security.
   identities: "accounts",
   otherAccounts: "accounts",
   mailbox: "accounts",
   connected: "accounts",
-  account: "signin",
+  account: "security",
+  signin: "security",
   // AI agents, and the app tokens and app passwords under Security, became Apps & access.
   agents: "access",
   tokens: "access",
   appTokens: "access",
   webdav: "access",
   caldav: "access",
+  // Webhooks became a section of Apps & access.
+  webhooks: "access",
 };
 
 const ALL_TABS: TabDef[] = GROUPS.flatMap((g) => g.tabs);
+
+/**
+ * Tabs that became a section of another tab: old links open that tab and
+ * scroll to the section (the id of its row).
+ */
+export const LEGACY_SETTINGS_ANCHORS: Record<string, string> = {
+  account: "setting-accounts",
+  signin: "setting-accounts",
+  webhooks: "setting-webhooks",
+};
 
 /** A tab, labelled in the language shown. */
 export function settingsTab(id: string): SettingsTab | undefined {
@@ -311,6 +319,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "accounts", id: "setting-add-gmail", key: "addGmail", requires: "fetch_accounts" },
   { tab: "accounts", id: "setting-add-microsoft", key: "addMicrosoft", requires: "fetch_accounts" },
   { tab: "accounts", id: "setting-add-imap", key: "addImap", requires: "fetch_accounts" },
+  { tab: "accounts", id: "setting-add-address", key: "addAddress" },
+  { tab: "accounts", id: "setting-add-smtp", key: "addSmtp", requires: "identity_smtp" },
   { tab: "accounts", id: "setting-add-google", key: "addGoogle" },
   { tab: "accounts", id: "setting-add-caldav", key: "addCaldav" },
   { tab: "accounts", id: "setting-add-subscription", key: "addSubscription" },
@@ -387,8 +397,9 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "chat", id: "setting-chat-board-sharing", key: "chatBoardSharing", requires: "chat" },
   { tab: "chat", id: "setting-chat-notify-pointer", key: "chatNotificationsPointer", requires: "chat" },
   // Security and status
-  { tab: "signin", id: "setting-accounts", key: "accounts" },
-  { tab: "signin", id: "setting-sign-out", key: "signOut" },
+  // Signed in here (once the Sign-in tab): the top of Security.
+  { tab: "security", id: "setting-accounts", key: "accounts" },
+  { tab: "security", id: "setting-sign-out", key: "signOut" },
   { tab: "security", id: "setting-password", key: "password", requires: "password_change" },
   { tab: "security", id: "setting-authenticator", key: "authenticator" },
   { tab: "security", id: "setting-passkeys", key: "passkeys" },
@@ -408,7 +419,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "sharing", id: "setting-file-sharing", key: "fileSharing", requires: "files_sharing" },
   // Also without chat: the row says boards need it.
   { tab: "sharing", id: "setting-board-sharing", key: "boardSharing" },
-  { tab: "webhooks", id: "setting-webhooks", key: "webhooks", requires: "webhooks" },
+  // Webhooks (once a tab of their own): a section of Apps & access.
+  { tab: "access", id: "setting-webhooks", key: "webhooks", requires: "webhooks" },
   { tab: "pgp", id: "setting-pgp-keys", key: "pgpKeys", requires: "pgp" },
   { tab: "status", id: "setting-sync-status", key: "syncStatus" },
   { tab: "status", id: "setting-storage", key: "storage" },

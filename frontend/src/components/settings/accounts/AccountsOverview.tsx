@@ -2,10 +2,12 @@
 
 import { Fragment, useState } from "react";
 import { Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import type { Identity } from "@/types/identity";
 import { emptyIdentity, IdentityForm, identityFormData, useDeleteAddress, useSaveIdentity, type ReceiveOption } from "../Identities";
 import { SendThroughForm } from "../SendThrough";
+import { fieldLabelClass, selectClass } from "../SettingsUi";
 import { signaturePreview } from "./model";
 import { RouteChip, useRouting } from "./RouteChip";
 
@@ -28,17 +30,25 @@ export interface OverviewRow {
  * Each row is `address-<id>`, what links to an address point at. On phones
  * each row takes two lines.
  */
+/** What + Add asked for here: an address to send from, or an address sending through another server. */
+export type AddressAdding = "address" | "smtp";
+
 export function AccountsOverview({
   rows,
   receiveOptions,
-  adding = false,
+  adding = null,
   onAddDone,
 }: {
   rows: OverviewRow[];
   /** Where an address's mail can arrive: the mailbox and each connected mail account. */
   receiveOptions: ReceiveOption[];
-  /** The form for a new address is open (the one place addresses are added once this overview shows). */
-  adding?: boolean;
+  /**
+   * The form for a new address is open (the one place addresses are added
+   * once this overview shows); "smtp": for an address that sends through
+   * another server (an outgoing server always belongs to an address), so it
+   * asks which address first and then opens its Send-through form.
+   */
+  adding?: AddressAdding | null;
   onAddDone?: () => void;
 }) {
   const t = useTranslations("settings.accounts");
@@ -47,21 +57,50 @@ export function AccountsOverview({
   const { identitySmtp, route } = useRouting();
   const { save, saving } = useSaveIdentity();
   const { del, deleting } = useDeleteAddress();
-  const [open, setOpen] = useState<{ id: number; form: "edit" | "send" } | null>(null);
+  const [open, setOpen] = useState<{ id: number; form: "edit" | "send"; custom?: boolean } | null>(null);
+  // + Add → another server: a new address first (then its server), or one picked here.
+  const [smtpNew, setSmtpNew] = useState(false);
   const showReplyTo = rows.some((r) => r.identity.reply_to);
   const columns = showReplyTo ? 5 : 4;
   const toggle = (id: number, form: "edit" | "send") => setOpen(open?.id === id && open.form === form ? null : { id, form });
 
   return (
     <div className="space-y-3">
-      {adding && (
-        <IdentityForm
-          initial={{ ...emptyIdentity, account_id: null }}
-          receiveOptions={receiveOptions}
-          saving={saving}
+      {adding === "smtp" && !smtpNew && (
+        <SmtpStart
+          rows={rows}
+          onPick={(id) => {
+            if (id == null) {
+              setSmtpNew(true);
+              return;
+            }
+            setOpen({ id, form: "send", custom: true });
+            onAddDone?.();
+          }}
           onCancel={() => onAddDone?.()}
-          onSave={(data) => save(null, data, null, () => onAddDone?.())}
         />
+      )}
+      {(adding === "address" || (adding === "smtp" && smtpNew)) && (
+        <div className="space-y-2" id="add-address-form">
+          {adding === "smtp" && <p className="text-xs text-muted-foreground">{t("smtpNext")}</p>}
+          <IdentityForm
+            initial={{ ...emptyIdentity, account_id: null }}
+            receiveOptions={receiveOptions}
+            saving={saving}
+            onCancel={() => {
+              setSmtpNew(false);
+              onAddDone?.();
+            }}
+            onSave={(data) =>
+              save(null, data, null, (created) => {
+                // For another server: the new address's Send-through form, at another server.
+                if (adding === "smtp" && created) setOpen({ id: created.id, form: "send", custom: true });
+                setSmtpNew(false);
+                onAddDone?.();
+              })
+            }
+          />
+        </div>
       )}
       <div className="overflow-hidden rounded-lg border border-border bg-card/40">
         <table className="w-full table-fixed text-sm" data-testid="accounts-overview">
@@ -75,7 +114,7 @@ export function AccountsOverview({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {rows.length === 0 && !adding && (
+            {rows.length === 0 && adding !== "address" && (
               <tr>
                 <td colSpan={columns} className="px-3 py-4 text-muted-foreground">
                   {tm("noAddresses")}
@@ -137,7 +176,7 @@ export function AccountsOverview({
                             deleteBlocked={i.is_default ? ti("cannotDeleteDefaultTitle") : undefined}
                           />
                         ) : (
-                          <SendThroughForm identity={i} onDone={() => setOpen(null)} />
+                          <SendThroughForm identity={i} onDone={() => setOpen(null)} initialMode={open.custom ? "custom" : undefined} />
                         )}
                       </td>
                     </tr>
@@ -147,6 +186,42 @@ export function AccountsOverview({
             })}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * + Add → Send through another server: an outgoing server belongs to an
+ * address, so first which one (one of the addresses, or a new one).
+ */
+function SmtpStart({ rows, onPick, onCancel }: { rows: OverviewRow[]; onPick: (id: number | null) => void; onCancel: () => void }) {
+  const t = useTranslations("settings.accounts");
+  const tc = useTranslations("common");
+  // The addresses that can get a server of their own (a connected account's own address sends through its account).
+  const [picked, setPicked] = useState<string>(rows[0] ? String(rows[0].identity.id) : "new");
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-accent/30 p-4" data-testid="smtp-start" id="add-smtp-form">
+      <div>
+        <label htmlFor="smtp-start-address" className={fieldLabelClass}>
+          {t("smtpWhich")}
+        </label>
+        <select id="smtp-start-address" value={picked} onChange={(e) => setPicked(e.target.value)} className={`${selectClass} w-full py-2`}>
+          {rows.map((r) => (
+            <option key={r.identity.id} value={String(r.identity.id)}>
+              {r.identity.email}
+            </option>
+          ))}
+          <option value="new">{t("smtpNewAddress")}</option>
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" onClick={() => onPick(picked === "new" ? null : Number(picked))}>
+          {tc("continue")}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          {tc("cancel")}
+        </Button>
       </div>
     </div>
   );

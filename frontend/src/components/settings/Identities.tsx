@@ -190,7 +190,8 @@ export function useSaveIdentity() {
   const t = useTranslations("settings.identities");
   const create = useCreateIdentity();
   const update = useUpdateIdentity();
-  const save = (id: number | null, data: IdentityFormData, accountId: number | null, done: () => void) => {
+  /** `done` gets the saved address (a new one with its id). */
+  const save = (id: number | null, data: IdentityFormData, accountId: number | null, done: (saved?: Identity) => void) => {
     const body = {
       email: data.email.trim(),
       display_name: data.display_name,
@@ -202,9 +203,9 @@ export function useSaveIdentity() {
       create.mutate(
         { ...body, account_id: data.account_id !== undefined ? data.account_id : accountId },
         {
-          onSuccess: () => {
+          onSuccess: (created) => {
             toast.success(t("created"));
-            done();
+            done(created);
           },
           onError: (e) => toast.error(t("createFailed", { error: errorMessage(e) })),
         },

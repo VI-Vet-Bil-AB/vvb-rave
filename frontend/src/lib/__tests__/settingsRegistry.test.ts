@@ -43,7 +43,8 @@ describe("settings registry", () => {
     expect(top("out of office")).toBe("Vacation › Vacation responder");
     expect(top("signature")).toBe("Accounts › Signatures");
     expect(top("gmail")).toBe("Accounts › Add Gmail");
-    expect(top("smtp")).toBe("Accounts › Send through another server");
+    expect(top("smtp")).toBe("Accounts › Add an outgoing server (SMTP)");
+    expect(top("send through")).toBe("Accounts › Send through another server");
     expect(top("mailgun")).toBe("Accounts › Outgoing servers");
     expect(top("relay")).toBe("Accounts › Outgoing servers");
     expect(top("deliver folder")).toBe("Accounts › Deliver to folder");
@@ -115,12 +116,39 @@ describe("settings registry", () => {
     expect(SETTINGS_INDEX.filter((e) => e.id === "setting-push-devices" || e.id === "setting-chat-notifications").every((e) => e.tab === "notifications")).toBe(true);
   });
 
+  it("finds Signed in here on Security by its old and new words", () => {
+    expect(top("sign out")).toBe("Security › Sign out");
+    expect(top("log out")).toBe("Security › Sign out");
+    expect(top("signed in here")).toBe("Security › Signed in here");
+    expect(top("switch account")).toBe("Security › Signed in here");
+    expect(searchSettings("sign-in").map((e) => e.id)).toContain("setting-accounts");
+    expect(top("other rave account")).toBe("Security › Signed in here");
+    // Not ahead of + Add on Accounts for a plain "add account".
+    expect(top("add account")).toBe("Accounts › Add account");
+    expect(SETTINGS_INDEX.filter((e) => e.id === "setting-accounts" || e.id === "setting-sign-out").every((e) => e.tab === "security")).toBe(true);
+  });
+
+  it("finds Webhooks on Apps & access by its words, only where the server has them", () => {
+    expect(top("webhooks")).toBe("Apps & access › Webhooks");
+    expect(top("home assistant")).toBe("Apps & access › Webhooks");
+    expect(top("outgoing webhook")).toBe("Apps & access › Webhooks");
+    expect(searchSettings("webhooks", (r) => r !== "webhooks").map((e) => e.id)).not.toContain("setting-webhooks");
+    expect(normalizeSettingsTab("webhooks")).toBe("access");
+    expect(settingsTab("webhooks")).toBeUndefined();
+  });
+
   it("has an entry for every kind of account + Add offers, so a search never stops at a generic Add account", () => {
     const ids = new Set(SETTINGS_INDEX.map((e) => e.id));
     for (const source of [...ADD_SOURCES, ...CHAT_ADD_SOURCES]) expect(ids.has(addTargetId(source)), source).toBe(true);
     // The chat ones only where chat is set up, like the chooser.
     for (const source of CHAT_ADD_SOURCES) expect(SETTINGS_INDEX.find((e) => e.id === addTargetId(source))?.requires, source).toBe("chat");
     expect(ids.has(addTargetId())).toBe(true);
+    // An address to send from, and one through another server (only where addresses can have one).
+    expect(SETTINGS_INDEX.find((e) => e.id === addTargetId("address"))?.requires).toBeUndefined();
+    expect(SETTINGS_INDEX.find((e) => e.id === addTargetId("smtp"))?.requires).toBe("identity_smtp");
+    const at = (q: string) => searchSettings(q).map((e) => e.id);
+    for (const q of ["alias", "send as", "from address"]) expect(at(q), q).toContain(addTargetId("address"));
+    for (const q of ["smtp", "outgoing server", "send through"]) expect(at(q), q).toContain(addTargetId("smtp"));
   });
 
   it("has an entry for every import source and every export, each needing what the source needs", () => {
@@ -220,7 +248,7 @@ describe("settings registry", () => {
   });
 
   it("finds every place to share and the overview", () => {
-    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "import", "signin", "security", "access", "sharing", "webhooks", "pgp"]);
+    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "import", "security", "access", "sharing", "pgp"]);
     expect(top("sharing")).toBe("Sharing › Sharing");
     expect(top("share")).toBe("Sharing › Shared with me");
     expect(top("shared with me")).toBe("Sharing › Shared with me");
@@ -251,13 +279,16 @@ describe("settings registry", () => {
     expect(normalizeSettingsTab("display")).toBe("appearance");
     expect(normalizeSettingsTab("filters")).toBe("filters");
     for (const id of ["agents", "tokens", "appTokens", "webdav", "caldav"]) expect(normalizeSettingsTab(id)).toBe("access");
-    for (const id of ["accounts", "signin", "security", "status"]) expect(normalizeSettingsTab(id)).toBe(id);
+    for (const id of ["accounts", "security", "status"]) expect(normalizeSettingsTab(id)).toBe(id);
     // Mailbox, Connected accounts and the tabs before them (Identities,
     // Other accounts) all lead straight to Accounts, no chains.
     for (const id of ["mailbox", "connected", "identities", "otherAccounts"]) expect(normalizeSettingsTab(id)).toBe("accounts");
     expect(Object.values(LEGACY_SETTINGS_TABS).every((to) => !(to in LEGACY_SETTINGS_TABS))).toBe(true);
     expect(settingsTab("mailbox")).toBeUndefined();
-    expect(normalizeSettingsTab("account")).toBe("signin");
+    // Sign-in (once Account) is the top of Security now.
+    expect(normalizeSettingsTab("account")).toBe("security");
+    expect(normalizeSettingsTab("signin")).toBe("security");
+    expect(settingsTab("signin")).toBeUndefined();
     expect(normalizeSettingsTab(undefined)).toBeNull();
     expect(normalizeSettingsTab("")).toBeNull();
   });
@@ -269,7 +300,7 @@ describe("settings registry", () => {
       setTestLocale("sv");
       expect(settingsGroups().map((g) => g.label)).toEqual(["Mitt konto", "Allmänt", "E-post", "Kalender", "Kontakter", "Chatt", "Anteckningar", "Server", "Administration", "Hjälp"]);
       expect(settingsTab("accounts")?.label).toBe("Konton");
-      expect(settingsTab("signin")?.label).toBe("Inloggning");
+      expect(settingsTab("security")?.label).toBe("Säkerhet");
       expect(settingsTab("vacation")?.label).toBe("Frånvaro");
     });
 
@@ -291,7 +322,7 @@ describe("settings registry", () => {
       expect(top("hämta")).toBe("Konton › Hämta e-post från ett konto");
       expect(top("skicka")?.endsWith("Skicka via en annan server")).toBe(true);
       expect(top("skicka konto")).toBe("Konton › Skicka via ett konto");
-      expect(top("smtp")).toBe("Konton › Skicka via en annan server");
+      expect(top("smtp")).toBe("Konton › Lägg till en utgående server (SMTP)");
       expect(top("mailgun")).toBe("Konton › Utgående servrar");
       expect(top("alias")).toBe("Konton › Adresser");
       expect(top("avsändare")).toBe("Konton › Avsändaridentiteter");
@@ -304,6 +335,14 @@ describe("settings registry", () => {
       expect(top("publik länk")).toBe("Delning › Publika länkar");
       expect(top("dela kalender")).toBe("Kalendrar › Dela kalendrar");
       expect(top("public link")).toBe("Delning › Publika länkar");
+    });
+
+    it("finds Inloggad här on Säkerhet by Swedish words", () => {
+      setTestLocale("sv");
+      expect(top("logga ut")).toBe("Säkerhet › Logga ut");
+      expect(top("inloggad här")).toBe("Säkerhet › Inloggad här");
+      expect(searchSettings("inloggning").map((e) => e.id)).toContain("setting-accounts");
+      expect(top("byt konto")).toBe("Säkerhet › Inloggad här");
     });
 
     it("finds the Notifications page's places by Swedish words, old and new", () => {

@@ -28,6 +28,7 @@ import { apiPost } from "@/lib/api";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
 import { SsoAccountLinkingCard } from "./SsoSettingsCard";
 import { SessionsSettings } from "./SessionsSettings";
+import { SignedInHere } from "./SignedInHere";
 import { SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "./SettingsUi";
 import { Button } from "@/components/ui/button";
 import { AlertDialog } from "@/components/ui/AlertDialog";
@@ -233,6 +234,8 @@ export function SecuritySettings() {
           : t("description")
       }
     >
+      {/* The Rave accounts this browser is signed in to, signing in to another and signing out (once a tab of their own). */}
+      <SignedInHere />
       <SettingsSection
         title={t("signIn")}
         description={t("signInDescription")}

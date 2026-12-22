@@ -654,16 +654,14 @@
       "invalid": "1 till 3 siffror, till exempel 46"
     },
     "account": {
-      "title": "Inloggning",
-      "description": "Brevlådorna som är inloggade i Rave i den här webbläsaren, inloggning på en till och utloggning. Andra konton vars e-post kommer hit finns under Konton.",
-      "accounts": "Inloggade här",
+      "accounts": "Inloggad här",
       "active": "Aktivt",
-      "addAccount": "Logga in på en annan brevlåda",
-      "session": "Session",
+      "addAccount": "Logga in på ett annat Rave-konto",
       "signOut": "Logga ut",
-      "signOutAllDescription": "Loggar ut alla konton i den här webbläsaren. Andra enheter finns under Säkerhet › Sessioner.",
-      "signOutDescription": "Loggar ut i den här webbläsaren. Andra enheter finns under Säkerhet › Sessioner.",
-      "signOutAll": "Logga ut alla konton"
+      "signOutAllDescription": "Loggar ut alla konton i den här webbläsaren. Andra enheter finns under Sessioner längre ner.",
+      "signOutDescription": "Loggar ut i den här webbläsaren. Andra enheter finns under Sessioner längre ner.",
+      "signOutAll": "Logga ut alla konton",
+      "sectionDescription": "Rave-kontona som den här webbläsaren är inloggad på. Andra konton vars e-post kommer hit finns under Konton."
     },
     "password": {
       "title": "Lösenord",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Säkerhet",
       "loading": "Läser in säkerhetsinställningar…",
-      "descriptionWithPassword": "Ditt lösenord, tvåstegsverifiering och var du är inloggad.",
-      "description": "Tvåstegsverifiering för Rave och var du är inloggad.",
+      "descriptionWithPassword": "Vem som är inloggad här, ditt lösenord, tvåstegsverifiering och var mer du är inloggad.",
+      "description": "Vem som är inloggad här, tvåstegsverifiering för Rave och var mer du är inloggad.",
       "signIn": "Inloggning",
       "signInDescription": "Tvåstegsverifiering skyddar bara inloggningen i Rave. E-postappar (iOS Mail, Thunderbird …) ansluter direkt via IMAP och påverkas inte.",
       "authenticatorApp": "Autentiseringsapp",
@@ -1221,7 +1219,6 @@
       "vacation": "Frånvaro",
       "calendars": "Kalendrar",
       "contacts": "Kontakter",
-      "signin": "Inloggning",
       "security": "Säkerhet",
       "access": "Appar och åtkomst",
       "pgp": "PGP-nycklar",
@@ -1232,7 +1229,6 @@
       "tags": "Taggar",
       "about": "Om Rave",
       "chat": "Chatt",
-      "webhooks": "Webhooks",
       "notes": "Anteckningar",
       "import": "Import och export",
       "sharing": "Delning"
@@ -1534,13 +1530,13 @@
         "keywords": "google kalender, anslut, synkronisera"
       },
       "accounts": {
-        "label": "Inloggade här",
+        "label": "Inloggad här",
         "description": "Brevlådor som är inloggade i Rave i den här webbläsaren",
-        "keywords": "lägg till konto, byt konto, flera konton, logga in"
+        "keywords": "lägg till konto, byt konto, flera konton, logga in, inloggning, logga in på ett annat rave-konto, annat rave-konto, konton i den här webbläsaren"
       },
       "signOut": {
         "label": "Logga ut",
-        "keywords": "logga ut, utloggning"
+        "keywords": "logga ut, utloggning, inloggning, inloggad här"
       },
       "shortcutSet": {
         "label": "Kortkommandon",
@@ -1831,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Berätta för en annan tjänst om nya brev och chattmeddelanden",
-        "keywords": "webhook, webhooks, automation, home assistant, n8n, zapier, integration, anrop, avisera, notis"
+        "keywords": "webhook, webhooks, automation, home assistant, n8n, zapier, integration, anrop, avisera, notis, utgående webhook, skicka ut, händelser"
       },
       "filterSuggestions": {
         "label": "Föreslå filter",
@@ -1896,7 +1892,7 @@
       "addRave": {
         "label": "Logga in i en annan Rave-brevlåda",
         "description": "En andra brevlåda på den här eller en annan Rave-server, som du byter till från kontomenyn",
-        "keywords": "annan brevlåda, byt konto, flera konton"
+        "keywords": "annan brevlåda, flera konton"
       },
       "addChatWhatsapp": {
         "label": "Lägg till WhatsApp",
@@ -2107,6 +2103,16 @@
         "label": "Delade tavlor",
         "description": "Tavlor delas via chatten; allt du delar finns under Delning",
         "keywords": "dela tavla, tavla, kanban, uppgifter, matrix"
+      },
+      "addAddress": {
+        "label": "Lägg till en avsändaradress",
+        "description": "Ett alias, eller en annan adress du skickar som via den här brevlådan",
+        "keywords": "alias, skicka som, från-adress, annan adress, lägg till adress, identitet"
+      },
+      "addSmtp": {
+        "label": "Lägg till en utgående server (SMTP)",
+        "description": "En adress som skickar via Mailgun, din leverantör eller en annan SMTP-server",
+        "keywords": "smtp, utgående server, skicka via, skicka som, extern smtp, lägg till server"
       }
     },
     "mailbox": {
@@ -2116,7 +2122,7 @@
       "thisMailbox": "Den här brevlådan",
       "server": "Server: {host}",
       "signedIn": "Inloggad",
-      "signInHint": "In- och utloggning finns under <link>Inloggning</link>.",
+      "signInHint": "In- och utloggning finns under <link>Säkerhet</link>.",
       "addAddress": "Lägg till adress",
       "noAddresses": "Inga adresser än.",
       "exportNotice": "Din brevlåda exporterades av en administratör den {date}.",
@@ -2457,7 +2463,6 @@
         "chat": "Chatt",
         "photos": "Foton"
       },
-      "chatCardHint": "Dess chattar finns i Chatt. Hur chatten beter sig (statusuppdateringar, historik, sökning) ställer du in under Inställningar → Chatt.",
       "serviceContactsGoogle": "Google Kontakter, åt båda hållen",
       "serviceTasks": "Uppgifter",
       "serviceTasksGoogle": "Google Tasks, åt båda hållen",
@@ -2494,8 +2499,30 @@
         "raveHint": "En annan brevlåda på den här eller en annan Rave-server, att växla mellan",
         "notOnServer": "Inte inställt på den här servern",
         "chatOff": "Chatten är av. Slå på den under Inställningar → Chatt för att lägga till WhatsApp, Signal och andra nätverk.",
-        "chatNoBridges": "Den här servern har inga chattnätverk inställda. Se Inställningar → Chatt."
-      }
+        "chatNoBridges": "Den här servern har inga chattnätverk inställda. Se Inställningar → Chatt.",
+        "address": "Adress att skicka från",
+        "addressHint": "Ett alias, eller en annan adress du skickar som via den här brevlådan",
+        "smtp": "Skicka via en annan server (SMTP)",
+        "smtpHint": "En adress som skickar via Mailgun, din leverantör eller en annan SMTP-server"
+      },
+      "smtpWhich": "Vilken adress ska skicka via den?",
+      "smtpNewAddress": "En ny adress",
+      "smtpNext": "En utgående server hör till en adress: spara adressen och ange sedan servern den skickar via.",
+      "outgoingAdd": "Skicka en adress via en annan server…",
+      "rowMenu": "Mer för {name}",
+      "editAccount": "Redigera {name}",
+      "statusChecked": "Hämtad {ago}",
+      "statusFetchFailed": "Kan inte hämta post",
+      "statusSendingOnly": "Skickar bara",
+      "statusSyncFailed": "Kan inte synka",
+      "openChats": "Öppna chattar",
+      "chatSettings": "Chattinställningar",
+      "chatSettingsLink": "Hur chatten beter sig (statusuppdateringar, historik, sökning): Inställningar → Chatt",
+      "details": "Detaljer",
+      "showDetails": "Detaljer om {name}",
+      "filterLabel": "Visa",
+      "filterAll": "Alla",
+      "filterAttention": "Behöver åtgärdas ({count})"
     },
     "admin": {
       "title": "Användare",
@@ -2863,9 +2890,8 @@
     "access": {
       "title": "Appar och åtkomst",
       "description": "Allt som kommer in i din Rave utan ditt lösenord: AI-agenter, appar som anslutit genom att logga in, och applösenord för kalendrar, filer och antalet olästa. Återkalla det du inte längre använder.",
-      "webhooksLink": "Webhooks, som i stället skickar ut nyheter, har en egen flik.",
+      "webhooksLink": "Webhooks, längre ner, skickar i stället ut nyheter.",
       "give": "Ge åtkomst",
-      "cancel": "Avbryt",
       "chooseTitle": "Vad är det för?",
       "choose": {
         "caldav": "Kalendrar i min telefon",
@@ -2876,7 +2902,9 @@
         "agentHint": "En token för Claude Desktop, Claude Code eller en annan MCP-klient, med bara de behörigheter du kryssar i",
         "badge": "Ett program som visar antalet olästa",
         "badgeHint": "En token för skriptet rave-badge på Linux eller ett eget program; den kan inte läsa eller skicka e-post",
-        "badgeHintApp": "En token för ett eget program; den kan inte läsa eller skicka e-post"
+        "badgeHintApp": "En token för ett eget program; den kan inte läsa eller skicka e-post",
+        "webhook": "En webhook",
+        "webhookHint": "Rave berättar för Home Assistant, n8n eller ett eget skript om ny e-post, chattmeddelanden och ändrade uppgifter; inget kommer in"
       },
       "createdTitle": "Åtkomst för {name}",
       "listTitle": "Har åtkomst",
@@ -2923,13 +2951,17 @@
         "neverHint": "Den slutar ändå fungera efter lång tid utan användning.",
         "dateHint": "Den fungerar till slutet av den dagen.",
         "past": "Den dagen är förbi; välj en senare."
+      },
+      "chooseDescription": "Släpp in en agent, app eller ett program utan ditt lösenord, eller skicka ut nyheter med en webhook.",
+      "group": {
+        "agents": "AI-agenter",
+        "apps": "Kalendrar och filer i andra appar",
+        "unread": "Antal olästa",
+        "out": "Skickar ut"
       }
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave talar om för en tjänst hos dig (Home Assistant, n8n, ditt eget skript) när ny post eller ett chattmeddelande kommer, eller när en uppgift ändras. För post och chatt skickar Rave vem, var och när, aldrig innehållet; tjänsten läser sedan det den behöver via MCP med sin egen token.",
-      "listTitle": "Dina webhooks",
-      "listDescription": "Varje webhook signeras med sin egen hemlighet. Högst fem.",
       "create": "Ny webhook",
       "loading": "Läser in webhooks…",
       "loadFailed": "Webhooks kunde inte läsas in",
@@ -3031,11 +3063,12 @@
       "turnOff": "Stäng av",
       "rotate": "Ny hemlighet",
       "deleteNamed": "Ta bort {name}",
-      "howTitle": "Så fungerar det",
+      "howTitle": "Så fungerar webhooks",
       "howBody": "Rave skickar en POST med en liten JSON-kropp och en HMAC-SHA256-signatur. En misslyckad leverans prövas igen med växande pauser i upp till ett dygn; efter många misslyckanden i rad stängs webhooken av och du får en avisering.",
       "howMcp": "För att agera på posten ger du mottagaren en agenttoken (Inställningar → Appar och åtkomst) med bara de behörigheter den behöver, till exempel mail.read, och låter den hämta meddelandet via mapp och UID.",
       "linkedToken": "För agenttoken {name}",
-      "linkedTokenGone": "en token som inte längre finns"
+      "linkedTokenGone": "en token som inte längre finns",
+      "sectionDescription": "Till skillnad från listan ovan släpper en webhook inte in något: Rave skickar ut ett meddelande till en tjänst du har (Home Assistant, n8n, ett eget skript) när ny e-post eller ett chattmeddelande kommer, eller en uppgift ändras. För e-post och chatt säger det vem, var och när, aldrig innehållet. Varje webhook signeras med sin egen hemlighet. Högst fem."
     },
     "tags": {
       "title": "Taggar",
@@ -3395,13 +3428,15 @@
       "readOnly": "Rave ändrar aldrig något i Immich: redigerade bilder sparas som kopior i Filer.",
       "open": "Öppna i Filer",
       "changeKey": "Byt nyckel",
-      "chipProblem": "Behöver åtgärdas",
       "problemKeyRejected": "Immich godtar inte längre den här API-nyckeln (den har tagits bort eller gått ut). Skapa en ny nyckel i Immich och välj Byt nyckel.",
       "problemAddressRefused": "Serverns adress är inte längre tillåten här: administratören har ändrat vilka privata värdar Immich får ligga på. Välj Byt nyckel och anslut en tillåten adress, eller fråga administratören.",
       "problemUnreadable": "Den sparade anslutningen kan inte längre läsas på den här servern (dess data har flyttats eller nyckelfilen har ändrats). Välj Byt nyckel och anslut igen.",
       "problemUnreachable": "Immich-servern gick inte att nå just nu. Bilderna syns igen när den svarar.",
       "chipPeople": "Personer",
-      "noPeopleKey": "Den här nyckeln kan inte läsa personer (person.read), så foton kan inte filtreras på vem som är med. Lägg till behörigheten på nyckeln i Immich och använd sedan Byt nyckel."
+      "noPeopleKey": "Den här nyckeln kan inte läsa personer (person.read), så foton kan inte filtreras på vem som är med. Lägg till behörigheten på nyckeln i Immich och använd sedan Byt nyckel.",
+      "statusConnected": "Ansluten",
+      "statusUnreachable": "Svarar inte",
+      "statusProblem": "Kan inte ansluta"
     },
     "notes": {
       "title": "Anteckningar",
@@ -5779,7 +5814,6 @@
     "receivesDemo": "{name} (demokonto)",
     "accountsIntro": "I din egen Rave lägger du till Gmail, Outlook och andra konton här; demon kan inte ansluta till andra servrar.",
     "tabOff": "Det här är avstängt i demon.",
-    "tabSignin": "Här ser du brevlådorna som är inloggade i Rave i den här webbläsaren, loggar in i en till och loggar ut.",
     "tabSecurity": "Här byter du lösenord och hanterar tvåstegsinloggning, nycklar och inloggade enheter.",
     "tabAccess": "Här ger du appar, AI-agenter och enheter åtkomst till din Rave utan ditt lösenord, och ser och återkallar det som har det.",
     "tabNotifications": "Här väljer du vad som aviserar dig (e-post, chatt, påminnelser, tavlor), ställer in Stör ej och ser enheterna som får aviseringar.",

@@ -746,7 +746,7 @@ a text file's content only as its first 80 characters, never file contents read)
 ## Reacting to new mail (webhooks)
 
 MCP is pull-only: an agent asks, Rave answers. To have an agent act when mail or a chat message
-arrives, add a [webhook](webhooks.md) in Settings → Webhooks. Rave then POSTs a signed notice with
+arrives, add a [webhook](webhooks.md) in Settings → Apps & access → Webhooks. Rave then POSTs a signed notice with
 the message's `folder` and `uid` (or the chat `room` and `event_id`), never its content, and the
 receiver reads it with `get_message` or `chat_read_messages` using an agent token of its own.
 Give that token only what the receiver does, e.g. `mail.read` and `chat.send` to post summaries

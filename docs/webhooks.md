@@ -12,12 +12,14 @@ with its own agent token, which you give only the scopes it needs. The example i
 [`contrib/webhook-mcp-mail`](../contrib/webhook-mcp-mail/) does exactly that: it receives the
 hook, reads the message over MCP and posts a short summary to a chat room.
 
-Webhooks are per user. Each user sets up their own (up to five) under **Settings → Webhooks**;
-there are no server-wide hooks.
+Webhooks are per user. Each user sets up their own (up to five) under **Settings → Apps & access →
+Webhooks**, below the list of what has access (they send out rather than let anything in; old links
+to the Webhooks tab open that section); there are no server-wide hooks.
 
 ## Setting one up
 
-1. Open **Settings → Webhooks** and click **New webhook**.
+1. Open **Settings → Apps & access** and click **New webhook** in the *Webhooks* section (or
+   **Give access** → **A webhook**).
 2. Give it a name and the address to send to (`https://…`). Rave does not follow redirects, so
    give the final address.
 3. Tick the events (see [Events](#events)). For new mail, choose which folders: the inbox (the

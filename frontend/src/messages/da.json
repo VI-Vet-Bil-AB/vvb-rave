@@ -654,16 +654,14 @@
       "invalid": "1 til 3 cifre, fx 45"
     },
     "account": {
-      "title": "Login",
-      "description": "Postkasserne, der er logget ind på Rave i denne browser, login på en anden og log ud. Andre konti, hvis mail kommer hertil, findes under Konti.",
       "accounts": "Logget ind her",
       "active": "Aktiv",
-      "addAccount": "Log ind på en anden postkasse",
-      "session": "Session",
+      "addAccount": "Log ind på en anden Rave-konto",
       "signOut": "Log ud",
-      "signOutAllDescription": "Logger alle konti ud i denne browser. Andre enheder findes under Sikkerhed › Sessioner.",
-      "signOutDescription": "Logger ud i denne browser. Andre enheder findes under Sikkerhed › Sessioner.",
-      "signOutAll": "Log ud af alle konti"
+      "signOutAllDescription": "Logger alle konti ud i denne browser. Andre enheder findes under Sessioner længere nede.",
+      "signOutDescription": "Logger ud i denne browser. Andre enheder findes under Sessioner længere nede.",
+      "signOutAll": "Log ud af alle konti",
+      "sectionDescription": "De Rave-konti, denne browser er logget ind på. Andre konti, hvis mail kommer hertil, findes under Konti."
     },
     "password": {
       "title": "Adgangskode",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sikkerhed",
       "loading": "Indlæser sikkerhedsindstillinger…",
-      "descriptionWithPassword": "Din adgangskode, totrinsbekræftelse, og hvor du er logget ind.",
-      "description": "Totrinsbekræftelse for Rave, og hvor du er logget ind.",
+      "descriptionWithPassword": "Hvem der er logget ind her, din adgangskode, totrinsbekræftelse, og hvor du ellers er logget ind.",
+      "description": "Hvem der er logget ind her, totrinsbekræftelse til Rave, og hvor du ellers er logget ind.",
       "signIn": "Login",
       "signInDescription": "Totrinsbekræftelse beskytter kun dit login på Rave. Mailapps (iOS Mail, Thunderbird, …) forbinder direkte via IMAP og påvirkes ikke.",
       "authenticatorApp": "Godkendelsesapp",
@@ -1221,7 +1219,6 @@
       "vacation": "Ferie",
       "calendars": "Kalendere",
       "contacts": "Kontakter",
-      "signin": "Login",
       "security": "Sikkerhed",
       "access": "Apps og adgang",
       "pgp": "PGP-nøgler",
@@ -1232,7 +1229,6 @@
       "tags": "Etiketter",
       "about": "Om Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Noter",
       "import": "Import og eksport",
       "sharing": "Deling"
@@ -1536,11 +1532,11 @@
       "accounts": {
         "label": "Logget ind her",
         "description": "Postkasser, der er logget ind på Rave i denne browser",
-        "keywords": "tilføj konto, skift konto, flere, log ind"
+        "keywords": "tilføj konto, skift konto, flere, log ind, sign-in, rave"
       },
       "signOut": {
         "label": "Log ud",
-        "keywords": "log ud, logout, afmeld"
+        "keywords": "log ud, logout, afmeld, sign-in"
       },
       "shortcutSet": {
         "label": "Genvejssæt",
@@ -1831,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Fortæl en anden tjeneste om ny post og nye chatbeskeder",
-        "keywords": "webhook, webhooks, automatisering, home assistant, n8n, zapier, integration, callback, underret, notifikation"
+        "keywords": "webhook, webhooks, automatisering, home assistant, n8n, zapier, integration, callback, underret, notifikation, webhook"
       },
       "filterSuggestions": {
         "label": "Foreslå filtre",
@@ -2107,6 +2103,16 @@
         "label": "Delte tavler",
         "description": "Tavler deles via chatten; alt du deler er under Deling",
         "keywords": "del tavle, tavle, kanban, opgaver, matrix"
+      },
+      "addAddress": {
+        "label": "Tilføj en adresse at sende fra",
+        "description": "Et alias eller en anden adresse, du sender som gennem denne postkasse",
+        "keywords": "alias, send som, fra-adresse, anden adresse, tilføj adresse, identitet"
+      },
+      "addSmtp": {
+        "label": "Tilføj en udgående server (SMTP)",
+        "description": "En adresse, der sender via Mailgun, din udbyder eller en anden SMTP-server",
+        "keywords": "smtp, udgående server, send via, send som, ekstern smtp, tilføj server"
       }
     },
     "mailbox": {
@@ -2116,7 +2122,7 @@
       "thisMailbox": "Denne postkasse",
       "server": "Server: {host}",
       "signedIn": "Logget ind",
-      "signInHint": "Login og log ud findes under <link>Login</link>.",
+      "signInHint": "Login og log ud findes under <link>Sikkerhed</link>.",
       "addAddress": "Tilføj adresse",
       "noAddresses": "Ingen adresser endnu.",
       "exportNotice": "Din postkasse blev eksporteret af en administrator {date}.",
@@ -2457,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Fotos"
       },
-      "chatCardHint": "Dens chats er i Chat. Hvordan chatten opfører sig (statusopdateringer, historik, søgning), indstiller du under Indstillinger → Chat.",
       "serviceContactsGoogle": "Google Kontakter, begge veje",
       "serviceTasks": "Opgaver",
       "serviceTasksGoogle": "Google Tasks, begge veje",
@@ -2494,8 +2499,30 @@
         "raveHint": "En anden postkasse på denne eller en anden Rave-server, som du kan skifte imellem",
         "notOnServer": "Ikke sat op på denne server",
         "chatOff": "Chat er slået fra. Slå det til under Indstillinger → Chat for at tilføje WhatsApp, Signal og andre netværk.",
-        "chatNoBridges": "Denne server har ingen chatnetværk sat op. Se Indstillinger → Chat."
-      }
+        "chatNoBridges": "Denne server har ingen chatnetværk sat op. Se Indstillinger → Chat.",
+        "address": "Adresse at sende fra",
+        "addressHint": "Et alias eller en anden adresse, du sender som gennem denne postkasse",
+        "smtp": "Send via en anden server (SMTP)",
+        "smtpHint": "En adresse, der sender via Mailgun, din udbyder eller en anden SMTP-server"
+      },
+      "smtpWhich": "Hvilken adresse skal sende via den?",
+      "smtpNewAddress": "En ny adresse",
+      "smtpNext": "En udgående server hører til en adresse: gem adressen, og angiv så den server, den sender via.",
+      "outgoingAdd": "Send en adresse via en anden server…",
+      "rowMenu": "Mere for {name}",
+      "editAccount": "Rediger {name}",
+      "statusChecked": "Hentet {ago}",
+      "statusFetchFailed": "Kan ikke hente post",
+      "statusSendingOnly": "Sender kun",
+      "statusSyncFailed": "Kan ikke synkronisere",
+      "openChats": "Åbn chats",
+      "chatSettings": "Chatindstillinger",
+      "chatSettingsLink": "Hvordan chat opfører sig (statusopdateringer, historik, søgning): Indstillinger → Chat",
+      "details": "Detaljer",
+      "showDetails": "Detaljer om {name}",
+      "filterLabel": "Vis",
+      "filterAll": "Alle",
+      "filterAttention": "Kræver handling ({count})"
     },
     "admin": {
       "title": "Brugere",
@@ -2863,9 +2890,8 @@
     "access": {
       "title": "Apps og adgang",
       "description": "Alt, der kommer ind i din Rave uden din adgangskode: AI-agenter, apps, der har forbundet ved at logge ind, og app-adgangskoder til kalendere, filer og antallet af ulæste. Tilbagekald det, du ikke bruger længere.",
-      "webhooksLink": "Webhooks, som i stedet sender nyt ud, har deres egen fane.",
+      "webhooksLink": "Webhooks, længere nede, sender i stedet nyt ud.",
       "give": "Giv adgang",
-      "cancel": "Annullér",
       "chooseTitle": "Hvad skal den bruges til?",
       "choose": {
         "caldav": "Kalendere på min telefon",
@@ -2876,7 +2902,9 @@
         "agentHint": "Et token til Claude Desktop, Claude Code eller en anden MCP-klient med kun de tilladelser, du sætter flueben ved",
         "badge": "Et program, der viser antallet af ulæste",
         "badgeHint": "Et token til scriptet rave-badge på Linux eller et eget program; det kan ikke læse eller sende mail",
-        "badgeHintApp": "Et token til et eget program; det kan ikke læse eller sende mail"
+        "badgeHintApp": "Et token til et eget program; det kan ikke læse eller sende mail",
+        "webhook": "En webhook",
+        "webhookHint": "Rave fortæller Home Assistant, n8n eller dit eget script om ny mail, chatbeskeder og ændrede opgaver; intet kommer ind"
       },
       "createdTitle": "Adgang for {name}",
       "listTitle": "Har adgang",
@@ -2923,13 +2951,17 @@
         "neverHint": "Den holder stadig op med at virke efter lang tid uden brug.",
         "dateHint": "Den virker til slutningen af den dag.",
         "past": "Den dag er forbi; vælg en senere."
+      },
+      "chooseDescription": "Giv en agent, app eller et program adgang uden din adgangskode, eller send nyt ud med en webhook.",
+      "group": {
+        "agents": "AI-agenter",
+        "apps": "Kalendere og filer i andre apps",
+        "unread": "Antal ulæste",
+        "out": "Sender ud"
       }
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave fortæller en tjeneste hos dig (Home Assistant, n8n, dit eget script), når der kommer ny post eller en chatbesked, eller når en opgave ændres. For post og chat sender Rave hvem, hvor og hvornår, aldrig indholdet; tjenesten læser så det, den har brug for, via MCP med sit eget token.",
-      "listTitle": "Dine webhooks",
-      "listDescription": "Hver webhook signeres med sin egen nøgle. Op til fem.",
       "create": "Ny webhook",
       "loading": "Indlæser webhooks…",
       "loadFailed": "Webhooks kunne ikke indlæses",
@@ -3031,11 +3063,12 @@
       "turnOff": "Slå fra",
       "rotate": "Ny nøgle",
       "deleteNamed": "Slet {name}",
-      "howTitle": "Sådan virker det",
+      "howTitle": "Sådan virker webhooks",
       "howBody": "Rave sender en POST med en lille JSON-body og en HMAC-SHA256-signatur. En mislykket leverance prøves igen med voksende pauser i op til et døgn; efter mange fejl i træk slås webhooken fra, og du får besked.",
       "howMcp": "For at handle på posten giver du modtageren et agenttoken (Indstillinger → Apps og adgang) med kun de tilladelser, den har brug for, f.eks. mail.read, og lader den hente beskeden via mappe og UID.",
       "linkedToken": "Til agent-tokenet {name}",
-      "linkedTokenGone": "et token, der ikke findes længere"
+      "linkedTokenGone": "et token, der ikke findes længere",
+      "sectionDescription": "I modsætning til listen ovenfor lukker en webhook intet ind: Rave sender en besked ud til en tjeneste, du har (Home Assistant, n8n, dit eget script), når der kommer ny mail eller en chatbesked, eller en opgave ændres. For mail og chat fortæller den hvem, hvor og hvornår, aldrig indholdet. Hver webhook signeres med sin egen nøgle. Op til fem."
     },
     "tags": {
       "title": "Etiketter",
@@ -3395,13 +3428,15 @@
       "readOnly": "Rave ændrer aldrig noget i Immich: redigerede billeder gemmes som kopier i Filer.",
       "open": "Åbn i Filer",
       "changeKey": "Skift nøgle",
-      "chipProblem": "Kræver handling",
       "problemKeyRejected": "Immich accepterer ikke længere denne API-nøgle (den er slettet eller udløbet). Opret en ny nøgle i Immich, og brug Skift nøgle.",
       "problemAddressRefused": "Serverens adresse er ikke længere tilladt her: administratoren har ændret, hvilke private værter Immich må ligge på. Brug Skift nøgle til at forbinde en tilladt adresse, eller spørg administratoren.",
       "problemUnreadable": "Den gemte forbindelse kan ikke længere læses på denne server (dens data er flyttet, eller nøglefilen er ændret). Brug Skift nøgle til at forbinde igen.",
       "problemUnreachable": "Immich-serveren kunne ikke nås lige nu. Billederne vises igen, når den svarer.",
       "chipPeople": "Personer",
-      "noPeopleKey": "Denne nøgle kan ikke læse personer (person.read), så billeder kan ikke filtreres efter, hvem der er med. Tilføj tilladelsen til nøglen i Immich, og brug så Skift nøgle."
+      "noPeopleKey": "Denne nøgle kan ikke læse personer (person.read), så billeder kan ikke filtreres efter, hvem der er med. Tilføj tilladelsen til nøglen i Immich, og brug så Skift nøgle.",
+      "statusConnected": "Forbundet",
+      "statusUnreachable": "Svarer ikke",
+      "statusProblem": "Kan ikke forbinde"
     },
     "notes": {
       "title": "Noter",
@@ -5779,7 +5814,6 @@
     "receivesDemo": "{name} (demokonto)",
     "accountsIntro": "I din egen Rave tilføjer du Gmail, Outlook og andre konti her; demoen kan ikke forbinde til andre servere.",
     "tabOff": "Dette er slået fra i demoen.",
-    "tabSignin": "Her ser du de postkasser, der er logget ind i Rave i denne browser, logger ind i en anden og logger ud.",
     "tabSecurity": "Her skifter du adgangskode og administrerer totrinslogin, adgangsnøgler og loggede enheder.",
     "tabAccess": "Her giver du apps, AI-agenter og enheder adgang til din Rave uden din adgangskode, og ser og tilbagekalder det, der har adgang.",
     "tabNotifications": "Her vælger du, hvad der giver dig notifikationer (mail, chat, påmindelser, tavler), indstiller Forstyr ikke og ser de enheder, der får notifikationer.",

@@ -79,7 +79,12 @@ describe("urlState", () => {
     expect(hashToView("#/settings/mailbox")?.settingsTab).toBe("accounts");
     expect(hashToView("#/settings/connected")?.settingsTab).toBe("accounts");
     expect(hashToView("#/settings/calendars")?.settingsTab).toBe("calendars");
-    expect(hashToView("#/settings/account")?.settingsTab).toBe("signin");
+    // Sign-in (once Account) became the top of Security: its links open Security there.
+    expect(hashToView("#/settings/account")).toMatchObject({ settingsTab: "security", settingsAnchor: "setting-accounts" });
+    expect(hashToView("#/settings/signin")).toMatchObject({ settingsTab: "security", settingsAnchor: "setting-accounts" });
+    expect(hashToView("#/settings/security")?.settingsAnchor).toBeUndefined();
+    // Webhooks became a section of Apps & access (webhook notices link #/settings/webhooks).
+    expect(hashToView("#/settings/webhooks")).toMatchObject({ settingsTab: "access", settingsAnchor: "setting-webhooks" });
     // AI agents and the app-password lists under Security became Apps & access.
     expect(hashToView("#/settings/agents")?.settingsTab).toBe("access");
     expect(hashToView("#/settings/webdav")?.settingsTab).toBe("access");

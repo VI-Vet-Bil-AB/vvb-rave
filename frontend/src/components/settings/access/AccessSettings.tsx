@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Bot, CalendarDays, HardDrive, KeyRound, Plug, Plus, type LucideIcon } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Bot, CalendarDays, HardDrive, KeyRound, Plug, Plus, Webhook, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,20 +30,36 @@ import { ApiRequestError } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { isNativeApp } from "@/lib/nativeBridge";
 import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/useUiStore";
+import { focusSettingsTarget } from "@/lib/settingsTarget";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { formatAgo, formatDate, formatDateTime } from "../format";
 import { ReauthPrompt } from "../ReauthDialog";
-import { SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
+import { LIST_FILTER_FROM, SegmentedControl, SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
 import { AgentAuditSection, AgentSetupSection, CopyButton, ScopeChips, ScopeFields, mcpEndpoint, offeredScopes, scopesOf } from "./agents";
 import { AgentForm, BadgeForm, CaldavForm, WebdavForm, type GiveKind } from "./AccessForms";
 import { CaldavHowTo, CopyField, WebdavHowTo, caldavUrl, raveUrl, webdavUrl } from "./dav";
 import { ExpiryField, expiryAt, expiryOf, type Expiry } from "./ExpiryField";
+import { WebhooksSection } from "../WebhooksSettings";
+import { AddChooser, type AddChoice } from "../accounts/AddChooser";
 
 /** More rows than this: a filter by kind above the list. */
-const FILTER_FROM = 8;
 
 const ICONS: Record<AccessKind, LucideIcon> = { agent: Bot, connection: Plug, caldav: CalendarDays, webdav: HardDrive, badge: KeyRound };
+
+/** The groups of Give access…: who or what gets in, and the webhooks that send out. */
+type GiveGroup = "agents" | "apps" | "unread" | "out";
+const GIVE_GROUPS: GiveGroup[] = ["agents", "apps", "unread", "out"];
+const GIVE_GROUP_OF: Record<GiveKind | "webhook", GiveGroup> = { agent: "agents", caldav: "apps", webdav: "apps", badge: "unread", webhook: "out" };
+
+const GIVE_ICONS: Record<GiveKind, ReactNode> = {
+  agent: <Bot className="size-5" />,
+  caldav: <CalendarDays className="size-5" />,
+  webdav: <HardDrive className="size-5" />,
+  badge: <KeyRound className="size-5" />,
+};
+
+/** The element id of a Give access… choice (and with none, of the chooser). */
+export const giveTargetId = (choice?: string) => (choice ? `setting-give-${choice}` : "setting-give");
 
 /** Most recently used first; one never used counts from when it was made. */
 export function byLastUse(a: AppToken, b: AppToken): number {
@@ -72,7 +88,8 @@ function AccessReauthDialog() {
  * in, app passwords for calendars and Files, unread-count tokens), each with
  * when it was made, last used and stops working. "Give access" asks what for
  * and shows only that kind's form; a token is shown once, the server keeps a
- * hash. Webhooks send out rather than let in, so they keep their own tab.
+ * hash. Webhooks (once a tab of their own) are a section below the list: they
+ * send out rather than let in, as the section says.
  */
 export function AccessSettings() {
   const t = useTranslations("settings.access");
@@ -81,10 +98,12 @@ export function AccessSettings() {
   const mcp = useServerCapability("mcp", false);
   const webdav = useServerCapability("files_webdav", false);
   const caldav = useServerCapability("calendar_dav", false);
-  const setSettingsTab = useUiStore((s) => s.setSettingsTab);
   const tokens = useAppTokens();
   const revoke = useRevokeAppToken();
-  const [giving, setGiving] = useState<GiveKind | "choose" | null>(null);
+  const [giving, setGiving] = useState<GiveKind | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  // Picking Webhook opens the webhooks section's form (a new number each time).
+  const [hookRequest, setHookRequest] = useState(0);
   const [created, setCreated] = useState<{ token: CreatedAppToken; kind: GiveKind } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [filter, setFilter] = useState<AccessKind | "all">("all");
@@ -108,8 +127,38 @@ export function AccessSettings() {
     });
   };
 
+  // The same chooser as Accounts' + Add: what it is for, grouped.
+  const choices: AddChoice<GiveGroup>[] = [
+    ...offered.map((kind) => ({
+      id: kind,
+      group: GIVE_GROUP_OF[kind],
+      icon: GIVE_ICONS[kind],
+      label: t(`choose.${kind}`),
+      hint: kind === "badge" && isNativeApp() ? t("choose.badgeHintApp") : t(`choose.${kind}Hint`),
+      onPick: () => {
+        setGiving(kind);
+        focusSettingsTarget("setting-give-form");
+      },
+    })),
+    ...(has("webhooks")
+      ? [
+          {
+            id: "webhook",
+            group: "out" as const,
+            icon: <Webhook className="size-5" />,
+            label: t("choose.webhook"),
+            hint: t("choose.webhookHint"),
+            onPick: () => {
+              setHookRequest((n) => n + 1);
+              focusSettingsTarget("setting-webhooks");
+            },
+          },
+        ]
+      : []),
+  ];
+
   const giveButton = giving === null && (
-    <Button variant="outline" size="sm" onClick={() => setGiving("choose")} data-testid="give-access">
+    <Button variant="outline" size="sm" onClick={() => setChoosing(true)} data-testid="give-access">
       <Plus className="size-4" />
       {t("give")}
     </Button>
@@ -124,7 +173,7 @@ export function AccessSettings() {
           {has("webhooks") && (
             <>
               {" "}
-              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setSettingsTab("webhooks")}>
+              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => focusSettingsTarget("setting-webhooks")}>
                 {t("webhooksLink")}
               </button>
             </>
@@ -133,34 +182,8 @@ export function AccessSettings() {
       }
       actions={giveButton}
     >
-      {giving === "choose" && (
-        <SettingsSection title={t("chooseTitle")} actions={<Button variant="ghost" size="sm" onClick={() => setGiving(null)}>{t("cancel")}</Button>}>
-          {offered.map((kind) => {
-            const Icon = ICONS[kind];
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => setGiving(kind)}
-                data-testid={`give-${kind}`}
-                className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-accent/50"
-              >
-                <span className="rounded-md bg-muted p-1.5 text-muted-foreground">
-                  <Icon className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{t(`choose.${kind}`)}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {kind === "badge" && isNativeApp() ? t("choose.badgeHintApp") : t(`choose.${kind}Hint`)}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </SettingsSection>
-      )}
-      {giving !== null && giving !== "choose" && (
-        <SettingsSection title={t(`choose.${giving}`)}>
+      {giving !== null && (
+        <SettingsSection id="setting-give-form" title={t(`choose.${giving}`)}>
           {giving === "badge" && <BadgeForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
           {giving === "webdav" && <WebdavForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
           {giving === "caldav" && <CaldavForm onCreated={onCreated} onCancel={() => setGiving(null)} />}
@@ -174,7 +197,7 @@ export function AccessSettings() {
         title={t("listTitle")}
         description={t("listDescription")}
         actions={
-          rows.length > FILTER_FROM && (
+          rows.length > LIST_FILTER_FROM && (
             <SegmentedControl
               ariaLabel={t("filterLabel")}
               value={filter}
@@ -204,6 +227,8 @@ export function AccessSettings() {
         ))}
       </SettingsSection>
 
+      {has("webhooks") && <WebhooksSection addRequest={hookRequest} />}
+
       <SettingsSection id="setting-access-addresses" title={t("addressesTitle")} description={t("addressesDescription")}>
         {caldav && <AddressRow id="setting-calendar-dav" label={t("kinds.caldav")} value={caldavUrl()} testId="caldav-url" />}
         {webdav && <AddressRow id="setting-files-webdav" label={t("kinds.webdav")} value={webdavUrl()} testId="webdav-url" />}
@@ -213,6 +238,17 @@ export function AccessSettings() {
 
       {mcp && <AgentSetupSection token={created?.kind === "agent" ? created.token.token : null} />}
       {mcp && <AgentAuditSection enabled />}
+      {choosing && (
+        <AddChooser
+          title={t("chooseTitle")}
+          description={t("chooseDescription")}
+          groups={GIVE_GROUPS.map((g) => ({ id: g, label: t(`group.${g}`) }))}
+          choices={choices}
+          targetId={giveTargetId}
+          testId="give-chooser"
+          onClose={() => setChoosing(false)}
+        />
+      )}
       <AccessReauthDialog />
     </SettingsPage>
   );

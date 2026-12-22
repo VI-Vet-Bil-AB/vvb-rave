@@ -654,16 +654,14 @@
       "invalid": "1 bis 3 Ziffern, zum Beispiel 49"
     },
     "account": {
-      "title": "Anmeldung",
-      "description": "Die in diesem Browser bei Rave angemeldeten Postfächer, Anmelden bei einem weiteren und Abmelden. Andere Konten, deren E-Mails hier ankommen, findest du unter Konten.",
       "accounts": "Hier angemeldet",
       "active": "Aktiv",
-      "addAccount": "Bei einem weiteren Postfach anmelden",
-      "session": "Sitzung",
+      "addAccount": "Bei einem weiteren Rave-Konto anmelden",
       "signOut": "Abmelden",
-      "signOutAllDescription": "Meldet alle Konten in diesem Browser ab. Andere Geräte findest du unter Sicherheit › Sitzungen.",
-      "signOutDescription": "Meldet dich in diesem Browser ab. Andere Geräte findest du unter Sicherheit › Sitzungen.",
-      "signOutAll": "Alle Konten abmelden"
+      "signOutAllDescription": "Meldet alle Konten in diesem Browser ab. Andere Geräte findest du weiter unten unter Sitzungen.",
+      "signOutDescription": "Meldet dich in diesem Browser ab. Andere Geräte findest du weiter unten unter Sitzungen.",
+      "signOutAll": "Alle Konten abmelden",
+      "sectionDescription": "Die Rave-Konten, bei denen dieser Browser angemeldet ist. Andere Konten, deren E-Mails hier ankommen, findest du unter Konten."
     },
     "password": {
       "title": "Passwort",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sicherheit",
       "loading": "Sicherheitseinstellungen werden geladen...",
-      "descriptionWithPassword": "Dein Passwort, die Zwei-Faktor-Authentifizierung und wo du angemeldet bist.",
-      "description": "Zwei-Faktor-Authentifizierung für Rave und wo du angemeldet bist.",
+      "descriptionWithPassword": "Wer hier angemeldet ist, dein Passwort, die Zwei-Faktor-Authentifizierung und wo du sonst angemeldet bist.",
+      "description": "Wer hier angemeldet ist, die Zwei-Faktor-Authentifizierung für Rave und wo du sonst angemeldet bist.",
       "signIn": "Anmeldung",
       "signInDescription": "Die Zwei-Faktor-Authentifizierung schützt nur deine Anmeldung bei Rave. Mail-Apps (iOS Mail, Thunderbird, ...) verbinden sich direkt über IMAP und sind nicht betroffen.",
       "authenticatorApp": "Authenticator-App",
@@ -1221,7 +1219,6 @@
       "vacation": "Abwesenheit",
       "calendars": "Kalender",
       "contacts": "Kontakte",
-      "signin": "Anmeldung",
       "security": "Sicherheit",
       "access": "Apps & Zugriff",
       "pgp": "PGP-Schlüssel",
@@ -1232,7 +1229,6 @@
       "tags": "Tags",
       "about": "Über Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Notizen",
       "import": "Import & Export",
       "sharing": "Teilen"
@@ -1536,11 +1532,11 @@
       "accounts": {
         "label": "Hier angemeldet",
         "description": "In diesem Browser bei Rave angemeldete Postfächer",
-        "keywords": "Konto hinzufügen, Konto wechseln, mehrere, anmelden"
+        "keywords": "Konto hinzufügen, Konto wechseln, mehrere, anmelden, sign-in, rave"
       },
       "signOut": {
         "label": "Abmelden",
-        "keywords": "abmelden, ausloggen, Logout"
+        "keywords": "abmelden, ausloggen, Logout, sign-in"
       },
       "shortcutSet": {
         "label": "Tastenkombinationen",
@@ -1831,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Einen anderen Dienst über neue E-Mails und Chatnachrichten informieren",
-        "keywords": "webhook, webhooks, automatisierung, home assistant, n8n, zapier, integration, callback, benachrichtigen, benachrichtigung"
+        "keywords": "webhook, webhooks, automatisierung, home assistant, n8n, zapier, integration, callback, benachrichtigen, benachrichtigung, webhook"
       },
       "filterSuggestions": {
         "label": "Filter vorschlagen",
@@ -2107,6 +2103,16 @@
         "label": "Geteilte Boards",
         "description": "Boards werden über den Chat geteilt; alles, was du teilst, steht unter Teilen",
         "keywords": "board teilen, board, kanban, aufgaben, matrix"
+      },
+      "addAddress": {
+        "label": "Absenderadresse hinzufügen",
+        "description": "Ein Alias oder eine andere Adresse, als die du über dieses Postfach sendest",
+        "keywords": "Alias, senden als, Absenderadresse, andere Adresse, Adresse hinzufügen, Identität"
+      },
+      "addSmtp": {
+        "label": "Postausgangsserver hinzufügen (SMTP)",
+        "description": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet",
+        "keywords": "SMTP, Postausgangsserver, senden über, senden als, externer SMTP, Server hinzufügen"
       }
     },
     "mailbox": {
@@ -2116,7 +2122,7 @@
       "thisMailbox": "Dieses Postfach",
       "server": "Server: {host}",
       "signedIn": "Angemeldet",
-      "signInHint": "An- und Abmelden findest du unter <link>Anmeldung</link>.",
+      "signInHint": "An- und Abmelden findest du unter <link>Sicherheit</link>.",
       "addAddress": "Adresse hinzufügen",
       "noAddresses": "Noch keine Adressen.",
       "exportNotice": "Dein Postfach wurde am {date} von einem Administrator exportiert.",
@@ -2457,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Fotos"
       },
-      "chatCardHint": "Seine Chats sind unter Chat. Wie sich der Chat verhält (Statusmeldungen, Verlauf, Suche), stellst du unter Einstellungen → Chat ein.",
       "serviceContactsGoogle": "Google Kontakte, in beide Richtungen",
       "serviceTasks": "Aufgaben",
       "serviceTasksGoogle": "Google Tasks, in beide Richtungen",
@@ -2494,8 +2499,30 @@
         "raveHint": "Ein weiteres Postfach auf diesem oder einem anderen Rave-Server, zum Wechseln",
         "notOnServer": "Auf diesem Server nicht eingerichtet",
         "chatOff": "Der Chat ist aus. Schalte ihn unter Einstellungen → Chat ein, um WhatsApp, Signal und andere Netzwerke hinzuzufügen.",
-        "chatNoBridges": "Auf diesem Server sind keine Chat-Netzwerke eingerichtet. Siehe Einstellungen → Chat."
-      }
+        "chatNoBridges": "Auf diesem Server sind keine Chat-Netzwerke eingerichtet. Siehe Einstellungen → Chat.",
+        "address": "Absenderadresse",
+        "addressHint": "Ein Alias oder eine andere Adresse, als die du über dieses Postfach sendest",
+        "smtp": "Über einen anderen Server senden (SMTP)",
+        "smtpHint": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet"
+      },
+      "smtpWhich": "Welche Adresse sendet darüber?",
+      "smtpNewAddress": "Eine neue Adresse",
+      "smtpNext": "Ein Postausgangsserver gehört zu einer Adresse: Speichere die Adresse und lege dann den Server fest, über den sie sendet.",
+      "outgoingAdd": "Eine Adresse über einen anderen Server senden…",
+      "rowMenu": "Mehr zu {name}",
+      "editAccount": "{name} bearbeiten",
+      "statusChecked": "Abgerufen {ago}",
+      "statusFetchFailed": "Kann keine Mails abrufen",
+      "statusSendingOnly": "Sendet nur",
+      "statusSyncFailed": "Kann nicht abgleichen",
+      "openChats": "Chats öffnen",
+      "chatSettings": "Chat-Einstellungen",
+      "chatSettingsLink": "Wie sich Chat verhält (Statusmeldungen, Verlauf, Suche): Einstellungen → Chat",
+      "details": "Details",
+      "showDetails": "Details zu {name}",
+      "filterLabel": "Zeigen",
+      "filterAll": "Alle",
+      "filterAttention": "Handlung nötig ({count})"
     },
     "admin": {
       "title": "Benutzer",
@@ -2863,9 +2890,8 @@
     "access": {
       "title": "Apps & Zugriff",
       "description": "Alles, was ohne dein Passwort in dein Rave kommt: KI-Agenten, Apps, die sich per Anmeldung verbunden haben, und App-Passwörter für Kalender, Dateien und die Zahl der Ungelesenen. Widerrufe, was du nicht mehr brauchst.",
-      "webhooksLink": "Webhooks, die stattdessen Neuigkeiten nach außen senden, haben einen eigenen Tab.",
+      "webhooksLink": "Webhooks, weiter unten, senden stattdessen Neuigkeiten nach außen.",
       "give": "Zugriff geben",
-      "cancel": "Abbrechen",
       "chooseTitle": "Wofür ist es?",
       "choose": {
         "caldav": "Kalender auf meinem Handy",
@@ -2876,7 +2902,9 @@
         "agentHint": "Ein Token für Claude Desktop, Claude Code oder einen anderen MCP-Client, nur mit den Berechtigungen, die du ankreuzt",
         "badge": "Ein Programm, das meine Ungelesenen zählt",
         "badgeHint": "Ein Token für das Skript rave-badge unter Linux oder ein eigenes Programm; es kann keine Mails lesen oder senden",
-        "badgeHintApp": "Ein Token für ein eigenes Programm; es kann keine Mails lesen oder senden"
+        "badgeHintApp": "Ein Token für ein eigenes Programm; es kann keine Mails lesen oder senden",
+        "webhook": "Ein Webhook",
+        "webhookHint": "Rave meldet Home Assistant, n8n oder einem eigenen Skript neue E-Mails, Chatnachrichten und geänderte Aufgaben; nichts kommt herein"
       },
       "createdTitle": "Zugriff für {name}",
       "listTitle": "Mit Zugriff",
@@ -2923,13 +2951,17 @@
         "neverHint": "Nach langer Zeit ohne Nutzung hört es trotzdem auf zu funktionieren.",
         "dateHint": "Es funktioniert bis zum Ende dieses Tages.",
         "past": "Dieser Tag ist vorbei; wähle einen späteren."
+      },
+      "chooseDescription": "Lass einen Agenten, eine App oder ein Programm ohne dein Passwort herein, oder sende Neuigkeiten mit einem Webhook nach außen.",
+      "group": {
+        "agents": "KI-Agenten",
+        "apps": "Kalender & Dateien in anderen Apps",
+        "unread": "Anzahl ungelesener",
+        "out": "Nach außen senden"
       }
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave meldet einem Dienst von dir (Home Assistant, n8n, dein eigenes Skript), wenn neue E-Mails oder eine Chatnachricht eintreffen oder sich eine Aufgabe ändert. Bei E-Mail und Chat wird gesendet, wer, wo und wann, nie der Inhalt; der Dienst liest dann über MCP mit seinem eigenen Token, was er braucht.",
-      "listTitle": "Deine Webhooks",
-      "listDescription": "Jeder wird mit seinem eigenen geheimen Schlüssel signiert. Bis zu fünf.",
       "create": "Neuer Webhook",
       "loading": "Webhooks werden geladen…",
       "loadFailed": "Die Webhooks konnten nicht geladen werden",
@@ -3031,11 +3063,12 @@
       "turnOff": "Ausschalten",
       "rotate": "Neuer Schlüssel",
       "deleteNamed": "{name} löschen",
-      "howTitle": "So funktioniert es",
+      "howTitle": "So funktionieren Webhooks",
       "howBody": "Rave sendet einen POST mit einem kleinen JSON-Body und einer HMAC-SHA256-Signatur. Eine fehlgeschlagene Zustellung wird mit wachsenden Pausen bis zu einen Tag lang wiederholt; nach vielen Fehlern in Folge wird der Webhook ausgeschaltet und du wirst benachrichtigt.",
       "howMcp": "Um auf die E-Mail zu reagieren, gib dem Empfänger ein Agenten-Token (Einstellungen → Apps & Zugriff) mit nur den nötigen Berechtigungen, etwa mail.read, und lass ihn die Nachricht über Ordner und UID abrufen.",
       "linkedToken": "Für das Agenten-Token {name}",
-      "linkedTokenGone": "ein Token, das es nicht mehr gibt"
+      "linkedTokenGone": "ein Token, das es nicht mehr gibt",
+      "sectionDescription": "Anders als die Liste oben lässt ein Webhook nichts herein: Rave schickt eine Nachricht an einen deiner Dienste (Home Assistant, n8n, ein eigenes Skript), wenn neue E-Mails oder Chatnachrichten ankommen oder sich eine Aufgabe ändert. Bei E-Mail und Chat sagt sie wer, wo und wann, nie den Inhalt. Jeder wird mit seinem eigenen geheimen Schlüssel signiert. Bis zu fünf."
     },
     "tags": {
       "title": "Tags",
@@ -3395,13 +3428,15 @@
       "readOnly": "Rave ändert nie etwas in Immich: bearbeitete Bilder werden als Kopien in Dateien gespeichert.",
       "open": "In Dateien öffnen",
       "changeKey": "Schlüssel ändern",
-      "chipProblem": "Handlung nötig",
       "problemKeyRejected": "Immich akzeptiert diesen API-Schlüssel nicht mehr (er wurde gelöscht oder ist abgelaufen). Erstellen Sie in Immich einen neuen Schlüssel und wählen Sie Schlüssel ändern.",
       "problemAddressRefused": "Diese Serveradresse ist hier nicht mehr erlaubt: Der Administrator hat geändert, auf welchen privaten Hosts Immich liegen darf. Verbinden Sie über Schlüssel ändern eine erlaubte Adresse oder fragen Sie den Administrator.",
       "problemUnreadable": "Die gespeicherte Verbindung kann auf diesem Server nicht mehr gelesen werden (die Daten wurden verschoben oder die Schlüsseldatei hat sich geändert). Verbinden Sie über Schlüssel ändern erneut.",
       "problemUnreachable": "Der Immich-Server war gerade nicht erreichbar. Die Fotos erscheinen wieder, sobald er antwortet.",
       "chipPeople": "Personen",
-      "noPeopleKey": "Dieser Schlüssel kann keine Personen lesen (person.read), daher lassen sich Fotos nicht danach filtern, wer darauf ist. Fügen Sie die Berechtigung in Immich zum Schlüssel hinzu und verwenden Sie dann Schlüssel ändern."
+      "noPeopleKey": "Dieser Schlüssel kann keine Personen lesen (person.read), daher lassen sich Fotos nicht danach filtern, wer darauf ist. Fügen Sie die Berechtigung in Immich zum Schlüssel hinzu und verwenden Sie dann Schlüssel ändern.",
+      "statusConnected": "Verbunden",
+      "statusUnreachable": "Antwortet nicht",
+      "statusProblem": "Keine Verbindung möglich"
     },
     "notes": {
       "title": "Notizen",
@@ -5779,7 +5814,6 @@
     "receivesDemo": "{name} (Demokonto)",
     "accountsIntro": "In deinem eigenen Rave fügst du hier Gmail, Outlook und andere Konten hinzu; die Demo kann keine Verbindung zu anderen Servern herstellen.",
     "tabOff": "In der Demo ist das deaktiviert.",
-    "tabSignin": "Hier siehst du die Postfächer, die in diesem Browser bei Rave angemeldet sind, meldest dich bei einem weiteren an und ab.",
     "tabSecurity": "Hier änderst du dein Passwort und verwaltest Zwei-Faktor-Anmeldung, Passkeys und angemeldete Geräte.",
     "tabAccess": "Hier gibst du Apps, KI-Agenten und Geräten Zugriff auf dein Rave ohne dein Passwort, und siehst und widerrufst, was Zugriff hat.",
     "tabNotifications": "Hier wählst du, worüber du benachrichtigt wirst (E-Mail, Chat, Erinnerungen, Boards), stellst Nicht stören ein und siehst die Geräte, die Benachrichtigungen erhalten.",

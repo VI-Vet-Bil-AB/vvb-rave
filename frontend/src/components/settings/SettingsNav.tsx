@@ -10,7 +10,6 @@ import {
   Plug,
   CalendarDays,
   ChevronRight,
-  CircleUser,
   FileText,
   Filter,
   Info,
@@ -29,7 +28,6 @@ import {
   MessageCircle,
   NotebookPen,
   Share2,
-  Webhook,
   ArrowLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -60,11 +58,9 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   contacts: BookUser,
   chat: MessageCircle,
   notes: NotebookPen,
-  signin: CircleUser,
   security: Shield,
   access: Plug,
   sharing: Share2,
-  webhooks: Webhook,
   pgp: KeyRound,
   status: Activity,
   activity: History,

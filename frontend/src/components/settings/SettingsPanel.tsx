@@ -30,7 +30,6 @@ import { FiltersSettings } from "./FiltersSettings";
 import { VacationSettings } from "./VacationSettings";
 import { CalendarSettings } from "./CalendarSettings";
 import { ContactsSettings } from "./ContactsSettings";
-import { SignInSettings } from "./SignInSettings";
 import { AccountsSettings } from "./accounts/AccountsSettings";
 import { ImportExportSettings } from "./import/ImportExportSettings";
 import { SecuritySettings } from "./SecuritySettings";
@@ -44,7 +43,6 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { DemoTabNotice } from "@/components/shared/DemoLocked";
 import { AccessSettings } from "./access/AccessSettings";
 import { SharingSettings } from "./sharing/SharingSettings";
-import { WebhooksSettings } from "./WebhooksSettings";
 import { ChatSettings } from "./ChatSettings";
 import { NotesSettings } from "./NotesSettings";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -67,11 +65,9 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   contacts: () => <ContactsSettings />,
   chat: () => <ChatSettings />,
   notes: () => <NotesSettings />,
-  signin: () => <SignInSettings />,
   security: () => <SecuritySettings />,
   access: () => <AccessSettings />,
   sharing: () => <SharingSettings />,
-  webhooks: () => <WebhooksSettings />,
   pgp: () => <PgpSettings />,
   status: () => <StatusSettings />,
   activity: () => <ActivitySettings />,
@@ -85,7 +81,7 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
  * tab is listed, but shows one card saying what it is for instead of its
  * controls, so nothing in it can be used.
  */
-const DEMO_OFF_TABS = { signin: "tabSignin", security: "tabSecurity", access: "tabAccess", sharing: "tabSharing", notifications: "tabNotifications" } as const;
+const DEMO_OFF_TABS = { security: "tabSecurity", access: "tabAccess", sharing: "tabSharing", notifications: "tabNotifications" } as const;
 
 /**
  * Settings: a grouped sidebar with search beside the open tab. On phones the
@@ -147,8 +143,8 @@ export function SettingsPanel() {
   const nav = (variant: "sidebar" | "page") => (
     <SettingsNav variant={variant} activeTab={shownTab} has={has} onSelectTab={setSettingsTab} onChoose={choose} />
   );
-  // Sign out at the bottom of the list too: "Sign-in" alone does not read as
-  // the place to sign out (#30). Not in the demo, whose sign-in is fixed.
+  // Sign out at the bottom of the list too: Security alone does not read as
+  // the place to sign out. Not in the demo, whose sign-in is fixed.
   // With several mailboxes, which one these settings are for, and a switch.
   const signOutButton = demo ? null : (
     <div className="space-y-1">
@@ -212,7 +208,7 @@ export function SettingsPanel() {
   );
 }
 
-/** Sign out of every mailbox in this browser, as Settings → Sign-in does. */
+/** Sign out of every mailbox in this browser, as Settings → Security → Signed in here does. */
 function SignOutButton() {
   const accounts = useAuthStore((s) => s.accounts);
   const t = useTranslations("settings.account");

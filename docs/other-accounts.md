@@ -55,7 +55,12 @@ Thunderbird do: one account, several services.
 Settings → My account → **Accounts** is one page, with one **+ Add** button on top for every kind
 of account. It opens a chooser grouped by what an account brings:
 
-- **Mail**: Gmail, Microsoft (Outlook.com, Hotmail, Microsoft 365) and other mail (IMAP).
+- **Mail**: Gmail, Microsoft (Outlook.com, Hotmail, Microsoft 365) and other mail (IMAP); and,
+  not accounts but sent from here too, an **Address to send from** (an alias, or another address
+  you send as through this mailbox: the address form below) and **Send through another server
+  (SMTP)** (an address that goes out through Mailgun, your provider or another SMTP server: first
+  which address, one of yours or a new one, then its *Send through* form at another server; an
+  outgoing server always belongs to an address).
 - **Calendar & contacts**: a Google account for its calendars, contacts, tasks or Drive without its
   mail, a calendar & contacts account (CalDAV/CardDAV: Nextcloud, iCloud, Fastmail, Radicale) and
   a calendar subscription (an ICS/webcal link).
@@ -65,21 +70,42 @@ of account. It opens a chooser grouped by what an account brings:
 - **Photos**: Immich.
 - **Another Rave mailbox**: signing in to a second mailbox on this or another Rave server.
 
-What this server cannot add (CalDAV not set up, no Google sign-in) is shown greyed, with why; in
-the public demo only *Another Rave mailbox* can be picked. The search in Settings finds each kind
-by name ("gmail", "outlook", "whatsapp", "immich", "caldav", "ics"…) and opens the chooser at that
-choice. Settings → Calendar, Contacts and Chat each have an **Accounts** section too: the accounts
+What this server cannot add (CalDAV not set up, no Google sign-in, addresses that cannot have a
+server of their own) is shown greyed, with why; in the public demo only *Address to send from* and
+*Another Rave mailbox* can be picked. The search in Settings finds each kind by name ("gmail",
+"outlook", "whatsapp", "immich", "caldav", "ics", "alias", "send as", "smtp", "outgoing
+server"…) and opens the chooser at that choice. Settings → Calendar, Contacts and Chat each have an **Accounts** section too: the accounts
 that feature gets its data from, and a *+ Add* that opens the chooser at that feature's group. The
 page below it:
 
-- **Your accounts**: one list of cards. Each card has chips for what the account brings — *Mail*,
-  *Calendar*, *Contacts*, *Tasks*, *Chat*, *Photos* — green when on, red for a problem, grey when
-  the account could have it but it is off (a Google account's Contacts or Tasks before they are
-  turned on). A chip's title says more (*Receiving and sending*, *Receiving failed*), and a click
-  opens the card at that part's switch.
+- **Your accounts**: one list, one compact row per account, folded until opened. Each row has a
+  round 40 px picture (the provider, the network, the kind), then two lines:
+  - line 1: the service or the account's name in bold, then who it is, muted (the address, the
+    login, the phone number formatted as `+46 70 123 45 67`; for Slack the workspace is the name
+    and the person signed in the identity);
+  - line 2: chips for what the account brings — *Mail*, *Calendar*, *Contacts*, *Tasks*, *Chat*,
+    *Photos* — green when on, red for a problem, grey when the account could have it but it is off
+    (a Google account's Contacts or Tasks before they are turned on), then a dot (green fine,
+    yellow passing or partly failing, red only you can fix it) and a few words (*Checked 5 min
+    ago*, *Can't fetch mail*, *Needs signing in again*, *Connected*). A chip's title says more
+    (*Receiving and sending*, *Receiving failed*), and a click opens the row at that part's switch.
+
+  On the right one main action — *Edit* (opens the row), *Sign in again* when only that fixes it,
+  *Open chats* for a chat account (Chat filtered to that network), *Open in Files* for Immich (or
+  *Change key* when Immich refuses it) — and a ⋯ menu with the rest (*Rename*, *Sign-in settings*,
+  *Remove*; *Sync now* for a calendar & contacts account; the bridge chat and Chat settings for a
+  chat account). Rows that need you (red first, then yellow) come first, then the mailbox, then
+  the rest as added.
+
+  With more than eight accounts a filter sits above the list: *Needs attention (n)* (when any),
+  *All*, then *Mail*, *Calendar*, *Contacts*, *Chat* and *Photos* for the kinds you have. An
+  account shows under every kind it brings (a Google account under Mail, Calendar and Contacts;
+  tasks count as Calendar). The filter is part of the page's address (`#/settings/accounts?show=chat`),
+  and *Manage in Accounts* on Settings → Calendar, Contacts and Chat opens the list filtered to
+  that kind (with the filter shown, however short the list, to turn it off).
   - **Mailbox** (the first card): the mailbox on this Rave server you sign in with. Mail from all
     your accounts is kept in it, and it is what other mail apps (Thunderbird, a phone's mail app)
-    connect to over IMAPS. Links to Sign-in, Security, Filters, Vacation and Server → Status
+    connect to over IMAPS. Links to Security (signing in and out), Filters, Vacation and Server → Status
     (storage); its summary counts its addresses and aliases (those that belong to no connected
     account) and how many leave by another route (`3 addresses · 3 via Mailgun`); the count is a
     link to the address table.
@@ -104,11 +130,12 @@ page below it:
       accounts the calendars. Calendars, task lists and address books of other providers come
       through a calendar & contacts account (CalDAV/CardDAV), a card of its own (see
       [calendar.md](calendar.md#calendar--contacts-accounts-caldavcarddav-nextcloud-icloud-fastmail-radicale)).
-  - **Chat accounts**: one card per account on a bridged network (a WhatsApp number, a Signal
+  - **Chat accounts**: one row per account on a bridged network (a WhatsApp number, a Signal
     account), with its state as the bridge reports it, *Sign in again* when it lost its login, the
-    bridge's own chat and *Remove* (see [chat.md](chat.md#signing-in-to-a-network)). How chat
-    behaves (status updates, history, search) stays in Settings → Chat, which also lists an account
-    that needs signing in again, with the same sign-in.
+    bridge's own chat and *Remove* (see [chat.md](chat.md#signing-in-to-a-network)). Its details
+    give the bridge's own words, a short line about the network's risks (WhatsApp), and a link to
+    Settings → Chat, where how chat behaves (status updates, history, search) is set; it also
+    lists an account that needs signing in again, with the same sign-in.
   - **Immich**: the photo server's card, when connected.
 - **Calendar subscriptions**, when there are any.
 - **Addresses**: the one place addresses are managed. Every address you send from, with
@@ -117,7 +144,8 @@ page below it:
   `via Gmail`, `via smtp.mailgun.org (user)`, `via this server`, or a red `cannot send yet`), the
   first words of its signature and its Reply-To. The address opens its form (name, signature,
   Reply-To, *Receives in*, default, and **Delete**, which asks first) and the route its *Send
-  through* form, in place. On phones each row takes two lines. **Add address** adds one; its form
+  through* form, in place. On phones each row takes two lines. **Add address** opens + Add at
+*Address to send from* (as the feature tabs' *+ Add* open it at their group); its form
   (and an address's) asks where the mail arrives (*Receives in*: the mailbox or a connected
   account), which decides the card that counts it. The default address cannot be deleted (make
   another one the default first), and a connected account's own address stays with the account:
@@ -127,20 +155,22 @@ page below it:
 - **Outgoing servers**: the SMTP servers addresses send through (Mailgun, SendGrid, Amazon SES or
   any other host), one card per host and login, made from the addresses' *Send through* settings
   (nothing is stored for them: each address keeps its own login). A card lists the addresses that
-  use it, as links to their rows in the table.
+  use it, as links to their rows in the table. With none yet, the section leads to + Add at
+  *Send through another server (SMTP)*.
 
 An address always lives under the account where its mail arrives (`identities.account_id`; the
 mailbox when none), whatever it sends through: a Gmail alias that goes out through Mailgun stays on
 the Gmail card, with a `via Mailgun` chip, and the card's summary says "1 via Mailgun".
 
-Each card can be folded: its summary line (provider, name and address, its part chips, a failing
-fetch in red words, the last fetch, the addresses with ★ and those leaving by another route) stays. With two cards or fewer all are open; with more they start
-closed and each device remembers which were opened. A card opens by itself once for a new problem
+Each row starts folded, however many there are, and each device remembers which were opened.
+Opened, it shows the details: a failing fetch in words, the last fetch, the addresses with ★ and
+those leaving by another route, then the settings. A row opens by itself once for a new problem
 (not again for the same one), for a just-added account, when a provider's sign-in comes back, and
 for a search result that points into it.
 
 Old links (`#/settings/mailbox`, `#/settings/connected`, `#/settings/identities`,
-`#/settings/otherAccounts`) lead to Accounts, `#/settings/account` to Sign-in. Each user manages
+`#/settings/otherAccounts`) lead to Accounts, `#/settings/account` and `#/settings/signin` to
+*Signed in here* at the top of Security. Each user manages
 their own accounts. Rave does no account administration on the mail server.
 
 ### How it is stored
@@ -222,12 +252,12 @@ Options:
   Junk. With LMTP and *Apply my filters* on, your Sieve script decides where mail goes, like for
   any incoming mail, and the folder is not used; the card says which applies.
 
-These can be changed later on the account's card; the key button there changes the name, server
+These can be changed later on the account's row; *Sign-in settings* in its ⋯ menu changes the name, server
 and password (or signs in to Google / Microsoft again).
 
 ### Removing an account
 
-The bin on the card asks what to do with the account's addresses (keep them as addresses of your
+*Remove* in the row's ⋯ menu asks what to do with the account's addresses (keep them as addresses of your
 mailbox, or delete them; the default identity is always kept) and with its Google calendar (keep
 showing it, or disconnect it). It lists the addresses that send through the account and stay, with
 *Choose another route* for each: unless one is chosen they lose their route, which means this

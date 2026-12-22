@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useUiStore } from "@/stores/useUiStore";
 import type { FetchAccount } from "@/hooks/useFetchAccounts";
 import type { GoogleAccount } from "@/hooks/useGoogleCalendars";
 import type { Identity } from "@/types/identity";
@@ -11,6 +12,7 @@ import { searchSettings, SETTINGS_INDEX } from "@/lib/settingsRegistry";
 import { addTargetId } from "@/lib/addSources";
 import { useCalDavDialog } from "@/hooks/useCalDavAccounts";
 import { AccountsSettings } from "../accounts/AccountsSettings";
+import { useBridgeLoginDialog } from "../accounts/ChatAccounts";
 import { CARDS_STORAGE_KEY } from "../accounts/useCardsOpen";
 import { answerConfirm } from "@/test/confirm";
 
@@ -106,13 +108,20 @@ function renderIt(locale: "en" | "sv" = "en") {
 const disclosure = (el: HTMLElement) => el.querySelector("h3 button") as HTMLButtonElement;
 const isOpen = (el: HTMLElement) => disclosure(el).getAttribute("aria-expanded") === "true";
 
-/** An account card, opened when it is closed (more than two cards start closed). */
+/** An account card, opened when it is closed (rows start closed). */
 async function card(name: string) {
   const el = await screen.findByRole("article", { name });
   if (!isOpen(el)) fireEvent.click(disclosure(el));
   return el;
 }
 const closedCard = (name: string) => screen.findByRole("article", { name });
+
+/** A row's ⋯ menu, then one of its items ("Rename", "Remove"). */
+async function rowMenu(el: HTMLElement, item: string) {
+  fireEvent.click(within(el).getByTestId("row-menu"));
+  const menu = await screen.findByTestId("row-menu-items");
+  fireEvent.click(within(menu).getByRole("menuitem", { name: item }));
+}
 
 /** "+ Add", then one choice of the chooser ("gmail", "imap", "google", "rave"…). */
 async function addVia(choice: string) {
@@ -121,6 +130,14 @@ async function addVia(choice: string) {
   const button = within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === choice);
   if (!button) throw new Error(`no choice ${choice}`);
   fireEvent.click(button);
+}
+
+/** The overview's Add address: the chooser at Address to send from (as the feature tabs' + Add), picked. */
+async function addAddressVia(name: RegExp = /Add address/, choice = "address") {
+  fireEvent.click(screen.getByRole("button", { name }));
+  const chooser = await screen.findByTestId("add-chooser");
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("address"));
+  fireEvent.click(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === choice)!);
 }
 
 describe("Accounts", () => {
@@ -144,6 +161,8 @@ describe("Accounts", () => {
     chatState = null;
     chatBridges = [];
     useCalDavDialog.setState({ open: false });
+    // A sign-in left open by an earlier test would cover the page.
+    useBridgeLoginDialog.setState({ bridge: null });
     window.history.replaceState(null, "", "/mail#/settings/accounts");
     api.get.mockImplementation(async (path: string) => {
       if (path === "/health") return { status: "ok", capabilities };
@@ -365,7 +384,7 @@ describe("Accounts", () => {
     api.put.mockResolvedValue({});
     renderIt();
     const g = await card("Gmail");
-    fireEvent.click(within(g).getByRole("button", { name: "Rename Gmail" }));
+    await rowMenu(g, "Rename");
     const panel = within(g).getByTestId("rename-panel");
     const field = within(panel).getByLabelText("Account name") as HTMLInputElement;
     expect(field.value).toBe("Gmail");
@@ -386,7 +405,7 @@ describe("Accounts", () => {
     await waitFor(() => expect(within(g).queryByTestId("rename-panel")).toBeNull());
 
     // Cleared: the server names it after its address.
-    fireEvent.click(within(g).getByRole("button", { name: "Rename Gmail" }));
+    await rowMenu(g, "Rename");
     fireEvent.change(within(g).getByLabelText("Account name"), { target: { value: "  " } });
     fireEvent.click(within(g).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.put).toHaveBeenLastCalledWith("/fetch-accounts/1", expect.objectContaining({ name: "" })));
@@ -401,7 +420,7 @@ describe("Accounts", () => {
     expect(screen.queryByRole("article", { name: "Gmail" })).toBeNull();
     const row = screen.getAllByTestId("overview-row").find((r) => r.textContent?.includes("Anna <anna@gmail.com>") || r.textContent?.startsWith("anna@gmail.com"))!;
     expect(within(row).getByTestId("route-chip").textContent).toBe("via anna@gmail.com");
-    fireEvent.click(screen.getByRole("button", { name: /Add address/ }));
+    await addAddressVia();
     const receives = within(screen.getByTestId("identity-form")).getByLabelText("Receives in") as HTMLSelectElement;
     expect(Array.from(receives.options).map((o) => o.textContent)).toEqual(["Mailbox", "anna@gmail.com", "anna.family@gmail.com"]);
   });
@@ -494,7 +513,8 @@ describe("Accounts", () => {
     expect(within(chooser).getByText("Not available in the demo: it can't connect to other servers")).toBeTruthy();
     const choices = within(chooser).getAllByTestId("add-choice");
     const enabled = choices.filter((b) => !b.hasAttribute("aria-disabled")).map((b) => b.getAttribute("data-choice"));
-    expect(enabled).toEqual(["rave"]);
+    // Addresses can still be added; nothing that connects elsewhere.
+    expect(enabled).toEqual(["address", "rave"]);
     expect(choices.map((b) => b.getAttribute("data-choice"))).toEqual(expect.arrayContaining(["gmail", "imap", "subscription"]));
     fireEvent.click(choices.find((b) => b.getAttribute("data-choice") === "imap")!);
     expect(screen.queryByLabelText("Email address")).toBeNull();
@@ -513,7 +533,8 @@ describe("Accounts", () => {
     const g = await card("Gmail");
     expect(g.querySelector("[data-provider]")?.getAttribute("data-provider")).toBe("google");
     // Never fetched, yet their mail is in the inbox: a Demo account chip and why, not Off.
-    expect(within(g).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Demo account"]);
+    expect(within(g).getByTestId("row-status").textContent).toBe("Demo account");
+    expect(within(g).queryByTestId("row-menu")).toBeNull();
     expect(within(g).queryByText("Off")).toBeNull();
     expect(within(g).getByTestId("demo-account-hint").textContent).toBe(
       "Its mail is already in the demo's inbox; the demo doesn't connect to real servers.",
@@ -553,7 +574,8 @@ describe("Accounts", () => {
     accounts = [{ ...work, enabled: false, last_ok_at: null, deliver_folder: null }];
     renderIt();
     const d = await card("Work");
-    expect(within(d).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Off"]);
+    expect(within(d).getByTestId("row-status").textContent).toBe("Off");
+    expect(d.getAttribute("data-tone")).toBe("off");
     expect(within(d).queryByTestId("demo-account-hint")).toBeNull();
     expect(screen.queryByText(/demo account/i)).toBeNull();
   });
@@ -829,7 +851,7 @@ describe("Accounts", () => {
     api.del.mockResolvedValue({ deleted: true });
     renderIt();
     const g = await card("Gmail");
-    fireEvent.click(within(g).getByRole("button", { name: "Remove Gmail" }));
+    await rowMenu(g, "Remove");
     const panel = within(g).getByTestId("remove-panel");
     expect(within(panel).queryByTestId("remove-contacts-choice")).toBeNull();
     fireEvent.click(within(panel).getByRole("radio", { name: /Disconnect/ }));
@@ -844,7 +866,7 @@ describe("Accounts", () => {
     api.del.mockResolvedValue({ deleted: true });
     renderIt();
     const g = await card("Gmail");
-    fireEvent.click(within(g).getByRole("button", { name: "Remove Gmail" }));
+    await rowMenu(g, "Remove");
     const panel = within(g).getByTestId("remove-panel");
     expect(panel.textContent).toMatch(/Mail already fetched stays in your mailbox/);
     // Its address sends through it: it would lose its route, unless deleted too.
@@ -1122,11 +1144,12 @@ describe("Accounts", () => {
 
     it("explains the mailbox and groups the chooser by what an account brings", async () => {
       renderIt();
+      await card("Mailbox");
       expect((await screen.findByTestId("mailbox-explained")).textContent).toMatch(/what other mail apps connect to \(IMAPS\)/);
       fireEvent.click(screen.getByTestId("accounts-add"));
       const chooser = await screen.findByTestId("add-chooser");
       expect(within(chooser).getAllByTestId("add-group").map((g) => g.getAttribute("data-group"))).toEqual(["mail", "calendar", "photos", "rave"]);
-      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "google", "caldav", "subscription", "immich", "rave"]);
+      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "address", "smtp", "google", "caldav", "subscription", "immich", "rave"]);
       // Calendar & contacts accounts are not set up here: shown, not offered.
       expect(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "caldav")!.getAttribute("aria-disabled")).toBe("true");
     });
@@ -1172,7 +1195,7 @@ describe("Accounts", () => {
       fireEvent.click(screen.getByTestId("accounts-add"));
       const chooser = await screen.findByTestId("add-chooser");
       const choices = within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice")!);
-      expect(choices).toEqual(expect.arrayContaining(["gmail", "imap", "google", "caldav", "subscription", "immich", "rave", "chat-whatsapp", "chat-signal"]));
+      expect(choices).toEqual(expect.arrayContaining(["gmail", "imap", "address", "smtp", "google", "caldav", "subscription", "immich", "rave", "chat-whatsapp", "chat-signal"]));
       const indexed = new Set(SETTINGS_INDEX.map((e) => e.id));
       for (const c of choices) expect(indexed.has(addTargetId(c)), c).toBe(true);
     });
@@ -1182,6 +1205,7 @@ describe("Accounts", () => {
       ["whatsapp", "chat-whatsapp"],
       ["immich", "immich"],
       ["ics", "subscription"],
+      ["smtp", "smtp"],
     ])("a search for %s opens + Add at its choice", async (query, choice) => {
       chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
       chatBridges = [whatsapp];
@@ -1274,7 +1298,10 @@ describe("Accounts", () => {
     it("groups addresses on one Mailgun login into one outgoing server, used by both", async () => {
       renderIt();
       const server = await closedCard("Mailgun");
-      expect(server.textContent).toContain("smtp.mailgun.org · login postmaster@mg.example");
+      expect(within(server).getByTestId("row-identity").textContent).toBe("postmaster@mg.example");
+      expect(within(server).getByTestId("row-status").textContent).toBe("2 addresses");
+      fireEvent.click(disclosure(server));
+      expect(server.textContent).toContain("smtp.mailgun.org (postmaster@mg.example)");
       expect(within(server).getByTestId("used-by").textContent).toBe("Used by:info@here.example,news@gmail.com");
       expect(screen.getAllByRole("article", { name: "Mailgun" })).toHaveLength(1);
       // Following a link points at the address's row in the table on top; no card opens for it.
@@ -1377,15 +1404,15 @@ describe("Accounts", () => {
   });
 
   describe("cards that open and close", () => {
-    it("opens all cards when there are two or fewer", async () => {
+    it("starts every row closed, also with only two", async () => {
       accounts = [gmail];
       calendars = [];
       renderIt();
-      expect(isOpen(await closedCard("Mailbox"))).toBe(true);
-      expect(isOpen(await closedCard("Gmail"))).toBe(true);
+      expect(isOpen(await closedCard("Mailbox"))).toBe(false);
+      expect(isOpen(await closedCard("Gmail"))).toBe(false);
     });
 
-    it("closes them when there are more, and remembers the ones opened on this device", async () => {
+    it("remembers the rows opened on this device", async () => {
       const first = renderIt();
       const g = await closedCard("Gmail");
       expect(isOpen(g)).toBe(false);
@@ -1394,7 +1421,7 @@ describe("Accounts", () => {
       const button = disclosure(g);
       expect(button.closest("h3")).not.toBeNull();
       expect(document.getElementById(button.getAttribute("aria-controls")!)?.hidden).toBe(true);
-      expect(button.contains(within(g).getByRole("button", { name: "Remove Gmail" }))).toBe(false);
+      expect(button.contains(within(g).getByTestId("row-menu"))).toBe(false);
       fireEvent.click(button);
       expect(isOpen(g)).toBe(true);
       first.unmount();
@@ -1492,7 +1519,7 @@ describe("Accounts", () => {
       // Counted, not listed: the table on top is where addresses are managed.
       expect(within(m).getByTestId("address-summary").textContent).toMatch(/^2 addresses/);
       expect(within(m).queryByText(/info@here.example/)).toBeNull();
-      expect(within(m).queryByRole("button", { name: /^Edit / })).toBeNull();
+      expect(within(m).queryByRole("button", { name: /^Edit .*@/ })).toBeNull();
       expect(within(m).queryByText(/anna@gmail.com/)).toBeNull();
       expect(within(m).getByTestId("mailbox-links").textContent).toMatch(/Security.*Filters.*Vacation/);
       expect(within(m).getByRole("button", { name: "Server → Status" })).toBeDefined();
@@ -1516,7 +1543,7 @@ describe("Accounts", () => {
       // Neither card has its own button while the overview shows.
       expect(within(m).queryByRole("button", { name: /Add address/ })).toBeNull();
       expect(within(g).queryByRole("button", { name: /Add address/ })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: /Add address/ }));
+      await addAddressVia();
       const form = screen.getByTestId("identity-form");
       const receives = within(form).getByLabelText("Receives in") as HTMLSelectElement;
       expect(Array.from(receives.options).map((o) => o.textContent)).toEqual(["Mailbox", "Gmail (anna@gmail.com)", "Work (anna@work.example)"]);
@@ -1527,6 +1554,56 @@ describe("Accounts", () => {
       await waitFor(() =>
         expect(api.post).toHaveBeenCalledWith("/identities", expect.objectContaining({ email: "anna.news@gmail.com", account_id: 1 })),
       );
+    });
+
+    it("adds an address that sends through another server from + Add: which address, then its Send-through form at another server", async () => {
+      api.post.mockImplementation(async (path: string, body: { email: string }) => {
+        if (path !== "/identities") throw new Error(path);
+        const created = { ...ownIdentity, id: 12, email: body.email, is_default: false, smtp: null };
+        identities = [...identities, created];
+        return created;
+      });
+      renderIt();
+      await screen.findByTestId("accounts-overview");
+      await addVia("smtp");
+      const start = await screen.findByTestId("smtp-start");
+      const which = within(start).getByLabelText("Which address sends through it?") as HTMLSelectElement;
+      // Every address of the overview, then a new one.
+      const options = Array.from(which.options).map((o) => o.textContent);
+      expect(options).toHaveLength(screen.getAllByTestId("overview-row").length + 1);
+      expect(options.at(-1)).toBe("A new address");
+      // An address of its own: straight to its Send-through form, at another server.
+      fireEvent.click(within(start).getByRole("button", { name: "Continue" }));
+      const form = await screen.findByTestId("send-through");
+      expect((within(form).getByLabelText("Send through") as HTMLSelectElement).value).toBe("custom");
+      expect(within(form).getByLabelText("SMTP server")).toBeDefined();
+      fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+      // A new address: its form first (an outgoing server always belongs to an address), then its server.
+      await addVia("smtp");
+      fireEvent.change(within(await screen.findByTestId("smtp-start")).getByLabelText("Which address sends through it?"), { target: { value: "new" } });
+      fireEvent.click(within(screen.getByTestId("smtp-start")).getByRole("button", { name: "Continue" }));
+      expect(screen.getByText(/An outgoing server belongs to an address/)).toBeDefined();
+      const idForm = screen.getByTestId("identity-form");
+      fireEvent.change(within(idForm).getByLabelText("Email address"), { target: { value: "news@here.example" } });
+      fireEvent.click(within(idForm).getByRole("button", { name: /Save/ }));
+      await waitFor(() => expect(api.post).toHaveBeenCalledWith("/identities", expect.objectContaining({ email: "news@here.example" })));
+      const next = await screen.findByTestId("send-through");
+      expect((within(next).getByLabelText("Send through") as HTMLSelectElement).value).toBe("custom");
+      expect(next.closest("tr")?.previousElementSibling?.textContent).toContain("news@here.example");
+    });
+
+    it("leads the outgoing servers' empty state to + Add at another server, and finds both choices by search", async () => {
+      identities = [ownIdentity];
+      renderIt();
+      fireEvent.click(await screen.findByTestId("outgoing-add"));
+      const chooser = await screen.findByTestId("add-chooser");
+      await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("smtp"));
+      expect(chooser.contains(document.activeElement)).toBe(true);
+      const ids = (q: string) => searchSettings(q).map((e) => e.id);
+      for (const q of ["alias", "send as", "from address"]) expect(ids(q), q).toContain(addTargetId("address"));
+      for (const q of ["smtp", "outgoing server", "send through"]) expect(ids(q), q).toContain(addTargetId("smtp"));
+      // Another server only where addresses can have one.
+      expect(searchSettings("smtp", (r) => r !== "identity_smtp").map((e) => e.id)).not.toContain(addTargetId("smtp"));
     });
 
     it("shows the table on top with a single address and no connected account too", async () => {
@@ -1576,6 +1653,148 @@ describe("Accounts", () => {
       expect(within(m).queryByRole("button", { name: /Lägg till adress/ })).toBeNull();
       expect(screen.getByRole("button", { name: /Lägg till adress/ })).toBeDefined();
       expect(screen.getByText("Tas emot i")).toBeDefined();
+    });
+  });
+
+  describe("account rows", () => {
+    const bridge = (network: string, name: string, login: { id: string; name: string; state: string }) => ({
+      id: network,
+      name: `${name} bridge`,
+      network,
+      login_flows: [],
+      logins: [login],
+      active_login: null,
+    });
+
+    it("shows every kind of account as one compact row: name and identity, chips and status, one action and a menu; problems first", async () => {
+      capabilities = [...capabilities, "calendar_caldav"];
+      accounts = [{ ...gmail, last_error: "Login failed", last_error_code: "FETCH_AUTH_FAILED", last_error_at: now }, work];
+      calendars = [gmailCalendar];
+      caldav = {
+        available: true,
+        accounts: [
+          {
+            id: 7,
+            name: "Home DAV",
+            username: "alice@example.com",
+            host: "dav.example.com",
+            preset: "nextcloud",
+            status: "ok",
+            last_ok_at: now - 60,
+            last_attempt_at: now - 60,
+            error: null,
+            error_detail: null,
+            warning: null,
+            refresh_minutes: 60,
+            next_sync_at: now + 3600,
+            refreshing: false,
+            calendars_enabled: true,
+            calendars: [],
+            contacts: { enabled: true, status: "ok", error: null, error_detail: null, last_ok_at: now - 60, books: [] },
+          },
+        ],
+      };
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [
+        bridge("whatsapp", "WhatsApp", { id: "46701234567", name: "+46701234567", state: "CONNECTED" }),
+        bridge("slack", "Slack", { id: "T1-U1", name: "Example Co - alice@example.com", state: "CONNECTED" }),
+      ];
+      renderIt();
+      const list = () => within(document.getElementById("setting-connected-accounts")!).getAllByTestId("account-card");
+      await waitFor(() => expect(list()).toHaveLength(6));
+      const rows = list();
+      const row = (label: string) => rows.find((r) => r.getAttribute("aria-label") === label)!;
+      // The one that needs signing in again first, then the mailbox, then as listed.
+      expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual([
+        "Gmail",
+        "Mailbox",
+        "Work",
+        "Home DAV",
+        "WhatsApp: +46701234567",
+        "Slack: Example Co - alice@example.com",
+      ]);
+      for (const r of rows) {
+        expect(within(r).getByTestId("row-avatar")).toBeDefined();
+        expect(within(r).getByTestId("row-name").textContent).not.toBe("");
+        expect(within(r).getByTestId("row-status").getAttribute("data-tone")).toMatch(/^(ok|attention|broken|off)$/);
+        expect(within(r).getByTestId("row-actions").querySelectorAll("button").length).toBeGreaterThan(0);
+      }
+      // Line 1: the service or name, the identity muted; line 2: chips and a status; one action.
+      const line = (label: string) => {
+        const r = row(label);
+        return {
+          name: within(r).getByTestId("row-name").textContent,
+          identity: within(r).queryByTestId("row-identity")?.textContent ?? null,
+          tone: within(r).getByTestId("row-status").getAttribute("data-tone"),
+          status: within(r).getByTestId("row-status").textContent,
+          action: within(r).getByTestId("row-actions").querySelector("button")!.textContent,
+          menu: within(r).queryByTestId("row-menu") !== null,
+        };
+      };
+      expect(line("Gmail")).toEqual({ name: "Gmail", identity: "anna@gmail.com", tone: "broken", status: "Needs signing in again", action: "Sign in again", menu: true });
+      expect(line("Mailbox")).toMatchObject({ name: "Mailbox", tone: "ok", action: "Edit", menu: true });
+      expect(line("Work")).toMatchObject({ name: "Work", identity: "anna@work.example", tone: "ok", action: "Edit", menu: true });
+      expect(line("Work").status).toMatch(/^Checked /);
+      expect(line("Home DAV")).toMatchObject({ name: "Home DAV", identity: "alice@example.com", tone: "ok", action: "Edit", menu: true });
+      expect(within(row("Home DAV")).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Calendar", "Contacts"]);
+      expect(line("WhatsApp: +46701234567")).toEqual({ name: "WhatsApp", identity: "+46 70 123 45 67", tone: "ok", status: "Connected", action: "Open chats", menu: true });
+      expect(line("Slack: Example Co - alice@example.com")).toMatchObject({ name: "Example Co", identity: "alice@example.com", action: "Open chats" });
+      // Collapsed until opened; the details hold the rest.
+      expect(isOpen(row("Work"))).toBe(false);
+      expect(within(row("Work")).getByTestId("card-body").childElementCount).toBe(0);
+    });
+
+    describe("the filter above a long list", () => {
+      const connected = () => within(document.getElementById("setting-connected-accounts")!);
+      const shown = () => connected().getAllByTestId("account-card").map((r) => r.getAttribute("aria-label"));
+      const pressed = () => connected().getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+
+      it("filters by what accounts bring, Needs attention first; an account shows under each kind it brings; kept in the query", async () => {
+        act(() => useUiStore.setState({ settingsTab: "accounts", settingsQuery: "" }));
+        chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+        chatBridges = [
+          bridge("whatsapp", "WhatsApp", { id: "46701234560", name: "+46701234560", state: "BAD_CREDENTIALS" }),
+          ...[1, 2, 3, 4, 5].map((n) => ({ ...bridge(`signal${n}`, "Signal", { id: `u${n}`, name: `Alice ${n}`, state: "CONNECTED" }), network: "signal" })),
+        ];
+        renderIt();
+        await waitFor(() => expect(shown()).toHaveLength(10));
+        const filter = connected().getByRole("group", { name: "Show" });
+        const labels = within(filter).getAllByRole("button").map((b) => b.textContent);
+        expect(labels.slice(0, 3)).toEqual(["Needs attention (1)", "All", "Mail"]);
+        expect(labels).toContain("Chat");
+        expect(labels).not.toContain("Photos");
+        expect(pressed()).toEqual(["All"]);
+        fireEvent.click(within(filter).getByRole("button", { name: "Chat" }));
+        expect(useUiStore.getState().settingsQuery).toBe("show=chat");
+        await waitFor(() => expect(shown()).toHaveLength(6));
+        expect(shown().every((l) => /^(WhatsApp|Signal): /.test(l!))).toBe(true);
+        // Gmail brings mail and a calendar: under both.
+        fireEvent.click(within(filter).getByRole("button", { name: "Calendar" }));
+        await waitFor(() => expect(shown()).toContain("Gmail"));
+        expect(shown()).not.toContain("Work");
+        fireEvent.click(within(filter).getByRole("button", { name: "Mail" }));
+        await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(["Gmail", "Work", "Mailbox"])));
+        fireEvent.click(within(filter).getByRole("button", { name: "Needs attention (1)" }));
+        await waitFor(() => expect(shown()).toEqual(["WhatsApp: +46701234560"]));
+        fireEvent.click(within(filter).getByRole("button", { name: "All" }));
+        expect(useUiStore.getState().settingsQuery).toBe("");
+        await waitFor(() => expect(shown()).toHaveLength(10));
+      });
+
+      it("has no filter for a short list, but one opened filtered (Settings → Calendar's link) keeps it to turn off", async () => {
+        act(() => useUiStore.setState({ settingsTab: "accounts", settingsQuery: "" }));
+        const first = renderIt();
+        await screen.findByRole("article", { name: "Gmail" });
+        expect(connected().queryByRole("group", { name: "Show" })).toBeNull();
+        first.unmount();
+        act(() => useUiStore.getState().setSettingsTabQuery("accounts", "show=calendar"));
+        renderIt();
+        await screen.findByRole("article", { name: "Gmail" });
+        expect(pressed()).toEqual(["Calendar"]);
+        expect(shown()).not.toContain("Mailbox");
+        fireEvent.click(connected().getByRole("button", { name: "All" }));
+        await waitFor(() => expect(shown()).toContain("Mailbox"));
+      });
     });
   });
 });

@@ -25,7 +25,8 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatAgo } from "../format";
 import { subscriptionWarnings } from "./CalendarSubscriptions";
-import { CardShell, ServiceChip } from "./CardShell";
+import { CardShell, ServiceChip, type RowTone } from "./CardShell";
+import type { PointMenuItem } from "@/components/shared/PointMenu";
 import { DetachChoice } from "@/components/tasks/DetachChoice";
 
 type T = ReturnType<typeof useTranslations<"calendar.caldav">>;
@@ -417,8 +418,27 @@ function NameField({ account }: { account: CalDavAccount }) {
   );
 }
 
+/** A CalDAV account's row tone: red when only a new password fixes it, yellow when syncing fails or warns, else green. */
+export function caldavTone(account: CalDavAccount): RowTone {
+  if (account.status === "needs_auth") return "broken";
+  if (account.status === "error") return "attention";
+  if (account.warning) return "attention";
+  if (account.contacts?.enabled && account.contacts.status === "error") return "attention";
+  if (account.tasks?.enabled && account.tasks.status === "error") return "attention";
+  return "ok";
+}
+
+/** Bring the open card's password field into view and focus it. */
+function focusPassword(id: number) {
+  const el = document.getElementById(`caldav-password-${id}`);
+  el?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  el?.focus();
+}
+
 export function CalDavAccountCard({ account, open, onToggle }: { account: CalDavAccount; open: boolean; onToggle: () => void }) {
   const t = useTranslations("calendar.caldav");
+  const ta = useTranslations("settings.accounts");
+  const tchat = useTranslations("settings.chat");
   const ts = useTranslations("calendar.subscriptions");
   const tcal = useTranslations("calendar");
   const tc = useTranslations("common");
@@ -438,29 +458,25 @@ export function CalDavAccountCard({ account, open, onToggle }: { account: CalDav
       onError: (err) => toast.error(err instanceof ApiRequestError && err.code === "CALDAV_BUSY" ? t("busy") : errorMessage(err)),
     });
 
-  const summary = (
-    <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {account.calendars_enabled && <ServiceChip tone={failing ? "error" : "ok"}>{t("chip")}</ServiceChip>}
-        {account.contacts?.enabled && (
-          <ServiceChip tone={failing || account.contacts.status === "error" ? "error" : "ok"}>{t("contacts.chip")}</ServiceChip>
-        )}
-        {account.tasks?.enabled && (
-          <ServiceChip tone={failing || account.tasks.status === "error" ? "error" : "ok"}>{t("tasks.chip")}</ServiceChip>
-        )}
-      </div>
-      <p className={cn("text-xs", failing ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="caldav-status">
-        {caldavStatus(t, account)}
-      </p>
-      {account.status === "needs_auth" && <PasswordForm account={account} />}
-      {warnings.map((w) => (
-        <p key={w} className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          {w}
-        </p>
-      ))}
-    </>
+  const chips = (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {account.calendars_enabled && <ServiceChip tone={failing ? "error" : "ok"}>{t("chip")}</ServiceChip>}
+      {account.contacts?.enabled && <ServiceChip tone={failing || account.contacts.status === "error" ? "error" : "ok"}>{t("contacts.chip")}</ServiceChip>}
+      {account.tasks?.enabled && <ServiceChip tone={failing || account.tasks.status === "error" ? "error" : "ok"}>{t("tasks.chip")}</ServiceChip>}
+    </span>
   );
+  const tone = caldavTone(account);
+  const shortStatus =
+    account.status === "needs_auth"
+      ? tchat("stateSignedOut")
+      : account.status === "error"
+        ? ta("statusSyncFailed")
+        : caldavStatus(t, account);
+
+  const menu: PointMenuItem[] = [
+    { key: "sync", label: t("refreshNow"), icon: <RefreshCw className="size-4" />, onSelect: syncNow },
+    { key: "remove", label: tc("remove"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => setConfirming(true) },
+  ];
 
   return (
     <CardShell
@@ -468,7 +484,7 @@ export function CalDavAccountCard({ account, open, onToggle }: { account: CalDav
       label={account.name}
       open={open}
       onToggle={onToggle}
-      icon={
+      avatar={
         <span
           aria-hidden
           data-testid="caldav-icon"
@@ -483,26 +499,23 @@ export function CalDavAccountCard({ account, open, onToggle }: { account: CalDav
           )}
         </span>
       }
-      title={account.name}
-      subtitle={`${account.username} · ${account.host}`}
-      summary={summary}
-      actions={
-        <>
-          <Button type="button" size="icon" variant="ghost" aria-label={t("refreshNow")} title={t("refreshNow")} disabled={busy} onClick={syncNow}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+      name={account.name}
+      identity={account.username}
+      chips={chips}
+      status={{ tone, text: busy ? t("refreshing") : shortStatus }}
+      action={
+        account.status === "needs_auth" ? (
+          <Button type="button" size="sm" onClick={() => (open ? focusPassword(account.id) : onToggle())} aria-label={tchat("signInAgainNamed", { name: account.name, network: account.host })}>
+            {tchat("signInAgain")}
           </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label={t("removeTitle", { name: account.name })}
-            title={tc("remove")}
-            onClick={() => setConfirming((c) => !c)}
-          >
-            <Trash2 className="size-4" />
+        ) : (
+          <Button type="button" size="sm" variant="outline" onClick={onToggle} aria-expanded={open} aria-label={ta("editAccount", { name: account.name })}>
+            {tc("edit")}
           </Button>
-        </>
+        )
       }
+      menu={menu}
+      menuLabel={ta("rowMenu", { name: account.name })}
       panel={
         confirming &&
         (hasTasks ? (
@@ -550,6 +563,19 @@ export function CalDavAccountCard({ account, open, onToggle }: { account: CalDav
       }
     >
       <div className="space-y-3 border-t border-border p-4">
+        <p className={cn("text-xs", failing ? "text-destructive" : "text-muted-foreground")} role="status" data-testid="caldav-status">
+          {caldavStatus(t, account)}
+        </p>
+        {account.status === "needs_auth" && <PasswordForm account={account} />}
+        {warnings.map((w) => (
+          <p key={w} className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            {w}
+          </p>
+        ))}
+        <p className="text-xs text-muted-foreground" data-testid="caldav-server">
+          {account.username} · {account.host}
+        </p>
         <NameField key={account.name} account={account} />
         <div className="text-sm font-medium">{t("calendars")}</div>
         <CalendarsSwitch account={account} />

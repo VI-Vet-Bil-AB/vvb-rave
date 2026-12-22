@@ -45,8 +45,7 @@ function save(s: Stored) {
 /**
  * Which account cards are open:
  *
- * - with two cards or fewer, all are open (closing one lasts for this visit);
- * - with more, each is closed unless opened, and that is remembered on this device;
+ * - each is closed (one compact row) unless opened, and that is remembered on this device;
  * - a card opens by itself once for a new problem (not again for the same
  *   one), when it is new (a just-added account, also after a provider's
  *   sign-in), and when `openCard` asks (a search result, the OAuth return).
@@ -87,9 +86,6 @@ function apply(prev: Stored, cards: CardInfo[]): Stored {
 
 export function useCardsOpen(cards: CardInfo[], ready: boolean) {
   const [stored, setStored] = useState<Stored>(load);
-  // Two cards or fewer: open unless closed during this visit.
-  const [closedNow, setClosedNow] = useState<Record<string, boolean>>({});
-  const few = cards.length <= 2;
   // The cards' keys and problems, applied once each time they change (during
   // render, so the right cards are open on the first paint).
   const signature = cards.map((c) => `${c.key}\u0000${c.error ?? ""}`).join("\u0001");
@@ -104,12 +100,11 @@ export function useCardsOpen(cards: CardInfo[], ready: boolean) {
   useEffect(() => save(stored), [stored]);
 
   const isOpen = useCallback(
-    (key: string) => (few ? !closedNow[key] : (stored.open[key] ?? false)),
-    [few, closedNow, stored],
+    (key: string) => stored.open[key] ?? false,
+    [stored],
   );
 
   const setOpen = useCallback((key: string, open: boolean) => {
-    setClosedNow((c) => ({ ...c, [key]: !open }));
     setStored((prev) => ((prev.open[key] ?? false) === open ? prev : { ...prev, open: { ...prev.open, [key]: open } }));
   }, []);
 
