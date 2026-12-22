@@ -169,27 +169,46 @@ export function smtpServerName(host: string): string {
 }
 
 /**
- * An outgoing server as the Accounts page shows it: made from the addresses
- * that send through a custom SMTP server, one per (host, login). It has no
- * storage of its own (each address keeps its own login and password).
+ * An outgoing server as the Accounts page shows it: a row in the list of
+ * accounts, made from the addresses that send through a custom SMTP server,
+ * one per host (and port, when one host is used on several). It has no
+ * storage of its own: each address keeps its own login and password, so
+ * three addresses on one Mailgun domain are one row with three logins.
  */
 export interface OutgoingServer {
   key: string;
+  /** The service's name (Mailgun) or the host, with the port when that tells two rows apart. */
   name: string;
   host: string;
-  username: string;
+  /** The port, when the host has rows on several. */
+  port: number | null;
+  /** The addresses sending through it, each with its own login (`identity.smtp`). */
   identities: Identity[];
+  /** Its rows' keys before rows were per host (`smtp-<host>-<login>`), for links made then. */
+  formerKeys: string[];
 }
 
 export function outgoingServers(identities: Identity[]): OutgoingServer[] {
+  const custom = identities.filter((i) => i.smtp?.mode === "custom");
+  const hostOf = (i: Identity) => i.smtp!.host.trim().toLowerCase();
+  const ports = new Map<string, Set<number>>();
+  for (const i of custom) ports.set(hostOf(i), (ports.get(hostOf(i)) ?? new Set()).add(i.smtp!.port));
   const out = new Map<string, OutgoingServer>();
-  for (const i of identities) {
-    if (i.smtp?.mode !== "custom") continue;
-    const host = i.smtp.host.trim().toLowerCase();
-    const username = i.smtp.username.trim();
-    const key = `smtp-${host}-${username.toLowerCase()}`;
-    const server = out.get(key) ?? { key, name: smtpServerName(host), host, username, identities: [] };
+  for (const i of custom) {
+    const host = hostOf(i);
+    const port = ports.get(host)!.size > 1 ? i.smtp!.port : null;
+    const key = port == null ? `smtp-${host}` : `smtp-${host}:${port}`;
+    const server = out.get(key) ?? {
+      key,
+      name: port == null ? smtpServerName(host) : `${smtpServerName(host)} (${port})`,
+      host,
+      port,
+      identities: [],
+      formerKeys: [],
+    };
     server.identities.push(i);
+    const former = `smtp-${host}-${i.smtp!.username.trim().toLowerCase()}`;
+    if (!server.formerKeys.includes(former)) server.formerKeys.push(former);
     out.set(key, server);
   }
   return [...out.values()];

@@ -1295,23 +1295,88 @@ describe("Accounts", () => {
       expect(within(table).queryByTestId("identity-form")).toBeNull();
     });
 
-    it("groups addresses on one Mailgun login into one outgoing server, used by both", async () => {
-      renderIt();
-      const server = await closedCard("Mailgun");
-      expect(within(server).getByTestId("row-identity").textContent).toBe("postmaster@mg.example");
-      expect(within(server).getByTestId("row-status").textContent).toBe("2 addresses");
-      fireEvent.click(disclosure(server));
-      expect(server.textContent).toContain("smtp.mailgun.org (postmaster@mg.example)");
-      expect(within(server).getByTestId("used-by").textContent).toBe("Used by:info@here.example,news@gmail.com");
-      expect(screen.getAllByRole("article", { name: "Mailgun" })).toHaveLength(1);
-      // Following a link points at the address's row in the table on top; no card opens for it.
-      const g = await closedCard("Gmail");
-      expect(isOpen(g)).toBe(false);
-      fireEvent.click(within(server).getByRole("button", { name: "news@gmail.com" }));
-      const row = document.getElementById("address-13")!;
-      expect(screen.getByTestId("accounts-overview").contains(row)).toBe(true);
-      await waitFor(() => expect(row.classList.contains("settings-flash")).toBe(true));
-      expect(isOpen(g)).toBe(false);
+    describe("outgoing servers as rows", () => {
+      // Each address on the Mailgun domain has its own login; SendGrid is another server.
+      const sales: Identity = { ...info, id: 14, email: "sales@here.example", reply_to: "", smtp: { ...mailgun, username: "sales@mg.example" } };
+      const shop: Identity = { ...info, id: 15, email: "shop@here.example", reply_to: "", smtp: { ...mailgun, host: "smtp.sendgrid.net", username: "apikey" } };
+      const list = () => within(document.getElementById("setting-connected-accounts")!).getAllByTestId("account-card").map((r) => r.getAttribute("aria-label"));
+
+      beforeEach(() => {
+        identities = [gmailIdentity, ownIdentity, info, news, sales, shop];
+        act(() => useUiStore.setState({ settingsTab: "accounts", settingsQuery: "" }));
+      });
+
+      it("puts one row per server after the mail accounts, each address's login in its details", async () => {
+        renderIt();
+        const server = await closedCard("Mailgun");
+        // After the mail accounts, before the Google account without mail.
+        expect(list()).toEqual(["Mailbox", "Gmail", "Work", "Mailgun", "SendGrid", "anna@corp.example"]);
+        expect(document.getElementById("setting-outgoing-servers")).toBeNull();
+        expect(screen.getAllByRole("article", { name: "Mailgun" })).toHaveLength(1);
+        // Line 1: the service and how many addresses; line 2: Sending and the host, no status of its own.
+        expect(within(server).getByTestId("row-name").textContent).toBe("Mailgun");
+        expect(within(server).getByTestId("row-identity").textContent).toBe("3 addresses");
+        expect(within(server).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Sending"]);
+        expect(within(server).getByTestId("outgoing-host").textContent).toBe("smtp.mailgun.org");
+        expect(within(server).queryByTestId("row-status")).toBeNull();
+        expect(server.id).toBe("account-card-smtp-smtp.mailgun.org");
+        fireEvent.click(disclosure(server));
+        expect(server.textContent).toContain("Outgoing server: smtp.mailgun.org:587");
+        expect(within(server).getAllByTestId("outgoing-login").map((l) => l.textContent)).toEqual([
+          "info@here.example· login postmaster@mg.example",
+          "news@gmail.com· login postmaster@mg.example",
+          "sales@here.example· login sales@mg.example",
+        ]);
+        // An address's link opens its Send-through form in the table; no card opens for it.
+        const g = await closedCard("Gmail");
+        fireEvent.click(within(server).getByRole("button", { name: "Send through: news@gmail.com" }));
+        const form = await screen.findByTestId("send-through");
+        expect(screen.getByTestId("accounts-overview").contains(form)).toBe(true);
+        expect(form.closest("tr")?.id).toBe("address-13-send");
+        expect(form.closest("tr")?.previousElementSibling?.textContent).toContain("news@gmail.com");
+        await waitFor(() => expect(form.closest("tr")!.classList.contains("settings-flash")).toBe(true));
+        expect(isOpen(g)).toBe(false);
+        // So does the ⋯ menu, for every address on the server.
+        await rowMenu(server, "Send through: sales@here.example");
+        await waitFor(() => expect(screen.getByTestId("send-through").closest("tr")?.id).toBe("address-14-send"));
+        const sendgrid = await closedCard("SendGrid");
+        expect(within(sendgrid).getByTestId("row-identity").textContent).toBe("1 address");
+      });
+
+      it("has a Sending filter for them", async () => {
+        act(() => useUiStore.getState().setSettingsTabQuery("accounts", "show=sending"));
+        renderIt();
+        await screen.findByRole("article", { name: "Mailgun" });
+        const filter = within(document.getElementById("setting-connected-accounts")!).getByRole("group", { name: "Show" });
+        expect(within(filter).getByRole("button", { pressed: true }).textContent).toBe("Sending");
+        expect(list()).toEqual(["Mailgun", "SendGrid"]);
+        act(() => useUiStore.getState().setSettingsTabQuery("accounts", ""));
+      });
+
+      it("leads a search for outgoing servers to the first one's row, and a link to a row per login to its server", async () => {
+        renderIt();
+        const server = await closedCard("Mailgun");
+        act(() => useSettingsTarget.getState().request("setting-outgoing-servers"));
+        await waitFor(() => expect(isOpen(server)).toBe(true));
+        await waitFor(() => expect(server.classList.contains("settings-flash")).toBe(true));
+        fireEvent.click(disclosure(server));
+        expect(isOpen(server)).toBe(false);
+        // Rows used to be per login (account-card-smtp-<host>-<login>).
+        act(() => useSettingsTarget.getState().request("account-card-smtp-smtp.mailgun.org-sales@mg.example"));
+        await waitFor(() => expect(isOpen(server)).toBe(true));
+        expect(isOpen(await closedCard("SendGrid"))).toBe(false);
+      });
+
+      it("leads a search for outgoing servers to + Add at another server when there is none", async () => {
+        identities = [ownIdentity];
+        renderIt();
+        await closedCard("Mailbox");
+        expect(screen.queryByRole("article", { name: "Mailgun" })).toBeNull();
+        act(() => useSettingsTarget.getState().request("setting-outgoing-servers"));
+        const chooser = await screen.findByTestId("add-chooser");
+        await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("smtp"));
+        expect(chooser.contains(document.activeElement)).toBe(true);
+      });
     });
 
     it("counts an alias on its own account's card and manages it in the table, with a chip for its route", async () => {
@@ -1592,16 +1657,11 @@ describe("Accounts", () => {
       expect(next.closest("tr")?.previousElementSibling?.textContent).toContain("news@here.example");
     });
 
-    it("leads the outgoing servers' empty state to + Add at another server, and finds both choices by search", async () => {
-      identities = [ownIdentity];
-      renderIt();
-      fireEvent.click(await screen.findByTestId("outgoing-add"));
-      const chooser = await screen.findByTestId("add-chooser");
-      await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("smtp"));
-      expect(chooser.contains(document.activeElement)).toBe(true);
+    it("finds + Add's address and another-server choices by search, and the outgoing servers' rows", () => {
       const ids = (q: string) => searchSettings(q).map((e) => e.id);
       for (const q of ["alias", "send as", "from address"]) expect(ids(q), q).toContain(addTargetId("address"));
       for (const q of ["smtp", "outgoing server", "send through"]) expect(ids(q), q).toContain(addTargetId("smtp"));
+      for (const q of ["smtp", "outgoing server", "mailgun"]) expect(ids(q), q).toContain("setting-outgoing-servers");
       // Another server only where addresses can have one.
       expect(searchSettings("smtp", (r) => r !== "identity_smtp").map((e) => e.id)).not.toContain(addTargetId("smtp"));
     });
