@@ -255,7 +255,11 @@ export function exportShortcuts(preset: Exclude<ShortcutPresetId, "off">, overri
  * The change that makes a set's keys those of an exported file: an action
  * the file gives the set's own keys (or does not name) is left at them, any
  * other gets the file's keys. Keys the browser keeps and actions this
- * version does not know are left out. Null when the text is no such file.
+ * version does not know are left out. A file edited by hand may give one key
+ * to two actions (or a key that starts another's sequence): the keys are
+ * then given as the editor gives them (planKeys), one action after the
+ * other, so a later action takes a clashing key from an earlier one and no
+ * key does two things. Null when the text is no such file.
  */
 export function importShortcuts(text: string, mac: boolean): ShortcutChange | null {
   let data: unknown;
@@ -270,17 +274,22 @@ export function importShortcuts(text: string, mac: boolean): ShortcutChange | nu
   const preset = file.set;
   if (!(["gmail", "outlook", "thunderbird"] as const).includes(preset)) return null;
   const defaults = presetBindings(preset);
-  const actions: Partial<Record<ShortcutAction, readonly string[] | null>> = {};
+  // The set's own keys, then each action of the file given its keys.
+  let all: ShortcutOverridesBySet = {};
   for (const action of SHORTCUT_ACTIONS) {
     const raw = (file.keys as Record<string, unknown>)[action];
-    if (!Array.isArray(raw)) {
-      actions[action] = null;
-      continue;
-    }
+    if (!Array.isArray(raw)) continue;
     const keys = raw
       .filter((k): k is string => typeof k === "string" && k.trim() !== "" && !isReservedKey(k, mac))
       .slice(0, MAX_KEYS_PER_ACTION);
-    actions[action] = sameKeys(keys, defaults[action]) ? null : keys;
+    if (sameKeys(keys, defaults[action])) continue;
+    all = withShortcutChange(all, planKeys(preset, all[preset], action, keys, mac).change);
+  }
+  const overrides = all[preset] ?? {};
+  const actions: Partial<Record<ShortcutAction, readonly string[] | null>> = {};
+  for (const action of SHORTCUT_ACTIONS) {
+    const keys = overrides[action];
+    actions[action] = keys === undefined || sameKeys(keys, defaults[action]) ? null : [...keys];
   }
   return { preset, actions, reset: true };
 }
