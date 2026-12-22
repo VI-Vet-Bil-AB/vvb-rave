@@ -163,7 +163,7 @@ is back.
 
 ### Document editors (beta)
 
-The editors for Files (`OFFICE_EDITOR_URL`) are not in either image yet: they need an origin of
+The editors for Files (`OFFICE_EDITOR_URL`) are not in either image yet, so not in the Synology, TrueNAS and Unraid apps either: they need an origin of
 their own (a second host name or port behind your proxy). Run the
 [`rave-office`](../office/README.md#running-it) image beside this one and set
 `OFFICE_EDITOR_URL` on Rave; the previews already come from the converter inside.

@@ -402,7 +402,8 @@ new URLs and never mix cached files of two releases.
 ## All-in-one image and other installs
 
 Only the Docker stack has the editors built in (`compose.editors.yml`). They are not in
-the all-in-one image, the CasaOS and umbrelOS apps or the LXC install yet: the editors need an
+the all-in-one image (which the Synology, TrueNAS and Unraid apps run too), the CasaOS and
+umbrelOS apps or the LXC install yet: the editors need an
 origin of their own (a second published port or host name), which those setups would have to
 expose and proxy. Run this image beside the all-in-one container as above, with
 `OFFICE_EDITOR_URL` set on Rave. The converter is in the all-in-one image and the LXC install since 0.19 (both
