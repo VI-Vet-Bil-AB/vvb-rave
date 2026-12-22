@@ -3935,7 +3935,11 @@
     "noteWaiting": "Je krijgt {time} een herinnering als niemand antwoordt."
   },
   "tags": {
+    "createNamed": "Label ‘{name}’ maken",
+    "filterLabel": "Label zoeken of maken",
+    "filterPlaceholder": "Label zoeken of maken…",
     "localOnly": "Deze mailserver staat geen labels (IMAP-trefwoorden) toe in deze map. Het label wordt alleen in Rave bewaard; andere e-mailprogramma's zien het niet.",
+    "noMatches": "Geen passende labels",
     "noTagsYet": "Nog geen labels",
     "tags": "Labels"
   },

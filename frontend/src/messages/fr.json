@@ -3935,7 +3935,11 @@
     "noteWaiting": "Vous recevrez un rappel {time} si personne ne répond."
   },
   "tags": {
+    "createNamed": "Créer l’étiquette « {name} »",
+    "filterLabel": "Chercher ou créer une étiquette",
+    "filterPlaceholder": "Chercher ou créer une étiquette…",
     "localOnly": "Ce serveur de messagerie n’autorise pas les étiquettes (mots-clés IMAP) dans ce dossier. L’étiquette est conservée uniquement dans Rave ; les autres logiciels de messagerie ne la verront pas.",
+    "noMatches": "Aucune étiquette ne correspond",
     "noTagsYet": "Aucune étiquette pour l’instant",
     "tags": "Étiquettes"
   },

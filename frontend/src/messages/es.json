@@ -3935,7 +3935,11 @@
     "noteWaiting": "Recibirás un recordatorio {time} si nadie responde."
   },
   "tags": {
+    "createNamed": "Crear la etiqueta «{name}»",
+    "filterLabel": "Buscar o crear una etiqueta",
+    "filterPlaceholder": "Buscar o crear una etiqueta…",
     "localOnly": "Este servidor de correo no permite etiquetas (palabras clave IMAP) en esta carpeta. La etiqueta solo se guarda en Rave; otros programas de correo no la verán.",
+    "noMatches": "Ninguna etiqueta coincide",
     "noTagsYet": "Aún no hay etiquetas",
     "tags": "Etiquetas"
   },

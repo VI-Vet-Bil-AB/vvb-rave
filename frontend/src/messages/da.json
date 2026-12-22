@@ -3935,7 +3935,11 @@
     "noteWaiting": "Du får en påmindelse {time}, hvis ingen svarer."
   },
   "tags": {
+    "createNamed": "Opret etiketten “{name}”",
+    "filterLabel": "Find eller opret en etiket",
+    "filterPlaceholder": "Find eller opret en etiket…",
     "localOnly": "Denne mailserver tillader ikke etiketter (IMAP-nøgleord) i denne mappe. Etiketten gemmes kun i Rave; andre mailprogrammer kan ikke se den.",
+    "noMatches": "Ingen etiketter passer",
     "noTagsYet": "Ingen etiketter endnu",
     "tags": "Etiketter"
   },

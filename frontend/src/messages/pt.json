@@ -3935,7 +3935,11 @@
     "noteWaiting": "Vai receber um lembrete {time} se ninguém responder."
   },
   "tags": {
+    "createNamed": "Criar o marcador “{name}”",
+    "filterLabel": "Buscar ou criar um marcador",
+    "filterPlaceholder": "Buscar ou criar um marcador…",
     "localOnly": "Este servidor de e-mail não permite marcadores (palavras-chave IMAP) nesta pasta. O marcador fica salvo só no Rave; outros programas de e-mail não vão vê-lo.",
+    "noMatches": "Nenhum marcador corresponde",
     "noTagsYet": "Nenhum marcador ainda",
     "tags": "Marcadores"
   },

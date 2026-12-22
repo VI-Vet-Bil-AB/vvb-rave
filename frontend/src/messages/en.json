@@ -3935,7 +3935,11 @@
     "noteWaiting": "You will be reminded {time} if nobody replies."
   },
   "tags": {
+    "createNamed": "Create tag “{name}”",
+    "filterLabel": "Find or create a tag",
+    "filterPlaceholder": "Find or create a tag…",
     "localOnly": "This mail server does not allow tags (IMAP keywords) in this folder. The tag is kept in Rave only; other mail programs won't see it.",
+    "noMatches": "No matching tags",
     "noTagsYet": "No tags yet",
     "tags": "Tags"
   },
