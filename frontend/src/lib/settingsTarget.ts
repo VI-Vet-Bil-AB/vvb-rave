@@ -29,6 +29,8 @@ export function focusSettingsTarget(id: string, smooth = true): void {
   useSettingsTarget.getState().request(id);
   let tries = 0;
   const find = () => {
+    // Gone (a test's page torn down while still looking): stop.
+    if (typeof document === "undefined") return;
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView?.({ block: "center", behavior: smooth ? "smooth" : "auto" });
