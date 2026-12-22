@@ -14,7 +14,7 @@ import { useComposeStore } from "@/stores/useComposeStore";
 import { createMatcher, eventMatchesAny, isMacPlatform, isTypingTarget } from "@/lib/shortcuts/engine";
 import { ALLOWED_WHILE_TYPING, NOTES_ONLY, type ShortcutAction } from "@/lib/shortcuts/presets";
 import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
-import { noteImplicitSelection, runLastUndo, runShortcutHandler, runShortcutHandlerSoon } from "@/lib/shortcuts/handlers";
+import { noteImplicitSelection, noteSingleMessageSelection, runLastUndo, runShortcutHandler, runShortcutHandlerSoon } from "@/lib/shortcuts/handlers";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
 import { focusMailSearch } from "@/lib/crossView";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
@@ -56,7 +56,8 @@ const BULK_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "star
 /**
  * With no message open and nothing selected, these act on the list's cursor
  * row (Gmail): through the selection bar, as if the row were selected, so a
- * conversation's row takes its whole conversation and a move offers Undo.
+ * conversation's row takes its whole conversation (a line of an expanded
+ * conversation only its own message) and a move offers Undo.
  */
 const CURSOR_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "markRead", "markUnread", "moveTo", "label", "snooze", "mute", "moreActions"]);
 /** Of those, the ones that open a menu: closed without a pick, the row is no longer selected. */
@@ -338,7 +339,12 @@ export function useKeyboardShortcuts() {
         if (next && !(next.folder === activeFolder && next.uid === cursor)) moveCursor(next);
       }
       noteImplicitSelection(CURSOR_MENUS.has(action) ? key : null);
-      ui.selectAllMessages([key]);
+      // On a line of an expanded conversation: that message alone (as with
+      // it open); on a conversation's row: the whole conversation.
+      const picked = [key];
+      const line = state.current.hasActiveSearch ? null : useConversationRowsStore.getState().order?.find((r) => r.folder === activeFolder && r.uid === cursor);
+      noteSingleMessageSelection(line?.sub ? picked : null);
+      ui.selectAllMessages(picked);
       runShortcutHandlerSoon("bulk", action);
       return true;
     }

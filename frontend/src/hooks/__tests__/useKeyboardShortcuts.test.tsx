@@ -85,7 +85,7 @@ vi.mock("@/hooks/useReplyIdentity", () => ({
 
 import { useKeyboardShortcuts } from "../useKeyboardShortcuts";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
-import { takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
+import { isSingleMessageSelection, takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
 
 const press = (key: string, init: KeyboardEventInit = {}) =>
   act(() => {
@@ -903,6 +903,42 @@ describe("useKeyboardShortcuts", () => {
       mockUiState.selectAllMessages.mockClear();
       press("#", { shiftKey: true });
       expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+    });
+
+    // An expanded conversation (row 11: 11, 5 and 4 under it) and a collapsed
+    // one (row 8): a key on a line under a row takes that message alone, one
+    // on a conversation's row the whole conversation.
+    it("on a line of an expanded conversation a key takes that message alone, on a conversation's row the whole conversation", () => {
+      const bulk = { delete: vi.fn(), archive: vi.fn() };
+      renderHook(() => useShortcutHandlers("bulk", bulk));
+      mockMessages.splice(0, mockMessages.length, { uid: 11, folder_name: "INBOX", flags: "" }, { uid: 8, folder_name: "INBOX", flags: "" });
+      act(() => useConversationRowsStore.getState().setOrder([
+        { folder: "INBOX", uid: 11, sub: true },
+        { folder: "INBOX", uid: 5, sub: true },
+        { folder: "INBOX", uid: 4, sub: true },
+        { folder: "INBOX", uid: 8 },
+      ]));
+      try {
+        mockUiState.listCursorUid = 5;
+        const { rerender } = renderHook(() => useKeyboardShortcuts());
+        press("#", { shiftKey: true });
+        expect(bulk.delete).toHaveBeenCalledTimes(1);
+        const single = mockUiState.selectAllMessages.mock.lastCall![0];
+        expect(single).toEqual([5]);
+        expect(isSingleMessageSelection(single)).toBe(true);
+        // Another selection of the same message is a row's again.
+        expect(isSingleMessageSelection([5])).toBe(false);
+
+        mockUiState.listCursorUid = 8;
+        rerender();
+        press("e");
+        expect(bulk.archive).toHaveBeenCalledTimes(1);
+        const row = mockUiState.selectAllMessages.mock.lastCall![0];
+        expect(row).toEqual([8]);
+        expect(isSingleMessageSelection(row)).toBe(false);
+      } finally {
+        act(() => useConversationRowsStore.getState().setOrder(null));
+      }
     });
 
     it("with rows selected the keys take the selection, not the cursor's row", () => {

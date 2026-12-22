@@ -80,6 +80,26 @@ export function takeImplicitSelection(): MessageSelectionKey | null {
   return key;
 }
 
+// ----- One message of a conversation -----
+
+let singleSelection: readonly MessageSelectionKey[] | null = null;
+
+/**
+ * The list's cursor was on one message of an expanded conversation (a line
+ * under its row) when a key selected it: the selection bar acts on that
+ * message alone, not on its whole conversation as for a conversation's row.
+ * `selection` is the very list handed to the store, so any other selection
+ * made later (even of the same row) is not taken for it.
+ */
+export function noteSingleMessageSelection(selection: readonly MessageSelectionKey[] | null): void {
+  singleSelection = selection;
+}
+
+/** Whether this selection is the one noted by noteSingleMessageSelection. */
+export function isSingleMessageSelection(selection: readonly MessageSelectionKey[]): boolean {
+  return singleSelection !== null && selection === singleSelection;
+}
+
 // ----- The last Undo offered -----
 
 let lastUndo: { run: () => void; until: number } | null = null;

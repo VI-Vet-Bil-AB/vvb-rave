@@ -20,7 +20,7 @@ import { useSnoozedFolder } from "@/hooks/useSnooze";
 import { useSnoozeWithUndo, useUnsnoozeNow } from "./SnoozeMenu";
 import { mutedKey, useMutedMessages, useMuteWithUndo, useUnmuteNow } from "@/hooks/useMute";
 import { translate, useTranslations } from "@/lib/i18n";
-import { rememberUndo, takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
+import { isSingleMessageSelection, rememberUndo, takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
 import { findSpecialFolder } from "@/lib/swipe";
 import type { BulkMessageOpResponse } from "@/types/generated/BulkMessageOpResponse";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
@@ -123,7 +123,9 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   // A folder's list with conversations on: its rows stand for conversations.
   const conversationView = useUiStore((s) => s.conversationView);
   const listSet = shownSet && "folder" in shownSet ? shownSet : null;
-  const rowsAreConversations = conversationView && !acrossFolders;
+  // A key on a line of an expanded conversation selected that one message
+  // (useKeyboardShortcuts): it is not a conversation's row.
+  const rowsAreConversations = conversationView && !acrossFolders && !isSingleMessageSelection(selectedUids);
 
   /**
    * The messages the selection stands for, by folder: in conversation view

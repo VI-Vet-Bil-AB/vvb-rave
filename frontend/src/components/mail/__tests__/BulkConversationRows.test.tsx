@@ -6,7 +6,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { answerConfirm } from "@/test/confirm";
 import { BulkActionBar } from "../BulkActionBar";
 import { toast } from "sonner";
-import { noteImplicitSelection, runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
+import { noteImplicitSelection, noteSingleMessageSelection, runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
 
 const FOLDERS = ["INBOX", "Archive", "Trash", "Spam", "Homelab", "Snoozed"].map((name) => ({ name, id: `id-${name}`, attributes: [], unread_count: 0, total_count: 0 }));
 
@@ -131,6 +131,28 @@ describe("Acting on conversation rows", () => {
     await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(1));
     expect(bodies("/messages/id-Homelab/conversations")).toEqual([{ uids: [11], list: "unread=1" }]);
     expect(bodies("/messages/move/bulk")[0]).toMatchObject({ to_folder: "id-Archive", uids: CONVERSATIONS[11] });
+  });
+
+  it("a key on one message of an expanded conversation takes that message alone", async () => {
+    // Selected by # on the line of message 5 under row 11 (useKeyboardShortcuts).
+    const picked = [5];
+    noteSingleMessageSelection(picked);
+    useUiStore.setState({ selectedMessageUids: picked });
+    render(<BulkActionBar />, { wrapper: wrapper() });
+    act(() => {
+      runShortcutHandler("bulk", "delete");
+    });
+    await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(1));
+    expect(bodies("/messages/id-Homelab/conversations")).toEqual([]);
+    expect(bodies("/messages/move/bulk")[0]).toMatchObject({ to_folder: "id-Trash", uids: [5] });
+
+    // The row's own selection (the same message, selected by hand) is its conversation again.
+    api.post.mockClear();
+    act(() => useUiStore.setState({ selectedMessageUids: [11] }));
+    fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(1));
+    expect(bodies("/messages/move/bulk")[0]).toMatchObject({ to_folder: "id-Archive", uids: CONVERSATIONS[11] });
+    noteSingleMessageSelection(null);
   });
 
   it("rows already gone are reported and the list loaded again instead of nothing happening", async () => {
