@@ -101,4 +101,11 @@
     <string name="push_offer_message">Rave kan give dig besked på denne telefon, når der kommer nye mails eller chatbeskeder. Du kan ændre det senere under Indstillinger → Notifikationer.</string>
     <string name="push_offer_yes">Slå til</string>
     <string name="push_offer_later">Ikke nu</string>
+    <string name="scan_shortcut">Scan</string>
+    <string name="scan_shortcut_long">Scan et dokument</string>
+    <string name="scan_downloading">Henter dokumentscanneren…</string>
+    <string name="scan_page_taken">Sider indtil videre: %1$d</string>
+    <string name="scan_page_message">Tag et billede af næste side, eller afslut og gem.</string>
+    <string name="scan_next_page">Næste side</string>
+    <string name="scan_finish">Færdig</string>
 </resources>

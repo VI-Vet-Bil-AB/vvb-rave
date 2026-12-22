@@ -194,7 +194,9 @@ class BridgeLoginTest {
         assertEquals("b", ok.getJSONObject("fields").getString("a"))
         val busy = JSONObject(BridgeProtocol.bridgeLoginResult("r1", BridgeProtocol.LoginStatus.BUSY))
         assertFalse(busy.has("fields"))
-        assertEquals(true, JSONObject(BridgeProtocol.capabilities(true)).getBoolean("bridge_login"))
+        val caps = JSONObject(BridgeProtocol.capabilities(bridgeLogin = true, scan = false))
+        assertEquals(true, caps.getBoolean("bridge_login"))
+        assertEquals(false, caps.getBoolean("scan"))
     }
 
     @Test

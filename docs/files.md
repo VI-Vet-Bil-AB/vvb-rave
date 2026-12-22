@@ -20,6 +20,15 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   retry it, and says why one failed (quota, too large, a name that cannot be used). When names
   are taken it asks once per upload: keep both (a number is added), a new version of the file
   that is there, or skip them.
+- **Scan** (in the Android app): *Upload → Scan a document*, or *Scan a document* under the
+  round ＋ on a phone, and the app icon's *Scan* shortcut (a long press). With Google Play
+  services the app uses Google's document scanner: it finds the page's edges, straightens and
+  cleans it up, takes several pages, and gives one PDF; the app needs no camera permission for
+  it. Without Play services (or when the scanner cannot be had) the camera takes one picture per
+  page, uploaded as JPEGs without that cleanup. Rave then asks for the folder (the one open, or
+  for the shortcut the one the last scan went to) and the name (*Scan 2026-12-22 14.05*, a number
+  added per picture) and uploads it as any other upload; the text is read (OCR) as for any PDF or
+  picture, so the scan can be searched for. At most 50 MB a scan. Not in a browser.
 - **The list**: folders first, sorted by name, change date, size or type; a click on a name
   opens a folder or previews a file (images, PDFs, text; office files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or

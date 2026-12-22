@@ -29,6 +29,9 @@ sealed class PageMessage {
     /** Sign in to a chat network in the app for a bridge's cookies step (see [BridgeLogin]). */
     data class BridgeLoginStart(val request: BridgeLogin.Request) : PageMessage()
 
+    /** Scan a document for Files (see [Scan]); answered by `scan-result` with the same [id]. */
+    data class ScanStart(val id: String) : PageMessage()
+
     /**
      * App-internal, not part of the page contract: a chunk of a `blob:` download, sent by the
      * reader script the app itself injects (see BlobDownloads).
@@ -74,6 +77,7 @@ object BridgeProtocol {
                 html = o.optStringOrNull("html")?.takeIf { it.isNotBlank() } ?: return null,
             )
             "bridge-login" -> PageMessage.BridgeLoginStart(BridgeLogin.parse(o) ?: return null)
+            "scan" -> PageMessage.ScanStart(o.optStringOrNull("id")?.takeIf { Scan.isSafeId(it) } ?: return null)
             "download-chunk" -> PageMessage.DownloadChunk(
                 id = o.optStringOrNull("id") ?: return null,
                 seq = o.optInt("seq", -1).takeIf { it >= 0 } ?: return null,
@@ -128,8 +132,32 @@ object BridgeProtocol {
     fun resume(): String = JSONObject().put("type", "resume").toString()
 
     /** What this app can do, sent after each `ready` (older apps send nothing). */
-    fun capabilities(bridgeLogin: Boolean): String =
-        JSONObject().put("type", "capabilities").put("bridge_login", bridgeLogin).toString()
+    fun capabilities(bridgeLogin: Boolean, scan: Boolean): String =
+        JSONObject().put("type", "capabilities").put("bridge_login", bridgeLogin).put("scan", scan).toString()
+
+    /**
+     * The answer to `scan` (or, with the id [Scan.APP_STARTED], a scan the app started itself):
+     * the files as base64 when [status] is OK, and [method] that made them.
+     */
+    fun scanResult(id: String, status: Scan.Status, method: Scan.Method? = null, files: List<Attachment> = emptyList()): String =
+        JSONObject()
+            .put("type", "scan-result")
+            .put("id", id)
+            .put("status", status.wire)
+            .apply {
+                if (method != null) put("method", method.wire)
+                if (status == Scan.Status.OK) {
+                    put(
+                        "files",
+                        JSONArray().apply {
+                            files.forEach { f ->
+                                put(JSONObject().put("name", f.name).put("type", f.type).put("data", Base64.getEncoder().encodeToString(f.data)))
+                            }
+                        },
+                    )
+                }
+            }
+            .toString()
 
     /** Statuses of `bridge-login-result`. */
     enum class LoginStatus(val wire: String) { OK("ok"), CANCELLED("cancelled"), BUSY("busy"), UNSUPPORTED("unsupported"), ERROR("error") }

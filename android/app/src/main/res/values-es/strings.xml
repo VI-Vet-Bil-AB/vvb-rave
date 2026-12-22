@@ -103,4 +103,11 @@
     <string name="push_offer_message">Rave puede avisarte en este teléfono cuando lleguen correos o mensajes de chat nuevos. Puedes cambiarlo más tarde en Ajustes → Notificaciones.</string>
     <string name="push_offer_yes">Activar</string>
     <string name="push_offer_later">Ahora no</string>
+    <string name="scan_shortcut">Escanear</string>
+    <string name="scan_shortcut_long">Escanear un documento</string>
+    <string name="scan_downloading">Obteniendo el escáner de documentos…</string>
+    <string name="scan_page_taken">Páginas hasta ahora: %1$d</string>
+    <string name="scan_page_message">Haz una foto de la página siguiente, o termina y guarda.</string>
+    <string name="scan_next_page">Página siguiente</string>
+    <string name="scan_finish">Listo</string>
 </resources>

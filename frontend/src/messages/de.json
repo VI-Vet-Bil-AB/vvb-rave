@@ -6869,6 +6869,17 @@
         "presentation": "Unbenannte Präsentation"
       }
     },
+    "scan": {
+      "menu": "Dokument scannen",
+      "title": "Scan speichern",
+      "defaultName": "Scan {date}",
+      "hintScanner": "Ein PDF. Rave liest den Text nach dem Hochladen, damit du danach suchen kannst.",
+      "hintCamera": "{count, plural, one {Ein Foto} other {# Fotos, eins pro Seite}}. Rave liest den Text nach dem Hochladen, damit du danach suchen kannst.",
+      "busy": "Es ist bereits ein Scan geöffnet.",
+      "unsupported": "Dieses Telefon kann nicht scannen (keine Kamera-App).",
+      "tooLarge": "Der Scan ist zu groß (höchstens 50 MB).",
+      "failed": "Der Scan konnte nicht gelesen werden. Versuche es erneut."
+    },
     "cannotMoveIntoItself": "Ein Ordner kann nicht in sich selbst oder in einen Ordner darin verschoben werden.",
     "saveToFilesTitle": "In Dateien speichern",
     "saveToDefault": "In „Meine Dateien › Saved from mail“ speichern",

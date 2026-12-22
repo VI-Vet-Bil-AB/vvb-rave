@@ -112,6 +112,11 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    implementation(libs.mlkit.document.scanner) {
+        // ML Kit's common library brings AppCompat (and emoji2) along; the scanner's client only
+        // hands over to Play services and needs none of it (about 400 KB of the APK).
+        exclude(group = "androidx.appcompat")
+    }
     constraints {
         implementation(libs.androidx.fragment) { because("Play flags Firebase's old fragment as outdated") }
     }

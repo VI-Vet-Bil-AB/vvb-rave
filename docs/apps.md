@@ -65,6 +65,7 @@ platform documents, not something Rave has been tried on.
 | **Back button** | browser Back steps through views [^back] | Alt+← or a mouse's back button | system Back steps through views | edge swipe *(not yet tested)* | system Back closes what is open, then leaves [^back] |
 | **Passkeys** | ✓ [^passkeys] | ✓ | ✓ | ✓ *(not yet tested)* | *partial* *(not yet tested)* [^passkeys-app] |
 | **Printing a message** | ✓ | ✓ | ✓ *(not yet tested)* | ✓ *(not yet tested)* | ✓ Android's print service, *Save as PDF* [^print] |
+| **Scan paper into Files** | – | – | – | – | ✓ Google's document scanner, else the camera *(not yet tested)* [^scan] |
 | **Push passes through** | the browser maker's push service | the browser maker's push service | Google (Chrome's push service) | Apple | Google (FCM) and the push relay |
 
 Push content is always encrypted end to end between your server and the device (RFC 8291); the
@@ -171,6 +172,11 @@ push services see only ciphertext and timing. Details for the app: [privacy of a
     server reachable only on your own network cannot pass that check: add passkeys in a browser
     and sign in to the app with your password (and TOTP).
 
+[^scan]: *Scan a document* in Files and the app icon's *Scan* shortcut. With Google Play services
+    the document scanner gives one cleaned-up PDF of several pages, without a camera permission;
+    without them, the camera takes one picture per page. In a browser, *Upload* on a phone offers
+    the camera through the file picker instead (no edge detection).
+
 [^print]: Browsers print the message from a hidden sandboxed frame in the page, so the print
     dialog opens over Rave. The app's WebView cannot print by itself: the page hands the same
     sandboxed document to the app, which prints it with Android's print service (a printer or
@@ -216,6 +222,12 @@ include a mail service: it connects to your Rave server.
 4. Turn notifications on in Rave under Settings → Notifications and allow them when Android asks.
    This needs `NATIVE_PUSH_RELAY` on the server: see [Android app and push](android.md).
 5. Open a `mailto:` link once and choose Rave Mail and *Always*.
+
+**Scanning** (Files): *Scan a document* in Files, or *Scan* on a long press of the app icon, scans
+paper into Files: Google's document scanner on phones with Play services (edges, perspective,
+cleanup, several pages in one PDF, no camera permission), the camera one picture per page on phones
+without. Rave asks for the folder and name and reads the text afterwards, so the scan can be
+searched for. See [Files](files.md#working-with-files).
 
 *Change server* (on the error screen, and on a long press of the app icon) signs you out and
 removes everything the app has stored. The app and the installed PWA can be used side by side;

@@ -103,4 +103,11 @@
     <string name="push_offer_message">O Rave pode avisá-lo neste telemóvel quando chegarem novos e-mails ou mensagens de chat. Pode alterar isto mais tarde em Definições → Notificações.</string>
     <string name="push_offer_yes">Ativar</string>
     <string name="push_offer_later">Agora não</string>
+    <string name="scan_shortcut">Digitalizar</string>
+    <string name="scan_shortcut_long">Digitalizar um documento</string>
+    <string name="scan_downloading">A obter o digitalizador de documentos…</string>
+    <string name="scan_page_taken">Páginas até agora: %1$d</string>
+    <string name="scan_page_message">Fotografe a página seguinte, ou termine e guarde.</string>
+    <string name="scan_next_page">Página seguinte</string>
+    <string name="scan_finish">Concluído</string>
 </resources>

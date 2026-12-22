@@ -6869,6 +6869,17 @@
         "presentation": "Presentasjon uten navn"
       }
     },
+    "scan": {
+      "menu": "Skann et dokument",
+      "title": "Lagre skanningen",
+      "defaultName": "Skanning {date}",
+      "hintScanner": "Én PDF. Rave leser teksten etter opplastingen, så du kan søke etter den.",
+      "hintCamera": "{count, plural, one {Ett bilde} other {# bilder, ett per side}}. Rave leser teksten etter opplastingen, så du kan søke etter den.",
+      "busy": "En skanning er allerede åpen.",
+      "unsupported": "Denne telefonen kan ikke skanne (ingen kameraapp).",
+      "tooLarge": "Skanningen er for stor (maks 50 MB).",
+      "failed": "Skanningen kunne ikke leses. Prøv igjen."
+    },
     "cannotMoveIntoItself": "En mappe kan ikke flyttes inn i seg selv eller i en mappe inni den.",
     "saveToFilesTitle": "Lagre i Filer",
     "saveToDefault": "Lagre i «Mine filer › Saved from mail»",

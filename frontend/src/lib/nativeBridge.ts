@@ -24,6 +24,9 @@
  *   WebView of its own, picks the fields (the step's spec) out of cookies,
  *   localStorage, request headers and `extract_js`, and answers
  *   `bridge-login-result`. One at a time; only if `capabilities` said so.
+ * - `scan` `{id}`: scan a document for Files (Google's document scanner, or
+ *   the camera without it); the app answers `scan-result`. One at a time;
+ *   only if `capabilities` said so.
  *
  * App → page
  * - `push-registration` `{device_id, push_ref, p256dh, auth, name}`: the page
@@ -36,10 +39,16 @@
  * - `resume`: the app came back after a while in the background (the page may
  *   not have seen visibilitychange); it reconnects and refetches mail as on
  *   coming back visible (see lib/mailResume).
- * - `capabilities` `{bridge_login}`: after each `ready` (older apps send
- *   nothing): what this app can do.
+ * - `capabilities` `{bridge_login, scan}`: after each `ready` (older apps send
+ *   nothing, or no `scan`): what this app can do.
  * - `bridge-login-result` `{id, status, fields?}`: `status` ok (with
  *   `fields`, id → value as stored), cancelled, busy, unsupported or error.
+ * - `scan-result` `{id, status, method?, files?: [{name, type, data}]}`:
+ *   `status` ok (with `files`, base64: one PDF from the scanner, or one JPEG
+ *   a page from the camera), cancelled, busy, unsupported, too-large or
+ *   error; `method` scanner or camera. `id` "" is a scan the app started
+ *   itself (its *Scan* shortcut): it waits as the pending scan (below) for
+ *   Files to take it.
  */
 
 import { hashToView } from "@/lib/urlState";
@@ -76,11 +85,20 @@ export type AppMessage =
   | { type: "open"; hash: string }
   | { type: "back" }
   | { type: "resume" }
-  | { type: "capabilities"; bridge_login: boolean }
-  | { type: "bridge-login-result"; id: string; status: BridgeLoginStatus; fields: Record<string, string> };
+  | { type: "capabilities"; bridge_login: boolean; scan: boolean }
+  | { type: "bridge-login-result"; id: string; status: BridgeLoginStatus; fields: Record<string, string> }
+  | ({ type: "scan-result"; id: string } & ScanResult);
 
 export type BridgeLoginStatus = "ok" | "cancelled" | "busy" | "unsupported" | "error";
 const LOGIN_STATUSES: BridgeLoginStatus[] = ["ok", "cancelled", "busy", "unsupported", "error"];
+
+export type ScanStatus = "ok" | "cancelled" | "busy" | "unsupported" | "too-large" | "error";
+const SCAN_STATUSES: ScanStatus[] = ["ok", "cancelled", "busy", "unsupported", "too-large", "error"];
+/** The document scanner (one PDF), or the camera (a JPEG a page). */
+export type ScanMethod = "scanner" | "camera";
+export type ScanResult = { status: ScanStatus; method: ScanMethod | null; files: ComposeAttachment[] };
+/** A scan's files as the app sends them (base64): its limit is 50 MB in all. */
+const SCAN_MAX_CHARS = 70_000_000;
 
 function bridge(): Bridge | null {
   if (typeof window === "undefined") return null;
@@ -168,7 +186,7 @@ export function parseAppMessage(raw: unknown): AppMessage | null {
     case "resume":
       return { type: "resume" };
     case "capabilities":
-      return { type: "capabilities", bridge_login: m.bridge_login === true };
+      return { type: "capabilities", bridge_login: m.bridge_login === true, scan: m.scan === true };
     case "bridge-login-result": {
       const status = LOGIN_STATUSES.find((x) => x === m.status);
       if (typeof m.id !== "string" || !status) return null;
@@ -177,6 +195,25 @@ export function parseAppMessage(raw: unknown): AppMessage | null {
         for (const [k, v] of Object.entries(m.fields as Record<string, unknown>)) if (typeof v === "string" && v.length <= 65_536) fields[k] = v;
       }
       return { type: "bridge-login-result", id: m.id, status, fields };
+    }
+    case "scan-result": {
+      const status = SCAN_STATUSES.find((x) => x === m.status);
+      if (typeof m.id !== "string" || m.id.length > 100 || !status) return null;
+      const method = m.method === "scanner" || m.method === "camera" ? m.method : null;
+      const list = status === "ok" && Array.isArray(m.files) ? m.files : [];
+      let total = 0;
+      const files: ComposeAttachment[] = [];
+      for (const f of list) {
+        if (!f || typeof f !== "object") continue;
+        const a = f as Record<string, unknown>;
+        if (typeof a.data !== "string" || a.data === "") continue;
+        total += a.data.length;
+        if (total > SCAN_MAX_CHARS) return { type: "scan-result", id: m.id, status: "too-large", method, files: [] };
+        files.push({ name: str(a.name, 255) || "scan", type: str(a.type, 200) || "application/octet-stream", data: a.data });
+      }
+      // "ok" without a file is nothing scanned.
+      if (status === "ok" && files.length === 0) return { type: "scan-result", id: m.id, status: "error", method, files };
+      return { type: "scan-result", id: m.id, status, method, files };
     }
     default:
       return null;
@@ -203,7 +240,9 @@ export function onAppMessage(handler: Handler): () => void {
   b.onmessage = (event) => {
     const message = parseAppMessage(event?.data);
     if (!message) return;
-    if (message.type === "capabilities") setCapabilities({ bridgeLogin: message.bridge_login });
+    if (message.type === "capabilities") setCapabilities({ bridgeLogin: message.bridge_login, scan: message.scan });
+    // A scan nobody here asked for (the app's shortcut, or a page reloaded meanwhile): kept for Files.
+    if (message.type === "scan-result" && !scanWaiting.has(message.id) && message.status === "ok") setPendingScan(message);
     for (const h of [...handlers]) h(message);
   };
   return () => {
@@ -295,13 +334,13 @@ export function attachmentToFile(a: ComposeAttachment): File | null {
 
 // --- what the app can do (its `capabilities` message) ----------------------
 
-export type AppCapabilities = { bridgeLogin: boolean };
-const NO_CAPABILITIES: AppCapabilities = { bridgeLogin: false };
+export type AppCapabilities = { bridgeLogin: boolean; scan: boolean };
+const NO_CAPABILITIES: AppCapabilities = { bridgeLogin: false, scan: false };
 let capabilities = NO_CAPABILITIES;
 const capabilityListeners = new Set<() => void>();
 
 function setCapabilities(c: AppCapabilities): void {
-  if (c.bridgeLogin === capabilities.bridgeLogin) return;
+  if (c.bridgeLogin === capabilities.bridgeLogin && c.scan === capabilities.scan) return;
   capabilities = c;
   for (const l of [...capabilityListeners]) l();
 }
@@ -375,4 +414,64 @@ export function startBridgeLogin(req: BridgeLoginRequest): Promise<BridgeLoginRe
       extract_js: req.extractJs ?? null,
     });
   });
+}
+
+// --- scanning a document for Files ------------------------------------------
+
+/** Scan requests waiting for their answer (their results are not pending scans). */
+const scanWaiting = new Set<string>();
+let scanSeq = 0;
+
+/**
+ * Scan a document in the app (only when `capabilities.scan`): its files, or
+ * why there are none. Outside the app: unsupported.
+ */
+export function startScan(): Promise<ScanResult> {
+  const id = `scan-${Date.now().toString(36)}-${++scanSeq}`;
+  return new Promise((resolve) => {
+    if (!isNativeApp()) {
+      resolve({ status: "unsupported", method: null, files: [] });
+      return;
+    }
+    scanWaiting.add(id);
+    const off = onAppMessage((m) => {
+      if (m.type !== "scan-result" || m.id !== id) return;
+      off();
+      scanWaiting.delete(id);
+      resolve({ status: m.status, method: m.method, files: m.files });
+    });
+    postToApp({ type: "scan", id });
+  });
+}
+
+/** A scan that came without a request, waiting for Files (in memory: it may be large). */
+export type PendingScan = ScanResult & { at: number };
+const PENDING_SCAN_MAX_AGE_MS = 30 * 60_000;
+let pendingScan: PendingScan | null = null;
+const pendingScanListeners = new Set<() => void>();
+
+function setPendingScan(r: ScanResult): void {
+  pendingScan = { status: r.status, method: r.method, files: r.files, at: Date.now() };
+  for (const l of [...pendingScanListeners]) l();
+}
+
+/** The scan waiting for Files, taken (once); null when none or too old. */
+export function takePendingScan(): ScanResult | null {
+  const p = pendingScan;
+  pendingScan = null;
+  if (!p || Date.now() - p.at > PENDING_SCAN_MAX_AGE_MS) return null;
+  return { status: p.status, method: p.method, files: p.files };
+}
+
+/** Whether a scan waits for Files. */
+export function hasPendingScan(): boolean {
+  return pendingScan !== null;
+}
+
+/** Told when a scan arrives that waits for Files. */
+export function subscribePendingScan(listener: () => void): () => void {
+  pendingScanListeners.add(listener);
+  return () => {
+    pendingScanListeners.delete(listener);
+  };
 }

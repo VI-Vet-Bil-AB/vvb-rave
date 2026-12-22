@@ -6869,6 +6869,17 @@
         "presentation": "Untitled presentation"
       }
     },
+    "scan": {
+      "menu": "Scan a document",
+      "title": "Save the scan",
+      "defaultName": "Scan {date}",
+      "hintScanner": "One PDF. Rave reads its text after the upload, so you can search for it.",
+      "hintCamera": "{count, plural, one {One picture} other {# pictures, one per page}}. Rave reads the text after the upload, so you can search for it.",
+      "busy": "A scan is already open.",
+      "unsupported": "This phone cannot scan (no camera app).",
+      "tooLarge": "The scan is too large (at most 50 MB).",
+      "failed": "The scan could not be read. Try again."
+    },
     "cannotMoveIntoItself": "A folder can't go into itself or a folder inside it.",
     "saveToFilesTitle": "Save to Files",
     "saveToDefault": "Save to “My files › Saved from mail”",

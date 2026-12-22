@@ -8,9 +8,11 @@ import { ApiRequestError } from "@/lib/apiErrors";
 import { translate } from "@/lib/i18n";
 import { textToHtml } from "@/lib/mailto";
 import { getLayout } from "@/lib/layout";
+import { scanProblem } from "@/lib/scan";
 import {
   attachmentToFile,
   clearPendingCompose,
+  hasPendingScan,
   isAppHash,
   isNativeApp,
   onAppMessage,
@@ -212,6 +214,14 @@ export function useNativeBridge(): void {
         case "back":
           postToApp({ type: "back-result", handled: handleBack() });
           break;
+        case "scan-result": {
+          // A scan from the app's shortcut waits for Files (FilesPanel asks where it goes).
+          if (hasPendingScan() && !window.location.hash.startsWith("#/files")) window.location.hash = "#/files";
+          // Nothing came of it: say why (a scan Files asked for says so there).
+          const problem = m.id === "" ? scanProblem(m.status) : null;
+          if (problem) toast.error(translate("files.scan")(problem));
+          break;
+        }
       }
     });
 

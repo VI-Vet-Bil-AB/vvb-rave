@@ -6869,6 +6869,17 @@
         "presentation": "Apresentação sem título"
       }
     },
+    "scan": {
+      "menu": "Digitalizar um documento",
+      "title": "Guardar a digitalização",
+      "defaultName": "Digitalização {date}",
+      "hintScanner": "Um PDF. O Rave lê o texto depois do envio, para que o possa pesquisar.",
+      "hintCamera": "{count, plural, one {Uma foto} other {# fotos, uma por página}}. O Rave lê o texto depois do envio, para que o possa pesquisar.",
+      "busy": "Já está aberta uma digitalização.",
+      "unsupported": "Este telefone não consegue digitalizar (sem app de câmara).",
+      "tooLarge": "A digitalização é demasiado grande (máximo 50 MB).",
+      "failed": "Não foi possível ler a digitalização. Tente novamente."
+    },
     "cannotMoveIntoItself": "Uma pasta não pode ser movida para dentro de si mesma nem de uma pasta dentro dela.",
     "saveToFilesTitle": "Salvar em Arquivos",
     "saveToDefault": "Salvar em «Meus arquivos › Saved from mail»",
