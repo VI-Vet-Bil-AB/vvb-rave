@@ -295,6 +295,7 @@ pub fn reorder(conn: &Connection, ids: &[i64]) -> R<()> {
 }
 
 /// What a rule looks at in a file.
+#[derive(Clone, Copy)]
 pub struct Facts<'a> {
     pub name: &'a str,
     /// The folders it is in, from the top.
@@ -304,19 +305,49 @@ pub struct Facts<'a> {
     pub sender: Option<&'a str>,
 }
 
-fn holds(c: &DocRuleCondition, f: &Facts) -> bool {
-    let has = |hay: &str, needle: &str| hay.to_lowercase().contains(&needle.to_lowercase());
+/// The facts in lower case, once per run: the text is up to 1 MB, and
+/// every `text` condition of every rule looks at it (lowered when the
+/// first one does).
+struct Lowered<'a> {
+    name: String,
+    folders: &'a [i64],
+    /// As it is, for regular expressions (case-insensitive themselves).
+    raw: &'a str,
+    text: std::cell::OnceCell<String>,
+    sender: Option<String>,
+}
+
+impl Lowered<'_> {
+    fn text(&self) -> &str {
+        self.text.get_or_init(|| self.raw.to_lowercase())
+    }
+}
+
+impl<'a> Facts<'a> {
+    fn lowered(&self) -> Lowered<'a> {
+        Lowered {
+            name: self.name.to_lowercase(),
+            folders: self.folders,
+            raw: self.text,
+            text: std::cell::OnceCell::new(),
+            sender: self.sender.map(str::to_lowercase),
+        }
+    }
+}
+
+fn holds(c: &DocRuleCondition, f: &Lowered) -> bool {
+    let has = |hay: &str| hay.contains(&c.value.to_lowercase());
     match c.kind.as_str() {
         "folder" => c.folder_id.is_some_and(|id| f.folders.contains(&id)),
-        "name" => has(f.name, &c.value),
-        "text" => has(f.text, &c.value),
-        "sender" => f.sender.is_some_and(|s| has(s, &c.value)),
-        "regex" => regex(&c.value).is_ok_and(|r| r.is_match(f.text)),
+        "name" => has(&f.name),
+        "text" => has(f.text()),
+        "sender" => f.sender.as_deref().is_some_and(has),
+        "regex" => regex(&c.value).is_ok_and(|r| r.is_match(f.raw)),
         _ => false,
     }
 }
 
-pub fn matches(rule: &DocRule, f: &Facts) -> bool {
+fn matches(rule: &DocRule, f: &Lowered) -> bool {
     if !rule.enabled || rule.conditions.is_empty() {
         return false;
     }
@@ -337,8 +368,9 @@ pub struct Applied {
 /// skipped; the others still run.
 pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
     let mut out = Applied::default();
+    let facts = facts.lowered();
     for rule in rows(conn)? {
-        if !matches(&rule, facts) {
+        if !matches(&rule, &facts) {
             continue;
         }
         out.rules.push(rule.id);

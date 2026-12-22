@@ -287,6 +287,22 @@ fn rules_set_fields_tag_and_move_in_order() {
     assert_eq!(fdb::tags_of(&c, &[x]).unwrap()[&x][0].name, "Bills");
 }
 
+#[test]
+fn text_conditions_match_whatever_the_case_with_the_text_lowered_once() {
+    let c = conn();
+    let t = ds::add_named(&c, List::Types, "Receipt", 1).unwrap();
+    let k = ds::add_named(&c, List::Correspondents, "Example Shop", 1).unwrap();
+    // Two rules on the text, one on the name, one on the sender.
+    rules::create(&c, &rule(vec![cond("text", "ÅRSBESKED")], vec![act("type", Some(t))]), 1).unwrap();
+    rules::create(&c, &DocRuleBody { match_all: false, ..rule(vec![cond("text", "nothing here"), cond("sender", "SHOP.EXAMPLE")], vec![act("correspondent", Some(k))]) }, 1).unwrap();
+    let f = file(&c, None, "scan.pdf");
+    let text = format!("{}Årsbesked 2026", "x ".repeat(100_000));
+    let applied = rules::run(&c, f, &Facts { name: "SCAN.pdf", folders: &[], text: &text, sender: Some("Orders <orders@shop.example>") }, 2).unwrap();
+    assert_eq!(applied.rules.len(), 2);
+    let d = ds::document(&c, f).unwrap();
+    assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent.as_deref()), (Some("Receipt"), Some("Example Shop")));
+}
+
 fn doc(id: i64, state: u64, text: &str) -> FileDoc {
     FileDoc { file_id: id, state, text: text.into(), ..Default::default() }
 }
