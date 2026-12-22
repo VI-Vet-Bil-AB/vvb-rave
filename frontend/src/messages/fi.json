@@ -2181,6 +2181,16 @@
         "label": "Tallennetut näkymät",
         "description": "Nimellä tallennetut Tiedostojen haut",
         "keywords": "tallennettu näkymä, tallennettu haku, älykansio, virtuaalikansio, suodatin, saved view"
+      },
+      "documentFields": {
+        "label": "Asiakirjakentät",
+        "description": "Asiakirjatyypit, kirjeenvaihtajat ja omat kentät",
+        "keywords": "paperless, asiakirjatyyppi, kirjeenvaihtaja, omat kentät, asn, arkistonumero, lasku, kuitti, summa, päivämäärä"
+      },
+      "documentRules": {
+        "label": "Asiakirjasäännöt",
+        "description": "Aseta kentät, tunnisteet tai siirrä uudet tiedostot automaattisesti",
+        "keywords": "paperless, säännöt, automaattinen, täsmäys, työnkulku, lasku, kuitti"
       }
     },
     "mailbox": {
@@ -3581,7 +3591,84 @@
       "duplicatesHint": "Kun lähetät tai tallennat tiedoston, joka on jo Tiedostoissa (sama sisältö), Rave kertoo missä se on ja kysyy ennen toisen kopion lisäämistä. Suodatussäännöt ja tuonnit ohittavat tällaiset tiedostot ja laskevat ne. WebDAVin kautta kopio tallennetaan pyydetysti, kuten millä tahansa levyllä.",
       "views": "Tallennetut näkymät",
       "viewsHint": "Nimellä tallennetut Tiedostojen haut Tiedostojen sivupalkissa. Tallenna haku hakukentän vieressä olevalla kirjanmerkillä.",
-      "viewsNone": "Ei vielä tallennettuja näkymiä."
+      "viewsNone": "Ei vielä tallennettuja näkymiä.",
+      "docFields": {
+        "title": "Asiakirjakentät",
+        "description": "Asiakirjatyypit, kirjeenvaihtajat ja omat kentät asiakirjojesi kuvaamiseen, kuten Paperlessissa. Aseta ne tiedoston tiedoissa tai useille tiedostoille valinnasta. Hae ehdoilla type:, correspondent:, field:, asn:, amount> ja date:.",
+        "types": "Asiakirjatyypit",
+        "correspondents": "Kirjeenvaihtajat",
+        "fields": "Omat kentät",
+        "fieldsHint": "Itse valitsemasi kentät, kuten laskun numero, summa tai eräpäivä.",
+        "rules": "Asiakirjasäännöt",
+        "rulesHint": "Kun tiedosto lisätään ja sen teksti on luettu, jokainen sääntö, jonka ehdot täyttyvät, asettaa kenttänsä, tunnisteensa tai siirtää tiedoston, tässä järjestyksessä. Jo olevia tiedostoja ei muuteta.",
+        "noTypes": "Ei vielä asiakirjatyyppejä.",
+        "noCorrespondents": "Ei vielä kirjeenvaihtajia. Ne lisätään myös, kun kirjoitat uuden tiedostoon.",
+        "noFields": "Ei vielä omia kenttiä.",
+        "noRules": "Ei vielä sääntöjä.",
+        "newType": "Uusi asiakirjatyyppi",
+        "newCorrespondent": "Uusi kirjeenvaihtaja",
+        "newField": "Uusi kenttä",
+        "add": "Lisää",
+        "rename": "Uusi nimi",
+        "renameItem": "Nimeä {name} uudelleen",
+        "deleteItem": "Poista {name}",
+        "count": "{count, plural, one {# tiedosto} other {# tiedostoa}}",
+        "confirmDelete": "Poistetaanko {name}? {count, plural, one {# tiedosto säilyttää} other {# tiedostoa säilyttää}} muut kenttänsä.",
+        "confirmDeleteField": "Poistetaanko kenttä {name} ja sen arvot ({count, plural, one {# tiedosto} other {# tiedostoa}})?",
+        "confirmDeleteRule": "Poistetaanko sääntö {name}?",
+        "kind": "Laji",
+        "currency": "Valuutta",
+        "options": "Vaihtoehdot, yksi riviä kohden",
+        "optionsOf": "Kentän {name} vaihtoehdot, yksi riviä kohden",
+        "newRule": "Uusi sääntö",
+        "editRule": "Muokkaa sääntöä",
+        "saveRule": "Tallenna sääntö",
+        "ruleOn": "{name} käytössä",
+        "moveUp": "Siirrä ylös",
+        "moveDown": "Siirrä alas",
+        "conditions": "Ehdot",
+        "actions": "Toiminnot",
+        "matchMode": "Mitkä ehdot",
+        "matchAll": "kaikkien on täytyttävä",
+        "matchAny": "yksi riittää",
+        "addCondition": "Lisää ehto",
+        "addAction": "Lisää toiminto",
+        "removeCondition": "Poista ehto",
+        "removeAction": "Poista toiminto",
+        "condition": "Ehto",
+        "action": "Toiminto",
+        "value": "Arvo",
+        "fieldValue": "Kentän arvo",
+        "choose": "Valitse…",
+        "chooseFolder": "Valitse kansio",
+        "useFolder": "Käytä tätä kansiota",
+        "yes": "Kyllä",
+        "no": "Ei",
+        "stop": "Pysähdy tähän: myöhempiä sääntöjä ei ajeta tiedostolle, johon tämä sääntö osui",
+        "kinds": {
+          "string": "Teksti",
+          "number": "Luku",
+          "monetary": "Summa",
+          "date": "Päivämäärä",
+          "boolean": "Kyllä/ei",
+          "url": "Verkko-osoite",
+          "select": "Valinta"
+        },
+        "cond": {
+          "text": "Teksti sisältää",
+          "name": "Nimi sisältää",
+          "regex": "Teksti vastaa (säännöllinen lauseke)",
+          "sender": "Sähköpostin lähettäjä sisältää",
+          "folder": "Lisätty kansioon"
+        },
+        "act": {
+          "type": "Aseta asiakirjatyyppi",
+          "correspondent": "Aseta kirjeenvaihtaja",
+          "tag": "Lisää tunniste",
+          "move": "Siirrä kansioon",
+          "field": "Aseta kenttä"
+        }
+      }
     },
     "activity": {
       "title": "Toiminta",
@@ -4890,7 +4977,9 @@
       "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi.",
       "filesDuplicate": "On jo Tiedostoissa: {detail}",
       "filesRetained": "Säilytyslukko pitää tämän {detail} asti: sitä ei voi poistaa eikä siirtää pois kansiostaan ennen sitä.",
-      "filesRetentionFolderOnly": "Vain kansio voi säilyttää tiedostonsa tietyn määrän vuosia."
+      "filesRetentionFolderOnly": "Vain kansio voi säilyttää tiedostonsa tietyn määrän vuosia.",
+      "docNameTaken": "”{detail}” on jo luettelossa.",
+      "docAsnTaken": "Tämä ASN on jo tiedostolla ”{detail}”."
     }
   },
   "compose": {
@@ -7029,7 +7118,10 @@
       "modified": "Muokattu",
       "size": "Koko",
       "type": "Tyyppi",
-      "actions": "Toiminnot"
+      "actions": "Toiminnot",
+      "docDate": "Päivämäärä",
+      "correspondent": "Kirjeenvaihtaja",
+      "docType": "Asiakirjatyyppi"
     },
     "types": {
       "folder": "Kansio",
@@ -7487,6 +7579,35 @@
       "folderHint": "Rajaa näkymä yhteen kansioon lisäämällä hakuun in:Kansio/Alikansio.",
       "saved": "Näkymä ”{name}” tallennettu",
       "remove": "Poista {name}"
+    },
+    "document": {
+      "title": "Asiakirja",
+      "date": "Päivämäärä",
+      "dateHint": "Ei asetettu: luettelot näyttävät lisäyspäivän.",
+      "dateAuto": "Luettu tekstistä.",
+      "readDate": "Lue päivämäärä tekstistä",
+      "noDateFound": "Tiedoston tekstistä ei löytynyt päivämäärää.",
+      "correspondent": "Kirjeenvaihtaja",
+      "type": "Asiakirjatyyppi",
+      "none": "Ei mitään",
+      "asn": "ASN",
+      "asnHint": "Arkistonumero: paperikopion numero",
+      "nextAsn": "Seuraava vapaa numero",
+      "addField": "Lisää kenttä",
+      "removeField": "Poista {name}",
+      "notes": "Muistiinpanot",
+      "notePlaceholder": "Kirjoita muistiinpano…",
+      "addNote": "Lisää muistiinpano",
+      "deleteNote": "Poista muistiinpano",
+      "noteBy": "{author}, {date}",
+      "agent": "agentti",
+      "bulk": "Asiakirja",
+      "bulkHint": "Aseta valittujen tiedostojen asiakirjatyyppi, kirjeenvaihtaja tai päivämäärä",
+      "bulkTitle": "Asiakirjakentät: {count, plural, one {# tiedosto} other {# tiedostoa}}",
+      "bulkDone": "{count, plural, one {# tiedosto päivitetty} other {# tiedostoa päivitetty}}",
+      "keep": "Pidä ennallaan",
+      "clear": "Tyhjennä",
+      "apply": "Käytä"
     }
   },
   "imageMenu": {

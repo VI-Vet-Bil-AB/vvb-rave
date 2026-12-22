@@ -204,7 +204,8 @@ pub struct FileListQuery {
     /// A folder's id; none for the top of My files.
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub parent: Option<i64>,
-    /// `name` (default), `modified`, `size`, `type`.
+    /// `name` (default), `modified`, `size`, `type`, `date` (the document
+    /// date, else when it was added).
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub sort: Option<String>,
     /// `asc` (default) or `desc`.
@@ -223,7 +224,7 @@ fn crumbs(path: Vec<FileRow>) -> Vec<FileCrumb> {
 
 /// `GET /api/files?parent=&sort=&order=&offset=&limit=`
 pub async fn list(Extension(session): Extension<SessionState>, services: AppServices, Query(q): Query<FileListQuery>) -> Result<Response, AppError> {
-    let sort = fdb::Sort::parse(q.sort.as_deref()).ok_or_else(|| AppError::BadRequest("sort is name, modified, size or type".into()))?;
+    let sort = fdb::Sort::parse(q.sort.as_deref()).ok_or_else(|| AppError::BadRequest("sort is name, modified, size, type or date".into()))?;
     let desc = match q.order.as_deref() {
         None | Some("asc") => false,
         Some("desc") => true,
@@ -2055,6 +2056,7 @@ fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachment
                 path: &folder_lower,
                 tags: &tags,
                 from: Some(&sender),
+                doc: None,
             });
             if !hit {
                 continue;

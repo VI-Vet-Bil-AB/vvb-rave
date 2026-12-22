@@ -8,6 +8,7 @@ import { useTranslations } from "@/lib/i18n";
 import { ScanFoldersSettings } from "./ScanFoldersSettings";
 import { FilesArchiveSettings } from "./FilesArchiveSettings";
 import { FilesViewsSettings } from "./FilesViewsSettings";
+import { DocumentFieldsSettings } from "./DocumentFieldsSettings";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 /**
@@ -49,6 +50,7 @@ export function FilesSettings() {
       <ScanFoldersSettings list={data?.scan_folders} />
       <FilesArchiveSettings />
       <FilesViewsSettings />
+      <DocumentFieldsSettings />
     </SettingsPage>
   );
 }

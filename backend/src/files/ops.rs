@@ -244,6 +244,10 @@ pub struct FileEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub snippet_highlights: Option<Vec<[u32; 2]>>,
+    /// Its document fields (date, correspondent, type, ASN), when any is set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub document: Option<crate::files::docs::DocSummary>,
     /// A folder's own retention lock: keep what is in it this many years
     /// after the end of the year each file was added.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -307,6 +311,7 @@ pub(crate) fn entry(f: FileRow, tags: Vec<MessageTag>, cipher: &FolderCipher) ->
         path: None,
         snippet: None,
         snippet_highlights: None,
+        document: None,
         retention_years: None,
         held_until: None,
     }
@@ -336,10 +341,26 @@ pub(crate) fn cipher(session: &SessionState) -> FolderCipher {
 
 /// Rows with their tags, as entries.
 pub(crate) fn entries(conn: &Connection, rows: Vec<FileRow>, cipher: &FolderCipher) -> fdb::R<Vec<FileEntry>> {
-    let mut tags = fdb::tags_of(conn, &rows.iter().map(|f| f.id).collect::<Vec<_>>())?;
-    let mut out: Vec<FileEntry> = rows.into_iter().map(|f| { let t = tags.remove(&f.id).unwrap_or_default(); entry(f, t, cipher) }).collect();
+    let ids = rows.iter().map(|f| f.id).collect::<Vec<_>>();
+    let mut tags = fdb::tags_of(conn, &ids)?;
+    let mut docs = crate::files::docs::store::summaries(conn, &ids).map_err(doc_db_error)?;
+    let mut out: Vec<FileEntry> = rows
+        .into_iter()
+        .map(|f| {
+            let (t, d) = (tags.remove(&f.id).unwrap_or_default(), docs.remove(&f.id));
+            FileEntry { document: d, ..entry(f, t, cipher) }
+        })
+        .collect();
     add_retention(conn, &mut out)?;
     Ok(out)
+}
+
+/// A document fields read failure as a Files one.
+pub(crate) fn doc_db_error(e: crate::files::docs::DocError) -> FilesError {
+    match e {
+        crate::files::docs::DocError::NotFound => FilesError::NotFound,
+        other => FilesError::Db(format!("{other:?}")),
+    }
 }
 
 pub(crate) fn one(conn: &Connection, f: FileRow, cipher: &FolderCipher) -> fdb::R<FileEntry> {
@@ -641,6 +662,7 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
         let rows = fdb::all(c)?;
         let paths = paths(&rows);
         let mut tags = fdb::all_tags(c)?;
+        let docs = crate::files::docs::all_docs(c).map_err(doc_db_error)?;
         let mut found: Vec<(Rank, FileRow)> = rows
             .into_iter()
             // In the trash, as its list: what was deleted, not what is inside
@@ -648,15 +670,18 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
             .filter(|f| if parsed.trash { f.trashed_by == Some(f.id) } else { f.trashed_at.is_none() })
             .filter(|f| {
                 let path = paths.get(&f.id).map(|p| p.to_lowercase()).unwrap_or_default();
+                let doc = docs.get(&f.id);
                 parsed.matches_filters(&query::Candidate {
                     name: &f.name,
                     mime: &f.mime,
                     size: f.size.max(0) as u64,
-                    time: f.modified_at,
+                    // The document date where there is one.
+                    time: doc.and_then(|d| d.date).unwrap_or(f.modified_at),
                     folder: f.is_folder(),
                     path: &path,
                     tags: tags.get(&f.id).map(Vec::as_slice).unwrap_or_default(),
                     from: None,
+                    doc,
                 })
             })
             .filter_map(|f| rank(&parsed, &hits, &f).map(|r| (r, f)))
@@ -672,17 +697,18 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
         }
         let total = found.len() as i64;
         let mut text_matched = HashSet::new();
-        let items = found
+        let page: Vec<(Rank, FileRow)> = found.into_iter().skip(offset).take(limit).collect();
+        let mut summaries = crate::files::docs::store::summaries(c, &page.iter().map(|(_, f)| f.id).collect::<Vec<_>>()).map_err(doc_db_error)?;
+        let items = page
             .into_iter()
-            .skip(offset)
-            .take(limit)
             .map(|(r, f)| {
                 if matches!(r, Rank::Text(_)) || hits.all.contains_key(&f.id) {
                     text_matched.insert(f.id);
                 }
                 let path = paths.get(&f.id).cloned();
                 let t = tags.remove(&f.id).unwrap_or_default();
-                FileEntry { path, ..entry(f, t, &cipher) }
+                let document = summaries.remove(&f.id);
+                FileEntry { path, document, ..entry(f, t, &cipher) }
             })
             .collect::<Vec<_>>();
         let mut items = items;

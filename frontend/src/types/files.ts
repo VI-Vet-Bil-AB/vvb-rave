@@ -44,8 +44,8 @@ export type { RetentionBody } from "./generated/RetentionBody";
 /** `file_type` of a file (a folder's is `folder`). */
 export type FileKind = "docs" | "sheets" | "slides" | "pdf" | "images" | "other" | "folder";
 
-/** The sort orders of `GET /api/files`. */
-export type FileSort = "name" | "modified" | "size" | "type";
+/** The sort orders of `GET /api/files` (`date`: the document date, else when it was added). */
+export type FileSort = "name" | "modified" | "size" | "type" | "date";
 
 /** What to do with an upload whose name is taken (`?conflict=`). */
 export type UploadConflict = "rename" | "version" | "fail";

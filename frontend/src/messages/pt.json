@@ -2181,6 +2181,16 @@
         "label": "Visualizações salvas",
         "description": "Buscas de Arquivos salvas com um nome",
         "keywords": "visualização salva, busca salva, pasta inteligente, pasta virtual, filtro, saved view"
+      },
+      "documentFields": {
+        "label": "Campos de documento",
+        "description": "Tipos de documento, correspondentes e campos próprios",
+        "keywords": "paperless, tipo de documento, correspondente, campos próprios, asn, número de arquivo, fatura, recibo, valor, data"
+      },
+      "documentRules": {
+        "label": "Regras de documentos",
+        "description": "Definir campos, marcadores ou mover arquivos novos automaticamente",
+        "keywords": "paperless, regras, automático, correspondência, fluxo de trabalho, fatura, recibo"
       }
     },
     "mailbox": {
@@ -3581,7 +3591,84 @@
       "duplicatesHint": "Quando você envia ou salva um arquivo que Arquivos já tem (o mesmo conteúdo), o Rave diz onde ele está e pergunta antes de adicionar uma segunda cópia. Regras de filtro e importações ignoram esses arquivos e os contam. Pelo WebDAV a cópia é salva como pedido, como em qualquer disco.",
       "views": "Visualizações salvas",
       "viewsHint": "Buscas de Arquivos salvas com um nome, na barra lateral de Arquivos. Salve uma com o marcador ao lado da busca.",
-      "viewsNone": "Nenhuma visualização salva ainda."
+      "viewsNone": "Nenhuma visualização salva ainda.",
+      "docFields": {
+        "title": "Campos de documento",
+        "description": "Tipos de documento, correspondentes e campos próprios para descrever seus documentos, como no Paperless. Defina-os nos detalhes de um arquivo ou em vários arquivos a partir da seleção. Pesquise com type:, correspondent:, field:, asn:, amount> e date:.",
+        "types": "Tipos de documento",
+        "correspondents": "Correspondentes",
+        "fields": "Campos próprios",
+        "fieldsHint": "Campos que você escolhe, como número da fatura, valor ou data de vencimento.",
+        "rules": "Regras de documentos",
+        "rulesHint": "Quando um arquivo é adicionado e o texto dele foi lido, cada regra cujas condições valem define seus campos, marcadores ou move o arquivo, nesta ordem. Os arquivos que já estão lá não mudam.",
+        "noTypes": "Ainda não há tipos de documento.",
+        "noCorrespondents": "Ainda não há correspondentes. Eles também são adicionados quando você digita um novo em um arquivo.",
+        "noFields": "Ainda não há campos próprios.",
+        "noRules": "Ainda não há regras.",
+        "newType": "Novo tipo de documento",
+        "newCorrespondent": "Novo correspondente",
+        "newField": "Novo campo",
+        "add": "Adicionar",
+        "rename": "Novo nome",
+        "renameItem": "Renomear {name}",
+        "deleteItem": "Excluir {name}",
+        "count": "{count, plural, one {# arquivo} other {# arquivos}}",
+        "confirmDelete": "Excluir {name}? {count, plural, one {# arquivo mantém} other {# arquivos mantêm}} os outros campos.",
+        "confirmDeleteField": "Excluir o campo {name} e seus valores em {count, plural, one {# arquivo} other {# arquivos}}?",
+        "confirmDeleteRule": "Excluir a regra {name}?",
+        "kind": "Tipo",
+        "currency": "Moeda",
+        "options": "Opções, uma por linha",
+        "optionsOf": "Opções de {name}, uma por linha",
+        "newRule": "Nova regra",
+        "editRule": "Editar regra",
+        "saveRule": "Salvar a regra",
+        "ruleOn": "{name} ativa",
+        "moveUp": "Mover para cima",
+        "moveDown": "Mover para baixo",
+        "conditions": "Condições",
+        "actions": "Ações",
+        "matchMode": "Quais condições",
+        "matchAll": "todas devem valer",
+        "matchAny": "basta uma",
+        "addCondition": "Adicionar condição",
+        "addAction": "Adicionar ação",
+        "removeCondition": "Remover a condição",
+        "removeAction": "Remover a ação",
+        "condition": "Condição",
+        "action": "Ação",
+        "value": "Valor",
+        "fieldValue": "Valor do campo",
+        "choose": "Escolher…",
+        "chooseFolder": "Escolher pasta",
+        "useFolder": "Usar esta pasta",
+        "yes": "Sim",
+        "no": "Não",
+        "stop": "Parar aqui: as regras seguintes não se aplicam a um arquivo que atendeu a esta",
+        "kinds": {
+          "string": "Texto",
+          "number": "Número",
+          "monetary": "Valor",
+          "date": "Data",
+          "boolean": "Sim/não",
+          "url": "Endereço web",
+          "select": "Escolha"
+        },
+        "cond": {
+          "text": "O texto contém",
+          "name": "O nome contém",
+          "regex": "O texto corresponde a (expressão regular)",
+          "sender": "O remetente do e-mail contém",
+          "folder": "Adicionado à pasta"
+        },
+        "act": {
+          "type": "Definir tipo de documento",
+          "correspondent": "Definir correspondente",
+          "tag": "Adicionar marcador",
+          "move": "Mover para pasta",
+          "field": "Definir campo"
+        }
+      }
     },
     "activity": {
       "title": "Atividade",
@@ -4890,7 +4977,9 @@
       "mailImportUpload": "O envio não foi concluído. Escolha o arquivo novamente para continuar de onde parou.",
       "filesDuplicate": "Já está em Arquivos: {detail}",
       "filesRetained": "Um bloqueio de retenção mantém isto até {detail}: não pode ser excluído nem movido para fora da pasta antes disso.",
-      "filesRetentionFolderOnly": "Só uma pasta pode manter seus arquivos por alguns anos."
+      "filesRetentionFolderOnly": "Só uma pasta pode manter seus arquivos por alguns anos.",
+      "docNameTaken": "“{detail}” já está na lista.",
+      "docAsnTaken": "Esse ASN já está em “{detail}”."
     }
   },
   "compose": {
@@ -7029,7 +7118,10 @@
       "modified": "Modificado",
       "size": "Tamanho",
       "type": "Tipo",
-      "actions": "Ações"
+      "actions": "Ações",
+      "docDate": "Data",
+      "correspondent": "Correspondente",
+      "docType": "Tipo de documento"
     },
     "types": {
       "folder": "Pasta",
@@ -7487,6 +7579,35 @@
       "folderHint": "Para limitar a visualização a uma pasta, coloque in:Pasta/Subpasta na busca.",
       "saved": "Visualização “{name}” salva",
       "remove": "Remover {name}"
+    },
+    "document": {
+      "title": "Documento",
+      "date": "Data",
+      "dateHint": "Sem data: as listas mostram quando foi adicionado.",
+      "dateAuto": "Lida do texto.",
+      "readDate": "Ler a data do texto",
+      "noDateFound": "Nenhuma data encontrada no texto do arquivo.",
+      "correspondent": "Correspondente",
+      "type": "Tipo de documento",
+      "none": "Nenhum",
+      "asn": "ASN",
+      "asnHint": "Número de arquivo: o número na cópia em papel",
+      "nextAsn": "Próximo número livre",
+      "addField": "Adicionar campo",
+      "removeField": "Remover {name}",
+      "notes": "Notas",
+      "notePlaceholder": "Escreva uma nota…",
+      "addNote": "Adicionar nota",
+      "deleteNote": "Excluir a nota",
+      "noteBy": "{author}, {date}",
+      "agent": "um agente",
+      "bulk": "Documento",
+      "bulkHint": "Definir o tipo de documento, o correspondente ou a data dos arquivos selecionados",
+      "bulkTitle": "Campos de documento de {count, plural, one {# arquivo} other {# arquivos}}",
+      "bulkDone": "{count, plural, one {# arquivo atualizado} other {# arquivos atualizados}}",
+      "keep": "Manter",
+      "clear": "Limpar",
+      "apply": "Aplicar"
     }
   },
   "imageMenu": {

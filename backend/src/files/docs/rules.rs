@@ -1,0 +1,353 @@
+//! Document rules: when a file is added (once its text is read), each
+//! enabled rule whose conditions hold sets its fields, tags it or moves it,
+//! in the rules' order. Conditions: the folder it is in (or below), words
+//! in its name, words in its text, a regular expression on its text, the
+//! sender of the mail it was saved from. Actions: a document type, a
+//! correspondent, a tag, a folder to move to, a custom field's value.
+//! A rule may stop the ones after it.
+
+use regex::RegexBuilder;
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+use super::store::{self, DocChange, DocError, DocFieldChange, List, R};
+use crate::files::db as fdb;
+
+pub const MAX_RULES: i64 = 200;
+const MAX_PARTS: usize = 20;
+const MAX_VALUE: usize = 500;
+/// A regular expression's compiled size at most (bytes).
+const REGEX_LIMIT: usize = 256 * 1024;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct DocRuleCondition {
+    /// `folder` (in it or below), `name` (contains), `text` (contains),
+    /// `regex` (on the text), `sender` (the mail's sender contains).
+    pub kind: String,
+    /// The words or expression (not for `folder`).
+    #[serde(default)]
+    pub value: String,
+    /// `folder`: the folder's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub folder_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct DocRuleAction {
+    /// `type`, `correspondent`, `tag`, `move`, `field`.
+    pub kind: String,
+    /// `type`: the type's id; `correspondent`: the correspondent's id;
+    /// `move`: the folder's id (0: the top of My files); `field`: the field's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub id: Option<i64>,
+    /// `tag`: the tag's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub tag_id: Option<String>,
+    /// `field`: the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct DocRule {
+    pub id: i64,
+    pub name: String,
+    pub enabled: bool,
+    /// Every condition must hold (else any one).
+    pub match_all: bool,
+    /// Later rules do not run on a file this one matched.
+    pub stop: bool,
+    pub conditions: Vec<DocRuleCondition>,
+    pub actions: Vec<DocRuleAction>,
+}
+
+/// A rule as sent to create or replace one.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct DocRuleBody {
+    pub name: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    #[serde(default = "yes")]
+    pub match_all: bool,
+    #[serde(default)]
+    pub stop: bool,
+    pub conditions: Vec<DocRuleCondition>,
+    pub actions: Vec<DocRuleAction>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn invalid(why: impl Into<String>) -> DocError {
+    DocError::Invalid(why.into())
+}
+
+fn regex(value: &str) -> R<regex::Regex> {
+    RegexBuilder::new(value)
+        .case_insensitive(true)
+        .size_limit(REGEX_LIMIT)
+        .build()
+        .map_err(|_| invalid("The regular expression cannot be used"))
+}
+
+/// Check a rule against the user's lists (what it names must exist).
+pub fn check(conn: &Connection, body: &DocRuleBody) -> R<DocRuleBody> {
+    let name = store::clean_name(&body.name)?;
+    if body.conditions.is_empty() || body.actions.is_empty() {
+        return Err(invalid("A rule needs a condition and an action"));
+    }
+    if body.conditions.len() > MAX_PARTS || body.actions.len() > MAX_PARTS {
+        return Err(invalid(format!("At most {MAX_PARTS} conditions and {MAX_PARTS} actions")));
+    }
+    let mut conditions = Vec::new();
+    for c in &body.conditions {
+        let value = c.value.trim().to_string();
+        match c.kind.as_str() {
+            "folder" => {
+                let id = c.folder_id.ok_or_else(|| invalid("Choose a folder"))?;
+                let f = fdb::get_live(conn, id).map_err(|_| invalid("No such folder"))?;
+                if !f.is_folder() {
+                    return Err(invalid("No such folder"));
+                }
+                conditions.push(DocRuleCondition { kind: c.kind.clone(), value: String::new(), folder_id: Some(id) });
+                continue;
+            }
+            "name" | "text" | "sender" | "regex" => {
+                if value.is_empty() || value.chars().count() > MAX_VALUE {
+                    return Err(invalid(format!("A condition's value is 1 to {MAX_VALUE} characters")));
+                }
+                if c.kind == "regex" {
+                    regex(&value)?;
+                }
+            }
+            _ => return Err(invalid("A condition is folder, name, text, regex or sender")),
+        }
+        conditions.push(DocRuleCondition { kind: c.kind.clone(), value, folder_id: None });
+    }
+    let mut actions = Vec::new();
+    for a in &body.actions {
+        let need_id = || a.id.ok_or_else(|| invalid("Choose what the action sets"));
+        match a.kind.as_str() {
+            "type" => {
+                if !store::exists(conn, List::Types, need_id()?)? {
+                    return Err(invalid("No such document type"));
+                }
+            }
+            "correspondent" => {
+                if !store::exists(conn, List::Correspondents, need_id()?)? {
+                    return Err(invalid("No such correspondent"));
+                }
+            }
+            "tag" => {
+                let tag = a.tag_id.as_deref().ok_or_else(|| invalid("Choose a tag"))?;
+                let exists: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM tags WHERE id = ?1)", [tag], |r| r.get(0))?;
+                if !exists {
+                    return Err(invalid("No such tag"));
+                }
+            }
+            "move" => {
+                let id = need_id()?;
+                if id != 0 && !fdb::get_live(conn, id).is_ok_and(|f| f.is_folder()) {
+                    return Err(invalid("No such folder"));
+                }
+            }
+            "field" => {
+                let def = store::field_def(conn, need_id()?).map_err(|_| invalid("No such field"))?;
+                store::clean_value(&def, a.value.as_deref().unwrap_or_default(), None)?;
+            }
+            _ => return Err(invalid("An action is type, correspondent, tag, move or field")),
+        }
+        actions.push(a.clone());
+    }
+    Ok(DocRuleBody { name, enabled: body.enabled, match_all: body.match_all, stop: body.stop, conditions, actions })
+}
+
+fn rule_row(r: &rusqlite::Row) -> rusqlite::Result<DocRule> {
+    let (c, a): (String, String) = (r.get(5)?, r.get(6)?);
+    Ok(DocRule {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        enabled: r.get(2)?,
+        match_all: r.get(3)?,
+        stop: r.get(4)?,
+        conditions: serde_json::from_str(&c).unwrap_or_default(),
+        actions: serde_json::from_str(&a).unwrap_or_default(),
+    })
+}
+
+pub fn list(conn: &Connection) -> R<Vec<DocRule>> {
+    let mut st = conn.prepare("SELECT id, name, enabled, match_all, stop, conditions, actions FROM doc_rules ORDER BY position, id")?;
+    let rows = st.query_map([], rule_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn get(conn: &Connection, id: i64) -> R<DocRule> {
+    conn.query_row("SELECT id, name, enabled, match_all, stop, conditions, actions FROM doc_rules WHERE id = ?1", [id], rule_row)
+        .optional()?
+        .ok_or(DocError::NotFound)
+}
+
+pub fn create(conn: &Connection, body: &DocRuleBody, now: i64) -> R<DocRule> {
+    let b = check(conn, body)?;
+    let n: i64 = conn.query_row("SELECT COUNT(*) FROM doc_rules", [], |r| r.get(0))?;
+    if n >= MAX_RULES {
+        return Err(invalid(format!("At most {MAX_RULES} rules")));
+    }
+    let position: i64 = conn.query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM doc_rules", [], |r| r.get(0))?;
+    conn.execute(
+        "INSERT INTO doc_rules (name, enabled, position, match_all, conditions, actions, stop, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![
+            b.name,
+            b.enabled,
+            position,
+            b.match_all,
+            serde_json::to_string(&b.conditions).unwrap_or_default(),
+            serde_json::to_string(&b.actions).unwrap_or_default(),
+            b.stop,
+            now
+        ],
+    )?;
+    get(conn, conn.last_insert_rowid())
+}
+
+pub fn update(conn: &Connection, id: i64, body: &DocRuleBody, now: i64) -> R<DocRule> {
+    get(conn, id)?;
+    let b = check(conn, body)?;
+    conn.execute(
+        "UPDATE doc_rules SET name = ?2, enabled = ?3, match_all = ?4, conditions = ?5, actions = ?6, stop = ?7, updated_at = ?8 WHERE id = ?1",
+        params![
+            id,
+            b.name,
+            b.enabled,
+            b.match_all,
+            serde_json::to_string(&b.conditions).unwrap_or_default(),
+            serde_json::to_string(&b.actions).unwrap_or_default(),
+            b.stop,
+            now
+        ],
+    )?;
+    get(conn, id)
+}
+
+pub fn delete(conn: &Connection, id: i64) -> R<()> {
+    match conn.execute("DELETE FROM doc_rules WHERE id = ?1", [id])? {
+        0 => Err(DocError::NotFound),
+        _ => Ok(()),
+    }
+}
+
+/// Put the rules in this order (ids not listed keep theirs, after).
+pub fn reorder(conn: &Connection, ids: &[i64]) -> R<()> {
+    for (i, id) in ids.iter().enumerate() {
+        conn.execute("UPDATE doc_rules SET position = ?2 WHERE id = ?1", params![id, i as i64 + 1])?;
+    }
+    Ok(())
+}
+
+/// What a rule looks at in a file.
+pub struct Facts<'a> {
+    pub name: &'a str,
+    /// The folders it is in, from the top.
+    pub folders: &'a [i64],
+    pub text: &'a str,
+    /// The sender of the mail it was saved from (name and address).
+    pub sender: Option<&'a str>,
+}
+
+fn holds(c: &DocRuleCondition, f: &Facts) -> bool {
+    let has = |hay: &str, needle: &str| hay.to_lowercase().contains(&needle.to_lowercase());
+    match c.kind.as_str() {
+        "folder" => c.folder_id.is_some_and(|id| f.folders.contains(&id)),
+        "name" => has(f.name, &c.value),
+        "text" => has(f.text, &c.value),
+        "sender" => f.sender.is_some_and(|s| has(s, &c.value)),
+        "regex" => regex(&c.value).is_ok_and(|r| r.is_match(f.text)),
+        _ => false,
+    }
+}
+
+pub fn matches(rule: &DocRule, f: &Facts) -> bool {
+    if !rule.enabled || rule.conditions.is_empty() {
+        return false;
+    }
+    if rule.match_all { rule.conditions.iter().all(|c| holds(c, f)) } else { rule.conditions.iter().any(|c| holds(c, f)) }
+}
+
+/// What running the rules on a file did.
+#[derive(Debug, Default, PartialEq)]
+pub struct Applied {
+    /// Rules that matched (ids).
+    pub rules: Vec<i64>,
+    /// The folder it was moved from (to publish both).
+    pub moved_from: Option<i64>,
+}
+
+/// Run the enabled rules on file `id` (in a transaction with the caller's).
+/// An action that no longer fits (a deleted folder, tag or field) is
+/// skipped; the others still run.
+pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
+    let mut out = Applied::default();
+    for rule in list(conn)? {
+        if !matches(&rule, facts) {
+            continue;
+        }
+        out.rules.push(rule.id);
+        for a in &rule.actions {
+            let done = match a.kind.as_str() {
+                "type" => store::apply(conn, id, &DocChange { type_id: Some(a.id), ..Default::default() }, now),
+                "correspondent" => store::apply(conn, id, &DocChange { correspondent_id: Some(a.id), ..Default::default() }, now),
+                "field" => store::apply(
+                    conn,
+                    id,
+                    &DocChange {
+                        fields: Some(vec![DocFieldChange { field_id: a.id.unwrap_or_default(), value: a.value.clone(), currency: None }]),
+                        ..Default::default()
+                    },
+                    now,
+                ),
+                "tag" => fdb::set_tag(conn, id, a.tag_id.as_deref().unwrap_or_default(), true).map_err(DocError::from),
+                "move" => move_to(conn, id, a.id.filter(|f| *f > 0), now).map(|from| {
+                    if out.moved_from.is_none() {
+                        out.moved_from = from;
+                    }
+                }),
+                _ => Ok(()),
+            };
+            if let Err(e) = done {
+                tracing::debug!(rule = rule.id, action = %a.kind, error = ?e, "Files: a document rule's action was skipped");
+            }
+        }
+        if rule.stop {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// Move the file into `folder` (a numbered name when its name is taken
+/// there); the folder it was in, when it moved.
+fn move_to(conn: &Connection, id: i64, folder: Option<i64>, now: i64) -> R<Option<i64>> {
+    let f = fdb::get_live(conn, id)?;
+    if f.parent_id == folder {
+        return Ok(None);
+    }
+    fdb::live_folder(conn, folder)?;
+    let name = fdb::free_name(conn, folder, &f.name)?;
+    let rename = (name != f.name).then_some(name.as_str());
+    fdb::rename_move(conn, id, rename, Some(folder), now)?;
+    Ok(Some(f.parent_id.unwrap_or(0)))
+}

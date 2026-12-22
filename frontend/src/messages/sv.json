@@ -2181,6 +2181,16 @@
         "label": "Sparade vyer",
         "description": "Sökningar i Filer sparade under ett namn",
         "keywords": "sparad vy, sparad sökning, smart mapp, virtuell mapp, filter, saved view"
+      },
+      "documentFields": {
+        "label": "Dokumentfält",
+        "description": "Dokumenttyper, korrespondenter och egna fält",
+        "keywords": "paperless, dokumenttyp, korrespondent, egna fält, asn, arkivnummer, faktura, kvitto, belopp, datum"
+      },
+      "documentRules": {
+        "label": "Dokumentregler",
+        "description": "Sätt fält, etiketter eller flytta nya filer automatiskt",
+        "keywords": "paperless, regler, automatiskt, matchning, arbetsflöde, faktura, kvitto"
       }
     },
     "mailbox": {
@@ -3581,7 +3591,84 @@
       "duplicatesHint": "När du laddar upp eller sparar en fil som redan finns i Filer (samma innehåll) säger Rave var den ligger och frågar innan en andra kopia läggs till. Filterregler och importer hoppar över sådana filer och räknar dem. Via WebDAV sparas en kopia som du ber om, som på vilken disk som helst.",
       "views": "Sparade vyer",
       "viewsHint": "Sökningar i Filer sparade under ett namn, i Filers sidofält. Spara en med bokmärket bredvid sökfältet i Filer.",
-      "viewsNone": "Inga sparade vyer än."
+      "viewsNone": "Inga sparade vyer än.",
+      "docFields": {
+        "title": "Dokumentfält",
+        "description": "Dokumenttyper, korrespondenter och egna fält som beskriver dina dokument, som i Paperless. Sätt dem i en fils detaljer, eller på flera filer från markeringen. Sök med type:, correspondent:, field:, asn:, amount> och date:.",
+        "types": "Dokumenttyper",
+        "correspondents": "Korrespondenter",
+        "fields": "Egna fält",
+        "fieldsHint": "Fält du själv bestämmer, som fakturanummer, belopp eller förfallodatum.",
+        "rules": "Dokumentregler",
+        "rulesHint": "När en fil läggs till och dess text har lästs sätter varje regel vars villkor uppfylls sina fält, etiketter eller flyttar filen, i den här ordningen. Filer som redan finns ändras inte.",
+        "noTypes": "Inga dokumenttyper än.",
+        "noCorrespondents": "Inga korrespondenter än. De läggs också till när du skriver en ny på en fil.",
+        "noFields": "Inga egna fält än.",
+        "noRules": "Inga regler än.",
+        "newType": "Ny dokumenttyp",
+        "newCorrespondent": "Ny korrespondent",
+        "newField": "Nytt fält",
+        "add": "Lägg till",
+        "rename": "Nytt namn",
+        "renameItem": "Byt namn på {name}",
+        "deleteItem": "Ta bort {name}",
+        "count": "{count, plural, one {# fil} other {# filer}}",
+        "confirmDelete": "Ta bort {name}? {count, plural, one {# fil behåller} other {# filer behåller}} sina andra fält.",
+        "confirmDeleteField": "Ta bort fältet {name} och dess värden på {count, plural, one {# fil} other {# filer}}?",
+        "confirmDeleteRule": "Ta bort regeln {name}?",
+        "kind": "Sort",
+        "currency": "Valuta",
+        "options": "Alternativ, ett per rad",
+        "optionsOf": "Alternativ för {name}, ett per rad",
+        "newRule": "Ny regel",
+        "editRule": "Redigera regel",
+        "saveRule": "Spara regeln",
+        "ruleOn": "{name} på",
+        "moveUp": "Flytta upp",
+        "moveDown": "Flytta ner",
+        "conditions": "Villkor",
+        "actions": "Åtgärder",
+        "matchMode": "Vilka villkor",
+        "matchAll": "alla måste gälla",
+        "matchAny": "något gäller",
+        "addCondition": "Lägg till villkor",
+        "addAction": "Lägg till åtgärd",
+        "removeCondition": "Ta bort villkoret",
+        "removeAction": "Ta bort åtgärden",
+        "condition": "Villkor",
+        "action": "Åtgärd",
+        "value": "Värde",
+        "fieldValue": "Fältets värde",
+        "choose": "Välj…",
+        "chooseFolder": "Välj mapp",
+        "useFolder": "Använd den här mappen",
+        "yes": "Ja",
+        "no": "Nej",
+        "stop": "Stanna här: senare regler körs inte på en fil som den här regeln träffade",
+        "kinds": {
+          "string": "Text",
+          "number": "Tal",
+          "monetary": "Belopp",
+          "date": "Datum",
+          "boolean": "Ja/nej",
+          "url": "Webbadress",
+          "select": "Val"
+        },
+        "cond": {
+          "text": "Texten innehåller",
+          "name": "Namnet innehåller",
+          "regex": "Texten matchar (reguljärt uttryck)",
+          "sender": "E-postens avsändare innehåller",
+          "folder": "Lagd i mappen"
+        },
+        "act": {
+          "type": "Sätt dokumenttyp",
+          "correspondent": "Sätt korrespondent",
+          "tag": "Lägg till etikett",
+          "move": "Flytta till mapp",
+          "field": "Sätt fält"
+        }
+      }
     },
     "activity": {
       "title": "Aktivitet",
@@ -4890,7 +4977,9 @@
       "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade.",
       "filesDuplicate": "Finns redan i Filer: {detail}",
       "filesRetained": "Ett bevarandelås behåller detta till {detail}: det kan inte raderas eller flyttas ut ur sin mapp innan dess.",
-      "filesRetentionFolderOnly": "Bara en mapp kan behålla sina filer i ett antal år."
+      "filesRetentionFolderOnly": "Bara en mapp kan behålla sina filer i ett antal år.",
+      "docNameTaken": "”{detail}” finns redan i listan.",
+      "docAsnTaken": "Det ASN:et finns redan på ”{detail}”."
     }
   },
   "compose": {
@@ -7029,7 +7118,10 @@
       "modified": "Ändrad",
       "size": "Storlek",
       "type": "Typ",
-      "actions": "Åtgärder"
+      "actions": "Åtgärder",
+      "docDate": "Datum",
+      "correspondent": "Korrespondent",
+      "docType": "Dokumenttyp"
     },
     "types": {
       "folder": "Mapp",
@@ -7487,6 +7579,35 @@
       "folderHint": "Lägg in:Mapp/Undermapp i sökningen för att begränsa vyn till en mapp.",
       "saved": "Vyn ”{name}” sparad",
       "remove": "Ta bort {name}"
+    },
+    "document": {
+      "title": "Dokument",
+      "date": "Datum",
+      "dateHint": "Inte satt: listor visar när den lades till.",
+      "dateAuto": "Läst ur texten.",
+      "readDate": "Läs datumet ur texten",
+      "noDateFound": "Inget datum hittades i filens text.",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttyp",
+      "none": "Ingen",
+      "asn": "ASN",
+      "asnHint": "Arkivnummer: numret på papperskopian",
+      "nextAsn": "Nästa lediga nummer",
+      "addField": "Lägg till fält",
+      "removeField": "Ta bort {name}",
+      "notes": "Anteckningar",
+      "notePlaceholder": "Skriv en anteckning…",
+      "addNote": "Lägg till anteckning",
+      "deleteNote": "Ta bort anteckningen",
+      "noteBy": "{author}, {date}",
+      "agent": "en agent",
+      "bulk": "Dokument",
+      "bulkHint": "Sätt dokumenttyp, korrespondent eller datum på de valda filerna",
+      "bulkTitle": "Dokumentfält för {count, plural, one {# fil} other {# filer}}",
+      "bulkDone": "{count, plural, one {# fil} other {# filer}} uppdaterade",
+      "keep": "Behåll",
+      "clear": "Rensa",
+      "apply": "Verkställ"
     }
   },
   "imageMenu": {

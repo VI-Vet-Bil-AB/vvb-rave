@@ -178,6 +178,8 @@ pub enum Sort {
     Modified,
     Size,
     Type,
+    /// The document date (`super::docs`), else when it was added.
+    Date,
 }
 
 impl Sort {
@@ -187,6 +189,7 @@ impl Sort {
             "modified" => Some(Sort::Modified),
             "size" => Some(Sort::Size),
             "type" => Some(Sort::Type),
+            "date" => Some(Sort::Date),
             _ => None,
         }
     }
@@ -197,6 +200,9 @@ impl Sort {
             Sort::Modified => "modified_at",
             Sort::Size => "size",
             Sort::Type => "mime",
+            Sort::Date => {
+                "COALESCE(CAST((SELECT strftime('%s', d.doc_date) FROM file_documents d WHERE d.file_id = files.id) AS INTEGER), created_at)"
+            }
         }
     }
 }

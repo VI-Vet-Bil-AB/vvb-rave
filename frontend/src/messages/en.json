@@ -2181,6 +2181,16 @@
         "label": "Saved views",
         "description": "Files searches kept under a name",
         "keywords": "saved view, saved search, smart folder, virtual folder, filter, files search"
+      },
+      "documentFields": {
+        "label": "Document fields",
+        "description": "Document types, correspondents and custom fields",
+        "keywords": "paperless, document type, correspondent, custom fields, asn, archive serial number, invoice, receipt, amount, date"
+      },
+      "documentRules": {
+        "label": "Document rules",
+        "description": "Set fields, tag or move new files automatically",
+        "keywords": "paperless, rules, automatic, matching, workflow, consume, invoice, receipt"
       }
     },
     "mailbox": {
@@ -3581,7 +3591,84 @@
       "duplicatesHint": "When you upload or save a file Files already has (the same bytes), Rave says where it is and asks before adding a second copy. Filter rules and imports skip such files and count them. Over WebDAV a copy is saved as asked, as on any drive.",
       "views": "Saved views",
       "viewsHint": "Files searches kept under a name, in the Files sidebar. Save one with the bookmark beside the Files search.",
-      "viewsNone": "No saved views yet."
+      "viewsNone": "No saved views yet.",
+      "docFields": {
+        "title": "Document fields",
+        "description": "Document types, correspondents and custom fields to describe your documents, as in Paperless. Set them in a file's details, or on several files from the selection. Search with type:, correspondent:, field:, asn:, amount> and date:.",
+        "types": "Document types",
+        "correspondents": "Correspondents",
+        "fields": "Custom fields",
+        "fieldsHint": "Fields of your own, such as an invoice number, an amount or a due date.",
+        "rules": "Document rules",
+        "rulesHint": "When a file is added and its text has been read, each rule whose conditions hold sets its fields, tags or moves the file, in this order. Files already there are not changed.",
+        "noTypes": "No document types yet.",
+        "noCorrespondents": "No correspondents yet. They are also added when you type a new one on a file.",
+        "noFields": "No custom fields yet.",
+        "noRules": "No rules yet.",
+        "newType": "New document type",
+        "newCorrespondent": "New correspondent",
+        "newField": "New field",
+        "add": "Add",
+        "rename": "New name",
+        "renameItem": "Rename {name}",
+        "deleteItem": "Delete {name}",
+        "count": "{count, plural, one {# file} other {# files}}",
+        "confirmDelete": "Delete {name}? {count, plural, one {# file keeps its} other {# files keep their}} other fields.",
+        "confirmDeleteField": "Delete the field {name} and its values on {count, plural, one {# file} other {# files}}?",
+        "confirmDeleteRule": "Delete the rule {name}?",
+        "kind": "Kind",
+        "currency": "Currency",
+        "options": "Options, one per line",
+        "optionsOf": "Options of {name}, one per line",
+        "newRule": "New rule",
+        "editRule": "Edit rule",
+        "saveRule": "Save rule",
+        "ruleOn": "{name} on",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "conditions": "Conditions",
+        "actions": "Actions",
+        "matchMode": "Which conditions",
+        "matchAll": "all must hold",
+        "matchAny": "any one holds",
+        "addCondition": "Add condition",
+        "addAction": "Add action",
+        "removeCondition": "Remove condition",
+        "removeAction": "Remove action",
+        "condition": "Condition",
+        "action": "Action",
+        "value": "Value",
+        "fieldValue": "Field value",
+        "choose": "Choose…",
+        "chooseFolder": "Choose folder",
+        "useFolder": "Use this folder",
+        "yes": "Yes",
+        "no": "No",
+        "stop": "Stop here: later rules do not run on a file this rule matched",
+        "kinds": {
+          "string": "Text",
+          "number": "Number",
+          "monetary": "Amount",
+          "date": "Date",
+          "boolean": "Yes/no",
+          "url": "Web address",
+          "select": "Choice"
+        },
+        "cond": {
+          "text": "Text contains",
+          "name": "Name contains",
+          "regex": "Text matches (regular expression)",
+          "sender": "Mail sender contains",
+          "folder": "Added to folder"
+        },
+        "act": {
+          "type": "Set document type",
+          "correspondent": "Set correspondent",
+          "tag": "Add tag",
+          "move": "Move to folder",
+          "field": "Set field"
+        }
+      }
     },
     "activity": {
       "title": "Activity",
@@ -4890,7 +4977,9 @@
       "mailImportUpload": "The upload did not go through. Choose the file again to go on where it stopped.",
       "filesDuplicate": "Already in Files: {detail}",
       "filesRetained": "A retention lock keeps this until {detail}: it can't be deleted or moved out of its folder before then.",
-      "filesRetentionFolderOnly": "Only a folder can keep its files for a number of years."
+      "filesRetentionFolderOnly": "Only a folder can keep its files for a number of years.",
+      "docNameTaken": "“{detail}” is already in the list.",
+      "docAsnTaken": "That ASN is already on “{detail}”."
     }
   },
   "compose": {
@@ -7029,7 +7118,10 @@
       "modified": "Modified",
       "size": "Size",
       "type": "Type",
-      "actions": "Actions"
+      "actions": "Actions",
+      "docDate": "Date",
+      "correspondent": "Correspondent",
+      "docType": "Document type"
     },
     "types": {
       "folder": "Folder",
@@ -7487,6 +7579,35 @@
       "folderHint": "To keep a view to one folder, put in:Folder/Subfolder in the search.",
       "saved": "View “{name}” saved",
       "remove": "Remove {name}"
+    },
+    "document": {
+      "title": "Document",
+      "date": "Date",
+      "dateHint": "Not set: lists show when it was added.",
+      "dateAuto": "Read from the text.",
+      "readDate": "Read the date from the text",
+      "noDateFound": "No date found in the file's text.",
+      "correspondent": "Correspondent",
+      "type": "Document type",
+      "none": "None",
+      "asn": "ASN",
+      "asnHint": "Archive serial number: the number on the paper copy",
+      "nextAsn": "Next free number",
+      "addField": "Add field",
+      "removeField": "Remove {name}",
+      "notes": "Notes",
+      "notePlaceholder": "Write a note…",
+      "addNote": "Add note",
+      "deleteNote": "Delete note",
+      "noteBy": "{author}, {date}",
+      "agent": "an agent",
+      "bulk": "Document",
+      "bulkHint": "Set the document type, correspondent or date of the selected files",
+      "bulkTitle": "Document fields of {count, plural, one {# file} other {# files}}",
+      "bulkDone": "{count, plural, one {# file} other {# files}} updated",
+      "keep": "Keep as is",
+      "clear": "Clear",
+      "apply": "Apply"
     }
   },
   "imageMenu": {

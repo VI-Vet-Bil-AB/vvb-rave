@@ -2181,6 +2181,16 @@
         "label": "Gespeicherte Ansichten",
         "description": "Suchen in Dateien unter einem Namen",
         "keywords": "gespeicherte ansicht, gespeicherte suche, intelligenter ordner, virtueller ordner, filter, saved view"
+      },
+      "documentFields": {
+        "label": "Dokumentfelder",
+        "description": "Dokumenttypen, Korrespondenten und eigene Felder",
+        "keywords": "paperless, Dokumenttyp, Korrespondent, eigene Felder, asn, Archivseriennummer, Rechnung, Beleg, Betrag, Datum"
+      },
+      "documentRules": {
+        "label": "Dokumentregeln",
+        "description": "Felder setzen, Tags vergeben oder neue Dateien automatisch verschieben",
+        "keywords": "paperless, Regeln, automatisch, Zuweisung, Workflow, Rechnung, Beleg"
       }
     },
     "mailbox": {
@@ -3581,7 +3591,84 @@
       "duplicatesHint": "Wenn du eine Datei hochlädst oder speicherst, die Dateien schon hat (gleicher Inhalt), sagt Rave, wo sie liegt, und fragt, bevor eine zweite Kopie dazukommt. Filterregeln und Importe überspringen solche Dateien und zählen sie. Über WebDAV wird eine Kopie wie gewünscht gespeichert, wie auf jedem Laufwerk.",
       "views": "Gespeicherte Ansichten",
       "viewsHint": "Suchen in Dateien, unter einem Namen gespeichert, in der Seitenleiste von Dateien. Speichere eine mit dem Lesezeichen neben der Suche.",
-      "viewsNone": "Noch keine gespeicherten Ansichten."
+      "viewsNone": "Noch keine gespeicherten Ansichten.",
+      "docFields": {
+        "title": "Dokumentfelder",
+        "description": "Dokumenttypen, Korrespondenten und eigene Felder, um deine Dokumente zu beschreiben, wie in Paperless. Setze sie in den Details einer Datei oder für mehrere Dateien aus der Auswahl. Suche mit type:, correspondent:, field:, asn:, amount> und date:.",
+        "types": "Dokumenttypen",
+        "correspondents": "Korrespondenten",
+        "fields": "Eigene Felder",
+        "fieldsHint": "Felder nach deiner Wahl, etwa Rechnungsnummer, Betrag oder Fälligkeitsdatum.",
+        "rules": "Dokumentregeln",
+        "rulesHint": "Wenn eine Datei hinzugefügt und ihr Text gelesen wurde, setzt jede Regel, deren Bedingungen zutreffen, ihre Felder, Tags oder verschiebt die Datei, in dieser Reihenfolge. Bereits vorhandene Dateien werden nicht geändert.",
+        "noTypes": "Noch keine Dokumenttypen.",
+        "noCorrespondents": "Noch keine Korrespondenten. Sie werden auch hinzugefügt, wenn du bei einer Datei einen neuen eingibst.",
+        "noFields": "Noch keine eigenen Felder.",
+        "noRules": "Noch keine Regeln.",
+        "newType": "Neuer Dokumenttyp",
+        "newCorrespondent": "Neuer Korrespondent",
+        "newField": "Neues Feld",
+        "add": "Hinzufügen",
+        "rename": "Neuer Name",
+        "renameItem": "{name} umbenennen",
+        "deleteItem": "{name} löschen",
+        "count": "{count, plural, one {# Datei} other {# Dateien}}",
+        "confirmDelete": "{name} löschen? {count, plural, one {# Datei behält} other {# Dateien behalten}} ihre anderen Felder.",
+        "confirmDeleteField": "Das Feld {name} und seine Werte bei {count, plural, one {# Datei} other {# Dateien}} löschen?",
+        "confirmDeleteRule": "Die Regel {name} löschen?",
+        "kind": "Art",
+        "currency": "Währung",
+        "options": "Optionen, eine pro Zeile",
+        "optionsOf": "Optionen von {name}, eine pro Zeile",
+        "newRule": "Neue Regel",
+        "editRule": "Regel bearbeiten",
+        "saveRule": "Regel speichern",
+        "ruleOn": "{name} an",
+        "moveUp": "Nach oben",
+        "moveDown": "Nach unten",
+        "conditions": "Bedingungen",
+        "actions": "Aktionen",
+        "matchMode": "Welche Bedingungen",
+        "matchAll": "alle müssen zutreffen",
+        "matchAny": "eine trifft zu",
+        "addCondition": "Bedingung hinzufügen",
+        "addAction": "Aktion hinzufügen",
+        "removeCondition": "Bedingung entfernen",
+        "removeAction": "Aktion entfernen",
+        "condition": "Bedingung",
+        "action": "Aktion",
+        "value": "Wert",
+        "fieldValue": "Wert des Felds",
+        "choose": "Auswählen…",
+        "chooseFolder": "Ordner wählen",
+        "useFolder": "Diesen Ordner verwenden",
+        "yes": "Ja",
+        "no": "Nein",
+        "stop": "Hier aufhören: spätere Regeln laufen nicht auf einer Datei, auf die diese Regel zutraf",
+        "kinds": {
+          "string": "Text",
+          "number": "Zahl",
+          "monetary": "Betrag",
+          "date": "Datum",
+          "boolean": "Ja/Nein",
+          "url": "Webadresse",
+          "select": "Auswahl"
+        },
+        "cond": {
+          "text": "Text enthält",
+          "name": "Name enthält",
+          "regex": "Text passt zu (regulärer Ausdruck)",
+          "sender": "Absender der Mail enthält",
+          "folder": "Abgelegt in Ordner"
+        },
+        "act": {
+          "type": "Dokumenttyp setzen",
+          "correspondent": "Korrespondent setzen",
+          "tag": "Tag hinzufügen",
+          "move": "In Ordner verschieben",
+          "field": "Feld setzen"
+        }
+      }
     },
     "activity": {
       "title": "Aktivität",
@@ -4890,7 +4977,9 @@
       "mailImportUpload": "Der Upload ist nicht durchgegangen. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist.",
       "filesDuplicate": "Schon in Dateien: {detail}",
       "filesRetained": "Eine Aufbewahrungssperre hält dies bis {detail}: Bis dahin kann es nicht gelöscht oder aus dem Ordner verschoben werden.",
-      "filesRetentionFolderOnly": "Nur ein Ordner kann seine Dateien eine Anzahl Jahre aufbewahren."
+      "filesRetentionFolderOnly": "Nur ein Ordner kann seine Dateien eine Anzahl Jahre aufbewahren.",
+      "docNameTaken": "„{detail}“ ist bereits in der Liste.",
+      "docAsnTaken": "Diese ASN hat bereits „{detail}“."
     }
   },
   "compose": {
@@ -7029,7 +7118,10 @@
       "modified": "Geändert",
       "size": "Größe",
       "type": "Art",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "docDate": "Datum",
+      "correspondent": "Korrespondent",
+      "docType": "Dokumenttyp"
     },
     "types": {
       "folder": "Ordner",
@@ -7487,6 +7579,35 @@
       "folderHint": "Für nur einen Ordner schreibe in:Ordner/Unterordner in die Suche.",
       "saved": "Ansicht „{name}“ gespeichert",
       "remove": "{name} entfernen"
+    },
+    "document": {
+      "title": "Dokument",
+      "date": "Datum",
+      "dateHint": "Nicht gesetzt: Listen zeigen, wann sie hinzugefügt wurde.",
+      "dateAuto": "Aus dem Text gelesen.",
+      "readDate": "Datum aus dem Text lesen",
+      "noDateFound": "Im Text der Datei wurde kein Datum gefunden.",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttyp",
+      "none": "Keiner",
+      "asn": "ASN",
+      "asnHint": "Archivseriennummer: die Nummer auf der Papierkopie",
+      "nextAsn": "Nächste freie Nummer",
+      "addField": "Feld hinzufügen",
+      "removeField": "{name} entfernen",
+      "notes": "Notizen",
+      "notePlaceholder": "Notiz schreiben…",
+      "addNote": "Notiz hinzufügen",
+      "deleteNote": "Notiz löschen",
+      "noteBy": "{author}, {date}",
+      "agent": "ein Agent",
+      "bulk": "Dokument",
+      "bulkHint": "Dokumenttyp, Korrespondent oder Datum der ausgewählten Dateien setzen",
+      "bulkTitle": "Dokumentfelder von {count, plural, one {# Datei} other {# Dateien}}",
+      "bulkDone": "{count, plural, one {# Datei} other {# Dateien}} aktualisiert",
+      "keep": "Beibehalten",
+      "clear": "Leeren",
+      "apply": "Anwenden"
     }
   },
   "imageMenu": {

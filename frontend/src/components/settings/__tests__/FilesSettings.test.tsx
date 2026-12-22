@@ -21,6 +21,8 @@ vi.mock("@/hooks/useSavedSearches", () => ({
   useDeleteSavedSearch: () => ({ mutate: removeView }),
 }));
 vi.mock("@/stores/useUiStore", () => ({ useUiStore: (pick: (s: { setFilesPlace: typeof setFilesPlace }) => unknown) => pick({ setFilesPlace }) }));
+// Document fields have tests of their own (DocumentFieldsSettings.test.tsx).
+vi.mock("../DocumentFieldsSettings", () => ({ DocumentFieldsSettings: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("FilesSettings", () => {

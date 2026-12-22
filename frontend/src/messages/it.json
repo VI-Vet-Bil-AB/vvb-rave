@@ -2181,6 +2181,16 @@
         "label": "Viste salvate",
         "description": "Ricerche di File salvate con un nome",
         "keywords": "vista salvata, ricerca salvata, cartella smart, cartella virtuale, filtro, saved view"
+      },
+      "documentFields": {
+        "label": "Campi documento",
+        "description": "Tipi di documento, corrispondenti e campi personalizzati",
+        "keywords": "paperless, tipo di documento, corrispondente, campi personalizzati, asn, numero di archivio, fattura, ricevuta, importo, data"
+      },
+      "documentRules": {
+        "label": "Regole dei documenti",
+        "description": "Imposta campi, etichette o sposta i nuovi file automaticamente",
+        "keywords": "paperless, regole, automatico, corrispondenza, flusso di lavoro, fattura, ricevuta"
       }
     },
     "mailbox": {
@@ -3581,7 +3591,84 @@
       "duplicatesHint": "Quando carichi o salvi un file che File ha già (lo stesso contenuto), Rave dice dov’è e chiede prima di aggiungere una seconda copia. Le regole dei filtri e le importazioni saltano questi file e li contano. Via WebDAV la copia richiesta viene salvata, come su qualsiasi disco.",
       "views": "Viste salvate",
       "viewsHint": "Ricerche di File salvate con un nome, nella barra laterale di File. Salvane una con il segnalibro accanto alla ricerca.",
-      "viewsNone": "Ancora nessuna vista salvata."
+      "viewsNone": "Ancora nessuna vista salvata.",
+      "docFields": {
+        "title": "Campi documento",
+        "description": "Tipi di documento, corrispondenti e campi personalizzati per descrivere i tuoi documenti, come in Paperless. Impostali nei dettagli di un file o su più file dalla selezione. Cerca con type:, correspondent:, field:, asn:, amount> e date:.",
+        "types": "Tipi di documento",
+        "correspondents": "Corrispondenti",
+        "fields": "Campi personalizzati",
+        "fieldsHint": "Campi scelti da te, come numero di fattura, importo o data di scadenza.",
+        "rules": "Regole dei documenti",
+        "rulesHint": "Quando un file viene aggiunto e il suo testo è stato letto, ogni regola le cui condizioni sono soddisfatte imposta i suoi campi, le etichette o sposta il file, in quest’ordine. I file già presenti non cambiano.",
+        "noTypes": "Ancora nessun tipo di documento.",
+        "noCorrespondents": "Ancora nessun corrispondente. Vengono aggiunti anche quando ne scrivi uno nuovo su un file.",
+        "noFields": "Ancora nessun campo personalizzato.",
+        "noRules": "Ancora nessuna regola.",
+        "newType": "Nuovo tipo di documento",
+        "newCorrespondent": "Nuovo corrispondente",
+        "newField": "Nuovo campo",
+        "add": "Aggiungi",
+        "rename": "Nuovo nome",
+        "renameItem": "Rinomina {name}",
+        "deleteItem": "Elimina {name}",
+        "count": "{count, plural, one {# file} other {# file}}",
+        "confirmDelete": "Eliminare {name}? {count, plural, one {# file mantiene} other {# file mantengono}} gli altri campi.",
+        "confirmDeleteField": "Eliminare il campo {name} e i suoi valori su {count, plural, one {# file} other {# file}}?",
+        "confirmDeleteRule": "Eliminare la regola {name}?",
+        "kind": "Genere",
+        "currency": "Valuta",
+        "options": "Opzioni, una per riga",
+        "optionsOf": "Opzioni di {name}, una per riga",
+        "newRule": "Nuova regola",
+        "editRule": "Modifica regola",
+        "saveRule": "Salva la regola",
+        "ruleOn": "{name} attiva",
+        "moveUp": "Sposta su",
+        "moveDown": "Sposta giù",
+        "conditions": "Condizioni",
+        "actions": "Azioni",
+        "matchMode": "Quali condizioni",
+        "matchAll": "devono valere tutte",
+        "matchAny": "ne basta una",
+        "addCondition": "Aggiungi condizione",
+        "addAction": "Aggiungi azione",
+        "removeCondition": "Rimuovi la condizione",
+        "removeAction": "Rimuovi l’azione",
+        "condition": "Condizione",
+        "action": "Azione",
+        "value": "Valore",
+        "fieldValue": "Valore del campo",
+        "choose": "Scegli…",
+        "chooseFolder": "Scegli cartella",
+        "useFolder": "Usa questa cartella",
+        "yes": "Sì",
+        "no": "No",
+        "stop": "Fermati qui: le regole successive non si applicano a un file che ha soddisfatto questa",
+        "kinds": {
+          "string": "Testo",
+          "number": "Numero",
+          "monetary": "Importo",
+          "date": "Data",
+          "boolean": "Sì/no",
+          "url": "Indirizzo web",
+          "select": "Scelta"
+        },
+        "cond": {
+          "text": "Il testo contiene",
+          "name": "Il nome contiene",
+          "regex": "Il testo corrisponde a (espressione regolare)",
+          "sender": "Il mittente della mail contiene",
+          "folder": "Aggiunto alla cartella"
+        },
+        "act": {
+          "type": "Imposta tipo di documento",
+          "correspondent": "Imposta corrispondente",
+          "tag": "Aggiungi etichetta",
+          "move": "Sposta nella cartella",
+          "field": "Imposta campo"
+        }
+      }
     },
     "activity": {
       "title": "Attività",
@@ -4890,7 +4977,9 @@
       "mailImportUpload": "Il caricamento non è andato a buon fine. Scegli di nuovo il file per riprendere da dove si era fermato.",
       "filesDuplicate": "Già in File: {detail}",
       "filesRetained": "Un blocco di conservazione lo trattiene fino al {detail}: prima non può essere eliminato né spostato fuori dalla cartella.",
-      "filesRetentionFolderOnly": "Solo una cartella può conservare i suoi file per un numero di anni."
+      "filesRetentionFolderOnly": "Solo una cartella può conservare i suoi file per un numero di anni.",
+      "docNameTaken": "«{detail}» è già nell’elenco.",
+      "docAsnTaken": "Questo ASN è già su «{detail}»."
     }
   },
   "compose": {
@@ -7029,7 +7118,10 @@
       "modified": "Modificato",
       "size": "Dimensione",
       "type": "Tipo",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "docDate": "Data",
+      "correspondent": "Corrispondente",
+      "docType": "Tipo di documento"
     },
     "types": {
       "folder": "Cartella",
@@ -7487,6 +7579,35 @@
       "folderHint": "Per limitare la vista a una cartella, metti in:Cartella/Sottocartella nella ricerca.",
       "saved": "Vista «{name}» salvata",
       "remove": "Rimuovi {name}"
+    },
+    "document": {
+      "title": "Documento",
+      "date": "Data",
+      "dateHint": "Non impostata: gli elenchi mostrano quando è stato aggiunto.",
+      "dateAuto": "Letta dal testo.",
+      "readDate": "Leggi la data dal testo",
+      "noDateFound": "Nessuna data trovata nel testo del file.",
+      "correspondent": "Corrispondente",
+      "type": "Tipo di documento",
+      "none": "Nessuno",
+      "asn": "ASN",
+      "asnHint": "Numero di archivio: il numero sulla copia cartacea",
+      "nextAsn": "Prossimo numero libero",
+      "addField": "Aggiungi campo",
+      "removeField": "Rimuovi {name}",
+      "notes": "Note",
+      "notePlaceholder": "Scrivi una nota…",
+      "addNote": "Aggiungi nota",
+      "deleteNote": "Elimina la nota",
+      "noteBy": "{author}, {date}",
+      "agent": "un agente",
+      "bulk": "Documento",
+      "bulkHint": "Imposta il tipo di documento, il corrispondente o la data dei file selezionati",
+      "bulkTitle": "Campi documento di {count, plural, one {# file} other {# file}}",
+      "bulkDone": "{count, plural, one {# file aggiornato} other {# file aggiornati}}",
+      "keep": "Lascia com’è",
+      "clear": "Cancella",
+      "apply": "Applica"
     }
   },
   "imageMenu": {
