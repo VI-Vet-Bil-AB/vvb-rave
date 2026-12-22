@@ -108,10 +108,20 @@ pub struct ShareEntry {
     pub last_access_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<SharedEntry>,
+    /// Shared with a person outside Rave (`files::external`).
+    pub external: bool,
 }
 
 pub(crate) fn share_entry(s: &Share, item: Option<SharedEntry>) -> ShareEntry {
-    ShareEntry { id: s.id.clone(), file_id: s.file_id, login: s.recipient_login.clone(), created_at: s.created_at, last_access_at: s.last_access_at, item }
+    ShareEntry {
+        id: s.id.clone(),
+        file_id: s.file_id,
+        login: s.recipient_login.clone(),
+        created_at: s.created_at,
+        last_access_at: s.last_access_at,
+        item,
+        external: crate::files::external::is_external_hash(&s.recipient_hash),
+    }
 }
 
 /// A share as its recipient sees it.

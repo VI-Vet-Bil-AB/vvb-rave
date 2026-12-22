@@ -691,6 +691,45 @@ pub struct AppConfig {
     #[serde(default = "default_true")]
     pub files_sharing: bool,
 
+    /// `FILES_EXTERNAL_USERS`: with sharing on, users may share Files with
+    /// people outside Rave (`crate::files::external`): an account with only
+    /// an email address and a password that sees *Shared with me*,
+    /// read-only. On by default with sharing. Off: no new invitations, and
+    /// the accounts there are cannot sign in (kept, so turning it on again
+    /// brings them back). Never in the demo.
+    #[serde(default = "default_true")]
+    pub files_external_users: bool,
+
+    /// `FILES_EXTERNAL_IDLE_MINUTES`: people outside Rave are signed out
+    /// after this long without a request (30 by default).
+    #[serde(default = "default_external_idle_minutes")]
+    pub files_external_idle_minutes: u64,
+
+    /// `FILES_EXTERNAL_MAX_HOURS`: and after this long in all, however
+    /// active (12 by default); then they sign in again.
+    #[serde(default = "default_external_max_hours")]
+    pub files_external_max_hours: u64,
+
+    /// `FILES_EXTERNAL_BIND`: a listener of its own for people outside Rave
+    /// (e.g. `0.0.0.0:3012`), to expose only that port while the rest of
+    /// Rave stays internal. It serves only their page, its files, their
+    /// sign-in and the routes `auth::external_scope` lists; every other
+    /// route is absent there (404). Unset: no such listener.
+    #[serde(default)]
+    pub files_external_bind: Option<String>,
+
+    /// `FILES_EXTERNAL_URL`: the address people outside Rave reach that
+    /// listener at (with BASE_PATH, if set), for the links in invitation
+    /// mails. Needed with `FILES_EXTERNAL_BIND`.
+    #[serde(default)]
+    pub files_external_url: Option<String>,
+
+    /// `FILES_EXTERNAL_ONLY_ON_BIND`: with `FILES_EXTERNAL_BIND`, people
+    /// outside Rave sign in only on that listener (the default), not on the
+    /// main one. `false`: on both (sessions still never cross over).
+    #[serde(default = "default_true")]
+    pub files_external_only_on_bind: bool,
+
     /// `NOTES_ENABLED`: Notes, each user's notebook (`crate::notebook`,
     /// `/api/notebook`): a tree of Markdown notes with clones, links and
     /// backlinks, tags, revisions, a trash, attachments (in the Files store,
@@ -1123,6 +1162,51 @@ impl AppConfig {
     /// Sharing files with other users (`FILES_ENABLED` and `FILES_SHARING`).
     pub fn files_sharing_on(&self) -> bool {
         self.files_enabled && self.files_sharing && !self.demo.mode
+    }
+
+    /// People outside Rave (`FILES_EXTERNAL_USERS`, with sharing on).
+    pub fn files_external_on(&self) -> bool {
+        self.files_sharing_on() && self.files_external_users
+    }
+
+    /// The listener of its own for people outside Rave
+    /// (`FILES_EXTERNAL_BIND`), when there is one.
+    pub fn files_external_bind(&self) -> Option<&str> {
+        self.files_external_bind.as_deref().map(str::trim).filter(|b| !b.is_empty())
+    }
+
+    /// Whether people outside Rave may sign in (and use their sessions) on
+    /// this listener: always on their own one, on the main one unless their
+    /// own one is set and `FILES_EXTERNAL_ONLY_ON_BIND` keeps them there.
+    pub fn files_external_signin_on(&self, external_listener: bool) -> bool {
+        self.files_external_on() && (external_listener || self.files_external_bind().is_none() || !self.files_external_only_on_bind)
+    }
+
+    /// The idle timeout of people outside Rave (at least a minute).
+    pub fn files_external_idle(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.files_external_idle_minutes.max(1) * 60)
+    }
+
+    /// `FILES_EXTERNAL_BIND` needs a socket address and `FILES_EXTERNAL_URL`
+    /// a plain http(s) URL (the invitation links point there).
+    pub fn check_files_external(&self) -> Result<(), String> {
+        let Some(bind) = self.files_external_bind() else { return Ok(()) };
+        if bind.parse::<std::net::SocketAddr>().is_err() {
+            return Err(format!("FILES_EXTERNAL_BIND must be an address and port such as 0.0.0.0:3012, not `{bind}`"));
+        }
+        match self.files_external_url() {
+            Some(_) => Ok(()),
+            None => Err("FILES_EXTERNAL_BIND needs FILES_EXTERNAL_URL, the http(s) address people outside Rave reach it at (the invitation links point there)".into()),
+        }
+    }
+
+    /// `FILES_EXTERNAL_URL` without a trailing slash, when it is a plain
+    /// http(s) URL.
+    pub fn files_external_url(&self) -> Option<String> {
+        let raw = self.files_external_url.as_deref().map(str::trim).filter(|u| !u.is_empty())?;
+        let u = url::Url::parse(raw).ok()?;
+        let plain = matches!(u.scheme(), "http" | "https") && u.host_str().is_some() && u.username().is_empty() && u.password().is_none() && u.query().is_none() && u.fragment().is_none();
+        plain.then(|| raw.trim_end_matches('/').to_string())
     }
 
     /// At start, with `FILES_DIR` set: it must be an absolute path that is
@@ -1613,6 +1697,17 @@ impl AppConfig {
     pub fn password_helper(&self) -> Option<&str> {
         self.password_change_command.as_deref().or(self.user_directory_command.as_deref())
     }
+}
+
+/// `FILES_EXTERNAL_MAX_HOURS` unless set.
+pub const DEFAULT_EXTERNAL_MAX_HOURS: u64 = 12;
+
+fn default_external_max_hours() -> u64 {
+    DEFAULT_EXTERNAL_MAX_HOURS
+}
+
+fn default_external_idle_minutes() -> u64 {
+    30
 }
 
 fn default_true() -> bool {

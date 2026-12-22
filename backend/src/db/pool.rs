@@ -284,6 +284,11 @@ impl Opener {
 
     /// Blocking: opens (and migrates) the user's database and keeps the pool.
     fn open(&self, user_hash: &str) -> Result<Pool<SqliteConnectionManager>, String> {
+        // A person outside Rave (`files::external`) has no database, and
+        // nothing may make one for them.
+        if crate::files::external::is_external_hash(user_hash) {
+            return Err("People outside Rave have no user database".to_string());
+        }
         let lock = self.user_lock(user_hash);
         let _opening = lock.lock().unwrap_or_else(|e| e.into_inner());
         // Opened by the request this one waited for, or being removed.

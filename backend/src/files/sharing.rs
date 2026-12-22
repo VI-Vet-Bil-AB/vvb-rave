@@ -415,10 +415,15 @@ pub fn shares_of_owner(conn: &Connection, owner_hash: &str, file_id: Option<i64>
     rows.collect::<Result<_, _>>().map_err(sql)
 }
 
+/// For a person outside Rave (`files::external`), only shares whose owner
+/// invited them and has not turned that off. No-op for anyone else.
+const INVITER_LIVE: &str = "(recipient_hash NOT LIKE 'ext-%' OR EXISTS (SELECT 1 FROM external_user_inviters i
+     WHERE 'ext-' || i.user_id = file_shares.recipient_hash AND i.inviter_hash = file_shares.owner_hash AND i.disabled_at IS NULL))";
+
 /// What was shared with the user, newest first.
 pub fn shares_for(conn: &Connection, recipient_hash: &str) -> Result<Vec<Share>, String> {
     let mut stmt = conn
-        .prepare(&format!("SELECT {SHARE_COLS} FROM file_shares WHERE recipient_hash = ?1 ORDER BY created_at DESC, id"))
+        .prepare(&format!("SELECT {SHARE_COLS} FROM file_shares WHERE recipient_hash = ?1 AND {INVITER_LIVE} ORDER BY created_at DESC, id"))
         .map_err(sql)?;
     let rows = stmt.query_map([recipient_hash], share_row).map_err(sql)?;
     rows.collect::<Result<_, _>>().map_err(sql)
@@ -426,7 +431,7 @@ pub fn shares_for(conn: &Connection, recipient_hash: &str) -> Result<Vec<Share>,
 
 /// A share by id, only for its recipient.
 pub fn share_for_recipient(conn: &Connection, id: &str, recipient_hash: &str) -> Result<Option<Share>, String> {
-    conn.query_row(&format!("SELECT {SHARE_COLS} FROM file_shares WHERE id = ?1 AND recipient_hash = ?2"), params![id, recipient_hash], share_row)
+    conn.query_row(&format!("SELECT {SHARE_COLS} FROM file_shares WHERE id = ?1 AND recipient_hash = ?2 AND {INVITER_LIVE}"), params![id, recipient_hash], share_row)
         .optional()
         .map_err(sql)
 }
@@ -444,6 +449,7 @@ pub fn remove_share(conn: &Connection, id: &str, user_hash: &str) -> Result<Opti
         .map_err(sql)?;
     if s.is_some() {
         conn.execute("DELETE FROM file_shares WHERE id = ?1", [id]).map_err(sql)?;
+        conn.execute("DELETE FROM file_share_tags WHERE share_id = ?1", [id]).map_err(sql)?;
     }
     Ok(s)
 }
@@ -532,8 +538,16 @@ pub fn spawn_prune(config: std::sync::Arc<crate::config::AppConfig>, server_db: 
 /// went.
 pub fn forget_user(conn: &Connection, user_hash: &str) -> Result<usize, String> {
     let mut n = conn.execute("DELETE FROM file_links WHERE owner_hash = ?1", [user_hash]).map_err(sql)?;
+    conn.execute(
+        "DELETE FROM file_share_tags WHERE share_id IN (SELECT id FROM file_shares WHERE owner_hash = ?1 OR recipient_hash = ?1)",
+        [user_hash],
+    )
+    .map_err(sql)?;
     n += conn.execute("DELETE FROM file_shares WHERE owner_hash = ?1 OR recipient_hash = ?1", [user_hash]).map_err(sql)?;
+    conn.execute("DELETE FROM external_user_seen WHERE owner_hash = ?1", [user_hash]).map_err(sql)?;
     conn.execute("DELETE FROM file_share_log WHERE owner_hash = ?1", [user_hash]).map_err(sql)?;
+    // The people outside Rave they invited lose them as an inviter.
+    super::external::forget_inviter(conn, user_hash)?;
     Ok(n)
 }
 
@@ -547,7 +561,7 @@ pub fn move_user(conn: &Connection, from: &str, to: &str) -> Result<(), String> 
     ] {
         conn.execute(q, params![from, to]).map_err(sql)?;
     }
-    Ok(())
+    super::external::move_inviter(conn, from, to)
 }
 
 // ---------------------------------------------------------------------------
