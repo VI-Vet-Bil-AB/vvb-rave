@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Photos"
       },
-      "chatCardHint": "Its chats are in Chat. How chat behaves (status updates, history, search) is set under Settings → Chat.",
       "serviceContactsGoogle": "Google Contacts, both ways",
       "serviceTasks": "Tasks",
       "serviceTasksGoogle": "Google Tasks, both ways",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Which address sends through it?",
       "smtpNewAddress": "A new address",
       "smtpNext": "An outgoing server belongs to an address: save the address, then set the server it sends through.",
-      "outgoingAdd": "Send an address through another server…"
+      "outgoingAdd": "Send an address through another server…",
+      "rowMenu": "More for {name}",
+      "editAccount": "Edit {name}",
+      "statusChecked": "Checked {ago}",
+      "statusFetchFailed": "Can't fetch mail",
+      "statusSendingOnly": "Sends only",
+      "statusSyncFailed": "Can't sync",
+      "openChats": "Open chats",
+      "chatSettings": "Chat settings",
+      "chatSettingsLink": "How chat behaves (status updates, history, search): Settings → Chat",
+      "details": "Details",
+      "showDetails": "Details of {name}"
     },
     "admin": {
       "title": "Users",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave never changes anything in Immich: edited pictures are saved as copies in Files.",
       "open": "Open in Files",
       "changeKey": "Change key",
-      "chipProblem": "Needs attention",
       "problemKeyRejected": "Immich no longer accepts this API key (it was deleted or has expired). Create a new key in Immich and use Change key.",
       "problemAddressRefused": "This server address is no longer allowed here: the administrator has changed which private hosts Immich may be on. Use Change key to connect an allowed address, or ask the administrator.",
       "problemUnreadable": "The saved connection can no longer be read on this server (its data has moved or its key file has changed). Use Change key to connect again.",
       "problemUnreachable": "The Immich server could not be reached just now. Photos show again when it answers.",
       "chipPeople": "People",
-      "noPeopleKey": "This key cannot read people (person.read), so photos cannot be filtered by who is in them. Add the permission to the key in Immich, then use Change key."
+      "noPeopleKey": "This key cannot read people (person.read), so photos cannot be filtered by who is in them. Add the permission to the key in Immich, then use Change key.",
+      "statusConnected": "Connected",
+      "statusUnreachable": "Not answering",
+      "statusProblem": "Can't connect"
     },
     "notes": {
       "title": "Notes",

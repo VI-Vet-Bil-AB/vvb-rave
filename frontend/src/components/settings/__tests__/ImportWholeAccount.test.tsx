@@ -77,7 +77,13 @@ function renderIt() {
   );
 }
 
-const card = (name: string) => screen.findByRole("article", { name });
+/** An account's row, opened (rows start closed). */
+async function card(name: string) {
+  const el = await screen.findByRole("article", { name });
+  const toggle = el.querySelector("h3 button") as HTMLButtonElement;
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  return el;
+}
 
 /** "+ Add" → "Other mail (IMAP)" in the chooser. */
 async function addImap() {

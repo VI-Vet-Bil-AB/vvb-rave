@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Bilder"
       },
-      "chatCardHint": "Chattene ligger i Chat. Hvordan chatten oppfører seg (statusoppdateringer, historikk, søk), stiller du inn under Innstillinger → Chat.",
       "serviceContactsGoogle": "Google-kontakter, begge veier",
       "serviceTasks": "Oppgaver",
       "serviceTasksGoogle": "Google Tasks, begge veier",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Hvilken adresse skal sende via den?",
       "smtpNewAddress": "En ny adresse",
       "smtpNext": "En utgående server hører til en adresse: lagre adressen, og angi så serveren den sender via.",
-      "outgoingAdd": "Send en adresse via en annen server…"
+      "outgoingAdd": "Send en adresse via en annen server…",
+      "rowMenu": "Mer for {name}",
+      "editAccount": "Rediger {name}",
+      "statusChecked": "Hentet {ago}",
+      "statusFetchFailed": "Får ikke hentet e-post",
+      "statusSendingOnly": "Sender bare",
+      "statusSyncFailed": "Får ikke synkronisert",
+      "openChats": "Åpne chatter",
+      "chatSettings": "Chatinnstillinger",
+      "chatSettingsLink": "Hvordan chat oppfører seg (statusoppdateringer, historikk, søk): Innstillinger → Chat",
+      "details": "Detaljer",
+      "showDetails": "Detaljer om {name}"
     },
     "admin": {
       "title": "Brukere",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave endrer aldri noe i Immich: redigerte bilder lagres som kopier i Filer.",
       "open": "Åpne i Filer",
       "changeKey": "Bytt nøkkel",
-      "chipProblem": "Trenger tiltak",
       "problemKeyRejected": "Immich godtar ikke lenger denne API-nøkkelen (den er slettet eller utløpt). Lag en ny nøkkel i Immich og bruk Bytt nøkkel.",
       "problemAddressRefused": "Serveradressen er ikke lenger tillatt her: administratoren har endret hvilke private verter Immich kan ligge på. Bruk Bytt nøkkel for å koble til en tillatt adresse, eller spør administratoren.",
       "problemUnreadable": "Den lagrede tilkoblingen kan ikke lenger leses på denne serveren (dataene er flyttet eller nøkkelfilen er endret). Bruk Bytt nøkkel for å koble til igjen.",
       "problemUnreachable": "Immich-serveren kunne ikke nås akkurat nå. Bildene vises igjen når den svarer.",
       "chipPeople": "Personer",
-      "noPeopleKey": "Denne nøkkelen kan ikke lese personer (person.read), så bilder kan ikke filtreres etter hvem som er med. Legg til tillatelsen på nøkkelen i Immich, og bruk så Bytt nøkkel."
+      "noPeopleKey": "Denne nøkkelen kan ikke lese personer (person.read), så bilder kan ikke filtreres etter hvem som er med. Legg til tillatelsen på nøkkelen i Immich, og bruk så Bytt nøkkel.",
+      "statusConnected": "Tilkoblet",
+      "statusUnreachable": "Svarer ikke",
+      "statusProblem": "Får ikke koblet til"
     },
     "notes": {
       "title": "Notater",

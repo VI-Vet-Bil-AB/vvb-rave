@@ -44,10 +44,16 @@ import {
 } from "./bridgeNetworks";
 import { fieldLabelClass, inputClass } from "./SettingsUi";
 
-export function WhatsAppWarning() {
+/** As a banner (when connecting), or `compact`: one short line (an account's details). */
+const warningClass = (compact?: boolean) =>
+  compact
+    ? "flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"
+    : "flex gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400";
+
+export function WhatsAppWarning({ compact }: { compact?: boolean } = {}) {
   const t = useTranslations("settings.chat");
   return (
-    <p role="note" className="flex gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+    <p role="note" className={warningClass(compact)} data-testid="network-warning">
       <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
       {t("whatsappWarning")}
     </p>
@@ -55,12 +61,12 @@ export function WhatsAppWarning() {
 }
 
 /** The warning for networks that forbid third-party clients, if any. */
-export function NetworkWarning({ network }: { network: string }) {
+export function NetworkWarning({ network, compact }: { network: string; compact?: boolean }) {
   const t = useTranslations("settings.chat");
-  if (network === "whatsapp") return <WhatsAppWarning />;
+  if (network === "whatsapp") return <WhatsAppWarning compact={compact} />;
   if (!UNOFFICIAL_NETWORKS.has(network)) return null;
   return (
-    <p role="note" className="flex gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+    <p role="note" className={warningClass(compact)} data-testid="network-warning">
       <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
       {t("unofficialWarning", { network: networkName(network) })}
     </p>

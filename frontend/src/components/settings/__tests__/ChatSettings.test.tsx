@@ -8,7 +8,7 @@ import { applyChatEvent } from "@/hooks/useChat";
 import { CHAT_ON, callsTo, json, stubChatServer } from "@/test/chatServer";
 import type { BridgeLoginStatus, BridgeStep, ChatBridge, ChatRoom } from "@/types/chat";
 import { answerConfirm } from "@/test/confirm";
-import { closesOnEscape, expectFocusTrapped, expectNoAxeViolations, openDialog as openModal } from "@/test/dialog";
+import { closesOnEscape, expectFocusTrapped, expectNoAxeViolations } from "@/test/dialog";
 import { useUiStore } from "@/stores/useUiStore";
 import { useSettingsTarget } from "@/lib/settingsTarget";
 import { toast } from "sonner";
@@ -86,6 +86,22 @@ function AccountsChat() {
   );
 }
 const accountCards = async () => within(await screen.findByTestId("accounts-chat")).findAllByRole("article");
+
+/** A row's ⋯ (focus comes back to it), then one item of its menu. */
+async function pickFromMenu(opener: HTMLElement, item = "Remove") {
+  opener.focus();
+  fireEvent.click(opener);
+  fireEvent.click(within(await screen.findByTestId("row-menu-items")).getByRole("menuitem", { name: item }));
+}
+const whatsAppMenu = () => screen.findByRole("button", { name: "More for WhatsApp: +46 70 000 00 00" });
+const removeWhatsApp = async () => pickFromMenu(await whatsAppMenu());
+/** Remove in the row's menu opens the modal disconnect dialog, focus inside. */
+async function openRemove(opener: HTMLElement, name: string) {
+  await act(async () => pickFromMenu(opener));
+  const dialog = await screen.findByRole("dialog", { name });
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  return dialog;
+}
 
 function setup(bridges: ChatBridge[] = [WHATSAPP, SIGNAL], connected = true, logoutStatus = 200, routes: Record<string, Route> = {}) {
   let notify = {
@@ -290,13 +306,20 @@ describe("ChatSettings networks", () => {
     setup([whatsapp, signal]);
     const rows = await accountCards();
     expect(rows).toHaveLength(3);
-    expect(within(rows[0]).getByText("Needs signing in again")).toBeTruthy();
-    expect(within(rows[0]).getByText("You were logged out from another device")).toBeTruthy();
-    expect(within(rows[1]).getByText("Connection lost, reconnecting…")).toBeTruthy();
-    expect(within(rows[2]).getByText("Connection problem")).toBeTruthy();
+    expect(within(rows[0]).getByTestId("row-status").textContent).toBe("Needs signing in again");
+    expect(rows[0].getAttribute("data-tone")).toBe("broken");
+    expect(rows[1].getAttribute("data-tone")).toBe("attention");
+    // The bridge's own words are in the details.
+    fireEvent.click(rows[0].querySelector("h3 button")!);
+    expect(within(rows[0]).getByTestId("chat-bridge-login-state").textContent).toContain("You were logged out from another device");
+    expect(within(rows[1]).getByTestId("row-status").textContent).toBe("Connection lost, reconnecting…");
+    expect(within(rows[2]).getByTestId("row-status").textContent).toBe("Connection problem");
     // The bridge chat: only where the bridge has one; it opens in Chat.
-    expect(within(rows[2]).queryByTestId("chat-bridge-open-room")).toBeNull();
-    fireEvent.click(within(rows[0]).getByRole("button", { name: "Open the WhatsApp bridge chat" }));
+    fireEvent.click(within(rows[2]).getByTestId("row-menu"));
+    expect(within(await screen.findByTestId("row-menu-items")).queryByTestId("chat-bridge-open-room")).toBeNull();
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => expect(screen.queryByTestId("row-menu-items")).toBeNull());
+    await pickFromMenu(within(rows[0]).getByTestId("row-menu"), "Open bridge chat");
     await waitFor(() => expect(useUiStore.getState().chatRoomId).toBe("!wabot:chat.example.com"));
     expect(useUiStore.getState().viewMode).toBe("chat");
     // Only the signed-out login asks to sign in again, and that opens the sign-in.
@@ -315,7 +338,7 @@ describe("ChatSettings networks", () => {
 
   it("removes an account after confirming", async () => {
     const { fetchMock } = setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /keep history/ }));
     await waitFor(() => expect(callsTo(fetchMock, "DELETE", "/chat/bridges/whatsapp/logins/4670000000")).toHaveLength(1));
     await waitFor(() => expect(screen.queryByTestId("disconnect-dialog")).toBeNull());
@@ -324,14 +347,14 @@ describe("ChatSettings networks", () => {
 
   it("disconnects in a modal dialog that gives focus back to Remove on Escape and when done", async () => {
     setup();
-    const opener = await screen.findByRole("button", { name: "Remove +46 70 000 00 00" });
-    const dialog = await openModal(opener, "WhatsApp · +46 70 000 00 00");
+    const opener = await whatsAppMenu();
+    const dialog = await openRemove(opener, "WhatsApp · +46 70 000 00 00");
     await within(dialog).findByRole("checkbox", { name: "Alice" });
     expect(within(dialog).getByRole("group", { name: "Chat history" })).toBeTruthy();
     expectFocusTrapped(dialog);
     await expectNoAxeViolations(dialog);
     await closesOnEscape(dialog, opener);
-    const again = await openModal(opener, "WhatsApp · +46 70 000 00 00");
+    const again = await openRemove(opener, "WhatsApp · +46 70 000 00 00");
     fireEvent.click(within(again).getByRole("button", { name: /keep history/ }));
     await waitFor(() => expect(again.isConnected).toBe(false));
     await waitFor(() => expect(document.activeElement).toBe(opener));
@@ -346,7 +369,7 @@ describe("ChatSettings networks", () => {
         ? new Promise<Response>((resolve) => { release = () => resolve(json(200, { failed: [] })); })
         : json(200, { failed: [] }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByTestId("disconnect-dialog"));
     await dialog.findByRole("checkbox", { name: "Chat 25" });
     fireEvent.click(dialog.getByRole("radio", { name: /remove history/ }));
@@ -363,7 +386,7 @@ describe("ChatSettings networks", () => {
     const { fetchMock } = setup(undefined, true, 200, {
       "GET /chat/bridges/whatsapp/logins/4670000000/history": () => json(502, { error: { code: "CHAT_BRIDGE_FAILED", message: "down", status: 502 } }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByTestId("disconnect-dialog"));
     expect(await dialog.findByRole("button", { name: /Could not load the chat/ })).toBeTruthy();
     expect((dialog.getByRole("radio", { name: /remove history/ }) as HTMLInputElement).disabled).toBe(true);
@@ -380,7 +403,7 @@ describe("ChatSettings networks", () => {
       "POST /chat/history": () => (lost ? json(504, { error: { code: "GATEWAY_TIMEOUT", message: "timeout", status: 504 } }) : json(200, { failed: [] })),
       "GET /chat/history": () => json(200, { rooms: [{ history_id: 1, name: "Book club", network: "whatsapp", receiver: "", shared: true }] }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByTestId("disconnect-dialog"));
     const book = await dialog.findByRole("checkbox", { name: /Book club/ });
     fireEvent.click(dialog.getByRole("radio", { name: /remove history/ }));
@@ -403,7 +426,7 @@ describe("ChatSettings networks", () => {
       "POST /chat/history": () => json(504, { error: { code: "GATEWAY_TIMEOUT", message: "timeout", status: 504 } }),
       "GET /chat/history": () => json(502, { error: { code: "BAD_GATEWAY", message: "down", status: 502 } }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByTestId("disconnect-dialog"));
     await dialog.findByRole("checkbox", { name: "Alice" });
     fireEvent.click(dialog.getByRole("radio", { name: /remove history/ }));
@@ -416,7 +439,7 @@ describe("ChatSettings networks", () => {
 
   it("cancels cleanup without disconnecting or removing history", async () => {
     const { fetchMock } = setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByRole("dialog"));
     await dialog.findByRole("checkbox", { name: "Alice" });
     fireEvent.click(dialog.getByRole("radio", { name: /remove history/ }));
@@ -427,7 +450,7 @@ describe("ChatSettings networks", () => {
 
   it("preserves the selection and history if logout fails", async () => {
     const { fetchMock } = setup(undefined, true, 400);
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByRole("dialog"));
     const alice = await dialog.findByRole("checkbox", { name: "Alice" }) as HTMLInputElement;
     fireEvent.click(dialog.getByRole("radio", { name: /remove history/ }));
@@ -449,9 +472,7 @@ describe("ChatSettings networks", () => {
       },
       "POST /chat/history": () => json(200, { failed: [] }),
     });
-    const opener = await screen.findByRole("button", { name: "Remove +46 70 000 00 00" });
-    opener.focus();
-    fireEvent.click(opener);
+    await removeWhatsApp();
     const dialog = within(await screen.findByTestId("disconnect-dialog"));
     await dialog.findByRole("checkbox", { name: "Alice" });
     fireEvent.click(dialog.getByRole("radio", { name: /remove history/ }));
@@ -465,7 +486,7 @@ describe("ChatSettings networks", () => {
 
   it("only preselects private matches and retries failed rooms without logging out twice", async () => {
     const { fetchMock } = setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +46 70 000 00 00" }));
+    await removeWhatsApp();
     const dialog = within(await screen.findByRole("dialog"));
     const book = await dialog.findByRole("checkbox", { name: /Book club/ }) as HTMLInputElement;
     expect((dialog.getByRole("radio", { name: /keep history/ }) as HTMLInputElement).checked).toBe(true);

@@ -106,13 +106,20 @@ function renderIt(locale: "en" | "sv" = "en") {
 const disclosure = (el: HTMLElement) => el.querySelector("h3 button") as HTMLButtonElement;
 const isOpen = (el: HTMLElement) => disclosure(el).getAttribute("aria-expanded") === "true";
 
-/** An account card, opened when it is closed (more than two cards start closed). */
+/** An account card, opened when it is closed (rows start closed). */
 async function card(name: string) {
   const el = await screen.findByRole("article", { name });
   if (!isOpen(el)) fireEvent.click(disclosure(el));
   return el;
 }
 const closedCard = (name: string) => screen.findByRole("article", { name });
+
+/** A row's ⋯ menu, then one of its items ("Rename", "Remove"). */
+async function rowMenu(el: HTMLElement, item: string) {
+  fireEvent.click(within(el).getByTestId("row-menu"));
+  const menu = await screen.findByTestId("row-menu-items");
+  fireEvent.click(within(menu).getByRole("menuitem", { name: item }));
+}
 
 /** "+ Add", then one choice of the chooser ("gmail", "imap", "google", "rave"…). */
 async function addVia(choice: string) {
@@ -373,7 +380,7 @@ describe("Accounts", () => {
     api.put.mockResolvedValue({});
     renderIt();
     const g = await card("Gmail");
-    fireEvent.click(within(g).getByRole("button", { name: "Rename Gmail" }));
+    await rowMenu(g, "Rename");
     const panel = within(g).getByTestId("rename-panel");
     const field = within(panel).getByLabelText("Account name") as HTMLInputElement;
     expect(field.value).toBe("Gmail");
@@ -394,7 +401,7 @@ describe("Accounts", () => {
     await waitFor(() => expect(within(g).queryByTestId("rename-panel")).toBeNull());
 
     // Cleared: the server names it after its address.
-    fireEvent.click(within(g).getByRole("button", { name: "Rename Gmail" }));
+    await rowMenu(g, "Rename");
     fireEvent.change(within(g).getByLabelText("Account name"), { target: { value: "  " } });
     fireEvent.click(within(g).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.put).toHaveBeenLastCalledWith("/fetch-accounts/1", expect.objectContaining({ name: "" })));
@@ -522,7 +529,8 @@ describe("Accounts", () => {
     const g = await card("Gmail");
     expect(g.querySelector("[data-provider]")?.getAttribute("data-provider")).toBe("google");
     // Never fetched, yet their mail is in the inbox: a Demo account chip and why, not Off.
-    expect(within(g).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Demo account"]);
+    expect(within(g).getByTestId("row-status").textContent).toBe("Demo account");
+    expect(within(g).queryByTestId("row-menu")).toBeNull();
     expect(within(g).queryByText("Off")).toBeNull();
     expect(within(g).getByTestId("demo-account-hint").textContent).toBe(
       "Its mail is already in the demo's inbox; the demo doesn't connect to real servers.",
@@ -562,7 +570,8 @@ describe("Accounts", () => {
     accounts = [{ ...work, enabled: false, last_ok_at: null, deliver_folder: null }];
     renderIt();
     const d = await card("Work");
-    expect(within(d).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Off"]);
+    expect(within(d).getByTestId("row-status").textContent).toBe("Off");
+    expect(d.getAttribute("data-tone")).toBe("off");
     expect(within(d).queryByTestId("demo-account-hint")).toBeNull();
     expect(screen.queryByText(/demo account/i)).toBeNull();
   });
@@ -838,7 +847,7 @@ describe("Accounts", () => {
     api.del.mockResolvedValue({ deleted: true });
     renderIt();
     const g = await card("Gmail");
-    fireEvent.click(within(g).getByRole("button", { name: "Remove Gmail" }));
+    await rowMenu(g, "Remove");
     const panel = within(g).getByTestId("remove-panel");
     expect(within(panel).queryByTestId("remove-contacts-choice")).toBeNull();
     fireEvent.click(within(panel).getByRole("radio", { name: /Disconnect/ }));
@@ -853,7 +862,7 @@ describe("Accounts", () => {
     api.del.mockResolvedValue({ deleted: true });
     renderIt();
     const g = await card("Gmail");
-    fireEvent.click(within(g).getByRole("button", { name: "Remove Gmail" }));
+    await rowMenu(g, "Remove");
     const panel = within(g).getByTestId("remove-panel");
     expect(panel.textContent).toMatch(/Mail already fetched stays in your mailbox/);
     // Its address sends through it: it would lose its route, unless deleted too.
@@ -1131,6 +1140,7 @@ describe("Accounts", () => {
 
     it("explains the mailbox and groups the chooser by what an account brings", async () => {
       renderIt();
+      await card("Mailbox");
       expect((await screen.findByTestId("mailbox-explained")).textContent).toMatch(/what other mail apps connect to \(IMAPS\)/);
       fireEvent.click(screen.getByTestId("accounts-add"));
       const chooser = await screen.findByTestId("add-chooser");
@@ -1284,7 +1294,10 @@ describe("Accounts", () => {
     it("groups addresses on one Mailgun login into one outgoing server, used by both", async () => {
       renderIt();
       const server = await closedCard("Mailgun");
-      expect(server.textContent).toContain("smtp.mailgun.org · login postmaster@mg.example");
+      expect(within(server).getByTestId("row-identity").textContent).toBe("postmaster@mg.example");
+      expect(within(server).getByTestId("row-status").textContent).toBe("2 addresses");
+      fireEvent.click(disclosure(server));
+      expect(server.textContent).toContain("smtp.mailgun.org (postmaster@mg.example)");
       expect(within(server).getByTestId("used-by").textContent).toBe("Used by:info@here.example,news@gmail.com");
       expect(screen.getAllByRole("article", { name: "Mailgun" })).toHaveLength(1);
       // Following a link points at the address's row in the table on top; no card opens for it.
@@ -1387,15 +1400,15 @@ describe("Accounts", () => {
   });
 
   describe("cards that open and close", () => {
-    it("opens all cards when there are two or fewer", async () => {
+    it("starts every row closed, also with only two", async () => {
       accounts = [gmail];
       calendars = [];
       renderIt();
-      expect(isOpen(await closedCard("Mailbox"))).toBe(true);
-      expect(isOpen(await closedCard("Gmail"))).toBe(true);
+      expect(isOpen(await closedCard("Mailbox"))).toBe(false);
+      expect(isOpen(await closedCard("Gmail"))).toBe(false);
     });
 
-    it("closes them when there are more, and remembers the ones opened on this device", async () => {
+    it("remembers the rows opened on this device", async () => {
       const first = renderIt();
       const g = await closedCard("Gmail");
       expect(isOpen(g)).toBe(false);
@@ -1404,7 +1417,7 @@ describe("Accounts", () => {
       const button = disclosure(g);
       expect(button.closest("h3")).not.toBeNull();
       expect(document.getElementById(button.getAttribute("aria-controls")!)?.hidden).toBe(true);
-      expect(button.contains(within(g).getByRole("button", { name: "Remove Gmail" }))).toBe(false);
+      expect(button.contains(within(g).getByTestId("row-menu"))).toBe(false);
       fireEvent.click(button);
       expect(isOpen(g)).toBe(true);
       first.unmount();
@@ -1502,7 +1515,7 @@ describe("Accounts", () => {
       // Counted, not listed: the table on top is where addresses are managed.
       expect(within(m).getByTestId("address-summary").textContent).toMatch(/^2 addresses/);
       expect(within(m).queryByText(/info@here.example/)).toBeNull();
-      expect(within(m).queryByRole("button", { name: /^Edit / })).toBeNull();
+      expect(within(m).queryByRole("button", { name: /^Edit .*@/ })).toBeNull();
       expect(within(m).queryByText(/anna@gmail.com/)).toBeNull();
       expect(within(m).getByTestId("mailbox-links").textContent).toMatch(/Security.*Filters.*Vacation/);
       expect(within(m).getByRole("button", { name: "Server → Status" })).toBeDefined();
@@ -1636,6 +1649,95 @@ describe("Accounts", () => {
       expect(within(m).queryByRole("button", { name: /Lägg till adress/ })).toBeNull();
       expect(screen.getByRole("button", { name: /Lägg till adress/ })).toBeDefined();
       expect(screen.getByText("Tas emot i")).toBeDefined();
+    });
+  });
+
+  describe("account rows", () => {
+    const bridge = (network: string, name: string, login: { id: string; name: string; state: string }) => ({
+      id: network,
+      name: `${name} bridge`,
+      network,
+      login_flows: [],
+      logins: [login],
+      active_login: null,
+    });
+
+    it("shows every kind of account as one compact row: name and identity, chips and status, one action and a menu; problems first", async () => {
+      capabilities = [...capabilities, "calendar_caldav"];
+      accounts = [{ ...gmail, last_error: "Login failed", last_error_code: "FETCH_AUTH_FAILED", last_error_at: now }, work];
+      calendars = [gmailCalendar];
+      caldav = {
+        available: true,
+        accounts: [
+          {
+            id: 7,
+            name: "Home DAV",
+            username: "alice@example.com",
+            host: "dav.example.com",
+            preset: "nextcloud",
+            status: "ok",
+            last_ok_at: now - 60,
+            last_attempt_at: now - 60,
+            error: null,
+            error_detail: null,
+            warning: null,
+            refresh_minutes: 60,
+            next_sync_at: now + 3600,
+            refreshing: false,
+            calendars_enabled: true,
+            calendars: [],
+            contacts: { enabled: true, status: "ok", error: null, error_detail: null, last_ok_at: now - 60, books: [] },
+          },
+        ],
+      };
+      chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
+      chatBridges = [
+        bridge("whatsapp", "WhatsApp", { id: "46701234567", name: "+46701234567", state: "CONNECTED" }),
+        bridge("slack", "Slack", { id: "T1-U1", name: "Example Co - alice@example.com", state: "CONNECTED" }),
+      ];
+      renderIt();
+      const list = () => within(document.getElementById("setting-connected-accounts")!).getAllByTestId("account-card");
+      await waitFor(() => expect(list()).toHaveLength(6));
+      const rows = list();
+      const row = (label: string) => rows.find((r) => r.getAttribute("aria-label") === label)!;
+      // The one that needs signing in again first, then the mailbox, then as listed.
+      expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual([
+        "Gmail",
+        "Mailbox",
+        "Work",
+        "Home DAV",
+        "WhatsApp: +46701234567",
+        "Slack: Example Co - alice@example.com",
+      ]);
+      for (const r of rows) {
+        expect(within(r).getByTestId("row-avatar")).toBeDefined();
+        expect(within(r).getByTestId("row-name").textContent).not.toBe("");
+        expect(within(r).getByTestId("row-status").getAttribute("data-tone")).toMatch(/^(ok|attention|broken|off)$/);
+        expect(within(r).getByTestId("row-actions").querySelectorAll("button").length).toBeGreaterThan(0);
+      }
+      // Line 1: the service or name, the identity muted; line 2: chips and a status; one action.
+      const line = (label: string) => {
+        const r = row(label);
+        return {
+          name: within(r).getByTestId("row-name").textContent,
+          identity: within(r).queryByTestId("row-identity")?.textContent ?? null,
+          tone: within(r).getByTestId("row-status").getAttribute("data-tone"),
+          status: within(r).getByTestId("row-status").textContent,
+          action: within(r).getByTestId("row-actions").querySelector("button")!.textContent,
+          menu: within(r).queryByTestId("row-menu") !== null,
+        };
+      };
+      expect(line("Gmail")).toEqual({ name: "Gmail", identity: "anna@gmail.com", tone: "broken", status: "Needs signing in again", action: "Sign in again", menu: true });
+      expect(line("Mailbox")).toMatchObject({ name: "Mailbox", tone: "ok", action: "Edit", menu: true });
+      expect(line("Work")).toMatchObject({ name: "Work", identity: "anna@work.example", tone: "ok", action: "Edit", menu: true });
+      expect(line("Work").status).toMatch(/^Checked /);
+      expect(line("Home DAV")).toMatchObject({ name: "Home DAV", identity: "alice@example.com", tone: "ok", action: "Edit", menu: true });
+      expect(within(row("Home DAV")).getAllByTestId("service-chip").map((c) => c.textContent)).toEqual(["Calendar", "Contacts"]);
+      expect(line("WhatsApp: +46701234567")).toEqual({ name: "WhatsApp", identity: "+46 70 123 45 67", tone: "ok", status: "Connected", action: "Open chats", menu: true });
+      expect(line("Slack: Example Co - alice@example.com")).toMatchObject({ name: "Example Co", identity: "alice@example.com", action: "Open chats" });
+      // Collapsed until opened; the details hold the rest.
+      expect(isOpen(row("Work"))).toBe(false);
+      expect(within(row("Work")).getByTestId("card-body").childElementCount).toBe(0);
     });
   });
 });

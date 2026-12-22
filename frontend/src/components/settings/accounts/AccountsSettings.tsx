@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,20 +23,21 @@ import { addTargetId } from "@/lib/addSources";
 import { focusSettingsTarget, useSettingsTarget } from "@/lib/settingsTarget";
 import { formatDate } from "../format";
 import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
-import { AccountCard, accountProblem } from "./AccountCard";
+import { AccountCard, accountProblem, accountTone } from "./AccountCard";
 import { AccountsOverview, type AddressAdding, type OverviewRow } from "./AccountsOverview";
 import { AddAccountForm } from "./AddAccountForm";
 import { ACCOUNT_GROUPS, AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
-import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
+import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, chatRowTone, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
 import { OVERVIEW_ID } from "./AddressSummary";
-import { CalDavAccountCard } from "./CalDavAccountCard";
+import { CalDavAccountCard, caldavTone } from "./CalDavAccountCard";
 import { CalDavDialog } from "./CalDavDialog";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
-import { ImmichCard, ImmichDialog, useImmichDialog } from "./ImmichCard";
+import { ImmichCard, ImmichDialog, immichTone, useImmichDialog } from "./ImmichCard";
 import { MailboxCard } from "./MailboxCard";
 import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey, type AccountsContext } from "./model";
 import { OutgoingServerCard } from "./OutgoingServerCard";
 import { ProviderIcon } from "./ProviderIcon";
+import { caldavKinds, connectedKinds, sortRows } from "./rowOrder";
 import { useCardsOpen } from "./useCardsOpen";
 import { FeatureImportExport } from "../import/FeatureImportExport";
 
@@ -397,6 +398,54 @@ export function AccountsSettings() {
     );
   }
 
+  // Every account as a row; those that need the user first.
+  const accountRows = sortRows([
+    {
+      key: MAILBOX_KEY,
+      tone: "ok" as const,
+      kinds: ["mail" as const],
+      node: (
+        <MailboxCard identities={mailboxIdentities} open={cardsOpen.isOpen(MAILBOX_KEY)} onToggle={() => cardsOpen.toggle(MAILBOX_KEY)} smtpDefault={smtpDefault} />
+      ),
+    },
+    ...accounts.map((a) => ({
+      key: a.key,
+      tone: accountTone(a, ctx, demo),
+      kinds: connectedKinds(a),
+      node: <AccountCard account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />,
+    })),
+    ...caldavAccounts.map((a) => ({
+      key: `caldav-${a.id}`,
+      tone: caldavTone(a),
+      kinds: caldavKinds(a),
+      node: <CalDavAccountCard account={a} open={cardsOpen.isOpen(`caldav-${a.id}`)} onToggle={() => cardsOpen.toggle(`caldav-${a.id}`)} />,
+    })),
+    ...chat.cards.map((c) => ({
+      key: c.key,
+      tone: chatRowTone(c.bridge, c.login),
+      kinds: ["chat" as const],
+      node: (
+        <ChatAccountCard
+          bridge={c.bridge}
+          login={c.login}
+          open={cardsOpen.isOpen(c.key)}
+          onToggle={() => cardsOpen.toggle(c.key)}
+          onRemove={chatRemoval.start}
+        />
+      ),
+    })),
+    ...(immichAccount
+      ? [
+          {
+            key: "immich",
+            tone: immichTone(immich.data?.problem ?? null),
+            kinds: ["photos" as const],
+            node: <ImmichCard account={immichAccount} problem={immich.data?.problem ?? null} open={cardsOpen.isOpen("immich")} onToggle={() => cardsOpen.toggle("immich")} />,
+          },
+        ]
+      : []),
+  ]);
+
   const nothingYet = accounts.length === 0 && caldavAccounts.length === 0 && !immichAccount && chat.cards.length === 0;
 
   return (
@@ -429,29 +478,9 @@ export function AccountsSettings() {
 
       <SettingsSection id="setting-connected-accounts" title={t("connected")} description={t("connectedDescription")} card={false}>
         <div className="space-y-4">
-          <MailboxCard
-            identities={mailboxIdentities}
-            open={cardsOpen.isOpen(MAILBOX_KEY)}
-            onToggle={() => cardsOpen.toggle(MAILBOX_KEY)}
-            smtpDefault={smtpDefault}
-          />
-          {accounts.map((a) => (
-            <AccountCard key={a.key} account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />
+          {accountRows.map((r) => (
+            <Fragment key={r.key}>{r.node}</Fragment>
           ))}
-          {caldavAccounts.map((a) => (
-            <CalDavAccountCard key={a.id} account={a} open={cardsOpen.isOpen(`caldav-${a.id}`)} onToggle={() => cardsOpen.toggle(`caldav-${a.id}`)} />
-          ))}
-          {chat.cards.map((c) => (
-            <ChatAccountCard
-              key={c.key}
-              bridge={c.bridge}
-              login={c.login}
-              open={cardsOpen.isOpen(c.key)}
-              onToggle={() => cardsOpen.toggle(c.key)}
-              onRemove={chatRemoval.start}
-            />
-          ))}
-          {immichAccount && <ImmichCard account={immichAccount} problem={immich.data?.problem ?? null} open={cardsOpen.isOpen("immich")} onToggle={() => cardsOpen.toggle("immich")} />}
           {nothingYet && <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("none")}</div>}
           {chat.failed && <p className="text-sm text-destructive">{tchat("loadFailed")}</p>}
         </div>

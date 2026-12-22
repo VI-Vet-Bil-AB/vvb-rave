@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Kuvat"
       },
-      "chatCardHint": "Sen keskustelut ovat Chatissa. Chatin toiminta (tilapäivitykset, historia, haku) asetetaan kohdassa Asetukset → Chat.",
       "serviceContactsGoogle": "Google-yhteystiedot, molempiin suuntiin",
       "serviceTasks": "Tehtävät",
       "serviceTasksGoogle": "Google Tasks, molempiin suuntiin",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Mikä osoite lähettää sen kautta?",
       "smtpNewAddress": "Uusi osoite",
       "smtpNext": "Lähtevän postin palvelin kuuluu osoitteelle: tallenna osoite ja määritä sitten palvelin, jonka kautta se lähettää.",
-      "outgoingAdd": "Lähetä osoite toisen palvelimen kautta…"
+      "outgoingAdd": "Lähetä osoite toisen palvelimen kautta…",
+      "rowMenu": "Lisää: {name}",
+      "editAccount": "Muokkaa: {name}",
+      "statusChecked": "Haettu {ago}",
+      "statusFetchFailed": "Postia ei saada haettua",
+      "statusSendingOnly": "Vain lähetys",
+      "statusSyncFailed": "Synkronointi ei onnistu",
+      "openChats": "Avaa chatit",
+      "chatSettings": "Chatin asetukset",
+      "chatSettingsLink": "Miten chat toimii (tilapäivitykset, historia, haku): Asetukset → Chat",
+      "details": "Tiedot",
+      "showDetails": "Tiedot: {name}"
     },
     "admin": {
       "title": "Käyttäjät",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave ei koskaan muuta mitään Immichissä: muokatut kuvat tallennetaan kopioina Tiedostoihin.",
       "open": "Avaa Tiedostoissa",
       "changeKey": "Vaihda avain",
-      "chipProblem": "Vaatii toimia",
       "problemKeyRejected": "Immich ei enää hyväksy tätä API-avainta (se on poistettu tai vanhentunut). Luo uusi avain Immichissä ja valitse Vaihda avain.",
       "problemAddressRefused": "Palvelimen osoite ei ole enää sallittu täällä: ylläpitäjä on muuttanut, millä yksityisillä palvelimilla Immich saa olla. Yhdistä sallittu osoite valitsemalla Vaihda avain tai kysy ylläpitäjältä.",
       "problemUnreadable": "Tallennettua yhteyttä ei voi enää lukea tällä palvelimella (sen tiedot on siirretty tai avaintiedosto on vaihtunut). Yhdistä uudelleen valitsemalla Vaihda avain.",
       "problemUnreachable": "Immich-palvelimeen ei juuri nyt saatu yhteyttä. Kuvat näkyvät taas, kun se vastaa.",
       "chipPeople": "Henkilöt",
-      "noPeopleKey": "Tämä avain ei voi lukea henkilöitä (person.read), joten kuvia ei voi suodattaa sen mukaan, kuka niissä on. Lisää oikeus avaimelle Immichissä ja käytä sitten Vaihda avain."
+      "noPeopleKey": "Tämä avain ei voi lukea henkilöitä (person.read), joten kuvia ei voi suodattaa sen mukaan, kuka niissä on. Lisää oikeus avaimelle Immichissä ja käytä sitten Vaihda avain.",
+      "statusConnected": "Yhdistetty",
+      "statusUnreachable": "Ei vastaa",
+      "statusProblem": "Yhteys ei onnistu"
     },
     "notes": {
       "title": "Muistiinpanot",

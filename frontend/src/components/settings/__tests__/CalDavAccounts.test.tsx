@@ -67,6 +67,12 @@ function renderCard(a: CalDavAccount, locale: "en" | "sv" = "en") {
   );
 }
 
+/** The row's ⋯ menu, then one of its items ("Sync now", "Remove"). */
+async function fromMenu(item: string) {
+  fireEvent.click(screen.getByTestId("row-menu"));
+  fireEvent.click(within(await screen.findByTestId("row-menu-items")).getByRole("menuitem", { name: item }));
+}
+
 function renderDialog(locale: "en" | "sv" = "en") {
   act(() => useCalDavDialog.getState().openNew());
   return renderWithIntl(
@@ -144,11 +150,11 @@ describe("CalDAV account card: tasks", () => {
   it("removing the account asks about its tasks; keep is the default", async () => {
     api.del.mockResolvedValue({ status: "deleted" });
     renderCard(withTasks);
-    fireEvent.click(screen.getByRole("button", { name: /^Remove Home server/ }));
+    await fromMenu("Remove");
     let choice = screen.getByTestId("detach-choice");
     fireEvent.click(within(choice).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(api.del).toHaveBeenCalledWith("/calendar/caldav/4"));
-    fireEvent.click(screen.getByRole("button", { name: /^Remove Home server/ }));
+    await fromMenu("Remove");
     choice = await screen.findByTestId("detach-choice");
     fireEvent.click(within(choice).getByRole("radio", { name: /Remove them from Rave/ }));
     fireEvent.click(within(choice).getByRole("button", { name: "Remove" }));
@@ -170,6 +176,10 @@ describe("CalDAV account card", () => {
     api.put.mockResolvedValue(account);
     api.post.mockRejectedValueOnce(new ApiRequestError({ code: "CALDAV_BUSY", message: "busy" }, 429));
     renderCard(account);
+    // The row: its name, the login, what it syncs and how it is doing.
+    expect(screen.getByTestId("row-name").textContent).toBe("Home server");
+    expect(screen.getByTestId("row-identity").textContent).toBe("alex@example.com");
+    expect(screen.getByTestId("row-status").getAttribute("data-tone")).toBe("attention");
     expect(screen.getByText("alex@example.com · dav.example.com")).toBeDefined();
     expect(screen.getByTestId("caldav-status").textContent).toMatch(/^Synced /);
     expect(screen.getByText("1 event could not be read.")).toBeDefined();
@@ -181,7 +191,7 @@ describe("CalDAV account card", () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/caldav/4/calendars/12", { visible: true }));
     fireEvent.change(within(list).getByRole("combobox", { name: "Colour of Family" }), { target: { value: "teal" } });
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/caldav/4/calendars/11", { color: "teal" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
+    await fromMenu("Sync now");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Synced a moment ago; try again in a minute."));
   });
 
@@ -205,6 +215,8 @@ describe("CalDAV account card", () => {
     api.put.mockResolvedValue(account);
     renderCard({ ...account, status: "needs_auth", error: "auth" });
     expect(screen.getByTestId("caldav-status").textContent).toMatch(/refused the password/);
+    expect(screen.getByTestId("row-status").textContent).toBe("Needs signing in again");
+    expect(screen.getByTestId("row-status").getAttribute("data-tone")).toBe("broken");
     fireEvent.change(screen.getByLabelText("New app password"), { target: { value: "new-app-password" } });
     fireEvent.click(screen.getByRole("button", { name: "Save and sync" }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/caldav/4", { password: "new-app-password" }));
@@ -214,7 +226,7 @@ describe("CalDAV account card", () => {
     api.del.mockResolvedValue({});
     renderCard({ ...account, status: "error", error: "connect", error_detail: "certificate" }, "sv");
     expect(screen.getByTestId("caldav-status").textContent).toMatch(/Inte synkad: serverns certifikat är inte betrott; visar kopian från/);
-    fireEvent.click(screen.getByRole("button", { name: "Ta bort Home server" }));
+    await fromMenu("Ta bort");
     const confirm = screen.getByRole("alertdialog");
     expect(confirm.textContent).toMatch(/inget tas bort på servern/);
     fireEvent.click(within(confirm).getByRole("button", { name: "Ta bort" }));

@@ -2,23 +2,24 @@
 
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Trash2 } from "lucide-react";
+import { MessageSquare, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "@/components/shared/DemoLocked";
+import type { PointMenuItem } from "@/components/shared/PointMenu";
+import { formatPhoneForDisplay } from "@/lib/phoneDisplay";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import { CHAT_ROOMS_KEY, fetchRooms, findChatRoom, loginSignedOut, loginState, useChatBridges, useChatState } from "@/hooks/useChat";
 import { addTargetId } from "@/lib/addSources";
 import { networkName } from "@/lib/chat";
 import { useTranslations } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
 import type { BridgeLogin, ChatBridge } from "@/types/chat";
 import { BridgeLoginDialog, NetworkBetaBadge, NetworkWarning } from "../BridgeLoginDialog";
 import { STACK_NETWORKS } from "../bridgeNetworks";
 import { DisconnectDialog, type DisconnectTarget } from "../DisconnectDialog";
-import { CardShell, ServiceChip } from "./CardShell";
+import { CardShell, ServiceChip, type RowTone } from "./CardShell";
 
 /*
  * Chat accounts (WhatsApp, Signal, Slack… through the server's bridges) as
@@ -95,6 +96,23 @@ export function useLoginStateLabel() {
   };
 }
 
+/** A chat account's row tone, from its bridge and its login's state. */
+export function chatRowTone(bridge: Pick<ChatBridge, "error">, login: Pick<BridgeLogin, "state">): RowTone {
+  if (bridge.error) return "broken";
+  switch (loginState(login.state)) {
+    case "CONNECTED":
+      return "ok";
+    case "CONNECTING":
+    case "BACKFILLING":
+    case "TRANSIENT_DISCONNECT":
+    case "UNKNOWN":
+    case "":
+      return "attention";
+    default:
+      return "broken";
+  }
+}
+
 /** Open the bridge bot's room (its notices and commands) in Chat. */
 function useOpenBridgeChat() {
   const t = useTranslations("settings.chat");
@@ -111,7 +129,23 @@ function useOpenBridgeChat() {
   };
 }
 
-/** One chat account (a login on a bridged network) as an account card. */
+/**
+ * How a chat account's row names it: the network in bold and the number or
+ * name it is signed in as ("WhatsApp · +46 70 123 45 67"); a Slack account
+ * by its workspace, with the identity signed in to it when the bridge says
+ * ("Acme · alice@example.com").
+ */
+export function chatRowName(network: string, login: Pick<BridgeLogin, "id" | "name">): { name: string; identity: string } {
+  const raw = (login.name || login.id).trim();
+  if (network === "slack") {
+    // The bridge names a Slack login "<workspace> - <email>" (older ones "<workspace> (<user>)").
+    const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(raw) ?? /^(.+?)\s*\((.+)\)$/.exec(raw);
+    return m ? { name: m[1], identity: m[2] } : { name: raw, identity: "" };
+  }
+  return { name: networkName(network), identity: formatPhoneForDisplay(raw) };
+}
+
+/** One chat account (a login on a bridged network) as an account row. */
 export function ChatAccountCard({
   bridge,
   login,
@@ -136,6 +170,20 @@ export function ChatAccountCard({
   const signedOut = loginSignedOut(login.state);
   const room = bridge.management_room;
   const only = (bridge.logins ?? []).length === 1;
+  const shown = chatRowName(network, login);
+  const tone = chatRowTone(bridge, login);
+
+  const openChats = () => {
+    const ui = useUiStore.getState();
+    ui.setChatSearchQuery(`network:${network}`);
+    ui.setViewMode("chat");
+  };
+
+  const menu: PointMenuItem[] = [
+    ...(room ? [{ key: "bridge", label: t("openBridgeChat"), icon: <MessageSquare className="size-4" />, onSelect: () => void openBridgeChat(room), testId: "chat-bridge-open-room" }] : []),
+    { key: "settings", label: ta("chatSettings"), icon: <Settings className="size-4" />, onSelect: () => useUiStore.getState().setSettingsTab("chat") },
+    { key: "remove", label: t("remove"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => onRemove({ bridge: bridge.id, network: name, login, only }) },
+  ];
 
   return (
     <CardShell
@@ -143,66 +191,44 @@ export function ChatAccountCard({
       label={`${name}: ${login.name}`}
       open={open}
       onToggle={onToggle}
-      icon={<NetworkIcon network={network} className="size-10 shrink-0" />}
-      title={login.name}
-      subtitle={
+      avatar={<NetworkIcon network={network} className="size-10 shrink-0" />}
+      name={
         <span className="inline-flex items-center gap-2">
-          {name}
+          {shown.name}
           <NetworkBetaBadge network={network} />
         </span>
       }
-      summary={
-        <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <ServiceChip tone={state.tone === "error" ? "error" : state.tone === "ok" ? "ok" : "muted"}>{ta("parts.chat")}</ServiceChip>
-          </div>
-          <p
-            className={cn("text-xs", state.tone === "error" ? "font-medium text-destructive" : "text-muted-foreground")}
-            data-testid="chat-bridge-login-state"
-            data-state={loginState(login.state)}
-          >
-            {state.label}
-          </p>
-          {bridge.error && <p className="text-xs text-destructive">{t("bridgeError", { network: name })}</p>}
-          {signedOut && !bridge.error && (
-            <Button size="sm" onClick={() => openLogin(bridge.id)} aria-label={t("signInAgainNamed", { name: login.name, network: name })}>
-              {t("signInAgain")}
-            </Button>
-          )}
-        </>
-      }
-      actions={
-        <>
-          {room && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => void openBridgeChat(room)}
-              title={t("openBridgeChat")}
-              aria-label={t("openBridgeChatNamed", { network: name })}
-              data-testid="chat-bridge-open-room"
-            >
-              <MessageSquare className="size-4" />
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            title={t("remove")}
-            aria-label={t("removeNamed", { name: login.name })}
-            onClick={() => onRemove({ bridge: bridge.id, network: name, login, only })}
-          >
-            <Trash2 className="size-4" />
+      identity={shown.identity || undefined}
+      chips={<ServiceChip tone={tone === "broken" ? "error" : tone === "ok" ? "ok" : "muted"}>{ta("parts.chat")}</ServiceChip>}
+      status={{ tone, text: bridge.error ? t("bridgeError", { network: name }) : state.label }}
+      action={
+        signedOut && !bridge.error ? (
+          <Button size="sm" onClick={() => openLogin(bridge.id)} aria-label={t("signInAgainNamed", { name: login.name, network: name })}>
+            {t("signInAgain")}
           </Button>
-        </>
+        ) : (
+          <Button size="sm" variant="outline" onClick={openChats} data-testid="chat-open-chats">
+            {ta("openChats")}
+          </Button>
+        )
       }
+      menu={menu}
+      menuLabel={ta("rowMenu", { name: `${name}: ${login.name}` })}
     >
       <div className="space-y-2 border-t border-border p-4 text-sm" data-testid="chat-bridge" data-bridge={bridge.id}>
-        {state.tone !== "ok" && login.state_message && <p className="text-xs text-muted-foreground">{login.state_message}</p>}
-        <NetworkWarning network={network} />
-        <p className="text-xs text-muted-foreground">{ta("chatCardHint")}</p>
+        <p className="text-xs text-muted-foreground" data-testid="chat-bridge-login-state" data-state={loginState(login.state)}>
+          {state.label}
+          {state.tone !== "ok" && login.state_message && ` · ${login.state_message}`}
+        </p>
+        <NetworkWarning network={network} compact />
+        <button
+          type="button"
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          onClick={() => useUiStore.getState().setSettingsTab("chat")}
+          data-testid="chat-settings-link"
+        >
+          {ta("chatSettingsLink")}
+        </button>
       </div>
     </CardShell>
   );

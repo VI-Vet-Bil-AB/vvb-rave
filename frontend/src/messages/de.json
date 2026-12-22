@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Fotos"
       },
-      "chatCardHint": "Seine Chats sind unter Chat. Wie sich der Chat verhält (Statusmeldungen, Verlauf, Suche), stellst du unter Einstellungen → Chat ein.",
       "serviceContactsGoogle": "Google Kontakte, in beide Richtungen",
       "serviceTasks": "Aufgaben",
       "serviceTasksGoogle": "Google Tasks, in beide Richtungen",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Welche Adresse sendet darüber?",
       "smtpNewAddress": "Eine neue Adresse",
       "smtpNext": "Ein Postausgangsserver gehört zu einer Adresse: Speichere die Adresse und lege dann den Server fest, über den sie sendet.",
-      "outgoingAdd": "Eine Adresse über einen anderen Server senden…"
+      "outgoingAdd": "Eine Adresse über einen anderen Server senden…",
+      "rowMenu": "Mehr zu {name}",
+      "editAccount": "{name} bearbeiten",
+      "statusChecked": "Abgerufen {ago}",
+      "statusFetchFailed": "Kann keine Mails abrufen",
+      "statusSendingOnly": "Sendet nur",
+      "statusSyncFailed": "Kann nicht abgleichen",
+      "openChats": "Chats öffnen",
+      "chatSettings": "Chat-Einstellungen",
+      "chatSettingsLink": "Wie sich Chat verhält (Statusmeldungen, Verlauf, Suche): Einstellungen → Chat",
+      "details": "Details",
+      "showDetails": "Details zu {name}"
     },
     "admin": {
       "title": "Benutzer",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave ändert nie etwas in Immich: bearbeitete Bilder werden als Kopien in Dateien gespeichert.",
       "open": "In Dateien öffnen",
       "changeKey": "Schlüssel ändern",
-      "chipProblem": "Handlung nötig",
       "problemKeyRejected": "Immich akzeptiert diesen API-Schlüssel nicht mehr (er wurde gelöscht oder ist abgelaufen). Erstellen Sie in Immich einen neuen Schlüssel und wählen Sie Schlüssel ändern.",
       "problemAddressRefused": "Diese Serveradresse ist hier nicht mehr erlaubt: Der Administrator hat geändert, auf welchen privaten Hosts Immich liegen darf. Verbinden Sie über Schlüssel ändern eine erlaubte Adresse oder fragen Sie den Administrator.",
       "problemUnreadable": "Die gespeicherte Verbindung kann auf diesem Server nicht mehr gelesen werden (die Daten wurden verschoben oder die Schlüsseldatei hat sich geändert). Verbinden Sie über Schlüssel ändern erneut.",
       "problemUnreachable": "Der Immich-Server war gerade nicht erreichbar. Die Fotos erscheinen wieder, sobald er antwortet.",
       "chipPeople": "Personen",
-      "noPeopleKey": "Dieser Schlüssel kann keine Personen lesen (person.read), daher lassen sich Fotos nicht danach filtern, wer darauf ist. Fügen Sie die Berechtigung in Immich zum Schlüssel hinzu und verwenden Sie dann Schlüssel ändern."
+      "noPeopleKey": "Dieser Schlüssel kann keine Personen lesen (person.read), daher lassen sich Fotos nicht danach filtern, wer darauf ist. Fügen Sie die Berechtigung in Immich zum Schlüssel hinzu und verwenden Sie dann Schlüssel ändern.",
+      "statusConnected": "Verbunden",
+      "statusUnreachable": "Antwortet nicht",
+      "statusProblem": "Keine Verbindung möglich"
     },
     "notes": {
       "title": "Notizen",

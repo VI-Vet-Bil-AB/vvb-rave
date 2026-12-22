@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Foto"
       },
-      "chatCardHint": "Le sue chat sono in Chat. Il comportamento della chat (stati, cronologia, ricerca) si imposta in Impostazioni → Chat.",
       "serviceContactsGoogle": "Google Contatti, in entrambe le direzioni",
       "serviceTasks": "Attività",
       "serviceTasksGoogle": "Google Tasks, in entrambe le direzioni",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Quale indirizzo invia tramite questo server?",
       "smtpNewAddress": "Un nuovo indirizzo",
       "smtpNext": "Un server in uscita appartiene a un indirizzo: salva l'indirizzo, poi imposta il server tramite cui invia.",
-      "outgoingAdd": "Invia un indirizzo tramite un altro server…"
+      "outgoingAdd": "Invia un indirizzo tramite un altro server…",
+      "rowMenu": "Altro per {name}",
+      "editAccount": "Modifica {name}",
+      "statusChecked": "Controllata {ago}",
+      "statusFetchFailed": "Impossibile ricevere la posta",
+      "statusSendingOnly": "Solo invio",
+      "statusSyncFailed": "Impossibile sincronizzare",
+      "openChats": "Apri le chat",
+      "chatSettings": "Impostazioni chat",
+      "chatSettingsLink": "Come si comporta la chat (stati, cronologia, ricerca): Impostazioni → Chat",
+      "details": "Dettagli",
+      "showDetails": "Dettagli di {name}"
     },
     "admin": {
       "title": "Utenti",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave non modifica mai nulla in Immich: le immagini modificate vengono salvate come copie in File.",
       "open": "Apri in File",
       "changeKey": "Cambia chiave",
-      "chipProblem": "Richiede attenzione",
       "problemKeyRejected": "Immich non accetta più questa chiave API (è stata eliminata o è scaduta). Crea una nuova chiave in Immich e usa Cambia chiave.",
       "problemAddressRefused": "L’indirizzo di questo server non è più consentito qui: l’amministratore ha cambiato su quali host privati può trovarsi Immich. Usa Cambia chiave per collegare un indirizzo consentito, oppure chiedi all’amministratore.",
       "problemUnreadable": "La connessione salvata non può più essere letta su questo server (i suoi dati sono stati spostati o il file della chiave è cambiato). Usa Cambia chiave per ricollegarti.",
       "problemUnreachable": "Il server Immich non era raggiungibile in questo momento. Le foto torneranno quando risponderà.",
       "chipPeople": "Persone",
-      "noPeopleKey": "Questa chiave non può leggere le persone (person.read), quindi le foto non si possono filtrare in base a chi c’è. Aggiungi il permesso alla chiave in Immich, poi usa Cambia chiave."
+      "noPeopleKey": "Questa chiave non può leggere le persone (person.read), quindi le foto non si possono filtrare in base a chi c’è. Aggiungi il permesso alla chiave in Immich, poi usa Cambia chiave.",
+      "statusConnected": "Collegato",
+      "statusUnreachable": "Non risponde",
+      "statusProblem": "Impossibile collegarsi"
     },
     "notes": {
       "title": "Note",

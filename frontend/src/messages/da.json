@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Fotos"
       },
-      "chatCardHint": "Dens chats er i Chat. Hvordan chatten opfører sig (statusopdateringer, historik, søgning), indstiller du under Indstillinger → Chat.",
       "serviceContactsGoogle": "Google Kontakter, begge veje",
       "serviceTasks": "Opgaver",
       "serviceTasksGoogle": "Google Tasks, begge veje",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Hvilken adresse skal sende via den?",
       "smtpNewAddress": "En ny adresse",
       "smtpNext": "En udgående server hører til en adresse: gem adressen, og angiv så den server, den sender via.",
-      "outgoingAdd": "Send en adresse via en anden server…"
+      "outgoingAdd": "Send en adresse via en anden server…",
+      "rowMenu": "Mere for {name}",
+      "editAccount": "Rediger {name}",
+      "statusChecked": "Hentet {ago}",
+      "statusFetchFailed": "Kan ikke hente post",
+      "statusSendingOnly": "Sender kun",
+      "statusSyncFailed": "Kan ikke synkronisere",
+      "openChats": "Åbn chats",
+      "chatSettings": "Chatindstillinger",
+      "chatSettingsLink": "Hvordan chat opfører sig (statusopdateringer, historik, søgning): Indstillinger → Chat",
+      "details": "Detaljer",
+      "showDetails": "Detaljer om {name}"
     },
     "admin": {
       "title": "Brugere",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave ændrer aldrig noget i Immich: redigerede billeder gemmes som kopier i Filer.",
       "open": "Åbn i Filer",
       "changeKey": "Skift nøgle",
-      "chipProblem": "Kræver handling",
       "problemKeyRejected": "Immich accepterer ikke længere denne API-nøgle (den er slettet eller udløbet). Opret en ny nøgle i Immich, og brug Skift nøgle.",
       "problemAddressRefused": "Serverens adresse er ikke længere tilladt her: administratoren har ændret, hvilke private værter Immich må ligge på. Brug Skift nøgle til at forbinde en tilladt adresse, eller spørg administratoren.",
       "problemUnreadable": "Den gemte forbindelse kan ikke længere læses på denne server (dens data er flyttet, eller nøglefilen er ændret). Brug Skift nøgle til at forbinde igen.",
       "problemUnreachable": "Immich-serveren kunne ikke nås lige nu. Billederne vises igen, når den svarer.",
       "chipPeople": "Personer",
-      "noPeopleKey": "Denne nøgle kan ikke læse personer (person.read), så billeder kan ikke filtreres efter, hvem der er med. Tilføj tilladelsen til nøglen i Immich, og brug så Skift nøgle."
+      "noPeopleKey": "Denne nøgle kan ikke læse personer (person.read), så billeder kan ikke filtreres efter, hvem der er med. Tilføj tilladelsen til nøglen i Immich, og brug så Skift nøgle.",
+      "statusConnected": "Forbundet",
+      "statusUnreachable": "Svarer ikke",
+      "statusProblem": "Kan ikke forbinde"
     },
     "notes": {
       "title": "Noter",

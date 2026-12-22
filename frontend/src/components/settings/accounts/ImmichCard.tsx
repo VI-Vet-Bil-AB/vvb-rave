@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { create } from "zustand";
-import { Images, Loader2, Trash2 } from "lucide-react";
+import { Images, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog } from "@/components/ui/AlertDialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,8 @@ import { useTranslations } from "@/lib/i18n";
 import { useUiStore } from "@/stores/useUiStore";
 import type { ImmichAccountView, ImmichProblem } from "@/types/files";
 import { formatDate } from "../format";
-import { CardShell, PartChip, ServiceChip } from "./CardShell";
+import type { PointMenuItem } from "@/components/shared/PointMenu";
+import { CardShell, PartChip, ServiceChip, type RowStatus, type RowTone } from "./CardShell";
 
 /** The permissions Rave asks the key for, as Immich names them. */
 export const IMMICH_PERMISSIONS = ["asset.read", "asset.view", "asset.download", "album.read", "person.read"] as const;
@@ -124,6 +125,16 @@ const PROBLEM_TEXT = {
   unreachable: "problemUnreachable",
 } as const satisfies Record<ImmichProblem, string>;
 
+/** The row's tone and short status: red when the key or address needs changing, yellow when the server did not answer. */
+export function immichTone(problem: ImmichProblem | null): RowTone {
+  return problem === null ? "ok" : problem === "unreachable" ? "attention" : "broken";
+}
+
+function immichStatus(problem: ImmichProblem | null, t: ReturnType<typeof useTranslations<"settings.immich">>): RowStatus {
+  const text = problem === null ? t("statusConnected") : problem === "unreachable" ? t("statusUnreachable") : t("statusProblem");
+  return { tone: immichTone(problem), text };
+}
+
 export function ImmichCard({
   account,
   problem = null,
@@ -143,10 +154,9 @@ export function ImmichCard({
   const disconnect = useDisconnectImmich();
   const openDialog = useImmichDialog((d) => d.openNew);
   const [confirming, setConfirming] = useState(false);
-  const summary = (
-    <div className="flex flex-wrap gap-1.5">
-      <PartChip part="photos" label={ta("parts.photos")} tone={broken ? "error" : "ok"} />
-      {broken && <ServiceChip tone="error">{t("chipProblem")}</ServiceChip>}
+  const openFiles = () => useUiStore.getState().setFilesPlace("immich", true);
+  const capabilities = (
+    <div className="flex flex-wrap gap-1.5" data-testid="immich-capabilities">
       <ServiceChip tone={broken ? "muted" : "ok"}>{t("chipBrowse")}</ServiceChip>
       <ServiceChip tone={account.can_download ? "ok" : "muted"}>{account.can_download ? t("chipDownload") : t("chipNoDownload")}</ServiceChip>
       {account.can_albums && <ServiceChip tone="ok">{t("chipAlbums")}</ServiceChip>}
@@ -154,25 +164,38 @@ export function ImmichCard({
       {account.smart_search && <ServiceChip tone="ok">{t("chipSmart")}</ServiceChip>}
     </div>
   );
+  const menu: PointMenuItem[] = [
+    { key: "key", label: t("changeKey"), icon: <KeyRound className="size-4" />, onSelect: openDialog },
+    { key: "disconnect", label: t("disconnect"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => setConfirming(true) },
+  ];
   return (
     <CardShell
       cardKey="immich"
       label={t("title")}
       open={open}
       onToggle={onToggle}
-      icon={
+      avatar={
         <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-primary/10 text-primary">
           <Images className="size-5" />
         </span>
       }
-      title={t("title")}
-      subtitle={account.version ? `${account.host} · Immich ${account.version}` : account.host}
-      summary={summary}
-      actions={
-        <Button type="button" size="icon" variant="ghost" aria-label={t("disconnect")} title={t("disconnect")} onClick={() => setConfirming(true)}>
-          <Trash2 className="size-4" />
-        </Button>
+      name={t("title")}
+      identity={account.host}
+      chips={<PartChip part="photos" label={ta("parts.photos")} tone={broken ? "error" : "ok"} />}
+      status={immichStatus(problem, t)}
+      action={
+        broken ? (
+          <Button type="button" size="sm" onClick={openDialog}>
+            {t("changeKey")}
+          </Button>
+        ) : (
+          <Button type="button" size="sm" variant="outline" onClick={openFiles}>
+            {t("open")}
+          </Button>
+        )
       }
+      menu={menu}
+      menuLabel={ta("rowMenu", { name: t("title") })}
     >
       <div className="space-y-3 px-4 pb-4 text-sm">
         {problem && (
@@ -184,6 +207,8 @@ export function ImmichCard({
             {t(PROBLEM_TEXT[problem])}
           </p>
         )}
+        {capabilities}
+        {account.version && <p className="text-muted-foreground">Immich {account.version}</p>}
         <p>{t("keyName", { name: account.key_name || "—", date: formatDate(account.connected_at) })}</p>
         <div>
           <p className="text-xs text-muted-foreground">{t("permissions")}</p>
@@ -199,14 +224,6 @@ export function ImmichCard({
         {!account.can_download && <p className="text-muted-foreground">{t("noDownload")}</p>}
         {!account.can_people && <p className="text-muted-foreground" data-testid="immich-no-people">{t("noPeopleKey")}</p>}
         <p className="text-muted-foreground">{t("readOnly")}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => useUiStore.getState().setFilesPlace("immich", true)}>
-            {t("open")}
-          </Button>
-          <Button type="button" variant={broken ? "default" : "outline"} size="sm" onClick={openDialog}>
-            {t("changeKey")}
-          </Button>
-        </div>
       </div>
       {confirming && (
         <AlertDialog

@@ -135,7 +135,11 @@ describe("Immich in Files", () => {
         account={{ host: "https://photos.example.com", key_name: "Rave", permissions: ["all"], can_download: true, can_albums: true, can_people: true, broad: true, version: "3.4.2", smart_search: true, connected_at: 1765000000 }}
       />,
     );
-    expect(screen.getByText("https://photos.example.com · Immich 3.4.2")).toBeTruthy();
+    expect(screen.getByTestId("row-name").textContent).toBe("Immich");
+    expect(screen.getByTestId("row-identity").textContent).toBe("https://photos.example.com");
+    expect(screen.getByTestId("row-status").textContent).toBe("Connected");
+    expect(screen.getByRole("button", { name: "Open in Files" })).toBeTruthy();
+    expect(screen.getByText("Immich 3.4.2")).toBeTruthy();
     expect(screen.getByText(/This key may do everything in Immich/)).toBeTruthy();
     expect(screen.queryByTestId("immich-problem")).toBeNull();
     expect(screen.getByText("People")).toBeTruthy();
@@ -153,8 +157,10 @@ describe("Immich in Files", () => {
       />,
     );
     expect(screen.getByRole("alert").textContent).toMatch(/no longer accepts this API key/);
-    expect(screen.getByText("Needs attention")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Change key" })).toBeTruthy();
+    expect(screen.getByTestId("row-status").textContent).toBe("Can't connect");
+    expect(screen.getByTestId("row-status").getAttribute("data-tone")).toBe("broken");
+    // The fix is the row's one action.
+    expect(within(screen.getByTestId("row-actions")).getByRole("button", { name: "Change key" })).toBeTruthy();
     expect(screen.getByTestId("immich-no-people").textContent).toMatch(/person\.read/);
   });
 

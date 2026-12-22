@@ -2463,7 +2463,6 @@
         "chat": "Chat",
         "photos": "Photos"
       },
-      "chatCardHint": "Ses conversations sont dans Chat. Le comportement du chat (statuts, historique, recherche) se règle dans Paramètres → Chat.",
       "serviceContactsGoogle": "Google Contacts, dans les deux sens",
       "serviceTasks": "Tâches",
       "serviceTasksGoogle": "Google Tasks, dans les deux sens",
@@ -2509,7 +2508,18 @@
       "smtpWhich": "Quelle adresse envoie par ce serveur ?",
       "smtpNewAddress": "Une nouvelle adresse",
       "smtpNext": "Un serveur sortant appartient à une adresse : enregistrez l'adresse, puis indiquez le serveur par lequel elle envoie.",
-      "outgoingAdd": "Envoyer une adresse via un autre serveur…"
+      "outgoingAdd": "Envoyer une adresse via un autre serveur…",
+      "rowMenu": "Plus pour {name}",
+      "editAccount": "Modifier {name}",
+      "statusChecked": "Relevé {ago}",
+      "statusFetchFailed": "Impossible de relever le courrier",
+      "statusSendingOnly": "Envoi seulement",
+      "statusSyncFailed": "Synchronisation impossible",
+      "openChats": "Ouvrir les discussions",
+      "chatSettings": "Réglages du chat",
+      "chatSettingsLink": "Comportement du chat (statuts, historique, recherche) : Réglages → Chat",
+      "details": "Détails",
+      "showDetails": "Détails de {name}"
     },
     "admin": {
       "title": "Utilisateurs",
@@ -3415,13 +3425,15 @@
       "readOnly": "Rave ne modifie jamais rien dans Immich : les images modifiées sont enregistrées comme copies dans Fichiers.",
       "open": "Ouvrir dans Fichiers",
       "changeKey": "Changer de clé",
-      "chipProblem": "Action requise",
       "problemKeyRejected": "Immich n’accepte plus cette clé d’API (elle a été supprimée ou a expiré). Créez une nouvelle clé dans Immich et choisissez Changer de clé.",
       "problemAddressRefused": "L’adresse de ce serveur n’est plus autorisée ici : l’administrateur a changé les hôtes privés autorisés pour Immich. Connectez une adresse autorisée avec Changer de clé, ou demandez à l’administrateur.",
       "problemUnreadable": "La connexion enregistrée ne peut plus être lue sur ce serveur (ses données ont été déplacées ou son fichier de clé a changé). Reconnectez-vous avec Changer de clé.",
       "problemUnreachable": "Le serveur Immich était injoignable à l’instant. Les photos reviendront dès qu’il répondra.",
       "chipPeople": "Personnes",
-      "noPeopleKey": "Cette clé ne peut pas lire les personnes (person.read) : les photos ne peuvent pas être filtrées selon qui y figure. Ajoutez l’autorisation à la clé dans Immich, puis utilisez Changer de clé."
+      "noPeopleKey": "Cette clé ne peut pas lire les personnes (person.read) : les photos ne peuvent pas être filtrées selon qui y figure. Ajoutez l’autorisation à la clé dans Immich, puis utilisez Changer de clé.",
+      "statusConnected": "Connecté",
+      "statusUnreachable": "Ne répond pas",
+      "statusProblem": "Connexion impossible"
     },
     "notes": {
       "title": "Notes",

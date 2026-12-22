@@ -339,6 +339,9 @@ export function useFetchAccounts({ enabled = true, poll = true }: { enabled?: bo
 /** Error codes of a fetch that only a new sign-in fixes (backend fetch::codes). */
 const SIGN_IN_CODES = ["FETCH_AUTH_FAILED", "FETCH_PASSWORD_REQUIRED"];
 
+/** A fetch error only a new sign-in fixes. */
+export const isSignInError = (code: string | null | undefined) => !!code && SIGN_IN_CODES.includes(code);
+
 /**
  * Accounts whose fetching stopped because their sign-in failed (an expired
  * or revoked OAuth grant, a changed password): turned on, and the failure is
