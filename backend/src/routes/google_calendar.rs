@@ -364,7 +364,8 @@ pub async fn set_calendar(
     Path(id): Path<i64>,
     Json(b): Json<CalendarSwitchBody>,
 ) -> Result<Response, AppError> {
-    let done = service()?.set_calendar(&pool, &session.user_hash, id, b.enabled, b.keep).await.map_err(AppError::InternalError)?;
+    // Keeping the events at the calendar limit: refused with the limit's code.
+    let done = service()?.set_calendar(&pool, &session.user_hash, id, b.enabled, b.keep).await.map_err(crate::calendar::errors::calendars_error)?;
     let done = done.ok_or_else(|| AppError::NotFound("No such Google account".to_string()))?;
     Ok(Json(done).into_response())
 }

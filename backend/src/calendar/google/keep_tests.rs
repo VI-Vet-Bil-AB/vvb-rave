@@ -159,8 +159,23 @@ fn turning_it_on_again_leaves_the_kept_copy_alone() {
 #[test]
 fn an_unknown_account_is_refused() {
     let conn = fixture();
-    assert!(release(&conn, 99, true).is_err());
+    assert_eq!(release(&conn, 99, true), Err(CalendarsError::NotFound));
     assert_eq!(count(&conn, "google_events"), 6);
+}
+
+#[test]
+fn keeping_at_the_calendar_limit_is_refused_and_changes_nothing() {
+    let conn = fixture();
+    let mut n = 0;
+    while db::calendars::create(&conn, &format!("Mine {n}"), "blue").is_ok() {
+        n += 1;
+    }
+    assert_eq!(release(&conn, 1, true), Err(CalendarsError::Limit));
+    assert!(is_on(&conn, 1).unwrap(), "still on");
+    assert_eq!(count(&conn, "google_events"), 6);
+    assert_eq!(count(&conn, "google_calendars"), 1);
+    // Removing the events needs no calendar.
+    assert_eq!(release(&conn, 1, false).unwrap(), Released { calendar_id: None, events: 0 });
 }
 
 #[test]

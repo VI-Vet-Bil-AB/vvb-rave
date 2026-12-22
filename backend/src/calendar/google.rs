@@ -885,14 +885,21 @@ impl GoogleCalendar {
     /// copy left alone; `needs_scope` when Google has not granted the
     /// calendar yet (the browser then asks for it, and the sync starts once
     /// it is granted).
-    pub async fn set_calendar(&self, pool: &db::pool::DbPoolManager, user_hash: &str, account_id: i64, on: bool, keep: bool) -> Result<Option<CalendarSwitch>, String> {
+    pub async fn set_calendar(
+        &self,
+        pool: &db::pool::DbPoolManager,
+        user_hash: &str,
+        account_id: i64,
+        on: bool,
+        keep: bool,
+    ) -> Result<Option<CalendarSwitch>, db::calendars::CalendarsError> {
         let scopes: Option<Option<String>> = db::pool::with_user_db(pool, user_hash, move |c| {
             c.query_row("SELECT scopes FROM google_accounts WHERE id = ?1", [account_id], |r| r.get(0)).optional().map_err(|e| e.to_string())
         })
         .await?;
         let Some(scopes) = scopes else { return Ok(None) };
         if !on {
-            let released = db::pool::with_user_db(pool, user_hash, move |c| keep::release(c, account_id, keep)).await?;
+            let released = db::pool::with_user_db(pool, user_hash, move |c| Ok(keep::release(c, account_id, keep))).await??;
             return Ok(Some(CalendarSwitch { needs_scope: false, kept_in: released.calendar_id, events: released.events }));
         }
         db::pool::with_user_db(pool, user_hash, move |c| keep::turn_on(c, account_id)).await?;
