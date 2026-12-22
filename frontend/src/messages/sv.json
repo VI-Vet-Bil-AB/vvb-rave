@@ -157,7 +157,8 @@
       "read": "Markera som läst/oläst",
       "star": "Stjärnmärk/ta bort stjärna",
       "spam": "Flytta till skräppost",
-      "snooze": "Snooza"
+      "snooze": "Snooza",
+      "menu": "Meny (fler åtgärder)"
     },
     "reader": {
       "none": "Ingenting",
@@ -1433,7 +1434,7 @@
       "swipeList": {
         "label": "Svepåtgärder",
         "description": "När du sveper över ett meddelande i listan",
-        "keywords": "svep, svepa, gest, arkivera, telefon, mobil"
+        "keywords": "svep, svepa, gest, arkivera, telefon, mobil, meny, långtryck, hålla ned, fler åtgärder, högerklick"
       },
       "swipeReader": {
         "label": "Svep i ett öppet meddelande",
@@ -7993,5 +7994,26 @@
       "unknownLevel": "Annan",
       "allSharing": "Allt du delar"
     }
+  },
+  "rowMenu": {
+    "label": "Åtgärder för ”{subject}”",
+    "moreActions": "Fler åtgärder",
+    "archive": "Arkivera",
+    "delete": "Ta bort",
+    "deleteForever": "Radera för gott",
+    "move": "Flytta till…",
+    "tags": "Taggar…",
+    "snooze": "Snooza…",
+    "unsnooze": "Avsluta snooze",
+    "markRead": "Markera som läst",
+    "markUnread": "Markera som oläst",
+    "star": "Stjärnmärk",
+    "unstar": "Ta bort stjärna",
+    "spam": "Markera som skräppost",
+    "notSpam": "Inte skräppost",
+    "select": "Markera",
+    "noSubject": "(inget ämne)",
+    "movedTo": "Flyttat till {folder}",
+    "confirmDeleteForever": "Radera för gott? Det går inte att ångra."
   }
 }

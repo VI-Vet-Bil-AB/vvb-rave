@@ -113,6 +113,16 @@ The view and pins follow your mailbox across browsers and the Android app.
   flips round to a check. The selection can be archived, deleted, moved, marked read or unread,
   starred, snoozed, marked as junk, and tagged or untagged (the minus next to a tag in the tag
   menu).
+- A message's own menu, as in Gmail: press and hold a row on a phone or tablet, right-click it, or
+  press Shift+F10 (or the menu key) on it. It has *Archive*, *Delete*, *Move to…*, *Tags…*,
+  *Snooze…*, *Mark as read* or *unread*, *Star* or *Unstar*, *Mark as spam* (*Not spam* in the
+  spam folder) and *Select*, which starts selecting with that row selected; only what works where
+  the message is (no *Archive* in the archive, no *Snooze* in the trash, in a shared mailbox you
+  may only read just *Mark as read*/*unread* and *Select*). On a phone it opens as a sheet from
+  the bottom. A conversation's row acts as its swipes do (archive, delete, spam, read and move take
+  its messages in the folder; star and tags the row's own message); the menu of a message listed
+  under an expanded conversation acts on that message alone. Settings → Mobile → *Swipe actions*
+  can open the same menu with a swipe (*Menu (more actions)*). Deleting from the trash asks first.
 - *Select all N matching*, as in Gmail: once every loaded row of a folder (with its year, account
   and quick filters) or of a search (operators included) is selected and there are more, a line
   above the list offers to select all of them. The selection's actions (all but snooze) then run

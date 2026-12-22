@@ -19,8 +19,9 @@ in what the operating system lets a web page do.
   this device*), so the phone keeps them while the desktop is quiet. A notification that more
   mail arrives into says how many came since you last looked (*3 new emails*), with the latest
   under it; the icon badge keeps the total unread count.
-- A phone layout with a folder drawer, swipe actions (each side chosen in Settings → Mobile) and
-  pull to refresh; a three-pane desktop.
+- A phone layout with a folder drawer, swipe actions (each side chosen in Settings → Mobile, one
+  of them can be the message's menu), a menu on a long press of a message
+  ([Mail](mail.md#reading-and-writing)) and pull to refresh; a three-pane desktop.
 - A bottom tab bar on phones: Mail first (then Chat), and the other products you pick in
   Settings → Mobile (Calendar, Contacts, Tasks, Files, Search, Compose) in the order you set
   there. Up to five tabs fit; with more, the first four stay on the bar and the fifth place is

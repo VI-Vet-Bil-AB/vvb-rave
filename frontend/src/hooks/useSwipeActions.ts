@@ -13,6 +13,7 @@ import { useSnoozedFolder } from "@/hooks/useSnooze";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
 import { useSnoozeWithUndo } from "@/components/mail/SnoozeMenu";
 import { rememberUndo } from "@/lib/shortcuts/handlers";
+import { formatFolderName } from "@/components/mail/FolderTree";
 import {
   DEFAULT_SWIPE_LEFT,
   DEFAULT_SWIPE_RIGHT,
@@ -58,6 +59,10 @@ export function useSwipeActions(): {
   folders: SwipeFolders;
   run: (action: SwipeAction, row: MessageHeader) => Promise<void>;
   archiveOpen: (detail: MessageDetail, folder: string) => Promise<void>;
+  /** Move the row's conversation (in its folder) to `toFolder`, with Undo. */
+  moveTo: (row: MessageHeader, toFolder: string) => Promise<void>;
+  /** Out of Spam into the inbox, telling the spam filter it is not spam. */
+  notSpam: (row: MessageHeader) => Promise<void>;
 } {
   const queryClient = useQueryClient();
   const { data: foldersData } = useFolders();
@@ -150,6 +155,32 @@ export function useSwipeActions(): {
     [folders.archive, moveUids],
   );
 
+  const moveTo = useCallback(
+    (row: MessageHeader, toFolder: string) =>
+      moveConversation(row, toFolder, translate("rowMenu")("movedTo", { folder: formatFolderName(toFolder) })),
+    [moveConversation],
+  );
+
+  // The inbox of the spam folder's mailbox (a shared mailbox has its own).
+  const notSpam = useCallback(
+    async (row: MessageHeader) => {
+      const list = foldersData?.folders ?? [];
+      const mailbox = list.find((f) => f.name === row.folder_name)?.shared?.mailbox_id;
+      const inbox =
+        mailbox == null
+          ? "INBOX"
+          : list.find((f) => f.shared?.mailbox_id === mailbox && f.shared.kind === "inbox")?.name;
+      if (!inbox) return;
+      const uids = conversationUids(row, await loadConversation(row));
+      for (const uid of uids) ham({ folder: row.folder_name, uid });
+      // Undo tells the server it was spam after all.
+      await moveConversation(row, inbox, translate("rowMenu")("movedTo", { folder: formatFolderName(inbox) }), (uid) =>
+        spam({ folder: inbox, uid }),
+      );
+    },
+    [foldersData, loadConversation, moveConversation, ham, spam],
+  );
+
   const run = useCallback(
     async (action: SwipeAction, row: MessageHeader) => {
       const folder = row.folder_name;
@@ -199,16 +230,18 @@ export function useSwipeActions(): {
     [folders, loadConversation, moveConversation, setFlags, spam, ham, remove],
   );
 
-  return { folders, run, archiveOpen };
+  return { folders, run, archiveOpen, moveTo, notSpam };
 }
 
 /**
  * Everything a message list needs for swiping its rows: the user's actions
  * (undefined when not on a phone) and the snooze sheet a snooze swipe opens.
+ * A swipe set to "Menu" opens the row's action menu (`onMenu`).
  */
 export function useRowSwipe(
   enabled: boolean,
   animationsOff: boolean,
+  onMenu?: (message: MessageHeader) => void,
 ): {
   swipe: RowSwipe | undefined;
   snoozeTarget: MessageHeader | null;
@@ -227,9 +260,13 @@ export function useRowSwipe(
         setSnoozeTarget(message);
         return;
       }
+      if (action === "menu") {
+        onMenu?.(message);
+        return;
+      }
       return run(action, message);
     },
-    [run],
+    [run, onMenu],
   );
 
   const swipe = useMemo<RowSwipe | undefined>(

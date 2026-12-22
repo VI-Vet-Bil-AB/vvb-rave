@@ -157,7 +157,8 @@
       "read": "Markér som læst/ulæst",
       "star": "Stjernemarkér/fjern stjerne",
       "spam": "Flyt til spam",
-      "snooze": "Udsæt"
+      "snooze": "Udsæt",
+      "menu": "Menu (flere handlinger)"
     },
     "reader": {
       "none": "Ingenting",
@@ -1433,7 +1434,7 @@
       "swipeList": {
         "label": "Strygehandlinger",
         "description": "Når du stryger en besked på listen",
-        "keywords": "stryg, swipe, bevægelse, arkivér, telefon"
+        "keywords": "stryg, swipe, bevægelse, arkivér, telefon, menu, langt tryk, flere handlinger, højreklik"
       },
       "swipeReader": {
         "label": "Stryg i en åben besked",
@@ -7993,5 +7994,26 @@
       "unknownLevel": "Anden",
       "allSharing": "Alt du deler"
     }
+  },
+  "rowMenu": {
+    "label": "Handlinger for “{subject}”",
+    "moreActions": "Flere handlinger",
+    "archive": "Arkivér",
+    "delete": "Slet",
+    "deleteForever": "Slet permanent",
+    "move": "Flyt til…",
+    "tags": "Mærker…",
+    "snooze": "Udsæt…",
+    "unsnooze": "Fortryd udsættelse",
+    "markRead": "Markér som læst",
+    "markUnread": "Markér som ulæst",
+    "star": "Stjernemarkér",
+    "unstar": "Fjern stjerne",
+    "spam": "Markér som spam",
+    "notSpam": "Ikke spam",
+    "select": "Vælg",
+    "noSubject": "(intet emne)",
+    "movedTo": "Flyttet til {folder}",
+    "confirmDeleteForever": "Slet permanent? Det kan ikke fortrydes."
   }
 }

@@ -157,7 +157,8 @@
       "read": "Marquer comme lu / non lu",
       "star": "Suivre / ne plus suivre",
       "spam": "Placer dans le spam",
-      "snooze": "Mettre en attente"
+      "snooze": "Mettre en attente",
+      "menu": "Menu (plus d’actions)"
     },
     "reader": {
       "none": "Rien",
@@ -1433,7 +1434,7 @@
       "swipeList": {
         "label": "Actions de balayage",
         "description": "Balayer un message dans la liste",
-        "keywords": "balayer, glisser, geste, archiver, téléphone"
+        "keywords": "balayer, glisser, geste, archiver, téléphone, menu, appui long, plus d’actions, clic droit"
       },
       "swipeReader": {
         "label": "Balayer dans un message ouvert",
@@ -7993,5 +7994,26 @@
       "unknownLevel": "Autre",
       "allSharing": "Tous vos partages"
     }
+  },
+  "rowMenu": {
+    "label": "Actions pour « {subject} »",
+    "moreActions": "Plus d’actions",
+    "archive": "Archiver",
+    "delete": "Supprimer",
+    "deleteForever": "Supprimer définitivement",
+    "move": "Déplacer vers…",
+    "tags": "Tags…",
+    "snooze": "Mettre en attente…",
+    "unsnooze": "Sortir de l’attente",
+    "markRead": "Marquer comme lu",
+    "markUnread": "Marquer comme non lu",
+    "star": "Suivre",
+    "unstar": "Ne plus suivre",
+    "spam": "Marquer comme spam",
+    "notSpam": "Non spam",
+    "select": "Sélectionner",
+    "noSubject": "(sans objet)",
+    "movedTo": "Déplacé vers {folder}",
+    "confirmDeleteForever": "Supprimer définitivement ? Cette action est irréversible."
   }
 }

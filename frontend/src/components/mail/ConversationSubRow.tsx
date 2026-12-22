@@ -1,11 +1,12 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Paperclip } from "lucide-react";
 import { formatCompactListDate, formatDateTime } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 import type { ThreadMessage } from "@/types/message";
 import { formatFolderName } from "./FolderTree";
+import { useRowMenuTrigger, type MenuPoint } from "@/hooks/useRowMenuTrigger";
 
 /** Newest first, as the message list itself (and j goes down to the older ones). */
 export function newestFirst(thread: ThreadMessage[]): ThreadMessage[] {
@@ -36,13 +37,16 @@ interface ConversationSubRowProps {
   subdued?: boolean;
   title?: string;
   onOpen: (message: ThreadMessage) => void;
+  /** Opens the line's action menu, for this one message (long press, right-click, Shift+F10). */
+  onOpenMenu?: (message: ThreadMessage, at: MenuPoint, row: HTMLElement) => void;
 }
 
 /**
  * One message of an expanded conversation, an indented line under the
  * conversation's row: sender, folder (when not the list's), preview and date.
  * A click opens it (in its own folder); it is not selectable for bulk actions,
- * not draggable and does not swipe: those act on the conversation's row.
+ * not draggable and does not swipe: those act on the conversation's row. Its
+ * action menu (`onOpenMenu`) acts on this message alone.
  */
 export const ConversationSubRow = memo(function ConversationSubRow({
   message,
@@ -56,12 +60,18 @@ export const ConversationSubRow = memo(function ConversationSubRow({
   subdued = false,
   title,
   onOpen,
+  onOpenMenu,
 }: ConversationSubRowProps) {
   const unread = !message.flags.includes("\\Seen");
   const otherFolder =
     showFolder || message.folder_name !== activeFolder ? formatFolderName(message.folder_name) : null;
   const sender = message.from_name || message.from_address;
   const open = () => onOpen(message);
+  const openMenu = useMemo(
+    () => (onOpenMenu ? (at: MenuPoint, row: HTMLElement) => onOpenMenu(message, at, row) : undefined),
+    [onOpenMenu, message],
+  );
+  const menu = useRowMenuTrigger(openMenu);
 
   return (
     <div
@@ -72,8 +82,13 @@ export const ConversationSubRow = memo(function ConversationSubRow({
       data-testid="conversation-sub-row"
       data-subdued={subdued ? "true" : undefined}
       title={title}
-      onClick={open}
+      onClick={() => {
+        if (!menu.swallowClick()) open();
+      }}
+      {...menu.props}
+      aria-keyshortcuts={openMenu && !mobile ? "Shift+F10" : undefined}
       onKeyDown={(e) => {
+        if (menu.onMenuKey(e)) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           open();
@@ -85,6 +100,7 @@ export const ConversationSubRow = memo(function ConversationSubRow({
         !suppressHover && "hover:bg-accent active:bg-accent/70",
         isSelected && "bg-primary/10 hover:bg-primary/10 active:bg-primary/15",
         isCursor && "ring-2 ring-inset ring-primary/50",
+        openMenu && mobile && "select-none [-webkit-touch-callout:none]",
       )}
     >
       {/* The conversation's line, down the left of its messages */}

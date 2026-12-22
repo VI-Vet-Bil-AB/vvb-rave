@@ -18,6 +18,7 @@ import { formatSnoozeTime } from "@/lib/snooze";
 import { formatSendTime } from "@/lib/sendLater";
 import { effectiveSwipeAction, type RowSwipe, type SwipeAction } from "@/lib/swipe";
 import { SwipeableRow } from "./SwipeableRow";
+import { useRowMenuTrigger, type MenuPoint } from "@/hooks/useRowMenuTrigger";
 import { useTranslations } from "@/lib/i18n";
 
 
@@ -54,6 +55,8 @@ interface MessageListItemProps {
   onToggleExpand?: (message: MessageHeader) => void;
   /** The list mixes accounts: the row's account colour dot, in its left padding. */
   accountDots?: boolean;
+  /** Opens the row's action menu (long press, right-click, Shift+F10); none without it. */
+  onOpenMenu?: (message: MessageHeader, at: MenuPoint, row: HTMLElement) => void;
 }
 
 export function messageRowHeight(density: MessageListItemProps["density"], mobile = false) {
@@ -214,6 +217,7 @@ export const MessageListItem = memo(function MessageListItem({
   expanded = false,
   onToggleExpand,
   accountDots = false,
+  onOpenMenu,
 }: MessageListItemProps) {
   // Also re-renders this memoized row when the language changes.
   const t = useTranslations("mailList");
@@ -298,6 +302,25 @@ export const MessageListItem = memo(function MessageListItem({
     setIsDragging(false);
   }, []);
 
+  // The row's action menu (MessageRowMenu, drawn by the list).
+  const openMenu = useMemo(
+    () => (onOpenMenu ? (at: MenuPoint, row: HTMLElement) => onOpenMenu(message, at, row) : undefined),
+    [onOpenMenu, message],
+  );
+  const menu = useRowMenuTrigger(openMenu);
+  const click = (e: React.MouseEvent) => {
+    if (menu.swallowClick()) return;
+    onClick(e);
+  };
+  const keyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (menu.onMenuKey(e)) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick(e as unknown as React.MouseEvent);
+    }
+  };
+  const menuKeys = openMenu && !mobile ? "Shift+F10" : undefined;
+
   const onSwipeAction = useCallback(
     (action: SwipeAction) => swipe?.onAction(action, message),
     [swipe, message],
@@ -330,14 +353,11 @@ export const MessageListItem = memo(function MessageListItem({
         role="row"
         aria-selected={isSelected}
         tabIndex={0}
-        onClick={onClick}
+        onClick={click}
       {...prefetchHandlers}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onClick(e as unknown as React.MouseEvent);
-          }
-        }}
+        {...menu.props}
+        onKeyDown={keyDown}
+        aria-keyshortcuts={menuKeys}
         draggable
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
@@ -488,11 +508,15 @@ export const MessageListItem = memo(function MessageListItem({
         role="row"
         aria-selected={isSelected}
         tabIndex={0}
-        onClick={onClick}
+        onClick={click}
       {...prefetchHandlers}
+        {...menu.props}
+        onKeyDown={keyDown}
         style={{ height: messageRowHeight(density, mobile) }}
         className={cn(
           "group/row relative flex cursor-pointer items-start gap-3 border-b border-border px-3 py-2.5 outline-none transition-colors",
+          // A long press opens the row's menu, not the phone's text selection or callout.
+          openMenu && "select-none [-webkit-touch-callout:none]",
           !suppressHover && "active:bg-accent/70",
           isSelected && SELECTED_BG,
         )}
@@ -596,14 +620,11 @@ export const MessageListItem = memo(function MessageListItem({
       role="row"
       aria-selected={isSelected}
       tabIndex={0}
-      onClick={onClick}
+      onClick={click}
       {...prefetchHandlers}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick(e as unknown as React.MouseEvent);
-        }
-      }}
+      {...menu.props}
+      onKeyDown={keyDown}
+      aria-keyshortcuts={menuKeys}
       draggable
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}

@@ -180,3 +180,39 @@ describe("archiving the open message (toolbar)", () => {
     expect(m.toast.error).toHaveBeenCalled();
   });
 });
+
+describe("the row menu's Move to and Not spam (#160)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.folders = folderList("INBOX", "Archive", "Trash", "Spam", "Work");
+    m.move.mockImplementation(async ({ uid }: { uid: number }) => ({ status: "ok", new_uid: uid + 100 }));
+  });
+
+  it("moves the conversation in its folder, with Undo", async () => {
+    m.ensureMessage.mockResolvedValue(thread([10, "INBOX", ""], [7, "INBOX", ""], [3, "Sent", ""]));
+    const { result } = renderHook(() => useSwipeActions());
+    await act(() => result.current.moveTo(row({ thread_count: 3 }), "Work"));
+    expect(m.move.mock.calls.map((c) => c[0])).toEqual([
+      { fromFolder: "INBOX", toFolder: "Work", uid: 10 },
+      { fromFolder: "INBOX", toFolder: "Work", uid: 7 },
+    ]);
+    expect(m.toast).toHaveBeenCalledWith("Moved to Work", expect.objectContaining({ action: expect.any(Object) }));
+  });
+
+  it("a one-message row (a line of a conversation) moves that message alone", async () => {
+    const { result } = renderHook(() => useSwipeActions());
+    await act(() => result.current.moveTo(row({ uid: 7, thread_count: 1 }), "Work"));
+    expect(m.ensureMessage).not.toHaveBeenCalled();
+    expect(m.move.mock.calls.map((c) => c[0])).toEqual([{ fromFolder: "INBOX", toFolder: "Work", uid: 7 }]);
+  });
+
+  it("Not spam reports ham and moves to the inbox; Undo reports spam again", async () => {
+    const { result } = renderHook(() => useSwipeActions());
+    await act(() => result.current.notSpam(row({ folder_name: "Spam", uid: 5 })));
+    expect(m.ham).toHaveBeenCalledWith({ folder: "Spam", uid: 5 });
+    expect(m.move).toHaveBeenCalledWith({ fromFolder: "Spam", toFolder: "INBOX", uid: 5 });
+    m.toast.mock.calls[0][1].action.onClick();
+    expect(m.spam).toHaveBeenCalledWith({ folder: "INBOX", uid: 105 });
+    expect(m.move).toHaveBeenLastCalledWith({ fromFolder: "INBOX", toFolder: "Spam", uid: 105 });
+  });
+});

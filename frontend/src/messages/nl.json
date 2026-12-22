@@ -157,7 +157,8 @@
       "read": "Markeren als gelezen / ongelezen",
       "star": "Ster toevoegen / verwijderen",
       "spam": "Naar spam verplaatsen",
-      "snooze": "Uitstellen"
+      "snooze": "Uitstellen",
+      "menu": "Menu (meer acties)"
     },
     "reader": {
       "none": "Niets",
@@ -1433,7 +1434,7 @@
       "swipeList": {
         "label": "Veegacties",
         "description": "Een bericht in de lijst vegen",
-        "keywords": "vegen, gebaar, archiveren, telefoon"
+        "keywords": "vegen, gebaar, archiveren, telefoon, menu, lang indrukken, meer acties, rechtsklik"
       },
       "swipeReader": {
         "label": "Vegen in een geopend bericht",
@@ -7993,5 +7994,26 @@
       "unknownLevel": "Anders",
       "allSharing": "Alles wat je deelt"
     }
+  },
+  "rowMenu": {
+    "label": "Acties voor ‘{subject}’",
+    "moreActions": "Meer acties",
+    "archive": "Archiveren",
+    "delete": "Verwijderen",
+    "deleteForever": "Definitief verwijderen",
+    "move": "Verplaatsen naar…",
+    "tags": "Tags…",
+    "snooze": "Snoozen…",
+    "unsnooze": "Niet meer uitstellen",
+    "markRead": "Markeren als gelezen",
+    "markUnread": "Markeren als ongelezen",
+    "star": "Ster toevoegen",
+    "unstar": "Ster verwijderen",
+    "spam": "Markeren als spam",
+    "notSpam": "Geen spam",
+    "select": "Selecteren",
+    "noSubject": "(geen onderwerp)",
+    "movedTo": "Verplaatst naar {folder}",
+    "confirmDeleteForever": "Definitief verwijderen? Dit kan niet ongedaan worden gemaakt."
   }
 }

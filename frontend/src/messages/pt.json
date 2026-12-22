@@ -157,7 +157,8 @@
       "read": "Marcar como lida / não lida",
       "star": "Adicionar / remover estrela",
       "spam": "Mover para spam",
-      "snooze": "Adiar"
+      "snooze": "Adiar",
+      "menu": "Menu (mais ações)"
     },
     "reader": {
       "none": "Nada",
@@ -1433,7 +1434,7 @@
       "swipeList": {
         "label": "Ações de deslizar",
         "description": "Deslizar uma mensagem na lista",
-        "keywords": "deslizar, gesto, arquivar, celular"
+        "keywords": "deslizar, gesto, arquivar, celular, menu, toque longo, mais ações, clique direito"
       },
       "swipeReader": {
         "label": "Deslizar em uma mensagem aberta",
@@ -7993,5 +7994,26 @@
       "unknownLevel": "Outro",
       "allSharing": "Tudo o que partilha"
     }
+  },
+  "rowMenu": {
+    "label": "Ações para “{subject}”",
+    "moreActions": "Mais ações",
+    "archive": "Arquivar",
+    "delete": "Excluir",
+    "deleteForever": "Excluir definitivamente",
+    "move": "Mover para…",
+    "tags": "Etiquetas…",
+    "snooze": "Adiar…",
+    "unsnooze": "Cancelar adiamento",
+    "markRead": "Marcar como lida",
+    "markUnread": "Marcar como não lida",
+    "star": "Adicionar estrela",
+    "unstar": "Remover estrela",
+    "spam": "Marcar como spam",
+    "notSpam": "Não é spam",
+    "select": "Selecionar",
+    "noSubject": "(sem assunto)",
+    "movedTo": "Movida para {folder}",
+    "confirmDeleteForever": "Excluir definitivamente? Não é possível desfazer."
   }
 }

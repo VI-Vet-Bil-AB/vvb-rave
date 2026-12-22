@@ -2856,6 +2856,15 @@
         assert_eq!(json["swipe_right"], "star");
         assert_eq!(json["swipe_left"], "snooze", "a rejected value leaves the saved one");
 
+        // "menu" opens the row's action menu (#160).
+        let body = r#"{"swipe_right":"menu"}"#.to_string();
+        let (status, json) = send_json(app.clone(), "PUT", "/api/settings/display", Some(body), auth).await;
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["swipe_right"], "menu");
+        let body = r#"{"swipe_right":"star"}"#.to_string();
+        let (status, _) = send_json(app.clone(), "PUT", "/api/settings/display", Some(body), auth).await;
+        assert_eq!(status, StatusCode::OK);
+
         // The opened message's swipes (V059).
         assert_eq!(json["reader_swipe_right"], "back");
         assert_eq!(json["reader_swipe_left"], "next");

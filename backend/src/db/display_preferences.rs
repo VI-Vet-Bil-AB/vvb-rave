@@ -44,8 +44,9 @@ impl From<PrefsError> for String {
     }
 }
 
-/// What a swipe on a message row can do (Settings → Display, phones).
-pub const SWIPE_ACTIONS: &[&str] = &["none", "archive", "delete", "read", "star", "spam", "snooze"];
+/// What a swipe on a message row can do (Settings → Display, phones); "menu"
+/// opens the row's action menu.
+pub const SWIPE_ACTIONS: &[&str] = &["none", "archive", "delete", "read", "star", "spam", "snooze", "menu"];
 pub const DEFAULT_SWIPE_RIGHT: &str = "read";
 pub const DEFAULT_SWIPE_LEFT: &str = "archive";
 /// What a swipe on an opened message can do (phones).
