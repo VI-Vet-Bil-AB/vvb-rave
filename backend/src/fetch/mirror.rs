@@ -180,7 +180,13 @@ pub async fn plan(svc: &FetchService, user_hash: &str, account: &FetchAccount, s
     let (id, trash_level) = (account.id, account.mirror_deletes == mirror::TRASH);
     // Turned on without a time (never by the settings): from now on.
     let since = account.mirror_since.unwrap_or_else(now);
-    let mut candidates = user_db(svc, user_hash, move |c| db::fetch_accounts::mirror_candidates(c, id, since, trash_level, MAX_PER_RUN)).await?;
+    // Whose the copies here are: loaded once for the run.
+    let (owners, mut candidates) = user_db(svc, user_hash, move |c| {
+        let owners = db::fetch_accounts::MirrorOwners::load(c, id)?;
+        let candidates = db::fetch_accounts::mirror_candidates_for(c, &owners, since, trash_level, MAX_PER_RUN)?;
+        Ok((owners, candidates))
+    })
+    .await?;
     if candidates.is_empty() {
         return Ok(p);
     }
@@ -192,9 +198,9 @@ pub async fn plan(svc: &FetchService, user_hash: &str, account: &FetchAccount, s
     // judged by `mirror_candidates`).
     let creds = svc.local_login(user_hash);
     let deleted_keys: Vec<String> = candidates.iter().filter(|c| c.reason == MirrorReason::Deleted).map(|c| c.message_key.clone()).collect();
-    let owners = user_db(svc, user_hash, move |c| db::fetch_accounts::MirrorOwners::load(c, id)).await?;
     let mut searches = 0usize;
-    let copies = uncached_copies(svc, user_hash, creds.as_ref(), &deleted_keys, &mut searches, |c| !owners.sent_by_other(c)).await?;
+    let waive: HashSet<String> = candidates.iter().filter(|c| c.waive_sent).map(|c| c.message_key.clone()).collect();
+    let copies = uncached_copies(svc, user_hash, creds.as_ref(), &deleted_keys, &mut searches, |key, c| !(waive.contains(key) && owners.sent_by_other(c))).await?;
     candidates.retain(|c| {
         let here = (c.reason == MirrorReason::Deleted).then(|| copies.get(&c.message_key)).flatten();
         if let Some(copy) = here.and_then(|h| h.first()) {

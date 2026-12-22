@@ -85,7 +85,7 @@ vi.mock("@/hooks/useReplyIdentity", () => ({
 
 import { useKeyboardShortcuts } from "../useKeyboardShortcuts";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
-import { takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
+import { isSingleMessageSelection, takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
 
 const press = (key: string, init: KeyboardEventInit = {}) =>
   act(() => {
@@ -853,6 +853,127 @@ describe("useKeyboardShortcuts", () => {
       for (const fn of Object.values(bulk)) expect(fn).toHaveBeenCalledTimes(1);
       expect(mockUiState.setMoveMenuOpen).not.toHaveBeenCalled();
       expect(mockUiState.setListCursor).not.toHaveBeenCalled();
+    });
+
+    // The cursor stays on the folder's row while a search shows other mail
+    // (it comes back there when the search closes): no key takes that row.
+    it("a cursor on a row not on screen takes no key (a search showing other mail)", () => {
+      const bulk = { archive: vi.fn(), delete: vi.fn(), spam: vi.fn(), markRead: vi.fn(), moveTo: vi.fn() };
+      renderHook(() => useShortcutHandlers("bulk", bulk));
+      mockUiState.listCursorUid = 8;
+      mockUiState.searchActive = true;
+      mockUiState.searchQuery = "is:starred";
+      mockSearchData.data = { pages: [{ results: [{ uid: 9, folder_name: "INBOX", flags: "\\Flagged" }] }] };
+      try {
+        renderHook(() => useKeyboardShortcuts());
+        for (const [key, shiftKey] of [["#", true], ["e", false], ["!", true], ["I", true], ["v", false], ["x", false], ["s", false]] as const) {
+          press(key, { shiftKey });
+        }
+        for (const fn of Object.values(bulk)) expect(fn).not.toHaveBeenCalled();
+        expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+        expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
+        expect(updateFlags).not.toHaveBeenCalled();
+        expect(mockUiState.setListCursor).not.toHaveBeenCalled();
+      } finally {
+        mockUiState.searchActive = false;
+        mockUiState.searchQuery = "";
+        delete mockSearchData.data;
+      }
+    });
+
+    it("when the cursor's row leaves the list (Shift+I under the Unread filter), the cursor goes on to the next row", () => {
+      const markRead = vi.fn();
+      renderHook(() => useShortcutHandlers("bulk", { markRead, delete: vi.fn() }));
+      mockMessages.splice(0, mockMessages.length, { uid: 7, folder_name: "INBOX", flags: "" }, { uid: 8, folder_name: "INBOX", flags: "" }, { uid: 9, folder_name: "INBOX", flags: "" });
+      mockUiState.listCursorUid = 8;
+      const { rerender } = renderHook(() => useKeyboardShortcuts());
+      press("I", { shiftKey: true });
+      expect(markRead).toHaveBeenCalledTimes(1);
+      // Read now, the Unread filter leaves it out.
+      mockMessages.splice(1, 1);
+      rerender();
+      expect(mockUiState.setListCursor).toHaveBeenLastCalledWith(9, undefined);
+      // The last row leaving: the newer one before it.
+      mockUiState.listCursorUid = 9;
+      rerender();
+      mockMessages.splice(1, 1);
+      rerender();
+      expect(mockUiState.setListCursor).toHaveBeenLastCalledWith(7, undefined);
+      // Still on a row gone (the store not updated here): # takes nothing.
+      mockUiState.selectAllMessages.mockClear();
+      press("#", { shiftKey: true });
+      expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+    });
+
+    // An expanded conversation (row 11: 11, 5 and 4 under it) and a collapsed
+    // one (row 8): a key on a line under a row takes that message alone, one
+    // on a conversation's row the whole conversation.
+    it("on a line of an expanded conversation a key takes that message alone, on a conversation's row the whole conversation", () => {
+      const bulk = { delete: vi.fn(), archive: vi.fn() };
+      renderHook(() => useShortcutHandlers("bulk", bulk));
+      mockMessages.splice(0, mockMessages.length, { uid: 11, folder_name: "INBOX", flags: "" }, { uid: 8, folder_name: "INBOX", flags: "" });
+      act(() => useConversationRowsStore.getState().setOrder([
+        { folder: "INBOX", uid: 11, sub: true },
+        { folder: "INBOX", uid: 5, sub: true },
+        { folder: "INBOX", uid: 4, sub: true },
+        { folder: "INBOX", uid: 8 },
+      ]));
+      try {
+        mockUiState.listCursorUid = 5;
+        const { rerender } = renderHook(() => useKeyboardShortcuts());
+        press("#", { shiftKey: true });
+        expect(bulk.delete).toHaveBeenCalledTimes(1);
+        const single = mockUiState.selectAllMessages.mock.lastCall![0];
+        expect(single).toEqual([5]);
+        expect(isSingleMessageSelection(single)).toBe(true);
+        // Another selection of the same message is a row's again.
+        expect(isSingleMessageSelection([5])).toBe(false);
+
+        mockUiState.listCursorUid = 8;
+        rerender();
+        press("e");
+        expect(bulk.archive).toHaveBeenCalledTimes(1);
+        const row = mockUiState.selectAllMessages.mock.lastCall![0];
+        expect(row).toEqual([8]);
+        expect(isSingleMessageSelection(row)).toBe(false);
+      } finally {
+        act(() => useConversationRowsStore.getState().setOrder(null));
+      }
+    });
+
+    // # # quickly: the first #'s row is still selected (its move under way)
+    // and the cursor on the next row: the second # takes that row, once the
+    // selection bar has it.
+    it("a key pressed again while the previous one still acts on its row takes the cursor's new row", () => {
+      const del = vi.fn();
+      const handlers = renderHook(() => useShortcutHandlers("bulk", { delete: del }));
+      mockUiState.listCursorUid = 8;
+      const keys = renderHook(() => useKeyboardShortcuts());
+      press("#", { shiftKey: true });
+      expect(del).toHaveBeenCalledTimes(1);
+      const first = mockUiState.selectAllMessages.mock.lastCall![0];
+      expect(first).toEqual([8]);
+      try {
+        mockUiState.selectedMessageUids = first;
+        mockUiState.listCursorUid = 9;
+        keys.rerender();
+        press("#", { shiftKey: true });
+        expect(mockUiState.selectAllMessages).toHaveBeenLastCalledWith([9]);
+        // Not with the bar's handler for row 8: after it renders with row 9.
+        expect(del).toHaveBeenCalledTimes(1);
+        handlers.rerender();
+        expect(del).toHaveBeenCalledTimes(2);
+
+        // A selection the user made takes the key at once.
+        mockUiState.selectAllMessages.mockClear();
+        mockUiState.selectedMessageUids = [9];
+        keys.rerender();
+        press("#", { shiftKey: true });
+        expect(del).toHaveBeenCalledTimes(3);
+        expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+      } finally {
+        mockUiState.selectedMessageUids = [];
+      }
     });
 
     it("with rows selected the keys take the selection, not the cursor's row", () => {

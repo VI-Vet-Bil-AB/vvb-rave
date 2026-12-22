@@ -1,7 +1,10 @@
 import { create } from "zustand";
 
-/** A message the list shows: a conversation's row or one of its sub-rows. */
-export type ListRowRef = { folder: string; uid: number };
+/**
+ * A message the list shows: a conversation's row or one of its sub-rows
+ * (`sub`, a line of an expanded conversation: that one message alone).
+ */
+export type ListRowRef = { folder: string; uid: number; sub?: boolean };
 
 /** A conversation row's key in the expansion state: its message's folder and uid. */
 export const conversationRowKey = (folder: string, uid: number) => `${folder}\n${uid}`;

@@ -218,6 +218,21 @@ describe("export and import", () => {
     expect(importShortcuts(text, false)!.actions?.archive).toEqual(["Shift+E"]);
   });
 
+  it("a file that gives one key to two actions is imported as the editor would give them: no key does two things", () => {
+    const file = exportShortcuts("gmail", undefined);
+    // # is delete's too; a single g would hide every g sequence.
+    file.keys.archive = ["#"];
+    file.keys.markRead = ["g"];
+    const change = importShortcuts(JSON.stringify(file), false)!;
+    const bindings = resolveBindings("gmail", withShortcutChange({}, change).gmail);
+    expect(bindings.archive).toEqual(["#"]);
+    expect(bindings.delete).not.toContain("#");
+    expect(bindings.markRead).toEqual(["g"]);
+    expect(bindings.goInbox ?? []).not.toContain("g i");
+    expect(findConflicts(bindings, "archive", "#", false)).toEqual([]);
+    expect(findConflicts(bindings, "markRead", "g", false)).toEqual([]);
+  });
+
   it("other files are refused", () => {
     expect(importShortcuts("not json", false)).toBeNull();
     expect(importShortcuts("{}", false)).toBeNull();

@@ -608,10 +608,13 @@ deleting at the source is not something to find out about afterwards.
   connected account's does not keep a message at the source. That is a copy in Sent whose sender
   is one of another connected account's addresses (its login or an address of its own under
   Addresses), as when you send from one connected account to another through Rave, and the copy
-  another account fetched into its own inbox when the mail went to both. Every other copy
-  keeps it: one you moved to another folder, mail the account sent to itself (at Gmail the sent
-  and the received message are one), a copy in Sent from an address Rave cannot tie to another
-  account, or one in the inbox whose account is not known yet. Each message kept this way is
+  another account fetched into its own inbox when the mail went to both. A Sent copy is only
+  taken for the other account's when this account fetched the message as new mail from its inbox
+  (or spam folder): one it found here already, or fetched from its Sent folder or All Mail, may be
+  mail this account sent as that address (a "send mail as" alias Rave does not know). Every other
+  copy keeps it: one you moved to another folder, mail the account sent to itself (at Gmail the
+  sent and the received message are one), a copy in Sent from an address Rave cannot tie to
+  another account, or one in the inbox whose account is not known yet. Each message kept this way is
   logged at debug level with the folder of the copy that keeps it
   (`RUST_LOG=info,rav_email_server::db::fetch_accounts=debug,rav_email_server::fetch::mirror=debug`).
 - **When**: on the account's next fetch run, which is at most about 5 minutes away

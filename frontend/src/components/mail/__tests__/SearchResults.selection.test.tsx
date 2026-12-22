@@ -74,7 +74,7 @@ vi.mock("@/hooks/useFolders", () => ({
     data: { folders: ["INBOX", "Work", "Archive", "Trash"].map((name) => ({ name, id: `${name}-id` })) },
   }),
 }));
-vi.mock("@/hooks/useSpamReport", () => ({ useReportSpam: () => ({ mutate: vi.fn() }) }));
+vi.mock("@/hooks/useSpamReport", () => ({ useReportSpam: () => ({ mutate: vi.fn() }), useReportHam: () => ({ mutate: vi.fn() }) }));
 vi.mock("@/hooks/useBulkJobs", () => ({
   useCurrentMatchingSet: () => null,
   useMatchingCount: () => ({ data: undefined }),

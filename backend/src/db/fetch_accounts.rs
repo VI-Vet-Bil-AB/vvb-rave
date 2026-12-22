@@ -461,7 +461,7 @@ pub fn settle_trashed_before(conn: &Connection, account_id: i64, now: i64) -> Re
     let (trash_marks, their_marks) = (list(2, trash.len()), list(2 + trash.len(), theirs.len().max(1)));
     let outside = format!("SELECT 1 FROM messages m WHERE m.message_id = l.message_key AND m.folder NOT IN ({trash_marks})");
     let sql = format!(
-        "SELECT l.id, l.message_key FROM fetch_ledger l
+        "SELECT l.id, l.message_key, l.result, l.remote_folder FROM fetch_ledger l
          WHERE l.account_id = ?1 AND l.mirrored_at IS NULL AND l.gm_msgid IS NULL AND l.message_key NOT LIKE 'gmuid:%' AND l.message_key NOT LIKE 'imp:%'
            AND EXISTS ({outside}) AND NOT EXISTS ({outside} AND m.folder NOT IN ({their_marks}))"
     );
@@ -473,12 +473,12 @@ pub fn settle_trashed_before(conn: &Connection, account_id: i64, now: i64) -> Re
     } else {
         args.extend(theirs.iter().map(|t| t as &dyn rusqlite::ToSql));
     }
-    let rows: Vec<(i64, String)> = conn
+    let rows: Vec<(i64, String, String, String)> = conn
         .prepare(&sql)
-        .and_then(|mut stmt| stmt.query_map(args.as_slice(), |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .and_then(|mut stmt| stmt.query_map(args.as_slice(), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect())
         .map_err(err("settle trashed before"))?;
-    for (id, key) in rows {
-        if owners.blocking_copy(conn, &key, &trash)?.is_none() {
+    for (id, key, result, remote_folder) in rows {
+        if owners.blocking_copy(conn, &key, &trash, MirrorOwners::waives_sent(&result, &remote_folder))?.is_none() {
             n += conn
                 .execute("UPDATE fetch_ledger SET mirrored_at = ?2, mirror_result = ?3 WHERE id = ?1", params![id, now, settled::TRASHED_BEFORE])
                 .map_err(err("settle trashed before"))?;
@@ -1150,6 +1150,10 @@ pub struct MirrorCandidate {
     /// What the message here was: the deletion records, or the copies in the
     /// Trash. The message at the source must be the same (sender, Date, size).
     pub proof: Vec<LocalCopy>,
+    /// Whether another account's Sent copies here are left out for it
+    /// (`MirrorOwners::waives_sent`): its ledger row is a delivery from a
+    /// folder of received mail.
+    pub waive_sent: bool,
 }
 
 /// Ledger rows of mail the ongoing fetch delivered here: not `pending`, not
@@ -1158,11 +1162,25 @@ pub struct MirrorCandidate {
 const MIRRORABLE: &str = "l.account_id = ?1 AND l.mirrored_at IS NULL AND l.result IN ('lmtp', 'append', 'local')
      AND l.gm_msgid IS NULL AND l.message_key NOT LIKE 'gmuid:%' AND l.message_key NOT LIKE 'imp:%' AND l.message_key NOT LIKE 'hash:%'";
 
-/// (ledger id, message key, remote folder, size, remote UID, UIDVALIDITY).
-type CandidateRow = (i64, String, String, u32, u32, u32);
+/// (ledger id, message key, remote folder, size, remote UID, UIDVALIDITY, result).
+type CandidateRow = (i64, String, String, u32, u32, u32, String);
 
 fn candidate_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CandidateRow> {
-    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))
+}
+
+/// A folder at the source that holds mail the account sent: its Sent folder
+/// or Gmail's All Mail (any of Gmail's own folders, as their names are
+/// localised). Rave fetches from the inbox and the spam folder; a ledger row
+/// from elsewhere (a spam report moved it back to All Mail) may be the
+/// account's own sent message.
+fn sent_or_all_mail_at_source(remote_folder: &str) -> bool {
+    let lower = remote_folder.to_lowercase();
+    if lower.starts_with("[gmail]") || lower.starts_with("[google mail]") {
+        return true;
+    }
+    let leaf = lower.rsplit(['/', '.']).next().unwrap_or(&lower);
+    is_sent_folder(leaf, "") || ["sent mail", "all mail", "sent e-mail", "sent email"].contains(&leaf)
 }
 
 /// Whose the copies of a fetched message here are, for mirroring one
@@ -1178,7 +1196,12 @@ fn candidate_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CandidateRow> {
 ///   not one of this account's: what the user sent from that account, never
 ///   this account's received message. Mail this account sent (to itself, to
 ///   a list it is on) keeps blocking, since at Gmail the copy it sent and
-///   the one it received are one message in All Mail;
+///   the one it received are one message in All Mail. The sender alone does
+///   not settle it: this account may send as that address too (a Gmail
+///   "send mail as" alias Rave does not know). So such a copy is only left
+///   out when this account's own ledger row is a delivery (`lmtp`/`append`,
+///   not one that found the message here, `local`) from a folder of
+///   received mail, not its Sent folder or All Mail (`waives_sent`);
 /// - in a folder another account delivers into (its inbox), classified as
 ///   that account's mail (`messages.fetched_from`, see `crate::fetch::source`),
 ///   when that account fetched a copy of its own (a delivered ledger row, not
@@ -1240,14 +1263,25 @@ impl MirrorOwners {
     }
 
     /// A copy in Sent of mail another account sent (see the type's docs).
+    /// Only for a ledger row that `waives_sent`.
     pub fn sent_by_other(&self, copy: &LocalCopy) -> bool {
         copy.sent && self.others.contains(&crate::fetch::source::normalize_address(&copy.from))
     }
 
+    /// Whether this account's ledger row (its `result` and the remote folder
+    /// it was fetched from) lets another account's Sent copy be left out
+    /// (see the type's docs): a delivery from a folder of received mail. A
+    /// row that only found the message here, or one from the source's Sent
+    /// folder or All Mail, may be this account's own sent message.
+    pub fn waives_sent(result: &str, remote_folder: &str) -> bool {
+        matches!(result, "lmtp" | "append") && !sent_or_all_mail_at_source(remote_folder)
+    }
+
     /// The folder of the first copy here of `message_key` that keeps this
     /// account's message at the source (see the type's docs), leaving out
-    /// the copies in `skip` (the Trash, for the Trash level).
-    pub fn blocking_copy(&self, conn: &Connection, message_key: &str, skip: &[String]) -> Result<Option<String>, String> {
+    /// the copies in `skip` (the Trash, for the Trash level). `waive_sent`:
+    /// the account's ledger row `waives_sent`.
+    pub fn blocking_copy(&self, conn: &Connection, message_key: &str, skip: &[String], waive_sent: bool) -> Result<Option<String>, String> {
         let mut stmt = conn
             .prepare_cached(
                 "SELECT m.folder, COALESCE(f.flags, ''), m.from_address, COALESCE(m.fetched_from, '') FROM messages m
@@ -1280,7 +1314,7 @@ impl MirrorOwners {
         let mut claimed: HashSet<&str> = HashSet::new();
         for (folder, flags, from, source) in &copies {
             let copy = LocalCopy { folder: folder.clone(), from: from.to_lowercase(), date_epoch: 0, size: 0, sent: is_sent_folder(folder, flags) };
-            if self.sent_by_other(&copy) {
+            if waive_sent && self.sent_by_other(&copy) {
                 continue;
             }
             let theirs = fetched_by.contains(source) && self.other_accounts.get(source).is_some_and(|a| a.delivers_into(folder));
@@ -1293,26 +1327,68 @@ impl MirrorOwners {
     }
 }
 
+/// The ledger rows looked at per run for each kind of candidate, newest
+/// deletion first: rows kept by a copy here only the Rust checks can judge
+/// (`MirrorOwners::blocking_copy`) are read again each run, so a long tail
+/// of them is not; the oldest wait until the newer ones are settled.
+const MIRROR_SCAN_ROWS: usize = 1000;
+
 /// The account's fetched messages whose deletion here is still to be mirrored
-/// (at most `limit`, oldest fetched first): deleted for good here since
+/// (at most `limit`, latest deleted first): deleted for good here since
 /// `since` with no copy left in Rave's cache, and with `trash`, those whose
 /// every copy here is in the Trash. Copies and deletions that are another
 /// account's (`MirrorOwners`) do not count either way.
+#[cfg(test)]
 pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: bool, limit: usize) -> Result<Vec<MirrorCandidate>, String> {
     let owners = MirrorOwners::load(conn, account_id)?;
+    mirror_candidates_for(conn, &owners, since, trash, limit)
+}
+
+/// `mirror_candidates` with the account's `MirrorOwners` loaded already.
+pub fn mirror_candidates_for(conn: &Connection, owners: &MirrorOwners, since: i64, trash: bool, limit: usize) -> Result<Vec<MirrorCandidate>, String> {
+    use rusqlite::types::Value;
+    let account_id = owners.account_id;
+    let folders = crate::db::folders::get_all_folders(conn)?;
+    let trash_folders: Vec<String> = folders.iter().filter(|f| crate::folder_kind::is_trash(&f.name, &f.flags)).map(|f| f.name.clone()).collect();
+    // A copy here that keeps the message whatever the checks below say: in
+    // no Sent folder, and not in a folder another account delivers into as
+    // that account's mail (nor in the Trash, for the Trash level). Rows with
+    // one are left out by the query, so they are not read again every run.
+    let sent: Vec<Value> = folders.iter().filter(|f| is_sent_folder(&f.name, &f.flags)).map(|f| Value::Text(f.name.clone())).collect();
+    let theirs: Vec<Value> = folders
+        .iter()
+        .flat_map(|f| owners.other_accounts.iter().filter(|(_, a)| a.delivers_into(&f.name)).map(|(name, _)| Value::Text(format!("{}\u{1f}{name}", f.name))))
+        .collect();
+    let marks = |from: usize, n: usize| (from..from + n.max(1)).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+    let or_none = |list: &[Value]| if list.is_empty() { vec![Value::Text(String::new())] } else { list.to_vec() };
+    let kept = |skip_trash: bool, first: usize| {
+        let (sent_n, theirs_n) = (sent.len().max(1), theirs.len().max(1));
+        let trash_rule = if skip_trash { format!(" AND m.folder NOT IN ({})", marks(first + sent_n + theirs_n, trash_folders.len())) } else { String::new() };
+        format!(
+            "NOT EXISTS (SELECT 1 FROM messages m WHERE m.message_id = l.message_key AND m.folder NOT IN ({}) AND m.folder || char(31) || COALESCE(m.fetched_from, '') NOT IN ({}){trash_rule})",
+            marks(first, sent.len()),
+            marks(first + sent_n, theirs.len()),
+        )
+    };
+    let scan = MIRROR_SCAN_ROWS.max(limit) as i64;
+
     let mut out: Vec<MirrorCandidate> = Vec::new();
+    let mut args: Vec<Value> = vec![Value::Integer(account_id), Value::Integer(since), Value::Integer(scan)];
+    args.extend(or_none(&sent));
+    args.extend(or_none(&theirs));
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT DISTINCT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity FROM fetch_tombstones t
+            "SELECT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity, l.result FROM fetch_tombstones t
              JOIN fetch_ledger l ON l.message_key = t.message_key
-             WHERE {MIRRORABLE} AND t.origin IN ('{}', '{}') AND t.deleted_at >= ?2
-             ORDER BY l.id",
+             WHERE {MIRRORABLE} AND t.origin IN ('{}', '{}') AND t.deleted_at >= ?2 AND {}
+             GROUP BY l.id ORDER BY MAX(t.deleted_at) DESC, l.id LIMIT ?3",
             origin::USER,
-            origin::TRASH
+            origin::TRASH,
+            kept(false, 4),
         ))
         .map_err(err("mirror candidates"))?;
     let rows: Vec<CandidateRow> = stmt
-        .query_map(params![account_id, since], candidate_row)
+        .query_map(rusqlite::params_from_iter(args.iter()), candidate_row)
         .map_err(err("mirror candidates"))?
         .collect::<Result<_, _>>()
         .map_err(err("mirror candidates"))?;
@@ -1323,10 +1399,11 @@ pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: 
              WHERE t.message_key = ?1 AND t.origin IN ('user', 'trash') AND t.deleted_at >= ?2",
         )
         .map_err(err("mirror candidates"))?;
-    for (ledger_id, message_key, remote_folder, size, remote_uid, uid_validity) in rows {
+    for (ledger_id, message_key, remote_folder, size, remote_uid, uid_validity, result) in rows {
         if out.len() >= limit {
             break;
         }
+        let waive_sent = MirrorOwners::waives_sent(&result, &remote_folder);
         let mut copies = proof
             .query_map(params![message_key, since], |r| {
                 let folder: String = r.get(0)?;
@@ -1337,58 +1414,56 @@ pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: 
             .collect::<Result<Vec<_>, _>>()
             .map_err(err("mirror candidates"))?;
         // Deleting what another account sent is not deleting this one's mail.
-        copies.retain(|c| !owners.sent_by_other(c));
+        copies.retain(|c| !(waive_sent && owners.sent_by_other(c)));
         if copies.is_empty() {
             tracing::debug!(account = account_id, ledger = ledger_id, "Delete at the source: only another account's sent copy was deleted here, kept");
             continue;
         }
-        if let Some(folder) = owners.blocking_copy(conn, &message_key, &[])? {
+        if let Some(folder) = owners.blocking_copy(conn, &message_key, &[], waive_sent)? {
             tracing::debug!(account = account_id, ledger = ledger_id, folder = %folder, "Delete at the source: a copy is still here, kept");
             continue;
         }
-        out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Deleted, proof: copies });
+        out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Deleted, proof: copies, waive_sent });
     }
-    if !trash || out.len() >= limit {
+    if !trash || out.len() >= limit || trash_folders.is_empty() {
         return Ok(out);
     }
-    let trash_folders: Vec<String> = crate::db::folders::get_all_folders(conn)?
-        .into_iter()
-        .filter(|f| crate::folder_kind::is_trash(&f.name, &f.flags))
-        .map(|f| f.name)
-        .collect();
-    if trash_folders.is_empty() {
-        return Ok(out);
-    }
-    let marks = vec!["?"; trash_folders.len()].join(", ");
+    let mut args: Vec<Value> = vec![Value::Integer(account_id), Value::Integer(scan)];
+    args.extend(trash_folders.iter().map(|f| Value::Text(f.clone())));
+    let first = 3 + trash_folders.len();
+    args.extend(or_none(&sent));
+    args.extend(or_none(&theirs));
+    args.extend(trash_folders.iter().map(|f| Value::Text(f.clone())));
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT DISTINCT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity FROM messages t
+            "SELECT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity, l.result FROM messages t
              JOIN fetch_ledger l ON l.message_key = t.message_id
-             WHERE {MIRRORABLE} AND t.folder IN ({marks})
-             ORDER BY l.id"
+             WHERE {MIRRORABLE} AND t.folder IN ({}) AND {}
+             GROUP BY l.id ORDER BY MAX(t.uid) DESC, l.id LIMIT ?2",
+            marks(3, trash_folders.len()),
+            kept(true, first),
         ))
         .map_err(err("mirror candidates"))?;
-    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&account_id];
-    args.extend(trash_folders.iter().map(|f| f as &dyn rusqlite::ToSql));
     let rows: Vec<CandidateRow> = stmt
-        .query_map(args.as_slice(), candidate_row)
+        .query_map(rusqlite::params_from_iter(args.iter()), candidate_row)
         .map_err(err("mirror candidates"))?
         .collect::<Result<_, _>>()
         .map_err(err("mirror candidates"))?;
     let rows: Vec<CandidateRow> = rows.into_iter().filter(|r| !out.iter().any(|c| c.ledger_id == r.0)).collect();
     let keys: Vec<String> = rows.iter().map(|r| r.1.clone()).collect();
     let copies = local_copies(conn, &keys)?;
-    for (ledger_id, message_key, remote_folder, size, remote_uid, uid_validity) in rows {
+    for (ledger_id, message_key, remote_folder, size, remote_uid, uid_validity, result) in rows {
         if out.len() >= limit {
             break;
         }
-        if let Some(folder) = owners.blocking_copy(conn, &message_key, &trash_folders)? {
+        let waive_sent = MirrorOwners::waives_sent(&result, &remote_folder);
+        if let Some(folder) = owners.blocking_copy(conn, &message_key, &trash_folders, waive_sent)? {
             tracing::debug!(account = account_id, ledger = ledger_id, folder = %folder, "Delete at the source: a copy outside the Trash is still here, kept");
             continue;
         }
         // What is in the Trash here is what the message at the source must be.
         let proof = copies.get(&message_key).into_iter().flatten().filter(|c| trash_folders.contains(&c.folder)).cloned().collect();
-        out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Trash, proof });
+        out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Trash, proof, waive_sent });
     }
     Ok(out)
 }
@@ -1781,6 +1856,74 @@ mod tests {
         assert_eq!(candidates(&conn, home, false), vec![(row, MirrorReason::Deleted)]);
         // The sent copy stays where it is.
         assert_eq!(conn.query_row("SELECT COUNT(*) FROM messages WHERE folder = 'Sent'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    /// Another account's address in Sent does not settle whose the message
+    /// is when this account may have sent it itself (a "send mail as" alias
+    /// Rave does not know): its ledger row found the message here (`local`)
+    /// or came from the source's Sent folder or All Mail. Then the Sent copy
+    /// keeps the message at the source, as any copy that may be its own.
+    #[test]
+    fn a_sent_copy_from_another_accounts_address_keeps_what_this_account_may_have_sent() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        let from = |key: &str, remote_folder: &str, result: &str| {
+            ledger_insert(&conn, &LedgerEntry { remote_folder: remote_folder.into(), result: result.into(), ..entry(home, key) }).unwrap();
+            conn.query_row("SELECT id FROM fetch_ledger WHERE account_id = ?1 AND message_key = ?2", params![home, key], |r| r.get::<_, i64>(0)).unwrap()
+        };
+        let delivered = from("<d@x>", "INBOX", "lmtp");
+        let found_here = from("<l@x>", "INBOX", "local");
+        let all_mail = from("<a@x>", "[Gmail]/All Mail", "append");
+        let sent = from("<s@x>", "Sent Items", "lmtp");
+        for (uid, key) in [(1, "<d@x>"), (2, "<l@x>"), (3, "<a@x>"), (4, "<s@x>")] {
+            copy_here(&conn, "Sent", uid, key, "alice@example.com", None);
+            copy_here(&conn, "INBOX", uid, key, "alice@example.com", Some("Home"));
+            delete_here(&conn, "INBOX", uid, 200);
+        }
+        assert_eq!(candidates(&conn, home, true), vec![(delivered, MirrorReason::Deleted)]);
+        for id in [found_here, all_mail, sent] {
+            assert!(!candidates(&conn, home, true).iter().any(|c| c.0 == id), "ledger row {id}");
+        }
+        // The Sent copy deleted too: nothing keeps them any longer.
+        for uid in 1..=4 {
+            delete_here(&conn, "Sent", uid, 200);
+        }
+        let mut all = candidates(&conn, home, true);
+        all.sort_by_key(|c| c.0);
+        assert_eq!(all, vec![(delivered, MirrorReason::Deleted), (found_here, MirrorReason::Deleted), (all_mail, MirrorReason::Deleted), (sent, MirrorReason::Deleted)]);
+    }
+
+    #[test]
+    fn sent_copies_are_waived_only_for_deliveries_from_received_mail() {
+        assert!(MirrorOwners::waives_sent("lmtp", "INBOX"));
+        assert!(MirrorOwners::waives_sent("append", "Spam"));
+        assert!(!MirrorOwners::waives_sent("local", "INBOX"));
+        assert!(!MirrorOwners::waives_sent("lmtp", "[Gmail]/All Mail"));
+        assert!(!MirrorOwners::waives_sent("lmtp", "[Gmail]/Alla mail"));
+        assert!(!MirrorOwners::waives_sent("append", "INBOX.Sent"));
+        assert!(!MirrorOwners::waives_sent("append", "Sent Mail"));
+    }
+
+    /// Messages kept by a copy in another folder are not read again every
+    /// run: however many there are, they do not hide one that can go.
+    #[test]
+    fn many_kept_messages_do_not_hide_one_that_can_go() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        let gone = fetched(&conn, home, "<gone@x>", "lmtp");
+        copy_here(&conn, "INBOX", 1, "<gone@x>", "carol@example.com", Some("Home"));
+        delete_here(&conn, "INBOX", 1, 150);
+        let tx = conn.unchecked_transaction().unwrap();
+        for i in 0..MIRROR_SCAN_ROWS as u32 + 5 {
+            let key = format!("<kept{i}@x>");
+            fetched(&tx, home, &key, "lmtp");
+            copy_here(&tx, "INBOX", 10 + i, &key, "carol@example.com", Some("Home"));
+            copy_here(&tx, "Archive", 10 + i, &key, "carol@example.com", None);
+            delete_here(&tx, "INBOX", 10 + i, 200);
+        }
+        tx.commit().unwrap();
+        assert_eq!(candidates(&conn, home, true), vec![(gone, MirrorReason::Deleted)]);
+        assert_eq!(mirror_candidates(&conn, home, 100, true, 1).unwrap().len(), 1);
     }
 
     /// The safeguard stands for every copy that may be the account's own: one

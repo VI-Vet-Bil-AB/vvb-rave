@@ -547,7 +547,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
         return;
       }
       if (i === highlightIdx) at = order.length;
-      order.push({ folder: row.message.folder_name, uid: row.message.uid });
+      order.push({ folder: row.message.folder_name, uid: row.message.uid, ...(row.kind === "sub" ? { sub: true } : {}) });
     });
     // The line standing for the open message, when it is not in the order itself.
     if (at < 0 && highlightIdx >= 0) {

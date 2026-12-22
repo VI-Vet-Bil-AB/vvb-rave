@@ -884,6 +884,9 @@ impl ImapClient for MockImapClient {
         message_id: &str,
     ) -> Result<Vec<u32>, ImapError> {
         self.note_login(creds);
+        if let Some(ref err) = *self.should_fail.lock().unwrap() {
+            return Err(clone_error(err));
+        }
         let found = self.server_message_ids.lock().unwrap().iter().any(|(f, m)| f == folder && m == message_id);
         Ok(if found { vec![1] } else { vec![] })
     }

@@ -38,7 +38,7 @@ the words inside attachments, scans and photos.
 - `from:`, `to:`, `cc:`, `subject:`, `has:attachment`, `filename:`, `has:invite`, `is:starred`,
   `is:unread`, `is:read`, `after:`/`before:`, `-word` to exclude, `"a phrase"`, `word*`,
   `tag:` (or Gmail's `label:`), `in:Folder`, and `in:all` for every folder but the trash and spam
-  (Gmail's All Mail). Saved searches sit in the folder list.
+  (Gmail's All Mail; a folder named All is `folder:All`). Saved searches sit in the folder list.
 - Chat: messages in all your chats and chat accounts, encrypted
   chats and the text of files posted in them included, from a search field over the chat list
   and in global search; a hit opens the chat at that message. Mail search finds mail only. Rave reads older
