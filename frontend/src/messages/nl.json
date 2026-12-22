@@ -2845,7 +2845,7 @@
         "mailDraft": "Concepten schrijven",
         "mailDraftHint": "Nieuwe concepten en antwoordconcepten maken in Concepten; verstuurt nooit",
         "mailOrganize": "Mail ordenen",
-        "mailOrganizeHint": "Verplaatsen, archiveren, als gelezen of met ster markeren, labelen en sluimeren",
+        "mailOrganizeHint": "Verplaatsen, archiveren, als gelezen of met ster markeren, labelen (ook nieuwe labels maken) en sluimeren",
         "mailSend": "Concepten versturen",
         "mailSendHint": "Concepten versturen die de agent zelf schreef, en uitnodigingen per e-mail beantwoorden (ze wachten eerst een minuut in de Postvak UIT). Je eigen concepten worden nooit door een agent verstuurd.",
         "calendarRead": "Agenda lezen",

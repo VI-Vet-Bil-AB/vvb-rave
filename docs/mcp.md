@@ -149,7 +149,7 @@ agents, so your password is never sent to another server.
 |---|---|---|
 | `mail.read` | Read mail | `search_mail`, `get_message`, `get_thread`, `get_attachment`, `get_attachment_text`, `list_folders`, `list_accounts`, `lookup_contact` |
 | `mail.draft` | Write drafts | `create_draft`, `draft_reply`, `update_draft`, `delete_draft` (attaching files from your mail also needs `mail.read`) |
-| `mail.organize` | Organise mail | `move`, `archive`, `set_flags`, `add_tags`, `remove_tags`, `snooze` |
+| `mail.organize` | Organise mail | `move`, `archive`, `set_flags`, `add_tags`, `remove_tags`, `create_tag`, `snooze` |
 | `mail.send` | Send drafts | `send_draft` (only drafts an agent made); also needed for invitation answers that go by mail and for telling an event's guests |
 | `calendar.read` | Read calendar | `list_calendars`, `list_events`, `find_free_time` |
 | `calendar.write` | Change calendar | `create_event`, `update_event`, `delete_event`, `respond_to_invitation` |
@@ -217,7 +217,8 @@ coming with `mail.read`: filters show where mail is forwarded and how it is sort
 agent that only reads mail does not need, and an existing mail token does not quietly gain it.
 The only scope that changes settings is `filters.write`, and only within narrow bounds (see
 [Filters](#filters)): an agent never turns on the vacation reply, forwards mail or touches your own
-filters. Making a task
+filters. New tags come with `mail.organize` (`create_tag`), as tagging mail does; an agent
+never renames, recolours or deletes a tag. Making a task
 from a message (`create_task` with `folder` and `uid`) needs `mail.read` as well, and for a
 token without `mail.read` the tasks' link to their mail (folder, UID, Message-ID) is left out of
 `list_tasks`, so a tasks token cannot read subjects by UID.
@@ -336,7 +337,21 @@ UID.
   The audit log of both says whose draft it was (`draft_of`) and, for `update_draft`, which
   fields changed (never their values).
 - **`move`**, **`archive`**, **`set_flags`** (read/unread, starred), **`add_tags`**,
-  **`remove_tags`** (existing tags), **`snooze`**: at most 100 messages per call.
+  **`remove_tags`**, **`snooze`**: at most 100 messages per call. `add_tags` takes tag names
+  in any case; with `create_missing: true` a name no tag has becomes a new tag first, as
+  `create_tag` makes it (same checks and limits).
+- **`create_tag`**: makes a tag (`name`, and `color` from the colours Rave offers for tags:
+  `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `violet`, `pink`, `gray`, the default),
+  so an agent that sorts mail by topic can tag it without you making each tag first. Tags are
+  shared by mail and Files, so the new tag is offered in both. When a tag with the same name
+  exists, ignoring case and extra spaces (`travel  PLANS` is `Travel plans`), that tag is given
+  back with `existing: true` and nothing is made. A name has at most 60 characters, no control
+  characters, and `/` only between the parts of a nested tag (`Bills/Power`). An agent token
+  makes at most 20 new tags in 24 hours, and the tags made by agents (all tokens together) are
+  at most 200 at a time; deleting one makes room in the 200, not in the token's day. The
+  tags an agent made are marked `agent: true` in `list_tags`, and each call is in the activity
+  log with the tag's name and whether it was made. You rename, recolour or delete them in
+  Settings → Tags like your own.
 - **`send_draft`**: sends a draft an agent made with `create_draft` or `draft_reply` and that is
   still in Drafts, as it is stored there (its own text and HTML, not the copy Rave shows). **An
   agent sends only drafts agents made; your own drafts you send yourself.** It goes through the
@@ -580,7 +595,8 @@ telling the guests are yours to tell them about.
   attachment`) and the actions (`move to "Receipts"`, `tag "Bills"`, `forward to …`), and `agent`
   (`true`: an agent made it, see [Filters](#filters)). Rules Rave's editor cannot show are given
   as their Sieve text.
-- **`list_tags`**: your tags with their colours and message counts.
+- **`list_tags`**: your tags with their colours and message counts, and `agent` (`true`: an
+  agent made it with `create_tag`).
 
   These three are your own configuration, so they are wrapped with the neutral header that
   `list_accounts` uses.
@@ -600,7 +616,8 @@ out, answer it or destroy it through a filter:
   `list_folders` names it), `tags` (names of existing tags), `mark_read` and `star`; at least
   one. Anything else (forward, redirect, reply or vacation, delete, discard, reject, saving
   attachments to Files, Sieve text) is refused, and so is filing into the trash (that would delete the mail). Folders and
-  tags must exist; an agent does not make them. Example arguments:
+  tags must exist: `create_filter` makes neither (an agent with `mail.organize` can make the tag
+  first with `create_tag`). Example arguments:
   `{"name": "Shop receipts", "conditions": [{"field": "from", "op": "contains", "value": "shop@example.com"}], "actions": {"move_to": "Receipts", "tags": ["Bills"]}}`.
 - **`update_filter`** (`filter_id` from `list_filters`; only the fields given change, a list of
   conditions or the actions given replace all of them) and **`delete_filter`**.
@@ -726,8 +743,8 @@ With `files.write`:
   (`created_by: agent` in `get_file`), and it counts against your quota.
 - **`move_file`**: moves a file or folder into `folder_id` (`null`: the top of My files), renames
   it (`name`), or both. Items in the trash are refused.
-- **`add_file_tags`**, **`remove_file_tags`**: your existing tags, by name or id; agents do not
-  create tags.
+- **`add_file_tags`**, **`remove_file_tags`**: your existing tags, by name or id. These do
+  not make tags; `create_tag` (with `mail.organize`) does.
 
 Each call is in the activity log as the other tools are (its arguments: ids, names and the query;
 a text file's content only as its first 80 characters, never file contents read).

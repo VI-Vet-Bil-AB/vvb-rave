@@ -2845,7 +2845,7 @@
         "mailDraft": "Write drafts",
         "mailDraftHint": "Create new drafts and reply drafts in Drafts; never sends",
         "mailOrganize": "Organise mail",
-        "mailOrganizeHint": "Move, archive, mark read or starred, tag and snooze",
+        "mailOrganizeHint": "Move, archive, mark read or starred, tag (also making new tags) and snooze",
         "mailSend": "Send drafts",
         "mailSendHint": "Send drafts the agent wrote itself, and answer invitations by mail (they wait a minute in the Outbox first). Your own drafts are never sent by an agent.",
         "calendarRead": "Read calendar",

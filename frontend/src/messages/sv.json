@@ -2845,7 +2845,7 @@
         "mailDraft": "Skriva utkast",
         "mailDraftHint": "Skapa nya utkast och svarsutkast i Utkast; skickar aldrig",
         "mailOrganize": "Ordna post",
-        "mailOrganizeHint": "Flytta, arkivera, markera som läst eller stjärnmärkt, tagga och snooza",
+        "mailOrganizeHint": "Flytta, arkivera, markera som läst eller stjärnmärkt, tagga (och skapa nya taggar) och snooza",
         "mailSend": "Skicka utkast",
         "mailSendHint": "Skicka utkast som agenten själv skrivit, och svara på inbjudningar med e-post (de väntar en minut i Utkorgen först). Dina egna utkast skickas aldrig av en agent.",
         "calendarRead": "Läsa kalendern",

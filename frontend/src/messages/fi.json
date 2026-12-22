@@ -2845,7 +2845,7 @@
         "mailDraft": "Kirjoittaa luonnoksia",
         "mailDraftHint": "Luoda uusia luonnoksia ja vastausluonnoksia Luonnokset-kansioon; ei koskaan lähetä",
         "mailOrganize": "Järjestää postia",
-        "mailOrganizeHint": "Siirtää, arkistoida, merkitä luetuksi tai tähdellä, merkitä tunnisteilla ja torkuttaa",
+        "mailOrganizeHint": "Siirtää, arkistoida, merkitä luetuksi tai tähdellä, merkitä tunnisteilla (myös luoda uusia tunnisteita) ja torkuttaa",
         "mailSend": "Lähettää luonnoksia",
         "mailSendHint": "Lähettää agentin itse kirjoittamia luonnoksia ja vastata kutsuihin sähköpostilla (ne odottavat ensin minuutin Lähtevät-kansiossa). Agentti ei koskaan lähetä omia luonnoksiasi.",
         "calendarRead": "Lukea kalenteria",

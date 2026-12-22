@@ -2845,7 +2845,7 @@
         "mailDraft": "Escrever rascunhos",
         "mailDraftHint": "Criar rascunhos novos e de resposta em Rascunhos; nunca envia",
         "mailOrganize": "Organizar e-mails",
-        "mailOrganizeHint": "Mover, arquivar, marcar como lido ou com estrela, etiquetar e adiar",
+        "mailOrganizeHint": "Mover, arquivar, marcar como lido ou com estrela, etiquetar (também criar novas etiquetas) e adiar",
         "mailSend": "Enviar rascunhos",
         "mailSendHint": "Enviar rascunhos escritos pelo próprio agente e responder a convites por e-mail (esperam primeiro um minuto na caixa de saída). Um agente nunca envia os seus próprios rascunhos.",
         "calendarRead": "Ler a agenda",

@@ -2845,7 +2845,7 @@
         "mailDraft": "Entwürfe schreiben",
         "mailDraftHint": "Neue Entwürfe und Antwortentwürfe in Entwürfe anlegen; sendet nie",
         "mailOrganize": "E-Mails ordnen",
-        "mailOrganizeHint": "Verschieben, archivieren, als gelesen oder markiert kennzeichnen, taggen und zurückstellen",
+        "mailOrganizeHint": "Verschieben, archivieren, als gelesen oder markiert kennzeichnen, taggen (auch neue Tags anlegen) und zurückstellen",
         "mailSend": "Entwürfe senden",
         "mailSendHint": "Entwürfe senden, die der Agent selbst geschrieben hat, und Einladungen per E-Mail beantworten (sie warten erst eine Minute im Postausgang). Deine eigenen Entwürfe sendet nie ein Agent.",
         "calendarRead": "Kalender lesen",

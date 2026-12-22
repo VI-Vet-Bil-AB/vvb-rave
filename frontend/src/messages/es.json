@@ -2845,7 +2845,7 @@
         "mailDraft": "Escribir borradores",
         "mailDraftHint": "Crear borradores nuevos y de respuesta en Borradores; nunca envía",
         "mailOrganize": "Organizar el correo",
-        "mailOrganizeHint": "Mover, archivar, marcar como leído o destacado, etiquetar y posponer",
+        "mailOrganizeHint": "Mover, archivar, marcar como leído o destacado, etiquetar (también crear etiquetas nuevas) y posponer",
         "mailSend": "Enviar borradores",
         "mailSendHint": "Enviar borradores que el propio agente escribió y responder a invitaciones por correo (esperan un minuto en la bandeja de salida). Un agente nunca envía tus propios borradores.",
         "calendarRead": "Leer el calendario",
