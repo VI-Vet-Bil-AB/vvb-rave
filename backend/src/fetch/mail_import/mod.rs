@@ -199,8 +199,10 @@ pub struct Plan {
     pub bytes_total: u64,
     #[serde(default)]
     pub bytes_done: u64,
-    /// The message at `pos` may have been stored before the position was
-    /// saved (a restart): looked for before it is stored again.
+    /// Messages from `pos` on may have been stored after the position was
+    /// last saved (a restart): the first [`BATCH`] of the next run are looked
+    /// for before they are stored again. Set (and saved) before the first
+    /// message of a batch is stored, cleared when the batch's end is saved.
     #[serde(default)]
     pub check_first: bool,
 }
@@ -454,6 +456,8 @@ struct Run<'a> {
     seen: HashSet<String>,
     /// Folder (unit) names by index, for progress.
     current: Option<u32>,
+    /// Messages still to look for before storing them (a restart: see `Plan::check_first`).
+    check_left: usize,
 }
 
 async fn run(env: &Env, user: &str, job_id: &str, stop: &AtomicBool) -> Outcome {
@@ -481,6 +485,7 @@ async fn run(env: &Env, user: &str, job_id: &str, stop: &AtomicBool) -> Outcome 
         let _ = dbq(env, user, move |c| jobs::set_state(c, &id, jobs::state::RUNNING, None)).await;
     }
     let Some(path) = env.path(user, &plan.source) else { return Outcome::Failed("Not a user".into()) };
+    let check_left = if plan.check_first { BATCH } else { 0 };
     let mut r = Run {
         env,
         user,
@@ -494,6 +499,7 @@ async fn run(env: &Env, user: &str, job_id: &str, stop: &AtomicBool) -> Outcome 
         own: HashSet::new(),
         seen: HashSet::new(),
         current: None,
+        check_left,
     };
     match r.go(path).await {
         Ok(o) => o,
@@ -723,13 +729,15 @@ impl<'a> Run<'a> {
             }
             processed += 1;
             self.plan.pos = next;
-            self.plan.check_first = false;
+            self.check_left = self.check_left.saturating_sub(1);
             if self.plan.format != Format::Pst {
                 // Where reading stands in the chosen folders' bytes.
                 let before: u64 = self.plan.folders.iter().take(next.unit as usize).filter(|f| f.chosen).map(|f| f.bytes).sum();
                 self.plan.bytes_done = before.saturating_add(next.offset).min(self.plan.bytes_total);
             }
         }
+        // All of the batch is behind the saved position.
+        self.plan.check_first = false;
         self.save().await.map_err(Self::fail)?;
         self.progress(processed, failures).await?;
         let id = self.job_id.clone();
@@ -802,8 +810,8 @@ impl<'a> Run<'a> {
         let find = Find::Header(IMPORT_ID_HEADER, &import_id);
         let tags_ok = self.ready(&folder).await?;
         let now = super::now();
-        if self.plan.check_first && item.at == self.plan.pos {
-            // Stored before the position was saved?
+        if self.check_left > 0 {
+            // Stored by the run a restart cut short, after its position was saved?
             if let Some(uid) = store::find_here(&svc, &creds, &folder, find).await {
                 store::quiet(&svc, self.user, &folder, Some(uid), None, now).await.map_err(|e| Self::fail(e.to_string()))?;
                 self.plan.counts.imported += 1;
@@ -825,9 +833,12 @@ impl<'a> Run<'a> {
         message.extend_from_slice(&item.raw);
         drop(item.raw);
         let date = item.date.as_ref().map(super::deliver::imap_internal_date);
-        // From here a restart may find it stored before the position moved on.
-        self.plan.check_first = true;
-        self.save().await.map_err(Self::fail)?;
+        // From here a restart may find it (and the rest of the batch) stored
+        // after the saved position: saved once per batch, not per message.
+        if !self.plan.check_first {
+            self.plan.check_first = true;
+            self.save().await.map_err(Self::fail)?;
+        }
         match store::append(&svc, self.user, &creds, store::ToStore { folder: &folder, message: &message, flags: &flags, date: date.as_deref(), find }, 0).await {
             Ok(store::Appended::Here(uid)) => {
                 if let Some(uid) = uid {

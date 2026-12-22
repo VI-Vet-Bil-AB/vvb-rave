@@ -903,6 +903,29 @@ async fn a_restart_does_not_store_a_message_twice() {
 }
 
 #[tokio::test]
+async fn a_restart_between_folders_looks_for_what_the_cut_run_stored() {
+    let t = setup().await;
+    // No Message-ID: only the import's own header can find them.
+    let mail = |s: &str| format!("From - Thu Mar 02 09:30:00 2023\nFrom: Dave <dave@example.com>\nSubject: {s}\n\nBody of {s}.\n\n");
+    let (a, b) = (mail("First"), [mail("Second"), mail("Third")].concat());
+    let bytes = zip_of(&[("Mail/Inbox.mbox", a.as_bytes()), ("Mail/Work.mbox", b.as_bytes())]);
+    let id = t.start("mail.zip", &bytes, false, &[]).await;
+    assert_eq!(t.run(&id).await, Outcome::Done);
+    assert_eq!(t.appended().len(), 3);
+    // As if the server stopped after storing Second and Third, the position
+    // saved at the end of the first folder (before the next one's first message).
+    let mut plan = t.plan(&id).await;
+    plan.pos = Position { unit: 0, offset: a.len() as u64 };
+    plan.check_first = true;
+    plan.counts = Counts::default();
+    t.set_plan(&id, plan).await;
+    assert_eq!(t.run(&id).await, Outcome::Done);
+    assert_eq!(t.appended().len(), 3);
+    assert_eq!(t.job(&id).await.counts.imported, 2);
+    assert!(!t.plan(&id).await.check_first);
+}
+
+#[tokio::test]
 async fn without_a_login_the_job_waits() {
     let t = setup_with(MockImapClient::new(), false, 1 << 20).await;
     let id = t.start("Inbox.mbox", plain_mail("0001", "One", "w1").as_bytes(), false, &[]).await;
