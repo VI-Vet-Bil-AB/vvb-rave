@@ -1219,6 +1219,41 @@ async fn another_accounts_sent_copy_does_not_keep_a_deletion_at_the_source() {
     assert_eq!(mirror_results(&svc).await, vec![("<m@x>".into(), Some("moved".into())), ("<kept@x>".into(), None)]);
 }
 
+/// A copy here that cannot be looked for (the search on the server here
+/// fails, or the run's searches are used up) may still be there: the
+/// deletion waits for a run that can tell.
+#[tokio::test]
+async fn a_failed_search_here_keeps_a_deletion_for_the_next_run() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let local = Arc::new(MockImapClient::new());
+    let svc = service_with(Arc::clone(&e.db), remote.clone(), None, local.clone());
+    svc.note_session(USER, local_creds());
+    let account = add_account(&svc, fields(false, None)).await;
+    let account = mirror_level(&svc, account.id, fa::mirror::DELETED, now() - 60).await;
+    let m = remote.add("[Gmail]/All Mail", Some("<m@x>"), "Deleted", 1, &[]);
+    ledger_row(&svc, &remote, account.id, "[Gmail]/All Mail", m, "<m@x>", "lmtp").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", m, "INBOX", 1, "<m@x>").await;
+    // Archive is not fully loaded here: it is searched on the server.
+    db::pool::with_user_db(&svc.db, USER, |c| {
+        db::folders::upsert_folder(c, UpsertFolderParams { name: "Archive", delimiter: Some("/"), parent: None, flags_csv: "", is_subscribed: true, total_count: 5, unread_count: 0, uid_validity: 1, highest_modseq: 0 })
+    })
+    .await
+    .unwrap();
+    delete_for_good(&svc, "INBOX", 1, now()).await;
+
+    local.fail_with(Some(crate::imap::error::ImapError::ProtocolError("connection reset".into())));
+    let p = svc.cleanup_now(USER, account.id, None, false).await.unwrap().mirror.unwrap();
+    assert_eq!((p.deleted, p.still_here), (0, 1), "{p:?}");
+    run_account(&svc, USER, &account).await.unwrap();
+    assert!(moves(&remote).is_empty());
+    assert_eq!(mirror_results(&svc).await, vec![("<m@x>".into(), None)]);
+
+    local.fail_with(None);
+    let p = svc.cleanup_now(USER, account.id, None, false).await.unwrap().mirror.unwrap();
+    assert_eq!((p.deleted, p.still_here), (1, 0), "{p:?}");
+}
+
 /// #36: with mirroring on, a deletion of today's mail goes on the next run;
 /// with it off the age policy alone decides, and today's mail stays.
 #[tokio::test]

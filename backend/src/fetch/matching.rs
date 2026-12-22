@@ -170,10 +170,14 @@ pub async fn local_copies(
 }
 
 /// The copies of these Message-IDs that Rave's cache does not hold and that
-/// `counts` (given the Message-ID and the copy) keeps: looked up on the server here in the folders whose cache
-/// is incomplete, leaving out the messages the cache has (the caller has
-/// judged those already). Stops at the first folder with such a copy, and
-/// after `MAX_LOCAL_SEARCHES` searches per run, as `local_copies` does.
+/// `counts` (given the Message-ID and the copy) keeps: looked up on the server
+/// here in the folders whose cache is incomplete, leaving out the messages the
+/// cache has (the caller has judged those already). Stops at the first folder
+/// with such a copy. For deleting at the source, so it fails closed: a
+/// Message-ID whose search fails, or that is not searched for once
+/// `MAX_LOCAL_SEARCHES` searches were made this run, counts as still here
+/// (a copy with an empty sender in the folder it stopped at), so it waits for
+/// the next run.
 pub async fn uncached_copies(
     svc: &FetchService,
     user_hash: &str,
@@ -208,25 +212,36 @@ pub async fn uncached_copies(
         .await
         .map_err(|e| FetchError::new(codes::PROTOCOL, &e))?
     };
+    // Not known to be gone: a copy may be in `folder`.
+    let unknown = |folder: &str, sent: bool| vec![LocalCopy { folder: folder.to_string(), from: String::new(), date_epoch: 0, size: 0, sent }];
     for id in message_ids {
         for (folder, sent) in &incomplete {
             if *searches >= MAX_LOCAL_SEARCHES {
-                return Ok(found);
+                tracing::debug!(folder = %folder, "Delete at the source: search limit reached, kept for the next run");
+                found.insert(id.clone(), unknown(folder, *sent));
+                break;
             }
             *searches += 1;
-            let uids: Vec<u32> = svc
-                .local_imap
-                .find_uids_by_message_id(creds, folder, id)
-                .await
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|uid| !cached.contains(&(id.clone(), folder.clone(), *uid)))
-                .collect();
+            let uids: Vec<u32> = match svc.local_imap.find_uids_by_message_id(creds, folder, id).await {
+                Ok(uids) => uids.into_iter().filter(|uid| !cached.contains(&(id.clone(), folder.clone(), *uid))).collect(),
+                Err(e) => {
+                    tracing::debug!(folder = %folder, error = %e, "Delete at the source: search here failed, kept for the next run");
+                    found.insert(id.clone(), unknown(folder, *sent));
+                    break;
+                }
+            };
             if uids.is_empty() {
                 continue;
             }
             let set = super::remote::uid_set(&uids);
-            let headers = svc.local_imap.fetch_headers_basic(creds, folder, &set).await.unwrap_or_default();
+            let headers = match svc.local_imap.fetch_headers_basic(creds, folder, &set).await {
+                Ok(headers) => headers,
+                Err(e) => {
+                    tracing::debug!(folder = %folder, error = %e, "Delete at the source: reading a copy here failed, kept for the next run");
+                    found.insert(id.clone(), unknown(folder, *sent));
+                    break;
+                }
+            };
             let copies: Vec<LocalCopy> = headers
                 .into_iter()
                 .filter(|h| h.message_id.as_deref() == Some(id.as_str()))
