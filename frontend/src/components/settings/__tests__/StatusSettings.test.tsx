@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ServerStatus } from "@/hooks/useStatus";
+import type { EditorsStatus, ServerStatus } from "@/hooks/useStatus";
 import { StatusSettings, RELEASES_URL } from "../StatusSettings";
 import { answerConfirm } from "@/test/confirm";
 import { useUiStore } from "@/stores/useUiStore";
@@ -313,5 +313,93 @@ describe("StatusSettings", () => {
     h.status = { ...status(), sign_in: null };
     renderIt();
     expect(screen.queryByText("Sign in with Google / Microsoft")).toBeNull();
+    expect(screen.queryByText("Document editors")).toBeNull();
+  });
+
+  describe("document editors (administrators)", () => {
+    const editorsOn = (over: Partial<NonNullable<EditorsStatus["server"]>> = {}): EditorsStatus => ({
+      state: "on",
+      url: "https://office.example.com",
+      origin: "https://office.example.com",
+      refused: null,
+      server: { reachable: true, http_status: 200, error: null, frame_ancestors: window.location.origin, probe: true, checked_at: now, ...over },
+    });
+    const probeFrame = () => document.querySelector<HTMLIFrameElement>('iframe[title="editors check"]');
+
+    it("says how to turn them on when they are off", () => {
+      h.status = { ...status(), editors: { state: "off", url: null, origin: null, refused: null, server: null } };
+      renderIt();
+      expect(screen.getByText("Document editors")).toBeDefined();
+      expect(screen.getByText("Off")).toBeDefined();
+      expect(screen.getByText(/RAVE_EDITORS=on in the all-in-one image, rave-admin editors enable on the LXC install/)).toBeDefined();
+      expect(probeFrame()).toBeNull();
+    });
+
+    it("says why an address was refused, and that Files is off", () => {
+      h.status = { ...status(), editors: { state: "refused", url: null, origin: null, refused: "OFFICE_EDITOR_URL is on Rave's own origin", server: null } };
+      const { unmount } = renderIt();
+      expect(screen.getByText("Refused")).toBeDefined();
+      expect(screen.getByText("OFFICE_EDITOR_URL is not used: OFFICE_EDITOR_URL is on Rave's own origin.")).toBeDefined();
+      unmount();
+      h.status = { ...status(), editors: { state: "no_files", url: "https://office.example.com", origin: null, refused: null, server: null } };
+      renderIt();
+      expect(screen.getByText(/but Files is off \(FILES_ENABLED\)/)).toBeDefined();
+    });
+
+    it("checks from the browser: the probe page answers from the editors' origin", async () => {
+      h.status = { ...status(), editors: editorsOn() };
+      renderIt();
+      expect(screen.getByText(/The editors answer there. Only these pages may show them/)).toBeDefined();
+      const frame = probeFrame();
+      expect(frame?.getAttribute("src")).toBe(`https://office.example.com/probe.html?host=${encodeURIComponent(window.location.origin)}`);
+      expect(frame?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin");
+      // A message from elsewhere does not count.
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { origin: "https://evil.example.com", source: frame!.contentWindow, data: { rave: "probe" } }));
+      });
+      expect(screen.queryByText("This browser reaches the editors, and they let this page show them.")).toBeNull();
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { origin: "https://office.example.com", source: frame!.contentWindow, data: { rave: "probe", probe: 1 } }));
+      });
+      await waitFor(() => expect(screen.getByText("This browser reaches the editors, and they let this page show them.")).toBeDefined());
+      expect(screen.getByText("Working")).toBeDefined();
+      expect(probeFrame()).toBeNull();
+    });
+
+    it("names this page when the editors let only another show them", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        h.status = { ...status(), editors: editorsOn({ frame_ancestors: "https://mail.example.com" }) };
+        renderIt();
+        act(() => {
+          vi.advanceTimersByTime(10_000);
+        });
+        await waitFor(() =>
+          expect(
+            screen.getByText(
+              `No answer: the editors let only https://mail.example.com show them, not this page (${window.location.origin}). Add this address to RAVE_ORIGIN where the editors run.`,
+            ),
+          ).toBeDefined(),
+        );
+        expect(screen.getByText("Check the setup")).toBeDefined();
+        expect(probeFrame()).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /Check again/ }));
+        expect(probeFrame()).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says when the server cannot reach them, and does not probe an older image", () => {
+      h.status = { ...status(), editors: editorsOn({ reachable: false, http_status: null, error: "could not connect", frame_ancestors: null, probe: false }) };
+      const { unmount } = renderIt();
+      expect(screen.getByText(/No answer \(could not connect\)/)).toBeDefined();
+      expect(probeFrame()).not.toBeNull();
+      unmount();
+      h.status = { ...status(), editors: editorsOn({ probe: false }) };
+      renderIt();
+      expect(screen.getByText("The editors' image is older and has no check page: open a document in Files to try them.")).toBeDefined();
+      expect(probeFrame()).toBeNull();
+    });
   });
 });

@@ -91,6 +91,30 @@ export interface ServerStatus {
    * fetch/oauth.rs sign_in_setup); only for administrators, else null.
    */
   sign_in?: SignInSetup[] | null;
+  /**
+   * The document editors of Files (OFFICE_EDITOR_URL; backend
+   * routes/status.rs editors_status); only for administrators, else null.
+   */
+  editors?: EditorsStatus | null;
+}
+
+export interface EditorsStatus {
+  /** off: no OFFICE_EDITOR_URL; no_files: set, Files off; refused: set but not used (refused says why). */
+  state: "off" | "no_files" | "refused" | "on";
+  url: string | null;
+  origin: string | null;
+  refused: string | null;
+  /** What Rave's server finds at the address (state on only; kept a minute). */
+  server: {
+    reachable: boolean;
+    http_status: number | null;
+    error: string | null;
+    /** The bridge page's frame-ancestors: the pages that may show the editors. */
+    frame_ancestors: string | null;
+    /** The editors answer probe.html, which the check from the browser loads. */
+    probe: boolean;
+    checked_at: number;
+  } | null;
 }
 
 export interface SignInSetup {
