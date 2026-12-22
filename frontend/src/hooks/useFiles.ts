@@ -206,11 +206,33 @@ export function useFilesSettings(enabled = true) {
   });
 }
 
+/** How long a save of the Files settings may take before it counts as failed. */
+export const FILES_SETTINGS_TIMEOUT_MS = 30_000;
+
+/**
+ * Saves Settings → Files. A save that gets no answer in time is cancelled
+ * and fails as one that could not reach the server (so a Save button never
+ * waits for good); after any failure the settings are read again, in case
+ * the server took the change after all.
+ */
 export function useUpdateFilesSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: FilesSettingsBody) => apiPut<FilesSettings>("/files/settings", body),
+    mutationFn: async (body: FilesSettingsBody) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), FILES_SETTINGS_TIMEOUT_MS);
+      try {
+        return await apiPut<FilesSettings>("/files/settings", body, ctrl.signal);
+      } catch (e) {
+        // errorMessage() tells a TypeError as "Could not reach the server".
+        if (ctrl.signal.aborted) throw new TypeError("No answer from the server");
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     onSuccess: (data) => qc.setQueryData([...FILES, "settings"], data),
+    onError: () => qc.invalidateQueries({ queryKey: [...FILES, "settings"] }),
   });
 }
 

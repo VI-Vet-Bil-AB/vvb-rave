@@ -131,7 +131,7 @@ export async function apiPost<T>(
     },
     credentials: "same-origin",
     body: JSON.stringify(body),
-    signal,
+    ...(signal ? { signal } : {}),
   });
 
   if (!res.ok) {
@@ -209,6 +209,7 @@ export async function apiPostFormData<T>(
 export async function apiPut<T>(
   path: string,
   body: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "PUT",
@@ -219,6 +220,7 @@ export async function apiPut<T>(
     },
     credentials: "same-origin",
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!res.ok) {
