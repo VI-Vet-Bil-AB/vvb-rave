@@ -21,16 +21,17 @@ import { useRememberSearch } from "@/hooks/useRecentSearches";
 import {
   getFilterLabel,
   isValidCommittedSearch,
+  isViewQuery,
   normalizeSearchQuery,
   parseSearchQuery,
   removeFilterFromQuery,
 } from "@/lib/search-parser";
-import type { SearchResultItem, ThreadMessage } from "@/types/message";
+import type { MessageHeader, SearchResultItem, ThreadMessage } from "@/types/message";
 import { useTranslations } from "@/lib/i18n";
 import { formatFolderName } from "./FolderTree";
 import { SearchQuickFilterChips } from "./QuickFilterChips";
 import { AvatarSelectToggle } from "./SenderAvatar";
-import { RowCheckbox } from "./MessageListItem";
+import { MessageListItem, RowCheckbox } from "./MessageListItem";
 import { useFirstRowCursor } from "@/hooks/useFirstRowCursor";
 import { BulkActionBar } from "./BulkActionBar";
 import { SelectAllCheckbox } from "./SelectAllCheckbox";
@@ -50,7 +51,34 @@ type ResultLine =
 const keyOf = (m: { folder_name: string; uid: number }) => conversationRowKey(m.folder_name, m.uid);
 
 /** Search results span folders: each hit's selection key carries its folder. */
-const resultKey = (result: SearchResultItem): MessageSelectionKey => messageSelectionKey(result, true);
+const resultKey = (result: { folder_name: string; uid: number }): MessageSelectionKey => messageSelectionKey(result, true);
+
+/**
+ * A hit as a row of the message list, for a view's results (isViewQuery): a
+ * message of its own (hits are messages, not conversations).
+ */
+export function hitAsRow(result: SearchResultItem): MessageHeader {
+  const flags = result.flags;
+  return {
+    uid: result.uid,
+    folder_id: result.folder_id,
+    folder_name: result.folder_name,
+    subject: result.subject,
+    from_address: result.from_address,
+    from_name: result.from_name,
+    to_addresses: result.to_addresses,
+    date: result.date,
+    flags,
+    size: 0,
+    has_attachments: result.has_attachments,
+    snippet: result.snippet,
+    reaction: null,
+    tags: result.tags,
+    thread_count: 1,
+    unread_count: flags.includes("\\Seen") ? 0 : 1,
+    fetched_from: null,
+  };
+}
 
 const formatDate = (dateStr: string) => formatListDate(dateStr);
 
@@ -282,6 +310,9 @@ export function SearchResults() {
   const selectAllMessages = useUiStore((s) => s.selectAllMessages);
   const clearBulkSelection = useUiStore((s) => s.clearBulkSelection);
   const effectiveAnimationMode = useUiStore((s) => s.effectiveAnimationMode);
+  const density = useUiStore((s) => s.density);
+  const bulkSelectMode = useUiStore((s) => s.bulkSelectMode);
+  const keyboardNav = useUiStore((s) => s.keyboardNav);
   const isMobile = useIsMobile();
   const listAvatarsPhone = useUiStore((s) => s.listAvatarsPhone);
   const listAvatarsWide = useUiStore((s) => s.listAvatarsWide);
@@ -330,6 +361,9 @@ export function SearchResults() {
 
   // Parse filters for display in the results header
   const parsed = parseSearchQuery(normalizedSearchQuery);
+  // A view (g s Starred, g a All mail, a tag): the message list's rows, as in a
+  // folder; a search for words keeps the hits' rows with their matches marked.
+  const listRows = isViewQuery(normalizedSearchQuery);
 
   const handleRemoveFilter = useCallback(
     (filterRaw: string) => {
@@ -511,7 +545,7 @@ export function SearchResults() {
     },
     [rememberSearch, searchQuery, setActiveFolder, selectMessage, selectAllMessages, selectedMessageUids],
   );
-  const subRowHeight = isMobile ? 52 : 36;
+  const subRowHeight = isMobile ? 52 : listRows && density === "compact" ? 28 : 36;
   const notAHit = t("notAHit");
 
   // As in the message list: Ctrl/⌘-click toggles a hit, Shift-click selects the
@@ -549,7 +583,7 @@ export function SearchResults() {
   // The circle or box: toggles the hit, or with Shift adds the range from the
   // last toggled (or clicked) one.
   const handleBulkToggle = useCallback(
-    (result: SearchResultItem, shift: boolean) => {
+    (result: { folder_name: string; uid: number }, shift: boolean) => {
       const key = resultKey(result);
       const anchor = anchorKeyRef.current;
       anchorKeyRef.current = key;
@@ -717,7 +751,7 @@ export function SearchResults() {
                             showFolder
                             isSelected={highlighted && selectedMessageUid !== null}
                             isCursor={highlighted && selectedMessageUid === null && listCursorUid !== null}
-                            density="comfortable"
+                            density={listRows ? density : "comfortable"}
                             mobile={isMobile}
                             subdued={!line.hit}
                             title={line.hit ? undefined : notAHit}
@@ -738,22 +772,40 @@ export function SearchResults() {
                       initial={itemTransition.initial}
                       animate={itemTransition.animate}
                       exit={itemTransition.exit}
+                      data-search-hit={`${result.folder_name}:${result.uid}`}
                       data-row-cursor={isCursor ? "true" : undefined}
                       className={isCursor ? LIST_CURSOR : undefined}
                     >
-                      <SearchResultRow
-                        result={result}
-                        isSelected={
-                          activeFolder === result.folder_name &&
-                          selectedMessageUid === result.uid
-                        }
-                        onClick={(e) => handleResultClick(result, e)}
-                        isBulkSelected={selectedSet.has(resultKey(result))}
-                        onBulkToggle={handleBulkToggle}
-                        showAvatar={showAvatars}
-                        mobile={isMobile}
-                        animationMode={effectiveAnimationMode}
-                      />
+                      {listRows ? (
+                        <MessageListItem
+                          message={hitAsRow(result)}
+                          isSelected={activeFolder === result.folder_name && selectedMessageUid === result.uid}
+                          density={density}
+                          onClick={(e) => handleResultClick(result, e)}
+                          mobile={isMobile}
+                          bulkSelectMode={isMobile ? selectedMessageUids.length > 0 : bulkSelectMode}
+                          isBulkSelected={selectedSet.has(resultKey(result))}
+                          onBulkToggle={handleBulkToggle}
+                          suppressHover={keyboardNav}
+                          effectiveAnimationMode={effectiveAnimationMode}
+                          showAvatar={showAvatars}
+                          folderLabel={formatFolderName(result.folder_name)}
+                        />
+                      ) : (
+                        <SearchResultRow
+                          result={result}
+                          isSelected={
+                            activeFolder === result.folder_name &&
+                            selectedMessageUid === result.uid
+                          }
+                          onClick={(e) => handleResultClick(result, e)}
+                          isBulkSelected={selectedSet.has(resultKey(result))}
+                          onBulkToggle={handleBulkToggle}
+                          showAvatar={showAvatars}
+                          mobile={isMobile}
+                          animationMode={effectiveAnimationMode}
+                        />
+                      )}
                     </AnimatedDiv>
                     );
                   })}
