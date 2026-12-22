@@ -703,7 +703,7 @@ async fn set_send(
     let addrs = crate::smtp::identity::check_server(&settings.host, settings.port, config.fetch_allow_private_hosts).await?;
     let mut creds = crate::smtp::identity::credentials_from(&settings, &user, Some(svc.as_ref())).await?;
     crate::smtp::identity::pin(&mut creds, addrs.as_deref())?;
-    smtp.test_login(&creds).await.map_err(super::send::send_error)?;
+    smtp.test_login(&creds).await.map_err(crate::send::send_error)?;
     db::pool::with_user_db(&svc.db, &user, move |c| {
         for identity_id in identities {
             let s = crate::smtp::identity::Settings { identity_id, ..settings.clone() };

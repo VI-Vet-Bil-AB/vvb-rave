@@ -530,7 +530,7 @@ mod tests {
         };
         let fwd = forward_message("alex@example.com", "kim@example.net", &msg);
         assert!(fwd.filter_forward && fwd.subject == "Fwd: Hello");
-        let bytes = crate::routes::send::build_rfc822_bytes(&fwd, "<a@example.com>").unwrap();
+        let bytes = crate::send::build_rfc822_bytes(&fwd, "<a@example.com>").unwrap();
         assert!(String::from_utf8_lossy(&bytes).contains("X-Rave-Forwarded: yes\r\n"));
     }
 

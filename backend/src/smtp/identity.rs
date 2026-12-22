@@ -13,7 +13,7 @@
 //!   and never sent back to the browser.
 //!
 //! Every send path (send now, undo send and scheduled send through the outbox
-//! worker, replies and forwards) goes through `routes::send::perform_send`,
+//! worker, replies and forwards) goes through `crate::send::perform_send`,
 //! which asks `credentials` for the transport of the From identity. The copy
 //! in Sent is saved here as before; Gmail and Outlook also keep their own copy
 //! in the account's Sent folder.

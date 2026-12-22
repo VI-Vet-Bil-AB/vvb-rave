@@ -567,9 +567,9 @@ async fn agents_neither_read_attachments_of_nor_write_as_a_shared_mailbox() {
         created_at: chrono::Utc::now().timestamp_millis(),
     };
     let agent = session(format!("{}tok", crate::auth::session::AGENT_ACCOUNT_PREFIX));
-    let err = crate::routes::send::refuse_shared_for_agent(&agent, &e.pool, Some(team)).await.unwrap_err();
+    let err = crate::send::refuse_shared_for_agent(&agent, &e.pool, Some(team)).await.unwrap_err();
     assert_eq!(axum::response::IntoResponse::into_response(err).status(), StatusCode::FORBIDDEN);
-    crate::routes::send::refuse_shared_for_agent(&session("acct".into()), &e.pool, Some(team)).await.unwrap();
+    crate::send::refuse_shared_for_agent(&session("acct".into()), &e.pool, Some(team)).await.unwrap();
 }
 
 #[tokio::test]

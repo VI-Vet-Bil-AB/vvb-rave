@@ -420,7 +420,7 @@ pub async fn settle(services: &crate::routes::AppServices, user_hash: &str, sess
     if let Some(session) = session
         && !round.released.is_empty()
     {
-        services.outbox_worker_manager.ensure_worker(crate::routes::send::SendCredentials::for_session(session)).notify_one();
+        services.outbox_worker_manager.ensure_worker(crate::send::SendCredentials::for_session(session)).notify_one();
         for id in &round.released {
             services
                 .event_bus

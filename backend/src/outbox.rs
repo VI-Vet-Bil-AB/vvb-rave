@@ -13,7 +13,7 @@ use crate::db::outbox::{DraftResend, NewOutboxEntry};
 use crate::error::AppError;
 use crate::realtime::events::{EventBus, MailEvent};
 use crate::realtime::outbox_worker::OutboxWorkerManager;
-use crate::routes::send::{self, SendRequest};
+use crate::send::{self, SendRequest};
 
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]

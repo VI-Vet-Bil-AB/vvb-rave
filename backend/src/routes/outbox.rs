@@ -13,7 +13,7 @@ use crate::error::AppError;
 use crate::realtime::events::{EventBus, MailEvent};
 use crate::realtime::outbox_worker::OutboxWorkerManager;
 use crate::outbox::{self, iso};
-use crate::routes::send::SendRequest;
+use crate::send::SendRequest;
 
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
@@ -137,7 +137,7 @@ pub async fn retry_handler(
     }
 
     outbox_worker_manager
-        .ensure_worker(crate::routes::send::SendCredentials::for_session(&session))
+        .ensure_worker(crate::send::SendCredentials::for_session(&session))
         .notify_one();
 
     event_bus
@@ -171,7 +171,7 @@ pub async fn send_now_handler(
     }
 
     outbox_worker_manager
-        .ensure_worker(crate::routes::send::SendCredentials::for_session(&session))
+        .ensure_worker(crate::send::SendCredentials::for_session(&session))
         .notify_one();
 
     event_bus
@@ -197,7 +197,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
             "/outbox",
             get(list_handler)
                 .post(enqueue_handler)
-                .layer(axum::extract::DefaultBodyLimit::max(super::send::PGP_REQUEST_LIMIT)),
+                .layer(axum::extract::DefaultBodyLimit::max(crate::send::PGP_REQUEST_LIMIT)),
         )
         .demo(Method::POST, Demo::Send)
         .route("/outbox/{id}", delete(delete_handler))

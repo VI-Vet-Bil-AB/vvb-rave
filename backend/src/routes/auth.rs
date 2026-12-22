@@ -1075,7 +1075,7 @@ pub async fn get_session(
     // restarted worker needs a live session to pick them back up).
     if !must_change {
         services.outbox_worker_manager
-            .ensure_worker(crate::routes::send::SendCredentials::for_session(&session))
+            .ensure_worker(crate::send::SendCredentials::for_session(&session))
             .notify_one();
         // Invitations a phone's meetings left waiting for a sign-in go now.
         crate::calendar::scheduling::held::settle_soon(&services, &session);

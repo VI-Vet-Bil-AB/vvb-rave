@@ -11,7 +11,6 @@ use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, user_db, SEND
 use crate::auth::app_tokens::SCOPE_MAIL_SEND;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
-use crate::routes;
 use crate::messages::types::MessageDetailResponse;
 
 pub(super) const SEND_DRAFT: ToolDef = ToolDef {
@@ -103,7 +102,7 @@ the user sends their own drafts from Rave."
     let (to, cc) = (address_list(&detail.to_addresses), address_list(&detail.cc_addresses));
     let text = stored.text_plain.clone().unwrap_or_else(|| crate::snippet::body_text(None, html));
     let send_at = (chrono::Utc::now() + chrono::Duration::seconds(SEND_DELAY_SECS)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let req = routes::send::SendRequest {
+    let req = crate::send::SendRequest {
         to: to.clone(),
         cc: cc.clone(),
         bcc: bcc.clone(),

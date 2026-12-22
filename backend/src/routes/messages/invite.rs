@@ -15,7 +15,7 @@ use crate::calendar::invite::{build_reply, calendar_text, parse_invite, Invite, 
 use crate::db;
 use crate::error::AppError;
 use crate::folder_cipher::FolderId;
-use crate::routes::send::{perform_send, SendCredentials, SendJob};
+use crate::send::{perform_send, SendCredentials, SendJob};
 use crate::routes::AppServices;
 
 /// Which attendee is you: one of your identities (or your login) in the attendee list.

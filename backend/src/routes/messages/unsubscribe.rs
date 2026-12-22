@@ -16,7 +16,7 @@ use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
 use crate::folder_cipher::FolderId;
-use crate::routes::send::{perform_send, SendCredentials, SendJob};
+use crate::send::{perform_send, SendCredentials, SendJob};
 use crate::routes::AppServices;
 use crate::unsubscribe::{parse, parse_mailto, post_one_click};
 

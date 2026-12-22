@@ -354,7 +354,7 @@ pub async fn send(
         return Outcome { status: "none", guests: 0, method: None, from: None, code: None };
     }
     if !ids.is_empty() {
-        services.outbox_worker_manager.ensure_worker(crate::routes::send::SendCredentials::for_session(session)).notify_one();
+        services.outbox_worker_manager.ensure_worker(crate::send::SendCredentials::for_session(session)).notify_one();
         for id in &ids {
             services
                 .event_bus

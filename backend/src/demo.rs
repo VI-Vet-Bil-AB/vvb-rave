@@ -993,7 +993,7 @@ impl SmtpClient for DemoSink {
             && !local.is_empty()
         {
             let copy = self.visitor_copy(message);
-            let bytes = crate::routes::send::build_rfc822_bytes(&copy, &message_id).map_err(SmtpError::SendFailed)?;
+            let bytes = crate::send::build_rfc822_bytes(&copy, &message_id).map_err(SmtpError::SendFailed)?;
             let sender = copy.from.parse::<lettre::message::Mailbox>().map(|m| m.email.to_string()).unwrap_or_else(|_| from.email.to_string());
             for rcpt in &local {
                 match crate::fetch::lmtp::deliver(host, *port, &sender, rcpt, &bytes).await {

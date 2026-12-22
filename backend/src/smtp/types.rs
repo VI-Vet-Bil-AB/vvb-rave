@@ -71,7 +71,7 @@ pub struct PgpSendParams {
     /// text is the armored message (encrypt, `ciphertext`) or the
     /// cleartext-signed text (sign, `signature`), with `files` as its
     /// attachments (each encrypted as `name.pgp`, or the files and a
-    /// detached `name.sig` for each). See `routes::send::inline_pgp_parts`.
+    /// detached `name.sig` for each). See `crate::send::inline_pgp_parts`.
     #[serde(default)]
     pub inline: bool,
     /// Inline PGP: the attachments, as the client made them.
