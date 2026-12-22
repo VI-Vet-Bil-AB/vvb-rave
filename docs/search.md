@@ -255,6 +255,16 @@ layout, and read again as a single block when that found little text for the ink
 (rotated or noisy scans, where automatic layout can drop whole lines); the words only the second
 reading found are added.
 
+**Searchable PDFs.** With *Make scans searchable* on (Settings → Files, per user, off by
+default; see [Files](files.md)), a file in Files whose pictures the OCR read gets a second worker
+run, `ocr-worker --kind searchable`, under the same limits: Tesseract's layout of each page (hOCR)
+becomes an invisible text layer (render mode 3, Tesseract's glyphless font) over the page image,
+turned back by the deskew angle and the page's rotation. A JPEG goes into the PDF as its own
+bytes (EXIF orientation as a placement); other pictures are re-encoded. A PDF of scanned pages
+keeps its pages and gets the text on top. The worker writes nothing to disk (the PDF comes back
+on stdout) and exits 67 when the file is not for it (text already there, signed, encrypted, too
+many pages, no words). The result is a plain PDF, not PDF/A. Mail attachments are not changed.
+
 **Quality and cost** (49 test pages with known text: Swedish and English prose, receipts,
 invoices, letters and two-column pages, clean, scanned and photographed, and real scans of a
 book and a court decision; issue [#98](https://github.com/henrikekblad/rave/issues/98)):

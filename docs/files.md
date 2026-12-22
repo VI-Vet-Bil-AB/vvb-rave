@@ -127,6 +127,22 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   version, so nothing is lost). A save based on an older version than the current one (another
   device saved in between) is kept as a *conflict* version beside it and never overwrites it;
   conflict versions are never pruned.
+- **Searchable scans** (Settings → Files → *Make scans searchable*, off by default): when the
+  [built-in OCR](search.md#built-in-ocr) reads the text of a photo or scan of a document (JPEG,
+  PNG, WebP, TIFF, HEIC, JPEG 2000) or of a PDF whose pages are only scanned images, Rave saves a
+  PDF you can search and copy text from as a new version of the same file: the pages look as
+  before, with the recognised text laid invisibly over the words. A picture becomes a PDF
+  (`receipt.jpg` becomes `receipt.pdf`; a free name is picked if that one is taken), and its
+  version shows *Made searchable*. The original stays as the version before it, pinned so it is
+  never pruned; restoring it brings back the picture with its old name and type. A JPEG is kept
+  as it was inside the PDF (no quality lost, little added); other pictures are stored as JPEG
+  (quality 80) or, for black and white pages, losslessly. It is a plain PDF (1.7), not PDF/A.
+  Each version is made searchable once, only when the reading found at least 40 letters, and
+  only for files read after the switch is on (no pass over files you already had). PDFs with a
+  text layer on any page, signed and encrypted PDFs, and PDFs with more than `OCR_MAX_PAGES`
+  pages are left alone. The new version counts against your Files quota; when the quota is
+  full the original stays and nothing is made. Search, thumbnails and the preview use the new
+  version.
 - **Trash**: deleted files and folders (with what is in them) stay 30 days and can be restored
   where they were, or emptied at once. Deleting a folder for good leaves what was deleted from
   it before: that keeps its own entry in the trash.
