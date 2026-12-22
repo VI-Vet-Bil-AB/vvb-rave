@@ -7966,5 +7966,26 @@
       "unknownLevel": "Otro",
       "allSharing": "Todo lo que compartes"
     }
+  },
+  "rowMenu": {
+    "label": "Acciones para «{subject}»",
+    "moreActions": "Más acciones",
+    "archive": "Archivar",
+    "delete": "Eliminar",
+    "deleteForever": "Eliminar definitivamente",
+    "move": "Mover a…",
+    "tags": "Etiquetas…",
+    "snooze": "Posponer…",
+    "unsnooze": "Dejar de posponer",
+    "markRead": "Marcar como leído",
+    "markUnread": "Marcar como no leído",
+    "star": "Destacar",
+    "unstar": "Quitar destacado",
+    "spam": "Marcar como spam",
+    "notSpam": "No es spam",
+    "select": "Seleccionar",
+    "noSubject": "(sin asunto)",
+    "movedTo": "Movido a {folder}",
+    "confirmDeleteForever": "¿Eliminar definitivamente? No se puede deshacer."
   }
 }

@@ -7966,5 +7966,26 @@
       "unknownLevel": "Anden",
       "allSharing": "Alt du deler"
     }
+  },
+  "rowMenu": {
+    "label": "Handlinger for “{subject}”",
+    "moreActions": "Flere handlinger",
+    "archive": "Arkivér",
+    "delete": "Slet",
+    "deleteForever": "Slet permanent",
+    "move": "Flyt til…",
+    "tags": "Mærker…",
+    "snooze": "Udsæt…",
+    "unsnooze": "Fortryd udsættelse",
+    "markRead": "Markér som læst",
+    "markUnread": "Markér som ulæst",
+    "star": "Stjernemarkér",
+    "unstar": "Fjern stjerne",
+    "spam": "Markér som spam",
+    "notSpam": "Ikke spam",
+    "select": "Vælg",
+    "noSubject": "(intet emne)",
+    "movedTo": "Flyttet til {folder}",
+    "confirmDeleteForever": "Slet permanent? Det kan ikke fortrydes."
   }
 }

@@ -7966,5 +7966,26 @@
       "unknownLevel": "Altro",
       "allSharing": "Tutte le tue condivisioni"
     }
+  },
+  "rowMenu": {
+    "label": "Azioni per «{subject}»",
+    "moreActions": "Altre azioni",
+    "archive": "Archivia",
+    "delete": "Elimina",
+    "deleteForever": "Elimina definitivamente",
+    "move": "Sposta in…",
+    "tags": "Tag…",
+    "snooze": "Posticipa…",
+    "unsnooze": "Annulla posticipo",
+    "markRead": "Segna come letto",
+    "markUnread": "Segna come da leggere",
+    "star": "Aggiungi stella",
+    "unstar": "Rimuovi stella",
+    "spam": "Segna come spam",
+    "notSpam": "Non è spam",
+    "select": "Seleziona",
+    "noSubject": "(nessun oggetto)",
+    "movedTo": "Spostato in {folder}",
+    "confirmDeleteForever": "Eliminare definitivamente? L’operazione non può essere annullata."
   }
 }

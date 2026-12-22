@@ -7966,5 +7966,26 @@
       "unknownLevel": "Autre",
       "allSharing": "Tous vos partages"
     }
+  },
+  "rowMenu": {
+    "label": "Actions pour « {subject} »",
+    "moreActions": "Plus d’actions",
+    "archive": "Archiver",
+    "delete": "Supprimer",
+    "deleteForever": "Supprimer définitivement",
+    "move": "Déplacer vers…",
+    "tags": "Tags…",
+    "snooze": "Mettre en attente…",
+    "unsnooze": "Sortir de l’attente",
+    "markRead": "Marquer comme lu",
+    "markUnread": "Marquer comme non lu",
+    "star": "Suivre",
+    "unstar": "Ne plus suivre",
+    "spam": "Marquer comme spam",
+    "notSpam": "Non spam",
+    "select": "Sélectionner",
+    "noSubject": "(sans objet)",
+    "movedTo": "Déplacé vers {folder}",
+    "confirmDeleteForever": "Supprimer définitivement ? Cette action est irréversible."
   }
 }

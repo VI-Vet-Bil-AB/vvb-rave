@@ -7966,5 +7966,26 @@
       "unknownLevel": "Andere",
       "allSharing": "Alles, was du teilst"
     }
+  },
+  "rowMenu": {
+    "label": "Aktionen für „{subject}“",
+    "moreActions": "Weitere Aktionen",
+    "archive": "Archivieren",
+    "delete": "Löschen",
+    "deleteForever": "Endgültig löschen",
+    "move": "Verschieben nach…",
+    "tags": "Tags…",
+    "snooze": "Zurückstellen…",
+    "unsnooze": "Nicht mehr zurückstellen",
+    "markRead": "Als gelesen markieren",
+    "markUnread": "Als ungelesen markieren",
+    "star": "Markieren",
+    "unstar": "Markierung entfernen",
+    "spam": "Als Spam markieren",
+    "notSpam": "Kein Spam",
+    "select": "Auswählen",
+    "noSubject": "(kein Betreff)",
+    "movedTo": "Nach {folder} verschoben",
+    "confirmDeleteForever": "Endgültig löschen? Das kann nicht rückgängig gemacht werden."
   }
 }

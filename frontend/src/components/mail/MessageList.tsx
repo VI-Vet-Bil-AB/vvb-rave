@@ -33,6 +33,8 @@ import type { MessageHeader, ThreadMessage } from "@/types/message";
 import { useConversationThreads } from "@/hooks/useConversationThreads";
 import { conversationRowKey, useConversationRowsStore, type ListRowRef } from "@/stores/useConversationRowsStore";
 import { SnoozeSheet } from "./SnoozeSheet";
+import { MessageRowMenu, threadMessageAsRow, type RowMenuTarget } from "./MessageRowMenu";
+import type { MenuPoint } from "@/hooks/useRowMenuTrigger";
 import { useRowSwipe } from "@/hooks/useSwipeActions";
 import { formatFolderName, isDraftsFolder } from "./FolderTree";
 import { useListScope, useListTitle } from "@/hooks/useFolderSources";
@@ -251,6 +253,17 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     if (isDraftsFolder(activeFolder)) return;
     autoOpenMessage(newestUid);
   }, [activeFolder, activeYear, activeSource, listFilters, newestUid, isTagView, isMobile, autoOpenMessage]);
+
+  // A row's action menu (long press, right-click, Shift+F10).
+  const [rowMenu, setRowMenu] = useState<RowMenuTarget | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
+  const openRowMenu = useCallback((message: MessageHeader, at: MenuPoint, row: HTMLElement) => {
+    setRowMenu({ message, single: false, at, returnFocus: row });
+  }, []);
+  // A line of an expanded conversation: the menu acts on that message alone.
+  const openSubRowMenu = useCallback((m: ThreadMessage, at: MenuPoint, row: HTMLElement) => {
+    setRowMenu({ message: threadMessageAsRow(m), single: true, at, returnFocus: row });
+  }, []);
 
   // Swipe actions on the phone's rows (Settings → Mobile).
   const { swipe, snoozeTarget, closeSnooze, pickSnooze } = useRowSwipe(isMobile, effectiveAnimationMode === "off");
@@ -790,6 +803,15 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     [selectAllMessages, toggleBulkSelect, showingPrevious, isTagView],
   );
 
+  // The row menu's Select: selection mode with this row selected (as in Gmail).
+  const selectRow = useCallback(
+    (message: MessageHeader) => {
+      const key = messageSelectionKey(message, isTagView);
+      if (!useUiStore.getState().selectedMessageUids.includes(key)) handleBulkToggle(message, false);
+    },
+    [handleBulkToggle, isTagView],
+  );
+
   // A row's click: one function per message for as long as the list is shown,
   // so the memoized rows are not all drawn again on every scroll step.
   const openRow = (message: MessageHeader, e: React.MouseEvent) => {
@@ -1048,6 +1070,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                           mobile={isMobile}
                           suppressHover={keyboardNav}
                           onOpen={openSubRow}
+                          onOpenMenu={showingPrevious ? undefined : openSubRowMenu}
                         />
                       ) : (
                         <div className="flex h-full items-center border-b border-border/60 bg-muted/30 pl-12 text-xs text-muted-foreground">
@@ -1103,6 +1126,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                       expanded={row.expanded}
                       onToggleExpand={canExpand ? toggleConversation : undefined}
                       accountDots={accountDots}
+                      onOpenMenu={showingPrevious ? undefined : openRowMenu}
                     />
                   </AnimatedDiv>
                 );
@@ -1111,6 +1135,15 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
           </div>
           {snoozeTarget && (
             <SnoozeSheet subject={snoozeTarget.subject} onClose={closeSnooze} onPick={pickSnooze} />
+          )}
+          {rowMenu && (
+            <MessageRowMenu
+              key={`${rowMenu.message.folder_name}:${rowMenu.message.uid}:${rowMenu.single}`}
+              target={rowMenu}
+              sheet={isMobile}
+              onClose={closeRowMenu}
+              onSelect={selectRow}
+            />
           )}
           {isFetchingNextPage && (
             <div className="flex items-center justify-center py-2">

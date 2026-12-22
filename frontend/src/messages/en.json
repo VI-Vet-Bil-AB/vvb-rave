@@ -7966,5 +7966,26 @@
       "unknownLevel": "Other",
       "allSharing": "All your sharing"
     }
+  },
+  "rowMenu": {
+    "label": "Actions for “{subject}”",
+    "moreActions": "More actions",
+    "archive": "Archive",
+    "delete": "Delete",
+    "deleteForever": "Delete for good",
+    "move": "Move to…",
+    "tags": "Tags…",
+    "snooze": "Snooze…",
+    "unsnooze": "Unsnooze",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "star": "Star",
+    "unstar": "Unstar",
+    "spam": "Mark as spam",
+    "notSpam": "Not spam",
+    "select": "Select",
+    "noSubject": "(no subject)",
+    "movedTo": "Moved to {folder}",
+    "confirmDeleteForever": "Delete this for good? This can't be undone."
   }
 }

@@ -7966,5 +7966,26 @@
       "unknownLevel": "Muu",
       "allSharing": "Kaikki jakamisesi"
     }
+  },
+  "rowMenu": {
+    "label": "Toiminnot: ”{subject}”",
+    "moreActions": "Lisää toimintoja",
+    "archive": "Arkistoi",
+    "delete": "Poista",
+    "deleteForever": "Poista pysyvästi",
+    "move": "Siirrä kohteeseen…",
+    "tags": "Tunnisteet…",
+    "snooze": "Torkuta…",
+    "unsnooze": "Peru torkutus",
+    "markRead": "Merkitse luetuksi",
+    "markUnread": "Merkitse lukemattomaksi",
+    "star": "Lisää tähti",
+    "unstar": "Poista tähti",
+    "spam": "Merkitse roskapostiksi",
+    "notSpam": "Ei roskapostia",
+    "select": "Valitse",
+    "noSubject": "(ei aihetta)",
+    "movedTo": "Siirretty kansioon {folder}",
+    "confirmDeleteForever": "Poistetaanko pysyvästi? Tätä ei voi perua."
   }
 }
