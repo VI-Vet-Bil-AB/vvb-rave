@@ -20,7 +20,8 @@ in what the operating system lets a web page do.
   mail arrives into says how many came since you last looked (*3 new emails*), with the latest
   under it; the icon badge keeps the total unread count.
 - A phone layout with a folder drawer, swipe actions (each side chosen in Settings → Mobile, one
-  of them can be the message's menu), a menu on a long press of a message
+  of them can be the message's menu), a menu on a long press of a message, or selecting it
+  instead (Settings → Mobile → *Press and hold*), taps that select while messages are selected
   ([Mail](mail.md#reading-and-writing)) and pull to refresh; a three-pane desktop.
 - A bottom tab bar on phones: Mail first (then Chat), and the other products you pick in
   Settings → Mobile (Calendar, Contacts, Tasks, Files, Search, Compose) in the order you set
