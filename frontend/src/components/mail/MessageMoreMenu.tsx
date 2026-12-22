@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, Download, FileArchive, FilePlus2, ListFilter, ListTodo, MoreHorizontal, NotebookPen, Printer } from "lucide-react";
+import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, Download, FileArchive, FilePlus2, ListFilter, ListTodo, MoreHorizontal, NotebookPen, Printer, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "./ActionTooltip";
 import { DemoLockedMenuItem, useDemo } from "@/components/shared/DemoLocked";
@@ -10,6 +10,7 @@ import { FOLLOW_UP_DAYS, type FollowUp } from "@/hooks/useFollowUps";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
 import { useTranslations } from "@/lib/i18n";
 import { shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
+import { openNotificationSettings } from "@/components/settings/notifications/openNotificationSettings";
 
 const ITEM_CLASS =
   "flex w-full items-center gap-2 px-3 py-1.5 text-left [&>svg]:shrink-0 text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:bg-accent/70 disabled:pointer-events-none disabled:opacity-40";
@@ -100,6 +101,7 @@ export function MessageMoreMenu({
   const t = useTranslations("reader.actions");
   const ts = useTranslations("snooze");
   const tm = useTranslations("mute");
+  const tnotify = useTranslations("notifications");
   const tf = useTranslations("followUp");
   const tx = useTranslations("mboxExport");
   const tn = useTranslations("notes.capture");
@@ -226,6 +228,13 @@ export function MessageMoreMenu({
               {mute.muted ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
               <span className="flex-1">{mute.muted ? tm("unmute") : tm("muteConversation")}</span>
               {muteKey && <kbd className="text-xs text-muted-foreground">{muteKey}</kbd>}
+            </button>
+          )}
+          {mute?.muted && (
+            // Where all muted conversations are listed.
+            <button type="button" role="menuitem" data-menu-item onClick={() => run(() => openNotificationSettings("setting-muted-conversations"))} className={ITEM_CLASS}>
+              <Settings2 className="size-3.5" />
+              <span className="flex-1">{tnotify("settingsLink")}</span>
             </button>
           )}
           {followUp?.current ? (

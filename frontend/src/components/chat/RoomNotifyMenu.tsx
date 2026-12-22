@@ -5,7 +5,7 @@ import { useRemoveHistory } from "@/hooks/useChatHistory";
 import { useDemo } from "@/components/shared/DemoLocked";
 import { roomTitle } from "@/lib/chat";
 import { usePersonLinkItems } from "./ContactLink";
-import { AtSign, BellOff, Check, Trash2 } from "lucide-react";
+import { AtSign, BellOff, Check, Settings2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavItemMenu, type NavMenuItem } from "@/components/shared/NavBadge";
 import { useSetRoomNotify, type ChatNotifyChange } from "@/hooks/useChatNotify";
@@ -14,6 +14,7 @@ import { isSnoozed, notifyMark, SNOOZE_PRESETS, snoozeUntil } from "@/lib/chatNo
 import { formatDateTime, formatTime } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { openNotificationSettings } from "@/components/settings/notifications/openNotificationSettings";
 import type { ChatNotifyLevel, ChatRoom } from "@/types/chat";
 
 /** "Muted until 14:30" today, else with the date. (Snoozed in the code = muted for a while in the UI.) */
@@ -34,6 +35,7 @@ export function useMutedUntilLabel(): (until: number) => string {
  */
 export function useRoomNotifyMenu(room: ChatRoom) {
   const t = useTranslations("chat");
+  const tn = useTranslations("notifications");
   const set = useSetRoomNotify();
   const removeHistory = useRemoveHistory();
   const demo = useDemo();
@@ -79,6 +81,12 @@ export function useRoomNotifyMenu(room: ChatRoom) {
         });
       }
     }
+    out.push({
+      key: "notify-settings",
+      label: tn("settingsLink"),
+      icon: <Settings2 className="size-4 shrink-0" aria-hidden />,
+      onSelect: () => openNotificationSettings("setting-muted-chats"),
+    });
     const key = room.history_id;
     if (key && !demo) out.push({
       key: "remove-history", label: t("removeConversation"),
@@ -86,7 +94,7 @@ export function useRoomNotifyMenu(room: ChatRoom) {
       onSelect: () => void removeHistory([key], roomTitle(room)),
     });
     return out;
-  }, [room, removeHistory, demo, snoozed, level, set, t, untilLabel]);
+  }, [room, removeHistory, demo, snoozed, level, set, t, tn, untilLabel]);
   const person = usePersonLinkItems(room.is_group ? null : room.partner, roomTitle(room));
   const all = useMemo(() => (person.items.length ? [...items, ...person.items] : items), [items, person.items]);
   const menu = useNavItemMenu(all);

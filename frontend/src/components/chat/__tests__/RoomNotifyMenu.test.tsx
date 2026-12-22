@@ -66,6 +66,7 @@ describe("a chat's notification menu", () => {
       "Mute for 8 hours",
       "Mute until tomorrow 08:00",
       "Mute for a week",
+      "Notification settings…",
     ]);
     fireEvent.click(within(menu).getByRole("menuitemradio", { name: "Mentions and replies only" }));
     await waitFor(() => expect(body()).toEqual({ level: "mentions" }));
