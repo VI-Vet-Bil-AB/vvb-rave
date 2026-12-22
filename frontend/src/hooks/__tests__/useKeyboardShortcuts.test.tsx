@@ -855,6 +855,56 @@ describe("useKeyboardShortcuts", () => {
       expect(mockUiState.setListCursor).not.toHaveBeenCalled();
     });
 
+    // The cursor stays on the folder's row while a search shows other mail
+    // (it comes back there when the search closes): no key takes that row.
+    it("a cursor on a row not on screen takes no key (a search showing other mail)", () => {
+      const bulk = { archive: vi.fn(), delete: vi.fn(), spam: vi.fn(), markRead: vi.fn(), moveTo: vi.fn() };
+      renderHook(() => useShortcutHandlers("bulk", bulk));
+      mockUiState.listCursorUid = 8;
+      mockUiState.searchActive = true;
+      mockUiState.searchQuery = "is:starred";
+      mockSearchData.data = { pages: [{ results: [{ uid: 9, folder_name: "INBOX", flags: "\\Flagged" }] }] };
+      try {
+        renderHook(() => useKeyboardShortcuts());
+        for (const [key, shiftKey] of [["#", true], ["e", false], ["!", true], ["I", true], ["v", false], ["x", false], ["s", false]] as const) {
+          press(key, { shiftKey });
+        }
+        for (const fn of Object.values(bulk)) expect(fn).not.toHaveBeenCalled();
+        expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+        expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
+        expect(updateFlags).not.toHaveBeenCalled();
+        expect(mockUiState.setListCursor).not.toHaveBeenCalled();
+      } finally {
+        mockUiState.searchActive = false;
+        mockUiState.searchQuery = "";
+        delete mockSearchData.data;
+      }
+    });
+
+    it("when the cursor's row leaves the list (Shift+I under the Unread filter), the cursor goes on to the next row", () => {
+      const markRead = vi.fn();
+      renderHook(() => useShortcutHandlers("bulk", { markRead, delete: vi.fn() }));
+      mockMessages.splice(0, mockMessages.length, { uid: 7, folder_name: "INBOX", flags: "" }, { uid: 8, folder_name: "INBOX", flags: "" }, { uid: 9, folder_name: "INBOX", flags: "" });
+      mockUiState.listCursorUid = 8;
+      const { rerender } = renderHook(() => useKeyboardShortcuts());
+      press("I", { shiftKey: true });
+      expect(markRead).toHaveBeenCalledTimes(1);
+      // Read now, the Unread filter leaves it out.
+      mockMessages.splice(1, 1);
+      rerender();
+      expect(mockUiState.setListCursor).toHaveBeenLastCalledWith(9, undefined);
+      // The last row leaving: the newer one before it.
+      mockUiState.listCursorUid = 9;
+      rerender();
+      mockMessages.splice(1, 1);
+      rerender();
+      expect(mockUiState.setListCursor).toHaveBeenLastCalledWith(7, undefined);
+      // Still on a row gone (the store not updated here): # takes nothing.
+      mockUiState.selectAllMessages.mockClear();
+      press("#", { shiftKey: true });
+      expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+    });
+
     it("with rows selected the keys take the selection, not the cursor's row", () => {
       const spam = vi.fn();
       renderHook(() => useShortcutHandlers("bulk", { spam }));

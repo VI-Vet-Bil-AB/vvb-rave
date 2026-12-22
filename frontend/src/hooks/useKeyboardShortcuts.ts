@@ -214,6 +214,39 @@ export function useKeyboardShortcuts() {
     state.current = current;
   });
 
+  // The list's cursor row left the list on screen (Shift+I under the Unread
+  // filter, a move from another device): the cursor goes on to the next row
+  // still there (older, or newer at the end), as after e or #, so a key never
+  // takes a row that is no longer shown. Only within the same list: a search
+  // keeps the folder's cursor for when it closes.
+  // The lines are read from the list's store when the rows change (the list
+  // sets them in its own effect, which runs first); subscribing to them here
+  // would render the whole mail view again each time the list sets them.
+  const listId = hasActiveSearch ? `search\n${searchQuery}` : `folder\n${activeFolder}\n${activeTagId ?? ""}`;
+  const shownBefore = useRef<{ listId: string; rows: Target[] } | null>(null);
+  useEffect(() => {
+    const { order, searchOrder } = useConversationRowsStore.getState();
+    const hits = hasActiveSearch ? searchResults : folderMessages;
+    const lines = hasActiveSearch ? searchOrder : activeTagId ? null : order;
+    const shownRows: Target[] = lines && lines.length > 0 ? lines : hits.map((m) => ({ folder: m.folder_name, uid: m.uid }));
+    const before = shownBefore.current;
+    shownBefore.current = { listId, rows: shownRows };
+    const ui = useUiStore.getState();
+    const cursor = ui.listCursorUid;
+    // A list still loading (no rows) says nothing yet.
+    if (!before || before.listId !== listId || cursor === null || ui.selectedMessageUid !== null || shownRows.length === 0) return;
+    const folder = ui.activeFolder;
+    const isCursor = (r: Target) => r.folder === folder && r.uid === cursor;
+    // A message shown by its (collapsed) conversation's row is on screen too.
+    if (shownRows.some(isCursor) || hits.some((m) => m.folder_name === folder && m.uid === cursor)) return;
+    const was = before.rows.findIndex(isCursor);
+    if (was < 0) return;
+    const still = (r: Target) => shownRows.some((x) => x.folder === r.folder && x.uid === r.uid);
+    const next = before.rows.slice(was + 1).find(still) ?? before.rows.slice(0, was).reverse().find(still) ?? null;
+    if (next) ui.setListCursor(next.uid, next.folder === folder ? undefined : next.folder);
+    else ui.setListCursor(null);
+  }, [listId, hasActiveSearch, activeTagId, searchResults, folderMessages]);
+
   const matcher = useMemo(
     () => createMatcher(bindings, { allowWhileTyping: ALLOWED_WHILE_TYPING }),
     [bindings],
@@ -249,6 +282,23 @@ export function useKeyboardShortcuts() {
       if (el?.matches?.("[data-search-input]")) el.blur();
     }
 
+    /**
+     * Whether the row of `uid` in the active folder is in the list on screen:
+     * a search result (or a message listed under one) while searching, else
+     * a row (or an expanded conversation's line) of the folder's list. The
+     * list's cursor is kept across a search, so it may be on a row that is
+     * not shown.
+     */
+    function onScreen(uid: number): boolean {
+      const { activeFolder, hasActiveSearch, searchResults, folderMessages } = state.current;
+      const { order, searchOrder } = useConversationRowsStore.getState();
+      return hasActiveSearch
+        ? searchResults.some((r) => r.folder_name === activeFolder && r.uid === uid) ||
+            !!searchOrder?.some((r) => r.folder === activeFolder && r.uid === uid)
+        : folderMessages.some((m) => m.uid === uid && m.folder_name === activeFolder) ||
+            (!!order && order.some((r) => r.folder === activeFolder && r.uid === uid));
+    }
+
     /** The flags of a row on screen (the search results while searching, else the list). */
     function rowFlags(folder: string, uid: number): string | null {
       const { hasActiveSearch, searchResults, folderMessages } = state.current;
@@ -259,13 +309,16 @@ export function useKeyboardShortcuts() {
     /**
      * An action on the list's cursor row (no message open, nothing selected):
      * x selects it, s stars it, and the rest act on it through the selection
-     * bar (CURSOR_ACTIONS). False when it does not apply.
+     * bar (CURSOR_ACTIONS). False when it does not apply. A cursor on a row
+     * that is not on screen (left in the folder's list while a search shows
+     * other mail) takes nothing: the key must not act on a message the user
+     * cannot see.
      */
     function runOnCursor(action: ShortcutAction): boolean | null {
       const ui = useUiStore.getState();
       const { activeFolder, neighbour, moveCursor } = state.current;
       const cursor = ui.listCursorUid;
-      if (cursor === null || ui.selectedMessageUid !== null) return null;
+      if (cursor === null || ui.selectedMessageUid !== null || !onScreen(cursor)) return null;
       const key = messageSelectionKey({ uid: cursor, folder_name: activeFolder }, selectsAcrossFolders(ui));
       if (action === "select") {
         ui.toggleBulkSelect(key);
@@ -303,7 +356,7 @@ export function useKeyboardShortcuts() {
     /** Carry out an action; false when it did nothing (the key then keeps its usual meaning). */
     function run(action: ShortcutAction): boolean {
       const ui = useUiStore.getState();
-      const { activeFolder, selectedMessageUid: uid, folderMessages, searchResults, hasActiveSearch, neighbour, goTo, reply } = state.current;
+      const { activeFolder, selectedMessageUid: uid, folderMessages, neighbour, goTo, reply } = state.current;
       if (MAIL_ONLY.has(action) && ui.viewMode !== "mail") return false;
       if (NOTES_ONLY.has(action)) {
         if (ui.viewMode !== "notes") return false;
@@ -405,13 +458,6 @@ export function useKeyboardShortcuts() {
           if (uid === null) {
             // The row under the list's cursor (a message just closed), else the first.
             const cursor = ui.listCursorUid;
-            const order = useConversationRowsStore.getState().order;
-            const onScreen = (u: number) =>
-              hasActiveSearch
-                ? searchResults.some((r) => r.folder_name === activeFolder && r.uid === u) ||
-                  !!useConversationRowsStore.getState().searchOrder?.some((r) => r.folder === activeFolder && r.uid === u)
-                : folderMessages.some((m) => m.uid === u && m.folder_name === activeFolder) ||
-                  (!!order && order.some((r) => r.folder === activeFolder && r.uid === u));
             if (cursor !== null && onScreen(cursor)) {
               goTo({ folder: activeFolder, uid: cursor }, "open");
               return true;
