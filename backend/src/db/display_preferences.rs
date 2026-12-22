@@ -87,6 +87,12 @@ const META_LIST_AVATARS_WIDE: &str = "display.list_avatars_wide";
 pub const AFTER_DELETE_CHOICES: &[&str] = &["next", "list"];
 pub const DEFAULT_AFTER_DELETE: &str = "next";
 const META_AFTER_DELETE: &str = "display.after_delete";
+/// What pressing and holding a message row does on touch screens (Settings →
+/// Mobile, issue #166): open the row's menu ("menu") or select the row
+/// ("select"). In `user_meta`.
+pub const LONG_PRESS_CHOICES: &[&str] = &["menu", "select"];
+pub const DEFAULT_LONG_PRESS: &str = "menu";
+const META_LONG_PRESS: &str = "display.long_press";
 /// The reading pane's action buttons (Settings → Appearance): text on Reply,
 /// Reply all and Forward only ("auto"), on all of them ("text"), or icons only
 /// ("icons"). In `user_meta`.
@@ -419,6 +425,9 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
     prefs.after_delete = meta_get(conn, META_AFTER_DELETE)?
         .filter(|v| AFTER_DELETE_CHOICES.contains(&v.as_str()))
         .unwrap_or_else(|| DEFAULT_AFTER_DELETE.to_string());
+    prefs.long_press = meta_get(conn, META_LONG_PRESS)?
+        .filter(|v| LONG_PRESS_CHOICES.contains(&v.as_str()))
+        .unwrap_or_else(|| DEFAULT_LONG_PRESS.to_string());
     prefs.reading_pane_buttons = meta_get(conn, META_READING_PANE_BUTTONS)?
         .filter(|v| READING_PANE_BUTTONS_CHOICES.contains(&v.as_str()))
         .unwrap_or_else(|| DEFAULT_READING_PANE_BUTTONS.to_string());
@@ -542,6 +551,8 @@ pub struct DisplayPreferences {
     /// After Delete or Junk in the reader: "next" opens the next message,
     /// "list" goes back to the message list (see AFTER_DELETE_CHOICES).
     pub after_delete: String,
+    /// Press and hold on a message row: "menu" or "select" (see LONG_PRESS_CHOICES).
+    pub long_press: String,
     /// Text or icons on the reading pane's buttons (see READING_PANE_BUTTONS_CHOICES).
     pub reading_pane_buttons: String,
     /// Chat message layout (see CHAT_LAYOUT_CHOICES).
@@ -665,6 +676,8 @@ pub struct UpdateDisplayPreferences {
     #[serde(default)]
     pub after_delete: Option<String>,
     #[serde(default)]
+    pub long_press: Option<String>,
+    #[serde(default)]
     pub reading_pane_buttons: Option<String>,
     #[serde(default)]
     pub chat_layout: Option<String>,
@@ -782,6 +795,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 list_avatars_phone: true,
                 list_avatars_wide: false,
                 after_delete: String::new(),
+                long_press: String::new(),
                 reading_pane_buttons: String::new(),
                 chat_layout: String::new(),
                 text_contrast: String::new(),
@@ -836,6 +850,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             list_avatars_phone: true,
             list_avatars_wide: false,
             after_delete: String::new(),
+            long_press: String::new(),
             reading_pane_buttons: String::new(),
             chat_layout: String::new(),
             text_contrast: String::new(),
@@ -1067,6 +1082,12 @@ pub fn update_preferences(
             return Err(PrefsError::invalid("after_delete", v));
         }
         meta_set(conn, META_AFTER_DELETE, v)?;
+    }
+    if let Some(v) = data.long_press.as_deref() {
+        if !LONG_PRESS_CHOICES.contains(&v) {
+            return Err(PrefsError::invalid("long_press", v));
+        }
+        meta_set(conn, META_LONG_PRESS, v)?;
     }
     if let Some(v) = data.reading_pane_buttons.as_deref() {
         if !READING_PANE_BUTTONS_CHOICES.contains(&v) {
@@ -2088,6 +2109,20 @@ mod tests {
         assert!(set("previous").is_err());
         assert_eq!(get_preferences(&conn).unwrap().after_delete, "list", "a rejected value changes nothing");
         assert_eq!(set("next").unwrap().after_delete, "next");
+    }
+
+    #[test]
+    fn long_press_defaults_to_menu_and_is_kept_in_user_meta() {
+        let conn = crate::db::pool::open_test_db();
+        assert_eq!(get_preferences(&conn).unwrap().long_press, "menu", "opens the row menu, as before");
+        let set = |v: &str| update_preferences(&conn, &UpdateDisplayPreferences { long_press: Some(v.into()), ..Default::default() });
+        assert_eq!(set("select").unwrap().long_press, "select");
+        let prefs = update_preferences(&conn, &UpdateDisplayPreferences { theme: Some("dark".into()), ..Default::default() }).unwrap();
+        assert_eq!(prefs.long_press, "select", "other updates leave it alone");
+        let err = set("drag").unwrap_err().to_string();
+        assert!(err.starts_with("Invalid long_press:"), "{err}");
+        assert_eq!(get_preferences(&conn).unwrap().long_press, "select", "a rejected value changes nothing");
+        assert_eq!(set("menu").unwrap().long_press, "menu");
     }
 
     #[test]
