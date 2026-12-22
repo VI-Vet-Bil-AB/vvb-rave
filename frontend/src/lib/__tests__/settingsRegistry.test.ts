@@ -33,6 +33,14 @@ describe("settings registry", () => {
     expect(settingsGroups().map((g) => g.label)).toEqual(["My account", "General", "Mail", "Calendar", "Contacts", "Chat", "Notes", "Server", "Administration", "Help"]);
   });
 
+  it("finds the compact month view by what people call it", () => {
+    for (const q of ["compact", "density", "font size", "text size", "month view", "smaller", "compact calendar"]) {
+      expect(searchSettings(q).some((e) => e.id === "setting-month-density"), q).toBe(true);
+    }
+    expect(top("month view")).toBe("Calendars › Month view");
+    expect(top("font size")).toBe("Calendars › Month view");
+  });
+
   it("finds settings by label, description and synonyms", () => {
     expect(top("dark")).toBe("Appearance › Theme");
     expect(top("iso")).toBe("Appearance › Date format");

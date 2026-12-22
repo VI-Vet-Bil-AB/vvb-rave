@@ -622,6 +622,10 @@
       "monday": "Segunda-feira",
       "sunday": "Domingo",
       "weekNumbers": "Números das semanas",
+      "monthDensity": "Vista mensal",
+      "monthDensityDescription": "Compacta: texto menor e linhas mais juntas, para caberem mais eventos em cada dia. Guardado neste dispositivo.",
+      "monthDensityComfortable": "Confortável",
+      "monthDensityCompact": "Compacta",
       "tasksInCalendar": "Tarefas no calendário",
       "tasksInCalendarDescription": "Tarefas com data de vencimento aparecem no seu dia no calendário. Desative uma lista cujas datas são apenas lembretes.",
       "showListInCalendar": "Mostrar {name} no calendário",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Números das semanas",
         "keywords": "número da semana"
+      },
+      "monthDensity": {
+        "label": "Vista mensal",
+        "description": "Compacta: texto menor e linhas mais juntas, para caberem mais eventos em cada dia. Guardado neste dispositivo.",
+        "keywords": "compacta, densidade, tamanho da letra, tamanho do texto, menor, eventos por dia"
       },
       "calendarTasks": {
         "label": "Tarefas no calendário",

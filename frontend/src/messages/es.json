@@ -622,6 +622,10 @@
       "monday": "Lunes",
       "sunday": "Domingo",
       "weekNumbers": "Números de semana",
+      "monthDensity": "Vista mensual",
+      "monthDensityDescription": "Compacta: texto más pequeño y filas más juntas, para que quepan más eventos en cada día. Se guarda en este dispositivo.",
+      "monthDensityComfortable": "Cómoda",
+      "monthDensityCompact": "Compacta",
       "tasksInCalendar": "Tareas en el calendario",
       "tasksInCalendarDescription": "Las tareas con fecha de vencimiento aparecen en su día del calendario. Desactiva una lista cuyas fechas solo son recordatorios.",
       "showListInCalendar": "Mostrar {name} en el calendario",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Números de semana",
         "keywords": "número de semana"
+      },
+      "monthDensity": {
+        "label": "Vista mensual",
+        "description": "Compacta: texto más pequeño y filas más juntas, para que quepan más eventos en cada día. Se guarda en este dispositivo.",
+        "keywords": "compacta, densidad, tamaño de letra, tamaño del texto, más pequeño, eventos por día"
       },
       "calendarTasks": {
         "label": "Tareas en el calendario",

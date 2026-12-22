@@ -7,6 +7,7 @@ import { useHiddenCalendarTaskLists, useSetCalendarTaskList } from "@/hooks/useC
 import { cn } from "@/lib/utils";
 import { formatWeekday } from "@/lib/i18n/format";
 import { useCalendarSettings, useUpdateCalendarSettings } from "@/hooks/useCalendar";
+import { useCalendarStore, type MonthDensity } from "@/stores/useCalendarStore";
 import { useTranslations } from "@/lib/i18n";
 import { CalendarAccounts } from "./accounts/FeatureAccounts";
 import { FeatureImportExport } from "./import/FeatureImportExport";
@@ -55,6 +56,8 @@ export function CalendarSettings() {
   const tc = useTranslations("common");
   const { data: calSettings } = useCalendarSettings();
   const updateCalSettings = useUpdateCalendarSettings();
+  const monthDensity = useCalendarStore((s) => s.monthDensity);
+  const setMonthDensity = useCalendarStore((s) => s.setMonthDensity);
 
   return (
     <SettingsPage title={t("title")} description={t("description")}>
@@ -80,6 +83,17 @@ export function CalendarSettings() {
               { value: "hide", label: tc("hide") },
             ]}
             onChange={(v) => updateCalSettings.mutate({ show_week_numbers: v === "show" })}
+          />
+        </SettingsRow>
+        <SettingsRow id="setting-month-density" label={t("monthDensity")} description={t("monthDensityDescription")}>
+          <SegmentedControl<MonthDensity>
+            ariaLabel={t("monthDensity")}
+            value={monthDensity}
+            options={[
+              { value: "comfortable", label: t("monthDensityComfortable") },
+              { value: "compact", label: t("monthDensityCompact") },
+            ]}
+            onChange={setMonthDensity}
           />
         </SettingsRow>
       </SettingsSection>

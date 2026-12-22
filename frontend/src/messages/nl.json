@@ -622,6 +622,10 @@
       "monday": "Maandag",
       "sunday": "Zondag",
       "weekNumbers": "Weeknummers",
+      "monthDensity": "Maandweergave",
+      "monthDensityDescription": "Compact: kleinere tekst en dichtere rijen, zodat er meer afspraken op elke dag passen. Opgeslagen op dit apparaat.",
+      "monthDensityComfortable": "Ruim",
+      "monthDensityCompact": "Compact",
       "tasksInCalendar": "Taken in de agenda",
       "tasksInCalendarDescription": "Taken met een vervaldatum staan op hun dag in de agenda. Zet een lijst uit waarvan de datums alleen herinneringen zijn.",
       "showListInCalendar": "{name} in de agenda tonen",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Weeknummers",
         "keywords": "weeknummer"
+      },
+      "monthDensity": {
+        "label": "Maandweergave",
+        "description": "Compact: kleinere tekst en dichtere rijen, zodat er meer afspraken op elke dag passen. Opgeslagen op dit apparaat.",
+        "keywords": "compact, dichtheid, lettergrootte, tekstgrootte, kleiner, afspraken per dag"
       },
       "calendarTasks": {
         "label": "Taken in de agenda",
