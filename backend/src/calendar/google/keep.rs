@@ -75,8 +75,9 @@ pub fn turn_on(conn: &Connection, account_id: i64) -> Result<bool, String> {
 }
 
 /// Whether the account's calendar is on (V157; an unknown account: no).
-#[cfg(test)]
-fn is_on(conn: &Connection, account_id: i64) -> Result<bool, String> {
+/// A sync checks it again in the transaction that stores what it fetched: a
+/// calendar turned off meanwhile ([`release`]) must not be filled again.
+pub(crate) fn is_on(conn: &Connection, account_id: i64) -> Result<bool, String> {
     conn.query_row("SELECT calendar FROM google_accounts WHERE id = ?1", [account_id], |r| r.get::<_, i64>(0))
         .optional()
         .map(|v| v.is_some_and(|v| v != 0))

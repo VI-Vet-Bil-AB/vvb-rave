@@ -325,8 +325,10 @@ impl GoogleCalendar {
             };
             let cal = calendar_id.to_string();
             db::pool::with_user_db(pool, user_hash, move |conn| {
+                // Not for a calendar turned off meanwhile (`keep::release`).
                 conn.execute(
-                    "INSERT OR REPLACE INTO google_series (account_id, calendar_id, event_id, rule, fetched_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    "INSERT OR REPLACE INTO google_series (account_id, calendar_id, event_id, rule, fetched_at)
+                     SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM google_accounts WHERE id = ?1 AND calendar = 1)",
                     params![account_id, cal, id, rule, now()],
                 )
                 .map(|_| ())
