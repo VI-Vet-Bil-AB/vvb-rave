@@ -33,8 +33,11 @@ export function useTasksByDay(from: string, to: string, background = false): Map
   }, [data, hidden, quickHidden]);
 }
 
-/** A task on its day in the calendar: a checkbox (ticks it) and its title (opens it in Tasks). */
-export function TaskChip({ task, size = "sm", timeFormat }: { task: Task; size?: "sm" | "md"; timeFormat?: string }) {
+/**
+ * A task on its day in the calendar: a checkbox (ticks it) and its title (opens it in Tasks).
+ * `xs` is the compact month view's row.
+ */
+export function TaskChip({ task, size = "sm", timeFormat }: { task: Task; size?: "xs" | "sm" | "md"; timeFormat?: string }) {
   const t = useTranslations("tasks");
   const update = useUpdateTask();
   const time = dueTime(task);
@@ -51,14 +54,16 @@ export function TaskChip({ task, size = "sm", timeFormat }: { task: Task; size?:
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       className={cn(
-        "flex w-full min-w-0 items-center gap-1 rounded border border-dashed border-primary/50 bg-background/70 px-1 text-left leading-tight",
-        size === "sm" ? "py-0.5 text-[10px]" : "py-1 text-xs",
+        "flex w-full min-w-0 items-center rounded border border-dashed border-primary/50 bg-background/70 text-left",
+        size === "xs" ? "h-3 gap-0.5 px-0.5 text-[9px] leading-none" : "gap-1 px-1 leading-tight",
+        size === "sm" && "py-0.5 text-[10px]",
+        size === "md" && "py-1 text-xs",
         task.completed && "opacity-60",
       )}
     >
       <input
         type="checkbox"
-        className={size === "sm" ? "size-2.5 shrink-0" : "size-3 shrink-0"}
+        className={size === "md" ? "size-3 shrink-0" : "size-2.5 shrink-0"}
         checked={task.completed}
         disabled={!task.can_write}
         aria-label={task.completed ? t("markOpen", { title: task.title }) : t("markDone", { title: task.title })}

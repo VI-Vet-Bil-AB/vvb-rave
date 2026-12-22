@@ -17,6 +17,21 @@ function storedView(): CalendarViewMode | null {
   }
 }
 
+// Month view density, also per device: a phone wants compact rows where a
+// desktop has room for the comfortable ones.
+const MONTH_DENSITY_KEY = "rav-calendar-month-density";
+
+export type MonthDensity = "comfortable" | "compact";
+
+function storedMonthDensity(): MonthDensity {
+  try {
+    const v = typeof window !== "undefined" ? window.localStorage.getItem(MONTH_DENSITY_KEY) : null;
+    return v === "compact" ? "compact" : "comfortable";
+  } catch {
+    return "comfortable";
+  }
+}
+
 export function hasStoredCalendarView(): boolean {
   return storedView() !== null;
 }
@@ -27,6 +42,8 @@ type CalendarState = {
   selectedEvent: string | null;
   showEventForm: boolean;
   editingEventId: string | null;
+  /** Month view rows: comfortable (default) or compact (smaller text, more events per day). */
+  monthDensity: MonthDensity;
 
   setDate: (date: Date) => void;
   /** Switch view and remember it on this device. */
@@ -36,6 +53,8 @@ type CalendarState = {
   selectEvent: (id: string | null) => void;
   openEventForm: (editId?: string) => void;
   closeEventForm: () => void;
+  /** Set the month view density and remember it on this device. */
+  setMonthDensity: (density: MonthDensity) => void;
 };
 
 export const useCalendarStore = create<CalendarState>((set) => ({
@@ -44,6 +63,7 @@ export const useCalendarStore = create<CalendarState>((set) => ({
   selectedEvent: null,
   showEventForm: false,
   editingEventId: null,
+  monthDensity: storedMonthDensity(),
 
   setDate: (date) => set({ selectedDate: date }),
   setViewMode: (mode) => {
@@ -64,4 +84,12 @@ export const useCalendarStore = create<CalendarState>((set) => ({
     }),
   closeEventForm: () =>
     set({ showEventForm: false, editingEventId: null }),
+  setMonthDensity: (density) => {
+    try {
+      window.localStorage.setItem(MONTH_DENSITY_KEY, density);
+    } catch {
+      // Storage blocked: the choice lasts until reload.
+    }
+    set({ monthDensity: density });
+  },
 }));
