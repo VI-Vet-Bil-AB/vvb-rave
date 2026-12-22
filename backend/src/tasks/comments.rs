@@ -571,6 +571,32 @@ pub fn set_notify_level(conn: &Connection, list_id: i64, level: Level) -> Result
     Ok(())
 }
 
+/// A shared board and the user's notification level on it ([`board_levels`]).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BoardLevel {
+    pub list_id: i64,
+    pub name: String,
+    pub level: Level,
+}
+
+/// Every shared board of the user with its level (default [`Level::Me`]), by
+/// name: Settings → Notifications lists them in one go.
+pub fn board_levels(conn: &Connection) -> Result<Vec<BoardLevel>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT l.id, l.name, n.level FROM task_lists l LEFT JOIN board_notify n ON n.list_id = l.id
+             WHERE l.kind = 'matrix' ORDER BY l.name COLLATE NOCASE, l.id",
+        )
+        .map_err(sql)?;
+    let rows = stmt
+        .query_map([], |r| {
+            let level: Option<String> = r.get(2)?;
+            Ok(BoardLevel { list_id: r.get(0)?, name: r.get(1)?, level: level.as_deref().and_then(Level::parse).unwrap_or_default() })
+        })
+        .map_err(sql)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(sql)
+}
+
 /// Whether the board's notifications reach the user (any level but off).
 pub fn notify_enabled(conn: &Connection, list_id: i64) -> Result<bool, String> {
     Ok(notify_level(conn, list_id)? != Level::Off)
