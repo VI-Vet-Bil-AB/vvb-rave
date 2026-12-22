@@ -113,6 +113,10 @@ export async function fileImageForInserting(entry: FileEntry): Promise<File> {
  * be picked (the server shares its bytes with the note, nothing is sent
  * again): *Attach* gives them to `onAttach`, *Link to the file* to
  * `onLinkFiles` (a link that follows the file's later changes).
+ *
+ * With `mode="pick"` (a file to import from, Settings → Import & export)
+ * one file of any size is picked and given to `onAttach`; `accept` greys
+ * out the files it cannot be.
  */
 export function AttachFromFilesDialog({
   onAttach,
@@ -123,25 +127,29 @@ export function AttachFromFilesDialog({
   mode = "attach",
   tab: initialTab = "files",
   filesTab = true,
+  accept,
 }: {
   onAttach: (files: FileEntry[]) => void;
   onAttachImmich?: (assets: ImmichAsset[]) => void;
   onInsertLinks?: (files: FileEntry[]) => void;
   onLinkFiles?: (files: FileEntry[]) => void;
   onClose: () => void;
-  mode?: "attach" | "insertImages" | "chat" | "note";
+  mode?: "attach" | "insertImages" | "chat" | "note" | "pick";
   tab?: "files" | "immich";
   filesTab?: boolean;
+  /** `mode="pick"`: which files can be picked. */
+  accept?: (f: FileEntry) => boolean;
 }) {
   const t = useTranslations("files");
   const inserting = mode === "insertImages";
   const chat = mode === "chat";
   const note = mode === "note";
+  const picking = mode === "pick";
   const limit = chat ? MAX_CHAT_UPLOAD : MAX_ATTACHMENT_BYTES;
   const fits = chat ? chatSendable : attachable;
   const heicPreview = useServerCapability("heic_preview", false);
   const immich = useImmichAccount();
-  const immichOn = !note && !!onAttachImmich && !!immich.data?.account?.can_download;
+  const immichOn = !note && !picking && !!onAttachImmich && !!immich.data?.account?.can_download;
   const [tab, setTab] = useState<"files" | "immich">(filesTab ? initialTab : "immich");
   const [pickedImmich, setPickedImmich] = useState<Map<string, ImmichAsset>>(new Map());
   const toggleImmich = (a: ImmichAsset) =>
@@ -165,11 +173,12 @@ export function AttachFromFilesDialog({
   const [picked, setPicked] = useState<Map<number, FileEntry>>(new Map());
 
   const pickable = (f: FileEntry) =>
-    note ? f.kind === "file" : inserting ? insertableImage(f, heicPreview) : fits(f) || (!chat && !!onInsertLinks);
-  const allAttachable = note || [...picked.values()].every(inserting ? (f: FileEntry) => insertableImage(f, heicPreview) : fits);
+    picking ? f.kind === "file" && (accept?.(f) ?? true) : note ? f.kind === "file" : inserting ? insertableImage(f, heicPreview) : fits(f) || (!chat && !!onInsertLinks);
+  const allAttachable = note || picking || [...picked.values()].every(inserting ? (f: FileEntry) => insertableImage(f, heicPreview) : fits);
   const toggle = (f: FileEntry) =>
     setPicked((m) => {
-      const next = new Map(m);
+      // One file only: picking another takes its place.
+      const next = new Map(picking ? [...m].filter(([id]) => id === f.id) : m);
       if (next.has(f.id)) next.delete(f.id);
       else next.set(f.id, f);
       return next;
@@ -179,7 +188,7 @@ export function AttachFromFilesDialog({
 
   return (
     <Dialog
-      title={inserting ? t("insertImages") : note ? t("insertInNote") : t("attachFromFiles")}
+      title={inserting ? t("insertImages") : note ? t("insertInNote") : picking ? t("pickFile") : t("attachFromFiles")}
       onClose={onClose}
       size="lg"
       testId="attach-from-files"
@@ -223,7 +232,7 @@ export function AttachFromFilesDialog({
             onClick={() => (tab === "immich" ? onAttachImmich?.([...pickedImmich.values()]) : onAttach([...picked.values()]))}
             data-testid="attach-from-files-confirm"
           >
-            {inserting ? t("insertCount", { count }) : t("attachCount", { count })}
+            {inserting ? t("insertCount", { count }) : picking ? t("pickConfirm") : t("attachCount", { count })}
           </Button>
         </>
       }
@@ -319,7 +328,7 @@ export function AttachFromFilesDialog({
                       <span className="block truncate text-xs text-muted-foreground">
                         {fileSize(f.size)} · {fileDate(f.modified_at)}
                         {searching && f.path ? ` · ${f.path}` : ""}
-                        {note
+                        {note || picking
                           ? null
                           : inserting
                           ? !pickable(f) && ` · ${isWebImage(f) ? t("tooLargeToAttach", { max: formatFileSize(MAX_ATTACHMENT_BYTES) }) : t("notAPicture")}`

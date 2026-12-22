@@ -21,6 +21,7 @@ export type SettingsTabId =
   | "search"
   | "notifications"
   | "accounts"
+  | "import"
   | "templates"
   | "tags"
   | "filters"
@@ -53,6 +54,9 @@ export type SettingsTabId =
 /** "notebook": Notes (NOTES_ENABLED, not in the demo). */
 /** "files_sharing": Files shared between users (FILES_SHARING, not in the demo). */
 /** "public_links": public links to Files items (FILES_PUBLIC_LINKS, not in the demo). */
+/** "files": Files (FILES_ENABLED). */
+/** "mail_files": mail imported from a file (mbox, .eml, .pst; needs other accounts, not in the demo). */
+/** "takeout": a Google Takeout archive can be imported (its mail, or its Drive into Files). */
 export type SettingsRequirement =
   | "pgp"
   | "password_change"
@@ -67,7 +71,10 @@ export type SettingsRequirement =
   | "calendar_dav"
   | "notebook"
   | "files_sharing"
-  | "public_links";
+  | "public_links"
+  | "files"
+  | "mail_files"
+  | "takeout";
 
 export type SettingsGroupId = "myAccount" | "general" | "mail" | "calendar" | "contacts" | "chat" | "notes" | "server" | "admin" | "help";
 
@@ -93,6 +100,9 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
     id: "myAccount",
     tabs: [
       { id: "accounts" },
+      // Import & export: moving into Rave (pick the source, get a checklist
+      // of what comes over) and everything that can be taken out.
+      { id: "import" },
       { id: "signin" },
       { id: "security" },
       // Apps & access: everything that gets in without the password (AI
@@ -314,6 +324,29 @@ export const SETTINGS_INDEX: IndexDef[] = [
   // Chat accounts (WhatsApp, Signal…) are on Accounts; Chat keeps how chat behaves.
   { tab: "accounts", id: "setting-connected-accounts", key: "chatNetworks", requires: "chat" },
   { tab: "accounts", id: "setting-outgoing-servers", key: "outgoingServers", requires: "identity_smtp" },
+  // Import & export and each source and export it offers: a result opens the
+  // page at that source (lib/importSources; the tests check every source and
+  // export has an entry). After the accounts, so "gmail" finds + Add first.
+  { tab: "import", id: "setting-import", key: "importExport" },
+  { tab: "import", id: "setting-import-gmail", key: "importGmail", requires: "fetch_accounts" },
+  { tab: "import", id: "setting-import-outlook", key: "importOutlook", requires: "fetch_accounts" },
+  { tab: "import", id: "setting-import-imap", key: "importImap", requires: "fetch_accounts" },
+  { tab: "import", id: "setting-import-takeout", key: "importTakeout", requires: "takeout" },
+  { tab: "import", id: "setting-import-drive", key: "importDrive", requires: "files" },
+  { tab: "import", id: "setting-import-mbox", key: "importMbox", requires: "mail_files" },
+  { tab: "import", id: "setting-import-eml", key: "importEml", requires: "mail_files" },
+  { tab: "import", id: "setting-import-pst", key: "importPst", requires: "mail_files" },
+  { tab: "import", id: "setting-import-vcf", key: "importVcf" },
+  { tab: "import", id: "setting-import-csv", key: "importCsv" },
+  { tab: "import", id: "setting-import-ics", key: "importIcs" },
+  { tab: "import", id: "setting-import-trilium", key: "importTrilium", requires: "notebook" },
+  { tab: "import", id: "setting-import-pgp", key: "importPgp", requires: "pgp" },
+  { tab: "import", id: "setting-export-mail", key: "exportMail" },
+  { tab: "import", id: "setting-export-contacts", key: "exportContacts" },
+  { tab: "import", id: "setting-export-calendars", key: "exportCalendars", requires: "calendar_dav" },
+  { tab: "import", id: "setting-export-files", key: "exportFiles", requires: "files_webdav" },
+  { tab: "import", id: "setting-export-notes", key: "exportNotes", requires: "notebook" },
+  { tab: "import", id: "setting-export-pgp", key: "exportPgp", requires: "pgp" },
   // Mail
   { tab: "templates", id: "setting-templates", key: "templates" },
   { tab: "tags", id: "setting-tags", key: "tags" },

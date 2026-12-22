@@ -349,6 +349,36 @@ export async function apiPutBytes<T>(
   return { status: res.status, data: await res.json() };
 }
 
+/**
+ * `PATCH` raw bytes (the next chunk of a resumable upload) with extra headers
+ * (`Upload-Offset`). As [`apiPutBytes`], the statuses in `answered` come back
+ * with their JSON body (a 409 says where the upload stands); others throw.
+ */
+export async function apiPatchBytes<T>(
+  path: string,
+  body: Blob,
+  extraHeaders: Record<string, string> = {},
+  answered: number[] = [],
+  signal?: AbortSignal,
+): Promise<{ status: number; data: T }> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-Requested-With": "XMLHttpRequest",
+      ...getActiveAccountHeader(),
+      ...extraHeaders,
+    },
+    credentials: "same-origin",
+    body,
+    signal,
+  });
+  if (!res.ok && !answered.includes(res.status)) {
+    throw await parseErrorResponse(res);
+  }
+  return { status: res.status, data: await res.json() };
+}
+
 /** `POST` raw bytes (a file as the body, its type as `Content-Type`); the JSON answer. */
 export async function apiPostBytes<T>(path: string, body: Blob, contentType?: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {

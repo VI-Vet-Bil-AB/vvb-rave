@@ -30,6 +30,7 @@ import {
   NotebookPen,
   Share2,
   Webhook,
+  ArrowLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -50,6 +51,7 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   search: Search,
   notifications: Bell,
   accounts: Inbox,
+  import: ArrowLeftRight,
   templates: FileText,
   tags: Tags,
   filters: Filter,

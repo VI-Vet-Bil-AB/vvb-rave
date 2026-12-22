@@ -1198,6 +1198,7 @@
       "chat": "Chat",
       "webhooks": "Webhookit",
       "notes": "Muistiinpanot",
+      "import": "Tuonti ja vienti",
       "sharing": "Jakaminen"
     },
     "panel": {
@@ -1885,6 +1886,106 @@
         "label": "Chat-tilit",
         "description": "Tilisi WhatsAppissa, Signalissa, Slackissa ja muissa, ja + Lisää",
         "keywords": "lisää chat, kirjaudu uudelleen, silta"
+      },
+      "importExport": {
+        "label": "Tuonti ja vienti",
+        "description": "Siirrä sähköpostisi, yhteystietosi, kalenterisi, tiedostosi ja muistiinpanosi Raveen tai vie ne pois",
+        "keywords": "import, export, tuonti, vienti, tuo, vie, siirrä, siirto, vaihda, siirry raveen, varmuuskopio, backup, lataa"
+      },
+      "importGmail": {
+        "label": "Tuo Gmailista",
+        "description": "Gmail-tilin koko postilaatikko sekä sen yhteystiedot, kalenterit ja Drive",
+        "keywords": "gmail, google, google workspace, tuo sähköposti, siirto, siirry gmailista"
+      },
+      "importOutlook": {
+        "label": "Tuo Outlookista",
+        "description": "Outlook.com- tai Microsoft 365 -postilaatikko ja sen kalenterit; yhteystiedot CSV-tiedostona",
+        "keywords": "outlook, hotmail, live, microsoft, microsoft 365, o365, exchange, tuo sähköposti, siirto"
+      },
+      "importImap": {
+        "label": "Tuo toiselta sähköpostipalvelimelta",
+        "description": "IMAP-tilin kaikki kansiot",
+        "keywords": "imap, sähköpostipalvelin, muu palveluntarjoaja, yahoo, icloud mail, gmx, fastmail, tuo sähköposti, siirto"
+      },
+      "importTakeout": {
+        "label": "Tuo Google Takeout -arkisto",
+        "description": "Takeout-zip: sen sähköposti, Drive-tiedostot, yhteystiedot ja kalenterit",
+        "keywords": "takeout, google takeout, zip, arkisto, gmail-vienti, mbox"
+      },
+      "importDrive": {
+        "label": "Tuo Google Drive",
+        "description": "Kopioi Google Drivesi Tiedostoihin",
+        "keywords": "google drive, drive, gdrive, asiakirjat, tuo tiedostot"
+      },
+      "importMbox": {
+        "label": "Tuo mbox-tiedosto",
+        "description": "Sähköposti Thunderbirdistä, Apple Mailista, muttista ja muista",
+        "keywords": "mbox, thunderbird, apple mail, mutt, sähköpostiarkisto, tuo sähköposti"
+      },
+      "importEml": {
+        "label": "Tuo .eml-viestejä",
+        "description": "Tallennetut viestit: yksi .eml-tiedosto tai niitä sisältävä zip",
+        "keywords": "eml, viestitiedosto, tallennettu viesti, rfc822, tuo sähköposti"
+      },
+      "importPst": {
+        "label": "Tuo Outlookin datatiedosto (.pst)",
+        "description": "Outlookin .pst-tiedoston sähköpostit",
+        "keywords": "pst, outlook, outlookin datatiedosto, henkilökohtaiset kansiot, arkisto, tuo sähköposti"
+      },
+      "importVcf": {
+        "label": "Tuo yhteystiedot (.vcf)",
+        "description": "vCard-tiedostot mistä tahansa osoitekirjasta",
+        "keywords": "vcf, vcard, osoitekirja, tuo yhteystiedot, icloud-yhteystiedot, google-yhteystiedot"
+      },
+      "importCsv": {
+        "label": "Tuo yhteystiedot (.csv)",
+        "description": "Yhteystietotaulukko: Outlook, Google tai omat sarakkeesi",
+        "keywords": "csv, taulukko, excel, outlook-yhteystiedot, tuo yhteystiedot"
+      },
+      "importIcs": {
+        "label": "Tuo kalenteritiedosto",
+        "description": "Tapahtumat .ics-tiedostosta johonkin kalentereistasi",
+        "keywords": "ics, ical, icalendar, kalenteritiedosto, tapahtumat, tuo kalenteri"
+      },
+      "importTrilium": {
+        "label": "Tuo muistiinpanot Triliumista",
+        "description": "Triliumista viedyt muistiinpanot (zip)",
+        "keywords": "trilium, muistiinpanot, muistikirja, zip, tuo muistiinpanot"
+      },
+      "importPgp": {
+        "label": "Tuo PGP-avain",
+        "description": "Yksityinen avaimesi toisesta sähköpostiohjelmasta",
+        "keywords": "pgp, gpg, gnupg, openpgp, yksityinen avain, tuo avain"
+      },
+      "exportMail": {
+        "label": "Vie sähköposti (mbox)",
+        "description": "Kansio yhtenä mbox-tiedostona",
+        "keywords": "export, vienti, vie, mbox, varmuuskopio, backup, lataa sähköposti, arkisto"
+      },
+      "exportContacts": {
+        "label": "Vie yhteystiedot",
+        "description": "Kaikki yhteystiedot vCard- (.vcf) tai CSV-muodossa",
+        "keywords": "export, vienti, vie, vcf, vcard, csv, varmuuskopio, backup, lataa yhteystiedot"
+      },
+      "exportCalendars": {
+        "label": "Vie kalenterit",
+        "description": "Kopioi kalenterisi millä tahansa CalDAV-sovelluksella",
+        "keywords": "export, vienti, vie, caldav, ics, varmuuskopio, backup, kalenterisovellus"
+      },
+      "exportFiles": {
+        "label": "Vie tiedostot",
+        "description": "Kopioi kaikki tiedostosi millä tahansa WebDAV-sovelluksella",
+        "keywords": "export, vienti, vie, webdav, varmuuskopio, backup, lataa tiedostot"
+      },
+      "exportNotes": {
+        "label": "Vie muistiinpanot",
+        "description": "Jokainen muistiinpano Markdownina zipissä",
+        "keywords": "export, vienti, vie, markdown, zip, varmuuskopio, backup, muistiinpanot"
+      },
+      "exportPgp": {
+        "label": "Vie julkinen PGP-avain",
+        "description": "Avaintesi julkinen osa (.asc) muille annettavaksi",
+        "keywords": "export, vienti, vie, pgp, gpg, julkinen avain, asc"
       },
       "sharingOverview": {
         "label": "Jakaminen",
@@ -4501,7 +4602,11 @@
       "calendarInvitesDemo": "Demo ei lähetä kutsuja.",
       "calendarInvitesExpired": "Kutsut odottivat 14 päivää kirjautumistasi, eikä niitä lähetetty.",
       "calendarTooManyGuests": "Kokouksessa voi olla enintään 100 vierasta.",
-      "calendarOrganizerInvalid": "Valitse jokin omista osoitteistasi kutsujen lähettäjäksi."
+      "calendarOrganizerInvalid": "Valitse jokin omista osoitteistasi kutsujen lähettäjäksi.",
+      "mailImportGone": "Tiedostoa ei ole enää. Valitse se uudelleen.",
+      "mailImportNoRoom": "Tilaa ei ole tarpeeksi: palvelimen levyllä tiedostolle tai postilaatikossasi sen viesteille.",
+      "mailImportBusy": "Toinen sähköpostin tuonti on käynnissä. Vain yksi kerrallaan; pysäytä se tai odota, kunnes se on valmis.",
+      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi."
     }
   },
   "compose": {
@@ -6898,7 +7003,9 @@
       "connectExpired": "Kirjautuminen Googleen kesti liian kauan; yritä uudelleen.",
       "connectFailed": "Google ei hyväksynyt kirjautumista; yritä uudelleen.",
       "connectUnavailable": "Google-kirjautumista ei ole määritetty tällä palvelimella.",
-      "demoOff": "Tuonti on pois päältä demossa: se ei voi muodostaa yhteyttä Googleen eikä vastaanottaa latauksia. Omassa Ravessasi tuot tänne tiedostoja Google Drivesta tai Takeout-arkistosta kirjautumatta Googleen."
+      "demoOff": "Tuonti on pois päältä demossa: se ei voi muodostaa yhteyttä Googleen eikä vastaanottaa latauksia. Omassa Ravessasi tuot tänne tiedostoja Google Drivesta tai Takeout-arkistosta kirjautumatta Googleen.",
+      "moreWays": "Sähköposti, yhteystiedot, kalenterit ja muistiinpanot muualta:",
+      "moreWaysLink": "Asetukset → Tuonti ja vienti"
     },
     "saveEditedImageHint": "Muokattu kuva tallennetaan uutena tiedostona, jossa on linkki sen viestiin.",
     "dragItems": "{count, plural, one {# kohde} other {# kohdetta}}",
@@ -7018,7 +7125,9 @@
     },
     "insertInNote": "Lisää Tiedostoista",
     "linkToFile": "{count, plural, =0 {Linkitä tiedostoon} one {Linkitä tiedostoon} other {Linkitä tiedostoihin}}",
-    "linkToFileHint": "Linkki Tiedostojen tiedostoon avaa sen sellaisena kuin se silloin on, myös myöhempien muutosten jälkeen; Liitä säilyttää tiedoston muistiinpanossa sellaisena kuin se nyt on"
+    "linkToFileHint": "Linkki Tiedostojen tiedostoon avaa sen sellaisena kuin se silloin on, myös myöhempien muutosten jälkeen; Liitä säilyttää tiedoston muistiinpanossa sellaisena kuin se nyt on",
+    "pickFile": "Valitse tiedosto Tiedostoista",
+    "pickConfirm": "Valitse"
   },
   "imageMenu": {
     "label": "Kuva",
@@ -7323,6 +7432,304 @@
     "fix": "Korjaa",
     "details": "Tiedot",
     "dismiss": "Piilota"
+  },
+  "importExport": {
+    "title": "Tuonti ja vienti",
+    "description": "Siirtyminen Raveen: valitse, missä tietosi ovat nyt, ja katso, mitä siirtyy ja miten. Alempana kaikki, minkä voit viedä taas pois.",
+    "demo": "Demo ei voi tuoda mitään eikä muodostaa yhteyttä muihin palvelimiin; tämä sivu näyttää, mitä oma Rave-palvelin tarjoaa.",
+    "pickTitle": "Tuo tietosi",
+    "pickDescription": "Missä ne ovat nyt?",
+    "openAll": "Koko Tuonti ja vienti",
+    "fromSource": "Lähde: {name}",
+    "checklist": "Mitä voi siirtyä",
+    "openPgp": "Avaa PGP-avaimet",
+    "group": {
+      "accounts": "Tili, johon kirjaudut",
+      "archives": "Vienti tai arkisto",
+      "files": "Tiedosto"
+    },
+    "feature": {
+      "mail": "Tuo sähköposti toiselta tililtä tai tiedostosta ja vie se taas pois mbox-muodossa.",
+      "calendar": "Tuo kalenterit tiedostosta tai toiselta tililtä ja kopioi ne pois millä tahansa kalenterisovelluksella.",
+      "contacts": "Tuo yhteystiedot tiedostosta tai toiselta tililtä ja vie ne pois vCard- tai CSV-muodossa.",
+      "files": "Tuo Google Drive tai Takeout-arkisto ja kopioi tiedostosi pois millä tahansa WebDAV-sovelluksella.",
+      "notes": "Tuo muistiinpanot Triliumista ja vie ne pois Markdownina."
+    },
+    "source": {
+      "gmail": {
+        "name": "Gmail",
+        "short": "Gmail",
+        "hint": "Sähköposti, yhteystiedot, kalenterit ja Drive",
+        "intro": "Lisää Google-tilisi kerran: sen sähköpostin voi tuoda kokonaan, sen kalenterit ja yhteystiedot synkronoituvat ja sen Driven voi kopioida Tiedostoihin."
+      },
+      "outlook": {
+        "name": "Outlook tai Microsoft 365",
+        "short": "Outlook",
+        "hint": "Sähköposti ja kalenterit; yhteystiedot CSV:nä",
+        "intro": "Lisää Microsoft-tilisi: sen sähköpostin voi tuoda kokonaan ja sen kalenterit synkronoituvat. Yhteystiedot siirtyvät Outlookista vietynä CSV-tiedostona."
+      },
+      "imap": {
+        "name": "Toinen sähköpostipalvelin (IMAP)",
+        "short": "IMAP",
+        "hint": "Kaikki kansiot; kalenterit ja yhteystiedot CalDAVin kautta",
+        "intro": "Mikä tahansa IMAP-palveluntarjoaja: lisää tili ja tuo sitten valitsemasi kansiot. Kalenterit ja osoitekirjat tulevat CalDAV/CardDAV-tililtä."
+      },
+      "takeout": {
+        "name": "Google Takeout",
+        "short": "Takeout",
+        "hint": "Arkisto, jonka Google tekee tilistäsi",
+        "intro": "Kirjautumatta Googleen täältä: valitse osoitteessa takeout.google.com Mail, Drive, Contacts ja Calendar, lataa zip ja tuo kukin osa alla."
+      },
+      "drive": {
+        "name": "Google Drive",
+        "short": "Google Drive",
+        "hint": "Drivesi kopioituna Tiedostoihin",
+        "intro": "Kopioidaan kerran kansioon Tiedostoissa, Googlessa vain luetaan. Google Docs-, Sheets- ja Slides-tiedostoista tulee Office-tiedostoja."
+      },
+      "trilium": {
+        "name": "Trilium",
+        "short": "Trilium",
+        "hint": "Zipiksi viedyt muistiinpanot",
+        "intro": "Muistiinpanot puurakenteineen, liitteineen ja linkkeineen Trilium-viennistä."
+      },
+      "mbox": {
+        "name": "mbox-tiedosto",
+        "short": "mbox",
+        "hint": "Thunderbird, Apple Mail, mutt",
+        "intro": "mbox-muodossa tallennettu sähköposti: jokaisesta tiedostosta (tai zipin kansiosta) tulee kansio tänne."
+      },
+      "eml": {
+        "name": "Viestit (.eml)",
+        "short": ".eml",
+        "hint": "Yksi tallennettu viesti tai niitä sisältävä zip",
+        "intro": "Tallennetut viestit, yksi .eml-tiedosto tai monta zipissä."
+      },
+      "pst": {
+        "name": "Outlookin datatiedosto (.pst)",
+        "short": ".pst",
+        "hint": "Outlook-arkiston sähköpostit",
+        "intro": "Outlookin .pst-tiedoston sähköpostikansiot luettu-tiloineen, merkintöineen ja luokkineen."
+      },
+      "vcf": {
+        "name": "Yhteystiedot (.vcf)",
+        "short": ".vcf",
+        "hint": "vCard mistä tahansa osoitekirjasta",
+        "intro": "vCard-tiedostot iCloudista, Googlesta, Outlookista, puhelimesta tai toisesta sähköpostiohjelmasta."
+      },
+      "csv": {
+        "name": "Yhteystiedot (.csv)",
+        "short": ".csv",
+        "hint": "Yhteystietotaulukko",
+        "intro": "Outlookin ja Googlen CSV tunnistetaan; muille sarakkeille kerrot, mikä on mikin."
+      },
+      "ics": {
+        "name": "Kalenteritiedosto (.ics)",
+        "short": ".ics",
+        "hint": "Tapahtumat toisesta kalenterista",
+        "intro": "Tapahtumat .ics-tiedostosta johonkin kalentereistasi. Jos haluat seurata jatkuvasti muuttuvaa kalenteria, tilaa sen sijaan sen linkki kohdassa Asetukset → Tilit."
+      },
+      "pgp": {
+        "name": "PGP-avain",
+        "short": "PGP-avain",
+        "hint": "Avaimesi toisesta sähköpostiohjelmasta",
+        "intro": "Yksityinen avaimesi (ASCII-muodossa, tunnuslauseineen) salatun sähköpostin lukemiseen ja allekirjoittamiseen täällä."
+      }
+    },
+    "part": {
+      "mail": "Sähköposti",
+      "contacts": "Yhteystiedot",
+      "calendars": "Kalenterit",
+      "files": "Tiedostot",
+      "notes": "Muistiinpanot",
+      "keys": "Avaimet"
+    },
+    "note": {
+      "gmailMail": "Jokainen viesti, Gmail-tunnisteet tunnisteina ja luettu- ja tähtimerkinnät säilyttäen; mitään ei tuoda kahdesti.",
+      "googleContacts": "Ne synkronoituvat Google-tililtä (ota Yhteystiedot käyttöön sen kortilla).",
+      "googleCalendars": "Ne synkronoituvat Google-tililtä molempiin suuntiin.",
+      "drive": "Kopioidaan kansioon Tiedostoissa.",
+      "outlookMail": "Jokainen valitsemasi kansio, luettu- ja lippumerkinnät säilyttäen.",
+      "outlookCalendars": "Ne synkronoituvat Microsoft-tililtä.",
+      "outlookContacts": "Outlookissa: Henkilöt → Hallitse → Vie yhteystiedot (.csv-tiedosto). Tuo se sitten tänne.",
+      "imapMail": "Jokainen valitsemasi kansio, sijoitettuna täkäläisten kansioiden mukaan (Saapuneet, Lähetetyt, Arkisto…).",
+      "dav": "Ne synkronoituvat CalDAV/CardDAV-tililtä (Nextcloud, iCloud, Fastmail…).",
+      "takeoutMail": "Takeoutin Mail: zip sellaisenaan tai sen sisältämä .mbox. Gmail-tunnisteista tulee tunnisteita.",
+      "takeoutFiles": "Takeoutin Drive kansioon Tiedostoissa.",
+      "takeoutContacts": "Takeoutin Contacts-kansiossa on .vcf-tiedosto kutakin tunnistetta kohden: tuo All Contacts.vcf.",
+      "takeoutCalendars": "Takeoutin Calendar-kansiossa on .ics-tiedosto kutakin kalenteria kohden: tuo jokainen.",
+      "trilium": "Vie Triliumissa ylin muistiinpano kaikkine alamuistiinpanoineen HTML:nä tai Markdownina.",
+      "pgp": "PGP-avaimet tuodaan, luodaan ja viedään omalla välilehdellään."
+    },
+    "seeAlso": {
+      "takeout": "Tai tuo sen sijaan Takeout-arkisto",
+      "pst": "Tai tuo Outlookin datatiedosto (.pst)",
+      "mbox": "Tai tuo sähköpostiohjelmasi tallentamia mbox-tiedostoja"
+    },
+    "hint": {
+      "vcf": "Täällä jo oleva yhteystieto (sama osoite tai nimi ja puhelin) saa vain sen, mitä siltä puuttuu, joten saman tiedoston tuominen uudelleen ei muuta mitään.",
+      "csv": "Outlookin ja Googlen asettelut tunnistetaan; muille sarakkeille kerrot, mikä on mikin. Täällä jo olevat yhteystiedot saavat vain sen, mitä niiltä puuttuu."
+    },
+    "choose": {
+      "vcf": "Tuo .vcf-tiedosto",
+      "csv": "Tuo .csv-tiedosto"
+    },
+    "export": {
+      "title": "Vie tietosi pois",
+      "description": "Kaikki, minkä voit viedä, lajeittain. Mikään täällä ei poista mitään.",
+      "folder": "Kansio",
+      "mbox": "Vie mbox-muodossa",
+      "openAccess": "Määritä kohdassa Sovellukset ja pääsy",
+      "openPgp": "Avaa PGP-avaimet",
+      "mail": {
+        "short": "Vie sähköposti",
+        "title": "Sähköposti",
+        "description": "Kansio yhtenä mbox-tiedostona (keskustelut ja valitut viestit niiden valikosta). Mikä tahansa sähköpostisovellus voi myös kopioida koko postilaatikkosi IMAPin kautta."
+      },
+      "contacts": {
+        "short": "Vie yhteystiedot",
+        "title": "Yhteystiedot",
+        "description": "Kaikki yhteystietosi vCard- (.vcf) tai CSV-muodossa. Ryhmän jäsenet Yhteystiedot-sivulta."
+      },
+      "calendars": {
+        "short": "Vie kalenterit",
+        "title": "Kalenterit",
+        "description": "Mikä tahansa kalenterisovellus (Thunderbird, Applen Kalenteri, DAVx⁵) kopioi kalenterisi CalDAVin kautta sovellussalasanalla."
+      },
+      "files": {
+        "short": "Vie tiedostot",
+        "title": "Tiedostot",
+        "description": "Mikä tahansa WebDAV-sovellus (tiedostonhallinta, rclone) kopioi kaikki tiedostosi sovellussalasanalla."
+      },
+      "notes": {
+        "short": "Vie muistiinpanot",
+        "title": "Muistiinpanot",
+        "description": "Jokainen muistiinpano Markdown-tiedostona zipissä, liitteet niiden vieressä."
+      },
+      "pgp": {
+        "short": "Vie julkinen avain",
+        "title": "PGP-avaimet",
+        "description": "Kunkin avaimen julkinen osa (.asc) PGP-avaimet-välilehdeltä."
+      }
+    },
+    "running": {
+      "title": "Käynnissä nyt",
+      "working": "Työskennellään…",
+      "progress": "Tuodaan: {name}",
+      "open": "Näytä"
+    },
+    "ics": {
+      "hint": "Täällä jo olevat tapahtumat ohitetaan, joten saman tiedoston voi tuoda uudelleen. Enintään {max}.",
+      "choose": "Tuo .ics-tiedosto",
+      "tooLarge": "Tiedosto on suurempi kuin {max}.",
+      "failed": "Tuonti epäonnistui: {error}",
+      "done": "{created, plural, one {# tapahtuma tuotu} other {# tapahtumaa tuotu}}, {skipped, plural, one {# ohitettu} other {# ohitettu}}"
+    },
+    "accounts": {
+      "mailNone": {
+        "gmail": "Lisää ensin Gmail-tilisi; sitten sen koko postilaatikon voi tuoda täällä.",
+        "microsoft": "Lisää ensin Outlook- tai Microsoft 365 -tilisi; sitten sen koko postilaatikon voi tuoda täällä.",
+        "imap": "Lisää ensin tili (palvelin, käyttäjätunnuksesi ja salasanasi); sitten kaikki kansiot voi tuoda täällä."
+      },
+      "add": {
+        "gmail": "Lisää Gmail",
+        "microsoft": "Lisää Outlook tai Microsoft 365",
+        "imap": "Lisää sähköpostitili",
+        "google": "Yhdistä Google-tili",
+        "caldav": "Lisää kalenteri- ja yhteystietotili"
+      },
+      "mailHint": "Tuo koko tili, kuten sen kortilla kohdassa Asetukset → Tilit:",
+      "addAnother": "Lisää toinen tili",
+      "syncedFrom": "Synkronoidaan lähteestä: {accounts}.",
+      "googleNotSetUp": "Google-kirjautumista ei ole määritetty tälle palvelimelle: käytä sen sijaan Takeout-arkistoa, jossa on .vcf- ja .ics-tiedostot.",
+      "googleNone": {
+        "calendars": "Yhdistä Google-tilisi Kalenteri valittuna, niin sen kalenterit synkronoituvat.",
+        "contacts": "Yhdistä Google-tilisi Yhteystiedot valittuna, niin sen yhteystiedot synkronoituvat."
+      },
+      "microsoftNotSetUp": "Microsoft-kalentereita ei ole määritetty tälle palvelimelle: vie kalenteri Outlookista .ics-tiedostona ja tuo se.",
+      "microsoftNone": "Lisää Microsoft-tilisi kalentereineen, niin sen kalenterit synkronoituvat.",
+      "davNotSetUp": "Kalenteri- ja yhteystietotilit eivät ole käytettävissä tällä palvelimella.",
+      "davNone": "Lisää palveluntarjoajan CalDAV/CardDAV-tili, niin sen kalenterit ja osoitekirjat synkronoituvat."
+    },
+    "mailFile": {
+      "hint": {
+        "takeout": "Takeout-zip sellaisena kuin Google sen teki, tai sen Mail-kansion .mbox.",
+        "mbox": "mbox-tiedosto tai useita sisältävä zip (myös Thunderbird-profiilin pakattu Mail-kansio käy).",
+        "eml": "Yksi .eml-tiedosto tai monta sisältävä zip.",
+        "pst": "Outlookin .pst-tiedosto. Jos siinä on salasana, se on ensin poistettava Outlookissa."
+      },
+      "upload": "Lataa tältä laitteelta",
+      "fromFiles": "Valitse Tiedostoista",
+      "limit": "Enintään {max}",
+      "tooLarge": "Tiedosto on suurempi kuin {max}.",
+      "uploadFailed": "Lataus pysähtyi: {error}. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi.",
+      "sending": "Ladataan: {name}",
+      "sendingProgress": "Ladataan {name}: {done}/{total}",
+      "pauseUpload": "Keskeytä",
+      "partly": "{done}/{total} ladattu",
+      "continue": "Jatka",
+      "continueHint": "Valitse sama tiedosto uudelleen: lataus jatkuu siitä, mihin se jäi.",
+      "sent": "Ladattu, {size}",
+      "onServer": "Palvelimella, {size}",
+      "use": "Tuo",
+      "removeNamed": "Poista {name}",
+      "inspecting": "Tutkitaan: {name}…",
+      "inspectFailed": "Tiedostoa {name} ei voitu lukea: {error}",
+      "chooseAnother": "Valitse toinen tiedosto",
+      "noFolders": "Tiedostosta ei löytynyt sähköpostia.",
+      "foldersLegend": "Tuotavat kansiot ja minne kukin menee",
+      "notImported": "Ei tuoda",
+      "byLabels": "Gmail-tunnisteiden mukaan",
+      "into": "Kansioon {folder}",
+      "intoNew": "Kansioon {folder} (uusi)",
+      "messages": "{count, plural, one {# viesti} other {# viestiä}}",
+      "prefix": "Sijoita ne kansion alle (valinnainen)",
+      "prefixPlaceholder": "Tuodut",
+      "needed": "Enintään {size} sähköpostia",
+      "room": "{size} vapaana postilaatikossasi",
+      "noRoom": "Tämä ei ehkä mahdu postilaatikkoosi. Täällä jo olevat viestit ohitetaan, joten se voi silti mahtua; jos tila loppuu, tuonti pysähtyy ja sitä voi jatkaa, kun olet vapauttanut tilaa.",
+      "start": "Aloita tuonti",
+      "startAnyway": "Aloita silti",
+      "dryRunStart": "Laske vain",
+      "dryRunHint": "Lue tiedosto ja laske, mitä tuotaisiin, tallentamatta mitään",
+      "dryRun": "Vain laskenta",
+      "state": {
+        "running": "Käynnissä",
+        "done": "Valmis",
+        "failed": "Epäonnistui",
+        "cancelled": "Pysäytetty"
+      },
+      "format": {
+        "mbox": "mbox",
+        "zip": "Zip-arkisto",
+        "pst": "Outlookin datatiedosto"
+      },
+      "from": {
+        "upload": "ladattu",
+        "files": "Tiedostoista",
+        "server": "palvelimella"
+      },
+      "underPrefix": "kansion {prefix} alle",
+      "progressLabel": "Tuodaan: {name}",
+      "progressMessages": "{done}/{total} viestiä",
+      "progressBytes": "{done}/{total} luettu, {count, plural, one {# viesti} other {# viestiä}}",
+      "progressCount": "{count, plural, one {# viesti} other {# viestiä}} tähän mennessä",
+      "reading": "kansiossa {folder}",
+      "stopping": "pysäytetään…",
+      "failures": "{count, plural, one {# ongelma} other {# ongelmaa}}",
+      "stop": "Pysäytä",
+      "resume": "Jatka",
+      "remove": "Poista",
+      "countImported": "{count, plural, one {# tuotu} other {# tuotu}}",
+      "countAlreadyHere": "{count, plural, one {# oli jo täällä} other {# oli jo täällä}}",
+      "countDeletedHere": "{count, plural, one {# poistettu täältä aiemmin} other {# poistettu täältä aiemmin}}",
+      "countDrafts": "{count, plural, one {# luonnos jätetty pois} other {# luonnosta jätetty pois}}",
+      "countSpamTrash": "{count, plural, one {# roskapostissa tai roskakorissa jätetty pois} other {# roskapostissa tai roskakorissa jätetty pois}}",
+      "countChats": "{count, plural, one {# chat jätetty pois} other {# chatia jätetty pois}}",
+      "countDeleted": "{count, plural, one {# merkitty poistetuksi} other {# merkitty poistetuiksi}}",
+      "countNotMail": "{count, plural, one {# kohde, joka ei ole sähköpostia} other {# kohdetta, jotka eivät ole sähköpostia}}",
+      "countTooLarge": "{count, plural, one {# liian suuri} other {# liian suurta}}",
+      "countFailed": "{count, plural, one {# epäonnistui} other {# epäonnistui}}"
+    }
   },
   "sharing": {
     "levels": {

@@ -12,6 +12,7 @@ import {
   type SettingsRequirement,
 } from "../settingsRegistry";
 import { addTargetId, ADD_SOURCES, CHAT_ADD_SOURCES } from "../addSources";
+import { EXPORT_KINDS, EXPORT_REQUIRES, exportTargetId, IMPORT_SOURCES, importTargetId, SOURCES } from "../importSources";
 
 const all = () => true;
 const top = (q: string, has: (r: SettingsRequirement) => boolean = all) => {
@@ -64,6 +65,48 @@ describe("settings registry", () => {
     // The chat ones only where chat is set up, like the chooser.
     for (const source of CHAT_ADD_SOURCES) expect(SETTINGS_INDEX.find((e) => e.id === addTargetId(source))?.requires, source).toBe("chat");
     expect(ids.has(addTargetId())).toBe(true);
+  });
+
+  it("has an entry for every import source and every export, each needing what the source needs", () => {
+    const byId = new Map(SETTINGS_INDEX.map((e) => [e.id, e]));
+    expect(byId.get(importTargetId())?.tab).toBe("import");
+    for (const source of IMPORT_SOURCES) {
+      const entry = byId.get(importTargetId(source));
+      expect(entry, source).toBeDefined();
+      expect(entry?.tab, source).toBe("import");
+      expect(entry?.requires, source).toBe(SOURCES[source].requires);
+    }
+    for (const kind of EXPORT_KINDS) {
+      const entry = byId.get(exportTargetId(kind));
+      expect(entry, kind).toBeDefined();
+      expect(entry?.requires, kind).toBe(EXPORT_REQUIRES[kind]);
+    }
+  });
+
+  it("finds import sources by brand and format names, after the accounts to add", () => {
+    const ids = (q: string, has: (r: SettingsRequirement) => boolean = all) => searchSettings(q, has).map((e) => e.id);
+    for (const [q, id] of [
+      ["pst", "setting-import-pst"],
+      ["mbox", "setting-import-mbox"],
+      ["eml", "setting-import-eml"],
+      ["takeout", "setting-import-takeout"],
+      ["trilium", "setting-import-trilium"],
+      ["vcf", "setting-import-vcf"],
+      ["csv", "setting-import-csv"],
+    ] as const) {
+      expect(ids(q)[0], q).toBe(id);
+    }
+    // The account to add stays first; the import is found too.
+    expect(ids("gmail")[0]).toBe("setting-add-gmail");
+    expect(ids("gmail")).toContain("setting-import-gmail");
+    expect(ids("outlook")).toContain("setting-import-outlook");
+    expect(ids("ics")).toContain("setting-import-ics");
+    expect(ids("thunderbird")).toContain("setting-import-mbox");
+    expect(ids("google drive")).toContain("setting-import-drive");
+    expect(ids("export contacts")[0]).toBe("setting-export-contacts");
+    // Mail from files needs other accounts (and no demo); without Files and them, no Takeout.
+    expect(ids("pst", (r) => r !== "mail_files")).not.toContain("setting-import-pst");
+    expect(ids("takeout", (r) => r !== "takeout")).not.toContain("setting-import-takeout");
   });
 
   it("finds each kind of account by its name and leads to its choice in + Add", () => {

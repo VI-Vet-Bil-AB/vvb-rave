@@ -49,7 +49,7 @@ holds everything.
   unless you choose otherwise, from hourly to weekly) and asks the server only for what changed.
   See [Subscribing to a calendar](#subscribing-to-a-calendar).
 - **Import** an `.ics` file (an export from another calendar, a booking confirmation) into one of
-  Rave's own calendars. Very large or hostile files are capped (2 MB, 5,000 events) so an import cannot
+  Rave's own calendars: Settings → Import & export → *Calendar file (.ics)*. Very large or hostile files are capped (2 MB, 5,000 events) so an import cannot
   overload the server.
 - **Meeting templates** for events you create often.
 - A dot on the Calendar icon (the left rail, the phone's bottom bar) while a meeting is in

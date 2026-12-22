@@ -6,6 +6,7 @@ import { useContactSettings, useUpdateContactSettings } from "@/hooks/useContact
 import { useTranslations } from "@/lib/i18n";
 import { errorMessage } from "@/lib/apiErrors";
 import { ContactsAccounts } from "./accounts/FeatureAccounts";
+import { FeatureImportExport } from "./import/FeatureImportExport";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 const VALID = /^[1-9][0-9]{0,2}$/;
@@ -75,6 +76,7 @@ export function ContactsSettings() {
         </SettingsRow>
       </SettingsSection>
       <ContactsAccounts />
+      <FeatureImportExport feature="contacts" />
     </SettingsPage>
   );
 }

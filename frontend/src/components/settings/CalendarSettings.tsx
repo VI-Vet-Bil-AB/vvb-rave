@@ -9,6 +9,7 @@ import { formatWeekday } from "@/lib/i18n/format";
 import { useCalendarSettings, useUpdateCalendarSettings } from "@/hooks/useCalendar";
 import { useTranslations } from "@/lib/i18n";
 import { CalendarAccounts } from "./accounts/FeatureAccounts";
+import { FeatureImportExport } from "./import/FeatureImportExport";
 import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 import { SharingPointer } from "./sharing/SharingPointer";
 
@@ -93,6 +94,7 @@ export function CalendarSettings() {
       <SharingPointer id="setting-calendar-sharing" what="calendar" />
 
       <CalendarAccounts />
+      <FeatureImportExport feature="calendar" />
     </SettingsPage>
   );
 }

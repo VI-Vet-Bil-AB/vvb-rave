@@ -23,6 +23,7 @@ import { TakeoutAborted, uploadTakeout } from "@/lib/takeoutUpload";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FilesImportView } from "@/types/files";
+import { openImport } from "@/lib/importSources";
 import { fileSize } from "./parts";
 
 /*
@@ -343,8 +344,8 @@ export function DriveImportControls({
   );
 }
 
-/** Upload a Takeout archive (with its progress, cancellable). */
-function TakeoutUpload({ maxBytes }: { maxBytes: number }) {
+/** Upload a Takeout archive into Files (with its progress, cancellable); also on Settings → Import & export. */
+export function TakeoutUpload({ maxBytes }: { maxBytes: number }) {
   const t = useTranslations("files.import");
   const qc = useQueryClient();
   const names = useImportFolderNames();
@@ -484,6 +485,20 @@ export function FilesImportDialog({
               ))}
           </section>
         )}
+        <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+          {t("moreWays")}{" "}
+          <button
+            type="button"
+            className="text-primary underline-offset-2 hover:underline"
+            data-testid="files-import-more"
+            onClick={() => {
+              onClose();
+              openImport();
+            }}
+          >
+            {t("moreWaysLink")}
+          </button>
+        </p>
       </div>
     </Dialog>
   );

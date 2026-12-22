@@ -789,7 +789,9 @@ confirm a batch.
 
 ### Importing mail from a file (Takeout, mbox, Outlook)
 
-The engine is in place; its page comes with *Import & export* in a later release. Until then it runs through the API below.
+Settings → **Import & export** → *Google Takeout*, *mbox file*, *Messages (.eml)* or *Outlook data
+file (.pst)*: choose the file, check where each folder goes and the room it needs, then start; the
+import shows its progress there with Stop, Resume and Remove. See [Mail from a file](moving-to-rave.md#mail-from-a-file).
 It imports into the mailbox here, in the background, with the same rules as the imports above
 (quiet, nothing twice, Stop and Resume, one at a time per user, waiting for your login when the
 server has none).
