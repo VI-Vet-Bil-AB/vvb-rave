@@ -247,13 +247,14 @@ pub fn plan_folders(units: &[Unit], labelled: &[bool], here: &Here, prefix: Opti
 }
 
 /// Whether an mbox unit's first message carries Gmail's labels (Takeout).
-fn labelled(path: &Path, unit: &Unit) -> bool {
+/// `zip`: the archive, opened once for all its units.
+fn labelled(path: &Path, zip: Option<&mut zip::ZipArchive<std::fs::File>>, unit: &Unit) -> bool {
     use std::io::Read;
     let mut head = vec![0u8; 16 * 1024];
-    let n = match &unit.entry {
-        None => std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0),
-        Some(entry) => (|| {
-            let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let n = match (&unit.entry, zip) {
+        (None, _) => std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0),
+        (Some(_), None) => 0,
+        (Some(entry), Some(zip)) => (|| {
             let mut e = zip.by_name(entry).ok()?;
             let mut n = 0;
             while n < head.len() {
@@ -291,7 +292,9 @@ pub fn inspect(path: &Path, name: &str, max: usize) -> Result<(Format, Vec<Unit>
     if units.len() > MAX_UNITS {
         return Err(SourceError::Bad(format!("The file has more than {MAX_UNITS} folders")));
     }
-    let labels = units.iter().map(|u| format != Format::Pst && labelled(path, u)).collect();
+    // The archive's directory is read once, not once per folder.
+    let mut zip = if format == Format::Zip { std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) } else { None };
+    let labels = units.iter().map(|u| format != Format::Pst && labelled(path, zip.as_mut(), u)).collect();
     Ok((format, units, labels))
 }
 
