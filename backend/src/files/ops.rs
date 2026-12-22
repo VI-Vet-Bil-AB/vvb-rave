@@ -613,6 +613,23 @@ pub(crate) async fn save_agent_file(
 /// `crate::files::query`), `limit` (default 100) from `offset`: name matches
 /// first, newest change first, then text matches, best first, each with a
 /// snippet of the text. Without free text, newest change first.
+/// `sort:` of a search (`query::ResultOrder`): ties by name, then id.
+fn in_order(order: query::ResultOrder, a: &FileRow, b: &FileRow) -> std::cmp::Ordering {
+    use query::ResultOrder as O;
+    let name = || names::name_key(&a.name).cmp(&names::name_key(&b.name)).then(a.id.cmp(&b.id));
+    match order {
+        O::Name => name(),
+        O::Newest => b.modified_at.cmp(&a.modified_at).then_with(name),
+        O::Oldest => a.modified_at.cmp(&b.modified_at).then_with(name),
+        O::Largest => b.size.cmp(&a.size).then_with(name),
+        O::Smallest => a.size.cmp(&b.size).then_with(name),
+        O::Type => {
+            let kind = |f: &FileRow| if f.is_folder() { "" } else { kinds::kind_of(&f.name, &f.mime) };
+            kind(a).cmp(kind(b)).then_with(name)
+        }
+    }
+}
+
 pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &str, offset: Option<u32>, limit: Option<u32>) -> Result<FileItemsResponse, AppError> {
     let parsed = query::parse(q);
     let cipher = cipher(session);
@@ -644,12 +661,15 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
             })
             .filter_map(|f| rank(&parsed, &hits, &f).map(|r| (r, f)))
             .collect();
-        found.sort_by(|(ra, a), (rb, b)| match (ra, rb) {
-            (Rank::Name, Rank::Text(_)) => std::cmp::Ordering::Less,
-            (Rank::Text(_), Rank::Name) => std::cmp::Ordering::Greater,
-            (Rank::Text(x), Rank::Text(y)) if x != y => y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal),
-            _ => b.modified_at.cmp(&a.modified_at).then(b.id.cmp(&a.id)),
-        });
+        match parsed.sort {
+            Some(order) => found.sort_by(|(_, a), (_, b)| in_order(order, a, b)),
+            None => found.sort_by(|(ra, a), (rb, b)| match (ra, rb) {
+                (Rank::Name, Rank::Text(_)) => std::cmp::Ordering::Less,
+                (Rank::Text(_), Rank::Name) => std::cmp::Ordering::Greater,
+                (Rank::Text(x), Rank::Text(y)) if x != y => y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal),
+                _ => b.modified_at.cmp(&a.modified_at).then(b.id.cmp(&a.id)),
+            }),
+        }
         let total = found.len() as i64;
         let mut text_matched = HashSet::new();
         let items = found

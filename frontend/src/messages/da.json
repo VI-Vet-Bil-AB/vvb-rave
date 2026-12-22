@@ -2155,6 +2155,11 @@
         "label": "Dubletter",
         "description": "Den samme fil tilføjet to gange",
         "keywords": "dublet, samme fil, kopi, findes allerede, duplicate"
+      },
+      "filesViews": {
+        "label": "Gemte visninger",
+        "description": "Søgninger i Filer gemt under et navn",
+        "keywords": "gemt visning, gemt søgning, smart mappe, virtuel mappe, filter, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "siden {date}",
       "retentionInTrash": "i papirkurven",
       "duplicates": "Dubletter",
-      "duplicatesHint": "Når du uploader eller gemmer en fil, som Filer allerede har (samme indhold), fortæller Rave, hvor den ligger, og spørger, før en kopi mere tilføjes. Filterregler og importer springer sådanne filer over og tæller dem. Via WebDAV gemmes en kopi som bedt om, som på ethvert drev."
+      "duplicatesHint": "Når du uploader eller gemmer en fil, som Filer allerede har (samme indhold), fortæller Rave, hvor den ligger, og spørger, før en kopi mere tilføjes. Filterregler og importer springer sådanne filer over og tæller dem. Via WebDAV gemmes en kopi som bedt om, som på ethvert drev.",
+      "views": "Gemte visninger",
+      "viewsHint": "Søgninger i Filer gemt under et navn, i sidepanelet i Filer. Gem en med bogmærket ved siden af søgefeltet i Filer.",
+      "viewsNone": "Ingen gemte visninger endnu."
     },
     "activity": {
       "title": "Aktivitet",
@@ -7130,7 +7138,8 @@
         "content": "Et ord i filens tekst",
         "in": "I en mappe (dens sti) eller i papirkurven",
         "size": "Større eller mindre end en størrelse (k, M, G)",
-        "date": "Ændret efter eller før en dato"
+        "date": "Ændret efter eller før en dato",
+        "sort": "Rækkefølgen af resultaterne (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} af {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Opbevaringslåsen på {name} er slået fra",
       "reauthTitle": "Bekræft, at det er dig",
       "reauthDescription": "Indtast din adgangskode igen, og dit andet trin hvis du har et, for at beholde filer i kortere tid. Du bliver ikke spurgt igen i ti minutter."
+    },
+    "views": {
+      "title": "Gemte visninger",
+      "save": "Gem som visning",
+      "saveTitle": "Gem søgningen som visning",
+      "saveDescription": "Visningen står i sidepanelet i Filer på alle dine enheder og viser det, der matcher søgningen, når du åbner den.",
+      "name": "Navn",
+      "namePlaceholder": "Kvitteringer 2026",
+      "sort": "Rækkefølge",
+      "sorts": {
+        "relevance": "Bedste match først",
+        "name": "Navn (A til Å)",
+        "newest": "Nyeste først",
+        "oldest": "Ældste først",
+        "largest": "Største først",
+        "smallest": "Mindste først",
+        "type": "Efter type"
+      },
+      "search": "Søgning:",
+      "folderHint": "Skriv in:Mappe/Undermappe i søgningen for at holde visningen til én mappe.",
+      "saved": "Visningen “{name}” er gemt",
+      "remove": "Fjern {name}"
     }
   },
   "imageMenu": {

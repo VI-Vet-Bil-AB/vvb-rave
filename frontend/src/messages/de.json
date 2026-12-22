@@ -2155,6 +2155,11 @@
         "label": "Duplikate",
         "description": "Dieselbe Datei zweimal hinzugefügt",
         "keywords": "duplikat, doppelt, gleiche datei, kopie, schon vorhanden, duplicate"
+      },
+      "filesViews": {
+        "label": "Gespeicherte Ansichten",
+        "description": "Suchen in Dateien unter einem Namen",
+        "keywords": "gespeicherte ansicht, gespeicherte suche, intelligenter ordner, virtueller ordner, filter, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "seit {date}",
       "retentionInTrash": "im Papierkorb",
       "duplicates": "Duplikate",
-      "duplicatesHint": "Wenn du eine Datei hochlädst oder speicherst, die Dateien schon hat (gleicher Inhalt), sagt Rave, wo sie liegt, und fragt, bevor eine zweite Kopie dazukommt. Filterregeln und Importe überspringen solche Dateien und zählen sie. Über WebDAV wird eine Kopie wie gewünscht gespeichert, wie auf jedem Laufwerk."
+      "duplicatesHint": "Wenn du eine Datei hochlädst oder speicherst, die Dateien schon hat (gleicher Inhalt), sagt Rave, wo sie liegt, und fragt, bevor eine zweite Kopie dazukommt. Filterregeln und Importe überspringen solche Dateien und zählen sie. Über WebDAV wird eine Kopie wie gewünscht gespeichert, wie auf jedem Laufwerk.",
+      "views": "Gespeicherte Ansichten",
+      "viewsHint": "Suchen in Dateien, unter einem Namen gespeichert, in der Seitenleiste von Dateien. Speichere eine mit dem Lesezeichen neben der Suche.",
+      "viewsNone": "Noch keine gespeicherten Ansichten."
     },
     "activity": {
       "title": "Aktivität",
@@ -7130,7 +7138,8 @@
         "content": "Ein Wort im Text der Datei",
         "in": "In einem Ordner (sein Pfad) oder im Papierkorb",
         "size": "Größer oder kleiner als eine Größe (k, M, G)",
-        "date": "Nach oder vor einem Datum geändert"
+        "date": "Nach oder vor einem Datum geändert",
+        "sort": "Die Reihenfolge der Ergebnisse (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} von {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Aufbewahrungssperre für {name} ausgeschaltet",
       "reauthTitle": "Bestätige, dass du es bist",
       "reauthDescription": "Gib dein Passwort erneut ein, und deinen zweiten Schritt, falls du einen hast, um Dateien kürzer aufzubewahren. Zehn Minuten lang wirst du nicht erneut gefragt."
+    },
+    "views": {
+      "title": "Gespeicherte Ansichten",
+      "save": "Als Ansicht speichern",
+      "saveTitle": "Diese Suche als Ansicht speichern",
+      "saveDescription": "Die Ansicht steht in der Seitenleiste von Dateien auf all deinen Geräten und zeigt beim Öffnen, was zur Suche passt.",
+      "name": "Name",
+      "namePlaceholder": "Belege 2026",
+      "sort": "Reihenfolge",
+      "sorts": {
+        "relevance": "Beste Treffer zuerst",
+        "name": "Name (A bis Z)",
+        "newest": "Neueste zuerst",
+        "oldest": "Älteste zuerst",
+        "largest": "Größte zuerst",
+        "smallest": "Kleinste zuerst",
+        "type": "Nach Typ"
+      },
+      "search": "Suche:",
+      "folderHint": "Für nur einen Ordner schreibe in:Ordner/Unterordner in die Suche.",
+      "saved": "Ansicht „{name}“ gespeichert",
+      "remove": "{name} entfernen"
     }
   },
   "imageMenu": {

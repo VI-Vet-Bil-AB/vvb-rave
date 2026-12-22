@@ -2155,6 +2155,11 @@
         "label": "Kaksoiskappaleet",
         "description": "Sama tiedosto lisätty kahdesti",
         "keywords": "kaksoiskappale, sama tiedosto, kopio, on jo, duplicate"
+      },
+      "filesViews": {
+        "label": "Tallennetut näkymät",
+        "description": "Nimellä tallennetut Tiedostojen haut",
+        "keywords": "tallennettu näkymä, tallennettu haku, älykansio, virtuaalikansio, suodatin, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "{date} alkaen",
       "retentionInTrash": "roskakorissa",
       "duplicates": "Kaksoiskappaleet",
-      "duplicatesHint": "Kun lähetät tai tallennat tiedoston, joka on jo Tiedostoissa (sama sisältö), Rave kertoo missä se on ja kysyy ennen toisen kopion lisäämistä. Suodatussäännöt ja tuonnit ohittavat tällaiset tiedostot ja laskevat ne. WebDAVin kautta kopio tallennetaan pyydetysti, kuten millä tahansa levyllä."
+      "duplicatesHint": "Kun lähetät tai tallennat tiedoston, joka on jo Tiedostoissa (sama sisältö), Rave kertoo missä se on ja kysyy ennen toisen kopion lisäämistä. Suodatussäännöt ja tuonnit ohittavat tällaiset tiedostot ja laskevat ne. WebDAVin kautta kopio tallennetaan pyydetysti, kuten millä tahansa levyllä.",
+      "views": "Tallennetut näkymät",
+      "viewsHint": "Nimellä tallennetut Tiedostojen haut Tiedostojen sivupalkissa. Tallenna haku hakukentän vieressä olevalla kirjanmerkillä.",
+      "viewsNone": "Ei vielä tallennettuja näkymiä."
     },
     "activity": {
       "title": "Toiminta",
@@ -7130,7 +7138,8 @@
         "content": "Sana tiedoston tekstissä",
         "in": "Kansiossa (sen polku) tai roskakorissa",
         "size": "Suurempi tai pienempi kuin annettu koko (k, M, G)",
-        "date": "Muutettu tietyn päivämäärän jälkeen tai ennen sitä"
+        "date": "Muutettu tietyn päivämäärän jälkeen tai ennen sitä",
+        "sort": "Tulosten järjestys (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown}/{total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Kansion {name} säilytyslukko poistettu",
       "reauthTitle": "Vahvista, että se olet sinä",
       "reauthDescription": "Anna salasanasi uudelleen, ja toinen vaihe jos sinulla on sellainen, säilyttääksesi tiedostoja lyhyemmän ajan. Sitä ei kysytä uudelleen kymmeneen minuuttiin."
+    },
+    "views": {
+      "title": "Tallennetut näkymät",
+      "save": "Tallenna näkymäksi",
+      "saveTitle": "Tallenna tämä haku näkymäksi",
+      "saveDescription": "Näkymä näkyy Tiedostojen sivupalkissa kaikilla laitteillasi ja näyttää avattaessa haun osumat.",
+      "name": "Nimi",
+      "namePlaceholder": "Kuitit 2026",
+      "sort": "Järjestys",
+      "sorts": {
+        "relevance": "Paras osuma ensin",
+        "name": "Nimi (A–Ö)",
+        "newest": "Uusimmat ensin",
+        "oldest": "Vanhimmat ensin",
+        "largest": "Suurimmat ensin",
+        "smallest": "Pienimmät ensin",
+        "type": "Tyypin mukaan"
+      },
+      "search": "Haku:",
+      "folderHint": "Rajaa näkymä yhteen kansioon lisäämällä hakuun in:Kansio/Alikansio.",
+      "saved": "Näkymä ”{name}” tallennettu",
+      "remove": "Poista {name}"
     }
   },
   "imageMenu": {

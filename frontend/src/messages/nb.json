@@ -2155,6 +2155,11 @@
         "label": "Duplikater",
         "description": "Den samme filen lagt til to ganger",
         "keywords": "duplikat, samme fil, kopi, finnes allerede, duplicate"
+      },
+      "filesViews": {
+        "label": "Lagrede visninger",
+        "description": "Søk i Filer lagret under et navn",
+        "keywords": "lagret visning, lagret søk, smartmappe, virtuell mappe, filter, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "siden {date}",
       "retentionInTrash": "i papirkurven",
       "duplicates": "Duplikater",
-      "duplicatesHint": "Når du laster opp eller lagrer en fil som Filer allerede har (samme innhold), sier Rave hvor den ligger og spør før en kopi til legges til. Filterregler og importer hopper over slike filer og teller dem. Via WebDAV lagres en kopi som bedt om, som på en hvilken som helst disk."
+      "duplicatesHint": "Når du laster opp eller lagrer en fil som Filer allerede har (samme innhold), sier Rave hvor den ligger og spør før en kopi til legges til. Filterregler og importer hopper over slike filer og teller dem. Via WebDAV lagres en kopi som bedt om, som på en hvilken som helst disk.",
+      "views": "Lagrede visninger",
+      "viewsHint": "Søk i Filer lagret under et navn, i sidefeltet i Filer. Lagre et med bokmerket ved siden av søkefeltet i Filer.",
+      "viewsNone": "Ingen lagrede visninger ennå."
     },
     "activity": {
       "title": "Aktivitet",
@@ -7130,7 +7138,8 @@
         "content": "Et ord i filens tekst",
         "in": "I en mappe (banen dens), eller i papirkurven",
         "size": "Større eller mindre enn en størrelse (k, M, G)",
-        "date": "Endret etter eller før en dato"
+        "date": "Endret etter eller før en dato",
+        "sort": "Rekkefølgen på resultatene (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} av {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Oppbevaringslåsen på {name} er slått av",
       "reauthTitle": "Bekreft at det er deg",
       "reauthDescription": "Skriv inn passordet ditt igjen, og det andre trinnet hvis du har et, for å beholde filer kortere tid. Du blir ikke spurt igjen på ti minutter."
+    },
+    "views": {
+      "title": "Lagrede visninger",
+      "save": "Lagre som visning",
+      "saveTitle": "Lagre søket som visning",
+      "saveDescription": "Visningen står i sidefeltet i Filer på alle enhetene dine og viser det som passer til søket når du åpner den.",
+      "name": "Navn",
+      "namePlaceholder": "Kvitteringer 2026",
+      "sort": "Rekkefølge",
+      "sorts": {
+        "relevance": "Beste treff først",
+        "name": "Navn (A til Å)",
+        "newest": "Nyeste først",
+        "oldest": "Eldste først",
+        "largest": "Største først",
+        "smallest": "Minste først",
+        "type": "Etter type"
+      },
+      "search": "Søk:",
+      "folderHint": "Skriv in:Mappe/Undermappe i søket for å holde visningen til én mappe.",
+      "saved": "Visningen «{name}» er lagret",
+      "remove": "Fjern {name}"
     }
   },
   "imageMenu": {

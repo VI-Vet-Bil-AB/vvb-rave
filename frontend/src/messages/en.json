@@ -2155,6 +2155,11 @@
         "label": "Duplicates",
         "description": "The same file added twice",
         "keywords": "duplicate, same file, copy, already in files, dedupe"
+      },
+      "filesViews": {
+        "label": "Saved views",
+        "description": "Files searches kept under a name",
+        "keywords": "saved view, saved search, smart folder, virtual folder, filter, files search"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "since {date}",
       "retentionInTrash": "in the trash",
       "duplicates": "Duplicates",
-      "duplicatesHint": "When you upload or save a file Files already has (the same bytes), Rave says where it is and asks before adding a second copy. Filter rules and imports skip such files and count them. Over WebDAV a copy is saved as asked, as on any drive."
+      "duplicatesHint": "When you upload or save a file Files already has (the same bytes), Rave says where it is and asks before adding a second copy. Filter rules and imports skip such files and count them. Over WebDAV a copy is saved as asked, as on any drive.",
+      "views": "Saved views",
+      "viewsHint": "Files searches kept under a name, in the Files sidebar. Save one with the bookmark beside the Files search.",
+      "viewsNone": "No saved views yet."
     },
     "activity": {
       "title": "Activity",
@@ -7130,7 +7138,8 @@
         "content": "A word in the file's text",
         "in": "In a folder (its path), or in the trash",
         "size": "Larger or smaller than a size (k, M, G)",
-        "date": "Changed after or before a date"
+        "date": "Changed after or before a date",
+        "sort": "The order of the results (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} of {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Retention lock on {name} turned off",
       "reauthTitle": "Confirm it is you",
       "reauthDescription": "Enter your password again, and your second step if you have one, to keep files for a shorter time. You will not be asked again for ten minutes."
+    },
+    "views": {
+      "title": "Saved views",
+      "save": "Save as a view",
+      "saveTitle": "Save this search as a view",
+      "saveDescription": "The view is listed in the Files sidebar on all your devices and shows what matches the search when you open it.",
+      "name": "Name",
+      "namePlaceholder": "Receipts 2026",
+      "sort": "Order",
+      "sorts": {
+        "relevance": "Best match first",
+        "name": "Name (A to Z)",
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "largest": "Largest first",
+        "smallest": "Smallest first",
+        "type": "By type"
+      },
+      "search": "Search:",
+      "folderHint": "To keep a view to one folder, put in:Folder/Subfolder in the search.",
+      "saved": "View “{name}” saved",
+      "remove": "Remove {name}"
     }
   },
   "imageMenu": {

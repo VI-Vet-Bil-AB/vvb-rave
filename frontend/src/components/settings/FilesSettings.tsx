@@ -6,6 +6,7 @@ import { useFilesSettings, useUpdateFilesSettings } from "@/hooks/useFiles";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { FilesArchiveSettings } from "./FilesArchiveSettings";
+import { FilesViewsSettings } from "./FilesViewsSettings";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 /**
@@ -44,6 +45,7 @@ export function FilesSettings() {
         </SettingsRow>
       </SettingsSection>
       <FilesArchiveSettings />
+      <FilesViewsSettings />
     </SettingsPage>
   );
 }

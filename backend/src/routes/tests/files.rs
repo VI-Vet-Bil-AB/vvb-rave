@@ -1297,6 +1297,37 @@ async fn administrators_lift_a_retention_lock() {
 }
 
 // ---------------------------------------------------------------------------
+// Saved views
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn saved_views_keep_a_files_search_with_its_folder_and_order() {
+    let e = env(|_| {});
+    for (path, name, bytes) in [("Receipts/a.pdf", "a.pdf", &b"%PDF-1.4 aaaa"[..]), ("Receipts/b.pdf", "b.pdf", b"%PDF-1.4 b"), ("Other/c.pdf", "c.pdf", b"%PDF-1.4 cc")] {
+        let (status, _) = e.upload("", &[("path", None, path.as_bytes()), ("file", Some(name), bytes)]).await;
+        assert_eq!(status, StatusCode::CREATED);
+    }
+    // A view is a saved search of the files kind, apart from mail's and chat's.
+    let (status, list) = e.json("POST", "/api/search/saved?kind=files", Some(json!({ "name": "Receipts by size", "query": "in:Receipts type:pdf sort:largest" }))).await;
+    assert_eq!((status, list[0]["name"].as_str()), (StatusCode::OK, Some("Receipts by size")), "{list}");
+    let (_, mail) = e.json("GET", "/api/search/saved", None).await;
+    assert_eq!(mail, json!([]));
+    let (_, views) = e.json("GET", "/api/search/saved?kind=files", None).await;
+    let query = views[0]["query"].as_str().unwrap().to_string();
+    // Opening it: its folder, its order.
+    let (status, body) = e.json("GET", &format!("/api/files/search?q={}", url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>()), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(names(&body), ["a.pdf", "b.pdf"]);
+    let (_, body) = e.json("GET", "/api/files/search?q=type:pdf%20sort:smallest", None).await;
+    assert_eq!(names(&body), ["b.pdf", "c.pdf", "a.pdf"]);
+    let (_, body) = e.json("GET", "/api/files/search?q=type:pdf%20sort:name", None).await;
+    assert_eq!(names(&body), ["a.pdf", "b.pdf", "c.pdf"]);
+    let id = views[0]["id"].as_i64().unwrap();
+    let (status, list) = e.json("DELETE", &format!("/api/search/saved/{id}?kind=files"), None).await;
+    assert_eq!((status, list), (StatusCode::OK, json!([])));
+}
+
+// ---------------------------------------------------------------------------
 // Quick edits of pictures (#107)
 // ---------------------------------------------------------------------------
 

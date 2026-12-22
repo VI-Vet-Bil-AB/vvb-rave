@@ -2155,6 +2155,11 @@
         "label": "Duplicados",
         "description": "El mismo archivo añadido dos veces",
         "keywords": "duplicado, mismo archivo, copia, ya existe, duplicate"
+      },
+      "filesViews": {
+        "label": "Vistas guardadas",
+        "description": "Búsquedas de Archivos con un nombre",
+        "keywords": "vista guardada, búsqueda guardada, carpeta inteligente, carpeta virtual, filtro, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "desde {date}",
       "retentionInTrash": "en la papelera",
       "duplicates": "Duplicados",
-      "duplicatesHint": "Cuando subes o guardas un archivo que Archivos ya tiene (el mismo contenido), Rave dice dónde está y pregunta antes de añadir una segunda copia. Las reglas de filtro y las importaciones omiten esos archivos y los cuentan. Por WebDAV se guarda la copia que pidas, como en cualquier unidad."
+      "duplicatesHint": "Cuando subes o guardas un archivo que Archivos ya tiene (el mismo contenido), Rave dice dónde está y pregunta antes de añadir una segunda copia. Las reglas de filtro y las importaciones omiten esos archivos y los cuentan. Por WebDAV se guarda la copia que pidas, como en cualquier unidad.",
+      "views": "Vistas guardadas",
+      "viewsHint": "Búsquedas de Archivos guardadas con un nombre, en la barra lateral de Archivos. Guarda una con el marcador junto a la búsqueda.",
+      "viewsNone": "Aún no hay vistas guardadas."
     },
     "activity": {
       "title": "Actividad",
@@ -7130,7 +7138,8 @@
         "content": "Una palabra en el texto del archivo",
         "in": "En una carpeta (su ruta) o en la papelera",
         "size": "Mayor o menor que un tamaño (k, M, G)",
-        "date": "Modificado después o antes de una fecha"
+        "date": "Modificado después o antes de una fecha",
+        "sort": "El orden de los resultados (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} de {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Bloqueo de conservación de {name} desactivado",
       "reauthTitle": "Confirma que eres tú",
       "reauthDescription": "Vuelve a introducir tu contraseña, y tu segundo paso si tienes uno, para conservar archivos menos tiempo. No se te volverá a pedir durante diez minutos."
+    },
+    "views": {
+      "title": "Vistas guardadas",
+      "save": "Guardar como vista",
+      "saveTitle": "Guardar esta búsqueda como vista",
+      "saveDescription": "La vista aparece en la barra lateral de Archivos en todos tus dispositivos y muestra lo que coincide con la búsqueda al abrirla.",
+      "name": "Nombre",
+      "namePlaceholder": "Recibos 2026",
+      "sort": "Orden",
+      "sorts": {
+        "relevance": "Mejor coincidencia primero",
+        "name": "Nombre (A a Z)",
+        "newest": "Más recientes primero",
+        "oldest": "Más antiguos primero",
+        "largest": "Más grandes primero",
+        "smallest": "Más pequeños primero",
+        "type": "Por tipo"
+      },
+      "search": "Búsqueda:",
+      "folderHint": "Para limitar la vista a una carpeta, pon in:Carpeta/Subcarpeta en la búsqueda.",
+      "saved": "Vista «{name}» guardada",
+      "remove": "Quitar {name}"
     }
   },
   "imageMenu": {

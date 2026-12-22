@@ -2155,6 +2155,11 @@
         "label": "Duplicados",
         "description": "O mesmo arquivo adicionado duas vezes",
         "keywords": "duplicado, mesmo arquivo, cópia, já existe, duplicate"
+      },
+      "filesViews": {
+        "label": "Visualizações salvas",
+        "description": "Buscas de Arquivos salvas com um nome",
+        "keywords": "visualização salva, busca salva, pasta inteligente, pasta virtual, filtro, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "desde {date}",
       "retentionInTrash": "na lixeira",
       "duplicates": "Duplicados",
-      "duplicatesHint": "Quando você envia ou salva um arquivo que Arquivos já tem (o mesmo conteúdo), o Rave diz onde ele está e pergunta antes de adicionar uma segunda cópia. Regras de filtro e importações ignoram esses arquivos e os contam. Pelo WebDAV a cópia é salva como pedido, como em qualquer disco."
+      "duplicatesHint": "Quando você envia ou salva um arquivo que Arquivos já tem (o mesmo conteúdo), o Rave diz onde ele está e pergunta antes de adicionar uma segunda cópia. Regras de filtro e importações ignoram esses arquivos e os contam. Pelo WebDAV a cópia é salva como pedido, como em qualquer disco.",
+      "views": "Visualizações salvas",
+      "viewsHint": "Buscas de Arquivos salvas com um nome, na barra lateral de Arquivos. Salve uma com o marcador ao lado da busca.",
+      "viewsNone": "Nenhuma visualização salva ainda."
     },
     "activity": {
       "title": "Atividade",
@@ -7130,7 +7138,8 @@
         "content": "Uma palavra no texto do arquivo",
         "in": "Em uma pasta (o caminho dela) ou na lixeira",
         "size": "Maior ou menor que um tamanho (k, M, G)",
-        "date": "Alterado depois ou antes de uma data"
+        "date": "Alterado depois ou antes de uma data",
+        "sort": "A ordem dos resultados (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} de {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Bloqueio de retenção de {name} desativado",
       "reauthTitle": "Confirme que é você",
       "reauthDescription": "Digite sua senha novamente, e sua segunda etapa se tiver uma, para manter arquivos por menos tempo. Isso não será pedido de novo por dez minutos."
+    },
+    "views": {
+      "title": "Visualizações salvas",
+      "save": "Salvar como visualização",
+      "saveTitle": "Salvar esta busca como visualização",
+      "saveDescription": "A visualização aparece na barra lateral de Arquivos em todos os seus dispositivos e mostra o que corresponde à busca ao abri-la.",
+      "name": "Nome",
+      "namePlaceholder": "Recibos 2026",
+      "sort": "Ordem",
+      "sorts": {
+        "relevance": "Melhor correspondência primeiro",
+        "name": "Nome (A a Z)",
+        "newest": "Mais recentes primeiro",
+        "oldest": "Mais antigos primeiro",
+        "largest": "Maiores primeiro",
+        "smallest": "Menores primeiro",
+        "type": "Por tipo"
+      },
+      "search": "Busca:",
+      "folderHint": "Para limitar a visualização a uma pasta, coloque in:Pasta/Subpasta na busca.",
+      "saved": "Visualização “{name}” salva",
+      "remove": "Remover {name}"
     }
   },
   "imageMenu": {

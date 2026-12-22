@@ -2155,6 +2155,11 @@
         "label": "Duplicaten",
         "description": "Hetzelfde bestand twee keer toegevoegd",
         "keywords": "duplicaat, dubbel, zelfde bestand, kopie, bestaat al, duplicate"
+      },
+      "filesViews": {
+        "label": "Opgeslagen weergaven",
+        "description": "Zoekopdrachten in Bestanden onder een naam",
+        "keywords": "opgeslagen weergave, opgeslagen zoekopdracht, slimme map, virtuele map, filter, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "sinds {date}",
       "retentionInTrash": "in de prullenbak",
       "duplicates": "Duplicaten",
-      "duplicatesHint": "Als je een bestand uploadt of opslaat dat Bestanden al heeft (dezelfde inhoud), zegt Rave waar het staat en vraagt het voordat er een tweede kopie bijkomt. Filterregels en imports slaan zulke bestanden over en tellen ze. Via WebDAV wordt een kopie opgeslagen zoals gevraagd, net als op elke schijf."
+      "duplicatesHint": "Als je een bestand uploadt of opslaat dat Bestanden al heeft (dezelfde inhoud), zegt Rave waar het staat en vraagt het voordat er een tweede kopie bijkomt. Filterregels en imports slaan zulke bestanden over en tellen ze. Via WebDAV wordt een kopie opgeslagen zoals gevraagd, net als op elke schijf.",
+      "views": "Opgeslagen weergaven",
+      "viewsHint": "Zoekopdrachten in Bestanden opgeslagen onder een naam, in de zijbalk van Bestanden. Sla er een op met de bladwijzer naast de zoekbalk.",
+      "viewsNone": "Nog geen opgeslagen weergaven."
     },
     "activity": {
       "title": "Activiteit",
@@ -7130,7 +7138,8 @@
         "content": "Een woord in de tekst van het bestand",
         "in": "In een map (het pad ervan), of in de prullenbak",
         "size": "Groter of kleiner dan een grootte (k, M, G)",
-        "date": "Gewijzigd na of voor een datum"
+        "date": "Gewijzigd na of voor een datum",
+        "sort": "De volgorde van de resultaten (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} van {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Bewaarslot op {name} uitgezet",
       "reauthTitle": "Bevestig dat jij het bent",
       "reauthDescription": "Voer je wachtwoord opnieuw in, en je tweede stap als je die hebt, om bestanden korter te bewaren. Je wordt tien minuten niet opnieuw gevraagd."
+    },
+    "views": {
+      "title": "Opgeslagen weergaven",
+      "save": "Opslaan als weergave",
+      "saveTitle": "Deze zoekopdracht opslaan als weergave",
+      "saveDescription": "De weergave staat in de zijbalk van Bestanden op al je apparaten en toont bij openen wat bij de zoekopdracht past.",
+      "name": "Naam",
+      "namePlaceholder": "Bonnen 2026",
+      "sort": "Volgorde",
+      "sorts": {
+        "relevance": "Beste overeenkomst eerst",
+        "name": "Naam (A tot Z)",
+        "newest": "Nieuwste eerst",
+        "oldest": "Oudste eerst",
+        "largest": "Grootste eerst",
+        "smallest": "Kleinste eerst",
+        "type": "Op type"
+      },
+      "search": "Zoekopdracht:",
+      "folderHint": "Zet in:Map/Submap in de zoekopdracht om de weergave tot één map te beperken.",
+      "saved": "Weergave ‘{name}’ opgeslagen",
+      "remove": "{name} verwijderen"
     }
   },
   "imageMenu": {

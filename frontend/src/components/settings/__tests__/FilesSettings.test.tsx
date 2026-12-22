@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FilesSettings } from "../FilesSettings";
 import type { LockedFolder, FilesSettings as Settings } from "@/types/files";
 
-const { state, mutate, setFilesPlace } = vi.hoisted(() => ({
-  state: { data: undefined as Settings | undefined, locks: [] as LockedFolder[] },
+const { state, mutate, setFilesPlace, removeView } = vi.hoisted(() => ({
+  state: { data: undefined as Settings | undefined, locks: [] as LockedFolder[], views: [] as { id: number; name: string; query: string }[] },
   mutate: vi.fn(),
   setFilesPlace: vi.fn(),
+  removeView: vi.fn(),
 }));
 
 vi.mock("@/hooks/useFiles", () => ({
@@ -15,6 +16,10 @@ vi.mock("@/hooks/useFiles", () => ({
   useUpdateFilesSettings: () => ({ mutate, isPending: false }),
 }));
 vi.mock("@/hooks/useFileRetention", () => ({ useRetentionLocks: () => ({ data: state.locks, isLoading: false, error: null }) }));
+vi.mock("@/hooks/useSavedSearches", () => ({
+  useSavedSearches: () => ({ data: state.views }),
+  useDeleteSavedSearch: () => ({ mutate: removeView }),
+}));
 vi.mock("@/stores/useUiStore", () => ({ useUiStore: (pick: (s: { setFilesPlace: typeof setFilesPlace }) => unknown) => pick({ setFilesPlace }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -23,6 +28,7 @@ describe("FilesSettings", () => {
     vi.clearAllMocks();
     state.data = undefined;
     state.locks = [];
+    state.views = [];
   });
 
   it("waits for the settings before the switch can be used", () => {
@@ -78,4 +84,15 @@ describe("FilesSettings", () => {
     expect(setFilesPlace).toHaveBeenCalledWith("7", true);
   });
 
+  it("lists the saved views to open or remove", () => {
+    state.data = { searchable_pdf: false, ocr: true };
+    state.views = [{ id: 3, name: "Receipts", query: "in:Receipts sort:newest" }];
+    const { container } = render(<FilesSettings />);
+    expect(container.querySelector("#setting-files-views")).toBeTruthy();
+    expect(screen.getByText("in:Receipts sort:newest")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Receipts" }));
+    expect(removeView).toHaveBeenCalledWith(3, expect.anything());
+    fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0]);
+    expect(setFilesPlace).toHaveBeenCalledWith("search:in:Receipts sort:newest", true);
+  });
 });

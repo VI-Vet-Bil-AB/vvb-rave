@@ -2155,6 +2155,11 @@
         "label": "Duplicati",
         "description": "Lo stesso file aggiunto due volte",
         "keywords": "duplicato, stesso file, copia, già presente, duplicate"
+      },
+      "filesViews": {
+        "label": "Viste salvate",
+        "description": "Ricerche di File salvate con un nome",
+        "keywords": "vista salvata, ricerca salvata, cartella smart, cartella virtuale, filtro, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "dal {date}",
       "retentionInTrash": "nel cestino",
       "duplicates": "Duplicati",
-      "duplicatesHint": "Quando carichi o salvi un file che File ha già (lo stesso contenuto), Rave dice dov’è e chiede prima di aggiungere una seconda copia. Le regole dei filtri e le importazioni saltano questi file e li contano. Via WebDAV la copia richiesta viene salvata, come su qualsiasi disco."
+      "duplicatesHint": "Quando carichi o salvi un file che File ha già (lo stesso contenuto), Rave dice dov’è e chiede prima di aggiungere una seconda copia. Le regole dei filtri e le importazioni saltano questi file e li contano. Via WebDAV la copia richiesta viene salvata, come su qualsiasi disco.",
+      "views": "Viste salvate",
+      "viewsHint": "Ricerche di File salvate con un nome, nella barra laterale di File. Salvane una con il segnalibro accanto alla ricerca.",
+      "viewsNone": "Ancora nessuna vista salvata."
     },
     "activity": {
       "title": "Attività",
@@ -7130,7 +7138,8 @@
         "content": "Una parola nel testo del file",
         "in": "In una cartella (il suo percorso) o nel cestino",
         "size": "Più grande o più piccolo di una dimensione (k, M, G)",
-        "date": "Modificato dopo o prima di una data"
+        "date": "Modificato dopo o prima di una data",
+        "sort": "L’ordine dei risultati (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} di {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Blocco di conservazione di {name} disattivato",
       "reauthTitle": "Conferma che sei tu",
       "reauthDescription": "Inserisci di nuovo la password, e il secondo passaggio se ne hai uno, per conservare i file per meno tempo. Non ti verrà richiesto di nuovo per dieci minuti."
+    },
+    "views": {
+      "title": "Viste salvate",
+      "save": "Salva come vista",
+      "saveTitle": "Salva questa ricerca come vista",
+      "saveDescription": "La vista compare nella barra laterale di File su tutti i tuoi dispositivi e mostra ciò che corrisponde alla ricerca quando la apri.",
+      "name": "Nome",
+      "namePlaceholder": "Ricevute 2026",
+      "sort": "Ordine",
+      "sorts": {
+        "relevance": "Migliore corrispondenza prima",
+        "name": "Nome (A-Z)",
+        "newest": "Più recenti prima",
+        "oldest": "Meno recenti prima",
+        "largest": "Più grandi prima",
+        "smallest": "Più piccoli prima",
+        "type": "Per tipo"
+      },
+      "search": "Ricerca:",
+      "folderHint": "Per limitare la vista a una cartella, metti in:Cartella/Sottocartella nella ricerca.",
+      "saved": "Vista «{name}» salvata",
+      "remove": "Rimuovi {name}"
     }
   },
   "imageMenu": {

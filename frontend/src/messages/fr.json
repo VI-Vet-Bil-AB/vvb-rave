@@ -2155,6 +2155,11 @@
         "label": "Doublons",
         "description": "Le même fichier ajouté deux fois",
         "keywords": "doublon, même fichier, copie, déjà présent, duplicate"
+      },
+      "filesViews": {
+        "label": "Vues enregistrées",
+        "description": "Recherches de Fichiers enregistrées sous un nom",
+        "keywords": "vue enregistrée, recherche enregistrée, dossier intelligent, dossier virtuel, filtre, saved view"
       }
     },
     "mailbox": {
@@ -3526,7 +3531,10 @@
       "retentionSince": "depuis le {date}",
       "retentionInTrash": "dans la corbeille",
       "duplicates": "Doublons",
-      "duplicatesHint": "Quand vous envoyez ou enregistrez un fichier que Fichiers a déjà (le même contenu), Rave indique où il se trouve et demande avant d’ajouter une seconde copie. Les règles de filtre et les imports ignorent ces fichiers et les comptent. Par WebDAV, la copie demandée est enregistrée, comme sur n’importe quel disque."
+      "duplicatesHint": "Quand vous envoyez ou enregistrez un fichier que Fichiers a déjà (le même contenu), Rave indique où il se trouve et demande avant d’ajouter une seconde copie. Les règles de filtre et les imports ignorent ces fichiers et les comptent. Par WebDAV, la copie demandée est enregistrée, comme sur n’importe quel disque.",
+      "views": "Vues enregistrées",
+      "viewsHint": "Recherches de Fichiers enregistrées sous un nom, dans la barre latérale de Fichiers. Enregistrez-en une avec le signet à côté de la recherche.",
+      "viewsNone": "Aucune vue enregistrée pour l’instant."
     },
     "activity": {
       "title": "Activité",
@@ -7130,7 +7138,8 @@
         "content": "Un mot dans le texte du fichier",
         "in": "Dans un dossier (son chemin), ou dans la corbeille",
         "size": "Plus grand ou plus petit qu’une taille (k, M, G)",
-        "date": "Modifié après ou avant une date"
+        "date": "Modifié après ou avant une date",
+        "sort": "L’ordre des résultats (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} sur {total}",
@@ -7399,6 +7408,28 @@
       "offToast": "Verrou de conservation de {name} désactivé",
       "reauthTitle": "Confirmez que c’est vous",
       "reauthDescription": "Saisissez à nouveau votre mot de passe, et votre deuxième étape si vous en avez une, pour conserver des fichiers moins longtemps. Cela ne vous sera pas redemandé pendant dix minutes."
+    },
+    "views": {
+      "title": "Vues enregistrées",
+      "save": "Enregistrer comme vue",
+      "saveTitle": "Enregistrer cette recherche comme vue",
+      "saveDescription": "La vue apparaît dans la barre latérale de Fichiers sur tous vos appareils et montre ce qui correspond à la recherche quand vous l’ouvrez.",
+      "name": "Nom",
+      "namePlaceholder": "Reçus 2026",
+      "sort": "Ordre",
+      "sorts": {
+        "relevance": "Meilleure correspondance d’abord",
+        "name": "Nom (A à Z)",
+        "newest": "Les plus récents d’abord",
+        "oldest": "Les plus anciens d’abord",
+        "largest": "Les plus grands d’abord",
+        "smallest": "Les plus petits d’abord",
+        "type": "Par type"
+      },
+      "search": "Recherche :",
+      "folderHint": "Pour limiter la vue à un dossier, mettez in:Dossier/Sous-dossier dans la recherche.",
+      "saved": "Vue « {name} » enregistrée",
+      "remove": "Retirer {name}"
     }
   },
   "imageMenu": {

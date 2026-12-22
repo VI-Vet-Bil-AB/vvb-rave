@@ -788,6 +788,7 @@ export function FilesPanel() {
         <div className="relative">
           <FilesSearchBar
             value={place.kind === "search" ? place.query : virtual ? mailQuery : ""}
+            canSaveView={place.kind === "search"}
           onSearch={(q) => {
             if (virtual) setMailQuery(q);
             else if (q) goTo({ kind: "search", query: q });
