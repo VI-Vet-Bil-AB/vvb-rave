@@ -167,6 +167,13 @@ impl Indexer {
             WAITING.lock().unwrap_or_else(|e| e.into_inner()).insert(user.to_string());
             WAKE.notify_one();
         }
+        // New files whose text is known already (the same bytes as another
+        // file's): their document date and rules now.
+        if done.added + done.replaced > 0 {
+            // Tests read with an extractor of their own (`settle`).
+            let has_reader = crate::search::extract::global().is_some() || cfg!(test);
+            super::docs::auto::process(&self.pools, &self.engine, user, has_reader).await;
+        }
         Ok(done)
     }
 
@@ -320,6 +327,8 @@ impl Indexer {
             };
             tokio::task::spawn_blocking(move || ix3.set_result(&sha, &outcome)).await.map_err(|e| e.to_string())??;
             read += 1;
+            // New files: the document date from the text, the document rules.
+            super::docs::auto::process(&self.pools, &self.engine, user, true).await;
             // Scans and photos of documents: a searchable PDF, when the user
             // wants one (Settings → Files), with the OCR.
             if let (Some(data), Some(text), Some(maker), Some(ocr)) = (read_data, text, super::searchable::global(), x.ocr.as_deref()) {
