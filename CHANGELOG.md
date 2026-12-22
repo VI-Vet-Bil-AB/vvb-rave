@@ -6,6 +6,8 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+## [0.25.0] – 2026-12-22
+
 ### Added
 
 - **Which PGP key each address uses.** In Settings → Accounts, an address with a PGP key of its own has a small *PGP* chip, and its details say which key it uses and why (assigned to the address, or its user ID carries the address). *Change* picks another of your keys, with a warning when the key's user IDs lack the address (other mail programs may show such mail as not from the sender), or goes back to automatic; an address without a key links to creating or importing one. Mail is now signed with the From address's key rather than always your newest key.
@@ -49,6 +51,17 @@ version may change configuration or behaviour. Details of each change are in
 - **Chat files over 20 MB to the internal homeserver no longer fail.** Rave said it took files up to 50 MB, but the bundled homeserver's own limit was 20 MB, so larger ones were refused after uploading; its limit now follows Rave's.
 - **A call answered on the phone no longer leaves the chat unread**. The bridges post a line in the chat for each incoming call (WhatsApp's "Incoming call. Use the WhatsApp app to answer.") but send nothing when you answer it on your phone, so the chat stayed unread and you got a notification for it. Such call lines now stay in the chat without making it unread, counting on the Chat icon or the app badge, or sending a notification. Calls the network reports as missed or rejected still do, and other new messages in the chat count as before.
 - **Activity's From and To dates follow the Date format setting**: with ISO they are typed as 2026-12-21, like the calendar's fields, instead of in the browser's date field and language.
+
+### Known issues
+
+- **A missed WhatsApp call gives no notification in Rave.** The WhatsApp bridge posts the same "Incoming call" line whether you answer the call on your phone or miss it, so Rave no longer counts call lines as unread or pushes them (answered calls left chats unread before). The phone's WhatsApp still shows missed calls; a change to the bridge that tells the two apart is on its way upstream.
+- **The document editors for Files are only in the Docker stack.** The all-in-one image (and the Synology, TrueNAS and Unraid apps that run it), the CasaOS and umbrelOS apps and the Debian/Proxmox install have the Office previews but not the editors yet.
+- **Turning a Google account's calendar off with *Keep the events* a second time** makes a second copy of the kept calendar.
+- **Repeating events with extra dates (RDATE) from other apps:** changing the repetition of such a series in Rave's web calendar drops the extra dates, and an imported `.ics` file keeps neither extra nor removed dates (RDATE, EXDATE).
+- **The Debian/Proxmox install with an existing mail server** has no Administration in the web: users and passwords are the mail server's.
+- **WordCraft and GridCraft are temporary builds** from fork releases until the fixes are released upstream.
+
+Thanks to @plasmadice for the thorough walk through Gmail's shortcuts (#156), @turnipy (#157), @Slugger (#151), and everyone else who opened issues.
 
 ## [0.24.0] – 2026-12-21
 
