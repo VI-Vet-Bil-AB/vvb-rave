@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Lo que muestra el lector cuando eliminas el mensaje abierto o lo marcas como spam, también con un atajo de teclado.",
       "afterDeleteNext": "Abrir el siguiente mensaje",
       "afterDeleteList": "Volver a la lista de mensajes",
+      "navNextUnread": "Volver a hacer clic para el siguiente no leído",
+      "navNextUnreadDescription": "Cuando Correo, Chat o Tareas ya se muestra, otro clic en su icono abre el mensaje no leído más antiguo, el chat que lleva más tiempo esperando o el siguiente tablero con cambios, y los clics siguientes los recorren. Un doble clic cuenta como un clic. Desactivado, el icono solo muestra su vista.",
       "snooze": "Posponer correo",
       "snoozeDescription": "Posponer oculta el correo hasta más tarde; vuelve sin leer con una notificación.",
       "snoozeOpen": "Abrir Pospuestos",
@@ -1410,6 +1412,11 @@
         "label": "Después de Eliminar o Spam",
         "description": "Abrir el siguiente mensaje o volver a la lista",
         "keywords": "eliminar, borrar, spam, correo no deseado, siguiente, lista, cerrar"
+      },
+      "navNextUnread": {
+        "label": "Volver a hacer clic para el siguiente no leído",
+        "description": "Otro clic en Correo, Chat o Tareas abre el siguiente no leído",
+        "keywords": "siguiente no leído, icono de correo, abrir el no leído más antiguo, tocar de nuevo, volver a hacer clic, icono de chat, icono de tareas, doble clic"
       },
       "quickFilters": {
         "label": "Filtros rápidos",

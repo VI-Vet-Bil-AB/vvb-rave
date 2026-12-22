@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Wat de leesweergave toont nadat je het geopende bericht verwijdert of als spam markeert, ook met een sneltoets.",
       "afterDeleteNext": "Volgend bericht openen",
       "afterDeleteList": "Terug naar de berichtenlijst",
+      "navNextUnread": "Opnieuw klikken voor de volgende ongelezen",
+      "navNextUnreadDescription": "Als E-mail, Chat of Taken al wordt getoond, opent een nieuwe klik op het pictogram het oudste ongelezen bericht, de chat die het langst wacht of het volgende bord met wijzigingen, en volgende klikken lopen ze door. Een dubbelklik telt als één klik. Uitgeschakeld toont het pictogram alleen zijn weergave.",
       "snooze": "E-mail uitstellen",
       "snoozeDescription": "Uitstellen verbergt e-mail tot later; die komt ongelezen terug met een melding.",
       "snoozeOpen": "Uitgesteld openen",
@@ -1410,6 +1412,11 @@
         "label": "Na Verwijderen of Spam",
         "description": "Volgend bericht openen of terug naar de lijst",
         "keywords": "verwijderen, ongewenst, spam, volgende, lijst, sluiten"
+      },
+      "navNextUnread": {
+        "label": "Opnieuw klikken voor de volgende ongelezen",
+        "description": "Een nieuwe klik op E-mail, Chat of Taken opent de volgende ongelezen",
+        "keywords": "volgende ongelezen, e-mailpictogram, oudste ongelezen openen, opnieuw tikken, opnieuw klikken, chatpictogram, takenpictogram, dubbelklik"
       },
       "quickFilters": {
         "label": "Snelfilters",

@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Was die Leseansicht zeigt, nachdem du die geöffnete Nachricht löschst oder als Spam markierst, auch per Tastenkürzel.",
       "afterDeleteNext": "Nächste Nachricht öffnen",
       "afterDeleteList": "Zurück zur Nachrichtenliste",
+      "navNextUnread": "Erneut klicken für die nächste ungelesene",
+      "navNextUnreadDescription": "Wenn E-Mail, Chat oder Aufgaben bereits angezeigt wird, öffnet ein weiterer Klick auf das Symbol die älteste ungelesene Nachricht, den am längsten wartenden Chat oder das nächste Board mit Änderungen; weitere Klicks gehen sie der Reihe nach durch. Ein Doppelklick zählt als ein Klick. Ausgeschaltet zeigt das Symbol nur seine Ansicht.",
       "snooze": "E-Mails zurückstellen",
       "snoozeDescription": "Zurückstellen blendet E-Mails bis später aus; sie kommen ungelesen mit einer Benachrichtigung zurück.",
       "snoozeOpen": "Zurückgestellt öffnen",
@@ -1410,6 +1412,11 @@
         "label": "Nach Löschen oder Spam",
         "description": "Nächste Nachricht öffnen oder zur Liste zurückkehren",
         "keywords": "löschen, spam, junk, nächste, liste, schließen"
+      },
+      "navNextUnread": {
+        "label": "Erneut klicken für die nächste ungelesene",
+        "description": "Ein weiterer Klick auf E-Mail, Chat oder Aufgaben öffnet die nächste ungelesene",
+        "keywords": "nächste ungelesene, E-Mail-Symbol, älteste ungelesene öffnen, erneut tippen, erneut klicken, Chat-Symbol, Aufgaben-Symbol, Doppelklick"
       },
       "quickFilters": {
         "label": "Schnellfilter",

@@ -69,6 +69,7 @@ export function ReadingSettings() {
     if (prefs?.keyboard_shortcuts && prefs.keyboard_shortcuts !== DEFAULT_SHORTCUT_PRESET) setShortcutPreset(DEFAULT_SHORTCUT_PRESET);
     const defaultSources = senderImagesSetting(DEFAULT_SENDER_IMAGES);
     if (prefs?.sender_images != null && prefs.sender_images !== defaultSources) updatePrefs.mutate({ sender_images: defaultSources });
+    if (prefs?.nav_next_unread === true) updatePrefs.mutate({ nav_next_unread: false });
     if (prefs?.list_avatars_phone === false || prefs?.list_avatars_wide === true) {
       updatePrefs.mutate({ list_avatars_phone: true, list_avatars_wide: false });
     }
@@ -223,6 +224,13 @@ export function ReadingSettings() {
               useUiStore.getState().setAfterDelete(choice);
               updatePrefs.mutate({ after_delete: choice });
             }}
+          />
+        </SettingsRow>
+        <SettingsRow id="setting-nav-next-unread" label={t("navNextUnread")} description={t("navNextUnreadDescription")}>
+          <Switch
+            aria-label={t("navNextUnread")}
+            checked={prefs.nav_next_unread === true}
+            onChange={(on) => updatePrefs.mutate({ nav_next_unread: on })}
           />
         </SettingsRow>
         <SettingsRow id="setting-snooze" label={t("snooze")} description={t("snoozeDescription")}>

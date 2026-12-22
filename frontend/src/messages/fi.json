@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Mitä lukunäkymä näyttää, kun poistat avoimen viestin tai merkitset sen roskapostiksi, myös pikanäppäimellä.",
       "afterDeleteNext": "Avaa seuraava viesti",
       "afterDeleteList": "Palaa viestiluetteloon",
+      "navNextUnread": "Uusi napsautus avaa seuraavan lukemattoman",
+      "navNextUnreadDescription": "Kun Sähköposti, Chat tai Tehtävät on jo näkyvissä, kuvakkeen uusi napsautus avaa vanhimman lukemattoman viestin, pisimpään odottaneen chatin tai seuraavan taulun, jossa on muutoksia, ja seuraavat napsautukset käyvät ne läpi. Kaksoisnapsautus lasketaan yhdeksi napsautukseksi. Pois päältä kuvake vain näyttää näkymänsä.",
       "snooze": "Torkuta postia",
       "snoozeDescription": "Torkutus piilottaa postin myöhemmäksi; se palaa lukemattomana ilmoituksen kanssa.",
       "snoozeOpen": "Avaa Torkutetut",
@@ -1410,6 +1412,11 @@
         "label": "Poiston tai roskapostin jälkeen",
         "description": "Avaa seuraava viesti tai palaa luetteloon",
         "keywords": "poista, roskaposti, spam, seuraava, luettelo, sulje"
+      },
+      "navNextUnread": {
+        "label": "Uusi napsautus avaa seuraavan lukemattoman",
+        "description": "Sähköpostin, Chatin tai Tehtävien uusi napsautus avaa seuraavan lukemattoman",
+        "keywords": "seuraava lukematon, sähköpostikuvake, avaa vanhin lukematon, napauta uudelleen, napsauta uudelleen, chat-kuvake, tehtäväkuvake, kaksoisnapsautus"
       },
       "quickFilters": {
         "label": "Pikasuodattimet",

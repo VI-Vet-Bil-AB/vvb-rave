@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Cosa mostra il lettore quando elimini il messaggio aperto o lo segni come spam, anche con una scorciatoia da tastiera.",
       "afterDeleteNext": "Apri il messaggio successivo",
       "afterDeleteList": "Torna all'elenco dei messaggi",
+      "navNextUnread": "Clic di nuovo per il prossimo non letto",
+      "navNextUnreadDescription": "Quando Posta, Chat o Attività è già mostrato, un altro clic sulla sua icona apre il messaggio non letto più vecchio, la chat che aspetta da più tempo o la bacheca successiva con modifiche, e i clic successivi li scorrono. Un doppio clic conta come un clic. Disattivato, l’icona mostra solo la sua vista.",
       "snooze": "Posticipa la posta",
       "snoozeDescription": "Posticipa nasconde la posta fino a più tardi; torna da leggere con una notifica.",
       "snoozeOpen": "Apri Posticipata",
@@ -1410,6 +1412,11 @@
         "label": "Dopo Elimina o Spam",
         "description": "Apri il messaggio successivo o torna all'elenco",
         "keywords": "elimina, spam, posta indesiderata, successivo, elenco, chiudi"
+      },
+      "navNextUnread": {
+        "label": "Clic di nuovo per il prossimo non letto",
+        "description": "Un altro clic su Posta, Chat o Attività apre il prossimo non letto",
+        "keywords": "prossimo non letto, icona posta, apri il non letto più vecchio, tocca di nuovo, clic di nuovo, icona chat, icona attività, doppio clic"
       },
       "quickFilters": {
         "label": "Filtri rapidi",

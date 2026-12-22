@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Vad läsfönstret visar när du raderar det öppna meddelandet eller markerar det som skräppost, även med ett kortkommando.",
       "afterDeleteNext": "Öppna nästa meddelande",
       "afterDeleteList": "Tillbaka till meddelandelistan",
+      "navNextUnread": "Klicka igen för nästa olästa",
+      "navNextUnreadDescription": "När E-post, Chatt eller Uppgifter redan visas öppnar ett nytt klick på ikonen det äldsta olästa meddelandet, chatten som väntat längst eller nästa tavla med ändringar, och fler klick går igenom dem. Ett dubbelklick räknas som ett klick. Avstängt visar ikonen bara sin vy.",
       "snooze": "Snooza e-post",
       "snoozeDescription": "Snooza döljer e-post till senare; den kommer tillbaka oläst med en avisering.",
       "snoozeOpen": "Öppna Snoozade",
@@ -1410,6 +1412,11 @@
         "label": "Efter Radera eller Skräppost",
         "description": "Öppna nästa meddelande eller gå tillbaka till listan",
         "keywords": "radera, ta bort, skräppost, spam, nästa, lista, stäng"
+      },
+      "navNextUnread": {
+        "label": "Klicka igen för nästa olästa",
+        "description": "Ett nytt klick på E-post, Chatt eller Uppgifter öppnar nästa olästa",
+        "keywords": "nästa olästa, e-postikonen, öppna äldsta olästa, tryck igen, klicka igen, chattikonen, uppgiftsikonen, dubbelklick"
       },
       "quickFilters": {
         "label": "Snabbfilter",
