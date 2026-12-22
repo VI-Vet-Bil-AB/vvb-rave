@@ -9,7 +9,7 @@
 //!   always sent, so turning the setting off mid-word clears the notice.
 //! - WebSocket: `ChatTyping {room, users: [{user_id, name}]}`, the people
 //!   typing in a room now (not the user or their own network accounts), an
-//!   empty list when nobody is (see [`typing_users`]).
+//!   empty list when nobody is (see [`crate::matrix::chat::typing_users`]).
 
 use std::sync::Arc;
 
@@ -51,18 +51,6 @@ pub async fn typing(
     Ok(Json(json!({ "status": "ok" })).into_response())
 }
 
-/// The people in a typing event to show: not the user (`own`: the user or
-/// one of their network accounts), in the order the homeserver gave, each
-/// once.
-pub fn typing_users<'a>(ids: impl IntoIterator<Item = &'a str>, own: impl Fn(&str) -> bool) -> Vec<&'a str> {
-    let mut out: Vec<&str> = Vec::new();
-    for id in ids {
-        if !own(id) && !out.contains(&id) {
-            out.push(id);
-        }
-    }
-    out
-}
 
 
 /// This module's routes (`routes::registry`): signed in, with CSRF; slow ones logged (`matrix::timing`).
@@ -77,20 +65,4 @@ pub(crate) fn routes() -> crate::routes::Routes {
         // Slow requests opening a room, with where the time went (#101).
         .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))
         .authed()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn typing_users_leave_out_the_user_and_repeats() {
-        let own = |id: &str| id == "@me:example.org" || id == "@whatsapp_46700000000:example.org";
-        assert_eq!(
-            typing_users(["@a:example.org", "@me:example.org", "@b:example.org", "@a:example.org", "@whatsapp_46700000000:example.org"], own),
-            vec!["@a:example.org", "@b:example.org"]
-        );
-        assert!(typing_users([], own).is_empty(), "nobody typing");
-        assert!(typing_users(["@me:example.org"], own).is_empty(), "only the user");
-    }
 }

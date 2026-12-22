@@ -517,7 +517,7 @@ async fn offered_for(config: &crate::config::AppConfig, user_hash: &str, offered
     let offered = offered.as_slice();
     #[cfg(feature = "matrix")]
     {
-        if offered.iter().any(|s| s.starts_with("chat.")) && !crate::routes::chat::chat_available(user_hash).await {
+        if offered.iter().any(|s| s.starts_with("chat.")) && !crate::matrix::chat::chat_available(user_hash).await {
             return offered.iter().copied().filter(|s| !s.starts_with("chat.")).collect();
         }
     }

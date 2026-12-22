@@ -167,6 +167,7 @@ use crate::error::AppError;
 use crate::matrix::bridges::{BridgeLogins, LoginError};
 use crate::matrix::external::{self, DeviceLogin, OAuthOutcome};
 use crate::matrix::chat::{self, joined, login_error, manager, room_id};
+pub(crate) use crate::matrix::chat::{chat_available, chat_mode};
 use crate::matrix::{self, Account, UserClient};
 
 /// The recovery key did not open secret storage.
@@ -418,27 +419,6 @@ pub async fn connect_internal(Extension(session): Extension<SessionState>) -> Re
         .await
         .map_err(AppError::BadRequest)?;
     Ok(Json(json!({ "user_id": user_id })).into_response())
-}
-
-/// Which chat a user is offered: `internal` (this server's homeserver),
-/// `external` (their own Matrix account may be connected, or one still is),
-/// or none: then the web app shows no chat at all.
-pub(crate) fn chat_mode(internal: bool, external_allowed: bool, external_connected: bool) -> Option<&'static str> {
-    if internal {
-        Some("internal")
-    } else if external_allowed || external_connected {
-        Some("external")
-    } else {
-        None
-    }
-}
-
-/// Whether chat is offered to the user (see [`chat_mode`]); agent tokens
-/// with chat scopes are made only then.
-pub(crate) async fn chat_available(user: &str) -> bool {
-    let Some(m) = matrix::global() else { return false };
-    let connected = m.get_account(user, Account::External).await.is_some();
-    chat_mode(m.internal().is_some(), m.ext.enabled, connected).is_some()
 }
 
 /// `GET /api/chat/state`: which mode this server runs and whether chat is on.
