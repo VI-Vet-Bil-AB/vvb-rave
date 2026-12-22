@@ -1,8 +1,9 @@
 import { apiGet } from '@/lib/api';
 import type { Identity } from '@/types/identity';
 import type { KeyServerLookupResponse, PgpKeySummary } from '@/types/pgp';
-import { keyForAddress } from './client';
+import { keyForAddress, keyUserIds } from './client';
 import { lookupWkd } from './wkd';
+import { ownKeyFor } from './ownKey';
 
 /** Where a public key came from: `own` (one of the user's own keys), `wkd`,
  *  or the key server's name. */
@@ -52,4 +53,21 @@ export async function lookupPublicKey(email: string): Promise<FoundKey | null> {
   if (!res?.found || !res.public_key || !res.source) return null;
   const key = await keyForAddress({ armored: res.public_key, email }).catch(() => null);
   return key ? { key, source: res.source } : null;
+}
+
+/** The key that signs (and encrypts) mail from `email`, one of the user's
+ *  own addresses: the one Settings → Accounts shows for it (assigned to the
+ *  address, else one whose user IDs carry it), else the newest key. Null
+ *  without keys. */
+export async function ownSigningKey(
+  email: string,
+  keys: PgpKeySummary[],
+  identities: { id: number; email: string }[],
+): Promise<PgpKeySummary | null> {
+  if (keys.length === 0) return null;
+  const emails = new Map<string, string[]>();
+  await Promise.all(
+    keys.map(async (k) => emails.set(k.id, (await keyUserIds(k.public_key).catch(() => null))?.emails ?? [])),
+  );
+  return ownKeyFor(email, keys, identities, (k) => emails.get(k.id))?.key ?? keys[0];
 }

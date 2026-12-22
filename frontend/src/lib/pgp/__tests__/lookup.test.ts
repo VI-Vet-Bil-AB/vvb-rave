@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({
   wkd: vi.fn(),
   keyserver: vi.fn(),
   keyForAddress: vi.fn(),
+  keyUserIds: vi.fn(),
   // The user's own keys (/pgp/keys) and identities (/identities).
   ownKeys: [] as { id: string; identity_id: number | null; public_key: string }[],
   identities: [] as { id: number; email: string }[],
@@ -17,9 +18,9 @@ const apiGet = vi.fn(async (path: string) => {
 
 vi.mock('../wkd', () => ({ lookupWkd: h.wkd }));
 vi.mock('@/lib/api', () => ({ apiGet: (path: string) => apiGet(path) }));
-vi.mock('../client', () => ({ keyForAddress: h.keyForAddress }));
+vi.mock('../client', () => ({ keyForAddress: h.keyForAddress, keyUserIds: h.keyUserIds }));
 
-import { lookupPublicKey } from '../lookup';
+import { lookupPublicKey, ownSigningKey } from '../lookup';
 
 const SERVER_KEY = '-----BEGIN PGP PUBLIC KEY BLOCK-----\nserver\n-----END PGP PUBLIC KEY BLOCK-----';
 const OWN_KEY = '-----BEGIN PGP PUBLIC KEY BLOCK-----\nown\n-----END PGP PUBLIC KEY BLOCK-----';
@@ -101,5 +102,20 @@ describe('lookupPublicKey: own keys, then WKD, then the key servers', () => {
     h.keyserver.mockRejectedValue(new Error('PGP is not enabled'));
     expect(await lookupPublicKey('nobody@example.com')).toBeNull();
     expect(h.keyForAddress).not.toHaveBeenCalled();
+  });
+});
+
+describe('ownSigningKey', () => {
+  const key = (id: string, identity_id: number | null = null) => ({ id, identity_id, fingerprint: id, public_key: id, created_at: 0 });
+  const emails: Record<string, string[]> = { newest: ['me@example.com'], work: ['me@work.example'] };
+
+  beforeEach(() => h.keyUserIds.mockImplementation(async (armored: string) => ({ userIds: [], emails: emails[armored] ?? [] })));
+
+  it('takes the key assigned to the From address, else one whose user IDs carry it, else the newest', async () => {
+    const ids = [{ id: 1, email: 'me@example.com' }, { id: 2, email: 'Me@Work.example' }, { id: 3, email: 'alias@example.com' }];
+    expect((await ownSigningKey('me@work.example', [key('newest'), key('work')], ids))?.id).toBe('work');
+    expect((await ownSigningKey('me@example.com', [key('newest'), key('work', 1)], ids))?.id).toBe('work');
+    expect((await ownSigningKey('alias@example.com', [key('newest'), key('work')], ids))?.id).toBe('newest');
+    expect(await ownSigningKey('me@example.com', [], ids)).toBeNull();
   });
 });
