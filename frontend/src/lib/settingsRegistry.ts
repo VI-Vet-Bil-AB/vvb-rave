@@ -380,6 +380,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   // Calendar
   { tab: "calendars", id: "setting-week-start", key: "weekStart" },
   { tab: "calendars", id: "setting-week-numbers", key: "weekNumbers" },
+  { tab: "calendars", id: "setting-month-density", key: "monthDensity" },
   { tab: "calendars", id: "setting-calendar-tasks", key: "calendarTasks" },
   { tab: "calendars", id: "setting-calendar-sharing", key: "calendarSharing" },
   { tab: "calendars", id: "setting-calendar-accounts", key: "calendarAccounts" },

@@ -622,6 +622,10 @@
       "monday": "Måndag",
       "sunday": "Söndag",
       "weekNumbers": "Veckonummer",
+      "monthDensity": "Månadsvy",
+      "monthDensityDescription": "Kompakt: mindre text och tätare rader, så att fler händelser får plats på varje dag. Sparas på den här enheten.",
+      "monthDensityComfortable": "Luftig",
+      "monthDensityCompact": "Kompakt",
       "tasksInCalendar": "Uppgifter i kalendern",
       "tasksInCalendarDescription": "Uppgifter med förfallodatum visas på sin dag i kalendern. Stäng av en lista vars datum bara är påminnelser.",
       "showListInCalendar": "Visa {name} i kalendern",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Veckonummer",
         "keywords": "vecka, veckonummer"
+      },
+      "monthDensity": {
+        "label": "Månadsvy",
+        "description": "Kompakt: mindre text och tätare rader, så att fler händelser får plats på varje dag. Sparas på den här enheten.",
+        "keywords": "kompakt, täthet, teckenstorlek, textstorlek, mindre, händelser per dag"
       },
       "calendarTasks": {
         "label": "Uppgifter i kalendern",

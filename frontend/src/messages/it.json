@@ -622,6 +622,10 @@
       "monday": "Lunedì",
       "sunday": "Domenica",
       "weekNumbers": "Numeri delle settimane",
+      "monthDensity": "Vista mensile",
+      "monthDensityDescription": "Compatta: testo più piccolo e righe più strette, così in ogni giorno entrano più eventi. Salvata su questo dispositivo.",
+      "monthDensityComfortable": "Comoda",
+      "monthDensityCompact": "Compatta",
       "tasksInCalendar": "Attività nel calendario",
       "tasksInCalendarDescription": "Le attività con una scadenza compaiono nel loro giorno nel calendario. Disattiva un elenco le cui date sono solo promemoria.",
       "showListInCalendar": "Mostra {name} nel calendario",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Numeri delle settimane",
         "keywords": "numero settimana"
+      },
+      "monthDensity": {
+        "label": "Vista mensile",
+        "description": "Compatta: testo più piccolo e righe più strette, così in ogni giorno entrano più eventi. Salvata su questo dispositivo.",
+        "keywords": "compatta, densità, dimensione carattere, dimensione testo, più piccolo, eventi al giorno"
       },
       "calendarTasks": {
         "label": "Attività nel calendario",

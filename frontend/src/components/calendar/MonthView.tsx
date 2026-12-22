@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCalendarStore } from "@/stores/useCalendarStore";
 import { useCalendarEvents } from "@/hooks/useCalendar";
 import { useShownEvents } from "@/hooks/useCalendarQuickList";
@@ -27,6 +27,7 @@ import { EventChip } from "./EventChip";
 import { TaskChip, useTasksByDay } from "./TaskChip";
 import { CalendarContextMenu, type CalendarContextMenuState } from "./CalendarContextMenu";
 import { DayNoteMark, useCalendarDayNotes } from "./dayNotes";
+import { fitMonthDay } from "./monthFit";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { formatCalendarDate } from "@/lib/i18n/format";
@@ -47,8 +48,23 @@ type MonthViewProps = {
 };
 
 export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, stickerCatalog = [], date, background = false }: MonthViewProps) {
-  // Phones show two events per day so six weeks fit on the screen.
-  const maxChips = useIsMobile() ? 2 : 3;
+  const isMobile = useIsMobile();
+  // Compact (Settings → Calendars, per device): smaller, tighter rows, as many
+  // as the day cell's height holds. Comfortable keeps a fixed count.
+  const compact = useCalendarStore((s) => s.monthDensity) === "compact";
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [cellHeight, setCellHeight] = useState(0);
+  useEffect(() => {
+    const node = gridRef.current;
+    if (!compact || !node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const h = entries[0]?.contentRect.height;
+      // Six week rows; 0 while hidden keeps the last answer.
+      if (h) setCellHeight(h / 6);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [compact]);
   const t = useTranslations("calendar");
   const storeDate = useCalendarStore((s) => s.selectedDate);
   const selectedDate = date ?? storeDate;
@@ -164,7 +180,7 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
       </div>
 
       {/* Day grid */}
-      <div className="grid flex-1 grid-cols-7 grid-rows-6">
+      <div ref={gridRef} data-density={compact ? "compact" : "comfortable"} className="grid flex-1 grid-cols-7 grid-rows-6">
         {days.map((day, idx) => {
           const dayKey = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
           const dayEvents = eventsByDay.get(dayKey) ?? [];
@@ -173,6 +189,7 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
           const isCurrentMonth = day.getMonth() === month;
           const isSelected = isSameDay(day, selectedDate);
           const isTodayDate = isToday(day);
+          const fit = fitMonthDay(dayTasks.length, dayEvents.length, { density: compact ? "compact" : "comfortable", isMobile, cellHeight });
 
           return (
             <div
@@ -184,12 +201,13 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
                 setContextMenu({ x: e.clientX, y: e.clientY, type: "day", date: day });
               }}
               className={cn(
-                "relative min-h-0 cursor-pointer border-b border-r border-border p-1 transition-colors hover:bg-accent/50",
+                "relative min-h-0 cursor-pointer border-b border-r border-border transition-colors hover:bg-accent/50",
+                compact ? "p-0.5" : "p-1",
                 !isCurrentMonth && "bg-muted/30",
                 isSelected && "bg-accent",
               )}
             >
-              <div className="mb-0.5 flex items-center gap-0.5">
+              <div className={cn("flex items-center gap-0.5", !compact && "mb-0.5")}>
                 <button
                   type="button"
                   onClick={(e) => handleDayLabelClick(e, day)}
@@ -221,14 +239,16 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
               )}
 
               {/* Event chips (tasks due that day first, with a checkbox) */}
-              <div className="space-y-0.5 overflow-hidden">
-                {dayTasks.slice(0, maxChips).map((task) => (
-                  <TaskChip key={task.id} task={task} timeFormat={timeFormat} />
+              <div className={cn("overflow-hidden", compact ? "space-y-px" : "space-y-0.5")}>
+                {dayTasks.slice(0, fit.tasks).map((task) => (
+                  <TaskChip key={task.id} task={task} size={compact ? "xs" : "sm"} timeFormat={timeFormat} />
                 ))}
-                {dayTasks.length > maxChips && (
-                  <p className="text-[10px] text-muted-foreground">{t("moreTasks", { count: dayTasks.length - maxChips })}</p>
+                {dayTasks.length > fit.tasks && (
+                  <p className={cn("text-muted-foreground", compact ? "truncate text-[9px] leading-3" : "text-[10px]")}>
+                    {t("moreTasks", { count: dayTasks.length - fit.tasks })}
+                  </p>
                 )}
-                {dayEvents.slice(0, maxChips).map((event) => {
+                {dayEvents.slice(0, fit.events).map((event) => {
                   const colors = getEventColorClasses(event.color);
                   return (
                     <EventChip
@@ -238,14 +258,15 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
                       onDoubleClick={(e) => handleEventDoubleClick(e, event)}
                       onContextMenu={handleEventContextMenu}
                       className={cn(
-                        "block w-full truncate rounded px-1 py-0.5 text-left text-[10px] leading-tight",
+                        "block w-full truncate text-left",
+                        compact ? "rounded-sm px-0.5 text-[9px] leading-3" : "rounded px-1 py-0.5 text-[10px] leading-tight",
                         colors.bg,
                         colors.text,
                       )}
                       title={event.title}
                     >
                       {!event.all_day && (
-                        <span className="mr-0.5 opacity-80">
+                        <span className={compact ? "mr-px opacity-70" : "mr-0.5 opacity-80"}>
                           {formatTime(event.start_time, timeFormat)}
                         </span>
                       )}
@@ -253,7 +274,7 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
                     </EventChip>
                   );
                 })}
-                {dayEvents.length > maxChips && (
+                {dayEvents.length > fit.events && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -264,9 +285,12 @@ export function MonthView({ weekStartsOn, showWeekNumbers = false, timeFormat, s
                         title: formatCalendarDate(day, "weekdayDayMonthLong"),
                       });
                     }}
-                    className="text-[10px] text-muted-foreground hover:text-foreground"
+                    className={cn(
+                      "text-muted-foreground hover:text-foreground",
+                      compact ? "block w-full truncate text-left text-[9px] leading-3" : "text-[10px]",
+                    )}
                   >
-                    {t("moreEvents", { count: dayEvents.length - maxChips })}
+                    {t("moreEvents", { count: dayEvents.length - fit.events })}
                   </button>
                 )}
               </div>

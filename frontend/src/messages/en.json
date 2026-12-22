@@ -622,6 +622,10 @@
       "monday": "Monday",
       "sunday": "Sunday",
       "weekNumbers": "Week numbers",
+      "monthDensity": "Month view",
+      "monthDensityDescription": "Compact: smaller text and tighter rows, so more events fit on each day. Saved on this device.",
+      "monthDensityComfortable": "Comfortable",
+      "monthDensityCompact": "Compact",
       "tasksInCalendar": "Tasks in the calendar",
       "tasksInCalendarDescription": "Tasks with a due date are shown on their day in the calendar. Turn off a list whose due dates are only reminders.",
       "showListInCalendar": "Show {name} in the calendar",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Week numbers",
         "keywords": "week number"
+      },
+      "monthDensity": {
+        "label": "Month view",
+        "description": "Compact: smaller text and tighter rows, so more events fit on each day. Saved on this device.",
+        "keywords": "compact, density, font size, text size, smaller, events per day, comfortable"
       },
       "calendarTasks": {
         "label": "Tasks in the calendar",

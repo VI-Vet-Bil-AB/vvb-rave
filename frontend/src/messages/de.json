@@ -622,6 +622,10 @@
       "monday": "Montag",
       "sunday": "Sonntag",
       "weekNumbers": "Kalenderwochen",
+      "monthDensity": "Monatsansicht",
+      "monthDensityDescription": "Kompakt: kleinere Schrift und engere Zeilen, damit mehr Termine an jedem Tag Platz haben. Wird auf diesem Gerät gespeichert.",
+      "monthDensityComfortable": "Komfortabel",
+      "monthDensityCompact": "Kompakt",
       "tasksInCalendar": "Aufgaben im Kalender",
       "tasksInCalendarDescription": "Aufgaben mit Fälligkeitsdatum erscheinen an ihrem Tag im Kalender. Schalte eine Liste aus, deren Daten nur Erinnerungen sind.",
       "showListInCalendar": "{name} im Kalender anzeigen",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Kalenderwochen",
         "keywords": "Kalenderwoche, KW, Wochennummer"
+      },
+      "monthDensity": {
+        "label": "Monatsansicht",
+        "description": "Kompakt: kleinere Schrift und engere Zeilen, damit mehr Termine an jedem Tag Platz haben. Wird auf diesem Gerät gespeichert.",
+        "keywords": "kompakt, dichte, schriftgröße, textgröße, kleiner, termine pro tag"
       },
       "calendarTasks": {
         "label": "Aufgaben im Kalender",

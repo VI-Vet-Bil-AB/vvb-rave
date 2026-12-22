@@ -622,6 +622,10 @@
       "monday": "Mandag",
       "sunday": "Søndag",
       "weekNumbers": "Ugenumre",
+      "monthDensity": "Månedsvisning",
+      "monthDensityDescription": "Kompakt: mindre tekst og tættere rækker, så flere begivenheder kan være på hver dag. Gemmes på denne enhed.",
+      "monthDensityComfortable": "Luftig",
+      "monthDensityCompact": "Kompakt",
       "tasksInCalendar": "Opgaver i kalenderen",
       "tasksInCalendarDescription": "Opgaver med en forfaldsdato vises på deres dag i kalenderen. Slå en liste fra, hvis dens datoer kun er påmindelser.",
       "showListInCalendar": "Vis {name} i kalenderen",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Ugenumre",
         "keywords": "ugenummer"
+      },
+      "monthDensity": {
+        "label": "Månedsvisning",
+        "description": "Kompakt: mindre tekst og tættere rækker, så flere begivenheder kan være på hver dag. Gemmes på denne enhed.",
+        "keywords": "kompakt, tæthed, skriftstørrelse, tekststørrelse, mindre, begivenheder per dag"
       },
       "calendarTasks": {
         "label": "Opgaver i kalenderen",

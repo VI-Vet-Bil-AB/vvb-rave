@@ -15,6 +15,11 @@ holds everything.
 
 - **Month, week and day views**, with week numbers if you want them and stickers on days
   (birthdays, holidays).
+- **Compact month view**: Settings → Calendars → *Month view* → *Compact* gives the month view
+  smaller text (9 px instead of 10), event rows without padding and a smaller time, so a phone
+  shows at least three events a day, and more of each title, before *+N more*. How many fit is
+  worked out from the height of the day, so a taller screen shows more. The choice is kept on
+  each device (compact on the phone, comfortable on the desktop); week and day views don't change.
 - **Rave's own calendars**: events stored on your Rave server, in one calendar or several of your
   own (Family, Work…, see [Your own calendars](#your-own-calendars)), with recurrence (daily, weekly,
   monthly, yearly and the usual rules), all-day events, location, a meeting link and a description.

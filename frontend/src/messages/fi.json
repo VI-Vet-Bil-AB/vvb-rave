@@ -622,6 +622,10 @@
       "monday": "Maanantai",
       "sunday": "Sunnuntai",
       "weekNumbers": "Viikkonumerot",
+      "monthDensity": "Kuukausinäkymä",
+      "monthDensityDescription": "Tiivis: pienempi teksti ja tiiviimmät rivit, jotta kuhunkin päivään mahtuu enemmän tapahtumia. Tallennetaan tähän laitteeseen.",
+      "monthDensityComfortable": "Väljä",
+      "monthDensityCompact": "Tiivis",
       "tasksInCalendar": "Tehtävät kalenterissa",
       "tasksInCalendarDescription": "Tehtävät, joilla on määräpäivä, näkyvät kalenterissa omana päivänään. Poista näkyvistä lista, jonka päivämäärät ovat vain muistutuksia.",
       "showListInCalendar": "Näytä {name} kalenterissa",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Viikkonumerot",
         "keywords": "viikkonumero"
+      },
+      "monthDensity": {
+        "label": "Kuukausinäkymä",
+        "description": "Tiivis: pienempi teksti ja tiiviimmät rivit, jotta kuhunkin päivään mahtuu enemmän tapahtumia. Tallennetaan tähän laitteeseen.",
+        "keywords": "tiivis, tiheys, fonttikoko, tekstin koko, pienempi, tapahtumat päivässä"
       },
       "calendarTasks": {
         "label": "Tehtävät kalenterissa",

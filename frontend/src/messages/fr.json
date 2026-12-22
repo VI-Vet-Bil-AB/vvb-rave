@@ -622,6 +622,10 @@
       "monday": "Lundi",
       "sunday": "Dimanche",
       "weekNumbers": "Numéros de semaine",
+      "monthDensity": "Vue mensuelle",
+      "monthDensityDescription": "Compacte : texte plus petit et lignes plus serrées, pour que plus d’événements tiennent dans chaque jour. Enregistré sur cet appareil.",
+      "monthDensityComfortable": "Confortable",
+      "monthDensityCompact": "Compacte",
       "tasksInCalendar": "Tâches dans le calendrier",
       "tasksInCalendarDescription": "Les tâches avec une échéance s'affichent à leur date dans le calendrier. Désactivez une liste dont les dates ne sont que des rappels.",
       "showListInCalendar": "Afficher {name} dans le calendrier",
@@ -1529,6 +1533,11 @@
       "weekNumbers": {
         "label": "Numéros de semaine",
         "keywords": "numéro de semaine"
+      },
+      "monthDensity": {
+        "label": "Vue mensuelle",
+        "description": "Compacte : texte plus petit et lignes plus serrées, pour que plus d’événements tiennent dans chaque jour. Enregistré sur cet appareil.",
+        "keywords": "compacte, densité, taille de police, taille du texte, plus petit, événements par jour"
       },
       "calendarTasks": {
         "label": "Tâches dans le calendrier",
