@@ -300,6 +300,36 @@ account and sign-in. To remove it for good, delete `/data/chat` with the contain
 8, ... up to 60 s while it keeps failing; Rave keeps running meanwhile. Their logs go to the
 container's log with `[whatsapp]`, `[matrix]`, ... in front.
 
+## Spam scanning
+
+The image has no Rspamd. To scan fetched mail ([what it does](../stack/README.md#spam-scanning)),
+run Rspamd and a Redis beside it and point Rave at it:
+
+```yaml
+services:
+  rave:
+    # ... as above, plus:
+    environment:
+      RSPAMD_URL: http://rspamd:11334
+      RSPAMD_SCAN: "true"
+  rspamd:
+    image: rspamd/rspamd:4.3.4
+    restart: unless-stopped
+    volumes:
+      - ./rspamd/local.d:/etc/rspamd/local.d:ro
+      - ./rspamd/data:/var/lib/rspamd
+  rspamd-redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: redis-server --save "300 1" --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru --protected-mode no
+    volumes:
+      - ./rspamd/redis:/data
+```
+
+with the files of the stack's
+[`rspamd/local.d/`](../stack/rspamd/local.d) in `./rspamd/local.d`. Rspamd's controller has no
+password there, so publish neither of its ports.
+
 ## Ports
 
 | Port | |

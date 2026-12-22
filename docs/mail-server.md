@@ -105,7 +105,9 @@ Rave moves the message to the `\Junk` folder. To teach the spam filter, let Dove
 the move with IMAPSieve, for example to pipe the message to `rspamc learn_spam` (and
 `learn_ham` when it is moved out of Junk again). See the
 [Dovecot IMAPSieve documentation](https://doc.dovecot.org/main/core/plugins/imap_sieve.html).
-With `RSPAMD_URL` set, Rave trains Rspamd itself (spam and ham).
+With `RSPAMD_URL` set, Rave trains Rspamd itself (spam and ham). With `RSPAMD_SCAN=true` too,
+Rspamd also scans the mail Rave fetches from other accounts before it is delivered
+([Spam scanning with Rspamd](other-accounts.md#spam-scanning-with-rspamd)).
 
 ### Shared mailboxes
 

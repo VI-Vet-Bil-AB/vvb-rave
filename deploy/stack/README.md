@@ -302,6 +302,39 @@ Options per account: also fetch the spam folder, run your filters on fetched mai
 default here), fetch the last N days once, deliver into a folder of its own, and clean up the
 source after N days.
 
+## Spam scanning
+
+Fetched mail can be scanned by [Rspamd](https://rspamd.com) before it is delivered. The
+optional `rspamd` profile runs Rspamd 4.3.4 with its own Redis (`redis:8.12.2-alpine`, at most
+256 MB, least recently used keys go first) on a network of their own. Rspamd's image is about
+100 MB. In `.env`:
+
+```
+COMPOSE_PROFILES=rspamd
+RSPAMD_URL=http://rspamd:11334
+RSPAMD_SCAN=true
+```
+
+then `docker compose up -d`. With `RSPAMD_URL` alone Rave only teaches Rspamd (moving mail
+into or out of Junk), as before; `RSPAMD_SCAN=true` also scans.
+
+- New mail from every fetched account's inbox is scanned, the last N days asked for when an
+  account is added too; not the source's spam folder nor imports. Each user can turn it off per
+  account under **Settings → My account → Accounts → Receive**.
+- Rave adds `X-Rave-Spam: Yes` or `No` and `X-Rave-Spam-Score: 7.20 (rspamd: add header)` at
+  the top; copies the sender put there are removed. Subject and body are left alone.
+- The verdict alone moves nothing. The filter condition **Marked as spam by Rspamd** reads the
+  header, e.g. *Marked as spam by Rspamd → Move to Junk*.
+- When Rspamd does not answer within `RSPAMD_SCAN_TIMEOUT_SECS` (5), the mail is delivered
+  unscanned and Rave logs it once.
+
+`rspamd/local.d/` holds the profile's settings: the controller open to the private networks
+(Rave reaches it there; no password), Redis for statistics, greylisting, rate limits and the
+HELO and host name checks off (they are for an MX, not fetched mail), Bayes without
+autolearning (Rave teaches it). Put your own changes in files beside them. Rspamd here never
+sees the connecting IP, so checks on it (SPF, RBLs on the sender's IP) only see what the
+headers say.
+
 ## HTTPS
 
 Rave must be served over HTTPS for anything but a test on `localhost`: sessions use `Secure`
@@ -1217,6 +1250,7 @@ search, the text PDF still is, and a new mail's scanned PDF and PNG are found di
 | `tika/` | Tika's settings and the old OCR image's files, for `compose.tika.yml` only; will be removed. |
 | `chat/init.sh` | Chat profile: makes the homeserver config, bridge registrations and secrets. |
 | `chat/bridge-start.sh` | Chat profile: applies the wiring to a bridge's config, then starts it. |
+| `rspamd/local.d/` | [Spam scanning](#spam-scanning): the `rspamd` profile's settings for Rspamd and its Redis. |
 | `Caddyfile` | The optional HTTPS proxy. |
 | `Caddyfile.editors` | The same with the editors' host name (`RAVE_OFFICE_DOMAIN`), used with `compose.editors.yml`. |
 | `rave-stack` | User management, export, backup and updates. |
