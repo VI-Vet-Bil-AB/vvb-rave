@@ -26,6 +26,7 @@ import {
 } from "@/lib/shortcuts/handlers";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
 import { focusMailSearch } from "@/lib/crossView";
+import { isPhoneLayout } from "@/lib/layout";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
 
 /** Focus the settings search on screen; on a phone's tab page, go to the list first. */
@@ -278,7 +279,8 @@ export function useKeyboardShortcuts() {
 
     /**
      * Show the mail a search finds as the list (Gmail's g s, g a): the
-     * results, with the focus left where it was, so j/k go on to them.
+     * results, with the focus left where it was and the cursor on the first
+     * of them (useFirstRowCursor), so x, o and j/k go on from there.
      */
     function goSearch(query: string) {
       const ui = useUiStore.getState();
@@ -286,6 +288,7 @@ export function useKeyboardShortcuts() {
       ui.setActiveTag(null);
       ui.setSearchQuery(query);
       ui.setSearchActive(true);
+      ui.setListCursorToFirst(true);
       ui.setMobileSearchOpen(true);
       ui.setMobilePanelView("list");
       const el = document.activeElement as HTMLElement | null;
@@ -496,7 +499,10 @@ export function useKeyboardShortcuts() {
           // search results): back to them first. Closing a message leaves the
           // list's cursor on its row (Gmail's u), and clearing the search keeps
           // the open message open, so the folder list comes back at it.
-          if (uid !== null && ui.readingPane === "off") ui.closeMessage();
+          // A selection ends next (issue #166), before the search and the
+          // message beside the list.
+          if (uid !== null && (ui.readingPane === "off" || isPhoneLayout())) ui.closeMessage();
+          else if (ui.selectedMessageUids.length > 0 || ui.bulkSelectMode) ui.clearBulkSelection();
           else if (ui.searchActive) ui.clearSearch();
           else if (uid !== null) ui.closeMessage();
           else return false;

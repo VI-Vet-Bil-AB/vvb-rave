@@ -37,6 +37,7 @@ import type { MessageHeader } from "@/types/message";
 import { formatFolderName } from "./FolderTree";
 import { SnoozePicker } from "./SnoozeMenu";
 import { useBulkActions } from "./useBulkActions";
+import { TagFilterMenu } from "./TagFilterMenu";
 import { DemoLockedMenuItem, useDemo } from "@/components/shared/DemoLocked";
 
 type Panel = "more" | "move" | "tags" | "untag" | "snooze";
@@ -62,7 +63,8 @@ export function SelectionAppBar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setPanel(null), []);
   useClickOutside(menuRef, close, panel !== null);
-  useMenuKeyboard(menuRef, panel !== null, close);
+  // The tag list has its own keys (its filter field).
+  useMenuKeyboard(menuRef, panel !== null && panel !== "tags", close);
 
   const actions = useBulkActions({
     openMove: useCallback(() => setPanel("move"), []),
@@ -185,7 +187,7 @@ export function SelectionAppBar() {
           </div>
         ) : panel !== null ? (
           <div
-            role="menu"
+            role={panel === "tags" ? "dialog" : "menu"}
             data-state="open"
             aria-label={panel === "move" ? t("moveToFolder") : panel === "tags" ? t("addTag") : panel === "untag" ? t("removeTag") : tc("moreActions")}
             className="absolute right-0 top-12 z-50 max-h-[70vh] min-w-[200px] overflow-y-auto rounded-md border border-border bg-popover py-1 shadow-md"
@@ -268,15 +270,14 @@ export function SelectionAppBar() {
               </>
             )}
             {panel === "tags" && (
-              <>
-                {allTags.map((tag) => (
-                  <button key={tag.id} type="button" role="menuitem" data-menu-item onClick={run(() => actions.handleBulkTag(tag.id))} className={itemClass}>
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
-                    {tag.name}
-                  </button>
-                ))}
-                {allTags.length === 0 && <span className="block px-3 py-2 text-sm text-muted-foreground">{t("noTags")}</span>}
-              </>
+              <TagFilterMenu
+                tags={allTags}
+                onPick={(tagId) => run(() => actions.handleBulkTag(tagId))()}
+                onClose={close}
+                closesOnPick
+                emptyLabel={t("noTags")}
+                itemClassName="py-2"
+              />
             )}
             {panel === "untag" &&
               allTags.map((tag) => (

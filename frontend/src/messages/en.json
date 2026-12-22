@@ -199,6 +199,8 @@
       "afterDeleteDescription": "What the reader shows once you delete the open message or mark it as junk, also with a keyboard shortcut.",
       "afterDeleteNext": "Open next message",
       "afterDeleteList": "Return to message list",
+      "navNextUnread": "Click again for the next unread",
+      "navNextUnreadDescription": "When Mail, Chat or Tasks is already shown, clicking its icon again opens the oldest unread message, the chat waiting longest or the next board with changes, and further clicks work through them. A double-click counts as one click. Switched off, the icon only shows its view.",
       "snooze": "Snooze mail",
       "snoozeDescription": "Snooze hides mail until later; it comes back unread with a notification.",
       "snoozeOpen": "Open Snoozed",
@@ -279,6 +281,10 @@
       "swipeActionsDescription": "Swiping a message in the list. Archive deletes instead when the account has no archive folder.",
       "swipeRight": "Swipe right",
       "swipeLeft": "Swipe left",
+      "pressAndHold": "Press and hold",
+      "pressAndHoldDescription": "Pressing and holding a message in the list. With Select, a swipe set to Menu still opens the menu.",
+      "pressAndHoldMenu": "Menu (more actions)",
+      "pressAndHoldSelect": "Select",
       "swipeReader": "Swipe in an open message",
       "swipeReaderDescription": "Previous and next follow the order of the list the message was opened from.",
       "swipeRightReader": "Swipe right in an open message",
@@ -1411,6 +1417,11 @@
         "description": "Open the next message or return to the list",
         "keywords": "delete, junk, spam, next, list, advance, close"
       },
+      "navNextUnread": {
+        "label": "Click again for the next unread",
+        "description": "Clicking Mail, Chat or Tasks again opens the next unread",
+        "keywords": "next unread, mail icon, open oldest unread, tap again, click again, chat icon, tasks icon, double-click"
+      },
       "quickFilters": {
         "label": "Quick filters",
         "description": "Chips above the message list: unread, starred, attachments",
@@ -1435,6 +1446,11 @@
         "label": "Swipe actions",
         "description": "Swiping a message in the list",
         "keywords": "swipe, gesture, archive, phone, menu, long press, more actions, right-click"
+      },
+      "pressAndHold": {
+        "label": "Press and hold",
+        "description": "Pressing and holding a message in the list",
+        "keywords": "long press, press and hold, tap and hold, select, selection mode, multiple, phone, menu"
       },
       "swipeReader": {
         "label": "Swipe in an open message",
@@ -1876,6 +1892,11 @@
         "description": "Save scans and photos of documents as searchable PDFs",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, text layer"
       },
+      "scanFolders": {
+        "label": "Scan folders",
+        "description": "Folders and tags for scans, and shortcuts on the app icon",
+        "keywords": "scan folders, scan, presets, shortcut, shortcuts, private, company, tag, launcher, home screen"
+      },
       "activityLog": {
         "label": "Activity log",
         "description": "What Rave did for you: fetches, cleanup and moves at your other accounts",
@@ -2145,6 +2166,31 @@
         "label": "Add an outgoing server (SMTP)",
         "description": "An address that sends through Mailgun, your provider or another SMTP server",
         "keywords": "smtp, outgoing server, send through, send as, external smtp, add server"
+      },
+      "filesRetention": {
+        "label": "Retention locks",
+        "description": "Folders that keep their files for years",
+        "keywords": "retention, keep for years, bookkeeping, accounting, archive, receipts, lock, legal hold"
+      },
+      "filesDuplicates": {
+        "label": "Duplicates",
+        "description": "The same file added twice",
+        "keywords": "duplicate, same file, copy, already in files, dedupe"
+      },
+      "filesViews": {
+        "label": "Saved views",
+        "description": "Files searches kept under a name",
+        "keywords": "saved view, saved search, smart folder, virtual folder, filter, files search"
+      },
+      "documentFields": {
+        "label": "Document fields",
+        "description": "Document types, correspondents and custom fields",
+        "keywords": "paperless, document type, correspondent, custom fields, asn, archive serial number, invoice, receipt, amount, date"
+      },
+      "documentRules": {
+        "label": "Document rules",
+        "description": "Set fields, tag or move new files automatically",
+        "keywords": "paperless, rules, automatic, matching, workflow, consume, invoice, receipt"
       },
       "externalPeople": {
         "label": "People outside Rave",
@@ -2773,7 +2819,14 @@
       "revokeAndRemoveUser": "Revoke and remove user",
       "invitationRevokedUserRemoved": "Invitation for {login} revoked and the user account removed.",
       "invitationRevokedUserKept": "Invitation for {login} revoked. The user account was kept because it has been used (signed in or has data).",
-      "invitationRevokedUserKeptUnchecked": "Invitation for {login} revoked. The user account was kept because Rave could not check whether it has been used."
+      "invitationRevokedUserKeptUnchecked": "Invitation for {login} revoked. The user account was kept because Rave could not check whether it has been used.",
+      "retentionLocks": "Retention locks",
+      "retentionLocksTitle": "Retention locks of {login}",
+      "retentionLocksDescription": "Folders that keep their files for a number of years. Lifting a lock lets the user delete those files again; they see it in their Activity log.",
+      "retentionLocksEmpty": "No folder has a retention lock.",
+      "liftRetention": "Lift",
+      "confirmLiftRetention": "Lift the retention lock on {path} for {login}? Its files can then be deleted.",
+      "retentionLiftedToast": "Retention lock on {path} lifted"
     },
     "appTokens": {
       "title": "App tokens",
@@ -3511,7 +3564,121 @@
       "scans": "Scans and photos of documents",
       "searchablePdf": "Make scans searchable",
       "searchablePdfHint": "When Rave reads the text of a scan or a photo of a document, it saves it as a PDF you can search and copy text from, as a new version: the pages look the same, with the text on them. A photo becomes a PDF (receipt.jpg becomes receipt.pdf). The original stays as the version before, kept for good; restore it to get it back. For files added or changed after this is turned on.",
-      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on."
+      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on.",
+      "scanFolders": {
+        "title": "Scan folders",
+        "description": "Where a scan goes in one tap, such as Private and Company: a folder in My files and, if you like, a tag for every file of the scan.",
+        "add": "Add scan folder",
+        "empty": "No scan folders yet. Add one to save scans to a folder in one tap.",
+        "full": "At most {max} scan folders",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "edit": "Edit {name}",
+        "remove": "Remove {name}",
+        "folderGone": "Folder deleted: choose another",
+        "appHint": "In the Android app each scan folder is also a shortcut on the app icon (long press): it scans straight into that folder, and you can drag it to the home screen.",
+        "addTitle": "Add scan folder",
+        "editTitle": "Edit scan folder",
+        "name": "Name",
+        "namePlaceholder": "Private",
+        "folder": "Folder",
+        "tag": "Tag",
+        "noTag": "No tag",
+        "newTag": "New tag…",
+        "newTagName": "Name of the new tag",
+        "createTag": "Create",
+        "tagHint": "Put on every file of a scan saved here.",
+        "chooseFolder": "Folder for scans",
+        "useFolder": "Use this folder"
+      },
+      "archive": "Bookkeeping and archives",
+      "retention": "Retention locks",
+      "retentionHint": "Folders that keep their files for a number of years. Set one in a folder's details (Keep files…).",
+      "retentionNone": "No folder has a retention lock.",
+      "retentionSince": "since {date}",
+      "retentionInTrash": "in the trash",
+      "duplicates": "Duplicates",
+      "duplicatesHint": "When you upload or save a file Files already has (the same bytes), Rave says where it is and asks before adding a second copy. Filter rules and imports skip such files and count them. Over WebDAV a copy is saved as asked, as on any drive.",
+      "views": "Saved views",
+      "viewsHint": "Files searches kept under a name, in the Files sidebar. Save one with the bookmark beside the Files search.",
+      "viewsNone": "No saved views yet.",
+      "docFields": {
+        "title": "Document fields",
+        "description": "Document types, correspondents and custom fields to describe your documents, as in Paperless. Set them in a file's details, or on several files from the selection. Search with type:, correspondent:, field:, asn:, amount> and date:.",
+        "types": "Document types",
+        "correspondents": "Correspondents",
+        "fields": "Custom fields",
+        "fieldsHint": "Fields of your own, such as an invoice number, an amount or a due date.",
+        "rules": "Document rules",
+        "rulesHint": "When a file is added and its text has been read, each rule whose conditions hold sets its fields, tags or moves the file, in this order. Files already there are not changed.",
+        "noTypes": "No document types yet.",
+        "noCorrespondents": "No correspondents yet. They are also added when you type a new one on a file.",
+        "noFields": "No custom fields yet.",
+        "noRules": "No rules yet.",
+        "newType": "New document type",
+        "newCorrespondent": "New correspondent",
+        "newField": "New field",
+        "add": "Add",
+        "rename": "New name",
+        "renameItem": "Rename {name}",
+        "deleteItem": "Delete {name}",
+        "count": "{count, plural, one {# file} other {# files}}",
+        "confirmDelete": "Delete {name}? {count, plural, one {# file keeps its} other {# files keep their}} other fields.",
+        "confirmDeleteField": "Delete the field {name} and its values on {count, plural, one {# file} other {# files}}?",
+        "confirmDeleteRule": "Delete the rule {name}?",
+        "kind": "Kind",
+        "currency": "Currency",
+        "options": "Options, one per line",
+        "optionsOf": "Options of {name}, one per line",
+        "newRule": "New rule",
+        "editRule": "Edit rule",
+        "saveRule": "Save rule",
+        "ruleOn": "{name} on",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "conditions": "Conditions",
+        "actions": "Actions",
+        "matchMode": "Which conditions",
+        "matchAll": "all must hold",
+        "matchAny": "any one holds",
+        "addCondition": "Add condition",
+        "addAction": "Add action",
+        "removeCondition": "Remove condition",
+        "removeAction": "Remove action",
+        "condition": "Condition",
+        "action": "Action",
+        "value": "Value",
+        "fieldValue": "Field value",
+        "choose": "Choose…",
+        "chooseFolder": "Choose folder",
+        "useFolder": "Use this folder",
+        "yes": "Yes",
+        "no": "No",
+        "stop": "Stop here: later rules do not run on a file this rule matched",
+        "kinds": {
+          "string": "Text",
+          "number": "Number",
+          "monetary": "Amount",
+          "date": "Date",
+          "boolean": "Yes/no",
+          "url": "Web address",
+          "select": "Choice"
+        },
+        "cond": {
+          "text": "Text contains",
+          "name": "Name contains",
+          "regex": "Text matches (regular expression)",
+          "sender": "Mail sender contains",
+          "folder": "Added to folder"
+        },
+        "act": {
+          "type": "Set document type",
+          "correspondent": "Set correspondent",
+          "tag": "Add tag",
+          "move": "Move to folder",
+          "field": "Set field"
+        }
+      }
     },
     "activity": {
       "title": "Activity",
@@ -3554,7 +3721,8 @@
         "quiet": "Quiet checks",
         "invitations": "Invitations",
         "calendarMail": "Calendar replies",
-        "newAccess": "New access"
+        "newAccess": "New access",
+        "fileRetention": "Retention lock"
       },
       "triggers": {
         "auto": "automatic",
@@ -3563,7 +3731,8 @@
         "retry": "retry",
         "resume": "resumed",
         "localMove": "you moved it here",
-        "settings": "account settings"
+        "settings": "account settings",
+        "admin": "an administrator"
       },
       "outcomes": {
         "ok": "Done",
@@ -3615,7 +3784,11 @@
         "calendarRefused": "{method} not from the right sender, ignored",
         "calendarStale": "{method} older than the calendar, ignored",
         "calendarIgnored": "{method} ignored",
-        "newAccess": "Type: {kind}"
+        "newAccess": "Type: {kind}",
+        "retentionSet": "Keep files for {years, plural, one {# year} other {# years}}",
+        "retentionChanged": "From {from} to {to} years",
+        "retentionOff": "Turned off (was {from} years)",
+        "retentionLifted": "Lifted by an administrator (was {from} years)"
       },
       "retention": {
         "title": "History",
@@ -3868,7 +4041,11 @@
     "noteWaiting": "You will be reminded {time} if nobody replies."
   },
   "tags": {
+    "createNamed": "Create tag “{name}”",
+    "filterLabel": "Find or create a tag",
+    "filterPlaceholder": "Find or create a tag…",
     "localOnly": "This mail server does not allow tags (IMAP keywords) in this folder. The tag is kept in Rave only; other mail programs won't see it.",
+    "noMatches": "No matching tags",
     "noTagsYet": "No tags yet",
     "tags": "Tags"
   },
@@ -3887,6 +4064,7 @@
       "cc": "Cc:",
       "via": "via <name>{account}</name>",
       "undisclosed": "undisclosed recipients",
+      "received": "Received {date}",
       "date": "Date:",
       "subject": "Subject:"
     },
@@ -4807,6 +4985,11 @@
       "mailImportNoRoom": "There is not enough room for this: on the server's disk for the file, or in your mailbox for its mail.",
       "mailImportBusy": "Another mail import is running. One runs at a time; stop it or wait until it is done.",
       "mailImportUpload": "The upload did not go through. Choose the file again to go on where it stopped.",
+      "filesDuplicate": "Already in Files: {detail}",
+      "filesRetained": "A retention lock keeps this until {detail}: it can't be deleted or moved out of its folder before then.",
+      "filesRetentionFolderOnly": "Only a folder can keep its files for a number of years.",
+      "docNameTaken": "“{detail}” is already in the list.",
+      "docAsnTaken": "That ASN is already on “{detail}”.",
       "externalIsUser": "That address has a mailbox here. Share with it as a user instead.",
       "externalLimit": "You have shared with as many people outside Rave as you can.",
       "externalAccountDisabled": "This account is turned off. Ask the person who shared with you.",
@@ -6921,7 +7104,11 @@
       "busy": "A scan is already open.",
       "unsupported": "This phone cannot scan (no camera app).",
       "tooLarge": "The scan is too large (at most 50 MB).",
-      "failed": "The scan could not be read. Try again."
+      "failed": "The scan could not be read. Try again.",
+      "presets": "Scan folders",
+      "anotherFolder": "Another folder",
+      "saveTo": "Save to {name}",
+      "taggedWith": "Tagged {tag}"
     },
     "cannotMoveIntoItself": "A folder can't go into itself or a folder inside it.",
     "saveToFilesTitle": "Save to Files",
@@ -6949,7 +7136,10 @@
       "modified": "Modified",
       "size": "Size",
       "type": "Type",
-      "actions": "Actions"
+      "actions": "Actions",
+      "docDate": "Date",
+      "correspondent": "Correspondent",
+      "docType": "Document type"
     },
     "types": {
       "folder": "Folder",
@@ -7097,7 +7287,11 @@
       "conflictMessage": "“{name}” is already there. What should happen with it, and with other names already taken in this upload?",
       "conflictSkip": "Skip them",
       "conflictVersion": "New version",
-      "conflictRename": "Keep both"
+      "conflictRename": "Keep both",
+      "alreadyIn": "Already in Files: {path}",
+      "openExisting": "Open",
+      "uploadAnyway": "Upload anyway",
+      "someDuplicates": "{count, plural, one {# file already in Files} other {# files already in Files}}"
     },
     "search": {
       "placeholder": "Search files",
@@ -7110,7 +7304,8 @@
         "content": "A word in the file's text",
         "in": "In a folder (its path), or in the trash",
         "size": "Larger or smaller than a size (k, M, G)",
-        "date": "Changed after or before a date"
+        "date": "Changed after or before a date",
+        "sort": "The order of the results (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} of {total}",
@@ -7224,7 +7419,8 @@
         "unsafePath": "a path outside the archive (refused)",
         "encrypted": "encrypted",
         "link": "a link",
-        "failed": "failed"
+        "failed": "failed",
+        "duplicate": "already in Files (the same content)"
       },
       "connectedDrive": "Google Drive connected for {email}. You can import it now.",
       "noDriveGranted": "Google didn't grant access to Drive. Connect again and tick \"See and download all your Google Drive files\".",
@@ -7357,6 +7553,80 @@
     "linkToFileHint": "A link to the file in Files opens it as it is then, also after later changes; Attach keeps the file in the note as it is now",
     "pickFile": "Choose a file in Files",
     "pickConfirm": "Choose",
+    "tagFailed": "Uploaded, but the tag could not be added: {error}",
+    "saveAnyway": "Save anyway",
+    "keptByRetention": "{count, plural, one {# item stays in the trash: a retention lock keeps it} other {# items stay in the trash: a retention lock keeps them}}",
+    "retention": {
+      "title": "Retention lock",
+      "none": "No retention lock",
+      "keptYears": "{years, plural, one {Keeps files for # year} other {Keeps files for # years}}",
+      "set": "Keep files…",
+      "change": "Change",
+      "lockedHint": "Files here can't be deleted or moved out of the folder until the end of the year they were added, plus these years. Renaming and new versions are fine.",
+      "heldUntil": "Kept by a retention lock until {date}",
+      "dialogTitle": "Retention lock for {name}",
+      "dialogDescription": "Keep what is in this folder, its subfolders included, for a number of years, as bookkeeping rules ask.",
+      "off": "No retention lock",
+      "keepFor": "Keep files for a number of years",
+      "years": "Years (1 to 30)",
+      "rules": "Each file is kept until the end of the year it was added, plus these years: a receipt added in March 2026 with 7 years is kept through 2033. Until then it can't be deleted, moved out of the folder or have older versions removed. Renaming and new versions are fine.",
+      "shorterNeedsPassword": "A shorter time or no lock asks for your password again, and the change shows in your Activity log.",
+      "setToast": "{name} keeps its files for {years, plural, one {# year} other {# years}}",
+      "offToast": "Retention lock on {name} turned off",
+      "reauthTitle": "Confirm it is you",
+      "reauthDescription": "Enter your password again, and your second step if you have one, to keep files for a shorter time. You will not be asked again for ten minutes."
+    },
+    "views": {
+      "title": "Saved views",
+      "save": "Save as a view",
+      "saveTitle": "Save this search as a view",
+      "saveDescription": "The view is listed in the Files sidebar on all your devices and shows what matches the search when you open it.",
+      "name": "Name",
+      "namePlaceholder": "Receipts 2026",
+      "sort": "Order",
+      "sorts": {
+        "relevance": "Best match first",
+        "name": "Name (A to Z)",
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "largest": "Largest first",
+        "smallest": "Smallest first",
+        "type": "By type"
+      },
+      "search": "Search:",
+      "folderHint": "To keep a view to one folder, put in:Folder/Subfolder in the search.",
+      "saved": "View “{name}” saved",
+      "remove": "Remove {name}"
+    },
+    "document": {
+      "title": "Document",
+      "date": "Date",
+      "dateHint": "Not set: lists show when it was added.",
+      "dateAuto": "Read from the text.",
+      "readDate": "Read the date from the text",
+      "noDateFound": "No date found in the file's text.",
+      "correspondent": "Correspondent",
+      "type": "Document type",
+      "none": "None",
+      "asn": "ASN",
+      "asnHint": "Archive serial number: the number on the paper copy",
+      "nextAsn": "Next free number",
+      "addField": "Add field",
+      "removeField": "Remove {name}",
+      "notes": "Notes",
+      "notePlaceholder": "Write a note…",
+      "addNote": "Add note",
+      "deleteNote": "Delete note",
+      "noteBy": "{author}, {date}",
+      "agent": "an agent",
+      "bulk": "Document",
+      "bulkHint": "Set the document type, correspondent or date of the selected files",
+      "bulkTitle": "Document fields of {count, plural, one {# file} other {# files}}",
+      "bulkDone": "{count, plural, one {# file} other {# files}} updated",
+      "keep": "Keep as is",
+      "clear": "Clear",
+      "apply": "Apply"
+    },
     "external": {
       "title": "Share with someone outside Rave",
       "hint": "They get an email with a link to choose a password, then see what you share here, read only. Nothing else of Rave.",

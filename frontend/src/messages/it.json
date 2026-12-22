@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Cosa mostra il lettore quando elimini il messaggio aperto o lo segni come spam, anche con una scorciatoia da tastiera.",
       "afterDeleteNext": "Apri il messaggio successivo",
       "afterDeleteList": "Torna all'elenco dei messaggi",
+      "navNextUnread": "Clic di nuovo per il prossimo non letto",
+      "navNextUnreadDescription": "Quando Posta, Chat o Attività è già mostrato, un altro clic sulla sua icona apre il messaggio non letto più vecchio, la chat che aspetta da più tempo o la bacheca successiva con modifiche, e i clic successivi li scorrono. Un doppio clic conta come un clic. Disattivato, l’icona mostra solo la sua vista.",
       "snooze": "Posticipa la posta",
       "snoozeDescription": "Posticipa nasconde la posta fino a più tardi; torna da leggere con una notifica.",
       "snoozeOpen": "Apri Posticipata",
@@ -279,6 +281,10 @@
       "swipeActionsDescription": "Scorrere un messaggio nell'elenco. Archivia elimina invece se l'account non ha una cartella Archivio.",
       "swipeRight": "Scorri a destra",
       "swipeLeft": "Scorri a sinistra",
+      "pressAndHold": "Tieni premuto",
+      "pressAndHoldDescription": "Tenere premuto un messaggio nell’elenco. Con Seleziona, uno scorrimento impostato su Menu apre ancora il menu.",
+      "pressAndHoldMenu": "Menu (altre azioni)",
+      "pressAndHoldSelect": "Seleziona",
       "swipeReader": "Scorri in un messaggio aperto",
       "swipeReaderDescription": "Precedente e successivo seguono l'ordine dell'elenco da cui è stato aperto il messaggio.",
       "swipeRightReader": "Scorri a destra in un messaggio aperto",
@@ -1411,6 +1417,11 @@
         "description": "Apri il messaggio successivo o torna all'elenco",
         "keywords": "elimina, spam, posta indesiderata, successivo, elenco, chiudi"
       },
+      "navNextUnread": {
+        "label": "Clic di nuovo per il prossimo non letto",
+        "description": "Un altro clic su Posta, Chat o Attività apre il prossimo non letto",
+        "keywords": "prossimo non letto, icona posta, apri il non letto più vecchio, tocca di nuovo, clic di nuovo, icona chat, icona attività, doppio clic"
+      },
       "quickFilters": {
         "label": "Filtri rapidi",
         "description": "Pulsanti sopra l'elenco dei messaggi: da leggere, speciali, allegati",
@@ -1435,6 +1446,11 @@
         "label": "Azioni di scorrimento",
         "description": "Scorrere un messaggio nell'elenco",
         "keywords": "scorri, swipe, gesto, archivia, telefono, menu, pressione prolungata, altre azioni, clic destro"
+      },
+      "pressAndHold": {
+        "label": "Tieni premuto",
+        "description": "Tenere premuto un messaggio nell’elenco",
+        "keywords": "pressione prolungata, tieni premuto, seleziona, modalità selezione, più messaggi, telefono, menu, long press, select"
       },
       "swipeReader": {
         "label": "Scorri in un messaggio aperto",
@@ -1876,6 +1892,11 @@
         "description": "Salva scansioni e foto di documenti come PDF ricercabili",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf ricercabile, scansione, archivio, livello di testo"
       },
+      "scanFolders": {
+        "label": "Cartelle di scansione",
+        "description": "Cartelle ed etichette per le scansioni e scorciatoie sull’icona dell’app",
+        "keywords": "cartelle di scansione, scansiona, scansione, preimpostazioni, scorciatoia, scorciatoie, privato, azienda, etichetta, schermata home"
+      },
       "activityLog": {
         "label": "Registro attività",
         "description": "Cosa ha fatto Rave per te: scaricamenti, pulizia e spostamenti negli altri account",
@@ -2145,6 +2166,31 @@
         "label": "Aggiungi un server in uscita (SMTP)",
         "description": "Un indirizzo che invia tramite Mailgun, il tuo provider o un altro server SMTP",
         "keywords": "smtp, server in uscita, invia tramite, invia come, smtp esterno, aggiungi server"
+      },
+      "filesRetention": {
+        "label": "Blocchi di conservazione",
+        "description": "Cartelle che conservano i file per anni",
+        "keywords": "conservazione, conserva per anni, contabilità, archivio, ricevute, blocco, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplicati",
+        "description": "Lo stesso file aggiunto due volte",
+        "keywords": "duplicato, stesso file, copia, già presente, duplicate"
+      },
+      "filesViews": {
+        "label": "Viste salvate",
+        "description": "Ricerche di File salvate con un nome",
+        "keywords": "vista salvata, ricerca salvata, cartella smart, cartella virtuale, filtro, saved view"
+      },
+      "documentFields": {
+        "label": "Campi documento",
+        "description": "Tipi di documento, corrispondenti e campi personalizzati",
+        "keywords": "paperless, tipo di documento, corrispondente, campi personalizzati, asn, numero di archivio, fattura, ricevuta, importo, data"
+      },
+      "documentRules": {
+        "label": "Regole dei documenti",
+        "description": "Imposta campi, etichette o sposta i nuovi file automaticamente",
+        "keywords": "paperless, regole, automatico, corrispondenza, flusso di lavoro, fattura, ricevuta"
       },
       "externalPeople": {
         "label": "Persone fuori da Rave",
@@ -2773,7 +2819,14 @@
       "revokeAndRemoveUser": "Revoca e rimuovi utente",
       "invitationRevokedUserRemoved": "Invito per {login} revocato e account utente rimosso.",
       "invitationRevokedUserKept": "Invito per {login} revocato. L'account utente è stato mantenuto perché è già stato usato (accesso effettuato o dati presenti).",
-      "invitationRevokedUserKeptUnchecked": "Invito per {login} revocato. L'account utente è stato mantenuto perché Rave non ha potuto verificare se è già stato usato."
+      "invitationRevokedUserKeptUnchecked": "Invito per {login} revocato. L'account utente è stato mantenuto perché Rave non ha potuto verificare se è già stato usato.",
+      "retentionLocks": "Blocchi di conservazione",
+      "retentionLocksTitle": "Blocchi di conservazione di {login}",
+      "retentionLocksDescription": "Cartelle che conservano i file per un numero di anni. Togliendo un blocco l’utente può di nuovo eliminare quei file; lo vede nel suo registro attività.",
+      "retentionLocksEmpty": "Nessuna cartella ha un blocco di conservazione.",
+      "liftRetention": "Togli",
+      "confirmLiftRetention": "Togliere il blocco di conservazione su {path} per {login}? I suoi file potranno essere eliminati.",
+      "retentionLiftedToast": "Blocco di conservazione su {path} tolto"
     },
     "appTokens": {
       "title": "Token per app",
@@ -3511,7 +3564,121 @@
       "scans": "Scansioni e foto di documenti",
       "searchablePdf": "Rendi ricercabili le scansioni",
       "searchablePdfHint": "Quando Rave legge il testo di una scansione o della foto di un documento, lo salva come PDF in cui puoi cercare e copiare testo, come nuova versione: le pagine restano uguali, con il testo sopra. Una foto diventa un PDF (ricevuta.jpg diventa ricevuta.pdf). L’originale resta come versione precedente, conservata per sempre; ripristinala per riaverlo. Vale per i file aggiunti o modificati dopo l’attivazione.",
-      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva."
+      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva.",
+      "scanFolders": {
+        "title": "Cartelle di scansione",
+        "description": "Dove va una scansione con un tocco, per esempio Privato e Azienda: una cartella in I miei file e, se vuoi, un’etichetta per ogni file della scansione.",
+        "add": "Aggiungi cartella di scansione",
+        "empty": "Ancora nessuna cartella di scansione. Aggiungine una per salvare le scansioni in una cartella con un tocco.",
+        "full": "Al massimo {max} cartelle di scansione",
+        "moveUp": "Sposta su {name}",
+        "moveDown": "Sposta giù {name}",
+        "edit": "Modifica {name}",
+        "remove": "Rimuovi {name}",
+        "folderGone": "Cartella eliminata: scegline un’altra",
+        "appHint": "Nell’app Android ogni cartella di scansione è anche una scorciatoia sull’icona dell’app (pressione prolungata): scansiona direttamente in quella cartella e puoi trascinarla nella schermata Home.",
+        "addTitle": "Aggiungi cartella di scansione",
+        "editTitle": "Modifica cartella di scansione",
+        "name": "Nome",
+        "namePlaceholder": "Privato",
+        "folder": "Cartella",
+        "tag": "Etichetta",
+        "noTag": "Nessuna etichetta",
+        "newTag": "Nuova etichetta…",
+        "newTagName": "Nome della nuova etichetta",
+        "createTag": "Crea",
+        "tagHint": "Aggiunta a ogni file di una scansione salvata qui.",
+        "chooseFolder": "Cartella per le scansioni",
+        "useFolder": "Usa questa cartella"
+      },
+      "archive": "Contabilità e archivi",
+      "retention": "Blocchi di conservazione",
+      "retentionHint": "Cartelle che conservano i loro file per un numero di anni. Si imposta nei dettagli di una cartella (Conserva i file…).",
+      "retentionNone": "Nessuna cartella ha un blocco di conservazione.",
+      "retentionSince": "dal {date}",
+      "retentionInTrash": "nel cestino",
+      "duplicates": "Duplicati",
+      "duplicatesHint": "Quando carichi o salvi un file che File ha già (lo stesso contenuto), Rave dice dov’è e chiede prima di aggiungere una seconda copia. Le regole dei filtri e le importazioni saltano questi file e li contano. Via WebDAV la copia richiesta viene salvata, come su qualsiasi disco.",
+      "views": "Viste salvate",
+      "viewsHint": "Ricerche di File salvate con un nome, nella barra laterale di File. Salvane una con il segnalibro accanto alla ricerca.",
+      "viewsNone": "Ancora nessuna vista salvata.",
+      "docFields": {
+        "title": "Campi documento",
+        "description": "Tipi di documento, corrispondenti e campi personalizzati per descrivere i tuoi documenti, come in Paperless. Impostali nei dettagli di un file o su più file dalla selezione. Cerca con type:, correspondent:, field:, asn:, amount> e date:.",
+        "types": "Tipi di documento",
+        "correspondents": "Corrispondenti",
+        "fields": "Campi personalizzati",
+        "fieldsHint": "Campi scelti da te, come numero di fattura, importo o data di scadenza.",
+        "rules": "Regole dei documenti",
+        "rulesHint": "Quando un file viene aggiunto e il suo testo è stato letto, ogni regola le cui condizioni sono soddisfatte imposta i suoi campi, le etichette o sposta il file, in quest’ordine. I file già presenti non cambiano.",
+        "noTypes": "Ancora nessun tipo di documento.",
+        "noCorrespondents": "Ancora nessun corrispondente. Vengono aggiunti anche quando ne scrivi uno nuovo su un file.",
+        "noFields": "Ancora nessun campo personalizzato.",
+        "noRules": "Ancora nessuna regola.",
+        "newType": "Nuovo tipo di documento",
+        "newCorrespondent": "Nuovo corrispondente",
+        "newField": "Nuovo campo",
+        "add": "Aggiungi",
+        "rename": "Nuovo nome",
+        "renameItem": "Rinomina {name}",
+        "deleteItem": "Elimina {name}",
+        "count": "{count, plural, one {# file} other {# file}}",
+        "confirmDelete": "Eliminare {name}? {count, plural, one {# file mantiene} other {# file mantengono}} gli altri campi.",
+        "confirmDeleteField": "Eliminare il campo {name} e i suoi valori su {count, plural, one {# file} other {# file}}?",
+        "confirmDeleteRule": "Eliminare la regola {name}?",
+        "kind": "Genere",
+        "currency": "Valuta",
+        "options": "Opzioni, una per riga",
+        "optionsOf": "Opzioni di {name}, una per riga",
+        "newRule": "Nuova regola",
+        "editRule": "Modifica regola",
+        "saveRule": "Salva la regola",
+        "ruleOn": "{name} attiva",
+        "moveUp": "Sposta su",
+        "moveDown": "Sposta giù",
+        "conditions": "Condizioni",
+        "actions": "Azioni",
+        "matchMode": "Quali condizioni",
+        "matchAll": "devono valere tutte",
+        "matchAny": "ne basta una",
+        "addCondition": "Aggiungi condizione",
+        "addAction": "Aggiungi azione",
+        "removeCondition": "Rimuovi la condizione",
+        "removeAction": "Rimuovi l’azione",
+        "condition": "Condizione",
+        "action": "Azione",
+        "value": "Valore",
+        "fieldValue": "Valore del campo",
+        "choose": "Scegli…",
+        "chooseFolder": "Scegli cartella",
+        "useFolder": "Usa questa cartella",
+        "yes": "Sì",
+        "no": "No",
+        "stop": "Fermati qui: le regole successive non si applicano a un file che ha soddisfatto questa",
+        "kinds": {
+          "string": "Testo",
+          "number": "Numero",
+          "monetary": "Importo",
+          "date": "Data",
+          "boolean": "Sì/no",
+          "url": "Indirizzo web",
+          "select": "Scelta"
+        },
+        "cond": {
+          "text": "Il testo contiene",
+          "name": "Il nome contiene",
+          "regex": "Il testo corrisponde a (espressione regolare)",
+          "sender": "Il mittente della mail contiene",
+          "folder": "Aggiunto alla cartella"
+        },
+        "act": {
+          "type": "Imposta tipo di documento",
+          "correspondent": "Imposta corrispondente",
+          "tag": "Aggiungi etichetta",
+          "move": "Sposta nella cartella",
+          "field": "Imposta campo"
+        }
+      }
     },
     "activity": {
       "title": "Attività",
@@ -3554,7 +3721,8 @@
         "quiet": "Controlli tranquilli",
         "invitations": "Inviti",
         "calendarMail": "Risposte del calendario",
-        "newAccess": "Nuovo accesso"
+        "newAccess": "Nuovo accesso",
+        "fileRetention": "Blocco di conservazione"
       },
       "triggers": {
         "auto": "automatico",
@@ -3563,7 +3731,8 @@
         "retry": "nuovo tentativo",
         "resume": "ripreso",
         "localMove": "l'hai spostato qui",
-        "settings": "impostazioni dell'account"
+        "settings": "impostazioni dell'account",
+        "admin": "un amministratore"
       },
       "outcomes": {
         "ok": "Fatto",
@@ -3615,7 +3784,11 @@
         "calendarRefused": "{method} non dal mittente giusto, ignorato",
         "calendarStale": "{method} più vecchio del calendario, ignorato",
         "calendarIgnored": "{method} ignorato",
-        "newAccess": "Tipo: {kind}"
+        "newAccess": "Tipo: {kind}",
+        "retentionSet": "Conserva i file per {years, plural, one {# anno} other {# anni}}",
+        "retentionChanged": "Da {from} a {to} anni",
+        "retentionOff": "Disattivato (era {from} anni)",
+        "retentionLifted": "Tolto da un amministratore (era {from} anni)"
       },
       "retention": {
         "title": "Cronologia",
@@ -3868,7 +4041,11 @@
     "noteWaiting": "Riceverai un promemoria {time} se nessuno risponde."
   },
   "tags": {
+    "createNamed": "Crea l’etichetta «{name}»",
+    "filterLabel": "Cerca o crea un’etichetta",
+    "filterPlaceholder": "Cerca o crea un’etichetta…",
     "localOnly": "Questo server di posta non consente etichette (parole chiave IMAP) in questa cartella. L'etichetta viene salvata solo in Rave; gli altri programmi di posta non la vedranno.",
+    "noMatches": "Nessuna etichetta corrisponde",
     "noTagsYet": "Ancora nessuna etichetta",
     "tags": "Etichette"
   },
@@ -3887,6 +4064,7 @@
       "cc": "Cc:",
       "via": "tramite <name>{account}</name>",
       "undisclosed": "destinatari nascosti",
+      "received": "Ricevuto {date}",
       "date": "Data:",
       "subject": "Oggetto:"
     },
@@ -4807,6 +4985,11 @@
       "mailImportNoRoom": "Non c’è abbastanza spazio: sul disco del server per il file, o nella tua casella per la sua posta.",
       "mailImportBusy": "È in corso un’altra importazione di posta. Se ne esegue una alla volta; fermala o attendi che finisca.",
       "mailImportUpload": "Il caricamento non è andato a buon fine. Scegli di nuovo il file per riprendere da dove si era fermato.",
+      "filesDuplicate": "Già in File: {detail}",
+      "filesRetained": "Un blocco di conservazione lo trattiene fino al {detail}: prima non può essere eliminato né spostato fuori dalla cartella.",
+      "filesRetentionFolderOnly": "Solo una cartella può conservare i suoi file per un numero di anni.",
+      "docNameTaken": "«{detail}» è già nell’elenco.",
+      "docAsnTaken": "Questo ASN è già su «{detail}».",
       "externalIsUser": "Questo indirizzo ha una casella di posta qui. Condividi con esso come utente.",
       "externalLimit": "Hai condiviso con il numero massimo di persone fuori da Rave.",
       "externalAccountDisabled": "Questo account è disattivato. Chiedi a chi ha condiviso con te.",
@@ -6921,7 +7104,11 @@
       "busy": "Una scansione è già aperta.",
       "unsupported": "Questo telefono non può scansionare (nessuna app fotocamera).",
       "tooLarge": "La scansione è troppo grande (al massimo 50 MB).",
-      "failed": "Impossibile leggere la scansione. Riprova."
+      "failed": "Impossibile leggere la scansione. Riprova.",
+      "presets": "Cartelle di scansione",
+      "anotherFolder": "Altra cartella",
+      "saveTo": "Salva in {name}",
+      "taggedWith": "Etichetta {tag}"
     },
     "cannotMoveIntoItself": "Una cartella non può essere spostata in se stessa né in una cartella al suo interno.",
     "saveToFilesTitle": "Salva in File",
@@ -6949,7 +7136,10 @@
       "modified": "Modificato",
       "size": "Dimensione",
       "type": "Tipo",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "docDate": "Data",
+      "correspondent": "Corrispondente",
+      "docType": "Tipo di documento"
     },
     "types": {
       "folder": "Cartella",
@@ -7097,7 +7287,11 @@
       "conflictMessage": "«{name}» esiste già. Cosa fare con questo e con gli altri nomi già in uso in questo caricamento?",
       "conflictSkip": "Saltali",
       "conflictVersion": "Nuova versione",
-      "conflictRename": "Mantieni entrambi"
+      "conflictRename": "Mantieni entrambi",
+      "alreadyIn": "Già in File: {path}",
+      "openExisting": "Apri",
+      "uploadAnyway": "Carica comunque",
+      "someDuplicates": "{count, plural, one {# file già in File} other {# file già in File}}"
     },
     "search": {
       "placeholder": "Cerca nei file",
@@ -7110,7 +7304,8 @@
         "content": "Una parola nel testo del file",
         "in": "In una cartella (il suo percorso) o nel cestino",
         "size": "Più grande o più piccolo di una dimensione (k, M, G)",
-        "date": "Modificato dopo o prima di una data"
+        "date": "Modificato dopo o prima di una data",
+        "sort": "L’ordine dei risultati (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} di {total}",
@@ -7224,7 +7419,8 @@
         "unsafePath": "un percorso fuori dall’archivio (rifiutato)",
         "encrypted": "cifrato",
         "link": "un link",
-        "failed": "non riuscito"
+        "failed": "non riuscito",
+        "duplicate": "già in File (stesso contenuto)"
       },
       "connectedDrive": "Google Drive è collegato per {email}. Ora puoi importarlo.",
       "noDriveGranted": "Google non ha concesso l'accesso a Drive. Collegati di nuovo e seleziona la casella dei tuoi file di Google Drive.",
@@ -7357,6 +7553,80 @@
     "linkToFileHint": "Un collegamento al file in File lo apre com’è in quel momento, anche dopo modifiche successive; Allega conserva il file nella nota com’è ora",
     "pickFile": "Scegli un file in File",
     "pickConfirm": "Scegli",
+    "tagFailed": "Caricato, ma non è stato possibile aggiungere l’etichetta: {error}",
+    "saveAnyway": "Salva comunque",
+    "keptByRetention": "{count, plural, one {# elemento resta nel cestino: un blocco di conservazione lo trattiene} other {# elementi restano nel cestino: un blocco di conservazione li trattiene}}",
+    "retention": {
+      "title": "Blocco di conservazione",
+      "none": "Nessun blocco di conservazione",
+      "keptYears": "{years, plural, one {Conserva i file per # anno} other {Conserva i file per # anni}}",
+      "set": "Conserva i file…",
+      "change": "Cambia",
+      "lockedHint": "I file qui non possono essere eliminati né spostati fuori dalla cartella fino alla fine dell’anno in cui sono stati aggiunti, più questi anni. Rinominare e nuove versioni vanno bene.",
+      "heldUntil": "Conservato da un blocco di conservazione fino al {date}",
+      "dialogTitle": "Blocco di conservazione per {name}",
+      "dialogDescription": "Conserva il contenuto di questa cartella, sottocartelle comprese, per un numero di anni, come chiedono le regole contabili.",
+      "off": "Nessun blocco di conservazione",
+      "keepFor": "Conserva i file per un numero di anni",
+      "years": "Anni (da 1 a 30)",
+      "rules": "Ogni file è conservato fino alla fine dell’anno in cui è stato aggiunto, più questi anni: una ricevuta aggiunta a marzo 2026 con 7 anni è conservata fino a tutto il 2033. Fino ad allora non può essere eliminato, spostato fuori dalla cartella o privato delle versioni precedenti. Rinominare e nuove versioni vanno bene.",
+      "shorterNeedsPassword": "Un periodo più breve o nessun blocco richiede di nuovo la password, e la modifica compare nel registro attività.",
+      "setToast": "{name} conserva i suoi file per {years, plural, one {# anno} other {# anni}}",
+      "offToast": "Blocco di conservazione di {name} disattivato",
+      "reauthTitle": "Conferma che sei tu",
+      "reauthDescription": "Inserisci di nuovo la password, e il secondo passaggio se ne hai uno, per conservare i file per meno tempo. Non ti verrà richiesto di nuovo per dieci minuti."
+    },
+    "views": {
+      "title": "Viste salvate",
+      "save": "Salva come vista",
+      "saveTitle": "Salva questa ricerca come vista",
+      "saveDescription": "La vista compare nella barra laterale di File su tutti i tuoi dispositivi e mostra ciò che corrisponde alla ricerca quando la apri.",
+      "name": "Nome",
+      "namePlaceholder": "Ricevute 2026",
+      "sort": "Ordine",
+      "sorts": {
+        "relevance": "Migliore corrispondenza prima",
+        "name": "Nome (A-Z)",
+        "newest": "Più recenti prima",
+        "oldest": "Meno recenti prima",
+        "largest": "Più grandi prima",
+        "smallest": "Più piccoli prima",
+        "type": "Per tipo"
+      },
+      "search": "Ricerca:",
+      "folderHint": "Per limitare la vista a una cartella, metti in:Cartella/Sottocartella nella ricerca.",
+      "saved": "Vista «{name}» salvata",
+      "remove": "Rimuovi {name}"
+    },
+    "document": {
+      "title": "Documento",
+      "date": "Data",
+      "dateHint": "Non impostata: gli elenchi mostrano quando è stato aggiunto.",
+      "dateAuto": "Letta dal testo.",
+      "readDate": "Leggi la data dal testo",
+      "noDateFound": "Nessuna data trovata nel testo del file.",
+      "correspondent": "Corrispondente",
+      "type": "Tipo di documento",
+      "none": "Nessuno",
+      "asn": "ASN",
+      "asnHint": "Numero di archivio: il numero sulla copia cartacea",
+      "nextAsn": "Prossimo numero libero",
+      "addField": "Aggiungi campo",
+      "removeField": "Rimuovi {name}",
+      "notes": "Note",
+      "notePlaceholder": "Scrivi una nota…",
+      "addNote": "Aggiungi nota",
+      "deleteNote": "Elimina la nota",
+      "noteBy": "{author}, {date}",
+      "agent": "un agente",
+      "bulk": "Documento",
+      "bulkHint": "Imposta il tipo di documento, il corrispondente o la data dei file selezionati",
+      "bulkTitle": "Campi documento di {count, plural, one {# file} other {# file}}",
+      "bulkDone": "{count, plural, one {# file aggiornato} other {# file aggiornati}}",
+      "keep": "Lascia com’è",
+      "clear": "Cancella",
+      "apply": "Applica"
+    },
     "external": {
       "title": "Condividi con qualcuno fuori da Rave",
       "hint": "Riceve un'email con un link per scegliere una password e poi vede ciò che condividi qui, in sola lettura. Nient'altro di Rave.",

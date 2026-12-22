@@ -90,6 +90,7 @@ vi.mock("@/hooks/useTags", () => ({
   useMessageTags: () => ({ data: { tags: [] } }),
   useAddTagToMessage: () => ({ mutate: vi.fn() }),
   useRemoveTagFromMessage: () => ({ mutate: vi.fn() }),
+  useCreateTag: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 import { MessageActionBar, NARROW_ACTION_BAR_PX, TIGHT_ACTION_BAR_PX } from "../MessageActionBar";

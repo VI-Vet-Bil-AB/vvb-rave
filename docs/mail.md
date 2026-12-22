@@ -15,6 +15,15 @@ The view and pins follow your mailbox across browsers and the Android app.
 
 ## Reading and writing
 
+- Mail is listed, sorted and dated in the list by when it arrived (the server's arrival time,
+  IMAP INTERNALDATE), as in Gmail, not by the *Date* header the sender sets: mail held up on the
+  way for hours comes in at the top, and mail dated in the future cannot stay there. A
+  conversation goes by its last arrival, and search results and `after:`/`before:` use the same
+  time. The reading pane shows the *Date* header as when the message was sent, and *Received …*
+  as well when the two are more than half an hour apart. Fetched mail and imports keep their
+  arrival time at the source, and moving mail between folders keeps it too. Mail that arrived
+  here more than five days after its *Date* (a copy or upload that had no arrival time of its
+  own) is listed by its *Date*, as is mail without an arrival time.
 - Conversations as a tree: the replies of a thread in order, with the open message marked.
 - In conversation view the message list has one row per conversation; its count badge expands it
   into its messages (newest first, those in other folders such as Sent marked with the folder),
@@ -102,19 +111,31 @@ The view and pins follow your mailbox across browsers and the Android app.
   subscribed folder except Junk, Trash, Drafts and Sent, as the tab title does. Right-click it,
   long-press it or press Shift+F10 on it for *Mark all as read*, which asks first and leaves those
   folders as they are.
-  From another view a tap on it shows Mail as you left it; with Mail shown and unread mail, a
-  tap opens the oldest unread message in those folders, so tapping again and again works
-  through them oldest first (as the Chat and Tasks icons do with their unread chats and boards).
+  From another view a tap on it shows Mail as you left it; with Mail already shown it opens
+  nothing (on a phone it goes back to the message list). Settings → Reading → *Click again for
+  the next unread* (off by default) makes a tap with Mail shown and unread mail open the oldest
+  unread message in those folders, so tapping again and again works through them oldest first;
+  the Chat and Tasks icons then do the same with their unread chats and changed boards. The tap
+  that brings you to Mail never opens one, and a double-click counts as one tap.
 - Stars, snooze, undo, and several accounts side by side.
 - [Mute a conversation, and follow-up reminders](#mute-and-follow-up-reminders).
 - Selecting messages: a checkbox at each row's left edge (or a click on the sender's circle),
   Shift-click for the range from the last one; the selection's actions take the place of the
   list's header (on phones, of the top bar) so the list does not move. On a phone the circle
-  flips round to a check. The selection can be archived, deleted, moved, marked read or unread,
-  starred, snoozed, marked as junk, and tagged or untagged (the minus next to a tag in the tag
-  menu).
-- A message's own menu, as in Gmail: press and hold a row on a phone or tablet, right-click it, or
-  press Shift+F10 (or the menu key) on it. It has *Archive*, *Delete*, *Move to…*, *Tags…*,
+  flips round to a check, and while anything is selected a tap on a row adds it to the selection
+  or takes it out instead of opening it, as in Gmail (a message listed under an expanded
+  conversation is not selectable on its own, so a tap on it does nothing then); once the last one
+  is deselected, a tap opens again. Wider layouts keep a click opening the message, with
+  Ctrl/⌘-click to add or take out a row. Back (and Esc) ends the selection. Settings → Mobile →
+  *Press and hold* chooses what a long press on a row does: *Menu (more actions)* (the default,
+  below) or *Select*, which starts selecting with that row (with a short vibration where the
+  device has one) and, during a selection, adds or takes out the row as a tap does; the menu is
+  then still a right-click or Shift+F10 away, and a swipe set to *Menu (more actions)* opens it.
+  The selection can be archived, deleted, moved, marked read or unread, starred, snoozed, marked
+  as junk, and tagged or untagged (the minus next to a tag in the tag menu).
+- A message's own menu, as in Gmail: press and hold a row on a phone or tablet (unless *Press and
+  hold* is set to *Select*), right-click it, or press Shift+F10 (or the menu key) on it. It has
+  *Archive*, *Delete*, *Move to…*, *Tags…*,
   *Snooze…*, *Mark as read* or *unread*, *Star* or *Unstar*, *Mark as spam* (*Not spam* in the
   spam folder) and *Select*, which starts selecting with that row selected; only what works where
   the message is (no *Archive* in the archive, no *Snooze* in the trash, in a shared mailbox you

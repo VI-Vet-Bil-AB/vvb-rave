@@ -44,24 +44,26 @@ class DocumentScan(
 ) {
     /** The scan running now: the page's request id ([Scan.APP_STARTED] for the shortcut). */
     private var requestId: String? = null
+    /** The scan folder of the launcher shortcut that started the scan running now, if one did. */
+    private var preset: String? = null
     private val photos = ArrayList<File>()
     private var photoTarget: Pair<File, Uri>? = null
     private var installListener: InstallStatusListener? = null
     private val installTimeout = Runnable { installDone(ok = false) }
 
     private val scannerLauncher = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val id = takeId()
+        val req = takeRequest()
         val pdf = if (result.resultCode == Activity.RESULT_OK) {
             GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf
         } else {
             null
         }
         if (pdf == null) {
-            send(BridgeProtocol.scanResult(id, Scan.Status.CANCELLED, Scan.Method.SCANNER))
+            send(resultMessage(req, Scan.Status.CANCELLED, Scan.Method.SCANNER))
             return@registerForActivityResult
         }
         val uri = pdf.uri
-        deliver(id, Scan.Method.SCANNER, listOf(uri to Scan.PDF_NAME), "application/pdf") {
+        deliver(req, Scan.Method.SCANNER, listOf(uri to Scan.PDF_NAME), "application/pdf") {
             // The scanner leaves its PDF in this app's cache.
             if (uri.scheme == "file") uri.path?.let { File(it).delete() }
         }
@@ -83,13 +85,17 @@ class DocumentScan(
     /** Whether this phone can scan at all (the scanner, or at least a camera app). */
     fun isSupported(): Boolean = activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
 
-    /** Starts a scan for the page's request [id] (or [Scan.APP_STARTED]); one at a time. */
-    fun start(id: String) {
+    /**
+     * Starts a scan for the page's request [id] (or [Scan.APP_STARTED], with the [preset] of a
+     * scan folder's shortcut); one at a time.
+     */
+    fun start(id: String, preset: String? = null) {
         if (requestId != null) {
             if (id != Scan.APP_STARTED) send(BridgeProtocol.scanResult(id, Scan.Status.BUSY))
             return
         }
         requestId = id
+        this.preset = preset.takeIf { id == Scan.APP_STARTED }
         photos.clear()
         when (Scan.start(playServicesReady())) {
             Scan.Start.SCANNER -> startScanner()
@@ -97,11 +103,17 @@ class DocumentScan(
         }
     }
 
-    private fun takeId(): String {
+    /** The scan running now ends: its request id and preset. */
+    private fun takeRequest(): Pair<String, String?> {
         val id = requestId ?: Scan.APP_STARTED
+        val p = preset
         requestId = null
-        return id
+        preset = null
+        return id to p
     }
+
+    private fun resultMessage(req: Pair<String, String?>, status: Scan.Status, method: Scan.Method, files: List<Attachment> = emptyList()): String =
+        BridgeProtocol.scanResult(req.first, status, method, files, req.second)
 
     private fun playServicesReady(): Boolean = try {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) == ConnectionResult.SUCCESS
@@ -163,6 +175,7 @@ class DocumentScan(
     private fun launchScanner(scanner: GmsDocumentScanner) {
         if (activity.isFinishing || activity.isDestroyed) {
             requestId = null
+            preset = null
             return
         }
         scanner.getStartScanIntent(activity)
@@ -245,24 +258,24 @@ class DocumentScan(
         val taken = photos.toList()
         photos.clear()
         if (taken.isEmpty()) {
-            send(BridgeProtocol.scanResult(takeId(), Scan.Status.CANCELLED, Scan.Method.CAMERA))
+            send(resultMessage(takeRequest(), Scan.Status.CANCELLED, Scan.Method.CAMERA))
             return
         }
-        val id = takeId()
+        val req = takeRequest()
         val sources = taken.mapIndexed { i, f -> Uri.fromFile(f) to Scan.photoName(i) }
-        deliver(id, Scan.Method.CAMERA, sources, "image/jpeg") { taken.forEach { it.delete() } }
+        deliver(req, Scan.Method.CAMERA, sources, "image/jpeg") { taken.forEach { it.delete() } }
     }
 
     private fun failPhotos(status: Scan.Status) {
         photos.forEach { it.delete() }
         photos.clear()
-        send(BridgeProtocol.scanResult(takeId(), status, Scan.Method.CAMERA))
+        send(resultMessage(takeRequest(), status, Scan.Method.CAMERA))
     }
 
     // ------------------------------------------------------------ to the page
 
     /** Reads the files (off the main thread) and sends them to the page. */
-    private fun deliver(id: String, method: Scan.Method, sources: List<Pair<Uri, String>>, type: String, cleanup: () -> Unit = {}) {
+    private fun deliver(req: Pair<String, String?>, method: Scan.Method, sources: List<Pair<Uri, String>>, type: String, cleanup: () -> Unit = {}) {
         io.execute {
             val status: Scan.Status
             val files = ArrayList<Attachment>()
@@ -277,12 +290,12 @@ class DocumentScan(
                 status = if (files.size == sources.size && Scan.fits(sizes)) Scan.Status.OK else Scan.Status.TOO_LARGE
             } catch (e: Exception) {
                 Log.w(TAG, "Scan not readable: ${e.javaClass.simpleName}")
-                main.post { send(BridgeProtocol.scanResult(id, Scan.Status.ERROR, method)) }
+                main.post { send(resultMessage(req, Scan.Status.ERROR, method)) }
                 return@execute
             } finally {
                 cleanup()
             }
-            val message = BridgeProtocol.scanResult(id, status, method, if (status == Scan.Status.OK) files else emptyList())
+            val message = resultMessage(req, status, method, if (status == Scan.Status.OK) files else emptyList())
             main.post { send(message) }
         }
     }

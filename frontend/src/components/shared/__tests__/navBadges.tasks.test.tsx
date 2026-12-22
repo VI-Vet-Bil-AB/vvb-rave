@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { useUiStore } from "@/stores/useUiStore";
 import type { TaskList } from "@/types/task";
@@ -17,10 +17,11 @@ vi.mock("@/hooks/useNavBadges", () => ({ useMailUnread: () => 0, useMarkAllMailR
 vi.mock("@/components/shared/CalendarNavBadge", () => ({ CalendarDot: () => null, useCalendarNavBadge: () => ({ state: null, label: "Calendar", items: [] }) }));
 vi.mock("@/hooks/useDisplayPreferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useDisplayPreferences")>()),
-  useDisplayPreferences: () => ({ data: { mobile_nav_tabs: '["tasks"]', mobile_compose: "fab" } }),
+  useDisplayPreferences: () => ({ data: { mobile_nav_tabs: '["tasks"]', mobile_compose: "fab", nav_next_unread: display.nextUnread } }),
   useUpdateDisplayPreferences: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/useMobileNav", () => ({ useMobileNav: () => ({ navigateTo: vi.fn() }) }));
+const display = vi.hoisted(() => ({ nextUnread: true }));
 const api = vi.hoisted(() => ({ apiPost: vi.fn(), apiPut: vi.fn(), apiGet: vi.fn() }));
 vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiPost: api.apiPost, apiPut: api.apiPut, apiGet: api.apiGet }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -59,8 +60,13 @@ beforeEach(() => {
   api.apiPut.mockReset();
   api.apiGet.mockReset();
   api.apiGet.mockImplementation((path: string) => (path === "/tasks/lists" ? Promise.resolve({ lists }) : Promise.reject(new Error(path))));
+  display.nextUnread = true;
+  // Clicks closer than 400 ms are a double-click (#164): the tests step the clock between clicks.
+  vi.useFakeTimers({ toFake: ["Date"] });
   act(() => useUiStore.setState({ viewMode: "mail", taskListId: null, taskId: null, boardChangedFocus: null }));
 });
+afterEach(() => vi.useRealTimers());
+const later = () => vi.setSystemTime(Date.now() + 1000);
 
 describe("Tasks icon click", () => {
   it("from another view shows Tasks, then opens the boards with changes in turn, as boards with Changed on", async () => {
@@ -69,14 +75,17 @@ describe("Tasks icon click", () => {
     const button = screen.getByRole("link", { name: "Tasks, 3 changed cards" });
     fireEvent.click(button);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: null, boardChangedFocus: null });
+    later();
     fireEvent.click(button);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: 2, taskId: null, boardChangedFocus: 2 });
     expect(api.apiPut).not.toHaveBeenCalled();
+    later();
     fireEvent.click(button);
     expect(useUiStore.getState()).toMatchObject({ taskListId: 4, boardChangedFocus: 4 });
     // Shown as a list: switched to the board.
     await waitFor(() => expect(api.apiPut).toHaveBeenCalledWith("/tasks/lists/4", { view: "board" }));
     // Round to the first again.
+    later();
     fireEvent.click(button);
     expect(useUiStore.getState().taskListId).toBe(2);
   });
@@ -101,8 +110,47 @@ describe("Tasks icon click", () => {
     const tab = screen.getByRole("button", { name: "Tasks, 3 changed cards" });
     fireEvent.click(tab);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: null, boardChangedFocus: null });
+    later();
     fireEvent.click(tab);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: 2, boardChangedFocus: 2 });
+  });
+});
+
+describe("Tasks icon with \"Click again for the next unread\" off or a double-click (#164)", () => {
+  it("off (the default): in Tasks the click opens no board and goes back to Mail, as without changes", () => {
+    display.nextUnread = false;
+    act(() => useUiStore.setState({ viewMode: "tasks", taskListId: null }));
+    renderWithIntl(withQuery(<NavRail />, cache()));
+    fireEvent.click(screen.getByRole("link", { name: "Tasks, 3 changed cards" }));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "mail", taskListId: null, boardChangedFocus: null });
+  });
+
+  it("off on the phone: the tab just shows Tasks", () => {
+    display.nextUnread = false;
+    act(() => useUiStore.setState({ viewMode: "tasks", taskListId: null }));
+    renderWithIntl(withQuery(<BottomTabBar />, cache()));
+    fireEvent.click(screen.getByRole("button", { name: "Tasks, 3 changed cards" }));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: null, boardChangedFocus: null });
+  });
+
+  it("on: a double-click from another view only shows Tasks, and does not switch back (rail and phone)", () => {
+    const { unmount } = renderWithIntl(withQuery(<NavRail />, cache()));
+    const button = screen.getByRole("link", { name: "Tasks, 3 changed cards" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: null, boardChangedFocus: null });
+    later();
+    fireEvent.click(button);
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: 2 });
+    unmount();
+
+    act(() => useUiStore.setState({ viewMode: "mail", taskListId: null, boardChangedFocus: null }));
+    renderWithIntl(withQuery(<BottomTabBar />, cache()));
+    const tab = screen.getByRole("button", { name: "Tasks, 3 changed cards" });
+    fireEvent.click(tab);
+    vi.setSystemTime(Date.now() + 300);
+    fireEvent.click(tab);
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "tasks", taskListId: null, boardChangedFocus: null });
   });
 });
 

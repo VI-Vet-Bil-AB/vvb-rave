@@ -9,6 +9,8 @@
 //! - [`db`]: the rows (migration V148), one transaction per change.
 //! - [`retention`]: which old versions go; [`maintain`] runs it with the
 //!   trash's 30 days and the stray-file sweeps.
+//! - [`retention_lock`]: a folder's *Keep files for N years* (bookkeeping),
+//!   enforced in [`db`].
 //! - [`marker`]: which `FILES_DIR` belongs to which `DATA_DIR` (Files is
 //!   refused while they do not match).
 //! - [`relocate`]: `rav-email-server files-move`, the stores to `FILES_DIR`.
@@ -23,9 +25,12 @@
 //! - [`sharing`]: public links and shares with other users (server database).
 //! - [`ops`]: a signed-in user's files as the web, WebDAV and AI agents change
 //!   and find them (`crate::routes::files` is the API).
+//! - [`docs`]: document fields (date, correspondent, type, ASN, custom
+//!   fields, notes) and the rules that set them (migration V158).
 
 pub mod blank;
 pub mod db;
+pub mod docs;
 pub mod external;
 pub mod filter_save;
 pub mod image_edit;
@@ -38,6 +43,8 @@ pub mod ops;
 pub mod query;
 pub mod relocate;
 pub mod retention;
+pub mod retention_lock;
+pub mod scan_folders;
 pub mod searchable;
 pub mod share_views;
 pub mod sharing;
@@ -81,19 +88,27 @@ pub struct Maintained {
 
 /// Prune old versions, delete what has been in the trash for
 /// [`retention::TRASH_DAYS`], and remove blobs no row uses. Call under the
-/// user's [`store::lock`].
+/// user's [`store::lock`]. What a retention lock holds keeps every version
+/// and stays in the trash ([`retention_lock`]).
 pub fn maintain(conn: &Connection, store: &store::Store, now: i64) -> db::R<Maintained> {
     let mut stmt = conn.prepare(
         "SELECT f.id, f.current_version_id FROM files f WHERE f.kind = 'file'
          AND (SELECT COUNT(*) FROM file_versions v WHERE v.file_id = f.id) > 1",
     )?;
     let files: Vec<(i64, Option<i64>)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+    let mut holds = retention_lock::Holds::load(conn)?;
     let mut drop = Vec::new();
     for (id, current) in files {
+        if !holds.is_empty() && holds.held_until(conn, &db::get(conn, id)?, now)?.is_some() {
+            continue;
+        }
         drop.extend(retention::prune_plan(&db::versions(conn, id)?, current, now));
     }
     let mut gone = db::delete_versions(conn, &drop)?;
-    let old = db::trash_older_than(conn, now - retention::TRASH_DAYS * retention::DAY)?;
+    let mut old = db::trash_older_than(conn, now - retention::TRASH_DAYS * retention::DAY)?;
+    if !holds.is_empty() {
+        old.retain(|id| retention_lock::check_removable(conn, *id, retention_lock::Part::Group, now).is_ok());
+    }
     gone.extend(db::purge(conn, &old)?);
     store::remove_blobs(store, &gone);
     let known = db::blob_shas(conn)?;
@@ -311,6 +326,9 @@ pub fn export_manifest(db_path: &std::path::Path) -> Option<serde_json::Value> {
         parts.join("/")
     };
     let tags = db::tags_of(&conn, &rows.iter().map(|f| f.id).collect::<Vec<_>>()).ok()?;
+    // Document fields (V158; none in an older database).
+    let mut document_fields = docs::export(&conn);
+    let mut documents = document_fields.as_mut().and_then(|d| d.as_object_mut()).and_then(|d| d.remove("files"));
     let entries: Vec<serde_json::Value> = rows
         .iter()
         .map(|f| {
@@ -325,19 +343,27 @@ pub fn export_manifest(db_path: &std::path::Path) -> Option<serde_json::Value> {
                     })
                 })
                 .collect();
-            serde_json::json!({
+            let mut entry = serde_json::json!({
                 "id": f.id, "path": path(f), "kind": f.kind, "mime": f.mime, "size": f.size,
                 "createdAt": f.created_at, "modifiedAt": f.modified_at, "trashedAt": f.trashed_at,
                 "source": f.source, "currentVersion": f.current_version_id,
                 "tags": tags.get(&f.id).map(|t| t.iter().map(|t| t.name.clone()).collect::<Vec<_>>()).unwrap_or_default(),
                 "versions": versions,
-            })
+            });
+            if let Some(d) = documents.as_mut().and_then(|d| d.as_object_mut()).and_then(|d| d.remove(&f.id.to_string())) {
+                entry["document"] = d;
+            }
+            entry
         })
         .collect();
-    Some(serde_json::json!({
-        "format": "Rave Files: every file and folder with its path below My files; each version's bytes are the blob it names, below this data directory",
+    let mut manifest = serde_json::json!({
+        "format": "Rave Files: every file and folder with its path below My files; each version's bytes are the blob it names, below this data directory. A file's document fields (date, correspondent, type, ASN, custom fields, notes) are in its `document`; the lists they come from and the document rules in `documentFields`",
         "entries": entries,
-    }))
+    });
+    if let Some(d) = document_fields {
+        manifest["documentFields"] = d;
+    }
+    Some(manifest)
 }
 
 /// Whether an `If-None-Match` (`weak`: `W/` tags count, `*` matches) or an
@@ -453,5 +479,39 @@ mod tests {
         let entries = m["entries"].as_array().unwrap();
         assert_eq!(entries[1]["path"], "Projects/a.txt");
         assert_eq!(entries[1]["versions"][0]["blob"], format!("files/blobs/ab/{}", "ab".repeat(32)));
+        assert!(entries[1].get("document").is_none() && m.get("documentFields").is_none());
+    }
+
+    #[test]
+    fn export_manifest_has_the_document_fields() {
+        use docs::store::{self as ds, DocChange, DocFieldChange, List};
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("db.sqlite");
+        {
+            let mut conn = Connection::open(&path).unwrap();
+            crate::auth::user_data::run_user_migrations(&mut conn).unwrap();
+            let c = NewContent { sha256: "ab".repeat(32), size: 3, mime: "application/pdf".into(), created_by: "web".into(), note: None, source: "upload".into() };
+            let (f, _) = db::add_file(&conn, None, "invoice.pdf", &c, OnExisting::Rename, None, 1).unwrap();
+            let t = ds::add_named(&conn, List::Types, "Invoice", 1).unwrap();
+            let amount = ds::add_field(&conn, "Amount", "monetary", &[], "SEK", 1).unwrap();
+            let change = DocChange {
+                date: Some(Some("2026-11-28".into())),
+                correspondent: Some(Some("Example Energy".into())),
+                type_id: Some(Some(t)),
+                asn: Some(Some(7)),
+                fields: Some(vec![DocFieldChange { field_id: amount, value: Some("1 250,50".into()), currency: None }]),
+                ..Default::default()
+            };
+            ds::apply(&conn, f.id, &change, 2).unwrap();
+            ds::add_note(&conn, f.id, "Paid by card", "alice@example.com", 3).unwrap();
+        }
+        let m = export_manifest(&path).unwrap();
+        let d = &m["entries"][0]["document"];
+        assert_eq!((d["date"].as_str(), d["correspondent"].as_str(), d["documentType"].as_str(), d["asn"].as_i64()), (Some("2026-11-28"), Some("Example Energy"), Some("Invoice"), Some(7)));
+        assert_eq!(d["fields"][0]["value"], "1250.50");
+        assert_eq!(d["fields"][0]["currency"], "SEK");
+        assert_eq!(d["notes"][0]["body"], "Paid by card");
+        assert_eq!(m["documentFields"]["types"][0], "Invoice");
+        assert_eq!(m["documentFields"]["fields"][0]["kind"], "monetary");
     }
 }

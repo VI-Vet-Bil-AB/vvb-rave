@@ -236,7 +236,7 @@ fn day_to_epoch(year: i64, month: i64, day: i64) -> Option<i64> {
 /// Parse a date expression into a (start, end) epoch range for the `date:` operator.
 /// Supports: YYYY, YYYY-MM, YYYY-MM-DD, MM/DD/YYYY, MM/YYYY, today, yesterday,
 /// last-week, last-month.
-fn parse_date_range(date_str: &str) -> Option<(i64, i64)> {
+pub(crate) fn parse_date_range(date_str: &str) -> Option<(i64, i64)> {
     let s = date_str.trim().to_lowercase();
 
     // Year only: date:2022 → full year

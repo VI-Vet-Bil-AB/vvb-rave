@@ -11,6 +11,8 @@ export type { FileVersionsResponse } from "./generated/FileVersionsResponse";
 export type { FilesUsage } from "./generated/FilesUsage";
 export type { FilesSettings } from "./generated/FilesSettings";
 export type { FilesSettingsBody } from "./generated/FilesSettingsBody";
+export type { ScanFolder } from "./generated/ScanFolder";
+export type { ScanFolderInput } from "./generated/ScanFolderInput";
 export type { FileSourceMessage } from "./generated/FileSourceMessage";
 export type { MailAttachmentItem } from "./generated/MailAttachmentItem";
 export type { MailAttachmentGroup } from "./generated/MailAttachmentGroup";
@@ -35,12 +37,15 @@ export type { ImmichPeopleResponse } from "./generated/ImmichPeopleResponse";
 export type { ImmichAccountView } from "./generated/ImmichAccountView";
 export type { ImmichAccountResponse } from "./generated/ImmichAccountResponse";
 export type { ImmichProblem } from "./generated/ImmichProblem";
+export type { LockedFolder } from "./generated/LockedFolder";
+export type { RetentionAnswer } from "./generated/RetentionAnswer";
+export type { RetentionBody } from "./generated/RetentionBody";
 
 /** `file_type` of a file (a folder's is `folder`). */
 export type FileKind = "docs" | "sheets" | "slides" | "pdf" | "images" | "other" | "folder";
 
-/** The sort orders of `GET /api/files`. */
-export type FileSort = "name" | "modified" | "size" | "type";
+/** The sort orders of `GET /api/files` (`date`: the document date, else when it was added). */
+export type FileSort = "name" | "modified" | "size" | "type" | "date";
 
 /** What to do with an upload whose name is taken (`?conflict=`). */
 export type UploadConflict = "rename" | "version" | "fail";

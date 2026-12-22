@@ -338,6 +338,14 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   version with `created_by = "searchable-pdf"` and the original name in its note, the original
   version pinned, a picture renamed to `.pdf`; `restore_version` and old-version downloads take
   the name and type back from the note. `GET/PUT /api/files/settings`.
+- **Scan folders** ([files.md](files.md)): `files::scan_folders` keeps the user's list as JSON in
+  the `user_meta` key `files_scan_folders` (no migration): `[{id, name, folder_id, tag_id}]`, at
+  most 12, names up to 40 characters and unique ignoring case, a live folder and an existing tag
+  checked on `PUT /api/files/settings` (`scan_folders`, the whole list; ids kept, made for new
+  entries); an entry kept as it was may keep a folder deleted since, which `GET` marks `broken`.
+  The web app sends the usable ones to the Android app as `scan-presets` (launcher shortcuts);
+  a shortcut's `scan-result` carries `preset`, and the save dialog tags each uploaded file with
+  the existing `PUT /api/files/{id}/tags/{tag}`.
 - **OCR language order per file** ([search.md](search.md#languages), issue #161): the OCR's
   languages stay `OCR_LANGS` or the derived list, but which comes first is chosen per file from
   its content (`ocr::order`, whatlang limited to those languages): a mail's subject and text for
@@ -354,6 +362,21 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   (`lib/shortcuts/engine.ts`), and drives both the key handler and the `?` list. Keys for what an
   action bar does run that bar's own code (`lib/shortcuts/handlers.ts`), so a key and its button
   behave the same, Undo included.
+- **Tag menu with a filter field** ([keyboard-shortcuts.md](keyboard-shortcuts.md#actions), issue
+  #156): the tag menus that `l` opens (reading pane, selection bar, phone selection bar) share
+  `components/mail/TagFilterMenu.tsx`: a combobox that narrows the tags by substring (any case),
+  moves an `aria-activedescendant` highlight with the arrow keys, picks with Enter and closes with
+  Esc, giving the focus back to the element that had it. A name no tag has (any case) offers
+  *Create tag "…"*, which uses the existing `POST /api/tags` (`useCreateTag`) and then applies the
+  new tag to the same target. The field is not focused on phones or touch screens.
+- **Click again for the next unread** ([mail.md](mail.md#reading-and-writing), issue #164): a
+  second click on the Mail, Chat or Tasks icon (rail and bottom bar) opening the oldest unread
+  message, the next unread chat or the next changed board is now a setting, off by default and
+  for existing users too: `display.nav_next_unread` in `user_meta` (no migration), `nav_next_unread`
+  in `GET`/`PUT /api/settings/display`. Off, the icons do what they do without unread. On, the
+  click that switches into the view never opens one (the `useOpen…` hooks check the view), and a
+  click on the same icon within 400 ms of the one before is ignored whole
+  (`hooks/useNavDoubleClick.ts`), so a double-click is one click in both modes.
 - **Your own keys** ([keyboard-shortcuts.md](keyboard-shortcuts.md#your-own-keys), issue #39):
   single keys changed on top of a set, per set, in `user_meta` (`display.shortcuts.<set>`, JSON
   action → keys; no migration). `PUT /api/settings/display` takes `shortcut_overrides`

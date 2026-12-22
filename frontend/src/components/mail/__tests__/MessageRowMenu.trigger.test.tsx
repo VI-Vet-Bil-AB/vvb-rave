@@ -173,6 +173,91 @@ describe("opening a row's menu", () => {
   });
 });
 
+describe("press and hold set to Select (#166)", () => {
+  const vibrate = vi.fn();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vibrate.mockClear();
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("a long press selects the row with a short vibration instead of opening the menu, and the tap after it does not open it", () => {
+    const onHold = vi.fn();
+    const { el, onOpenMenu, onClick } = row({ mobile: true, onHold });
+    pointer(el, "pointerdown", 100, 50);
+    act(() => vi.advanceTimersByTime(500));
+    expect(onHold).toHaveBeenCalledWith(message);
+    expect(vibrate).toHaveBeenCalledWith(10);
+    expect(onOpenMenu).not.toHaveBeenCalled();
+    // Android's contextmenu for the same press neither selects again nor opens the menu.
+    fireEvent.contextMenu(el, { clientX: 100, clientY: 50 });
+    expect(onHold).toHaveBeenCalledTimes(1);
+    expect(onOpenMenu).not.toHaveBeenCalled();
+    pointer(el, "pointerup", 100, 50);
+    fireEvent.click(el);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("when the phone's contextmenu comes first, it selects once", () => {
+    const onHold = vi.fn();
+    const { el, onOpenMenu } = row({ mobile: true, onHold });
+    pointer(el, "pointerdown", 100, 50);
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.contextMenu(el, { clientX: 100, clientY: 50 });
+    act(() => vi.advanceTimersByTime(500));
+    expect(onHold).toHaveBeenCalledTimes(1);
+    expect(onOpenMenu).not.toHaveBeenCalled();
+  });
+
+  it("right-click and Shift+F10 still open the menu", () => {
+    const onHold = vi.fn();
+    const { el, onOpenMenu } = row({ onHold });
+    fireEvent.contextMenu(el, { clientX: 30, clientY: 40 });
+    fireEvent.keyDown(el, { key: "F10", shiftKey: true });
+    expect(onOpenMenu).toHaveBeenCalledTimes(2);
+    expect(onHold).not.toHaveBeenCalled();
+  });
+
+  it("without it (the default, Menu) a long press opens the menu", () => {
+    const { el, onOpenMenu } = row({ mobile: true });
+    pointer(el, "pointerdown", 100, 50);
+    act(() => vi.advanceTimersByTime(500));
+    expect(onOpenMenu).toHaveBeenCalledTimes(1);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it("a row swipes, but not while messages are selected", () => {
+    vi.useRealTimers();
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
+    Object.defineProperty(window, "innerWidth", { value: 400, configurable: true });
+    const onAction = vi.fn();
+    const swipe = { right: "read", left: "read", folders: {}, reducedMotion: true, onAction } as unknown as React.ComponentProps<typeof MessageListItem>["swipe"];
+    const swipeLeft = () => {
+      const el = screen.getByRole("row");
+      const touch = (type: string, x?: number) => {
+        const e = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(e, "touches", { value: x === undefined ? [] : [{ clientX: x, clientY: 100 }] });
+        act(() => {
+          el.dispatchEvent(e);
+        });
+      };
+      touch("touchstart", 300);
+      touch("touchmove", 285);
+      touch("touchmove", 100);
+      touch("touchend");
+    };
+    const first = row({ mobile: true, swipe, onHold: vi.fn() });
+    swipeLeft();
+    expect(onAction).toHaveBeenCalledTimes(1);
+    first.unmount();
+    row({ mobile: true, swipe, bulkSelectMode: true, onHold: vi.fn() });
+    swipeLeft();
+    expect(onAction).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("the Menu swipe", () => {
   it("shows More actions under the row and opens the menu for it", () => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);

@@ -52,6 +52,14 @@ pub mod codes {
     /// `DATA_DIR`, or the share missing): Files is refused until an
     /// administrator fixes it (the log says how).
     pub const STORAGE_UNAVAILABLE: &str = "FILES_STORAGE_UNAVAILABLE";
+    /// The same bytes are a live file already (`detail`: its path); see
+    /// [`super::duplicate_response`].
+    pub const DUPLICATE: &str = "FILES_DUPLICATE";
+    /// A folder's retention lock holds the file (`detail`: until which day,
+    /// `YYYY-MM-DD`): not deleted, moved out or its versions removed.
+    pub const RETAINED: &str = "FILES_RETAINED";
+    /// Only for a folder: a file has no retention lock of its own.
+    pub const RETENTION_FOLDER_ONLY: &str = "FILES_RETENTION_FOLDER_ONLY";
 }
 
 /// An error with its code, so a `detail` (a name, a path) can be added.
@@ -70,6 +78,10 @@ pub(crate) fn files_error(e: FilesError) -> AppError {
         FilesError::NotInTrash => status(StatusCode::BAD_REQUEST, codes::NOT_IN_TRASH, "Not in the trash (restore the folder it is in)"),
         FilesError::OverQuota => status(StatusCode::INSUFFICIENT_STORAGE, codes::QUOTA_EXCEEDED, "Your files are at their quota"),
         FilesError::TooLarge => status(StatusCode::PAYLOAD_TOO_LARGE, codes::TOO_LARGE, "The file is too large"),
+        FilesError::Retained(until) => {
+            let day = crate::files::retention_lock::day(until);
+            status(StatusCode::LOCKED, codes::RETAINED, format!("Kept by a folder's retention lock until {day}")).with_detail(day)
+        }
         FilesError::Db(e) => AppError::InternalError(format!("Files: {e}")),
     }
 }
@@ -232,6 +244,21 @@ pub struct FileEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub snippet_highlights: Option<Vec<[u32; 2]>>,
+    /// Its document fields (date, correspondent, type, ASN), when any is set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub document: Option<crate::files::docs::DocSummary>,
+    /// A folder's own retention lock: keep what is in it this many years
+    /// after the end of the year each file was added.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub retention_years: Option<u32>,
+    /// A file a retention lock holds: until then (seconds since the epoch)
+    /// it cannot be deleted, moved out of its locked folder or have versions
+    /// removed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub held_until: Option<i64>,
 }
 
 /// `chat:<account>/<room>/<event>` (room IDs hold no `/`; an event ID may).
@@ -284,7 +311,28 @@ pub(crate) fn entry(f: FileRow, tags: Vec<MessageTag>, cipher: &FolderCipher) ->
         path: None,
         snippet: None,
         snippet_highlights: None,
+        document: None,
+        retention_years: None,
+        held_until: None,
     }
+}
+
+/// The retention lock of each entry: a folder's own years, until when a
+/// file is held (nothing to do when no folder has a lock).
+pub(crate) fn add_retention(conn: &Connection, items: &mut [FileEntry]) -> fdb::R<()> {
+    let mut holds = crate::files::retention_lock::Holds::load(conn)?;
+    if holds.is_empty() {
+        return Ok(());
+    }
+    let now = crate::files::now();
+    for f in items.iter_mut() {
+        if f.kind == fdb::KIND_FOLDER {
+            f.retention_years = holds.own(f.id).map(|l| l.years);
+        } else {
+            f.held_until = holds.file_held_until(conn, f.parent_id, &f.name, f.created_at, now)?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn cipher(session: &SessionState) -> FolderCipher {
@@ -293,8 +341,26 @@ pub(crate) fn cipher(session: &SessionState) -> FolderCipher {
 
 /// Rows with their tags, as entries.
 pub(crate) fn entries(conn: &Connection, rows: Vec<FileRow>, cipher: &FolderCipher) -> fdb::R<Vec<FileEntry>> {
-    let mut tags = fdb::tags_of(conn, &rows.iter().map(|f| f.id).collect::<Vec<_>>())?;
-    Ok(rows.into_iter().map(|f| { let t = tags.remove(&f.id).unwrap_or_default(); entry(f, t, cipher) }).collect())
+    let ids = rows.iter().map(|f| f.id).collect::<Vec<_>>();
+    let mut tags = fdb::tags_of(conn, &ids)?;
+    let mut docs = crate::files::docs::store::summaries(conn, &ids).map_err(doc_db_error)?;
+    let mut out: Vec<FileEntry> = rows
+        .into_iter()
+        .map(|f| {
+            let (t, d) = (tags.remove(&f.id).unwrap_or_default(), docs.remove(&f.id));
+            FileEntry { document: d, ..entry(f, t, cipher) }
+        })
+        .collect();
+    add_retention(conn, &mut out)?;
+    Ok(out)
+}
+
+/// A document fields read failure as a Files one.
+pub(crate) fn doc_db_error(e: crate::files::docs::DocError) -> FilesError {
+    match e {
+        crate::files::docs::DocError::NotFound => FilesError::NotFound,
+        other => FilesError::Db(format!("{other:?}")),
+    }
 }
 
 pub(crate) fn one(conn: &Connection, f: FileRow, cipher: &FolderCipher) -> fdb::R<FileEntry> {
@@ -425,6 +491,54 @@ pub(crate) struct Saved {
     pub(crate) default_folder: Option<&'static str>,
     /// The message (UID, folder) whose tags the file gets.
     pub(crate) tags_of: Option<(u32, String)>,
+    /// Check for a live file with the same bytes first ([`SaveOutcome::AlreadyThere`]):
+    /// copies the user keeps from mail, chat and elsewhere; not a new blank
+    /// document or an agent's file.
+    pub(crate) dedupe: bool,
+}
+
+/// What a save came to.
+pub(crate) enum SaveOutcome {
+    /// The new file.
+    Saved(FileEntry),
+    /// With [`Saved::dedupe`]: a live file already has these bytes, nothing
+    /// was stored; that file, with its `path`.
+    AlreadyThere(FileEntry),
+}
+
+impl SaveOutcome {
+    /// The file, new or there before.
+    pub(crate) fn entry(self) -> FileEntry {
+        match self {
+            SaveOutcome::Saved(f) | SaveOutcome::AlreadyThere(f) => f,
+        }
+    }
+}
+
+/// The live file with these bytes (`fdb::live_with_content`) as an entry
+/// with its folder path, for a duplicate answer.
+pub(crate) fn existing_entry(c: &Connection, sha256: &str, cipher: &FolderCipher) -> fdb::R<Option<FileEntry>> {
+    let Some(f) = fdb::live_with_content(c, sha256)? else { return Ok(None) };
+    let path = fdb::display_path(c, f.id)?;
+    Ok(Some(FileEntry { path: Some(path), ..one(c, f, cipher)? }))
+}
+
+/// 409 `FILES_DUPLICATE`: the same bytes are in Files already. The usual
+/// error body (`detail`: the file's path, name included) and `existing`:
+/// that file, so the client can open it or send again with the check off.
+pub(crate) fn duplicate_response(existing: &FileEntry) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let path = existing.path.clone().unwrap_or_else(|| existing.name.clone());
+    let body = serde_json::json!({
+        "error": {
+            "code": codes::DUPLICATE,
+            "message": format!("Already in Files: {path}"),
+            "status": StatusCode::CONFLICT.as_u16(),
+            "detail": path,
+        },
+        "existing": existing,
+    });
+    (StatusCode::CONFLICT, axum::Json(body)).into_response()
 }
 
 /// The user's quota and the room it leaves now (`u64::MAX`: no quota).
@@ -436,7 +550,7 @@ pub(crate) async fn quota_and_room(services: &AppServices, session: &SessionStat
 
 /// Store `data` as a new file (a numbered name when the name is taken)
 /// within the quota, its version by `created_by`.
-pub(crate) async fn save_copy_as(services: &AppServices, session: &SessionState, saved: Saved, data: Vec<u8>, created_by: String) -> Result<FileEntry, AppError> {
+pub(crate) async fn save_copy_as(services: &AppServices, session: &SessionState, saved: Saved, data: Vec<u8>, created_by: String) -> Result<SaveOutcome, AppError> {
     let mut ingest = ingest(services, session).await?;
     let staged = ingest.stage_bytes(data).await.map_err(ingest_error)?;
     save_staged(services, session, &mut ingest, saved, staged, created_by).await
@@ -451,16 +565,21 @@ pub(crate) async fn save_staged(
     saved: Saved,
     staged: store::Staged,
     created_by: String,
-) -> Result<FileEntry, AppError> {
-    let Saved { parent, name, mime, source, default_folder, tags_of } = saved;
+) -> Result<SaveOutcome, AppError> {
+    let Saved { parent, name, mime, source, default_folder, tags_of, dedupe } = saved;
     let has_default = default_folder.is_some();
     let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by, note: None, source };
 
     let quota = ingest.quota();
     let cipher = cipher(session);
     let now = crate::files::now();
-    let f = ingest
+    let sha = staged.sha256.clone();
+    let written = ingest
         .commit(staged, move |c| {
+            // Under the user's lock: a save of the same bytes a moment ago counts.
+            if dedupe && let Some(existing) = existing_entry(c, &sha, &cipher)? {
+                return Ok(SaveOutcome::AlreadyThere(existing));
+            }
             let parent = match (parent, default_folder) {
                 (Some(p), _) => Some(p),
                 (None, Some(d)) => fdb::ensure_folders(c, None, &[d.to_string()], now)?.0,
@@ -474,17 +593,21 @@ pub(crate) async fn save_staged(
                     fdb::set_tag(c, f.id, &t.id, true)?;
                 }
             }
-            one(c, fdb::get(c, f.id)?, &cipher)
+            Ok(SaveOutcome::Saved(one(c, fdb::get(c, f.id)?, &cipher)?))
         })
         .await
         .map_err(ingest_error)?;
+    let f = match written {
+        SaveOutcome::Saved(f) => f,
+        there @ SaveOutcome::AlreadyThere(_) => return Ok(there),
+    };
     // The default folder may be new at the top.
     let mut folders = vec![f.parent_id.unwrap_or(0)];
     if parent.is_none() && has_default {
         folders.push(0);
     }
     publish(services, session, folders, vec![f.id]).await;
-    Ok(f)
+    Ok(SaveOutcome::Saved(f))
 }
 
 /// A new file an AI agent writes (MCP `create_text_file`) in `parent`: a
@@ -503,14 +626,31 @@ pub(crate) async fn save_agent_file(
     let name = names::clean_name(name).map_err(|e| files_error(FilesError::BadName(e)))?;
     // A missing or trashed folder before anything is stored.
     run(services, session, move |c| fdb::live_folder(c, parent)).await?;
-    let saved = Saved { parent, name, mime, source: "upload".into(), default_folder: None, tags_of: None };
-    save_copy_as(services, session, saved, data, created_by).await
+    let saved = Saved { parent, name, mime, source: "upload".into(), default_folder: None, tags_of: None, dedupe: false };
+    save_copy_as(services, session, saved, data, created_by).await.map(SaveOutcome::entry)
 }
 
 /// My files (or the trash with `in:trash`) matching `q` (see
 /// `crate::files::query`), `limit` (default 100) from `offset`: name matches
 /// first, newest change first, then text matches, best first, each with a
 /// snippet of the text. Without free text, newest change first.
+/// `sort:` of a search (`query::ResultOrder`): ties by name, then id.
+fn in_order(order: query::ResultOrder, a: &FileRow, b: &FileRow) -> std::cmp::Ordering {
+    use query::ResultOrder as O;
+    let name = || names::name_key(&a.name).cmp(&names::name_key(&b.name)).then(a.id.cmp(&b.id));
+    match order {
+        O::Name => name(),
+        O::Newest => b.modified_at.cmp(&a.modified_at).then_with(name),
+        O::Oldest => a.modified_at.cmp(&b.modified_at).then_with(name),
+        O::Largest => b.size.cmp(&a.size).then_with(name),
+        O::Smallest => a.size.cmp(&b.size).then_with(name),
+        O::Type => {
+            let kind = |f: &FileRow| if f.is_folder() { "" } else { kinds::kind_of(&f.name, &f.mime) };
+            kind(a).cmp(kind(b)).then_with(name)
+        }
+    }
+}
+
 pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &str, offset: Option<u32>, limit: Option<u32>) -> Result<FileItemsResponse, AppError> {
     let parsed = query::parse(q);
     let cipher = cipher(session);
@@ -522,6 +662,7 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
         let rows = fdb::all(c)?;
         let paths = paths(&rows);
         let mut tags = fdb::all_tags(c)?;
+        let docs = crate::files::docs::all_docs(c).map_err(doc_db_error)?;
         let mut found: Vec<(Rank, FileRow)> = rows
             .into_iter()
             // In the trash, as its list: what was deleted, not what is inside
@@ -529,40 +670,49 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
             .filter(|f| if parsed.trash { f.trashed_by == Some(f.id) } else { f.trashed_at.is_none() })
             .filter(|f| {
                 let path = paths.get(&f.id).map(|p| p.to_lowercase()).unwrap_or_default();
+                let doc = docs.get(&f.id);
                 parsed.matches_filters(&query::Candidate {
                     name: &f.name,
                     mime: &f.mime,
                     size: f.size.max(0) as u64,
-                    time: f.modified_at,
+                    // The document date where there is one.
+                    time: doc.and_then(|d| d.date).unwrap_or(f.modified_at),
                     folder: f.is_folder(),
                     path: &path,
                     tags: tags.get(&f.id).map(Vec::as_slice).unwrap_or_default(),
                     from: None,
+                    doc,
                 })
             })
             .filter_map(|f| rank(&parsed, &hits, &f).map(|r| (r, f)))
             .collect();
-        found.sort_by(|(ra, a), (rb, b)| match (ra, rb) {
-            (Rank::Name, Rank::Text(_)) => std::cmp::Ordering::Less,
-            (Rank::Text(_), Rank::Name) => std::cmp::Ordering::Greater,
-            (Rank::Text(x), Rank::Text(y)) if x != y => y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal),
-            _ => b.modified_at.cmp(&a.modified_at).then(b.id.cmp(&a.id)),
-        });
+        match parsed.sort {
+            Some(order) => found.sort_by(|(_, a), (_, b)| in_order(order, a, b)),
+            None => found.sort_by(|(ra, a), (rb, b)| match (ra, rb) {
+                (Rank::Name, Rank::Text(_)) => std::cmp::Ordering::Less,
+                (Rank::Text(_), Rank::Name) => std::cmp::Ordering::Greater,
+                (Rank::Text(x), Rank::Text(y)) if x != y => y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal),
+                _ => b.modified_at.cmp(&a.modified_at).then(b.id.cmp(&a.id)),
+            }),
+        }
         let total = found.len() as i64;
         let mut text_matched = HashSet::new();
-        let items = found
+        let page: Vec<(Rank, FileRow)> = found.into_iter().skip(offset).take(limit).collect();
+        let mut summaries = crate::files::docs::store::summaries(c, &page.iter().map(|(_, f)| f.id).collect::<Vec<_>>()).map_err(doc_db_error)?;
+        let items = page
             .into_iter()
-            .skip(offset)
-            .take(limit)
             .map(|(r, f)| {
                 if matches!(r, Rank::Text(_)) || hits.all.contains_key(&f.id) {
                     text_matched.insert(f.id);
                 }
                 let path = paths.get(&f.id).cloned();
                 let t = tags.remove(&f.id).unwrap_or_default();
-                FileEntry { path, ..entry(f, t, &cipher) }
+                let document = summaries.remove(&f.id);
+                FileEntry { path, document, ..entry(f, t, &cipher) }
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let mut items = items;
+        add_retention(c, &mut items)?;
         Ok((FileItemsResponse { items, total }, text_matched))
     })
     .await?;

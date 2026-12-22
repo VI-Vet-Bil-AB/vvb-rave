@@ -6,7 +6,8 @@ export type FileListQuery = {
  */
 parent?: number, 
 /**
- * `name` (default), `modified`, `size`, `type`.
+ * `name` (default), `modified`, `size`, `type`, `date` (the document
+ * date, else when it was added).
  */
 sort?: string, 
 /**

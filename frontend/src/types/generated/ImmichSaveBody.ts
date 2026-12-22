@@ -13,4 +13,9 @@ name?: string,
 /**
  * A picture's quick edits: the copy saved is the edited picture.
  */
-image_ops?: Array<ImageOp>, };
+image_ops?: Array<ImageOp>, 
+/**
+ * Save even when the same bytes are a file in My files already
+ * (else 409 `FILES_DUPLICATE` with that file as `existing`).
+ */
+allow_duplicate?: boolean, };

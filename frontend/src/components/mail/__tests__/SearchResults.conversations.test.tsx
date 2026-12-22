@@ -151,6 +151,8 @@ beforeEach(() => {
     listFilters: [],
     selectedMessageUid: null,
     listCursorUid: null,
+    // The thread view, not the first-row cursor of a list just entered (useFirstRowCursor).
+    listCursorToFirst: false,
     searchQuery: "Invoice",
     searchActive: true,
     selectedMessageUids: [],

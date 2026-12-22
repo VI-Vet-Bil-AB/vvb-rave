@@ -244,6 +244,25 @@ async fn an_archive_lands_under_one_folder_and_goes_when_done() {
     assert_eq!(fx.view(again).await.reasons.get("already_imported"), Some(&3));
 }
 
+/// Two entries with the same bytes (and a file saved before with them):
+/// stored once, the rest skipped as duplicates.
+#[tokio::test]
+async fn the_same_bytes_are_imported_once() {
+    let fx = fixture();
+    let id = fx.job(&zip_of(&[
+        ("Takeout/Drive/receipt.pdf", b"%PDF-1.4 receipt", CompressionMethod::Stored),
+        ("Takeout/Drive/Copy/receipt (1).pdf", b"%PDF-1.4 receipt", CompressionMethod::Deflated),
+        ("Takeout/Drive/other.txt", b"other", CompressionMethod::Stored),
+    ]))
+    .await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let receipts = fx.paths().await.keys().filter(|k| k.contains("receipt")).count();
+    assert_eq!(receipts, 1);
+    let v = fx.view(id).await;
+    assert_eq!((v.counts.done, v.counts.skipped), (2, 1));
+    assert_eq!(v.reasons.get(crate::files_import::DUPLICATE), Some(&1));
+}
+
 #[tokio::test]
 async fn a_broken_archive_stops_with_its_error_and_is_removed() {
     let fx = fixture();

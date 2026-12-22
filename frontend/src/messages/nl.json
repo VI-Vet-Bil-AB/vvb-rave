@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Wat de leesweergave toont nadat je het geopende bericht verwijdert of als spam markeert, ook met een sneltoets.",
       "afterDeleteNext": "Volgend bericht openen",
       "afterDeleteList": "Terug naar de berichtenlijst",
+      "navNextUnread": "Opnieuw klikken voor de volgende ongelezen",
+      "navNextUnreadDescription": "Als E-mail, Chat of Taken al wordt getoond, opent een nieuwe klik op het pictogram het oudste ongelezen bericht, de chat die het langst wacht of het volgende bord met wijzigingen, en volgende klikken lopen ze door. Een dubbelklik telt als één klik. Uitgeschakeld toont het pictogram alleen zijn weergave.",
       "snooze": "E-mail uitstellen",
       "snoozeDescription": "Uitstellen verbergt e-mail tot later; die komt ongelezen terug met een melding.",
       "snoozeOpen": "Uitgesteld openen",
@@ -279,6 +281,10 @@
       "swipeActionsDescription": "Een bericht in de lijst vegen. Archiveren verwijdert in plaats daarvan als het account geen archiefmap heeft.",
       "swipeRight": "Naar rechts vegen",
       "swipeLeft": "Naar links vegen",
+      "pressAndHold": "Ingedrukt houden",
+      "pressAndHoldDescription": "Een bericht in de lijst ingedrukt houden. Met Selecteren opent een veegbeweging die op Menu staat nog steeds het menu.",
+      "pressAndHoldMenu": "Menu (meer acties)",
+      "pressAndHoldSelect": "Selecteren",
       "swipeReader": "Vegen in een geopend bericht",
       "swipeReaderDescription": "Vorige en volgende volgen de volgorde van de lijst waaruit het bericht is geopend.",
       "swipeRightReader": "Naar rechts vegen in een geopend bericht",
@@ -1411,6 +1417,11 @@
         "description": "Volgend bericht openen of terug naar de lijst",
         "keywords": "verwijderen, ongewenst, spam, volgende, lijst, sluiten"
       },
+      "navNextUnread": {
+        "label": "Opnieuw klikken voor de volgende ongelezen",
+        "description": "Een nieuwe klik op E-mail, Chat of Taken opent de volgende ongelezen",
+        "keywords": "volgende ongelezen, e-mailpictogram, oudste ongelezen openen, opnieuw tikken, opnieuw klikken, chatpictogram, takenpictogram, dubbelklik"
+      },
       "quickFilters": {
         "label": "Snelfilters",
         "description": "Knoppen boven de berichtenlijst: ongelezen, met ster, bijlagen",
@@ -1435,6 +1446,11 @@
         "label": "Veegacties",
         "description": "Een bericht in de lijst vegen",
         "keywords": "vegen, gebaar, archiveren, telefoon, menu, lang indrukken, meer acties, rechtsklik"
+      },
+      "pressAndHold": {
+        "label": "Ingedrukt houden",
+        "description": "Een bericht in de lijst ingedrukt houden",
+        "keywords": "lang drukken, ingedrukt houden, selecteren, selectiemodus, meerdere, telefoon, mobiel, menu, long press, select"
       },
       "swipeReader": {
         "label": "Vegen in een geopend bericht",
@@ -1876,6 +1892,11 @@
         "description": "Scans en foto's van documenten als doorzoekbare pdf's bewaren",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, doorzoekbare pdf, scannen, archief, tekstlaag"
       },
+      "scanFolders": {
+        "label": "Scanmappen",
+        "description": "Mappen en labels voor scans, en snelkoppelingen op het app-pictogram",
+        "keywords": "scanmappen, scannen, scan, voorinstellingen, snelkoppeling, snelkoppelingen, privé, bedrijf, label, startscherm"
+      },
       "activityLog": {
         "label": "Activiteitenlogboek",
         "description": "Wat Rave voor je deed: ophalen, opruimen en verplaatsen in je andere accounts",
@@ -2145,6 +2166,31 @@
         "label": "Uitgaande server toevoegen (SMTP)",
         "description": "Een adres dat verstuurt via Mailgun, je provider of een andere SMTP-server",
         "keywords": "smtp, uitgaande server, verzenden via, verzenden als, externe smtp, server toevoegen"
+      },
+      "filesRetention": {
+        "label": "Bewaarsloten",
+        "description": "Mappen die hun bestanden jarenlang bewaren",
+        "keywords": "bewaren, jaren bewaren, boekhouding, archief, bonnen, slot, bewaartermijn, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplicaten",
+        "description": "Hetzelfde bestand twee keer toegevoegd",
+        "keywords": "duplicaat, dubbel, zelfde bestand, kopie, bestaat al, duplicate"
+      },
+      "filesViews": {
+        "label": "Opgeslagen weergaven",
+        "description": "Zoekopdrachten in Bestanden onder een naam",
+        "keywords": "opgeslagen weergave, opgeslagen zoekopdracht, slimme map, virtuele map, filter, saved view"
+      },
+      "documentFields": {
+        "label": "Documentvelden",
+        "description": "Documenttypen, correspondenten en eigen velden",
+        "keywords": "paperless, documenttype, correspondent, eigen velden, asn, archiefnummer, factuur, bon, bedrag, datum"
+      },
+      "documentRules": {
+        "label": "Documentregels",
+        "description": "Velden en labels instellen of nieuwe bestanden automatisch verplaatsen",
+        "keywords": "paperless, regels, automatisch, matching, workflow, factuur, bon"
       },
       "externalPeople": {
         "label": "Mensen buiten Rave",
@@ -2773,7 +2819,14 @@
       "revokeAndRemoveUser": "Intrekken en gebruiker verwijderen",
       "invitationRevokedUserRemoved": "Uitnodiging voor {login} ingetrokken en gebruikersaccount verwijderd.",
       "invitationRevokedUserKept": "Uitnodiging voor {login} ingetrokken. Het gebruikersaccount is behouden omdat het al gebruikt is (aangemeld of heeft gegevens).",
-      "invitationRevokedUserKeptUnchecked": "Uitnodiging voor {login} ingetrokken. Het gebruikersaccount is behouden omdat Rave niet kon controleren of het al gebruikt is."
+      "invitationRevokedUserKeptUnchecked": "Uitnodiging voor {login} ingetrokken. Het gebruikersaccount is behouden omdat Rave niet kon controleren of het al gebruikt is.",
+      "retentionLocks": "Bewaarsloten",
+      "retentionLocksTitle": "Bewaarsloten van {login}",
+      "retentionLocksDescription": "Mappen die hun bestanden een aantal jaren bewaren. Als een slot wordt opgeheven, kan de gebruiker die bestanden weer verwijderen; dat staat in diens activiteitenlog.",
+      "retentionLocksEmpty": "Geen enkele map heeft een bewaarslot.",
+      "liftRetention": "Opheffen",
+      "confirmLiftRetention": "Het bewaarslot op {path} voor {login} opheffen? De bestanden kunnen dan worden verwijderd.",
+      "retentionLiftedToast": "Bewaarslot op {path} opgeheven"
     },
     "appTokens": {
       "title": "App-tokens",
@@ -3511,7 +3564,121 @@
       "scans": "Scans en foto's van documenten",
       "searchablePdf": "Scans doorzoekbaar maken",
       "searchablePdfHint": "Als Rave de tekst van een scan of een foto van een document leest, bewaart het die als een pdf waarin je kunt zoeken en tekst kunt kopiëren, als nieuwe versie: de pagina's zien er hetzelfde uit, met de tekst erop. Een foto wordt een pdf (bon.jpg wordt bon.pdf). Het origineel blijft als de vorige versie, voorgoed bewaard; zet die terug om het terug te krijgen. Voor bestanden die worden toegevoegd of gewijzigd nadat dit is ingeschakeld.",
-      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt."
+      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt.",
+      "scanFolders": {
+        "title": "Scanmappen",
+        "description": "Waar een scan met één tik heen gaat, zoals Privé en Bedrijf: een map in Mijn bestanden en, als je wilt, een label voor elk bestand van de scan.",
+        "add": "Scanmap toevoegen",
+        "empty": "Nog geen scanmappen. Voeg er een toe om scans met één tik in een map op te slaan.",
+        "full": "Hoogstens {max} scanmappen",
+        "moveUp": "{name} omhoog",
+        "moveDown": "{name} omlaag",
+        "edit": "{name} bewerken",
+        "remove": "{name} verwijderen",
+        "folderGone": "Map verwijderd: kies een andere",
+        "appHint": "In de Android-app is elke scanmap ook een snelkoppeling op het app-pictogram (lang indrukken): die scant direct naar die map, en je kunt hem naar het startscherm slepen.",
+        "addTitle": "Scanmap toevoegen",
+        "editTitle": "Scanmap bewerken",
+        "name": "Naam",
+        "namePlaceholder": "Privé",
+        "folder": "Map",
+        "tag": "Label",
+        "noTag": "Geen label",
+        "newTag": "Nieuw label…",
+        "newTagName": "Naam van het nieuwe label",
+        "createTag": "Maken",
+        "tagHint": "Komt op elk bestand van een scan die hier wordt opgeslagen.",
+        "chooseFolder": "Map voor scans",
+        "useFolder": "Deze map gebruiken"
+      },
+      "archive": "Boekhouding en archieven",
+      "retention": "Bewaarsloten",
+      "retentionHint": "Mappen die hun bestanden een aantal jaren bewaren. In te stellen in de details van een map (Bestanden bewaren…).",
+      "retentionNone": "Geen enkele map heeft een bewaarslot.",
+      "retentionSince": "sinds {date}",
+      "retentionInTrash": "in de prullenbak",
+      "duplicates": "Duplicaten",
+      "duplicatesHint": "Als je een bestand uploadt of opslaat dat Bestanden al heeft (dezelfde inhoud), zegt Rave waar het staat en vraagt het voordat er een tweede kopie bijkomt. Filterregels en imports slaan zulke bestanden over en tellen ze. Via WebDAV wordt een kopie opgeslagen zoals gevraagd, net als op elke schijf.",
+      "views": "Opgeslagen weergaven",
+      "viewsHint": "Zoekopdrachten in Bestanden opgeslagen onder een naam, in de zijbalk van Bestanden. Sla er een op met de bladwijzer naast de zoekbalk.",
+      "viewsNone": "Nog geen opgeslagen weergaven.",
+      "docFields": {
+        "title": "Documentvelden",
+        "description": "Documenttypen, correspondenten en eigen velden om je documenten te beschrijven, zoals in Paperless. Stel ze in bij de details van een bestand, of voor meerdere bestanden vanuit de selectie. Zoek met type:, correspondent:, field:, asn:, amount> en date:.",
+        "types": "Documenttypen",
+        "correspondents": "Correspondenten",
+        "fields": "Eigen velden",
+        "fieldsHint": "Velden die je zelf kiest, zoals factuurnummer, bedrag of vervaldatum.",
+        "rules": "Documentregels",
+        "rulesHint": "Als een bestand wordt toegevoegd en de tekst is gelezen, stelt elke regel waarvan de voorwaarden gelden zijn velden en labels in of verplaatst het bestand, in deze volgorde. Bestanden die er al zijn, veranderen niet.",
+        "noTypes": "Nog geen documenttypen.",
+        "noCorrespondents": "Nog geen correspondenten. Ze worden ook toegevoegd als je bij een bestand een nieuwe typt.",
+        "noFields": "Nog geen eigen velden.",
+        "noRules": "Nog geen regels.",
+        "newType": "Nieuw documenttype",
+        "newCorrespondent": "Nieuwe correspondent",
+        "newField": "Nieuw veld",
+        "add": "Toevoegen",
+        "rename": "Nieuwe naam",
+        "renameItem": "{name} hernoemen",
+        "deleteItem": "{name} verwijderen",
+        "count": "{count, plural, one {# bestand} other {# bestanden}}",
+        "confirmDelete": "{name} verwijderen? {count, plural, one {# bestand houdt} other {# bestanden houden}} hun andere velden.",
+        "confirmDeleteField": "Het veld {name} en de waarden ervan bij {count, plural, one {# bestand} other {# bestanden}} verwijderen?",
+        "confirmDeleteRule": "De regel {name} verwijderen?",
+        "kind": "Soort",
+        "currency": "Valuta",
+        "options": "Opties, één per regel",
+        "optionsOf": "Opties van {name}, één per regel",
+        "newRule": "Nieuwe regel",
+        "editRule": "Regel bewerken",
+        "saveRule": "Regel opslaan",
+        "ruleOn": "{name} aan",
+        "moveUp": "Omhoog",
+        "moveDown": "Omlaag",
+        "conditions": "Voorwaarden",
+        "actions": "Acties",
+        "matchMode": "Welke voorwaarden",
+        "matchAll": "alle moeten gelden",
+        "matchAny": "één is genoeg",
+        "addCondition": "Voorwaarde toevoegen",
+        "addAction": "Actie toevoegen",
+        "removeCondition": "Voorwaarde verwijderen",
+        "removeAction": "Actie verwijderen",
+        "condition": "Voorwaarde",
+        "action": "Actie",
+        "value": "Waarde",
+        "fieldValue": "Waarde van het veld",
+        "choose": "Kiezen…",
+        "chooseFolder": "Map kiezen",
+        "useFolder": "Deze map gebruiken",
+        "yes": "Ja",
+        "no": "Nee",
+        "stop": "Hier stoppen: latere regels gelden niet voor een bestand waarop deze regel van toepassing was",
+        "kinds": {
+          "string": "Tekst",
+          "number": "Getal",
+          "monetary": "Bedrag",
+          "date": "Datum",
+          "boolean": "Ja/nee",
+          "url": "Webadres",
+          "select": "Keuze"
+        },
+        "cond": {
+          "text": "Tekst bevat",
+          "name": "Naam bevat",
+          "regex": "Tekst komt overeen met (reguliere expressie)",
+          "sender": "Afzender van de mail bevat",
+          "folder": "Toegevoegd aan map"
+        },
+        "act": {
+          "type": "Documenttype instellen",
+          "correspondent": "Correspondent instellen",
+          "tag": "Label toevoegen",
+          "move": "Naar map verplaatsen",
+          "field": "Veld instellen"
+        }
+      }
     },
     "activity": {
       "title": "Activiteit",
@@ -3554,7 +3721,8 @@
         "quiet": "Rustige controles",
         "invitations": "Uitnodigingen",
         "calendarMail": "Agenda-antwoorden",
-        "newAccess": "Nieuwe toegang"
+        "newAccess": "Nieuwe toegang",
+        "fileRetention": "Bewaarslot"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3563,7 +3731,8 @@
         "retry": "nieuwe poging",
         "resume": "hervat",
         "localMove": "je hebt het hier verplaatst",
-        "settings": "accountinstellingen"
+        "settings": "accountinstellingen",
+        "admin": "een beheerder"
       },
       "outcomes": {
         "ok": "Klaar",
@@ -3615,7 +3784,11 @@
         "calendarRefused": "{method} niet van de juiste afzender, genegeerd",
         "calendarStale": "{method} ouder dan de agenda, genegeerd",
         "calendarIgnored": "{method} genegeerd",
-        "newAccess": "Soort: {kind}"
+        "newAccess": "Soort: {kind}",
+        "retentionSet": "Bestanden {years, plural, one {# jaar} other {# jaar}} bewaren",
+        "retentionChanged": "Van {from} naar {to} jaar",
+        "retentionOff": "Uitgezet (was {from} jaar)",
+        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)"
       },
       "retention": {
         "title": "Geschiedenis",
@@ -3868,7 +4041,11 @@
     "noteWaiting": "Je krijgt {time} een herinnering als niemand antwoordt."
   },
   "tags": {
+    "createNamed": "Label ‘{name}’ maken",
+    "filterLabel": "Label zoeken of maken",
+    "filterPlaceholder": "Label zoeken of maken…",
     "localOnly": "Deze mailserver staat geen labels (IMAP-trefwoorden) toe in deze map. Het label wordt alleen in Rave bewaard; andere e-mailprogramma's zien het niet.",
+    "noMatches": "Geen passende labels",
     "noTagsYet": "Nog geen labels",
     "tags": "Labels"
   },
@@ -3887,6 +4064,7 @@
       "cc": "Cc:",
       "via": "via <name>{account}</name>",
       "undisclosed": "verborgen ontvangers",
+      "received": "Ontvangen {date}",
       "date": "Datum:",
       "subject": "Onderwerp:"
     },
@@ -4807,6 +4985,11 @@
       "mailImportNoRoom": "Hier is niet genoeg ruimte voor: op de schijf van de server voor het bestand, of in je mailbox voor de e-mail erin.",
       "mailImportBusy": "Er loopt al een andere e-mailimport. Er loopt er één tegelijk; stop die of wacht tot hij klaar is.",
       "mailImportUpload": "De upload is niet gelukt. Kies het bestand opnieuw om verder te gaan waar hij stopte.",
+      "filesDuplicate": "Staat al in Bestanden: {detail}",
+      "filesRetained": "Een bewaarslot houdt dit vast tot {detail}: het kan daarvoor niet worden verwijderd of uit de map verplaatst.",
+      "filesRetentionFolderOnly": "Alleen een map kan zijn bestanden een aantal jaren bewaren.",
+      "docNameTaken": "‘{detail}’ staat al in de lijst.",
+      "docAsnTaken": "Dat ASN heeft ‘{detail}’ al.",
       "externalIsUser": "Dat adres heeft hier een mailbox. Deel er als gebruiker mee.",
       "externalLimit": "Je hebt met zoveel mensen buiten Rave gedeeld als mogelijk is.",
       "externalAccountDisabled": "Dit account is uitgeschakeld. Vraag het de persoon die met je deelde.",
@@ -6921,7 +7104,11 @@
       "busy": "Er is al een scan geopend.",
       "unsupported": "Deze telefoon kan niet scannen (geen camera-app).",
       "tooLarge": "De scan is te groot (maximaal 50 MB).",
-      "failed": "De scan kon niet worden gelezen. Probeer het opnieuw."
+      "failed": "De scan kon niet worden gelezen. Probeer het opnieuw.",
+      "presets": "Scanmappen",
+      "anotherFolder": "Andere map",
+      "saveTo": "Opslaan in {name}",
+      "taggedWith": "Krijgt label {tag}"
     },
     "cannotMoveIntoItself": "Een map kan niet naar zichzelf of naar een map daarbinnen worden verplaatst.",
     "saveToFilesTitle": "Opslaan in Bestanden",
@@ -6949,7 +7136,10 @@
       "modified": "Gewijzigd",
       "size": "Grootte",
       "type": "Soort",
-      "actions": "Acties"
+      "actions": "Acties",
+      "docDate": "Datum",
+      "correspondent": "Correspondent",
+      "docType": "Documenttype"
     },
     "types": {
       "folder": "Map",
@@ -7097,7 +7287,11 @@
       "conflictMessage": "“{name}” bestaat al. Wat moet er mee gebeuren, en met andere namen die in deze upload al bestaan?",
       "conflictSkip": "Overslaan",
       "conflictVersion": "Nieuwe versie",
-      "conflictRename": "Beide houden"
+      "conflictRename": "Beide houden",
+      "alreadyIn": "Staat al in Bestanden: {path}",
+      "openExisting": "Openen",
+      "uploadAnyway": "Toch uploaden",
+      "someDuplicates": "{count, plural, one {# bestand staat al in Bestanden} other {# bestanden staan al in Bestanden}}"
     },
     "search": {
       "placeholder": "Bestanden zoeken",
@@ -7110,7 +7304,8 @@
         "content": "Een woord in de tekst van het bestand",
         "in": "In een map (het pad ervan), of in de prullenbak",
         "size": "Groter of kleiner dan een grootte (k, M, G)",
-        "date": "Gewijzigd na of voor een datum"
+        "date": "Gewijzigd na of voor een datum",
+        "sort": "De volgorde van de resultaten (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} van {total}",
@@ -7224,7 +7419,8 @@
         "unsafePath": "een pad buiten het archief (geweigerd)",
         "encrypted": "versleuteld",
         "link": "een link",
-        "failed": "mislukt"
+        "failed": "mislukt",
+        "duplicate": "staat al in Bestanden (dezelfde inhoud)"
       },
       "connectedDrive": "Google Drive is gekoppeld voor {email}. Je kunt nu importeren.",
       "noDriveGranted": "Google heeft geen toegang tot Drive gegeven. Koppel opnieuw en vink je Google Drive-bestanden aan.",
@@ -7357,6 +7553,80 @@
     "linkToFileHint": "Een link naar het bestand in Bestanden opent het zoals het dan is, ook na latere wijzigingen; Bijvoegen bewaart het bestand in de notitie zoals het nu is",
     "pickFile": "Kies een bestand in Bestanden",
     "pickConfirm": "Kiezen",
+    "tagFailed": "Geüpload, maar het label kon niet worden toegevoegd: {error}",
+    "saveAnyway": "Toch opslaan",
+    "keptByRetention": "{count, plural, one {# item blijft in de prullenbak: een bewaarslot houdt het vast} other {# items blijven in de prullenbak: een bewaarslot houdt ze vast}}",
+    "retention": {
+      "title": "Bewaarslot",
+      "none": "Geen bewaarslot",
+      "keptYears": "{years, plural, one {Bewaart bestanden # jaar} other {Bewaart bestanden # jaar}}",
+      "set": "Bestanden bewaren…",
+      "change": "Wijzigen",
+      "lockedHint": "Bestanden hier kunnen niet worden verwijderd of uit de map verplaatst tot het einde van het jaar waarin ze zijn toegevoegd, plus deze jaren. Hernoemen en nieuwe versies kan wel.",
+      "heldUntil": "Bewaard door een bewaarslot tot {date}",
+      "dialogTitle": "Bewaarslot voor {name}",
+      "dialogDescription": "Bewaar wat in deze map staat, submappen inbegrepen, een aantal jaren, zoals boekhoudregels vragen.",
+      "off": "Geen bewaarslot",
+      "keepFor": "Bestanden een aantal jaren bewaren",
+      "years": "Jaren (1 tot 30)",
+      "rules": "Elk bestand wordt bewaard tot het einde van het jaar waarin het is toegevoegd, plus deze jaren: een bon die in maart 2026 is toegevoegd met 7 jaar wordt bewaard tot en met 2033. Tot dan kan het niet worden verwijderd, uit de map verplaatst of van oudere versies ontdaan. Hernoemen en nieuwe versies kan wel.",
+      "shorterNeedsPassword": "Een kortere tijd of geen slot vraagt opnieuw om je wachtwoord, en de wijziging staat in je activiteitenlog.",
+      "setToast": "{name} bewaart zijn bestanden {years, plural, one {# jaar} other {# jaar}}",
+      "offToast": "Bewaarslot op {name} uitgezet",
+      "reauthTitle": "Bevestig dat jij het bent",
+      "reauthDescription": "Voer je wachtwoord opnieuw in, en je tweede stap als je die hebt, om bestanden korter te bewaren. Je wordt tien minuten niet opnieuw gevraagd."
+    },
+    "views": {
+      "title": "Opgeslagen weergaven",
+      "save": "Opslaan als weergave",
+      "saveTitle": "Deze zoekopdracht opslaan als weergave",
+      "saveDescription": "De weergave staat in de zijbalk van Bestanden op al je apparaten en toont bij openen wat bij de zoekopdracht past.",
+      "name": "Naam",
+      "namePlaceholder": "Bonnen 2026",
+      "sort": "Volgorde",
+      "sorts": {
+        "relevance": "Beste overeenkomst eerst",
+        "name": "Naam (A tot Z)",
+        "newest": "Nieuwste eerst",
+        "oldest": "Oudste eerst",
+        "largest": "Grootste eerst",
+        "smallest": "Kleinste eerst",
+        "type": "Op type"
+      },
+      "search": "Zoekopdracht:",
+      "folderHint": "Zet in:Map/Submap in de zoekopdracht om de weergave tot één map te beperken.",
+      "saved": "Weergave ‘{name}’ opgeslagen",
+      "remove": "{name} verwijderen"
+    },
+    "document": {
+      "title": "Document",
+      "date": "Datum",
+      "dateHint": "Niet ingesteld: lijsten tonen wanneer het is toegevoegd.",
+      "dateAuto": "Uit de tekst gelezen.",
+      "readDate": "Datum uit de tekst lezen",
+      "noDateFound": "Geen datum gevonden in de tekst van het bestand.",
+      "correspondent": "Correspondent",
+      "type": "Documenttype",
+      "none": "Geen",
+      "asn": "ASN",
+      "asnHint": "Archiefnummer: het nummer op de papieren kopie",
+      "nextAsn": "Volgende vrije nummer",
+      "addField": "Veld toevoegen",
+      "removeField": "{name} verwijderen",
+      "notes": "Notities",
+      "notePlaceholder": "Schrijf een notitie…",
+      "addNote": "Notitie toevoegen",
+      "deleteNote": "Notitie verwijderen",
+      "noteBy": "{author}, {date}",
+      "agent": "een agent",
+      "bulk": "Document",
+      "bulkHint": "Documenttype, correspondent of datum van de geselecteerde bestanden instellen",
+      "bulkTitle": "Documentvelden van {count, plural, one {# bestand} other {# bestanden}}",
+      "bulkDone": "{count, plural, one {# bestand} other {# bestanden}} bijgewerkt",
+      "keep": "Zo laten",
+      "clear": "Wissen",
+      "apply": "Toepassen"
+    },
     "external": {
       "title": "Delen met iemand buiten Rave",
       "hint": "Ze krijgen een e-mail met een link om een wachtwoord te kiezen en zien daarna wat je hier deelt, alleen lezen. Niets anders van Rave.",

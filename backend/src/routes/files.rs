@@ -30,7 +30,7 @@ use crate::files::store::{self, StageError, Store};
 use crate::files::blank::Blank;
 use crate::files::ops::{
     self, FileEntry, FileItemsResponse, MAX_LIMIT, Saved, TRASH, begin_ingest, cipher, codes, entries, files_error, ingest, ingest_error, one, publish,
-    quota, quota_and_room, run, save_copy_as, save_staged, status, storage_unavailable, store_for,
+    quota, quota_and_room, run, save_copy_as, save_staged, status, storage_unavailable, store_for, SaveOutcome, duplicate_response, existing_entry,
 };
 use crate::files::{image_edit, kinds, names, query};
 use crate::folder_cipher::FolderCipher;
@@ -207,7 +207,8 @@ pub struct FileListQuery {
     /// A folder's id; none for the top of My files.
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub parent: Option<i64>,
-    /// `name` (default), `modified`, `size`, `type`.
+    /// `name` (default), `modified`, `size`, `type`, `date` (the document
+    /// date, else when it was added).
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub sort: Option<String>,
     /// `asc` (default) or `desc`.
@@ -226,7 +227,7 @@ fn crumbs(path: Vec<FileRow>) -> Vec<FileCrumb> {
 
 /// `GET /api/files?parent=&sort=&order=&offset=&limit=`
 pub async fn list(Extension(session): Extension<SessionState>, services: AppServices, Query(q): Query<FileListQuery>) -> Result<Response, AppError> {
-    let sort = fdb::Sort::parse(q.sort.as_deref()).ok_or_else(|| AppError::BadRequest("sort is name, modified, size or type".into()))?;
+    let sort = fdb::Sort::parse(q.sort.as_deref()).ok_or_else(|| AppError::BadRequest("sort is name, modified, size, type or date".into()))?;
     let desc = match q.order.as_deref() {
         None | Some("asc") => false,
         Some("desc") => true,
@@ -293,24 +294,53 @@ pub struct FilesSettings {
     pub searchable_pdf: bool,
     /// Whether this server reads text with OCR (without it nothing is made).
     pub ocr: bool,
+    /// Scan folders: where a scan goes in one tap (and the app's launcher
+    /// shortcuts), in the user's order.
+    pub scan_folders: Vec<crate::files::scan_folders::ScanFolder>,
 }
 
+/// What to change; what is left out stays.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts-export", ts(export))]
 pub struct FilesSettingsBody {
-    pub searchable_pdf: bool,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub searchable_pdf: Option<bool>,
+    /// The whole list, replacing the one saved (see `files::scan_folders`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub scan_folders: Option<Vec<crate::files::scan_folders::ScanFolderInput>>,
 }
 
 /// `GET /api/files/settings`.
 pub async fn settings(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
-    let searchable_pdf = run(&services, &session, |c| Ok(crate::files::searchable::enabled(c)?)).await?;
-    Ok(Json(FilesSettings { searchable_pdf, ocr: crate::ocr::global().is_some() }).into_response())
+    let (searchable_pdf, scan_folders) =
+        run(&services, &session, |c| Ok((crate::files::searchable::enabled(c)?, crate::files::scan_folders::list(c)?))).await?;
+    Ok(Json(FilesSettings { searchable_pdf, ocr: crate::ocr::global().is_some(), scan_folders }).into_response())
 }
 
-/// `PUT /api/files/settings`.
+/// `PUT /api/files/settings`: a scan folder list that does not check out
+/// (too many, a bad name, a folder or tag that is not there) is refused
+/// with 400 and nothing changes.
 pub async fn put_settings(Extension(session): Extension<SessionState>, services: AppServices, Json(body): Json<FilesSettingsBody>) -> Result<Response, AppError> {
-    run(&services, &session, move |c| Ok(crate::files::searchable::set_enabled(c, body.searchable_pdf)?)).await?;
+    let refused = run(&services, &session, move |c| {
+        fdb::tx(c, |c| {
+            if let Some(list) = body.scan_folders
+                && let Err(e) = crate::files::scan_folders::save(c, list)?
+            {
+                return Ok(Some(e));
+            }
+            if let Some(on) = body.searchable_pdf {
+                crate::files::searchable::set_enabled(c, on)?;
+            }
+            Ok(None)
+        })
+    })
+    .await?;
+    if let Some(e) = refused {
+        return Err(AppError::BadRequest(e.to_string()));
+    }
     settings(Extension(session), services).await
 }
 
@@ -456,15 +486,18 @@ async fn removing<T: Send + 'static>(
 /// `POST /api/files/trash/empty` (body optional): delete for good.
 pub async fn empty_trash(Extension(session): Extension<SessionState>, services: AppServices, body: axum::body::Bytes) -> Result<Response, AppError> {
     let only = optional_json::<EmptyTrashBody>(&body)?.ids;
-    let removed = removing(&services, &session, move |c| {
+    let all = only.is_none();
+    let (removed, left) = removing(&services, &session, move |c| {
         let before = fdb::list_trash(c)?.len();
         let gone = fdb::empty_trash(c, only.as_deref())?;
         let after = fdb::list_trash(c)?.len();
-        Ok((before - after, gone))
+        Ok(((before - after, after), gone))
     })
     .await?;
     publish(&services, &session, vec![TRASH], Vec::new()).await;
-    Ok(Json(serde_json::json!({ "removed": removed })).into_response())
+    // `kept`: what a retention lock holds stays when everything is emptied.
+    let kept = if all { left } else { 0 };
+    Ok(Json(serde_json::json!({ "removed": removed, "kept": kept })).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -1105,6 +1138,11 @@ pub struct UploadQuery {
     /// `web` (default), `android` or `editor`.
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub client: Option<String>,
+    /// The same bytes already a live file in My files: `check` (default:
+    /// 409 `FILES_DUPLICATE` with that file as `existing`, nothing stored)
+    /// or `allow` (upload anyway). An editor's save is never checked.
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub duplicates: Option<String>,
 }
 
 /// Bounds of an upload besides its files: the body limit is off for
@@ -1274,6 +1312,11 @@ pub async fn upload(
     let mut multipart = multer::Multipart::new(form::Metered::new(body, meter.clone()), boundary);
     let on_existing = OnExisting::parse(q.conflict.as_deref()).ok_or_else(|| AppError::BadRequest("conflict is rename, version or fail".into()))?;
     let created_by = client_of(q.client.as_deref())?;
+    let check_duplicates = match q.duplicates.as_deref() {
+        None | Some("check") => created_by != "editor",
+        Some("allow") => false,
+        Some(_) => return Err(AppError::BadRequest("duplicates is check or allow".into())),
+    };
     let mut ingest = ingest(&services, &session).await?;
     let quota = ingest.quota();
     let parent = q.parent;
@@ -1285,6 +1328,8 @@ pub async fn upload(
     let mut touched: Vec<i64> = vec![parent.unwrap_or(0)];
     let mut pending_path: Option<String> = None;
     let mut outcome: Result<(), AppError> = Ok(());
+    // A file whose bytes are in My files already: the answer, the rest not read.
+    let mut duplicate: Option<FileEntry> = None;
 
     let mut parts = 0;
     loop {
@@ -1389,14 +1434,22 @@ pub async fn upload(
         let cipher = cipher.clone();
         let written = ingest
             .commit(staged, move |c| {
+                // Before the name: the same file uploaded again says where it is.
+                if check_duplicates && let Some(existing) = existing_entry(c, &content.sha256, &cipher)? {
+                    return Ok(Err(existing));
+                }
                 let (at, made) = fdb::ensure_folders(c, parent, &levels, now)?;
                 let (f, new) = fdb::add_file(c, at, &name, &content, on_existing, quota, now)?;
                 let made = made.into_iter().map(|id| one(c, fdb::get(c, id)?, &cipher)).collect::<fdb::R<Vec<_>>>()?;
-                Ok((one(c, f, &cipher)?, made, new))
+                Ok(Ok((one(c, f, &cipher)?, made, new)))
             })
             .await;
         match written {
-            Ok((f, made, new)) => {
+            Ok(Err(existing)) => {
+                duplicate = Some(existing);
+                break;
+            }
+            Ok(Ok((f, made, new))) => {
                 services.db_pool_manager.stats().file_uploaded(&session.user_hash, size, new);
                 touched.push(f.parent_id.unwrap_or(0));
                 touched.extend(made.iter().map(|m| m.parent_id.unwrap_or(0)));
@@ -1420,6 +1473,9 @@ pub async fn upload(
         publish(&services, &session, touched, ids).await;
     }
     outcome?;
+    if let Some(existing) = duplicate {
+        return Ok(duplicate_response(&existing));
+    }
     if files.is_empty() && folders.is_empty() {
         return Err(AppError::BadRequest("No files uploaded".into()));
     }
@@ -1447,6 +1503,11 @@ pub struct SaveToFilesBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub image_ops: Option<Vec<image_edit::ImageOp>>,
+    /// Save even when the same bytes are a file in My files already
+    /// (else 409 `FILES_DUPLICATE` with that file as `existing`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub allow_duplicate: Option<bool>,
 }
 
 /// `POST /api/messages/{folder}/{uid}/attachments/{id}/save-to-files`: the
@@ -1484,7 +1545,7 @@ pub async fn save_attachment(
         attachment.data = edited.bytes;
     }
     let mime = kinds::mime_for(&name, Some(&ct));
-    let saved = Saved { parent: body.parent_id, name, mime, source: format!("attachment:{folder}/{uid}/{index}"), default_folder: Some(SAVED_FROM_MAIL), tags_of: Some((uid, folder)) };
+    let saved = Saved { parent: body.parent_id, name, mime, source: format!("attachment:{folder}/{uid}/{index}"), default_folder: Some(SAVED_FROM_MAIL), tags_of: Some((uid, folder)), dedupe: body.allow_duplicate != Some(true) };
     save_copy(&services, &session, saved, attachment.data).await
 }
 
@@ -1513,6 +1574,11 @@ pub struct SaveBodyImageBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub name: Option<String>,
+    /// Save even when the same bytes are a file in My files already
+    /// (else 409 `FILES_DUPLICATE` with that file as `existing`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub allow_duplicate: Option<bool>,
 }
 
 /// `POST /api/messages/{folder}/{uid}/images/save-to-files`: a picture in
@@ -1539,7 +1605,7 @@ pub async fn save_body_image(
     };
     let mime = kinds::mime_for(&name, Some(&picture.content_type));
     let source = format!("attachment:{folder}/{uid}/image");
-    let saved = Saved { parent: body.parent_id, name, mime, source, default_folder: Some(SAVED_FROM_MAIL), tags_of: Some((uid, folder)) };
+    let saved = Saved { parent: body.parent_id, name, mime, source, default_folder: Some(SAVED_FROM_MAIL), tags_of: Some((uid, folder)), dedupe: body.allow_duplicate != Some(true) };
     save_copy(&services, &session, saved, picture.data).await
 }
 
@@ -1613,10 +1679,18 @@ fn data_image(rest: &str) -> Result<BodyImage, AppError> {
 
 /// Store `data` as a new file (a numbered name when the name is taken)
 /// within the quota; the same bytes saved twice share one blob. Answers
-/// 201 with the file.
+/// 201 with the file, or (with `Saved::dedupe`) 409 `FILES_DUPLICATE` with
+/// the file that has the same bytes.
 async fn save_copy(services: &AppServices, session: &SessionState, saved: Saved, data: Vec<u8>) -> Result<Response, AppError> {
-    let f = save_copy_as(services, session, saved, data, "web".into()).await?;
-    Ok((StatusCode::CREATED, Json(f)).into_response())
+    Ok(saved_answer(save_copy_as(services, session, saved, data, "web".into()).await?))
+}
+
+/// 201 with the new file, or 409 with the one already there.
+fn saved_answer(outcome: SaveOutcome) -> Response {
+    match outcome {
+        SaveOutcome::Saved(f) => (StatusCode::CREATED, Json(f)).into_response(),
+        SaveOutcome::AlreadyThere(f) => duplicate_response(&f),
+    }
 }
 
 /// An empty document to create.
@@ -1646,7 +1720,7 @@ pub async fn create_new(Extension(session): Extension<SessionState>, services: A
     let parent = body.parent_id;
     // A missing or trashed folder before anything is stored.
     run(&services, &session, move |c| fdb::live_folder(c, parent)).await?;
-    let saved = Saved { parent, name, mime: kind.mime().to_string(), source: "new".into(), default_folder: None, tags_of: None };
+    let saved = Saved { parent, name, mime: kind.mime().to_string(), source: "new".into(), default_folder: None, tags_of: None, dedupe: false };
     save_copy(&services, &session, saved, kind.bytes()).await
 }
 
@@ -1670,6 +1744,11 @@ pub struct SaveChatFileBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub name: Option<String>,
+    /// Save even when the same bytes are a file in My files already
+    /// (else 409 `FILES_DUPLICATE` with that file as `existing`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub allow_duplicate: Option<bool>,
 }
 
 /// `POST /api/files/sources/chat-files/save`: a file posted in one of the
@@ -1685,7 +1764,7 @@ pub async fn save_chat_file(Extension(session): Extension<SessionState>, service
         };
         let mime = kinds::mime_for(&name, Some(&file.mime));
         let source = chat_source(file.account.as_str(), &body.room_id, &body.event_id);
-        let saved = Saved { parent: body.parent_id, name, mime, source, default_folder: Some(SAVED_FROM_CHAT), tags_of: None };
+        let saved = Saved { parent: body.parent_id, name, mime, source, default_folder: Some(SAVED_FROM_CHAT), tags_of: None, dedupe: body.allow_duplicate != Some(true) };
         save_copy(&services, &session, saved, file.data).await
     }
     #[cfg(not(feature = "matrix"))]
@@ -1713,10 +1792,12 @@ pub(crate) struct FromElsewhere {
     /// The link back (`immich:<asset id>`).
     pub source: String,
     pub default_folder: &'static str,
+    /// Check for the same bytes in My files first (`Saved::dedupe`).
+    pub dedupe: bool,
 }
 
 pub(crate) async fn save_from_elsewhere(services: &AppServices, session: &SessionState, what: FromElsewhere, mut data: Vec<u8>) -> Result<Response, AppError> {
-    let FromElsewhere { parent, name, fallback, sent_mime, image_ops, source, default_folder } = what;
+    let FromElsewhere { parent, name, fallback, sent_mime, image_ops, source, default_folder, dedupe } = what;
     let sent_mime = sent_mime.as_str();
     let fallback = fallback.as_str();
     let mut name = match name.as_deref() {
@@ -1732,7 +1813,7 @@ pub(crate) async fn save_from_elsewhere(services: &AppServices, session: &Sessio
         mime = kinds::mime_for(&name, Some(edited.mime()));
         data = edited.bytes;
     }
-    let saved = Saved { parent, name, mime, source, default_folder: Some(default_folder), tags_of: None };
+    let saved = Saved { parent, name, mime, source, default_folder: Some(default_folder), tags_of: None, dedupe };
     save_copy(services, session, saved, data).await
 }
 
@@ -1752,7 +1833,7 @@ pub(crate) struct Incoming {
 /// is read. `what.image_ops` is not used (edits are made in memory, with
 /// [`save_from_elsewhere`]).
 pub(crate) async fn check_incoming(services: &AppServices, session: &SessionState, what: FromElsewhere, size: u64) -> Result<Incoming, AppError> {
-    let FromElsewhere { parent, name, fallback, sent_mime, image_ops: _, source, default_folder } = what;
+    let FromElsewhere { parent, name, fallback, sent_mime, image_ops: _, source, default_folder, dedupe } = what;
     let name = match name.as_deref() {
         Some(n) => names::clean_name(n).map_err(|e| files_error(FilesError::BadName(e)))?,
         None => names::sanitize(&fallback, "file"),
@@ -1767,7 +1848,7 @@ pub(crate) async fn check_incoming(services: &AppServices, session: &SessionStat
     if size > room {
         return Err(files_error(FilesError::OverQuota));
     }
-    let saved = Saved { parent, name, mime, source, default_folder: Some(default_folder), tags_of: None };
+    let saved = Saved { parent, name, mime, source, default_folder: Some(default_folder), tags_of: None, dedupe };
     Ok(Incoming { store, saved, quota, room })
 }
 
@@ -1787,8 +1868,7 @@ where
         Err(IngestError::Stage(StageError::Body(e))) => return Err(broke(e)),
         Err(e) => return Err(ingest_error(e)),
     };
-    let f = save_staged(services, session, &mut ingest, saved, staged, "web".into()).await?;
-    Ok((StatusCode::CREATED, Json(f)).into_response())
+    Ok(saved_answer(save_staged(services, session, &mut ingest, saved, staged, "web".into()).await?))
 }
 
 /// A file over the upload limit (`FILES_TOO_LARGE`).
@@ -1979,6 +2059,7 @@ fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachment
                 path: &folder_lower,
                 tags: &tags,
                 from: Some(&sender),
+                doc: None,
             });
             if !hit {
                 continue;

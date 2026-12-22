@@ -103,6 +103,9 @@
     <string name="push_offer_later">Nicht jetzt</string>
     <string name="scan_shortcut">Scannen</string>
     <string name="scan_shortcut_long">Dokument scannen</string>
+    <string name="scan_preset_shortcut_long">Scannen nach %1$s</string>
+    <string name="scan_preset_shortcut_gone">Dieser Scan-Ordner ist nicht mehr da</string>
+    <string name="scan_preset_shortcut_signed_out">Melde dich bei Rave an, um zu scannen</string>
     <string name="scan_downloading">Dokumentscanner wird geladen…</string>
     <string name="scan_page_taken">Seiten bisher: %1$d</string>
     <string name="scan_page_message">Fotografiere die nächste Seite oder beende und speichere.</string>

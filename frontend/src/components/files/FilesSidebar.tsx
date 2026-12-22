@@ -15,6 +15,7 @@ import type { FilesPlace } from "@/lib/filesPlace";
 import { FileTypeIcon, fileSize } from "./parts";
 import { FilesImportDialog } from "./FilesImport";
 import { ImmichIcon } from "./ImmichView";
+import { SavedViewsList } from "./SavedViews";
 import { useImmichAccount } from "@/hooks/useImmich";
 
 const ITEM = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-sidebar-foreground/10";
@@ -216,6 +217,7 @@ export function FilesSidebar({
             </button>
           </li>
         </ul>
+        <SavedViewsList place={place} onPlace={onPlace} itemClass={ITEM} activeClass={ACTIVE} />
         <div aria-hidden className="my-2 h-px bg-border" />
         <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("fromElsewhere")}</p>
         <ul className="space-y-0.5">

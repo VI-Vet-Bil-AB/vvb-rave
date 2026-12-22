@@ -230,14 +230,14 @@ fn which_attachments_are_kept() {
 async fn saves_the_pdf_once_per_rule() {
     let fx = fixture(None);
     let opts = SaveFilesOptions::default();
-    assert_eq!(fx.save("INBOX", 7, "rule-a", &opts).await, Outcome { saved: 1, already: 0, quota_full: false });
+    assert_eq!(fx.save("INBOX", 7, "rule-a", &opts).await, Outcome { saved: 1, already: 0, duplicates: 0, quota_full: false });
     assert_eq!(
         fx.files().await,
         vec![("invoice-1001.pdf".into(), "Saved from mail".into(), "attachment:INBOX/7/0".into(), "filter:rule-a".into())]
     );
     // Again (a restart, a sync again), or the same invoice sent again.
-    assert_eq!(fx.save("INBOX", 7, "rule-a", &opts).await, Outcome { saved: 0, already: 1, quota_full: false });
-    assert_eq!(fx.save("Bills", 8, "rule-a", &opts).await, Outcome { saved: 0, already: 1, quota_full: false });
+    assert_eq!(fx.save("INBOX", 7, "rule-a", &opts).await, Outcome { saved: 0, already: 1, duplicates: 0, quota_full: false });
+    assert_eq!(fx.save("Bills", 8, "rule-a", &opts).await, Outcome { saved: 0, already: 1, duplicates: 0, quota_full: false });
     assert_eq!(fx.files().await.len(), 1);
 
     // A file in the trash still counts as saved.
@@ -246,7 +246,7 @@ async fn saves_the_pdf_once_per_rule() {
 
     // Another rule is another save.
     let pics = SaveFilesOptions { kinds: AttachmentKinds::PdfImages, ..Default::default() };
-    assert_eq!(fx.save("INBOX", 7, "rule-b", &pics).await, Outcome { saved: 2, already: 0, quota_full: false });
+    assert_eq!(fx.save("INBOX", 7, "rule-b", &pics).await, Outcome { saved: 2, already: 0, duplicates: 0, quota_full: false });
     let names: Vec<String> = fx.files().await.into_iter().map(|f| f.0).collect();
     assert_eq!(names, ["invoice-1001.pdf", "receipt.jpg"], "no logo, inline picture or signature");
 }
@@ -281,10 +281,16 @@ async fn folder_and_tags() {
     assert_eq!(fx.files().await[0].1, "Bills");
     assert_eq!(fx.file_tags("invoice-1001.pdf").await, ["t-paid", "t-work"]);
 
-    assert_eq!(fx.save("INBOX", 7, "r2", &SaveFilesOptions { folder_id: Some(0), ..Default::default() }).await.saved, 1);
+    // The same invoice by another rule: in Files already, not saved twice.
+    let top = SaveFilesOptions { folder_id: Some(0), ..Default::default() };
+    assert_eq!(fx.save("INBOX", 7, "r2", &top).await, Outcome { saved: 0, already: 0, duplicates: 1, quota_full: false });
+    let trash_all = || fx.q(|c| c.execute("UPDATE files SET trashed_at = 1, trashed_by = id WHERE kind = 'file'", []).map(|_| ()).map_err(|e| e.to_string()));
+    trash_all().await;
+    assert_eq!(fx.save("INBOX", 7, "r2", &top).await.saved, 1, "only in the trash: saved again");
+    assert_eq!(fx.files().await[0].1, "");
+    trash_all().await;
     assert_eq!(fx.save("INBOX", 7, "r3", &SaveFilesOptions { folder_id: Some(gone), ..Default::default() }).await.saved, 1);
-    let folders: Vec<String> = fx.files().await.into_iter().map(|f| f.1).collect();
-    assert_eq!(folders, ["Bills", "", "Saved from mail"]);
+    assert_eq!(fx.files().await[0].1, "Saved from mail");
 }
 
 /// A full quota skips the files and does not fail.
@@ -297,7 +303,7 @@ async fn a_full_quota_skips_and_says_so() {
     })
     .await;
     let out = fx.save("INBOX", 7, "r", &SaveFilesOptions::default()).await;
-    assert_eq!(out, Outcome { saved: 0, already: 0, quota_full: true });
+    assert_eq!(out, Outcome { saved: 0, already: 0, duplicates: 0, quota_full: true });
     assert_eq!(fx.files().await.len(), 1);
 }
 
@@ -324,7 +330,7 @@ async fn mail_sieve_filed_elsewhere_is_saved_once() {
     // Seen again (a sync again, or the inbox path first): not saved again.
     fx.saver.folder_arrivals(fx.mb(), "Bills", &[header(8, "shop@example.com", now)], &quiet).await;
     let o = fx.saver.run_rule(fx.mb(), "INBOX", 7, &rule).await;
-    assert_eq!(o, Outcome { saved: 0, already: 1, quota_full: false });
+    assert_eq!(o, Outcome { saved: 0, already: 1, duplicates: 0, quota_full: false });
     assert_eq!(fx.files().await.len(), 1);
 }
 

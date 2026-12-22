@@ -1,5 +1,6 @@
 "use client";
 
+import { useScanPresetSync } from "@/hooks/useScanPresetSync";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useMailtoLaunch } from "@/hooks/useMailtoLaunch";
 import { useShareLaunch } from "@/hooks/useShareLaunch";
@@ -68,6 +69,7 @@ export default function MailPage() {
   useUrlSync();
   useMobileNav();
   usePreloadLazyPanels();
+  useScanPresetSync();
   const { showBanner, requestPermission, dismissBanner, handleEvent } = useNotifications();
   const { status: wsStatus, failCount: wsFailCount, liveUpdatesFailing } = useWebSocket(handleEvent);
 

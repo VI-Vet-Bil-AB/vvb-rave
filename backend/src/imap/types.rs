@@ -31,13 +31,13 @@ pub struct ImapMessageHeader {
     pub from: Vec<EmailAddress>,
     /// Recipient(s) of the message.
     pub to: Vec<EmailAddress>,
-    /// Date header value (raw string from the server), or the arrival time
-    /// (INTERNALDATE, RFC 2822) when that replaced a header dated too far
-    /// after it (see `crate::db::messages::effective_date_epoch`).
+    /// The date the list shows: the arrival time (INTERNALDATE, RFC 2822)
+    /// when it is the one listed, else the Date header value as the server
+    /// sent it (see `crate::db::messages::effective_date_epoch`).
     pub date: Option<String>,
-    /// Resolved sort epoch: the Date header, or INTERNALDATE when the header
-    /// is missing or more than a day after it (`effective_date_epoch`).
-    /// Zero only if both are absent/unparseable.
+    /// Resolved sort epoch: INTERNALDATE (the arrival), or the Date header
+    /// when there is no arrival time or a copy got one long after the Date
+    /// (`effective_date_epoch`). Zero only if both are absent/unparseable.
     pub date_epoch: i64,
     /// IMAP flags currently set on this message (e.g. `\Seen`, `\Flagged`).
     pub flags: Vec<String>,

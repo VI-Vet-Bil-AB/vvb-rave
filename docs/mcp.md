@@ -159,8 +159,8 @@ agents, so your password is never sent to another server.
 | `contacts.write` | Change contacts | `create_contact`, `update_contact`, `delete_contact` |
 | `settings.read` | Read settings | `get_vacation`, `list_filters`, `list_tags` |
 | `filters.write` | Change filters | `create_filter`, `update_filter`, `delete_filter` (filters that file and tag; only those an agent made) |
-| `files.read` | Read files | `list_files`, `search_files`, `get_file`, `read_file_text`, `get_file_content` (servers with Files only) |
-| `files.write` | Change files | `create_folder`, `create_text_file`, `move_file`, `add_file_tags`, `remove_file_tags` (never deleting or overwriting; servers with Files only) |
+| `files.read` | Read files | `list_files`, `search_files`, `get_file`, `read_file_text`, `get_file_content`, `get_document_fields` (servers with Files only) |
+| `files.write` | Change files | `create_folder`, `create_text_file`, `move_file`, `add_file_tags`, `remove_file_tags`, `set_document_fields` (never deleting or overwriting; servers with Files only) |
 | `notes.read` | Read notes | `list_notes`, `search_notes`, `get_note`, `get_day_note` (servers with Notes only; never notes hidden from agents) |
 | `notes.write` | Change notes | `create_note`, `update_note`, `add_to_day_note` (never deleting; what a note was is kept as a revision; servers with Notes only) |
 | `chat.read` | Read chats | `chat_list_rooms`, `chat_read_messages`, `chat_search` (servers with chat only) |
@@ -703,7 +703,8 @@ but never delete, trash or overwrite anything. File names and contents are often
 so everything is wrapped as untrusted data. Items are named by their id.
 
 - **`list_files`**: a folder's items, folders first (`folder_id`; none: the top of My files),
-  sorted by `name`, `modified`, `size` or `type`, up to 200 per call, paged with `offset`; with
+  sorted by `name`, `modified`, `size`, `type` or `date` (the document date, else when it was
+  added), up to 200 per call, paged with `offset`; with
   `place: recent`, the 50 files changed last (anywhere); with `place: trash`, what you put in the
   trash. Rows: `id`, `name`, `kind` (`file` or `folder`), `type` (`docs`, `sheets`, `slides`,
   `pdf`, `images`, `other`), `size`, `mime`, `modified`, `path` (the folders it is in), `tags`,
@@ -711,7 +712,10 @@ so everything is wrapped as untrusted data. Items are named by their id.
 - **`search_files`**: the Files search with its syntax: words (all must be in the name or in the
   file's text), `name:`, `content:`, `tag:` / `-tag:`, `type:` / `-type:`, `in:<folder or path>`
   (`in:trash` searches the trash), `from:` (files saved from mail), `larger:` / `smaller:`,
-  `after:` / `before:`. Name matches first, newest first, then text matches, best first, with a
+  `after:` / `before:` (the document date when a file has one), and the [document
+  fields](files.md#document-fields)' `correspondent:`, `type:` / `doctype:`, `asn:`,
+  `field:<name>[:<value>]` and `amount>100`. Results carry a file's `document` (date,
+  correspondent, type, ASN) when it has one. Name matches first, newest first, then text matches, best first, with a
   snippet of the text. Up to 50 per call, paged with `offset`. An empty query lists everything,
   newest change first.
 - **`get_file`**: a file's or folder's details: `created`, `modified`, `path` and `folders` (with
@@ -728,6 +732,10 @@ so everything is wrapped as untrusted data. Items are named by their id.
   else as base64; `version_id` reads an older version. A larger file is not returned: the result
   gives its name, size and folder path, for you to open it in Rave, and points the agent to
   `read_file_text`.
+- **`get_document_fields`**: with `file_id`, the file's [document fields](files.md#document-fields)
+  (date and whether it was read from the text, correspondent, type, ASN, custom field values,
+  notes); without, your document types, correspondents and custom field definitions with how
+  many files use each.
 
 With `files.write`:
 
@@ -742,9 +750,16 @@ With `files.write`:
   agent never replaces a file or adds a version to one. Its version is marked as made by an agent
   (`created_by: agent` in `get_file`), and it counts against your quota.
 - **`move_file`**: moves a file or folder into `folder_id` (`null`: the top of My files), renames
-  it (`name`), or both. Items in the trash are refused.
+  it (`name`), or both. Items in the trash are refused, and so is moving a file a folder's
+  [retention lock](files.md#working-with-files) holds out of that folder (the error says until
+  when); renaming it is fine.
 - **`add_file_tags`**, **`remove_file_tags`**: your existing tags, by name or id. These do
   not make tags; `create_tag` (with `mail.organize`) does.
+- **`set_document_fields`**: sets a file's `date` (`YYYY-MM-DD`), `correspondent` (any name; a
+  new one joins the list), `document_type` (one of your types by name; an unknown one is refused
+  with the list), `asn` and custom `fields` (by name, checked by their kind), and adds a `note`
+  (marked as an agent's). `null` clears. Agents cannot change the lists, the field definitions
+  or the rules.
 
 Each call is in the activity log as the other tools are (its arguments: ids, names and the query;
 a text file's content only as its first 80 characters, never file contents read).

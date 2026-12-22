@@ -48,6 +48,8 @@ import { mixesAccounts, useMailSourcesState } from "@/hooks/useMailSources";
 import { emptiableKind } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { LIST_CURSOR } from "@/lib/selectionTint";
+import { useFirstRowCursor } from "@/hooks/useFirstRowCursor";
 import { useTranslations } from "@/lib/i18n";
 
 /** Faster than this (about 50 rows a second) the list looks up no sender images. */
@@ -228,6 +230,15 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   // leave the list), and not in Drafts (a draft opens in the composer). The message
   // stays unread until the user picks it.
   const isMobile = useIsMobile();
+  // Messages are selected on a phone: a tap on a row selects instead of opening (issue #166).
+  const isMobileRef = useRef(isMobile);
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+  });
+  const isPhoneSelecting = useCallback(
+    () => isMobileRef.current && useUiStore.getState().selectedMessageUids.length > 0,
+    [],
+  );
   const listAvatarsPhone = useUiStore((s) => s.listAvatarsPhone);
   const listAvatarsWide = useUiStore((s) => s.listAvatarsWide);
   const showAvatars = showListAvatars({ list_avatars_phone: listAvatarsPhone, list_avatars_wide: listAvatarsWide }, isMobile);
@@ -253,6 +264,17 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     if (isDraftsFolder(activeFolder)) return;
     autoOpenMessage(newestUid);
   }, [activeFolder, activeYear, activeSource, listFilters, newestUid, isTagView, isMobile, autoOpenMessage]);
+
+  // Otherwise the list's cursor starts on its first row (after the effect
+  // above, which may have opened the newest message instead).
+  const firstRowReady = isTagView
+    ? !tagQuery.isLoading && !tagQuery.isError && !tagQuery.isPlaceholderData
+    : !folderQuery.isPending && !folderQuery.isError && !showingPrevious;
+  const isOnScreen = useCallback(
+    (uid: number) => messages.some((m) => m.uid === uid && m.folder_name === activeFolder),
+    [messages, activeFolder],
+  );
+  useFirstRowCursor(messages[0], firstRowReady, isOnScreen);
 
   // A row's action menu (long press, right-click, Shift+F10, or a swipe set to Menu).
   const [rowMenu, setRowMenu] = useState<RowMenuTarget | null>(null);
@@ -438,8 +460,10 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   );
   // The open message's own row can still turn up in a later page: the list is
   // newest first, so not once the loaded rows are older than the message.
+  // The list goes by arrival; the reader's `date` is when it was sent, and
+  // `received` is there only when the two are over half an hour apart (#163).
   const lastLoadedDate = messages[messages.length - 1]?.date;
-  const targetDate = Date.parse(openDetail?.date ?? "");
+  const targetDate = openDetail?.received ? Date.parse(openDetail.received) : Date.parse(openDetail?.date ?? "") - 30 * 60 * 1000;
   const lastDate = Date.parse(lastLoadedDate ?? "");
   const pastTarget = !Number.isNaN(targetDate) && !Number.isNaN(lastDate) && lastDate < targetDate;
   const ownRowMayFollow = showingPrevious || (hasNextPage && !pastTarget);
@@ -604,9 +628,12 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   const openSubRow = useCallback((m: ThreadMessage) => {
     if (showingPreviousRef.current) return;
     const ui = useUiStore.getState();
+    // While selecting on a phone a tap selects; a conversation's lines are not
+    // selectable on their own, so the tap does nothing (issue #166).
+    if (isPhoneSelecting()) return;
     if (m.folder_name !== ui.activeFolder) ui.setActiveFolder(m.folder_name);
     ui.selectMessage(m.uid);
-  }, []);
+  }, [isPhoneSelecting]);
 
   // Refresh the virtualizer's estimates when the rows or their layout change.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Changing sizeOf invalidates the virtualizer's size estimates.
@@ -815,10 +842,22 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     [handleBulkToggle, isTagView],
   );
 
+  // Press and hold set to Select (issue #166): a long press starts the
+  // selection with the row, and during one toggles it, as a tap does then.
+  const longPress = useUiStore((s) => s.longPress);
+  const holdRow = useCallback((message: MessageHeader) => handleBulkToggle(message, false), [handleBulkToggle]);
+
   // A row's click: one function per message for as long as the list is shown,
   // so the memoized rows are not all drawn again on every scroll step.
   const openRow = (message: MessageHeader, e: React.MouseEvent) => {
     if (showingPrevious) return;
+    // While messages are selected on a phone, a tap adds the row to the
+    // selection or takes it out (as in Gmail) instead of opening it; wider
+    // layouts keep click = open, with Ctrl/⌘-click to toggle (issue #166).
+    if (isPhoneSelecting()) {
+      handleBulkToggle(message, false);
+      return;
+    }
     const isDraftMessage = message.flags.includes("\\Draft");
     const scheduledFor = message.folder_name === activeFolder ? scheduledDrafts.get(message.uid) : undefined;
     if (isDraftMessage && scheduledFor) {
@@ -1094,7 +1133,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                     data-testid="message-list-row-transition"
                     data-row-uid={String(message.uid)}
                     data-row-cursor={isCursor ? "true" : undefined}
-                    className={isCursor ? "ring-2 ring-inset ring-primary/50" : undefined}
+                    className={isCursor ? LIST_CURSOR : undefined}
                     data-row-changed={changedVisibleDelays.has(key) ? "true" : "false"}
                     data-row-stagger-delay={String(staggerDelay)}
                     variants={rowMotionVariants}
@@ -1130,6 +1169,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                       onToggleExpand={canExpand ? toggleConversation : undefined}
                       accountDots={accountDots}
                       onOpenMenu={showingPrevious ? undefined : openRowMenu}
+                      onHold={longPress === "select" && !showingPrevious ? holdRow : undefined}
                     />
                   </AnimatedDiv>
                 );

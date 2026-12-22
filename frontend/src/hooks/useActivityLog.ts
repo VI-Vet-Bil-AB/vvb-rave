@@ -46,6 +46,8 @@ export interface ActivityEntry {
     itip?: { method?: string; result?: string; who?: string | null };
     /** Apps & access (`new_access`): what kind of token was made, and what it may do. */
     access?: { kind?: string; token_id?: string; scopes?: string[] };
+    /** Files (`file_retention`): a folder's retention lock, in years before and after (null: none). */
+    retention?: { folder_id?: number; from?: number | null; to?: number | null; by?: "owner" | "admin" };
   } | null;
   /** Messages listed under it. */
   messages: number;

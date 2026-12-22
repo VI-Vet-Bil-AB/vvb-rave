@@ -97,6 +97,11 @@ class Prefs(context: Context) {
         get() = sp.getLong(KEY_MAIL_SEEN_AT, 0L)
         set(value) = sp.edit().putLong(KEY_MAIL_SEEN_AT, value).apply()
 
+    /** The scan folders made into launcher shortcuts (ScanShortcuts), as JSON; null: none yet. */
+    var scanPresets: String?
+        get() = sp.getString(KEY_SCAN_PRESETS, null)
+        set(value) = sp.edit().putString(KEY_SCAN_PRESETS, value).apply()
+
     /** The push receiver keys, wrapped by a Keystore key (see PushKeys). */
     fun getRaw(key: String): String? = sp.getString(key, null)
     fun putRaw(key: String, value: String?) {
@@ -126,5 +131,6 @@ class Prefs(context: Context) {
         private const val KEY_BADGE_TIP = "badge_tip_shown"
         private const val KEY_PUSH_OFFERED = "push_offered"
         private const val KEY_MAIL_SEEN_AT = "mail_seen_at"
+        private const val KEY_SCAN_PRESETS = "scan_presets"
     }
 }

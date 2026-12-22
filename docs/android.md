@@ -197,7 +197,8 @@ redirect URIs stay the same.
 The page detects the app by `window.RaveNative` (injected by the app for your server's origin only)
 and exchanges JSON messages with it: `ready`, `push-enable`, `push-disable`, `push-registered`,
 `back-result`, `can-go-back`, `unread` (`{count}`, whenever the unread count changes while the
-page is open), `print` (below) and `scan` (`{id}`: scan a document for Files) from the page; `push-registration`, `compose` (a `mailto:` link or a
+page is open), `print` (below), `scan` (`{id}`: scan a document for Files) and `scan-presets`
+(the user's scan folders, below) from the page; `push-registration`, `compose` (a `mailto:` link or a
 share, with attachments; a share has `share: true` and, with chat on, asks "New mail" or "Send in
 chat…"), `open` (an in-app `#/…` view, checked; also refetches that folder's list), `back` and `resume`
 (back after at least 30 s in the background: the page reconnects and refetches mail), `capabilities`
@@ -224,6 +225,22 @@ normal Files upload (`POST /api/files`), so there is no endpoint of its own and 
 upload. A `scan-result` with `id` `""` is a scan the app started from its launcher shortcut: the
 page goes to Files and asks where it goes, starting in the folder the last scan went to (kept in
 the browser's storage). Older pages ignore the shortcut's result.
+
+The user's scan folders (Settings → Files, `scan_folders` in `GET /api/files/settings`) go to the
+app as launcher shortcuts. The page sends, after `capabilities` says `scan` and whenever the list
+changes,
+
+```json
+{"type": "scan-presets", "presets": [{"id": "3f9a1c0b2d4e", "name": "Private"}]}
+```
+
+in the user's order and without the broken ones (an empty list when there are none or Files are
+off). The app keeps the list and publishes a dynamic shortcut for each (*Scan to Private*), as many
+as the launcher takes beside the static *Scan* and *Change server*; removed ones are turned off if
+pinned to the home screen. Such a shortcut starts a scan like *Scan* and its answer carries the
+preset: `{"type": "scan-result", "id": "", "preset": "3f9a1c0b2d4e", …}`; the page opens the save
+dialog with that scan folder chosen (its folder, and its tag for the uploaded files) so the name can
+still be changed. Signing out and *Change server* clear the list and the shortcuts.
 
 ### Printing: `print`
 

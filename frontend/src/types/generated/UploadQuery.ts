@@ -13,4 +13,10 @@ conflict?: string,
 /**
  * `web` (default), `android` or `editor`.
  */
-client?: string, };
+client?: string, 
+/**
+ * The same bytes already a live file in My files: `check` (default:
+ * 409 `FILES_DUPLICATE` with that file as `existing`, nothing stored)
+ * or `allow` (upload anyway). An editor's save is never checked.
+ */
+duplicates?: string, };

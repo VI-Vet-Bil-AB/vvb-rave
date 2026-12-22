@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, HardDrive, KeyRound, Link2Off, Loader2, MoreHorizontal, ShieldAlert, ShieldOff, ShieldX, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
+import { Archive, Download, HardDrive, KeyRound, Link2Off, Loader2, MoreHorizontal, ShieldAlert, ShieldOff, ShieldX, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import {
@@ -30,6 +30,7 @@ import type { AdminUser, OneTimePassword, SsoInvitation } from "@/types/admin";
 import { formatAgo, formatDate, formatDateTime, formatSize } from "../format";
 import { SettingsCard, SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "../SettingsUi";
 import { AddUserDialog, DeleteUserDialog, FilesQuotaDialog, InvitationSentDialog, OneTimePasswordDialog, ReauthDialog, SsoLinksDialog } from "./AdminDialogs";
+import { RetentionLocksDialog } from "./RetentionLocksDialog";
 import { SharedMailboxes } from "./SharedMailboxes";
 import { ExternalUsersAdmin } from "./ExternalUsersAdmin";
 import { choose, confirmDialog } from "@/components/shared/ConfirmDialog";
@@ -109,6 +110,7 @@ export function UsersSettings() {
   const setFilesQuota = useSetFilesQuota();
   const [quotaFor, setQuotaFor] = useState<AdminUser | null>(null);
   const [ssoLinksFor, setSsoLinksFor] = useState<string | null>(null);
+  const [retentionFor, setRetentionFor] = useState<string | null>(null);
 
   const ssoOnly = users.data?.ssoOnly ?? false;
   const inviteProviders = users.data?.inviteProviders ?? [];
@@ -285,6 +287,7 @@ export function UsersSettings() {
     const protectedUser = u.isAdmin || u.login === me;
     const items: PointMenuItem[] = [];
     if (filesEnabled) items.push({ key: "quota", label: t("filesQuota"), icon: <HardDrive className="size-4" />, onSelect: () => setQuotaFor(u) });
+    if (filesEnabled) items.push({ key: "retention", label: t("retentionLocks"), icon: <Archive className="size-4" />, onSelect: () => setRetentionFor(u.login) });
     if (mailAccess) items.push({ key: "export", label: t("export"), icon: <Download className="size-4" />, onSelect: () => void exportMailbox(u) });
     if (protectedUser) return items;
     // The server only invites accounts that never signed in and have no data;
@@ -548,6 +551,7 @@ export function UsersSettings() {
         />
       )}
       {ssoLinksFor && <SsoLinksDialog login={ssoLinksFor} onClose={() => setSsoLinksFor(null)} />}
+      {retentionFor && <RetentionLocksDialog login={retentionFor} onClose={() => setRetentionFor(null)} />}
       {adding && <AddUserDialog onAdd={addUser} onClose={() => setAdding(false)} />}
       {inviting && (
         <AddUserDialog

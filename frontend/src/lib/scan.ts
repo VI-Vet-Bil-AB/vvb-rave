@@ -78,3 +78,42 @@ export function scanProblem(status: ScanStatus): "busy" | "unsupported" | "tooLa
       return "failed";
   }
 }
+
+const LAST_PRESET_KEY = "rave-scan-preset";
+
+/** The scan folder the last scan was saved with (null: another folder), or undefined when none yet. */
+export function lastScanPreset(): string | null | undefined {
+  try {
+    const raw = localStorage.getItem(LAST_PRESET_KEY);
+    if (raw === null) return undefined;
+    return raw === "" ? null : raw;
+  } catch {
+    return undefined;
+  }
+}
+
+export function rememberScanPreset(id: string | null): void {
+  try {
+    localStorage.setItem(LAST_PRESET_KEY, id ?? "");
+  } catch {
+    // not kept: the next scan starts without one chosen
+  }
+}
+
+/** Scan folders a scan can go to: those whose folder is still there. */
+export function usableScanFolders<T extends { broken: boolean }>(list: T[] | undefined): T[] {
+  return (list ?? []).filter((f) => !f.broken);
+}
+
+/**
+ * The scan folder the Save the scan dialog starts with: the one whose
+ * launcher shortcut started the scan, else the one the last scan was saved
+ * with; none when that one is gone (or broken), or the last scan went to
+ * another folder.
+ */
+export function initialScanFolder<T extends { id: string; broken: boolean }>(list: T[] | undefined, fromShortcut: string | null | undefined): T | null {
+  const usable = usableScanFolders(list);
+  if (fromShortcut) return usable.find((f) => f.id === fromShortcut) ?? null;
+  const last = lastScanPreset();
+  return last ? (usable.find((f) => f.id === last) ?? null) : null;
+}

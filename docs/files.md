@@ -29,7 +29,18 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   for the shortcut the one the last scan went to) and the name (*Scan 2026-12-22 14.05*, a number
   added per picture) and uploads it as any other upload; the text is read (OCR) as for any PDF or
   picture, so the scan can be searched for. At most 50 MB a scan. Not in a browser.
-- **The list**: folders first, sorted by name, change date, size or type; a click on a name
+- **Scan folders** (Settings → Files → *Scan folders*): up to 12 named places for scans, such as
+  *Private* and *Company*, each a folder of My files and, if you like, a tag (an existing one, or a
+  new one made there). They are chips at the top of the save dialog: one tap goes to its folder,
+  and its tag is put on every file of the scan; going to another folder (or *Another folder*)
+  saves without a tag. The scan folder used last comes chosen next time. In the Android app each
+  scan folder is also a shortcut on the app icon (*Scan to Private*, a long press; as many as the
+  launcher shows, in your order), which you can drag to the home screen: it scans and opens the
+  save dialog with that scan folder chosen, so you only confirm the name. A scan folder whose
+  folder was deleted shows as broken in Settings and is left out of the dialog and the app until
+  you give it another folder. Signing out of the app or *Change server* removes its shortcuts.
+- **The list**: folders first, sorted by name, change date, size, type or [document
+  date](#document-fields); a click on a name
   opens a folder or previews a file (images, PDFs, text; office files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or
   Shift to download, move (a folder picker), tag or delete several at once; the ⋯ of a row has
@@ -155,6 +166,24 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
 - **Trash**: deleted files and folders (with what is in them) stay 30 days and can be restored
   where they were, or emptied at once. Deleting a folder for good leaves what was deleted from
   it before: that keeps its own entry in the trash.
+- **Keep files for years (retention lock)**: for bookkeeping, a folder can keep what is in it
+  for a number of years. In the folder's details (the ⓘ button), *Keep files…* → *Keep files
+  for a number of years* (1 to 30). Each file in it, subfolders included, is then kept until the
+  end of the year it was added, plus that many years (the Swedish rule for receipts: added in
+  March 2026 with 7 years, kept until 1 January 2034). Until then it cannot be deleted (moved to
+  the trash, deleted for good, or emptied from the trash: *Empty trash* leaves it and says how
+  many stayed), moved out of the folder or into one with a shorter lock, and none of its versions
+  is removed: the hourly version pruning skips it, so every save stays. Renaming, tags, moving
+  within the folder and new versions are fine, and the locked folder itself can be renamed or
+  moved: its lock goes with it. A file that went to the trash from the folder
+  before the lock was set is kept there too. The lock holds the same way over WebDAV and for AI
+  agents; the details of a held file say until when, and its folder shows a lock in the list.
+  Setting a lock or a longer one is free; a shorter one or turning it off asks for your
+  password again (and your second step), and every change is in Settings → Activity. Settings →
+  Files lists the folders with a lock. A server administrator can lift a lock (Settings → Users
+  → ⋯ → *Retention locks*), which shows in your Activity log and the administrators' log.
+  Desktop scratch files (`.DS_Store`, `~$name`, ...) are never held. It is not a WORM store: an
+  administrator with access to the server's disks can still remove files.
 - **Tags**: the same tags as mail, one list for both. *Save to Files* from a mail attachment
   (the folder button beside each attachment of a message, in its preview, and in *Mail
   attachments*) copies the message's tags and keeps a link back to the message; the default
@@ -174,12 +203,20 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   image*; an opened picture has *Save to Files* beside *Download*. *Copy image* needs https.
 - **Search** (the field above the list; operators show as chips) in the mail syntax: `tag:`, `-tag:`, `type:docs|sheets|slides|pdf|images|other`,
   `name:`, `content:`, `in:Projects/Specs` (or `in:trash`), `larger:10M`, `smaller:500k`, `before:` and
-  `after:` dates as in mail search, and words in the name or inside the file: the text of PDFs,
+  `after:` dates as in mail search (the document date when a file has one), the [document
+  fields](#document-fields)' `correspondent:`, `type:`, `asn:`, `field:` and `amount>`, and words in the name or inside the file: the text of PDFs,
   Word, Excel, PowerPoint, OpenDocument, RTF and text files, and of scans and photos with the
   built-in OCR, read as for [attachments](search.md#files). Name matches come first,
   then text matches with the words around the match marked; `content:` searches the text only,
   `name:` the name only. Files you already had are read in the background after the upgrade
   (Settings → Status shows how many wait, and then how many have text that search finds).
+  `sort:name`, `sort:newest`, `sort:oldest`, `sort:largest`, `sort:smallest` or `sort:type` lists
+  the results in that order instead of the best match first.
+- **Saved views**: the bookmark beside the search keeps the search under a name, with its order
+  (*Order* in the dialog writes `sort:`) and its folder (`in:Receipts/2026` in the search). The
+  views are listed in the sidebar under *Saved views*, on every device; a click shows what
+  matches now, × removes one, and Settings → Files lists them too. They are saved searches of
+  their own kind, apart from mail's and chat's.
 - **Mail attachments** as a place of their own: every attachment of the mail Rave has cached,
   newest first, by message (a row that opens) or as one list, filtered by type, sender, date and
   connected account, with the message's tags shown as inherited, *Show message* and *Save to
@@ -203,11 +240,21 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   message, or a conversation's history, [chat](chat.md)) or what was deleted in the chat.
   Nothing is copied: the files come from the chat when opened. They are found through the chat
   search index, so a chat's files show once its history has been read.
+- **The same file twice**: when you upload a file, or save one with *Save to Files* (from mail,
+  chat, a picture in a message or Immich), whose bytes are already a file in My files (not in
+  the trash), the upload tray says *Already in Files:* with its path, *Open* to go to it and
+  *Upload anyway* to add the copy (*Save anyway* for a save). Uploading a folder stops at the
+  first such file; what came before it is stored. Automatic ways in do not ask: the filter
+  action *Save attachments to Files* and the Google Drive and Takeout imports skip a file Files
+  already has, and say so (the import's summary lists them as *already in Files*). Over
+  [WebDAV](#mount-on-your-computer-webdav) a copy is stored as asked, as on any drive. A new
+  version of a file, a copy made in Files and what the editors save are never asked about.
 - **Storage**: the same bytes are stored once per user (a file saved twice, or a version that
   goes back to earlier content, takes no more room). A quota per user (5 GB by default) counts
   versions and the trash. Uploads stream to disk, so large files need no memory. Downloads are
   always served as files to save, never shown as a page from Rave's address.
-- Files are part of a user's export (with a manifest of paths, tags and versions) and are
+- Files are part of a user's export (with a manifest of paths, tags, versions and document
+  fields) and are
   removed when the user is deleted. Where the server keeps them: [below](#where-the-files-are-kept).
 - **Import from Google Drive** (*Import* in the sidebar, or *Google Drive* on a Google account's
   card in Settings → Accounts). Everything lands in one new folder, *Google Drive (imported
@@ -236,7 +283,55 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
     archive is uploaded; after that, upload it again (what it brought stays, and only what is
     missing comes).
   - When it is done, a summary stays: files imported, how much, and what was not imported and
-    why. One import runs at a time.
+    why (a file whose content is already in My files is skipped as *already in Files*). One
+    import runs at a time.
+
+## Document fields
+
+Files can be described as in Paperless-ngx, so a folder of scanned letters, invoices and
+receipts can be found by who sent them, what they are and when they were written, not only by
+their name and text. All of it is per user and optional.
+
+- **Where**: *Details* (the ⓘ) of a file has a *Document* section; each change saves on its
+  own. Settings → Files → *Document fields* manages the lists and the rules.
+- **Document date**: the date the document was written, not when it was uploaded. For files
+  added after the upgrade it is read from the file's text (OCR included) once the text is
+  there; *Read the date from the text*, the button beside it, reads it again for any file. Rave looks for dates in Swedish
+  and English (`2026-03-14`, `14/3/2026`, `14.03.26`, `14 mars 2026`, `March 14, 2026`,
+  `den 14 mars 2026`…) and picks the one beside a word such as *Fakturadatum*, *Datum*,
+  *Invoice date* or *Date*, or under such a heading in a table, before the first one on the
+  page; due dates, periods, birth dates and dates far in the future are passed over. A date
+  read from the text says so; one you set is never replaced. Without one, lists and search use
+  the upload date. The list's *Date* column sorts by it.
+- **Correspondent**: who it is from (or to), typed freely with the names used before
+  suggested; a new name joins the list.
+- **Document type**: one of your own list (*Invoice*, *Receipt*, *Contract*…).
+- **ASN** (archive serial number): the number written on the paper copy, unique among your
+  files; *Next free number* gives the highest plus one.
+- **Custom fields**: fields you define in Settings, each of a kind: text, number, amount (with
+  a currency, `1 234,50 kr` and `EUR 12.50` are understood), date, yes/no, web address or a
+  choice from a list. Add one to a file with *Add field*.
+- **Notes**: short notes on a file, with who wrote them and when.
+- **Several files at once**: select them and press *Document* in the selection bar to set the
+  type, correspondent or date (or clear them) on all of them.
+- **Columns**: when a folder has files with document fields, the list shows *Date*,
+  *Correspondent* and *Document type* as far as its width allows (not on phones).
+- **Search**: `correspondent:Example` (part of the name), `type:invoice` (a document type when
+  it is not one of the file kinds; `doctype:` always means the document type), `asn:42`,
+  `field:"Invoice number":2026-17`, `field:Paid:yes`, `field:Status` (has the field),
+  `amount>100`, `amount:<=50`, and `date:2026-03`, `after:`, `before:` on the document date.
+  `-correspondent:` and `-type:` leave out.
+- **Rules**: Settings → Files → *Document fields* → *Document rules* run on files added after
+  the upgrade, once each, when their text has been read (or at once for files without text).
+  Conditions: the text contains, the name contains, the text matches a regular expression, the
+  mail sender contains (for files saved from mail) or the file was added to a folder; all or
+  any of them. Actions: set the document type, correspondent or a field, add a tag, move to a
+  folder. Rules run in their order; *Stop here* keeps later rules off a file the rule matched.
+  An action that cannot be done (a folder that is gone) is skipped and the rest goes on.
+- **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
+  `files.write`), see [AI agents](mcp.md#files).
+- **Export**: the user export's files manifest has each file's document fields and notes, and
+  the lists, field definitions and rules. WebDAV shows the files only.
 
 ## Immich
 
@@ -477,6 +572,14 @@ What a drive does with your files:
 - Locks are honoured (Office and Finder lock what they open) but kept in memory: a restart of
   Rave forgets them and clients lock again. Extra properties a client sets (Windows' file times)
   are accepted but not stored; files show Rave's modification time.
+- **A folder's retention lock** ([above](#working-with-files)) holds over WebDAV too: deleting a
+  held file, or moving it out of its folder, is refused (403, shown as *permission denied* or
+  *access denied*). Saving keeps working: a new version is added and the old ones stay, and the
+  temporary-file save of Word and LibreOffice goes through. Word's leftover `~WRLnnnn.tmp` (the
+  original document, renamed before Word deletes it) cannot be deleted while it is held and stays
+  in the folder.
+- **No duplicate check**: a file whose bytes are already in Files is stored as asked, as on any
+  drive (the bytes are kept once).
 - The trash and older versions are not shown over WebDAV; use the web app for them.
 
 ### macOS

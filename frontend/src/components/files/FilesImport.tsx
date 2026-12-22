@@ -68,6 +68,7 @@ const REASONS = [
   "local_changes",
   "removed_here",
   "already_imported",
+  "duplicate",
   "cannot_download",
   "gone",
   "unsafe_path",
