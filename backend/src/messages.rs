@@ -19,6 +19,7 @@ use types::{AttachmentMeta, BulkMessageOpResponse, EmailTheme, MessageDetailResp
 pub(crate) mod access;
 pub(crate) mod attachment;
 pub(crate) mod cache;
+pub(crate) mod invite;
 pub(crate) mod types;
 
 pub(crate) use access::{build_creds, cipher_for, may_change, may_read, may_set_flags, validate_flags};

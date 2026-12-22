@@ -16,7 +16,7 @@ use crate::db::calendar_series::Scope;
 use crate::error::AppError;
 use crate::routes::AppServices;
 use crate::calendar::errors::{caldav_refusal, caldav_service};
-use crate::routes::messages::invite::MailGate;
+use crate::messages::invite::MailGate;
 
 pub(super) async fn create(services: &AppServices, session: &SessionState, calendar: i64, body: &CreateEvent, time_zone: Option<String>, quiet: bool) -> Result<Value, AppError> {
     let pool = &services.db_pool_manager;
@@ -88,7 +88,7 @@ pub(super) async fn respond(services: &AppServices, session: &SessionState, gate
     let (via, organizer) = if done.scheduled {
         ("caldav", None)
     } else {
-        let organizer = crate::routes::messages::invite::mail_reply(services, session, &done.ics, &done.attendee, answer, gate).await?;
+        let organizer = crate::messages::invite::mail_reply(services, session, &done.ics, &done.attendee, answer, gate).await?;
         ("mail", Some(organizer))
     };
     Ok(json!({ "status": "ok", "response": response, "via": via, "organizer": organizer }))
