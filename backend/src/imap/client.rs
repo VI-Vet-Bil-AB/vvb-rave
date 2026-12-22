@@ -704,8 +704,8 @@ fn headers_from_fetches(fetches: &[async_imap::types::Fetch], folder: &str) -> V
             (None, vec![], vec![], vec![], None)
         };
 
-        // Listed at the arrival time when the Date header lies too far
-        // after it (see `effective_date_epoch`); the shown date follows.
+        // Listed at the arrival time (see `effective_date_epoch`, #163); the
+        // date the list shows follows. The reading pane shows the Date header.
         let header_epoch = date.as_deref().map(crate::db::messages::parse_date_epoch).unwrap_or(0);
         let arrival = fetch.internal_date();
         let date_epoch = crate::db::messages::effective_date_epoch(
@@ -714,7 +714,7 @@ fn headers_from_fetches(fetches: &[async_imap::types::Fetch], folder: &str) -> V
             chrono::Utc::now().timestamp(),
         );
         let date = match arrival {
-            Some(at) if header_epoch > 0 && date_epoch != header_epoch => Some(at.to_rfc2822()),
+            Some(at) if date_epoch != header_epoch => Some(at.to_rfc2822()),
             _ => date,
         };
 
@@ -2550,9 +2550,9 @@ mod uid_transfer_tests {
         assert!(matches!(r, Err(async_imap::error::Error::No(t)) if t.contains("Quota")));
     }
 
-    /// A header FETCH as the server sends it: a Date more than a day after
-    /// INTERNALDATE is listed (and shown) at the arrival time; clock skew and
-    /// old mail copied in later keep their Date.
+    /// A header FETCH as the server sends it: listed (and shown in the list)
+    /// at INTERNALDATE, the arrival time (#163), also when the Date lies
+    /// ahead of it; old mail copied in long after keeps its Date.
     #[tokio::test]
     async fn header_dates_follow_the_arrival_time() {
         use futures::StreamExt;
@@ -2561,10 +2561,12 @@ mod uid_transfer_tests {
              * 2 FETCH (UID 2 INTERNALDATE \"09-Dec-2026 10:00:00 +0000\" FLAGS () RFC822.SIZE 100 ENVELOPE (\"Wed, 9 Dec 2026 12:00:00 +0000\" \"Skew\" NIL NIL NIL NIL NIL NIL NIL NIL))\r\n\
              * 3 FETCH (UID 3 INTERNALDATE \"09-Dec-2026 10:00:00 +0000\" FLAGS () RFC822.SIZE 100 ENVELOPE (\"Wed, 1 May 2019 08:00:00 +0000\" \"Old\" NIL NIL NIL NIL NIL NIL NIL NIL))\r\n\
              * 4 FETCH (UID 4 INTERNALDATE \"09-Dec-2026 10:00:00 +0000\" FLAGS () RFC822.SIZE 100 ENVELOPE (NIL \"No date\" NIL NIL NIL NIL NIL NIL NIL NIL))\r\n\
+             * 5 FETCH (UID 5 INTERNALDATE \"09-Dec-2026 10:00:00 +0000\" FLAGS () RFC822.SIZE 100 ENVELOPE (\"Tue, 8 Dec 2026 22:30:00 +0000\" \"Delayed\" NIL NIL NIL NIL NIL NIL NIL NIL))\r\n\
+             * 6 FETCH (UID 6 INTERNALDATE \"09-Dec-2026 10:00:00 +0000\" FLAGS () RFC822.SIZE 100 ENVELOPE (\"Wed, 9 Dec 2026 10:00:00 +0000\" \"Prompt\" NIL NIL NIL NIL NIL NIL NIL NIL))\r\n\
              {tag} OK done\r\n",
         )
         .await;
-        let fetches: Vec<_> = s.uid_fetch("1:4", super::HEADER_FETCH_ITEMS_BASIC).await.unwrap().map(Result::unwrap).collect().await;
+        let fetches: Vec<_> = s.uid_fetch("1:6", super::HEADER_FETCH_ITEMS_BASIC).await.unwrap().map(Result::unwrap).collect().await;
         let headers = super::headers_from_fetches(&fetches, "INBOX");
         let epoch = |d: &str| crate::db::messages::parse_date_epoch(d);
         let arrival = epoch("2026-12-09T10:00:00Z");
@@ -2573,9 +2575,12 @@ mod uid_transfer_tests {
             got,
             vec![
                 (1, arrival, Some("Wed, 9 Dec 2026 10:00:00 +0000")),
-                (2, epoch("2026-12-09T12:00:00Z"), Some("Wed, 9 Dec 2026 12:00:00 +0000")),
+                (2, arrival, Some("Wed, 9 Dec 2026 10:00:00 +0000")),
                 (3, epoch("2019-05-01T08:00:00Z"), Some("Wed, 1 May 2019 08:00:00 +0000")),
-                (4, arrival, None),
+                (4, arrival, Some("Wed, 9 Dec 2026 10:00:00 +0000")),
+                // Sent 11.5 hours before it arrived (#163): listed at the arrival.
+                (5, arrival, Some("Wed, 9 Dec 2026 10:00:00 +0000")),
+                (6, arrival, Some("Wed, 9 Dec 2026 10:00:00 +0000")),
             ]
         );
     }

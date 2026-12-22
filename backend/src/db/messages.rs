@@ -193,25 +193,37 @@ pub fn max_uid(conn: &Connection, folder: &str) -> Result<u32, String> {
 /// after now) and still be believed: 24 hours.
 pub(crate) const DATE_TOLERANCE_SECS: i64 = 24 * 60 * 60;
 
-/// The time a message is listed, sorted and shown at (`date_epoch`), from
-/// its Date header (`header`, Unix seconds, 0 when missing or unparseable)
-/// and its arrival time on the server (`arrival`, IMAP INTERNALDATE).
+/// How long after its Date header mail can take to arrive and still be
+/// listed at its arrival: a sending server keeps retrying a message for up to
+/// five days (Postfix's `maximal_queue_lifetime`). A later arrival is a copy
+/// made without the original arrival time (an import or upload that had none),
+/// and the Date header is the better guess at when it came.
+pub(crate) const ARRIVAL_DELAY_MAX_SECS: i64 = 5 * 24 * 60 * 60;
+
+/// The time a message is listed, sorted and shown at in the list
+/// (`date_epoch`), from its Date header (`header`, Unix seconds, 0 when
+/// missing or unparseable) and its arrival time on the server (`arrival`,
+/// IMAP INTERNALDATE).
 ///
-/// The Date header is what the sender claims, so spam can date itself weeks
-/// ahead and stay at the top of the list. The rule, for every path that
-/// stores `date_epoch`:
-/// - A header more than [`DATE_TOLERANCE_SECS`] after the arrival gives way
-///   to the arrival time.
-/// - Otherwise the header is kept: small clock skew, and older mail whose
-///   arrival is later than its header (imported, copied or moved mail, where
-///   INTERNALDATE is when the copy was made).
+/// Mail is listed by when it arrived, as Gmail and other clients do (#163):
+/// the Date header is what the sender claims, and mail held up on the way
+/// (a queue, greylisting) would otherwise land far down the list, while spam
+/// could date itself weeks ahead and stay at the top. Imports, fetched mail
+/// and IMAP COPY/MOVE keep the original arrival time, so moved mail keeps its
+/// place. The rule, for every path that stores `date_epoch`:
+/// - The arrival time, unless it is more than [`ARRIVAL_DELAY_MAX_SECS`]
+///   after the header (then the header: a copy that lost its arrival time).
+///   A header after the arrival (clock skew, spam dated ahead) gives way too.
 /// - No header: the arrival time.
-/// - No arrival time known: the header, unless it is more than the tolerance
-///   after `now` (then `now`, the time it is first seen); 0 when there is
-///   neither.
+/// - No arrival time known: the header, unless it is more than
+///   [`DATE_TOLERANCE_SECS`] after `now` (then `now`, the time it is first
+///   seen); 0 when there is neither.
+///
+/// The reading pane shows the Date header as the sent date (and the arrival
+/// as "Received" when they differ, `messages::read`).
 pub(crate) fn effective_date_epoch(header: i64, arrival: Option<i64>, now: i64) -> i64 {
     match arrival.filter(|a| *a > 0) {
-        Some(arrival) if header <= 0 || header > arrival + DATE_TOLERANCE_SECS => arrival,
+        Some(arrival) if header <= 0 || arrival - header <= ARRIVAL_DELAY_MAX_SECS => arrival,
         Some(_) => header,
         None if header > now + DATE_TOLERANCE_SECS => now,
         None => header.max(0),
@@ -2297,24 +2309,26 @@ mod tests {
     }
 
     #[test]
-    fn effective_date_prefers_arrival_over_a_far_future_header() {
+    fn effective_date_is_the_arrival_time() {
         const H: i64 = 3600;
+        const DAY: i64 = 24 * H;
         let arrival = parse_date_epoch("2026-12-09T10:00:00Z");
         let now = arrival + 10 * 60;
-        // Dated 16 days after it arrived: listed at the arrival.
+        // Held up 11.5 hours on the way (#163): listed when it arrived.
+        assert_eq!(effective_date_epoch(arrival - 11 * H - 30 * 60, Some(arrival), now), arrival);
+        // Up to the longest a sending server keeps retrying.
+        assert_eq!(effective_date_epoch(arrival - 5 * DAY, Some(arrival), now), arrival);
+        // Dated 16 days after it arrived, or a clock 2 hours ahead: the arrival.
         assert_eq!(effective_date_epoch(parse_date_epoch("2026-12-25T10:00:00Z"), Some(arrival), now), arrival);
-        // Just over / at the tolerance.
-        assert_eq!(effective_date_epoch(arrival + 24 * H + 1, Some(arrival), now), arrival);
-        assert_eq!(effective_date_epoch(arrival + 24 * H, Some(arrival), now), arrival + 24 * H);
-        // Clock skew of 2 hours: the header.
-        assert_eq!(effective_date_epoch(arrival + 2 * H, Some(arrival), now), arrival + 2 * H);
-        // Older than the arrival (imported or moved mail): the header.
+        assert_eq!(effective_date_epoch(arrival + 2 * H, Some(arrival), now), arrival);
+        // A copy made long after without its arrival time: the header.
+        assert_eq!(effective_date_epoch(arrival - 5 * DAY - 1, Some(arrival), now), arrival - 5 * DAY - 1);
         let old = parse_date_epoch("2019-05-01T08:00:00Z");
         assert_eq!(effective_date_epoch(old, Some(arrival), now), old);
         // No header: the arrival.
         assert_eq!(effective_date_epoch(0, Some(arrival), now), arrival);
         // No arrival: a far-future header is clamped to now, a believable one kept.
-        assert_eq!(effective_date_epoch(arrival + 30 * 24 * H, None, now), now);
+        assert_eq!(effective_date_epoch(arrival + 30 * DAY, None, now), now);
         assert_eq!(effective_date_epoch(now + 2 * H, None, now), now + 2 * H);
         assert_eq!(effective_date_epoch(old, None, now), old);
         assert_eq!(effective_date_epoch(0, None, now), 0);
