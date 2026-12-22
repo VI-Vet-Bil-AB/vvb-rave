@@ -4,7 +4,7 @@ use crate::db;
 #[cfg(test)]
 use crate::db::folders::UpsertFolderParams;
 use crate::db::messages::{CacheMessageBodyParams, UpsertMessageParams};
-use crate::imap::client::{ImapClient, ImapCredentials};
+use crate::imap::client::{ImapClient, ImapCredentials, ImapError};
 use crate::imap::types::ImapMessageHeader;
 use crate::realtime::events::{EventBus, MailEvent};
 use crate::search::attachments::{self, Outcome};
@@ -1369,6 +1369,45 @@ async fn fetch_headers_resilient(
     (headers, false)
 }
 
+/// Headers of the messages from `from_uid` up (`from_uid:*`), for a folder's
+/// first paint. One FETCH, then without BODYSTRUCTURE; if that fails as well
+/// (a message whose ENVELOPE the parser rejects), the UIDs in the range are
+/// listed and fetched by `fetch_headers_resilient`, which skips only the
+/// messages that cannot be read, so one of them does not keep the folder
+/// empty. Errors only if the folder cannot be read at all.
+pub(crate) async fn fetch_recent_headers(
+    imap_client: &dyn ImapClient,
+    creds: &ImapCredentials,
+    folder_name: &str,
+    from_uid: u32,
+) -> Result<Vec<ImapMessageHeader>, ImapError> {
+    let uid_range = format!("{from_uid}:*");
+    let err = match imap_client.fetch_headers(creds, folder_name, &uid_range).await {
+        Ok(headers) => return Ok(headers),
+        Err(e) => e,
+    };
+    tracing::warn!(folder = %folder_name, error = %err, "Partial sync: header fetch failed, retrying without BODYSTRUCTURE");
+    let err = match imap_client.fetch_headers_basic(creds, folder_name, &uid_range).await {
+        Ok(headers) => return Ok(headers),
+        Err(e) => e,
+    };
+    tracing::warn!(folder = %folder_name, error = %err, "Partial sync: basic header fetch failed, fetching the range in parts");
+    // The UIDs of this range only: `from_uid` is at most ~100 below UIDNEXT,
+    // so this stays a bounded number of FETCHes.
+    let mut uids: Vec<u32> = match imap_client.fetch_uids(creds, folder_name).await {
+        Ok(all) => all.into_iter().filter(|&uid| uid >= from_uid).collect(),
+        // Not even the UIDs: the server is not answering, report the first error.
+        Err(_) => return Err(err),
+    };
+    uids.sort_unstable();
+    let mut consecutive_failures = 0;
+    let (headers, gave_up) = fetch_headers_resilient(imap_client, creds, folder_name, &uids, &mut consecutive_failures).await;
+    if gave_up && headers.is_empty() {
+        return Err(err);
+    }
+    Ok(headers)
+}
+
 /// Folders whose missing headers could not be fetched (a message the server
 /// cannot deliver, or that does not parse): tried again after 5 minutes,
 /// doubling up to an hour, instead of on every cycle. In memory: a restart
@@ -2511,6 +2550,32 @@ mod tests {
         assert_eq!(count, 1200, "all older messages should have been backfilled");
         let bad = bad.expect("unparseable message should be stored via the basic fetch");
         assert!(!bad.has_attachments, "basic fetch has no BODYSTRUCTURE, so no attachment flag");
+    }
+
+    /// A folder's first paint with one message the parser cannot read even
+    /// without BODYSTRUCTURE (#159): the others in the range are still
+    /// returned, the bad one is skipped.
+    #[tokio::test]
+    async fn recent_headers_skip_a_message_that_cannot_be_read() {
+        let creds = test_creds();
+        let headers: Vec<ImapMessageHeader> = (1..=150).map(|uid| new_header(uid, "Mail", "Dave")).collect();
+        let mock = MockImapClient::new().with_headers(headers).with_broken_envelope_uids(vec![120]);
+        let got = fetch_recent_headers(&mock, &creds, "INBOX", 51).await.expect("folder still loads");
+        let uids: Vec<u32> = got.iter().map(|h| h.uid).collect();
+        let want: Vec<u32> = (51..=150).filter(|&u| u != 120).collect();
+        let mut sorted = uids.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, want);
+
+        // A message that fails only with BODYSTRUCTURE comes through the
+        // basic fetch of the whole range.
+        let headers: Vec<ImapMessageHeader> = (1..=10).map(|uid| new_header(uid, "Mail", "Dave")).collect();
+        let mock = MockImapClient::new().with_headers(headers).with_unparseable_uids(vec![7]);
+        assert_eq!(fetch_recent_headers(&mock, &creds, "INBOX", 1).await.unwrap().len(), 10);
+
+        // A server that answers nothing is still an error.
+        let mock = MockImapClient::new().with_error(ImapError::ConnectionFailed(crate::error::ConnectError::Unreachable));
+        assert!(fetch_recent_headers(&mock, &creds, "INBOX", 1).await.is_err());
     }
 
     /// Folders the user never opened (nothing cached) are loaded in the

@@ -5,7 +5,7 @@ use futures::StreamExt;
 
 use super::connection::map_imap_error;
 use super::parse::{
-    decode_rfc2047, flag_to_string, has_attachments, imap_address_to_email, name_attribute_to_string,
+    envelope_text, flag_to_string, has_attachments, imap_address_to_email, name_attribute_to_string,
 };
 use super::session_cache::{ImapSession, SessionCache};
 use crate::mail_transport::MailTransport;
@@ -665,11 +665,7 @@ fn headers_from_fetches(fetches: &[async_imap::types::Fetch], folder: &str) -> V
         });
 
         let (subject, from, to, cc, date) = if let Some(env) = fetch.envelope() {
-            let subject = env
-                .subject
-                .as_ref()
-                .and_then(|b| std::str::from_utf8(b).ok())
-                .map(decode_rfc2047);
+            let subject = env.subject.as_deref().map(envelope_text);
 
             let from: Vec<EmailAddress> = env
                 .from
@@ -803,6 +799,16 @@ impl RealImapClient {
             ImapError::ConnectionFailed(crate::error::ConnectError::Unreachable)
         })?;
         self.cache.acquire(creds, &target, &self.transport.imap_connector).await
+    }
+}
+
+/// The STATUS items of `folder_status_extended`: HIGHESTMODSEQ only for a
+/// server with CONDSTORE.
+fn status_items(condstore: bool) -> &'static str {
+    if condstore {
+        "(MESSAGES UIDNEXT UIDVALIDITY UNSEEN HIGHESTMODSEQ)"
+    } else {
+        "(MESSAGES UIDNEXT UIDVALIDITY UNSEEN)"
     }
 }
 
@@ -1716,8 +1722,12 @@ impl ImapClient for RealImapClient {
         // next client. NOOP brings the selected folder's view up to date.
         session.noop().await.map_err(map_imap_error)?;
 
+        // HIGHESTMODSEQ only where the server has CONDSTORE: others may
+        // refuse the whole STATUS. Without it highest_modseq is 0, which the
+        // sync takes as "unknown" and compares the folder in full.
+        let condstore = session.condstore().await.map_err(map_imap_error)?;
         let mailbox = session
-            .status(folder, "(MESSAGES UIDNEXT UIDVALIDITY UNSEEN HIGHESTMODSEQ)")
+            .status(folder, status_items(condstore))
             .await
             .map_err(map_imap_error)?;
 
@@ -1741,16 +1751,26 @@ impl ImapClient for RealImapClient {
     ) -> Result<(Vec<(u32, Vec<String>)>, u64), ImapError> {
         let mut session = self.session(creds).await?;
 
-        let mailbox = session
-            .select_condstore(folder)
-            .await
-            .map_err(map_imap_error)?;
+        // Without CONDSTORE (the sync does not call this then, as STATUS
+        // gives no HIGHESTMODSEQ): every message's flags, modseq unknown.
+        let condstore = session.condstore().await.map_err(map_imap_error)?;
+        let mailbox = if condstore {
+            session.select_condstore(folder).await
+        } else {
+            session.select(folder).await
+        }
+        .map_err(map_imap_error)?;
 
         let new_modseq = mailbox.highest_modseq.unwrap_or(0);
+        let query = if condstore {
+            format!("(UID FLAGS) (CHANGEDSINCE {since_modseq})")
+        } else {
+            "(UID FLAGS)".to_string()
+        };
 
         let items = {
             let mut fetch_stream = session
-                .uid_fetch("1:*", format!("(UID FLAGS) (CHANGEDSINCE {})", since_modseq))
+                .uid_fetch("1:*", query)
                 .await
                 .map_err(map_imap_error)?;
 
@@ -2560,6 +2580,28 @@ mod uid_transfer_tests {
         );
     }
 
+    /// Raw UTF-8 in ENVELOPE quoted strings, as Proton Mail Bridge sends
+    /// display names (#159): the FETCH parses and the names come through as
+    /// text; RFC 2047 encoded words are still decoded.
+    #[tokio::test]
+    async fn raw_utf8_envelope_names_are_read() {
+        use futures::StreamExt;
+        let (mut s, _) = session(
+            "* 1 FETCH (UID 1 ENVELOPE (\"Wed, 16 Jun 2021 14:35:14 +0200\" \"Grüße\" ((\"Müller Zürich\" NIL \"info\" \"example.com\")) ((\"Müller Zürich\" NIL \"info\" \"example.com\")) ((\"Müller Zürich\" NIL \"info\" \"example.com\")) ((NIL NIL \"me\" \"example.org\")) NIL NIL NIL \"<id@example.com>\"))\r\n\
+             * 2 FETCH (UID 2 ENVELOPE (\"Wed, 16 Jun 2021 14:35:14 +0200\" \"Post\" ((\"📬 Shop\" NIL \"shop\" \"example.com\")) NIL NIL ((\"=?UTF-8?Q?J=C3=B6rg?=\" NIL \"jorg\" \"example.org\")) NIL NIL NIL NIL))\r\n\
+             {tag} OK done\r\n",
+        )
+        .await;
+        let fetches: Vec<_> = s.uid_fetch("1:2", super::HEADER_FETCH_ITEMS_BASIC).await.unwrap().map(Result::unwrap).collect().await;
+        let headers = super::headers_from_fetches(&fetches, "INBOX");
+        assert_eq!(headers.len(), 2);
+        assert_eq!(headers[0].subject.as_deref(), Some("Grüße"));
+        assert_eq!(headers[0].from[0].name.as_deref(), Some("Müller Zürich"));
+        assert_eq!(headers[0].from[0].address, "info@example.com");
+        assert_eq!(headers[1].from[0].name.as_deref(), Some("📬 Shop"));
+        assert_eq!(headers[1].to[0].name.as_deref(), Some("Jörg"));
+    }
+
     #[tokio::test]
     async fn move_reads_copyuid_from_the_untagged_ok() {
         let (mut s, mut seen) = session(
@@ -2849,5 +2891,118 @@ mod expire_tests {
         let (r, lines) = expire_against(caps, 5, true, &[("UID SEARCH BEFORE", "* SEARCH 1 2\r\n"), ("UID SEARCH DELETED", "* SEARCH 2\r\n")]).await;
         assert_eq!(r.unwrap().uids, vec![1, 2]);
         assert_eq!(lines, ["UID SEARCH BEFORE 7-Jun-2026", "UID SEARCH DELETED", "UID STORE 1:2 +FLAGS.SILENT (\\Deleted)", "EXPUNGE"]);
+    }
+}
+
+#[cfg(test)]
+mod condstore_tests {
+    use super::{ImapClient, RealImapClient};
+    use crate::imap::types::ImapCredentials;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    /// A plain-TCP IMAP server announcing `caps` that refuses CONDSTORE
+    /// syntax with BAD unless `caps` has CONDSTORE (as Proton Mail Bridge
+    /// does, #159). Returns its port and the commands it got.
+    async fn server(caps: &'static str) -> (u16, Arc<Mutex<Vec<String>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let log = log.clone();
+                tokio::spawn(async move {
+                    let (r, mut w) = sock.split();
+                    let mut lines = BufReader::new(r).lines();
+                    w.write_all(b"* OK ready\r\n").await.unwrap();
+                    let condstore = caps.contains("CONDSTORE");
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let (tag, cmd) = line.split_once(' ').unwrap_or((&line, ""));
+                        let upper = cmd.to_ascii_uppercase();
+                        log.lock().unwrap().push(cmd.to_string());
+                        let reply = if !condstore && (upper.contains("CONDSTORE") || upper.contains("HIGHESTMODSEQ") || upper.contains("CHANGEDSINCE")) {
+                            format!("{tag} BAD [Error offset=20]: expected CR\r\n")
+                        } else if upper.starts_with("LOGIN") || upper.starts_with("NOOP") {
+                            format!("{tag} OK done\r\n")
+                        } else if upper.starts_with("CAPABILITY") {
+                            format!("* CAPABILITY {caps}\r\n{tag} OK done\r\n")
+                        } else if upper.starts_with("STATUS") {
+                            let modseq = if upper.contains("HIGHESTMODSEQ") { " HIGHESTMODSEQ 42" } else { "" };
+                            format!("* STATUS INBOX (MESSAGES 2 UIDNEXT 3 UIDVALIDITY 7 UNSEEN 1{modseq})\r\n{tag} OK done\r\n")
+                        } else if upper.starts_with("SELECT") {
+                            let modseq = if condstore { "* OK [HIGHESTMODSEQ 42] x\r\n" } else { "" };
+                            format!("* 2 EXISTS\r\n* OK [UIDVALIDITY 7] x\r\n{modseq}{tag} OK [READ-WRITE] done\r\n")
+                        } else if upper.starts_with("UID FETCH") {
+                            format!("* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n* 2 FETCH (UID 2 FLAGS ())\r\n{tag} OK done\r\n")
+                        } else {
+                            format!("{tag} BAD unknown\r\n")
+                        };
+                        if w.write_all(reply.as_bytes()).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        (port, seen)
+    }
+
+    fn client(port: u16) -> (RealImapClient, ImapCredentials) {
+        let creds = ImapCredentials {
+            host: "127.0.0.1".into(),
+            port,
+            tls: false,
+            email: "alice@example.com".into(),
+            password: "pw".into(),
+        };
+        let client = RealImapClient::new(Arc::new(crate::mail_transport::MailTransport {
+            imap_connector: async_native_tls::TlsConnector::new(),
+            imap_connect_host: "127.0.0.1".to_string(),
+            smtp_connect_host: "127.0.0.1".to_string(),
+            smtp_tls_params: None,
+            imap_host: Some("127.0.0.1".to_string()),
+            imap_port: port,
+            imap_tls: false,
+            smtp_host: None,
+            smtp_port: 587,
+            smtp_tls: false,
+            allow_private_hosts: true,
+            imap_allowed_ports: vec![port],
+        }));
+        (client, creds)
+    }
+
+    /// Without CONDSTORE, STATUS asks no HIGHESTMODSEQ and the flag scan
+    /// selects and fetches without CONDSTORE syntax; modseq stays 0
+    /// ("unknown"), so the sync compares the folder in full.
+    #[tokio::test]
+    async fn no_condstore_syntax_without_the_capability() {
+        let (port, seen) = server("IMAP4rev1 IDLE UIDPLUS").await;
+        let (client, creds) = client(port);
+        let status = client.folder_status_extended(&creds, "INBOX").await.expect("STATUS works");
+        assert_eq!((status.exists, status.uid_next, status.uid_validity, status.highest_modseq), (2, 3, 7, 0));
+        let (flags, modseq) = client.fetch_changed_flags(&creds, "INBOX", 40).await.expect("flag scan works");
+        assert_eq!(flags.len(), 2);
+        assert_eq!(modseq, 0);
+        let seen = seen.lock().unwrap().clone();
+        assert!(
+            seen.iter().all(|c| { let c = c.to_ascii_uppercase(); !c.contains("CONDSTORE") && !c.contains("HIGHESTMODSEQ") && !c.contains("CHANGEDSINCE") }),
+            "{seen:?}"
+        );
+        assert_eq!(seen.iter().filter(|c| c.eq_ignore_ascii_case("CAPABILITY")).count(), 1, "asked once per session: {seen:?}");
+    }
+
+    /// With CONDSTORE they are used as before.
+    #[tokio::test]
+    async fn condstore_is_used_when_announced() {
+        let (port, seen) = server("IMAP4rev1 IDLE CONDSTORE").await;
+        let (client, creds) = client(port);
+        assert_eq!(client.folder_status_extended(&creds, "INBOX").await.unwrap().highest_modseq, 42);
+        assert_eq!(client.fetch_changed_flags(&creds, "INBOX", 40).await.unwrap().1, 42);
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen.iter().any(|c| c.contains("HIGHESTMODSEQ")), "{seen:?}");
+        assert!(seen.iter().any(|c| c.contains("(CONDSTORE)")), "{seen:?}");
+        assert!(seen.iter().any(|c| c.contains("CHANGEDSINCE 40")), "{seen:?}");
     }
 }

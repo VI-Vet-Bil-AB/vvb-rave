@@ -137,12 +137,15 @@ pub(crate) fn decode_charset(charset: &str, bytes: &[u8]) -> String {
 
 // ---- Helper: convert imap_proto::Address to EmailAddress ------------------
 
+/// Text of an ENVELOPE field (subject, display name): RFC 2047 encoded words are decoded, and
+/// raw 8-bit bytes (UTF-8 as Proton Mail Bridge and UTF8=ACCEPT servers send it) are read as
+/// UTF-8, with invalid bytes replaced instead of dropping the whole field.
+pub(crate) fn envelope_text(bytes: &[u8]) -> String {
+    decode_rfc2047(&String::from_utf8_lossy(bytes))
+}
+
 pub(crate) fn imap_address_to_email(addr: &async_imap::imap_proto::types::Address<'_>) -> EmailAddress {
-    let name = addr
-        .name
-        .as_ref()
-        .and_then(|b| std::str::from_utf8(b).ok())
-        .map(decode_rfc2047);
+    let name = addr.name.as_deref().map(envelope_text);
 
     let mailbox = addr
         .mailbox
@@ -228,6 +231,29 @@ mod message_id_tests {
             assert!(quoted_message_id(bad).is_none(), "{bad:?}");
         }
         assert!(!safe_message_id(&"a".repeat(999)));
+    }
+}
+
+#[cfg(test)]
+mod envelope_tests {
+    use super::*;
+    use async_imap::imap_proto::{self, types::{AttributeValue, Response}};
+
+    /// 8-bit bytes in an ENVELOPE quoted string (#159): the response parses,
+    /// and a byte that is not UTF-8 is replaced rather than dropping the name.
+    #[test]
+    fn invalid_utf8_in_a_display_name_is_replaced() {
+        let line = b"* 1 FETCH (UID 1 ENVELOPE (NIL \"Hi \xff\" ((\"M\xc3\xbcller \xff\" NIL \"info\" \"example.com\")) NIL NIL NIL NIL NIL NIL NIL))\r\n";
+        let (_, resp) = imap_proto::parser::parse_response(line).expect("parses");
+        let Response::Fetch(_, attrs) = resp else { panic!("not a fetch") };
+        let env = attrs
+            .iter()
+            .find_map(|a| if let AttributeValue::Envelope(e) = a { Some(e) } else { None })
+            .expect("envelope");
+        let from = imap_address_to_email(&env.from.as_ref().unwrap()[0]);
+        assert_eq!(from.name.as_deref(), Some("Müller \u{fffd}"));
+        assert_eq!(from.address, "info@example.com");
+        assert_eq!(envelope_text(env.subject.as_deref().unwrap()), "Hi \u{fffd}");
     }
 }
 

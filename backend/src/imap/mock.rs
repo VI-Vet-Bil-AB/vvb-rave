@@ -30,6 +30,9 @@ pub struct MockImapClient {
     /// UIDs whose BODYSTRUCTURE "fails to parse": `fetch_headers` errors if
     /// the requested set contains any of them, `fetch_headers_basic` doesn't.
     unparseable_uids: Mutex<Vec<u32>>,
+    /// UIDs whose ENVELOPE "fails to parse": both `fetch_headers` and
+    /// `fetch_headers_basic` error if the requested set contains any of them.
+    broken_envelope_uids: Mutex<Vec<u32>>,
     /// Folders whose PERMANENTFLAGS allow no new keywords.
     keywordless_folders: Mutex<Vec<String>>,
     /// Folders that cannot be opened here (a name the server refuses).
@@ -129,6 +132,7 @@ impl MockImapClient {
             server_message_ids: Mutex::new(Vec::new()),
             next_uid: Mutex::new(1),
             unparseable_uids: Mutex::new(Vec::new()),
+            broken_envelope_uids: Mutex::new(Vec::new()),
             keywordless_folders: Mutex::new(Vec::new()),
             unopenable_folders: Mutex::new(Vec::new()),
             list_failures: Mutex::new(0),
@@ -346,6 +350,13 @@ impl MockImapClient {
         self
     }
 
+    /// Make `fetch_headers` and `fetch_headers_basic` fail for any UID set
+    /// containing one of these.
+    pub fn with_broken_envelope_uids(self, uids: Vec<u32>) -> Self {
+        *self.broken_envelope_uids.lock().unwrap() = uids;
+        self
+    }
+
     /// Folders where `store_keywords` refuses to add keywords.
     pub fn with_unopenable_folders(self, folders: &[&str]) -> Self {
         *self.unopenable_folders.lock().unwrap() = folders.iter().map(|f| f.to_string()).collect();
@@ -490,7 +501,7 @@ impl ImapClient for MockImapClient {
         if let Some(ref err) = *self.should_fail.lock().unwrap() {
             return Err(clone_error(err));
         }
-        if self.unparseable_uids.lock().unwrap().iter().any(|uid| uid_set_contains(uid_range, *uid)) {
+        if self.unparseable_uids.lock().unwrap().iter().chain(self.broken_envelope_uids.lock().unwrap().iter()).any(|uid| uid_set_contains(uid_range, *uid)) {
             return Err(ImapError::ConnectionFailed(ConnectError::Unreachable));
         }
         Ok(self.headers.lock().unwrap().iter().filter(|h| uid_set_contains(uid_range, h.uid)).cloned().collect())
@@ -505,6 +516,9 @@ impl ImapClient for MockImapClient {
         self.note_login(creds);
         if let Some(ref err) = *self.should_fail.lock().unwrap() {
             return Err(clone_error(err));
+        }
+        if self.broken_envelope_uids.lock().unwrap().iter().any(|uid| uid_set_contains(uid_range, *uid)) {
+            return Err(ImapError::ConnectionFailed(ConnectError::Unreachable));
         }
         Ok(self
             .headers

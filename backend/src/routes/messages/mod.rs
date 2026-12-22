@@ -206,18 +206,11 @@ pub async fn list_messages(
 
                 tracing::info!(folder = %folder, uid_range = %recent_range, "Partial sync: fetching recent headers");
 
-                // A message whose BODYSTRUCTURE the IMAP parser rejects aborts the
-                // whole FETCH; retry without it so the folder still opens.
-                let headers = match imap_client.fetch_headers(&creds, &folder, &recent_range).await {
-                    Ok(headers) => headers,
-                    Err(e) => {
-                        tracing::warn!(folder = %folder, error = %e, "Partial sync: header fetch failed, retrying without BODYSTRUCTURE");
-                        imap_client
-                            .fetch_headers_basic(&creds, &folder, &recent_range)
-                            .await
-                            .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?
-                    }
-                };
+                // A message the IMAP parser rejects aborts the whole FETCH;
+                // fetch_recent_headers falls back so the folder still opens.
+                let headers = crate::realtime::sync::fetch_recent_headers(imap_client.as_ref(), &creds, &folder, recent_start)
+                    .await
+                    .map_err(|e| AppError::ServiceUnavailable(format!("IMAP error: {e}")))?;
 
                 tracing::info!(folder = %folder, fetched = headers.len(), "Partial sync: fetched recent headers");
 

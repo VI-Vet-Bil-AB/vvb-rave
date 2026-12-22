@@ -26,6 +26,13 @@ pub(crate) async fn connect_tcp(target: &ConnectTarget, port: u16) -> Result<tok
     result.map_err(|e| ConnectError::from_io(&e))
 }
 
+/// Whether these capabilities include CONDSTORE (RFC 7162); QRESYNC implies
+/// it. Without it a server may refuse `HIGHESTMODSEQ` in STATUS and
+/// `(CONDSTORE)` in SELECT outright (Proton Mail Bridge answers `BAD`).
+pub(crate) fn has_condstore(caps: &async_imap::types::Capabilities) -> bool {
+    caps.has_str("CONDSTORE") || caps.has_str("QRESYNC")
+}
+
 /// Establish an authenticated IMAP session.
 ///
 /// - `target`: TCP address(es) to connect to (may differ from `creds.host`

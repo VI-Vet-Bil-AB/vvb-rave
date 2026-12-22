@@ -14,6 +14,22 @@ use super::types::ImapCredentials;
 pub(crate) struct ImapSession {
     inner: async_imap::Session<ImapStream>,
     epoch: u64,
+    /// Whether the server has CONDSTORE, asked once per session.
+    condstore: Option<bool>,
+}
+
+impl ImapSession {
+    /// Whether the server supports CONDSTORE (RFC 7162), so `HIGHESTMODSEQ`
+    /// and `CHANGEDSINCE` may be sent. Asked with CAPABILITY on first use and
+    /// remembered for this session.
+    pub(crate) async fn condstore(&mut self) -> async_imap::error::Result<bool> {
+        if let Some(known) = self.condstore {
+            return Ok(known);
+        }
+        let known = super::connection::has_condstore(&self.inner.capabilities().await?);
+        self.condstore = Some(known);
+        Ok(known)
+    }
 }
 
 impl std::ops::Deref for ImapSession {
@@ -109,7 +125,7 @@ impl SessionCache {
             .await
             .expect("connect semaphore is never closed");
         let inner = connect(creds, target, tls_connector).await?;
-        Ok(ImapSession { inner, epoch })
+        Ok(ImapSession { inner, epoch, condstore: None })
     }
 
     /// Drop the sessions kept for `email` on any host (closing them); those
