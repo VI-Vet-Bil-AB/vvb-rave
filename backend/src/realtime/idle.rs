@@ -726,6 +726,13 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
             };
 
             for rule in matched {
+                // Save attachments to Files: always Rave's (Sieve cannot), also
+                // for a rule the server ran, and before a move takes the message.
+                if crate::files::filter_save::saves(&rule)
+                    && let Some(saver) = crate::files::filter_save::global()
+                {
+                    saver.run_rule(crate::files::filter_save::Mailbox { imap: imap_client.as_ref(), creds, user: user_hash }, "INBOX", msg.uid, &rule).await;
+                }
                 if sieve_active && crate::sieve::is_sieve_capable(&rule) && !appended.contains(&msg.uid) {
                     // The server ran it; its stop holds for the rules after it here too.
                     if rule.stop_processing {
