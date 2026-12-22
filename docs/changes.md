@@ -171,8 +171,8 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   not disturb is kept on the server (`notify.dnd`: on, start, end, the browser's zone, and `until`
   for *Mute everything for a while*), read in the calendar's saved zone, else the saved one, else
   UTC. Every push asks one gate (`WebPush::gate`) for its kind's switch and Do not disturb;
-  reminders come through Do not disturb, the test push always goes. The app badge follows mail or
-  chat (where the user has chat). `GET /api/tasks/boards/notify` lists every shared board's level
+  reminders and notices of new access to the account come through Do not disturb, the test push
+  always goes. The app badge follows mail or chat (where the user has chat). `GET /api/tasks/boards/notify` lists every shared board's level
   for the Notifications page. Quiet hours a browser kept in `localStorage` are sent to the server
   once and dropped.
 - **Pushes in the user's language** (`push_text`): a catalog per interface language

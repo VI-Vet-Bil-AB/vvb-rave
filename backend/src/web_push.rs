@@ -46,9 +46,10 @@ use crate::realtime::events::MailEvent;
 
 /// Whether a push of `kind` may go at `now` ([`WebPush::gate`]): its switch is
 /// on, and Do not disturb (read in the calendar's zone `tz`) does not hold it
-/// back. Reminders come through Do not disturb: they are set for that time.
-fn allowed(prefs: &NotificationPreferences, kind: Kind, tz: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
-    prefs.kind_on(kind) && (kind == Kind::Reminder || !prefs.dnd.quiet_at(tz, now))
+/// back. Reminders come through Do not disturb: they are set for that time;
+/// so does a push with `through_dnd` (a security notice: new access).
+fn allowed(prefs: &NotificationPreferences, kind: Kind, through_dnd: bool, tz: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    prefs.kind_on(kind) && (kind == Kind::Reminder || through_dnd || !prefs.dnd.quiet_at(tz, now))
 }
 
 /// More new messages than this in one sync of a folder is a first load or a
@@ -781,13 +782,18 @@ impl WebPush {
     /// the caller's to check. Unreadable settings count as all on, with sound
     /// (a database hiccup should not silence anything).
     async fn gate(&self, user_hash: &str, kind: Kind) -> Option<NotificationPreferences> {
+        self.gate_through(user_hash, kind, false).await
+    }
+
+    /// [`Self::gate`], and with `through_dnd` not held back by Do not disturb.
+    async fn gate_through(&self, user_hash: &str, kind: Kind, through_dnd: bool) -> Option<NotificationPreferences> {
         let read = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
             let prefs = db::notification_preferences::get_preferences(conn).map_err(String::from)?;
             Ok((prefs, db::calendar::saved_time_zone(conn)))
         })
         .await;
         let (prefs, tz) = read.inspect_err(|e| tracing::debug!(error = %e, "Push: could not read the notification settings")).unwrap_or_default();
-        let ok = allowed(&prefs, kind, tz.as_deref(), chrono::Utc::now());
+        let ok = allowed(&prefs, kind, through_dnd, tz.as_deref(), chrono::Utc::now());
         if !ok {
             tracing::debug!(kind = ?kind, "Push: not sent (its switch is off, or Do not disturb)");
         }
@@ -929,13 +935,14 @@ impl WebPush {
 
     /// A notice about the user's own account (when account notices are on),
     /// e.g. a webhook turned off after repeated failures; `hash` is the page
-    /// it opens.
+    /// it opens. A new access to the account comes during Do not disturb too
+    /// ([`crate::push_text::Notice::through_dnd`]).
     pub async fn push_notice(&self, user_hash: &str, tag: &str, notice: &crate::push_text::Notice<'_>, hash: &str) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let Some(prefs) = self.gate(user_hash, Kind::Notice).await else { return Ok(()) };
+        let Some(prefs) = self.gate_through(user_hash, Kind::Notice, notice.through_dnd()).await else { return Ok(()) };
         let (title, body) = notice.text(&self.texts(user_hash).await);
         let payload = Payload {
             title: clip_chars(&title, 120),
@@ -2140,26 +2147,30 @@ mod tests {
         let now = chrono::DateTime::parse_from_rfc3339("2026-12-22T23:00:00Z").unwrap().with_timezone(&chrono::Utc);
         let all = [Kind::Mail, Kind::Chat, Kind::Reminder, Kind::Board, Kind::Notice];
         let on = NotificationPreferences::default();
-        assert!(all.iter().all(|k| allowed(&on, *k, None, now)), "a user who changed nothing gets everything");
+        assert!(all.iter().all(|k| allowed(&on, *k, false, None, now)), "a user who changed nothing gets everything");
         // Mail off before the other switches came: reminders, boards and notices off too, chat not.
         let mail_off = NotificationPreferences { enabled: false, reminders_enabled: false, boards_enabled: false, notices_enabled: false, ..Default::default() };
-        assert_eq!(all.map(|k| allowed(&mail_off, k, None, now)), [false, true, false, false, false]);
+        assert_eq!(all.map(|k| allowed(&mail_off, k, false, None, now)), [false, true, false, false, false]);
         for (k, p) in [
             (Kind::Reminder, NotificationPreferences { reminders_enabled: false, ..Default::default() }),
             (Kind::Board, NotificationPreferences { boards_enabled: false, ..Default::default() }),
             (Kind::Notice, NotificationPreferences { notices_enabled: false, ..Default::default() }),
             (Kind::Chat, NotificationPreferences { chat_enabled: false, ..Default::default() }),
         ] {
-            assert_eq!(all.map(|x| allowed(&p, x, None, now)), all.map(|x| x != k), "{k:?} alone off");
+            assert_eq!(all.map(|x| allowed(&p, x, false, None, now)), all.map(|x| x != k), "{k:?} alone off");
         }
         // 23:00 UTC is in a 22–07 window; reminders still come.
         let quiet = NotificationPreferences { dnd: Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None, until: None }, ..Default::default() };
-        assert_eq!(all.map(|k| allowed(&quiet, k, None, now)), [false, false, true, false, false]);
+        assert_eq!(all.map(|k| allowed(&quiet, k, false, None, now)), [false, false, true, false, false]);
+        // A security notice (new access) comes through it too, if notices are on.
+        assert!(allowed(&quiet, Kind::Notice, true, None, now));
+        let quiet_no_notices = NotificationPreferences { notices_enabled: false, ..quiet.clone() };
+        assert!(!allowed(&quiet_no_notices, Kind::Notice, true, None, now));
         // In New York it is 18:00: not quiet there.
-        assert!(all.iter().all(|k| allowed(&quiet, *k, Some("America/New_York"), now)));
+        assert!(all.iter().all(|k| allowed(&quiet, *k, false, Some("America/New_York"), now)));
         // A reminder that is off stays off during the window too.
         let quiet_no_reminders = NotificationPreferences { reminders_enabled: false, ..quiet.clone() };
-        assert!(!allowed(&quiet_no_reminders, Kind::Reminder, None, now));
+        assert!(!allowed(&quiet_no_reminders, Kind::Reminder, false, None, now));
     }
 
     #[tokio::test]
@@ -2240,6 +2251,9 @@ mod tests {
         }
         push.push_test(USER).await.unwrap();
         assert_eq!(count(), if at_edge { 15 } else { 11 }, "the test push always goes");
+        // A new access to the account is a security notice: it comes as well.
+        push.push_notice(USER, "rav-access-1", &crate::push_text::Notice::NewAccess { name: "Phone", kind: "agent" }, "#/settings/access").await.unwrap();
+        assert_eq!(count(), if at_edge { 16 } else { 12 }, "new access comes through Do not disturb");
     }
 
     #[test]

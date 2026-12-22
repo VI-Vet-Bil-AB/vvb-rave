@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { DateTimeField } from "@/components/shared/DateTimeField";
 import type { DoNotDisturb as DoNotDisturbPrefs, DoNotDisturbChange, NotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { useUpdateNotificationPreferences } from "@/hooks/useNotificationPreferences";
-import { browserTimeZone, forgetLocalQuietHours, isMutedForAWhile, isOvernight, localQuietHours } from "@/lib/doNotDisturb";
+import { browserTimeZone, isMutedForAWhile, isOvernight } from "@/lib/doNotDisturb";
 import { snoozeUntil } from "@/lib/chatNotify";
 import { useMutedUntilLabel } from "@/components/chat/RoomNotifyMenu";
 import { Button } from "@/components/ui/button";
@@ -18,8 +17,9 @@ const DEFAULT: DoNotDisturbPrefs = { on: false, start: "22:00", end: "08:00" };
 /**
  * Do not disturb, kept on the server for every device: on or off between two
  * times, and "Mute everything for a while" (1 hour, until tomorrow 08:00).
- * Reminders still come. Quiet hours this browser kept before are brought over
- * once (and said so).
+ * Reminders and notices of new access to the account still come. Quiet hours
+ * this browser kept before are brought over at app start
+ * (useImportLocalQuietHours).
  */
 export function DoNotDisturb({ prefs }: { prefs: NotificationPreferences }) {
   const t = useTranslations("settings.notifications");
@@ -29,29 +29,6 @@ export function DoNotDisturb({ prefs }: { prefs: NotificationPreferences }) {
   const dnd = prefs.dnd ?? DEFAULT;
   const save = (change: DoNotDisturbChange) =>
     update.mutate({ dnd: { ...change, tz: browserTimeZone() } }, { onError: (e) => toast.error(t("updateFailed", { error: e.message })) });
-
-  // Once: quiet hours set in this browser before they moved to the server.
-  const imported = useRef(false);
-  useEffect(() => {
-    if (imported.current || !prefs.dnd) return;
-    imported.current = true;
-    const local = localQuietHours();
-    if (!local) return;
-    if (prefs.dnd_saved) {
-      // Already set for every device: the old local copy goes.
-      forgetLocalQuietHours();
-      return;
-    }
-    update.mutate(
-      { dnd: { on: true, start: local.start, end: local.end, tz: browserTimeZone() } },
-      {
-        onSuccess: () => {
-          forgetLocalQuietHours();
-          toast(t("doNotDisturbImported"));
-        },
-      },
-    );
-  }, [prefs.dnd, prefs.dnd_saved, update, t]);
 
   return (
     <SettingsSection id="setting-do-not-disturb" title={t("doNotDisturb")} description={t("doNotDisturbDescription")}>

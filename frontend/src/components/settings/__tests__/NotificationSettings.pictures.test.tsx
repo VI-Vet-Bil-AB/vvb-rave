@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useNotificationPreferences", () => ({
+  useImportLocalQuietHours: () => {},
   useNotificationPreferences: () => ({ data: h.prefs, isLoading: false }),
   useUpdateNotificationPreferences: () => ({ mutate: h.mutate }),
 }));

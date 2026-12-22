@@ -1,7 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { apiGet, apiPut } from "@/lib/api";
+import { browserTimeZone, forgetLocalQuietHours, localQuietHours } from "@/lib/doNotDisturb";
+import { translate } from "@/lib/i18n";
 
 export interface NotificationPreferences {
   enabled: boolean;
@@ -81,4 +85,48 @@ export function useUpdateNotificationPreferences() {
       queryClient.invalidateQueries({ queryKey: ["notification-preferences"] });
     },
   });
+}
+
+/** A send of the browser's old quiet hours is under way (two callers mounted at once send one). */
+let quietHoursSending = false;
+
+/**
+ * At app start: quiet hours this browser kept before they moved to the
+ * server are sent there (when Do not disturb was never saved; else the old
+ * copy just goes), so they hold without a visit to Settings → Notifications.
+ * Once per mount, one send at a time whoever calls it; the local copy goes
+ * when it is on the server, so later calls find nothing. A failed send is
+ * tried again at the next start.
+ */
+export function useImportLocalQuietHours(prefs: NotificationPreferences | undefined) {
+  const { mutateAsync } = useUpdateNotificationPreferences();
+  const looked = useRef(false);
+  const known = !!prefs?.dnd;
+  const saved = !!prefs?.dnd_saved;
+  useEffect(() => {
+    // Older servers keep no Do not disturb: nothing to send it to.
+    if (looked.current || !known) return;
+    looked.current = true;
+    const local = localQuietHours();
+    if (!local) return;
+    if (saved) {
+      // Already set for every device: the old local copy goes.
+      forgetLocalQuietHours();
+      return;
+    }
+    if (quietHoursSending) return;
+    quietHoursSending = true;
+    // The promise settles also when the caller is gone by then.
+    mutateAsync({ dnd: { on: true, start: local.start, end: local.end, tz: browserTimeZone() } })
+      .then(() => {
+        forgetLocalQuietHours();
+        toast(translate("settings.notifications")("doNotDisturbImported"));
+      })
+      .catch(() => {
+        // Kept locally: tried again at the next start.
+      })
+      .finally(() => {
+        quietHoursSending = false;
+      });
+  }, [known, saved, mutateAsync]);
 }

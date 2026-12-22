@@ -5,6 +5,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/useNotificationPreferences", () => ({
   useNotificationPreferences: () => ({ data: { enabled: true, folders: ["INBOX", "Work"], sound: false } }),
+  useImportLocalQuietHours: () => {},
 }));
 vi.mock("@/lib/pushThisDevice", () => ({ subscribeToPush: vi.fn(() => Promise.resolve()), usePushThisDevice: () => true }));
 vi.mock("@/lib/nativeBridge", () => ({ isNativeApp: () => false }));

@@ -15,7 +15,11 @@
 //! (room, event, file), so a restart in between loses nothing: each running
 //! client checks its entries when a send status arrives, at start and every
 //! [`RECHECK`]; an entry no delivery came for in [`GIVE_UP`] is dropped and
-//! its file kept (the message failed or the bridge never said).
+//! its file kept (the message failed or the bridge never said). A delivered
+//! file whose delete fails is tried again later and later ([`backoff`]), at
+//! most [`MAX_DELETE_TRIES`] times and not past [`GIVE_UP`] from its sending;
+//! then it is dropped with one warning and the file stays (the admin command
+//! stopped working: the file is the admin's to delete).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -37,8 +41,13 @@ const ADMIN_DEVICE: &str = "RAVEMEDIA";
 pub const FILE: &str = "unkept.json";
 /// How often the entries are checked besides when a send status arrives.
 const RECHECK: Duration = Duration::from_secs(10 * 60);
-/// An entry no delivery came for this long is dropped (the file is kept).
+/// An entry no delivery came for this long is dropped (the file is kept);
+/// so is one whose delete still fails this long after it was sent.
 const GIVE_UP: i64 = 14 * 24 * 3600;
+/// Failed deletes of a delivered file before it is left on the homeserver.
+const MAX_DELETE_TRIES: u32 = 8;
+/// The longest wait between two tries of a failed delete.
+const MAX_BACKOFF: i64 = 24 * 3600;
 
 /// A file to delete once its message is delivered.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,6 +57,46 @@ pub struct Pending {
     pub mxc: String,
     /// When it was sent (seconds).
     pub at: i64,
+    /// Failed deletes so far (after its delivery).
+    #[serde(default)]
+    pub tries: u32,
+    /// Not tried again before this (seconds; 0: at once).
+    #[serde(default)]
+    pub retry_at: i64,
+}
+
+impl Pending {
+    /// The same message's file (whatever its tries).
+    fn same(&self, other: &Pending) -> bool {
+        self.room == other.room && self.event == other.event && self.mxc == other.mxc
+    }
+}
+
+/// The wait after the `tries`-th failed delete: [`RECHECK`] doubled each
+/// time, at most [`MAX_BACKOFF`].
+fn backoff(tries: u32) -> i64 {
+    let base = RECHECK.as_secs() as i64;
+    base.saturating_mul(1i64 << tries.saturating_sub(1).min(20)).min(MAX_BACKOFF)
+}
+
+/// After a failed delete: the entry to try again later, or `None` to give
+/// up (too many tries, or too long since it was sent).
+fn after_failure(p: &Pending, now: i64) -> Option<Pending> {
+    let tries = p.tries.saturating_add(1);
+    if tries >= MAX_DELETE_TRIES || now - p.at > GIVE_UP {
+        return None;
+    }
+    Some(Pending { tries, retry_at: now + backoff(tries), ..p.clone() })
+}
+
+/// The list as stored now, without what is `done` and with the `updated`
+/// entries in place of theirs (entries added meanwhile stay).
+fn merged(stored: Vec<Pending>, done: &[Pending], updated: &[Pending]) -> Vec<Pending> {
+    stored
+        .into_iter()
+        .filter(|p| !done.iter().any(|d| d.same(p)))
+        .map(|p| updated.iter().find(|u| u.same(&p)).cloned().unwrap_or(p))
+        .collect()
 }
 
 /// Why a file could not be deleted.
@@ -151,11 +200,12 @@ impl Admin {
         Ok(id)
     }
 
-    /// Whether the homeserver still serves the file (as the admin).
+    /// Whether the homeserver still serves the file (as the admin). Only its
+    /// first byte is asked for (a file here is 100 MB or more); the body is
+    /// dropped unread.
     async fn still_there(&self, token: &str, media_id: &str) -> Result<bool, DeleteError> {
         let url = self.endpoint(&["_matrix", "client", "v1", "media", "download", &self.server_name, media_id])?;
-        // Only the status: the body is dropped unread.
-        let r = self.http.get(url).bearer_auth(token).send().await.map_err(|e| DeleteError::Failed(e.without_url().to_string()))?;
+        let r = self.http.get(url).bearer_auth(token).header("Range", "bytes=0-0").send().await.map_err(|e| DeleteError::Failed(e.without_url().to_string()))?;
         Ok(r.status().is_success())
     }
 
@@ -267,8 +317,12 @@ async fn check(client: &Client, path: &Path) {
     if list.is_empty() {
         return;
     }
-    let mut done = Vec::new();
+    let (mut done, mut updated) = (Vec::new(), Vec::new());
     for p in &list {
+        // A failed delete waits for its next try.
+        if p.retry_at > now() {
+            continue;
+        }
         match was_delivered(client, p).await {
             Ok(true) => match delete(&p.mxc).await {
                 Ok(()) => {
@@ -276,7 +330,16 @@ async fn check(client: &Client, path: &Path) {
                     done.push(p.clone());
                 }
                 Err(DeleteError::NotPossible) => done.push(p.clone()),
-                Err(e) => tracing::warn!(error = %e, "Chat: could not delete a delivered file from the homeserver"),
+                Err(e) => match after_failure(p, now()) {
+                    Some(next) => {
+                        tracing::debug!(error = %e, tries = next.tries, "Chat: could not delete a delivered file from the homeserver; trying again later");
+                        updated.push(next);
+                    }
+                    None => {
+                        tracing::warn!(error = %e, tries = p.tries + 1, "Chat: could not delete a delivered file from the homeserver; giving up, it stays there");
+                        done.push(p.clone());
+                    }
+                },
             },
             Ok(false) if now() - p.at > GIVE_UP => {
                 tracing::info!("Chat: no delivery for a file sent not to keep; it stays on the homeserver");
@@ -286,11 +349,11 @@ async fn check(client: &Client, path: &Path) {
             Err(e) => tracing::debug!(error = %e, "Chat: send status of a file not to keep"),
         }
     }
-    if done.is_empty() {
+    if done.is_empty() && updated.is_empty() {
         return;
     }
     let _g = LIST_LOCK.lock().await;
-    let rest: Vec<Pending> = read(path).into_iter().filter(|p| !done.contains(p)).collect();
+    let rest = merged(read(path), &done, &updated);
     if let Err(e) = write(path, &rest) {
         tracing::warn!(error = %e, "Chat: could not update the files to delete");
     }
@@ -358,12 +421,84 @@ mod tests {
     async fn the_list_survives_and_empties() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE);
-        let p = Pending { room: "!r:example.com".into(), event: "$e".into(), mxc: "mxc://example.com/a".into(), at: 1 };
+        let p = Pending { room: "!r:example.com".into(), event: "$e".into(), mxc: "mxc://example.com/a".into(), at: 1, tries: 0, retry_at: 0 };
         add(&path, "u", p.clone()).await;
         add(&path, "u", Pending { event: "$f".into(), ..p.clone() }).await;
         assert_eq!(read(&path).len(), 2);
         write(&path, &[]).unwrap();
         assert!(!path.exists(), "an empty list leaves no file");
         write(&path, &[]).unwrap();
+    }
+
+    fn pending(at: i64) -> Pending {
+        Pending { room: "!r:example.com".into(), event: "$e".into(), mxc: "mxc://example.com/a".into(), at, tries: 0, retry_at: 0 }
+    }
+
+    #[test]
+    fn a_failing_delete_backs_off_and_is_given_up() {
+        let at = 1_000_000;
+        let mut p = pending(at);
+        let mut now = at;
+        let mut waits = Vec::new();
+        while let Some(next) = after_failure(&p, now) {
+            assert_eq!(next.tries, p.tries + 1);
+            assert!(next.retry_at > now);
+            waits.push(next.retry_at - now);
+            now = next.retry_at;
+            p = next;
+        }
+        assert_eq!(p.tries + 1, MAX_DELETE_TRIES, "given up at the last try");
+        assert_eq!(waits[0], 600, "the first wait is the recheck interval");
+        assert!(waits.windows(2).all(|w| w[1] >= w[0]), "later and later: {waits:?}");
+        assert!(waits.iter().all(|w| *w <= MAX_BACKOFF));
+        // Long after it was sent: given up at the first failure.
+        assert!(after_failure(&pending(at), at + GIVE_UP + 1).is_none());
+        assert_eq!(backoff(40), MAX_BACKOFF, "no overflow");
+    }
+
+    #[test]
+    fn entries_from_before_keep_working() {
+        let old: Vec<Pending> = serde_json::from_str(r#"[{"room":"!r:example.com","event":"$e","mxc":"mxc://example.com/a","at":5}]"#).unwrap();
+        assert_eq!((old[0].tries, old[0].retry_at), (0, 0));
+    }
+
+    #[test]
+    fn the_list_takes_the_outcome_and_keeps_new_entries() {
+        let a = pending(1);
+        let b = Pending { event: "$b".into(), ..pending(1) };
+        let c = Pending { event: "$c".into(), ..pending(1) };
+        let added_meanwhile = Pending { event: "$d".into(), ..pending(2) };
+        let b_later = after_failure(&b, 10).unwrap();
+        let rest = merged(vec![a.clone(), b, c.clone(), added_meanwhile.clone()], std::slice::from_ref(&a), std::slice::from_ref(&b_later));
+        assert_eq!(rest, vec![b_later, c, added_meanwhile]);
+    }
+
+    /// Whether a file is still there is asked with a one-byte range, not a
+    /// download of the whole file.
+    #[tokio::test]
+    async fn still_there_asks_for_one_byte() {
+        use axum::{Router, extract::Path, http::{HeaderMap, StatusCode}, routing::get};
+        let app = Router::new().route(
+            "/_matrix/client/v1/media/download/{server}/{id}",
+            get(|Path((_, id)): Path<(String, String)>, headers: HeaderMap| async move {
+                if headers.get("range").and_then(|r| r.to_str().ok()) != Some("bytes=0-0") {
+                    return (StatusCode::INTERNAL_SERVER_ERROR, Vec::new());
+                }
+                if id == "gone" { (StatusCode::NOT_FOUND, Vec::new()) } else { (StatusCode::PARTIAL_CONTENT, vec![0u8]) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let admin = Admin {
+            http: reqwest::Client::new(),
+            homeserver: url,
+            server_name: "chat.internal".into(),
+            password: "x".into(),
+            token: Default::default(),
+            room: Default::default(),
+        };
+        assert!(admin.still_there("t", "there").await.unwrap());
+        assert!(!admin.still_there("t", "gone").await.unwrap());
     }
 }

@@ -233,6 +233,12 @@ fn kind_key(kind: &str) -> &'static str {
 }
 
 impl Notice<'_> {
+    /// Whether it comes during Do not disturb: a new access to the account
+    /// is a security notice (who made it should hear at once).
+    pub fn through_dnd(&self) -> bool {
+        matches!(self, Notice::NewAccess { .. })
+    }
+
     /// Title and body.
     pub fn text(&self, tx: &Texts) -> (String, String) {
         match self {
