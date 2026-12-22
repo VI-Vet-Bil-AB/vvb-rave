@@ -23,9 +23,12 @@
 //! - [`sharing`]: public links and shares with other users (server database).
 //! - [`ops`]: a signed-in user's files as the web, WebDAV and AI agents change
 //!   and find them (`crate::routes::files` is the API).
+//! - [`docs`]: document fields (date, correspondent, type, ASN, custom
+//!   fields, notes) and the rules that set them (migration V158).
 
 pub mod blank;
 pub mod db;
+pub mod docs;
 pub mod filter_save;
 pub mod image_edit;
 pub mod ingest;
