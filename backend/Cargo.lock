@@ -5130,6 +5130,7 @@ dependencies = [
  "lopdf",
  "mail-parser",
  "matrix-sdk",
+ "matrix-sdk-crypto",
  "matrix-sdk-ui",
  "md-5 0.10.6",
  "mime",

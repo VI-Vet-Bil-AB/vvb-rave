@@ -55,6 +55,7 @@ pub mod rooms;
 pub mod special;
 pub mod supervise;
 pub mod timing;
+pub mod upload;
 pub mod verify;
 
 use std::collections::{HashMap, HashSet};
@@ -376,6 +377,11 @@ impl MatrixManager {
 
     fn matrix_dir(&self, user: &str) -> PathBuf {
         self.account_dir(user, Account::Main)
+    }
+
+    /// Where a user's chat files wait while they are sent ([`upload`]).
+    pub fn upload_dir(&self, user: &str) -> PathBuf {
+        self.matrix_dir(user).join(upload::DIR)
     }
 
     fn account_dir(&self, user: &str, account: Account) -> PathBuf {

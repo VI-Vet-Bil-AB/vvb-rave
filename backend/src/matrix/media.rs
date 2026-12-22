@@ -35,9 +35,6 @@ const THUMB_W: u32 = 800;
 const THUMB_H: u32 = 600;
 /// The largest file served (by its declared size); `MATRIX_MEDIA_MAX_MB`.
 const DEFAULT_MAX_SERVE_MB: u64 = 200;
-/// The largest file the web app may send in one request (a proxy in front
-/// usually takes 50 MB a request).
-pub const MAX_UPLOAD: usize = 50 * 1024 * 1024;
 /// The largest thumbnail the web app may send with a file.
 pub const MAX_THUMBNAIL: usize = 1024 * 1024;
 /// A list's thumbnail asked of the homeserver: this square, cropped (a
