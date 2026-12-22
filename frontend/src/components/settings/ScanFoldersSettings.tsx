@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronDown, ChevronUp, Folder, Pencil, Plus, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Folder, Loader2, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,13 @@ export function ScanFoldersSettings({ list }: { list: ScanFolder[] | undefined }
   const tf = useTranslations("files");
   const update = useUpdateFilesSettings();
   const [editing, setEditing] = useState<Editing | null>(null);
+  // Which opening of the dialog a save belongs to: a save that ends after
+  // its dialog was closed (and maybe another opened) closes nothing.
+  const opened = useRef(0);
+  const edit = (e: Editing | null) => {
+    opened.current += 1;
+    setEditing(e);
+  };
   const folders = list ?? [];
   const full = folders.length >= MAX_SCAN_FOLDERS;
 
@@ -67,7 +74,7 @@ export function ScanFoldersSettings({ list }: { list: ScanFolder[] | undefined }
       description={t("description")}
       card={false}
       actions={
-        <Button size="sm" variant="outline" disabled={!list || full || update.isPending} onClick={() => setEditing({ index: null, entry: null })} title={full ? t("full", { max: MAX_SCAN_FOLDERS }) : undefined}>
+        <Button size="sm" variant="outline" disabled={!list || full || update.isPending} onClick={() => edit({ index: null, entry: null })} title={full ? t("full", { max: MAX_SCAN_FOLDERS }) : undefined}>
           <Plus className="size-4" />
           {t("add")}
         </Button>
@@ -124,7 +131,7 @@ export function ScanFoldersSettings({ list }: { list: ScanFolder[] | undefined }
                 </div>
                 <button
                   type="button"
-                  onClick={() => setEditing({ index: i, entry: f })}
+                  onClick={() => edit({ index: i, entry: f })}
                   className="text-muted-foreground hover:text-foreground"
                   aria-label={t("edit", { name: f.name })}
                 >
@@ -149,12 +156,13 @@ export function ScanFoldersSettings({ list }: { list: ScanFolder[] | undefined }
         <ScanFolderDialog
           entry={editing.entry}
           pending={update.isPending}
-          onClose={() => setEditing(null)}
+          onClose={() => edit(null)}
           onSave={(value) => {
             const next = folders.map(toInput);
             if (editing.index === null) next.push(value);
             else next[editing.index] = value;
-            save(next, () => setEditing(null));
+            const at = opened.current;
+            save(next, () => at === opened.current && edit(null));
           }}
         />
       )}
@@ -177,7 +185,12 @@ function ScanFolderDialog({
   const t = useTranslations("settings.files.scanFolders");
   const tc = useTranslations("common");
   const tf = useTranslations("files");
+  const te = useTranslations("errors");
   const [name, setName] = useState(entry?.name ?? "");
+  const [nameMissing, setNameMissing] = useState(false);
+  // A folder picked while the name is empty names the entry after it (made
+  // in the picker as "Scans", say), until the user types one of their own.
+  const [nameFromFolder, setNameFromFolder] = useState(false);
   const [folder, setFolder] = useState<number | null>(entry?.folder_id ?? null);
   const [picked, setPicked] = useState(false);
   const [tagId, setTagId] = useState<string>(entry?.tag?.id ?? "");
@@ -192,13 +205,25 @@ function ScanFolderDialog({
     : !picked ? (entry?.broken ? t("folderGone") : (entry?.folder_path ?? "…"))
     : detail.data ? [...detail.data.path.map((c) => c.name), detail.data.file.name].join("/")
     : "…";
+  if (nameFromFolder && detail.data && detail.data.file.id === folder) {
+    setNameFromFolder(false);
+    if (!name.trim()) {
+      setName(detail.data.file.name.slice(0, MAX_SCAN_FOLDER_NAME));
+      setNameMissing(false);
+    }
+  }
   const broken = !picked && !!entry?.broken;
   const tags = tagData?.tags ?? [];
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     const n = name.trim();
-    if (!n) return;
+    if (!n) {
+      // Said, not a Save button that does nothing.
+      setNameMissing(true);
+      document.getElementById("scan-folder-name")?.focus();
+      return;
+    }
     onSave({ ...(entry ? { id: entry.id } : {}), name: n, folder_id: folder, tag_id: tagId || null });
   };
 
@@ -229,7 +254,8 @@ function ScanFolderDialog({
             <Button variant="outline" onClick={onClose}>
               {tc("cancel")}
             </Button>
-            <Button onClick={() => submit()} disabled={!name.trim() || pending}>
+            <Button onClick={() => submit()} disabled={pending}>
+              {pending && <Loader2 className="size-4 animate-spin" />}
               {tc("save")}
             </Button>
           </>
@@ -246,8 +272,19 @@ function ScanFolderDialog({
               value={name}
               maxLength={MAX_SCAN_FOLDER_NAME}
               placeholder={t("namePlaceholder")}
-              onChange={(e) => setName(e.target.value)}
+              aria-invalid={nameMissing || undefined}
+              aria-describedby={nameMissing ? "scan-folder-name-missing" : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameMissing(false);
+                setNameFromFolder(false);
+              }}
             />
+            {nameMissing && (
+              <p id="scan-folder-name-missing" role="alert" className="mt-1 text-xs text-destructive">
+                {te("server.nameRequired")}
+              </p>
+            )}
           </div>
           <div>
             <span id="scan-folder-folder" className="text-sm font-medium">
@@ -324,6 +361,7 @@ function ScanFolderDialog({
             setPicking(false);
             setFolder(f);
             setPicked(true);
+            setNameFromFolder(f !== null && !name.trim());
           }}
         />
       )}

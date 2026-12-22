@@ -109,6 +109,96 @@ describe("Settings → Files → Scan folders", () => {
     expect(lists()[2]).toEqual(["Home"]);
   });
 
+  it("names an entry after a folder made in the picker, and says a missing name instead of a Save that does nothing", async () => {
+    const { fetchMock } = stubFilesServer({ items: ITEMS });
+    renderSettings();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Add scan folder" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Add scan folder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add scan folder" });
+
+    // Save without a name: told so, nothing sent.
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+    expect(within(dialog).getByRole("alert").textContent).toBe("Enter a name");
+    expect(within(dialog).getByLabelText("Name").getAttribute("aria-invalid")).toBe("true");
+    expect(requests(fetchMock, "PUT", "/files/settings")).toHaveLength(0);
+
+    // A new folder made and chosen in the picker gives the name.
+    fireEvent.click(within(dialog).getByTestId("scan-folder-folder"));
+    const picker = await screen.findByTestId("scan-folder-picker");
+    fireEvent.click(await within(picker).findByRole("button", { name: "New folder" }));
+    fireEvent.change(within(picker).getByLabelText("Folder name"), { target: { value: "Scans" } });
+    fireEvent.click(within(picker).getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(within(picker).getByRole("navigation", { name: "Path" }).textContent).toContain("Scans"));
+    fireEvent.click(within(picker).getByRole("button", { name: "Use this folder" }));
+    await waitFor(() => expect((within(dialog).getByLabelText("Name") as HTMLInputElement).value).toBe("Scans"));
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add scan folder" })).toBeNull());
+    const put = requests(fetchMock, "PUT", "/files/settings");
+    expect(put).toHaveLength(1);
+    expect(put[0].body.scan_folders).toEqual([{ name: "Scans", folder_id: expect.any(Number), tag_id: null }]);
+    await waitFor(() => expect(rows()).toEqual([expect.stringContaining("Scans")]));
+  });
+
+  it("keeps a name typed before the folder is picked", async () => {
+    stubFilesServer({ items: ITEMS });
+    renderSettings();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Add scan folder" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Add scan folder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add scan folder" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Work" } });
+    fireEvent.click(within(dialog).getByTestId("scan-folder-folder"));
+    const picker = await screen.findByTestId("scan-folder-picker");
+    fireEvent.click(await within(picker).findByRole("button", { name: "Company" }));
+    await waitFor(() => expect(within(picker).getByRole("navigation", { name: "Path" }).textContent).toContain("Company"));
+    fireEvent.click(within(picker).getByRole("button", { name: "Use this folder" }));
+    await waitFor(() => expect(within(dialog).getByTestId("scan-folder-folder").textContent).toContain("Company"));
+    expect((within(dialog).getByLabelText("Name") as HTMLInputElement).value).toBe("Work");
+  });
+
+  it("says a refused or unreadable answer and lets Save be pressed again", async () => {
+    const { fetchMock } = stubFilesServer({ items: ITEMS });
+    // A proxy in front answering the save with HTML.
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PUT" ? Promise.resolve(new Response("<html>Bad gateway</html>", { status: 502, headers: { "content-type": "text/html" } })) : fetchMock(input, init),
+    );
+    renderSettings();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Add scan folder" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Add scan folder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add scan folder" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Work" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1));
+    expect(toasts.error.mock.calls[0][0]).toContain("Could not save");
+    await waitFor(() => expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByRole("dialog", { name: "Add scan folder" })).toBeTruthy();
+  });
+
+  it("a save that ends after its dialog was closed does not close the one opened since", async () => {
+    const { fetchMock } = stubFilesServer({ items: ITEMS, scanFolders: [PRIVATE] });
+    let answer: () => void = () => {};
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PUT" ? new Promise<Response>((resolve) => (answer = () => resolve(fetchMock(input, init)))) : fetchMock(input, init),
+    );
+    renderSettings();
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Add scan folder" }));
+    const added = await screen.findByRole("dialog", { name: "Add scan folder" });
+    fireEvent.change(within(added).getByLabelText("Name"), { target: { value: "Work" } });
+    fireEvent.click(within(added).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(added).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add scan folder" })).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Private" }));
+    await screen.findByRole("dialog", { name: "Edit scan folder" });
+    await act(async () => answer());
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.getByRole("dialog", { name: "Edit scan folder" })).toBeTruthy();
+  });
+
   it("stops adding at twelve", async () => {
     const many = Array.from({ length: 12 }, (_, i): ScanFolder => ({ id: `s${i}`, name: `F${i}`, folder_id: null, folder_path: null, tag: null, broken: false }));
     stubFilesServer({ items: ITEMS, scanFolders: many });
