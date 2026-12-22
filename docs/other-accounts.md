@@ -1168,6 +1168,11 @@ network namespace (Compose `network_mode: "service:rave"`). To reach Bridge by a
 address, give Bridge a certificate for that name (*Import TLS certificates* in the same Bridge menu)
 and point `TLS_CA_CERT_PATH` at it or at the CA that signed it.
 
+Whether Bridge is a connected account or Rave's main mail server (`IMAP_HOST`), two of its habits
+are allowed for: it sends sender names as raw UTF-8 rather than encoded, and it has no CONDSTORE,
+so Rave finds changed flags by comparing the whole folder instead of asking only for what changed
+(a little more work per sync on large folders).
+
 ## Reply-To
 
 Every identity can have a Reply-To (set in its form in the Addresses table). It is
