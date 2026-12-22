@@ -5,8 +5,18 @@ use axum::{Extension, Json};
 
 use crate::auth::session::SessionState;
 use crate::db;
-use crate::db::notification_preferences::UpdateNotificationPreferences;
+use crate::db::notification_preferences::{NotifyPrefsError, UpdateNotificationPreferences};
 use crate::error::AppError;
+
+fn map_error(err: NotifyPrefsError) -> AppError {
+    match err {
+        // The field goes along for the translated text.
+        NotifyPrefsError::Invalid { field, message } => {
+            AppError::BadRequest(message).with_code(crate::error::codes::INVALID_SETTING).with_detail(field.to_string())
+        }
+        NotifyPrefsError::Db(message) => AppError::InternalError(message),
+    }
+}
 
 /// `GET /api/settings/notifications`
 pub async fn get_notification_preferences(
@@ -14,7 +24,7 @@ pub async fn get_notification_preferences(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
 ) -> Result<Response, AppError> {
     let prefs = db::pool::with_user_db(&db_pool_manager, &session.user_hash, |conn| {
-        db::notification_preferences::get_preferences(conn)
+        db::notification_preferences::get_preferences(conn).map_err(String::from)
     })
     .await
     .map_err(AppError::InternalError)?;
@@ -29,10 +39,11 @@ pub async fn update_notification_preferences(
     Json(data): Json<UpdateNotificationPreferences>,
 ) -> Result<Response, AppError> {
     let prefs = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
-        db::notification_preferences::update_preferences(conn, &data)
+        Ok(db::notification_preferences::update_preferences(conn, &data))
     })
     .await
-    .map_err(AppError::InternalError)?;
+    .map_err(AppError::InternalError)?
+    .map_err(map_error)?;
 
     Ok(Json(prefs).into_response())
 }

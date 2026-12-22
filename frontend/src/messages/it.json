@@ -169,7 +169,8 @@
   "notifications": {
     "newMessages": "{count, plural, one {# nuova email in {folder}} other {# nuove email in {folder}}}",
     "noSubject": "(nessun oggetto)",
-    "view": "Visualizza"
+    "view": "Visualizza",
+    "settingsLink": "Impostazioni notifiche…"
   },
   "settings": {
     "reading": {
@@ -197,6 +198,9 @@
       "afterDeleteDescription": "Cosa mostra il lettore quando elimini il messaggio aperto o lo segni come spam, anche con una scorciatoia da tastiera.",
       "afterDeleteNext": "Apri il messaggio successivo",
       "afterDeleteList": "Torna all'elenco dei messaggi",
+      "snooze": "Posticipa la posta",
+      "snoozeDescription": "Posticipa nasconde la posta fino a più tardi; torna da leggere con una notifica.",
+      "snoozeOpen": "Apri Posticipata",
       "quickFilters": "Filtri rapidi",
       "quickFiltersDescription": "I pulsanti Da leggere, Speciali e Allegati sopra l'elenco dei messaggi e i risultati di ricerca. Scegli quali mostrare, oppure nascondi la riga. Salvato con il tuo account.",
       "quickFilterChips": "Pulsanti mostrati",
@@ -305,33 +309,27 @@
     },
     "notifications": {
       "title": "Notifiche",
-      "description": "Notifiche all'arrivo di nuova posta e promemoria per gli eventi del calendario, su questo e sugli altri tuoi dispositivi.",
+      "description": "Notifiche sui tuoi telefoni e computer: nuova posta e messaggi di chat, promemoria, bacheche e avvisi sul tuo account.",
       "loading": "Caricamento impostazioni di notifica...",
       "updateFailed": "Impossibile aggiornare: {error}",
       "permissionRequired": "Autorizzazione del browser necessaria",
       "permissionDescription": "Consenti a questo browser di mostrare notifiche.",
       "allow": "Consenti",
       "blocked": "Le notifiche sono bloccate in questo browser. Consentile nelle impostazioni del sito del browser per ricevere avvisi qui.",
-      "newMail": "Nuova posta",
-      "enabled": "Notifiche di nuova posta",
-      "enabledDescription": "Su tutti i tuoi dispositivi",
+      "enabled": "Posta",
+      "enabledDescription": "Nuova posta nelle cartelle scelte sotto, su tutti i tuoi dispositivi.",
       "thisDevice": "Su questo dispositivo",
       "thisDeviceDescription": "Notifiche in questo browser. Disattivarle qui non cambia gli altri tuoi dispositivi.",
       "sound": "Suono di notifica",
       "soundOn": "Nei browser. L'app segue le impostazioni di notifica del telefono.",
-      "soundOff": "Attiva le notifiche per usare un suono",
       "pictures": "Mostra immagini nelle notifiche",
       "picturesDescription": "L'immagine del mittente e una piccola anteprima delle immagini nelle chat. Disattivato: solo testo.",
       "folders": "Notifiche per le cartelle",
       "foldersDescription": "Quali cartelle inviano notifiche. Spam e Cestino mai.",
-      "quietHours": "Non disturbare",
-      "quietHoursSectionDescription": "Nessuna notifica in una fascia oraria. I messaggi in Rave vengono comunque mostrati.",
-      "quietHoursDescription": "Silenzia le notifiche tra gli orari seguenti",
       "from": "Dalle",
       "to": "Alle",
       "overnight": "Durante la notte",
       "sameDay": "Stesso giorno",
-      "test": "Prova",
       "testNotification": "Notifica di prova",
       "testDescription": "Inviata a tutti i tuoi dispositivi. Inviane una più tardi e blocca il telefono per vedere quanto ci mette.",
       "sendNow": "Invia ora",
@@ -347,7 +345,45 @@
       "appEnable": "Attiva",
       "appDisable": "Disattiva",
       "appDisabled": "Notifiche disattivate su questo dispositivo",
-      "appDisableFailed": "Impossibile disattivarle: {error}"
+      "appDisableFailed": "Impossibile disattivarle: {error}",
+      "sections": {
+        "thisDevice": "Questo dispositivo",
+        "soundPictures": "Suono e immagini",
+        "kinds": "Cosa ti notifica",
+        "kindsDescription": "Ogni tipo ha il suo interruttore; le righe sotto valgono una per una."
+      },
+      "soundApp": "Suono e vibrazione",
+      "soundAppDescription": "Si imposta per tipo (Posta, Chat, Calendario, Attività) nelle impostazioni Android dell’app Rave.",
+      "doNotDisturb": "Non disturbare",
+      "doNotDisturbDescription": "Nessuna notifica su nessun dispositivo tra questi orari. I promemoria del calendario arrivano comunque.",
+      "doNotDisturbRow": "Su tutti i tuoi dispositivi, nel fuso orario del tuo calendario",
+      "doNotDisturbImported": "Non disturbare ora vale per tutti i tuoi dispositivi",
+      "muteEverything": "Silenzia tutto per un po’",
+      "muteEverythingDescription": "Tutti i dispositivi, da adesso, anche fuori dagli orari qui sopra. I promemoria del calendario arrivano comunque.",
+      "rows": {
+        "mailComesBack": "La posta posticipata e i promemoria di risposta notificano quando tornano.",
+        "mutedConversations": "Conversazioni silenziate ({count})",
+        "mutedConversationsNone": "Nessuna conversazione silenziata. Silenziane una dal suo menu ⋯.",
+        "mutedOn": "Silenziata il {date}",
+        "unmuteNamed": "Riattiva {name}",
+        "chat": "Chat",
+        "chatDescription": "Nuovi messaggi di chat, su tutti i tuoi dispositivi; silenzia singole reti o accessi qui sotto.",
+        "reminders": "Calendario e attività",
+        "remindersDescription": "Promemoria di eventi e attività. Arrivano anche durante Non disturbare.",
+        "remindersEvents": "I promemoria degli eventi si impostano per evento; i calendari in abbonamento, CalDAV e condivisi ne hanno uno per tutti i loro eventi: ⋯ del calendario → Promemoria.",
+        "remindersTasks": "I promemoria delle attività si impostano su ogni attività.",
+        "openCalendar": "Apri calendario",
+        "boards": "Bacheche",
+        "boardsDescription": "Bacheche condivise, ognuna come impostata qui sotto o nella finestra Persone della bacheca.",
+        "boardsNone": "Nessuna bacheca condivisa.",
+        "boardLevel": "Notifiche da {name}",
+        "notices": "Sul tuo account",
+        "noticesDescription": "Nuovi token di accesso e password per app, token in scadenza, webhook disattivati. Consigliamo di tenerlo attivo."
+      },
+      "pointerChat": "Le notifiche di chat, reti e accessi sono in Notifiche",
+      "pointerDevices": "I dispositivi che ricevono notifiche sono in Notifiche",
+      "pointerReminders": "Le notifiche dei promemoria e Non disturbare sono in Notifiche",
+      "pointerOpen": "Apri Notifiche"
     },
     "identities": {
       "loading": "Caricamento identità...",
@@ -791,8 +827,8 @@
       "signOutFailed": "Impossibile disconnettere: {error}",
       "confirmSignOutOthers": "Uscire ovunque tranne che su questo dispositivo?",
       "sessionsSignedOut": "{count, plural, one {# sessione chiusa} other {# sessioni chiuse}}",
-      "pushDevices": "Dispositivi push",
-      "pushDevicesDescription": "Dispositivi che ricevono notifiche di nuova posta e promemoria del calendario, anche quando Rave è chiuso.",
+      "pushDevices": "Dispositivi che ricevono notifiche",
+      "pushDevicesDescription": "Telefoni, computer e browser che ricevono le tue notifiche, anche quando Rave è chiuso.",
       "loadingDevices": "Caricamento dispositivi...",
       "noDevices": "Nessun dispositivo. Attiva le notifiche su un dispositivo per aggiungerlo.",
       "added": "Aggiunto {time}",
@@ -1403,18 +1439,18 @@
         "keywords": "testo completo, corpo, indice, trova"
       },
       "notifications": {
-        "label": "Notifiche di nuova posta",
-        "description": "Su tutti i tuoi dispositivi",
-        "keywords": "push, avvisi, nuova posta, notifica, calendario, promemoria"
+        "label": "Notifiche della posta",
+        "description": "Nuova posta, su tutti i tuoi dispositivi",
+        "keywords": "push, avvisi, nuova posta, notifica, posta in arrivo, email, notifiche"
       },
       "notificationsThisDevice": {
         "label": "Su questo dispositivo",
         "description": "Notifiche solo in questo browser",
-        "keywords": "push, avvisi, questo browser, computer, portatile, desktop, disattiva qui"
+        "keywords": "push, avvisi, questo browser, computer, portatile, desktop, disattiva qui, app"
       },
       "notificationSound": {
         "label": "Suono di notifica",
-        "keywords": "suono, audio, avviso sonoro"
+        "keywords": "suono, audio, avviso sonoro, silenzioso, vibrazione"
       },
       "notificationPictures": {
         "label": "Mostra immagini nelle notifiche",
@@ -1424,12 +1460,17 @@
       "notifyFolders": {
         "label": "Notifiche per le cartelle",
         "description": "Quali cartelle inviano notifiche",
-        "keywords": "cartelle, posta in arrivo"
+        "keywords": "cartelle, posta in arrivo, casella condivisa"
       },
-      "quietHours": {
+      "mutedConversations": {
+        "label": "Conversazioni silenziate",
+        "description": "Conversazioni che non notificano mai; riattivale qui",
+        "keywords": "silenzia, silenziata, riattiva, conversazione, thread"
+      },
+      "doNotDisturb": {
         "label": "Non disturbare",
-        "description": "Nessuna notifica in una fascia oraria",
-        "keywords": "non disturbare, notte, silenzioso, ore di silenzio"
+        "description": "Nessuna notifica su nessun dispositivo tra due orari, o per un po’",
+        "keywords": "ore di silenzio, non disturbare, notte, silenzioso, sonno, sospendi notifiche, silenzia tutto"
       },
       "testNotification": {
         "label": "Notifica di prova",
@@ -1536,9 +1577,9 @@
         "keywords": "dispositivi, accesso effettuato, esci ovunque, disconnetti, browser"
       },
       "pushDevices": {
-        "label": "Dispositivi push",
-        "description": "Dispositivi che ricevono notifiche",
-        "keywords": "notifiche, push, telefoni"
+        "label": "Dispositivi che ricevono notifiche",
+        "description": "Telefoni e browser che ricevono notifiche; rimuovine uno qui",
+        "keywords": "dispositivi push, telefoni, notifiche, android, rimuovi dispositivo"
       },
       "pgpKeys": {
         "label": "Chiavi PGP",
@@ -1740,7 +1781,42 @@
       "chatNotifications": {
         "label": "Notifiche chat",
         "description": "Notifiche dei nuovi messaggi di chat, per rete",
-        "keywords": "chat, notifiche, push, whatsapp, signal, matrix, silenzia"
+        "keywords": "chat, notifiche, push, silenzia, matrix"
+      },
+      "chatSignIns": {
+        "label": "Notifiche per accesso",
+        "description": "Silenzia un account di una rete, come lo Slack del lavoro o un secondo numero",
+        "keywords": "account, spazio di lavoro, numero, numero di telefono, silenzia rete, accesso"
+      },
+      "mutedChats": {
+        "label": "Chat con notifiche proprie",
+        "description": "Chat silenziate, silenziate per un po’ e solo menzioni; riattivale qui",
+        "keywords": "chat silenziate, silenzia, riattiva, in pausa, solo menzioni"
+      },
+      "reminderNotifications": {
+        "label": "Promemoria",
+        "description": "Promemoria di calendario e attività sui tuoi dispositivi",
+        "keywords": "calendario, evento, promemoria, sveglia, attività, scadenza, ricordami"
+      },
+      "boardNotifications": {
+        "label": "Notifiche delle bacheche",
+        "description": "Ogni bacheca condivisa: tutto, solo ciò che ti riguarda, o silenziata",
+        "keywords": "bacheca, schede, commenti, menzioni, assegnato, tutto, solo io"
+      },
+      "accountNotices": {
+        "label": "Sul tuo account",
+        "description": "Nuovi accessi, token in scadenza, webhook disattivati",
+        "keywords": "nuovo accesso, token, password per app, sicurezza, webhook, scadenza"
+      },
+      "snooze": {
+        "label": "Posticipa la posta",
+        "description": "Nascondi la posta fino a più tardi; torna con una notifica",
+        "keywords": "posticipa, posticipata, più tardi, ricorda, nascondi fino a"
+      },
+      "chatNotificationsPointer": {
+        "label": "Notifiche chat",
+        "description": "Si impostano in Notifiche",
+        "keywords": "chat, notifiche, push, silenzia, matrix"
       },
       "chatSearch": {
         "label": "Indice di ricerca della chat",
@@ -3138,10 +3214,6 @@
       "retention90": "90 giorni",
       "retention365": "1 anno",
       "retentionForever": "Sempre",
-      "notifyTitle": "Notifiche",
-      "notifyDescription": "Una notifica sui tuoi dispositivi quando arriva un messaggio di chat, come per la nuova posta. Mai per i tuoi messaggi, le chat silenziate o la chat che hai aperta.",
-      "notify": "Notifiche dei nuovi messaggi di chat",
-      "notifyRowDescription": "Su tutti i tuoi dispositivi; disattiva singole reti qui sotto",
       "notifyOtherRooms": "Altre chat Matrix",
       "notifyNetwork": "Notifiche da {network}",
       "notifySaveFailed": "Impossibile salvare: {error}",
@@ -3198,7 +3270,7 @@
       "searchDone": "Tutta la cronologia chat è ricercabile ({count, plural, one {# messaggio} other {# messaggi}})",
       "searchPrivacy": "Rave conserva su questo server un indice di ricerca delle tue chat, anche di quelle cifrate, come l'indice della tua posta. Viene eliminato quando ti disconnetti.",
       "notifyLogin": "Notifiche da {name} ({network})",
-      "mutedTitle": "Chat silenziate",
+      "mutedTitle": "Chat con notifiche proprie",
       "mutedDescription": "Le chat impostate su solo menzioni e risposte, disattivate o silenziate per un po’ (dal menu della chat: clic destro o pressione prolungata). Le altre app Matrix vedono le stesse impostazioni.",
       "mutedNone": "Nessuna chat silenziata.",
       "unmute": "Riattiva",
@@ -4250,7 +4322,7 @@
     "movedToTrash": "Spostato nel cestino",
     "newEvent": "Nuovo evento",
     "newVersion": "È disponibile una nuova versione di Rave",
-    "notificationBanner": "Attiva le notifiche desktop per essere avvisato delle nuove email.",
+    "notificationBanner": "Attiva le notifiche per sapere di nuova posta, chat e promemoria.",
     "liveUpdatesOff": "Gli aggiornamenti in tempo reale sono disattivati: la connessione al server per gli aggiornamenti in tempo reale non riesce, quindi la nuova posta compare solo una volta al minuto. Verifica che il tuo reverse proxy lasci passare i WebSocket (<link>guida al reverse proxy</link>).",
     "openFolders": "Apri cartelle",
     "reconnecting": "Riconnessione...",
@@ -5710,7 +5782,7 @@
     "tabSignin": "Qui vedi le caselle con accesso a Rave in questo browser, accedi a un'altra ed esci.",
     "tabSecurity": "Qui cambi la password e gestisci l'accesso in due passaggi, le passkey e i dispositivi connessi.",
     "tabAccess": "Qui dai ad app, agenti IA e dispositivi l'accesso al tuo Rave senza la tua password, e vedi e revochi ciò che vi accede.",
-    "tabNotifications": "Qui scegli quali cartelle avvisano della nuova posta, imposti le ore di silenzio e attivi le notifiche push.",
+    "tabNotifications": "Qui scegli cosa ti notifica (posta, chat, promemoria, bacheche), imposti Non disturbare e vedi i dispositivi che ricevono le notifiche.",
     "tabSharing": "Qui vedi ciò che altri condividono con te e ciò che condividi, e smetti di condividere."
   },
   "archiveTags": {
@@ -5919,7 +5991,7 @@
       "files": "{count, plural, one {File (#)} other {File (#)}}",
       "file": "File",
       "notify": "Notifiche",
-      "notifyOff": "Disattivate",
+      "notifyOff": "Silenziato",
       "notifyMe": "Solo ciò che mi riguarda",
       "notifyAll": "Tutto",
       "notifyHint": "Quando ti viene assegnata una scheda, qualcuno commenta una tua scheda o ti menziona.",
@@ -6493,13 +6565,9 @@
     "sourceFailed": "Impossibile caricare la sorgente",
     "notifyAll": "Tutti i messaggi",
     "notifyMentions": "Solo menzioni e risposte",
-    "notifyOff": "Disattivate",
-    "snoozeHour": "Silenzia per 1 ora",
-    "snoozeEight": "Silenzia per 8 ore",
-    "snoozeMorning": "Silenzia fino a domani alle 08:00",
-    "snoozeWeek": "Silenzia per una settimana",
-    "snoozedUntil": "Silenziato fino a {time}",
-    "unsnooze": "Riattiva ora",
+    "notifyOff": "Silenziato",
+    "mutedUntil": "Silenziato fino a {time}",
+    "unmuteNow": "Riattiva ora",
     "notifyFailed": "Impossibile modificare le notifiche della chat: {error}",
     "directFailed": "Impossibile aprire una chat con questa persona: {error}",
     "directConfirmTitle": "Avviare una chat con {name}?",
@@ -6510,7 +6578,7 @@
     "directUnsupported": "Rave non può avviare una chat con questa persona",
     "notifyMenu": "Notifiche per {name}",
     "notifyButton": "Notifiche: {state}",
-    "notifyOffLabel": "Notifiche disattivate",
+    "notifyOffLabel": "Silenziato",
     "notifyMentionsLabel": "Solo menzioni e risposte",
     "notifySnoozedLabel": "Silenziato per un po’",
     "savedMessages": "Messaggi salvati",
@@ -6595,8 +6663,8 @@
       "account": "Chat in uno dei tuoi account (nome o numero)",
       "unread": "Chat con messaggi non letti",
       "group": "Chat di gruppo, o con una persona",
-      "muted": "Chat silenziate o posticipate",
-      "snoozed": "Chat posticipate",
+      "muted": "Chat silenziate (del tutto o per un po’)",
+      "snoozed": "Chat silenziate per un po’",
       "lowpriority": "Chat a bassa priorità",
       "in": "Una chat per nome; con parole, cerca solo lì",
       "from": "Messaggi di qualcuno",
@@ -6632,7 +6700,13 @@
     "historyTotal": "Conversazioni: {count}",
     "historyProgress": "Rimozione della cronologia: {done} di {total}",
     "historyRemovedToast": "{count, plural, one {# conversazione rimossa da Rave.} other {# conversazioni rimosse da Rave.}}",
-    "disconnectHistoryLabel": "Cronologia chat"
+    "disconnectHistoryLabel": "Cronologia chat",
+    "muteFor": {
+      "hour": "Silenzia per 1 ora",
+      "eight": "Silenzia per 8 ore",
+      "morning": "Silenzia fino a domani alle 08:00",
+      "week": "Silenzia per una settimana"
+    }
   },
   "mboxExport": {
     "exportConversation": "Esporta conversazione (mbox)",

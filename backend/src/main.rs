@@ -77,6 +77,7 @@ mod tasks;
 mod unread_badge;
 mod native_push;
 mod push_images;
+mod push_text;
 mod web_push;
 mod webhooks;
 mod webdav;
@@ -443,7 +444,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!(error = %e, "Pictures in notifications disabled");
     }
     // Web Push: notifications while Rav is not open.
-    if let Err(e) = web_push::init(&config.data_dir, config.push_subject.clone(), native_push::relay_url(&config), Arc::clone(&db_pool_manager)).await {
+    if let Err(e) = web_push::init(&config.data_dir, config.push_subject.clone(), native_push::relay_url(&config), Arc::clone(&db_pool_manager), Arc::clone(&server_db)).await {
         tracing::warn!(error = %e, "Web Push disabled");
     }
 

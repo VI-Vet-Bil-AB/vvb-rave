@@ -153,6 +153,16 @@ pub async fn get_notify(
     Ok(Json(notify_json(level)).into_response())
 }
 
+/// Every shared board's notification level for the user:
+/// `{boards: [{list_id, name, level}]}` (Settings → Notifications).
+pub async fn board_levels(
+    Extension(session): Extension<SessionState>,
+    Extension(pool): Extension<Arc<db::pool::DbPoolManager>>,
+) -> Result<Response, AppError> {
+    let boards = db::pool::with_user_db(&pool, &session.user_hash, comments::board_levels).await.map_err(db_err)?;
+    Ok(Json(json!({ "boards": boards })).into_response())
+}
+
 /// `{level}`, or (as before levels) `{enabled}`: on is `me`.
 #[derive(Deserialize)]
 pub struct NotifyBody {
@@ -191,6 +201,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .demo(Method::DELETE, Demo::Write)
         .route("/tasks/{id}/history", get(history))
         .route("/tasks/lists/{id}/notify", get(get_notify).put(set_notify))
+        .route("/tasks/boards/notify", get(board_levels))
         .route("/tasks/lists/{id}/activity", get(activity))
         .authed()
 }

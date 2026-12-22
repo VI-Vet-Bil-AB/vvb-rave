@@ -388,7 +388,7 @@ self.addEventListener("push", (event) => {
           newCount = Math.min(earlier + count, 9999);
           // The latest mail: its sender and subject (the body of a push of several).
           const latest = count > 1 ? data.body : data.title;
-          title = `${newCount} new emails`;
+          title = countTitle(data, newCount);
           body = latest || body;
         }
       }
@@ -449,13 +449,48 @@ async function shownNewCount(tag) {
   }
 }
 
-// "In 10 min · 09:30 · Room 3", in the device's own time zone and language.
+// The push's language (the user's, from the server), if this browser knows it.
+function pushLang(data) {
+  try {
+    return typeof data.lang === "string" && Intl.PluralRules.supportedLocalesOf([data.lang]).length ? data.lang : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// "3 new emails" in the user's language: the server sends each plural form
+// (`count_titles`, with {count}); the browser picks the one for this count.
+function countTitle(data, n) {
+  const forms = data.count_titles && typeof data.count_titles === "object" ? data.count_titles : null;
+  if (forms) {
+    let form;
+    try {
+      form = forms[new Intl.PluralRules(pushLang(data)).select(n)];
+    } catch {
+      form = undefined;
+    }
+    const template = typeof form === "string" ? form : forms.other;
+    if (typeof template === "string") return template.replaceAll("{count}", String(n));
+  }
+  return `${n} new emails`;
+}
+
+// "In 10 minutes · 09:30 · Room 3", in the device's own time zone and the
+// user's language (the browser's own words for "now" and "in 10 minutes").
 function reminderBody(data) {
   const start = data.start ? new Date(data.start) : null;
   if (!start || isNaN(start.getTime())) return data.body || "";
+  const lang = pushLang(data);
   const mins = Math.round((start.getTime() - Date.now()) / 60000);
-  const when = mins <= 0 ? "Now" : mins < 60 ? `In ${mins} min` : `In ${Math.round(mins / 6) / 10} h`;
-  const time = start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  let when;
+  try {
+    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+    when = mins <= 0 ? rtf.format(0, "second") : mins < 60 ? rtf.format(mins, "minute") : rtf.format(Math.round(mins / 6) / 10, "hour");
+    when = when.charAt(0).toLocaleUpperCase(lang) + when.slice(1);
+  } catch {
+    when = mins <= 0 ? "Now" : mins < 60 ? `In ${mins} min` : `In ${Math.round(mins / 6) / 10} h`;
+  }
+  const time = start.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   return [when, time, data.location].filter(Boolean).join(" · ");
 }
 

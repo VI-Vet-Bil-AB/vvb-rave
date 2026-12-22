@@ -130,7 +130,28 @@ export function useSetBoardNotify(listId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (level: BoardNotifyLevel) => apiPut<{ level: BoardNotifyLevel }>(`/tasks/lists/${listId}/notify`, { level }),
-    onSuccess: (r) => qc.setQueryData(notifyKey(listId), r.level),
+    onSuccess: (r) => {
+      qc.setQueryData(notifyKey(listId), r.level);
+      qc.setQueryData<BoardLevel[]>(BOARD_LEVELS_KEY, (old) => old?.map((b) => (b.list_id === listId ? { ...b, level: r.level } : b)));
+    },
+  });
+}
+
+/** A shared board and the user's notification level on it. */
+export interface BoardLevel {
+  list_id: number;
+  name: string;
+  level: BoardNotifyLevel;
+}
+
+const BOARD_LEVELS_KEY = ["task-board-levels"];
+
+/** Every shared board's notification level, in one go (Settings → Notifications). */
+export function useBoardLevels(enabled: boolean) {
+  return useQuery({
+    queryKey: BOARD_LEVELS_KEY,
+    queryFn: () => apiGet<{ boards: BoardLevel[] }>("/tasks/boards/notify").then((r) => r.boards),
+    enabled,
   });
 }
 

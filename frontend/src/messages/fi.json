@@ -169,7 +169,8 @@
   "notifications": {
     "newMessages": "{count, plural, one {# uusi sähköposti: {folder}} other {# uutta sähköpostia: {folder}}}",
     "noSubject": "(ei aihetta)",
-    "view": "Näytä"
+    "view": "Näytä",
+    "settingsLink": "Ilmoitusasetukset…"
   },
   "settings": {
     "reading": {
@@ -197,6 +198,9 @@
       "afterDeleteDescription": "Mitä lukunäkymä näyttää, kun poistat avoimen viestin tai merkitset sen roskapostiksi, myös pikanäppäimellä.",
       "afterDeleteNext": "Avaa seuraava viesti",
       "afterDeleteList": "Palaa viestiluetteloon",
+      "snooze": "Torkuta postia",
+      "snoozeDescription": "Torkutus piilottaa postin myöhemmäksi; se palaa lukemattomana ilmoituksen kanssa.",
+      "snoozeOpen": "Avaa Torkutetut",
       "quickFilters": "Pikasuodattimet",
       "quickFiltersDescription": "Lukemattomat-, Tähdelliset- ja Liitteet-painikkeet viestiluettelon ja hakutulosten yläpuolella. Valitse, mitkä näytetään, tai piilota rivi. Tallennetaan tiliisi.",
       "quickFilterChips": "Näytettävät painikkeet",
@@ -305,33 +309,27 @@
     },
     "notifications": {
       "title": "Ilmoitukset",
-      "description": "Ilmoitukset uuden postin saapuessa ja muistutukset kalenteritapahtumista tällä ja muilla laitteillasi.",
+      "description": "Ilmoitukset puhelimiisi ja tietokoneisiisi: uusi posti ja keskusteluviestit, muistutukset, taulut ja tiliäsi koskevat huomautukset.",
       "loading": "Ladataan ilmoitusasetuksia...",
       "updateFailed": "Päivitys epäonnistui: {error}",
       "permissionRequired": "Selaimen lupa tarvitaan",
       "permissionDescription": "Salli tämän selaimen näyttää ilmoituksia.",
       "allow": "Salli",
       "blocked": "Ilmoitukset on estetty tässä selaimessa. Salli ne selaimen sivustoasetuksissa, jotta saat ilmoituksia täällä.",
-      "newMail": "Uusi posti",
-      "enabled": "Ilmoitukset uudesta postista",
-      "enabledDescription": "Kaikilla laitteillasi",
+      "enabled": "Posti",
+      "enabledDescription": "Uusi posti alla valituissa kansioissa, kaikilla laitteillasi.",
       "thisDevice": "Tällä laitteella",
       "thisDeviceDescription": "Ilmoitukset tässä selaimessa. Jos poistat ne käytöstä täällä, muut laitteesi pysyvät ennallaan.",
       "sound": "Ilmoitusääni",
       "soundOn": "Selaimissa. Sovellus noudattaa puhelimen ilmoitusasetuksia.",
-      "soundOff": "Ota ilmoitukset käyttöön, jotta voit käyttää ääntä",
       "pictures": "Näytä kuvat ilmoituksissa",
       "picturesDescription": "Lähettäjän kuva ja pieni esikatselu keskustelujen kuvista. Pois: vain teksti.",
       "folders": "Ilmoita kansioista",
       "foldersDescription": "Mistä kansioista ilmoitetaan. Roskapostista ja roskakorista ei koskaan ilmoiteta.",
-      "quietHours": "Hiljaiset tunnit",
-      "quietHoursSectionDescription": "Ei ilmoituksia tiettynä aikana. Viestit näkyvät silti Ravessa.",
-      "quietHoursDescription": "Hiljennä ilmoitukset alla olevien kellonaikojen välillä",
       "from": "Alkaen",
       "to": "Päättyen",
       "overnight": "Yön yli",
       "sameDay": "Sama päivä",
-      "test": "Testi",
       "testNotification": "Testi-ilmoitus",
       "testDescription": "Lähetetään kaikille laitteillesi. Lähetä se viiveellä ja lukitse puhelin nähdäksesi, kauanko se kestää.",
       "sendNow": "Lähetä nyt",
@@ -347,7 +345,45 @@
       "appEnable": "Ota käyttöön",
       "appDisable": "Poista käytöstä",
       "appDisabled": "Ilmoitukset poistettu käytöstä tällä laitteella",
-      "appDisableFailed": "Käytöstä poistaminen epäonnistui: {error}"
+      "appDisableFailed": "Käytöstä poistaminen epäonnistui: {error}",
+      "sections": {
+        "thisDevice": "Tämä laite",
+        "soundPictures": "Ääni ja kuvat",
+        "kinds": "Mistä saat ilmoituksia",
+        "kindsDescription": "Jokaisella lajilla on oma kytkin; sen alla olevat rivit koskevat yhtä asiaa kerrallaan."
+      },
+      "soundApp": "Ääni ja värinä",
+      "soundAppDescription": "Asetetaan lajeittain (Posti, Keskustelu, Kalenteri, Tehtävät) Androidin asetuksissa Rave-sovellukselle.",
+      "doNotDisturb": "Älä häiritse",
+      "doNotDisturbDescription": "Ei ilmoituksia millään laitteella näiden aikojen välillä. Kalenterimuistutukset tulevat silti.",
+      "doNotDisturbRow": "Kaikilla laitteillasi, kalenterisi aikavyöhykkeellä",
+      "doNotDisturbImported": "Älä häiritse koskee nyt kaikkia laitteitasi",
+      "muteEverything": "Mykistä kaikki hetkeksi",
+      "muteEverythingDescription": "Kaikki laitteet nyt heti, myös yllä olevien aikojen ulkopuolella. Kalenterimuistutukset tulevat silti.",
+      "rows": {
+        "mailComesBack": "Torkutettu posti ja vastausmuistutukset ilmoittavat, kun ne palaavat.",
+        "mutedConversations": "Mykistetyt keskustelut ({count})",
+        "mutedConversationsNone": "Ei mykistettyjä keskusteluja. Mykistä keskustelu sen ⋯-valikosta.",
+        "mutedOn": "Mykistetty {date}",
+        "unmuteNamed": "Poista mykistys: {name}",
+        "chat": "Keskustelut",
+        "chatDescription": "Uudet keskusteluviestit kaikilla laitteillasi; mykistä yksittäisiä verkkoja tai kirjautumisia alla.",
+        "reminders": "Kalenteri ja tehtävät",
+        "remindersDescription": "Tapahtumien ja tehtävien muistutukset. Ne tulevat myös Älä häiritse -tilassa.",
+        "remindersEvents": "Tapahtumien muistutukset asetetaan tapahtumittain; tilatuilla, CalDAV- ja jaetuilla kalentereilla on yksi kaikille tapahtumilleen: kalenterin ⋯ → Muistutukset.",
+        "remindersTasks": "Tehtävien muistutukset asetetaan kuhunkin tehtävään.",
+        "openCalendar": "Avaa kalenteri",
+        "boards": "Taulut",
+        "boardsDescription": "Jaetut taulut, kukin alla tai taulun Henkilöt-ikkunassa asetetulla tavalla.",
+        "boardsNone": "Ei jaettuja tauluja.",
+        "boardLevel": "Ilmoitukset: {name}",
+        "notices": "Tilistäsi",
+        "noticesDescription": "Uudet kirjautumistunnukset ja sovellussalasanat, pian päättyvät tunnukset, pois kytketyt webhookit. Suosittelemme pitämään tämän päällä."
+      },
+      "pointerChat": "Keskustelujen, verkkojen ja kirjautumisten ilmoitukset ovat kohdassa Ilmoitukset",
+      "pointerDevices": "Ilmoituksia saavat laitteet ovat kohdassa Ilmoitukset",
+      "pointerReminders": "Muistutusten ilmoitukset ja Älä häiritse ovat kohdassa Ilmoitukset",
+      "pointerOpen": "Avaa Ilmoitukset"
     },
     "identities": {
       "loading": "Ladataan identiteettejä...",
@@ -791,8 +827,8 @@
       "signOutFailed": "Uloskirjaaminen epäonnistui: {error}",
       "confirmSignOutOthers": "Kirjataanko ulos kaikkialta paitsi tältä laitteelta?",
       "sessionsSignedOut": "{count, plural, one {# istunto kirjattu ulos} other {# istuntoa kirjattu ulos}}",
-      "pushDevices": "Push-laitteet",
-      "pushDevicesDescription": "Laitteet, jotka saavat ilmoituksia uudesta postista ja kalenterimuistutuksia, myös kun Rave on suljettu.",
+      "pushDevices": "Ilmoituksia saavat laitteet",
+      "pushDevicesDescription": "Puhelimet, tietokoneet ja selaimet, jotka saavat ilmoituksesi, myös kun Rave on suljettu.",
       "loadingDevices": "Ladataan laitteita...",
       "noDevices": "Ei laitteita. Lisää laite ottamalla ilmoitukset käyttöön siinä.",
       "added": "Lisätty {time}",
@@ -1403,18 +1439,18 @@
         "keywords": "koko teksti, sisältö, syvä indeksi, etsi"
       },
       "notifications": {
-        "label": "Ilmoitukset uudesta postista",
-        "description": "Kaikilla laitteillasi",
-        "keywords": "push, hälytykset, uusi posti, ilmoita, kalenteri, muistutukset"
+        "label": "Postin ilmoitukset",
+        "description": "Uusi posti, kaikilla laitteillasi",
+        "keywords": "push, hälytykset, uusi posti, ilmoita, saapuneet, sähköposti, ilmoitukset"
       },
       "notificationsThisDevice": {
         "label": "Tällä laitteella",
         "description": "Ilmoitukset vain tässä selaimessa",
-        "keywords": "push, hälytykset, tämä selain, tietokone, kannettava, työpöytä, poista käytöstä täällä"
+        "keywords": "push, hälytykset, tämä selain, tietokone, kannettava, työpöytä, poista käytöstä täällä, app"
       },
       "notificationSound": {
         "label": "Ilmoitusääni",
-        "keywords": "ääni, audio, merkkiääni"
+        "keywords": "ääni, audio, merkkiääni, äänetön, värinä"
       },
       "notificationPictures": {
         "label": "Näytä kuvat ilmoituksissa",
@@ -1424,12 +1460,17 @@
       "notifyFolders": {
         "label": "Ilmoita kansioista",
         "description": "Mistä kansioista ilmoitetaan",
-        "keywords": "kansiot, saapuneet"
+        "keywords": "kansiot, saapuneet, jaettu postilaatikko"
       },
-      "quietHours": {
-        "label": "Hiljaiset tunnit",
-        "description": "Ei ilmoituksia tiettynä aikana",
-        "keywords": "älä häiritse, dnd, yö, äänetön"
+      "mutedConversations": {
+        "label": "Mykistetyt keskustelut",
+        "description": "Keskustelut, joista ei koskaan ilmoiteta; poista mykistys täällä",
+        "keywords": "mykistä, mykistetty, poista mykistys, keskustelu, ketju"
+      },
+      "doNotDisturb": {
+        "label": "Älä häiritse",
+        "description": "Ei ilmoituksia millään laitteella kahden ajan välillä tai hetkeen",
+        "keywords": "hiljaiset tunnit, älä häiritse, dnd, yö, äänetön, uni, keskeytä ilmoitukset, mykistä kaikki"
       },
       "testNotification": {
         "label": "Testi-ilmoitus",
@@ -1536,9 +1577,9 @@
         "keywords": "laitteet, kirjautuneena, kirjaudu ulos kaikkialta, uloskirjautuminen, selaimet"
       },
       "pushDevices": {
-        "label": "Push-laitteet",
-        "description": "Laitteet, jotka saavat ilmoituksia",
-        "keywords": "ilmoitukset, push, puhelimet"
+        "label": "Ilmoituksia saavat laitteet",
+        "description": "Puhelimet ja selaimet, jotka saavat ilmoituksia; poista laite täällä",
+        "keywords": "push-laitteet, puhelimet, ilmoitukset, android, poista laite"
       },
       "pgpKeys": {
         "label": "PGP-avaimet",
@@ -1740,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chat-ilmoitukset",
         "description": "Ilmoitukset uusista chat-viesteistä verkoittain",
-        "keywords": "chat, ilmoitukset, push, whatsapp, signal, matrix, mykistys"
+        "keywords": "chat, ilmoitukset, push, mykistys, matrix"
+      },
+      "chatSignIns": {
+        "label": "Ilmoitukset kirjautumisittain",
+        "description": "Mykistä yksi verkon tili, kuten työn Slack tai toinen numero",
+        "keywords": "tili, työtila, numero, puhelinnumero, mykistä verkko, kirjautuminen"
+      },
+      "mutedChats": {
+        "label": "Keskustelut, joilla on omat ilmoitukset",
+        "description": "Mykistetyt keskustelut, hetkeksi mykistetyt ja vain maininnat; poista mykistys täällä",
+        "keywords": "mykistetyt keskustelut, mykistä, poista mykistys, tauolla, vain maininnat"
+      },
+      "reminderNotifications": {
+        "label": "Muistutukset",
+        "description": "Kalenteri- ja tehtävämuistutukset laitteillasi",
+        "keywords": "kalenteri, tapahtuma, muistutus, hälytys, tehtävä, eräpäivä, muistuta minua"
+      },
+      "boardNotifications": {
+        "label": "Taulujen ilmoitukset",
+        "description": "Jokainen jaettu taulu: kaikki, vain sinua koskevat tai mykistetty",
+        "keywords": "taulu, kortit, kommentit, maininnat, annettu, kaikki, vain minä"
+      },
+      "accountNotices": {
+        "label": "Tilistäsi",
+        "description": "Uusi pääsy, pian päättyvät tunnukset, pois kytketyt webhookit",
+        "keywords": "uusi pääsy, tunnus, sovellussalasana, turvallisuus, webhook, vanhentuminen"
+      },
+      "snooze": {
+        "label": "Torkuta postia",
+        "description": "Piilota posti myöhemmäksi; se palaa ilmoituksen kanssa",
+        "keywords": "torkuta, torkutettu, myöhemmin, muistuta, piilota kunnes"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chat-ilmoitukset",
+        "description": "Asetetaan kohdassa Ilmoitukset",
+        "keywords": "chat, ilmoitukset, push, mykistys, matrix"
       },
       "chatSearch": {
         "label": "Chatin hakuhakemisto",
@@ -3138,10 +3214,6 @@
       "retention90": "90 päivää",
       "retention365": "1 vuosi",
       "retentionForever": "Aina",
-      "notifyTitle": "Ilmoitukset",
-      "notifyDescription": "Ilmoitus laitteillesi, kun chat-viesti saapuu, kuten uudesta sähköpostista. Ei koskaan omista viesteistäsi, mykistämistäsi chateista eikä avoinna olevasta chatista.",
-      "notify": "Ilmoitukset uusista chat-viesteistä",
-      "notifyRowDescription": "Kaikilla laitteillasi; poista yksittäisiä verkkoja käytöstä alla",
       "notifyOtherRooms": "Muut Matrix-chatit",
       "notifyNetwork": "Ilmoitukset verkosta {network}",
       "notifySaveFailed": "Tallennus epäonnistui: {error}",
@@ -3198,7 +3270,7 @@
       "searchDone": "Koko chat-historia on haettavissa ({count, plural, one {# viesti} other {# viestiä}})",
       "searchPrivacy": "Rave säilyttää keskusteluistasi hakuhakemistoa tällä palvelimella, myös salatuista keskusteluista, kuten sähköpostisi hakemistoa. Se poistetaan, kun katkaiset yhteyden.",
       "notifyLogin": "Ilmoitukset tililtä {name} ({network})",
-      "mutedTitle": "Mykistetyt keskustelut",
+      "mutedTitle": "Keskustelut, joilla on omat ilmoitukset",
       "mutedDescription": "Keskustelut, jotka asetit vain maininnoille ja vastauksille, poistit käytöstä tai mykistit hetkeksi (keskustelun valikosta: oikea napsautus tai pitkä painallus). Muut Matrix-sovellukset näkevät samat asetukset.",
       "mutedNone": "Ei mykistettyjä keskusteluja.",
       "unmute": "Poista mykistys",
@@ -4250,7 +4322,7 @@
     "movedToTrash": "Siirretty roskakoriin",
     "newEvent": "Uusi tapahtuma",
     "newVersion": "Ravesta on saatavilla uusi versio",
-    "notificationBanner": "Ota työpöytäilmoitukset käyttöön, niin saat ilmoituksen uusista sähköposteista.",
+    "notificationBanner": "Ota ilmoitukset käyttöön, niin kuulet uudesta postista, keskusteluista ja muistutuksista.",
     "liveUpdatesOff": "Reaaliaikaiset päivitykset ovat pois päältä: yhteys palvelimeen reaaliaikaisia päivityksiä varten epäonnistuu, joten uudet viestit näkyvät vain kerran minuutissa. Tarkista, että käänteinen välityspalvelin päästää WebSocket-yhteydet läpi (<link>käänteisen välityspalvelimen ohje</link>).",
     "openFolders": "Avaa kansiot",
     "reconnecting": "Yhdistetään uudelleen...",
@@ -5710,7 +5782,7 @@
     "tabSignin": "Täällä näet postilaatikot, jotka ovat kirjautuneina Raveen tässä selaimessa, kirjaudut toiseen ja kirjaudut ulos.",
     "tabSecurity": "Täällä vaihdat salasanasi ja hallitset kaksivaiheista kirjautumista, pääsyavaimia ja kirjautuneita laitteita.",
     "tabAccess": "Täällä annat sovelluksille, tekoälyagenteille ja laitteille pääsyn Raveesi ilman salasanaasi sekä näet ja peruutat pääsyt.",
-    "tabNotifications": "Täällä valitset, mistä kansioista tulee ilmoitus uudesta postista, asetat hiljaiset tunnit ja otat push-ilmoitukset käyttöön.",
+    "tabNotifications": "Täällä valitset, mistä saat ilmoituksia (posti, keskustelut, muistutukset, taulut), asetat Älä häiritse -tilan ja näet ilmoituksia saavat laitteet.",
     "tabSharing": "Täällä näet, mitä muut jakavat kanssasi ja mitä sinä jaat, ja lopetat jakamisen."
   },
   "archiveTags": {
@@ -5919,7 +5991,7 @@
       "files": "{count, plural, one {Tiedosto (#)} other {Tiedostot (#)}}",
       "file": "Tiedosto",
       "notify": "Ilmoitukset",
-      "notifyOff": "Pois",
+      "notifyOff": "Mykistetty",
       "notifyMe": "Vain minua koskevat",
       "notifyAll": "Kaikki",
       "notifyHint": "Kun sinulle annetaan kortti, joku kommentoi korttiasi tai mainitsee sinut.",
@@ -6493,13 +6565,9 @@
     "sourceFailed": "Lähdettä ei voitu ladata",
     "notifyAll": "Kaikki viestit",
     "notifyMentions": "Vain maininnat ja vastaukset",
-    "notifyOff": "Pois",
-    "snoozeHour": "Mykistä 1 tunniksi",
-    "snoozeEight": "Mykistä 8 tunniksi",
-    "snoozeMorning": "Mykistä huomiseen klo 08:00 asti",
-    "snoozeWeek": "Mykistä viikoksi",
-    "snoozedUntil": "Mykistetty {time} asti",
-    "unsnooze": "Poista mykistys nyt",
+    "notifyOff": "Mykistetty",
+    "mutedUntil": "Mykistetty {time} asti",
+    "unmuteNow": "Poista mykistys nyt",
     "notifyFailed": "Keskustelun ilmoituksia ei voitu muuttaa: {error}",
     "directFailed": "Keskustelua tämän henkilön kanssa ei voitu avata: {error}",
     "directConfirmTitle": "Aloitetaanko keskustelu käyttäjän {name} kanssa?",
@@ -6510,7 +6578,7 @@
     "directUnsupported": "Rave ei voi aloittaa keskustelua tämän henkilön kanssa",
     "notifyMenu": "Ilmoitukset: {name}",
     "notifyButton": "Ilmoitukset: {state}",
-    "notifyOffLabel": "Ilmoitukset pois",
+    "notifyOffLabel": "Mykistetty",
     "notifyMentionsLabel": "Vain maininnat ja vastaukset",
     "notifySnoozedLabel": "Mykistetty hetkeksi",
     "savedMessages": "Tallennetut viestit",
@@ -6595,8 +6663,8 @@
       "account": "Jonkin tilisi keskustelut (nimi tai numero)",
       "unread": "Keskustelut, joissa on lukemattomia viestejä",
       "group": "Ryhmäkeskustelut tai kahdenkeskiset keskustelut",
-      "muted": "Mykistetyt tai torkutetut keskustelut",
-      "snoozed": "Torkutetut keskustelut",
+      "muted": "Mykistetyt keskustelut (pysyvästi tai hetkeksi)",
+      "snoozed": "Hetkeksi mykistetyt keskustelut",
       "lowpriority": "Matalan prioriteetin keskustelut",
       "in": "Keskustelu nimen mukaan; sanojen kanssa haku vain siellä",
       "from": "Jonkun lähettämät viestit",
@@ -6632,7 +6700,13 @@
     "historyTotal": "Keskustelut: {count}",
     "historyProgress": "Poistetaan historiaa: {done}/{total}",
     "historyRemovedToast": "{count, plural, one {# keskustelu poistettu Ravesta.} other {# keskustelua poistettu Ravesta.}}",
-    "disconnectHistoryLabel": "Keskusteluhistoria"
+    "disconnectHistoryLabel": "Keskusteluhistoria",
+    "muteFor": {
+      "hour": "Mykistä 1 tunniksi",
+      "eight": "Mykistä 8 tunniksi",
+      "morning": "Mykistä huomiseen klo 08:00 asti",
+      "week": "Mykistä viikoksi"
+    }
   },
   "mboxExport": {
     "exportConversation": "Vie keskustelu (mbox)",

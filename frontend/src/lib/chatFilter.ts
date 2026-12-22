@@ -42,13 +42,16 @@ const LIST_OPS: Record<string, ChatFilterTerm["op"]> = {
 const SEARCH_OPS = new Set(["from", "after", "before", "filename", "has"]);
 
 /** `is:` values and what they keep. */
-export const IS_VALUES = ["unread", "read", "muted", "snoozed", "group", "dm", "lowpriority"] as const;
+export const IS_VALUES = ["unread", "read", "muted", "mutedfor", "group", "dm", "lowpriority"] as const;
 const IS_ALIASES: Record<string, (typeof IS_VALUES)[number]> = {
   unread: "unread",
   read: "read",
   muted: "muted",
   mute: "muted",
-  snoozed: "snoozed",
+  // Muted for a while; `is:snoozed` is what it was called first and still works.
+  mutedfor: "mutedfor",
+  mutedforawhile: "mutedfor",
+  snoozed: "mutedfor",
   group: "group",
   groups: "group",
   dm: "dm",
@@ -122,7 +125,7 @@ function matchesIs(room: ChatRoom, value: string, now: number): boolean {
       return !(room.unread > 0 || room.notifications > 0 || room.marked_unread);
     case "muted":
       return roomNotify(room) === "off" || (room.snoozed_until ?? 0) > now;
-    case "snoozed":
+    case "mutedfor":
       return (room.snoozed_until ?? 0) > now;
     case "group":
       return room.is_group;
@@ -244,7 +247,7 @@ export const CHAT_FILTER_TIPS: { operator: string; example: string; desc: ChatFi
   { operator: "is:unread", example: "is:unread", desc: "unread" },
   { operator: "is:group / is:dm", example: "is:group", desc: "group" },
   { operator: "is:muted", example: "is:muted", desc: "muted" },
-  { operator: "is:snoozed", example: "is:snoozed", desc: "snoozed" },
+  { operator: "is:mutedfor", example: "is:mutedfor", desc: "snoozed" },
   { operator: "is:lowpriority", example: "is:lowpriority", desc: "lowpriority" },
   { operator: "in:", example: 'in:"Family"', desc: "in" },
   { operator: "from:", example: "from:anna", desc: "from", search: true },

@@ -112,7 +112,7 @@ pub fn choose(
     (langs, kept)
 }
 
-fn meta_key(user_hash: &str) -> String {
+pub(crate) fn meta_key(user_hash: &str) -> String {
     format!("ui_language:{user_hash}")
 }
 
@@ -136,6 +136,8 @@ pub async fn note_browser_language(server_db: &db::server::ServerDb, user_hash: 
     match stored {
         Ok(()) => {
             NOTED.insert(user_hash.to_string(), ui);
+            // Pushes follow the browser's language on "auto".
+            crate::push_text::forget(user_hash);
         }
         Err(e) => tracing::debug!(error = %e, "Recording the browser language failed"),
     }

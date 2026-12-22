@@ -35,6 +35,9 @@ holds everything.
   in the list's settings in Tasks (see [Tasks](tasks.md#lists)).
 - **Reminders** arrive as notifications in the browser, the installed app and the Android app, for
   Rave's own events and for Google events alike (see [Browser, PWA and Android app](apps.md)).
+  Settings → Notifications → *Calendar and tasks* turns them on or off for every device; they
+  come also during *Do not disturb*, as they are set for that time. Settings → Calendars has a row
+  leading there.
 - **Calendar & contacts accounts** (CalDAV/CardDAV: Nextcloud, iCloud, Fastmail, Radicale, Baïkal
   and other servers): the account's calendars shown next to the others and kept in sync every 15
   minutes unless you choose otherwise. Events in calendars the server lets you change are created,

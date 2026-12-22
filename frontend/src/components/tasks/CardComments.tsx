@@ -13,13 +13,10 @@ import { MessageBody } from "@/components/chat/MessageBody";
 import { useBoard } from "@/hooks/useTasks";
 import {
   useAddTaskComment,
-  useBoardNotify,
   useCardHistory,
   useCardThread,
   useDeleteTaskComment,
-  useSetBoardNotify,
   useTaskComments,
-  type BoardNotifyLevel,
   type CardHistoryEntry,
   type TaskComment,
 } from "@/hooks/useTaskComments";
@@ -406,41 +403,4 @@ export function CommentComposer({ task, list, inset = false }: { task: Task; lis
   const room = data?.room ?? null;
   if (shared) return room ? <BoardComposer task={task} list={list} room={room} inset={inset} /> : null;
   return <LocalComposer busy={add.isPending} onSend={(body) => add.mutate({ body }, { onError: (err) => toast.error(t("sendFailed", { error: errorMessage(err) })) })} />;
-}
-
-const NOTIFY_LEVELS: { level: BoardNotifyLevel; label: "notifyOff" | "notifyMe" | "notifyAll"; hint: "notifyHintOff" | "notifyHint" | "notifyHintAll" }[] = [
-  { level: "off", label: "notifyOff", hint: "notifyHintOff" },
-  { level: "me", label: "notifyMe", hint: "notifyHint" },
-  { level: "all", label: "notifyAll", hint: "notifyHintAll" },
-];
-
-/** A shared board's notification level for the user (off, only me, everything), in the board's people dialog. */
-export function BoardNotifyLevelPicker({ listId }: { listId: number }) {
-  const t = useTranslations("tasks.comments");
-  const { data: level } = useBoardNotify(listId, true);
-  const set = useSetBoardNotify(listId);
-  const shown = NOTIFY_LEVELS.find((l) => l.level === (level ?? "me")) ?? NOTIFY_LEVELS[1];
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-sm">
-        <label htmlFor="board-notify-level" className="block">
-          {t("notify")}
-        </label>
-        <span className="block text-xs text-muted-foreground">{t(shown.hint)}</span>
-      </span>
-      <select
-        id="board-notify-level"
-        className="h-8 shrink-0 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 disabled:opacity-60 dark:bg-input/30"
-        value={shown.level}
-        disabled={level === undefined || set.isPending}
-        onChange={(e) => set.mutate(e.target.value as BoardNotifyLevel, { onError: (err) => toast.error(errorMessage(err)) })}
-      >
-        {NOTIFY_LEVELS.map((l) => (
-          <option key={l.level} value={l.level}>
-            {t(l.label)}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
 }

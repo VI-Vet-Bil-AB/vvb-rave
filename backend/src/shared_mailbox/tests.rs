@@ -82,7 +82,7 @@ async fn members(s: &Setup, id: i64) -> Vec<store::Member> {
 }
 
 async fn notified_folders(s: &Setup, hash: &str) -> Vec<String> {
-    db::pool::with_user_db(&s.env.ctx.db_pool_manager, hash, db::notification_preferences::get_preferences)
+    db::pool::with_user_db(&s.env.ctx.db_pool_manager, hash, |c| db::notification_preferences::get_preferences(c).map_err(String::from))
         .await
         .unwrap()
         .folders

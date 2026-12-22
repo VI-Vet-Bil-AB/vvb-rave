@@ -169,7 +169,8 @@
   "notifications": {
     "newMessages": "{count, plural, one {# nieuwe e-mail in {folder}} other {# nieuwe e-mails in {folder}}}",
     "noSubject": "(geen onderwerp)",
-    "view": "Bekijken"
+    "view": "Bekijken",
+    "settingsLink": "Meldingsinstellingen…"
   },
   "settings": {
     "reading": {
@@ -197,6 +198,9 @@
       "afterDeleteDescription": "Wat de leesweergave toont nadat je het geopende bericht verwijdert of als spam markeert, ook met een sneltoets.",
       "afterDeleteNext": "Volgend bericht openen",
       "afterDeleteList": "Terug naar de berichtenlijst",
+      "snooze": "E-mail uitstellen",
+      "snoozeDescription": "Uitstellen verbergt e-mail tot later; die komt ongelezen terug met een melding.",
+      "snoozeOpen": "Uitgesteld openen",
       "quickFilters": "Snelfilters",
       "quickFiltersDescription": "De knoppen Ongelezen, Met ster en Bijlagen boven de berichtenlijst en de zoekresultaten. Kies welke worden getoond, of verberg de rij. Opgeslagen bij je account.",
       "quickFilterChips": "Getoonde knoppen",
@@ -305,33 +309,27 @@
     },
     "notifications": {
       "title": "Meldingen",
-      "description": "Meldingen bij nieuwe e-mail en herinneringen voor agenda-afspraken, op dit en je andere apparaten.",
+      "description": "Meldingen op je telefoons en computers: nieuwe e-mail en chatberichten, herinneringen, borden en berichten over je account.",
       "loading": "Meldingsinstellingen laden...",
       "updateFailed": "Bijwerken mislukt: {error}",
       "permissionRequired": "Toestemming van browser vereist",
       "permissionDescription": "Sta deze browser toe meldingen te tonen.",
       "allow": "Toestaan",
       "blocked": "Meldingen zijn geblokkeerd in deze browser. Sta ze toe in de site-instellingen van de browser om hier meldingen te krijgen.",
-      "newMail": "Nieuwe e-mail",
-      "enabled": "Meldingen voor nieuwe e-mail",
-      "enabledDescription": "Op al je apparaten",
+      "enabled": "E-mail",
+      "enabledDescription": "Nieuwe e-mail in de mappen hieronder, op al je apparaten.",
       "thisDevice": "Op dit apparaat",
       "thisDeviceDescription": "Meldingen in deze browser. Hier uitzetten laat je andere apparaten zoals ze zijn.",
       "sound": "Meldingsgeluid",
       "soundOn": "In browsers. De app volgt de meldingsinstellingen van de telefoon.",
-      "soundOff": "Zet meldingen aan om een geluid te gebruiken",
       "pictures": "Afbeeldingen tonen in meldingen",
       "picturesDescription": "De foto van de afzender en een kleine voorvertoning van afbeeldingen in chats. Uit: alleen tekst.",
       "folders": "Meldingen voor mappen",
       "foldersDescription": "Welke mappen een melding geven. Spam en Prullenbak nooit.",
-      "quietHours": "Stille uren",
-      "quietHoursSectionDescription": "Geen meldingen tijdens een tijdvenster. Berichten in Rave worden nog steeds getoond.",
-      "quietHoursDescription": "Meldingen dempen tussen de tijden hieronder",
       "from": "Van",
       "to": "Tot",
       "overnight": "'s Nachts",
       "sameDay": "Dezelfde dag",
-      "test": "Testen",
       "testNotification": "Testmelding",
       "testDescription": "Verzonden naar al je apparaten. Stuur er later een en vergrendel de telefoon om te zien hoe lang het duurt.",
       "sendNow": "Nu verzenden",
@@ -347,7 +345,45 @@
       "appEnable": "Inschakelen",
       "appDisable": "Uitschakelen",
       "appDisabled": "Meldingen uitgeschakeld op dit apparaat",
-      "appDisableFailed": "Kan ze niet uitschakelen: {error}"
+      "appDisableFailed": "Kan ze niet uitschakelen: {error}",
+      "sections": {
+        "thisDevice": "Dit apparaat",
+        "soundPictures": "Geluid en afbeeldingen",
+        "kinds": "Waarvan je meldingen krijgt",
+        "kindsDescription": "Elk soort heeft een eigen schakelaar; de regels eronder gelden één voor één."
+      },
+      "soundApp": "Geluid en trillen",
+      "soundAppDescription": "Per soort in te stellen (E-mail, Chat, Agenda, Taken) in de Android-instellingen van de Rave-app.",
+      "doNotDisturb": "Niet storen",
+      "doNotDisturbDescription": "Geen meldingen op welk apparaat dan ook tussen deze tijden. Agendaherinneringen komen wel.",
+      "doNotDisturbRow": "Op al je apparaten, in de tijdzone van je agenda",
+      "doNotDisturbImported": "Niet storen geldt nu voor al je apparaten",
+      "muteEverything": "Alles even dempen",
+      "muteEverythingDescription": "Alle apparaten, vanaf nu, ook buiten de tijden hierboven. Agendaherinneringen komen wel.",
+      "rows": {
+        "mailComesBack": "Uitgestelde e-mail en herinneringen bij geen antwoord geven een melding als ze terugkomen.",
+        "mutedConversations": "Gedempte gesprekken ({count})",
+        "mutedConversationsNone": "Geen gedempte gesprekken. Demp er een via het ⋯-menu.",
+        "mutedOn": "Gedempt op {date}",
+        "unmuteNamed": "Dempen opheffen voor {name}",
+        "chat": "Chat",
+        "chatDescription": "Nieuwe chatberichten, op al je apparaten; demp losse netwerken of aanmeldingen hieronder.",
+        "reminders": "Agenda en taken",
+        "remindersDescription": "Herinneringen voor afspraken en taken. Ze komen ook tijdens Niet storen.",
+        "remindersEvents": "Herinneringen voor afspraken stel je per afspraak in; geabonneerde, CalDAV- en gedeelde agenda's hebben er één voor al hun afspraken: ⋯ van de agenda → Herinneringen.",
+        "remindersTasks": "Herinneringen voor taken stel je per taak in.",
+        "openCalendar": "Agenda openen",
+        "boards": "Borden",
+        "boardsDescription": "Gedeelde borden, elk zoals hieronder ingesteld of in het venster Personen van het bord.",
+        "boardsNone": "Geen gedeelde borden.",
+        "boardLevel": "Meldingen van {name}",
+        "notices": "Over je account",
+        "noticesDescription": "Nieuwe aanmeldtokens en app-wachtwoorden, tokens die bijna verlopen, uitgezette webhooks. We raden aan dit aan te laten."
+      },
+      "pointerChat": "Meldingen voor chats, netwerken en aanmeldingen staan onder Meldingen",
+      "pointerDevices": "Apparaten die meldingen krijgen staan onder Meldingen",
+      "pointerReminders": "Meldingen voor herinneringen en Niet storen staan onder Meldingen",
+      "pointerOpen": "Meldingen openen"
     },
     "identities": {
       "loading": "Identiteiten laden...",
@@ -791,8 +827,8 @@
       "signOutFailed": "Kan niet uitloggen: {error}",
       "confirmSignOutOthers": "Overal uitloggen behalve op dit apparaat?",
       "sessionsSignedOut": "{count, plural, one {# sessie uitgelogd} other {# sessies uitgelogd}}",
-      "pushDevices": "Push-apparaten",
-      "pushDevicesDescription": "Apparaten die meldingen van nieuwe e-mail en agendaherinneringen krijgen, ook als Rave gesloten is.",
+      "pushDevices": "Apparaten die meldingen krijgen",
+      "pushDevicesDescription": "Telefoons, computers en browsers die je meldingen krijgen, ook als Rave gesloten is.",
       "loadingDevices": "Apparaten laden...",
       "noDevices": "Geen apparaten. Zet meldingen aan op een apparaat om het toe te voegen.",
       "added": "Toegevoegd {time}",
@@ -1403,18 +1439,18 @@
         "keywords": "volledige tekst, inhoud, diepe index, vinden"
       },
       "notifications": {
-        "label": "Meldingen voor nieuwe e-mail",
-        "description": "Op al je apparaten",
-        "keywords": "push, meldingen, nieuwe e-mail, waarschuwen, agenda, herinneringen"
+        "label": "Meldingen voor e-mail",
+        "description": "Nieuwe e-mail, op al je apparaten",
+        "keywords": "push, meldingen, nieuwe e-mail, waarschuwen, inbox, e-mail"
       },
       "notificationsThisDevice": {
         "label": "Op dit apparaat",
         "description": "Alleen meldingen in deze browser",
-        "keywords": "push, meldingen, deze browser, computer, laptop, desktop, hier uitzetten"
+        "keywords": "push, meldingen, deze browser, computer, laptop, desktop, hier uitzetten, app"
       },
       "notificationSound": {
         "label": "Meldingsgeluid",
-        "keywords": "geluid, audio, ping"
+        "keywords": "geluid, audio, ping, stil, trillen"
       },
       "notificationPictures": {
         "label": "Afbeeldingen tonen in meldingen",
@@ -1424,12 +1460,17 @@
       "notifyFolders": {
         "label": "Meldingen voor mappen",
         "description": "Welke mappen een melding geven",
-        "keywords": "mappen, inbox"
+        "keywords": "mappen, inbox, gedeelde mailbox"
       },
-      "quietHours": {
-        "label": "Stille uren",
-        "description": "Geen meldingen tijdens een tijdvenster",
-        "keywords": "niet storen, nacht, stil"
+      "mutedConversations": {
+        "label": "Gedempte gesprekken",
+        "description": "Gesprekken die nooit een melding geven; zet ze hier weer aan",
+        "keywords": "dempen, gedempt, dempen opheffen, gesprek, thread"
+      },
+      "doNotDisturb": {
+        "label": "Niet storen",
+        "description": "Geen meldingen op welk apparaat dan ook tussen twee tijden, of even",
+        "keywords": "stille uren, niet storen, nacht, stil, slapen, meldingen pauzeren, alles dempen"
       },
       "testNotification": {
         "label": "Testmelding",
@@ -1536,9 +1577,9 @@
         "keywords": "apparaten, ingelogd, overal uitloggen, uitloggen, browsers"
       },
       "pushDevices": {
-        "label": "Push-apparaten",
-        "description": "Apparaten die meldingen krijgen",
-        "keywords": "meldingen, push, telefoons"
+        "label": "Apparaten die meldingen krijgen",
+        "description": "Telefoons en browsers die meldingen krijgen; verwijder er hier een",
+        "keywords": "push-apparaten, telefoons, meldingen, android, apparaat verwijderen"
       },
       "pgpKeys": {
         "label": "PGP-sleutels",
@@ -1740,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chatmeldingen",
         "description": "Meldingen voor nieuwe chatberichten, per netwerk",
-        "keywords": "chat, meldingen, push, whatsapp, signal, matrix, dempen"
+        "keywords": "chat, meldingen, push, dempen, matrix"
+      },
+      "chatSignIns": {
+        "label": "Meldingen per aanmelding",
+        "description": "Demp één account van een netwerk, zoals de Slack van je werk of een tweede nummer",
+        "keywords": "account, werkruimte, nummer, telefoonnummer, netwerk dempen, aanmelding"
+      },
+      "mutedChats": {
+        "label": "Chats met eigen meldingen",
+        "description": "Gedempte chats, chats die even gedempt zijn en alleen vermeldingen; zet ze hier weer aan",
+        "keywords": "gedempte chats, dempen, dempen opheffen, gepauzeerd, alleen vermeldingen"
+      },
+      "reminderNotifications": {
+        "label": "Herinneringen",
+        "description": "Agenda- en taakherinneringen op je apparaten",
+        "keywords": "agenda, afspraak, herinnering, alarm, taak, vervaldatum, herinner me"
+      },
+      "boardNotifications": {
+        "label": "Meldingen van borden",
+        "description": "Elk gedeeld bord: alles, alleen wat jou aangaat, of gedempt",
+        "keywords": "bord, kaarten, reacties, vermeldingen, toegewezen, alles, alleen ik"
+      },
+      "accountNotices": {
+        "label": "Over je account",
+        "description": "Nieuwe toegang, tokens die bijna verlopen, uitgezette webhooks",
+        "keywords": "nieuwe toegang, token, app-wachtwoord, beveiliging, webhook, verloop"
+      },
+      "snooze": {
+        "label": "E-mail uitstellen",
+        "description": "Verberg e-mail tot later; die komt terug met een melding",
+        "keywords": "uitstellen, uitgesteld, later, herinneren, verbergen tot"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chatmeldingen",
+        "description": "In te stellen onder Meldingen",
+        "keywords": "chat, meldingen, push, dempen, matrix"
       },
       "chatSearch": {
         "label": "Zoekindex voor chat",
@@ -3138,10 +3214,6 @@
       "retention90": "90 dagen",
       "retention365": "1 jaar",
       "retentionForever": "Altijd",
-      "notifyTitle": "Meldingen",
-      "notifyDescription": "Een melding op je apparaten wanneer er een chatbericht binnenkomt, zoals bij nieuwe e-mail. Nooit voor je eigen berichten, chats die je hebt gedempt of de chat die je open hebt.",
-      "notify": "Meldingen voor nieuwe chatberichten",
-      "notifyRowDescription": "Op al je apparaten; zet hieronder losse netwerken uit",
       "notifyOtherRooms": "Andere Matrix-chats",
       "notifyNetwork": "Meldingen van {network}",
       "notifySaveFailed": "Opslaan mislukt: {error}",
@@ -3198,11 +3270,11 @@
       "searchDone": "De hele chatgeschiedenis is doorzoekbaar ({count, plural, one {# bericht} other {# berichten}})",
       "searchPrivacy": "Rave houdt op deze server een zoekindex van je chats bij, ook van versleutelde chats, net als de index van je e-mail. Die wordt verwijderd wanneer je de verbinding verbreekt.",
       "notifyLogin": "Meldingen van {name} ({network})",
-      "mutedTitle": "Gedempte chats",
+      "mutedTitle": "Chats met eigen meldingen",
       "mutedDescription": "Chats die je op alleen vermeldingen en antwoorden hebt gezet, hebt uitgezet of tijdelijk hebt gedempt (via het menu van de chat: rechtsklik of lang drukken). Andere Matrix-apps zien dezelfde instellingen.",
       "mutedNone": "Geen gedempte chats.",
-      "unmute": "Aanzetten",
-      "unmuteNamed": "{name} aanzetten",
+      "unmute": "Dempen opheffen",
+      "unmuteNamed": "Dempen opheffen voor {name}",
       "keepDeleted": "Berichten bewaren die anderen verwijderen",
       "keepDeletedDescription": "Als iemand een bericht voor iedereen verwijdert, of een verdwijnend bericht verloopt, bewaart Rave een eigen kopie, gedimd en gemarkeerd, op alle netwerken. Pas vanaf het moment dat je dit aanzet. Anderen hebben ze met opzet verwijderd, en wie deze server beheert kan ze lezen, net als de rest van je chats.",
       "keepDeletedCount": "{count, plural, one {# verwijderd bericht bewaard} other {# verwijderde berichten bewaard}}",
@@ -4250,7 +4322,7 @@
     "movedToTrash": "Naar prullenbak verplaatst",
     "newEvent": "Nieuwe afspraak",
     "newVersion": "Er is een nieuwe versie van Rave beschikbaar",
-    "notificationBanner": "Schakel bureaubladmeldingen in om een melding te krijgen bij nieuwe e-mails.",
+    "notificationBanner": "Zet meldingen aan om te horen over nieuwe e-mail, chats en herinneringen.",
     "liveUpdatesOff": "Live-updates staan uit: de verbinding met de server voor live-updates mislukt, dus nieuwe e-mail verschijnt maar eens per minuut. Controleer of je reverse proxy WebSockets doorlaat (<link>handleiding reverse proxy</link>).",
     "openFolders": "Mappen openen",
     "reconnecting": "Opnieuw verbinden...",
@@ -5710,7 +5782,7 @@
     "tabSignin": "Hier zie je de mailboxen die in deze browser bij Rave zijn ingelogd, log je in bij een andere en log je uit.",
     "tabSecurity": "Hier wijzig je je wachtwoord en beheer je inloggen in twee stappen, passkeys en ingelogde apparaten.",
     "tabAccess": "Hier geef je apps, AI-agents en apparaten toegang tot je Rave zonder je wachtwoord, en zie en trek je in wat toegang heeft.",
-    "tabNotifications": "Hier kies je welke mappen nieuwe mail melden, stel je stille uren in en zet je pushmeldingen aan.",
+    "tabNotifications": "Hier kies je waarvan je meldingen krijgt (e-mail, chat, herinneringen, borden), stel je Niet storen in en zie je de apparaten die meldingen krijgen.",
     "tabSharing": "Hier zie je wat anderen met je delen en wat jij deelt, en stop je met delen."
   },
   "archiveTags": {
@@ -5919,7 +5991,7 @@
       "files": "{count, plural, one {Bestand (#)} other {Bestanden (#)}}",
       "file": "Bestand",
       "notify": "Meldingen",
-      "notifyOff": "Uit",
+      "notifyOff": "Gedempt",
       "notifyMe": "Alleen wat mij aangaat",
       "notifyAll": "Alles",
       "notifyHint": "Als een kaart aan jou wordt toegewezen, iemand reageert op een van je kaarten of je noemt.",
@@ -6493,13 +6565,9 @@
     "sourceFailed": "Kon de bron niet laden",
     "notifyAll": "Alle berichten",
     "notifyMentions": "Alleen vermeldingen en antwoorden",
-    "notifyOff": "Uit",
-    "snoozeHour": "1 uur dempen",
-    "snoozeEight": "8 uur dempen",
-    "snoozeMorning": "Dempen tot morgen 08:00",
-    "snoozeWeek": "Een week dempen",
-    "snoozedUntil": "Gedempt tot {time}",
-    "unsnooze": "Nu weer aanzetten",
+    "notifyOff": "Gedempt",
+    "mutedUntil": "Gedempt tot {time}",
+    "unmuteNow": "Dempen nu opheffen",
     "notifyFailed": "Meldingen van de chat konden niet worden gewijzigd: {error}",
     "directFailed": "Kon geen chat met deze persoon openen: {error}",
     "directConfirmTitle": "Een chat met {name} beginnen?",
@@ -6510,7 +6578,7 @@
     "directUnsupported": "Rave kan geen chat met deze persoon beginnen",
     "notifyMenu": "Meldingen voor {name}",
     "notifyButton": "Meldingen: {state}",
-    "notifyOffLabel": "Meldingen uit",
+    "notifyOffLabel": "Gedempt",
     "notifyMentionsLabel": "Alleen vermeldingen en antwoorden",
     "notifySnoozedLabel": "Tijdelijk gedempt",
     "savedMessages": "Opgeslagen berichten",
@@ -6595,8 +6663,8 @@
       "account": "Chats in een van je accounts (naam of nummer)",
       "unread": "Chats met ongelezen berichten",
       "group": "Groepschats, of chats met één persoon",
-      "muted": "Gedempte of uitgestelde chats",
-      "snoozed": "Uitgestelde chats",
+      "muted": "Gedempte chats (voorgoed of tijdelijk)",
+      "snoozed": "Tijdelijk gedempte chats",
       "lowpriority": "Chats met lage prioriteit",
       "in": "Een chat op naam; met woorden wordt alleen daar gezocht",
       "from": "Berichten van iemand",
@@ -6632,7 +6700,13 @@
     "historyTotal": "Gesprekken: {count}",
     "historyProgress": "Geschiedenis verwijderen: {done} van {total}",
     "historyRemovedToast": "{count, plural, one {# gesprek uit Rave verwijderd.} other {# gesprekken uit Rave verwijderd.}}",
-    "disconnectHistoryLabel": "Chatgeschiedenis"
+    "disconnectHistoryLabel": "Chatgeschiedenis",
+    "muteFor": {
+      "hour": "1 uur dempen",
+      "eight": "8 uur dempen",
+      "morning": "Dempen tot morgen 08:00",
+      "week": "Een week dempen"
+    }
   },
   "mboxExport": {
     "exportConversation": "Gesprek exporteren (mbox)",

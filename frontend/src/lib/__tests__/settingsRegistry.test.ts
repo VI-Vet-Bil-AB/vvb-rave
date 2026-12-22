@@ -59,6 +59,62 @@ describe("settings registry", () => {
     expect(top("chips")).toBe("Reading › Quick filters");
   });
 
+  it("finds every place on the Notifications page by its new words and by the words of where it was", () => {
+    const at = (q: string) => searchSettings(q).map((e) => e.id);
+    expect(top("mail notifications")).toBe("Notifications › Mail notifications");
+    expect(top("muted conversations")).toBe("Notifications › Muted conversations");
+    expect(top("do not disturb")).toBe("Notifications › Do not disturb");
+    expect(top("quiet hours")).toBe("Notifications › Do not disturb");
+    expect(top("dnd")).toBe("Notifications › Do not disturb");
+    expect(top("push devices")).toBe("Notifications › Devices that get notifications");
+    expect(top("notification sound")).toBe("Notifications › Notification sound");
+    expect(top("vibration")).toBe("Notifications › Notification sound");
+    expect(top("chat notifications")).toBe("Notifications › Chat notifications");
+    expect(top("muted chats")).toBe("Notifications › Chats with their own notifications");
+    expect(top("mentions only")).toBe("Notifications › Chats with their own notifications");
+    expect(top("board notifications")).toBe("Notifications › Board notifications");
+    expect(top("new access")).toBe("Notifications › Account notices");
+    expect(top("snooze")).toBe("Reading › Snooze mail");
+    expect(at("snoozed")).toContain("setting-muted-chats");
+    expect(at("reminders")).toContain("setting-reminder-notifications");
+    expect(at("push")[0]).toBe("setting-notifications");
+    // Every network's name finds chat's notifications.
+    for (const net of ["whatsapp", "signal", "telegram", "slack", "discord", "messenger", "instagram", "google messages", "linkedin", "irc"]) {
+      expect(at(net), net).toContain("setting-chat-notifications");
+    }
+    // Inside Chat, its pointer row finds them too.
+    expect(at("chat notifications")).toContain("setting-chat-notify-pointer");
+    // Boards and chat's rows only where chat is.
+    const noChat = (q: string) => searchSettings(q, (r) => r !== "chat").map((e) => e.id);
+    expect(noChat("board notifications")).not.toContain("setting-board-notifications");
+    expect(noChat("muted chats")).not.toContain("setting-muted-chats");
+    expect(noChat("do not disturb")).toContain("setting-do-not-disturb");
+  });
+
+  it("has one entry for each row of the Notifications page", () => {
+    const ids = new Set(SETTINGS_INDEX.filter((e) => e.tab === "notifications").map((e) => e.id));
+    for (const id of [
+      "setting-notifications",
+      "setting-notify-folders",
+      "setting-muted-conversations",
+      "setting-notifications-this-device",
+      "setting-push-devices",
+      "setting-notification-sound",
+      "setting-notification-pictures",
+      "setting-do-not-disturb",
+      "setting-test-notification",
+      "setting-chat-notifications",
+      "setting-muted-chats",
+      "setting-reminder-notifications",
+      "setting-board-notifications",
+      "setting-account-notices",
+    ]) {
+      expect(ids.has(id), id).toBe(true);
+    }
+    // Nothing of it left on the tabs it moved from.
+    expect(SETTINGS_INDEX.filter((e) => e.id === "setting-push-devices" || e.id === "setting-chat-notifications").every((e) => e.tab === "notifications")).toBe(true);
+  });
+
   it("has an entry for every kind of account + Add offers, so a search never stops at a generic Add account", () => {
     const ids = new Set(SETTINGS_INDEX.map((e) => e.id));
     for (const source of [...ADD_SOURCES, ...CHAT_ADD_SOURCES]) expect(ids.has(addTargetId(source)), source).toBe(true);
@@ -248,6 +304,23 @@ describe("settings registry", () => {
       expect(top("publik länk")).toBe("Delning › Publika länkar");
       expect(top("dela kalender")).toBe("Kalendrar › Dela kalendrar");
       expect(top("public link")).toBe("Delning › Publika länkar");
+    });
+
+    it("finds the Notifications page's places by Swedish words, old and new", () => {
+      setTestLocale("sv");
+      expect(top("stör ej")).toBe("Aviseringar › Stör ej");
+      expect(top("tysta timmar")).toBe("Aviseringar › Stör ej");
+      expect(top("quiet hours")).toBe("Aviseringar › Stör ej");
+      expect(top("pausade")).toBe("Aviseringar › Chattar med egna aviseringar");
+      expect(top("tystade chattar")).toBe("Aviseringar › Chattar med egna aviseringar");
+      expect(top("tystade konversationer")).toBe("Aviseringar › Tystade konversationer");
+      expect(top("ljud")).toBe("Aviseringar › Aviseringsljud");
+      expect(top("snooza")).toBe("Läsning › Snooza e-post");
+      expect(top("push-enheter")).toBe("Aviseringar › Enheter som får aviseringar");
+      expect(top("påminnelser")).toBe("Aviseringar › Påminnelser");
+      expect(top("tavlor")).toBe("Aviseringar › Aviseringar från tavlor");
+      expect(searchSettings("whatsapp").map((e) => e.id)).toContain("setting-chat-notifications");
+      expect(searchSettings("notiser").map((e) => e.id)).toContain("setting-notifications");
     });
   });
 });

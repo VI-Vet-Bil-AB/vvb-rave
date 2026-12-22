@@ -56,6 +56,8 @@ pub async fn update_display_preferences(
     .await
     .map_err(AppError::InternalError)?
     .map_err(map_update_error)?;
+    // Pushes are in the interface language.
+    crate::push_text::forget(&session.user_hash);
 
     // Chat's media cache follows "Keep media" at once.
     #[cfg(feature = "matrix")]

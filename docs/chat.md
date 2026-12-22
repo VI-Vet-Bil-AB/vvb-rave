@@ -50,7 +50,7 @@ and search covers encrypted chats too. The other side of that is in
   | `account:work` | chats in one of your accounts: part of its name or number as Settings shows it, or `external` for your own Matrix account |
   | `is:unread`, `is:read` | chats with or without unread messages |
   | `is:group`, `is:dm` | group chats, chats with one person |
-  | `is:muted`, `is:snoozed` | chats whose notifications are off (or muted for a while), only those muted for a while |
+  | `is:muted`, `is:mutedfor` | muted chats (for good or for a while), only those muted for a while (`is:snoozed`, its first name, still works) |
   | `is:lowpriority` | low-priority chats |
   | `in:"Family"` | a chat by name; with words, the message search looks only there |
   | `-is:muted`, `-network:slack` | `-` in front leaves out what the filter keeps |
@@ -339,14 +339,19 @@ can read what is kept.
 
 ## Notifications
 
-- Settings → Chat → Notifications turns chat notifications on or off, per network, and per
-  account on a network (two WhatsApp numbers, two Slack workspaces). They go to the same devices
-  as mail notifications: the browser, the installed web app and the Android app.
-- Each chat notifies for **all messages**, **mentions and replies only** or **nothing**: from its
+- Settings → Notifications → *Chat* turns chat notifications on or off, per network, and per
+  account on a network (two WhatsApp numbers, two Slack workspaces); a network or account that is
+  off reads *Muted*. They go to the same devices as mail notifications: the browser, the installed
+  web app and the Android app, and they wait during *Do not disturb* like every other kind. Settings
+  → Chat has a row leading there.
+- Each chat notifies for **all messages**, **mentions and replies only** or is **Muted**: from its
   menu in the chat list (right-click, long press or ⋮) or the bell in its header. The level is
   kept in your Matrix push rules, so other Matrix apps follow it.
-- **Mute for a while**: 1 hour, 8 hours, until tomorrow 08:00 or a week. The chat goes back by
-  itself, also across server restarts. Settings → Chat lists the muted chats with *Unmute*.
+- **Mute for a while**: 1 hour, 8 hours, until tomorrow 08:00 or a week; the menu then says
+  *Muted until …* and offers *Unmute now*. The chat goes back by itself, also across server
+  restarts. Settings → Notifications → *Chats with their own notifications* lists the muted chats,
+  those muted for a while and those on mentions only, with *Unmute*; *Notification settings…* in a
+  chat's menu leads there.
 - Muted chats keep their own unread number in the list, greyed, but leave the Chat icon's count.
   A chat set to mentions counts and notifies only for mentions of you and replies to your messages.
 - No notification for your own messages (also those you send from your phone), edits, or the chat

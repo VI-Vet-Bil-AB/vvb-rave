@@ -264,6 +264,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "reading", id: "setting-sender-images", key: "senderImages" },
   { tab: "reading", id: "setting-list-avatars", key: "listAvatars" },
   { tab: "reading", id: "setting-remote-images", key: "remoteImages" },
+  { tab: "reading", id: "setting-snooze", key: "snooze" },
   // Composing
   { tab: "composing", id: "setting-compose-format", key: "composeFormat" },
   { tab: "composing", id: "setting-undo-send", key: "undoSend" },
@@ -275,14 +276,23 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "mobile", id: "setting-mobile-compose", key: "mobileCompose" },
   // Search
   { tab: "search", id: "setting-search-indexing", key: "searchIndexing" },
-  // Notifications
+  // Notifications: every kind on one page. The words of the places they came
+  // from (quiet hours, push devices, snooze…) are keywords, so old searches land here.
   { tab: "notifications", id: "setting-notifications", key: "notifications" },
+  { tab: "notifications", id: "setting-notify-folders", key: "notifyFolders" },
+  { tab: "notifications", id: "setting-muted-conversations", key: "mutedConversations" },
   { tab: "notifications", id: "setting-notifications-this-device", key: "notificationsThisDevice", requires: "browser" },
+  { tab: "notifications", id: "setting-push-devices", key: "pushDevices" },
   { tab: "notifications", id: "setting-notification-sound", key: "notificationSound" },
   { tab: "notifications", id: "setting-notification-pictures", key: "notificationPictures" },
-  { tab: "notifications", id: "setting-notify-folders", key: "notifyFolders" },
-  { tab: "notifications", id: "setting-quiet-hours", key: "quietHours" },
+  { tab: "notifications", id: "setting-do-not-disturb", key: "doNotDisturb" },
   { tab: "notifications", id: "setting-test-notification", key: "testNotification" },
+  { tab: "notifications", id: "setting-chat-notifications", key: "chatNotifications", requires: "chat" },
+  { tab: "notifications", id: "setting-chat-notifications", key: "chatSignIns", requires: "chat" },
+  { tab: "notifications", id: "setting-muted-chats", key: "mutedChats", requires: "chat" },
+  { tab: "notifications", id: "setting-reminder-notifications", key: "reminderNotifications" },
+  { tab: "notifications", id: "setting-board-notifications", key: "boardNotifications", requires: "chat" },
+  { tab: "notifications", id: "setting-account-notices", key: "accountNotices" },
   // Reading (keyboard)
   { tab: "reading", id: "setting-shortcut-set", key: "shortcutSet" },
   { tab: "reading", id: "setting-shortcut-keys", key: "shortcutKeys" },
@@ -372,10 +382,10 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "chat", id: "setting-chat-layout", key: "chatLayout", requires: "chat" },
   { tab: "chat", id: "setting-chat-typing", key: "chatTyping", requires: "chat" },
   { tab: "chat", id: "setting-chat-status-updates", key: "chatStatusUpdates", requires: "chat" },
-  { tab: "chat", id: "setting-chat-notifications", key: "chatNotifications", requires: "chat" },
   { tab: "chat", id: "setting-chat-search", key: "chatSearch", requires: "chat" },
   { tab: "chat", id: "setting-chat-keep-deleted", key: "chatKeepDeleted", requires: "chat" },
   { tab: "chat", id: "setting-chat-board-sharing", key: "chatBoardSharing", requires: "chat" },
+  { tab: "chat", id: "setting-chat-notify-pointer", key: "chatNotificationsPointer", requires: "chat" },
   // Security and status
   { tab: "signin", id: "setting-accounts", key: "accounts" },
   { tab: "signin", id: "setting-sign-out", key: "signOut" },
@@ -384,7 +394,6 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "security", id: "setting-passkeys", key: "passkeys" },
   { tab: "security", id: "setting-second-factor-passkeys", key: "secondFactorPasskeys" },
   { tab: "security", id: "setting-sessions", key: "sessions" },
-  { tab: "security", id: "setting-push-devices", key: "pushDevices" },
   // Apps & access (row ids as they were under Security and AI agents, so old searches land on the same rows)
   { tab: "access", id: "setting-access", key: "appsAccess" },
   { tab: "access", id: "setting-app-tokens", key: "appTokens" },

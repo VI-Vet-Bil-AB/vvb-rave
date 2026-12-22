@@ -577,6 +577,7 @@ POST /api/tasks | restore_sessions csrf auth | rate - | demo write cap tasks 300
 [matrix] GET /api/tasks/boards/invites | restore_sessions csrf auth slow_requests | rate - | demo read
 [matrix] POST /api/tasks/boards/invites/{room}/decline | restore_sessions csrf auth slow_requests | rate - | demo refused
 [matrix] POST /api/tasks/boards/invites/{room}/join | restore_sessions csrf auth slow_requests | rate - | demo refused
+GET /api/tasks/boards/notify | restore_sessions csrf auth | rate - | demo read
 PUT /api/tasks/google/{account} | restore_sessions csrf auth | rate - | demo refused
 PUT /api/tasks/google/{account}/lists/{list} | restore_sessions csrf auth | rate - | demo refused
 GET /api/tasks/lists | restore_sessions csrf auth | rate - | demo read

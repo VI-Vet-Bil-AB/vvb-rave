@@ -41,7 +41,15 @@ use sha2_10::Sha256;
 use tokio::sync::Mutex;
 
 use crate::db;
+use crate::db::notification_preferences::{Kind, NotificationPreferences};
 use crate::realtime::events::MailEvent;
+
+/// Whether a push of `kind` may go at `now` ([`WebPush::gate`]): its switch is
+/// on, and Do not disturb (read in the calendar's zone `tz`) does not hold it
+/// back. Reminders come through Do not disturb: they are set for that time.
+fn allowed(prefs: &NotificationPreferences, kind: Kind, tz: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    prefs.kind_on(kind) && (kind == Kind::Reminder || !prefs.dnd.quiet_at(tz, now))
+}
 
 /// More new messages than this in one sync of a folder is a first load or a
 /// bulk move, not mail to be told about.
@@ -57,6 +65,8 @@ pub struct WebPush {
     /// The push relay for app devices (NATIVE_PUSH_RELAY), when set.
     native: Option<crate::native_push::Relay>,
     db_pool_manager: Arc<db::pool::DbPoolManager>,
+    /// For the language of pushes of users on "auto" ([`crate::push_text`]).
+    server_db: Option<Arc<db::server::ServerDb>>,
     /// When a push last reached at least one device of each user (Unix
     /// seconds, since the server started).
     last_sent: std::sync::Mutex<std::collections::HashMap<String, i64>>,
@@ -76,6 +86,7 @@ pub async fn init(
     subject: String,
     native_relay: Option<String>,
     db_pool_manager: Arc<db::pool::DbPoolManager>,
+    server_db: Arc<db::server::ServerDb>,
 ) -> Result<(), String> {
     let secret = crate::link_proxy::load_or_create_key_file(data_dir, "vapid.key")?;
     let secret = SecretKey::from_slice(&secret).map_err(|_| "vapid.key is not a valid P-256 key".to_string())?;
@@ -95,7 +106,9 @@ pub async fn init(
     };
     let store = PushStore::new(data_dir, Arc::clone(&db_pool_manager));
     store.load_all().await;
-    let _ = GLOBAL.set(Arc::new(WebPush::with_parts(store, secret, subject, client, native, db_pool_manager)));
+    let mut push = WebPush::with_parts(store, secret, subject, client, native, db_pool_manager);
+    push.server_db = Some(server_db);
+    let _ = GLOBAL.set(Arc::new(push));
     Ok(())
 }
 
@@ -187,6 +200,15 @@ struct Payload {
     /// are on and the message could be previewed.
     #[serde(skip_serializing_if = "Option::is_none")]
     image: Option<String>,
+    /// The user's language (mail and reminders): the service worker words
+    /// counts and times in it. Not sent to the app (it uses the phone's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lang: Option<String>,
+    /// Mail: "{count} new emails" in each plural form of `lang`, for the
+    /// service worker adding up mails while the notification shows. Not
+    /// sent to the app.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    count_titles: Option<serde_json::Value>,
     /// Chat: who wrote, as the app's conversation shows them.
     #[serde(skip_serializing_if = "Option::is_none")]
     sender: Option<String>,
@@ -483,6 +505,7 @@ impl WebPush {
             client,
             native,
             db_pool_manager,
+            server_db: None,
             last_sent: std::sync::Mutex::new(std::collections::HashMap::new()),
             badges: std::sync::Mutex::new(std::collections::HashMap::new()),
             #[cfg(test)]
@@ -623,16 +646,13 @@ impl WebPush {
         if subs.is_empty() {
             return Ok(());
         }
-        let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn)
-        })
-        .await
-        .map_err(|e| format!("DB error: {e}"))?;
-        if !prefs.enabled || !prefs.folders.contains(&folder) {
+        let Some(prefs) = self.gate(user_hash, Kind::Mail).await else { return Ok(()) };
+        if !prefs.folders.contains(&folder) {
             return Ok(());
         }
 
-        let mut payload = build_payload(&folder, count, sender.as_deref(), subject.as_deref(), uid);
+        let tx = self.texts(user_hash).await;
+        let mut payload = build_payload(&tx, &folder, count, sender.as_deref(), subject.as_deref(), uid);
         payload.unread = self.unread(user_hash).await;
         payload.silent = !prefs.sound;
         if prefs.pictures && let Some(email) = email.as_deref().and_then(crate::avatars::normalize_email) {
@@ -706,15 +726,20 @@ impl WebPush {
         if devices.native.is_empty() {
             return Ok(());
         }
-        let enabled = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map(|p| p.enabled)
+        // The badge follows mail or chat notifications: either on (chat only
+        // where the user has chat) keeps it up to date.
+        let (mail, chat) = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
+            db::notification_preferences::get_preferences(conn).map(|p| (p.enabled, p.chat_enabled)).map_err(String::from)
         })
         .await
-        .unwrap_or(true);
-        if !enabled {
+        .unwrap_or((true, true));
+        if !mail && !chat {
             return Ok(());
         }
-        let Some((n, rooms)) = self.unread_and_rooms(user_hash).await else { return Ok(()) };
+        let Some((n, rooms, has_chat)) = self.unread_and_rooms(user_hash).await else { return Ok(()) };
+        if !mail && !has_chat {
+            return Ok(());
+        }
         {
             let mut badges = self.badges.lock().unwrap();
             let state = badges.entry(user_hash.to_string()).or_default();
@@ -732,40 +757,53 @@ impl WebPush {
         self.deliver(user_hash, &devices, &badge_payload(n, rooms)).await
     }
 
-    /// [`Self::unread`], and the keys of the chat rooms that count in it
-    /// (None without chat, or when there are too many to list).
-    async fn unread_and_rooms(&self, user_hash: &str) -> Option<(u32, Option<Vec<String>>)> {
+    /// [`Self::unread`], the keys of the chat rooms that count in it (None
+    /// without chat, or when there are too many to list), and whether the
+    /// user has chat.
+    async fn unread_and_rooms(&self, user_hash: &str) -> Option<(u32, Option<Vec<String>>, bool)> {
         let (unread, rooms) = crate::unread_badge::unread_with_rooms(&self.db_pool_manager, user_hash)
             .await
             .inspect_err(|e| tracing::debug!(error = %e, "Push: could not count unread mail"))
             .ok()?;
+        let has_chat = rooms.is_some();
         let keys = rooms.filter(|r| r.len() <= MAX_BADGE_ROOMS).map(|r| r.iter().map(|id| short_key(id)).collect());
-        Some((unread.total(), keys))
+        Some((unread.total(), keys, has_chat))
     }
 
-    /// Whether the user's notifications are on and make a sound. Unreadable
-    /// preferences count as on, with sound (a database hiccup should not
-    /// silence anything).
-    async fn enabled_and_sound(&self, user_hash: &str) -> (bool, bool) {
-        db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map(|p| (p.enabled, p.sound))
+    /// The user's push texts ([`crate::push_text`]).
+    async fn texts(&self, user_hash: &str) -> crate::push_text::Texts {
+        crate::push_text::Texts::new(crate::push_text::lang_for(&self.db_pool_manager, self.server_db.as_deref(), user_hash).await)
+    }
+
+    /// Whether a push of `kind` may go now, with the user's settings when
+    /// it may: its switch is on and, but for reminders (set for that exact
+    /// time), it is not Do not disturb. Mail's folders and chat's networks are
+    /// the caller's to check. Unreadable settings count as all on, with sound
+    /// (a database hiccup should not silence anything).
+    async fn gate(&self, user_hash: &str, kind: Kind) -> Option<NotificationPreferences> {
+        let read = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
+            let prefs = db::notification_preferences::get_preferences(conn).map_err(String::from)?;
+            Ok((prefs, db::calendar::saved_time_zone(conn)))
         })
-        .await
-        .unwrap_or((true, true))
+        .await;
+        let (prefs, tz) = read.inspect_err(|e| tracing::debug!(error = %e, "Push: could not read the notification settings")).unwrap_or_default();
+        let ok = allowed(&prefs, kind, tz.as_deref(), chrono::Utc::now());
+        if !ok {
+            tracing::debug!(kind = ?kind, "Push: not sent (its switch is off, or Do not disturb)");
+        }
+        ok.then_some(prefs)
     }
 
     /// Push a calendar reminder to all of a user's subscriptions (when
-    /// notifications are on).
+    /// reminders notify; also during Do not disturb).
     pub async fn push_reminder(&self, user_hash: &str, r: &crate::calendar::reminders::DueReminder) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
-        self.deliver(user_hash, &subs, &reminder_payload(r, sound)).await
+        let Some(prefs) = self.gate(user_hash, Kind::Reminder).await else { return Ok(()) };
+        let tx = self.texts(user_hash).await;
+        self.deliver(user_hash, &subs, &reminder_payload(&tx, r, prefs.sound)).await
     }
 
     /// The reminders over the per-minute cap
@@ -776,44 +814,38 @@ impl WebPush {
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
-        self.deliver(user_hash, &subs, &more_reminders_payload(more, now, sound)).await
+        let Some(prefs) = self.gate(user_hash, Kind::Reminder).await else { return Ok(()) };
+        let tx = self.texts(user_hash).await;
+        self.deliver(user_hash, &subs, &more_reminders_payload(&tx, more, now, prefs.sound)).await
     }
 
-    /// A snoozed conversation is back (when notifications are on): "Snoozed:
+    /// A snoozed conversation is back (when mail notifies): "Snoozed:
     /// <subject>", opening the message where it now is.
     pub async fn push_snoozed(&self, user_hash: &str, group_id: &str, folder: &str, uid: Option<u32>, subject: &str) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
-        let mut payload = snoozed_payload(group_id, folder, uid, subject);
+        let Some(prefs) = self.gate(user_hash, Kind::Mail).await else { return Ok(()) };
+        let tx = self.texts(user_hash).await;
+        let mut payload = snoozed_payload(&tx, group_id, folder, uid, subject);
         payload.unread = self.unread(user_hash).await;
-        payload.silent = !sound;
+        payload.silent = !prefs.sound;
         self.deliver(user_hash, &subs, &payload).await
     }
 
     /// A sent message without a reply is back (follow-up reminder, when
-    /// notifications are on): "No reply: <subject>", opening it in the inbox.
+    /// mail notifies): "No reply: <subject>", opening it in the inbox.
     pub async fn push_follow_up(&self, user_hash: &str, id: &str, uid: Option<u32>, subject: &str, days: i64) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
-        let mut payload = follow_up_payload(id, uid, subject, days);
+        let Some(prefs) = self.gate(user_hash, Kind::Mail).await else { return Ok(()) };
+        let tx = self.texts(user_hash).await;
+        let mut payload = follow_up_payload(&tx, id, uid, subject, days);
         payload.unread = self.unread(user_hash).await;
-        payload.silent = !sound;
+        payload.silent = !prefs.sound;
         self.deliver(user_hash, &subs, &payload).await
     }
 
@@ -821,9 +853,9 @@ impl WebPush {
     /// `matrix`): "<sender> in <room>", a short preview of the text when it
     /// was decrypted, one notification per room, kind `chat`; with pictures
     /// on, the sender's avatar and a picture's thumbnail ([`chat_payload`]).
-    /// Not when notifications, chat notifications or those of the room's
-    /// network (`None`: a Matrix room not bridged) or of all its network
-    /// `logins` are off. (A room that is off or snoozed never gets here.)
+    /// Not when chat notifications or those of the room's network (`None`: a
+    /// Matrix room not bridged) or of all its network `logins` are off, nor
+    /// during Do not disturb. (A room that is muted never gets here.)
     #[cfg(feature = "matrix")]
     pub async fn push_chat(&self, user_hash: &str, msg: &ChatPush<'_>, source: ChatSource<'_>) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
@@ -831,9 +863,7 @@ impl WebPush {
             tracing::debug!("Chat push: no devices");
             return Ok(());
         }
-        let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, db::notification_preferences::get_preferences)
-            .await
-            .map_err(|e| format!("DB error: {e}"))?;
+        let Some(prefs) = self.gate(user_hash, Kind::Chat).await else { return Ok(()) };
         if !prefs.chat_notifies(source.network, source.logins) {
             tracing::debug!(network = source.network.unwrap_or("matrix"), "Chat push: off in the settings");
             return Ok(());
@@ -845,7 +875,8 @@ impl WebPush {
             return Ok(());
         }
         let sign = |t: &crate::push_images::Target| crate::push_images::sign(user_hash, t);
-        let mut payload = chat_payload(msg, prefs.pictures, &sign);
+        let tx = self.texts(user_hash).await;
+        let mut payload = chat_payload(&tx, msg, prefs.pictures, &sign);
         payload.unread = self.unread(user_hash).await;
         payload.silent = !prefs.sound;
         self.deliver(user_hash, &subs, &payload).await
@@ -853,30 +884,22 @@ impl WebPush {
 
     /// Something on a shared board that concerns the user (an assignment, a
     /// comment on their card, a mention): kind `task`, one notification per
-    /// card, opening it. Not when notifications are off.
+    /// card, opening it. Not when boards do not notify.
     #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
-    pub async fn push_task(&self, user_hash: &str, list_id: i64, task_id: &str, title: &str, body: &str) -> Result<(), String> {
+    pub async fn push_task(&self, user_hash: &str, list_id: i64, task_id: &str, notice: &crate::push_text::BoardNotice<'_>) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Board).await else { return Ok(()) };
+        let (title, body) = notice.text(&self.texts(user_hash).await);
         let payload = Payload {
-            title: clip_chars(title, 120),
-            body: clip_chars(body, 200),
+            title: clip_chars(&title, 120),
+            body: clip_chars(&body, 200),
             tag: format!("rav-task-{task_id}"),
             hash: format!("#/tasks/{list_id}/{}", urlencoding_component(task_id)),
-            icon: None,
-            badge: None,
             kind: Some("task".to_string()),
-            start: None,
-            location: None,
-            unread: None,
-            count: None,
-            silent: !sound,
+            silent: !prefs.sound,
             ..Default::default()
         };
         self.deliver(user_hash, &subs, &payload).await
@@ -885,58 +908,42 @@ impl WebPush {
     /// A bundle of changes on a shared board (`crate::tasks::digest`): opens
     /// the board.
     #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
-    pub async fn push_board(&self, user_hash: &str, list_id: i64, title: &str, body: &str) -> Result<(), String> {
+    pub async fn push_board(&self, user_hash: &str, list_id: i64, notice: &crate::push_text::BoardNotice<'_>) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Board).await else { return Ok(()) };
+        let (title, body) = notice.text(&self.texts(user_hash).await);
         let payload = Payload {
-            title: clip_chars(title, 120),
-            body: clip_chars(body, 200),
+            title: clip_chars(&title, 120),
+            body: clip_chars(&body, 200),
             tag: format!("rav-board-{list_id}"),
             hash: format!("#/tasks/{list_id}"),
-            icon: None,
-            badge: None,
             kind: Some("task".to_string()),
-            start: None,
-            location: None,
-            unread: None,
-            count: None,
-            silent: !sound,
+            silent: !prefs.sound,
             ..Default::default()
         };
         self.deliver(user_hash, &subs, &payload).await
     }
 
-    /// A notice about the user's own settings (when notifications are on),
+    /// A notice about the user's own account (when account notices are on),
     /// e.g. a webhook turned off after repeated failures; `hash` is the page
     /// it opens.
-    pub async fn push_notice(&self, user_hash: &str, tag: &str, title: &str, body: &str, hash: &str) -> Result<(), String> {
+    pub async fn push_notice(&self, user_hash: &str, tag: &str, notice: &crate::push_text::Notice<'_>, hash: &str) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Notice).await else { return Ok(()) };
+        let (title, body) = notice.text(&self.texts(user_hash).await);
         let payload = Payload {
-            title: clip_chars(title, 120),
-            body: clip_chars(body, 200),
+            title: clip_chars(&title, 120),
+            body: clip_chars(&body, 200),
             tag: tag.to_string(),
             hash: hash.to_string(),
-            icon: None,
-            badge: None,
             kind: Some("notice".to_string()),
-            start: None,
-            location: None,
-            unread: None,
-            count: None,
-            silent: !sound,
+            silent: !prefs.sound,
             ..Default::default()
         };
         self.deliver(user_hash, &subs, &payload).await
@@ -946,11 +953,18 @@ impl WebPush {
     /// stamped with the send time so delivery delay can be measured.
     pub async fn push_test(&self, user_hash: &str) -> Result<usize, String> {
         let subs = self.store.list(user_hash).await;
-        let (_, sound) = self.enabled_and_sound(user_hash).await;
+        // Always sent (it is asked for), also during Do not disturb.
+        let (sound, tz) = db::pool::with_user_db(&self.db_pool_manager, user_hash, |c| {
+            let sound = db::notification_preferences::get_preferences(c).map(|p| p.sound).map_err(String::from)?;
+            Ok((sound, db::calendar::saved_time_zone(c)))
+        })
+        .await
+        .unwrap_or((true, None));
         let sent = chrono::Utc::now();
+        let tx = self.texts(user_hash).await;
         let payload = Payload {
-            title: "Rave test notification".to_string(),
-            body: format!("Sent {} UTC", sent.format("%H:%M:%S")),
+            title: tx.get("test.title", &[]),
+            body: tx.get("test.body", &[("time", &sent_time(sent, tz.as_deref()))]),
             tag: "rav-test".to_string(),
             hash: "#/settings/notifications".to_string(),
             icon: None,
@@ -1194,9 +1208,10 @@ const CHAT_NAME_CHARS: usize = 60;
 /// encrypted room too), its thumbnail, as paths `sign` makes; with them off,
 /// or for a message that could not be read, no picture at all.
 #[cfg(feature = "matrix")]
-fn chat_payload(msg: &ChatPush<'_>, pictures: bool, sign: &dyn Fn(&crate::push_images::Target) -> Option<String>) -> Payload {
+fn chat_payload(tx: &crate::push_text::Texts, msg: &ChatPush<'_>, pictures: bool, sign: &dyn Fn(&crate::push_images::Target) -> Option<String>) -> Payload {
     use crate::push_images::Target;
-    let body = clip_chars(msg.body.filter(|b| !b.trim().is_empty()).unwrap_or("New message"), CHAT_PREVIEW_CHARS);
+    let new_message = tx.get("chat.newMessage", &[]);
+    let body = clip_chars(msg.body.filter(|b| !b.trim().is_empty()).unwrap_or(&new_message), CHAT_PREVIEW_CHARS);
     let avatar = msg
         .avatar
         .as_ref()
@@ -1207,7 +1222,7 @@ fn chat_payload(msg: &ChatPush<'_>, pictures: bool, sign: &dyn Fn(&crate::push_i
         .filter(|_| pictures && msg.body.is_some())
         .and_then(|event| sign(&Target::ChatThumb { room: msg.room_id.to_string(), event: event.to_string() }));
     Payload {
-        title: chat_title(msg.sender, msg.room),
+        title: chat_title(tx, msg.sender, msg.room),
         body,
         tag: format!("rav-chat-{}", msg.room_id),
         hash: format!("#/chat/{}", urlencoding_component(msg.room_id)),
@@ -1240,9 +1255,18 @@ fn short_key(id: &str) -> String {
 
 /// "<sender> in <room>", each name clipped.
 #[cfg(feature = "matrix")]
-fn chat_title(sender: &str, room: &str) -> String {
+fn chat_title(tx: &crate::push_text::Texts, sender: &str, room: &str) -> String {
     let (sender, room) = (clip_chars(sender, CHAT_NAME_CHARS), clip_chars(room, CHAT_NAME_CHARS));
-    if sender == room { sender } else { format!("{sender} in {room}") }
+    if sender == room { sender } else { tx.get("chat.title", &[("sender", &sender), ("room", &room)]) }
+}
+
+/// When the test push was sent, in the user's zone (the calendar's), else
+/// in UTC and saying so.
+fn sent_time(sent: chrono::DateTime<chrono::Utc>, tz: Option<&str>) -> String {
+    match tz.and_then(|t| t.parse::<chrono_tz::Tz>().ok()) {
+        Some(tz) => sent.with_timezone(&tz).format("%H:%M:%S").to_string(),
+        None => format!("{} UTC", sent.format("%H:%M:%S")),
+    }
 }
 
 #[cfg(test)]
@@ -1250,12 +1274,10 @@ fn is_junk_or_trash(folder: &str) -> bool {
     crate::folder_kind::is_junk_or_trash_name(folder)
 }
 
-fn build_payload(folder: &str, count: u32, sender: Option<&str>, subject: Option<&str>, uid: Option<u32>) -> Payload {
-    let folder_label = match folder {
-        "INBOX" => "Inbox".to_string(),
-        f => crate::imap_utf7::decode(f),
-    };
-    let subject = subject.filter(|s| !s.is_empty()).unwrap_or("(no subject)");
+fn build_payload(tx: &crate::push_text::Texts, folder: &str, count: u32, sender: Option<&str>, subject: Option<&str>, uid: Option<u32>) -> Payload {
+    let folder_label = tx.folder(folder);
+    let no_subject = tx.get("mail.noSubject", &[]);
+    let subject = subject.filter(|s| !s.is_empty()).unwrap_or(&no_subject);
     let enc_folder = urlencoding_component(folder);
     // Sender and subject go in the title: on Linux, Chrome puts the site's
     // address in front of the body text, which leaves little room there.
@@ -1264,7 +1286,7 @@ fn build_payload(folder: &str, count: u32, sender: Option<&str>, subject: Option
             Some(s) => format!("{s} – {subject}"),
             None => subject.to_string(),
         };
-        (format!("{count} new emails in {folder_label}"), latest, format!("#/mail/{enc_folder}"))
+        (tx.plural("mail.newIn", u64::from(count), &[("folder", &folder_label)]), latest, format!("#/mail/{enc_folder}"))
     } else {
         let title = match sender {
             Some(s) => format!("{s} – {subject}"),
@@ -1289,6 +1311,8 @@ fn build_payload(folder: &str, count: u32, sender: Option<&str>, subject: Option
         unread: None,
         count: Some(count),
         silent: false,
+        lang: Some(tx.lang().to_string()),
+        count_titles: Some(tx.plural_forms("mail.new", &[])),
         ..Default::default()
     }
 }
@@ -1338,10 +1362,10 @@ fn clip_chars(s: &str, max: usize) -> String {
 
 /// A calendar reminder: the event's title, "In 10 min", its start and place.
 /// The tag names the occurrence, so a repeated push replaces the notification.
-fn reminder_payload(r: &crate::calendar::reminders::DueReminder, sound: bool) -> Payload {
+fn reminder_payload(tx: &crate::push_text::Texts, r: &crate::calendar::reminders::DueReminder, sound: bool) -> Payload {
     Payload {
         title: clip_chars(&r.title, REMINDER_TEXT_CHARS),
-        body: if r.minutes_before == 0 { "Now".to_string() } else { format!("In {} min", r.minutes_before) },
+        body: if r.minutes_before == 0 { tx.get("reminder.now", &[]) } else { tx.plural("reminder.inMinutes", u64::try_from(r.minutes_before).unwrap_or(0), &[]) },
         tag: format!("rav-cal-{}-{}-{}", r.id, r.start, r.minutes_before),
         // A task's reminder opens the task (`task:<list>:<task>`), an event's the calendar.
         hash: match r.id.strip_prefix("task:").and_then(|t| t.split_once(':')) {
@@ -1356,14 +1380,15 @@ fn reminder_payload(r: &crate::calendar::reminders::DueReminder, sound: bool) ->
         unread: None,
         count: None,
         silent: !sound,
+        lang: Some(tx.lang().to_string()),
         ..Default::default()
     }
 }
 
-fn more_reminders_payload(more: usize, now: i64, sound: bool) -> Payload {
+fn more_reminders_payload(tx: &crate::push_text::Texts, more: usize, now: i64, sound: bool) -> Payload {
     Payload {
-        title: if more == 1 { "And 1 more reminder".to_string() } else { format!("And {more} more reminders") },
-        body: "Open the calendar and tasks to see them".to_string(),
+        title: tx.plural("reminder.more", more as u64, &[]),
+        body: tx.get("reminder.moreBody", &[]),
         tag: format!("rav-cal-more-{now}"),
         hash: "#/calendar".to_string(),
         icon: Some("/icon-calendar-192.png".to_string()),
@@ -1378,20 +1403,18 @@ fn more_reminders_payload(more: usize, now: i64, sound: bool) -> Payload {
     }
 }
 
-fn snoozed_payload(group_id: &str, folder: &str, uid: Option<u32>, subject: &str) -> Payload {
-    let folder_label = match folder {
-        "INBOX" => "Inbox".to_string(),
-        f => crate::imap_utf7::decode(f),
-    };
-    let subject = if subject.is_empty() { "(no subject)" } else { subject };
+fn snoozed_payload(tx: &crate::push_text::Texts, group_id: &str, folder: &str, uid: Option<u32>, subject: &str) -> Payload {
+    let folder_label = tx.folder(folder);
+    let no_subject = tx.get("mail.noSubject", &[]);
+    let subject = if subject.is_empty() { no_subject.as_str() } else { subject };
     let enc_folder = urlencoding_component(folder);
     let hash = match uid {
         Some(uid) => format!("#/mail/{enc_folder}/{uid}"),
         None => format!("#/mail/{enc_folder}"),
     };
     Payload {
-        title: format!("Snoozed: {subject}"),
-        body: format!("Back in {folder_label}"),
+        title: tx.get("snooze.title", &[("subject", subject)]),
+        body: tx.get("snooze.body", &[("folder", &folder_label)]),
         tag: format!("rav-snooze-{group_id}"),
         hash,
         icon: None,
@@ -1406,11 +1429,12 @@ fn snoozed_payload(group_id: &str, folder: &str, uid: Option<u32>, subject: &str
     }
 }
 
-fn follow_up_payload(id: &str, uid: Option<u32>, subject: &str, days: i64) -> Payload {
-    let subject = if subject.is_empty() { "(no subject)" } else { subject };
-    let body = if days == 1 { "No reply in 1 day; back in Inbox".to_string() } else { format!("No reply in {days} days; back in Inbox") };
+fn follow_up_payload(tx: &crate::push_text::Texts, id: &str, uid: Option<u32>, subject: &str, days: i64) -> Payload {
+    let no_subject = tx.get("mail.noSubject", &[]);
+    let subject = if subject.is_empty() { no_subject.as_str() } else { subject };
+    let body = tx.plural("followUp.body", u64::try_from(days).unwrap_or(0), &[("folder", &tx.folder("INBOX"))]);
     Payload {
-        title: format!("No reply: {subject}"),
+        title: tx.get("followUp.title", &[("subject", subject)]),
         body,
         tag: format!("rav-follow-up-{id}"),
         hash: match uid {
@@ -1462,8 +1486,11 @@ fn fit_web(payload: &Payload) -> serde_json::Result<Vec<u8>> {
 fn fit_native(payload: &Payload) -> Option<Vec<u8>> {
     let max = crate::native_push::MAX_PLAINTEXT;
     let mut p = payload.clone();
-    // The app's sound follows the phone's notification channels.
+    // The app's sound follows the phone's notification channels, its words
+    // the phone's language.
     p.silent = false;
+    p.lang = None;
+    p.count_titles = None;
     // Pictures go first: the text matters more.
     let shed: [fn(&mut Payload); 2] = [|p| p.image = None, |p| p.avatar = None];
     for strip in shed {
@@ -1592,14 +1619,25 @@ fn encrypt_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+    const EN: crate::push_text::Texts = crate::push_text::Texts::EN;
+
+    /// A payload as the app gets it: no language or count titles (it words
+    /// those in the phone's language).
+    fn for_app(p: &Payload) -> Payload {
+        Payload { lang: None, count_titles: None, ..p.clone() }
+    }
 
     #[cfg(feature = "matrix")]
     #[test]
     fn chat_titles_are_clipped() {
-        assert_eq!(chat_title("Anna", "Family"), "Anna in Family");
-        assert_eq!(chat_title("Anna", "Anna"), "Anna");
+        assert_eq!(chat_title(&EN, "Anna", "Family"), "Anna in Family");
+        assert_eq!(chat_title(&EN, "Anna", "Anna"), "Anna");
+        let sv = crate::push_text::Texts::new("sv");
+        assert_eq!(chat_title(&sv, "Anna", "Familjen"), "Anna i Familjen");
+        let p = chat_payload(&sv, &chat_msg(None, None), false, &|_| None);
+        assert_eq!(p.body, "Nytt meddelande");
         let long = "x".repeat(5000);
-        let t = chat_title(&long, &long);
+        let t = chat_title(&EN, &long, &long);
         assert!(t.chars().count() <= CHAT_NAME_CHARS + 1, "{}", t.len());
     }
 
@@ -1676,10 +1714,10 @@ mod tests {
     #[test]
     fn long_payloads_are_cut_to_fit_the_app_limit() {
         let max = crate::native_push::MAX_PLAINTEXT;
-        let small = build_payload("INBOX", 1, Some("Ann"), Some("Hello"), Some(1));
-        assert_eq!(fit_native(&small).unwrap(), serde_json::to_vec(&small).unwrap());
+        let small = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hello"), Some(1));
+        assert_eq!(fit_native(&small).unwrap(), serde_json::to_vec(&for_app(&small)).unwrap());
         // Several new: the body (latest sender and subject) goes first.
-        let p = build_payload("INBOX", 3, Some("Ann"), Some(&"ä\"".repeat(2000)), Some(1));
+        let p = build_payload(&EN, "INBOX", 3, Some("Ann"), Some(&"ä\"".repeat(2000)), Some(1));
         let json = fit_native(&p).unwrap();
         assert!(json.len() <= max, "{}", json.len());
         let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
@@ -1687,7 +1725,7 @@ mod tests {
         assert!(v["body"].as_str().unwrap().starts_with("Ann – ä\"ä\"") && v["body"].as_str().unwrap().ends_with('…'));
         assert_eq!(v["hash"], "#/mail/INBOX");
         // One new: the subject is in the title; the folder (body) goes, then the title is cut.
-        let p = build_payload("INBOX", 1, Some("Ann"), Some(&"€".repeat(3000)), Some(7));
+        let p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some(&"€".repeat(3000)), Some(7));
         let v: serde_json::Value = serde_json::from_slice(&fit_native(&p).unwrap()).unwrap();
         assert_eq!(v["body"], "");
         assert!(v["title"].as_str().unwrap().ends_with("€…"));
@@ -1697,14 +1735,14 @@ mod tests {
     #[test]
     fn pictures_are_dropped_before_text_when_the_payload_is_too_long() {
         let max = crate::native_push::MAX_PLAINTEXT;
-        let mut p = build_payload("INBOX", 1, Some("Ann"), Some(&"x".repeat(1900)), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some(&"x".repeat(1900)), Some(1));
         p.avatar = Some(format!("/api/push/img/{}", "a".repeat(300)));
         p.image = Some(format!("/api/push/img/{}", "t".repeat(300)));
         let v: serde_json::Value = serde_json::from_slice(&fit_native(&p).unwrap()).unwrap();
         assert!(v.get("image").is_none() && v.get("avatar").is_none());
         assert!(v["title"].as_str().unwrap().len() > 1000, "the text is kept");
         // Short text: pictures stay.
-        let mut p = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
         p.avatar = Some("/api/push/img/x".into());
         let json = fit_native(&p).unwrap();
         assert!(json.len() <= max);
@@ -1713,7 +1751,7 @@ mod tests {
 
     #[test]
     fn web_pushes_drop_pictures_before_they_get_too_long() {
-        let mut p = build_payload("INBOX", 1, Some("Ann"), Some(&"x".repeat(3000)), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some(&"x".repeat(3000)), Some(1));
         p.avatar = Some(format!("/api/push/img/{}", "a".repeat(400)));
         p.image = Some(format!("/api/push/img/{}", "t".repeat(400)));
         let v: serde_json::Value = serde_json::from_slice(&fit_web(&p).unwrap()).unwrap();
@@ -1725,7 +1763,7 @@ mod tests {
         assert!(v.get("image").is_none() && v.get("avatar").is_none());
         assert!(v["title"].as_str().unwrap().len() >= 3000, "the text is kept");
         // Short: as it is.
-        let mut p = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
         p.avatar = Some("/api/push/img/x".into());
         p.image = Some("/api/push/img/y".into());
         assert_eq!(fit_web(&p).unwrap(), serde_json::to_vec(&p).unwrap());
@@ -1770,7 +1808,7 @@ mod tests {
     #[cfg(feature = "matrix")]
     #[test]
     fn chat_payloads_carry_the_conversation_and_pictures() {
-        let p = serde_json::to_value(chat_payload(&chat_msg(Some("Look!"), Some("$pic:example.org")), true, &test_sign)).unwrap();
+        let p = serde_json::to_value(chat_payload(&EN, &chat_msg(Some("Look!"), Some("$pic:example.org")), true, &test_sign)).unwrap();
         assert_eq!(p["kind"], "chat");
         assert_eq!(p["tag"], "rav-chat-!fam:example.org");
         assert_eq!((p["sender"].as_str(), p["room"].as_str(), p["group"].as_bool()), (Some("Anna"), Some("Family"), Some(true)));
@@ -1782,7 +1820,7 @@ mod tests {
         // One person: no `group`.
         let mut m = chat_msg(Some("Hi"), None);
         m.group = false;
-        let p = serde_json::to_value(chat_payload(&m, true, &test_sign)).unwrap();
+        let p = serde_json::to_value(chat_payload(&EN, &m, true, &test_sign)).unwrap();
         assert!(p.get("group").is_none() && p.get("image").is_none());
     }
 
@@ -1790,14 +1828,14 @@ mod tests {
     #[test]
     fn no_pictures_when_they_are_off_or_the_message_could_not_be_read() {
         // Pictures off: none at all.
-        let p = serde_json::to_value(chat_payload(&chat_msg(Some("Look!"), Some("$pic:example.org")), false, &test_sign)).unwrap();
+        let p = serde_json::to_value(chat_payload(&EN, &chat_msg(Some("Look!"), Some("$pic:example.org")), false, &test_sign)).unwrap();
         assert!(p.get("avatar").is_none() && p.get("image").is_none());
         // Not decrypted (no preview): no thumbnail, and the text says nothing.
-        let p = serde_json::to_value(chat_payload(&chat_msg(None, Some("$pic:example.org")), true, &test_sign)).unwrap();
+        let p = serde_json::to_value(chat_payload(&EN, &chat_msg(None, Some("$pic:example.org")), true, &test_sign)).unwrap();
         assert!(p.get("image").is_none());
         assert_eq!(p["body"], "New message");
         // No signing key (not set up): no pictures, the push still goes.
-        let p = serde_json::to_value(chat_payload(&chat_msg(Some("x"), Some("$pic:example.org")), true, &|_| None)).unwrap();
+        let p = serde_json::to_value(chat_payload(&EN, &chat_msg(Some("x"), Some("$pic:example.org")), true, &|_| None)).unwrap();
         assert!(p.get("avatar").is_none() && p.get("image").is_none());
     }
 
@@ -1880,7 +1918,7 @@ mod tests {
         assert!(push.has_subscriptions(USER));
 
         let started = std::time::Instant::now();
-        let payload = build_payload("INBOX", 1, Some("Ann"), Some("Lunch?"), Some(5));
+        let payload = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Lunch?"), Some(5));
         push.deliver(USER, &push.store.list(USER).await, &payload).await.unwrap();
         assert!(started.elapsed() < Duration::from_secs(1), "a slow relay answer does not hold up the rest");
 
@@ -1890,7 +1928,7 @@ mod tests {
         assert_eq!(bodies[0]["kind"], "mail");
         assert_eq!(bodies[0]["push_ref"], "okref-0123456789abcdef");
         let data = B64.decode(bodies[0]["data"].as_str().unwrap()).unwrap();
-        assert_eq!(decrypt(&secret, &auth, &data), serde_json::to_vec(&payload).unwrap());
+        assert_eq!(decrypt(&secret, &auth, &data), serde_json::to_vec(&for_app(&payload)).unwrap());
         assert!(push.last_sent(USER).is_some());
 
         // One unknown_ref does not drop a device: it is marked, and kept.
@@ -1932,7 +1970,7 @@ mod tests {
 
     #[test]
     fn unread_is_in_the_payload_only_when_known() {
-        let mut p = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
         assert!(serde_json::to_value(&p).unwrap().get("unread").is_none());
         p.unread = Some(7);
         assert_eq!(serde_json::to_value(&p).unwrap()["unread"], 7);
@@ -2001,7 +2039,7 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 1);
 
         // A mail push carries the count, to browsers and apps alike, and counts as delivered.
-        let mut mail = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(9));
+        let mut mail = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hi"), Some(9));
         mail.unread = Some(5);
         push.deliver(USER, &push.store.list(USER).await, &mail).await.unwrap();
         assert_eq!(browser_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
@@ -2011,11 +2049,23 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&decrypt(&secret, &auth, &data)).unwrap();
         assert_eq!((v["kind"].as_str(), v["unread"].as_u64()), (None, Some(5)));
         assert!(!push.badges.lock().unwrap()[USER].wanted(5));
+
+        // Mail notifications off and no chat: the badge is left alone.
+        db::pool::with_user_db(&pool, USER, |c| {
+            db::notification_preferences::update_preferences(c, &db::notification_preferences::UpdateNotificationPreferences { enabled: Some(false), ..Default::default() })
+                .map(|_| ())
+                .map_err(String::from)
+        })
+        .await
+        .unwrap();
+        push.badges.lock().unwrap().clear();
+        push.push_badge(USER).await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 2, "no badge push");
     }
 
     #[test]
     fn silent_is_in_the_payload_only_when_set_and_never_for_the_app() {
-        let mut p = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
         assert!(serde_json::to_value(&p).unwrap().get("silent").is_none());
         p.silent = true;
         assert_eq!(serde_json::to_value(&p).unwrap()["silent"], true);
@@ -2057,6 +2107,7 @@ mod tests {
                     &db::notification_preferences::UpdateNotificationPreferences { enabled: Some(true), sound: Some(sound), folders: None, ..Default::default() },
                 )
                 .map(|_| ())
+                .map_err(String::from)
             })
         };
         let last_browser = || -> serde_json::Value {
@@ -2084,9 +2135,117 @@ mod tests {
     }
 
     #[test]
+    fn each_kind_follows_its_switch_and_do_not_disturb_holds_all_but_reminders() {
+        use db::notification_preferences::Dnd;
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-22T23:00:00Z").unwrap().with_timezone(&chrono::Utc);
+        let all = [Kind::Mail, Kind::Chat, Kind::Reminder, Kind::Board, Kind::Notice];
+        let on = NotificationPreferences::default();
+        assert!(all.iter().all(|k| allowed(&on, *k, None, now)), "a user who changed nothing gets everything");
+        // Mail off before the other switches came: reminders, boards and notices off too, chat not.
+        let mail_off = NotificationPreferences { enabled: false, reminders_enabled: false, boards_enabled: false, notices_enabled: false, ..Default::default() };
+        assert_eq!(all.map(|k| allowed(&mail_off, k, None, now)), [false, true, false, false, false]);
+        for (k, p) in [
+            (Kind::Reminder, NotificationPreferences { reminders_enabled: false, ..Default::default() }),
+            (Kind::Board, NotificationPreferences { boards_enabled: false, ..Default::default() }),
+            (Kind::Notice, NotificationPreferences { notices_enabled: false, ..Default::default() }),
+            (Kind::Chat, NotificationPreferences { chat_enabled: false, ..Default::default() }),
+        ] {
+            assert_eq!(all.map(|x| allowed(&p, x, None, now)), all.map(|x| x != k), "{k:?} alone off");
+        }
+        // 23:00 UTC is in a 22–07 window; reminders still come.
+        let quiet = NotificationPreferences { dnd: Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None, until: None }, ..Default::default() };
+        assert_eq!(all.map(|k| allowed(&quiet, k, None, now)), [false, false, true, false, false]);
+        // In New York it is 18:00: not quiet there.
+        assert!(all.iter().all(|k| allowed(&quiet, *k, Some("America/New_York"), now)));
+        // A reminder that is off stays off during the window too.
+        let quiet_no_reminders = NotificationPreferences { reminders_enabled: false, ..quiet.clone() };
+        assert!(!allowed(&quiet_no_reminders, Kind::Reminder, None, now));
+    }
+
+    #[tokio::test]
+    async fn pushes_respect_the_kind_switches_and_do_not_disturb_but_the_test_push_goes() {
+        let (_tmp, dir, pool) = setup();
+        let hits = Arc::new(std::sync::Mutex::new(Vec::<Vec<u8>>::new()));
+        let got = Arc::clone(&hits);
+        let app = axum::Router::new().fallback(move |body: axum::body::Bytes| {
+            got.lock().unwrap().push(body.to_vec());
+            async { axum::http::StatusCode::CREATED }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let browser = format!("http://{}/push/abc", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let store = PushStore::new(&dir, Arc::clone(&pool));
+        let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let mut push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), None, Arc::clone(&pool));
+        push.allow_test_endpoints = true;
+        let (_, bpublic, _, bauth_b64) = test_keys();
+        push.store.add(USER, Subscription { endpoint: browser, keys: SubscriptionKeys { p256dh: bpublic, auth: bauth_b64 } }).await.unwrap();
+        let set = |d: db::notification_preferences::UpdateNotificationPreferences| {
+            db::pool::with_user_db(&pool, USER, move |c| db::notification_preferences::update_preferences(c, &d).map(|_| ()).map_err(String::from))
+        };
+        let reminder = crate::calendar::reminders::DueReminder {
+            id: "ev-1".into(),
+            ical_uid: None,
+            title: "Dentist".into(),
+            start: "2026-12-03T09:00:00Z".into(),
+            location: String::new(),
+            meeting_url: None,
+            minutes_before: 10,
+        };
+        let count = || hits.lock().unwrap().len();
+        let send_all = || async {
+            push.push_reminder(USER, &reminder).await.unwrap();
+            push.push_task(USER, 1, "t1", &crate::push_text::BoardNotice::Assigned { by: "Alex", card: "#4" }).await.unwrap();
+            let bundle = crate::tasks::digest::Bundle { actors: Vec::new(), task: None };
+            push.push_board(USER, 1, &crate::push_text::BoardNotice::Changes { board: "Board", bundle: &bundle }).await.unwrap();
+            push.push_notice(USER, "rav-webhook-1", &crate::push_text::Notice::WebhookOff { name: "Hook", reason: "gone" }, "#/settings/webhooks").await.unwrap();
+            push.push_snoozed(USER, "g1", "INBOX", Some(3), "Hi").await.unwrap();
+        };
+
+        send_all().await;
+        assert_eq!(count(), 5, "all on by default");
+
+        // Mail off: snoozed mail stops; the others are their own now.
+        set(db::notification_preferences::UpdateNotificationPreferences { enabled: Some(false), ..Default::default() }).await.unwrap();
+        send_all().await;
+        assert_eq!(count(), 9);
+        // Each off by its own switch.
+        set(db::notification_preferences::UpdateNotificationPreferences {
+            reminders_enabled: Some(false),
+            boards_enabled: Some(false),
+            notices_enabled: Some(false),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        send_all().await;
+        assert_eq!(count(), 9, "nothing");
+
+        // All on, and Do not disturb around the clock (00:00–23:59): only the reminder comes, and the test push.
+        set(db::notification_preferences::UpdateNotificationPreferences {
+            enabled: Some(true),
+            reminders_enabled: Some(true),
+            boards_enabled: Some(true),
+            notices_enabled: Some(true),
+            dnd: Some(db::notification_preferences::DndChange { on: Some(true), start: Some("00:00".into()), end: Some("23:59".into()), tz: None, until: None }),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        // Unless the clock is at 23:59 exactly, this window covers now.
+        let at_edge = chrono::Utc::now().format("%H:%M").to_string() == "23:59";
+        send_all().await;
+        if !at_edge {
+            assert_eq!(count(), 10, "the reminder only");
+        }
+        push.push_test(USER).await.unwrap();
+        assert_eq!(count(), if at_edge { 15 } else { 11 }, "the test push always goes");
+    }
+
+    #[test]
     fn calendar_and_test_pushes_wake_with_their_kind() {
         assert_eq!(crate::native_push::kind_for(Some("reminder")), "calendar");
-        assert_eq!(crate::native_push::kind_for(snoozed_payload("g", "INBOX", None, "s").kind.as_deref()), "mail");
+        assert_eq!(crate::native_push::kind_for(snoozed_payload(&EN, "g", "INBOX", None, "s").kind.as_deref()), "mail");
     }
 
     #[test]
@@ -2100,7 +2259,7 @@ mod tests {
             meeting_url: None,
             minutes_before: 10,
         };
-        let p = reminder_payload(&r, true);
+        let p = reminder_payload(&EN, &r, true);
         assert_eq!(p.title.chars().count(), REMINDER_TEXT_CHARS + 1);
         assert_eq!(p.location.as_ref().unwrap().chars().count(), REMINDER_TEXT_CHARS + 1);
         assert_eq!(p.tag, "rav-cal-ev-1-2026-12-03T09:00:00Z-10");
@@ -2110,9 +2269,9 @@ mod tests {
 
     #[test]
     fn reminders_over_the_cap_are_summed_up_in_one_push() {
-        let p = more_reminders_payload(2980, 1_800_000_000, true);
+        let p = more_reminders_payload(&EN, 2980, 1_800_000_000, true);
         assert_eq!(p.title, "And 2980 more reminders");
-        assert_eq!(more_reminders_payload(1, 0, true).title, "And 1 more reminder");
+        assert_eq!(more_reminders_payload(&EN, 1, 0, true).title, "And 1 more reminder");
         assert_eq!((p.kind.as_deref(), p.start.as_deref(), p.hash.as_str()), (Some("reminder"), None, "#/calendar"));
         assert!(p.tag.starts_with("rav-cal-more-"));
         assert!(fit_native(&p).is_some());
@@ -2120,7 +2279,7 @@ mod tests {
 
     #[test]
     fn snoozed_payload_names_the_subject_and_opens_the_message() {
-        let p = snoozed_payload("g1", "INBOX", Some(12), "Lunch?");
+        let p = snoozed_payload(&EN, "g1", "INBOX", Some(12), "Lunch?");
         assert_eq!(p.title, "Snoozed: Lunch?");
         assert_eq!(p.body, "Back in Inbox");
         assert_eq!(p.hash, "#/mail/INBOX/12");
@@ -2129,12 +2288,61 @@ mod tests {
 
     #[test]
     fn follow_up_payload_says_why_the_message_is_back() {
-        let p = follow_up_payload("f1", Some(7), "Offer", 3);
+        let p = follow_up_payload(&EN, "f1", Some(7), "Offer", 3);
         assert_eq!(p.title, "No reply: Offer");
         assert_eq!(p.body, "No reply in 3 days; back in Inbox");
         assert_eq!(p.hash, "#/mail/INBOX/7");
         assert_eq!(p.tag, "rav-follow-up-f1");
-        assert_eq!(follow_up_payload("f2", None, "", 1).body, "No reply in 1 day; back in Inbox");
+        assert_eq!(follow_up_payload(&EN, "f2", None, "", 1).body, "No reply in 1 day; back in Inbox");
+    }
+
+    /// Each kind's words in the user's language: English as before, and
+    /// Swedish for one who reads Rave in Swedish.
+    #[test]
+    fn pushes_are_worded_in_the_users_language() {
+        let sv = crate::push_text::Texts::new("sv");
+        let p = build_payload(&sv, "INBOX", 3, Some("Alice"), Some(""), Some(1));
+        assert_eq!((p.title.as_str(), p.body.as_str()), ("3 nya mejl i Inkorg", "Alice – (inget ämne)"));
+        let p = build_payload(&sv, "INBOX", 1, Some("Alice"), Some("Lunch"), Some(1));
+        assert_eq!((p.title.as_str(), p.body.as_str()), ("Alice – Lunch", "Inkorg"));
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!(v["lang"], "sv");
+        assert_eq!(v["count_titles"], serde_json::json!({ "one": "{count} nytt mejl", "other": "{count} nya mejl" }));
+        let en = serde_json::to_value(build_payload(&EN, "INBOX", 1, Some("A"), Some("S"), None)).unwrap();
+        assert_eq!((en["lang"].as_str(), en["count_titles"]["other"].as_str()), (Some("en"), Some("{count} new emails")));
+
+        let s = snoozed_payload(&sv, "g", "INBOX", None, "Offert");
+        assert_eq!((s.title.as_str(), s.body.as_str()), ("Snoozad: Offert", "Tillbaka i Inkorg"));
+        let f = follow_up_payload(&sv, "f", None, "Offert", 1);
+        assert_eq!((f.title.as_str(), f.body.as_str()), ("Inget svar: Offert", "Inget svar på 1 dag; tillbaka i Inkorg"));
+        let m = more_reminders_payload(&sv, 2, 0, true);
+        assert_eq!((m.title.as_str(), m.body.as_str()), ("Och 2 påminnelser till", "Öppna kalendern och uppgifterna för att se dem"));
+        let r = crate::calendar::reminders::DueReminder {
+            id: "e".into(),
+            ical_uid: None,
+            title: "Tandläkare".into(),
+            start: "2026-12-03T09:00:00Z".into(),
+            location: String::new(),
+            meeting_url: None,
+            minutes_before: 0,
+        };
+        let p = reminder_payload(&sv, &r, true);
+        assert_eq!((p.body.as_str(), p.lang.as_deref()), ("Nu", Some("sv")));
+        assert_eq!(reminder_payload(&EN, &r, true).body, "Now");
+
+        // The app words counts and times in the phone's language itself.
+        let app: serde_json::Value = serde_json::from_slice(&fit_native(&build_payload(&sv, "INBOX", 2, None, Some("S"), None)).unwrap()).unwrap();
+        assert!(app.get("lang").is_none() && app.get("count_titles").is_none());
+        assert_eq!(app["title"], "2 nya mejl i Inkorg");
+    }
+
+    #[test]
+    fn the_test_push_tells_the_time_in_the_users_zone() {
+        let sent = chrono::DateTime::parse_from_rfc3339("2026-12-22T10:15:30Z").unwrap().with_timezone(&chrono::Utc);
+        assert_eq!(sent_time(sent, Some("Europe/Stockholm")), "11:15:30");
+        assert_eq!(sent_time(sent, None), "10:15:30 UTC");
+        assert_eq!(sent_time(sent, Some("Nowhere/Else")), "10:15:30 UTC");
+        assert_eq!(crate::push_text::Texts::new("sv").get("test.body", &[("time", "11:15:30")]), "Skickad 11:15:30");
     }
 
     #[test]
@@ -2148,9 +2356,9 @@ mod tests {
 
     #[test]
     fn payload_names_sender_and_subject() {
-        let p = build_payload("INBOX", 1, Some("Clas Ohlson"), Some("Jul"), Some(42));
+        let p = build_payload(&EN, "INBOX", 1, Some("Clas Ohlson"), Some("Jul"), Some(42));
         assert_eq!((p.title.as_str(), p.body.as_str(), p.hash.as_str()), ("Clas Ohlson – Jul", "Inbox", "#/mail/INBOX/42"));
-        let p = build_payload("K&APY-p", 3, Some("A"), Some("S"), Some(1));
+        let p = build_payload(&EN, "K&APY-p", 3, Some("A"), Some("S"), Some(1));
         assert_eq!(p.title, "3 new emails in Köp");
         assert_eq!(p.body, "A – S");
         assert_eq!(p.hash, "#/mail/K%26APY-p");
@@ -2160,14 +2368,14 @@ mod tests {
     /// adds them up), apart from the unread count for the badge.
     #[test]
     fn mail_pushes_carry_their_new_count() {
-        let mut p = build_payload("INBOX", 3, Some("A"), Some("S"), Some(1));
+        let mut p = build_payload(&EN, "INBOX", 3, Some("A"), Some("S"), Some(1));
         p.unread = Some(347);
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!((v["count"].as_u64(), v["unread"].as_u64()), (Some(3), Some(347)));
         let app: serde_json::Value = serde_json::from_slice(&fit_native(&p).unwrap()).unwrap();
         assert_eq!(app["count"], 3);
         assert!(serde_json::to_value(badge_payload(5, None)).unwrap().get("count").is_none());
-        assert!(serde_json::to_value(follow_up_payload("x", Some(1), "S", 2)).unwrap().get("count").is_none());
+        assert!(serde_json::to_value(follow_up_payload(&EN, "x", Some(1), "S", 2)).unwrap().get("count").is_none());
     }
 
     const USER: &str = "ab12";
@@ -2274,7 +2482,7 @@ mod tests {
             keys: SubscriptionKeys { p256dh: public, auth: auth_b64 },
         };
         push.store.add(USER, bad).await.unwrap();
-        let payload = build_payload("INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
+        let payload = build_payload(&EN, "INBOX", 1, Some("Ann"), Some("Hi"), Some(1));
         push.deliver(USER, &push.store.list(USER).await, &payload).await.unwrap();
         assert!(push.store.list(USER).await.web.is_empty(), "the invalid subscription is pruned");
     }

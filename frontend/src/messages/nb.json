@@ -169,7 +169,8 @@
   "notifications": {
     "newMessages": "{count, plural, one {# ny e-post i {folder}} other {# nye e-poster i {folder}}}",
     "noSubject": "(uten emne)",
-    "view": "Vis"
+    "view": "Vis",
+    "settingsLink": "Varselinnstillinger…"
   },
   "settings": {
     "reading": {
@@ -197,6 +198,9 @@
       "afterDeleteDescription": "Hva leseruten viser når du sletter den åpne meldingen eller merker den som søppelpost, også med en hurtigtast.",
       "afterDeleteNext": "Åpne neste melding",
       "afterDeleteList": "Tilbake til meldingslisten",
+      "snooze": "Utsett e-post",
+      "snoozeDescription": "Utsett skjuler e-post til senere; den kommer tilbake som ulest med et varsel.",
+      "snoozeOpen": "Åpne Utsatt",
       "quickFilters": "Hurtigfiltre",
       "quickFiltersDescription": "Knappene Uleste, Stjernemerket og Vedlegg over meldingslisten og søkeresultatene. Velg hvilke som vises, eller skjul raden. Lagres med kontoen din.",
       "quickFilterChips": "Knapper som vises",
@@ -305,33 +309,27 @@
     },
     "notifications": {
       "title": "Varsler",
-      "description": "Varsler når ny e-post kommer og påminnelser om kalenderhendelser, på denne og de andre enhetene dine.",
+      "description": "Varsler på telefonene og datamaskinene dine: ny e-post og chatmeldinger, påminnelser, tavler og meldinger om kontoen din.",
       "loading": "Laster inn varselinnstillinger …",
       "updateFailed": "Kunne ikke oppdatere: {error}",
       "permissionRequired": "Tillatelse i nettleseren kreves",
       "permissionDescription": "Tillat denne nettleseren å vise varsler.",
       "allow": "Tillat",
       "blocked": "Varsler er blokkert i denne nettleseren. Tillat dem i nettleserens nettstedsinnstillinger for å få varsler her.",
-      "newMail": "Ny e-post",
-      "enabled": "Varsler om ny e-post",
-      "enabledDescription": "På alle enhetene dine",
+      "enabled": "E-post",
+      "enabledDescription": "Ny e-post i mappene du velger nedenfor, på alle enhetene dine.",
       "thisDevice": "På denne enheten",
       "thisDeviceDescription": "Varsler i denne nettleseren. Slår du dem av her, påvirkes ikke de andre enhetene dine.",
       "sound": "Varsellyd",
       "soundOn": "I nettlesere. Appen følger telefonens varselinnstillinger.",
-      "soundOff": "Slå på varsler for å bruke lyd",
       "pictures": "Vis bilder i varsler",
       "picturesDescription": "Avsenderens bilde og en liten forhåndsvisning av bilder i chatter. Av: bare tekst.",
       "folders": "Varsle for mapper",
       "foldersDescription": "Hvilke mapper som gir varsler. Søppelpost og Papirkurv gjør aldri det.",
-      "quietHours": "Stilletid",
-      "quietHoursSectionDescription": "Ingen varsler i et tidsrom. Meldinger inne i Rave vises fortsatt.",
-      "quietHoursDescription": "Demp varsler mellom tidspunktene nedenfor",
       "from": "Fra",
       "to": "Til",
       "overnight": "Over natten",
       "sameDay": "Samme dag",
-      "test": "Test",
       "testNotification": "Testvarsel",
       "testDescription": "Sendes til alle enhetene dine. Send ett senere og lås telefonen for å se hvor lang tid det tar.",
       "sendNow": "Send nå",
@@ -347,7 +345,45 @@
       "appEnable": "Slå på",
       "appDisable": "Slå av",
       "appDisabled": "Varsler slått av på denne enheten",
-      "appDisableFailed": "Kunne ikke slå dem av: {error}"
+      "appDisableFailed": "Kunne ikke slå dem av: {error}",
+      "sections": {
+        "thisDevice": "Denne enheten",
+        "soundPictures": "Lyd og bilder",
+        "kinds": "Hva som varsler deg",
+        "kindsDescription": "Hver type har sin egen bryter; radene under gjelder én ting om gangen."
+      },
+      "soundApp": "Lyd og vibrering",
+      "soundAppDescription": "Stilles inn per type (E-post, Chat, Kalender, Oppgaver) i Androids innstillinger for Rave-appen.",
+      "doNotDisturb": "Ikke forstyrr",
+      "doNotDisturbDescription": "Ingen varsler på noen enhet mellom disse tidene. Kalenderpåminnelser kommer likevel.",
+      "doNotDisturbRow": "På alle enhetene dine, i kalenderens tidssone",
+      "doNotDisturbImported": "Ikke forstyrr gjelder nå alle enhetene dine",
+      "muteEverything": "Demp alt en stund",
+      "muteEverythingDescription": "Alle enheter, fra nå av, også utenfor tidene over. Kalenderpåminnelser kommer likevel.",
+      "rows": {
+        "mailComesBack": "Utsatt e-post og påminnelser om manglende svar varsler når de kommer tilbake.",
+        "mutedConversations": "Dempede samtaler ({count})",
+        "mutedConversationsNone": "Ingen dempede samtaler. Demp en fra ⋯-menyen dens.",
+        "mutedOn": "Dempet {date}",
+        "unmuteNamed": "Opphev demping for {name}",
+        "chat": "Chat",
+        "chatDescription": "Nye chatmeldinger, på alle enhetene dine; demp enkeltnettverk eller pålogginger nedenfor.",
+        "reminders": "Kalender og oppgaver",
+        "remindersDescription": "Påminnelser om hendelser og oppgaver. De kommer også under Ikke forstyrr.",
+        "remindersEvents": "Påminnelser om hendelser stilles inn per hendelse; abonnerte, CalDAV- og delte kalendere har én for alle hendelsene sine: kalenderens ⋯ → Påminnelser.",
+        "remindersTasks": "Påminnelser om oppgaver stilles inn på hver oppgave.",
+        "openCalendar": "Åpne kalenderen",
+        "boards": "Tavler",
+        "boardsDescription": "Delte tavler, hver som stilt inn nedenfor eller i tavlens Personer-dialog.",
+        "boardsNone": "Ingen delte tavler.",
+        "boardLevel": "Varsler fra {name}",
+        "notices": "Om kontoen din",
+        "noticesDescription": "Nye påloggingstokener og app-passord, tokener som snart utløper, webhooker som er slått av. Vi anbefaler å ha dette på."
+      },
+      "pointerChat": "Varsler for chatter, nettverk og pålogginger finner du under Varsler",
+      "pointerDevices": "Enheter som får varsler står under Varsler",
+      "pointerReminders": "Varsler for påminnelser og Ikke forstyrr finner du under Varsler",
+      "pointerOpen": "Åpne Varsler"
     },
     "identities": {
       "loading": "Laster inn identiteter …",
@@ -791,8 +827,8 @@
       "signOutFailed": "Kunne ikke logge av: {error}",
       "confirmSignOutOthers": "Logge av overalt unntatt på denne enheten?",
       "sessionsSignedOut": "{count, plural, one {# økt logget av} other {# økter logget av}}",
-      "pushDevices": "Push-enheter",
-      "pushDevicesDescription": "Enheter som får varsler om ny e-post og kalenderpåminnelser, også mens Rave er lukket.",
+      "pushDevices": "Enheter som får varsler",
+      "pushDevicesDescription": "Telefoner, datamaskiner og nettlesere som får varslene dine, også mens Rave er lukket.",
       "loadingDevices": "Laster inn enheter …",
       "noDevices": "Ingen enheter. Slå på varsler på en enhet for å legge den til.",
       "added": "Lagt til {time}",
@@ -1403,18 +1439,18 @@
         "keywords": "fulltekst, innhold, dyp indeks, finn"
       },
       "notifications": {
-        "label": "Varsler om ny e-post",
-        "description": "På alle enhetene dine",
-        "keywords": "push, varsler, ny e-post, varsle, kalender, påminnelser"
+        "label": "Varsler om e-post",
+        "description": "Ny e-post, på alle enhetene dine",
+        "keywords": "push, varsler, ny e-post, varsle, innboks, e-post"
       },
       "notificationsThisDevice": {
         "label": "På denne enheten",
         "description": "Varsler bare i denne nettleseren",
-        "keywords": "push, varsler, denne nettleseren, datamaskin, bærbar, stasjonær, slå av her"
+        "keywords": "push, varsler, denne nettleseren, datamaskin, bærbar, stasjonær, slå av her, app"
       },
       "notificationSound": {
         "label": "Varsellyd",
-        "keywords": "lyd, ping, signal"
+        "keywords": "lyd, ping, signal, lydløs, vibrasjon"
       },
       "notificationPictures": {
         "label": "Vis bilder i varsler",
@@ -1424,12 +1460,17 @@
       "notifyFolders": {
         "label": "Varsle for mapper",
         "description": "Hvilke mapper som gir varsler",
-        "keywords": "mapper, innboks"
+        "keywords": "mapper, innboks, delt postboks"
       },
-      "quietHours": {
-        "label": "Stilletid",
-        "description": "Ingen varsler i et tidsrom",
-        "keywords": "ikke forstyrr, natt, stille, lydløs"
+      "mutedConversations": {
+        "label": "Dempede samtaler",
+        "description": "Samtaler som aldri varsler; slå på lyden her",
+        "keywords": "demp, dempet, slå på lyd, samtale, tråd"
+      },
+      "doNotDisturb": {
+        "label": "Ikke forstyrr",
+        "description": "Ingen varsler på noen enhet mellom to tider, eller en stund",
+        "keywords": "stilletid, ikke forstyrr, natt, stille, lydløs, søvn, pause varsler, demp alt"
       },
       "testNotification": {
         "label": "Testvarsel",
@@ -1536,9 +1577,9 @@
         "keywords": "enheter, pålogget, logg av overalt, logg ut, nettlesere"
       },
       "pushDevices": {
-        "label": "Push-enheter",
-        "description": "Enheter som får varsler",
-        "keywords": "varsler, push, telefoner"
+        "label": "Enheter som får varsler",
+        "description": "Telefoner og nettlesere som får varsler; fjern en her",
+        "keywords": "push-enheter, telefoner, varsler, android, fjern enhet"
       },
       "pgpKeys": {
         "label": "PGP-nøkler",
@@ -1740,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chatvarsler",
         "description": "Varsler om nye chatmeldinger, per nettverk",
-        "keywords": "chat, varsler, push, whatsapp, signal, matrix, demp"
+        "keywords": "chat, varsler, push, demp, matrix"
+      },
+      "chatSignIns": {
+        "label": "Varsler per pålogging",
+        "description": "Demp én konto i et nettverk, som jobbens Slack eller et nummer til",
+        "keywords": "konto, arbeidsområde, nummer, telefonnummer, demp nettverk, pålogging"
+      },
+      "mutedChats": {
+        "label": "Chatter med egne varsler",
+        "description": "Dempede chatter, chatter dempet en stund og bare omtaler; slå på lyden her",
+        "keywords": "dempede chatter, demp, slå på lyd, pauset, bare omtaler"
+      },
+      "reminderNotifications": {
+        "label": "Påminnelser",
+        "description": "Kalender- og oppgavepåminnelser på enhetene dine",
+        "keywords": "kalender, hendelse, påminnelse, alarm, oppgave, forfall, minn meg på"
+      },
+      "boardNotifications": {
+        "label": "Varsler fra tavler",
+        "description": "Hver delte tavle: alt, bare det som angår deg, eller dempet",
+        "keywords": "tavle, kort, kommentarer, omtaler, tildelt, alt, bare meg"
+      },
+      "accountNotices": {
+        "label": "Om kontoen din",
+        "description": "Ny tilgang, tokener som snart utløper, webhooker som er slått av",
+        "keywords": "ny tilgang, token, app-passord, sikkerhet, webhook, utløp"
+      },
+      "snooze": {
+        "label": "Utsett e-post",
+        "description": "Skjul e-post til senere; den kommer tilbake med et varsel",
+        "keywords": "utsett, utsatt, senere, minn meg på, skjul til"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chatvarsler",
+        "description": "Stilles inn under Varsler",
+        "keywords": "chat, varsler, push, demp, matrix"
       },
       "chatSearch": {
         "label": "Søkeindeks for chat",
@@ -3138,10 +3214,6 @@
       "retention90": "90 dager",
       "retention365": "1 år",
       "retentionForever": "Alltid",
-      "notifyTitle": "Varsler",
-      "notifyDescription": "Et varsel på enhetene dine når en chatmelding kommer, som for ny e-post. Aldri for dine egne meldinger, chatter du har dempet eller chatten du har åpen.",
-      "notify": "Varsler om nye chatmeldinger",
-      "notifyRowDescription": "På alle enhetene dine; slå av enkeltnettverk nedenfor",
       "notifyOtherRooms": "Andre Matrix-chatter",
       "notifyNetwork": "Varsler fra {network}",
       "notifySaveFailed": "Kunne ikke lagre: {error}",
@@ -3198,11 +3270,11 @@
       "searchDone": "Hele chathistorikken er søkbar ({count, plural, one {# melding} other {# meldinger}})",
       "searchPrivacy": "Rave har en søkeindeks over chattene dine på denne serveren, også over krypterte chatter, slik som indeksen over e-posten din. Den slettes når du kobler fra.",
       "notifyLogin": "Varsler fra {name} ({network})",
-      "mutedTitle": "Dempede chatter",
+      "mutedTitle": "Chatter med egne varsler",
       "mutedDescription": "Chatter du har satt til bare omtaler og svar, slått av eller dempet en stund (fra chattens meny: høyreklikk eller langt trykk). Andre Matrix-apper ser de samme innstillingene.",
       "mutedNone": "Ingen dempede chatter.",
-      "unmute": "Slå på lyden",
-      "unmuteNamed": "Slå på lyden for {name}",
+      "unmute": "Opphev demping",
+      "unmuteNamed": "Opphev demping for {name}",
       "keepDeleted": "Behold meldinger andre sletter",
       "keepDeletedDescription": "Når noen sletter en melding for alle, eller tiden for en forsvinnende melding går ut, beholder Rave en egen kopi, nedtonet og merket, på alle nettverk. Bare fra du slår dette på. Andre har slettet dem med vilje, og den som driver serveren kan lese dem, som resten av chattene dine.",
       "keepDeletedCount": "{count, plural, one {# slettet melding beholdt} other {# slettede meldinger beholdt}}",
@@ -4250,7 +4322,7 @@
     "movedToTrash": "Flyttet til papirkurven",
     "newEvent": "Ny hendelse",
     "newVersion": "En ny versjon av Rave er tilgjengelig",
-    "notificationBanner": "Slå på skrivebordsvarsler for å få beskjed om ny e-post.",
+    "notificationBanner": "Slå på varsler for å få beskjed om ny e-post, chatter og påminnelser.",
     "liveUpdatesOff": "Direkteoppdateringer er av: tilkoblingen til serveren for direkteoppdateringer mislykkes, så ny e-post vises bare hvert minutt. Sjekk at den omvendte proxyen slipper gjennom WebSockets (<link>veiledning for omvendt proxy</link>).",
     "openFolders": "Åpne mapper",
     "reconnecting": "Kobler til på nytt …",
@@ -5710,7 +5782,7 @@
     "tabSignin": "Her ser du postboksene som er logget inn i Rave i denne nettleseren, logger inn i en annen og logger ut.",
     "tabSecurity": "Her bytter du passord og administrerer totrinnsinnlogging, passnøkler og innloggede enheter.",
     "tabAccess": "Her gir du apper, AI-agenter og enheter tilgang til din Rave uten passordet ditt, og ser og tilbakekaller det som har tilgang.",
-    "tabNotifications": "Her velger du hvilke mapper som varsler om ny e-post, stiller inn stille timer og slår på push-varsler.",
+    "tabNotifications": "Her velger du hva som varsler deg (e-post, chat, påminnelser, tavler), stiller inn Ikke forstyrr og ser enhetene som får varsler.",
     "tabSharing": "Her ser du hva andre deler med deg og hva du deler, og slutter å dele."
   },
   "archiveTags": {
@@ -5919,8 +5991,8 @@
       "files": "{count, plural, one {Fil (#)} other {Filer (#)}}",
       "file": "Fil",
       "notify": "Varsler",
-      "notifyOff": "Av",
-      "notifyMe": "Bare meg",
+      "notifyOff": "Dempet",
+      "notifyMe": "Bare det som angår meg",
       "notifyAll": "Alt",
       "notifyHint": "Når et kort tildeles deg, noen kommenterer et av kortene dine eller nevner deg.",
       "notifyHintOff": "Ingenting fra denne tavlen.",
@@ -6493,13 +6565,9 @@
     "sourceFailed": "Kunne ikke hente kilden",
     "notifyAll": "Alle meldinger",
     "notifyMentions": "Bare omtaler og svar",
-    "notifyOff": "Av",
-    "snoozeHour": "Demp i 1 time",
-    "snoozeEight": "Demp i 8 timer",
-    "snoozeMorning": "Demp til i morgen kl. 08:00",
-    "snoozeWeek": "Demp i en uke",
-    "snoozedUntil": "Dempet til {time}",
-    "unsnooze": "Slå på lyden nå",
+    "notifyOff": "Dempet",
+    "mutedUntil": "Dempet til {time}",
+    "unmuteNow": "Opphev demping nå",
     "notifyFailed": "Kunne ikke endre chattens varsler: {error}",
     "directFailed": "Kunne ikke åpne en chat med denne personen: {error}",
     "directConfirmTitle": "Starte en chat med {name}?",
@@ -6510,7 +6578,7 @@
     "directUnsupported": "Rave kan ikke starte en chat med denne personen",
     "notifyMenu": "Varsler for {name}",
     "notifyButton": "Varsler: {state}",
-    "notifyOffLabel": "Varsler av",
+    "notifyOffLabel": "Dempet",
     "notifyMentionsLabel": "Bare omtaler og svar",
     "notifySnoozedLabel": "Dempet en stund",
     "savedMessages": "Lagrede meldinger",
@@ -6595,8 +6663,8 @@
       "account": "Chatter i en av kontoene dine (navn eller nummer)",
       "unread": "Chatter med uleste meldinger",
       "group": "Gruppechatter, eller chatter med én person",
-      "muted": "Dempede eller utsatte chatter",
-      "snoozed": "Utsatte chatter",
+      "muted": "Dempede chatter (helt eller en stund)",
+      "snoozed": "Chatter dempet en stund",
       "lowpriority": "Chatter med lav prioritet",
       "in": "En chat etter navn; med ord søkes bare der",
       "from": "Meldinger fra noen",
@@ -6632,7 +6700,13 @@
     "historyTotal": "Samtaler: {count}",
     "historyProgress": "Fjerner historikk: {done} av {total}",
     "historyRemovedToast": "{count, plural, one {# samtale fjernet fra Rave.} other {# samtaler fjernet fra Rave.}}",
-    "disconnectHistoryLabel": "Chathistorikk"
+    "disconnectHistoryLabel": "Chathistorikk",
+    "muteFor": {
+      "hour": "Demp i 1 time",
+      "eight": "Demp i 8 timer",
+      "morning": "Demp til i morgen kl. 08:00",
+      "week": "Demp i en uke"
+    }
   },
   "mboxExport": {
     "exportConversation": "Eksporter samtalen (mbox)",

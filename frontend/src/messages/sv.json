@@ -169,7 +169,8 @@
   "notifications": {
     "newMessages": "{count, plural, one {# nytt mejl i {folder}} other {# nya mejl i {folder}}}",
     "noSubject": "(inget ämne)",
-    "view": "Visa"
+    "view": "Visa",
+    "settingsLink": "Aviseringsinställningar…"
   },
   "settings": {
     "reading": {
@@ -197,6 +198,9 @@
       "afterDeleteDescription": "Vad läsfönstret visar när du raderar det öppna meddelandet eller markerar det som skräppost, även med ett kortkommando.",
       "afterDeleteNext": "Öppna nästa meddelande",
       "afterDeleteList": "Tillbaka till meddelandelistan",
+      "snooze": "Snooza e-post",
+      "snoozeDescription": "Snooza döljer e-post till senare; den kommer tillbaka oläst med en avisering.",
+      "snoozeOpen": "Öppna Snoozade",
       "quickFilters": "Snabbfilter",
       "quickFiltersDescription": "Knapparna Olästa, Stjärnmärkta och Bilagor ovanför meddelandelistan och sökresultaten. Välj vilka som visas, eller dölj raden. Sparas med ditt konto.",
       "quickFilterChips": "Knappar som visas",
@@ -305,33 +309,27 @@
     },
     "notifications": {
       "title": "Aviseringar",
-      "description": "Aviseringar när ny e-post kommer och påminnelser om kalenderhändelser, på den här och dina andra enheter.",
+      "description": "Aviseringar på dina telefoner och datorer: ny e-post och chatt, påminnelser, tavlor och meddelanden om ditt konto.",
       "loading": "Läser in aviseringsinställningar…",
       "updateFailed": "Kunde inte uppdatera: {error}",
       "permissionRequired": "Webbläsaren behöver tillstånd",
       "permissionDescription": "Låt den här webbläsaren visa aviseringar.",
       "allow": "Tillåt",
       "blocked": "Aviseringar är blockerade i den här webbläsaren. Tillåt dem i webbläsarens webbplatsinställningar för att få aviseringar här.",
-      "newMail": "Ny e-post",
-      "enabled": "Aviseringar om ny e-post",
-      "enabledDescription": "På alla dina enheter",
+      "enabled": "E-post",
+      "enabledDescription": "Ny e-post i mapparna du väljer nedan, på alla dina enheter.",
       "thisDevice": "På den här enheten",
       "thisDeviceDescription": "Aviseringar i den här webbläsaren. Stänger du av dem här påverkas inte dina andra enheter.",
       "sound": "Aviseringsljud",
       "soundOn": "I webbläsare. Appen följer telefonens aviseringsinställningar.",
-      "soundOff": "Slå på aviseringar för att använda ljud",
-      "pictures": "Visa bilder i notiser",
+      "pictures": "Visa bilder i aviseringar",
       "picturesDescription": "Avsändarens bild och en liten förhandsvisning av bilder i chattar. Av: bara text.",
       "folders": "Avisera för mappar",
       "foldersDescription": "Vilka mappar som ger aviseringar. Skräppost och Papperskorg gör det aldrig.",
-      "quietHours": "Tysta timmar",
-      "quietHoursSectionDescription": "Inga aviseringar under ett tidsfönster. Meddelanden i Rave visas ändå.",
-      "quietHoursDescription": "Tysta aviseringar mellan tiderna nedan",
       "from": "Från",
       "to": "Till",
       "overnight": "Över natten",
       "sameDay": "Samma dag",
-      "test": "Test",
       "testNotification": "Testavisering",
       "testDescription": "Skickas till alla dina enheter. Skicka en senare och lås telefonen för att se hur lång tid det tar.",
       "sendNow": "Skicka nu",
@@ -347,7 +345,45 @@
       "appEnable": "Slå på",
       "appDisable": "Stäng av",
       "appDisabled": "Aviseringar avstängda på den här enheten",
-      "appDisableFailed": "Kunde inte stänga av dem: {error}"
+      "appDisableFailed": "Kunde inte stänga av dem: {error}",
+      "sections": {
+        "thisDevice": "Den här enheten",
+        "soundPictures": "Ljud och bilder",
+        "kinds": "Vad som aviserar dig",
+        "kindsDescription": "Varje slag har en egen brytare; raderna under den gäller en sak i taget."
+      },
+      "soundApp": "Ljud och vibration",
+      "soundAppDescription": "Ställs in per slag (E-post, Chatt, Kalender, Uppgifter) i Androids inställningar för Rave-appen.",
+      "doNotDisturb": "Stör ej",
+      "doNotDisturbDescription": "Inga aviseringar på någon enhet mellan tiderna. Kalenderpåminnelser kommer ändå.",
+      "doNotDisturbRow": "På alla dina enheter, i kalenderns tidszon",
+      "doNotDisturbImported": "Stör ej gäller nu alla dina enheter",
+      "muteEverything": "Tysta allt en stund",
+      "muteEverythingDescription": "Alla enheter, från och med nu, även utanför tiderna ovan. Kalenderpåminnelser kommer ändå.",
+      "rows": {
+        "mailComesBack": "Snoozad e-post och påminnelser om uteblivna svar aviserar när de kommer tillbaka.",
+        "mutedConversations": "Tystade konversationer ({count})",
+        "mutedConversationsNone": "Inga tystade konversationer. Tysta en från dess ⋯-meny.",
+        "mutedOn": "Tystad {date}",
+        "unmuteNamed": "Sluta tysta {name}",
+        "chat": "Chatt",
+        "chatDescription": "Nya chattmeddelanden, på alla dina enheter; tysta enskilda nätverk eller inloggningar nedan.",
+        "reminders": "Kalender och uppgifter",
+        "remindersDescription": "Påminnelser om händelser och uppgifter. De kommer även under Stör ej.",
+        "remindersEvents": "Påminnelser om händelser ställs in per händelse; prenumererade, CalDAV- och delade kalendrar har en för alla sina händelser: kalenderns ⋯ → Påminnelser.",
+        "remindersTasks": "Påminnelser om uppgifter ställs in på varje uppgift.",
+        "openCalendar": "Öppna kalendern",
+        "boards": "Tavlor",
+        "boardsDescription": "Delade tavlor, var och en som du ställt in nedan eller i tavlans Personer-dialog.",
+        "boardsNone": "Inga delade tavlor.",
+        "boardLevel": "Aviseringar från {name}",
+        "notices": "Om ditt konto",
+        "noticesDescription": "Nya inloggningstoken och applösenord, token som snart slutar gälla, webhooks som stängts av. Vi rekommenderar att ha detta på."
+      },
+      "pointerChat": "Aviseringar för chattar, nätverk och inloggningar finns under Aviseringar",
+      "pointerDevices": "Enheterna som får aviseringar finns under Aviseringar",
+      "pointerReminders": "Aviseringar för påminnelser och Stör ej finns under Aviseringar",
+      "pointerOpen": "Öppna Aviseringar"
     },
     "identities": {
       "loading": "Läser in identiteter…",
@@ -791,8 +827,8 @@
       "signOutFailed": "Kunde inte logga ut: {error}",
       "confirmSignOutOthers": "Logga ut överallt utom på den här enheten?",
       "sessionsSignedOut": "{count, plural, one {# session har loggats ut} other {# sessioner har loggats ut}}",
-      "pushDevices": "Push-enheter",
-      "pushDevicesDescription": "Enheter som får aviseringar om ny e-post och kalenderpåminnelser, även när Rave är stängt.",
+      "pushDevices": "Enheter som får aviseringar",
+      "pushDevicesDescription": "Telefoner, datorer och webbläsare som får dina aviseringar, även när Rave är stängt.",
       "loadingDevices": "Läser in enheter…",
       "noDevices": "Inga enheter. Slå på aviseringar på en enhet för att lägga till den.",
       "added": "Tillagd {time}",
@@ -1403,33 +1439,38 @@
         "keywords": "fulltext, brödtext, index, hitta, sökning"
       },
       "notifications": {
-        "label": "Aviseringar om ny e-post",
-        "description": "På alla dina enheter",
-        "keywords": "push, notiser, aviseringar, ny e-post, meddela, kalender, påminnelser"
+        "label": "Aviseringar om e-post",
+        "description": "Ny e-post, på alla dina enheter",
+        "keywords": "push, notiser, aviseringar, ny e-post, meddela, inkorg, mejl"
       },
       "notificationsThisDevice": {
         "label": "På den här enheten",
         "description": "Aviseringar bara i den här webbläsaren",
-        "keywords": "push, notiser, den här webbläsaren, dator, laptop, skrivbord, stäng av här"
+        "keywords": "push, notiser, den här webbläsaren, dator, laptop, skrivbord, stäng av här, app"
       },
       "notificationSound": {
         "label": "Aviseringsljud",
-        "keywords": "ljud, signal, pling"
+        "keywords": "ljud, signal, pling, ljudlös, vibration"
       },
       "notificationPictures": {
-        "label": "Visa bilder i notiser",
+        "label": "Visa bilder i aviseringar",
         "description": "Avsändarens bild och en liten förhandsvisning av bilder i chattar. Av: bara text.",
         "keywords": "bilder, avatarer, foton, förhandsvisning, miniatyrer"
       },
       "notifyFolders": {
         "label": "Avisera för mappar",
         "description": "Vilka mappar som aviserar",
-        "keywords": "mappar, inkorg"
+        "keywords": "mappar, inkorg, delad brevlåda"
       },
-      "quietHours": {
-        "label": "Tysta timmar",
-        "description": "Inga aviseringar under en viss tid",
-        "keywords": "stör ej, natt, tyst, ljudlös"
+      "mutedConversations": {
+        "label": "Tystade konversationer",
+        "description": "Konversationer som aldrig aviserar; sluta tysta dem här",
+        "keywords": "tysta, tystad, sluta tysta, konversation, tråd"
+      },
+      "doNotDisturb": {
+        "label": "Stör ej",
+        "description": "Inga aviseringar på någon enhet mellan två tider, eller en stund",
+        "keywords": "tysta timmar, stör ej, natt, tyst, ljudlös, sömn, pausa aviseringar, tysta allt"
       },
       "testNotification": {
         "label": "Testavisering",
@@ -1536,9 +1577,9 @@
         "keywords": "enheter, inloggad, logga ut överallt, webbläsare"
       },
       "pushDevices": {
-        "label": "Push-enheter",
-        "description": "Enheter som får aviseringar",
-        "keywords": "aviseringar, notiser, push, telefoner"
+        "label": "Enheter som får aviseringar",
+        "description": "Telefoner och webbläsare som får aviseringar; ta bort en här",
+        "keywords": "push-enheter, telefoner, aviseringar, notiser, android, ta bort enhet"
       },
       "pgpKeys": {
         "label": "PGP-nycklar",
@@ -1740,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chattaviseringar",
         "description": "Aviseringar om nya chattmeddelanden, per nätverk",
-        "keywords": "chatt, aviseringar, notiser, push, whatsapp, signal, matrix, tysta"
+        "keywords": "chatt, aviseringar, notiser, push, tysta, matrix"
+      },
+      "chatSignIns": {
+        "label": "Aviseringar per inloggning",
+        "description": "Tysta ett konto i ett nätverk, som jobbets Slack eller ett andra nummer",
+        "keywords": "konto, arbetsyta, nummer, telefonnummer, tysta nätverk, inloggning"
+      },
+      "mutedChats": {
+        "label": "Chattar med egna aviseringar",
+        "description": "Tystade chattar, chattar tystade en stund och bara omnämnanden; sluta tysta dem här",
+        "keywords": "tystade chattar, tysta, sluta tysta, pausade, snoozade, bara omnämnanden, tysta i 1 timme"
+      },
+      "reminderNotifications": {
+        "label": "Påminnelser",
+        "description": "Kalender- och uppgiftspåminnelser på dina enheter",
+        "keywords": "kalender, händelse, påminnelse, larm, uppgift, förfaller, påminn mig"
+      },
+      "boardNotifications": {
+        "label": "Aviseringar från tavlor",
+        "description": "Varje delad tavla: allt, bara det som rör dig, eller tystad",
+        "keywords": "tavla, kort, kommentarer, omnämnanden, tilldelad, allt, bara mig"
+      },
+      "accountNotices": {
+        "label": "Om ditt konto",
+        "description": "Ny åtkomst, token som snart slutar gälla, webhooks som stängts av",
+        "keywords": "ny åtkomst, token, applösenord, säkerhet, webhook, utgång"
+      },
+      "snooze": {
+        "label": "Snooza e-post",
+        "description": "Dölj e-post till senare; den kommer tillbaka med en avisering",
+        "keywords": "snooza, snoozad, snoozade, senare, påminn, dölj till"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chattaviseringar",
+        "description": "Ställs in under Aviseringar",
+        "keywords": "chatt, aviseringar, notiser, push, tysta, matrix"
       },
       "chatSearch": {
         "label": "Sökindex för chatt",
@@ -3138,10 +3214,6 @@
       "retention90": "90 dagar",
       "retention365": "1 år",
       "retentionForever": "Alltid",
-      "notifyTitle": "Aviseringar",
-      "notifyDescription": "En avisering på dina enheter när ett chattmeddelande kommer, som för ny e-post. Aldrig för dina egna meddelanden, chattar du tystat eller chatten du har öppen.",
-      "notify": "Aviseringar om nya chattmeddelanden",
-      "notifyRowDescription": "På alla dina enheter; stäng av enskilda nätverk nedan",
       "notifyOtherRooms": "Andra Matrix-chattar",
       "notifyNetwork": "Aviseringar från {network}",
       "notifySaveFailed": "Kunde inte spara: {error}",
@@ -3198,11 +3270,11 @@
       "searchDone": "All chatthistorik går att söka i ({count, plural, one {# meddelande} other {# meddelanden}})",
       "searchPrivacy": "Rave har ett sökindex över dina chattar på den här servern, även över krypterade chattar, precis som indexet över din e-post. Det tas bort när du kopplar från.",
       "notifyLogin": "Aviseringar från {name} ({network})",
-      "mutedTitle": "Tystade chattar",
+      "mutedTitle": "Chattar med egna aviseringar",
       "mutedDescription": "Chattar du satt till bara omnämnanden och svar, stängt av eller tystat en stund (från chattens meny: högerklick eller långt tryck). Andra Matrix-appar ser samma inställningar.",
       "mutedNone": "Inga tystade chattar.",
-      "unmute": "Slå på ljudet",
-      "unmuteNamed": "Slå på ljudet för {name}",
+      "unmute": "Sluta tysta",
+      "unmuteNamed": "Sluta tysta {name}",
       "keepDeleted": "Behåll meddelanden som andra raderar",
       "keepDeletedDescription": "När någon raderar ett meddelande för alla, eller när tiden för ett försvinnande meddelande går ut, behåller Rave en egen kopia, gråtonad och märkt, på alla nätverk. Bara från att du slår på det här. Andra har raderat dem med flit, och den som driver servern kan läsa dem, precis som resten av dina chattar.",
       "keepDeletedCount": "{count, plural, one {# raderat meddelande behållet} other {# raderade meddelanden behållna}}",
@@ -3645,7 +3717,7 @@
     "snoozeUntil": "Snooza till",
     "snoozeUntilDateTime": "Snooza till datum och tid",
     "snoozeUntilEllipsis": "Snooza till…",
-    "snoozedUntil": "Snoozat till {time}",
+    "snoozedUntil": "Snoozad till {time}",
     "thisWeekend": "I helgen",
     "tomorrow": "Imorgon",
     "undoFailed": "Det gick inte att ångra: {error}",
@@ -3654,14 +3726,14 @@
   },
   "mute": {
     "mute": "Tysta",
-    "unmute": "Slå på igen",
+    "unmute": "Sluta tysta",
     "muteConversation": "Tysta konversationen",
     "muteHint": "Nya svar hoppar över inkorgen och ger ingen avisering",
     "muted": "Konversationen tystad",
     "mutedArchived": "Konversationen tystad och arkiverad",
     "unmuted": "Konversationen är inte längre tystad",
     "muteFailed": "Kunde inte tysta: {error}",
-    "unmuteFailed": "Kunde inte slå på igen: {error}",
+    "unmuteFailed": "Kunde inte sluta tysta: {error}",
     "undoFailed": "Ångra misslyckades: {error}",
     "banner": "Konversationen är tystad: nya svar hoppar över inkorgen och ger ingen avisering."
   },
@@ -4250,7 +4322,7 @@
     "movedToTrash": "Flyttat till papperskorgen",
     "newEvent": "Ny händelse",
     "newVersion": "En ny version av Rave finns",
-    "notificationBanner": "Aktivera skrivbordsaviseringar för att få veta när ny e-post kommer.",
+    "notificationBanner": "Slå på aviseringar för ny e-post, chatt och påminnelser.",
     "liveUpdatesOff": "Liveuppdateringar är av: anslutningen till servern för liveuppdateringar misslyckas, så ny e-post visas bara en gång i minuten. Kontrollera att din omvända proxy släpper igenom WebSockets (<link>guide för omvänd proxy</link>).",
     "openFolders": "Öppna mappar",
     "reconnecting": "Återansluter…",
@@ -5710,7 +5782,7 @@
     "tabSignin": "Här ser du brevlådorna som är inloggade i Rave i den här webbläsaren, loggar in i en till och loggar ut.",
     "tabSecurity": "Här byter du lösenord och hanterar tvåstegsinloggning, nycklar och inloggade enheter.",
     "tabAccess": "Här ger du appar, AI-agenter och enheter åtkomst till din Rave utan ditt lösenord, och ser och återkallar det som har det.",
-    "tabNotifications": "Här väljer du vilka mappar som aviserar om ny e-post, ställer in tysta timmar och slår på pushnotiser.",
+    "tabNotifications": "Här väljer du vad som aviserar dig (e-post, chatt, påminnelser, tavlor), ställer in Stör ej och ser enheterna som får aviseringar.",
     "tabSharing": "Här ser du det andra delar med dig och det du delar, och slutar dela."
   },
   "archiveTags": {
@@ -5919,8 +5991,8 @@
       "files": "{count, plural, one {Fil (#)} other {Filer (#)}}",
       "file": "Fil",
       "notify": "Aviseringar",
-      "notifyOff": "Av",
-      "notifyMe": "Bara mig",
+      "notifyOff": "Tystad",
+      "notifyMe": "Bara det som rör mig",
       "notifyAll": "Allt",
       "notifyHint": "När ett kort tilldelas dig, någon kommenterar ett av dina kort eller nämner dig.",
       "notifyHintOff": "Inget från den här tavlan.",
@@ -6440,8 +6512,8 @@
     "savedFilter": "Sparade",
     "savedEmpty": "Inga sparade meddelanden än. Spara ett från dess ⋮-meny.",
     "savedMissing": "Meddelandet finns inte",
-    "followThread": "Få notiser om nya svar",
-    "following": "Du får notiser om nya svar",
+    "followThread": "Få aviseringar om nya svar",
+    "following": "Du får aviseringar om nya svar",
     "followUnsupported": "Chattservern kan inte följa trådar",
     "copyLink": "Kopiera länk",
     "copyMatrixLink": "Kopiera matrix.to-länk",
@@ -6493,13 +6565,9 @@
     "sourceFailed": "Kunde inte hämta källan",
     "notifyAll": "Alla meddelanden",
     "notifyMentions": "Bara omnämnanden och svar",
-    "notifyOff": "Av",
-    "snoozeHour": "Tysta i 1 timme",
-    "snoozeEight": "Tysta i 8 timmar",
-    "snoozeMorning": "Tysta till i morgon 08:00",
-    "snoozeWeek": "Tysta i en vecka",
-    "snoozedUntil": "Tystad till {time}",
-    "unsnooze": "Slå på ljudet nu",
+    "notifyOff": "Tystad",
+    "mutedUntil": "Tystad till {time}",
+    "unmuteNow": "Sluta tysta nu",
     "notifyFailed": "Kunde inte ändra chattens aviseringar: {error}",
     "directFailed": "Kunde inte öppna en chatt med personen: {error}",
     "directConfirmTitle": "Starta en chatt med {name}?",
@@ -6510,7 +6578,7 @@
     "directUnsupported": "Rave kan inte starta en chatt med den här personen",
     "notifyMenu": "Aviseringar för {name}",
     "notifyButton": "Aviseringar: {state}",
-    "notifyOffLabel": "Aviseringar av",
+    "notifyOffLabel": "Tystad",
     "notifyMentionsLabel": "Bara omnämnanden och svar",
     "notifySnoozedLabel": "Tystad en stund",
     "savedMessages": "Sparade meddelanden",
@@ -6595,8 +6663,8 @@
       "account": "Chattar i ett av dina konton (namn eller nummer)",
       "unread": "Chattar med olästa meddelanden",
       "group": "Gruppchattar, eller chattar med en person",
-      "muted": "Tystade eller pausade chattar",
-      "snoozed": "Pausade chattar",
+      "muted": "Tystade chattar (helt eller en stund)",
+      "snoozed": "Chattar tystade en stund",
       "lowpriority": "Chattar med låg prioritet",
       "in": "En chatt efter namn; med ord söks bara där",
       "from": "Meddelanden från någon",
@@ -6632,7 +6700,13 @@
     "historyTotal": "Konversationer: {count}",
     "historyProgress": "Tar bort historik: {done} av {total}",
     "historyRemovedToast": "{count, plural, one {# konversation borttagen från Rave.} other {# konversationer borttagna från Rave.}}",
-    "disconnectHistoryLabel": "Chatthistorik"
+    "disconnectHistoryLabel": "Chatthistorik",
+    "muteFor": {
+      "hour": "Tysta i 1 timme",
+      "eight": "Tysta i 8 timmar",
+      "morning": "Tysta till i morgon 08:00",
+      "week": "Tysta i en vecka"
+    }
   },
   "mboxExport": {
     "exportConversation": "Exportera konversationen (mbox)",

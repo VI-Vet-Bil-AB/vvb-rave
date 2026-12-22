@@ -6,18 +6,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
 import { Switch } from "@/components/ui/switch";
-import { chatIsOn, CHAT_ROOMS_KEY, CHAT_STATE_KEY, useChatBridges, useChatRooms, useChatState, useConnectChat, useDisconnectChat } from "@/hooks/useChat";
+import { chatIsOn, CHAT_ROOMS_KEY, CHAT_STATE_KEY, useChatState, useConnectChat, useDisconnectChat } from "@/hooks/useChat";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
-import { useNotificationPreferences, useUpdateNotificationPreferences } from "@/hooks/useNotificationPreferences";
-import { networkName, roomTitle, type ChatLayoutPref, type ChatMediaRetention } from "@/lib/chat";
+import { networkName, type ChatLayoutPref, type ChatMediaRetention } from "@/lib/chat";
 import { useTranslations } from "@/lib/i18n";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import { STACK_NETWORKS } from "@/components/settings/bridgeNetworks";
-import { RoomAvatar } from "@/components/chat/RoomList";
-import { useSnoozedUntilLabel } from "@/components/chat/RoomNotifyMenu";
-import { useSetRoomNotify } from "@/hooks/useChatNotify";
-import { roomNotify } from "@/lib/chatBadge";
-import { isSnoozed, mutedRooms } from "@/lib/chatNotify";
 import { NetworkBetaBadge } from "./BridgeLoginDialog";
 import { BridgeLoginHost } from "./accounts/ChatAccounts";
 import { ChatAccountsSection } from "./accounts/FeatureAccounts";
@@ -27,6 +21,7 @@ import { ChatSearchIndexSetting } from "./ChatSearchIndex";
 import { announceChatConnect, MatrixAccountSection } from "./MatrixAccount";
 import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 import { SharingPointer } from "./sharing/SharingPointer";
+import { NotificationPointer } from "./notifications/NotificationPointer";
 import { useSavePrefs } from "./useSavePrefs";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 
@@ -109,124 +104,6 @@ function LayoutSetting() {
 }
 
 /**
- * Push notifications for new chat messages: on or off, and per network (the
- * bridges' networks, and Matrix for rooms not bridged). Never for the user's
- * own messages, rooms muted in Matrix or the room open in front.
- */
-function NotifySetting({ bridgesAvailable }: { bridgesAvailable: boolean }) {
-  const t = useTranslations("settings.chat");
-  const { data: prefs } = useNotificationPreferences();
-  const update = useUpdateNotificationPreferences();
-  const bridges = useChatBridges(bridgesAvailable);
-  if (!prefs) return null;
-  const on = prefs.chat_enabled ?? true;
-  const muted = prefs.chat_muted_networks ?? [];
-  const mutedLogins = prefs.chat_muted_logins ?? [];
-  const bridged = [...new Set((bridges.data?.bridges ?? []).map((b) => String(b.network ?? b.id).toLowerCase()))];
-  const networks = bridged.length > 0 ? [...bridged, "matrix"] : [];
-  // Each network's logins (two Slack workspaces, two WhatsApp numbers), each with its own switch.
-  const loginsOf = (network: string) =>
-    (bridges.data?.bridges ?? [])
-      .filter((b) => String(b.network ?? b.id).toLowerCase() === network)
-      .flatMap((b) => b.logins ?? [])
-      .map((l) => ({ ...l, key: (l.mute_key ?? `${network}:${l.id}`).toLowerCase() }));
-  const save = (data: { chat_enabled?: boolean; chat_muted_networks?: string[]; chat_muted_logins?: string[] }) =>
-    update.mutate(data, { onError: (err) => toast.error(t("notifySaveFailed", { error: err.message })) });
-  const setNetwork = (network: string, notify: boolean) =>
-    save({ chat_muted_networks: notify ? muted.filter((n) => n !== network) : [...muted, network] });
-  const setLogin = (key: string, notify: boolean) =>
-    save({ chat_muted_logins: notify ? mutedLogins.filter((k) => k !== key) : [...mutedLogins, key] });
-
-  return (
-    <SettingsSection id="setting-chat-notifications" title={t("notifyTitle")} description={t("notifyDescription")}>
-      <SettingsRow label={t("notify")} description={t("notifyRowDescription")}>
-        <Switch aria-label={t("notify")} checked={on} onChange={(v) => save({ chat_enabled: v })} disabled={update.isPending} />
-      </SettingsRow>
-      {networks.map((n) => {
-        const label = n === "matrix" ? t("notifyOtherRooms") : networkName(n);
-        const networkOn = !muted.includes(n);
-        return (
-          <div key={n}>
-            <SettingsRow label={label} className="py-3 pl-8">
-              <Switch
-                aria-label={t("notifyNetwork", { network: label })}
-                checked={networkOn}
-                onChange={(v) => setNetwork(n, v)}
-                disabled={!on || update.isPending}
-              />
-            </SettingsRow>
-            {loginsOf(n).map((l) => (
-              <SettingsRow key={l.key} label={<span className="font-normal">{l.name}</span>} className="py-2 pl-14">
-                <Switch
-                  aria-label={t("notifyLogin", { name: l.name, network: label })}
-                  checked={!mutedLogins.includes(l.key)}
-                  onChange={(v) => setLogin(l.key, v)}
-                  disabled={!on || !networkOn || update.isPending}
-                />
-              </SettingsRow>
-            ))}
-          </div>
-        );
-      })}
-    </SettingsSection>
-  );
-}
-
-/**
- * The chats muted one by one (a chat's menu): set to mentions only or off by
- * the user, or muted for a while; each with how, and a button to unmute it
- * (a muted-for-a-while chat goes back to what it was, the others to every
- * message).
- */
-function MutedChats() {
-  const t = useTranslations("settings.chat");
-  const tc = useTranslations("chat");
-  const rooms = useChatRooms();
-  const set = useSetRoomNotify();
-  const untilLabel = useSnoozedUntilLabel();
-  const list = mutedRooms(rooms.data?.rooms ?? []);
-  return (
-    <SettingsSection id="setting-chat-muted" title={t("mutedTitle")} description={t("mutedDescription")}>
-      {list.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground" data-testid="chat-muted-empty">
-          {t("mutedNone")}
-        </p>
-      ) : (
-        <ul className="divide-y divide-border" data-testid="chat-muted-list">
-          {list.map((r) => {
-            const snoozed = isSnoozed(r);
-            const how = snoozed && r.snoozed_until ? untilLabel(r.snoozed_until) : roomNotify(r) === "mentions" ? tc("notifyMentions") : tc("notifyOff");
-            return (
-              <li key={r.id} className="flex items-center gap-3 px-4 py-2" data-testid="chat-muted-room">
-                <RoomAvatar room={r} className="size-8" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm">{roomTitle(r)}</div>
-                  <div className="text-xs text-muted-foreground">{how}</div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={set.isPending && set.variables?.room === r.id}
-                  aria-label={t("unmuteNamed", { name: roomTitle(r) })}
-                  onClick={() =>
-                    set.mutate(
-                      { room: r.id, change: snoozed ? { unsnooze: true } : { level: "all" } },
-                      { onError: (err) => toast.error(tc("notifyFailed", { error: err.message })) },
-                    )
-                  }
-                >
-                  {t("unmute")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </SettingsSection>
-  );
-}
-
-/**
  * Settings → Chat: turn chat on (Rave keeps the chats on this server) or off,
  * how messages are laid out, and connect accounts on other networks
  * (WhatsApp, Signal, ...) through the server's bridges.
@@ -300,11 +177,10 @@ export function ChatSettings() {
       )}
       {!!state.mode && (state.external_available !== false || state.external) && <MatrixAccountSection account={state.external ?? null} />}
       {chatIsOn(state) && <LayoutSetting />}
-      {chatIsOn(state) && <NotifySetting bridgesAvailable={state.connected && state.bridges_available} />}
+      {chatIsOn(state) && <NotificationPointer id="setting-chat-notify-pointer" what="chat" target="setting-chat-notifications" />}
       {!demo && <ChatHistory />}
       {chatIsOn(state) && <ChatSearchIndexSetting />}
       {chatIsOn(state) && <ChatKeepDeletedSetting />}
-      {chatIsOn(state) && <MutedChats />}
       <BridgeLoginHost />
       <SharingPointer id="setting-chat-board-sharing" what="board" target="setting-board-sharing" />
     </SettingsPage>

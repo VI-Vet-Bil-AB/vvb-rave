@@ -163,6 +163,26 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   the other folders picked under Settings → Notifications; a click opens the message. Spam and
   Trash never notify. Settings → Notifications can send a test notification now or in 1 or 5
   minutes, stamped with its send time, to see how long a sleeping phone takes to show it.
+- **One set of notification switches** (`db::notification_preferences`): besides mail
+  (`enabled`) and chat, reminders, boards and account notices have switches of their own
+  (`user_meta` keys `notify.reminders`, `notify.boards`, `notify.notices`; no migration). A key
+  that is not set follows the mail switch, so nobody's notifications change until they touch one;
+  changing the mail switch stores the others as they were, so it is mail's alone from then on. Do
+  not disturb is kept on the server (`notify.dnd`: on, start, end, the browser's zone, and `until`
+  for *Mute everything for a while*), read in the calendar's saved zone, else the saved one, else
+  UTC. Every push asks one gate (`WebPush::gate`) for its kind's switch and Do not disturb;
+  reminders come through Do not disturb, the test push always goes. The app badge follows mail or
+  chat (where the user has chat). `GET /api/tasks/boards/notify` lists every shared board's level
+  for the Notifications page. Quiet hours a browser kept in `localStorage` are sent to the server
+  once and dropped.
+- **Pushes in the user's language** (`push_text`): a catalog per interface language
+  (`backend/src/push_text/<lang>.json`, built in), with CLDR plural rules (Russian one/few/many,
+  French 0–1), English for a missing key. The language is the user's chosen one, else on *auto* the
+  browser language last seen (`ui_language:` server meta), else English, cached per user and
+  forgotten when either changes. Board, account and webhook notices pass what happened, so each
+  user's push is worded for them; mail pushes carry `lang` and every plural form of the count
+  title (`count_titles`) for the service worker, which also words reminder times with
+  `Intl.RelativeTimeFormat`. The app's payload leaves both out. Activity log entries stay English.
 - **Mail is watched without an open window**: for users with push notifications or the vacation
   responder on, the server keeps IMAP IDLE and the sync running after the last Rav window closes, so
   notifications and out-of-office replies do not depend on a browser being open somewhere. The IMAP

@@ -1230,13 +1230,8 @@ impl Webhooks {
         tracing::warn!(hook = %hook_id, reason, "Webhook turned off");
         self.wants.lock().unwrap().remove(user);
         if let Some(push) = crate::web_push::global() {
-            let body = match reason {
-                reasons::GONE => "The receiver said it is gone (410).",
-                reasons::TOKEN_REVOKED => "The agent token it belongs to was revoked.",
-                _ => "Deliveries kept failing for a day.",
-            };
-            let title = format!("Webhook {name} was turned off");
-            if let Err(e) = push.push_notice(user, &format!("rav-webhook-{hook_id}"), &title, body, "#/settings/webhooks").await {
+            let notice = crate::push_text::Notice::WebhookOff { name, reason };
+            if let Err(e) = push.push_notice(user, &format!("rav-webhook-{hook_id}"), &notice, "#/settings/webhooks").await {
                 tracing::debug!(error = %e, "Webhooks: notice push failed");
             }
         }

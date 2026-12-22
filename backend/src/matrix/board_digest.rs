@@ -61,7 +61,8 @@ async fn send(pool: &db::pool::DbPoolManager, bus: &crate::realtime::events::Eve
     if bundle.actors.is_empty() {
         return;
     }
-    let text = bundle.text();
+    // The open Rave words it from the summary; this is its preview.
+    let text = bundle.text(&crate::push_text::Texts::EN);
     tracing::info!(user = %&user[..user.len().min(8)], list, "Boards: the user told of the board's changes");
     let summary: Value = json!(bundle.actors);
     bus.publish(
@@ -78,10 +79,11 @@ async fn send(pool: &db::pool::DbPoolManager, bus: &crate::realtime::events::Eve
     )
     .await;
     if let Some(push) = crate::web_push::global() {
-        let head = format!("Changes on \u{201c}{}\u{201d}", crate::calendar::ics::clip_chars(board.trim(), 80));
+        let name = crate::calendar::ics::clip_chars(board.trim(), 80);
+        let notice = crate::push_text::BoardNotice::Changes { board: &name, bundle: &bundle };
         let r = match &bundle.task {
-            Some(task) => push.push_task(user, list, task, &head, &text).await,
-            None => push.push_board(user, list, &head, &text).await,
+            Some(task) => push.push_task(user, list, task, &notice).await,
+            None => push.push_board(user, list, &notice).await,
         };
         if let Err(e) = r {
             tracing::warn!(error = %e, "Boards: board push failed");

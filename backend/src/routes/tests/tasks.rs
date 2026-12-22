@@ -274,6 +274,37 @@ async fn a_shared_boards_notification_level_is_kept_and_old_clients_still_switch
 }
 
 #[tokio::test]
+async fn the_notification_levels_of_all_shared_boards_come_in_one_list() {
+    let data_dir = TempDir::new().unwrap();
+    let (app, _folder_id, browser_id, account_id, token, user_hash) = setup_bulk_test_messages(&data_dir, "INBOX");
+    let auth = (browser_id.as_str(), account_id.as_str(), token.as_str());
+    let (team, family) = {
+        let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
+        conn.execute("INSERT INTO task_lists (kind, remote_id, name) VALUES ('matrix', '!team:example.com', 'team')", []).unwrap();
+        let team = conn.last_insert_rowid();
+        conn.execute("INSERT INTO task_lists (kind, remote_id, name) VALUES ('matrix', '!family:example.com', 'Family')", []).unwrap();
+        let family = conn.last_insert_rowid();
+        conn.execute("INSERT INTO task_lists (kind, name) VALUES ('local', 'Groceries')", []).unwrap();
+        (team, family)
+    };
+    let (status, v) = send_json(app.clone(), "GET", "/api/tasks/boards/notify", None, auth).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        json!({ "boards": [
+            { "list_id": family, "name": "Family", "level": "me" },
+            { "list_id": team, "name": "team", "level": "me" },
+        ] }),
+        "shared boards only, by name, what concerns the user by default"
+    );
+    let (status, _) = send_json(app.clone(), "PUT", &format!("/api/tasks/lists/{team}/notify"), Some(json!({ "level": "off" }).to_string()), auth).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, v) = send_json(app.clone(), "GET", "/api/tasks/boards/notify", None, auth).await;
+    assert_eq!(v["boards"][1]["level"], "off");
+    assert_eq!(v["boards"][0]["level"], "me");
+}
+
+#[tokio::test]
 async fn a_shared_boards_visit_returns_the_last_one_before() {
     let data_dir = TempDir::new().unwrap();
     let (app, _folder_id, browser_id, account_id, token, user_hash) = setup_bulk_test_messages(&data_dir, "INBOX");

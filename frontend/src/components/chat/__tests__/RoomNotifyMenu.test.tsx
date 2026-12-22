@@ -59,13 +59,14 @@ describe("a chat's notification menu", () => {
     expect(radios.map((r) => [r.textContent, r.getAttribute("aria-checked")])).toEqual([
       ["All messages", "true"],
       ["Mentions and replies only", "false"],
-      ["Off", "false"],
+      ["Muted", "false"],
     ]);
     expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
       "Mute for 1 hour",
       "Mute for 8 hours",
       "Mute until tomorrow 08:00",
       "Mute for a week",
+      "Notification settings…",
     ]);
     fireEvent.click(within(menu).getByRole("menuitemradio", { name: "Mentions and replies only" }));
     await waitFor(() => expect(body()).toEqual({ level: "mentions" }));
@@ -144,7 +145,7 @@ describe("a muted chat's row", () => {
     setup(room({ notify: "off", notify_custom: true }));
     const row = screen.getByTestId("chat-room-row");
     expect(within(row).getByTestId("chat-notify-mark").getAttribute("data-notify")).toBe("off");
-    expect(within(row).getByRole("img", { name: "Notifications off" })).toBeTruthy();
+    expect(within(row).getByRole("img", { name: "Muted" })).toBeTruthy();
     const badge = row.querySelector("[data-unread-badge]") as HTMLElement;
     expect(badge.textContent).toBe("4");
     expect(badge.className).toContain("text-muted-foreground");

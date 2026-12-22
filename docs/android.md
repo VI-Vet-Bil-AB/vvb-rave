@@ -35,13 +35,23 @@ in the app works without it.
 2. The app makes its own Web Push key pair (P-256 key and 16-byte auth secret) and registers
    `{device_id, push_ref, p256dh, auth, name}` with your server (`POST /api/push/native`, with its
    session). Rave first asks the relay whether the ref works (`/v1/push/check`, below). The device
-   shows up in Settings → Security → Push devices with its name, where it can be removed.
+   shows up in Settings → Notifications → *Devices that get notifications* with its name, where it
+   can be removed.
 3. When Rave would send a Web Push (new mail, a calendar reminder, a returned snooze, the test
    notification), it encrypts exactly the same payload for the app's key (RFC 8291 `aes128gcm`, as
    for a browser), pads it to a fixed size, base64url-encodes it and posts it to the relay with the
    ref and a kind (`mail`, `calendar`, `test`, `badge`).
 4. The relay sends a data-only FCM message to the phone (high priority; `badge` at normal
    priority); the app decrypts and shows the notification. Tapping it opens the message.
+
+### Sound and language
+
+The app's sound and vibration follow Android's notification channels (Mail, Chat, Calendar,
+Tasks), set in Android's settings for the app; Settings → Notifications says so instead of
+showing a sound switch. Titles and texts come from the server in the user's language (the one
+picked under Appearance, else the browser's last seen); the service worker's `lang` and
+`count_titles` are left out of the app's payload, and the app words reminder times and stacked
+mail counts in the phone's own language.
 
 ### The unread count on the app icon
 
@@ -59,8 +69,8 @@ and encrypted like any other. Any mail event (sync, flags, folder counts) asks f
 30 s and 40 times per hour (the relay allows 60 pushes per device and hour, burst 10; mail pushes
 need the rest), with the count as it is when it goes, and only when it differs from the count the
 devices last got (by a badge or a mail push). Changes in between are folded into the next one.
-Browsers never get badge pushes (an open page sets its own badge). Not sent while notifications
-are off for the user. The app shows nothing for a badge push: it renumbers its mail notification,
+Browsers never get badge pushes (an open page sets its own badge). Not sent while both mail and
+chat notifications are off for the user (chat counting only where the user has chat). The app shows nothing for a badge push: it renumbers its mail notification,
 or removes it at 0 (see the app's README).
 
 While the app is open, the page also sends it the count over the bridge (`unread`, below), so
