@@ -1876,6 +1876,11 @@
         "description": "Spara skanningar och foton av dokument som sökbara PDF:er",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, sökbar pdf, skanning, skanna, arkiv, textlager"
       },
+      "scanFolders": {
+        "label": "Skanningsmappar",
+        "description": "Mappar och taggar för skanningar, och genvägar på appikonen",
+        "keywords": "skanningsmappar, skanna, skanning, förval, genväg, genvägar, privat, företag, tagg, hemskärm"
+      },
       "activityLog": {
         "label": "Aktivitetslogg",
         "description": "Vad Rave gjort åt dig: hämtningar, rensning och flyttar i dina andra konton",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Gör skanningar sökbara",
       "searchablePdfHint": "När Rave läser texten i en skanning eller ett foto av ett dokument sparas den som en PDF som du kan söka i och kopiera text från, som en ny version: sidorna ser likadana ut, med texten på dem. Ett foto blir en PDF (kvitto.jpg blir kvitto.pdf). Originalet finns kvar som versionen före och sparas för gott; återställ den för att få tillbaka det. Gäller filer som läggs till eller ändras efter att detta slagits på.",
       "searchablePdfNoOcr": "Kräver textigenkänning (OCR), som är avstängd på den här servern: inget görs förrän en administratör slår på den.",
+      "scanFolders": {
+        "title": "Skanningsmappar",
+        "description": "Dit en skanning går med ett tryck, till exempel Privat och Företag: en mapp i Mina filer och, om du vill, en tagg på varje fil i skanningen.",
+        "add": "Lägg till skanningsmapp",
+        "empty": "Inga skanningsmappar än. Lägg till en för att spara skanningar i en mapp med ett tryck.",
+        "full": "Högst {max} skanningsmappar",
+        "moveUp": "Flytta upp {name}",
+        "moveDown": "Flytta ned {name}",
+        "edit": "Redigera {name}",
+        "remove": "Ta bort {name}",
+        "folderGone": "Mappen är borttagen: välj en annan",
+        "appHint": "I Android-appen är varje skanningsmapp också en genväg på appikonen (håll inne): den skannar direkt till mappen, och du kan dra den till hemskärmen.",
+        "addTitle": "Lägg till skanningsmapp",
+        "editTitle": "Redigera skanningsmapp",
+        "name": "Namn",
+        "namePlaceholder": "Privat",
+        "folder": "Mapp",
+        "tag": "Tagg",
+        "noTag": "Ingen tagg",
+        "newTag": "Ny tagg…",
+        "newTagName": "Namn på den nya taggen",
+        "createTag": "Skapa",
+        "tagHint": "Läggs på varje fil i en skanning som sparas här.",
+        "chooseFolder": "Mapp för skanningar",
+        "useFolder": "Använd den här mappen"
+      },
       "archive": "Bokföring och arkiv",
       "retention": "Bevarandelås",
       "retentionHint": "Mappar som behåller sina filer i ett antal år. Ställ in det i en mapps detaljer (Behåll filer…).",
@@ -3916,6 +3947,7 @@
       "cc": "Kopia:",
       "via": "via <name>{account}</name>",
       "undisclosed": "dolda mottagare",
+      "received": "Mottaget {date}",
       "date": "Datum:",
       "subject": "Ämne:"
     },
@@ -6945,7 +6977,11 @@
       "busy": "En skanning är redan öppen.",
       "unsupported": "Den här telefonen kan inte skanna (ingen kameraapp).",
       "tooLarge": "Skanningen är för stor (högst 50 MB).",
-      "failed": "Skanningen kunde inte läsas. Försök igen."
+      "failed": "Skanningen kunde inte läsas. Försök igen.",
+      "presets": "Skanningsmappar",
+      "anotherFolder": "Annan mapp",
+      "saveTo": "Spara i {name}",
+      "taggedWith": "Taggas {tag}"
     },
     "cannotMoveIntoItself": "En mapp kan inte flyttas in i sig själv eller i en mapp inuti den.",
     "saveToFilesTitle": "Spara i Filer",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "En länk till filen i Filer öppnar den som den är då, även efter senare ändringar; Bifoga sparar filen i anteckningen som den är nu",
     "pickFile": "Välj en fil i Filer",
     "pickConfirm": "Välj",
+    "tagFailed": "Uppladdad, men taggen kunde inte läggas till: {error}",
     "saveAnyway": "Spara ändå",
     "keptByRetention": "{count, plural, one {# objekt ligger kvar i papperskorgen: ett bevarandelås behåller det} other {# objekt ligger kvar i papperskorgen: ett bevarandelås behåller dem}}",
     "retention": {

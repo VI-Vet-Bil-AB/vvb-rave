@@ -1876,6 +1876,11 @@
         "description": "Enregistrer les numérisations et photos de documents en PDF consultables",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf consultable, numérisation, archive, couche de texte"
       },
+      "scanFolders": {
+        "label": "Dossiers de scan",
+        "description": "Dossiers et étiquettes pour les scans, et raccourcis sur l’icône de l’app",
+        "keywords": "dossiers de scan, scanner, scan, préréglages, raccourci, raccourcis, perso, entreprise, étiquette, écran d’accueil"
+      },
       "activityLog": {
         "label": "Journal d'activité",
         "description": "Ce que Rave a fait pour vous : relèves, nettoyage et déplacements dans vos autres comptes",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Rendre les numérisations consultables",
       "searchablePdfHint": "Quand Rave lit le texte d’une numérisation ou d’une photo d’un document, il l’enregistre comme un PDF dans lequel vous pouvez chercher et copier du texte, en tant que nouvelle version : les pages restent identiques, avec le texte dessus. Une photo devient un PDF (recu.jpg devient recu.pdf). L’original reste la version précédente, conservée définitivement ; restaurez-la pour le récupérer. Pour les fichiers ajoutés ou modifiés après l’activation.",
       "searchablePdfNoOcr": "Nécessite la reconnaissance de texte (OCR), désactivée sur ce serveur : rien n’est créé tant qu’un administrateur ne l’active pas.",
+      "scanFolders": {
+        "title": "Dossiers de scan",
+        "description": "Où va un scan en un geste, par exemple Perso et Entreprise : un dossier de Mes fichiers et, si vous voulez, une étiquette pour chaque fichier du scan.",
+        "add": "Ajouter un dossier de scan",
+        "empty": "Aucun dossier de scan pour l’instant. Ajoutez-en un pour enregistrer vos scans dans un dossier en un geste.",
+        "full": "Au plus {max} dossiers de scan",
+        "moveUp": "Monter {name}",
+        "moveDown": "Descendre {name}",
+        "edit": "Modifier {name}",
+        "remove": "Retirer {name}",
+        "folderGone": "Dossier supprimé : choisissez-en un autre",
+        "appHint": "Dans l’app Android, chaque dossier de scan est aussi un raccourci sur l’icône de l’app (appui long) : il scanne directement dans ce dossier, et vous pouvez le faire glisser sur l’écran d’accueil.",
+        "addTitle": "Ajouter un dossier de scan",
+        "editTitle": "Modifier le dossier de scan",
+        "name": "Nom",
+        "namePlaceholder": "Perso",
+        "folder": "Dossier",
+        "tag": "Étiquette",
+        "noTag": "Aucune étiquette",
+        "newTag": "Nouvelle étiquette…",
+        "newTagName": "Nom de la nouvelle étiquette",
+        "createTag": "Créer",
+        "tagHint": "Ajoutée à chaque fichier d’un scan enregistré ici.",
+        "chooseFolder": "Dossier pour les scans",
+        "useFolder": "Utiliser ce dossier"
+      },
       "archive": "Comptabilité et archives",
       "retention": "Verrous de conservation",
       "retentionHint": "Dossiers qui conservent leurs fichiers pendant un nombre d’années. À régler dans les détails d’un dossier (Conserver les fichiers…).",
@@ -3916,6 +3947,7 @@
       "cc": "Cc :",
       "via": "via <name>{account}</name>",
       "undisclosed": "destinataires non divulgués",
+      "received": "Reçu {date}",
       "date": "Date :",
       "subject": "Objet :"
     },
@@ -6945,7 +6977,11 @@
       "busy": "Un scan est déjà ouvert.",
       "unsupported": "Ce téléphone ne peut pas scanner (pas d’app appareil photo).",
       "tooLarge": "Le scan est trop volumineux (50 Mo au maximum).",
-      "failed": "Le scan n’a pas pu être lu. Réessayez."
+      "failed": "Le scan n’a pas pu être lu. Réessayez.",
+      "presets": "Dossiers de scan",
+      "anotherFolder": "Autre dossier",
+      "saveTo": "Enregistrer dans {name}",
+      "taggedWith": "Étiqueté {tag}"
     },
     "cannotMoveIntoItself": "Un dossier ne peut pas être déplacé dans lui-même ni dans un dossier qu’il contient.",
     "saveToFilesTitle": "Enregistrer dans Fichiers",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "Un lien vers le fichier dans Fichiers l’ouvre tel qu’il est alors, même après des modifications ; Joindre garde le fichier dans la note tel qu’il est maintenant",
     "pickFile": "Choisir un fichier dans Fichiers",
     "pickConfirm": "Choisir",
+    "tagFailed": "Envoyé, mais l’étiquette n’a pas pu être ajoutée : {error}",
     "saveAnyway": "Enregistrer quand même",
     "keptByRetention": "{count, plural, one {# élément reste dans la corbeille : un verrou de conservation le garde} other {# éléments restent dans la corbeille : un verrou de conservation les garde}}",
     "retention": {

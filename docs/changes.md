@@ -338,6 +338,14 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   version with `created_by = "searchable-pdf"` and the original name in its note, the original
   version pinned, a picture renamed to `.pdf`; `restore_version` and old-version downloads take
   the name and type back from the note. `GET/PUT /api/files/settings`.
+- **Scan folders** ([files.md](files.md)): `files::scan_folders` keeps the user's list as JSON in
+  the `user_meta` key `files_scan_folders` (no migration): `[{id, name, folder_id, tag_id}]`, at
+  most 12, names up to 40 characters and unique ignoring case, a live folder and an existing tag
+  checked on `PUT /api/files/settings` (`scan_folders`, the whole list; ids kept, made for new
+  entries); an entry kept as it was may keep a folder deleted since, which `GET` marks `broken`.
+  The web app sends the usable ones to the Android app as `scan-presets` (launcher shortcuts);
+  a shortcut's `scan-result` carries `preset`, and the save dialog tags each uploaded file with
+  the existing `PUT /api/files/{id}/tags/{tag}`.
 - **OCR language order per file** ([search.md](search.md#languages), issue #161): the OCR's
   languages stay `OCR_LANGS` or the derived list, but which comes first is chosen per file from
   its content (`ocr::order`, whatlang limited to those languages): a mail's subject and text for

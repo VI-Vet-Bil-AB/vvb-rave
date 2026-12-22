@@ -379,7 +379,14 @@ pub(crate) struct MessageDetailResponse {
     pub(crate) from_name: String,
     pub(crate) to_addresses: Vec<AddressEntry>,
     pub(crate) cc_addresses: Vec<AddressEntry>,
+    /// When it was sent: its Date header (ISO 8601), or the list's date when
+    /// it has none.
     pub(crate) date: String,
+    /// When it arrived (ISO 8601, UTC), the time the list shows and sorts it
+    /// by, when that is more than half an hour from `date` (#163).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub(crate) received: Option<String>,
     pub(crate) flags: Vec<String>,
     pub(crate) has_attachments: bool,
     pub(crate) html: Option<String>,

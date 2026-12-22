@@ -7,9 +7,11 @@ import { useUiStore } from "@/stores/useUiStore";
 import { resetUploads, useUploadStore } from "@/stores/useUploadStore";
 import { expectNoAxeViolations } from "@/test/dialog";
 import { installFakeBridge, type FakeBridge } from "@/test/fakeNativeBridge";
-import { entry, stubFilesServer } from "@/test/filesServer";
+import { entry, stubFilesServer, TAGS } from "@/test/filesServer";
 import { fakeViewport, resetViewport } from "@/test/viewport";
 import type { CollectedUpload } from "@/lib/filesUpload";
+import type { UploadOptions } from "@/stores/useUploadStore";
+import type { ScanFolder } from "@/types/files";
 import { FilesPanel } from "../FilesPanel";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -18,6 +20,11 @@ vi.mock("sonner", () => ({ toast: toasts }));
 const ITEMS = [entry({ id: 1, name: "Projects", kind: "folder" }), entry({ id: 2, name: "Receipts", kind: "folder" }), entry({ id: 5, name: "notes.txt", parent_id: 1 })];
 const PDF = { name: "scan.pdf", type: "application/pdf", data: "JVBERi0xLjcK" };
 const PAGE = { name: "scan-1.jpg", type: "image/jpeg", data: "/9j/4AAQ" };
+const SCAN_FOLDERS: ScanFolder[] = [
+  { id: "sfA", name: "Private", folder_id: 1, folder_path: "Projects", tag: TAGS[0], broken: false },
+  { id: "sfB", name: "Company", folder_id: 2, folder_path: "Receipts", tag: TAGS[1], broken: false },
+  { id: "sfC", name: "Old", folder_id: 99, folder_path: null, tag: null, broken: true },
+];
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -44,7 +51,7 @@ async function openUploadMenu() {
 
 describe("Scan in Files", () => {
   let env: { app: FakeBridge; off: () => void } | null = null;
-  let enqueue: ReturnType<typeof vi.fn<(upload: CollectedUpload, parent: number | null) => void>>;
+  let enqueue: ReturnType<typeof vi.fn<(upload: CollectedUpload, parent: number | null, options?: UploadOptions) => void>>;
 
   beforeEach(() => {
     fakeViewport(1280, 800);
@@ -157,6 +164,79 @@ describe("Scan in Files", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save here" }));
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
     expect(enqueue.mock.calls[0][1]).toBeNull();
+  });
+
+  it("offers the scan folders as chips: one chosen goes to its folder and tags the files, the last used comes chosen", async () => {
+    env = inApp();
+    stubFilesServer({ items: ITEMS, scanFolders: SCAN_FOLDERS });
+    renderPanel();
+    const scan = async () => {
+      fireEvent.click(within(await openUploadMenu()).getByRole("menuitem", { name: "Scan a document" }));
+      const id = (env!.app.sent.at(-1) as { id: string }).id;
+      act(() => env!.app.send({ type: "scan-result", id, status: "ok", method: "scanner", files: [PDF] }));
+      return screen.findByRole("dialog", { name: "Save the scan" });
+    };
+    let dialog = await scan();
+    const chips = within(dialog).getByRole("group", { name: "Scan folders" });
+    // The broken one is not offered; none was used yet.
+    expect(within(chips).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
+      ["Private", "false"],
+      ["Company", "false"],
+      ["Another folder", "true"],
+    ]);
+    fireEvent.click(within(chips).getByRole("button", { name: "Private" }));
+    await waitFor(() => expect(within(dialog).getByRole("navigation", { name: "Path" }).textContent).toContain("Projects"));
+    expect(within(dialog).getByText("Tagged Receipts")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save to Private" }));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    expect(enqueue.mock.calls[0][1]).toBe(1);
+    expect(enqueue.mock.calls[0][2]).toEqual({ tagId: "t1" });
+    expect(localStorage.getItem("rave-scan-preset")).toBe("sfA");
+
+    // The next scan starts with it; going elsewhere leaves it, and no tag.
+    act(() => useUiStore.setState({ filesPlace: null }));
+    dialog = await scan();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Private" }).getAttribute("aria-pressed")).toBe("true"));
+    await waitFor(() => expect(within(dialog).getByRole("navigation", { name: "Path" }).textContent).toContain("Projects"));
+    fireEvent.click(within(within(dialog).getByRole("navigation", { name: "Path" })).getByRole("button", { name: "My files" }));
+    expect(within(dialog).getByRole("button", { name: "Private" }).getAttribute("aria-pressed")).toBe("false");
+    expect(within(dialog).getByRole("button", { name: "Another folder" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save here" }));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
+    expect(enqueue.mock.calls[1][1]).toBeNull();
+    expect(enqueue.mock.calls[1][2]).toBeUndefined();
+    expect(localStorage.getItem("rave-scan-preset")).toBe("");
+  });
+
+  it("saves a scan from a scan folder's shortcut into that folder with its tag, after the name is confirmed", async () => {
+    env = inApp();
+    localStorage.setItem("rave-scan-preset", "sfA");
+    stubFilesServer({ items: ITEMS, scanFolders: SCAN_FOLDERS });
+    renderPanel();
+    act(() => env!.app.send({ type: "scan-result", id: "", status: "ok", method: "scanner", files: [PDF], preset: "sfB" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save the scan" });
+    expect(within(dialog).getByRole("button", { name: "Company" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(within(dialog).getByRole("navigation", { name: "Path" }).textContent).toContain("Receipts"));
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Invoice" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save to Company" }));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    const [upload, parent, options] = enqueue.mock.calls[0];
+    expect([upload.items.map((i) => i.path), parent, options]).toEqual([["Invoice.pdf"], 2, { tagId: "t2" }]);
+    expect(useUiStore.getState().filesPlace).toBe("2");
+  });
+
+  it("falls back to the last folder when the shortcut's scan folder is broken or gone", async () => {
+    env = inApp();
+    localStorage.setItem("rave-scan-folder", "2");
+    stubFilesServer({ items: ITEMS, scanFolders: SCAN_FOLDERS });
+    renderPanel();
+    act(() => env!.app.send({ type: "scan-result", id: "", status: "ok", method: "scanner", files: [PDF], preset: "sfC" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save the scan" });
+    expect(within(dialog).getByRole("button", { name: "Another folder" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(within(dialog).getByRole("navigation", { name: "Path" }).textContent).toContain("Receipts"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save here" }));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    expect(enqueue.mock.calls[0].slice(1)).toEqual([2, undefined]);
   });
 
   it("is in the ＋ sheet on a phone", async () => {

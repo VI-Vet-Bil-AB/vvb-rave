@@ -105,6 +105,9 @@
     <string name="push_offer_later">Agora não</string>
     <string name="scan_shortcut">Digitalizar</string>
     <string name="scan_shortcut_long">Digitalizar um documento</string>
+    <string name="scan_preset_shortcut_long">Digitalizar para %1$s</string>
+    <string name="scan_preset_shortcut_gone">Esta pasta de digitalização não existe mais</string>
+    <string name="scan_preset_shortcut_signed_out">Entre no Rave para digitalizar</string>
     <string name="scan_downloading">A obter o digitalizador de documentos…</string>
     <string name="scan_page_taken">Páginas até agora: %1$d</string>
     <string name="scan_page_message">Fotografe a página seguinte, ou termine e guarde.</string>

@@ -13,7 +13,7 @@ type Call = {
   parent: number | null;
   conflict: UploadConflict;
   progress: (loaded: number, total: number) => void;
-  resolve: () => void;
+  resolve: (files?: { id: number }[]) => void;
   reject: (e: unknown) => void;
   signal?: AbortSignal;
   allowDuplicate?: boolean;
@@ -23,12 +23,15 @@ vi.mock("@/lib/filesUpload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/filesUpload")>()),
   uploadOne: (item: UploadItem, parent: number | null, conflict: UploadConflict, progress: Call["progress"], signal?: AbortSignal, allowDuplicate?: boolean) =>
     new Promise((resolve, reject) => {
-      const call: Call = { item, parent, conflict, progress, resolve: () => resolve({ files: [], folders: [] }), reject, signal, allowDuplicate };
+      const call: Call = { item, parent, conflict, progress, resolve: (files = []) => resolve({ files, folders: [] }), reject, signal, allowDuplicate };
       signal?.addEventListener("abort", () => reject(new UploadAborted()));
       calls.push(call);
     }),
   createFolderPaths: vi.fn(async () => ({ files: [], folders: [] })),
 }));
+
+const apiPut = vi.hoisted(() => vi.fn<(path: string, body: unknown) => Promise<unknown>>(async () => ({})));
+vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiPut }));
 
 const item = (path: string, size = 1000): UploadItem => ({ file: new File([new Uint8Array(size)], path.split("/").pop()!), path });
 const last = () => calls[calls.length - 1];
@@ -39,6 +42,26 @@ describe("the upload tray", () => {
     resetUploads();
   });
   afterEach(() => resetUploads());
+
+  it("puts the batch's tag on each file once it is up (a scan saved with a scan folder)", async () => {
+    apiPut.mockClear();
+    render(<UploadTray />);
+    act(() => useUploadStore.getState().enqueue({ items: [item("Scan (1).jpg"), item("Scan (2).jpg")], emptyFolders: [] }, 5, { tagId: "t1" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await act(async () => last().resolve([{ id: 41 }]));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => last().resolve([{ id: 42 }]));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(2));
+    expect(apiPut.mock.calls.map((c) => c[0])).toEqual(["/files/41/tags/t1", "/files/42/tags/t1"]);
+
+    // Without a tag: none.
+    apiPut.mockClear();
+    act(() => useUploadStore.getState().enqueue({ items: [item("plain.pdf")], emptyFolders: [] }, 5));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    await act(async () => last().resolve([{ id: 43 }]));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "3 files uploaded" })).toBeTruthy());
+    expect(apiPut).not.toHaveBeenCalled();
+  });
 
   it("sends files one at a time with their progress, and cancels one", async () => {
     render(<UploadTray />);

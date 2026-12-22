@@ -1876,6 +1876,11 @@
         "description": "Gem scanninger og fotos af dokumenter som søgbare PDF'er",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, søgbar pdf, scanning, arkiv, tekstlag"
       },
+      "scanFolders": {
+        "label": "Scanningsmapper",
+        "description": "Mapper og etiketter til scanninger og genveje på appikonet",
+        "keywords": "scanningsmapper, scan, scanning, forvalg, genvej, genveje, privat, firma, etiket, startskærm"
+      },
       "activityLog": {
         "label": "Aktivitetslog",
         "description": "Hvad Rave har gjort for dig: hentninger, oprydning og flytninger i dine andre konti",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Gør scanninger søgbare",
       "searchablePdfHint": "Når Rave læser teksten i en scanning eller et foto af et dokument, gemmes den som en PDF, du kan søge i og kopiere tekst fra, som en ny version: siderne ser ens ud, med teksten på. Et foto bliver til en PDF (kvittering.jpg bliver kvittering.pdf). Originalen bliver som versionen før og gemmes for altid; gendan den for at få den tilbage. Gælder filer, der tilføjes eller ændres, efter at dette er slået til.",
       "searchablePdfNoOcr": "Kræver tekstgenkendelse (OCR), som er slået fra på denne server: intet laves, før en administrator slår den til.",
+      "scanFolders": {
+        "title": "Scanningsmapper",
+        "description": "Hvor en scanning havner med ét tryk, fx Privat og Firma: en mappe i Mine filer og, hvis du vil, en etiket på hver fil i scanningen.",
+        "add": "Tilføj scanningsmappe",
+        "empty": "Ingen scanningsmapper endnu. Tilføj en for at gemme scanninger i en mappe med ét tryk.",
+        "full": "Højst {max} scanningsmapper",
+        "moveUp": "Flyt {name} op",
+        "moveDown": "Flyt {name} ned",
+        "edit": "Rediger {name}",
+        "remove": "Fjern {name}",
+        "folderGone": "Mappen er slettet: vælg en anden",
+        "appHint": "I Android-appen er hver scanningsmappe også en genvej på appikonet (langt tryk): den scanner direkte til mappen, og du kan trække den til startskærmen.",
+        "addTitle": "Tilføj scanningsmappe",
+        "editTitle": "Rediger scanningsmappe",
+        "name": "Navn",
+        "namePlaceholder": "Privat",
+        "folder": "Mappe",
+        "tag": "Etiket",
+        "noTag": "Ingen etiket",
+        "newTag": "Ny etiket…",
+        "newTagName": "Navn på den nye etiket",
+        "createTag": "Opret",
+        "tagHint": "Sættes på hver fil i en scanning, der gemmes her.",
+        "chooseFolder": "Mappe til scanninger",
+        "useFolder": "Brug denne mappe"
+      },
       "archive": "Bogføring og arkiver",
       "retention": "Opbevaringslåse",
       "retentionHint": "Mapper, der beholder deres filer i et antal år. Indstil det i en mappes detaljer (Behold filer…).",
@@ -3916,6 +3947,7 @@
       "cc": "Cc:",
       "via": "via <name>{account}</name>",
       "undisclosed": "skjulte modtagere",
+      "received": "Modtaget {date}",
       "date": "Dato:",
       "subject": "Emne:"
     },
@@ -6945,7 +6977,11 @@
       "busy": "En scanning er allerede åben.",
       "unsupported": "Denne telefon kan ikke scanne (ingen kamera-app).",
       "tooLarge": "Scanningen er for stor (højst 50 MB).",
-      "failed": "Scanningen kunne ikke læses. Prøv igen."
+      "failed": "Scanningen kunne ikke læses. Prøv igen.",
+      "presets": "Scanningsmapper",
+      "anotherFolder": "En anden mappe",
+      "saveTo": "Gem i {name}",
+      "taggedWith": "Får etiketten {tag}"
     },
     "cannotMoveIntoItself": "En mappe kan ikke flyttes ind i sig selv eller i en mappe inde i den.",
     "saveToFilesTitle": "Gem i Filer",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "Et link til filen i Filer åbner den, som den er til den tid, også efter senere ændringer; Vedhæft gemmer filen i noten, som den er nu",
     "pickFile": "Vælg en fil i Filer",
     "pickConfirm": "Vælg",
+    "tagFailed": "Uploadet, men etiketten kunne ikke tilføjes: {error}",
     "saveAnyway": "Gem alligevel",
     "keptByRetention": "{count, plural, one {# element bliver i papirkurven: en opbevaringslås beholder det} other {# elementer bliver i papirkurven: en opbevaringslås beholder dem}}",
     "retention": {

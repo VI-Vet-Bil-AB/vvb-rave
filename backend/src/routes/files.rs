@@ -290,24 +290,53 @@ pub struct FilesSettings {
     pub searchable_pdf: bool,
     /// Whether this server reads text with OCR (without it nothing is made).
     pub ocr: bool,
+    /// Scan folders: where a scan goes in one tap (and the app's launcher
+    /// shortcuts), in the user's order.
+    pub scan_folders: Vec<crate::files::scan_folders::ScanFolder>,
 }
 
+/// What to change; what is left out stays.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts-export", ts(export))]
 pub struct FilesSettingsBody {
-    pub searchable_pdf: bool,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub searchable_pdf: Option<bool>,
+    /// The whole list, replacing the one saved (see `files::scan_folders`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub scan_folders: Option<Vec<crate::files::scan_folders::ScanFolderInput>>,
 }
 
 /// `GET /api/files/settings`.
 pub async fn settings(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
-    let searchable_pdf = run(&services, &session, |c| Ok(crate::files::searchable::enabled(c)?)).await?;
-    Ok(Json(FilesSettings { searchable_pdf, ocr: crate::ocr::global().is_some() }).into_response())
+    let (searchable_pdf, scan_folders) =
+        run(&services, &session, |c| Ok((crate::files::searchable::enabled(c)?, crate::files::scan_folders::list(c)?))).await?;
+    Ok(Json(FilesSettings { searchable_pdf, ocr: crate::ocr::global().is_some(), scan_folders }).into_response())
 }
 
-/// `PUT /api/files/settings`.
+/// `PUT /api/files/settings`: a scan folder list that does not check out
+/// (too many, a bad name, a folder or tag that is not there) is refused
+/// with 400 and nothing changes.
 pub async fn put_settings(Extension(session): Extension<SessionState>, services: AppServices, Json(body): Json<FilesSettingsBody>) -> Result<Response, AppError> {
-    run(&services, &session, move |c| Ok(crate::files::searchable::set_enabled(c, body.searchable_pdf)?)).await?;
+    let refused = run(&services, &session, move |c| {
+        fdb::tx(c, |c| {
+            if let Some(list) = body.scan_folders
+                && let Err(e) = crate::files::scan_folders::save(c, list)?
+            {
+                return Ok(Some(e));
+            }
+            if let Some(on) = body.searchable_pdf {
+                crate::files::searchable::set_enabled(c, on)?;
+            }
+            Ok(None)
+        })
+    })
+    .await?;
+    if let Some(e) = refused {
+        return Err(AppError::BadRequest(e.to_string()));
+    }
     settings(Extension(session), services).await
 }
 

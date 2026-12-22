@@ -1876,6 +1876,11 @@
         "description": "Scans und Fotos von Dokumenten als durchsuchbare PDFs speichern",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, durchsuchbares pdf, scannen, archiv, textebene"
       },
+      "scanFolders": {
+        "label": "Scan-Ordner",
+        "description": "Ordner und Tags für Scans und Verknüpfungen am App-Symbol",
+        "keywords": "scan-ordner, scannen, scan, vorlagen, verknüpfung, verknüpfungen, privat, firma, tag, startbildschirm"
+      },
       "activityLog": {
         "label": "Aktivitätsprotokoll",
         "description": "Was Rave für Sie getan hat: Abrufe, Aufräumen und Verschieben in Ihren anderen Konten",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Scans durchsuchbar machen",
       "searchablePdfHint": "Wenn Rave den Text eines Scans oder eines Fotos eines Dokuments liest, speichert es ihn als PDF, in dem du suchen und Text kopieren kannst, als neue Version: Die Seiten sehen gleich aus, mit dem Text darauf. Ein Foto wird zum PDF (beleg.jpg wird beleg.pdf). Das Original bleibt als vorherige Version dauerhaft erhalten; stelle es wieder her, um es zurückzubekommen. Für Dateien, die hinzugefügt oder geändert werden, nachdem dies eingeschaltet ist.",
       "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet.",
+      "scanFolders": {
+        "title": "Scan-Ordner",
+        "description": "Wohin ein Scan mit einem Tippen geht, etwa Privat und Firma: ein Ordner in Meine Dateien und auf Wunsch ein Tag für jede Datei des Scans.",
+        "add": "Scan-Ordner hinzufügen",
+        "empty": "Noch keine Scan-Ordner. Füge einen hinzu, um Scans mit einem Tippen in einem Ordner zu speichern.",
+        "full": "Höchstens {max} Scan-Ordner",
+        "moveUp": "{name} nach oben",
+        "moveDown": "{name} nach unten",
+        "edit": "{name} bearbeiten",
+        "remove": "{name} entfernen",
+        "folderGone": "Ordner gelöscht: wähle einen anderen",
+        "appHint": "In der Android-App ist jeder Scan-Ordner auch eine Verknüpfung am App-Symbol (lange drücken): Sie scannt direkt in diesen Ordner, und du kannst sie auf den Startbildschirm ziehen.",
+        "addTitle": "Scan-Ordner hinzufügen",
+        "editTitle": "Scan-Ordner bearbeiten",
+        "name": "Name",
+        "namePlaceholder": "Privat",
+        "folder": "Ordner",
+        "tag": "Tag",
+        "noTag": "Kein Tag",
+        "newTag": "Neuer Tag…",
+        "newTagName": "Name des neuen Tags",
+        "createTag": "Erstellen",
+        "tagHint": "Wird auf jede Datei eines hier gespeicherten Scans gesetzt.",
+        "chooseFolder": "Ordner für Scans",
+        "useFolder": "Diesen Ordner verwenden"
+      },
       "archive": "Buchhaltung und Archive",
       "retention": "Aufbewahrungssperren",
       "retentionHint": "Ordner, die ihre Dateien eine Anzahl Jahre aufbewahren. Einzustellen in den Details eines Ordners (Dateien aufbewahren…).",
@@ -3916,6 +3947,7 @@
       "cc": "Cc:",
       "via": "über <name>{account}</name>",
       "undisclosed": "nicht genannte Empfänger",
+      "received": "Empfangen {date}",
       "date": "Datum:",
       "subject": "Betreff:"
     },
@@ -6945,7 +6977,11 @@
       "busy": "Es ist bereits ein Scan geöffnet.",
       "unsupported": "Dieses Telefon kann nicht scannen (keine Kamera-App).",
       "tooLarge": "Der Scan ist zu groß (höchstens 50 MB).",
-      "failed": "Der Scan konnte nicht gelesen werden. Versuche es erneut."
+      "failed": "Der Scan konnte nicht gelesen werden. Versuche es erneut.",
+      "presets": "Scan-Ordner",
+      "anotherFolder": "Anderer Ordner",
+      "saveTo": "In {name} speichern",
+      "taggedWith": "Wird mit {tag} getaggt"
     },
     "cannotMoveIntoItself": "Ein Ordner kann nicht in sich selbst oder in einen Ordner darin verschoben werden.",
     "saveToFilesTitle": "In Dateien speichern",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "Ein Link auf die Datei in Dateien öffnet sie so, wie sie dann ist, auch nach späteren Änderungen; Anhängen behält die Datei in der Notiz, wie sie jetzt ist",
     "pickFile": "Datei in Dateien auswählen",
     "pickConfirm": "Auswählen",
+    "tagFailed": "Hochgeladen, aber der Tag konnte nicht gesetzt werden: {error}",
     "saveAnyway": "Trotzdem speichern",
     "keptByRetention": "{count, plural, one {# Element bleibt im Papierkorb: eine Aufbewahrungssperre hält es} other {# Elemente bleiben im Papierkorb: eine Aufbewahrungssperre hält sie}}",
     "retention": {

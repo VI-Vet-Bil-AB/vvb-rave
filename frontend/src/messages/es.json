@@ -1876,6 +1876,11 @@
         "description": "Guardar escaneos y fotos de documentos como PDF buscables",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf buscable, escanear, archivo, capa de texto"
       },
+      "scanFolders": {
+        "label": "Carpetas de escaneo",
+        "description": "Carpetas y etiquetas para escaneos, y accesos directos en el icono de la app",
+        "keywords": "carpetas de escaneo, escanear, escaneo, ajustes predefinidos, acceso directo, accesos directos, personal, empresa, etiqueta, pantalla de inicio"
+      },
       "activityLog": {
         "label": "Registro de actividad",
         "description": "Lo que Rave hizo por ti: recogidas, limpieza y movimientos en tus otras cuentas",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Hacer buscables los escaneos",
       "searchablePdfHint": "Cuando Rave lee el texto de un escaneo o de una foto de un documento, lo guarda como un PDF en el que puedes buscar y copiar texto, como una nueva versión: las páginas se ven igual, con el texto encima. Una foto pasa a ser un PDF (recibo.jpg pasa a ser recibo.pdf). El original queda como la versión anterior, guardada para siempre; restáurala para recuperarlo. Para los archivos añadidos o cambiados después de activarlo.",
       "searchablePdfNoOcr": "Necesita reconocimiento de texto (OCR), que está desactivado en este servidor: no se crea nada hasta que un administrador lo active.",
+      "scanFolders": {
+        "title": "Carpetas de escaneo",
+        "description": "Adónde va un escaneo con un toque, como Personal y Empresa: una carpeta de Mis archivos y, si quieres, una etiqueta para cada archivo del escaneo.",
+        "add": "Añadir carpeta de escaneo",
+        "empty": "Aún no hay carpetas de escaneo. Añade una para guardar escaneos en una carpeta con un toque.",
+        "full": "Como máximo {max} carpetas de escaneo",
+        "moveUp": "Subir {name}",
+        "moveDown": "Bajar {name}",
+        "edit": "Editar {name}",
+        "remove": "Quitar {name}",
+        "folderGone": "Carpeta eliminada: elige otra",
+        "appHint": "En la app de Android cada carpeta de escaneo es también un acceso directo en el icono de la app (mantén pulsado): escanea directamente en esa carpeta y puedes arrastrarlo a la pantalla de inicio.",
+        "addTitle": "Añadir carpeta de escaneo",
+        "editTitle": "Editar carpeta de escaneo",
+        "name": "Nombre",
+        "namePlaceholder": "Personal",
+        "folder": "Carpeta",
+        "tag": "Etiqueta",
+        "noTag": "Sin etiqueta",
+        "newTag": "Etiqueta nueva…",
+        "newTagName": "Nombre de la etiqueta nueva",
+        "createTag": "Crear",
+        "tagHint": "Se pone en cada archivo de un escaneo guardado aquí.",
+        "chooseFolder": "Carpeta para escaneos",
+        "useFolder": "Usar esta carpeta"
+      },
       "archive": "Contabilidad y archivos",
       "retention": "Bloqueos de conservación",
       "retentionHint": "Carpetas que conservan sus archivos unos años. Se configura en los detalles de una carpeta (Conservar archivos…).",
@@ -3916,6 +3947,7 @@
       "cc": "CC:",
       "via": "vía <name>{account}</name>",
       "undisclosed": "destinatarios ocultos",
+      "received": "Recibido {date}",
       "date": "Fecha:",
       "subject": "Asunto:"
     },
@@ -6945,7 +6977,11 @@
       "busy": "Ya hay un escaneo abierto.",
       "unsupported": "Este teléfono no puede escanear (no hay app de cámara).",
       "tooLarge": "El escaneo es demasiado grande (máximo 50 MB).",
-      "failed": "No se pudo leer el escaneo. Inténtalo de nuevo."
+      "failed": "No se pudo leer el escaneo. Inténtalo de nuevo.",
+      "presets": "Carpetas de escaneo",
+      "anotherFolder": "Otra carpeta",
+      "saveTo": "Guardar en {name}",
+      "taggedWith": "Se etiqueta con {tag}"
     },
     "cannotMoveIntoItself": "Una carpeta no puede moverse dentro de sí misma ni de una carpeta que contiene.",
     "saveToFilesTitle": "Guardar en Archivos",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "Un enlace al archivo en Archivos lo abre tal como esté entonces, también tras cambios posteriores; Adjuntar guarda el archivo en la nota tal como está ahora",
     "pickFile": "Elige un archivo en Archivos",
     "pickConfirm": "Elegir",
+    "tagFailed": "Subido, pero no se pudo añadir la etiqueta: {error}",
     "saveAnyway": "Guardar de todos modos",
     "keptByRetention": "{count, plural, one {# elemento se queda en la papelera: un bloqueo de conservación lo guarda} other {# elementos se quedan en la papelera: un bloqueo de conservación los guarda}}",
     "retention": {

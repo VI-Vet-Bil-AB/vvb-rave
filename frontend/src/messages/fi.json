@@ -1876,6 +1876,11 @@
         "description": "Tallenna skannaukset ja asiakirjojen valokuvat haettavina PDF-tiedostoina",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, haettava pdf, skannaus, arkisto, tekstikerros"
       },
+      "scanFolders": {
+        "label": "Skannauskansiot",
+        "description": "Kansiot ja tunnisteet skannauksille sekä pikakuvakkeet sovelluksen kuvakkeessa",
+        "keywords": "skannauskansiot, skannaa, skannaus, esiasetukset, pikakuvake, pikakuvakkeet, yksityinen, yritys, tunniste, aloitusnäyttö"
+      },
       "activityLog": {
         "label": "Toimintaloki",
         "description": "Mitä Rave teki puolestasi: noudot, siivous ja siirrot muissa tileissäsi",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Tee skannauksista haettavia",
       "searchablePdfHint": "Kun Rave lukee skannauksen tai asiakirjan valokuvan tekstin, se tallentaa sen uutena versiona PDF:nä, josta voit hakea ja kopioida tekstiä: sivut näyttävät samalta, teksti niiden päällä. Valokuvasta tulee PDF (kuitti.jpg muuttuu kuitti.pdf:ksi). Alkuperäinen jää edelliseksi versioksi ja säilyy pysyvästi; palauta se saadaksesi sen takaisin. Koskee tiedostoja, jotka lisätään tai joita muutetaan, kun tämä on päällä.",
       "searchablePdfNoOcr": "Vaatii tekstintunnistuksen (OCR), joka on pois päältä tällä palvelimella: mitään ei tehdä ennen kuin ylläpitäjä ottaa sen käyttöön.",
+      "scanFolders": {
+        "title": "Skannauskansiot",
+        "description": "Mihin skannaus menee yhdellä napautuksella, esimerkiksi Yksityinen ja Yritys: kansio Omissa tiedostoissa ja halutessasi tunniste skannauksen jokaiselle tiedostolle.",
+        "add": "Lisää skannauskansio",
+        "empty": "Skannauskansioita ei vielä ole. Lisää yksi, niin voit tallentaa skannaukset kansioon yhdellä napautuksella.",
+        "full": "Enintään {max} skannauskansiota",
+        "moveUp": "Siirrä {name} ylös",
+        "moveDown": "Siirrä {name} alas",
+        "edit": "Muokkaa: {name}",
+        "remove": "Poista {name}",
+        "folderGone": "Kansio on poistettu: valitse toinen",
+        "appHint": "Android-sovelluksessa jokainen skannauskansio on myös pikakuvake sovelluksen kuvakkeessa (pitkä painallus): se skannaa suoraan kansioon, ja voit vetää sen aloitusnäytölle.",
+        "addTitle": "Lisää skannauskansio",
+        "editTitle": "Muokkaa skannauskansiota",
+        "name": "Nimi",
+        "namePlaceholder": "Yksityinen",
+        "folder": "Kansio",
+        "tag": "Tunniste",
+        "noTag": "Ei tunnistetta",
+        "newTag": "Uusi tunniste…",
+        "newTagName": "Uuden tunnisteen nimi",
+        "createTag": "Luo",
+        "tagHint": "Lisätään jokaiseen tähän tallennetun skannauksen tiedostoon.",
+        "chooseFolder": "Kansio skannauksille",
+        "useFolder": "Käytä tätä kansiota"
+      },
       "archive": "Kirjanpito ja arkistot",
       "retention": "Säilytyslukot",
       "retentionHint": "Kansiot, jotka säilyttävät tiedostonsa tietyn määrän vuosia. Aseta kansion tiedoissa (Säilytä tiedostot…).",
@@ -3916,6 +3947,7 @@
       "cc": "Kopio:",
       "via": "<name>{account}</name> kautta",
       "undisclosed": "piilotetut vastaanottajat",
+      "received": "Vastaanotettu {date}",
       "date": "Päivämäärä:",
       "subject": "Aihe:"
     },
@@ -6945,7 +6977,11 @@
       "busy": "Skannaus on jo auki.",
       "unsupported": "Tällä puhelimella ei voi skannata (ei kamerasovellusta).",
       "tooLarge": "Skannaus on liian suuri (enintään 50 Mt).",
-      "failed": "Skannausta ei voitu lukea. Yritä uudelleen."
+      "failed": "Skannausta ei voitu lukea. Yritä uudelleen.",
+      "presets": "Skannauskansiot",
+      "anotherFolder": "Muu kansio",
+      "saveTo": "Tallenna kohteeseen {name}",
+      "taggedWith": "Tunniste {tag}"
     },
     "cannotMoveIntoItself": "Kansiota ei voi siirtää itseensä eikä sen sisällä olevaan kansioon.",
     "saveToFilesTitle": "Tallenna Tiedostoihin",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "Linkki Tiedostojen tiedostoon avaa sen sellaisena kuin se silloin on, myös myöhempien muutosten jälkeen; Liitä säilyttää tiedoston muistiinpanossa sellaisena kuin se nyt on",
     "pickFile": "Valitse tiedosto Tiedostoista",
     "pickConfirm": "Valitse",
+    "tagFailed": "Ladattu, mutta tunnistetta ei voitu lisätä: {error}",
     "saveAnyway": "Tallenna silti",
     "keptByRetention": "{count, plural, one {# kohde jää roskakoriin: säilytyslukko pitää sen} other {# kohdetta jää roskakoriin: säilytyslukko pitää ne}}",
     "retention": {

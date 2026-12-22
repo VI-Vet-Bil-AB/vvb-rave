@@ -1876,6 +1876,11 @@
         "description": "Save scans and photos of documents as searchable PDFs",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, text layer"
       },
+      "scanFolders": {
+        "label": "Scan folders",
+        "description": "Folders and tags for scans, and shortcuts on the app icon",
+        "keywords": "scan folders, scan, presets, shortcut, shortcuts, private, company, tag, launcher, home screen"
+      },
       "activityLog": {
         "label": "Activity log",
         "description": "What Rave did for you: fetches, cleanup and moves at your other accounts",
@@ -3524,6 +3529,32 @@
       "searchablePdf": "Make scans searchable",
       "searchablePdfHint": "When Rave reads the text of a scan or a photo of a document, it saves it as a PDF you can search and copy text from, as a new version: the pages look the same, with the text on them. A photo becomes a PDF (receipt.jpg becomes receipt.pdf). The original stays as the version before, kept for good; restore it to get it back. For files added or changed after this is turned on.",
       "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on.",
+      "scanFolders": {
+        "title": "Scan folders",
+        "description": "Where a scan goes in one tap, such as Private and Company: a folder in My files and, if you like, a tag for every file of the scan.",
+        "add": "Add scan folder",
+        "empty": "No scan folders yet. Add one to save scans to a folder in one tap.",
+        "full": "At most {max} scan folders",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "edit": "Edit {name}",
+        "remove": "Remove {name}",
+        "folderGone": "Folder deleted: choose another",
+        "appHint": "In the Android app each scan folder is also a shortcut on the app icon (long press): it scans straight into that folder, and you can drag it to the home screen.",
+        "addTitle": "Add scan folder",
+        "editTitle": "Edit scan folder",
+        "name": "Name",
+        "namePlaceholder": "Private",
+        "folder": "Folder",
+        "tag": "Tag",
+        "noTag": "No tag",
+        "newTag": "New tag…",
+        "newTagName": "Name of the new tag",
+        "createTag": "Create",
+        "tagHint": "Put on every file of a scan saved here.",
+        "chooseFolder": "Folder for scans",
+        "useFolder": "Use this folder"
+      },
       "archive": "Bookkeeping and archives",
       "retention": "Retention locks",
       "retentionHint": "Folders that keep their files for a number of years. Set one in a folder's details (Keep files…).",
@@ -3916,6 +3947,7 @@
       "cc": "Cc:",
       "via": "via <name>{account}</name>",
       "undisclosed": "undisclosed recipients",
+      "received": "Received {date}",
       "date": "Date:",
       "subject": "Subject:"
     },
@@ -6945,7 +6977,11 @@
       "busy": "A scan is already open.",
       "unsupported": "This phone cannot scan (no camera app).",
       "tooLarge": "The scan is too large (at most 50 MB).",
-      "failed": "The scan could not be read. Try again."
+      "failed": "The scan could not be read. Try again.",
+      "presets": "Scan folders",
+      "anotherFolder": "Another folder",
+      "saveTo": "Save to {name}",
+      "taggedWith": "Tagged {tag}"
     },
     "cannotMoveIntoItself": "A folder can't go into itself or a folder inside it.",
     "saveToFilesTitle": "Save to Files",
@@ -7387,6 +7423,7 @@
     "linkToFileHint": "A link to the file in Files opens it as it is then, also after later changes; Attach keeps the file in the note as it is now",
     "pickFile": "Choose a file in Files",
     "pickConfirm": "Choose",
+    "tagFailed": "Uploaded, but the tag could not be added: {error}",
     "saveAnyway": "Save anyway",
     "keptByRetention": "{count, plural, one {# item stays in the trash: a retention lock keeps it} other {# items stay in the trash: a retention lock keeps them}}",
     "retention": {
