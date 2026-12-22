@@ -13,7 +13,8 @@
 #
 # Office previews of Word, Excel, PowerPoint, OpenDocument and RTF files are
 # built in (RAVE_OFFICE_PREVIEWS below). The rave-aio:full image instead of
-# :latest has every chat bridge.
+# :latest has every chat bridge and the document editors for Files
+# (RAVE_EDITORS below).
 #
 # Before installing, change the one path below (/mnt/tank/apps/rave) to a
 # dataset of yours. Every setting is an environment variable here; an empty
@@ -22,7 +23,7 @@
 
 services:
   rave:
-    # :full for every chat bridge (above).
+    # :full for every chat bridge and the document editors (above).
     image: ghcr.io/henrikekblad/rave-aio:latest
     restart: unless-stopped
     # rave-aio stops Rave and the chat together, then Dovecot (8 s at most).
@@ -33,6 +34,9 @@ services:
       # IMAPS for other mail apps (Thunderbird, a phone), off by default:
       # remove the # to publish it. Plain IMAP (143) is never published.
       #- "993:993"
+      # The document editors (:full, RAVE_EDITORS "on"), when the browser
+      # opens them at this port (OFFICE_EDITOR_URL below): remove the #.
+      #- "3104:3104"
     # The Office converter's documents in memory while it works on them
     # (rave-aio uses this tmpfs when it is there, else the container's disk).
     # It holds only the files being converted, at most a few hundred MB, and
@@ -85,6 +89,15 @@ services:
       # Telegram only with an app id and hash from my.telegram.org/apps.
       TELEGRAM_API_ID: ""
       TELEGRAM_API_HASH: ""
+      # Document editors for Files (the :full image): "on" serves them on
+      # port 3104. They need an address of their own, never a path under
+      # Rave's: http://<TrueNAS address>:3104 (publish the port above) or
+      # a second host name on your reverse proxy forwarded to 3104. Set it
+      # in OFFICE_EDITOR_URL, and Rave's own address in RAVE_ORIGIN (empty:
+      # WEBAUTHN_RP_ORIGIN). Settings -> Status checks them.
+      RAVE_EDITORS: "off"
+      OFFICE_EDITOR_URL: ""
+      RAVE_ORIGIN: ""
       # Owner of the mail files: TrueNAS's "apps" user.
       MAIL_UID: "568"
       MAIL_GID: "568"

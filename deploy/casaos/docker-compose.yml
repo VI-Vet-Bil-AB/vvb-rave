@@ -81,6 +81,11 @@ services:
       # PDF for the preview. Old Excel files (xls) and OpenDocument
       # presentations (odp) are offered for download.
       OFFICE_CLI_URL: http://rave-office-convert:3000
+      # --- Document editors (the rave-office-editors service) ------------
+      # Where the browser opens them, with RAVE_EDITORS on there: this
+      # server with port 3104 (http://192.168.1.10:3104) or a host name
+      # of their own on your reverse proxy. Empty: no editors.
+      OFFICE_EDITOR_URL: ""
       # --- Connected accounts ----------------------------------------------
       FETCH_ACCOUNTS_ENABLED: "true"
       IDENTITY_SMTP_ENABLED: "true"
@@ -148,6 +153,9 @@ services:
         - container: FILES_ENABLED
           description:
             en_US: true shows Files, each user's own files and folders next to their mail (5 GB each unless FILES_QUOTA_MB is set); false hides it.
+        - container: OFFICE_EDITOR_URL
+          description:
+            en_US: Optional, the document editors' address (e.g. http://192.168.1.10:3104), with RAVE_EDITORS on in rave-office-editors. Never Rave's own address.
 
   rave-dovecot:
     # The -root variant starts as root and runs mail as UID 1000.
@@ -225,6 +233,60 @@ services:
     networks:
       - rave-office-cli
 
+  rave-office-editors:
+    # The document editors for Files (Word, Excel, PowerPoint and PDF
+    # in the browser), off until RAVE_EDITORS is on: the same image
+    # serving ArtCraft's web apps on port 3104 (deploy/office). They
+    # need an address of their own, never a path under Rave's: this
+    # server with port 3104 (http://192.168.1.10:3104), or a second
+    # host name on your reverse proxy forwarded to it. Set
+    # RAVE_EDITORS=on and RAVE_ORIGIN (the address you open Rave at)
+    # here, and OFFICE_EDITOR_URL (the editors' address) on rave.
+    # Settings -> Status then shows whether the browser reaches them.
+    image: ghcr.io/henrikekblad/rave-office:0.25.0
+    container_name: rave-office-editors
+    restart: unless-stopped
+    # Serves the editors when RAVE_EDITORS is on; otherwise it only
+    # waits (configs: editors-start.sh).
+    entrypoint: ["/bin/sh", "/stack/editors-start.sh"]
+    configs:
+      - source: editors-start.sh
+        target: /stack/editors-start.sh
+    environment:
+      RAVE_EDITORS: "off"
+      # The address you open Rave at, e.g. http://192.168.1.10:3011 or
+      # https://mail.example.com (several separated by spaces): only
+      # these pages may show the editors.
+      RAVE_ORIGIN: ""
+    # Static files only: nothing in the image changed, no capabilities.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    ports:
+      - target: 8080
+        published: "3104"
+        protocol: tcp
+    # A network of its own: it reaches neither Rave nor Dovecot.
+    networks:
+      - rave-editors
+    x-casaos:
+      ports:
+        - container: "8080"
+          description:
+            en_US: The document editors (http), when RAVE_EDITORS is on
+      envs:
+        - container: RAVE_EDITORS
+          description:
+            en_US: on serves the document editors for Files on port 3104. Set RAVE_ORIGIN here and OFFICE_EDITOR_URL on rave too.
+        - container: RAVE_ORIGIN
+          description:
+            en_US: The address you open Rave at (e.g. http://192.168.1.10:3011); only it may show the editors.
+
 networks:
   # Rave and Dovecot; no way out, no published ports.
   rave-internal:
@@ -237,6 +299,9 @@ networks:
   # Rave's way out (fetching other accounts, sending, OAuth) and the web port.
   rave-edge:
     name: rave-edge
+  # The document editors' port, and nothing else on it.
+  rave-editors:
+    name: rave-editors
 
 configs:
   rave-start.sh:
@@ -410,6 +475,19 @@ configs:
         }
       }
       !include /etc/dovecot/doveadm-api.conf
+
+  editors-start.sh:
+    content: |
+      # The document editors on CasaOS: the image's own start
+      # (rave-office-entry) when RAVE_EDITORS is on; otherwise
+      # this container only waits. No dollar signs, short lines.
+      if printenv RAVE_EDITORS | grep -qx on
+      then
+        exec rave-office-entry
+      fi
+      echo "rave-office: the document editors are off" \
+        "(RAVE_EDITORS=on turns them on)"
+      exec sleep infinity
 
 x-casaos:
   id: se.sensnology.rave

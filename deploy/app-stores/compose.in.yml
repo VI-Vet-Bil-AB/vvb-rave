@@ -148,6 +148,11 @@ services:
       # presentations (odp) are offered for download.
 #[casaos]       OFFICE_CLI_URL: http://rave-office-convert:3000
 #[umbrel]       OFFICE_CLI_URL: http://rave_convert_1:3000
+#[casaos]       # --- Document editors (the rave-office-editors service) ------------
+#[casaos]       # Where the browser opens them, with RAVE_EDITORS on there: this
+#[casaos]       # server with port 3104 (http://192.168.1.10:3104) or a host name
+#[casaos]       # of their own on your reverse proxy. Empty: no editors.
+#[casaos]       OFFICE_EDITOR_URL: ""
       # --- Connected accounts ----------------------------------------------
       FETCH_ACCOUNTS_ENABLED: "true"
       IDENTITY_SMTP_ENABLED: "true"
@@ -218,6 +223,9 @@ services:
 #[casaos]         - container: FILES_ENABLED
 #[casaos]           description:
 #[casaos]             en_US: true shows Files, each user's own files and folders next to their mail (5 GB each unless FILES_QUOTA_MB is set); false hides it.
+#[casaos]         - container: OFFICE_EDITOR_URL
+#[casaos]           description:
+#[casaos]             en_US: Optional, the document editors' address (e.g. http://192.168.1.10:3104), with RAVE_EDITORS on in rave-office-editors. Never Rave's own address.
 #[umbrel]       - default
 #[umbrel]       - internal
 #[umbrel]       - office-cli
@@ -317,6 +325,60 @@ services:
 #[casaos]       - rave-office-cli
 #[umbrel]       - office-cli
 
+#[casaos]   rave-office-editors:
+#[casaos]     # The document editors for Files (Word, Excel, PowerPoint and PDF
+#[casaos]     # in the browser), off until RAVE_EDITORS is on: the same image
+#[casaos]     # serving ArtCraft's web apps on port 3104 (deploy/office). They
+#[casaos]     # need an address of their own, never a path under Rave's: this
+#[casaos]     # server with port 3104 (http://192.168.1.10:3104), or a second
+#[casaos]     # host name on your reverse proxy forwarded to it. Set
+#[casaos]     # RAVE_EDITORS=on and RAVE_ORIGIN (the address you open Rave at)
+#[casaos]     # here, and OFFICE_EDITOR_URL (the editors' address) on rave.
+#[casaos]     # Settings -> Status then shows whether the browser reaches them.
+#[casaos]     image: ghcr.io/henrikekblad/rave-office:0.25.0
+#[casaos]     container_name: rave-office-editors
+#[casaos]     restart: unless-stopped
+#[casaos]     # Serves the editors when RAVE_EDITORS is on; otherwise it only
+#[casaos]     # waits (configs: editors-start.sh).
+#[casaos]     entrypoint: ["/bin/sh", "/stack/editors-start.sh"]
+#[casaos]     configs:
+#[casaos]       - source: editors-start.sh
+#[casaos]         target: /stack/editors-start.sh
+#[casaos]     environment:
+#[casaos]       RAVE_EDITORS: "off"
+#[casaos]       # The address you open Rave at, e.g. http://192.168.1.10:3011 or
+#[casaos]       # https://mail.example.com (several separated by spaces): only
+#[casaos]       # these pages may show the editors.
+#[casaos]       RAVE_ORIGIN: ""
+#[casaos]     # Static files only: nothing in the image changed, no capabilities.
+#[casaos]     read_only: true
+#[casaos]     tmpfs:
+#[casaos]       - /tmp:size=16m
+#[casaos]     security_opt:
+#[casaos]       - no-new-privileges:true
+#[casaos]     cap_drop:
+#[casaos]       - ALL
+#[casaos]     mem_limit: 128m
+#[casaos]     ports:
+#[casaos]       - target: 8080
+#[casaos]         published: "3104"
+#[casaos]         protocol: tcp
+#[casaos]     # A network of its own: it reaches neither Rave nor Dovecot.
+#[casaos]     networks:
+#[casaos]       - rave-editors
+#[casaos]     x-casaos:
+#[casaos]       ports:
+#[casaos]         - container: "8080"
+#[casaos]           description:
+#[casaos]             en_US: The document editors (http), when RAVE_EDITORS is on
+#[casaos]       envs:
+#[casaos]         - container: RAVE_EDITORS
+#[casaos]           description:
+#[casaos]             en_US: on serves the document editors for Files on port 3104. Set RAVE_ORIGIN here and OFFICE_EDITOR_URL on rave too.
+#[casaos]         - container: RAVE_ORIGIN
+#[casaos]           description:
+#[casaos]             en_US: The address you open Rave at (e.g. http://192.168.1.10:3011); only it may show the editors.
+#[casaos]
 networks:
 #[casaos]   # Rave and Dovecot; no way out, no published ports.
 #[casaos]   rave-internal:
@@ -334,6 +396,9 @@ networks:
 #[casaos]   # Rave's way out (fetching other accounts, sending, OAuth) and the web port.
 #[casaos]   rave-edge:
 #[casaos]     name: rave-edge
+#[casaos]   # The document editors' port, and nothing else on it.
+#[casaos]   rave-editors:
+#[casaos]     name: rave-editors
 
 configs:
   rave-start.sh:
@@ -546,6 +611,19 @@ configs:
         }
       }
       !include /etc/dovecot/doveadm-api.conf
+#[casaos]
+#[casaos]   editors-start.sh:
+#[casaos]     content: |
+#[casaos]       # The document editors on CasaOS: the image's own start
+#[casaos]       # (rave-office-entry) when RAVE_EDITORS is on; otherwise
+#[casaos]       # this container only waits. No dollar signs, short lines.
+#[casaos]       if printenv RAVE_EDITORS | grep -qx on
+#[casaos]       then
+#[casaos]         exec rave-office-entry
+#[casaos]       fi
+#[casaos]       echo "rave-office: the document editors are off" \
+#[casaos]         "(RAVE_EDITORS=on turns them on)"
+#[casaos]       exec sleep infinity
 #[casaos]
 #[casaos] x-casaos:
 #[casaos]   id: se.sensnology.rave

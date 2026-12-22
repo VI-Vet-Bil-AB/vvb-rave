@@ -1,7 +1,10 @@
 //! Settings → Account → Status: read-only state of the user's sync, push and
 //! storage on the server, and the Rave version. Administrators also see
 //! which *Sign in with Google / Microsoft* the server offers, and why not
-//! (names of missing variables, never their values).
+//! (names of missing variables, never their values), and the document
+//! editors of Files (`OFFICE_EDITOR_URL`): set or not, refused and why, and
+//! whether their address answers Rave's server (the web app checks the same
+//! from the browser, which is what counts).
 //!
 //! - `GET /api/status`
 //! - `POST /api/search/rebuild`: rebuild the search index (from the cache,
@@ -42,6 +45,119 @@ pub struct StatusResponse {
     /// Files (`FILES_ENABLED`): what the user's files take and their quota;
     /// `None` when Files are off.
     pub files: Option<crate::routes::files::FilesUsage>,
+    /// The document editors (`OFFICE_EDITOR_URL`); only for administrators.
+    pub editors: Option<EditorsStatus>,
+}
+
+/// The document editors of Files as set up on the server.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct EditorsStatus {
+    /// `off` (no `OFFICE_EDITOR_URL`), `no_files` (set, but Files is off),
+    /// `refused` (set, but not usable: `refused` says why) or `on`.
+    pub state: &'static str,
+    /// The address set (also with Files off).
+    pub url: Option<String>,
+    pub origin: Option<String>,
+    pub refused: Option<&'static str>,
+    /// What Rave's server finds at the address; with `on` only.
+    pub server: Option<EditorsServerCheck>,
+}
+
+/// One look from Rave's server at the editors' address (kept a minute).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct EditorsServerCheck {
+    /// The bridge page answered 200.
+    pub reachable: bool,
+    pub http_status: Option<u16>,
+    /// Why it did not answer (connection refused, timeout, DNS...).
+    pub error: Option<String>,
+    /// The bridge page's `frame-ancestors` (which pages may show the
+    /// editors), as the editors' server sends it.
+    pub frame_ancestors: Option<String>,
+    /// `probe.html` answers (rave-office 0.26 and later): the web app's
+    /// check from the browser needs it.
+    pub probe: bool,
+    pub checked_at: i64,
+}
+
+/// The editors' state from the configuration (no network).
+fn editors_state(config: &AppConfig) -> EditorsStatus {
+    let raw = config.office_editor_url.as_deref().map(str::trim).filter(|u| !u.is_empty());
+    let (state, url, origin, refused) = match (config.office_editor(), raw, config.office_editor_refused) {
+        (Some(e), _, _) => ("on", Some(e.url), Some(e.origin), None),
+        (None, Some(u), _) if !config.files_enabled => ("no_files", Some(u.to_string()), None, None),
+        (None, Some(u), _) => ("refused", Some(u.to_string()), None, Some("OFFICE_EDITOR_URL is not a plain http(s) URL; the editors are off")),
+        (None, None, Some(why)) => ("refused", None, None, Some(why)),
+        (None, None, None) => ("off", None, None, None),
+    };
+    EditorsStatus { state, url, origin, refused, server: None }
+}
+
+/// The `frame-ancestors` directive's sources in a Content-Security-Policy.
+fn frame_ancestors(csp: &str) -> Option<String> {
+    csp.split(';')
+        .map(str::trim)
+        .find_map(|d| d.strip_prefix("frame-ancestors").filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace)))
+        .map(|rest| rest.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+static EDITORS_CHECK: std::sync::Mutex<Option<(std::time::Instant, String, EditorsServerCheck)>> = std::sync::Mutex::new(None);
+
+/// Rave's server at the editors' address: the bridge page (its status and
+/// who may frame it) and the probe page. No redirects, 5 s each; the
+/// answer is kept a minute (the page is polled while open).
+async fn editors_server_check(url: &str) -> EditorsServerCheck {
+    if let Some((at, u, c)) = EDITORS_CHECK.lock().ok().and_then(|g| g.clone())
+        && u == url
+        && at.elapsed() < std::time::Duration::from_secs(60)
+    {
+        return c;
+    }
+    let checked_at = chrono::Utc::now().timestamp();
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(std::time::Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none())
+        .build();
+    let check = match client {
+        Err(e) => EditorsServerCheck { reachable: false, http_status: None, error: Some(e.to_string()), frame_ancestors: None, probe: false, checked_at },
+        Ok(client) => {
+            let bridge = client.head(format!("{url}/bridge.html")).send().await;
+            match bridge {
+                Err(e) => {
+                    let why = if e.is_timeout() { "no answer within 5 s".to_string() } else if e.is_connect() { "could not connect".to_string() } else { "request failed".to_string() };
+                    EditorsServerCheck { reachable: false, http_status: None, error: Some(why), frame_ancestors: None, probe: false, checked_at }
+                }
+                Ok(r) => {
+                    let status = r.status();
+                    let fa = r.headers().get(reqwest::header::CONTENT_SECURITY_POLICY).and_then(|v| v.to_str().ok()).and_then(frame_ancestors);
+                    let probe = matches!(client.head(format!("{url}/probe.html")).send().await, Ok(p) if p.status() == reqwest::StatusCode::OK);
+                    EditorsServerCheck {
+                        reachable: status == reqwest::StatusCode::OK,
+                        http_status: Some(status.as_u16()),
+                        error: None,
+                        frame_ancestors: fa,
+                        probe,
+                        checked_at,
+                    }
+                }
+            }
+        }
+    };
+    if let Ok(mut g) = EDITORS_CHECK.lock() {
+        *g = Some((std::time::Instant::now(), url.to_string(), check.clone()));
+    }
+    check
+}
+
+/// The editors for an administrator: the configuration, and with `on` what
+/// Rave's server finds at their address.
+pub async fn editors_status(config: &AppConfig) -> EditorsStatus {
+    let mut s = editors_state(config);
+    if let Some(url) = s.url.clone().filter(|_| s.state == "on") {
+        s.server = Some(editors_server_check(&url).await);
+    }
+    s
 }
 
 /// `DATA_DIR/mail-backup.json`, written by `rave-admin mail-backup` (as root)
@@ -355,6 +471,7 @@ pub async fn get_status(
     // and signed in to the configured mail server.
     let admin = config.is_admin(&session.email) && config.is_configured_server(&session.imap_host, session.imap_port, session.imap_tls);
     let sign_in = admin.then(|| crate::fetch::oauth::sign_in_setup(&config));
+    let editors = if admin { Some(editors_status(&config).await) } else { None };
 
     let status = StatusResponse {
         files,
@@ -399,6 +516,7 @@ pub async fn get_status(
         search,
         mail_backup,
         sign_in,
+        editors,
     };
     Ok(Json(status).into_response())
 }
@@ -481,6 +599,34 @@ mod mail_backup_tests {
         );
         assert_eq!(read_mail_backup(dir.path(), "bob@own.example"), None);
         assert_eq!(read_mail_backup(dir.path(), ""), None);
+    }
+
+    #[test]
+    fn editors_state_says_what_is_set() {
+        let mut config = AppConfig::test_defaults();
+        assert_eq!(super::editors_state(&config).state, "off");
+        config.office_editor_url = Some("https://office.example.com/".into());
+        let s = super::editors_state(&config);
+        assert_eq!((s.state, s.url.as_deref()), ("no_files", Some("https://office.example.com/")));
+        config.files_enabled = true;
+        let s = super::editors_state(&config);
+        assert_eq!((s.state, s.url.as_deref(), s.origin.as_deref()), ("on", Some("https://office.example.com"), Some("https://office.example.com")));
+        config.office_editor_url = Some("ftp://office.example.com".into());
+        assert_eq!(super::editors_state(&config).state, "refused");
+        // Refused at start (Rave's own origin): dropped, the reason kept.
+        config.office_editor_url = None;
+        config.office_editor_refused = Some("OFFICE_EDITOR_URL is on Rave's own origin");
+        let s = super::editors_state(&config);
+        assert_eq!((s.state, s.url, s.refused), ("refused", None, Some("OFFICE_EDITOR_URL is on Rave's own origin")));
+    }
+
+    #[test]
+    fn frame_ancestors_of_a_policy() {
+        let csp = "default-src 'self'; script-src 'self'; frame-ancestors  https://mail.example.com http://10.0.0.5:3011";
+        assert_eq!(super::frame_ancestors(csp).as_deref(), Some("https://mail.example.com http://10.0.0.5:3011"));
+        assert_eq!(super::frame_ancestors("frame-ancestors 'self' https://a.example.com; base-uri 'none'").as_deref(), Some("'self' https://a.example.com"));
+        assert_eq!(super::frame_ancestors("default-src 'self'"), None);
+        assert_eq!(super::frame_ancestors("frame-ancestorsx a"), None);
     }
 
     #[test]

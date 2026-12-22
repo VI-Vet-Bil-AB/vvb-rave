@@ -380,7 +380,9 @@ for each app (generic test documents only, never real ones in git).
 2. In the `Dockerfile`, set `WORDCRAFT=v<tag>:<version>:<sha256 of <app>-web-<version>.zip>` (and
    the others), and `WORDCRAFT_CLI_AMD64` / `_ARM64`, `DECKCRAFT_CLI_AMD64` / `_ARM64` to the sums
    of `<app>-<version>-linux-x86_64.tar.gz` / `-linux-aarch64.tar.gz` of the same releases. The
-   build fails on any mismatch, a bad signature or another key.
+   build fails on any mismatch, a bad signature or another key. The LXC install pins the same: `OFFICE_PINS`
+   (the CLIs) and `EDITOR_PINS` (the web zips) in `deploy/lxc/rave-admin`; `deploy/lxc/test.sh`
+   fails until they match.
 3. Check the known issues above against the new release (PhotoCraft's snippets copy is skipped
    when the zip has it; the bridge's settings commands are per app in `bridge.html`). While W9
    is in place, a new `WORDCRAFT` pin needs a new patched build too (the fork's
@@ -401,12 +403,35 @@ new URLs and never mix cached files of two releases.
 
 ## All-in-one image and other installs
 
-Only the Docker stack has the editors built in (`compose.editors.yml`). They are not in
-the all-in-one image (which the Synology, TrueNAS and Unraid apps run too), the CasaOS and
-umbrelOS apps or the LXC install yet: the editors need an
-origin of their own (a second published port or host name), which those setups would have to
-expose and proxy. Run this image beside the all-in-one container as above, with
-`OFFICE_EDITOR_URL` set on Rave. The converter is in the all-in-one image and the LXC install since 0.19 (both
-variants of the image): its `Dockerfile` copies `rave-office-convert` and `/opt/artcraft/bin` from this
+The editors are static files (the web apps, `bridge.html` and its modules, the bundled fonts)
+behind nginx with this directory's configuration, so the other installs serve the same files
+with the same headers, each on a port of its own:
+
+- **Docker stack**: `compose.editors.yml` runs this image (above).
+- **All-in-one image** (also the Synology, TrueNAS and Unraid apps): the `full` variant carries
+  this image's `/usr/share/nginx/html` and nginx configuration (the default one leaves the
+  ~160 MB out), and runs them with Debian's nginx on port 3104 when `RAVE_EDITORS=on` (off by
+  default), with
+  `OFFICE_EDITOR_URL` (the address the browser opens them at) and `RAVE_ORIGIN` (Rave's, the
+  only page that may frame them) ([deploy/aio/README.md](../aio/README.md#document-editors-beta)).
+- **LXC install**: `rave-admin editors enable https://office.example.com` downloads the same
+  pinned web apps, takes `bridge.html`, the modules and the nginx configuration from the release
+  (`share/rave/office/` in the tarball) and serves them with Debian's nginx as
+  `rave-editors.service` ([deploy/lxc/README.md](../lxc/README.md#document-editors)).
+- **CasaOS and ZimaOS**: the app's `rave-office-editors` service runs this image on port 3104
+  once `RAVE_EDITORS` is `on` (until then it only waits), with `RAVE_ORIGIN` set there and
+  `OFFICE_EDITOR_URL` on Rave ([docs/casaos.md](../../docs/casaos.md#files)).
+- **umbrelOS**: not yet (a second origin is harder there). Run this image beside it as above.
+
+Every install keeps the editors on an origin of their own; the address is never a path under
+Rave's. The converter is in the all-in-one image and the LXC install since 0.19 (both variants
+of the image): its `Dockerfile` copies `rave-office-convert` and `/opt/artcraft/bin` from this
 image of the same release and runs it on 127.0.0.1 as Rave's `OFFICE_CLI_URL`
 ([deploy/aio/README.md](../aio/README.md#office-previews)).
+
+`probe.html` is the page Rave's Settings → Status frames to check, from the administrator's
+browser, that the editors' address answers and lets Rave's page frame it; it loads nothing else.
+Changing what the Dockerfile puts together (paths, the version list in `bridge.html`, the fonts
+directory, `nginx.conf`, `default.conf.template`) means changing `deploy/aio/Dockerfile`,
+`deploy/aio/rave-aio` and `rave-admin`'s `editors_build` and `editors_config` with it; the
+web apps' pins are also in `rave-admin` (`EDITOR_PINS`, checked by `deploy/lxc/test.sh`).

@@ -56,6 +56,15 @@
 # as described at legacy_converters. Rave reads every attachment type itself
 # and no longer uses Tika (0.22).
 #
+# Document editors (the full image; RAVE_EDITORS=on, off by default): the
+# rave-office image's editors (ArtCraft's web apps and Rave's bridge page,
+# static files) served by nginx as the user rave-editors on port 3104, with
+# that image's configuration: only Rave's page (RAVE_ORIGIN, else
+# WEBAUTHN_RP_ORIGIN) may frame them. The browser opens them at OFFICE_EDITOR_URL, an address of
+# their own (a second host name of the reverse proxy, or the port published
+# for 3104), never a path under Rave's. With RAVE_EDITORS off an
+# OFFICE_EDITOR_URL is passed on as it is (a rave-office container beside).
+#
 # Rave runs as the user rave (uid 61000), without capabilities, with
 # MAIL_GID as an extra group so that it can read the mail for an export.
 # rave-aio itself, Dovecot's master and the start-up stay root.
@@ -90,6 +99,14 @@ CHAT_DEFAULT_BRIDGES=whatsapp,signal
 CONVERT_PORT=3010
 CONVERT_USER=rave-office
 CONVERT_BIN=/usr/local/bin/rave-office-convert
+# The document editors (Dockerfile, editors; the full variant only): the
+# rave-office image's web apps and nginx configuration, run by nginx as
+# rave-editors.
+EDITORS_HTML=/usr/share/rave-editors/html
+EDITORS_ETC=/etc/rave-editors
+EDITORS_DIR=$RUN_DIR/editors
+EDITORS_PORT=3104
+EDITORS_USER='rave-editors'
 # A minimal environment for every helper process: none of Rave's secrets.
 BASE_ENV=(PATH=/usr/local/bin:/usr/bin:/bin "TZ=${TZ:-UTC}" LC_ALL=C.UTF-8 LANG=C.UTF-8)
 
@@ -466,7 +483,7 @@ prepare_mail_store() {
 
 # The ids of the image's own users (Dockerfile), one per line.
 helper_ids() {
-  getent passwd | awk -F: '$1 == "rave" || $1 == "continuwuity" || $1 == "rave-office" || $1 ~ /^mautrix-/ { print $3 }'
+  getent passwd | awk -F: '$1 == "rave" || $1 == "continuwuity" || $1 == "rave-office" || $1 == "rave-editors" || $1 ~ /^mautrix-/ { print $3 }'
 }
 
 # --- Chat -------------------------------------------------------------------------
@@ -782,6 +799,105 @@ run_converter() {
     nice -n 10 "$CONVERT_BIN"
 }
 
+# --- Document editors -------------------------------------------------------------
+
+# Whether the built-in editors run (prints 1 or 0), from RAVE_EDITORS.
+editors_mode() {
+  local mode=${RAVE_EDITORS:-off}
+  case ${mode,,} in
+    on | true | yes | 1) echo 1 ;;
+    off | false | no | 0) echo 0 ;;
+    *) fail "RAVE_EDITORS is on or off, not '$mode'" ;;
+  esac
+}
+
+# An origin as scheme://host[:port] in lower case, without the default port;
+# empty when it is not one (a path, a user, anything else). Only these
+# characters reach nginx's configuration.
+origin_of() {
+  local o=${1%/}
+  o=${o,,}
+  if [[ $o =~ ^https?://[a-z0-9.-]+(:[0-9]{1,5})?$ || $o =~ ^https?://\[[0-9a-f:.]+\](:[0-9]{1,5})?$ ]]; then
+    [[ $o == https://*:443 ]] && o=${o%:443}
+    [[ $o == http://*:80 ]] && o=${o%:80}
+    echo "$o"
+  fi
+}
+
+# The editors' settings checked and their nginx configuration written
+# (EDITORS_DIR); 1, with the reason in the log, when they cannot run. Rave's
+# OFFICE_EDITOR_URL is left as it was set: its Settings → Status then shows
+# that the editors do not answer.
+EDITORS_ORIGINS=
+editors_prepare() {
+  local url origin o list rave=() v6=1 out
+  if [[ ! -f $EDITORS_HTML/bridge.html ]]; then
+    say "document editors: not in this image (the :full image has them); RAVE_EDITORS=on ignored"
+    return 1
+  fi
+  url=${OFFICE_EDITOR_URL:-}
+  if [[ -z $url ]]; then
+    say "document editors: RAVE_EDITORS=on needs OFFICE_EDITOR_URL, the address the browser opens them at: a second host name of your reverse proxy (https://office.example.com, forwarded to port 3104 of this container) or this server with the port published for 3104 (http://192.168.1.10:3104); not started"
+    return 1
+  fi
+  origin=$(origin_of "$url")
+  if [[ -z $origin ]]; then
+    say "document editors: OFFICE_EDITOR_URL=$url must be scheme://host[:port], without a path (the editors are served at the root of their own address); not started"
+    return 1
+  fi
+  list=${RAVE_ORIGIN:-${WEBAUTHN_RP_ORIGIN:-}}
+  for o in ${list//,/ }; do
+    if [[ -z $(origin_of "$o") ]]; then
+      say "document editors: RAVE_ORIGIN '$o' is not scheme://host[:port]; not started"
+      return 1
+    fi
+    rave+=("$(origin_of "$o")")
+  done
+  if ((${#rave[@]} == 0)); then
+    say "document editors: set RAVE_ORIGIN to Rave's address as the browser opens it (https://mail.example.com, or http://192.168.1.10:3011; several separated by spaces): only that page may show the editors; not started"
+    return 1
+  fi
+  for o in "${rave[@]}"; do
+    if [[ $o == "$origin" ]]; then
+      say "document editors: OFFICE_EDITOR_URL ($origin) is Rave's own address: the editors open untrusted documents and need an address of their own (a second host name, or the port published for 3104); not started"
+      return 1
+    fi
+  done
+  if [[ $origin == http://* && " ${rave[*]}" == *" https://"* ]]; then
+    say "document editors: OFFICE_EDITOR_URL is plain http while Rave is on https: browsers refuse an http page inside an https one (use https for the editors too)"
+  fi
+  EDITORS_ORIGINS=${rave[*]}
+  # IPv6 only where the container has it.
+  [[ -s /proc/net/if_inet6 ]] || v6=0
+  rm -rf "$EDITORS_DIR"
+  install -d -m 0755 -o root -g root "$EDITORS_DIR"
+  install -d -m 0700 -o "$EDITORS_USER" -g "$EDITORS_USER" "$EDITORS_DIR/tmp"
+  sed -e "s#/tmp/nginx/conf.d/\*\.conf#$EDITORS_DIR/site.conf#" -e "s#/tmp/nginx#$EDITORS_DIR/tmp#g" \
+    -e 's#^worker_processes auto;#worker_processes 2;#' \
+    -e 's#^\([[:space:]]*\)error_log /dev/stderr#\1error_log stderr#' -e 's#^\([[:space:]]*\)access_log /dev/stdout .*#\1access_log off;#' \
+    "$EDITORS_ETC/nginx.conf" >"$EDITORS_DIR/nginx.conf"
+  sed -e "s#\${RAVE_ORIGIN}#$EDITORS_ORIGINS#g" -e "s#^\([[:space:]]*\)listen 8080;#\1listen $EDITORS_PORT;#" \
+    -e "$( ((v6)) && echo "s#^\([[:space:]]*\)listen \[::\]:8080;#\1listen [::]:$EDITORS_PORT;#" || echo '/^[[:space:]]*listen \[::\]:8080;/d')" \
+    -e "s#^\([[:space:]]*\)root /usr/share/nginx/html;#\1root $EDITORS_HTML;#" "$EDITORS_ETC/default.conf.template" >"$EDITORS_DIR/site.conf"
+  if ! grep -qF "include $EDITORS_DIR/site.conf;" "$EDITORS_DIR/nginx.conf" || grep -qF /dev/std "$EDITORS_DIR/nginx.conf" || ! grep -qF "listen $EDITORS_PORT;" "$EDITORS_DIR/site.conf" ||
+    ! grep -qF "root $EDITORS_HTML;" "$EDITORS_DIR/site.conf" || grep -qF '${RAVE_ORIGIN}' "$EDITORS_DIR/site.conf"; then
+    say "document editors: the image's nginx configuration is not what rave-aio expects; not started"
+    return 1
+  fi
+  if ! out=$(env -i "${BASE_ENV[@]}" setpriv --reuid="$EDITORS_USER" --regid="$EDITORS_USER" --init-groups --no-new-privs \
+    --inh-caps=-all --bounding-set=-all -- /usr/sbin/nginx -t -q -e stderr -c "$EDITORS_DIR/nginx.conf" 2>&1); then
+    say "document editors: nginx refuses its configuration: $out; not started"
+    return 1
+  fi
+}
+
+# nginx as rave-editors, without capabilities or new privileges, in the
+# foreground; its errors go to the log (no access log: requests for static
+# files).
+run_editors() {
+  as_user "$EDITORS_USER" "$EDITORS_DIR/tmp" -- /usr/sbin/nginx -e stderr -c "$EDITORS_DIR/nginx.conf" -g 'daemon off;'
+}
+
 # --- Supervision ----------------------------------------------------------------
 
 RAVE_PID=
@@ -889,9 +1005,10 @@ versions() {
 start() {
   [[ -d $DATA ]] || fail "$DATA is missing: map a folder or volume to $DATA"
   unset_empty
-  local builtin chat office bridges=''
+  local builtin chat office editors bridges=''
   builtin=$(builtin_mode)
   chat=$(chat_mode)
+  editors=$(editors_mode)
   legacy_converters
   office=$(office_mode)
   # (Checked here, so that a bad value stops the start rather than the keeper.)
@@ -922,6 +1039,16 @@ start() {
     say "Office previews: the converter at $OFFICE_CLI_URL${OFFICE_CONVERTER_URL:+; Gotenberg at $OFFICE_CONVERTER_URL}"
   else
     say "Office previews: $([[ -n ${OFFICE_CONVERTER_URL:-} ]] && echo "Gotenberg at $OFFICE_CONVERTER_URL" || echo "off (RAVE_OFFICE_PREVIEWS=off)")"
+  fi
+
+  if [[ $editors == 1 ]]; then
+    if editors_prepare; then
+      say "document editors: on, port $EDITORS_PORT in the container, opened at $OFFICE_EDITOR_URL; only $EDITORS_ORIGINS may show them"
+    else
+      editors=0
+    fi
+  elif [[ -n ${OFFICE_EDITOR_URL:-} ]]; then
+    say "document editors: at $OFFICE_EDITOR_URL (not the built-in ones: RAVE_EDITORS is off)"
   fi
 
   trap on_signal TERM INT
@@ -960,6 +1087,7 @@ start() {
     keep convert run_converter
     export OFFICE_CLI_URL=http://127.0.0.1:$CONVERT_PORT
   fi
+  [[ $editors != 1 ]] || keep editors run_editors
   if [[ $chat == 1 ]]; then
     chat_prepare "$bridges"
     chat_start "$bridges"
@@ -975,6 +1103,7 @@ start() {
     cd /app
     exec env -u RAVE_BUILTIN_IMAP -u RAVE_BUILTIN_OFFICE -u RAVE_CHAT -u CHAT_BRIDGES \
       -u RAVE_OFFICE_PREVIEWS -u RAVE_OFFICE_CONVERT_MAX_MB -u RAVE_OFFICE_CONVERT_CONCURRENCY -u RAVE_OFFICE_CONVERT_MEMORY \
+      -u RAVE_EDITORS -u RAVE_ORIGIN \
       -u MAIL_PROXY_PASSWORD -u MAIL_UID -u MAIL_GID -u MAIL_HOME -u TELEGRAM_API_ID -u TELEGRAM_API_HASH \
       HOME="$DATA/rave" USER="$RAVE_USER" LOGNAME="$RAVE_USER" \
       setpriv --reuid="$RAVE_USER" --regid="$RAVE_USER" --groups="$groups" --no-new-privs \

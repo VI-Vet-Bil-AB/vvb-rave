@@ -23,6 +23,7 @@ import { useTranslations } from "@/lib/i18n";
 import { formatNumber } from "@/lib/i18n/format";
 import { SettingsLoading, SettingsPage, SettingsRow, SettingsSection, StatusBadge } from "./SettingsUi";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
+import { EditorsStatusSection } from "./EditorsStatusSection";
 
 export const RELEASES_URL = "https://github.com/henrikekblad/rave/releases";
 
@@ -364,6 +365,8 @@ export function StatusSettings() {
       {status?.mail_backup && <MailBackupSection backup={status.mail_backup} />}
 
       {status?.sign_in && status.sign_in.length > 0 && <SignInSection setups={status.sign_in} />}
+
+      {status?.editors && <EditorsStatusSection editors={status.editors} />}
 
       <SettingsSection id="setting-storage" title={t("storage")}>
         <SettingsRow label={t("mailbox")} description={t("mailboxDescription")}>

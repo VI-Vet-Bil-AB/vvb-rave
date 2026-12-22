@@ -47,6 +47,12 @@
 #                        and later). Default 1 on a new install; a re-run keeps
 #                        what is there. 0 stops it (rave-admin office remove also
 #                        removes it)
+#   RAVE_EDITORS_URL     the document editors of Files (rave-admin editors
+#                        enable): their own address, never Rave's, such as
+#                        https://office.example.com (a second host name; with
+#                        RAVE_HTTPS=caddy Caddy serves it too) or another port.
+#                        Remembered; rave-admin editors disable turns them off
+#   RAVE_EDITORS_PORT    the editors' port here (3104)
 #   RAVE_CHAT            chat with the internal homeserver and bridges:
 #                        1 for WhatsApp and Signal, or the bridges, e.g.
 #                        whatsapp,signal,slack (rave-admin chat enable; not
@@ -127,7 +133,8 @@ declare -A FROM_ENV=()
 MAIL_VARS=(RAVE_MAIL_SERVER RAVE_IMAP_HOST RAVE_IMAP_PORT RAVE_IMAP_TLS RAVE_SMTP_HOST RAVE_SMTP_PORT
   RAVE_SMTP_TLS RAVE_SIEVE_HOST RAVE_SIEVE_PORT RAVE_LMTP_HOST RAVE_LMTP_PORT RAVE_MAIL_CA_CERT)
 for v in RAVE_DOMAIN RAVE_HTTPS RAVE_VERSION RAVE_PORT RAVE_TRUSTED_PROXIES RAVE_OCR RAVE_OCR_LANGS \
-  RAVE_IMAPS RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_OFFICE RAVE_RELEASE_BASE "${MAIL_VARS[@]}"; do
+  RAVE_IMAPS RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_OFFICE RAVE_RELEASE_BASE \
+  RAVE_EDITORS_URL RAVE_EDITORS_PORT "${MAIL_VARS[@]}"; do
   [[ -n ${!v:-} ]] && FROM_ENV[$v]=${!v}
 done
 FIRST_RUN=1
@@ -387,7 +394,7 @@ managed_block() {
   # Rave 0.22 no longer uses Tika: no Tika lines on a new install. A re-run
   # keeps the ones an earlier install.sh wrote in this block, as the Tika they
   # point at is left as it is (rave-admin tika remove takes both away).
-  local tika_lines="" office_lines ocr_lines="" webauthn_lines mail_lines search_lines="" store_lines address_lines=""
+  local tika_lines="" office_lines editors_lines ocr_lines="" webauthn_lines mail_lines search_lines="" store_lines address_lines=""
   if [[ -f $RAVE_ENV ]]; then
     tika_lines=$(sed -n '/^# ---- BEGIN managed by install.sh/,/^# ---- END managed by install.sh/p' "$RAVE_ENV" |
       grep -E '^(TIKA_URL|TIKA_OCR|TIKA_TIMEOUT_SECS)=' || true)
@@ -397,6 +404,10 @@ managed_block() {
   office_lines="# OFFICE_CLI_URL: Office previews are off (rave-admin office install turns them on)"
   [[ $RAVE_OFFICE == 1 && -f /etc/systemd/system/rave-office.service ]] && office_lines="OFFICE_CLI_URL=http://127.0.0.1:3000"
   [[ -n $tika_lines ]] && office_lines=$tika_lines$'\n'$office_lines
+  # As rave-admin editors enable|disable write it (editors_env); set once
+  # the editors run (rave-admin editors enable, below).
+  editors_lines="# OFFICE_EDITOR_URL: the document editors are off (rave-admin editors enable <address> turns them on)"
+  [[ -n ${RAVE_EDITORS_URL:-} && -f /etc/systemd/system/rave-editors.service ]] && editors_lines="OFFICE_EDITOR_URL=$RAVE_EDITORS_URL"
   if [[ $RAVE_OCR == 1 ]]; then
     # Rave's built-in OCR reads with Debian's language data, which is
     # tessdata_fast as Rave ships it.
@@ -488,6 +499,7 @@ GOOGLE_REDIRECT_URI=$URL/api/calendar/google/callback
 MICROSOFT_REDIRECT_URI=$URL/api/fetch-accounts/oauth/microsoft/callback
 $mail_lines
 $office_lines
+$editors_lines
 $ocr_lines
 $search_lines
 FETCH_ACCOUNTS_ENABLED=true
@@ -1032,6 +1044,10 @@ tmp=$(mktemp "$CONF_DIR/.install.conf.XXXXXX")
     RAVE_IMAPS_CERT RAVE_IMAPS_KEY RAVE_ADMIN_REQUIRE_2FA RAVE_OFFICE RAVE_RELEASE_BASE RAVE_MAIL_SERVER; do
     printf '%s=%q\n' "$v" "${!v}"
   done
+  # The document editors (rave-admin editors enable|disable keeps them).
+  for v in RAVE_EDITORS_URL RAVE_EDITORS_PORT; do
+    [[ -n ${!v:-} ]] && printf '%s=%q\n' "$v" "${!v}"
+  done
   # The external mail server (rave-admin reads RAVE_MAIL_SERVER too).
   if ((EXTERNAL)); then
     for v in "${MAIL_VARS[@]}"; do
@@ -1163,6 +1179,19 @@ $RAVE_DOMAIN {
 	}
 }
 EOF
+    # The editors' site, as rave-admin editors enable adds it (editors_caddy_block).
+    if [[ -n ${RAVE_EDITORS_URL:-} && -f /etc/systemd/system/rave-editors.service ]]; then
+      cat >>/etc/caddy/Caddyfile <<EOF
+# ---- BEGIN rave-admin editors: rave-admin editors enable|disable changes this ----
+# The document editors (rave-office's nginx on 127.0.0.1:${RAVE_EDITORS_PORT:-3104}); their own
+# origin, never Rave's. Its DNS must point here too.
+$RAVE_EDITORS_URL {
+	# The editors come gzipped already (and long-cached).
+	reverse_proxy 127.0.0.1:${RAVE_EDITORS_PORT:-3104}
+}
+# ---- END rave-admin editors ----
+EOF
+    fi
   else
     warn "/etc/caddy/Caddyfile is your own; not changed. Proxy $RAVE_DOMAIN to 127.0.0.1:$RAVE_PORT there."
   fi
@@ -1305,6 +1334,24 @@ if [[ -n ${RAVE_CHAT:-} && ${RAVE_CHAT:-} != 0 ]]; then
   CHAT_NOTE="on (rave-admin chat status); each user: Settings → Chat → Turn on chat"
 fi
 
+# --- Document editors (optional) ---------------------------------------------------------
+EDITORS_NOTE=""
+if [[ -n ${RAVE_EDITORS_URL:-} ]]; then
+  msg "Document editors"
+  # From a checkout: the editors' files next to this script (a release has
+  # them in share/rave/office).
+  if [[ -n $here && -f $here/../office/bridge.html && -z ${RAVE_OFFICE_SOURCE:-} && ! -f /opt/rave/current/share/rave/office/bridge.html ]]; then
+    RAVE_OFFICE_SOURCE=$(cd "$here/../office" && pwd)
+    export RAVE_OFFICE_SOURCE
+  fi
+  if /usr/local/sbin/rave-admin editors enable "$RAVE_EDITORS_URL"; then
+    EDITORS_NOTE="on at $RAVE_EDITORS_URL (rave-admin editors status)"
+  else
+    warn "the document editors could not be set up (above); rave-admin editors enable $RAVE_EDITORS_URL tries again"
+    EDITORS_NOTE="not set up (above)"
+  fi
+fi
+
 # --- The external mail server: does it answer? ------------------------------------------
 # Only a warning: the server may be down for a moment, or reachable only later
 # (a firewall rule still to add). Rave signs nobody in until IMAP answers.
@@ -1387,6 +1434,7 @@ if ((TIKA_HERE)); then
   echo "  Tika:        no longer used by Rave 0.22; you can remove it to free memory: rave-admin tika remove"
 fi
 [[ -n $OFFICE_NOTE ]] && echo "  Office:      $OFFICE_NOTE"
+[[ -n $EDITORS_NOTE ]] && echo "  Editors:     $EDITORS_NOTE"
 if ((EXTERNAL)); then
   echo "  Data:        Rave $DATA_DIR (mail and users are on the mail server)"
 else

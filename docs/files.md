@@ -650,6 +650,20 @@ OpenRaster and the other formats it reads ([the full list](../deploy/office/READ
 editing **experimental**; *Download* is always there, in the editor too, and the preview works
 without them.
 
+**Setting them up** (administrators): the editors are optional and off until set up, on every
+install, always at an address of their own:
+
+| Install | How |
+|---|---|
+| Docker stack | `compose.editors.yml` and `RAVE_OFFICE_DOMAIN` ([Document editors](../deploy/stack/README.md#document-editors-beta)) |
+| Proxmox/LXC | `rave-admin editors enable https://office.example.com` ([deploy/lxc](../deploy/lxc/README.md#document-editors)) |
+| All-in-one (Unraid, TrueNAS, Synology, `docker run`) | the `rave-aio:full` image with `RAVE_EDITORS=on`, `OFFICE_EDITOR_URL` and `RAVE_ORIGIN` ([deploy/aio](../deploy/aio/README.md#document-editors-beta)) |
+| CasaOS, ZimaOS | the app's `rave-office-editors` service ([CasaOS](casaos.md#files)) |
+| Anything else | the [rave-office](../deploy/office/README.md#running-it) image beside Rave, and `OFFICE_EDITOR_URL` |
+
+Settings → Status shows an administrator whether they are set up, whether the server reaches
+them and whether the browser does.
+
 - **Where**: on a desktop the editor takes the content area beside the side rail (switching to
   another view keeps it open in the background); on a phone it is full screen, and the first
   time each editor is opened Rave asks first, as the browser downloads it once (WordCraft about

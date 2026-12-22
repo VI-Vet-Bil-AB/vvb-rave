@@ -89,8 +89,12 @@ Each user's files are kept under `/DATA/AppData/rave/data/<user>/files/`, so the
 folder and nowhere else. Each user may store 5 GB (`FILES_QUOTA_MB`, or a quota per user under
 Administration → Users), and one upload may be up to `FILES_MAX_UPLOAD_MB` (2 GB); a reverse
 proxy in front must accept bodies that large ([reverse proxy](reverse-proxy.md)). The document
-editors are not available here: they need a host name of their own, which only the
-[Docker stack](../deploy/stack/README.md#document-editors-beta) sets up.
+editors (beta) come with the app as the **rave-office-editors** service, which only waits until
+you turn them on: on its tab set `RAVE_EDITORS` to `on` and `RAVE_ORIGIN` to the address you open
+Rave at (`http://<server>:3011`), and on the **rave** tab set `OFFICE_EDITOR_URL` to
+`http://<server>:3104`, the editors' own port (or a second host name on your reverse proxy
+forwarded to it; never a path under Rave's). Settings → Status then shows whether your browser
+reaches them ([why their own address](../deploy/stack/README.md#document-editors-beta)).
 
 ## HTTPS and use from outside
 
@@ -155,7 +159,7 @@ Or from the host's shell, with `docker exec -i rave` in front of `/app/rav-email
 - Port 3011 on every address of the host, instead of 127.0.0.1:3001.
 - The Dovecot settings are inside the compose file, because CasaOS has no place for
   extra files. The storage settings are the stack's defaults (Maildir++, UID 1000).
-- No Caddy, document editors, IMAPS for native mail apps, or `MAIL_PROXY_*`. For those, run the
+- No Caddy, IMAPS for native mail apps, or `MAIL_PROXY_*`. For those, run the
   [Docker stack](../deploy/stack/README.md) instead.
 - No Gotenberg: `xls` and `odp` files are not previewed.
 - **Chat: your own Matrix account only.** With `MATRIX_EXTERNAL` set to `on` (the app's

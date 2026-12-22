@@ -22,7 +22,8 @@ You need Unraid 6.12 or later on amd64, and about 500 MB of free memory (more wi
 
 2. *Docker* tab → *Add Container* → *Template*: pick **Rave** under *User templates*.
 3. Check the fields (below) and press *Apply*. The first start pulls one image (a 400 MB
-   download, 1.0 GB on disk; 470 MB and 1.2 GB for the `full` image with every chat bridge).
+   download, 1.0 GB on disk; about 630 MB and 1.4 GB for the `full` image with every chat bridge
+   and the document editors).
 
 The fields shown by default:
 
@@ -136,8 +137,13 @@ live on a share the same way: add a *Path* with container path `/data/mail` and 
 path (stop the container and copy `mail/` there first if it has mail already). Each user may store 5 GB (`FILES_QUOTA_MB`, or a quota per user under
 Administration → Users), and one upload may be up to `FILES_MAX_UPLOAD_MB` (2 GB); a reverse
 proxy in front must accept bodies that large ([reverse proxy](reverse-proxy.md)). The document
-editors are not available here: they need a host name of their own, which only the
-[Docker stack](../deploy/stack/README.md#document-editors-beta) sets up.
+editors (beta) are in the `:full` image (*Repository* `ghcr.io/henrikekblad/rave-aio:full`), off
+until *Document editors* is `on`: they need an address of their own, never a path under Rave's.
+Either fill in *Editors port* (3104) and set *Editors address* to `http://<server>:3104`, or give
+them a second host name on your reverse proxy forwarded to that port
+(`https://office.example.com`); set *Rave address* to the address you open Rave at. Settings →
+Status then shows whether your browser reaches them
+([Document editors](../deploy/aio/README.md#document-editors-beta)).
 
 ## HTTPS and use from outside
 
