@@ -103,6 +103,9 @@
     <string name="push_offer_later">Ikke nu</string>
     <string name="scan_shortcut">Scan</string>
     <string name="scan_shortcut_long">Scan et dokument</string>
+    <string name="scan_preset_shortcut_long">Scan til %1$s</string>
+    <string name="scan_preset_shortcut_gone">Denne scanningsmappe findes ikke længere</string>
+    <string name="scan_preset_shortcut_signed_out">Log ind i Rave for at scanne</string>
     <string name="scan_downloading">Henter dokumentscanneren…</string>
     <string name="scan_page_taken">Sider indtil videre: %1$d</string>
     <string name="scan_page_message">Tag et billede af næste side, eller afslut og gem.</string>

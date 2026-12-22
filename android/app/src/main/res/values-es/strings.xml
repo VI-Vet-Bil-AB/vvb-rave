@@ -105,6 +105,9 @@
     <string name="push_offer_later">Ahora no</string>
     <string name="scan_shortcut">Escanear</string>
     <string name="scan_shortcut_long">Escanear un documento</string>
+    <string name="scan_preset_shortcut_long">Escanear en %1$s</string>
+    <string name="scan_preset_shortcut_gone">Esta carpeta de escaneo ya no existe</string>
+    <string name="scan_preset_shortcut_signed_out">Inicia sesión en Rave para escanear</string>
     <string name="scan_downloading">Obteniendo el escáner de documentos…</string>
     <string name="scan_page_taken">Páginas hasta ahora: %1$d</string>
     <string name="scan_page_message">Haz una foto de la página siguiente, o termina y guarda.</string>
