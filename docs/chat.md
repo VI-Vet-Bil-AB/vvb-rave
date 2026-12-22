@@ -106,8 +106,9 @@ The ☰ above the chat list (the **+** beside *Chat* on a wide screen) has two e
   download (and *Save to Files*). See [Files](files.md) for the limits.
 - Link previews that the bridges send (Slack unfurls, WhatsApp and Signal previews) show as cards.
   Rave never fetches the links itself.
-- Cards from Slack apps (GitLab, Jira, ...) keep their table of fields and footer, without their
-  colour.
+- Cards from Slack apps (GitLab, Jira, ...) keep their table of fields and footer. Their coloured
+  bar (green or red for a CI result, say) shows when the bridge passes the colour on; until then
+  the bar is grey.
 - Messages from bots and webhooks show with the bot's own name and picture. Calls the networks
   report show as call lines (missed ones in red), with "answer in the app on your phone": calls
   are not bridged. Since the bridges never say when a call was answered on the phone, a call line
