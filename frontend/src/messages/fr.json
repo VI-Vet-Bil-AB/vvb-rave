@@ -2103,6 +2103,16 @@
         "label": "Tableaux partagés",
         "description": "Les tableaux sont partagés via le chat ; tous vos partages sont sous Partage",
         "keywords": "partager tableau, tableau, kanban, tâches, matrix"
+      },
+      "addAddress": {
+        "label": "Ajouter une adresse d'envoi",
+        "description": "Un alias, ou une autre adresse au nom de laquelle vous envoyez via cette boîte",
+        "keywords": "alias, envoyer en tant que, adresse d'expéditeur, autre adresse, ajouter une adresse, identité"
+      },
+      "addSmtp": {
+        "label": "Ajouter un serveur sortant (SMTP)",
+        "description": "Une adresse qui envoie via Mailgun, votre fournisseur ou un autre serveur SMTP",
+        "keywords": "smtp, serveur sortant, envoyer via, envoyer en tant que, smtp externe, ajouter un serveur"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Une autre boîte sur ce serveur Rave ou un autre, pour passer de l’une à l’autre",
         "notOnServer": "Non configuré sur ce serveur",
         "chatOff": "Le chat est désactivé. Activez-le dans Paramètres → Chat pour ajouter WhatsApp, Signal et d’autres réseaux.",
-        "chatNoBridges": "Aucun réseau de chat n’est configuré sur ce serveur. Voir Paramètres → Chat."
-      }
+        "chatNoBridges": "Aucun réseau de chat n’est configuré sur ce serveur. Voir Paramètres → Chat.",
+        "address": "Adresse d'envoi",
+        "addressHint": "Un alias, ou une autre adresse au nom de laquelle vous envoyez via cette boîte",
+        "smtp": "Envoyer via un autre serveur (SMTP)",
+        "smtpHint": "Une adresse qui envoie via Mailgun, votre fournisseur ou un autre serveur SMTP"
+      },
+      "smtpWhich": "Quelle adresse envoie par ce serveur ?",
+      "smtpNewAddress": "Une nouvelle adresse",
+      "smtpNext": "Un serveur sortant appartient à une adresse : enregistrez l'adresse, puis indiquez le serveur par lequel elle envoie.",
+      "outgoingAdd": "Envoyer une adresse via un autre serveur…"
     },
     "admin": {
       "title": "Utilisateurs",

@@ -2103,6 +2103,16 @@
         "label": "Tableros compartidos",
         "description": "Los tableros se comparten por el chat; todo lo que compartes está en Compartir",
         "keywords": "compartir tablero, tablero, kanban, tareas, matrix"
+      },
+      "addAddress": {
+        "label": "Añadir una dirección para enviar",
+        "description": "Un alias u otra dirección con la que envías a través de este buzón",
+        "keywords": "alias, enviar como, dirección de remitente, otra dirección, añadir dirección, identidad"
+      },
+      "addSmtp": {
+        "label": "Añadir un servidor de salida (SMTP)",
+        "description": "Una dirección que envía a través de Mailgun, tu proveedor u otro servidor SMTP",
+        "keywords": "smtp, servidor de salida, enviar a través de, enviar como, smtp externo, añadir servidor"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Otro buzón en este u otro servidor Rave, para cambiar entre ellos",
         "notOnServer": "No configurado en este servidor",
         "chatOff": "El chat está desactivado. Actívalo en Ajustes → Chat para añadir WhatsApp, Signal y otras redes.",
-        "chatNoBridges": "Este servidor no tiene redes de chat configuradas. Consulta Ajustes → Chat."
-      }
+        "chatNoBridges": "Este servidor no tiene redes de chat configuradas. Consulta Ajustes → Chat.",
+        "address": "Dirección desde la que enviar",
+        "addressHint": "Un alias u otra dirección con la que envías a través de este buzón",
+        "smtp": "Enviar a través de otro servidor (SMTP)",
+        "smtpHint": "Una dirección que envía a través de Mailgun, tu proveedor u otro servidor SMTP"
+      },
+      "smtpWhich": "¿Qué dirección envía a través de él?",
+      "smtpNewAddress": "Una dirección nueva",
+      "smtpNext": "Un servidor de salida pertenece a una dirección: guarda la dirección y después indica el servidor por el que envía.",
+      "outgoingAdd": "Enviar una dirección a través de otro servidor…"
     },
     "admin": {
       "title": "Usuarios",

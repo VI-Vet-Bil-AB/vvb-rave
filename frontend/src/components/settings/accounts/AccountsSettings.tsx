@@ -20,11 +20,11 @@ import { useChatState } from "@/hooks/useChat";
 import { networkName } from "@/lib/chat";
 import { getLocale, translate, useTranslations } from "@/lib/i18n";
 import { addTargetId } from "@/lib/addSources";
-import { useSettingsTarget } from "@/lib/settingsTarget";
+import { focusSettingsTarget, useSettingsTarget } from "@/lib/settingsTarget";
 import { formatDate } from "../format";
 import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
 import { AccountCard, accountProblem } from "./AccountCard";
-import { AccountsOverview, type OverviewRow } from "./AccountsOverview";
+import { AccountsOverview, type AddressAdding, type OverviewRow } from "./AccountsOverview";
 import { AddAccountForm } from "./AddAccountForm";
 import { ACCOUNT_GROUPS, AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
 import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
@@ -157,7 +157,8 @@ export function AccountsSettings() {
   // Adding a mail or Google account (the form under the heading); `mail`: ticked to start.
   const [adding, setAdding] = useState<{ mail: boolean } | null>(null);
   const [addingMailbox, setAddingMailbox] = useState(false);
-  const [addingAddress, setAddingAddress] = useState(false);
+  // + Add → Address to send from, or Send through another server: the address form (below the overview's heading).
+  const [addingAddress, setAddingAddress] = useState<AddressAdding | null>(null);
   // Back from a provider's sign-in: which one, until its card is opened.
   const oauthReturn = useRef<"mail" | "calendar" | null>(null);
   const refetchCalendars = google.refetch;
@@ -282,6 +283,15 @@ export function AccountsSettings() {
   // The chooser: every kind of account, grouped by what it brings; what this
   // server cannot add is shown greyed with why (all of it in the demo).
   const addMail = (mail: boolean) => () => setAdding({ mail });
+  const addAddress = (kind: AddressAdding) => () => {
+    setAddingAddress(kind);
+    focusSettingsTarget(OVERVIEW_ID);
+  };
+  // The overview's Add address and the outgoing servers' empty state: the chooser at that choice, as the feature tabs' + Add.
+  const chooseAt = (source: string) => () => {
+    setPickAt(source);
+    setChoosing(true);
+  };
   const off = (why: string) => ({ disabled: true, hint: why });
   const notHere = tch("notOnServer");
   const offered: AddChoice[] = [
@@ -304,6 +314,17 @@ export function AccountsSettings() {
       ...(!ctx.fetchEnabled ? off(notHere) : {}),
     },
     { id: "imap", group: "mail", icon: CHOICE_ICONS.imap, label: tch("imap"), hint: tch("imapHint"), onPick: addMail(true), ...(!ctx.fetchEnabled ? off(notHere) : {}) },
+    // Not an account: an address sent from through this mailbox, or through another server (which always belongs to an address).
+    { id: "address", group: "mail", icon: CHOICE_ICONS.address, label: tch("address"), hint: tch("addressHint"), onPick: addAddress("address") },
+    {
+      id: "smtp",
+      group: "mail",
+      icon: CHOICE_ICONS.smtp,
+      label: tch("smtp"),
+      hint: tch("smtpHint"),
+      onPick: addAddress("smtp"),
+      ...(!identitySmtp ? off(notHere) : {}),
+    },
     {
       id: "google",
       group: "calendar",
@@ -355,7 +376,8 @@ export function AccountsSettings() {
     },
     { id: "rave", group: "rave", icon: CHOICE_ICONS.rave, label: tch("rave"), hint: tch("raveHint"), onPick: () => setAddingMailbox(true) },
   ];
-  const choices = demo ? offered.map((c) => (c.id === "rave" ? c : { ...c, disabled: true })) : offered;
+  // The demo connects nowhere; its addresses can still be added, as with the overview's button.
+  const choices = demo ? offered.map((c) => (c.id === "rave" || c.id === "address" ? c : { ...c, disabled: true })) : offered;
   const chooserNotes: Partial<Record<ChoiceGroup, ReactNode>> = {};
   if (chat.available && chat.bridges.length > 0) {
     chooserNotes.chat = <MoreNetworks have={chat.bridges.flatMap((b) => [b.id.toLowerCase(), bridgeNetwork(b)])} highlight={pickAt} />;
@@ -446,20 +468,25 @@ export function AccountsSettings() {
         card={false}
         actions={
           !addingAddress && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAddingAddress(true)}>
+            <Button type="button" variant="outline" size="sm" onClick={chooseAt("address")} data-testid="overview-add-address">
               <Plus className="size-4" />
               {tm("addAddress")}
             </Button>
           )
         }
       >
-        <AccountsOverview rows={rows} receiveOptions={receiveOptions} adding={addingAddress} onAddDone={() => setAddingAddress(false)} />
+        <AccountsOverview rows={rows} receiveOptions={receiveOptions} adding={addingAddress} onAddDone={() => setAddingAddress(null)} />
       </SettingsSection>
 
       {identitySmtp && (
         <SettingsSection id="setting-outgoing-servers" title={t("outgoing")} description={t("outgoingDescription")} card={false}>
           {servers.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("outgoingHint")}</div>
+            <div className="space-y-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              <p>{t("outgoingHint")}</p>
+              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={chooseAt("smtp")} data-testid="outgoing-add">
+                {t("outgoingAdd")}
+              </button>
+            </div>
           ) : (
             <div className="space-y-4">
               {servers.map((s) => (

@@ -30,6 +30,7 @@ version may change configuration or behaviour. Details of each change are in
 ### Changed
 
 - **Signed in here is on Security.** The Rave accounts this browser is signed in to, *Sign in to another Rave account* (once *Sign in to another mailbox*, renamed so it is not mistaken for + Add on Accounts) and *Sign out* moved from the *Sign-in* tab to the top of Settings → Security, as *Signed in here*. Old links to the Sign-in tab open Security there, and the settings search finds it by its old and new words (sign out, switch account, sign-in).
+- **Addresses and outgoing servers in + Add.** The chooser behind + Add on Settings → Accounts now has, under *Mail*, *Address to send from* (an alias, or another address you send as through this mailbox) and *Send through another server (SMTP)*, which asks which address (one of yours or a new one) and then opens its *Send through* form at another server, since an outgoing server always belongs to an address. *Add address* above the address table opens the chooser at that choice, and an empty *Outgoing servers* section leads to the SMTP one. The settings search finds both by "alias", "send as", "smtp" and "outgoing server".
 - **Webhooks are on Apps & access.** The *Webhooks* tab is now a section of Settings → Apps & access, below the list of what has access, saying that a webhook lets nothing in but sends a notice out. Old links (also those in webhook notices) open the page at the section, and the settings search finds it there.
 
 ### Fixed

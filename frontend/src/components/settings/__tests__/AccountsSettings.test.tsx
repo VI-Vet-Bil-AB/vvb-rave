@@ -123,6 +123,14 @@ async function addVia(choice: string) {
   fireEvent.click(button);
 }
 
+/** The overview's Add address: the chooser at Address to send from (as the feature tabs' + Add), picked. */
+async function addAddressVia(name: RegExp = /Add address/, choice = "address") {
+  fireEvent.click(screen.getByRole("button", { name }));
+  const chooser = await screen.findByTestId("add-chooser");
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("address"));
+  fireEvent.click(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === choice)!);
+}
+
 describe("Accounts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -401,7 +409,7 @@ describe("Accounts", () => {
     expect(screen.queryByRole("article", { name: "Gmail" })).toBeNull();
     const row = screen.getAllByTestId("overview-row").find((r) => r.textContent?.includes("Anna <anna@gmail.com>") || r.textContent?.startsWith("anna@gmail.com"))!;
     expect(within(row).getByTestId("route-chip").textContent).toBe("via anna@gmail.com");
-    fireEvent.click(screen.getByRole("button", { name: /Add address/ }));
+    await addAddressVia();
     const receives = within(screen.getByTestId("identity-form")).getByLabelText("Receives in") as HTMLSelectElement;
     expect(Array.from(receives.options).map((o) => o.textContent)).toEqual(["Mailbox", "anna@gmail.com", "anna.family@gmail.com"]);
   });
@@ -494,7 +502,8 @@ describe("Accounts", () => {
     expect(within(chooser).getByText("Not available in the demo: it can't connect to other servers")).toBeTruthy();
     const choices = within(chooser).getAllByTestId("add-choice");
     const enabled = choices.filter((b) => !b.hasAttribute("aria-disabled")).map((b) => b.getAttribute("data-choice"));
-    expect(enabled).toEqual(["rave"]);
+    // Addresses can still be added; nothing that connects elsewhere.
+    expect(enabled).toEqual(["address", "rave"]);
     expect(choices.map((b) => b.getAttribute("data-choice"))).toEqual(expect.arrayContaining(["gmail", "imap", "subscription"]));
     fireEvent.click(choices.find((b) => b.getAttribute("data-choice") === "imap")!);
     expect(screen.queryByLabelText("Email address")).toBeNull();
@@ -1126,7 +1135,7 @@ describe("Accounts", () => {
       fireEvent.click(screen.getByTestId("accounts-add"));
       const chooser = await screen.findByTestId("add-chooser");
       expect(within(chooser).getAllByTestId("add-group").map((g) => g.getAttribute("data-group"))).toEqual(["mail", "calendar", "photos", "rave"]);
-      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "google", "caldav", "subscription", "immich", "rave"]);
+      expect(within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice"))).toEqual(["gmail", "microsoft", "imap", "address", "smtp", "google", "caldav", "subscription", "immich", "rave"]);
       // Calendar & contacts accounts are not set up here: shown, not offered.
       expect(within(chooser).getAllByTestId("add-choice").find((b) => b.getAttribute("data-choice") === "caldav")!.getAttribute("aria-disabled")).toBe("true");
     });
@@ -1172,7 +1181,7 @@ describe("Accounts", () => {
       fireEvent.click(screen.getByTestId("accounts-add"));
       const chooser = await screen.findByTestId("add-chooser");
       const choices = within(chooser).getAllByTestId("add-choice").map((b) => b.getAttribute("data-choice")!);
-      expect(choices).toEqual(expect.arrayContaining(["gmail", "imap", "google", "caldav", "subscription", "immich", "rave", "chat-whatsapp", "chat-signal"]));
+      expect(choices).toEqual(expect.arrayContaining(["gmail", "imap", "address", "smtp", "google", "caldav", "subscription", "immich", "rave", "chat-whatsapp", "chat-signal"]));
       const indexed = new Set(SETTINGS_INDEX.map((e) => e.id));
       for (const c of choices) expect(indexed.has(addTargetId(c)), c).toBe(true);
     });
@@ -1182,6 +1191,7 @@ describe("Accounts", () => {
       ["whatsapp", "chat-whatsapp"],
       ["immich", "immich"],
       ["ics", "subscription"],
+      ["smtp", "smtp"],
     ])("a search for %s opens + Add at its choice", async (query, choice) => {
       chatState = { mode: "internal", server_name: "chat.example.com", connected: true, user_id: "@alice:chat.example.com", bridges_available: true };
       chatBridges = [whatsapp];
@@ -1516,7 +1526,7 @@ describe("Accounts", () => {
       // Neither card has its own button while the overview shows.
       expect(within(m).queryByRole("button", { name: /Add address/ })).toBeNull();
       expect(within(g).queryByRole("button", { name: /Add address/ })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: /Add address/ }));
+      await addAddressVia();
       const form = screen.getByTestId("identity-form");
       const receives = within(form).getByLabelText("Receives in") as HTMLSelectElement;
       expect(Array.from(receives.options).map((o) => o.textContent)).toEqual(["Mailbox", "Gmail (anna@gmail.com)", "Work (anna@work.example)"]);
@@ -1527,6 +1537,56 @@ describe("Accounts", () => {
       await waitFor(() =>
         expect(api.post).toHaveBeenCalledWith("/identities", expect.objectContaining({ email: "anna.news@gmail.com", account_id: 1 })),
       );
+    });
+
+    it("adds an address that sends through another server from + Add: which address, then its Send-through form at another server", async () => {
+      api.post.mockImplementation(async (path: string, body: { email: string }) => {
+        if (path !== "/identities") throw new Error(path);
+        const created = { ...ownIdentity, id: 12, email: body.email, is_default: false, smtp: null };
+        identities = [...identities, created];
+        return created;
+      });
+      renderIt();
+      await screen.findByTestId("accounts-overview");
+      await addVia("smtp");
+      const start = await screen.findByTestId("smtp-start");
+      const which = within(start).getByLabelText("Which address sends through it?") as HTMLSelectElement;
+      // Every address of the overview, then a new one.
+      const options = Array.from(which.options).map((o) => o.textContent);
+      expect(options).toHaveLength(screen.getAllByTestId("overview-row").length + 1);
+      expect(options.at(-1)).toBe("A new address");
+      // An address of its own: straight to its Send-through form, at another server.
+      fireEvent.click(within(start).getByRole("button", { name: "Continue" }));
+      const form = await screen.findByTestId("send-through");
+      expect((within(form).getByLabelText("Send through") as HTMLSelectElement).value).toBe("custom");
+      expect(within(form).getByLabelText("SMTP server")).toBeDefined();
+      fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+      // A new address: its form first (an outgoing server always belongs to an address), then its server.
+      await addVia("smtp");
+      fireEvent.change(within(await screen.findByTestId("smtp-start")).getByLabelText("Which address sends through it?"), { target: { value: "new" } });
+      fireEvent.click(within(screen.getByTestId("smtp-start")).getByRole("button", { name: "Continue" }));
+      expect(screen.getByText(/An outgoing server belongs to an address/)).toBeDefined();
+      const idForm = screen.getByTestId("identity-form");
+      fireEvent.change(within(idForm).getByLabelText("Email address"), { target: { value: "news@here.example" } });
+      fireEvent.click(within(idForm).getByRole("button", { name: /Save/ }));
+      await waitFor(() => expect(api.post).toHaveBeenCalledWith("/identities", expect.objectContaining({ email: "news@here.example" })));
+      const next = await screen.findByTestId("send-through");
+      expect((within(next).getByLabelText("Send through") as HTMLSelectElement).value).toBe("custom");
+      expect(next.closest("tr")?.previousElementSibling?.textContent).toContain("news@here.example");
+    });
+
+    it("leads the outgoing servers' empty state to + Add at another server, and finds both choices by search", async () => {
+      identities = [ownIdentity];
+      renderIt();
+      fireEvent.click(await screen.findByTestId("outgoing-add"));
+      const chooser = await screen.findByTestId("add-chooser");
+      await waitFor(() => expect(document.activeElement?.getAttribute("data-choice")).toBe("smtp"));
+      expect(chooser.contains(document.activeElement)).toBe(true);
+      const ids = (q: string) => searchSettings(q).map((e) => e.id);
+      for (const q of ["alias", "send as", "from address"]) expect(ids(q), q).toContain(addTargetId("address"));
+      for (const q of ["smtp", "outgoing server", "send through"]) expect(ids(q), q).toContain(addTargetId("smtp"));
+      // Another server only where addresses can have one.
+      expect(searchSettings("smtp", (r) => r !== "identity_smtp").map((e) => e.id)).not.toContain(addTargetId("smtp"));
     });
 
     it("shows the table on top with a single address and no connected account too", async () => {

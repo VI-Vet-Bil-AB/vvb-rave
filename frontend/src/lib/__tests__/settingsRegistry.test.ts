@@ -43,7 +43,8 @@ describe("settings registry", () => {
     expect(top("out of office")).toBe("Vacation › Vacation responder");
     expect(top("signature")).toBe("Accounts › Signatures");
     expect(top("gmail")).toBe("Accounts › Add Gmail");
-    expect(top("smtp")).toBe("Accounts › Send through another server");
+    expect(top("smtp")).toBe("Accounts › Add an outgoing server (SMTP)");
+    expect(top("send through")).toBe("Accounts › Send through another server");
     expect(top("mailgun")).toBe("Accounts › Outgoing servers");
     expect(top("relay")).toBe("Accounts › Outgoing servers");
     expect(top("deliver folder")).toBe("Accounts › Deliver to folder");
@@ -142,6 +143,12 @@ describe("settings registry", () => {
     // The chat ones only where chat is set up, like the chooser.
     for (const source of CHAT_ADD_SOURCES) expect(SETTINGS_INDEX.find((e) => e.id === addTargetId(source))?.requires, source).toBe("chat");
     expect(ids.has(addTargetId())).toBe(true);
+    // An address to send from, and one through another server (only where addresses can have one).
+    expect(SETTINGS_INDEX.find((e) => e.id === addTargetId("address"))?.requires).toBeUndefined();
+    expect(SETTINGS_INDEX.find((e) => e.id === addTargetId("smtp"))?.requires).toBe("identity_smtp");
+    const at = (q: string) => searchSettings(q).map((e) => e.id);
+    for (const q of ["alias", "send as", "from address"]) expect(at(q), q).toContain(addTargetId("address"));
+    for (const q of ["smtp", "outgoing server", "send through"]) expect(at(q), q).toContain(addTargetId("smtp"));
   });
 
   it("has an entry for every import source and every export, each needing what the source needs", () => {
@@ -315,7 +322,7 @@ describe("settings registry", () => {
       expect(top("hämta")).toBe("Konton › Hämta e-post från ett konto");
       expect(top("skicka")?.endsWith("Skicka via en annan server")).toBe(true);
       expect(top("skicka konto")).toBe("Konton › Skicka via ett konto");
-      expect(top("smtp")).toBe("Konton › Skicka via en annan server");
+      expect(top("smtp")).toBe("Konton › Lägg till en utgående server (SMTP)");
       expect(top("mailgun")).toBe("Konton › Utgående servrar");
       expect(top("alias")).toBe("Konton › Adresser");
       expect(top("avsändare")).toBe("Konton › Avsändaridentiteter");

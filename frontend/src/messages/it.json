@@ -2103,6 +2103,16 @@
         "label": "Bacheche condivise",
         "description": "Le bacheche si condividono tramite la chat; tutte le condivisioni sono in Condivisione",
         "keywords": "condividi bacheca, bacheca, kanban, attività, matrix"
+      },
+      "addAddress": {
+        "label": "Aggiungi un indirizzo da cui inviare",
+        "description": "Un alias o un altro indirizzo con cui invii tramite questa casella",
+        "keywords": "alias, invia come, indirizzo mittente, altro indirizzo, aggiungi indirizzo, identità"
+      },
+      "addSmtp": {
+        "label": "Aggiungi un server in uscita (SMTP)",
+        "description": "Un indirizzo che invia tramite Mailgun, il tuo provider o un altro server SMTP",
+        "keywords": "smtp, server in uscita, invia tramite, invia come, smtp esterno, aggiungi server"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Un’altra casella su questo o su un altro server Rave, per passare dall’una all’altra",
         "notOnServer": "Non configurato su questo server",
         "chatOff": "La chat è disattivata. Attivala in Impostazioni → Chat per aggiungere WhatsApp, Signal e altre reti.",
-        "chatNoBridges": "Su questo server non sono configurate reti di chat. Vedi Impostazioni → Chat."
-      }
+        "chatNoBridges": "Su questo server non sono configurate reti di chat. Vedi Impostazioni → Chat.",
+        "address": "Indirizzo da cui inviare",
+        "addressHint": "Un alias o un altro indirizzo con cui invii tramite questa casella",
+        "smtp": "Invia tramite un altro server (SMTP)",
+        "smtpHint": "Un indirizzo che invia tramite Mailgun, il tuo provider o un altro server SMTP"
+      },
+      "smtpWhich": "Quale indirizzo invia tramite questo server?",
+      "smtpNewAddress": "Un nuovo indirizzo",
+      "smtpNext": "Un server in uscita appartiene a un indirizzo: salva l'indirizzo, poi imposta il server tramite cui invia.",
+      "outgoingAdd": "Invia un indirizzo tramite un altro server…"
     },
     "admin": {
       "title": "Utenti",

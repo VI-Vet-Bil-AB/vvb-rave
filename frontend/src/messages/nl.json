@@ -2103,6 +2103,16 @@
         "label": "Gedeelde borden",
         "description": "Borden worden via de chat gedeeld; alles wat je deelt staat onder Delen",
         "keywords": "bord delen, bord, kanban, taken, matrix"
+      },
+      "addAddress": {
+        "label": "Adres toevoegen om vanaf te verzenden",
+        "description": "Een alias, of een ander adres waarmee je via deze mailbox verstuurt",
+        "keywords": "alias, verzenden als, afzenderadres, ander adres, adres toevoegen, identiteit"
+      },
+      "addSmtp": {
+        "label": "Uitgaande server toevoegen (SMTP)",
+        "description": "Een adres dat verstuurt via Mailgun, je provider of een andere SMTP-server",
+        "keywords": "smtp, uitgaande server, verzenden via, verzenden als, externe smtp, server toevoegen"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Een andere mailbox op deze of een andere Rave-server, om tussen te wisselen",
         "notOnServer": "Niet ingesteld op deze server",
         "chatOff": "Chat staat uit. Zet het aan onder Instellingen → Chat om WhatsApp, Signal en andere netwerken toe te voegen.",
-        "chatNoBridges": "Op deze server zijn geen chatnetwerken ingesteld. Zie Instellingen → Chat."
-      }
+        "chatNoBridges": "Op deze server zijn geen chatnetwerken ingesteld. Zie Instellingen → Chat.",
+        "address": "Adres om vanaf te verzenden",
+        "addressHint": "Een alias, of een ander adres waarmee je via deze mailbox verstuurt",
+        "smtp": "Via een andere server verzenden (SMTP)",
+        "smtpHint": "Een adres dat verstuurt via Mailgun, je provider of een andere SMTP-server"
+      },
+      "smtpWhich": "Welk adres verstuurt via deze server?",
+      "smtpNewAddress": "Een nieuw adres",
+      "smtpNext": "Een uitgaande server hoort bij een adres: sla het adres op en stel daarna de server in waarlangs het verstuurt.",
+      "outgoingAdd": "Een adres via een andere server verzenden…"
     },
     "admin": {
       "title": "Gebruikers",

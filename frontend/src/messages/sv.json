@@ -2103,6 +2103,16 @@
         "label": "Delade tavlor",
         "description": "Tavlor delas via chatten; allt du delar finns under Delning",
         "keywords": "dela tavla, tavla, kanban, uppgifter, matrix"
+      },
+      "addAddress": {
+        "label": "Lägg till en avsändaradress",
+        "description": "Ett alias, eller en annan adress du skickar som via den här brevlådan",
+        "keywords": "alias, skicka som, från-adress, annan adress, lägg till adress, identitet"
+      },
+      "addSmtp": {
+        "label": "Lägg till en utgående server (SMTP)",
+        "description": "En adress som skickar via Mailgun, din leverantör eller en annan SMTP-server",
+        "keywords": "smtp, utgående server, skicka via, skicka som, extern smtp, lägg till server"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "En annan brevlåda på den här eller en annan Rave-server, att växla mellan",
         "notOnServer": "Inte inställt på den här servern",
         "chatOff": "Chatten är av. Slå på den under Inställningar → Chatt för att lägga till WhatsApp, Signal och andra nätverk.",
-        "chatNoBridges": "Den här servern har inga chattnätverk inställda. Se Inställningar → Chatt."
-      }
+        "chatNoBridges": "Den här servern har inga chattnätverk inställda. Se Inställningar → Chatt.",
+        "address": "Adress att skicka från",
+        "addressHint": "Ett alias, eller en annan adress du skickar som via den här brevlådan",
+        "smtp": "Skicka via en annan server (SMTP)",
+        "smtpHint": "En adress som skickar via Mailgun, din leverantör eller en annan SMTP-server"
+      },
+      "smtpWhich": "Vilken adress ska skicka via den?",
+      "smtpNewAddress": "En ny adress",
+      "smtpNext": "En utgående server hör till en adress: spara adressen och ange sedan servern den skickar via.",
+      "outgoingAdd": "Skicka en adress via en annan server…"
     },
     "admin": {
       "title": "Användare",

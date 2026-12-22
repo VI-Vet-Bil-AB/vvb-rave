@@ -2103,6 +2103,16 @@
         "label": "Geteilte Boards",
         "description": "Boards werden über den Chat geteilt; alles, was du teilst, steht unter Teilen",
         "keywords": "board teilen, board, kanban, aufgaben, matrix"
+      },
+      "addAddress": {
+        "label": "Absenderadresse hinzufügen",
+        "description": "Ein Alias oder eine andere Adresse, als die du über dieses Postfach sendest",
+        "keywords": "Alias, senden als, Absenderadresse, andere Adresse, Adresse hinzufügen, Identität"
+      },
+      "addSmtp": {
+        "label": "Postausgangsserver hinzufügen (SMTP)",
+        "description": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet",
+        "keywords": "SMTP, Postausgangsserver, senden über, senden als, externer SMTP, Server hinzufügen"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Ein weiteres Postfach auf diesem oder einem anderen Rave-Server, zum Wechseln",
         "notOnServer": "Auf diesem Server nicht eingerichtet",
         "chatOff": "Der Chat ist aus. Schalte ihn unter Einstellungen → Chat ein, um WhatsApp, Signal und andere Netzwerke hinzuzufügen.",
-        "chatNoBridges": "Auf diesem Server sind keine Chat-Netzwerke eingerichtet. Siehe Einstellungen → Chat."
-      }
+        "chatNoBridges": "Auf diesem Server sind keine Chat-Netzwerke eingerichtet. Siehe Einstellungen → Chat.",
+        "address": "Absenderadresse",
+        "addressHint": "Ein Alias oder eine andere Adresse, als die du über dieses Postfach sendest",
+        "smtp": "Über einen anderen Server senden (SMTP)",
+        "smtpHint": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet"
+      },
+      "smtpWhich": "Welche Adresse sendet darüber?",
+      "smtpNewAddress": "Eine neue Adresse",
+      "smtpNext": "Ein Postausgangsserver gehört zu einer Adresse: Speichere die Adresse und lege dann den Server fest, über den sie sendet.",
+      "outgoingAdd": "Eine Adresse über einen anderen Server senden…"
     },
     "admin": {
       "title": "Benutzer",

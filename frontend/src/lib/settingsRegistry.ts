@@ -319,6 +319,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "accounts", id: "setting-add-gmail", key: "addGmail", requires: "fetch_accounts" },
   { tab: "accounts", id: "setting-add-microsoft", key: "addMicrosoft", requires: "fetch_accounts" },
   { tab: "accounts", id: "setting-add-imap", key: "addImap", requires: "fetch_accounts" },
+  { tab: "accounts", id: "setting-add-address", key: "addAddress" },
+  { tab: "accounts", id: "setting-add-smtp", key: "addSmtp", requires: "identity_smtp" },
   { tab: "accounts", id: "setting-add-google", key: "addGoogle" },
   { tab: "accounts", id: "setting-add-caldav", key: "addCaldav" },
   { tab: "accounts", id: "setting-add-subscription", key: "addSubscription" },

@@ -2103,6 +2103,16 @@
         "label": "Quadros partilhados",
         "description": "Os quadros são partilhados pelo chat; tudo o que partilha está em Partilha",
         "keywords": "partilhar quadro, quadro, kanban, tarefas, matrix"
+      },
+      "addAddress": {
+        "label": "Adicionar um endereço para enviar",
+        "description": "Um alias ou outro endereço com o qual você envia por esta caixa de correio",
+        "keywords": "alias, enviar como, endereço do remetente, outro endereço, adicionar endereço, identidade"
+      },
+      "addSmtp": {
+        "label": "Adicionar um servidor de saída (SMTP)",
+        "description": "Um endereço que envia pelo Mailgun, pelo seu provedor ou por outro servidor SMTP",
+        "keywords": "smtp, servidor de saída, enviar por, enviar como, smtp externo, adicionar servidor"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Outra caixa neste ou em outro servidor Rave, para alternar entre elas",
         "notOnServer": "Não configurado neste servidor",
         "chatOff": "O chat está desligado. Ligue-o em Configurações → Chat para adicionar WhatsApp, Signal e outras redes.",
-        "chatNoBridges": "Este servidor não tem redes de chat configuradas. Veja Configurações → Chat."
-      }
+        "chatNoBridges": "Este servidor não tem redes de chat configuradas. Veja Configurações → Chat.",
+        "address": "Endereço para enviar",
+        "addressHint": "Um alias ou outro endereço com o qual você envia por esta caixa de correio",
+        "smtp": "Enviar por outro servidor (SMTP)",
+        "smtpHint": "Um endereço que envia pelo Mailgun, pelo seu provedor ou por outro servidor SMTP"
+      },
+      "smtpWhich": "Qual endereço envia por ele?",
+      "smtpNewAddress": "Um endereço novo",
+      "smtpNext": "Um servidor de saída pertence a um endereço: salve o endereço e depois defina o servidor pelo qual ele envia.",
+      "outgoingAdd": "Enviar um endereço por outro servidor…"
     },
     "admin": {
       "title": "Usuários",

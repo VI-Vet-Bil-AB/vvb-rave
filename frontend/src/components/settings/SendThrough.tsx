@@ -17,7 +17,18 @@ type Security = "tls" | "starttls";
 const PORT: Record<Security, number> = { tls: 465, starttls: 587 };
 
 /** Settings → Identities → Send through: the server mail from this identity goes out through. */
-export function SendThroughForm({ identity, onDone, excludeAccount }: { identity: Identity; onDone: () => void; excludeAccount?: number }) {
+export function SendThroughForm({
+  identity,
+  onDone,
+  excludeAccount,
+  initialMode,
+}: {
+  identity: Identity;
+  onDone: () => void;
+  excludeAccount?: number;
+  /** The route to start at when the address has none of its own (another server, from + Add). */
+  initialMode?: IdentitySmtpMode;
+}) {
   const t = useTranslations("settings.identities");
   const tc = useTranslations("common");
   const fetchEnabled = useServerCapability("fetch_accounts", false);
@@ -28,7 +39,7 @@ export function SendThroughForm({ identity, onDone, excludeAccount }: { identity
   const accounts = (fetchEnabled ? (fetchData?.accounts ?? []) : []).filter((a) => a.id !== excludeAccount);
   // The route it has now; not the one through the account being removed.
   const s = identity.smtp && !(identity.smtp.mode === "account" && identity.smtp.account_id === excludeAccount) ? identity.smtp : null;
-  const [mode, setMode] = useState<IdentitySmtpMode>(s?.mode ?? (smtpDefault ? "default" : accounts.length > 0 ? "account" : "custom"));
+  const [mode, setMode] = useState<IdentitySmtpMode>(s?.mode ?? initialMode ?? (smtpDefault ? "default" : accounts.length > 0 ? "account" : "custom"));
   const [accountId, setAccountId] = useState<number | null>(s?.account_id ?? null);
   const [host, setHost] = useState(s?.host ?? "");
   const [port, setPort] = useState(String(s?.port ?? 587));

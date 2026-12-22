@@ -2103,6 +2103,16 @@
         "label": "Where boards are shared",
         "description": "Boards are shared through chat; all your sharing is under Sharing",
         "keywords": "board, tasks, matrix, sharing"
+      },
+      "addAddress": {
+        "label": "Add an address to send from",
+        "description": "An alias, or another address you send as through this mailbox",
+        "keywords": "alias, send as, from address, another address, add address, sender identity"
+      },
+      "addSmtp": {
+        "label": "Add an outgoing server (SMTP)",
+        "description": "An address that sends through Mailgun, your provider or another SMTP server",
+        "keywords": "smtp, outgoing server, send through, send as, external smtp, add server"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Another mailbox on this or another Rave server, to switch between them",
         "notOnServer": "Not set up on this server",
         "chatOff": "Chat is off. Turn it on under Settings → Chat to add WhatsApp, Signal and other networks.",
-        "chatNoBridges": "This server has no chat networks set up. See Settings → Chat."
-      }
+        "chatNoBridges": "This server has no chat networks set up. See Settings → Chat.",
+        "address": "Address to send from",
+        "addressHint": "An alias, or another address you send as through this mailbox",
+        "smtp": "Send through another server (SMTP)",
+        "smtpHint": "An address that sends through Mailgun, your provider or another SMTP server"
+      },
+      "smtpWhich": "Which address sends through it?",
+      "smtpNewAddress": "A new address",
+      "smtpNext": "An outgoing server belongs to an address: save the address, then set the server it sends through.",
+      "outgoingAdd": "Send an address through another server…"
     },
     "admin": {
       "title": "Users",

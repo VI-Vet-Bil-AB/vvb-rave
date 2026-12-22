@@ -2103,6 +2103,16 @@
         "label": "Jaetut taulut",
         "description": "Taulut jaetaan chatin kautta; kaikki jakamisesi ovat kohdassa Jakaminen",
         "keywords": "jaa taulu, taulu, kanban, tehtävät, matrix"
+      },
+      "addAddress": {
+        "label": "Lisää osoite, josta lähetetään",
+        "description": "Alias tai muu osoite, jona lähetät tämän postilaatikon kautta",
+        "keywords": "alias, lähetä nimellä, lähettäjän osoite, muu osoite, lisää osoite, identiteetti"
+      },
+      "addSmtp": {
+        "label": "Lisää lähtevän postin palvelin (SMTP)",
+        "description": "Osoite, joka lähettää Mailgunin, palveluntarjoajasi tai muun SMTP-palvelimen kautta",
+        "keywords": "smtp, lähtevän postin palvelin, lähetä kautta, lähetä nimellä, ulkoinen smtp, lisää palvelin"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "Toinen postilaatikko tällä tai toisella Rave-palvelimella, niiden välillä vaihtamiseen",
         "notOnServer": "Ei käytössä tällä palvelimella",
         "chatOff": "Chat on pois päältä. Ota se käyttöön kohdassa Asetukset → Chat, niin voit lisätä WhatsAppin, Signalin ja muita verkkoja.",
-        "chatNoBridges": "Tälle palvelimelle ei ole määritetty chat-verkkoja. Katso Asetukset → Chat."
-      }
+        "chatNoBridges": "Tälle palvelimelle ei ole määritetty chat-verkkoja. Katso Asetukset → Chat.",
+        "address": "Osoite, josta lähetetään",
+        "addressHint": "Alias tai muu osoite, jona lähetät tämän postilaatikon kautta",
+        "smtp": "Lähetä toisen palvelimen kautta (SMTP)",
+        "smtpHint": "Osoite, joka lähettää Mailgunin, palveluntarjoajasi tai muun SMTP-palvelimen kautta"
+      },
+      "smtpWhich": "Mikä osoite lähettää sen kautta?",
+      "smtpNewAddress": "Uusi osoite",
+      "smtpNext": "Lähtevän postin palvelin kuuluu osoitteelle: tallenna osoite ja määritä sitten palvelin, jonka kautta se lähettää.",
+      "outgoingAdd": "Lähetä osoite toisen palvelimen kautta…"
     },
     "admin": {
       "title": "Käyttäjät",

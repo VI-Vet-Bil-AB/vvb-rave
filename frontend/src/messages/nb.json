@@ -2103,6 +2103,16 @@
         "label": "Delte tavler",
         "description": "Tavler deles via chatten; alt du deler er under Deling",
         "keywords": "del tavle, tavle, kanban, oppgaver, matrix"
+      },
+      "addAddress": {
+        "label": "Legg til en adresse å sende fra",
+        "description": "Et alias, eller en annen adresse du sender som gjennom denne postkassen",
+        "keywords": "alias, send som, fra-adresse, annen adresse, legg til adresse, identitet"
+      },
+      "addSmtp": {
+        "label": "Legg til en utgående server (SMTP)",
+        "description": "En adresse som sender via Mailgun, leverandøren din eller en annen SMTP-server",
+        "keywords": "smtp, utgående server, send via, send som, ekstern smtp, legg til server"
       }
     },
     "mailbox": {
@@ -2490,8 +2500,16 @@
         "raveHint": "En annen postkasse på denne eller en annen Rave-server, som du kan bytte mellom",
         "notOnServer": "Ikke satt opp på denne serveren",
         "chatOff": "Chat er slått av. Slå den på under Innstillinger → Chat for å legge til WhatsApp, Signal og andre nettverk.",
-        "chatNoBridges": "Denne serveren har ingen chatnettverk satt opp. Se Innstillinger → Chat."
-      }
+        "chatNoBridges": "Denne serveren har ingen chatnettverk satt opp. Se Innstillinger → Chat.",
+        "address": "Adresse å sende fra",
+        "addressHint": "Et alias, eller en annen adresse du sender som gjennom denne postkassen",
+        "smtp": "Send via en annen server (SMTP)",
+        "smtpHint": "En adresse som sender via Mailgun, leverandøren din eller en annen SMTP-server"
+      },
+      "smtpWhich": "Hvilken adresse skal sende via den?",
+      "smtpNewAddress": "En ny adresse",
+      "smtpNext": "En utgående server hører til en adresse: lagre adressen, og angi så serveren den sender via.",
+      "outgoingAdd": "Send en adresse via en annen server…"
     },
     "admin": {
       "title": "Brukere",

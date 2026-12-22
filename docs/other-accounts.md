@@ -55,7 +55,12 @@ Thunderbird do: one account, several services.
 Settings → My account → **Accounts** is one page, with one **+ Add** button on top for every kind
 of account. It opens a chooser grouped by what an account brings:
 
-- **Mail**: Gmail, Microsoft (Outlook.com, Hotmail, Microsoft 365) and other mail (IMAP).
+- **Mail**: Gmail, Microsoft (Outlook.com, Hotmail, Microsoft 365) and other mail (IMAP); and,
+  not accounts but sent from here too, an **Address to send from** (an alias, or another address
+  you send as through this mailbox: the address form below) and **Send through another server
+  (SMTP)** (an address that goes out through Mailgun, your provider or another SMTP server: first
+  which address, one of yours or a new one, then its *Send through* form at another server; an
+  outgoing server always belongs to an address).
 - **Calendar & contacts**: a Google account for its calendars, contacts, tasks or Drive without its
   mail, a calendar & contacts account (CalDAV/CardDAV: Nextcloud, iCloud, Fastmail, Radicale) and
   a calendar subscription (an ICS/webcal link).
@@ -65,10 +70,11 @@ of account. It opens a chooser grouped by what an account brings:
 - **Photos**: Immich.
 - **Another Rave mailbox**: signing in to a second mailbox on this or another Rave server.
 
-What this server cannot add (CalDAV not set up, no Google sign-in) is shown greyed, with why; in
-the public demo only *Another Rave mailbox* can be picked. The search in Settings finds each kind
-by name ("gmail", "outlook", "whatsapp", "immich", "caldav", "ics"…) and opens the chooser at that
-choice. Settings → Calendar, Contacts and Chat each have an **Accounts** section too: the accounts
+What this server cannot add (CalDAV not set up, no Google sign-in, addresses that cannot have a
+server of their own) is shown greyed, with why; in the public demo only *Address to send from* and
+*Another Rave mailbox* can be picked. The search in Settings finds each kind by name ("gmail",
+"outlook", "whatsapp", "immich", "caldav", "ics", "alias", "send as", "smtp", "outgoing
+server"…) and opens the chooser at that choice. Settings → Calendar, Contacts and Chat each have an **Accounts** section too: the accounts
 that feature gets its data from, and a *+ Add* that opens the chooser at that feature's group. The
 page below it:
 
@@ -117,7 +123,8 @@ page below it:
   `via Gmail`, `via smtp.mailgun.org (user)`, `via this server`, or a red `cannot send yet`), the
   first words of its signature and its Reply-To. The address opens its form (name, signature,
   Reply-To, *Receives in*, default, and **Delete**, which asks first) and the route its *Send
-  through* form, in place. On phones each row takes two lines. **Add address** adds one; its form
+  through* form, in place. On phones each row takes two lines. **Add address** opens + Add at
+*Address to send from* (as the feature tabs' *+ Add* open it at their group); its form
   (and an address's) asks where the mail arrives (*Receives in*: the mailbox or a connected
   account), which decides the card that counts it. The default address cannot be deleted (make
   another one the default first), and a connected account's own address stays with the account:
@@ -127,7 +134,8 @@ page below it:
 - **Outgoing servers**: the SMTP servers addresses send through (Mailgun, SendGrid, Amazon SES or
   any other host), one card per host and login, made from the addresses' *Send through* settings
   (nothing is stored for them: each address keeps its own login). A card lists the addresses that
-  use it, as links to their rows in the table.
+  use it, as links to their rows in the table. With none yet, the section leads to + Add at
+  *Send through another server (SMTP)*.
 
 An address always lives under the account where its mail arrives (`identities.account_id`; the
 mailbox when none), whatever it sends through: a Gmail alias that goes out through Mailgun stays on
