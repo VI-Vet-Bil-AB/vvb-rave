@@ -365,9 +365,9 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   dialog (`components/sharing/ShareDialog.tsx`: `MemberList`, `AddPerson`, `PersonPicker`) for
   calendars, Files, boards and the admin's shared-mailbox members. `GET /api/sharing/people?q=`
   suggests people by login prefix only from the user's own `calendar_shares` (both directions),
-  `file_shares` (both directions) and co-members of their shared mailboxes, never the `users`
-  table, so it cannot enumerate the server; `GET /api/sharing` is the overview (`with_me`,
-  `by_me`, `links`, built from the existing tables, board lists and Files share views in
+  `file_shares` (both directions), never co-members of a shared mailbox (only administrators
+  see those) nor the `users` table, so it cannot enumerate the server; `GET /api/sharing` is
+  the overview (`with_me`, `by_me`, `links`, built from the existing tables, board lists and Files share views in
   `crate::files::share_views`). Both refuse agent sessions (`SHARING_NOT_FOR_AGENTS`) and are
   hidden in `DEMO_MODE`. `DELETE /api/calendar/calendars/{id}/members` removes every member at
   once, one log entry each. `#/calendar?calendar=share:<id>|rave:<id>` opens the calendar with
