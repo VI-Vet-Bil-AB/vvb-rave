@@ -1876,6 +1876,11 @@
         "description": "Scans en foto's van documenten als doorzoekbare pdf's bewaren",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, doorzoekbare pdf, scannen, archief, tekstlaag"
       },
+      "scanFolders": {
+        "label": "Scanmappen",
+        "description": "Mappen en labels voor scans, en snelkoppelingen op het app-pictogram",
+        "keywords": "scanmappen, scannen, scan, voorinstellingen, snelkoppeling, snelkoppelingen, privé, bedrijf, label, startscherm"
+      },
       "activityLog": {
         "label": "Activiteitenlogboek",
         "description": "Wat Rave voor je deed: ophalen, opruimen en verplaatsen in je andere accounts",
@@ -3501,7 +3506,33 @@
       "scans": "Scans en foto's van documenten",
       "searchablePdf": "Scans doorzoekbaar maken",
       "searchablePdfHint": "Als Rave de tekst van een scan of een foto van een document leest, bewaart het die als een pdf waarin je kunt zoeken en tekst kunt kopiëren, als nieuwe versie: de pagina's zien er hetzelfde uit, met de tekst erop. Een foto wordt een pdf (bon.jpg wordt bon.pdf). Het origineel blijft als de vorige versie, voorgoed bewaard; zet die terug om het terug te krijgen. Voor bestanden die worden toegevoegd of gewijzigd nadat dit is ingeschakeld.",
-      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt."
+      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt.",
+      "scanFolders": {
+        "title": "Scanmappen",
+        "description": "Waar een scan met één tik heen gaat, zoals Privé en Bedrijf: een map in Mijn bestanden en, als je wilt, een label voor elk bestand van de scan.",
+        "add": "Scanmap toevoegen",
+        "empty": "Nog geen scanmappen. Voeg er een toe om scans met één tik in een map op te slaan.",
+        "full": "Hoogstens {max} scanmappen",
+        "moveUp": "{name} omhoog",
+        "moveDown": "{name} omlaag",
+        "edit": "{name} bewerken",
+        "remove": "{name} verwijderen",
+        "folderGone": "Map verwijderd: kies een andere",
+        "appHint": "In de Android-app is elke scanmap ook een snelkoppeling op het app-pictogram (lang indrukken): die scant direct naar die map, en je kunt hem naar het startscherm slepen.",
+        "addTitle": "Scanmap toevoegen",
+        "editTitle": "Scanmap bewerken",
+        "name": "Naam",
+        "namePlaceholder": "Privé",
+        "folder": "Map",
+        "tag": "Label",
+        "noTag": "Geen label",
+        "newTag": "Nieuw label…",
+        "newTagName": "Naam van het nieuwe label",
+        "createTag": "Maken",
+        "tagHint": "Komt op elk bestand van een scan die hier wordt opgeslagen.",
+        "chooseFolder": "Map voor scans",
+        "useFolder": "Deze map gebruiken"
+      }
     },
     "activity": {
       "title": "Activiteit",
@@ -6903,7 +6934,11 @@
       "busy": "Er is al een scan geopend.",
       "unsupported": "Deze telefoon kan niet scannen (geen camera-app).",
       "tooLarge": "De scan is te groot (maximaal 50 MB).",
-      "failed": "De scan kon niet worden gelezen. Probeer het opnieuw."
+      "failed": "De scan kon niet worden gelezen. Probeer het opnieuw.",
+      "presets": "Scanmappen",
+      "anotherFolder": "Andere map",
+      "saveTo": "Opslaan in {name}",
+      "taggedWith": "Krijgt label {tag}"
     },
     "cannotMoveIntoItself": "Een map kan niet naar zichzelf of naar een map daarbinnen worden verplaatst.",
     "saveToFilesTitle": "Opslaan in Bestanden",
@@ -7338,7 +7373,8 @@
     "linkToFile": "{count, plural, =0 {Naar het bestand linken} one {Naar het bestand linken} other {Naar de bestanden linken}}",
     "linkToFileHint": "Een link naar het bestand in Bestanden opent het zoals het dan is, ook na latere wijzigingen; Bijvoegen bewaart het bestand in de notitie zoals het nu is",
     "pickFile": "Kies een bestand in Bestanden",
-    "pickConfirm": "Kiezen"
+    "pickConfirm": "Kiezen",
+    "tagFailed": "Geüpload, maar het label kon niet worden toegevoegd: {error}"
   },
   "imageMenu": {
     "label": "Afbeelding",

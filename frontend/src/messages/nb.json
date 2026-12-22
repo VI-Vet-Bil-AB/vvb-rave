@@ -1876,6 +1876,11 @@
         "description": "Lagre skanninger og bilder av dokumenter som søkbare PDF-er",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, søkbar pdf, skanning, arkiv, tekstlag"
       },
+      "scanFolders": {
+        "label": "Skannemapper",
+        "description": "Mapper og etiketter for skanninger, og snarveier på appikonet",
+        "keywords": "skannemapper, skann, skanning, forhåndsvalg, snarvei, snarveier, privat, firma, etikett, startskjerm"
+      },
       "activityLog": {
         "label": "Aktivitetslogg",
         "description": "Hva Rave har gjort for deg: hentinger, opprydding og flyttinger i de andre kontoene dine",
@@ -3501,7 +3506,33 @@
       "scans": "Skanninger og bilder av dokumenter",
       "searchablePdf": "Gjør skanninger søkbare",
       "searchablePdfHint": "Når Rave leser teksten i en skanning eller et bilde av et dokument, lagres den som en PDF du kan søke i og kopiere tekst fra, som en ny versjon: sidene ser like ut, med teksten på. Et bilde blir en PDF (kvittering.jpg blir kvittering.pdf). Originalen blir værende som versjonen før og beholdes for godt; gjenopprett den for å få den tilbake. Gjelder filer som legges til eller endres etter at dette er slått på.",
-      "searchablePdfNoOcr": "Krever tekstgjenkjenning (OCR), som er slått av på denne serveren: ingenting lages før en administrator slår den på."
+      "searchablePdfNoOcr": "Krever tekstgjenkjenning (OCR), som er slått av på denne serveren: ingenting lages før en administrator slår den på.",
+      "scanFolders": {
+        "title": "Skannemapper",
+        "description": "Hvor en skanning havner med ett trykk, for eksempel Privat og Firma: en mappe i Mine filer og, om du vil, en etikett på hver fil i skanningen.",
+        "add": "Legg til skannemappe",
+        "empty": "Ingen skannemapper ennå. Legg til en for å lagre skanninger i en mappe med ett trykk.",
+        "full": "Høyst {max} skannemapper",
+        "moveUp": "Flytt {name} opp",
+        "moveDown": "Flytt {name} ned",
+        "edit": "Rediger {name}",
+        "remove": "Fjern {name}",
+        "folderGone": "Mappen er slettet: velg en annen",
+        "appHint": "I Android-appen er hver skannemappe også en snarvei på appikonet (langt trykk): den skanner rett til mappen, og du kan dra den til startskjermen.",
+        "addTitle": "Legg til skannemappe",
+        "editTitle": "Rediger skannemappe",
+        "name": "Navn",
+        "namePlaceholder": "Privat",
+        "folder": "Mappe",
+        "tag": "Etikett",
+        "noTag": "Ingen etikett",
+        "newTag": "Ny etikett…",
+        "newTagName": "Navn på den nye etiketten",
+        "createTag": "Opprett",
+        "tagHint": "Settes på hver fil i en skanning som lagres her.",
+        "chooseFolder": "Mappe for skanninger",
+        "useFolder": "Bruk denne mappen"
+      }
     },
     "activity": {
       "title": "Aktivitet",
@@ -6903,7 +6934,11 @@
       "busy": "En skanning er allerede åpen.",
       "unsupported": "Denne telefonen kan ikke skanne (ingen kameraapp).",
       "tooLarge": "Skanningen er for stor (maks 50 MB).",
-      "failed": "Skanningen kunne ikke leses. Prøv igjen."
+      "failed": "Skanningen kunne ikke leses. Prøv igjen.",
+      "presets": "Skannemapper",
+      "anotherFolder": "En annen mappe",
+      "saveTo": "Lagre i {name}",
+      "taggedWith": "Får etiketten {tag}"
     },
     "cannotMoveIntoItself": "En mappe kan ikke flyttes inn i seg selv eller i en mappe inni den.",
     "saveToFilesTitle": "Lagre i Filer",
@@ -7338,7 +7373,8 @@
     "linkToFile": "{count, plural, =0 {Lenke til filen} one {Lenke til filen} other {Lenke til filene}}",
     "linkToFileHint": "En lenke til filen i Filer åpner den slik den er da, også etter senere endringer; Legg ved lagrer filen i notatet slik den er nå",
     "pickFile": "Velg en fil i Filer",
-    "pickConfirm": "Velg"
+    "pickConfirm": "Velg",
+    "tagFailed": "Lastet opp, men etiketten kunne ikke legges til: {error}"
   },
   "imageMenu": {
     "label": "Bilde",
