@@ -99,6 +99,7 @@ pub(super) fn action_text(a: &FilterAction, tags: &HashMap<String, String>) -> S
         "mark_read" => "mark read".to_string(),
         "mark_starred" => "mark starred".to_string(),
         "delete" => "delete".to_string(),
+        "save_files" => "save attachments to Files".to_string(),
         other if value.is_empty() => other.replace('_', " "),
         other => format!("{} {value:?}", other.replace('_', " ")),
     }

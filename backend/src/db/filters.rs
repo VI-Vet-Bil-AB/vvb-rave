@@ -30,10 +30,12 @@ pub struct FilterCondition {
 #[cfg_attr(feature = "ts-export", ts(export))]
 pub struct FilterAction {
     /// "move" | "tag" | "mark_read" | "mark_starred" | "delete" | "forward"
+    /// | "save_files"
     pub action_type: String,
     /// - move: target folder name
     /// - tag: tag id
     /// - forward: destination email address
+    /// - save_files: its options as JSON (`crate::files::filter_save::SaveFilesOptions`)
     /// - mark_read / mark_starred / delete: null
     pub action_value: Option<String>,
 }
@@ -593,6 +595,9 @@ fn validate_action(action: &FilterAction) -> Result<(), String> {
             if addr.is_empty() || !addr.contains('@') {
                 return Err("forward action requires a valid email address".to_string());
             }
+        }
+        crate::files::filter_save::ACTION => {
+            crate::files::filter_save::SaveFilesOptions::parse(action.action_value.as_deref())?;
         }
         "mark_read" | "mark_starred" | "delete" => {}
         other => return Err(format!("Invalid action_type: {other}")),
