@@ -10,4 +10,9 @@ match_all: boolean,
 /**
  * Later rules do not run on a file this one matched.
  */
-stop: boolean, conditions: Array<DocRuleCondition>, actions: Array<DocRuleAction>, };
+stop: boolean, conditions: Array<DocRuleCondition>, actions: Array<DocRuleAction>, 
+/**
+ * It names something that no longer exists (`dangles`): that part is
+ * skipped when it runs. Only in what the routes answer.
+ */
+missing: boolean, };

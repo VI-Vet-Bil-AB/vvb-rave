@@ -198,6 +198,33 @@ fn rules_are_checked_when_saved() {
 }
 
 #[test]
+fn a_rule_naming_something_deleted_is_marked_and_can_still_be_switched_off_or_deleted() {
+    let c = conn();
+    let t = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    let inbox = fdb::create_folder(&c, None, "Inbox", 1).unwrap().id;
+    let in_inbox = DocRuleCondition { kind: "folder".into(), value: String::new(), folder_id: Some(inbox) };
+    let r = rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(t))]), 1).unwrap();
+    let f = rules::create(&c, &rule(vec![in_inbox], vec![act("type", Some(t))]), 1).unwrap();
+    assert!(!r.missing && !f.missing);
+    ds::delete_named(&c, List::Types, t).unwrap();
+    fdb::trash(&c, inbox, 2).unwrap();
+    assert!(rules::list(&c).unwrap().iter().all(|r| r.missing));
+    // Switched off and renamed as it is: not checked again.
+    let body = DocRuleBody { name: "Old invoices".into(), enabled: false, match_all: r.match_all, stop: r.stop, conditions: r.conditions.clone(), actions: r.actions.clone() };
+    let off = rules::update(&c, r.id, &body, 3).unwrap();
+    assert!(!off.enabled && off.missing && off.name == "Old invoices");
+    assert!(rules::update(&c, r.id, &DocRuleBody { name: " ".into(), ..body.clone() }, 3).is_err(), "the name is still checked");
+    // Changing what it does checks it all.
+    let t2 = ds::add_named(&c, List::Types, "Receipt", 3).unwrap();
+    let still_gone = DocRuleBody { actions: vec![act("type", Some(t)), act("type", Some(t2))], ..body.clone() };
+    assert!(matches!(rules::update(&c, r.id, &still_gone, 4), Err(DocError::Invalid(_))));
+    let fixed = rules::update(&c, r.id, &DocRuleBody { actions: vec![act("type", Some(t2))], ..body }, 4).unwrap();
+    assert!(!fixed.missing);
+    rules::delete(&c, f.id).unwrap();
+    assert_eq!(rules::list(&c).unwrap().len(), 1);
+}
+
+#[test]
 fn rules_set_fields_tag_and_move_in_order() {
     let c = conn();
     crate::db::tags::create_tag(&c, "t-bills", "Bills", "#ff0000").unwrap();
@@ -248,12 +275,16 @@ fn rules_set_fields_tag_and_move_in_order() {
     let d = ds::document(&c, k).unwrap();
     assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent), (Some("Receipt"), None));
 
-    // A deleted folder: the move is skipped, the rest still done.
+    // A deleted folder and correspondent: the move and the correspondent
+    // are skipped, the rest still done.
     let x = file(&c, Some(inbox), "x.pdf");
     fdb::trash(&c, bills, 6).unwrap();
+    ds::delete_named(&c, List::Correspondents, energy).unwrap();
     rules::run(&c, x, &Facts { name: "x.pdf", folders: &folders, text: "FAKTURA NR 9", sender: None }, 7).unwrap();
     assert_eq!(fdb::get(&c, x).unwrap().parent_id, Some(inbox));
-    assert_eq!(ds::document(&c, x).unwrap().summary.doc_type.as_deref(), Some("Invoice"));
+    let d = ds::document(&c, x).unwrap();
+    assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent), (Some("Invoice"), None));
+    assert_eq!(fdb::tags_of(&c, &[x]).unwrap()[&x][0].name, "Bills");
 }
 
 fn doc(id: i64, state: u64, text: &str) -> FileDoc {

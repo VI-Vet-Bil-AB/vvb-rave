@@ -3671,6 +3671,8 @@
         "yes": "Sim",
         "no": "Não",
         "stop": "Parar aqui: as regras seguintes não se aplicam a um arquivo que atendeu a esta",
+        "ruleMissing": "Aponta para algo que já não existe",
+        "ruleMissingHint": "Esta regra indica uma pasta, tipo de documento, correspondente, etiqueta ou campo (ou uma opção de um campo) que já não existe. Essa parte é ignorada quando a regra é executada; edite a regra para escolher outra coisa, ou desative-a.",
         "kinds": {
           "string": "Texto",
           "number": "Número",

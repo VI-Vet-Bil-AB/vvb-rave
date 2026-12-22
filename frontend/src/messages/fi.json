@@ -3671,6 +3671,8 @@
         "yes": "Kyllä",
         "no": "Ei",
         "stop": "Pysähdy tähän: myöhempiä sääntöjä ei ajeta tiedostolle, johon tämä sääntö osui",
+        "ruleMissing": "Viittaa johonkin, jota ei enää ole",
+        "ruleMissingHint": "Sääntö viittaa kansioon, asiakirjatyyppiin, kirjeenvaihtajaan, tunnisteeseen tai kenttään (tai kentän vaihtoehtoon), jota ei enää ole. Se osa ohitetaan, kun sääntö suoritetaan; muokkaa sääntöä ja valitse jokin muu tai poista se käytöstä.",
         "kinds": {
           "string": "Teksti",
           "number": "Luku",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/AlertDialog";
 import {
@@ -249,13 +249,19 @@ function Rules({ rules }: { rules: DocRule[] }) {
               aria-label={t("ruleOn", { name: r.name })}
               checked={r.enabled}
               onChange={(e) => {
-                const { id, ...body } = r;
-                save.mutate({ id, body: { ...body, enabled: e.target.checked } });
+                const { name, match_all, stop, conditions, actions } = r;
+                save.mutate({ id: r.id, body: { name, enabled: e.target.checked, match_all, stop, conditions, actions } });
               }}
             />
             <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => setEditing(r)}>
               {r.name}
             </button>
+            {r.missing && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-amber-600 dark:text-amber-400" title={t("ruleMissingHint")} data-testid="doc-rule-missing">
+                <AlertTriangle className="size-3.5" aria-hidden />
+                {t("ruleMissing")}
+              </span>
+            )}
             <Button variant="ghost" size="icon-sm" aria-label={t("moveUp")} disabled={i === 0} onClick={() => move(i, -1)}>
               <ArrowUp className="size-3.5" />
             </Button>

@@ -3671,6 +3671,8 @@
         "yes": "Oui",
         "no": "Non",
         "stop": "S’arrêter ici : les règles suivantes ne s’appliquent pas à un fichier qui a rempli celle-ci",
+        "ruleMissing": "Désigne quelque chose qui n'existe plus",
+        "ruleMissingHint": "Cette règle désigne un dossier, un type de document, un correspondant, une étiquette ou un champ (ou une option de champ) qui n'existe plus. Cette partie est ignorée quand la règle s'applique ; modifiez la règle pour choisir autre chose, ou désactivez-la.",
         "kinds": {
           "string": "Texte",
           "number": "Nombre",

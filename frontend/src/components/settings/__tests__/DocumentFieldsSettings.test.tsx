@@ -131,6 +131,22 @@ describe("Settings → Files → Document fields", () => {
     expect(m.deleteField).toHaveBeenCalledWith(12);
   });
 
+  it("marks a rule that names something deleted, and switches it off with its parts as they are", () => {
+    const gone = { id: 4, name: "Old bills", enabled: true, match_all: true, stop: false, missing: true, conditions: [{ kind: "text", value: "bill" }], actions: [{ kind: "type", id: 99 }] };
+    m.rules = [gone, { ...RULES[0], missing: false }];
+    render(<DocumentFieldsSettings />);
+    const rows = within(screen.getByTestId("doc-rules")).getAllByTestId("doc-rule");
+    expect(within(rows[0]).getByTestId("doc-rule-missing").textContent).toBe("Points to something that no longer exists");
+    expect(within(rows[1]).queryByTestId("doc-rule-missing")).toBeNull();
+    fireEvent.click(within(rows[0]).getByRole("checkbox", { name: "Old bills on" }));
+    expect(m.saveRule).toHaveBeenCalledWith({
+      id: 4,
+      body: { name: "Old bills", enabled: false, match_all: true, stop: false, conditions: gone.conditions, actions: gone.actions },
+    });
+    fireEvent.click(within(rows[0]).getByRole("button", { name: "Old bills" }));
+    expect(within(screen.getByTestId("doc-rule-dialog")).getByTestId("doc-rule-missing-note").textContent).toContain("no longer exists");
+  });
+
   it("lists rules, turns one on, orders them and makes a new one", () => {
     render(<DocumentFieldsSettings />);
     const rules = screen.getByTestId("doc-rules");

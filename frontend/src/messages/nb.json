@@ -3671,6 +3671,8 @@
         "yes": "Ja",
         "no": "Nei",
         "stop": "Stopp her: senere regler kjøres ikke på en fil denne regelen traff",
+        "ruleMissing": "Peker på noe som ikke lenger finnes",
+        "ruleMissingHint": "Regelen angir en mappe, dokumenttype, korrespondent, etikett eller et felt (eller et felts alternativ) som ikke lenger finnes. Den delen hoppes over når regelen kjører; rediger regelen og velg noe annet, eller slå den av.",
         "kinds": {
           "string": "Tekst",
           "number": "Tall",

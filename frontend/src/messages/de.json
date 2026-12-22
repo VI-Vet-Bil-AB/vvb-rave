@@ -3671,6 +3671,8 @@
         "yes": "Ja",
         "no": "Nein",
         "stop": "Hier aufhören: spätere Regeln laufen nicht auf einer Datei, auf die diese Regel zutraf",
+        "ruleMissing": "Verweist auf etwas, das es nicht mehr gibt",
+        "ruleMissingHint": "Diese Regel nennt einen Ordner, Dokumenttyp, Korrespondenten, ein Tag oder ein Feld (oder eine Feldoption), das es nicht mehr gibt. Dieser Teil wird beim Ausführen übersprungen; bearbeite die Regel und wähle etwas anderes, oder schalte sie aus.",
         "kinds": {
           "string": "Text",
           "number": "Zahl",

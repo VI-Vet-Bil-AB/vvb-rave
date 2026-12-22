@@ -3671,6 +3671,8 @@
         "yes": "Yes",
         "no": "No",
         "stop": "Stop here: later rules do not run on a file this rule matched",
+        "ruleMissing": "Points to something that no longer exists",
+        "ruleMissingHint": "This rule names a folder, document type, correspondent, tag or field (or a field's option) that no longer exists. That part is skipped when the rule runs; edit the rule to choose another, or switch it off.",
         "kinds": {
           "string": "Text",
           "number": "Number",
