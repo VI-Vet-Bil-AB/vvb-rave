@@ -5,7 +5,8 @@ the words inside attachments, scans and photos.
 
 ## What search does
 
-- **Global search**: Ctrl+K (⌘K), `/` or the search button at the top of the side rail (the
+- **Global search**: Ctrl+K (⌘K), `/` (in the Gmail shortcut set `/` is the mail search in Mail)
+  or the search button at the top of the side rail (the
   *Search* tab on phones) searches mail, chats, files, contacts, calendar events and tasks at once.
   The best few hits of each are grouped by product, with *Show all in …* to go on in that
   product's own search with the same words; each product's search syntax works in its group
@@ -35,8 +36,9 @@ the words inside attachments, scans and photos.
   is not a hit itself shows up under the hit you came from, with the rest of the conversation
   (the messages that are not hits subdued).
 - `from:`, `to:`, `cc:`, `subject:`, `has:attachment`, `filename:`, `has:invite`, `is:starred`,
-  `is:unread`, `is:read`, `after:`/`before:`, `-word` to exclude, `"a phrase"`, `word*`. Saved
-  searches sit in the folder list.
+  `is:unread`, `is:read`, `after:`/`before:`, `-word` to exclude, `"a phrase"`, `word*`,
+  `tag:` (or Gmail's `label:`), `in:Folder`, and `in:all` for every folder but the trash and spam
+  (Gmail's All Mail). Saved searches sit in the folder list.
 - Chat: messages in all your chats and chat accounts, encrypted
   chats and the text of files posted in them included, from a search field over the chat list
   and in global search; a hit opens the chat at that message. Mail search finds mail only. Rave reads older

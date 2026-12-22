@@ -36,6 +36,8 @@ const KNOWN_OPERATORS = new Set([
   "filename",
   "is",
   "tag",
+  // Gmail's word for a tag (the server takes it as tag:).
+  "label",
 ]);
 
 /**
@@ -175,6 +177,7 @@ function plainFilterLabel(filter: ParsedFilter): string {
     case "has":
       return `has: ${filter.value}`;
     case "tag":
+    case "label":
       return `tag: ${filter.value}`;
     case "filename":
       return `filename: ${filter.value}`;
