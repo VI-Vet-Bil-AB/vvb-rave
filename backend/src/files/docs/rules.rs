@@ -390,10 +390,31 @@ fn why(e: &DocError) -> String {
 /// An action that no longer fits (a deleted folder, tag or field) is
 /// skipped (listed in `Applied::skipped`); the others still run.
 pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
+    run_rules(conn, id, facts, None, now)
+}
+
+/// Run the rules on a file that was processed without text, now that its
+/// text is read: only the rules the text makes match. Those that held
+/// without it ran then (and the user may have changed what they set
+/// since): they are not run again, but a *Stop here* among them still
+/// keeps the later rules off the file.
+pub fn run_after_text(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
+    let without = Facts { text: "", ..*facts };
+    run_rules(conn, id, facts, Some(&without), now)
+}
+
+fn run_rules(conn: &Connection, id: i64, facts: &Facts, before: Option<&Facts>, now: i64) -> R<Applied> {
     let mut out = Applied::default();
     let facts = facts.lowered();
+    let before = before.map(Facts::lowered);
     for rule in rows(conn)? {
         if !matches(&rule, &facts) {
+            continue;
+        }
+        if before.as_ref().is_some_and(|b| matches(&rule, b)) {
+            if rule.stop {
+                break;
+            }
             continue;
         }
         out.rules.push(rule.id);

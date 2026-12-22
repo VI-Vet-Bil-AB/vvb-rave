@@ -865,7 +865,8 @@ pub fn unprocessed(conn: &Connection, after: i64, limit: usize) -> R<Vec<i64>> {
     Ok(rows)
 }
 
-/// Whether the file's date was read and the rules ran on it.
+/// Whether the file's date was read and the rules ran on it (also when it
+/// had no text then).
 pub fn is_processed(conn: &Connection, file_id: i64) -> R<bool> {
     Ok(conn
         .query_row("SELECT processed_at IS NOT NULL FROM file_documents WHERE file_id = ?1", [file_id], |r| r.get(0))
@@ -873,10 +874,42 @@ pub fn is_processed(conn: &Connection, file_id: i64) -> R<bool> {
         .unwrap_or(false))
 }
 
+/// Done: the date was read and the rules ran, with the file's text.
 pub fn mark_processed(conn: &Connection, file_id: i64, now: i64) -> R<()> {
     ensure_row(conn, file_id, now)?;
-    conn.execute("UPDATE file_documents SET processed_at = ?2 WHERE file_id = ?1", params![file_id, now])?;
+    conn.execute("UPDATE file_documents SET processed_at = ?2 WHERE file_id = ?1", params![file_id, now.max(1)])?;
     Ok(())
+}
+
+/// Processed without any text (none read yet, or none to read): kept as
+/// a negative `processed_at` (its time), so that once text comes (OCR
+/// turned on later, the file made a searchable PDF) the date and the rules
+/// that need the text run once more ([`awaiting_text`]).
+pub fn mark_processed_without_text(conn: &Connection, file_id: i64, now: i64) -> R<()> {
+    ensure_row(conn, file_id, now)?;
+    conn.execute("UPDATE file_documents SET processed_at = ?2 WHERE file_id = ?1", params![file_id, -now.max(1)])?;
+    Ok(())
+}
+
+/// Whether the file was processed without text and has not been since.
+pub fn is_awaiting_text(conn: &Connection, file_id: i64) -> R<bool> {
+    Ok(conn
+        .query_row("SELECT processed_at < 0 FROM file_documents WHERE file_id = ?1", [file_id], |r| r.get::<_, Option<bool>>(0))
+        .optional()?
+        .flatten()
+        .unwrap_or(false))
+}
+
+/// Live files processed without text, those whose current content is
+/// `sha` (any: `None`), oldest first.
+pub fn awaiting_text(conn: &Connection, sha: Option<&str>) -> R<Vec<i64>> {
+    let mut st = conn.prepare(
+        "SELECT f.id FROM file_documents d JOIN files f ON f.id = d.file_id JOIN file_versions v ON v.id = f.current_version_id
+         WHERE d.processed_at < 0 AND f.kind = 'file' AND f.trashed_at IS NULL AND (?1 IS NULL OR v.sha256 = ?1)
+         ORDER BY f.id",
+    )?;
+    let rows = st.query_map([sha], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+    Ok(rows)
 }
 
 /// Seconds at 00:00 UTC of a `YYYY-MM-DD` (as the search's dates).

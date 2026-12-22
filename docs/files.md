@@ -323,6 +323,9 @@ their name and text. All of it is per user and optional.
   `-correspondent:` and `-type:` leave out.
 - **Rules**: Settings → Files → *Document fields* → *Document rules* run on files added after
   the upgrade, once each, when their text has been read (or at once for files without text).
+  A file that had no text then gets its text later (OCR turned on, a scan made a searchable
+  PDF): its date is read and the rules that its text makes hold run, once; rules that held
+  without the text ran already and are not run again.
   Conditions: the text contains, the name contains, the text matches a regular expression, the
   mail sender contains (for files saved from mail) or the file was added to a folder; all or
   any of them. Actions: set the document type, correspondent or a field, add a tag, move to a

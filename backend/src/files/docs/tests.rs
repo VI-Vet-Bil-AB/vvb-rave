@@ -7,7 +7,7 @@ use super::auto;
 use super::rules::{self, DocRuleAction, DocRuleBody, DocRuleCondition, Facts};
 use super::store::{self as ds, DocChange, DocError, DocFieldChange, List};
 use crate::files::db::{self as fdb, NewContent, OnExisting};
-use crate::search::files::{DONE, FileDoc, PENDING};
+use crate::search::files::{DONE, FileDoc, NONE, PENDING};
 
 fn conn() -> Connection {
     crate::db::pool::open_test_db()
@@ -404,6 +404,57 @@ fn skipped_rule_actions_are_in_the_activity_log() {
     assert_eq!(e.details["doc_rules"]["skipped"][0]["rule_id"], r.id);
     assert_eq!(e.details["doc_rules"]["skipped"][0]["action"], "type");
     assert!(e.summary.contains("Bills"), "{}", e.summary);
+}
+
+#[test]
+fn a_file_done_without_text_gets_its_date_and_text_rules_once_when_its_text_comes() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    crate::db::tags::create_tag(&c, "t-scans", "Scans", "#00ff00").unwrap();
+    let invoice = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    let energy = ds::add_named(&c, List::Correspondents, "Example Energy", 1).unwrap();
+    let tag = DocRuleAction { kind: "tag".into(), id: None, tag_id: Some("t-scans".into()), value: None };
+    // On the name only; on the text only; on either (it held without the text).
+    rules::create(&c, &rule(vec![cond("name", "scan")], vec![tag]), 1).unwrap();
+    rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(invoice))]), 1).unwrap();
+    rules::create(&c, &DocRuleBody { match_all: false, ..rule(vec![cond("name", "scan"), cond("text", "faktura")], vec![act("correspondent", Some(energy))]) }, 1).unwrap();
+    let f = file(&c, None, "scan.jpg");
+    let other = file(&c, None, "photo.jpg");
+    let text = std::cell::RefCell::new(String::new());
+    let state = std::cell::Cell::new(NONE);
+    let texts = |id: i64| Some(doc(id, if id == f { state.get() } else { NONE }, &if id == f { text.borrow().clone() } else { String::new() }));
+    // No text (OCR off): the name rules run, the file waits for its text.
+    let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
+    assert_eq!(p.files, [f, other]);
+    assert!(ds::is_processed(&c, f).unwrap() && ds::is_awaiting_text(&c, f).unwrap());
+    let d = ds::document(&c, f).unwrap();
+    assert_eq!((d.summary.doc_type, d.summary.correspondent.as_deref()), (None, Some("Example Energy")));
+    // The user clears what a rule set.
+    ds::apply(&c, f, &DocChange { correspondent_id: Some(None), ..Default::default() }, 11).unwrap();
+    // Still no text: nothing.
+    assert!(auto::process_arrived(&c, &texts, None, today, 12).unwrap().files.is_empty());
+    // OCR turned on: its text is read.
+    *text.borrow_mut() = "FAKTURA\nFakturadatum 2026-11-28".into();
+    state.set(DONE);
+    let sha = "08".repeat(32);
+    assert_eq!(fdb::live_contents(&c).unwrap().iter().find(|l| l.id == f).unwrap().sha, sha, "the test file's content");
+    assert!(auto::process_arrived(&c, &texts, Some(&"ff".repeat(32)), today, 13).unwrap().files.is_empty(), "other bytes");
+    let p = auto::process_arrived(&c, &texts, Some(&sha), today, 13).unwrap();
+    assert_eq!(p.files, [f]);
+    let d = ds::document(&c, f).unwrap();
+    assert_eq!((d.summary.date.as_deref(), d.summary.doc_type.as_deref()), (Some("2026-11-28"), Some("Invoice")));
+    assert_eq!(d.summary.correspondent, None, "a rule that held without the text is not run again");
+    assert_eq!(fdb::tags_of(&c, &[f]).unwrap()[&f].len(), 1);
+    assert!(!ds::is_awaiting_text(&c, f).unwrap());
+    // Once.
+    ds::apply(&c, f, &DocChange { type_id: Some(None), ..Default::default() }, 14).unwrap();
+    assert!(auto::process_arrived(&c, &texts, None, today, 15).unwrap().files.is_empty());
+    assert!(auto::process_ready(&c, &texts, true, today, 15).unwrap().files.is_empty());
+    assert_eq!(ds::document(&c, f).unwrap().summary.doc_type, None);
+    // A file done with its text never waits.
+    let g = file(&c, None, "letter.pdf");
+    auto::process_one(&c, g, "Hello", today, 16).unwrap();
+    assert!(ds::is_processed(&c, g).unwrap() && !ds::is_awaiting_text(&c, g).unwrap());
 }
 
 #[test]
