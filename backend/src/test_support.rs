@@ -1,7 +1,9 @@
-//! Shared fake credentials for tests.
+//! Shared test helpers: fake credentials, and the route-table probes ([`probe`]).
 //!
 //! Centralizing these gives CodeQL's hardcoded-credential queries (CWE-259/321/798/1204)
 //! one definition site to flag instead of one per test file.
+
+pub(crate) mod probe;
 
 /// Fake password used across mock IMAP/SMTP credentials and login test fixtures.
 /// Not a real secret - never used outside `#[cfg(test)]` code.

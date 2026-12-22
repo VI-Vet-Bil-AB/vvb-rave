@@ -107,7 +107,7 @@ pub(crate) fn session_cookies(headers: &axum::http::HeaderMap) -> Vec<(String, S
 /// cookies, before any route looks the session up. No-op when nothing is missing.
 pub async fn restore_sessions(req: Request, next: Next) -> Response {
     #[cfg(test)]
-    if crate::routes::probe::passes(&req, "restore_sessions") {
+    if crate::test_support::probe::passes(&req, "restore_sessions") {
         return next.run(req).await;
     }
     if let Some(store) = req.extensions().get::<Arc<SessionStore>>().cloned()
@@ -308,7 +308,7 @@ fn password_change_required() -> Response {
 /// new password (see [`auth_guard_allow_password_change`]).
 pub async fn auth_guard(req: Request, next: Next) -> Response {
     #[cfg(test)]
-    if crate::routes::probe::passes(&req, "auth") {
+    if crate::test_support::probe::passes(&req, "auth") {
         return next.run(req).await;
     }
     guard(req, next, false).await
@@ -319,7 +319,7 @@ pub async fn auth_guard(req: Request, next: Next) -> Response {
 /// changing the password, signing out).
 pub async fn auth_guard_allow_password_change(req: Request, next: Next) -> Response {
     #[cfg(test)]
-    if crate::routes::probe::passes(&req, "auth_allow_password_change") {
+    if crate::test_support::probe::passes(&req, "auth_allow_password_change") {
         return next.run(req).await;
     }
     guard(req, next, true).await

@@ -75,7 +75,7 @@ pub mod notification_preferences;
 pub mod oauth_bounce;
 pub mod outbox;
 #[cfg(test)]
-pub(crate) mod probe;
+pub(crate) use crate::test_support::probe;
 pub mod follow_up;
 pub mod mute;
 pub mod quota;

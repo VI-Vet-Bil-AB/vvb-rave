@@ -192,7 +192,7 @@ fn summary(total: Duration, i: &Inner, now: Instant) -> Summary {
 /// those slower than [`threshold`].
 pub async fn slow_requests(matched: Option<MatchedPath>, req: Request, next: Next) -> Response {
     #[cfg(test)]
-    if crate::routes::probe::passes(&req, "slow_requests") {
+    if crate::test_support::probe::passes(&req, "slow_requests") {
         return next.run(req).await;
     }
     let route = matched.map(|m| m.as_str().to_string()).unwrap_or_else(|| req.uri().path().to_string());
