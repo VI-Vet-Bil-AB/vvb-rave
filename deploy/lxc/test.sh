@@ -1236,7 +1236,6 @@ check "chat, stack: its database in its volume" grep -qx 'database_path = "/var/
 check "chat, stack: bridges reach it at matrix" grep -qx "HOMESERVER_URL='http://matrix:8008'" "$S/cfg/whatsapp/bridge.env"
 check "chat, stack: bridges listen on every address" grep -qx "LISTEN='0.0.0.0'" "$S/cfg/whatsapp/bridge.env"
 check "chat, stack: uploads up to Rave's default 50 MB" grep -qx 'max_request_size = 52428800' "$S/cfg/continuwuity.toml"
-check "chat, stack: Rave gets the admin password (deleting files not kept)" cmp -s "$S/cfg/secrets/admin_password" <(tr -d '\n' <"$S/out/admin_password")
 for v in 0 x -5 ' '; do
   CHAT_MAX_UPLOAD_MB=$v CHAT_CONFIG_DIR=$S/cfg CHAT_SECRETS_OUT=$S/out CHAT_HS_DATA=$S/hs CHAT_BRIDGES=none sh "$STACK_CHAT/init.sh" >"$TMP/out" 2>&1
   check "chat, stack: CHAT_MAX_UPLOAD_MB=$v is the default" grep -qx 'max_request_size = 52428800' "$S/cfg/continuwuity.toml"
@@ -1273,7 +1272,6 @@ check "chat prepare: bridges listen on localhost" grep -qx "LISTEN='127.0.0.1'" 
 check "chat prepare: telegram left out without its keys" test ! -e "$CFG/telegram/bridge.env"
 check "chat prepare: Rave gets the token" test -s "$ROOT/var/lib/rave-chat/secrets/registration_token"
 check "chat prepare: the homeserver takes uploads as large as Rave" grep -qx 'max_request_size = 2147483648' "$CFG/continuwuity.toml"
-check "chat prepare: Rave gets the admin password" test -s "$ROOT/var/lib/rave-chat/secrets/admin_password"
 check "chat prepare: the bridges' settings from rave.env" grep -qx 'CHAT_BACKFILL_SLACK=5000' "$CFG/bridge-settings.env"
 check "chat prepare: contact names for the bridges" grep -qx 'CONTACT_NAMES=true' "$CFG/bridge-settings.env"
 check "chat prepare: bridge admins" grep -qx 'CHAT_BRIDGE_ADMINS=@admin:chat.internal' "$CFG/bridge-settings.env"

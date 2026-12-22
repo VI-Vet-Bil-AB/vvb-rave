@@ -1018,10 +1018,7 @@ Slack 1 GB, Signal and Google Messages 100 MB, Messenger 25 MB; see
 applies it to both. An upload is streamed through Rave (a temporary file in
 `DATA_DIR/<user>/matrix/uploads/`), but Continuwuity holds it in memory while it takes it (4.1 GB
 at its peak for a 1 GB file in a test), and every file sent stays in its media store in the
-`matrix-data` volume. A file of 100 MB or more sent to a bridged chat can be sent without keeping
-it: Rave then deletes it from the media store once the bridge reports it delivered, with the
-homeserver's admin command `media delete`, as the admin account `_rave_admin` (`chat-init`
-gives Rave its password in `chat-secrets/admin_password` for that).
+`matrix-data` volume.
 
 More bridges, all [mautrix](https://docs.mau.fi/bridges/) bridges on the same "bridgev2" base
 (one provisioning API, so Rave's Add account works the same for all): `telegram`, `gmessages`

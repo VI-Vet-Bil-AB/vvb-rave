@@ -691,12 +691,9 @@ whole file in memory while they pass it on (Signal, Google Messages, Messenger, 
 four times the file, within their 100 MB); WhatsApp, Telegram, Slack and LinkedIn stream it.
 
 The homeserver keeps every file sent in its media store, so a large file takes its size on the
-server's disk for as long as the chat exists. For a file of 100 MB or more sent to a bridged chat
-of this server's own homeserver, Rave asks whether to keep a copy here (the default is not to).
-Not kept, the file is deleted from the homeserver once the bridge reports it delivered to the
-network, and the message shows *Sent, not kept on this server* instead of a download; the
-network keeps its copy, and a thumbnail stays. Plain Matrix chats always keep their files, since
-the other members fetch them from the server.
+server's disk for as long as the chat exists. Rave can delete a large file sent to a bridged
+chat once the network has it, but only with the homeserver administrator's password, which the
+bundled setups do not give it, so files sent are kept.
 
 Rave serves files up to `MATRIX_MEDIA_MAX_MB` (200 MB by default) and holds each in memory while
 it does; a server that takes larger uploads may want a larger value there for files received.
