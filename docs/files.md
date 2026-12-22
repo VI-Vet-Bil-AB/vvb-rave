@@ -29,6 +29,16 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   for the shortcut the one the last scan went to) and the name (*Scan 2026-12-22 14.05*, a number
   added per picture) and uploads it as any other upload; the text is read (OCR) as for any PDF or
   picture, so the scan can be searched for. At most 50 MB a scan. Not in a browser.
+- **Scan folders** (Settings → Files → *Scan folders*): up to 12 named places for scans, such as
+  *Private* and *Company*, each a folder of My files and, if you like, a tag (an existing one, or a
+  new one made there). They are chips at the top of the save dialog: one tap goes to its folder,
+  and its tag is put on every file of the scan; going to another folder (or *Another folder*)
+  saves without a tag. The scan folder used last comes chosen next time. In the Android app each
+  scan folder is also a shortcut on the app icon (*Scan to Private*, a long press; as many as the
+  launcher shows, in your order), which you can drag to the home screen: it scans and opens the
+  save dialog with that scan folder chosen, so you only confirm the name. A scan folder whose
+  folder was deleted shows as broken in Settings and is left out of the dialog and the app until
+  you give it another folder. Signing out of the app or *Change server* removes its shortcuts.
 - **The list**: folders first, sorted by name, change date, size or type; a click on a name
   opens a folder or previews a file (images, PDFs, text; office files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or
