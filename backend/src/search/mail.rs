@@ -54,7 +54,7 @@ struct ParsedQuery {
 /// Parse a search query string extracting structured operators like `from:`,
 /// `to:`, `cc:`, `subject:`, `in:`/`folder:`, `date:`, `after:`, `before:`,
 /// `has:attachment`, `filename:`, `is:` and `tag:` (or `label:`). `in:all` searches every
-/// folder (as no `in:` does). Remaining text becomes the free-text
+/// folder (as no `in:` does); `folder:All` is a folder named All. Remaining text becomes the free-text
 /// query.
 ///
 /// Supports quoted values: `from:"John Doe"`, `tag:"to do"`. A leading `-`
@@ -86,8 +86,9 @@ fn parse_search_query(input: &str) -> ParsedQuery {
             ("subject", false) => { p.subject_only = Some(value); true }
             ("subject", true) => { p.not_subject.push(value); true }
             ("filename", false) => { p.filename = Some(value); true }
-            // `in:all`: every folder (but the trash and spam, as any search), Gmail's All Mail.
-            ("in" | "folder", false) if lower == "all" => true,
+            // `in:all`: every folder (but the trash and spam, as any search),
+            // Gmail's All Mail. A folder named All is still `folder:All`.
+            ("in", false) if lower == "all" => true,
             ("in" | "folder", false) => { p.folder = Some(value); true }
             ("in" | "folder", true) => { p.not_folders.push(value); true }
             // `label:` as in Gmail: Rave's labels are its tags.
@@ -1119,6 +1120,8 @@ mod tests {
         assert_eq!(p.text, "report");
         assert_eq!(super::parse_search_query("in:All").folder, None);
         assert_eq!(super::parse_search_query("in:Allmail").folder.as_deref(), Some("Allmail"));
+        // A folder named All.
+        assert_eq!(super::parse_search_query("folder:All").folder.as_deref(), Some("All"));
     }
 
     #[test]
