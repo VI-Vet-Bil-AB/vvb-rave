@@ -197,12 +197,33 @@ redirect URIs stay the same.
 The page detects the app by `window.RaveNative` (injected by the app for your server's origin only)
 and exchanges JSON messages with it: `ready`, `push-enable`, `push-disable`, `push-registered`,
 `back-result`, `can-go-back`, `unread` (`{count}`, whenever the unread count changes while the
-page is open), `print` (below) from the page; `push-registration`, `compose` (a `mailto:` link or a
+page is open), `print` (below) and `scan` (`{id}`: scan a document for Files) from the page; `push-registration`, `compose` (a `mailto:` link or a
 share, with attachments; a share has `share: true` and, with chat on, asks "New mail" or "Send in
 chat…"), `open` (an in-app `#/…` view, checked; also refetches that folder's list), `back` and `resume`
-(back after at least 30 s in the background: the page reconnects and refetches mail) from the app. Inside the
+(back after at least 30 s in the background: the page reconnects and refetches mail), `capabilities`
+(`{bridge_login, scan}`, after each `ready`: the page offers the in-app chat sign-in and *Scan* only
+when the app says so) and `scan-result` from the app. Inside the
 app the page leaves out what does not apply there: the browser notification permission and Web Push
 (Settings → Notifications shows the app's devices instead) and the Linux badge help.
+
+### Scanning: `scan`
+
+*Scan a document* in Files sends `{"type": "scan", "id": "<request id>"}`. The app scans with
+Google's ML Kit document scanner when Play services are there (the scanner module is downloaded by
+Play services on first use), else with the camera app one picture per page, and answers
+
+```json
+{"type": "scan-result", "id": "<request id>", "status": "ok", "method": "scanner",
+ "files": [{"name": "scan.pdf", "type": "application/pdf", "data": "<base64>"}]}
+```
+
+`status` is `ok`, `cancelled`, `busy` (a scan is already open), `unsupported` (no camera app),
+`too-large` (over 40 MB a file or 50 MB in all) or `error`; `method` is `scanner` (one PDF) or
+`camera` (one JPEG a page). The page asks for the folder and name and uploads the files with the
+normal Files upload (`POST /api/files`), so there is no endpoint of its own and OCR runs as for any
+upload. A `scan-result` with `id` `""` is a scan the app started from its launcher shortcut: the
+page goes to Files and asks where it goes, starting in the folder the last scan went to (kept in
+the browser's storage). Older pages ignore the shortcut's result.
 
 ### Printing: `print`
 
