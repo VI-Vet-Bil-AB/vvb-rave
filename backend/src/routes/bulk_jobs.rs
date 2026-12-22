@@ -346,7 +346,7 @@ async fn rule_matches(
         return Err(AppError::BadRequest("A filter without conditions takes no messages already there".into()));
     }
     // "From contains nothing" would take every message.
-    if let Some(c) = rule.conditions.iter().find(|c| !matches!(c.field.as_str(), "has_attachment" | "is_reply") && c.value.trim().is_empty()) {
+    if let Some(c) = rule.conditions.iter().find(|c| !db::filters::BOOLEAN_FIELDS.contains(&c.field.as_str()) && c.value.trim().is_empty()) {
         return Err(AppError::BadRequest(format!("The condition on \"{}\" needs a value", c.field)));
     }
     let only = match query.map(str::trim).filter(|q| !q.is_empty()) {

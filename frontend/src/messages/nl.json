@@ -479,6 +479,7 @@
       "enabled": "E-mail ophalen van dit account",
       "fetchSpam": "Ook de spammap ophalen (naar Spam hier)",
       "applyFilters": "Mijn filters toepassen (Sieve op de server)",
+      "spamScan": "Op spam controleren met Rspamd",
       "backfill": "Ook bestaande e-mail van de laatste N dagen ophalen",
       "backfillDays": "Dagen bestaande e-mail",
       "cleanup": "Opruimen bij de bron",
@@ -489,6 +490,7 @@
       "deliveryAppend": "Opgehaalde e-mail komt in je Inbox (spam in Spam). Je serverfilters worden er niet op toegepast, omdat op deze server geen LMTP-aflevering is ingesteld.",
       "onlyNew": "Alleen e-mail die vanaf nu binnenkomt wordt opgehaald, tenzij je ook om de laatste dagen vraagt; e-mail die hier al is, wordt overgeslagen.",
       "cleanupExplained": "Opruimen verplaatst oudere e-mail naar de prullenbak van het account, maar alleen e-mail die deze server heeft bereikt; al het andere blijft staan.",
+      "spamScanExplained": "Rspamd markeert de spam die het vindt; een filter met ‘Door Rspamd als spam gemarkeerd’ bepaalt wat ermee gebeurt.",
       "test": "Verbinding testen",
       "testOk": "Verbonden: {folders, plural, one {# map} other {# mappen}} gevonden.",
       "testSpam": "Spammap: {folder}.",
@@ -1068,6 +1070,7 @@
         "subjectOrBody": "Onderwerp of inhoud (voorbeeld)",
         "hasAttachment": "Heeft bijlage",
         "isReply": "Is een antwoord",
+        "markedSpam": "Door Rspamd als spam gemarkeerd",
         "size": "Grootte"
       },
       "ops": {
@@ -1099,6 +1102,7 @@
         "or": "OF",
         "hasAttachment": "heeft bijlage",
         "isReply": "is een antwoord",
+        "markedSpam": "door Rspamd als spam gemarkeerd",
         "size": "grootte {op} {size}",
         "condition": "{field} {op} \"{value}\""
       },
@@ -1150,6 +1154,7 @@
         "subject": "Onderwerp “{value}”",
         "text": "“{value}”",
         "attachment": "Met bijlage",
+        "spam": "Spam (Rspamd)",
         "not": "niet {condition}",
         "tag": "label {name}",
         "markRead": "markeren als gelezen",

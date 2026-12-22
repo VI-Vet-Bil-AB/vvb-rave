@@ -479,6 +479,7 @@
       "enabled": "Recupera la posta da questo account",
       "fetchSpam": "Recupera anche la sua cartella spam (in Spam qui)",
       "applyFilters": "Applica i miei filtri (Sieve lato server)",
+      "spamScan": "Controlla lo spam con Rspamd",
       "backfill": "Recupera anche la posta esistente degli ultimi N giorni",
       "backfillDays": "Giorni di posta esistente",
       "cleanup": "Pulizia all'origine",
@@ -489,6 +490,7 @@
       "deliveryAppend": "La posta recuperata viene messa nella tua Posta in arrivo (lo spam in Spam). I tuoi filtri lato server non vengono applicati, perché su questo server non è configurato il recapito LMTP.",
       "onlyNew": "Viene recuperata solo la posta che arriva da ora in poi, a meno che tu non chieda anche gli ultimi giorni; la posta già presente qui viene saltata.",
       "cleanupExplained": "La pulizia sposta nel cestino dell'account la posta più vecchia di così, ma solo quella arrivata su questo server; il resto rimane.",
+      "spamScanExplained": "Rspamd contrassegna lo spam che trova; un filtro con «Contrassegnato come spam da Rspamd» decide cosa farne.",
       "test": "Prova connessione",
       "testOk": "Connesso: {folders, plural, one {# cartella trovata} other {# cartelle trovate}}.",
       "testSpam": "Cartella spam: {folder}.",
@@ -1068,6 +1070,7 @@
         "subjectOrBody": "Oggetto o corpo (anteprima)",
         "hasAttachment": "Ha allegati",
         "isReply": "È una risposta",
+        "markedSpam": "Contrassegnato come spam da Rspamd",
         "size": "Dimensione"
       },
       "ops": {
@@ -1099,6 +1102,7 @@
         "or": "O",
         "hasAttachment": "ha allegati",
         "isReply": "è una risposta",
+        "markedSpam": "contrassegnato come spam da Rspamd",
         "size": "dimensione {op} {size}",
         "condition": "{field} {op} \"{value}\""
       },
@@ -1150,6 +1154,7 @@
         "subject": "Oggetto «{value}»",
         "text": "«{value}»",
         "attachment": "Con allegato",
+        "spam": "Spam (Rspamd)",
         "not": "non {condition}",
         "tag": "etichetta {name}",
         "markRead": "segna come letto",

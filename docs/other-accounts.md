@@ -224,6 +224,8 @@ entered for: change the server, port, security or username and it must be typed 
 - Messages over `FETCH_MAX_MESSAGE_MB` (50) are not downloaded. They stay at the source, are
   recorded as too large (not tried again, never cleaned up) and counted under the account as
   not delivered.
+- With [spam scanning](#spam-scanning-with-rspamd) on, inbox mail is scanned just before it is
+  delivered and gets Rspamd's verdict in `X-Rave-Spam` and `X-Rave-Spam-Score` at the very top.
 - Each message gets a header added at the top, `X-Rave-Fetched-From: <account name>`, which
   filters can use, and right below it `X-Rave-Fetch-Token: <random value>`, kept with the
   account's fetch record. Headers added above the others do not break DKIM. Together they tell
@@ -815,6 +817,44 @@ phone). They are checked every minute.
 - The message that the report puts in the source's spam folder is not fetched again: the ledger
   already has its Message-ID.
 - Only mail fetched in the last 90 days is reported.
+
+### Spam scanning with Rspamd
+
+Each provider filters spam its own way. With `RSPAMD_SCAN=true` (and `RSPAMD_URL`, or
+`RSPAMD_SCAN_URL`), Rave has [Rspamd](https://rspamd.com) look at the mail it fetches, so one set
+of rules works for every account, and the *Mark as spam* / *Not spam* training Rave already sends
+to Rspamd (`RSPAMD_URL`) teaches the same filter. The Docker stack has Rspamd and its Redis in
+the `rspamd` profile ([deploy/stack/README.md](../deploy/stack/README.md#spam-scanning)); the
+[all-in-one image](../deploy/aio/README.md#spam-scanning) and the
+[LXC install](../deploy/lxc/README.md#spam-scanning) use one beside them.
+
+- **What is scanned:** new mail from an account's inbox, after the ledger has ruled out what came
+  before, just before it is delivered here (LMTP or IMAP APPEND), also mail of the last N days
+  you asked for. Not the source's spam folder (it is spam already), not *Import the whole
+  account*, not a file import, and not an account whose card has *Scan for spam with Rspamd*
+  turned off (on for every account by default; the switch shows only when the server scans).
+- **What it adds:** two headers at the top of the message, above `X-Rave-Fetched-From`:
+  `X-Rave-Spam: Yes` (or `No`) and `X-Rave-Spam-Score: 7.42 (rspamd: add header)`. `Yes` when
+  Rspamd's action is *add header*, *rewrite subject* or *reject*; *no action* and *soft reject*
+  (greylisting, which means nothing for fetched mail) are `No`. Subject and body stay as they
+  are. Copies of these two headers that a message brings from its sender are removed from all
+  fetched mail, scanned or not, so a sender cannot mark their own mail as not spam.
+- **What it does:** nothing by itself. The verdict never moves, rejects or deletes mail and is
+  never reported to the source. A filter with the condition *Marked as spam by Rspamd*
+  ([Filters](mail.md#filters-and-vacation)) decides, for example: move to Junk and stop. Over
+  LMTP with *Apply my filters* the mail server's Sieve script runs it at delivery; otherwise Rave's
+  own rules do, as for any new mail. Mail a Sieve rule files into Junk at delivery is seen there
+  first, so [Spam, both ways](#spam-both-ways) does not report it to the source.
+- **When Rspamd is down or slow:** the message is delivered without the headers, as if scanning
+  were off. One scan may take `RSPAMD_SCAN_TIMEOUT_SECS` (5). The log has a warning at the first
+  failure (with how many so far) and a line when Rspamd answers again.
+- **What Rspamd knows:** the message as it came from the source, its envelope sender (Return-Path)
+  and your login here as the recipient. It does not get the address the mail first came from
+  (the source received it), so checks by IP address (SPF for the sender's server, IP
+  blocklists) do less than at a mail server's front door; content, DKIM, URL lists and the Bayes
+  statistics your training builds do the work.
+- Another scanner can write `X-Rave-Spam: Yes` too: the filter condition reads the header, not
+  Rspamd.
 
 ### Sign in with Google / Microsoft (OAuth 2.0)
 

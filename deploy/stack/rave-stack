@@ -606,6 +606,8 @@ STACK_FILES=(
   dovecot/dovecot.conf dovecot/start.sh
   tika/Dockerfile tika/install-ocr-langs.sh tika/tika-config.xml tika/tika-config-ocr.xml
   chat/init.sh chat/bridge-start.sh
+  rspamd/local.d/worker-controller.inc rspamd/local.d/redis.conf rspamd/local.d/classifier-bayes.conf
+  rspamd/local.d/greylist.conf rspamd/local.d/ratelimit.conf rspamd/local.d/hfilter.conf
 )
 # SHA-256 of each file as the last update wrote it: a file that still has it
 # was not changed here, and may be replaced.
@@ -973,6 +975,7 @@ service_of() {
     dovecot/*) echo dovecot ;;
     tika/tika-config.xml) echo tika ;;
     Caddyfile) echo caddy ;;
+    rspamd/*) echo rspamd ;;
     # up -d runs chat-init again, which writes the homeserver's config.
     chat/init.sh) printf '%s\n' matrix; chat_bridge_services ;;
     chat/bridge-start.sh) chat_bridge_services ;;
@@ -990,7 +993,7 @@ service_files() {
   local p
   for p in "${STACK_FILES[@]}"; do
     case $p in
-      docker-compose.yml | compose.*.yml | Caddyfile | dovecot/* | tika/* | chat/*) echo "$p" ;;
+      docker-compose.yml | compose.*.yml | Caddyfile | dovecot/* | tika/* | chat/* | rspamd/*) echo "$p" ;;
     esac
   done
 }
@@ -1215,6 +1218,8 @@ plan_services() {
   fi
   # Caddy: .env, or started by hand with --profile caddy (README, "HTTPS").
   if in_list caddy "$enabled" || is_running caddy; then PROFILES=(--profile caddy); fi
+  # Rspamd: .env, or started by hand with --profile rspamd (README, "Spam scanning").
+  if in_list rspamd "$enabled" || is_running rspamd; then PROFILES+=(--profile rspamd); fi
   if in_list matrix "$enabled"; then
     chat=1
   elif is_running matrix && matrix_mode_internal; then

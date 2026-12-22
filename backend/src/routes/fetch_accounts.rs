@@ -104,6 +104,9 @@ pub struct AccountView {
     /// accounts: "auto" (the browser picks one no other account has),
     /// "none" (no dot) or a name in `db::fetch_accounts::colour::NAMED`.
     pub colour: String,
+    /// Its fetched inbox mail is scanned for spam when the server scans
+    /// (`ListResponse::spam_scan`); on unless the user turned it off.
+    pub spam_scan: bool,
     /// Messages left at the source because they were not delivered here
     /// (refused by the server here, or too large), and the latest reason.
     pub not_delivered: u32,
@@ -190,6 +193,7 @@ pub fn view(a: FetchAccount, fetched_today: u32, not_delivered: (u32, Option<Str
         mirror_blocked: a.mirror_blocked,
         trash_folder: a.trash_folder,
         colour: a.colour.unwrap_or_else(|| db::fetch_accounts::colour::AUTO.to_string()),
+        spam_scan: a.spam_scan,
         not_delivered: not_delivered.0,
         last_not_delivered: not_delivered.1,
         last_not_delivered_at: None,
@@ -233,6 +237,9 @@ pub struct ListResponse {
     pub allow_plain: bool,
     /// OAuth sign-in offered: "google", "microsoft".
     pub oauth: Vec<&'static str>,
+    /// Fetched inbox mail is scanned for spam (RSPAMD_SCAN); each account
+    /// can turn it off.
+    pub spam_scan: bool,
 }
 
 /// `GET /api/fetch-accounts`. In DEMO_MODE (where the feature is off) the
@@ -245,13 +252,13 @@ pub async fn list(
 ) -> Result<Response, AppError> {
     if fetch.is_none() && services.config.demo.mode {
         let accounts = list_views(&services.db_pool_manager, &session.user_hash, zone.time_zone).await.map_err(AppError::InternalError)?;
-        return Ok(Json(ListResponse { accounts, lmtp: false, allow_plain: false, oauth: Vec::new() }).into_response());
+        return Ok(Json(ListResponse { accounts, lmtp: false, allow_plain: false, oauth: Vec::new(), spam_scan: false }).into_response());
     }
     let svc = service(fetch)?;
     note(&svc, &session);
     let accounts = list_views(&svc.db, &session.user_hash, zone.time_zone).await.map_err(AppError::InternalError)?;
     let oauth = svc.oauth.iter().map(|p| p.id).collect();
-    Ok(Json(ListResponse { accounts, lmtp: svc.lmtp.is_some(), allow_plain: svc.allow_plain, oauth }).into_response())
+    Ok(Json(ListResponse { accounts, lmtp: svc.lmtp.is_some(), allow_plain: svc.allow_plain, oauth, spam_scan: svc.spam_scan.is_some() }).into_response())
 }
 
 /// What the settings form sends.
@@ -285,6 +292,10 @@ pub struct AccountInput {
     /// the saved level (off for a new account).
     #[serde(default)]
     pub mirror_deletes: Option<String>,
+    /// Scan its fetched inbox mail for spam when the server scans; omitted
+    /// keeps the saved setting (on for a new account).
+    #[serde(default)]
+    pub spam_scan: Option<bool>,
     /// New accounts: also send through the account as its address.
     #[serde(default)]
     pub send: bool,
@@ -500,8 +511,13 @@ pub async fn create(
     let seal = svc.sealer(&session.user_hash);
     let password = login.password.clone();
     let now = crate::fetch::now();
+    let scan = input.spam_scan.unwrap_or(true);
     let id = db::pool::with_user_db(&svc.db, &session.user_hash, move |c| {
-        db::fetch_accounts::insert_account_sealed(c, &f, |id| seal(id, password.as_bytes()), now)
+        let id = db::fetch_accounts::insert_account_sealed(c, &f, |id| seal(id, password.as_bytes()), now)?;
+        if !scan {
+            db::fetch_accounts::spam_scan::set(c, id, false).map_err(|e| format!("spam scanning: {e}"))?;
+        }
+        Ok(id)
     })
         .await
         .map_err(AppError::InternalError)?;
@@ -775,10 +791,14 @@ pub async fn update(
     // classified again (after the rename, under the new name).
     let readdressed = !f.username.eq_ignore_ascii_case(&old.username)
         || f.deliver_folder.as_deref().filter(|d| !d.is_empty()) != old.deliver_folder.as_deref().filter(|d| !d.is_empty());
+    let scan = input.spam_scan;
     // One write: the settings and the cached mail that follows them.
     db::pool::with_user_db(&svc.db, &session.user_hash, move |c| {
         db::write_atomic(c, |c| {
             db::fetch_accounts::update_account(c, id, &f, sealed.as_deref(), now)?;
+            if let Some(scan) = scan {
+                db::fetch_accounts::spam_scan::set(c, id, scan).map_err(|e| format!("spam scanning: {e}"))?;
+            }
             db::messages::rename_fetched_from(c, &renamed.0, &renamed.1)?;
             if readdressed {
                 crate::fetch::source::reclassify(c, &[&renamed.1])?;

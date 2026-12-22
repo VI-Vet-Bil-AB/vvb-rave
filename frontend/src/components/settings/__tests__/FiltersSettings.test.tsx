@@ -101,8 +101,8 @@ const ruleB: FilterRule = {
 // Setup
 // ---------------------------------------------------------------------------
 
-function setup(rules: FilterRule[] = [], isLoading = false, source: "sieve" | "local" = "local") {
-  mockUseFilters.mockReturnValue({ data: { rules, source }, isLoading });
+function setup(rules: FilterRule[] = [], isLoading = false, source: "sieve" | "local" = "local", spamScan = false) {
+  mockUseFilters.mockReturnValue({ data: { rules, source, spam_scan: spamScan }, isLoading });
   mockUseUpdateFilter.mockReturnValue({ mutate: mockMutateUpdate });
   mockUseDeleteFilter.mockReturnValue({ mutate: mockMutateDelete, isPending: false });
   mockUseReorderFilters.mockReturnValue({ mutate: mockMutateReorder, isPending: false });
@@ -329,6 +329,34 @@ describe("FiltersSettings", () => {
     const select = screen.getAllByRole("combobox").find((el) => (el as HTMLSelectElement).value === "tag") as HTMLSelectElement;
     expect(select).toBeDefined();
     expect(Array.from(select.options).map((o) => o.value)).toContain("tag");
+  });
+
+  it("offers Marked as spam by Rspamd only where fetched mail is scanned, and keeps a rule that has it", () => {
+    const fieldOptions = () => {
+      const select = screen.getAllByLabelText("Field")[0] as HTMLSelectElement;
+      return Array.from(select.options).map((o) => o.value);
+    };
+    setup([ruleA], false, "sieve");
+    const { unmount } = render(<FiltersSettings />);
+    fireEvent.click(screen.getByLabelText("Edit rule"));
+    expect(fieldOptions()).not.toContain("marked_spam");
+    unmount();
+
+    setup([ruleA], false, "sieve", true);
+    const again = render(<FiltersSettings />);
+    fireEvent.click(screen.getByLabelText("Edit rule"));
+    expect(fieldOptions()).toContain("marked_spam");
+    again.unmount();
+
+    // Scanning turned off later: a rule with the condition still shows it.
+    const spamRule: FilterRule = { ...ruleA, id: "s2", conditions: [{ field: "marked_spam", op: "contains", value: "" }] };
+    setup([spamRule], false, "sieve");
+    render(<FiltersSettings />);
+    expect(screen.getByText("marked as spam by Rspamd -> Move to folder Junk")).toBeDefined();
+    fireEvent.click(screen.getByLabelText("Edit rule"));
+    const select = screen.getAllByLabelText("Field")[0] as HTMLSelectElement;
+    expect(select.value).toBe("marked_spam");
+    expect(screen.queryByLabelText("Value"), "no value to type").toBeNull();
   });
 
   it("is in Swedish, with the rule described in Swedish", () => {

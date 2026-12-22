@@ -103,6 +103,8 @@ pub struct MockImapClient {
     pub expire_calls: Mutex<Vec<(String, chrono::NaiveDate, bool)>>,
     /// `fetch_body` of these UIDs never answers (a server that hangs).
     hanging_bodies: Mutex<Vec<u32>>,
+    /// Every `find_uids_by_header_in`.
+    pub header_searches: Mutex<u32>,
 }
 
 /// A message's INTERNALDATE and the day it was saved in its folder (None:
@@ -159,6 +161,7 @@ impl MockImapClient {
             uidplus: Mutex::new(true),
             expire_calls: Mutex::new(Vec::new()),
             hanging_bodies: Mutex::new(Vec::new()),
+            header_searches: Mutex::new(0),
         }
     }
 
@@ -941,6 +944,28 @@ impl ImapClient for MockImapClient {
         }
         let keywordless = self.keywordless_folders.lock().unwrap().iter().any(|f| f == folder);
         Ok(if keywordless { vec!["\\Seen".into(), "\\Flagged".into()] } else { vec!["\\Seen".into(), "\\*".into()] })
+    }
+
+    /// Among the raw messages (`with_raw_messages`): a header `name` in the
+    /// header section whose value contains `value`, any case.
+    async fn find_uids_by_header_in(&self, creds: &ImapCredentials, folder: &str, uids: &[u32], name: &str, value: &str) -> Result<Vec<u32>, ImapError> {
+        self.note_login(creds);
+        *self.header_searches.lock().unwrap() += 1;
+        let raw = self.raw_messages.lock().unwrap();
+        let (name, value) = (name.to_ascii_lowercase(), value.to_ascii_lowercase());
+        let mut found: Vec<u32> = uids
+            .iter()
+            .copied()
+            .filter(|uid| {
+                raw.get(&(folder.to_string(), *uid)).is_some_and(|m| {
+                    let text = String::from_utf8_lossy(m).to_ascii_lowercase();
+                    let head = text.split("\r\n\r\n").next().unwrap_or("");
+                    head.lines().any(|l| l.split_once(':').is_some_and(|(n, v)| n.trim() == name && v.contains(&value)))
+                })
+            })
+            .collect();
+        found.sort_unstable();
+        Ok(found)
     }
 
     async fn find_uids_by_header(&self, creds: &ImapCredentials, folder: &str, name: &str, value: &str) -> Result<Vec<u32>, ImapError> {

@@ -80,6 +80,23 @@ pub struct AppConfig {
     #[serde(default)]
     pub rspamd_url: Option<String>,
 
+    /// RSPAMD_SCAN: scan mail fetched from other accounts with Rspamd before
+    /// it is delivered here, and mark it with Rave's spam headers (see
+    /// `crate::fetch::spam_scan`). Off by default; needs RSPAMD_SCAN_URL or
+    /// RSPAMD_URL.
+    #[serde(default)]
+    pub rspamd_scan: bool,
+
+    /// RSPAMD_SCAN_URL: Rspamd's HTTP API for scanning (`/checkv2`), when it
+    /// is not RSPAMD_URL (e.g. the normal worker on port 11333).
+    #[serde(default)]
+    pub rspamd_scan_url: Option<String>,
+
+    /// RSPAMD_SCAN_TIMEOUT_SECS: how long one scan may take before the
+    /// message is delivered unscanned (1 to 60).
+    #[serde(default = "default_rspamd_scan_timeout_secs")]
+    pub rspamd_scan_timeout_secs: u64,
+
     /// Allow users to sign in to a mail server of their own choosing. Off by
     /// default: IMAP_HOST must then be configured and users cannot override
     /// mail server settings. SMTP_HOST is optional and falls back to
@@ -939,6 +956,8 @@ impl AppConfig {
         self.webauthn_rp_origin = None;
         self.passkey_android_apps = None;
         self.rspamd_url = None;
+        self.rspamd_scan = false;
+        self.rspamd_scan_url = None;
         // Sending goes to the in-process sink (main.rs), never to SMTP; a
         // host is still needed for the send path, and `.invalid` never resolves.
         self.smtp_host = Some(DEMO_SMTP_HOST.to_string());
@@ -1197,6 +1216,26 @@ impl AppConfig {
         self.extract_max_bytes.unwrap_or_else(default_extract_max_bytes)
     }
 
+    /// Where fetched mail is scanned for spam: RSPAMD_SCAN_URL, else
+    /// RSPAMD_URL, without a trailing `/`; `None` while RSPAMD_SCAN is off or
+    /// neither is set.
+    pub fn rspamd_scan_url(&self) -> Option<String> {
+        if !self.rspamd_scan {
+            return None;
+        }
+        [&self.rspamd_scan_url, &self.rspamd_url]
+            .into_iter()
+            .flatten()
+            .map(|u| u.trim().trim_end_matches('/'))
+            .find(|u| !u.is_empty())
+            .map(str::to_string)
+    }
+
+    /// RSPAMD_SCAN_TIMEOUT_SECS, kept within 1 to 60 seconds.
+    pub fn rspamd_scan_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.rspamd_scan_timeout_secs.clamp(1, 60))
+    }
+
     /// `FETCH_POLL_MINUTES` as the interval of the checks that do not wait
     /// for IDLE: `None` for 0 (no such check while IDLE works), else 1 to
     /// `FETCH_POLL_MAX_MINUTES` minutes.
@@ -1316,6 +1355,10 @@ fn default_fetch_poll_minutes() -> u32 {
 
 /// Longest `FETCH_POLL_MINUTES` (a day); larger values are cut to it.
 pub const FETCH_POLL_MAX_MINUTES: u32 = 1440;
+
+fn default_rspamd_scan_timeout_secs() -> u64 {
+    5
+}
 
 fn default_lmtp_port() -> u16 {
     24
@@ -1628,6 +1671,8 @@ mod tests {
         assert!(config.lmtp_host.is_none());
         assert_eq!(config.lmtp_port, 24);
         assert_eq!(config.lmtp_recipient, "{login}");
+        assert!(!config.rspamd_scan && config.rspamd_scan_url().is_none(), "no scanning unless turned on");
+        assert_eq!(config.rspamd_scan_timeout(), std::time::Duration::from_secs(5));
         assert_eq!(config.extract_max_bytes(), 20 * 1024 * 1024);
         assert_eq!(config.ocr_min_image_bytes, 30 * 1024);
         assert!(config.office_converter_url.is_none());
@@ -1825,6 +1870,31 @@ mod tests {
         assert_eq!(config.db_pool_idle_timeout_secs, 120);
         assert_eq!(config.db_pool_max_users, 50);
         assert_eq!(config.fetch_allowed_ports, "3143", "a single port is read as a number");
+    }
+
+    #[test]
+    fn spam_scanning_uses_its_own_url_else_rspamd_url() {
+        // Env::raw() reads RSPAMD_SCAN=true as a boolean and the timeout as a number.
+        let load = |url: Option<&str>, scan: bool, scan_url: Option<&str>| -> AppConfig {
+            let mut f = Figment::new().merge(("rspamd_scan", scan));
+            if let Some(u) = url {
+                f = f.merge(("rspamd_url", u));
+            }
+            if let Some(u) = scan_url {
+                f = f.merge(("rspamd_scan_url", u));
+            }
+            f.extract().expect("loads")
+        };
+        let c = load(Some("http://rspamd.example.com:11334/"), false, None);
+        assert_eq!(c.rspamd_scan_url(), None, "training alone: no scanning");
+        let c = load(Some("http://rspamd.example.com:11334/"), true, None);
+        assert_eq!(c.rspamd_scan_url().as_deref(), Some("http://rspamd.example.com:11334"));
+        let c = load(Some("http://a.example.com:11334"), true, Some("http://b.example.com:11333"));
+        assert_eq!(c.rspamd_scan_url().as_deref(), Some("http://b.example.com:11333"));
+        let c = load(None, true, Some(" "));
+        assert_eq!(c.rspamd_scan_url(), None, "nowhere to scan");
+        let c: AppConfig = Figment::new().merge(("rspamd_scan_timeout_secs", 600u64)).extract().expect("loads");
+        assert_eq!(c.rspamd_scan_timeout(), std::time::Duration::from_secs(60));
     }
 
     #[test]

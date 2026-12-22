@@ -39,10 +39,10 @@ user sets those up in Rave's settings.";
 
 fn condition_schema() -> Value {
     json!({ "type": "array", "minItems": 1, "maxItems": MAX_CONDITIONS, "items": { "type": "object", "properties": {
-        "field": { "type": "string", "enum": ["from", "to", "cc", "subject", "body", "subject_or_body", "has_attachment", "is_reply", "size"] },
+        "field": { "type": "string", "enum": ["from", "to", "cc", "subject", "body", "subject_or_body", "has_attachment", "is_reply", "marked_spam", "size"] },
         "op": { "type": "string", "description": "from/to/cc/subject/body/subject_or_body: contains, not_contains, equals, not_equals, \
 starts_with, ends_with, matches_regex; from/to/cc also domain_contains, domain_equals; size: greater_than, less_than; \
-has_attachment and is_reply take none" },
+has_attachment, is_reply and marked_spam (a spam scanner marked it, X-Rave-Spam: Yes) take none" },
         "value": { "type": ["string", "integer"], "description": "Text to match (case ignored), or bytes for size" }
     }, "required": ["field"] } })
 }
@@ -207,7 +207,7 @@ pub(super) fn conditions(args: Vec<ConditionArg>) -> Result<Vec<FilterCondition>
                 return Err(format!("A condition's value is one line of at most {MAX_VALUE} characters").into());
             }
             match field.as_str() {
-                "has_attachment" | "is_reply" => Ok(FilterCondition { field, op: String::new(), value: String::new() }),
+                "has_attachment" | "is_reply" | "marked_spam" => Ok(FilterCondition { field, op: String::new(), value: String::new() }),
                 "size" => {
                     if !matches!(op.as_str(), "greater_than" | "less_than") {
                         return Err("A size condition's op is greater_than or less_than".into());

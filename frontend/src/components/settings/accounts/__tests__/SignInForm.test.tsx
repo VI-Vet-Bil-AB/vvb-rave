@@ -44,6 +44,7 @@ const ctx: AccountsContext = {
   allowPlain: false,
   oauth: [],
   googleConfigured: false,
+  spamScan: false,
   smtpDefault: false,
   identities: [],
 };

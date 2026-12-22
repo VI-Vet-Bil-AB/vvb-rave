@@ -150,7 +150,7 @@ export function sameConditions(a: FilterCondition[], b: FilterCondition[]): bool
 export function conditionsComplete(conditions: FilterCondition[]): boolean {
   return (
     conditions.length > 0 &&
-    conditions.every((c) => c.field === "has_attachment" || c.field === "is_reply" || c.value.trim() !== "")
+    conditions.every((c) => c.field === "has_attachment" || c.field === "is_reply" || c.field === "marked_spam" || c.value.trim() !== "")
   );
 }
 
@@ -348,6 +348,7 @@ export function ruleSummaryName(
     const value = c.value.trim();
     let part: string | null = null;
     if (c.field === "has_attachment") part = t("attachment");
+    else if (c.field === "marked_spam") part = t("spam");
     else if (!value) part = null;
     else if (c.field === "from" && (c.op === "domain_equals" || c.op === "domain_contains")) part = t("fromDomain", { value });
     else if (c.field === "from" || c.field === "to" || c.field === "cc") part = t(c.field, { value });

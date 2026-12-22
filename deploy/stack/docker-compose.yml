@@ -3,6 +3,9 @@
 #   rave     the webmail (http://127.0.0.1:3001 by default; put HTTPS in front)
 #   dovecot  the mailbox store: IMAP, LMTP and ManageSieve for Rave only
 #   caddy    optional automatic HTTPS (`--profile caddy`)
+#   rspamd, rspamd-redis
+#            optional spam scanning of fetched mail and spam/ham training
+#            (`--profile rspamd`); see README, "Spam scanning"
 #   matrix, mautrix-whatsapp, mautrix-signal, chat-init
 #            optional chat (`--profile chat`): an internal
 #            Matrix homeserver and bridges; see README, "Chat"
@@ -155,6 +158,8 @@ services:
       - internal
       - edge
       - chat
+      # The rspamd profile (RSPAMD_URL=http://rspamd:11334 in .env).
+      - spam
 
   dovecot:
     # The -root variant starts as root so it can run as any MAIL_UID (an
@@ -224,6 +229,51 @@ services:
       - caddy-config:/config
     networks:
       - edge
+
+  # --- Spam scanning: `--profile rspamd`, or COMPOSE_PROFILES=rspamd in .env
+  # together with RSPAMD_URL=http://rspamd:11334 and RSPAMD_SCAN=true. See
+  # README, "Spam scanning". Rave keeps delivering when these are down.
+  rspamd:
+    image: ${RSPAMD_IMAGE:-rspamd/rspamd:4.3.4}
+    profiles: ["rspamd"]
+    restart: unless-stopped
+    depends_on:
+      - rspamd-redis
+    volumes:
+      # The stack's settings over Rspamd's defaults (controller, Redis,
+      # Bayes, no greylisting or rate limits); add your own files beside them.
+      - ./rspamd/local.d:/etc/rspamd/local.d:ro
+      - rspamd-data:/var/lib/rspamd
+    networks:
+      # Rave and Redis; no published ports.
+      - spam
+      # DNS for DKIM, SPF and the blocklists.
+      - spam-out
+
+  rspamd-redis:
+    image: ${RSPAMD_REDIS_IMAGE:-redis:8.12.2-alpine}
+    profiles: ["rspamd"]
+    restart: unless-stopped
+    # Rspamd's Bayes statistics: a snapshot to the volume every 5 minutes
+    # after changes, at most 256 MB in memory, least recently used keys
+    # dropped first when full (scanning goes on; the oldest statistics go).
+    command:
+      - redis-server
+      - --save
+      - "300 1"
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+      # Only Rspamd on the spam network reaches it.
+      - --protected-mode
+      - "no"
+    volumes:
+      - rspamd-redis:/data
+    networks:
+      - spam
 
   # --- Chat: `--profile chat`, or COMPOSE_PROFILES=chat in
   # .env together with MATRIX_MODE=internal. See README, "Chat".
@@ -473,6 +523,11 @@ networks:
   # Chat profile: Rave, the homeserver and the bridges; no way out.
   chat:
     internal: true
+  # Rspamd profile: Rave, Rspamd and its Redis; no way out.
+  spam:
+    internal: true
+  # Rspamd's way out, for DNS lookups.
+  spam-out: {}
   # The bridges' way out to their networks.
   chat-out: {}
 
@@ -482,6 +537,9 @@ volumes:
   rave-data:
   caddy-data:
   caddy-config:
+  # Rspamd profile.
+  rspamd-data:
+  rspamd-redis:
   # Chat profile.
   chat-config:
   chat-secrets:

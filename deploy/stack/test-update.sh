@@ -26,7 +26,9 @@ check() {
 
 FILES=(docker-compose.yml compose.build.yml compose.imaps.yml compose.ocr.yml compose.office.yml
   compose.tika.yml compose.convert.yml compose.editors.yml .env.example Caddyfile Caddyfile.editors README.md rave-stack dovecot/dovecot.conf dovecot/start.sh
-  tika/Dockerfile tika/install-ocr-langs.sh tika/tika-config.xml tika/tika-config-ocr.xml)
+  tika/Dockerfile tika/install-ocr-langs.sh tika/tika-config.xml tika/tika-config-ocr.xml
+  rspamd/local.d/worker-controller.inc rspamd/local.d/redis.conf rspamd/local.d/classifier-bayes.conf
+  rspamd/local.d/greylist.conf rspamd/local.d/ratelimit.conf rspamd/local.d/hfilter.conf)
 
 # --- docker stand-in -------------------------------------------------------------
 mkdir -p "$TMP/bin"
@@ -55,6 +57,7 @@ config_services() {
   for p in ${profiles//,/ }; do
     case $p in
       caddy) echo caddy ;;
+      rspamd) printf 'rspamd\nrspamd-redis\n' ;;
       chat) printf 'chat-init\nmatrix-admin\nmatrix\nmautrix-whatsapp\nmautrix-signal\n' ;;
       whatsapp | signal) ;;
       *) echo "mautrix-$p" ;;
@@ -227,6 +230,18 @@ chat_stack "$H3" 'CHAT_BRIDGES=whatsapp,signal' 'COMPOSE_PROFILES=chat,${CHAT_BR
 check "a bridge taken out of .env: update runs" bash -c "FAKE_RUNNING='$CHAT_RUNNING' bash '$H3/rave-stack' update 0.9.0 >'$TMP/out' 2>&1"
 check "a bridge taken out of .env: only it is removed" grep -q ' rm --stop --force mautrix-telegram ' "$FAKE_LOG"
 check "a bridge taken out of .env: chat stays" bash -c "grep -q -- '--profile chat up -d' '$FAKE_LOG'"
+
+# --- Spam scanning: the rspamd profile, from .env or as it runs ---------------------
+H6=$TMP/rspamd1
+chat_stack "$H6" 'RAVE_DOMAIN=mail.example.test' 'COMPOSE_PROFILES=caddy,rspamd'
+: >"$FAKE_LOG"
+check "rspamd in .env: update runs" bash -c "FAKE_RUNNING='rave dovecot caddy rspamd rspamd-redis' bash '$H6/rave-stack' update 0.9.0 >'$TMP/out' 2>&1"
+check "rspamd in .env: up -d with it" bash -c "grep -q -- '--profile caddy --profile rspamd up -d' '$FAKE_LOG' && ! grep -q ' rm ' '$FAKE_LOG'"
+H7=$TMP/rspamd2
+chat_stack "$H7" 'RAVE_DOMAIN=mail.example.test'
+: >"$FAKE_LOG"
+check "rspamd started by hand: update runs" bash -c "FAKE_RUNNING='rave dovecot rspamd rspamd-redis' bash '$H7/rave-stack' update 0.9.0 >'$TMP/out' 2>&1"
+check "rspamd started by hand: kept as it runs" bash -c "grep -q -- '--profile rspamd up -d' '$FAKE_LOG'"
 
 H4=$TMP/chat4
 chat_stack "$H4" 'MATRIX_MODE=internal'

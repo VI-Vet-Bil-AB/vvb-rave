@@ -44,6 +44,7 @@ const FIELD_KEYS = {
   subject_or_body: "subjectOrBody",
   has_attachment: "hasAttachment",
   is_reply: "isReply",
+  marked_spam: "markedSpam",
   size: "size",
 } as const;
 
@@ -77,7 +78,7 @@ export const actionLabel = (t: FiltersT, action: string) =>
   action in ACTION_KEYS ? t(`actions.${ACTION_KEYS[action as keyof typeof ACTION_KEYS]}`) : action;
 
 // Fields that have no op/value inputs (boolean checks)
-const BOOLEAN_FIELDS = new Set(["has_attachment", "is_reply"]);
+const BOOLEAN_FIELDS = new Set(["has_attachment", "is_reply", "marked_spam"]);
 // Fields that use numeric ops only
 const NUMERIC_FIELDS = new Set(["size"]);
 // Address fields (domain ops apply)
@@ -109,12 +110,15 @@ function ConditionRow({
   onChange,
   onRemove,
   sieveMode,
+  spamScan,
 }: {
   condition: FilterCondition;
   onChange: (c: FilterCondition) => void;
   onRemove: () => void;
   /** Server-side Sieve: only what Sieve can test on headers is offered. */
   sieveMode: boolean;
+  /** Fetched mail is scanned for spam: "Marked as spam" is offered. */
+  spamScan: boolean;
 }) {
   const t = useTranslations("settings.filters");
   const isBoolean = BOOLEAN_FIELDS.has(condition.field);
@@ -148,6 +152,7 @@ function ConditionRow({
         {!sieveMode && <option value="subject_or_body">{t("fields.subjectOrBody")}</option>}
         <option value="has_attachment">{t("fields.hasAttachment")}</option>
         <option value="is_reply">{t("fields.isReply")}</option>
+        {(spamScan || condition.field === "marked_spam") && <option value="marked_spam">{t("fields.markedSpam")}</option>}
         <option value="size">{t("fields.size")}</option>
       </select>
 
@@ -343,6 +348,7 @@ export function FilterRuleDialog({
   onClose,
   sieveMode,
   sievePush = false,
+  spamScan = false,
   rules = [],
 }: {
   mode: DialogMode;
@@ -352,6 +358,8 @@ export function FilterRuleDialog({
   sieveMode: boolean;
   /** Rave's own rules are handed to the mail server's Sieve too (see `sieveCapable`). */
   sievePush?: boolean;
+  /** Fetched mail is scanned for spam (RSPAMD_SCAN): "Marked as spam" is offered. */
+  spamScan?: boolean;
   /** The rules there are, in order: one above that takes the same mail is warned about. */
   rules?: FilterRule[];
 }) {
@@ -637,7 +645,7 @@ export function FilterRuleDialog({
         </div>
         <div className="space-y-2">
           {conditions.map((c, i) => (
-            <ConditionRow key={i} condition={c} sieveMode={sieveMode} onChange={(u) => updateCondition(i, u)} onRemove={() => removeCondition(i)} />
+            <ConditionRow key={i} condition={c} sieveMode={sieveMode} spamScan={spamScan} onChange={(u) => updateCondition(i, u)} onRemove={() => removeCondition(i)} />
           ))}
           {conditions.length === 0 && (
             <p className="text-xs text-muted-foreground">{t("noConditions")}</p>

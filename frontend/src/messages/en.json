@@ -479,6 +479,7 @@
       "enabled": "Fetch mail from this account",
       "fetchSpam": "Also fetch its spam folder (into Junk here)",
       "applyFilters": "Apply my filters (server-side Sieve)",
+      "spamScan": "Scan for spam with Rspamd",
       "backfill": "Also fetch existing mail from the last N days",
       "backfillDays": "Days of existing mail",
       "cleanup": "Clean up at the source",
@@ -489,6 +490,7 @@
       "deliveryAppend": "Fetched mail is put in your Inbox (spam in Junk). Your server-side filters do not run on it, as this server has no LMTP delivery set up.",
       "onlyNew": "Only mail that arrives from now on is fetched, unless you ask for the last days too; mail already here is skipped.",
       "cleanupExplained": "Cleanup moves mail older than that to the account's trash, but only mail that reached this server; anything else stays.",
+      "spamScanExplained": "Rspamd marks the spam it finds; a filter with “Marked as spam by Rspamd” decides what happens to it.",
       "test": "Test connection",
       "testOk": "Connected: {folders, plural, one {# folder} other {# folders}} found.",
       "testSpam": "Spam folder: {folder}.",
@@ -1068,6 +1070,7 @@
         "subjectOrBody": "Subject or body (preview)",
         "hasAttachment": "Has attachment",
         "isReply": "Is a reply",
+        "markedSpam": "Marked as spam by Rspamd",
         "size": "Size"
       },
       "ops": {
@@ -1099,6 +1102,7 @@
         "or": "OR",
         "hasAttachment": "has attachment",
         "isReply": "is a reply",
+        "markedSpam": "marked as spam by Rspamd",
         "size": "size {op} {size}",
         "condition": "{field} {op} \"{value}\""
       },
@@ -1150,6 +1154,7 @@
         "subject": "Subject “{value}”",
         "text": "“{value}”",
         "attachment": "With attachment",
+        "spam": "Spam (Rspamd)",
         "not": "not {condition}",
         "tag": "tag {name}",
         "markRead": "mark read",

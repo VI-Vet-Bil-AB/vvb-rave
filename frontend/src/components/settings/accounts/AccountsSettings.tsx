@@ -209,6 +209,7 @@ export function AccountsSettings() {
     allowPlain: fetch.data?.allow_plain ?? false,
     oauth: fetch.data?.oauth ?? [],
     googleConfigured: google.data?.configured ?? false,
+    spamScan: fetch.data?.spam_scan ?? false,
     smtpDefault,
     identities: allIdentities,
   };

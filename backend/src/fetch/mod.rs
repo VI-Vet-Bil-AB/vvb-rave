@@ -23,6 +23,8 @@
 //!   as for any incoming mail), else IMAP APPEND into INBOX / Junk with the
 //!   original arrival time and flags, with the user's own login (the
 //!   background login, or the open session's).
+//! - Optionally, mail fetched from an inbox is scanned with Rspamd first
+//!   (`RSPAMD_SCAN`, see `spam_scan`): headers only, a rule does the rest.
 //! - Cleanup at the source (see `cleanup`) moves mail older than N days to
 //!   the other account's trash, but only mail that is known to have reached
 //!   this server (and never mail an import brought).
@@ -67,6 +69,7 @@ pub mod source_cleanup;
 #[cfg(test)]
 mod source_cleanup_tests;
 pub mod spam;
+pub mod spam_scan;
 #[cfg(test)]
 mod flow_tests;
 pub mod worker;
@@ -259,6 +262,9 @@ pub struct FetchService {
     /// (FETCH_POLL_MINUTES); `None`: none while IDLE works.
     pub poll: Option<std::time::Duration>,
     pub(crate) workers: worker::Workers,
+    /// Scans fetched inbox mail for spam before delivery (`RSPAMD_SCAN`);
+    /// `None`: off.
+    pub spam_scan: Option<Arc<spam_scan::Scanner>>,
 }
 
 static GLOBAL: OnceLock<Arc<FetchService>> = OnceLock::new();
@@ -294,6 +300,10 @@ pub async fn init(
     svc.max_accounts = config.fetch_max_accounts;
     svc.import_daily_bytes = u64::from(config.fetch_import_daily_mb.max(1)) * 1024 * 1024;
     svc.poll = config.fetch_poll();
+    svc.spam_scan = spam_scan::Scanner::from_config(config).map(Arc::new);
+    if svc.spam_scan.is_some() {
+        tracing::info!(timeout_secs = config.rspamd_scan_timeout().as_secs(), "Other accounts: fetched inbox mail is scanned by Rspamd (RSPAMD_SCAN)");
+    }
     if config.fetch_poll_minutes > crate::config::FETCH_POLL_MAX_MINUTES {
         tracing::warn!(minutes = config.fetch_poll_minutes, max = crate::config::FETCH_POLL_MAX_MINUTES, "FETCH_POLL_MINUTES is above its maximum; using the maximum");
     }
@@ -369,6 +379,7 @@ impl FetchService {
             import_daily_bytes: import::DEFAULT_DAILY_BYTES,
             poll: Some(remote::DEFAULT_POLL),
             workers: worker::Workers::default(),
+            spam_scan: None,
         }
     }
 

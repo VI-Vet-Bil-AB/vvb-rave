@@ -330,6 +330,15 @@ key server) and to you; Rave asks before sending when some recipients have none.
   *Select all N matching* jobs or AI agents. The counts stay in your own database, per sender, for
   90 days. Settings → Filters has the *Suggest filters* switch (off forgets the counts) and the
   senders and domains you turned down, each with Undo.
+- *Marked as spam by Rspamd* (offered when the server scans fetched mail, `RSPAMD_SCAN`): a
+  condition on the `X-Rave-Spam: Yes` header Rave writes when Rspamd took a fetched message for
+  spam ([Spam scanning with Rspamd](other-accounts.md#spam-scanning-with-rspamd)). It is a header
+  test, so it also runs in a server-side Sieve script (`header :is "X-Rave-Spam" "Yes"`), and
+  any scanner that writes the header can use it. The verdict alone does nothing: with no such
+  rule, the mail arrives where it always would. Typical rule: *Marked as spam by Rspamd* → move to
+  Junk, stop further rules. Mail already in the inbox has no mark Rave's cache knows, so *Also
+  apply to the N messages that match now* finds none for this condition; *Apply to inbox* asks
+  the mail server and does.
 - Filters an AI agent made are marked *agent* in the list; agents can make filters that only file
   and tag, and change or delete only those ([MCP](mcp.md#filters)).
 - A vacation reply with a subject, a message, optional dates and how often one sender gets it.

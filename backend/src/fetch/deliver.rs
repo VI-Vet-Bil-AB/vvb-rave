@@ -28,9 +28,16 @@
 //! `addflag`; the user's `fileinto` and keep then store them. Any copy of
 //! the header the message already carries is removed first, so a sender
 //! cannot have their mail arrive read.
+//!
+//! With spam scanning on (`RSPAMD_SCAN`, see `spam_scan`), inbox mail of an
+//! account that has it on gets Rspamd's verdict in `X-Rave-Spam` and
+//! `X-Rave-Spam-Score` at the very top, above `X-Rave-Fetched-From` (the
+//! sender check reads what is below that line). Copies of those headers a
+//! message brings are removed from all fetched mail, scanned or not.
 
 use super::lmtp::{self, LmtpOutcome};
 use super::remote::RemoteMeta;
+use super::spam_scan;
 use super::{codes, FetchError, FetchService};
 use crate::imap::client::ImapCredentials;
 
@@ -82,6 +89,9 @@ pub struct Target<'a> {
     /// Deliver to this local folder instead of INBOX (by APPEND, created when
     /// missing; with LMTP and filters the Sieve script decides instead).
     pub deliver_folder: Option<&'a str>,
+    /// Scan its inbox mail for spam when the server does (the account's
+    /// setting, see `spam_scan`).
+    pub spam_scan: bool,
 }
 
 /// The header line added at the top: printable ASCII only, no line breaks.
@@ -237,9 +247,18 @@ impl FetchService {
     /// `token`: the delivery's trust token from the ledger (see the module docs).
     pub async fn deliver(&self, t: &Target<'_>, role: Role, meta: &RemoteMeta, raw: Vec<u8>, token: Option<&str>) -> Result<Delivered, FetchError> {
         let sender = return_path(&raw);
+        // Rave's spam headers are never the sender's.
+        let mut message = spam_scan::strip_reserved(raw);
+        // Inbox mail only: the source's spam folder is spam already.
+        let verdict = match (&self.spam_scan, role) {
+            (Some(scanner), Role::Inbox) if t.spam_scan => scanner.scan(&message, &sender, t.local_login).await,
+            _ => None,
+        };
         // The headers go in front of the message in its own buffer (no copy).
-        let mut message = raw;
         message.splice(0..0, fetched_headers(t.account_name, token));
+        if let Some(v) = &verdict {
+            message.splice(0..0, spam_scan::headers(v));
+        }
 
         let spam_by_append = role == Role::Spam && t.local_creds.is_some();
         if let Some(lmtp) = self.lmtp_for(t.local_login).filter(|_| t.apply_filters && !spam_by_append) {

@@ -479,6 +479,7 @@
       "enabled": "Nouda postia tältä tililtä",
       "fetchSpam": "Nouda myös sen roskapostikansio (täällä Roskaposti-kansioon)",
       "applyFilters": "Käytä suodattimiani (palvelimen Sieve)",
+      "spamScan": "Tarkista roskaposti Rspamdilla",
       "backfill": "Nouda myös olemassa oleva posti viimeisten N päivän ajalta",
       "backfillDays": "Olemassa olevan postin päivät",
       "cleanup": "Siivoa lähteessä",
@@ -489,6 +490,7 @@
       "deliveryAppend": "Noudettu posti siirretään Saapuneet-kansioon (roskaposti Roskaposti-kansioon). Palvelimen suodattimesi eivät käsittele sitä, koska tälle palvelimelle ei ole määritetty LMTP-toimitusta.",
       "onlyNew": "Vain tästä lähtien saapuva posti noudetaan, ellet pyydä myös viimeisiä päiviä; täällä jo oleva posti ohitetaan.",
       "cleanupExplained": "Siivous siirtää tätä vanhemman postin tilin roskakoriin, mutta vain postin, joka on tullut tälle palvelimelle; kaikki muu säilyy.",
+      "spamScanExplained": "Rspamd merkitsee löytämänsä roskapostin; suodatin, jossa on ehto ”Rspamd merkitsi roskapostiksi”, päättää, mitä sille tehdään.",
       "test": "Testaa yhteys",
       "testOk": "Yhdistetty: {folders, plural, one {# kansio} other {# kansiota}} löytyi.",
       "testSpam": "Roskapostikansio: {folder}.",
@@ -1068,6 +1070,7 @@
         "subjectOrBody": "Aihe tai sisältö (esikatselu)",
         "hasAttachment": "Sisältää liitteen",
         "isReply": "On vastaus",
+        "markedSpam": "Rspamd merkitsi roskapostiksi",
         "size": "Koko"
       },
       "ops": {
@@ -1099,6 +1102,7 @@
         "or": "TAI",
         "hasAttachment": "sisältää liitteen",
         "isReply": "on vastaus",
+        "markedSpam": "Rspamd merkitsi roskapostiksi",
         "size": "koko {op} {size}",
         "condition": "{field} {op} ”{value}”"
       },
@@ -1150,6 +1154,7 @@
         "subject": "Aihe ”{value}”",
         "text": "”{value}”",
         "attachment": "Liitteellinen",
+        "spam": "Roskaposti (Rspamd)",
         "not": "ei {condition}",
         "tag": "tunniste {name}",
         "markRead": "merkitse luetuksi",

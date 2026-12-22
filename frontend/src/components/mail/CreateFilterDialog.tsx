@@ -28,6 +28,7 @@ export function CreateFilterDialog({ source, onClose }: { source: FilterSource; 
       tags={tags}
       sieveMode={sieveMode}
       sievePush={!!data?.sieve_push}
+      spamScan={!!data?.spam_scan}
       rules={data?.rules ?? []}
       onClose={onClose}
     />

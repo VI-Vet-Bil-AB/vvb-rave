@@ -479,6 +479,7 @@
       "enabled": "Récupérer les e-mails de ce compte",
       "fetchSpam": "Récupérer aussi son dossier spam (dans Indésirables ici)",
       "applyFilters": "Appliquer mes filtres (Sieve côté serveur)",
+      "spamScan": "Analyser le spam avec Rspamd",
       "backfill": "Récupérer aussi les e-mails existants des N derniers jours",
       "backfillDays": "Jours d’e-mails existants",
       "cleanup": "Nettoyer à la source",
@@ -489,6 +490,7 @@
       "deliveryAppend": "Les e-mails récupérés sont placés dans votre boîte de réception (le spam dans Indésirables). Vos filtres côté serveur ne s’y appliquent pas, car ce serveur n’a pas de distribution LMTP configurée.",
       "onlyNew": "Seuls les e-mails arrivant à partir de maintenant sont récupérés, sauf si vous demandez aussi les derniers jours ; les e-mails déjà présents ici sont ignorés.",
       "cleanupExplained": "Le nettoyage déplace les e-mails plus anciens que ce délai dans la corbeille du compte, mais uniquement ceux arrivés sur ce serveur ; le reste n’est pas touché.",
+      "spamScanExplained": "Rspamd marque le spam qu’il trouve ; un filtre avec « Marqué comme spam par Rspamd » décide de ce qu’il en advient.",
       "test": "Tester la connexion",
       "testOk": "Connecté : {folders, plural, one {# dossier trouvé} other {# dossiers trouvés}}.",
       "testSpam": "Dossier spam : {folder}.",
@@ -1068,6 +1070,7 @@
         "subjectOrBody": "Objet ou corps (aperçu)",
         "hasAttachment": "Contient une pièce jointe",
         "isReply": "Est une réponse",
+        "markedSpam": "Marqué comme spam par Rspamd",
         "size": "Taille"
       },
       "ops": {
@@ -1099,6 +1102,7 @@
         "or": "OU",
         "hasAttachment": "contient une pièce jointe",
         "isReply": "est une réponse",
+        "markedSpam": "marqué comme spam par Rspamd",
         "size": "taille {op} {size}",
         "condition": "{field} {op} « {value} »"
       },
@@ -1150,6 +1154,7 @@
         "subject": "Objet « {value} »",
         "text": "« {value} »",
         "attachment": "Avec pièce jointe",
+        "spam": "Spam (Rspamd)",
         "not": "pas {condition}",
         "tag": "étiquette {name}",
         "markRead": "marquer comme lu",

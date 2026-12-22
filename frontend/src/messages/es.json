@@ -479,6 +479,7 @@
       "enabled": "Recoger correo de esta cuenta",
       "fetchSpam": "Recoger también su carpeta de spam (en Correo no deseado aquí)",
       "applyFilters": "Aplicar mis filtros (Sieve en el servidor)",
+      "spamScan": "Analizar el spam con Rspamd",
       "backfill": "Recoger también el correo existente de los últimos N días",
       "backfillDays": "Días de correo existente",
       "cleanup": "Limpiar en el origen",
@@ -489,6 +490,7 @@
       "deliveryAppend": "El correo recogido se pone en Recibidos (el spam en Correo no deseado). Tus filtros del servidor no se ejecutan sobre él, porque este servidor no tiene entrega LMTP configurada.",
       "onlyNew": "Solo se recoge el correo que llegue a partir de ahora, salvo que pidas también los últimos días; el correo que ya está aquí se omite.",
       "cleanupExplained": "La limpieza mueve el correo más antiguo que eso a la papelera de la cuenta, pero solo el correo que llegó a este servidor; lo demás se queda.",
+      "spamScanExplained": "Rspamd marca el spam que encuentra; un filtro con «Marcado como spam por Rspamd» decide qué pasa con él.",
       "test": "Probar conexión",
       "testOk": "Conectado: {folders, plural, one {# carpeta encontrada} other {# carpetas encontradas}}.",
       "testSpam": "Carpeta de spam: {folder}.",
@@ -1068,6 +1070,7 @@
         "subjectOrBody": "Asunto o cuerpo (vista previa)",
         "hasAttachment": "Tiene adjunto",
         "isReply": "Es una respuesta",
+        "markedSpam": "Marcado como spam por Rspamd",
         "size": "Tamaño"
       },
       "ops": {
@@ -1099,6 +1102,7 @@
         "or": "O",
         "hasAttachment": "tiene adjunto",
         "isReply": "es una respuesta",
+        "markedSpam": "marcado como spam por Rspamd",
         "size": "tamaño {op} {size}",
         "condition": "{field} {op} «{value}»"
       },
@@ -1150,6 +1154,7 @@
         "subject": "Asunto «{value}»",
         "text": "«{value}»",
         "attachment": "Con adjunto",
+        "spam": "Spam (Rspamd)",
         "not": "no {condition}",
         "tag": "etiqueta {name}",
         "markRead": "marcar como leído",

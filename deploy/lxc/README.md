@@ -294,6 +294,32 @@ data (GridCraft reads its values, not its formatting). Old Excel files (xls) and
 presentations (odp) are not converted by the tools and download
 ([older formats](#optional-older-formats)).
 
+## Spam scanning
+
+To scan fetched mail with Rspamd ([what it does](../stack/README.md#spam-scanning)), install it
+and Redis in the container (Debian 13 has Rspamd 3.12 and Redis 8.0; rspamd.com has newer
+packages):
+
+```sh
+apt install rspamd redis-server
+echo 'servers = "127.0.0.1";' > /etc/rspamd/local.d/redis.conf
+printf 'enabled = false;\n' > /etc/rspamd/local.d/greylist.conf
+printf 'helo_enabled = false;\nhostname_enabled = false;\n' > /etc/rspamd/local.d/hfilter.conf
+printf 'backend = "redis";\nautolearn = false;\n' > /etc/rspamd/local.d/classifier-bayes.conf
+systemctl restart rspamd
+```
+
+Then below the managed block of `/etc/rave/rave.env`:
+
+```
+RSPAMD_URL=http://127.0.0.1:11334
+RSPAMD_SCAN=true
+```
+
+and `systemctl restart rave`. Rspamd's controller trusts 127.0.0.1 without a password, so it
+needs no more settings. Give Redis a `maxmemory` (256mb is plenty for one household) in
+`/etc/redis/redis.conf`.
+
 ## Optional: older formats
 
 **Gotenberg** (LibreOffice) is still the only way to preview old Excel files (xls) and

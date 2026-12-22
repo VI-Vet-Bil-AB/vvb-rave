@@ -7,14 +7,16 @@ export type FilterCondition = {
 /**
  * Message field to inspect:
  * "from" | "to" | "cc" | "subject" | "body" | "subject_or_body" |
- * "has_attachment" | "is_reply" | "size"
+ * "has_attachment" | "is_reply" | "marked_spam" | "size"
+ * ("marked_spam": the `X-Rave-Spam: Yes` header a spam scanner wrote,
+ * see `crate::fetch::spam_scan`)
  */
 field: string, 
 /**
  * Comparison operator:
  * String fields: "contains" | "not_contains" | "equals" | "not_equals"
  *   | "starts_with" | "ends_with" | "matches_regex"
- * Boolean fields (has_attachment, is_reply): operator ignored - presence check only.
+ * Boolean fields (has_attachment, is_reply, marked_spam): operator ignored - presence check only.
  * Numeric field (size): "greater_than" | "less_than" (value in bytes)
  */
 op: string, 

@@ -108,6 +108,7 @@ fn condition_to_sieve(cond: &FilterCondition) -> Option<String> {
         "is_reply" => {
             return Some("exists \"In-Reply-To\"".to_string());
         }
+        "marked_spam" => return Some(crate::sieve::script::MARKED_SPAM_TEST.to_string()),
         "size" => {
             let n: u64 = cond.value.parse().ok()?;
             return match cond.op.as_str() {
@@ -224,6 +225,14 @@ mod tests {
         assert!(script.contains("fileinto \"Papperskorgen\";"), "{script}");
         let r = rule(vec![("from", "contains", "spam@example.com")], vec![("delete", None)]);
         assert!(generate_sieve_script(&[r], "Deleted Items/&AMQ-ldre").contains("fileinto \"Deleted Items/Äldre\";"));
+    }
+
+    #[test]
+    fn marked_as_spam_reads_raves_header() {
+        let r = rule(vec![("marked_spam", "contains", "")], vec![("move", Some("Junk"))]);
+        assert!(is_sieve_capable(&r));
+        let script = generate_sieve_script(&[r], "Trash");
+        assert!(script.contains("if allof(header :is \"X-Rave-Spam\" \"Yes\") {\n    fileinto \"Junk\";"), "{script}");
     }
 
     #[test]
