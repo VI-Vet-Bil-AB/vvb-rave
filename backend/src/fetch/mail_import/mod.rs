@@ -945,18 +945,69 @@ pub fn create(conn: &rusqlite::Connection, plan: &Plan) -> Result<String, String
     Ok(id)
 }
 
-/// The uploads the user's imports still use (not done, or dry runs).
+/// The uploads the user's imports still use: a running import's, and one
+/// whose import is not done (failed, stopped) or was a dry run, while that
+/// import was active in the last [`uploads::KEEP_PINNED`].
 pub fn uploads_in_use(conn: &rusqlite::Connection) -> Result<HashSet<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT plan, state, state = 'running' OR updated_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) FROM tag_jobs WHERE kind = ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let since = format!("-{} seconds", uploads::KEEP_PINNED);
+    let rows = stmt
+        .query_map(rusqlite::params![KIND, since], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, bool>(2)?)))
+        .map_err(|e| e.to_string())?;
     let mut out = HashSet::new();
-    for row in jobs::rows_of_kind(conn, KIND)? {
-        if let Ok(plan) = serde_json::from_str::<Plan>(&row.plan)
+    for row in rows {
+        let (plan, state, recent) = row.map_err(|e| e.to_string())?;
+        if let Ok(plan) = serde_json::from_str::<Plan>(&plan)
             && let SourceRef::Upload { id } = plan.source
-            && (row.job.state != jobs::state::DONE || plan.dry_run)
+            && recent
+            && (state != jobs::state::DONE || plan.dry_run)
         {
             out.insert(id);
         }
     }
     Ok(out)
+}
+
+/// Last time [`sweep_all`] ran (unix seconds).
+static SWEPT_AT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+/// How often [`sweep_all`] runs at most.
+const SWEEP_EVERY: i64 = 3600;
+
+/// Sweep every user's uploads ([`uploads::sweep`]), so one left behind goes
+/// though its owner never opens Import again. Called from the fetch
+/// supervisor's tick; does its work at most every [`SWEEP_EVERY`].
+pub async fn sweep_all() {
+    let Some(env) = env() else { return };
+    let now = super::now();
+    let last = SWEPT_AT.load(Ordering::Relaxed);
+    if now - last < SWEEP_EVERY || SWEPT_AT.compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed).is_err() {
+        return;
+    }
+    let removed = sweep_users(env, now).await;
+    if removed > 0 {
+        tracing::info!(removed, "Mail import: removed uploads no import needs");
+    }
+}
+
+/// [`uploads::sweep`] for every user with uploads; how many went.
+async fn sweep_users(env: &Env, now: i64) -> usize {
+    let mut removed = 0;
+    for user in db::pool::users_with_db(&env.data_dir.to_string_lossy()) {
+        let Some(dir) = env.dir(&user) else { continue };
+        if env.svc.db.gate().is_closed(&user) || !tokio::fs::try_exists(dir.join("uploads")).await.unwrap_or(false) {
+            continue;
+        }
+        // Without the user's imports nothing is known to be unused: left alone.
+        match dbq(env, &user, uploads_in_use).await {
+            Ok(used) => removed += uploads::sweep(&dir, &used, now).await,
+            Err(e) => tracing::debug!(error = %e, "Mail import: could not read the imports to sweep uploads"),
+        }
+    }
+    removed
 }
 
 /// Bytes the import will store at most: the chosen folders' sizes (mbox),

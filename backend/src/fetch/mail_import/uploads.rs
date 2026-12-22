@@ -9,8 +9,10 @@
 //!   then `<id>`, with `<id>.json` describing it), outside every quota; the
 //!   size must fit on the disk with [`DISK_MARGIN`] to spare. An upload is
 //!   removed when the import that used it is done or removed, or with
-//!   [`sweep`]: unfinished ones idle for [`IDLE_PART`], finished ones no
-//!   import uses after [`KEEP_UNUSED`].
+//!   [`sweep`] (for every user, hourly): unfinished ones idle for
+//!   [`IDLE_PART`], finished ones no import uses after [`KEEP_UNUSED`] (an
+//!   import not done keeps its upload while it was active in the last
+//!   [`KEEP_PINNED`]).
 //! - **A file in Files**: read in place (its stored content), never copied.
 //! - **A file on the server**: one the administrator put into
 //!   `DATA_DIR/<user>/mail-import/server/` (for files too large to upload
@@ -35,6 +37,9 @@ pub const DISK_MARGIN: u64 = 2 * 1024 * 1024 * 1024;
 pub const IDLE_PART: i64 = 24 * 3600;
 /// A finished upload no import uses is removed after this.
 pub const KEEP_UNUSED: i64 = 7 * 24 * 3600;
+/// An upload an import that is not done (failed, stopped, a dry run) still
+/// keeps is let go once that import has been left this long.
+pub const KEEP_PINNED: i64 = 7 * 24 * 3600;
 /// A chunk that sends nothing this long is given up.
 const IDLE: std::time::Duration = std::time::Duration::from_secs(120);
 
@@ -180,16 +185,22 @@ pub async fn get(dir: &Path, id: &str) -> Option<Upload> {
     Some(u)
 }
 
-/// Begin an upload of `size` bytes.
+/// Begin an upload of `size` bytes. It must fit on the disk next to what
+/// the user's unfinished uploads still have to bring, with [`DISK_MARGIN`] to spare.
 pub async fn create(dir: &Path, name: &str, size: u64, now: i64) -> Result<Upload, UploadError> {
+    create_with(dir, name, size, now, crate::body_cache::free_bytes).await
+}
+
+pub(super) async fn create_with(dir: &Path, name: &str, size: u64, now: i64, free: impl Fn(&Path) -> Option<u64>) -> Result<Upload, UploadError> {
     if size == 0 || size > MAX_UPLOAD {
         return Err(UploadError::TooLarge);
     }
     let up = dir.join("uploads");
     tokio::fs::create_dir_all(&up).await.map_err(io)?;
-    let free = crate::body_cache::free_bytes(&up).unwrap_or(u64::MAX);
-    if free < size.saturating_add(DISK_MARGIN) {
-        return Err(UploadError::NoRoom(free));
+    let free = free(&up).unwrap_or(u64::MAX);
+    let outstanding: u64 = list(dir).await.iter().filter(|u| !u.complete).map(|u| u.size.saturating_sub(u.received)).sum();
+    if free < size.saturating_add(outstanding).saturating_add(DISK_MARGIN) {
+        return Err(UploadError::NoRoom(free.saturating_sub(outstanding)));
     }
     let id = uuid::Uuid::new_v4().simple().to_string();
     let name: String = name.chars().filter(|c| !c.is_control()).take(255).collect();
@@ -203,7 +214,15 @@ pub async fn create(dir: &Path, name: &str, size: u64, now: i64) -> Result<Uploa
 /// The upload is complete once `size` bytes are there. One chunk of an
 /// upload at a time: a second one meanwhile is refused with
 /// [`UploadError::Busy`] (a stalled request still holds it).
-pub async fn append<S, E>(dir: &Path, id: &str, offset: u64, mut body: S) -> Result<Upload, UploadError>
+pub async fn append<S, E>(dir: &Path, id: &str, offset: u64, body: S) -> Result<Upload, UploadError>
+where
+    S: Stream<Item = Result<Bytes, E>> + Unpin,
+    E: std::fmt::Display,
+{
+    append_with(dir, id, offset, body, crate::body_cache::free_bytes).await
+}
+
+pub(super) async fn append_with<S, E>(dir: &Path, id: &str, offset: u64, mut body: S, free: impl Fn(&Path) -> Option<u64>) -> Result<Upload, UploadError>
 where
     S: Stream<Item = Result<Bytes, E>> + Unpin,
     E: std::fmt::Display,
@@ -219,6 +238,11 @@ where
     let u = get(dir, id).await.ok_or(UploadError::NotFound)?;
     if u.complete || offset != u.received {
         return Err(UploadError::Offset(u.received));
+    }
+    // The disk may have filled since the upload began (other uploads, mail).
+    let room = free(&part).unwrap_or(u64::MAX);
+    if room < DISK_MARGIN {
+        return Err(UploadError::NoRoom(room));
     }
     let mut file = tokio::fs::OpenOptions::new().append(true).open(&part).await.map_err(io)?;
     let mut got = 0u64;

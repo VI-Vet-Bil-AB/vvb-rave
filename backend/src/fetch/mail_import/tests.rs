@@ -629,6 +629,22 @@ async fn one_chunk_of_an_upload_at_a_time_and_a_broken_one_leaves_no_trace() {
     assert!(!uploads::get(&dir, &u.id).await.unwrap().complete);
 }
 
+#[tokio::test]
+async fn uploads_must_fit_on_the_disk_with_what_others_still_bring() {
+    const GB: u64 = 1 << 30;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("u");
+    let free = |n: u64| move |_: &std::path::Path| Some(n);
+    // 10 GB free: a 7 GB upload fits (2 GB margin), a second 7 GB one does not while the first has to arrive.
+    let a = uploads::create_with(&dir, "a.zip", 7 * GB, 1, free(10 * GB)).await.unwrap();
+    assert_eq!(uploads::create_with(&dir, "b.zip", 7 * GB, 1, free(10 * GB)).await, Err(uploads::UploadError::NoRoom(3 * GB)));
+    assert!(uploads::create_with(&dir, "c.zip", GB, 1, free(10 * GB)).await.is_ok());
+    // The disk filled meanwhile: the next chunk is refused, nothing written.
+    assert_eq!(uploads::append_with(&dir, &a.id, 0, chunk(b"abcd"), free(GB)).await, Err(uploads::UploadError::NoRoom(GB)));
+    assert_eq!(uploads::get(&dir, &a.id).await.unwrap().received, 0);
+    assert_eq!(uploads::append_with(&dir, &a.id, 0, chunk(b"abcd"), free(10 * GB)).await.unwrap().received, 4);
+}
+
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------
@@ -935,6 +951,32 @@ async fn a_takeout_zip_and_its_upload_are_cleaned_up_when_done() {
     assert_eq!(t.job(&id).await.counts.imported, 4);
     assert!(uploads::get(&dir, &u.id).await.is_none());
     assert!(t.q(uploads_in_use).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_import_left_unfinished_keeps_its_upload_a_week_then_the_sweep_takes_it() {
+    let t = setup().await;
+    let bytes = plain_mail("0001", "Kept a while", "k1");
+    let dir = t.env.dir(USER).unwrap();
+    let u = uploads::create(&dir, "Inbox.mbox", bytes.len() as u64, 1).await.unwrap();
+    uploads::append(&dir, &u.id, 0, chunk(bytes.as_bytes())).await.unwrap();
+    let source = SourceRef::Upload { id: u.id.clone() };
+    let plan = Plan { source, name: "Inbox.mbox".into(), format: Format::Mbox, dry_run: true, prefix: None, folders: Vec::new(), pos: Position::default(), counts: Counts::default(), bytes_total: 0, bytes_done: 0, check_first: false };
+    let id = t.q(move |c| create(c, &plan)).await;
+    // Running: kept however old.
+    let i = id.clone();
+    t.q(move |c| c.execute("UPDATE tag_jobs SET updated_at = '2000-01-01T00:00:00Z' WHERE id = ?1", [&i]).map(|_| ()).map_err(|e| e.to_string())).await;
+    assert_eq!(t.q(uploads_in_use).await.len(), 1);
+    // A dry run that ended (or a failed import): kept while recent, let go after a week.
+    let i = id.clone();
+    t.q(move |c| jobs::set_state(c, &i, jobs::state::DONE, None)).await;
+    assert_eq!(t.q(uploads_in_use).await.len(), 1);
+    let i = id.clone();
+    t.q(move |c| c.execute("UPDATE tag_jobs SET updated_at = '2000-01-01T00:00:00Z' WHERE id = ?1", [&i]).map(|_| ()).map_err(|e| e.to_string())).await;
+    assert!(t.q(uploads_in_use).await.is_empty());
+    // The periodic sweep goes through every user (no visit to Import needed).
+    assert_eq!(sweep_users(&t.env, crate::fetch::now() + uploads::KEEP_UNUSED).await, 1);
+    assert!(uploads::get(&dir, &u.id).await.is_none());
 }
 
 #[tokio::test]
