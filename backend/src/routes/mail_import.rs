@@ -243,7 +243,7 @@ async fn source_of(env: &mi::Env, services: &AppServices, session: &SessionState
         }
         (None, Some(file_id), None) => {
             if !services.config.files_enabled {
-                return Err(crate::routes::files::disabled());
+                return Err(crate::files::ops::disabled());
             }
             let found = db(env, session, move |c| {
                 let f = match crate::files::db::get_live(c, file_id) {
