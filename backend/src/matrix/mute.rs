@@ -8,14 +8,17 @@
 //! - A snooze mutes the room in Matrix and keeps, in the user's database
 //!   (`chat_snooze`), when it ends and the mode to go back to; a task per
 //!   client sets that mode again when the time is up, also after a restart
-//!   (an overdue snooze ends when the client starts).
+//!   (an overdue snooze ends when the client starts). "Snooze" here (and in
+//!   `chat_snooze`, `snooze_until`, `unsnooze`) is what the interface calls
+//!   muting for a while ("Mute for 1 hour", "Muted until …", "Unmute now");
+//!   the names stay as they are, the app and agents read them.
 //! - `off` (and snoozed): no push and nothing on the Chat icon. `mentions`:
 //!   push and count only what the push rules notify about (mentions of the
 //!   user, keywords) and, pushed by Rave, replies to the user's messages and
 //!   mentions of their network ghosts that the rules do not see.
 //! - Login keys (`whatsapp:46700000000`): a room's network and the bridge's
 //!   login id, lower case, for muting one of several logins on a network
-//!   (Settings → Chat, `chat_muted_logins`).
+//!   (Settings → Notifications, `chat_muted_logins`).
 
 use std::collections::HashMap;
 use std::sync::Arc;

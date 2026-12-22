@@ -598,7 +598,7 @@ describe("ChatSettings networks", () => {
     // Not the chat set to every message, nor one that is mentions only by default.
     expect(rows.map((r) => r.querySelector(".truncate")?.textContent)).toEqual(["Book club", "Neighbours", "Football club"]);
     expect(within(rows[0]).getByText(/^Muted until /)).toBeTruthy();
-    expect(within(rows[1]).getByText("Off")).toBeTruthy();
+    expect(within(rows[1]).getByText("Muted")).toBeTruthy();
     expect(within(rows[2]).getByText("Mentions and replies only")).toBeTruthy();
 
     fireEvent.click(within(rows[0]).getByRole("button", { name: "Unmute Book club" }));

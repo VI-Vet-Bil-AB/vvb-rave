@@ -10,33 +10,26 @@ import { toast } from "sonner";
 import { useNavItemMenu, type NavMenuItem } from "@/components/shared/NavBadge";
 import { useSetRoomNotify, type ChatNotifyChange } from "@/hooks/useChatNotify";
 import { roomNotify } from "@/lib/chatBadge";
-import { isSnoozed, notifyMark, SNOOZE_PRESETS, snoozeUntil, type ChatSnoozePreset } from "@/lib/chatNotify";
+import { isSnoozed, notifyMark, SNOOZE_PRESETS, snoozeUntil } from "@/lib/chatNotify";
 import { formatDateTime, formatTime } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ChatNotifyLevel, ChatRoom } from "@/types/chat";
 
-const PRESET_KEYS: Record<ChatSnoozePreset, "snoozeHour" | "snoozeEight" | "snoozeMorning" | "snoozeWeek"> = {
-  hour: "snoozeHour",
-  eight: "snoozeEight",
-  morning: "snoozeMorning",
-  week: "snoozeWeek",
-};
-
-/** "until 14:30" today, else with the date. */
-export function useSnoozedUntilLabel(): (until: number) => string {
+/** "Muted until 14:30" today, else with the date. (Snoozed in the code = muted for a while in the UI.) */
+export function useMutedUntilLabel(): (until: number) => string {
   const t = useTranslations("chat");
   return (until: number) => {
     const d = new Date(until);
     const today = new Date().toDateString() === d.toDateString();
-    return t("snoozedUntil", { time: today ? formatTime(d) : formatDateTime(d) });
+    return t("mutedUntil", { time: today ? formatTime(d) : formatDateTime(d) });
   };
 }
 
 /**
  * A chat's notification menu (its row's right-click or long press, the ⋮ /
- * bell in its header): every message, mentions and replies only, or off; mute
- * for a while; while muted for a while, until when and "Unmute now". In a
+ * bell in its header): every message, mentions and replies only, or muted;
+ * mute for a while; while muted for a while, until when and "Unmute now". In a
  * chat with one person, then Link to contact… (see ContactLink).
  */
 export function useRoomNotifyMenu(room: ChatRoom) {
@@ -44,7 +37,7 @@ export function useRoomNotifyMenu(room: ChatRoom) {
   const set = useSetRoomNotify();
   const removeHistory = useRemoveHistory();
   const demo = useDemo();
-  const untilLabel = useSnoozedUntilLabel();
+  const untilLabel = useMutedUntilLabel();
   const snoozed = isSnoozed(room);
   const level = roomNotify(room);
   const items = useMemo<NavMenuItem[]>(() => {
@@ -74,13 +67,13 @@ export function useRoomNotifyMenu(room: ChatRoom) {
           icon: <BellOff className="size-4 shrink-0" aria-hidden />,
           onSelect: () => {},
         },
-        { key: "unsnooze", label: t("unsnooze"), icon: <span className="size-4 shrink-0" />, onSelect: () => change({ unsnooze: true }) },
+        { key: "unsnooze", label: t("unmuteNow"), icon: <span className="size-4 shrink-0" />, onSelect: () => change({ unsnooze: true }) },
       );
     } else {
       for (const p of SNOOZE_PRESETS) {
         out.push({
           key: `snooze-${p}`,
-          label: t(PRESET_KEYS[p]),
+          label: t(`muteFor.${p}`),
           icon: <span className="size-4 shrink-0" />,
           onSelect: () => change({ snooze_until: snoozeUntil(p) }),
         });

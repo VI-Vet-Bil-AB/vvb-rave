@@ -14,7 +14,7 @@ import { useTranslations } from "@/lib/i18n";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import { STACK_NETWORKS } from "@/components/settings/bridgeNetworks";
 import { RoomAvatar } from "@/components/chat/RoomList";
-import { useSnoozedUntilLabel } from "@/components/chat/RoomNotifyMenu";
+import { useMutedUntilLabel } from "@/components/chat/RoomNotifyMenu";
 import { useSetRoomNotify } from "@/hooks/useChatNotify";
 import { roomNotify } from "@/lib/chatBadge";
 import { isSnoozed, mutedRooms } from "@/lib/chatNotify";
@@ -183,7 +183,7 @@ function MutedChats() {
   const tc = useTranslations("chat");
   const rooms = useChatRooms();
   const set = useSetRoomNotify();
-  const untilLabel = useSnoozedUntilLabel();
+  const untilLabel = useMutedUntilLabel();
   const list = mutedRooms(rooms.data?.rooms ?? []);
   return (
     <SettingsSection id="setting-chat-muted" title={t("mutedTitle")} description={t("mutedDescription")}>

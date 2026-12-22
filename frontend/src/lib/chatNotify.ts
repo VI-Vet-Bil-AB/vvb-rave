@@ -1,6 +1,10 @@
 import type { ChatNotifyLevel, ChatRoom } from "@/types/chat";
 import { roomNotify } from "./chatBadge";
 
+// "Snooze" in this file, the API (`snooze_until`, `unsnooze`) and the server
+// (`chat_snooze`) is a chat muted for a while; the interface says "Mute for …",
+// "Muted until …" and "Unmute now". Snoozing mail (hide until later) is another thing.
+
 /** The ways to mute a chat for a while (a room's menu). */
 export type ChatSnoozePreset = "hour" | "eight" | "morning" | "week";
 
@@ -39,8 +43,9 @@ export function notifyMark(room: Pick<ChatRoom, "notify" | "muted" | "snoozed_un
 }
 
 /**
- * The chats Settings → Chat lists as muted: snoozed, or set by the user to
- * mentions or off (not those that are so by the account's default), snoozed first.
+ * The chats Settings → Notifications lists as having their own notifications:
+ * muted for a while, or set by the user to mentions or muted (not those that
+ * are so by the account's default), muted for a while first.
  */
 export function mutedRooms(rooms: ChatRoom[], now: number = Date.now()): ChatRoom[] {
   return rooms
