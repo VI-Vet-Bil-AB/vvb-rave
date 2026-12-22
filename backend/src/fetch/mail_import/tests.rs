@@ -544,6 +544,29 @@ fn an_outlook_file_gives_its_mail_folders_and_messages() {
 }
 
 #[test]
+fn an_outlook_message_id_cannot_add_header_fields() {
+    use craft_pst::test_writer::unicode;
+    let tmp = tempfile::tempdir().unwrap();
+    let odd = note("Odd ids", true, vec![(0x1035, unicode("<odd@example.com>\r\nBcc: eve@example.com")), (0x1039, unicode("<a@example.com>\n\tX-Injected: yes"))]);
+    let spec = FileSpec {
+        layout: Layout::new(craft_pst::Format::Unicode, craft_pst::Encryption::Permute),
+        password: None,
+        password_ansi: false,
+        name: "Personal Folders".into(),
+        folders: vec![folder("Inbox", "IPF.Note", vec![odd], Vec::new())],
+        named: Vec::new(),
+        named_strings: Vec::new(),
+    };
+    let path = write(tmp.path(), "odd.pst", &build(&spec));
+    let mut src = PstSource::open(&path, 1 << 20).unwrap();
+    let n = src.units().len();
+    let all = items_of(&mut src, Position::default(), &vec![true; n]);
+    let h = head(&all[0].raw);
+    assert!(h.lines().any(|l| l == "Message-ID: <odd@example.com>Bcc: eve@example.com"), "{h}");
+    assert!(!h.lines().any(|l| l.starts_with("Bcc:") || l.starts_with("X-Injected:")), "{h}");
+}
+
+#[test]
 fn a_damaged_outlook_file_is_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let mut bytes = outlook_file();
@@ -590,6 +613,59 @@ async fn uploads_resume_where_they_stand() {
     assert!(!uploads::valid_name("../x") && !uploads::valid_name(".hidden") && uploads::valid_name("outlook.pst"));
     assert_eq!(uploads::create(&dir, "x", 0, 1).await, Err(uploads::UploadError::TooLarge));
     assert_eq!(uploads::create(&dir, "x", uploads::MAX_UPLOAD + 1, 1).await, Err(uploads::UploadError::TooLarge));
+}
+
+type Fed = std::pin::Pin<Box<dyn futures::Stream<Item = Result<axum::body::Bytes, std::io::Error>> + Send>>;
+
+/// A request body fed piece by piece (a stalled chunk: nothing sent until told).
+fn fed() -> (tokio::sync::mpsc::UnboundedSender<Result<axum::body::Bytes, std::io::Error>>, Fed) {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    (tx, Box::pin(futures::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|i| (i, rx)) })))
+}
+
+#[tokio::test]
+async fn one_chunk_of_an_upload_at_a_time_and_a_broken_one_leaves_no_trace() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("u");
+    let u = uploads::create(&dir, "mail.mbox", 10, 100).await.unwrap();
+    // A chunk stalls after 3 bytes (its request not given up yet).
+    let (tx, body) = fed();
+    let (d, id) = (dir.clone(), u.id.clone());
+    let stalled = tokio::spawn(async move { uploads::append(&d, &id, 0, body).await });
+    tx.send(Ok(axum::body::Bytes::from_static(b"abc"))).unwrap();
+    while uploads::get(&dir, &u.id).await.unwrap().received < 3 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // The browser gave up on it and goes on from what the server shows: refused while the first still writes.
+    assert_eq!(uploads::append(&dir, &u.id, 3, chunk(b"defghij")).await, Err(uploads::UploadError::Busy(3)));
+    assert_eq!(uploads::append(&dir, &u.id, 0, chunk(b"abcdefghij")).await, Err(uploads::UploadError::Busy(3)));
+    // The first breaks off: its bytes go, and the upload stands where it began.
+    tx.send(Err(std::io::Error::other("connection reset"))).unwrap();
+    assert!(matches!(stalled.await.unwrap(), Err(uploads::UploadError::Body(_))));
+    assert_eq!(uploads::get(&dir, &u.id).await.unwrap().received, 0);
+    assert_eq!(uploads::append(&dir, &u.id, 3, chunk(b"defghij")).await, Err(uploads::UploadError::Offset(0)));
+    let done = uploads::append(&dir, &u.id, 0, chunk(b"abcdefghij")).await.unwrap();
+    assert!(done.complete);
+    assert_eq!(std::fs::read(dir.join("uploads").join(&u.id)).unwrap(), b"abcdefghij");
+    // A finished file of another length than announced is not complete.
+    std::fs::write(dir.join("uploads").join(&u.id), b"abc").unwrap();
+    assert!(!uploads::get(&dir, &u.id).await.unwrap().complete);
+}
+
+#[tokio::test]
+async fn uploads_must_fit_on_the_disk_with_what_others_still_bring() {
+    const GB: u64 = 1 << 30;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("u");
+    let free = |n: u64| move |_: &std::path::Path| Some(n);
+    // 10 GB free: a 7 GB upload fits (2 GB margin), a second 7 GB one does not while the first has to arrive.
+    let a = uploads::create_with(&dir, "a.zip", 7 * GB, 1, free(10 * GB)).await.unwrap();
+    assert_eq!(uploads::create_with(&dir, "b.zip", 7 * GB, 1, free(10 * GB)).await, Err(uploads::UploadError::NoRoom(3 * GB)));
+    assert!(uploads::create_with(&dir, "c.zip", GB, 1, free(10 * GB)).await.is_ok());
+    // The disk filled meanwhile: the next chunk is refused, nothing written.
+    assert_eq!(uploads::append_with(&dir, &a.id, 0, chunk(b"abcd"), free(GB)).await, Err(uploads::UploadError::NoRoom(GB)));
+    assert_eq!(uploads::get(&dir, &a.id).await.unwrap().received, 0);
+    assert_eq!(uploads::append_with(&dir, &a.id, 0, chunk(b"abcd"), free(10 * GB)).await.unwrap().received, 4);
 }
 
 // ---------------------------------------------------------------------------
@@ -850,6 +926,40 @@ async fn a_restart_does_not_store_a_message_twice() {
 }
 
 #[tokio::test]
+async fn a_restart_between_folders_looks_for_what_the_cut_run_stored() {
+    let t = setup().await;
+    // No Message-ID: only the import's own header can find them.
+    let mail = |s: &str| format!("From - Thu Mar 02 09:30:00 2023\nFrom: Dave <dave@example.com>\nSubject: {s}\n\nBody of {s}.\n\n");
+    let (a, b) = (mail("First"), [mail("Second"), mail("Third")].concat());
+    let bytes = zip_of(&[("Mail/Inbox.mbox", a.as_bytes()), ("Mail/Work.mbox", b.as_bytes())]);
+    let id = t.start("mail.zip", &bytes, false, &[]).await;
+    assert_eq!(t.run(&id).await, Outcome::Done);
+    assert_eq!(t.appended().len(), 3);
+    // As if the server stopped after storing Second and Third, the position
+    // saved at the end of the first folder (before the next one's first message).
+    let mut plan = t.plan(&id).await;
+    plan.pos = Position { unit: 0, offset: a.len() as u64 };
+    plan.check_first = true;
+    plan.counts = Counts::default();
+    t.set_plan(&id, plan).await;
+    assert_eq!(t.run(&id).await, Outcome::Done);
+    assert_eq!(t.appended().len(), 3);
+    assert_eq!(t.job(&id).await.counts.imported, 2);
+    assert!(!t.plan(&id).await.check_first);
+}
+
+#[tokio::test]
+async fn reading_ahead_is_bounded_by_bytes_and_large_messages_still_go_through() {
+    // In tests the reader may hold 4 KB ahead: these messages need many turns, one alone more than all of it.
+    let t = setup().await;
+    let file: String = (0..12).map(|i| plain_mail("0001", &format!("Big {i}"), &format!("b{i}")).replace("Body of", &"x".repeat(if i == 5 { 6000 } else { 1500 }))).collect();
+    let id = t.start("Inbox.mbox", file.as_bytes(), false, &[]).await;
+    assert_eq!(t.run(&id).await, Outcome::Done);
+    assert_eq!(t.appended().len(), 12);
+    assert_eq!(t.job(&id).await.counts.imported, 12);
+}
+
+#[tokio::test]
 async fn without_a_login_the_job_waits() {
     let t = setup_with(MockImapClient::new(), false, 1 << 20).await;
     let id = t.start("Inbox.mbox", plain_mail("0001", "One", "w1").as_bytes(), false, &[]).await;
@@ -898,6 +1008,32 @@ async fn a_takeout_zip_and_its_upload_are_cleaned_up_when_done() {
     assert_eq!(t.job(&id).await.counts.imported, 4);
     assert!(uploads::get(&dir, &u.id).await.is_none());
     assert!(t.q(uploads_in_use).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_import_left_unfinished_keeps_its_upload_a_week_then_the_sweep_takes_it() {
+    let t = setup().await;
+    let bytes = plain_mail("0001", "Kept a while", "k1");
+    let dir = t.env.dir(USER).unwrap();
+    let u = uploads::create(&dir, "Inbox.mbox", bytes.len() as u64, 1).await.unwrap();
+    uploads::append(&dir, &u.id, 0, chunk(bytes.as_bytes())).await.unwrap();
+    let source = SourceRef::Upload { id: u.id.clone() };
+    let plan = Plan { source, name: "Inbox.mbox".into(), format: Format::Mbox, dry_run: true, prefix: None, folders: Vec::new(), pos: Position::default(), counts: Counts::default(), bytes_total: 0, bytes_done: 0, check_first: false };
+    let id = t.q(move |c| create(c, &plan)).await;
+    // Running: kept however old.
+    let i = id.clone();
+    t.q(move |c| c.execute("UPDATE tag_jobs SET updated_at = '2000-01-01T00:00:00Z' WHERE id = ?1", [&i]).map(|_| ()).map_err(|e| e.to_string())).await;
+    assert_eq!(t.q(uploads_in_use).await.len(), 1);
+    // A dry run that ended (or a failed import): kept while recent, let go after a week.
+    let i = id.clone();
+    t.q(move |c| jobs::set_state(c, &i, jobs::state::DONE, None)).await;
+    assert_eq!(t.q(uploads_in_use).await.len(), 1);
+    let i = id.clone();
+    t.q(move |c| c.execute("UPDATE tag_jobs SET updated_at = '2000-01-01T00:00:00Z' WHERE id = ?1", [&i]).map(|_| ()).map_err(|e| e.to_string())).await;
+    assert!(t.q(uploads_in_use).await.is_empty());
+    // The periodic sweep goes through every user (no visit to Import needed).
+    assert_eq!(sweep_users(&t.env, crate::fetch::now() + uploads::KEEP_UNUSED).await, 1);
+    assert!(uploads::get(&dir, &u.id).await.is_none());
 }
 
 #[tokio::test]

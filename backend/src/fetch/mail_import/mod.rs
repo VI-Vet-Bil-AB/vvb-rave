@@ -75,6 +75,9 @@ pub const KIND: &str = "mail_import";
 pub const IMPORT_ID_HEADER: &str = super::import_imap::IMPORT_ID_HEADER;
 /// Messages looked up and counted together.
 const BATCH: usize = 50;
+/// Bytes of messages read ahead of storing at most (one larger message
+/// alone takes all of it): the file is read far faster than mail is stored.
+const IN_FLIGHT_BYTES: usize = if cfg!(test) { 4096 } else { 64 << 20 };
 /// Message-IDs this run stored, kept to skip a second copy in the file.
 const MAX_SEEN: usize = 500_000;
 /// Folders of a source at most.
@@ -199,8 +202,10 @@ pub struct Plan {
     pub bytes_total: u64,
     #[serde(default)]
     pub bytes_done: u64,
-    /// The message at `pos` may have been stored before the position was
-    /// saved (a restart): looked for before it is stored again.
+    /// Messages from `pos` on may have been stored after the position was
+    /// last saved (a restart): the first [`BATCH`] of the next run are looked
+    /// for before they are stored again. Set (and saved) before the first
+    /// message of a batch is stored, cleared when the batch's end is saved.
     #[serde(default)]
     pub check_first: bool,
 }
@@ -247,13 +252,14 @@ pub fn plan_folders(units: &[Unit], labelled: &[bool], here: &Here, prefix: Opti
 }
 
 /// Whether an mbox unit's first message carries Gmail's labels (Takeout).
-fn labelled(path: &Path, unit: &Unit) -> bool {
+/// `zip`: the archive, opened once for all its units.
+fn labelled(path: &Path, zip: Option<&mut zip::ZipArchive<std::fs::File>>, unit: &Unit) -> bool {
     use std::io::Read;
     let mut head = vec![0u8; 16 * 1024];
-    let n = match &unit.entry {
-        None => std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0),
-        Some(entry) => (|| {
-            let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let n = match (&unit.entry, zip) {
+        (None, _) => std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0),
+        (Some(_), None) => 0,
+        (Some(entry), Some(zip)) => (|| {
             let mut e = zip.by_name(entry).ok()?;
             let mut n = 0;
             while n < head.len() {
@@ -291,7 +297,9 @@ pub fn inspect(path: &Path, name: &str, max: usize) -> Result<(Format, Vec<Unit>
     if units.len() > MAX_UNITS {
         return Err(SourceError::Bad(format!("The file has more than {MAX_UNITS} folders")));
     }
-    let labels = units.iter().map(|u| format != Format::Pst && labelled(path, u)).collect();
+    // The archive's directory is read once, not once per folder.
+    let mut zip = if format == Format::Zip { std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) } else { None };
+    let labels = units.iter().map(|u| format != Format::Pst && labelled(path, zip.as_mut(), u)).collect();
     Ok((format, units, labels))
 }
 
@@ -451,6 +459,8 @@ struct Run<'a> {
     seen: HashSet<String>,
     /// Folder (unit) names by index, for progress.
     current: Option<u32>,
+    /// Messages still to look for before storing them (a restart: see `Plan::check_first`).
+    check_left: usize,
 }
 
 async fn run(env: &Env, user: &str, job_id: &str, stop: &AtomicBool) -> Outcome {
@@ -478,6 +488,7 @@ async fn run(env: &Env, user: &str, job_id: &str, stop: &AtomicBool) -> Outcome 
         let _ = dbq(env, user, move |c| jobs::set_state(c, &id, jobs::state::RUNNING, None)).await;
     }
     let Some(path) = env.path(user, &plan.source) else { return Outcome::Failed("Not a user".into()) };
+    let check_left = if plan.check_first { BATCH } else { 0 };
     let mut r = Run {
         env,
         user,
@@ -491,6 +502,7 @@ async fn run(env: &Env, user: &str, job_id: &str, stop: &AtomicBool) -> Outcome 
         own: HashSet::new(),
         seen: HashSet::new(),
         current: None,
+        check_left,
     };
     match r.go(path).await {
         Ok(o) => o,
@@ -572,29 +584,45 @@ impl<'a> Run<'a> {
             let _ = dbq(self.env, self.user, move |c| db::fetch_import::prune_quiet(c, now - super::import::QUIET_KEEP)).await;
         }
         let wanted: Vec<bool> = self.plan.folders.iter().map(|f| f.chosen).collect();
-        let (tx, mut rx) = tokio::sync::mpsc::channel::<Item>(BATCH);
+        // The reader takes its messages' bytes from `budget` before handing
+        // them on; they go back once the batch holding them is settled.
+        let budget = Arc::new(tokio::sync::Semaphore::new(IN_FLIGHT_BYTES));
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<(Item, tokio::sync::OwnedSemaphorePermit)>(BATCH);
         let (from, dry) = (self.plan.pos, self.plan.dry_run);
+        let (rt, b) = (tokio::runtime::Handle::current(), Arc::clone(&budget));
         let reader = tokio::task::spawn_blocking(move || {
-            let mut emit = |item: Item| tx.blocking_send(item).is_ok();
+            let mut emit = |item: Item| {
+                let n = item.raw.len().clamp(1, IN_FLIGHT_BYTES) as u32;
+                let Ok(permit) = rt.block_on(Arc::clone(&b).acquire_many_owned(n)) else { return false };
+                tx.blocking_send((item, permit)).is_ok()
+            };
             src.read(from, dry, &wanted, &mut emit)
         });
-        let mut batch: Vec<Item> = Vec::with_capacity(BATCH);
         let mut ended = false;
         loop {
-            batch.clear();
+            let mut batch: Vec<Item> = Vec::with_capacity(BATCH);
+            let mut held = Vec::with_capacity(BATCH);
             match rx.recv().await {
-                Some(i) => batch.push(i),
+                Some((i, p)) => {
+                    batch.push(i);
+                    held.push(p);
+                }
                 None => ended = true,
             }
             while batch.len() < BATCH {
                 match rx.try_recv() {
-                    Ok(i) => batch.push(i),
+                    Ok((i, p)) => {
+                        batch.push(i);
+                        held.push(p);
+                    }
                     Err(_) => break,
                 }
             }
             if !batch.is_empty() {
-                let items = std::mem::take(&mut batch);
-                if let Some(o) = self.batch(items).await? {
+                let settled = self.batch(batch).await;
+                drop(held);
+                if let Some(o) = settled.inspect_err(|_| budget.close())? {
+                    budget.close();
                     drop(rx);
                     let _ = reader.await;
                     self.save().await.map_err(Self::fail)?;
@@ -720,13 +748,15 @@ impl<'a> Run<'a> {
             }
             processed += 1;
             self.plan.pos = next;
-            self.plan.check_first = false;
+            self.check_left = self.check_left.saturating_sub(1);
             if self.plan.format != Format::Pst {
                 // Where reading stands in the chosen folders' bytes.
                 let before: u64 = self.plan.folders.iter().take(next.unit as usize).filter(|f| f.chosen).map(|f| f.bytes).sum();
                 self.plan.bytes_done = before.saturating_add(next.offset).min(self.plan.bytes_total);
             }
         }
+        // All of the batch is behind the saved position.
+        self.plan.check_first = false;
         self.save().await.map_err(Self::fail)?;
         self.progress(processed, failures).await?;
         let id = self.job_id.clone();
@@ -799,8 +829,8 @@ impl<'a> Run<'a> {
         let find = Find::Header(IMPORT_ID_HEADER, &import_id);
         let tags_ok = self.ready(&folder).await?;
         let now = super::now();
-        if self.plan.check_first && item.at == self.plan.pos {
-            // Stored before the position was saved?
+        if self.check_left > 0 {
+            // Stored by the run a restart cut short, after its position was saved?
             if let Some(uid) = store::find_here(&svc, &creds, &folder, find).await {
                 store::quiet(&svc, self.user, &folder, Some(uid), None, now).await.map_err(|e| Self::fail(e.to_string()))?;
                 self.plan.counts.imported += 1;
@@ -822,9 +852,12 @@ impl<'a> Run<'a> {
         message.extend_from_slice(&item.raw);
         drop(item.raw);
         let date = item.date.as_ref().map(super::deliver::imap_internal_date);
-        // From here a restart may find it stored before the position moved on.
-        self.plan.check_first = true;
-        self.save().await.map_err(Self::fail)?;
+        // From here a restart may find it (and the rest of the batch) stored
+        // after the saved position: saved once per batch, not per message.
+        if !self.plan.check_first {
+            self.plan.check_first = true;
+            self.save().await.map_err(Self::fail)?;
+        }
         match store::append(&svc, self.user, &creds, store::ToStore { folder: &folder, message: &message, flags: &flags, date: date.as_deref(), find }, 0).await {
             Ok(store::Appended::Here(uid)) => {
                 if let Some(uid) = uid {
@@ -945,18 +978,69 @@ pub fn create(conn: &rusqlite::Connection, plan: &Plan) -> Result<String, String
     Ok(id)
 }
 
-/// The uploads the user's imports still use (not done, or dry runs).
+/// The uploads the user's imports still use: a running import's, and one
+/// whose import is not done (failed, stopped) or was a dry run, while that
+/// import was active in the last [`uploads::KEEP_PINNED`].
 pub fn uploads_in_use(conn: &rusqlite::Connection) -> Result<HashSet<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT plan, state, state = 'running' OR updated_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) FROM tag_jobs WHERE kind = ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let since = format!("-{} seconds", uploads::KEEP_PINNED);
+    let rows = stmt
+        .query_map(rusqlite::params![KIND, since], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, bool>(2)?)))
+        .map_err(|e| e.to_string())?;
     let mut out = HashSet::new();
-    for row in jobs::rows_of_kind(conn, KIND)? {
-        if let Ok(plan) = serde_json::from_str::<Plan>(&row.plan)
+    for row in rows {
+        let (plan, state, recent) = row.map_err(|e| e.to_string())?;
+        if let Ok(plan) = serde_json::from_str::<Plan>(&plan)
             && let SourceRef::Upload { id } = plan.source
-            && (row.job.state != jobs::state::DONE || plan.dry_run)
+            && recent
+            && (state != jobs::state::DONE || plan.dry_run)
         {
             out.insert(id);
         }
     }
     Ok(out)
+}
+
+/// Last time [`sweep_all`] ran (unix seconds).
+static SWEPT_AT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+/// How often [`sweep_all`] runs at most.
+const SWEEP_EVERY: i64 = 3600;
+
+/// Sweep every user's uploads ([`uploads::sweep`]), so one left behind goes
+/// though its owner never opens Import again. Called from the fetch
+/// supervisor's tick; does its work at most every [`SWEEP_EVERY`].
+pub async fn sweep_all() {
+    let Some(env) = env() else { return };
+    let now = super::now();
+    let last = SWEPT_AT.load(Ordering::Relaxed);
+    if now - last < SWEEP_EVERY || SWEPT_AT.compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed).is_err() {
+        return;
+    }
+    let removed = sweep_users(env, now).await;
+    if removed > 0 {
+        tracing::info!(removed, "Mail import: removed uploads no import needs");
+    }
+}
+
+/// [`uploads::sweep`] for every user with uploads; how many went.
+async fn sweep_users(env: &Env, now: i64) -> usize {
+    let mut removed = 0;
+    for user in db::pool::users_with_db(&env.data_dir.to_string_lossy()) {
+        let Some(dir) = env.dir(&user) else { continue };
+        if env.svc.db.gate().is_closed(&user) || !tokio::fs::try_exists(dir.join("uploads")).await.unwrap_or(false) {
+            continue;
+        }
+        // Without the user's imports nothing is known to be unused: left alone.
+        match dbq(env, &user, uploads_in_use).await {
+            Ok(used) => removed += uploads::sweep(&dir, &used, now).await,
+            Err(e) => tracing::debug!(error = %e, "Mail import: could not read the imports to sweep uploads"),
+        }
+    }
+    removed
 }
 
 /// Bytes the import will store at most: the chosen folders' sizes (mbox),

@@ -126,6 +126,7 @@ pub async fn start(svc: Arc<FetchService>, data_dir: &str) {
         loop {
             interval.tick().await;
             svc.supervise().await;
+            super::mail_import::sweep_all().await;
         }
     });
 }

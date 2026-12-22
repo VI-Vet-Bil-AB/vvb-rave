@@ -21,10 +21,15 @@
 //!   `RSPAMD_SCAN_TIMEOUT_SECS`, is down or answers something else, the
 //!   message is delivered without the headers. The first failure after a
 //!   success is logged as a warning, the rest at debug level, and they are
-//!   counted ([`Stats`]).
+//!   counted ([`Stats`]). After [`BREAK_AFTER`] failures in a row Rspamd is
+//!   not asked for [`BREAK_FOR`] (mail goes on unscanned without waiting
+//!   for the timeout each time); then it is tried again.
+//! - Message bodies go only to the configured URL: no redirects followed, no
+//!   `HTTP(S)_PROXY`.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
@@ -41,6 +46,11 @@ pub const SPAM_YES: &str = "Yes";
 /// Rspamd actions that mean spam. `soft reject` (greylisting, rate limits)
 /// and `no action` do not.
 const SPAM_ACTIONS: &[&str] = &["reject", "add header", "rewrite subject"];
+
+/// Failures in a row after which Rspamd is not asked for a while.
+pub const BREAK_AFTER: u32 = 5;
+/// How long Rspamd is not asked after [`BREAK_AFTER`] failures in a row.
+pub const BREAK_FOR: Duration = Duration::from_secs(60);
 
 /// What Rspamd made of a message.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +103,11 @@ pub struct Scanner {
     pub stats: Stats,
     /// The last scan failed: the next failure is not logged as a warning again.
     down: AtomicBool,
+    /// Failures since the last answer.
+    streak: AtomicU32,
+    /// Not asked until then ([`BREAK_AFTER`] failures in a row).
+    paused_until: Mutex<Option<Instant>>,
+    break_for: Duration,
 }
 
 /// `/checkv2`'s answer, the parts Rave reads.
@@ -124,6 +139,8 @@ impl Scanner {
     /// A scanner for Rspamd's API at `base` (`http://rspamd:11334`).
     pub fn new(base: &str, timeout: Duration) -> Scanner {
         let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
             .connect_timeout(timeout)
             .timeout(timeout)
             .build()
@@ -134,6 +151,9 @@ impl Scanner {
             timeout,
             stats: Stats::default(),
             down: AtomicBool::new(false),
+            streak: AtomicU32::new(0),
+            paused_until: Mutex::new(None),
+            break_for: BREAK_FOR,
         }
     }
 
@@ -172,8 +192,14 @@ impl Scanner {
     /// [`check`](Self::check), failing open: `None` when there is no
     /// verdict, the failure logged and counted.
     pub async fn scan(&self, raw: &[u8], sender: &str, rcpt: &str) -> Option<Verdict> {
+        if self.paused_until.lock().unwrap().is_some_and(|t| Instant::now() < t) {
+            self.stats.failed.fetch_add(1, Ordering::Relaxed);
+            return None;
+        }
         match self.check(raw, sender, rcpt).await {
             Ok(v) => {
+                self.streak.store(0, Ordering::Relaxed);
+                *self.paused_until.lock().unwrap() = None;
                 if self.down.swap(false, Ordering::Relaxed) {
                     tracing::info!("Spam scanning: Rspamd answers again");
                 }
@@ -185,10 +211,20 @@ impl Scanner {
             }
             Err(e) => {
                 let failed = self.stats.failed.fetch_add(1, Ordering::Relaxed) + 1;
+                if self.streak.fetch_add(1, Ordering::Relaxed) + 1 >= BREAK_AFTER {
+                    *self.paused_until.lock().unwrap() = Some(Instant::now() + self.break_for);
+                }
                 if self.down.swap(true, Ordering::Relaxed) {
                     tracing::debug!(error = %e, failed, "Spam scanning: Rspamd failed, message delivered unscanned");
                 } else {
-                    tracing::warn!(error = %e, failed, timeout_secs = self.timeout.as_secs(), "Spam scanning: Rspamd failed, fetched mail is delivered unscanned until it answers");
+                    tracing::warn!(
+                        error = %e,
+                        failed,
+                        timeout_secs = self.timeout.as_secs(),
+                        pause_after = BREAK_AFTER,
+                        pause_secs = self.break_for.as_secs(),
+                        "Spam scanning: Rspamd failed, fetched mail is delivered unscanned until it answers (after failures in a row it is not asked for a while)"
+                    );
                 }
                 None
             }
@@ -343,6 +379,47 @@ mod tests {
         assert_eq!((s.scan(MSG, "", "a").await, s.scan(MSG, "", "a").await), (None, None));
         assert_eq!(s.stats.failed.load(Ordering::Relaxed), 2);
         assert!(s.down.load(Ordering::Relaxed));
+    }
+
+    #[tokio::test]
+    async fn after_failures_in_a_row_rspamd_is_not_asked_for_a_while() {
+        let (slow, seen) = mock::serve(Answer::Slow(Duration::from_secs(5))).await;
+        let mut s = Scanner::new(&slow, Duration::from_millis(100));
+        s.break_for = Duration::from_millis(400);
+        for _ in 0..BREAK_AFTER {
+            assert_eq!(s.scan(MSG, "", "a").await, None);
+        }
+        // Paused: no wait for the timeout, nothing sent.
+        let started = std::time::Instant::now();
+        for _ in 0..20 {
+            assert_eq!(s.scan(MSG, "", "a").await, None);
+        }
+        assert!(started.elapsed() < Duration::from_millis(100));
+        assert_eq!(seen.lock().unwrap().len(), BREAK_AFTER as usize);
+        assert_eq!(s.stats.failed.load(Ordering::Relaxed), u64::from(BREAK_AFTER) + 20);
+        // Tried again after the pause; one more failure pauses again.
+        tokio::time::sleep(Duration::from_millis(450)).await;
+        assert_eq!(s.scan(MSG, "", "a").await, None);
+        assert_eq!(seen.lock().unwrap().len(), BREAK_AFTER as usize + 1);
+        assert_eq!(s.scan(MSG, "", "a").await, None);
+        assert_eq!(seen.lock().unwrap().len(), BREAK_AFTER as usize + 1);
+    }
+
+    #[tokio::test]
+    async fn redirects_are_not_followed() {
+        let (target, seen) = mock::serve(Answer::Verdict(9.0, "reject")).await;
+        let app = axum::Router::new().route(
+            "/checkv2",
+            axum::routing::post(move || {
+                let to = format!("{target}/checkv2");
+                async move { axum::response::Redirect::temporary(&to) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        assert_eq!(scanner(&format!("http://{addr}")).check(MSG, "", "a").await, Err(ScanError::Status(307)));
+        assert!(seen.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

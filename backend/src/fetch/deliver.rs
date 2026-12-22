@@ -6,8 +6,10 @@
 //! - IMAP APPEND otherwise, with the user's own login: into INBOX (or the
 //!   account's "deliver to folder", created when missing), or Junk for
 //!   remote spam, keeping the remote arrival time (INTERNALDATE) and the
-//!   `\Seen`, `\Flagged` and `\Answered` flags. No server-side filters run then
-//!   (Rave's own rules do, when they are kept in Rave rather than in Sieve).
+//!   `\Seen`, `\Flagged` and `\Answered` flags. No server-side filters run then;
+//!   Rave's own rules do, also those it pushed to the server's Sieve (the
+//!   ledger's `append` rows tell the inbox watcher which mail that is) unless
+//!   the account has *Apply my filters* off.
 //! - Remote spam goes to Junk by APPEND when a login is at hand, so the
 //!   user's filters do not pull it back into the inbox; without one it goes
 //!   over LMTP like the rest.

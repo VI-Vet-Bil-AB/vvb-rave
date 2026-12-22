@@ -380,8 +380,10 @@ push notifications all apply. Remote spam is still put straight into Junk (with 
 Rave has your login, so your filters do not pull it back into the Inbox.
 
 Without LMTP, Rave uses IMAP APPEND into INBOX (or Junk). It keeps the original arrival time
-(INTERNALDATE) and the `\Seen`, `\Flagged` and `\Answered` flags. Rave's own filter rules apply
-when they are kept in Rave (no `SIEVE_SCRIPT`). Server-side Sieve scripts do not.
+(INTERNALDATE) and the `\Seen`, `\Flagged` and `\Answered` flags. Server-side Sieve scripts do
+not run on it. Rave's own filter rules do, when they are kept in Rave (no `SIEVE_SCRIPT`): also
+the ones Rave pushes to the server's Sieve (such as *Marked as spam*), which Rave then runs itself
+for fetched mail stored this way, unless the account has *Apply my filters* off.
 
 #### Read, starred and answered over LMTP
 

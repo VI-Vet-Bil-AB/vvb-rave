@@ -384,8 +384,16 @@ impl<W: Write> Archive<W> {
                 // Symlinks are not followed (nothing outside the directory).
                 let Ok(t) = e.file_type() else { continue };
                 // Converted office previews, mail attachments' thumbnails and
-                // videos converted for the browser: derived data, made again on view.
-                if t.is_dir() && src == dir && (file_name == crate::office_preview::CACHE_DIR || file_name == crate::files::mail_thumbs::DIR || file_name == crate::video_transcode::DIR) {
+                // videos converted for the browser: derived data, made again on
+                // view. Files waiting to be imported as mail (uploads, the
+                // administrator's): their mail is in the export once imported.
+                if t.is_dir()
+                    && src == dir
+                    && (file_name == crate::office_preview::CACHE_DIR
+                        || file_name == crate::files::mail_thumbs::DIR
+                        || file_name == crate::video_transcode::DIR
+                        || file_name == crate::fetch::mail_import::uploads::DIR)
+                {
                     continue;
                 }
                 // The store is exported from FILES_DIR (an old `files/` left in
@@ -620,6 +628,10 @@ mod tests {
         std::fs::write(user_dir.join(crate::office_preview::CACHE_DIR).join("ab.pdf"), "%PDF-").unwrap();
         std::fs::create_dir_all(user_dir.join(crate::files::mail_thumbs::DIR)).unwrap();
         std::fs::write(user_dir.join(crate::files::mail_thumbs::DIR).join("m01"), "jpeg").unwrap();
+        // A file waiting to be imported as mail: left out too.
+        let import = user_dir.join(crate::fetch::mail_import::uploads::DIR).join("uploads");
+        std::fs::create_dir_all(&import).unwrap();
+        std::fs::write(import.join("0123456789abcdef0123456789abcdef.part"), "From x").unwrap();
         let conn = rusqlite::Connection::open(user_dir.join("db.sqlite")).unwrap();
         conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE t (v TEXT); INSERT INTO t VALUES ('kept');").unwrap();
         // Left open, as Rave's pool would: the row may be only in the WAL.
@@ -657,6 +669,7 @@ mod tests {
         assert!(!e.keys().any(|k| k.ends_with("-wal") || k.ends_with("-shm")));
         assert!(!e.keys().any(|k| k.contains(crate::office_preview::CACHE_DIR)));
         assert!(!e.keys().any(|k| k.contains(crate::files::mail_thumbs::DIR)));
+        assert!(!e.keys().any(|k| k.contains(crate::fetch::mail_import::uploads::DIR)));
 
         // The database is a consistent copy with the row, and no snapshot is left behind.
         let db = tempfile::NamedTempFile::new().unwrap();

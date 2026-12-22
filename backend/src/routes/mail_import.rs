@@ -83,6 +83,7 @@ fn upload_error(e: UploadError) -> AppError {
             status(StatusCode::INSUFFICIENT_STORAGE, codes::NO_ROOM, "There is not enough room on the server's disk for this file").with_detail(free.to_string())
         }
         UploadError::Offset(at) => status(StatusCode::CONFLICT, codes::UPLOAD, "The chunk does not start where the upload stands").with_detail(at.to_string()),
+        UploadError::Busy(at) => status(StatusCode::CONFLICT, codes::UPLOAD, "Another chunk of this upload is still arriving").with_detail(at.to_string()),
         UploadError::Body(e) => status(StatusCode::BAD_REQUEST, codes::UPLOAD, format!("The upload broke off: {e}")),
         UploadError::Io(e) => AppError::InternalError(format!("Mail import: could not store the upload: {e}")),
     }
@@ -175,8 +176,9 @@ pub async fn upload_chunk(
     }
     match uploads::append(&dir, &id, offset, body.into_data_stream()).await {
         Ok(u) => Ok(Json(u).into_response()),
-        Err(UploadError::Offset(at)) => {
-            // Where it stands, so the browser goes on from there.
+        // Not where it stands, or another chunk of it still arriving (a stalled
+        // request): where it stands, so the browser waits or goes on from there.
+        Err(UploadError::Offset(at) | UploadError::Busy(at)) => {
             let u = uploads::get(&dir, &id).await.ok_or(UploadError::NotFound).map_err(upload_error)?;
             let mut res = (StatusCode::CONFLICT, Json(u)).into_response();
             if let Ok(v) = at.to_string().parse() {

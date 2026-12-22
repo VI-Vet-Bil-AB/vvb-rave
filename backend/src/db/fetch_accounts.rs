@@ -701,6 +701,28 @@ pub fn ledger_insert(conn: &Connection, e: &LedgerEntry) -> Result<bool, String>
     Ok(n > 0)
 }
 
+/// Which of these Message-IDs were fetched in the last `within` seconds into
+/// this mailbox by IMAP APPEND for an account that applies the user's
+/// filters: the server's Sieve never saw them, so Rave runs the rules it
+/// pushed there itself. `pending` rows (delivery not confirmed yet, the new
+/// mail may be seen first) count when `no_lmtp`: then every delivery is an APPEND.
+pub fn appended_for_filters(conn: &Connection, message_ids: &[String], now: i64, within: i64, no_lmtp: bool) -> Result<HashSet<String>, String> {
+    let mut stmt = conn
+        .prepare_cached(
+            "SELECT 1 FROM fetch_ledger l JOIN fetch_accounts a ON a.id = l.account_id
+              WHERE l.message_key = ?1 AND l.fetched_at >= ?2 AND a.apply_filters != 0
+                AND (l.result = 'append' OR (?3 AND l.result = 'pending'))",
+        )
+        .map_err(err("ledger lookup"))?;
+    let mut out = HashSet::new();
+    for id in message_ids {
+        if stmt.exists(params![id, now - within, no_lmtp]).map_err(err("ledger lookup"))? {
+            out.insert(id.clone());
+        }
+    }
+    Ok(out)
+}
+
 /// The ledger result of a message whose delivery has begun but is not
 /// confirmed yet (written before delivering, see `fetch::cycle`).
 pub const PENDING: &str = "pending";
@@ -1429,6 +1451,40 @@ mod tests {
         assert!(r.unwrap());
         assert_eq!(get_account(&b, id).unwrap().unwrap().username, "other@gmail.com");
         assert!(get_folder_state(&b, id, "inbox").unwrap().is_none());
+    }
+
+    #[test]
+    fn fetched_mail_appended_for_an_account_with_filters_is_found() {
+        let conn = open_test_db();
+        let a = insert_account(&conn, &fields(), b"x", 1).unwrap();
+        let off = insert_account(&conn, &AccountFields { name: "Work".into(), username: "w@example.com".into(), apply_filters: false, ..fields() }, b"x", 1).unwrap();
+        let row = |account_id, key: &str, result: &str, at| LedgerEntry {
+            account_id,
+            remote_folder: "INBOX".into(),
+            remote_uid: 1,
+            uid_validity: 1,
+            message_key: key.into(),
+            size: 10,
+            fetched_at: at,
+            result: result.into(),
+        };
+        for e in [
+            row(a, "<appended@x>", "append", 1000),
+            row(a, "<lmtp@x>", "lmtp", 1000),
+            row(a, "<pending@x>", "pending", 1000),
+            row(a, "<old@x>", "append", 10),
+            row(off, "<nofilters@x>", "append", 1000),
+        ] {
+            ledger_insert(&conn, &e).unwrap();
+        }
+        let ids: Vec<String> = ["<appended@x>", "<lmtp@x>", "<pending@x>", "<old@x>", "<nofilters@x>", "<direct@x>"].map(String::from).to_vec();
+        let found = |no_lmtp| {
+            let mut v: Vec<String> = appended_for_filters(&conn, &ids, 1100, 600, no_lmtp).unwrap().into_iter().collect();
+            v.sort();
+            v
+        };
+        assert_eq!(found(false), ["<appended@x>"]);
+        assert_eq!(found(true), ["<appended@x>", "<pending@x>"]);
     }
 
     #[test]

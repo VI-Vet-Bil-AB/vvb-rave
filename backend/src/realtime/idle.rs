@@ -214,6 +214,9 @@ impl Drop for StateGuard {
     }
 }
 
+/// How recent a fetch must be for its mail to count as stored by APPEND
+/// (`appended_for_filters`): new mail is seen within minutes of arriving.
+const APPENDED_WITHIN: i64 = 24 * 3600;
 const AUTH_FAILED: &str = "IDLE login rejected";
 /// Wait after a rejected login before trying the same password again.
 const AUTH_RETRY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
@@ -583,17 +586,34 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
     // applying rules here too would act on it twice.
     let mut run_rules = (!rules.is_empty() && !crate::sieve::server_mode(config))
         .then(|| crate::filters::ForwardGuard::new(config, &creds.email, user_hash));
+    // Mail another account fetched and stored by IMAP APPEND (no LMTP) never
+    // passed the server's Sieve: the rules pushed there run here for it.
+    let appended: HashSet<u32> = match crate::fetch::global() {
+        Some(fetch) if sieve_active && run_rules.is_some() => {
+            let ids: Vec<String> = new_messages.iter().filter_map(|m| m.message_id.clone()).collect();
+            let no_lmtp = fetch.lmtp_for(&creds.email).is_none();
+            let now = chrono::Utc::now().timestamp();
+            let found = if ids.is_empty() {
+                HashSet::new()
+            } else {
+                db::pool::with_user_db(db_pool_manager, user_hash, move |c| db::fetch_accounts::appended_for_filters(c, &ids, now, APPENDED_WITHIN, no_lmtp))
+                    .await
+                    .unwrap_or_default()
+            };
+            new_messages.iter().filter(|m| m.message_id.as_ref().is_some_and(|id| found.contains(id))).map(|m| m.uid).collect()
+        }
+        _ => HashSet::new(),
+    };
+    // Whether Rave runs this rule for some of the new mail.
+    let runs_here = |r: &db::filters::FilterRule| !(sieve_active && crate::sieve::is_sieve_capable(r)) || !appended.is_empty();
     // A rule Rave runs itself that looks at the body needs the body: the
     // cached preview is often empty for new mail and at most 200 characters.
     let needs_body = rules.iter().any(|r| {
-        r.enabled
-            && r.raw.is_none()
-            && !(sieve_active && crate::sieve::is_sieve_capable(r))
-            && r.conditions.iter().any(|c| matches!(c.field.as_str(), "body" | "subject_or_body"))
+        r.enabled && r.raw.is_none() && runs_here(r) && r.conditions.iter().any(|c| matches!(c.field.as_str(), "body" | "subject_or_body"))
     });
     // "Marked as spam" reads a header the cache does not keep: asked of the
     // server once per chunk, for the rules Rave runs itself.
-    let needs_spam_mark = db::filters::uses_marked_spam(rules.iter().filter(|r| !(sieve_active && crate::sieve::is_sieve_capable(r))));
+    let needs_spam_mark = db::filters::uses_marked_spam(rules.iter().filter(|r| runs_here(r)));
 
     // In chunks, the new-mail mark moving after each one (see NEW_MAIL_CHUNK).
     // Announced once for the whole batch, so a backlog is one notice (and
@@ -706,7 +726,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
             };
 
             for rule in matched {
-                if sieve_active && crate::sieve::is_sieve_capable(&rule) {
+                if sieve_active && crate::sieve::is_sieve_capable(&rule) && !appended.contains(&msg.uid) {
                     // The server ran it; its stop holds for the rules after it here too.
                     if rule.stop_processing {
                         break;
