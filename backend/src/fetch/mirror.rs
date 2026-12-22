@@ -6,8 +6,10 @@
 //!   the Trash emptied, a deleted folder, or gone from the Trash: the
 //!   deliberate deletion records of V071) since mirroring was turned on, with
 //!   no copy left here; with the Trash level also one whose every copy here
-//!   is in the Trash. Moved back out of the Trash before the next run, it is
-//!   no longer a candidate and nothing happens. Mail already in the Trash
+//!   is in the Trash. Copies that are another connected account's (what it
+//!   sent, in Sent; what it fetched for itself) do not count either way
+//!   (`db::fetch_accounts::MirrorOwners`, #157). Moved back out of the Trash
+//!   before the next run, it is no longer a candidate and nothing happens. Mail already in the Trash
 //!   here when mirroring (or its Trash level) was turned on is never a
 //!   candidate (`settle_trashed_before`): it was put there before the user
 //!   chose to have that reach the source.
@@ -46,7 +48,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use super::cleanup::trash_for;
-use super::matching::{local_copies, same_message};
+use super::matching::{same_message, uncached_copies};
 use super::remote::{can_move, RemoteSession};
 use super::{codes, now, FetchError, FetchService};
 use crate::db;
@@ -185,17 +187,21 @@ pub async fn plan(svc: &FetchService, user_hash: &str, account: &FetchAccount, s
     p.capped = candidates.len() >= MAX_PER_RUN;
 
     // Deleted for good, but is a copy left in a folder the cache does not
-    // fully hold? Then it is not deleted here.
+    // fully hold? Then it is not deleted here, unless the copy is in Sent and
+    // another account sent it (`MirrorOwners`; the cache's copies were
+    // judged by `mirror_candidates`).
     let creds = svc.local_login(user_hash);
     let deleted_keys: Vec<String> = candidates.iter().filter(|c| c.reason == MirrorReason::Deleted).map(|c| c.message_key.clone()).collect();
+    let owners = user_db(svc, user_hash, move |c| db::fetch_accounts::MirrorOwners::load(c, id)).await?;
     let mut searches = 0usize;
-    let copies = local_copies(svc, user_hash, creds.as_ref(), &deleted_keys, &mut searches).await?;
+    let copies = uncached_copies(svc, user_hash, creds.as_ref(), &deleted_keys, &mut searches, |c| !owners.sent_by_other(c)).await?;
     candidates.retain(|c| {
-        let here = c.reason == MirrorReason::Deleted && copies.contains_key(&c.message_key);
-        if here {
+        let here = (c.reason == MirrorReason::Deleted).then(|| copies.get(&c.message_key)).flatten();
+        if let Some(copy) = here.and_then(|h| h.first()) {
+            tracing::debug!(account = id, ledger = c.ledger_id, folder = %copy.folder, "Delete at the source: a copy is still here, kept");
             p.still_here += 1;
         }
-        !here
+        here.is_none()
     });
     if candidates.is_empty() {
         return Ok(p);

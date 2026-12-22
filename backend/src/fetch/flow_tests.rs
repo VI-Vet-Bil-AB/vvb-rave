@@ -1170,6 +1170,55 @@ async fn other_servers_mirror_from_the_fetched_folder() {
     }
 }
 
+/// #157: mail one connected account sent to another through Rave has the
+/// sender's copy in Sent here. Deleting the received copy here still deletes
+/// it at the receiving account's source; a copy left in a folder the cache
+/// does not fully hold still keeps a message.
+#[tokio::test]
+async fn another_accounts_sent_copy_does_not_keep_a_deletion_at_the_source() {
+    let e = env();
+    let remote = FakeRemote::gmail();
+    let header = crate::imap::client::ImapMessageHeader {
+        uid: 1, subject: None, from: vec![crate::imap::client::EmailAddress { name: None, address: "carol@example.com".into() }], to: vec![],
+        date: None, date_epoch: 1, flags: vec![], has_attachments: false, size: 10, message_id: Some("<kept@x>".into()),
+        in_reply_to: None, references: None, cc: vec![], reaction: None, fetched_from: None, delivered_to: vec![], arrived: None,
+    };
+    // The Sent copy is also found by a search on the server here (Sent is not
+    // fully loaded), as is a copy of the other message in Archive.
+    let local = Arc::new(MockImapClient::new().with_server_message_id("Sent", "<m@x>"));
+    local.add_server_message("Archive", header);
+    let svc = service_with(Arc::clone(&e.db), remote.clone(), None, local.clone());
+    svc.note_session(USER, local_creds());
+    add_account(&svc, AccountFields { name: "Work".into(), username: "alice@example.com".into(), ..fields(false, None) }).await;
+    let home = add_account(&svc, AccountFields { name: "Home".into(), ..fields(false, None) }).await;
+    let home = mirror_level(&svc, home.id, fa::mirror::DELETED, now() - 60).await;
+    let m = remote.add_from("[Gmail]/All Mail", "alice@example.com", "<m@x>", "From work", 1);
+    ledger_row(&svc, &remote, home.id, "[Gmail]/All Mail", m, "<m@x>", "lmtp").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", m, "INBOX", 1, "<m@x>").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", m, "Sent", 1, "<m@x>").await;
+    let kept = remote.add("[Gmail]/All Mail", Some("<kept@x>"), "Kept", 1, &[]);
+    ledger_row(&svc, &remote, home.id, "[Gmail]/All Mail", kept, "<kept@x>", "lmtp").await;
+    cache_copy(&svc, &remote, "[Gmail]/All Mail", kept, "INBOX", 2, "<kept@x>").await;
+    db::pool::with_user_db(&svc.db, USER, |c| {
+        for name in ["Sent", "Archive"] {
+            let flags = if name == "Sent" { "\\Sent" } else { "" };
+            db::folders::upsert_folder(c, UpsertFolderParams { name, delimiter: Some("/"), parent: None, flags_csv: flags, is_subscribed: true, total_count: 5, unread_count: 0, uid_validity: 1, highest_modseq: 0 })?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    delete_for_good(&svc, "INBOX", 1, now()).await;
+    delete_for_good(&svc, "INBOX", 2, now()).await;
+
+    let p = svc.cleanup_now(USER, home.id, None, false).await.unwrap().mirror.unwrap();
+    assert_eq!((p.deleted, p.still_here), (1, 1), "{p:?}");
+    assert_eq!(p.items[0].subject, "From work");
+    run_account(&svc, USER, &home).await.unwrap();
+    assert_eq!(moves(&remote), vec![("[Gmail]/All Mail".to_string(), vec![m], "[Gmail]/Trash".to_string())]);
+    assert_eq!(mirror_results(&svc).await, vec![("<m@x>".into(), Some("moved".into())), ("<kept@x>".into(), None)]);
+}
+
 /// #36: with mirroring on, a deletion of today's mail goes on the next run;
 /// with it off the age policy alone decides, and today's mail stays.
 #[tokio::test]
