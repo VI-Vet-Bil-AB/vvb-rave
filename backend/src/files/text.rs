@@ -282,6 +282,8 @@ impl Indexer {
                 continue;
             }
             let ct = crate::search::mime::effective_type(&d.mime, Some(&d.name));
+            // The bytes read, for a searchable PDF of them (`super::searchable`).
+            let mut read_data: Option<Vec<u8>> = None;
             let outcome = if !x.allows(&ct, d.size.max(0) as u64) {
                 Outcome::Nothing
             } else {
@@ -296,7 +298,10 @@ impl Indexer {
                     Ok(data) => {
                         let deadline = std::time::Instant::now() + x.timeout();
                         match x.extract_by(&data, &ct, MAX_TEXT, Some(deadline), None).await {
-                            Ok(text) => Outcome::Text(text),
+                            Ok(text) => {
+                                read_data = Some(data);
+                                Outcome::Text(text)
+                            }
                             Err(ExtractError::Unreadable(_)) => Outcome::Nothing,
                             // Not the file's fault: nothing recorded, later.
                             Err(ExtractError::Busy) => return Ok(if read > 0 { Turn::Read(read) } else { Turn::Paused }),
@@ -309,8 +314,23 @@ impl Indexer {
                 }
             };
             let (ix3, sha) = (ix.clone(), d.sha.clone());
+            let text = match &outcome {
+                Outcome::Text(t) => Some(t.clone()),
+                _ => None,
+            };
             tokio::task::spawn_blocking(move || ix3.set_result(&sha, &outcome)).await.map_err(|e| e.to_string())??;
             read += 1;
+            // Scans and photos of documents: a searchable PDF, when the user
+            // wants one (Settings → Files), with the OCR.
+            if let (Some(data), Some(text), Some(maker), Some(ocr)) = (read_data, text, super::searchable::global(), x.ocr.as_deref()) {
+                let made = maker.after_read(&store, super::searchable::Read { user, sha: &d.sha, content_type: &ct, data: &data, text: &text }, ocr).await;
+                match made {
+                    super::searchable::Outcome::Made(n) => tracing::info!(files = n, "Files: a scan was made a searchable PDF"),
+                    super::searchable::Outcome::QuotaFull => tracing::info!("Files: no searchable PDF of a scan, the quota is full; the original stays"),
+                    super::searchable::Outcome::Failed(e) => tracing::info!(error = %e, "Files: making a searchable PDF failed; the original stays"),
+                    super::searchable::Outcome::Skipped(why) => tracing::debug!(why = %why, "Files: no searchable PDF"),
+                }
+            }
             tokio::time::sleep(PAUSE).await;
         }
         Ok(if read > 0 { Turn::Read(read) } else { Turn::Idle })
