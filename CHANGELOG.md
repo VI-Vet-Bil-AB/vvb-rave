@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Importing a whole account into a delivery folder.** The Gmail and IMAP whole-account imports put the other account's inbox into your Inbox even when the account has a *Deliver to folder*; they now use that folder (made when missing), as fetched mail does. Sent, Archive, Junk, Trash and other folders go where they did. With LMTP and *Apply my filters* on, the inbox still goes to the Inbox. ([#158](https://github.com/henrikekblad/rave/issues/158))
+
 ## [0.25.0] – 2026-12-22
 
 ### Added

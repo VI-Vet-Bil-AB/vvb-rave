@@ -668,8 +668,8 @@ ongoing fetch of new mail.
 - Rave reads Gmail's **All Mail** (found by its `\All` mark, so the localised name, e.g.
   `[Gmail]/Alla mail`, works), where every message is once whatever its labels. Spam and Trash are
   not in All Mail and are not imported.
-- Where it goes: mail with the Inbox label to the **Inbox**, sent mail to **Sent** (mail that is
-  both, to the Inbox), everything else to **Archive** (made if missing). Mail Gmail filed under an
+- Where it goes: mail with the Inbox label to the **Inbox** (or the account's *Deliver to folder*,
+  see below), sent mail to **Sent** (mail that is both, to the Inbox), everything else to **Archive** (made if missing). Mail Gmail filed under an
   inbox category (Promotions, Social, Updates, Forums) goes to Archive with the category as a tag,
   so the Inbox here does not get years of newsletters. **Drafts** are skipped and counted.
 - **Labels become tags** (stored as IMAP keywords, so other mail programs see them too; nested
@@ -735,7 +735,9 @@ progress and summary on the card, nothing twice); what differs:
 
 - **The folders.** Before it starts, the card lists the account's folders with their number of
   messages and the folder each goes to here, each with a tick box:
-  - the inbox goes to the **Inbox**; **Sent**, **Archive**, **Junk** and **Trash** go to the folders
+  - the inbox goes to the **Inbox**, or to the account's *Deliver to folder* when it has one (made
+    when missing; with LMTP and *Apply my filters* on, the Inbox as before)
+    ([#158](https://github.com/henrikekblad/rave/issues/158)); **Sent**, **Archive**, **Junk** and **Trash** go to the folders
     here with the same use, found by their SPECIAL-USE mark (`\Sent`, `\Archive`, ...) or, on servers
     without it, by a well-known name (`Sent Items`, `Deleted Messages`, `INBOX.Junk`, `Skickat`, ...);
   - every other folder goes to a folder of the **same name** here, made when it is missing, with
