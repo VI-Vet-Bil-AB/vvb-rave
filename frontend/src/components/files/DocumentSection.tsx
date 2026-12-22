@@ -20,6 +20,15 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DocChange, DocFieldDef, DocFieldValue, FileDocument } from "@/types/docFields";
 
+/**
+ * Whether a date field's value is one to save: none, or a whole date. While
+ * the year is typed a browser's date field passes 0002-…, 0020-…, 0202-…,
+ * each of which would be saved (and could land after the real one).
+ */
+export function savableDate(v: string): boolean {
+  return v === "" || /^[1-9]\d{3}-\d{2}-\d{2}$/.test(v);
+}
+
 const FIELD = "w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
 
 /**
@@ -80,7 +89,7 @@ function FieldEditor({ def, value, onSet }: { def: DocFieldDef; value: DocFieldV
         </select>
       );
     case "date":
-      return <DateTimeField dateOnly ariaLabel={label} className={FIELD} value={v} onChange={(x) => onSet(x || null)} />;
+      return <DateTimeField dateOnly ariaLabel={label} className={FIELD} value={v} onChange={(x) => savableDate(x) && onSet(x || null)} />;
     case "monetary": {
       const currency = value?.currency || def.currency;
       return (
@@ -177,7 +186,7 @@ export function DocumentSection({ fileId }: { fileId: number }) {
           {t("date")}
         </label>
         <div className="flex min-w-0 items-center gap-1">
-          <DateTimeField id={`doc-date-${fileId}`} dateOnly className={FIELD} value={doc.date ?? ""} onChange={(v) => set({ date: v || null })} />
+          <DateTimeField id={`doc-date-${fileId}`} dateOnly className={FIELD} value={doc.date ?? ""} onChange={(v) => savableDate(v) && set({ date: v || null })} />
           <Button
             variant="ghost"
             size="icon-sm"

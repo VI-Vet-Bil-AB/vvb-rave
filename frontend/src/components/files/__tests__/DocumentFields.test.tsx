@@ -83,6 +83,11 @@ describe("the Document section of a file's details", () => {
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-04-01" } });
     expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { date: "2026-04-01" } });
 
+    // The year as it is typed (a browser's date field passes each step): not saved.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "0002-04-01" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "0202-04-01" } });
+    expect(m.patch).toHaveBeenCalledTimes(1);
+
     fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "2" } });
     expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { type_id: 2 } });
     fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "" } });
