@@ -844,16 +844,17 @@ pub fn delete_note(conn: &Connection, file_id: i64, note_id: i64) -> R<()> {
 }
 
 /// Files waiting for their date and rules: added since the document fields
-/// came (`doc_fields_since`), live, not processed yet; oldest first.
-pub fn unprocessed(conn: &Connection, limit: usize) -> R<Vec<i64>> {
+/// came (`doc_fields_since`), live, not processed yet; oldest first, those
+/// after file `after` (0: from the first).
+pub fn unprocessed(conn: &Connection, after: i64, limit: usize) -> R<Vec<i64>> {
     let since: Option<String> = conn.query_row("SELECT value FROM user_meta WHERE key = 'doc_fields_since'", [], |r| r.get(0)).optional()?;
     let Some(since) = since.and_then(|s| s.parse::<i64>().ok()) else { return Ok(Vec::new()) };
     let mut st = conn.prepare(
         "SELECT f.id FROM files f LEFT JOIN file_documents d ON d.file_id = f.id
-         WHERE f.kind = 'file' AND f.trashed_at IS NULL AND f.created_at >= ?1 AND d.processed_at IS NULL
+         WHERE f.kind = 'file' AND f.trashed_at IS NULL AND f.created_at >= ?1 AND d.processed_at IS NULL AND f.id > ?3
          ORDER BY f.id LIMIT ?2",
     )?;
-    let rows = st.query_map(params![since, limit as i64], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+    let rows = st.query_map(params![since, limit as i64, after], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
     Ok(rows)
 }
 

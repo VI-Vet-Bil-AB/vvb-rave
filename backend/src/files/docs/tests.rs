@@ -296,6 +296,24 @@ fn new_files_get_their_date_and_rules_once_after_their_text_is_read() {
 }
 
 #[test]
+fn files_read_out_of_order_are_not_held_back_by_older_waiting_ones() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let invoice = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(invoice))]), 1).unwrap();
+    // More files still waiting for their text than one batch, all older
+    // than the one the reader (going by priority) has read already.
+    for i in 0..60 {
+        file(&c, None, &format!("waiting-{i}.pdf"));
+    }
+    let read = file(&c, None, "read.pdf");
+    let texts = |id: i64| Some(if id == read { doc(id, DONE, "Faktura") } else { doc(id, PENDING, "") });
+    let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
+    assert_eq!(p.files, [read]);
+    assert_eq!(ds::document(&c, read).unwrap().summary.doc_type.as_deref(), Some("Invoice"));
+}
+
+#[test]
 fn rules_see_the_sender_of_the_mail_a_file_came_from() {
     let c = conn();
     c.execute("INSERT INTO folders (name) VALUES ('INBOX')", []).unwrap();
