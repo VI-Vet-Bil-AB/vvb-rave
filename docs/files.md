@@ -155,6 +155,24 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
 - **Trash**: deleted files and folders (with what is in them) stay 30 days and can be restored
   where they were, or emptied at once. Deleting a folder for good leaves what was deleted from
   it before: that keeps its own entry in the trash.
+- **Keep files for years (retention lock)**: for bookkeeping, a folder can keep what is in it
+  for a number of years. In the folder's details (the ⓘ button), *Keep files…* → *Keep files
+  for a number of years* (1 to 30). Each file in it, subfolders included, is then kept until the
+  end of the year it was added, plus that many years (the Swedish rule for receipts: added in
+  March 2026 with 7 years, kept until 1 January 2034). Until then it cannot be deleted (moved to
+  the trash, deleted for good, or emptied from the trash: *Empty trash* leaves it and says how
+  many stayed), moved out of the folder or into one with a shorter lock, and none of its versions
+  is removed: the hourly version pruning skips it, so every save stays. Renaming, tags, moving
+  within the folder and new versions are fine, and the locked folder itself can be renamed or
+  moved: its lock goes with it. A file that went to the trash from the folder
+  before the lock was set is kept there too. The lock holds the same way over WebDAV and for AI
+  agents; the details of a held file say until when, and its folder shows a lock in the list.
+  Setting a lock or a longer one is free; a shorter one or turning it off asks for your
+  password again (and your second step), and every change is in Settings → Activity. Settings →
+  Files lists the folders with a lock. A server administrator can lift a lock (Settings → Users
+  → ⋯ → *Retention locks*), which shows in your Activity log and the administrators' log.
+  Desktop scratch files (`.DS_Store`, `~$name`, ...) are never held. It is not a WORM store: an
+  administrator with access to the server's disks can still remove files.
 - **Tags**: the same tags as mail, one list for both. *Save to Files* from a mail attachment
   (the folder button beside each attachment of a message, in its preview, and in *Mail
   attachments*) copies the message's tags and keeps a link back to the message; the default
@@ -180,6 +198,13 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   then text matches with the words around the match marked; `content:` searches the text only,
   `name:` the name only. Files you already had are read in the background after the upgrade
   (Settings → Status shows how many wait, and then how many have text that search finds).
+  `sort:name`, `sort:newest`, `sort:oldest`, `sort:largest`, `sort:smallest` or `sort:type` lists
+  the results in that order instead of the best match first.
+- **Saved views**: the bookmark beside the search keeps the search under a name, with its order
+  (*Order* in the dialog writes `sort:`) and its folder (`in:Receipts/2026` in the search). The
+  views are listed in the sidebar under *Saved views*, on every device; a click shows what
+  matches now, × removes one, and Settings → Files lists them too. They are saved searches of
+  their own kind, apart from mail's and chat's.
 - **Mail attachments** as a place of their own: every attachment of the mail Rave has cached,
   newest first, by message (a row that opens) or as one list, filtered by type, sender, date and
   connected account, with the message's tags shown as inherited, *Show message* and *Save to
@@ -203,6 +228,15 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   message, or a conversation's history, [chat](chat.md)) or what was deleted in the chat.
   Nothing is copied: the files come from the chat when opened. They are found through the chat
   search index, so a chat's files show once its history has been read.
+- **The same file twice**: when you upload a file, or save one with *Save to Files* (from mail,
+  chat, a picture in a message or Immich), whose bytes are already a file in My files (not in
+  the trash), the upload tray says *Already in Files:* with its path, *Open* to go to it and
+  *Upload anyway* to add the copy (*Save anyway* for a save). Uploading a folder stops at the
+  first such file; what came before it is stored. Automatic ways in do not ask: the filter
+  action *Save attachments to Files* and the Google Drive and Takeout imports skip a file Files
+  already has, and say so (the import's summary lists them as *already in Files*). Over
+  [WebDAV](#mount-on-your-computer-webdav) a copy is stored as asked, as on any drive. A new
+  version of a file, a copy made in Files and what the editors save are never asked about.
 - **Storage**: the same bytes are stored once per user (a file saved twice, or a version that
   goes back to earlier content, takes no more room). A quota per user (5 GB by default) counts
   versions and the trash. Uploads stream to disk, so large files need no memory. Downloads are
@@ -236,7 +270,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
     archive is uploaded; after that, upload it again (what it brought stays, and only what is
     missing comes).
   - When it is done, a summary stays: files imported, how much, and what was not imported and
-    why. One import runs at a time.
+    why (a file whose content is already in My files is skipped as *already in Files*). One
+    import runs at a time.
 
 ## Immich
 
@@ -394,6 +429,14 @@ What a drive does with your files:
 - Locks are honoured (Office and Finder lock what they open) but kept in memory: a restart of
   Rave forgets them and clients lock again. Extra properties a client sets (Windows' file times)
   are accepted but not stored; files show Rave's modification time.
+- **A folder's retention lock** ([above](#working-with-files)) holds over WebDAV too: deleting a
+  held file, or moving it out of its folder, is refused (403, shown as *permission denied* or
+  *access denied*). Saving keeps working: a new version is added and the old ones stay, and the
+  temporary-file save of Word and LibreOffice goes through. Word's leftover `~WRLnnnn.tmp` (the
+  original document, renamed before Word deletes it) cannot be deleted while it is held and stays
+  in the folder.
+- **No duplicate check**: a file whose bytes are already in Files is stored as asked, as on any
+  drive (the bytes are kept once).
 - The trash and older versions are not shown over WebDAV; use the web app for them.
 
 ### macOS
