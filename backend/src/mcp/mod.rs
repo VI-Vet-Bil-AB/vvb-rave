@@ -47,7 +47,7 @@ use serde_json::{Value, json};
 use crate::auth::app_tokens::{self, AppTokenState, BearerRefusal, VerifiedToken};
 use crate::auth::session::SessionState;
 use crate::imap::client::ImapCredentials;
-use crate::routes::auth::json_error;
+use crate::error::json_error;
 use crate::app::AppServices;
 use crate::routes::{ClientIp, FromTrustedProxy};
 
