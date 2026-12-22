@@ -140,7 +140,7 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
                     Some(v) => v,
                     None => {
                         let v = match (&config, &server_db) {
-                            (Some(c), Some(sdb)) => match crate::routes::oidc::policy::active(c, sdb).await {
+                            (Some(c), Some(sdb)) => match crate::auth::sso_policy::active(c, sdb).await {
                                 Ok(v) => v,
                                 Err(e) => {
                                     tracing::error!(error = %e, "Persisted session not restored: could not read SSO-only policy");
