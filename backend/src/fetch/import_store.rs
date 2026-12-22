@@ -187,8 +187,10 @@ impl Targets {
 
 /// Inbox, Sent and Archive here (Archive made when missing), and whether
 /// all three take new keywords (PERMANENTFLAGS `\*`): else labels are kept
-/// in the `X-Gmail-Labels` header only.
-pub async fn gmail_targets(svc: &FetchService, creds: &ImapCredentials, log_id: i64) -> (Targets, bool) {
+/// in the `X-Gmail-Labels` header only. `deliver_to`: the account's "deliver
+/// to folder" (made when missing), which takes the inbox's place, so the
+/// imported Inbox is where the account's new mail arrives.
+pub async fn gmail_targets(svc: &FetchService, creds: &ImapCredentials, log_id: i64, deliver_to: Option<&str>) -> (Targets, bool) {
     let local = &svc.local_imap;
     let folders = local.list_folders(creds).await.unwrap_or_default();
     let find = |attr: &str, names: &[&str]| {
@@ -198,7 +200,15 @@ pub async fn gmail_targets(svc: &FetchService, creds: &ImapCredentials, log_id: 
             .or_else(|| folders.iter().find(|f| names.iter().any(|n| f.name.eq_ignore_ascii_case(n))))
             .map(|f| f.name.clone())
     };
-    let inbox = folders.iter().find(|f| f.name.eq_ignore_ascii_case("INBOX")).map(|f| f.name.clone()).unwrap_or_else(|| "INBOX".into());
+    let inbox = match deliver_to.map(str::trim).filter(|f| !f.is_empty() && !f.eq_ignore_ascii_case("INBOX")) {
+        Some(own) => {
+            if !folders.iter().any(|f| f.name == own) && local.create_folder(creds, own).await.is_ok() {
+                tracing::info!(import = log_id, "Import: created the account's deliver folder");
+            }
+            own.to_string()
+        }
+        None => folders.iter().find(|f| f.name.eq_ignore_ascii_case("INBOX")).map(|f| f.name.clone()).unwrap_or_else(|| "INBOX".into()),
+    };
     let sent = find("\\Sent", &["Sent", "Sent Items", "Sent Messages", "Skickat"]).unwrap_or_else(|| "Sent".into());
     let archive = match find("\\Archive", &["Archive", "Arkiv"]) {
         Some(a) => a,

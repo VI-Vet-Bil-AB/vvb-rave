@@ -626,7 +626,8 @@ impl<'a> Ctx<'a> {
 
     /// The folders here (Archive made when missing) and whether they take tags.
     async fn prepare_targets(&mut self) -> Result<(), FetchError> {
-        (self.targets, self.tags_ok) = store::gmail_targets(self.svc, &self.creds, self.id).await;
+        let inbox = super::import_imap::inbox_folder(self.svc, &self.account);
+        (self.targets, self.tags_ok) = store::gmail_targets(self.svc, &self.creds, self.id, inbox).await;
         Ok(())
     }
 
