@@ -1,15 +1,20 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
+import { useSettingsTarget } from "@/lib/settingsTarget";
 import type { Identity } from "@/types/identity";
 import { emptyIdentity, IdentityForm, identityFormData, useDeleteAddress, useSaveIdentity, type ReceiveOption } from "../Identities";
 import { SendThroughForm } from "../SendThrough";
 import { fieldLabelClass, selectClass } from "../SettingsUi";
 import { signaturePreview } from "./model";
 import { RouteChip, useRouting } from "./RouteChip";
+
+/** An address's Send-through form, as a link points at it: opened in the table, then scrolled to. */
+export const sendThroughTarget = (identityId: number) => `address-${identityId}-send`;
+const SEND_THROUGH_TARGET = /^address-(\d+)-send$/;
 
 export interface OverviewRow {
   identity: Identity;
@@ -27,7 +32,9 @@ export interface OverviewRow {
  * (a chip), its signature's first words and its Reply-To. The address opens
  * its form (where it is also deleted) and the chip its Send-through form, in a
  * row below. The one place addresses are managed: the cards only count them.
- * Each row is `address-<id>`, what links to an address point at. On phones
+ * Each row is `address-<id>`, what links to an address point at, and its
+ * open Send-through form `address-<id>-send` (`sendThroughTarget`: a link
+ * there opens it, as the outgoing servers' rows do). On phones
  * each row takes two lines.
  */
 /** What + Add asked for here: an address to send from, or an address sending through another server. */
@@ -63,6 +70,18 @@ export function AccountsOverview({
   const showReplyTo = rows.some((r) => r.identity.reply_to);
   const columns = showReplyTo ? 5 : 4;
   const toggle = (id: number, form: "edit" | "send") => setOpen(open?.id === id && open.form === form ? null : { id, form });
+  // A link to an address's Send-through form (an outgoing server's row): open it here.
+  const target = useSettingsTarget((s) => s.id);
+  const targetSeq = useSettingsTarget((s) => s.seq);
+  const sendFor = Number(target?.match(SEND_THROUGH_TARGET)?.[1] ?? NaN);
+  const known = rows.some((r) => r.identity.id === sendFor);
+  useEffect(() => {
+    if (!known) return;
+    // Once per request (cleared below), like the cards a search opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpen({ id: sendFor, form: "send" });
+    useSettingsTarget.getState().clear();
+  }, [known, sendFor, targetSeq]);
 
   return (
     <div className="space-y-3">
@@ -161,7 +180,7 @@ export function AccountsOverview({
                     {showReplyTo && <td className="break-all px-3 py-2 text-muted-foreground max-md:hidden">{i.reply_to || ""}</td>}
                   </tr>
                   {open?.id === i.id && (
-                    <tr>
+                    <tr id={open.form === "send" ? sendThroughTarget(i.id) : undefined} className="scroll-mt-6">
                       <td colSpan={columns} className="px-3 pb-3">
                         {open.form === "edit" ? (
                           <IdentityForm

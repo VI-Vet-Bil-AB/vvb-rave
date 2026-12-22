@@ -4,11 +4,11 @@ import type { CalDavAccount } from "@/hooks/useCalDavAccounts";
 import { needsAttention, type RowTone } from "./CardShell";
 import type { ConnectedAccount } from "./model";
 
-/** What an account brings, as the list's filter names it. */
-export type AccountKind = "mail" | "calendar" | "contacts" | "chat" | "photos";
+/** What an account brings, as the list's filter names it; "sending": an outgoing (SMTP) server addresses send through. */
+export type AccountKind = "mail" | "sending" | "calendar" | "contacts" | "chat" | "photos";
 
 /** The filter's kinds, in its order. */
-export const ACCOUNT_KINDS: AccountKind[] = ["mail", "calendar", "contacts", "chat", "photos"];
+export const ACCOUNT_KINDS: AccountKind[] = ["mail", "sending", "calendar", "contacts", "chat", "photos"];
 
 /** One row in the list of accounts: how it is doing, what it brings, the row itself. */
 export interface AccountRow {

@@ -95,10 +95,10 @@ page below it:
   *Change key* when Immich refuses it) — and a ⋯ menu with the rest (*Rename*, *Sign-in settings*,
   *Remove*; *Sync now* for a calendar & contacts account; the bridge chat and Chat settings for a
   chat account). Rows that need you (red first, then yellow) come first, then the mailbox, then
-  the rest as added.
+  the rest as added: the mail accounts, the outgoing servers, then the other kinds.
 
   With more than eight accounts a filter sits above the list: *Needs attention (n)* (when any),
-  *All*, then *Mail*, *Calendar*, *Contacts*, *Chat* and *Photos* for the kinds you have. An
+  *All*, then *Mail*, *Sending* (the outgoing servers), *Calendar*, *Contacts*, *Chat* and *Photos* for the kinds you have. An
   account shows under every kind it brings (a Google account under Mail, Calendar and Contacts;
   tasks count as Calendar). The filter is part of the page's address (`#/settings/accounts?show=chat`),
   and *Manage in Accounts* on Settings → Calendar, Contacts and Chat opens the list filtered to
@@ -130,6 +130,15 @@ page below it:
       accounts the calendars. Calendars, task lists and address books of other providers come
       through a calendar & contacts account (CalDAV/CardDAV), a card of its own (see
       [calendar.md](calendar.md#calendar--contacts-accounts-caldavcarddav-nextcloud-icloud-fastmail-radicale)).
+  - **Outgoing servers**: the SMTP servers addresses send through (Mailgun, SendGrid, Amazon SES
+    or any other host), after the mail accounts, one row per server (per host; per host and port
+    when one host is used on two ports), made from the addresses' *Send through* settings. Nothing
+    is stored for them: each address keeps its own login, so three addresses on one Mailgun
+    account with a login each are one row, *Mailgun · 3 addresses*, with a *Sending* chip and the
+    host. Its details give the server and each address with its login; an address (or its item in
+    the ⋯ menu) opens that address's *Send through* form in the address table, where a server is
+    added, changed or left. The settings search finds them ("outgoing server", "smtp", "mailgun"):
+    the first server's row, or + Add at *Send through another server (SMTP)* when there is none.
   - **Chat accounts**: one row per account on a bridged network (a WhatsApp number, a Signal
     account), with its state as the bridge reports it, *Sign in again* when it lost its login, the
     bridge's own chat and *Remove* (see [chat.md](chat.md#signing-in-to-a-network)). Its details
@@ -152,11 +161,6 @@ page below it:
   it has no *Delete*, cannot be changed to another address, and goes when the account is removed.
   The API refuses both too (`DELETE /api/identities/{id}` answers 400 `IDENTITY_DEFAULT` or
   `IDENTITY_ACCOUNT_ADDRESS`).
-- **Outgoing servers**: the SMTP servers addresses send through (Mailgun, SendGrid, Amazon SES or
-  any other host), one card per host and login, made from the addresses' *Send through* settings
-  (nothing is stored for them: each address keeps its own login). A card lists the addresses that
-  use it, as links to their rows in the table. With none yet, the section leads to + Add at
-  *Send through another server (SMTP)*.
 
 An address always lives under the account where its mail arrives (`identities.account_id`; the
 mailbox when none), whatever it sends through: a Gmail alias that goes out through Mailgun stays on

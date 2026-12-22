@@ -34,12 +34,15 @@ import { CalDavDialog } from "./CalDavDialog";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
 import { ImmichCard, ImmichDialog, immichTone, useImmichDialog } from "./ImmichCard";
 import { MailboxCard } from "./MailboxCard";
-import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey, type AccountsContext } from "./model";
+import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey, type AccountsContext, type ConnectedAccount } from "./model";
 import { OutgoingServerCard } from "./OutgoingServerCard";
 import { ProviderIcon } from "./ProviderIcon";
-import { accountsQuery, caldavKinds, connectedKinds, filterChoices, filterRows, showOfQuery, sortRows, type AccountsShow } from "./rowOrder";
+import { accountsQuery, caldavKinds, connectedKinds, filterChoices, filterRows, showOfQuery, sortRows, type AccountRow, type AccountsShow } from "./rowOrder";
 import { useCardsOpen } from "./useCardsOpen";
 import { FeatureImportExport } from "../import/FeatureImportExport";
+
+/** The search's entry for outgoing servers (settingsRegistry): their rows in the list. */
+const OUTGOING_SERVERS_ID = "setting-outgoing-servers";
 
 /** Back from a provider's sign-in: `?fetch_oauth=<outcome>` (mail) or `?google=<outcome>` (calendar). */
 const MAIL_OUTCOMES = {
@@ -115,9 +118,9 @@ function announceOutcome(): "mail" | "calendar" | null {
  * grouped by what an account brings) and one list of accounts: the mailbox
  * on this server first, then every other account (mail, Google, Microsoft,
  * calendar & contacts, chat networks, Immich), each card with chips for what
- * it brings. Below the list what you send as: the addresses (the one place
- * they are added, edited and deleted) and the outgoing servers they send
- * through.
+ * it brings; after the mail accounts the outgoing (SMTP) servers addresses
+ * send through, one row per server. Below the list what you send as: the
+ * addresses (the one place they are added, edited and deleted).
  */
 export function AccountsSettings() {
   const t = useTranslations("settings.accounts");
@@ -218,7 +221,7 @@ export function AccountsSettings() {
   const claims: Record<string, string[]> = {
     [MAILBOX_KEY]: ["setting-mailbox", "setting-auto-empty"],
     ...Object.fromEntries(accounts.map((a) => [a.key, [`account-card-${a.key}`]])),
-    ...Object.fromEntries(servers.map((s) => [s.key, ["setting-outgoing-servers", `account-card-${s.key}`]])),
+    ...Object.fromEntries(servers.map((s) => [s.key, [`account-card-${s.key}`]])),
     ...Object.fromEntries(caldavAccounts.map((a) => [`caldav-${a.id}`, [`account-card-caldav-${a.id}`]])),
     ...Object.fromEntries(chat.cards.map((c) => [c.key, [`account-card-${c.key}`]])),
   };
@@ -234,6 +237,23 @@ export function AccountsSettings() {
     setChoosing(true);
     useSettingsTarget.getState().clear();
   }, [loading, addTarget, targetSeq]);
+  // Outgoing servers are rows in the list: a search for them goes to the
+  // first one (to + Add at another server when there is none), and a link to
+  // a row as it was per login (`account-card-smtp-<host>-<login>`) to its server's row.
+  const outgoingAt = !target
+    ? null
+    : target === OUTGOING_SERVERS_ID
+      ? servers[0]
+        ? `account-card-${servers[0].key}`
+        : addTargetId("smtp")
+      : (() => {
+          const s = servers.find((s) => s.formerKeys.some((k) => target === `account-card-${k}`));
+          return s ? `account-card-${s.key}` : null;
+        })();
+  useEffect(() => {
+    if (loading || !outgoingAt) return;
+    focusSettingsTarget(outgoingAt, useUiStore.getState().effectiveAnimationMode !== "off");
+  }, [loading, outgoingAt, targetSeq]);
   const claimedKey = claimed.join(",");
   useEffect(() => {
     if (loading || !claimedKey) return;
@@ -291,7 +311,7 @@ export function AccountsSettings() {
     setAddingAddress(kind);
     focusSettingsTarget(OVERVIEW_ID);
   };
-  // The overview's Add address and the outgoing servers' empty state: the chooser at that choice, as the feature tabs' + Add.
+  // The overview's Add address: the chooser at that choice, as the feature tabs' + Add.
   const chooseAt = (source: string) => () => {
     setPickAt(source);
     setChoosing(true);
@@ -401,6 +421,12 @@ export function AccountsSettings() {
     );
   }
 
+  const connectedRow = (a: ConnectedAccount): AccountRow => ({
+    key: a.key,
+    tone: accountTone(a, ctx, demo),
+    kinds: connectedKinds(a),
+    node: <AccountCard account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />,
+  });
   // Every account as a row; those that need the user first.
   const accountRows = sortRows([
     {
@@ -411,12 +437,16 @@ export function AccountsSettings() {
         <MailboxCard identities={mailboxIdentities} open={cardsOpen.isOpen(MAILBOX_KEY)} onToggle={() => cardsOpen.toggle(MAILBOX_KEY)} smtpDefault={smtpDefault} />
       ),
     },
-    ...accounts.map((a) => ({
-      key: a.key,
-      tone: accountTone(a, ctx, demo),
-      kinds: connectedKinds(a),
-      node: <AccountCard account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />,
+    ...accounts.filter((a) => a.mail).map(connectedRow),
+    // After the mail accounts, the servers their addresses send through (no status of their own).
+    ...servers.map((s) => ({
+      key: s.key,
+      tone: "ok" as const,
+      kinds: ["sending" as const],
+      node: <OutgoingServerCard server={s} open={cardsOpen.isOpen(s.key)} onToggle={() => cardsOpen.toggle(s.key)} />,
     })),
+    // Google accounts without mail (calendars, contacts, tasks).
+    ...accounts.filter((a) => !a.mail).map(connectedRow),
     ...caldavAccounts.map((a) => ({
       key: `caldav-${a.id}`,
       tone: caldavTone(a),
@@ -455,9 +485,9 @@ export function AccountsSettings() {
   const shownRows = filterRows(accountRows, filter.show);
   const filterOn = accountRows.length > LIST_FILTER_FROM || filter.show !== "all";
   const showLabel = (v: AccountsShow) =>
-    v === "all" ? t("filterAll") : v === "attention" ? t("filterAttention", { count: filter.attention }) : t(`parts.${v}`);
+    v === "all" ? t("filterAll") : v === "attention" ? t("filterAttention", { count: filter.attention }) : v === "sending" ? t("chipSending") : t(`parts.${v}`);
 
-  const nothingYet = accounts.length === 0 && caldavAccounts.length === 0 && !immichAccount && chat.cards.length === 0;
+  const nothingYet = accounts.length === 0 && servers.length === 0 && caldavAccounts.length === 0 && !immichAccount && chat.cards.length === 0;
 
   return (
     <SettingsPage
@@ -532,25 +562,6 @@ export function AccountsSettings() {
       >
         <AccountsOverview rows={rows} receiveOptions={receiveOptions} adding={addingAddress} onAddDone={() => setAddingAddress(null)} />
       </SettingsSection>
-
-      {identitySmtp && (
-        <SettingsSection id="setting-outgoing-servers" title={t("outgoing")} description={t("outgoingDescription")} card={false}>
-          {servers.length === 0 ? (
-            <div className="space-y-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              <p>{t("outgoingHint")}</p>
-              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={chooseAt("smtp")} data-testid="outgoing-add">
-                {t("outgoingAdd")}
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {servers.map((s) => (
-                <OutgoingServerCard key={s.key} server={s} open={cardsOpen.isOpen(s.key)} onToggle={() => cardsOpen.toggle(s.key)} />
-              ))}
-            </div>
-          )}
-        </SettingsSection>
-      )}
 
       {choosing && (
         <AddChooser
