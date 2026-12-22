@@ -73,6 +73,22 @@ describe("MessageBody", () => {
     expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getByText("https://example.net/c").tagName).toBe("CODE");
   });
+  it("draws a bridged card's colour as its quote's bar", () => {
+    render(
+      <MessageBody
+        body="x"
+        formatted={'<blockquote data-mx-border-color="#a30200"><b>Pipeline failed</b> https://example.com/p/1</blockquote><blockquote>plain</blockquote>'}
+      />,
+    );
+    const [card, plain] = [...screen.getByTestId("chat-html").querySelectorAll("blockquote")];
+    expect(["rgb(163, 2, 0)", "#a30200"]).toContain(card.style.borderLeftColor);
+    expect(card.style.borderLeftWidth).toBe("3px");
+    expect(card.hasAttribute("data-mx-border-color")).toBe(false);
+    // The address in it still becomes a link (the HTML is parsed again for that).
+    expect(screen.getByRole("link", { name: "https://example.com/p/1" })).toBeTruthy();
+    expect(plain.hasAttribute("style")).toBe(false);
+  });
+
   it("leaves mention links alone without a handler", () => {
     render(<MessageBody body="Hi" formatted={'<a href="https://matrix.to/#/@bo:example.com">Bo</a>'} />);
     expect(fireEvent.click(screen.getByRole("link", { name: "Bo" }))).toBe(true);

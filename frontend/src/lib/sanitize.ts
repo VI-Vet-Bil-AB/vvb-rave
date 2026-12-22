@@ -219,6 +219,14 @@ const CHAT_TAGS = [
   "table", "thead", "tbody", "tr", "th", "td",
 ];
 
+/**
+ * The attribute a bridge puts on a quoted attachment (a Slack app's card) for
+ * its coloured bar, a `#rrggbb` value; Slack's `good`/`danger` come as hex.
+ * Kept on `<blockquote>` only and turned into its left border's colour.
+ */
+export const QUOTE_COLOUR_ATTR = "data-mx-border-color";
+const QUOTE_COLOUR = /^#[0-9a-fA-F]{6}$/;
+
 /** Links only to the web and mail. */
 const CHAT_LINK = /^(?:https?|mailto):/i;
 
@@ -267,6 +275,15 @@ function getChatPurifier(): Purifier {
       if (lang) (node as Element).setAttribute("class", lang[1]);
       else (node as Element).removeAttribute("class");
     }
+    // A card's colour: a strict hex on a quote becomes its bar's colour (the
+    // only style chat HTML gets); anything else goes.
+    const colour = (node as Element).getAttribute?.(QUOTE_COLOUR_ATTR);
+    if (colour != null) {
+      (node as Element).removeAttribute(QUOTE_COLOUR_ATTR);
+      if (node.nodeName === "BLOCKQUOTE" && QUOTE_COLOUR.test(colour)) {
+        (node as Element).setAttribute("style", `border-left-color:${colour};border-left-width:3px`);
+      }
+    }
     if (node.nodeName !== "A") return;
     const el = node as Element;
     const href = el.getAttribute("href");
@@ -290,13 +307,16 @@ function getChatPurifier(): Purifier {
 /**
  * A chat message's HTML (Matrix `formatted_body`) made safe to show: only
  * simple formatting (CHAT_TAGS), no attributes but a link's http(s)/mailto
- * href and a code block's `language-x` class (no style or colour on span/font), no images; anything else becomes
- * its text.
+ * href, a code block's `language-x` class and a quote's bar colour from
+ * {@link QUOTE_COLOUR_ATTR} (no other style or colour), no images; anything
+ * else becomes its text.
  */
 export function sanitizeChatHtml(html: string): string {
   return getChatPurifier().sanitize(html, {
     ALLOWED_TAGS: CHAT_TAGS,
-    ALLOWED_ATTR: ["href", "class"],
+    ALLOWED_ATTR: ["href", "class", QUOTE_COLOUR_ATTR],
+    // Not a link: its value is checked in the hook above, not against CHAT_LINK.
+    ADD_URI_SAFE_ATTR: [QUOTE_COLOUR_ATTR],
     ALLOWED_URI_REGEXP: CHAT_LINK,
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,

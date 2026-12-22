@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { misleadingHost, sanitizeChatHtml, sanitizeHtml } from "@/lib/sanitize";
+import { misleadingHost, QUOTE_COLOUR_ATTR, sanitizeChatHtml, sanitizeHtml } from "@/lib/sanitize";
 
 const dom = (html: string) => {
   const div = document.createElement("div");
@@ -38,6 +38,27 @@ describe("sanitizeChatHtml", () => {
     expect([...d.querySelectorAll("td")].map((td) => td.textContent)).toEqual(["Branchmain", "Commitabc"]);
     expect(d.querySelector("table")?.attributes).toHaveLength(0);
     expect(d.querySelector("blockquote > sup")?.textContent).toBe("ci | Dec 08");
+  });
+
+  it("turns a card's hex colour on a quote into its bar, and nothing else", () => {
+    const d = dom(`<blockquote ${QUOTE_COLOUR_ATTR}="#2EB886"><b>Pipeline #1 passed</b></blockquote><blockquote>plain</blockquote>`);
+    const [card, plain] = [...d.querySelectorAll("blockquote")];
+    expect(card.getAttribute("style")).toBe("border-left-color:#2EB886;border-left-width:3px");
+    expect(card.style.borderLeftColor).not.toBe("");
+    // The bridge's attribute itself is not passed on.
+    expect(card.hasAttribute(QUOTE_COLOUR_ATTR)).toBe(false);
+    expect(plain.attributes).toHaveLength(0);
+  });
+
+  it("drops a quote colour that is not a strict #rrggbb, or not on a quote", () => {
+    for (const bad of ["red", "#f00", "#2eb886;background:url(x)", "#2eb886 x", "#2eb88g", "#2eb8861", "rgb(0,0,0)", "var(--x)"]) {
+      const d = dom(`<blockquote ${QUOTE_COLOUR_ATTR}="${bad}">q</blockquote>`);
+      expect(d.querySelector("blockquote")?.attributes, bad).toHaveLength(0);
+    }
+    const d = dom(
+      `<p ${QUOTE_COLOUR_ATTR}="#a30200">p</p><span ${QUOTE_COLOUR_ATTR}="#a30200">s</span><a href="https://example.com" ${QUOTE_COLOUR_ATTR}="#a30200">a</a><blockquote style="border-left-color:#a30200;background:red">q</blockquote><blockquote data-mx-color="#a30200" data-other="#a30200">r</blockquote>`,
+    );
+    expect(d.querySelectorAll(`[${QUOTE_COLOUR_ATTR}], [style], [data-mx-color], [data-other]`)).toHaveLength(0);
   });
 
   it("forces link attributes and allows only http(s) and mailto", () => {
