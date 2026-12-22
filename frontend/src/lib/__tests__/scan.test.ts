@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cleanScanName, lastScanFolder, rememberScanFolder, scanStamp, scanUploadItems } from "../scan";
+import { cleanScanName, lastScanFolder, rememberScanFolder, scanProblem, scanStamp, scanUploadItems } from "../scan";
 
 describe("scan names and folder", () => {
   beforeEach(() => localStorage.clear());
@@ -33,5 +33,14 @@ describe("scan names and folder", () => {
     expect(lastScanFolder()).toBeNull();
     localStorage.setItem("rave-scan-folder", "nonsense");
     expect(lastScanFolder()).toBeUndefined();
+  });
+
+  it("says nothing for a cancelled scan, why for the rest", () => {
+    expect(scanProblem("ok")).toBeNull();
+    expect(scanProblem("cancelled")).toBeNull();
+    expect(scanProblem("too-large")).toBe("tooLarge");
+    expect(scanProblem("busy")).toBe("busy");
+    expect(scanProblem("unsupported")).toBe("unsupported");
+    expect(scanProblem("error")).toBe("failed");
   });
 });

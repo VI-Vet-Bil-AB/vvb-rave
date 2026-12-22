@@ -5,6 +5,7 @@
  */
 
 import type { UploadItem } from "@/lib/filesUpload";
+import type { ScanStatus } from "@/lib/nativeBridge";
 
 /** A scan's time for its default name: "2026-12-22 14.05" (no colon: not every file system takes one). */
 export function scanStamp(d: Date): string {
@@ -58,5 +59,22 @@ export function rememberScanFolder(folder: number | null): void {
     localStorage.setItem(LAST_FOLDER_KEY, folder === null ? "top" : String(folder));
   } catch {
     // not kept: the next scan starts in the folder open
+  }
+}
+
+/** The message for a scan that brought nothing (none when the user cancelled). */
+export function scanProblem(status: ScanStatus): "busy" | "unsupported" | "tooLarge" | "failed" | null {
+  switch (status) {
+    case "ok":
+    case "cancelled":
+      return null;
+    case "busy":
+      return "busy";
+    case "unsupported":
+      return "unsupported";
+    case "too-large":
+      return "tooLarge";
+    default:
+      return "failed";
   }
 }

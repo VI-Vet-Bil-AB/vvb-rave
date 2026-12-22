@@ -13,9 +13,8 @@ import {
   subscribePendingScan,
   takePendingScan,
   type ScanResult,
-  type ScanStatus,
 } from "@/lib/nativeBridge";
-import { cleanScanName, lastScanFolder, rememberScanFolder, scanStamp, scanUploadItems } from "@/lib/scan";
+import { cleanScanName, lastScanFolder, rememberScanFolder, scanProblem, scanStamp, scanUploadItems } from "@/lib/scan";
 import { useUiStore } from "@/stores/useUiStore";
 import { useUploadStore } from "@/stores/useUploadStore";
 import { FolderPickerDialog } from "./FolderPickerDialog";
@@ -62,23 +61,6 @@ export function useScanFlow(folderId: number | null): { run: () => void; dialog:
 
   const dialog = open ? <ScanSaveDialog {...open} onClose={() => setOpen(null)} /> : null;
   return { run, dialog };
-}
-
-/** The message for a scan that brought nothing (none when the user cancelled). */
-export function scanProblem(status: ScanStatus): "busy" | "unsupported" | "tooLarge" | "failed" | null {
-  switch (status) {
-    case "ok":
-    case "cancelled":
-      return null;
-    case "busy":
-      return "busy";
-    case "unsupported":
-      return "unsupported";
-    case "too-large":
-      return "tooLarge";
-    default:
-      return "failed";
-  }
 }
 
 /**
