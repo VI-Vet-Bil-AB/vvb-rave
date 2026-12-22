@@ -74,7 +74,8 @@ that off. Old Excel files (xls) and OpenDocument presentations (odp) download
 ([Optional: older formats](#optional-older-formats)).
 
 **Every chat bridge:** the image `ghcr.io/henrikekblad/rave-aio:full` adds Messenger, Instagram,
-Slack, LinkedIn, Bluesky and X (a 470 MB download instead of 400 MB). The catalog app does not offer `:full` yet; with the YAML below, change the image
+Slack, LinkedIn, Bluesky and X, and the document editors for Files (about a 630 MB download
+instead of 400 MB). The catalog app does not offer `:full` yet; with the YAML below, change the image
 line.
 
 <a id="optional-older-formats"></a>
@@ -106,8 +107,12 @@ Each user's files are kept under `rave/<user>/files/`, so they are in the backup
 folder and nowhere else. Each user may store 5 GB (`FILES_QUOTA_MB`, or a quota per user under
 Administration → Users), and one upload may be up to `FILES_MAX_UPLOAD_MB` (2 GB); a reverse
 proxy in front must accept bodies that large ([reverse proxy](reverse-proxy.md)). The document
-editors are not available here: they need a host name of their own, which only the
-[Docker stack](../deploy/stack/README.md#document-editors-beta) sets up.
+editors (beta) are in the `rave-aio:full` image, off until you set `RAVE_EDITORS` to `on`: they
+need an address of their own, never a path under Rave's. Either uncomment the `3104:3104` port and
+set `OFFICE_EDITOR_URL` to `http://<TrueNAS address>:3104`, or give them a second host name on
+your reverse proxy forwarded to that port (`https://office.example.com`); set `RAVE_ORIGIN` to
+the address you open Rave at. Settings → Status then shows whether your browser reaches them
+([Document editors](../deploy/aio/README.md#document-editors-beta)).
 
 ## HTTPS and use from outside
 

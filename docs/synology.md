@@ -158,8 +158,12 @@ Each user's files are kept under `docker/rave/data/rave/<user>/files/`, so they 
 folder and nowhere else. Each user may store 5 GB (`FILES_QUOTA_MB`, or a quota per user under
 Administration → Users), and one upload may be up to `FILES_MAX_UPLOAD_MB` (2 GB); a reverse
 proxy in front must accept bodies that large ([reverse proxy](reverse-proxy.md)). The document
-editors are not available here: they need a host name of their own, which only the
-[Docker stack](../deploy/stack/README.md#document-editors-beta) sets up.
+editors (beta) are in the `rave-aio:full` image, off until `RAVE_EDITORS=on` in `.env`: they need
+an address of their own, never a path under Rave's. Either uncomment the `3104:3104` port and set
+`OFFICE_EDITOR_URL=http://<NAS address>:3104`, or add a second host name in DSM's reverse proxy
+(`office.example.com`, forwarded to port 3104; publish it as `127.0.0.1:3104:3104` then); set
+`RAVE_ORIGIN` to the address you open Rave at. Settings → Status then shows whether your browser
+reaches them ([Document editors](../deploy/aio/README.md#document-editors-beta)).
 
 ## HTTPS with DSM's reverse proxy
 

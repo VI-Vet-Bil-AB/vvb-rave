@@ -102,9 +102,12 @@ Podman: [Virtualmin](virtualmin.md).
   keeping your changes; [details](../deploy/stack/README.md#upgrading)), `rave-admin update` for
   the Proxmox/LXC install; `docker compose pull && docker compose up -d` for Rave alone. Migrations run at start. Images:
   `latest`, `sha-<commit>` per build, and version tags such as `0.18.0`.
-- **Files:** off until you set `FILES_ENABLED=true`; the document editors (beta) also need the
-  `rave-office` image at a host name of its own
-  ([Document editors](../deploy/stack/README.md#document-editors-beta)).
+- **Files:** off until you set `FILES_ENABLED=true`; the document editors (beta) need an address
+  of their own: the `rave-office` image in the stack
+  ([Document editors](../deploy/stack/README.md#document-editors-beta)), `rave-admin editors
+  enable` on the LXC ([deploy/lxc](../deploy/lxc/README.md#document-editors)), `RAVE_EDITORS=on`
+  in the `rave-aio:full` image ([deploy/aio](../deploy/aio/README.md#document-editors-beta)),
+  or the CasaOS app's editors service ([CasaOS](casaos.md#files)).
 - **Configuration:** [all settings](configuration.md).
 - **Phones and desktops:** [Browser, PWA and Android app](apps.md); from outside your home:
   [remote access](remote-access.md).
