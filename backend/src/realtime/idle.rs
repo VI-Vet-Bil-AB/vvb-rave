@@ -299,10 +299,15 @@ async fn run_idle_session(
             e => format!("IDLE connect failed: {e}"),
         })?;
 
-    session
-        .select_condstore(folder)
-        .await
-        .map_err(|e| format!("IDLE SELECT failed: {e}"))?;
+    // CONDSTORE in the SELECT only where the server has it: others may answer
+    // BAD (Proton Mail Bridge), and IDLE would never start.
+    let caps = session.capabilities().await.map_err(|e| format!("IDLE CAPABILITY failed: {e}"))?;
+    let selected = if crate::imap::connection::has_condstore(&caps) {
+        session.select_condstore(folder).await
+    } else {
+        session.select(folder).await
+    };
+    selected.map_err(|e| format!("IDLE SELECT failed: {e}"))?;
 
     // IMAP NOTIFY (RFC 5465): also hear about new and removed mail in every
     // other folder on this one connection. The server then sends `* STATUS`
@@ -310,16 +315,14 @@ async fn run_idle_session(
     // like news in the selected folder, so mail that server-side filters put
     // straight into another folder shows up at once instead of within the
     // 30-second sync interval. Servers without NOTIFY keep that interval.
-    let notify = match session.capabilities().await {
-        Ok(caps) if caps.has_str("NOTIFY") => session
+    let notify = caps.has_str("NOTIFY")
+        && session
             .run_command_and_check_ok(
                 "NOTIFY SET (selected (MessageNew MessageExpunge)) (personal (MessageNew MessageExpunge))",
             )
             .await
             .map_err(|e| tracing::warn!(error = %e, "NOTIFY SET failed; other folders are polled"))
-            .is_ok(),
-        _ => false,
-    };
+            .is_ok();
 
     tracing::info!(user_hash = %user_hash, folder = %folder, notify, "IDLE session started");
     set_state(user_hash, folder, IdleState::Connected { since: unix_now() });
