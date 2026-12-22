@@ -885,14 +885,21 @@ impl GoogleCalendar {
     /// copy left alone; `needs_scope` when Google has not granted the
     /// calendar yet (the browser then asks for it, and the sync starts once
     /// it is granted).
-    pub async fn set_calendar(&self, pool: &db::pool::DbPoolManager, user_hash: &str, account_id: i64, on: bool, keep: bool) -> Result<Option<CalendarSwitch>, String> {
+    pub async fn set_calendar(
+        &self,
+        pool: &db::pool::DbPoolManager,
+        user_hash: &str,
+        account_id: i64,
+        on: bool,
+        keep: bool,
+    ) -> Result<Option<CalendarSwitch>, db::calendars::CalendarsError> {
         let scopes: Option<Option<String>> = db::pool::with_user_db(pool, user_hash, move |c| {
             c.query_row("SELECT scopes FROM google_accounts WHERE id = ?1", [account_id], |r| r.get(0)).optional().map_err(|e| e.to_string())
         })
         .await?;
         let Some(scopes) = scopes else { return Ok(None) };
         if !on {
-            let released = db::pool::with_user_db(pool, user_hash, move |c| keep::release(c, account_id, keep)).await?;
+            let released = db::pool::with_user_db(pool, user_hash, move |c| Ok(keep::release(c, account_id, keep))).await??;
             return Ok(Some(CalendarSwitch { needs_scope: false, kept_in: released.calendar_id, events: released.events }));
         }
         db::pool::with_user_db(pool, user_hash, move |c| keep::turn_on(c, account_id)).await?;
@@ -1075,7 +1082,11 @@ impl GoogleCalendar {
                 break;
             }
         }
-        let selected: Vec<(String, Option<String>)> = db::pool::with_user_db(pool, user_hash, move |conn| {
+        let selected: Vec<(String, Option<String>)> = db::pool::with_user_db(pool, user_hash, move |conn| db::write_atomic(conn, |conn| {
+            // Turned off while the list was fetched: nothing stored, nothing synced.
+            if !keep::is_on(conn, account_id)? {
+                return Ok(Vec::new());
+            }
             let ids: Vec<String> = entries.iter().filter(|c| c.deleted != Some(true)).map(|c| c.id.clone()).collect();
             for c in entries.iter().filter(|c| c.deleted != Some(true)) {
                 let summary = c.summary_override.clone().or(c.summary.clone()).unwrap_or_else(|| c.id.clone());
@@ -1110,7 +1121,7 @@ impl GoogleCalendar {
             conn.prepare("SELECT calendar_id, sync_token FROM google_calendars WHERE account_id = ?1 AND selected = 1")
                 .and_then(|mut st| st.query_map([account_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
                 .map_err(|e| e.to_string())
-        })
+        }))
         .await?;
 
         for (calendar_id, sync_token) in selected {
@@ -1181,6 +1192,11 @@ impl GoogleCalendar {
         let cal = calendar_id.to_string();
         db::pool::with_user_db(pool, user_hash, move |conn| {
             let tx = crate::db::write_tx(conn).map_err(|e| e.to_string())?;
+            // Turned off while the events were fetched (`keep::release`): the
+            // batch is dropped, or they would be back while it is off.
+            if !keep::is_on(&tx, account_id)? {
+                return Ok(());
+            }
             if full {
                 tx.execute("DELETE FROM google_events WHERE account_id = ?1 AND calendar_id = ?2", params![account_id, cal])
                     .map_err(|e| e.to_string())?;
@@ -1862,5 +1878,89 @@ mod tests {
         assert!(on.needs_scope);
         assert_eq!(hits.load(Ordering::SeqCst), 1);
         assert!(g.set_calendar(&pool, USER, 9, true, true).await.unwrap().is_none(), "no such account");
+    }
+
+    #[tokio::test]
+    async fn a_sync_in_flight_drops_what_it_fetched_when_the_calendar_is_turned_off_meanwhile() {
+        const USER: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_string_lossy().to_string();
+        crate::auth::user_data::provision_user_data(&dir, USER).unwrap();
+        let pool = Arc::new(db::pool::DbPoolManager::new(dir, 2, Duration::from_secs(600), 10));
+        db::pool::with_user_db(&pool, USER, |c| {
+            c.execute("INSERT INTO google_accounts (id, email, refresh_token_enc, access_token, access_expires) VALUES (1, 'alice@example.com', x'00', 'token', 9999999999)", [])
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .unwrap();
+        // The user turns the calendar off (keeping nothing) while Google is
+        // answering: during the list (`off_at` = "list") or the events.
+        let app = |off_at: &'static str| {
+            let off = |pool: Arc<db::pool::DbPoolManager>| async move {
+                db::pool::with_user_db(&pool, USER, |c| keep::release(c, 1, false).map_err(|e| e.to_string())).await.unwrap();
+            };
+            let (p1, p2) = (Arc::clone(&pool), Arc::clone(&pool));
+            axum::Router::new()
+                .route(
+                    "/users/me/calendarList",
+                    axum::routing::get(move || {
+                        let p = Arc::clone(&p1);
+                        async move {
+                            if off_at == "list" {
+                                off(p).await;
+                            }
+                            axum::Json(serde_json::json!({ "items": [{ "id": "primary", "summary": "Alice", "primary": true, "accessRole": "owner" }] }))
+                        }
+                    }),
+                )
+                .route(
+                    "/calendars/primary/events",
+                    axum::routing::get(move || {
+                        let p = Arc::clone(&p2);
+                        async move {
+                            if off_at == "events" {
+                                off(p).await;
+                            }
+                            axum::Json(serde_json::json!({
+                                "items": [{ "id": "e1", "status": "confirmed", "summary": "Planning",
+                                            "start": { "dateTime": "2027-01-05T08:00:00Z" }, "end": { "dateTime": "2027-01-05T09:00:00Z" } }],
+                                "nextSyncToken": "t1"
+                            }))
+                        }
+                    }),
+                )
+        };
+        let count = |table: &'static str| {
+            let pool = Arc::clone(&pool);
+            async move {
+                db::pool::with_user_db(&pool, USER, move |c| {
+                    c.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE account_id = 1"), [], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())
+                })
+                .await
+                .unwrap()
+            }
+        };
+        for off_at in ["list", "events"] {
+            db::pool::with_user_db(&pool, USER, |c| keep::turn_on(c, 1)).await.unwrap();
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let router = app(off_at);
+            tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+            let g = GoogleCalendar::for_tests(&format!("http://{addr}"));
+            g.sync_account(&pool, USER, 1).await.unwrap();
+            assert_eq!(count("google_calendars").await, 0, "{off_at}: no calendar back while off");
+            assert_eq!(count("google_events").await, 0, "{off_at}: no event back while off");
+            assert!(!db::pool::with_user_db(&pool, USER, |c| keep::is_on(c, 1)).await.unwrap());
+        }
+        // On: the same answers are stored.
+        db::pool::with_user_db(&pool, USER, |c| keep::turn_on(c, 1)).await.unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let router = app("never");
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        GoogleCalendar::for_tests(&format!("http://{addr}")).sync_account(&pool, USER, 1).await.unwrap();
+        assert_eq!(count("google_calendars").await, 1);
+        assert_eq!(count("google_events").await, 1);
     }
 }

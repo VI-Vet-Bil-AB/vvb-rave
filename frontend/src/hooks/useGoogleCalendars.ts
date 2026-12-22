@@ -91,8 +91,9 @@ export function useConnectGoogle() {
         typeof arg === "string" || arg === undefined ? { hint: arg, calendar: undefined, tasks: false, contacts: false, drive: false, returnTo: undefined } : arg;
       const q = new URLSearchParams();
       if (hint) q.set("hint", hint);
-      // Calendars left unticked (choosing what the account is used for): not asked for.
-      if (calendar === false) q.set("calendar", "0");
+      // Calendars left unticked (choosing what the account is used for, or off on the account): not asked for.
+      // Asked for by name: turns the calendar on again for an account that has it off (backend `leaves_out_calendar`).
+      if (calendar !== undefined) q.set("calendar", calendar ? "1" : "0");
       // Asks Google for the Tasks or contacts scope too (an added grant; calendars keep theirs).
       if (tasks) q.set("tasks", "1");
       if (contacts) q.set("contacts", "1");

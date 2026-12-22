@@ -19,6 +19,7 @@ use chrono::{Duration, NaiveDateTime, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db;
+use crate::db::calendars::CalendarsError;
 use crate::db::calendar::{format_stored_time, occurrence_starts, parse_stored_time, CreateEvent, TimeForm};
 
 /// One synced Google event, as `google_events` keeps it.
@@ -48,13 +49,15 @@ pub struct Released {
 
 /// Turn an account's calendar off: keep its events in a new calendar of the
 /// user's own (`keep`) or remove them from Rave. Nothing is changed at Google.
-pub fn release(conn: &Connection, account_id: i64, keep: bool) -> Result<Released, String> {
-    db::write_atomic(conn, |conn| {
+/// Refused as a whole, with [`CalendarsError::Limit`], when keeping needs a
+/// calendar and the user has as many as allowed.
+pub fn release(conn: &Connection, account_id: i64, keep: bool) -> Result<Released, CalendarsError> {
+    db::write_atomic_typed(conn, |conn| {
         let email: Option<String> = conn
             .query_row("SELECT email FROM google_accounts WHERE id = ?1", [account_id], |r| r.get(0))
             .optional()
             .map_err(|e| e.to_string())?;
-        let Some(email) = email else { return Err("No such Google account".to_string()) };
+        let Some(email) = email else { return Err(CalendarsError::NotFound) };
         let kept = if keep { keep_events(conn, account_id, &email)? } else { None };
         conn.execute("DELETE FROM google_events WHERE account_id = ?1", [account_id]).map_err(|e| e.to_string())?;
         conn.execute("DELETE FROM google_series WHERE account_id = ?1", [account_id]).map_err(|e| e.to_string())?;
@@ -75,8 +78,9 @@ pub fn turn_on(conn: &Connection, account_id: i64) -> Result<bool, String> {
 }
 
 /// Whether the account's calendar is on (V157; an unknown account: no).
-#[cfg(test)]
-fn is_on(conn: &Connection, account_id: i64) -> Result<bool, String> {
+/// A sync checks it again in the transaction that stores what it fetched: a
+/// calendar turned off meanwhile ([`release`]) must not be filled again.
+pub(crate) fn is_on(conn: &Connection, account_id: i64) -> Result<bool, String> {
     conn.query_row("SELECT calendar FROM google_accounts WHERE id = ?1", [account_id], |r| r.get::<_, i64>(0))
         .optional()
         .map(|v| v.is_some_and(|v| v != 0))
@@ -121,7 +125,7 @@ fn calendar_name(email: &str) -> String {
 
 /// Copy the account's synced events into a new calendar of the user's own
 /// (none made when there are no events).
-fn keep_events(conn: &Connection, account_id: i64, email: &str) -> Result<Option<(i64, usize)>, String> {
+fn keep_events(conn: &Connection, account_id: i64, email: &str) -> Result<Option<(i64, usize)>, CalendarsError> {
     let events = load(conn, account_id)?;
     if events.is_empty() {
         return Ok(None);
@@ -136,7 +140,7 @@ fn keep_events(conn: &Connection, account_id: i64, email: &str) -> Result<Option
         .map_err(|e| e.to_string())?
         .flatten();
     let color = color.as_deref().map_or("blue", crate::calendar::store::nearest_color);
-    let calendar = db::calendars::create(conn, &calendar_name(email), color).map_err(|e| e.to_string())?;
+    let calendar = db::calendars::create(conn, &calendar_name(email), color)?;
     let zone = db::calendar::saved_time_zone(conn);
 
     let mut singles = Vec::new();

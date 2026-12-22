@@ -386,19 +386,29 @@ impl Immich {
 
     /// The people Immich recognised (`GET /api/people`), not the hidden
     /// ones, as Immich orders them (named and favourites first), at most
-    /// [`MAX_PERSONS_LISTED`].
+    /// [`MAX_PERSONS_LISTED`]. A server that keeps saying there is another
+    /// page ends the listing once a page brings nobody new, or after as many
+    /// pages as the most people listed fill.
     pub async fn people(&self, conn: &Conn) -> Result<Vec<ImmichPerson>, Fail> {
+        const PAGE: usize = 500;
+        const MAX_PAGES: u32 = (MAX_PERSONS_LISTED / PAGE) as u32 + 1;
         let mut out: Vec<ImmichPerson> = Vec::new();
+        // Every id a page held, also of the people left out (hidden, no id).
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut page = 1u32;
         loop {
-            let v = self.get_json(conn, &format!("/people?withHidden=false&size=500&page={page}")).await?;
+            let v = self.get_json(conn, &format!("/people?withHidden=false&size={PAGE}&page={page}")).await?;
             let list = v["people"].as_array().ok_or(Fail::NotImmich)?;
+            let mut added = false;
+            for raw in list {
+                added |= seen.insert(raw["id"].as_str().unwrap_or_default().chars().take(64).collect());
+            }
             for p in list.iter().filter_map(person_of) {
                 if !out.iter().any(|x| x.id == p.id) {
                     out.push(p);
                 }
             }
-            if list.is_empty() || v["hasNextPage"].as_bool() != Some(true) || out.len() >= MAX_PERSONS_LISTED {
+            if list.is_empty() || !added || v["hasNextPage"].as_bool() != Some(true) || out.len() >= MAX_PERSONS_LISTED || page >= MAX_PAGES {
                 break;
             }
             page += 1;

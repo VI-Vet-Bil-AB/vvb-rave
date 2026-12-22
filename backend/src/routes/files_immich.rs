@@ -292,6 +292,10 @@ pub async fn disconnect(Extension(session): Extension<SessionState>, services: A
 
 /// `GET /api/files/sources/immich/assets`
 pub async fn assets(Extension(session): Extension<SessionState>, services: AppServices, Query(q): Query<ImmichAssetsQuery>) -> Result<Json<ImmichAssetsResponse>, AppError> {
+    // An album that is not an id is refused, not searched as the whole timeline.
+    if let Some(a) = &q.album {
+        immich::checked_id(a).map_err(|_| AppError::BadRequest("album is an Immich id".into()))?;
+    }
     let (svc, conn, s) = connection(&services, &session.user_hash).await?;
     let people = people_of(q.people.as_deref())?;
     let search = Search { q: q.q, album: q.album, people, after: q.after, before: q.before, media: q.media, next: q.next, size: q.limit.unwrap_or(100) };

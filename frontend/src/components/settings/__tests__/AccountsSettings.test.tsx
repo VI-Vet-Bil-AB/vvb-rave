@@ -492,6 +492,22 @@ describe("Accounts", () => {
 
   });
 
+  it("adds mail to a Google account with its calendar off without turning the calendar on", async () => {
+    api.post.mockImplementation(async (path: string) => {
+      if (path === "/fetch-accounts/oauth/google/start") return new Promise(() => {});
+      throw new Error(`unexpected POST ${path}`);
+    });
+    oauth = ["google"];
+    calendars = [gmailCalendar, { ...workCalendar, calendar: false }];
+    renderIt();
+    const w = await card("anna@corp.example");
+    fireEvent.click(within(w).getByRole("switch", { name: "Receive" }));
+    fireEvent.click(within(w).getByRole("button", { name: "Sign in with Google" }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/fetch-accounts/oauth/google/start", expect.objectContaining({ login_hint: "anna@corp.example", calendar: false })),
+    );
+  });
+
   it("tells when the filters decide over the chosen folder", async () => {
     accounts = [{ ...work, apply_filters: true }];
     renderIt();
@@ -674,7 +690,7 @@ describe("Accounts", () => {
       expect(sw.getAttribute("aria-checked")).toBe("false");
       fireEvent.click(sw);
       await waitFor(() => expect(api.put).toHaveBeenCalledWith("/tasks/google/5", { enabled: true }));
-      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&tasks=1"));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&calendar=1&tasks=1"));
       await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?tasks=1"));
       view.unmount();
 
@@ -733,7 +749,7 @@ describe("Accounts", () => {
       expect(sw.getAttribute("aria-checked")).toBe("false");
       fireEvent.click(sw);
       await waitFor(() => expect(api.put).toHaveBeenCalledWith("/calendar/google/accounts/5/calendar", { enabled: true }));
-      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com"));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&calendar=1"));
       await waitFor(() => expect(assign).toHaveBeenCalled());
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: loc });
@@ -786,8 +802,35 @@ describe("Accounts", () => {
       expect(within(g).getByText("Show this account's Google Contacts in Rave")).toBeDefined();
       fireEvent.click(sw);
       await waitFor(() => expect(api.put).toHaveBeenCalledWith("/contacts/google/5", { enabled: true }));
-      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&contacts=1"));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&calendar=1&contacts=1"));
       await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?contacts=1"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: loc });
+    }
+  });
+
+  it("Google Tasks and Contacts: asking for their scope leaves a calendar that is off out", async () => {
+    calendars = [{ ...gmailCalendar, calendar: false }, workCalendar];
+    api.put.mockResolvedValue({ tasks: { enabled: true, status: "needs_scope", error: null, last_ok_at: null, lists: [] }, needs_scope: true });
+    const base = api.get.getMockImplementation()!;
+    api.get.mockImplementation(async (path: string) =>
+      path.startsWith("/calendar/google/connect") ? { url: "https://accounts.google.com/o/oauth2/v2/auth?y=1" } : base(path),
+    );
+    const assign = vi.fn();
+    const loc = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...loc, search: "", set href(v: string) { assign(v); } } });
+    try {
+      const view = renderIt();
+      const g = await card("Gmail");
+      fireEvent.click(within(g).getByRole("switch", { name: "Tasks" }));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&calendar=0&tasks=1"));
+      view.unmount();
+
+      api.put.mockResolvedValue({ contacts: { enabled: true, status: "needs_scope", error: null, last_ok_at: null }, needs_scope: true });
+      renderIt();
+      const g2 = await card("Gmail");
+      fireEvent.click(within(within(g2).getByTestId("service-google-contacts")).getByRole("switch", { name: "Contacts" }));
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith("/calendar/google/connect?hint=anna%40gmail.com&calendar=0&contacts=1"));
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: loc });
     }

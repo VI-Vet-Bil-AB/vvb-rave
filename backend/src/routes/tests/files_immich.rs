@@ -367,4 +367,11 @@ async fn months_people_and_filters_together() {
     let many = (0..11).map(|i| format!("00000000-0000-4000-8000-{i:012}")).collect::<Vec<_>>().join(",");
     let (status, _) = e.json("GET", &format!("/api/files/sources/immich/assets?people={many}"), None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    // An album that is not an id: refused, not the whole timeline.
+    let asked = mock.bodies.lock().unwrap().len();
+    for bad in ["garbage", "../x"] {
+        let (status, _) = e.json("GET", &format!("/api/files/sources/immich/assets?album={bad}"), None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    assert_eq!(mock.bodies.lock().unwrap().len(), asked, "Immich not asked");
 }
