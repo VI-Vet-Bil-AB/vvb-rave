@@ -3,6 +3,11 @@
 //! the reader needs around it (sender trust, remote images, unsubscribe);
 //! moving messages and setting their flags. Here for every caller: the web
 //! (`routes::messages`) and AI agents (`crate::mcp`).
+//!
+//! The mail helpers the routes, agents and other features share are here too:
+//! who may read or change a folder and the IMAP login ([`access`]), the cache
+//! and search index ([`cache`]), an attachment fetched ([`attachment`]),
+//! meeting invitations ([`invite`]) and the API's message types ([`types`]).
 
 use std::sync::Arc;
 

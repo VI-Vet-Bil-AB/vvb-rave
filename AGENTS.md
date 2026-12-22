@@ -74,7 +74,9 @@ Remove an item here once that part is done.
 
 | Path | What |
 |---|---|
-| `backend/src/routes/` | HTTP API, one file per area |
+| `backend/src/routes/` | HTTP API, one file per area; thin handlers over the feature modules |
+| `backend/src/app.rs`, `client_ip.rs` | Shared services (`AppServices`); client address, rate-limit key, Secure cookies |
+| `backend/src/messages*`, `send.rs`, `drafts*` | Mail features for the web, MCP and workers: access checks, cache and index, invitations, sending, drafts |
 | `backend/src/imap/`, `smtp/`, `fetch/` | Mail server access, sending, fetching other accounts |
 | `backend/src/db/`, `backend/migrations/` | Per-user SQLite and its migrations |
 | `backend/src/search/` | Tantivy index; attachment text read in-process (`builtin/`) |
