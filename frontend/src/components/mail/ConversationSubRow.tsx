@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import { Paperclip } from "lucide-react";
 import { formatCompactListDate, formatDateTime } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
+import { LIST_CURSOR } from "@/lib/selectionTint";
 import type { ThreadMessage } from "@/types/message";
 import { formatFolderName } from "./FolderTree";
 import { useRowMenuTrigger, type MenuPoint } from "@/hooks/useRowMenuTrigger";
@@ -99,7 +100,7 @@ export const ConversationSubRow = memo(function ConversationSubRow({
         density === "compact" ? "pl-10 text-xs" : mobile ? "pl-14 text-sm" : "pl-12 text-sm",
         !suppressHover && "hover:bg-accent active:bg-accent/70",
         isSelected && "bg-primary/10 hover:bg-primary/10 active:bg-primary/15",
-        isCursor && "ring-2 ring-inset ring-primary/50",
+        isCursor && LIST_CURSOR,
         openMenu && mobile && "select-none [-webkit-touch-callout:none]",
       )}
     >
