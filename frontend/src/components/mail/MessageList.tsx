@@ -438,8 +438,10 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   );
   // The open message's own row can still turn up in a later page: the list is
   // newest first, so not once the loaded rows are older than the message.
+  // The list goes by arrival; the reader's `date` is when it was sent, and
+  // `received` is there only when the two are over half an hour apart (#163).
   const lastLoadedDate = messages[messages.length - 1]?.date;
-  const targetDate = Date.parse(openDetail?.date ?? "");
+  const targetDate = openDetail?.received ? Date.parse(openDetail.received) : Date.parse(openDetail?.date ?? "") - 30 * 60 * 1000;
   const lastDate = Date.parse(lastLoadedDate ?? "");
   const pastTarget = !Number.isNaN(targetDate) && !Number.isNaN(lastDate) && lastDate < targetDate;
   const ownRowMayFollow = showingPrevious || (hasNextPage && !pastTarget);

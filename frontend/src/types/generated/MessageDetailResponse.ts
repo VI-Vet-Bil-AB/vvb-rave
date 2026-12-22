@@ -20,7 +20,17 @@ folder_id: FolderId,
 /**
  * Plaintext, stable folder name - see `MessageSummary::folder_name`.
  */
-folder_name: string, subject: string, from_address: string, from_name: string, to_addresses: Array<AddressEntry>, cc_addresses: Array<AddressEntry>, date: string, flags: Array<string>, has_attachments: boolean, html: string | null, text: string | null, raw_headers: string, 
+folder_name: string, subject: string, from_address: string, from_name: string, to_addresses: Array<AddressEntry>, cc_addresses: Array<AddressEntry>, 
+/**
+ * When it was sent: its Date header (ISO 8601), or the list's date when
+ * it has none.
+ */
+date: string, 
+/**
+ * When it arrived (ISO 8601, UTC), the time the list shows and sorts it
+ * by, when that is more than half an hour from `date` (#163).
+ */
+received?: string, flags: Array<string>, has_attachments: boolean, html: string | null, text: string | null, raw_headers: string, 
 /**
  * Mailing-list unsubscribe options from `List-Unsubscribe`; `None` when
  * the message has none or is in Junk/Trash.

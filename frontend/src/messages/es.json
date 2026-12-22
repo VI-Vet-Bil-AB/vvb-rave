@@ -3908,6 +3908,7 @@
       "cc": "CC:",
       "via": "vía <name>{account}</name>",
       "undisclosed": "destinatarios ocultos",
+      "received": "Recibido {date}",
       "date": "Fecha:",
       "subject": "Asunto:"
     },

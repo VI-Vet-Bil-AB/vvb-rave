@@ -3908,6 +3908,7 @@
       "cc": "Kopio:",
       "via": "<name>{account}</name> kautta",
       "undisclosed": "piilotetut vastaanottajat",
+      "received": "Vastaanotettu {date}",
       "date": "Päivämäärä:",
       "subject": "Aihe:"
     },

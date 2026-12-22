@@ -3908,6 +3908,7 @@
       "cc": "Копия:",
       "via": "через <name>{account}</name>",
       "undisclosed": "скрытые получатели",
+      "received": "Получено {date}",
       "date": "Дата:",
       "subject": "Тема:"
     },

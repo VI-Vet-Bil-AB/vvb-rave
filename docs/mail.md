@@ -15,6 +15,15 @@ The view and pins follow your mailbox across browsers and the Android app.
 
 ## Reading and writing
 
+- Mail is listed, sorted and dated in the list by when it arrived (the server's arrival time,
+  IMAP INTERNALDATE), as in Gmail, not by the *Date* header the sender sets: mail held up on the
+  way for hours comes in at the top, and mail dated in the future cannot stay there. A
+  conversation goes by its last arrival, and search results and `after:`/`before:` use the same
+  time. The reading pane shows the *Date* header as when the message was sent, and *Received …*
+  as well when the two are more than half an hour apart. Fetched mail and imports keep their
+  arrival time at the source, and moving mail between folders keeps it too. Mail that arrived
+  here more than five days after its *Date* (a copy or upload that had no arrival time of its
+  own) is listed by its *Date*, as is mail without an arrival time.
 - Conversations as a tree: the replies of a thread in order, with the open message marked.
 - In conversation view the message list has one row per conversation; its count badge expands it
   into its messages (newest first, those in other folders such as Sent marked with the folder),
