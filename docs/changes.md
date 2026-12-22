@@ -362,6 +362,14 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   (`lib/shortcuts/engine.ts`), and drives both the key handler and the `?` list. Keys for what an
   action bar does run that bar's own code (`lib/shortcuts/handlers.ts`), so a key and its button
   behave the same, Undo included.
+- **Click again for the next unread** ([mail.md](mail.md#reading-and-writing), issue #164): a
+  second click on the Mail, Chat or Tasks icon (rail and bottom bar) opening the oldest unread
+  message, the next unread chat or the next changed board is now a setting, off by default and
+  for existing users too: `display.nav_next_unread` in `user_meta` (no migration), `nav_next_unread`
+  in `GET`/`PUT /api/settings/display`. Off, the icons do what they do without unread. On, the
+  click that switches into the view never opens one (the `useOpen…` hooks check the view), and a
+  click on the same icon within 400 ms of the one before is ignored whole
+  (`hooks/useNavDoubleClick.ts`), so a double-click is one click in both modes.
 - **Your own keys** ([keyboard-shortcuts.md](keyboard-shortcuts.md#your-own-keys), issue #39):
   single keys changed on top of a set, per set, in `user_meta` (`display.shortcuts.<set>`, JSON
   action → keys; no migration). `PUT /api/settings/display` takes `shortcut_overrides`
