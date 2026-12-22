@@ -486,6 +486,8 @@ pub async fn state(Extension(session): Extension<SessionState>) -> Result<Respon
         "external": external,
         "server_chat_off": server_chat_off,
         "max_upload": max_upload,
+        // Large files to bridged chats may be sent without keeping a copy.
+        "unkept_from": matrix::unkept::available().then_some(matrix::upload::ASK_KEEP_BYTES),
     }))
     .into_response())
 }

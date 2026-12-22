@@ -214,7 +214,7 @@ binaries and the users.
 | Path | Holds |
 |---|---|
 | `/var/lib/rave-chat/config` | The homeserver's configuration, the registrations and, in `secrets/` (root only), every token and the admin account's password. As the stack's `chat-config` volume. |
-| `/var/lib/rave-chat/secrets` | What Rave reads (`registration_token`, `bridges.json`), group `rave`. |
+| `/var/lib/rave-chat/secrets` | What Rave reads (`registration_token`, `bridges.json`, and `admin_password` for deleting large files sent not to keep), group `rave`. |
 | `/var/lib/continuwuity` | The homeserver's database. |
 | `/var/lib/mautrix-<bridge>` | Each bridge's `config.yaml` (its own settings may be changed there; the wiring is set again at each start) and database with the network sign-ins. |
 | `/opt/rave-chat`, `/usr/local/lib/rave/chat` | The binaries, and the stack's two scripts of the installed release. |

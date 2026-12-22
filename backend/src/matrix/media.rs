@@ -140,7 +140,8 @@ fn uint(v: &Value) -> Option<u64> {
 /// The `media` of a timeline message (`m.image`/`m.video`/`m.audio`/
 /// `m.file` content, or a sticker's with `msgtype` `m.sticker`): `{msgtype,
 /// mimetype, size, width, height, duration (ms), mxc, encrypted,
-/// thumbnail: {mimetype, width, height} | null}`. Never the file's key; the
+/// thumbnail: {mimetype, width, height} | null, not_kept}` (`not_kept`: sent
+/// from Rave not to keep on this server, [`super::unkept`]). Never the file's key; the
 /// bytes come from `GET /api/chat/rooms/{room}/media/{event}`.
 pub fn media_info(msgtype: &str, content: &Value) -> Option<Value> {
     let encrypted = content["file"].is_object();
@@ -167,6 +168,7 @@ pub fn media_info(msgtype: &str, content: &Value) -> Option<Value> {
         "mxc": crate::matrix::rooms::cap(mxc, 512),
         "encrypted": encrypted,
         "thumbnail": thumbnail,
+        "not_kept": content[super::unkept::NOT_KEPT_FIELD] == true,
     }))
 }
 
@@ -631,6 +633,9 @@ mod tests {
         assert_eq!((m["width"].as_u64(), m["height"].as_u64(), m["size"].as_u64()), (Some(640), Some(480), Some(1234)));
         assert_eq!(m["thumbnail"]["width"], 320);
         assert!(!m.to_string().contains("secret"));
+        assert_eq!(m["not_kept"], false);
+        let unkept = json!({"url": "mxc://example.com/big", "info": {"size": 5}, "se.sensnology.rave.not_kept": true});
+        assert_eq!(media_info("m.video", &unkept).unwrap()["not_kept"], true);
 
         let plain = json!({"msgtype": "m.image", "url": "mxc://example.com/p", "info": {"mimetype": "image/png"}});
         let m = media_info("m.image", &plain).unwrap();

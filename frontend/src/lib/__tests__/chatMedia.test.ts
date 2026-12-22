@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatDownloadName, chatFileForm, chatMediaUrl, chatPickLimit, chatUploadLimit, checkChatFile, DEFAULT_CHAT_UPLOAD, fitBox, isInlineImage, msgtypeFor, previewSiteLabel, withoutUnfurlFallback } from "@/lib/chatMedia";
+import { chatDownloadName, chatFileForm, chatMediaUrl, chatPickLimit, chatUploadLimit, checkChatFile, DEFAULT_CHAT_UPLOAD, fitBox, isInlineImage, mayNotKeep, msgtypeFor, previewSiteLabel, withoutUnfurlFallback } from "@/lib/chatMedia";
 import type { ChatState, RoomFeatures } from "@/types/chat";
 
 const MAX = 50 * 1024 * 1024;
@@ -56,6 +56,18 @@ describe("chat media helpers", () => {
     expect(chatUploadLimit({ ...state, max_upload: undefined }, {})).toBe(DEFAULT_CHAT_UPLOAD);
   });
 
+  it("offers not keeping large files only in bridged chats of this server's account", () => {
+    const state = { unkept_from: 100 } as unknown as ChatState;
+    expect(mayNotKeep(state, { network: "whatsapp", account: "main" }, 100)).toBe(true);
+    expect(mayNotKeep(state, { network: "whatsapp" }, 100)).toBe(true);
+    expect(mayNotKeep(state, { network: "whatsapp", account: "main" }, 99)).toBe(false);
+    expect(mayNotKeep(state, { network: null, account: "main" }, 1000)).toBe(false);
+    expect(mayNotKeep(state, { network: "matrix", account: "external" }, 1000)).toBe(false);
+    expect(mayNotKeep(state, { network: "whatsapp", account: "external" }, 1000)).toBe(false);
+    expect(mayNotKeep({ unkept_from: null } as unknown as ChatState, { network: "whatsapp", account: "main" }, 1000)).toBe(false);
+    expect(mayNotKeep(null, { network: "whatsapp", account: "main" }, 1000)).toBe(false);
+  });
+
   it("builds media URLs and the upload form", () => {
     expect(chatMediaUrl("!r:example.com", "$e1")).toBe("/api/chat/rooms/!r%3Aexample.com/media/%24e1");
     expect(chatMediaUrl("!r:example.com", "$e1", { thumbnail: true })).toMatch(/\?thumbnail=1$/);
@@ -67,6 +79,9 @@ describe("chat media helpers", () => {
     expect(form.get("width")).toBe("640");
     expect(form.get("thumbnail_width")).toBe("320");
     expect(form.get("duration")).toBeNull();
+    expect(form.get("keep")).toBeNull();
+    expect(chatFileForm(file, {}, { keep: false }).get("keep")).toBe("0");
+    expect(chatFileForm(file, {}, { keep: true }).get("keep")).toBeNull();
   });
 
   it("fits pictures in a box, keeping their shape", () => {

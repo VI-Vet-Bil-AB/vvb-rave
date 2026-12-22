@@ -1088,6 +1088,11 @@ impl RoomMeta {
         self.bridge(room).await.features
     }
 
+    /// Whether a bridge put the room in (a portal).
+    pub async fn is_bridged(&self, room: &Room) -> bool {
+        self.bridge(room).await.info.is_some()
+    }
+
     /// The bridge's room type (`dm`, `group_dm`, ...), if it gives one.
     pub async fn room_type(&self, room: &Room) -> Option<String> {
         self.bridge(room).await.info.and_then(|i| i.room_type)

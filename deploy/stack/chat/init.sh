@@ -65,7 +65,10 @@ if [ "$server_name_ok" != yes ]; then
   exit 1
 fi
 # The account that takes the homeserver's "first user" role (server admin),
-# so no Rave user gets it. Its password stays in /chat-config.
+# so no Rave user gets it. Its password is kept in /chat-config, and Rave
+# gets a copy (/chat-secrets/admin_password) for one admin command: deleting
+# a large file from the media store once a bridge delivered it, when the
+# user sent it not to keep (backend/src/matrix/unkept.rs).
 ADMIN_LOCALPART=_rave_admin
 # The bridges this stack knows: id|name|port|binary. The id is the network's
 # id in the bridge (the `m.bridge` protocol), its appservice id, compose
@@ -285,6 +288,9 @@ fi
 
 put "$OUT/registration_token" <<EOF
 $registration_token
+EOF
+put "$OUT/admin_password" <<EOF
+$admin_password
 EOF
 put "$OUT/bridges.json" <<EOF
 [$bridges_json

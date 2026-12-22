@@ -243,7 +243,8 @@ federated) and [mautrix](https://docs.mau.fi/bridges/) bridges, set up by the st
 
 1. On each start `rave-aio` runs `init.sh`: the tokens are made on the first start and kept in
    `/data/chat/config/secrets/`; everything else (the homeserver's configuration, the bridges'
-   registrations, `secrets/registration_token` and `secrets/bridges.json` for Rave) is written
+   registrations, `secrets/registration_token`, `secrets/bridges.json` and
+   `secrets/admin_password` for Rave) is written
    again from them, so a restart or a recreate changes nothing.
 2. The homeserver starts on `127.0.0.1:8008` as the user `continuwuity`, then each bridge in
    `CHAT_BRIDGES` on `127.0.0.1` at its usual port as its own user `mautrix-<bridge>`, with its

@@ -86,6 +86,17 @@ export function chatPickLimit(state: ChatState | null | undefined): number {
 }
 
 /**
+ * Whether a large file to this room may go without a copy kept on this server
+ * (asked from `unkept_from` bytes on): a bridged chat of the account on this
+ * server. Native Matrix rooms keep their files; other members fetch them there.
+ */
+export function mayNotKeep(state: ChatState | null | undefined, room: Pick<ChatRoom, "account" | "network">, size: number): boolean {
+  const from = state?.unkept_from;
+  if (typeof from !== "number" || size < from) return false;
+  return (room.account ?? "main") === "main" && !!room.network && room.network !== "matrix";
+}
+
+/**
  * Whether a room takes a file (null) or why not: the network's file kinds
  * and types (support level above 0) and size limit, and the account's limit
  * (`maxUpload`, see chatUploadLimit). Same rules as the server's check_file.
@@ -193,7 +204,7 @@ export async function fileExtras(file: File): Promise<FileExtras> {
 export function chatFileForm(
   file: File,
   extras: FileExtras,
-  options: { replyTo?: string | null; thread?: string | null; voice?: { waveform: number[]; duration?: number } | null } = {},
+  options: { replyTo?: string | null; thread?: string | null; voice?: { waveform: number[]; duration?: number } | null; keep?: boolean } = {},
 ): FormData {
   const form = new FormData();
   // A recording's length as measured (a recorded WebM file does not say it).
@@ -201,6 +212,8 @@ export function chatFileForm(
   form.append("file", file, file.name || "file");
   if (options.replyTo) form.append("reply_to", options.replyTo);
   if (options.thread) form.append("thread", options.thread);
+  // A large file to a bridged chat the user chose not to keep here.
+  if (options.keep === false) form.append("keep", "0");
   if (options.voice) {
     form.append("voice", "1");
     if (options.voice.waveform.length > 0) form.append("waveform", options.voice.waveform.map((v) => v.toFixed(3)).join(","));

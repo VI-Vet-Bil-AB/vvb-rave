@@ -23,6 +23,7 @@ pub struct InternalConfig {
     pub homeserver: String,
     pub server_name: String,
     registration_token: String,
+    admin_password: Option<String>,
     pub bridges: Arc<BridgeLogins>,
 }
 
@@ -58,7 +59,10 @@ impl InternalConfig {
         let ids: Vec<&str> = bridges.iter().map(|b| b.id.as_str()).collect();
         tracing::info!(homeserver, server_name, bridges = ?ids, "Matrix: internal mode");
         let (bridges, updates) = BridgeLogins::new(bridges)?;
-        Ok(Some((Self { homeserver, server_name, registration_token, bridges }, updates)))
+        // The homeserver's admin password, for deleting files sent not to
+        // keep (matrix::unkept); an older chat set-up has none.
+        let admin_password = std::fs::read_to_string(dir.join("admin_password")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        Ok(Some((Self { homeserver, server_name, registration_token, admin_password, bridges }, updates)))
     }
 
     /// Internal mode against a test homeserver and test bridges.
@@ -68,8 +72,14 @@ impl InternalConfig {
             homeserver: homeserver.to_string(),
             server_name: server_name.to_string(),
             registration_token: "test-token".to_string(),
+            admin_password: None,
             bridges,
         }
+    }
+
+    /// The homeserver admin's password (`CHAT_SECRETS_DIR/admin_password`).
+    pub fn admin_password(&self) -> Option<String> {
+        self.admin_password.clone()
     }
 
     pub fn registration_token(&self) -> &str {
@@ -207,6 +217,7 @@ mod tests {
             homeserver: "http://matrix:8008".into(),
             server_name: "chat.example.com".into(),
             registration_token: "t".into(),
+            admin_password: None,
             bridges,
         };
         assert_eq!(cfg.localparts("whatsapp_1@example.com", "abcdef0123456789"), vec!["user-abcdef", "user-abcdef0123456789"]);

@@ -130,6 +130,24 @@ function FileCard({ media, name, href, path }: { media: Media; name: string; hre
   );
 }
 
+/** A file sent without a copy kept on this server: its kind, name and size, nothing to open. */
+function NotKeptCard({ media, name }: { media: Media; name: string }) {
+  const t = useTranslations("chat");
+  const Icon = ICONS[media.msgtype] ?? File;
+  return (
+    <div className="flex min-w-0 max-w-xs items-center gap-2.5 rounded-md bg-black/5 px-2.5 py-2 dark:bg-white/10" data-testid="chat-file-not-kept">
+      <Icon className="size-5 shrink-0 opacity-70" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{name}</span>
+        <span className="block text-xs opacity-70">
+          {media.size != null && `${formatFileSize(media.size)} · `}
+          {t("fileNotKept")}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 /** A text file's text (fetched once per visit, shared by its views), or an error when it is not UTF-8 text. */
 function useSnippetText(path: string) {
   return useQuery({
@@ -435,6 +453,8 @@ export function ChatMediaView({ room, m }: { room: string; m: ChatMessage }) {
   const url = chatMediaUrl(room, m.event_id);
   const download = chatMediaUrl(room, m.event_id, { download: true, name: saveAs });
   const picture = (media.msgtype === "m.image" || media.msgtype === "m.sticker") && isInlineImage(media.mimetype ?? "image/");
+  // Sent not to keep here: the network has it, this server no longer does.
+  if (media.not_kept) return <NotKeptCard media={media} name={name} />;
 
   if (picture && !broken) {
     const sticker = media.msgtype === "m.sticker";

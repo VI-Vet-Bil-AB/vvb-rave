@@ -22,7 +22,7 @@ use crate::matrix::chat::joined;
 use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::matrix::media::{self, FetchError, FileRefusal};
-use crate::matrix::upload;
+use crate::matrix::{unkept, upload};
 use crate::matrix::rooms::{cap, MAX_BODY, MEDIA_TYPES};
 
 /// The room's network or the homeserver does not take a file this large.
@@ -632,6 +632,8 @@ struct Upload {
     waveform: Option<Vec<f32>>,
     reply_to: Option<String>,
     thread: Option<String>,
+    /// `keep=0`: the user chose not to keep a large file here ([`unkept`]).
+    not_kept: bool,
 }
 
 fn upload_error(e: upload::UploadError) -> AppError {
@@ -672,6 +674,7 @@ async fn read_upload(mut multipart: Multipart, dir: &std::path::Path, max: u64) 
             }
             "caption" => u.caption = Some(cap(&field.text().await.map_err(bad)?, MAX_BODY)),
             "voice" => u.voice = field.text().await.map_err(bad)?.trim() == "1",
+            "keep" => u.not_kept = field.text().await.map_err(bad)?.trim() == "0",
             "waveform" => u.waveform = Some(waveform(&field.text().await.map_err(bad)?)),
             "reply_to" | "thread" => {
                 let v = field.text().await.map_err(bad)?.trim().to_string();
@@ -705,12 +708,24 @@ pub async fn max_upload(client: &matrix_sdk::Client) -> u64 {
     }
 }
 
+/// Whether a file sent to this room may go "not kept": a bridged room of
+/// the main account on this server's homeserver, deleting set up, and a
+/// file at least [`upload::ASK_KEEP_BYTES`].
+async fn may_not_keep(c: &crate::matrix::UserClient, room: &matrix_sdk::Room, size: u64) -> bool {
+    size >= upload::ASK_KEEP_BYTES
+        && c.account == crate::matrix::Account::Main
+        && unkept::available()
+        && crate::matrix::global().is_some_and(|m| m.internal().is_some())
+        && c.meta.is_bridged(room).await
+}
+
 /// `POST /api/chat/rooms/{id}/attachments` (multipart): upload a file and
 /// send it as an image, video, audio or file message (encrypted in an
 /// encrypted room), with the image size, a thumbnail and a caption the web
 /// app made; `voice=1` (with `waveform`) makes a recorded clip a voice
 /// message, `reply_to` / `thread` relate it as text does
-/// ([`super::chat_compose`]). The file is streamed to disk and
+/// ([`super::chat_compose`]); `keep=0` sends a large file to a bridged chat
+/// without keeping it here ([`unkept`]). The file is streamed to disk and
 /// from there to the homeserver ([`upload`]), never held in memory whole.
 /// Checked against `CHAT_MAX_UPLOAD_MB` as it comes, then the network's
 /// `com.beeper.room_features` and the homeserver's upload limit.
@@ -738,6 +753,7 @@ pub async fn send_attachment(
     {
         return Err(refusal(FileRefusal::TooLarge { max: max.into() }));
     }
+    let not_kept = u.not_kept && may_not_keep(&c, &room, size).await;
 
     let n = |v: Option<u64>| v.and_then(UInt::new);
     let duration = u.duration_ms.map(Duration::from_millis);
@@ -795,6 +811,10 @@ pub async fn send_attachment(
     };
     // The bytes are on the homeserver: the temporary file goes now.
     drop(staged);
+    let mxc = match &source {
+        MediaSource::Plain(u) => u.to_string(),
+        MediaSource::Encrypted(f) => f.url.to_string(),
+    };
     let mut content = RoomMessageEventContent::new(upload::message_type(&mime, filename, source, caption, info, thumbnail));
     if let Some(reply) = reply {
         content = room.make_reply_event(content.into(), reply).await.map_err(|e| {
@@ -802,8 +822,18 @@ pub async fn send_attachment(
             AppError::NotFound("The message to answer was not found".to_string())
         })?;
     }
-    room.send(content).await.map_err(sdk_failed)?;
-    Ok(Json(json!({ "status": "sent" })).into_response())
+    let event_id = if not_kept {
+        let mut raw = serde_json::to_value(&content).map_err(|e| AppError::InternalError(e.to_string()))?;
+        raw[unkept::NOT_KEPT_FIELD] = Value::Bool(true);
+        room.send_raw("m.room.message", raw).await.map_err(sdk_failed)?.response.event_id
+    } else {
+        room.send(content).await.map_err(sdk_failed)?.response.event_id
+    };
+    if not_kept {
+        let p = unkept::Pending { room: room.room_id().to_string(), event: event_id.to_string(), mxc, at: chrono::Utc::now().timestamp() };
+        unkept::add(&m.unkept_file(&session.user_hash), &session.user_hash, p).await;
+    }
+    Ok(Json(json!({ "status": "sent", "kept": !not_kept })).into_response())
 }
 
 /// The body a file request may bring: the largest file, its thumbnail and

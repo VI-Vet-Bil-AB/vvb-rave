@@ -31,6 +31,9 @@ use tokio::io::AsyncWriteExt;
 
 /// The largest chat file unless `CHAT_MAX_UPLOAD_MB` says otherwise.
 pub const DEFAULT_MAX_UPLOAD_MB: u64 = 50;
+/// From this size on the web app asks whether to keep a copy on the server
+/// (bridged chats on this server's homeserver, see [`super::unkept`]).
+pub const ASK_KEEP_BYTES: u64 = 100 * 1024 * 1024;
 /// A file whose body sends nothing this long is given up.
 const IDLE: Duration = Duration::from_secs(120);
 /// Temporary files older than this are left over from a stop: removed.

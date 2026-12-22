@@ -55,6 +55,7 @@ pub mod rooms;
 pub mod special;
 pub mod supervise;
 pub mod timing;
+pub mod unkept;
 pub mod upload;
 pub mod verify;
 
@@ -198,7 +199,10 @@ pub async fn init(data_dir: &str, event_bus: Arc<EventBus>, db: Arc<crate::db::p
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_MAX_CLIENTS);
     let (internal, updates) = match InternalConfig::from_env()? {
-        Some((cfg, updates)) => (Some(cfg), Some(updates)),
+        Some((cfg, updates)) => {
+            unkept::configure(&cfg.homeserver, &cfg.server_name, cfg.admin_password());
+            (Some(cfg), Some(updates))
+        }
         None => (None, None),
     };
     // Bridge login steps to the user's WebSocket.
@@ -382,6 +386,11 @@ impl MatrixManager {
     /// Where a user's chat files wait while they are sent ([`upload`]).
     pub fn upload_dir(&self, user: &str) -> PathBuf {
         self.matrix_dir(user).join(upload::DIR)
+    }
+
+    /// The user's files to delete after delivery ([`unkept`]).
+    pub fn unkept_file(&self, user: &str) -> PathBuf {
+        self.matrix_dir(user).join(unkept::FILE)
     }
 
     fn account_dir(&self, user: &str, account: Account) -> PathBuf {
@@ -743,6 +752,14 @@ impl MatrixManager {
 
         // The media cache: the user's retention, cleaned daily.
         tasks.push(media::spawn_maintenance(client.clone(), user.to_string()));
+        // Large files sent not to keep: deleted from the homeserver once
+        // delivered (this server's homeserver only).
+        if account == Account::Main
+            && self.internal.is_some()
+            && let Some(t) = unkept::spawn(client.clone(), user.to_string(), self.unkept_file(user))
+        {
+            tasks.push(t);
+        }
 
         let main = account == Account::Main;
         // An account made before a bridge whose namespace its name falls in
@@ -941,6 +958,7 @@ impl MatrixManager {
                 let (bus, user) = (bus.clone(), user.clone());
                 async move {
                     if ev.get_field::<String>("type").ok().flatten().as_deref() == Some("com.beeper.message_send_status") {
+                        unkept::nudge(&user);
                         bus.publish(&user, MailEvent::ChatTimelineChange { room: room.room_id().to_string(), kind: "delivery".into() }).await;
                     }
                 }
