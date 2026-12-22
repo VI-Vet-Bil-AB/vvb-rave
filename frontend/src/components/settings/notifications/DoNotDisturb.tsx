@@ -18,8 +18,8 @@ const DEFAULT: DoNotDisturbPrefs = { on: false, start: "22:00", end: "08:00" };
 /**
  * Do not disturb, kept on the server for every device: on or off between two
  * times, and "Mute everything for a while" (1 hour, until tomorrow 08:00).
- * Reminders still come. Quiet hours this browser kept before are brought over
- * once (and said so).
+ * Reminders and notices of new access to the account still come. Quiet hours
+ * this browser kept before are brought over once (and said so).
  */
 export function DoNotDisturb({ prefs }: { prefs: NotificationPreferences }) {
   const t = useTranslations("settings.notifications");

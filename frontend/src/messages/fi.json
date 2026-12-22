@@ -355,7 +355,7 @@
       "soundApp": "Ääni ja värinä",
       "soundAppDescription": "Asetetaan lajeittain (Posti, Keskustelu, Kalenteri, Tehtävät) Androidin asetuksissa Rave-sovellukselle.",
       "doNotDisturb": "Älä häiritse",
-      "doNotDisturbDescription": "Ei ilmoituksia millään laitteella näiden aikojen välillä. Kalenterimuistutukset tulevat silti.",
+      "doNotDisturbDescription": "Ei ilmoituksia millään laitteella näiden aikojen välillä. Kalenterimuistutukset ja ilmoitukset uusista pääsyistä tiliisi tulevat silti.",
       "doNotDisturbRow": "Kaikilla laitteillasi, kalenterisi aikavyöhykkeellä",
       "doNotDisturbImported": "Älä häiritse koskee nyt kaikkia laitteitasi",
       "muteEverything": "Mykistä kaikki hetkeksi",

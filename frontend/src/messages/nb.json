@@ -355,7 +355,7 @@
       "soundApp": "Lyd og vibrering",
       "soundAppDescription": "Stilles inn per type (E-post, Chat, Kalender, Oppgaver) i Androids innstillinger for Rave-appen.",
       "doNotDisturb": "Ikke forstyrr",
-      "doNotDisturbDescription": "Ingen varsler på noen enhet mellom disse tidene. Kalenderpåminnelser kommer likevel.",
+      "doNotDisturbDescription": "Ingen varsler på noen enhet mellom disse tidene. Kalenderpåminnelser og varsler om ny tilgang til kontoen din kommer likevel.",
       "doNotDisturbRow": "På alle enhetene dine, i kalenderens tidssone",
       "doNotDisturbImported": "Ikke forstyrr gjelder nå alle enhetene dine",
       "muteEverything": "Demp alt en stund",

@@ -355,7 +355,7 @@
       "soundApp": "Ton und Vibration",
       "soundAppDescription": "Für jede Art (E-Mail, Chat, Kalender, Aufgaben) in den Android-Einstellungen der Rave-App einstellen.",
       "doNotDisturb": "Nicht stören",
-      "doNotDisturbDescription": "Keine Benachrichtigungen auf irgendeinem Gerät zwischen diesen Zeiten. Kalendererinnerungen kommen trotzdem.",
+      "doNotDisturbDescription": "Keine Benachrichtigungen auf irgendeinem Gerät zwischen diesen Zeiten. Kalendererinnerungen und Hinweise auf neue Zugänge zu deinem Konto kommen trotzdem.",
       "doNotDisturbRow": "Auf allen deinen Geräten, in der Zeitzone deines Kalenders",
       "doNotDisturbImported": "Nicht stören gilt jetzt für alle deine Geräte",
       "muteEverything": "Alles eine Weile stummschalten",

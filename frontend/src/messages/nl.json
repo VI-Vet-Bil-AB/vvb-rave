@@ -355,7 +355,7 @@
       "soundApp": "Geluid en trillen",
       "soundAppDescription": "Per soort in te stellen (E-mail, Chat, Agenda, Taken) in de Android-instellingen van de Rave-app.",
       "doNotDisturb": "Niet storen",
-      "doNotDisturbDescription": "Geen meldingen op welk apparaat dan ook tussen deze tijden. Agendaherinneringen komen wel.",
+      "doNotDisturbDescription": "Geen meldingen op welk apparaat dan ook tussen deze tijden. Agendaherinneringen en meldingen over nieuwe toegang tot je account komen wel.",
       "doNotDisturbRow": "Op al je apparaten, in de tijdzone van je agenda",
       "doNotDisturbImported": "Niet storen geldt nu voor al je apparaten",
       "muteEverything": "Alles even dempen",

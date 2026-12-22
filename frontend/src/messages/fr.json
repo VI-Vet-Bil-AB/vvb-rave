@@ -355,7 +355,7 @@
       "soundApp": "Son et vibration",
       "soundAppDescription": "Se règle par type (E-mail, Discussion, Agenda, Tâches) dans les paramètres Android de l’app Rave.",
       "doNotDisturb": "Ne pas déranger",
-      "doNotDisturbDescription": "Aucune notification sur aucun appareil entre ces heures. Les rappels d’agenda arrivent quand même.",
+      "doNotDisturbDescription": "Aucune notification sur aucun appareil entre ces heures. Les rappels d’agenda et les alertes de nouvel accès à votre compte arrivent quand même.",
       "doNotDisturbRow": "Sur tous vos appareils, dans le fuseau horaire de votre agenda",
       "doNotDisturbImported": "Ne pas déranger s’applique désormais à tous vos appareils",
       "muteEverything": "Tout mettre en sourdine un moment",
