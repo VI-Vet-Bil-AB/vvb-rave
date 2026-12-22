@@ -170,7 +170,7 @@ pub async fn local_copies(
 }
 
 /// The copies of these Message-IDs that Rave's cache does not hold and that
-/// `counts` keeps: looked up on the server here in the folders whose cache
+/// `counts` (given the Message-ID and the copy) keeps: looked up on the server here in the folders whose cache
 /// is incomplete, leaving out the messages the cache has (the caller has
 /// judged those already). Stops at the first folder with such a copy, and
 /// after `MAX_LOCAL_SEARCHES` searches per run, as `local_copies` does.
@@ -180,7 +180,7 @@ pub async fn uncached_copies(
     creds: Option<&ImapCredentials>,
     message_ids: &[String],
     searches: &mut usize,
-    counts: impl Fn(&LocalCopy) -> bool,
+    counts: impl Fn(&str, &LocalCopy) -> bool,
 ) -> Result<HashMap<String, Vec<LocalCopy>>, FetchError> {
     let mut found = HashMap::new();
     let Some(creds) = creds.filter(|_| !message_ids.is_empty()) else { return Ok(found) };
@@ -237,7 +237,7 @@ pub async fn uncached_copies(
                     size: h.size,
                     sent: *sent,
                 })
-                .filter(|c| counts(c))
+                .filter(|c| counts(id, c))
                 .collect();
             if !copies.is_empty() {
                 found.insert(id.clone(), copies);

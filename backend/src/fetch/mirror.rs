@@ -194,7 +194,8 @@ pub async fn plan(svc: &FetchService, user_hash: &str, account: &FetchAccount, s
     let deleted_keys: Vec<String> = candidates.iter().filter(|c| c.reason == MirrorReason::Deleted).map(|c| c.message_key.clone()).collect();
     let owners = user_db(svc, user_hash, move |c| db::fetch_accounts::MirrorOwners::load(c, id)).await?;
     let mut searches = 0usize;
-    let copies = uncached_copies(svc, user_hash, creds.as_ref(), &deleted_keys, &mut searches, |c| !owners.sent_by_other(c)).await?;
+    let waive: HashSet<String> = candidates.iter().filter(|c| c.waive_sent).map(|c| c.message_key.clone()).collect();
+    let copies = uncached_copies(svc, user_hash, creds.as_ref(), &deleted_keys, &mut searches, |key, c| !(waive.contains(key) && owners.sent_by_other(c))).await?;
     candidates.retain(|c| {
         let here = (c.reason == MirrorReason::Deleted).then(|| copies.get(&c.message_key)).flatten();
         if let Some(copy) = here.and_then(|h| h.first()) {
