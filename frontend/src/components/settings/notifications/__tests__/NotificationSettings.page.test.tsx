@@ -112,7 +112,7 @@ describe("Settings → Notifications", () => {
   it("has a block per kind, each with its switch, in order", async () => {
     setup();
     await screen.findByRole("switch", { name: "Chat" });
-    for (const name of ["Mail", "Chat", "Calendar and tasks", "Boards", "About your account"]) {
+    for (const name of ["Mail", "Chat", "Calendar and tasks", "Boards", "Account notices"]) {
       expect(screen.getByRole("switch", { name }).getAttribute("aria-checked"), name).toBe("true");
     }
     for (const id of [
@@ -140,7 +140,7 @@ describe("Settings → Notifications", () => {
   it("shows reminders, boards and notices as the mail switch when an older server leaves them out", async () => {
     setup({ prefs: { enabled: false, reminders_enabled: undefined, boards_enabled: undefined, notices_enabled: undefined } });
     await screen.findByRole("switch", { name: "Chat" });
-    for (const name of ["Mail", "Calendar and tasks", "Boards", "About your account"]) {
+    for (const name of ["Mail", "Calendar and tasks", "Boards", "Account notices"]) {
       expect(screen.getByRole("switch", { name }).getAttribute("aria-checked"), name).toBe("false");
     }
     expect(screen.getByRole("switch", { name: "Chat" }).getAttribute("aria-checked")).toBe("true");
@@ -151,7 +151,7 @@ describe("Settings → Notifications", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Calendar and tasks" }));
     await waitFor(() => expect(puts()).toEqual([{ reminders_enabled: true }]));
     fireEvent.click(screen.getByRole("switch", { name: "Boards" }));
-    fireEvent.click(screen.getByRole("switch", { name: "About your account" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Account notices" }));
     fireEvent.click(screen.getByRole("switch", { name: "Mail" }));
     await waitFor(() => expect(puts()).toHaveLength(4));
     expect(puts().slice(1)).toEqual([{ boards_enabled: true }, { notices_enabled: true }, { enabled: true }]);

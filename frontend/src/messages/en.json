@@ -198,6 +198,9 @@
       "afterDeleteDescription": "What the reader shows once you delete the open message or mark it as junk, also with a keyboard shortcut.",
       "afterDeleteNext": "Open next message",
       "afterDeleteList": "Return to message list",
+      "snooze": "Snooze mail",
+      "snoozeDescription": "Snooze hides mail until later; it comes back unread with a notification.",
+      "snoozeOpen": "Open Snoozed",
       "quickFilters": "Quick filters",
       "quickFiltersDescription": "Unread, Starred and Attachments chips above the message list and over search results. Choose which chips are shown, or hide the row. Saved with your account.",
       "quickFilterChips": "Chips shown",
@@ -374,7 +377,7 @@
         "boardsDescription": "Shared boards, each as set below or in the board's People dialog.",
         "boardsNone": "No shared boards.",
         "boardLevel": "Notifications from {name}",
-        "notices": "About your account",
+        "notices": "Account notices",
         "noticesDescription": "New sign-in tokens and app passwords, tokens about to end, webhooks turned off. We recommend keeping this on."
       },
       "pointerChat": "Notifications for chats, networks and sign-ins are under Notifications",
@@ -1436,18 +1439,18 @@
         "keywords": "full text, body, deep index, find"
       },
       "notifications": {
-        "label": "New mail notifications",
-        "description": "On all your devices",
-        "keywords": "push, alerts, new mail, notify, calendar, reminders"
+        "label": "Mail notifications",
+        "description": "New mail, on all your devices",
+        "keywords": "push, alerts, new mail, notify, inbox, email, notifications"
       },
       "notificationsThisDevice": {
         "label": "On this device",
         "description": "Notifications in this browser only",
-        "keywords": "push, alerts, this browser, computer, laptop, desktop, turn off here"
+        "keywords": "push, alerts, this browser, computer, laptop, desktop, turn off here, app"
       },
       "notificationSound": {
         "label": "Notification sound",
-        "keywords": "sound, audio, ping"
+        "keywords": "sound, audio, ping, silent, vibration"
       },
       "notificationPictures": {
         "label": "Show pictures in notifications",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Notify for folders",
         "description": "Which folders notify",
-        "keywords": "folders, inbox"
+        "keywords": "folders, inbox, mailbox"
       },
-      "quietHours": {
-        "label": "Quiet hours",
-        "description": "No notifications during a time window",
-        "keywords": "do not disturb, dnd, night, silent"
+      "mutedConversations": {
+        "label": "Muted conversations",
+        "description": "Conversations that never notify; unmute them here",
+        "keywords": "mute, muted, unmute, conversation, thread, skip inbox"
+      },
+      "doNotDisturb": {
+        "label": "Do not disturb",
+        "description": "No notifications on any device between two times, or for a while",
+        "keywords": "quiet hours, do not disturb, dnd, night, silent, sleep, pause notifications, mute everything"
       },
       "testNotification": {
         "label": "Test notification",
@@ -1569,9 +1577,9 @@
         "keywords": "devices, signed in, sign out everywhere, logout, browsers"
       },
       "pushDevices": {
-        "label": "Push devices",
-        "description": "Devices that get notifications",
-        "keywords": "notifications, push, phones"
+        "label": "Devices that get notifications",
+        "description": "Phones and browsers that get notifications; remove one here",
+        "keywords": "push devices, phones, notifications, android, remove device"
       },
       "pgpKeys": {
         "label": "PGP keys",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chat notifications",
         "description": "Notifications for new chat messages, per network",
-        "keywords": "chat, notifications, push, whatsapp, signal, matrix, mute"
+        "keywords": "chat, push, mute, matrix, notifications, whatsapp, signal, telegram, slack, discord, messenger, facebook, instagram, google messages, sms, linkedin, gmessages, meta, irc, bluesky, twitter"
+      },
+      "chatSignIns": {
+        "label": "Notifications per sign-in",
+        "description": "Mute one account of a network, such as a work Slack or a second number",
+        "keywords": "account, workspace, number, phone number, mute network, sign-in, login"
+      },
+      "mutedChats": {
+        "label": "Chats with their own notifications",
+        "description": "Muted chats, chats muted for a while and mentions only; unmute them here",
+        "keywords": "muted chats, mute, unmute, snooze, snoozed, mentions only, mute for 1 hour, paused"
+      },
+      "reminderNotifications": {
+        "label": "Reminders",
+        "description": "Calendar and task reminders on your devices",
+        "keywords": "calendar, event, reminder, alarm, task, due, remind me"
+      },
+      "boardNotifications": {
+        "label": "Board notifications",
+        "description": "Each shared board: everything, only what concerns you, or muted",
+        "keywords": "board, cards, comments, mentions, assigned, everything, only me"
+      },
+      "accountNotices": {
+        "label": "Account notices",
+        "description": "New access, tokens about to end, webhooks turned off",
+        "keywords": "new access, token, security, webhook, expiry"
+      },
+      "snooze": {
+        "label": "Snooze mail",
+        "description": "Hide mail until later; it comes back with a notification",
+        "keywords": "snooze, snoozed, later, remind, hide until"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chat notifications",
+        "description": "Set under Notifications",
+        "keywords": "chat, push, mute, matrix, notifications, whatsapp, signal, telegram, slack, discord, messenger, facebook, instagram, google messages, sms, linkedin, gmessages, meta, irc, bluesky, twitter"
       },
       "chatSearch": {
         "label": "Chat search index",

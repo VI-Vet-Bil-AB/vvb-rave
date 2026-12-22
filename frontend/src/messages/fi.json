@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Mitä lukunäkymä näyttää, kun poistat avoimen viestin tai merkitset sen roskapostiksi, myös pikanäppäimellä.",
       "afterDeleteNext": "Avaa seuraava viesti",
       "afterDeleteList": "Palaa viestiluetteloon",
+      "snooze": "Torkuta postia",
+      "snoozeDescription": "Torkutus piilottaa postin myöhemmäksi; se palaa lukemattomana ilmoituksen kanssa.",
+      "snoozeOpen": "Avaa Torkutetut",
       "quickFilters": "Pikasuodattimet",
       "quickFiltersDescription": "Lukemattomat-, Tähdelliset- ja Liitteet-painikkeet viestiluettelon ja hakutulosten yläpuolella. Valitse, mitkä näytetään, tai piilota rivi. Tallennetaan tiliisi.",
       "quickFilterChips": "Näytettävät painikkeet",
@@ -1436,18 +1439,18 @@
         "keywords": "koko teksti, sisältö, syvä indeksi, etsi"
       },
       "notifications": {
-        "label": "Ilmoitukset uudesta postista",
-        "description": "Kaikilla laitteillasi",
-        "keywords": "push, hälytykset, uusi posti, ilmoita, kalenteri, muistutukset"
+        "label": "Postin ilmoitukset",
+        "description": "Uusi posti, kaikilla laitteillasi",
+        "keywords": "push, hälytykset, uusi posti, ilmoita, saapuneet, sähköposti, ilmoitukset"
       },
       "notificationsThisDevice": {
         "label": "Tällä laitteella",
         "description": "Ilmoitukset vain tässä selaimessa",
-        "keywords": "push, hälytykset, tämä selain, tietokone, kannettava, työpöytä, poista käytöstä täällä"
+        "keywords": "push, hälytykset, tämä selain, tietokone, kannettava, työpöytä, poista käytöstä täällä, app"
       },
       "notificationSound": {
         "label": "Ilmoitusääni",
-        "keywords": "ääni, audio, merkkiääni"
+        "keywords": "ääni, audio, merkkiääni, äänetön, värinä"
       },
       "notificationPictures": {
         "label": "Näytä kuvat ilmoituksissa",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Ilmoita kansioista",
         "description": "Mistä kansioista ilmoitetaan",
-        "keywords": "kansiot, saapuneet"
+        "keywords": "kansiot, saapuneet, jaettu postilaatikko"
       },
-      "quietHours": {
-        "label": "Hiljaiset tunnit",
-        "description": "Ei ilmoituksia tiettynä aikana",
-        "keywords": "älä häiritse, dnd, yö, äänetön"
+      "mutedConversations": {
+        "label": "Mykistetyt keskustelut",
+        "description": "Keskustelut, joista ei koskaan ilmoiteta; poista mykistys täällä",
+        "keywords": "mykistä, mykistetty, poista mykistys, keskustelu, ketju"
+      },
+      "doNotDisturb": {
+        "label": "Älä häiritse",
+        "description": "Ei ilmoituksia millään laitteella kahden ajan välillä tai hetkeen",
+        "keywords": "hiljaiset tunnit, älä häiritse, dnd, yö, äänetön, uni, keskeytä ilmoitukset, mykistä kaikki"
       },
       "testNotification": {
         "label": "Testi-ilmoitus",
@@ -1569,9 +1577,9 @@
         "keywords": "laitteet, kirjautuneena, kirjaudu ulos kaikkialta, uloskirjautuminen, selaimet"
       },
       "pushDevices": {
-        "label": "Push-laitteet",
-        "description": "Laitteet, jotka saavat ilmoituksia",
-        "keywords": "ilmoitukset, push, puhelimet"
+        "label": "Ilmoituksia saavat laitteet",
+        "description": "Puhelimet ja selaimet, jotka saavat ilmoituksia; poista laite täällä",
+        "keywords": "push-laitteet, puhelimet, ilmoitukset, android, poista laite"
       },
       "pgpKeys": {
         "label": "PGP-avaimet",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chat-ilmoitukset",
         "description": "Ilmoitukset uusista chat-viesteistä verkoittain",
-        "keywords": "chat, ilmoitukset, push, whatsapp, signal, matrix, mykistys"
+        "keywords": "chat, ilmoitukset, push, mykistys, matrix"
+      },
+      "chatSignIns": {
+        "label": "Ilmoitukset kirjautumisittain",
+        "description": "Mykistä yksi verkon tili, kuten työn Slack tai toinen numero",
+        "keywords": "tili, työtila, numero, puhelinnumero, mykistä verkko, kirjautuminen"
+      },
+      "mutedChats": {
+        "label": "Keskustelut, joilla on omat ilmoitukset",
+        "description": "Mykistetyt keskustelut, hetkeksi mykistetyt ja vain maininnat; poista mykistys täällä",
+        "keywords": "mykistetyt keskustelut, mykistä, poista mykistys, tauolla, vain maininnat"
+      },
+      "reminderNotifications": {
+        "label": "Muistutukset",
+        "description": "Kalenteri- ja tehtävämuistutukset laitteillasi",
+        "keywords": "kalenteri, tapahtuma, muistutus, hälytys, tehtävä, eräpäivä, muistuta minua"
+      },
+      "boardNotifications": {
+        "label": "Taulujen ilmoitukset",
+        "description": "Jokainen jaettu taulu: kaikki, vain sinua koskevat tai mykistetty",
+        "keywords": "taulu, kortit, kommentit, maininnat, annettu, kaikki, vain minä"
+      },
+      "accountNotices": {
+        "label": "Tilistäsi",
+        "description": "Uusi pääsy, pian päättyvät tunnukset, pois kytketyt webhookit",
+        "keywords": "uusi pääsy, tunnus, sovellussalasana, turvallisuus, webhook, vanhentuminen"
+      },
+      "snooze": {
+        "label": "Torkuta postia",
+        "description": "Piilota posti myöhemmäksi; se palaa ilmoituksen kanssa",
+        "keywords": "torkuta, torkutettu, myöhemmin, muistuta, piilota kunnes"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chat-ilmoitukset",
+        "description": "Asetetaan kohdassa Ilmoitukset",
+        "keywords": "chat, ilmoitukset, push, mykistys, matrix"
       },
       "chatSearch": {
         "label": "Chatin hakuhakemisto",

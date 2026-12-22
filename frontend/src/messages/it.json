@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Cosa mostra il lettore quando elimini il messaggio aperto o lo segni come spam, anche con una scorciatoia da tastiera.",
       "afterDeleteNext": "Apri il messaggio successivo",
       "afterDeleteList": "Torna all'elenco dei messaggi",
+      "snooze": "Posticipa la posta",
+      "snoozeDescription": "Posticipa nasconde la posta fino a più tardi; torna da leggere con una notifica.",
+      "snoozeOpen": "Apri Posticipata",
       "quickFilters": "Filtri rapidi",
       "quickFiltersDescription": "I pulsanti Da leggere, Speciali e Allegati sopra l'elenco dei messaggi e i risultati di ricerca. Scegli quali mostrare, oppure nascondi la riga. Salvato con il tuo account.",
       "quickFilterChips": "Pulsanti mostrati",
@@ -1436,18 +1439,18 @@
         "keywords": "testo completo, corpo, indice, trova"
       },
       "notifications": {
-        "label": "Notifiche di nuova posta",
-        "description": "Su tutti i tuoi dispositivi",
-        "keywords": "push, avvisi, nuova posta, notifica, calendario, promemoria"
+        "label": "Notifiche della posta",
+        "description": "Nuova posta, su tutti i tuoi dispositivi",
+        "keywords": "push, avvisi, nuova posta, notifica, posta in arrivo, email, notifiche"
       },
       "notificationsThisDevice": {
         "label": "Su questo dispositivo",
         "description": "Notifiche solo in questo browser",
-        "keywords": "push, avvisi, questo browser, computer, portatile, desktop, disattiva qui"
+        "keywords": "push, avvisi, questo browser, computer, portatile, desktop, disattiva qui, app"
       },
       "notificationSound": {
         "label": "Suono di notifica",
-        "keywords": "suono, audio, avviso sonoro"
+        "keywords": "suono, audio, avviso sonoro, silenzioso, vibrazione"
       },
       "notificationPictures": {
         "label": "Mostra immagini nelle notifiche",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Notifiche per le cartelle",
         "description": "Quali cartelle inviano notifiche",
-        "keywords": "cartelle, posta in arrivo"
+        "keywords": "cartelle, posta in arrivo, casella condivisa"
       },
-      "quietHours": {
+      "mutedConversations": {
+        "label": "Conversazioni silenziate",
+        "description": "Conversazioni che non notificano mai; riattivale qui",
+        "keywords": "silenzia, silenziata, riattiva, conversazione, thread"
+      },
+      "doNotDisturb": {
         "label": "Non disturbare",
-        "description": "Nessuna notifica in una fascia oraria",
-        "keywords": "non disturbare, notte, silenzioso, ore di silenzio"
+        "description": "Nessuna notifica su nessun dispositivo tra due orari, o per un po’",
+        "keywords": "ore di silenzio, non disturbare, notte, silenzioso, sonno, sospendi notifiche, silenzia tutto"
       },
       "testNotification": {
         "label": "Notifica di prova",
@@ -1569,9 +1577,9 @@
         "keywords": "dispositivi, accesso effettuato, esci ovunque, disconnetti, browser"
       },
       "pushDevices": {
-        "label": "Dispositivi push",
-        "description": "Dispositivi che ricevono notifiche",
-        "keywords": "notifiche, push, telefoni"
+        "label": "Dispositivi che ricevono notifiche",
+        "description": "Telefoni e browser che ricevono notifiche; rimuovine uno qui",
+        "keywords": "dispositivi push, telefoni, notifiche, android, rimuovi dispositivo"
       },
       "pgpKeys": {
         "label": "Chiavi PGP",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Notifiche chat",
         "description": "Notifiche dei nuovi messaggi di chat, per rete",
-        "keywords": "chat, notifiche, push, whatsapp, signal, matrix, silenzia"
+        "keywords": "chat, notifiche, push, silenzia, matrix"
+      },
+      "chatSignIns": {
+        "label": "Notifiche per accesso",
+        "description": "Silenzia un account di una rete, come lo Slack del lavoro o un secondo numero",
+        "keywords": "account, spazio di lavoro, numero, numero di telefono, silenzia rete, accesso"
+      },
+      "mutedChats": {
+        "label": "Chat con notifiche proprie",
+        "description": "Chat silenziate, silenziate per un po’ e solo menzioni; riattivale qui",
+        "keywords": "chat silenziate, silenzia, riattiva, in pausa, solo menzioni"
+      },
+      "reminderNotifications": {
+        "label": "Promemoria",
+        "description": "Promemoria di calendario e attività sui tuoi dispositivi",
+        "keywords": "calendario, evento, promemoria, sveglia, attività, scadenza, ricordami"
+      },
+      "boardNotifications": {
+        "label": "Notifiche delle bacheche",
+        "description": "Ogni bacheca condivisa: tutto, solo ciò che ti riguarda, o silenziata",
+        "keywords": "bacheca, schede, commenti, menzioni, assegnato, tutto, solo io"
+      },
+      "accountNotices": {
+        "label": "Sul tuo account",
+        "description": "Nuovi accessi, token in scadenza, webhook disattivati",
+        "keywords": "nuovo accesso, token, password per app, sicurezza, webhook, scadenza"
+      },
+      "snooze": {
+        "label": "Posticipa la posta",
+        "description": "Nascondi la posta fino a più tardi; torna con una notifica",
+        "keywords": "posticipa, posticipata, più tardi, ricorda, nascondi fino a"
+      },
+      "chatNotificationsPointer": {
+        "label": "Notifiche chat",
+        "description": "Si impostano in Notifiche",
+        "keywords": "chat, notifiche, push, silenzia, matrix"
       },
       "chatSearch": {
         "label": "Indice di ricerca della chat",

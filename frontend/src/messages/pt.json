@@ -198,6 +198,9 @@
       "afterDeleteDescription": "O que o leitor mostra quando você exclui a mensagem aberta ou a marca como spam, também com um atalho de teclado.",
       "afterDeleteNext": "Abrir a próxima mensagem",
       "afterDeleteList": "Voltar à lista de mensagens",
+      "snooze": "Adiar e-mail",
+      "snoozeDescription": "Adiar esconde o e-mail até mais tarde; volta por ler com uma notificação.",
+      "snoozeOpen": "Abrir Adiados",
       "quickFilters": "Filtros rápidos",
       "quickFiltersDescription": "Os botões Não lidas, Com estrela e Anexos acima da lista de mensagens e dos resultados da busca. Escolha quais aparecem ou oculte a linha. Salvo com sua conta.",
       "quickFilterChips": "Botões exibidos",
@@ -1436,18 +1439,18 @@
         "keywords": "texto completo, corpo, índice profundo, encontrar"
       },
       "notifications": {
-        "label": "Notificações de novos e-mails",
-        "description": "Em todos os seus dispositivos",
-        "keywords": "push, alertas, novos e-mails, notificar, agenda, lembretes"
+        "label": "Notificações de e-mail",
+        "description": "Novos e-mails, em todos os seus dispositivos",
+        "keywords": "push, alertas, novos e-mails, notificar, caixa de entrada, e-mail, notificações"
       },
       "notificationsThisDevice": {
         "label": "Neste dispositivo",
         "description": "Notificações só neste navegador",
-        "keywords": "push, alertas, este navegador, computador, notebook, desktop, desativar aqui"
+        "keywords": "push, alertas, este navegador, computador, notebook, desktop, desativar aqui, app"
       },
       "notificationSound": {
         "label": "Som de notificação",
-        "keywords": "som, áudio, toque"
+        "keywords": "som, áudio, toque, silencioso, vibração"
       },
       "notificationPictures": {
         "label": "Mostrar imagens nas notificações",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Notificar para pastas",
         "description": "Quais pastas notificam",
-        "keywords": "pastas, caixa de entrada"
+        "keywords": "pastas, caixa de entrada, caixa partilhada"
       },
-      "quietHours": {
-        "label": "Horário silencioso",
-        "description": "Nenhuma notificação durante um intervalo de tempo",
-        "keywords": "não perturbe, noite, silencioso, silêncio"
+      "mutedConversations": {
+        "label": "Conversas silenciadas",
+        "description": "Conversas que nunca notificam; reative-as aqui",
+        "keywords": "silenciar, silenciada, reativar som, conversa, tópico"
+      },
+      "doNotDisturb": {
+        "label": "Não incomodar",
+        "description": "Nenhuma notificação em nenhum dispositivo entre duas horas, ou por um tempo",
+        "keywords": "horário silencioso, não incomodar, não perturbe, noite, silêncio, dormir, pausar notificações, silenciar tudo"
       },
       "testNotification": {
         "label": "Notificação de teste",
@@ -1569,9 +1577,9 @@
         "keywords": "dispositivos, conectado, sair de todos os lugares, logout, navegadores"
       },
       "pushDevices": {
-        "label": "Dispositivos de push",
-        "description": "Dispositivos que recebem notificações",
-        "keywords": "notificações, push, celulares"
+        "label": "Dispositivos que recebem notificações",
+        "description": "Telefones e navegadores que recebem notificações; remova um aqui",
+        "keywords": "dispositivos push, telefones, celulares, notificações, android, remover dispositivo"
       },
       "pgpKeys": {
         "label": "Chaves PGP",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Notificações de chat",
         "description": "Notificações de novas mensagens de chat, por rede",
-        "keywords": "chat, notificações, push, whatsapp, signal, matrix, silenciar"
+        "keywords": "chat, notificações, push, silenciar, matrix"
+      },
+      "chatSignIns": {
+        "label": "Notificações por início de sessão",
+        "description": "Silenciar uma conta de uma rede, como o Slack do trabalho ou um segundo número",
+        "keywords": "conta, espaço de trabalho, número, número de telefone, silenciar rede, início de sessão"
+      },
+      "mutedChats": {
+        "label": "Conversas com notificações próprias",
+        "description": "Conversas silenciadas, silenciadas por um tempo e só menções; reative-as aqui",
+        "keywords": "conversas silenciadas, silenciar, reativar som, em pausa, só menções"
+      },
+      "reminderNotifications": {
+        "label": "Lembretes",
+        "description": "Lembretes do calendário e de tarefas nos seus dispositivos",
+        "keywords": "calendário, evento, lembrete, alarme, tarefa, prazo, lembrar-me"
+      },
+      "boardNotifications": {
+        "label": "Notificações dos quadros",
+        "description": "Cada quadro partilhado: tudo, só o que lhe diz respeito, ou silenciado",
+        "keywords": "quadro, cartões, comentários, menções, atribuído, tudo, só eu"
+      },
+      "accountNotices": {
+        "label": "Sobre a tua conta",
+        "description": "Novos acessos, tokens prestes a expirar, webhooks desativados",
+        "keywords": "novo acesso, token, palavra-passe de aplicação, segurança, webhook, expiração"
+      },
+      "snooze": {
+        "label": "Adiar e-mail",
+        "description": "Esconder o e-mail até mais tarde; volta com uma notificação",
+        "keywords": "adiar, adiado, mais tarde, lembrar, esconder até"
+      },
+      "chatNotificationsPointer": {
+        "label": "Notificações de chat",
+        "description": "Definidas em Notificações",
+        "keywords": "chat, notificações, push, silenciar, matrix"
       },
       "chatSearch": {
         "label": "Índice de pesquisa do chat",

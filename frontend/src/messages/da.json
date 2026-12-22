@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Hvad læseruden viser, når du sletter den åbne besked eller markerer den som spam, også med en genvejstast.",
       "afterDeleteNext": "Åbn næste besked",
       "afterDeleteList": "Tilbage til beskedlisten",
+      "snooze": "Udsæt mail",
+      "snoozeDescription": "Udsæt skjuler mail til senere; den kommer tilbage som ulæst med en notifikation.",
+      "snoozeOpen": "Åbn Udsat",
       "quickFilters": "Hurtigfiltre",
       "quickFiltersDescription": "Knapperne Ulæste, Stjernemarkeret og Vedhæftede filer over beskedlisten og søgeresultaterne. Vælg hvilke der vises, eller skjul rækken. Gemmes med din konto.",
       "quickFilterChips": "Viste knapper",
@@ -1436,18 +1439,18 @@
         "keywords": "fuld tekst, indhold, dybt indeks, find"
       },
       "notifications": {
-        "label": "Notifikationer om ny mail",
-        "description": "På alle dine enheder",
-        "keywords": "push, advarsler, ny mail, giv besked, kalender, påmindelser"
+        "label": "Notifikationer om mail",
+        "description": "Ny mail, på alle dine enheder",
+        "keywords": "push, advarsler, ny mail, giv besked, indbakke, e-mail, notifikationer"
       },
       "notificationsThisDevice": {
         "label": "På denne enhed",
         "description": "Kun notifikationer i denne browser",
-        "keywords": "push, advarsler, denne browser, computer, bærbar, skrivebord, slå fra her"
+        "keywords": "push, advarsler, denne browser, computer, bærbar, skrivebord, slå fra her, app"
       },
       "notificationSound": {
         "label": "Notifikationslyd",
-        "keywords": "lyd, audio, ping"
+        "keywords": "lyd, audio, ping, lydløs, vibration"
       },
       "notificationPictures": {
         "label": "Vis billeder i notifikationer",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Notifikationer for mapper",
         "description": "Hvilke mapper der giver notifikationer",
-        "keywords": "mapper, indbakke"
+        "keywords": "mapper, indbakke, delt postkasse"
       },
-      "quietHours": {
-        "label": "Stille timer",
-        "description": "Ingen notifikationer i et tidsrum",
-        "keywords": "forstyr ikke, nat, lydløs, stille"
+      "mutedConversations": {
+        "label": "Lydløse samtaler",
+        "description": "Samtaler, der aldrig giver notifikationer; slå lyden til her",
+        "keywords": "lydløs, slå lyd fra, slå lyd til, samtale, tråd"
+      },
+      "doNotDisturb": {
+        "label": "Forstyr ikke",
+        "description": "Ingen notifikationer på nogen enhed mellem to tidspunkter eller et stykke tid",
+        "keywords": "stille timer, forstyr ikke, nat, lydløs, stille, søvn, sæt notifikationer på pause"
       },
       "testNotification": {
         "label": "Testnotifikation",
@@ -1569,9 +1577,9 @@
         "keywords": "enheder, logget ind, log ud overalt, logout, browsere"
       },
       "pushDevices": {
-        "label": "Push-enheder",
-        "description": "Enheder, der får notifikationer",
-        "keywords": "notifikationer, push, telefoner"
+        "label": "Enheder, der får notifikationer",
+        "description": "Telefoner og browsere, der får notifikationer; fjern en her",
+        "keywords": "push-enheder, telefoner, notifikationer, android, fjern enhed"
       },
       "pgpKeys": {
         "label": "PGP-nøgler",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chatnotifikationer",
         "description": "Notifikationer om nye chatbeskeder, pr. netværk",
-        "keywords": "chat, notifikationer, push, whatsapp, signal, matrix, lydløs"
+        "keywords": "chat, notifikationer, push, lydløs, matrix"
+      },
+      "chatSignIns": {
+        "label": "Notifikationer pr. login",
+        "description": "Gør én konto i et netværk lydløs, fx arbejdets Slack eller et andet nummer",
+        "keywords": "konto, arbejdsområde, nummer, telefonnummer, lydløst netværk, login"
+      },
+      "mutedChats": {
+        "label": "Chats med egne notifikationer",
+        "description": "Lydløse chats, chats lydløse et stykke tid og kun omtaler; slå lyden til her",
+        "keywords": "lydløse chats, lydløs, slå lyd til, sat på pause, kun omtaler"
+      },
+      "reminderNotifications": {
+        "label": "Påmindelser",
+        "description": "Kalender- og opgavepåmindelser på dine enheder",
+        "keywords": "kalender, begivenhed, påmindelse, alarm, opgave, forfald, mind mig om"
+      },
+      "boardNotifications": {
+        "label": "Notifikationer fra tavler",
+        "description": "Hver delt tavle: alt, kun det der vedrører dig, eller lydløs",
+        "keywords": "tavle, kort, kommentarer, omtaler, tildelt, alt, kun mig"
+      },
+      "accountNotices": {
+        "label": "Om din konto",
+        "description": "Ny adgang, tokens der snart udløber, webhooks der er slået fra",
+        "keywords": "ny adgang, token, app-adgangskode, sikkerhed, webhook, udløb"
+      },
+      "snooze": {
+        "label": "Udsæt mail",
+        "description": "Skjul mail til senere; den kommer tilbage med en notifikation",
+        "keywords": "udsæt, udsat, senere, mind mig om, skjul til"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chatnotifikationer",
+        "description": "Indstilles under Notifikationer",
+        "keywords": "chat, notifikationer, push, lydløs, matrix"
       },
       "chatSearch": {
         "label": "Søgeindeks for chat",

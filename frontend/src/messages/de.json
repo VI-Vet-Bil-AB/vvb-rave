@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Was die Leseansicht zeigt, nachdem du die geöffnete Nachricht löschst oder als Spam markierst, auch per Tastenkürzel.",
       "afterDeleteNext": "Nächste Nachricht öffnen",
       "afterDeleteList": "Zurück zur Nachrichtenliste",
+      "snooze": "E-Mails zurückstellen",
+      "snoozeDescription": "Zurückstellen blendet E-Mails bis später aus; sie kommen ungelesen mit einer Benachrichtigung zurück.",
+      "snoozeOpen": "Zurückgestellt öffnen",
       "quickFilters": "Schnellfilter",
       "quickFiltersDescription": "Die Schaltflächen Ungelesen, Markiert und Anhänge über der Nachrichtenliste und den Suchergebnissen. Wähle, welche angezeigt werden, oder blende die Zeile aus. Wird mit deinem Konto gespeichert.",
       "quickFilterChips": "Angezeigte Schaltflächen",
@@ -1436,18 +1439,18 @@
         "keywords": "Volltext, Inhalt, Tiefenindex, finden"
       },
       "notifications": {
-        "label": "Benachrichtigungen bei neuen E-Mails",
-        "description": "Auf allen deinen Geräten",
-        "keywords": "Push, Hinweise, neue E-Mails, benachrichtigen, Kalender, Erinnerungen"
+        "label": "E-Mail-Benachrichtigungen",
+        "description": "Neue E-Mails, auf allen deinen Geräten",
+        "keywords": "Push, Hinweise, neue E-Mails, benachrichtigen, Posteingang, E-Mail, Benachrichtigungen"
       },
       "notificationsThisDevice": {
         "label": "Auf diesem Gerät",
         "description": "Benachrichtigungen nur in diesem Browser",
-        "keywords": "Push, Hinweise, dieser Browser, Computer, Laptop, Desktop, hier ausschalten"
+        "keywords": "Push, Hinweise, dieser Browser, Computer, Laptop, Desktop, hier ausschalten, app"
       },
       "notificationSound": {
         "label": "Benachrichtigungston",
-        "keywords": "Ton, Audio, Klang"
+        "keywords": "Ton, Audio, Klang, lautlos, Vibration"
       },
       "notificationPictures": {
         "label": "Bilder in Benachrichtigungen anzeigen",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Benachrichtigen für Ordner",
         "description": "Welche Ordner benachrichtigen",
-        "keywords": "Ordner, Posteingang"
+        "keywords": "Ordner, Posteingang, geteiltes Postfach"
       },
-      "quietHours": {
-        "label": "Ruhezeiten",
-        "description": "Keine Benachrichtigungen in einem Zeitfenster",
-        "keywords": "nicht stören, Nacht, stumm, lautlos"
+      "mutedConversations": {
+        "label": "Stummgeschaltete Unterhaltungen",
+        "description": "Unterhaltungen, die nie benachrichtigen; hier wieder einschalten",
+        "keywords": "stumm, stummgeschaltet, Stummschaltung aufheben, Unterhaltung, Thread"
+      },
+      "doNotDisturb": {
+        "label": "Nicht stören",
+        "description": "Keine Benachrichtigungen auf irgendeinem Gerät zwischen zwei Zeiten oder für eine Weile",
+        "keywords": "Ruhezeiten, nicht stören, Nacht, stumm, lautlos, Schlaf, Benachrichtigungen pausieren, alles stummschalten"
       },
       "testNotification": {
         "label": "Testbenachrichtigung",
@@ -1569,9 +1577,9 @@
         "keywords": "Geräte, angemeldet, überall abmelden, Logout, Browser"
       },
       "pushDevices": {
-        "label": "Push-Geräte",
-        "description": "Geräte, die Benachrichtigungen erhalten",
-        "keywords": "Benachrichtigungen, Push, Telefone, Handys"
+        "label": "Geräte, die Benachrichtigungen erhalten",
+        "description": "Telefone und Browser, die Benachrichtigungen erhalten; hier entfernen",
+        "keywords": "Push-Geräte, Telefone, Handys, Benachrichtigungen, Android, Gerät entfernen"
       },
       "pgpKeys": {
         "label": "PGP-Schlüssel",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chat-Benachrichtigungen",
         "description": "Benachrichtigungen für neue Chatnachrichten, pro Netzwerk",
-        "keywords": "chat, benachrichtigungen, push, whatsapp, signal, matrix, stumm"
+        "keywords": "Chat, Benachrichtigungen, Push, stumm, Matrix"
+      },
+      "chatSignIns": {
+        "label": "Benachrichtigungen pro Anmeldung",
+        "description": "Ein Konto eines Netzwerks stummschalten, etwa das Slack der Arbeit oder eine zweite Nummer",
+        "keywords": "Konto, Workspace, Nummer, Telefonnummer, Netzwerk stummschalten, Anmeldung"
+      },
+      "mutedChats": {
+        "label": "Chats mit eigenen Benachrichtigungen",
+        "description": "Stummgeschaltete Chats, Chats für eine Weile stumm und nur Erwähnungen; hier wieder einschalten",
+        "keywords": "stumme Chats, stumm, Stummschaltung aufheben, pausiert, nur Erwähnungen"
+      },
+      "reminderNotifications": {
+        "label": "Erinnerungen",
+        "description": "Kalender- und Aufgabenerinnerungen auf deinen Geräten",
+        "keywords": "Kalender, Termin, Erinnerung, Alarm, Aufgabe, fällig, erinnere mich"
+      },
+      "boardNotifications": {
+        "label": "Board-Benachrichtigungen",
+        "description": "Jedes geteilte Board: alles, nur was dich betrifft, oder stumm",
+        "keywords": "Board, Karten, Kommentare, Erwähnungen, zugewiesen, alles, nur ich"
+      },
+      "accountNotices": {
+        "label": "Zu deinem Konto",
+        "description": "Neuer Zugriff, bald ablaufende Tokens, abgeschaltete Webhooks",
+        "keywords": "neuer Zugriff, Token, App-Passwort, Sicherheit, Webhook, Ablauf"
+      },
+      "snooze": {
+        "label": "E-Mails zurückstellen",
+        "description": "E-Mails bis später ausblenden; sie kommen mit einer Benachrichtigung zurück",
+        "keywords": "zurückstellen, zurückgestellt, später, erinnern, ausblenden bis"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chat-Benachrichtigungen",
+        "description": "Unter Benachrichtigungen eingestellt",
+        "keywords": "Chat, Benachrichtigungen, Push, stumm, Matrix"
       },
       "chatSearch": {
         "label": "Chat-Suchindex",

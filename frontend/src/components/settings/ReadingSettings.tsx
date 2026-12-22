@@ -21,6 +21,8 @@ import {
 } from "@/lib/senderImages";
 import { useServerCapability } from "@/hooks/usePgp";
 import { RemoteImagesSection } from "./RemoteImagesSection";
+import { snoozedFolderName } from "@/lib/snoozedFolder";
+import { goToView } from "@/lib/crossView";
 import { ShortcutKeysEditor } from "./ShortcutKeysEditor";
 
 /** Mark-as-read choices: seconds, 0 = when opened, -1 = never. */
@@ -222,6 +224,19 @@ export function ReadingSettings() {
               updatePrefs.mutate({ after_delete: choice });
             }}
           />
+        </SettingsRow>
+        <SettingsRow id="setting-snooze" label={t("snooze")} description={t("snoozeDescription")}>
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="setting-snooze-open"
+            onClick={() => {
+              useUiStore.getState().setActiveFolder(snoozedFolderName());
+              goToView("mail");
+            }}
+          >
+            {t("snoozeOpen")}
+          </Button>
         </SettingsRow>
       </SettingsSection>
 

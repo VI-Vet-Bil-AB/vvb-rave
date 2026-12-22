@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Vad läsfönstret visar när du raderar det öppna meddelandet eller markerar det som skräppost, även med ett kortkommando.",
       "afterDeleteNext": "Öppna nästa meddelande",
       "afterDeleteList": "Tillbaka till meddelandelistan",
+      "snooze": "Snooza e-post",
+      "snoozeDescription": "Snooza döljer e-post till senare; den kommer tillbaka oläst med en avisering.",
+      "snoozeOpen": "Öppna Snoozade",
       "quickFilters": "Snabbfilter",
       "quickFiltersDescription": "Knapparna Olästa, Stjärnmärkta och Bilagor ovanför meddelandelistan och sökresultaten. Välj vilka som visas, eller dölj raden. Sparas med ditt konto.",
       "quickFilterChips": "Knappar som visas",
@@ -1436,18 +1439,18 @@
         "keywords": "fulltext, brödtext, index, hitta, sökning"
       },
       "notifications": {
-        "label": "Aviseringar om ny e-post",
-        "description": "På alla dina enheter",
-        "keywords": "push, notiser, aviseringar, ny e-post, meddela, kalender, påminnelser"
+        "label": "Aviseringar om e-post",
+        "description": "Ny e-post, på alla dina enheter",
+        "keywords": "push, notiser, aviseringar, ny e-post, meddela, inkorg, mejl"
       },
       "notificationsThisDevice": {
         "label": "På den här enheten",
         "description": "Aviseringar bara i den här webbläsaren",
-        "keywords": "push, notiser, den här webbläsaren, dator, laptop, skrivbord, stäng av här"
+        "keywords": "push, notiser, den här webbläsaren, dator, laptop, skrivbord, stäng av här, app"
       },
       "notificationSound": {
         "label": "Aviseringsljud",
-        "keywords": "ljud, signal, pling"
+        "keywords": "ljud, signal, pling, ljudlös, vibration"
       },
       "notificationPictures": {
         "label": "Visa bilder i aviseringar",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Avisera för mappar",
         "description": "Vilka mappar som aviserar",
-        "keywords": "mappar, inkorg"
+        "keywords": "mappar, inkorg, delad brevlåda"
       },
-      "quietHours": {
-        "label": "Tysta timmar",
-        "description": "Inga aviseringar under en viss tid",
-        "keywords": "stör ej, natt, tyst, ljudlös"
+      "mutedConversations": {
+        "label": "Tystade konversationer",
+        "description": "Konversationer som aldrig aviserar; sluta tysta dem här",
+        "keywords": "tysta, tystad, sluta tysta, konversation, tråd"
+      },
+      "doNotDisturb": {
+        "label": "Stör ej",
+        "description": "Inga aviseringar på någon enhet mellan två tider, eller en stund",
+        "keywords": "tysta timmar, stör ej, natt, tyst, ljudlös, sömn, pausa aviseringar, tysta allt"
       },
       "testNotification": {
         "label": "Testavisering",
@@ -1569,9 +1577,9 @@
         "keywords": "enheter, inloggad, logga ut överallt, webbläsare"
       },
       "pushDevices": {
-        "label": "Push-enheter",
-        "description": "Enheter som får aviseringar",
-        "keywords": "aviseringar, notiser, push, telefoner"
+        "label": "Enheter som får aviseringar",
+        "description": "Telefoner och webbläsare som får aviseringar; ta bort en här",
+        "keywords": "push-enheter, telefoner, aviseringar, notiser, android, ta bort enhet"
       },
       "pgpKeys": {
         "label": "PGP-nycklar",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chattaviseringar",
         "description": "Aviseringar om nya chattmeddelanden, per nätverk",
-        "keywords": "chatt, aviseringar, notiser, push, whatsapp, signal, matrix, tysta"
+        "keywords": "chatt, aviseringar, notiser, push, tysta, matrix"
+      },
+      "chatSignIns": {
+        "label": "Aviseringar per inloggning",
+        "description": "Tysta ett konto i ett nätverk, som jobbets Slack eller ett andra nummer",
+        "keywords": "konto, arbetsyta, nummer, telefonnummer, tysta nätverk, inloggning"
+      },
+      "mutedChats": {
+        "label": "Chattar med egna aviseringar",
+        "description": "Tystade chattar, chattar tystade en stund och bara omnämnanden; sluta tysta dem här",
+        "keywords": "tystade chattar, tysta, sluta tysta, pausade, snoozade, bara omnämnanden, tysta i 1 timme"
+      },
+      "reminderNotifications": {
+        "label": "Påminnelser",
+        "description": "Kalender- och uppgiftspåminnelser på dina enheter",
+        "keywords": "kalender, händelse, påminnelse, larm, uppgift, förfaller, påminn mig"
+      },
+      "boardNotifications": {
+        "label": "Aviseringar från tavlor",
+        "description": "Varje delad tavla: allt, bara det som rör dig, eller tystad",
+        "keywords": "tavla, kort, kommentarer, omnämnanden, tilldelad, allt, bara mig"
+      },
+      "accountNotices": {
+        "label": "Om ditt konto",
+        "description": "Ny åtkomst, token som snart slutar gälla, webhooks som stängts av",
+        "keywords": "ny åtkomst, token, applösenord, säkerhet, webhook, utgång"
+      },
+      "snooze": {
+        "label": "Snooza e-post",
+        "description": "Dölj e-post till senare; den kommer tillbaka med en avisering",
+        "keywords": "snooza, snoozad, snoozade, senare, påminn, dölj till"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chattaviseringar",
+        "description": "Ställs in under Aviseringar",
+        "keywords": "chatt, aviseringar, notiser, push, tysta, matrix"
       },
       "chatSearch": {
         "label": "Sökindex för chatt",

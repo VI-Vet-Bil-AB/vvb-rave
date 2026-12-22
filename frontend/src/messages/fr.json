@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Ce qu'affiche le lecteur quand vous supprimez le message ouvert ou le marquez comme spam, aussi avec un raccourci clavier.",
       "afterDeleteNext": "Ouvrir le message suivant",
       "afterDeleteList": "Revenir à la liste des messages",
+      "snooze": "Mettre des e-mails en attente",
+      "snoozeDescription": "La mise en attente masque un e-mail jusqu’à plus tard ; il revient non lu avec une notification.",
+      "snoozeOpen": "Ouvrir En attente",
       "quickFilters": "Filtres rapides",
       "quickFiltersDescription": "Les boutons Non lus, Suivis et Pièces jointes au-dessus de la liste des messages et des résultats de recherche. Choisissez ceux qui sont affichés, ou masquez la rangée. Enregistré avec votre compte.",
       "quickFilterChips": "Boutons affichés",
@@ -1436,18 +1439,18 @@
         "keywords": "texte intégral, corps, indexation complète, trouver"
       },
       "notifications": {
-        "label": "Notifications de nouveaux e-mails",
-        "description": "Sur tous vos appareils",
-        "keywords": "push, alertes, nouveaux e-mails, notifier, agenda, rappels"
+        "label": "Notifications d’e-mails",
+        "description": "Nouveaux e-mails, sur tous vos appareils",
+        "keywords": "push, alertes, nouveaux e-mails, notifier, boîte de réception, e-mail, notifications"
       },
       "notificationsThisDevice": {
         "label": "Sur cet appareil",
         "description": "Notifications dans ce navigateur uniquement",
-        "keywords": "push, alertes, ce navigateur, ordinateur, portable, bureau, désactiver ici"
+        "keywords": "push, alertes, ce navigateur, ordinateur, portable, bureau, désactiver ici, app"
       },
       "notificationSound": {
         "label": "Son de notification",
-        "keywords": "son, audio, signal"
+        "keywords": "son, audio, signal, silencieux, vibration"
       },
       "notificationPictures": {
         "label": "Afficher les images dans les notifications",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Notifier pour les dossiers",
         "description": "Quels dossiers envoient des notifications",
-        "keywords": "dossiers, boîte de réception"
+        "keywords": "dossiers, boîte de réception, boîte partagée"
       },
-      "quietHours": {
-        "label": "Heures calmes",
-        "description": "Aucune notification pendant une plage horaire",
-        "keywords": "ne pas déranger, nuit, silencieux, silence"
+      "mutedConversations": {
+        "label": "Conversations ignorées",
+        "description": "Conversations qui ne notifient jamais ; réactivez-les ici",
+        "keywords": "ignorer, ignorée, réactiver, conversation, fil"
+      },
+      "doNotDisturb": {
+        "label": "Ne pas déranger",
+        "description": "Aucune notification sur aucun appareil entre deux heures, ou pendant un moment",
+        "keywords": "heures calmes, ne pas déranger, nuit, silencieux, silence, sommeil, suspendre les notifications, tout mettre en sourdine"
       },
       "testNotification": {
         "label": "Notification de test",
@@ -1569,9 +1577,9 @@
         "keywords": "appareils, connecté, se déconnecter partout, déconnexion, navigateurs"
       },
       "pushDevices": {
-        "label": "Appareils push",
-        "description": "Appareils qui reçoivent des notifications",
-        "keywords": "notifications, push, téléphones"
+        "label": "Appareils qui reçoivent les notifications",
+        "description": "Téléphones et navigateurs qui reçoivent les notifications ; retirez-en un ici",
+        "keywords": "appareils push, téléphones, notifications, android, retirer l’appareil"
       },
       "pgpKeys": {
         "label": "Clés PGP",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Notifications de chat",
         "description": "Notifications des nouveaux messages de chat, par réseau",
-        "keywords": "chat, notifications, push, whatsapp, signal, matrix, sourdine"
+        "keywords": "chat, notifications, push, sourdine, matrix"
+      },
+      "chatSignIns": {
+        "label": "Notifications par connexion",
+        "description": "Mettre en sourdine un compte d’un réseau, comme le Slack du travail ou un second numéro",
+        "keywords": "compte, espace de travail, numéro, numéro de téléphone, réseau en sourdine, connexion"
+      },
+      "mutedChats": {
+        "label": "Discussions avec leurs propres notifications",
+        "description": "Discussions en sourdine, en sourdine un moment et mentions seulement ; réactivez-les ici",
+        "keywords": "discussions en sourdine, sourdine, réactiver, en pause, mentions seulement"
+      },
+      "reminderNotifications": {
+        "label": "Rappels",
+        "description": "Rappels d’agenda et de tâches sur vos appareils",
+        "keywords": "agenda, événement, rappel, alarme, tâche, échéance, me rappeler"
+      },
+      "boardNotifications": {
+        "label": "Notifications des tableaux",
+        "description": "Chaque tableau partagé : tout, seulement ce qui vous concerne, ou en sourdine",
+        "keywords": "tableau, cartes, commentaires, mentions, attribué, tout, moi seulement"
+      },
+      "accountNotices": {
+        "label": "Sur votre compte",
+        "description": "Nouveaux accès, jetons bientôt expirés, webhooks désactivés",
+        "keywords": "nouvel accès, jeton, mot de passe d’application, sécurité, webhook, expiration"
+      },
+      "snooze": {
+        "label": "Mettre des e-mails en attente",
+        "description": "Masquer un e-mail jusqu’à plus tard ; il revient avec une notification",
+        "keywords": "mettre en attente, en attente, plus tard, rappel, masquer jusqu’à"
+      },
+      "chatNotificationsPointer": {
+        "label": "Notifications de chat",
+        "description": "Réglées sous Notifications",
+        "keywords": "chat, notifications, push, sourdine, matrix"
       },
       "chatSearch": {
         "label": "Index de recherche des conversations",

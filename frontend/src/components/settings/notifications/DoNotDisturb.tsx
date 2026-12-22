@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { DateTimeField } from "@/components/shared/DateTimeField";
-import type { DoNotDisturbChange, NotificationPreferences } from "@/hooks/useNotificationPreferences";
+import type { DoNotDisturb as DoNotDisturbPrefs, DoNotDisturbChange, NotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { useUpdateNotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { browserTimeZone, forgetLocalQuietHours, isMutedForAWhile, isOvernight, localQuietHours } from "@/lib/doNotDisturb";
 import { snoozeUntil } from "@/lib/chatNotify";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import { fieldLabelClass, SettingsRow, SettingsSection } from "../SettingsUi";
 
-const DEFAULT = { on: false, start: "22:00", end: "08:00" };
+const DEFAULT: DoNotDisturbPrefs = { on: false, start: "22:00", end: "08:00" };
 
 /**
  * Do not disturb, kept on the server for every device: on or off between two
@@ -74,7 +74,7 @@ export function DoNotDisturb({ prefs }: { prefs: NotificationPreferences }) {
       <SettingsRow
         id="setting-mute-everything"
         label={t("muteEverything")}
-        description={isMutedForAWhile(dnd) ? untilLabel(dnd.until!) : t("muteEverythingDescription")}
+        description={isMutedForAWhile(dnd) ? untilLabel(dnd.until ?? 0) : t("muteEverythingDescription")}
       >
         {isMutedForAWhile(dnd) ? (
           <Button variant="outline" size="sm" data-testid="dnd-unmute-now" onClick={() => save({ until: 0 })}>

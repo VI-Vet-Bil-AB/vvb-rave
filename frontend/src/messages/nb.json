@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Hva leseruten viser når du sletter den åpne meldingen eller merker den som søppelpost, også med en hurtigtast.",
       "afterDeleteNext": "Åpne neste melding",
       "afterDeleteList": "Tilbake til meldingslisten",
+      "snooze": "Utsett e-post",
+      "snoozeDescription": "Utsett skjuler e-post til senere; den kommer tilbake som ulest med et varsel.",
+      "snoozeOpen": "Åpne Utsatt",
       "quickFilters": "Hurtigfiltre",
       "quickFiltersDescription": "Knappene Uleste, Stjernemerket og Vedlegg over meldingslisten og søkeresultatene. Velg hvilke som vises, eller skjul raden. Lagres med kontoen din.",
       "quickFilterChips": "Knapper som vises",
@@ -1436,18 +1439,18 @@
         "keywords": "fulltekst, innhold, dyp indeks, finn"
       },
       "notifications": {
-        "label": "Varsler om ny e-post",
-        "description": "På alle enhetene dine",
-        "keywords": "push, varsler, ny e-post, varsle, kalender, påminnelser"
+        "label": "Varsler om e-post",
+        "description": "Ny e-post, på alle enhetene dine",
+        "keywords": "push, varsler, ny e-post, varsle, innboks, e-post"
       },
       "notificationsThisDevice": {
         "label": "På denne enheten",
         "description": "Varsler bare i denne nettleseren",
-        "keywords": "push, varsler, denne nettleseren, datamaskin, bærbar, stasjonær, slå av her"
+        "keywords": "push, varsler, denne nettleseren, datamaskin, bærbar, stasjonær, slå av her, app"
       },
       "notificationSound": {
         "label": "Varsellyd",
-        "keywords": "lyd, ping, signal"
+        "keywords": "lyd, ping, signal, lydløs, vibrasjon"
       },
       "notificationPictures": {
         "label": "Vis bilder i varsler",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Varsle for mapper",
         "description": "Hvilke mapper som gir varsler",
-        "keywords": "mapper, innboks"
+        "keywords": "mapper, innboks, delt postboks"
       },
-      "quietHours": {
-        "label": "Stilletid",
-        "description": "Ingen varsler i et tidsrom",
-        "keywords": "ikke forstyrr, natt, stille, lydløs"
+      "mutedConversations": {
+        "label": "Dempede samtaler",
+        "description": "Samtaler som aldri varsler; slå på lyden her",
+        "keywords": "demp, dempet, slå på lyd, samtale, tråd"
+      },
+      "doNotDisturb": {
+        "label": "Ikke forstyrr",
+        "description": "Ingen varsler på noen enhet mellom to tider, eller en stund",
+        "keywords": "stilletid, ikke forstyrr, natt, stille, lydløs, søvn, pause varsler, demp alt"
       },
       "testNotification": {
         "label": "Testvarsel",
@@ -1569,9 +1577,9 @@
         "keywords": "enheter, pålogget, logg av overalt, logg ut, nettlesere"
       },
       "pushDevices": {
-        "label": "Push-enheter",
-        "description": "Enheter som får varsler",
-        "keywords": "varsler, push, telefoner"
+        "label": "Enheter som får varsler",
+        "description": "Telefoner og nettlesere som får varsler; fjern en her",
+        "keywords": "push-enheter, telefoner, varsler, android, fjern enhet"
       },
       "pgpKeys": {
         "label": "PGP-nøkler",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chatvarsler",
         "description": "Varsler om nye chatmeldinger, per nettverk",
-        "keywords": "chat, varsler, push, whatsapp, signal, matrix, demp"
+        "keywords": "chat, varsler, push, demp, matrix"
+      },
+      "chatSignIns": {
+        "label": "Varsler per pålogging",
+        "description": "Demp én konto i et nettverk, som jobbens Slack eller et nummer til",
+        "keywords": "konto, arbeidsområde, nummer, telefonnummer, demp nettverk, pålogging"
+      },
+      "mutedChats": {
+        "label": "Chatter med egne varsler",
+        "description": "Dempede chatter, chatter dempet en stund og bare omtaler; slå på lyden her",
+        "keywords": "dempede chatter, demp, slå på lyd, pauset, bare omtaler"
+      },
+      "reminderNotifications": {
+        "label": "Påminnelser",
+        "description": "Kalender- og oppgavepåminnelser på enhetene dine",
+        "keywords": "kalender, hendelse, påminnelse, alarm, oppgave, forfall, minn meg på"
+      },
+      "boardNotifications": {
+        "label": "Varsler fra tavler",
+        "description": "Hver delte tavle: alt, bare det som angår deg, eller dempet",
+        "keywords": "tavle, kort, kommentarer, omtaler, tildelt, alt, bare meg"
+      },
+      "accountNotices": {
+        "label": "Om kontoen din",
+        "description": "Ny tilgang, tokener som snart utløper, webhooker som er slått av",
+        "keywords": "ny tilgang, token, app-passord, sikkerhet, webhook, utløp"
+      },
+      "snooze": {
+        "label": "Utsett e-post",
+        "description": "Skjul e-post til senere; den kommer tilbake med et varsel",
+        "keywords": "utsett, utsatt, senere, minn meg på, skjul til"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chatvarsler",
+        "description": "Stilles inn under Varsler",
+        "keywords": "chat, varsler, push, demp, matrix"
       },
       "chatSearch": {
         "label": "Søkeindeks for chat",

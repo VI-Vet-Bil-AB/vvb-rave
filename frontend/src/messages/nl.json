@@ -198,6 +198,9 @@
       "afterDeleteDescription": "Wat de leesweergave toont nadat je het geopende bericht verwijdert of als spam markeert, ook met een sneltoets.",
       "afterDeleteNext": "Volgend bericht openen",
       "afterDeleteList": "Terug naar de berichtenlijst",
+      "snooze": "E-mail uitstellen",
+      "snoozeDescription": "Uitstellen verbergt e-mail tot later; die komt ongelezen terug met een melding.",
+      "snoozeOpen": "Uitgesteld openen",
       "quickFilters": "Snelfilters",
       "quickFiltersDescription": "De knoppen Ongelezen, Met ster en Bijlagen boven de berichtenlijst en de zoekresultaten. Kies welke worden getoond, of verberg de rij. Opgeslagen bij je account.",
       "quickFilterChips": "Getoonde knoppen",
@@ -1436,18 +1439,18 @@
         "keywords": "volledige tekst, inhoud, diepe index, vinden"
       },
       "notifications": {
-        "label": "Meldingen voor nieuwe e-mail",
-        "description": "Op al je apparaten",
-        "keywords": "push, meldingen, nieuwe e-mail, waarschuwen, agenda, herinneringen"
+        "label": "Meldingen voor e-mail",
+        "description": "Nieuwe e-mail, op al je apparaten",
+        "keywords": "push, meldingen, nieuwe e-mail, waarschuwen, inbox, e-mail"
       },
       "notificationsThisDevice": {
         "label": "Op dit apparaat",
         "description": "Alleen meldingen in deze browser",
-        "keywords": "push, meldingen, deze browser, computer, laptop, desktop, hier uitzetten"
+        "keywords": "push, meldingen, deze browser, computer, laptop, desktop, hier uitzetten, app"
       },
       "notificationSound": {
         "label": "Meldingsgeluid",
-        "keywords": "geluid, audio, ping"
+        "keywords": "geluid, audio, ping, stil, trillen"
       },
       "notificationPictures": {
         "label": "Afbeeldingen tonen in meldingen",
@@ -1457,12 +1460,17 @@
       "notifyFolders": {
         "label": "Meldingen voor mappen",
         "description": "Welke mappen een melding geven",
-        "keywords": "mappen, inbox"
+        "keywords": "mappen, inbox, gedeelde mailbox"
       },
-      "quietHours": {
-        "label": "Stille uren",
-        "description": "Geen meldingen tijdens een tijdvenster",
-        "keywords": "niet storen, nacht, stil"
+      "mutedConversations": {
+        "label": "Gedempte gesprekken",
+        "description": "Gesprekken die nooit een melding geven; zet ze hier weer aan",
+        "keywords": "dempen, gedempt, dempen opheffen, gesprek, thread"
+      },
+      "doNotDisturb": {
+        "label": "Niet storen",
+        "description": "Geen meldingen op welk apparaat dan ook tussen twee tijden, of even",
+        "keywords": "stille uren, niet storen, nacht, stil, slapen, meldingen pauzeren, alles dempen"
       },
       "testNotification": {
         "label": "Testmelding",
@@ -1569,9 +1577,9 @@
         "keywords": "apparaten, ingelogd, overal uitloggen, uitloggen, browsers"
       },
       "pushDevices": {
-        "label": "Push-apparaten",
-        "description": "Apparaten die meldingen krijgen",
-        "keywords": "meldingen, push, telefoons"
+        "label": "Apparaten die meldingen krijgen",
+        "description": "Telefoons en browsers die meldingen krijgen; verwijder er hier een",
+        "keywords": "push-apparaten, telefoons, meldingen, android, apparaat verwijderen"
       },
       "pgpKeys": {
         "label": "PGP-sleutels",
@@ -1773,7 +1781,42 @@
       "chatNotifications": {
         "label": "Chatmeldingen",
         "description": "Meldingen voor nieuwe chatberichten, per netwerk",
-        "keywords": "chat, meldingen, push, whatsapp, signal, matrix, dempen"
+        "keywords": "chat, meldingen, push, dempen, matrix"
+      },
+      "chatSignIns": {
+        "label": "Meldingen per aanmelding",
+        "description": "Demp één account van een netwerk, zoals de Slack van je werk of een tweede nummer",
+        "keywords": "account, werkruimte, nummer, telefoonnummer, netwerk dempen, aanmelding"
+      },
+      "mutedChats": {
+        "label": "Chats met eigen meldingen",
+        "description": "Gedempte chats, chats die even gedempt zijn en alleen vermeldingen; zet ze hier weer aan",
+        "keywords": "gedempte chats, dempen, dempen opheffen, gepauzeerd, alleen vermeldingen"
+      },
+      "reminderNotifications": {
+        "label": "Herinneringen",
+        "description": "Agenda- en taakherinneringen op je apparaten",
+        "keywords": "agenda, afspraak, herinnering, alarm, taak, vervaldatum, herinner me"
+      },
+      "boardNotifications": {
+        "label": "Meldingen van borden",
+        "description": "Elk gedeeld bord: alles, alleen wat jou aangaat, of gedempt",
+        "keywords": "bord, kaarten, reacties, vermeldingen, toegewezen, alles, alleen ik"
+      },
+      "accountNotices": {
+        "label": "Over je account",
+        "description": "Nieuwe toegang, tokens die bijna verlopen, uitgezette webhooks",
+        "keywords": "nieuwe toegang, token, app-wachtwoord, beveiliging, webhook, verloop"
+      },
+      "snooze": {
+        "label": "E-mail uitstellen",
+        "description": "Verberg e-mail tot later; die komt terug met een melding",
+        "keywords": "uitstellen, uitgesteld, later, herinneren, verbergen tot"
+      },
+      "chatNotificationsPointer": {
+        "label": "Chatmeldingen",
+        "description": "In te stellen onder Meldingen",
+        "keywords": "chat, meldingen, push, dempen, matrix"
       },
       "chatSearch": {
         "label": "Zoekindex voor chat",
