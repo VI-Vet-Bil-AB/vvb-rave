@@ -2,9 +2,9 @@
 
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { toast } from "sonner";
-import { useSendChatFile, type ChatFileOptions } from "@/hooks/useChat";
+import { useChatState, useSendChatFile, type ChatFileOptions } from "@/hooks/useChat";
 import { ApiRequestError } from "@/lib/apiErrors";
-import { checkChatFile, type FileRefusal } from "@/lib/chatMedia";
+import { chatUploadLimit, checkChatFile, type FileRefusal } from "@/lib/chatMedia";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import type { ChatRoom } from "@/types/chat";
@@ -30,6 +30,8 @@ const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).inclu
 export function useChatFiles(room: ChatRoom, onQueued?: () => void) {
   const t = useTranslations("chat");
   const send = useSendChatFile(room.id);
+  const { data: state } = useChatState();
+  const maxUpload = chatUploadLimit(state, room);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const nextKey = useRef(0);
@@ -42,7 +44,7 @@ export function useChatFiles(room: ChatRoom, onQueued?: () => void) {
   /** The files this room takes; a toast names each one it does not. */
   const accept = (files: File[], voice = false): File[] =>
     files.filter((file) => {
-      const refusal = checkChatFile(room.features, file, voice);
+      const refusal = checkChatFile(room.features, file, maxUpload, voice);
       if (refusal) toast.error(refusalText(file.name, refusal));
       return !refusal;
     });

@@ -20,9 +20,13 @@ export interface ChatState {
    * again. Older servers leave it out.
    */
   server_chat_off?: boolean;
+  /** The largest file the main account may send, bytes: this server's and its homeserver's limit (older servers leave it out). */
+  max_upload?: number;
 }
 
 export interface ChatExternalAccount {
+  /** The largest file this account may send, bytes (this server's and its homeserver's limit). */
+  max_upload?: number;
   user_id: string | null;
   device_id: string | null;
   homeserver: string;

@@ -8,7 +8,8 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFileList, useFileSearch } from "@/hooks/useFiles";
 import { apiFile } from "@/lib/api";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/draftUpload";
-import { MAX_CHAT_UPLOAD } from "@/lib/chatMedia";
+import { chatPickLimit, DEFAULT_CHAT_UPLOAD } from "@/lib/chatMedia";
+import { useChatState } from "@/hooks/useChat";
 import { formatFileSize } from "@/lib/i18n/format";
 import { translate, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -34,14 +35,14 @@ export async function fileForAttaching(entry: FileEntry): Promise<File> {
   return new File([f], entry.name, { type: entry.mime || f.type });
 }
 
-/** Whether a file of My files can be sent to a chat (this server's chat limit; the room's own is checked when it is staged). */
-export function chatSendable(entry: FileEntry): boolean {
-  return entry.kind === "file" && entry.size <= MAX_CHAT_UPLOAD;
+/** Whether a file of My files can be sent to a chat (the account's limit, see chatUploadLimit; the room's own is checked when it is staged). */
+export function chatSendable(entry: FileEntry, max: number = DEFAULT_CHAT_UPLOAD): boolean {
+  return entry.kind === "file" && entry.size <= max;
 }
 
 /** A file of My files as a `File` to send to a chat, its bytes as they are, named as in Files. */
 export async function fileForChat(entry: FileEntry): Promise<File> {
-  if (!chatSendable(entry)) throw new Error(translate("errors.server")("attachmentTooLarge", { detail: entry.name }));
+  if (entry.kind !== "file") throw new Error(translate("errors.server")("attachmentTooLarge", { detail: entry.name }));
   const f = await apiFile(`/files/${entry.id}/content`);
   return new File([f], entry.name, { type: entry.mime || f.type });
 }
@@ -106,7 +107,8 @@ export async function fileImageForInserting(entry: FileEntry): Promise<File> {
  * Immich, and `filesTab={false}` leaves My files out.
  *
  * With `mode="chat"` (the chat composer's "+") any file up to the chat
- * limit can be picked, and on the Immich tab photos only (their preview is
+ * limit (the larger of the user's accounts'; the room's own is checked when
+ * the file is staged) can be picked, and on the Immich tab photos only (their preview is
  * sent; videos are not offered, with a hint saying so).
  *
  * With `mode="note"` (Notes' *Insert from Files*) any file of any size can
@@ -134,11 +136,13 @@ export function AttachFromFilesDialog({
   filesTab?: boolean;
 }) {
   const t = useTranslations("files");
+  const { data: chatState } = useChatState();
+  const chatLimit = chatPickLimit(chatState);
   const inserting = mode === "insertImages";
   const chat = mode === "chat";
   const note = mode === "note";
-  const limit = chat ? MAX_CHAT_UPLOAD : MAX_ATTACHMENT_BYTES;
-  const fits = chat ? chatSendable : attachable;
+  const limit = chat ? chatLimit : MAX_ATTACHMENT_BYTES;
+  const fits = chat ? (f: FileEntry) => chatSendable(f, chatLimit) : attachable;
   const heicPreview = useServerCapability("heic_preview", false);
   const immich = useImmichAccount();
   const immichOn = !note && !!onAttachImmich && !!immich.data?.account?.can_download;
