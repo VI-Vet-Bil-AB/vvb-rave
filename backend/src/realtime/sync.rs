@@ -1271,6 +1271,9 @@ async fn fetch_and_store_new(
     if let Some(hooks) = crate::webhooks::global() {
         hooks.folder_mail_received(user_hash, &creds.email, folder_name, arrivals).await;
     }
+    // Mail the server's Sieve filed here: a rule it ran may save the
+    // attachments to Files, which only Rave can do (files::filter_save).
+    crate::files::filter_save::folder_arrivals(user_hash, creds, imap_client, folder_name, &headers, &quiet).await;
 
     let loud = headers.iter().filter(|h| !quiet.contains(&h.uid)).count();
     let mut new = NewMessages { count: headers.len() as u32, loud: loud as u32, arrivals: arrival_uids, ..Default::default() };

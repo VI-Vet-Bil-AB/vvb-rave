@@ -374,8 +374,8 @@ struct FilterPlan {
     to: Option<String>,
 }
 
-/// The filter's actions as a [`FilterPlan`]. Forwarding is left out (it is
-/// for new mail; old mail is not sent on); the first move or delete is where
+/// The filter's actions as a [`FilterPlan`]. Forwarding and saving to Files
+/// are left out (they are for new mail; old mail is not sent on or saved); the first move or delete is where
 /// the messages go, as the filter stops there too.
 fn filter_plan(conn: &rusqlite::Connection, folders: &[db::folders::CachedFolder], actions: &[FilterAction]) -> Result<FilterPlan, AppError> {
     let mut plan = FilterPlan { flags: Vec::new(), tags: Vec::new(), to: None };
@@ -407,12 +407,14 @@ fn filter_plan(conn: &rusqlite::Connection, folders: &[db::folders::CachedFolder
                 }
                 plan.to = Some(to);
             }
-            "move" | "delete" | "forward" => {}
+            // Forwarding and saving to Files are for new mail (a job over
+            // old mail sends nothing on and saves nothing).
+            "move" | "delete" | "forward" | crate::files::filter_save::ACTION => {}
             other => return Err(AppError::BadRequest(format!("Invalid action_type: {other}"))),
         }
     }
     if plan.flags.is_empty() && plan.tags.is_empty() && plan.to.is_none() {
-        return Err(AppError::BadRequest("The filter does nothing to mail already there (forwarding is for new mail only)".into()));
+        return Err(AppError::BadRequest("The filter does nothing to mail already there (forwarding and saving to Files are for new mail only)".into()));
     }
     Ok(plan)
 }

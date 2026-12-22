@@ -1122,7 +1122,21 @@
         "markStarred": "Stjärnmärk",
         "delete": "Ta bort",
         "tag": "Etikettera med",
-        "forward": "Vidarebefordra till"
+        "forward": "Vidarebefordra till",
+        "saveFiles": "Spara bilagor i Filer"
+      },
+      "saveFiles": {
+        "folder": "Mapp i Filer",
+        "chooseFolder": "Spara bilagor i",
+        "useFolder": "Använd den här mappen",
+        "folderGone": "Mappen finns inte: Saved from mail används",
+        "kinds": "Vilka bilagor",
+        "kindPdf": "Bara PDF",
+        "kindPdfImages": "PDF och bilder",
+        "kindAll": "Alla bilagor",
+        "tag": "Etikettera filerna",
+        "noTag": "Ingen etikett",
+        "hint": "Bilder i meddelandets text och små bilder som logotyper (under 20 kB) sparas inte. Rave sparar varje bilaga en gång, även när e-postserverns filter sorterar e-posten."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Bara meddelanden i inkorgen och i {folder} tas med, och inga från dina egna adresser.",
       "applyNowForwardOnly": "Vidarebefordran gäller bara ny e-post: inget skulle göras med meddelandena som redan finns.",
       "applyNowNoForward": "Meddelanden som redan finns vidarebefordras inte; de andra åtgärderna används på dem.",
+      "applyNowNewMailOnly": "Vidarebefordran och att spara i Filer gäller bara ny e-post: inget skulle göras med meddelandena som redan finns.",
+      "applyNowNoSave": "Bilagor i meddelanden som redan finns sparas inte i Filer; de andra åtgärderna används på dem.",
       "applyNowFailed": "Filtret sparades, men kunde inte användas på meddelandena som redan finns: {reason}",
       "fromSearch": {
         "title": "Skapa filter",
@@ -1190,7 +1206,8 @@
         "markRead": "markera läst",
         "star": "stjärnmärk",
         "delete": "radera",
-        "forward": "vidarebefordra till {address}"
+        "forward": "vidarebefordra till {address}",
+        "saveFiles": "spara i Filer"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Filterregler",
         "description": "Hantera inkommande meddelanden automatiskt",
-        "keywords": "regler, filter, sieve, sortera, flytta, automatiskt"
+        "keywords": "regler, filter, sieve, sortera, flytta, automatiskt, bilagor, filer, spara, fakturor, kvitton, paperless"
       },
       "vacation": {
         "label": "Frånvaromeddelande",

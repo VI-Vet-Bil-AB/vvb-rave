@@ -627,6 +627,13 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
     notebook::spawn_sweep(config.clone(), Arc::clone(&db_pool_manager), search_engine.clone());
     // Imports into Files (Google Drive, Takeout) that were running.
     files_import::spawn_resume(files_import::Env::new(config.clone(), Arc::clone(&db_pool_manager), Arc::clone(&server_db), Arc::clone(&event_bus)));
+    // The filter action *Save attachments to Files* (with Files on).
+    files::filter_save::init(files::filter_save::FilterSaver {
+        config: config.clone(),
+        pools: Arc::clone(&db_pool_manager),
+        server_db: Arc::clone(&server_db),
+        events: Arc::clone(&event_bus),
+    });
 
     let pools_at_exit = Arc::clone(&db_pool_manager);
     let admin: Arc<routes::admin::AdminState> = Default::default();

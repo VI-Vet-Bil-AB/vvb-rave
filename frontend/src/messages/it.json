@@ -1122,7 +1122,21 @@
         "markStarred": "Aggiungi stella",
         "delete": "Elimina",
         "tag": "Applica etichetta",
-        "forward": "Inoltra a"
+        "forward": "Inoltra a",
+        "saveFiles": "Salva gli allegati in File"
+      },
+      "saveFiles": {
+        "folder": "Cartella in File",
+        "chooseFolder": "Salva gli allegati in",
+        "useFolder": "Usa questa cartella",
+        "folderGone": "Cartella non trovata: si usa Saved from mail",
+        "kinds": "Quali allegati",
+        "kindPdf": "Solo PDF",
+        "kindPdfImages": "PDF e immagini",
+        "kindAll": "Tutti gli allegati",
+        "tag": "Etichetta i file",
+        "noTag": "Nessuna etichetta",
+        "hint": "Le immagini nel testo del messaggio e le immagini piccole come i loghi (sotto 20 kB) non vengono salvate. Rave salva ogni allegato una sola volta, anche quando i filtri del server di posta smistano la posta."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Vengono presi solo i messaggi nella posta in arrivo e in {folder}, e nessuno dai tuoi indirizzi.",
       "applyNowForwardOnly": "L'inoltro vale solo per la posta nuova: non verrebbe fatto nulla ai messaggi già presenti.",
       "applyNowNoForward": "I messaggi già presenti non vengono inoltrati; le altre azioni si applicano a loro.",
+      "applyNowNewMailOnly": "L’inoltro e il salvataggio in File valgono solo per la posta nuova: ai messaggi già presenti non verrebbe fatto nulla.",
+      "applyNowNoSave": "Gli allegati dei messaggi già presenti non vengono salvati in File; le altre azioni si applicano a loro.",
       "applyNowFailed": "Il filtro è stato salvato, ma non è stato possibile applicarlo ai messaggi già presenti: {reason}",
       "fromSearch": {
         "title": "Crea filtro",
@@ -1190,7 +1206,8 @@
         "markRead": "segna come letto",
         "star": "stella",
         "delete": "elimina",
-        "forward": "inoltra a {address}"
+        "forward": "inoltra a {address}",
+        "saveFiles": "salva in File"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Regole di filtro",
         "description": "Agisci automaticamente sui messaggi in arrivo",
-        "keywords": "regole, sieve, ordina, sposta, automatico"
+        "keywords": "regole, sieve, ordina, sposta, automatico, allegati, file, salva, fatture, ricevute, paperless"
       },
       "vacation": {
         "label": "Risposta automatica",

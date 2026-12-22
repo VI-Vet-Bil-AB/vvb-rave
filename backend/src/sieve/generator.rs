@@ -5,10 +5,19 @@ use crate::db::filters::{FilterRule, FilterCondition, FilterAction};
 /// Rules with `body`, `subject_or_body` or regex conditions, `tag` actions or no conditions
 /// must stay in the IDLE path (a rule that left one out would be broader in
 /// Sieve, or missing from it while IDLE skipped it).
+///
+/// *Save attachments to Files* is left out of the question: Sieve cannot do
+/// it, so Rave always does (`crate::files::filter_save`), and the rule's
+/// other actions still go to the server.
 pub fn is_sieve_capable(rule: &FilterRule) -> bool {
     !rule.conditions.is_empty()
         && rule.conditions.iter().all(|c| condition_to_sieve(c).is_some())
-        && rule.actions.iter().all(|a| action_to_sieve(a, "Trash").is_some())
+        && rule.actions.iter().filter(|a| !rave_only(a)).all(|a| action_to_sieve(a, "Trash").is_some())
+}
+
+/// An action Rave runs itself even for a rule the server runs.
+fn rave_only(action: &FilterAction) -> bool {
+    action.action_type == crate::files::filter_save::ACTION
 }
 
 /// Generate a Sieve script from all enabled, Sieve-capable rules. Delete
@@ -62,12 +71,16 @@ pub fn generate_sieve_script(rules: &[FilterRule], trash: &str) -> String {
             format!("allof({})", conditions.join(", "))
         };
 
+        let lines: Vec<String> = rule.actions.iter().filter(|a| !rave_only(a)).filter_map(|a| action_to_sieve(a, trash)).collect();
+        // Nothing for the server to do (it only saves to Files).
+        if lines.is_empty() && !rule.stop_processing {
+            continue;
+        }
+
         out.push_str(&format!("if {} {{\n", test));
 
-        for action in &rule.actions {
-            if let Some(line) = action_to_sieve(action, trash) {
-                out.push_str(&format!("    {}\n", line));
-            }
+        for line in lines {
+            out.push_str(&format!("    {}\n", line));
         }
 
         if rule.stop_processing {
@@ -77,6 +90,9 @@ pub fn generate_sieve_script(rules: &[FilterRule], trash: &str) -> String {
         out.push_str("}\n\n");
     }
 
+    if out.is_empty() {
+        return "# rav-filters\n".to_string();
+    }
     out
 }
 
@@ -250,5 +266,28 @@ mod tests {
         }
         assert_eq!(generate_sieve_script(&[body, regex, tag, none, mixed, text], "Trash"), "# rav-filters\n");
         assert!(is_sieve_capable(&rule(vec![("subject", "contains", "x"), ("size", "greater_than", "100")], vec![("forward", Some("bob@example.com"))])));
+    }
+
+    /// Saving attachments to Files is Rave's own: the server gets the
+    /// rule's other actions, and a rule that only saves is not written.
+    #[test]
+    fn save_to_files_stays_in_rave_and_the_rest_is_pushed() {
+        let opts = r#"{"kinds":"pdf"}"#;
+        let both = rule(vec![("from", "contains", "billing@example.com")], vec![("save_files", Some(opts)), ("move", Some("Bills"))]);
+        assert!(is_sieve_capable(&both));
+        let script = generate_sieve_script(std::slice::from_ref(&both), "Trash");
+        assert!(script.contains("if allof(header :contains \"From\" \"billing@example.com\") {\n    fileinto \"Bills\";\n}"), "{script}");
+        assert!(!script.contains("save"), "{script}");
+
+        let only = rule(vec![("from", "contains", "shop@example.com")], vec![("save_files", Some(opts))]);
+        assert!(is_sieve_capable(&only));
+        assert_eq!(generate_sieve_script(std::slice::from_ref(&only), "Trash"), "# rav-filters\n");
+        // With "stop" the server still stops there, as Rave's order has it.
+        let stops = FilterRule { stop_processing: true, ..only };
+        assert!(generate_sieve_script(&[stops], "Trash").contains("{\n    stop;\n}"));
+
+        // A tag (Rave-only) still keeps the whole rule in Rave.
+        let tagged = rule(vec![("from", "contains", "a@example.com")], vec![("save_files", Some(opts)), ("tag", Some("t1"))]);
+        assert!(!is_sieve_capable(&tagged));
     }
 }

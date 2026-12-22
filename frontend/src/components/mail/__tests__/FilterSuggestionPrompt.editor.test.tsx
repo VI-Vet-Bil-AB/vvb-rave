@@ -44,6 +44,12 @@ vi.mock("@/hooks/useBulkJobs", () => ({
   useStartBulkJob: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useDebouncedValue", () => ({ useDebouncedValue: <T,>(v: T) => v }));
+// Files on ("Save attachments to Files" in the editor); no server here.
+vi.mock("@/hooks/useFiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useFiles")>()),
+  useFilesEnabled: () => true,
+  useFileDetail: () => ({ data: undefined, isError: false }),
+}));
 
 const SENDER: FilterSuggestion = { key: "news@shop.example", by_domain: false, sender: "news@shop.example", kind: "folder", target: "Receipts", count: 3 };
 

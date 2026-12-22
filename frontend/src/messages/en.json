@@ -1122,7 +1122,21 @@
         "markStarred": "Mark as starred",
         "delete": "Delete",
         "tag": "Tag with",
-        "forward": "Forward to"
+        "forward": "Forward to",
+        "saveFiles": "Save attachments to Files"
+      },
+      "saveFiles": {
+        "folder": "Files folder",
+        "chooseFolder": "Save attachments in",
+        "useFolder": "Use this folder",
+        "folderGone": "Folder not found: Saved from mail is used",
+        "kinds": "Which attachments",
+        "kindPdf": "PDFs only",
+        "kindPdfImages": "PDFs and pictures",
+        "kindAll": "All attachments",
+        "tag": "Tag the files",
+        "noTag": "No tag",
+        "hint": "Pictures in the message text and small pictures such as logos (under 20 kB) are not saved. Rave saves each attachment once, also when the mail server's filters sort the mail."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Only messages in the inbox and in {folder} are taken, and none from your own addresses.",
       "applyNowForwardOnly": "Forwarding is for new mail only: nothing would be done to the messages already there.",
       "applyNowNoForward": "Messages already there are not forwarded; the other actions apply to them.",
+      "applyNowNewMailOnly": "Forwarding and saving to Files are for new mail only: nothing would be done to the messages already there.",
+      "applyNowNoSave": "Attachments of messages already there are not saved to Files; the other actions apply to them.",
       "applyNowFailed": "The filter was saved, but could not be applied to the messages already there: {reason}",
       "fromSearch": {
         "title": "Create filter",
@@ -1190,7 +1206,8 @@
         "markRead": "mark read",
         "star": "star",
         "delete": "delete",
-        "forward": "forward to {address}"
+        "forward": "forward to {address}",
+        "saveFiles": "save to Files"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Filter rules",
         "description": "Act on incoming messages automatically",
-        "keywords": "rules, sieve, sort, move, automatic"
+        "keywords": "rules, sieve, sort, move, automatic, attachments, files, save, invoices, receipts, paperless"
       },
       "vacation": {
         "label": "Vacation responder",

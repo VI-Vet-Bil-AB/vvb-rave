@@ -14,6 +14,7 @@ import { SettingsCard, SettingsLoading, SettingsPage, SettingsSection } from "./
 import { useTranslations } from "@/lib/i18n";
 import { formatNumber } from "@/lib/i18n/format";
 import { FilterSuggestionsSettings } from "./FilterSuggestionsSettings";
+import { SAVE_FILES, saveFilesOptions } from "@/lib/filterSaveFiles";
 import { FilterRuleDialog, actionLabel, fieldLabel, opLabel, type DialogMode, type FiltersT } from "./FilterRuleDialog";
 
 // ---------------------------------------------------------------------------
@@ -48,6 +49,10 @@ function ruleDescription(rule: FilterRule, tagNames: Map<string, string>, t: Fil
 function actionsDescription(rule: FilterRule, tagNames: Map<string, string>, t: FiltersT): string {
   return rule.actions.map((a) => {
     const label = actionLabel(t, a.action_type);
+    if (a.action_type === SAVE_FILES) {
+      const kinds = saveFilesOptions(a).kinds;
+      return `${label} (${t(kinds === "pdf" ? "saveFiles.kindPdf" : kinds === "pdf_images" ? "saveFiles.kindPdfImages" : "saveFiles.kindAll")})`;
+    }
     const value =
       a.action_type === "move" && a.action_value ? decodeImapUtf7(a.action_value)
       : a.action_type === "tag" && a.action_value ? (tagNames.get(a.action_value) ?? a.action_value)

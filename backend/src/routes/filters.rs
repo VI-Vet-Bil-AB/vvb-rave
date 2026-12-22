@@ -281,6 +281,15 @@ pub async fn apply_filters_handler(
         applied += 1;
 
         for rule in matched {
+            // Save attachments to Files first: a move takes the message away.
+            if crate::files::filter_save::saves(&rule)
+                && let Some(saver) = crate::files::filter_save::global()
+            {
+                let o = saver.run_rule(crate::files::filter_save::Mailbox { imap: imap_client.as_ref(), creds: &creds, user: &session.user_hash }, "INBOX", msg.uid, &rule).await;
+                if o.quota_full {
+                    errors.push(format!("uid {} save to Files: your files are at their quota", msg.uid));
+                }
+            }
             for action in &rule.actions {
                 match action.action_type.as_str() {
                     "mark_read" => {

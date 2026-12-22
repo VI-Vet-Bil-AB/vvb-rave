@@ -281,6 +281,24 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   domain of the user's own addresses is never suggested.
   `GET/PUT /api/filters/suggestions` (`enabled`; off clears the counts),
   `POST /api/filters/suggestions/dismissed` and `/dismissed/remove` (`key`).
+- **Filter action *Save attachments to Files*** (`save_files`, `crate::files::filter_save`, no
+  migration): the action's value is JSON (`folder_id`, absent for *Saved from mail* and `0` for
+  the top of My files; `tag_id`; `kinds` `pdf` | `pdf_images` | `all`). Pictures with a
+  Content-ID or under 20 KiB (`SMALL_IMAGE_BYTES`) and S/MIME or PGP signature parts are never
+  saved. Rave runs it in `realtime::idle::process_new_messages` before the rule's other actions,
+  also for a rule the ManageSieve server runs (`sieve::is_sieve_capable` and the generator leave
+  the action out; a rule with nothing else is not written), and, while Rave pushes to
+  ManageSieve, on mail a sync stores in another folder (`filter_save::folder_arrivals`: the rules
+  the server runs, in order with their stops, for mail with attachments that arrived after the
+  rule's `updated_at` and within 7 days; not Sent, Drafts, Trash, Junk, Gmail's virtual folders
+  or shared mailboxes). `POST /api/filters/apply` runs it; bulk filter jobs leave it out, as they
+  do forwarding. Once per rule and content: the file's version has `created_by`
+  `filter:<rule id>`, and bytes with that mark and SHA-256 (in Files or its trash) are not saved
+  again, checked again under the user's Files lock. The save goes through Files' ingest (upload
+  slot, `FILES_MAX_UPLOAD_MB`, the quota: when full the rest is skipped and logged), with the
+  `attachment:<folder>/<uid>/<n>` source, the message's tags and the action's tag, and the text
+  read for search. Refused for a server-side Sieve script (`SIEVE_SCRIPT`) and for agents
+  (`filters::AGENT_ACTIONS`).
 - **Global search** ([#116](https://github.com/henrikekblad/rave/issues/116),
   [search.md](search.md)): `GET /api/search/all?q=&limit=` asks each product's own
   search at once (the handlers of `POST /api/search` without the IMAP server, `GET /api/chat/search`,

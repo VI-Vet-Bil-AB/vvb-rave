@@ -1122,7 +1122,21 @@
         "markStarred": "Merkitse tähdellä",
         "delete": "Poista",
         "tag": "Lisää tunniste",
-        "forward": "Välitä osoitteeseen"
+        "forward": "Välitä osoitteeseen",
+        "saveFiles": "Tallenna liitteet Tiedostoihin"
+      },
+      "saveFiles": {
+        "folder": "Kansio Tiedostoissa",
+        "chooseFolder": "Tallenna liitteet kansioon",
+        "useFolder": "Käytä tätä kansiota",
+        "folderGone": "Kansiota ei löydy: käytetään Saved from mail -kansiota",
+        "kinds": "Mitkä liitteet",
+        "kindPdf": "Vain PDF:t",
+        "kindPdfImages": "PDF:t ja kuvat",
+        "kindAll": "Kaikki liitteet",
+        "tag": "Lisää tiedostoille tunniste",
+        "noTag": "Ei tunnistetta",
+        "hint": "Viestin tekstissä näkyviä kuvia ja pieniä kuvia, kuten logoja (alle 20 kt), ei tallenneta. Rave tallentaa jokaisen liitteen kerran, myös kun sähköpostipalvelimen suodattimet lajittelevat postin."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Mukaan otetaan vain saapuneet-kansion ja kansion {folder} viestit, eikä yhtään omista osoitteistasi.",
       "applyNowForwardOnly": "Edelleenlähetys koskee vain uutta postia: jo olemassa oleville viesteille ei tehtäisi mitään.",
       "applyNowNoForward": "Jo olemassa olevia viestejä ei lähetetä edelleen; muut toiminnot tehdään niille.",
+      "applyNowNewMailOnly": "Edelleenlähetys ja Tiedostoihin tallentaminen koskevat vain uutta postia: jo oleville viesteille ei tehtäisi mitään.",
+      "applyNowNoSave": "Jo olevien viestien liitteitä ei tallenneta Tiedostoihin; muut toiminnot koskevat niitä.",
       "applyNowFailed": "Suodatin tallennettiin, mutta sitä ei voitu käyttää jo olemassa oleviin viesteihin: {reason}",
       "fromSearch": {
         "title": "Luo suodatin",
@@ -1190,7 +1206,8 @@
         "markRead": "merkitse luetuksi",
         "star": "tähti",
         "delete": "poista",
-        "forward": "lähetä edelleen: {address}"
+        "forward": "lähetä edelleen: {address}",
+        "saveFiles": "tallenna Tiedostoihin"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Suodatinsäännöt",
         "description": "Käsittele saapuvat viestit automaattisesti",
-        "keywords": "säännöt, sieve, lajittele, siirrä, automaattinen"
+        "keywords": "säännöt, sieve, lajittele, siirrä, automaattinen, liitteet, tiedostot, tallenna, laskut, kuitit, paperless"
       },
       "vacation": {
         "label": "Lomavastaaja",

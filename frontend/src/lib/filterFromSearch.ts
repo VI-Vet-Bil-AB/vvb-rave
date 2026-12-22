@@ -366,6 +366,7 @@ export function ruleSummaryName(
       case "mark_starred": return [t("star")];
       case "delete": return [t("delete")];
       case "forward": return value ? [t("forward", { address: value })] : [];
+      case "save_files": return [t("saveFiles")];
       default: return [];
     }
   });

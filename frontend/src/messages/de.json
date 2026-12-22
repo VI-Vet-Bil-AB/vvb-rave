@@ -1122,7 +1122,21 @@
         "markStarred": "Mit Stern markieren",
         "delete": "Löschen",
         "tag": "Taggen mit",
-        "forward": "Weiterleiten an"
+        "forward": "Weiterleiten an",
+        "saveFiles": "Anhänge in Dateien speichern"
+      },
+      "saveFiles": {
+        "folder": "Ordner in Dateien",
+        "chooseFolder": "Anhänge speichern in",
+        "useFolder": "Diesen Ordner verwenden",
+        "folderGone": "Ordner nicht gefunden: Saved from mail wird verwendet",
+        "kinds": "Welche Anhänge",
+        "kindPdf": "Nur PDFs",
+        "kindPdfImages": "PDFs und Bilder",
+        "kindAll": "Alle Anhänge",
+        "tag": "Dateien taggen mit",
+        "noTag": "Kein Tag",
+        "hint": "Bilder im Nachrichtentext und kleine Bilder wie Logos (unter 20 kB) werden nicht gespeichert. Rave speichert jeden Anhang einmal, auch wenn die Filter des Mailservers die Mail einsortieren."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Nur Nachrichten im Posteingang und in {folder} werden erfasst, und keine von deinen eigenen Adressen.",
       "applyNowForwardOnly": "Weiterleiten gilt nur für neue Mail: Mit den vorhandenen Nachrichten würde nichts geschehen.",
       "applyNowNoForward": "Vorhandene Nachrichten werden nicht weitergeleitet; die anderen Aktionen gelten für sie.",
+      "applyNowNewMailOnly": "Weiterleiten und Speichern in Dateien gelten nur für neue Mails: Mit den vorhandenen Nachrichten würde nichts geschehen.",
+      "applyNowNoSave": "Anhänge vorhandener Nachrichten werden nicht in Dateien gespeichert; die anderen Aktionen gelten für sie.",
       "applyNowFailed": "Der Filter wurde gespeichert, konnte aber nicht auf die vorhandenen Nachrichten angewendet werden: {reason}",
       "fromSearch": {
         "title": "Filter erstellen",
@@ -1190,7 +1206,8 @@
         "markRead": "als gelesen markieren",
         "star": "mit Stern markieren",
         "delete": "löschen",
-        "forward": "weiterleiten an {address}"
+        "forward": "weiterleiten an {address}",
+        "saveFiles": "in Dateien speichern"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Filterregeln",
         "description": "Eingehende Nachrichten automatisch bearbeiten",
-        "keywords": "Regeln, Sieve, sortieren, verschieben, automatisch"
+        "keywords": "Regeln, Sieve, sortieren, verschieben, automatisch, Anhänge, Dateien, speichern, Rechnungen, Belege, paperless"
       },
       "vacation": {
         "label": "Abwesenheitsnotiz",

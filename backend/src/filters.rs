@@ -32,6 +32,15 @@ fn refuse_forward_in_demo(config: &AppConfig, actions: Option<&[FilterAction]>) 
     Ok(())
 }
 
+/// Server-side Sieve mode: *Save attachments to Files* is Rave's own and
+/// the script is the rules there (Rave does not run them), so it is refused.
+fn refuse_save_files_in_server_script(config: &AppConfig, actions: Option<&[FilterAction]>) -> Result<(), AppError> {
+    if server_mode(config) && actions.is_some_and(|a| a.iter().any(|a| a.action_type == crate::files::filter_save::ACTION)) {
+        return Err(invalid_filter("Save attachments to Files works with Rave's own filters, not with filters kept on the mail server".into()));
+    }
+    Ok(())
+}
+
 /// The account's trash folder (its IMAP name): where Delete files mail.
 pub(crate) fn trash_folder(conn: &rusqlite::Connection) -> String {
     db::folders::find_folder_by_attribute(conn, "\\Trash").ok().flatten().unwrap_or_else(|| "Trash".to_string())
@@ -296,6 +305,7 @@ pub(crate) async fn create_filter(
         agent_actions_allowed(raw.is_some(), &body.actions)?;
     }
     refuse_forward_in_demo(config, Some(&body.actions))?;
+    refuse_save_files_in_server_script(config, Some(&body.actions))?;
     if config.demo.mode && raw.is_some() {
         return Err(demo_refused("Not available in the demo"));
     }
@@ -368,6 +378,7 @@ pub(crate) async fn update_filter(
         }
     }
     refuse_forward_in_demo(config, body.actions.as_deref())?;
+    refuse_save_files_in_server_script(config, body.actions.as_deref())?;
     if config.demo.mode && raw.is_some() {
         return Err(demo_refused("Not available in the demo"));
     }
