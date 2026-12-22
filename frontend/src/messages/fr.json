@@ -2861,7 +2861,7 @@
         "mailDraft": "Rédiger des brouillons",
         "mailDraftHint": "Créer des brouillons et des brouillons de réponse dans Brouillons ; n’envoie jamais",
         "mailOrganize": "Ranger les e-mails",
-        "mailOrganizeHint": "Déplacer, archiver, marquer comme lu ou suivi, étiqueter et mettre en attente",
+        "mailOrganizeHint": "Déplacer, archiver, marquer comme lu ou suivi, étiqueter (et créer de nouvelles étiquettes) et mettre en attente",
         "mailSend": "Envoyer des brouillons",
         "mailSendHint": "Envoyer les brouillons écrits par l’agent lui-même et répondre aux invitations par e-mail (ils attendent d’abord une minute dans la boîte d’envoi). Un agent n’envoie jamais vos propres brouillons.",
         "calendarRead": "Lire l’agenda",

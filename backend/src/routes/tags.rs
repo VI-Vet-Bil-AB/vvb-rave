@@ -173,10 +173,9 @@ pub async fn create_tag_handler(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Json(body): Json<CreateTagBody>,
 ) -> Result<Response, AppError> {
-    let name = body.name.trim().to_string();
-    if name.is_empty() {
+    let Some(name) = tags::new_tag_name(&body.name) else {
         return Err(AppError::BadRequest("Tag name is required".to_string()).with_code(crate::error::codes::NAME_REQUIRED));
-    }
+    };
 
     let color = body.color.clone().unwrap_or_else(|| crate::tag_keywords::DEFAULT_TAG_COLOR.to_string());
 

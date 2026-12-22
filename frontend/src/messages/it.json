@@ -2861,7 +2861,7 @@
         "mailDraft": "Scrivere bozze",
         "mailDraftHint": "Creare nuove bozze e bozze di risposta in Bozze; non invia mai",
         "mailOrganize": "Organizzare la posta",
-        "mailOrganizeHint": "Spostare, archiviare, segnare come letto o speciale, etichettare e posticipare",
+        "mailOrganizeHint": "Spostare, archiviare, segnare come letto o speciale, etichettare (anche creare nuove etichette) e posticipare",
         "mailSend": "Inviare bozze",
         "mailSendHint": "Inviare le bozze scritte dall’agente stesso e rispondere agli inviti per e-mail (attendono prima un minuto nella posta in uscita). Un agente non invia mai le tue bozze.",
         "calendarRead": "Leggere il calendario",

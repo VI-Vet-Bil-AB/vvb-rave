@@ -2861,7 +2861,7 @@
         "mailDraft": "Skrive utkast",
         "mailDraftHint": "Lage nye utkast og svarutkast i Utkast; sender aldri",
         "mailOrganize": "Ordne e-post",
-        "mailOrganizeHint": "Flytte, arkivere, merke som lest eller stjernemerket, merke med etiketter og utsette",
+        "mailOrganizeHint": "Flytte, arkivere, merke som lest eller stjernemerket, merke med etiketter (også lage nye etiketter) og utsette",
         "mailSend": "Sende utkast",
         "mailSendHint": "Sende utkast agenten selv har skrevet, og svare på invitasjoner med e-post (de venter et minutt i Utboksen først). Dine egne utkast sendes aldri av en agent.",
         "calendarRead": "Lese kalenderen",

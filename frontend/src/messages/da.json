@@ -2861,7 +2861,7 @@
         "mailDraft": "Skrive kladder",
         "mailDraftHint": "Oprette nye kladder og svarkladder i Kladder; sender aldrig",
         "mailOrganize": "Ordne post",
-        "mailOrganizeHint": "Flytte, arkivere, markere som læst eller stjernemarkeret, tagge og udsætte",
+        "mailOrganizeHint": "Flytte, arkivere, markere som læst eller stjernemarkeret, tagge (også oprette nye tags) og udsætte",
         "mailSend": "Sende kladder",
         "mailSendHint": "Send kladder, som agenten selv har skrevet, og besvar invitationer med mail (de venter et minut i Udbakken først). Dine egne kladder sendes aldrig af en agent.",
         "calendarRead": "Læse kalenderen",
