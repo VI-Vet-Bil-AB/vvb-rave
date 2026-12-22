@@ -413,12 +413,19 @@ pub fn update_field(conn: &Connection, id: i64, name: Option<&str>, options: Opt
     {
         let options = clean_options("select", options)?;
         conn.execute("UPDATE doc_field_defs SET options = ?2 WHERE id = ?1", params![id, serde_json::to_string(&options).unwrap_or_default()])?;
-        let keep: Vec<String> = options.iter().map(|o| o.to_lowercase()).collect();
         let mut st = conn.prepare("SELECT file_id, value FROM file_field_values WHERE field_id = ?1")?;
         let values: Vec<(i64, String)> = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         for (file, v) in values {
-            if !keep.contains(&v.to_lowercase()) {
-                conn.execute("DELETE FROM file_field_values WHERE file_id = ?1 AND field_id = ?2", params![file, id])?;
+            match options.iter().find(|o| o.to_lowercase() == v.to_lowercase()) {
+                None => {
+                    conn.execute("DELETE FROM file_field_values WHERE file_id = ?1 AND field_id = ?2", params![file, id])?;
+                }
+                // An option written otherwise now (open → Open): the files follow,
+                // or they would show none of the options.
+                Some(o) if *o != v => {
+                    conn.execute("UPDATE file_field_values SET value = ?3 WHERE file_id = ?1 AND field_id = ?2", params![file, id, o])?;
+                }
+                Some(_) => {}
             }
         }
     }

@@ -98,6 +98,9 @@ fn values_are_checked_by_their_kind() {
     ds::apply(&c, f, &DocChange { fields: Some(vec![set(m.id, Some("1250,50")), set(sel.id, Some("open")), set(s.id, Some("x"))]), ..Default::default() }, 2).unwrap();
     let vals = ds::values(&c, f).unwrap();
     assert_eq!(vals.len(), 3);
+    // An option written otherwise: the files have it as it is written now.
+    ds::update_field(&c, sel.id, None, Some(&["OPEN".to_string(), "Paid".to_string()]), None).unwrap();
+    assert_eq!(ds::values(&c, f).unwrap().iter().find(|v| v.field_id == sel.id).map(|v| v.value.as_str()), Some("OPEN"));
     ds::update_field(&c, sel.id, Some("Status"), Some(&["Paid".to_string()]), None).unwrap();
     let vals = ds::values(&c, f).unwrap();
     assert!(!vals.iter().any(|v| v.field_id == sel.id), "{vals:?}");
