@@ -19,6 +19,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use super::AppServices;
+use crate::files::etag_listed;
 use crate::auth::session::SessionState;
 use crate::config::AppConfig;
 use crate::db::tags::MessageTag;
@@ -520,22 +521,6 @@ pub struct FileContentQuery {
 
 fn quoted(etag: &str) -> Option<HeaderValue> {
     HeaderValue::from_str(&format!("\"{etag}\"")).ok()
-}
-
-/// Whether an `If-None-Match` (`weak`: `W/` tags count, `*` matches) or an
-/// `If-Range` (strong only) header names `etag`.
-pub(crate) fn etag_listed(header: &str, etag: &str, weak: bool) -> bool {
-    header.split(',').map(str::trim).any(|t| {
-        if weak && t == "*" {
-            return true;
-        }
-        let t = match t.strip_prefix("W/") {
-            Some(rest) if weak => rest,
-            Some(_) => return false,
-            None => t,
-        };
-        t.strip_prefix('"').and_then(|t| t.strip_suffix('"')) == Some(etag)
-    })
 }
 
 /// `GET /api/files/{id}/content[?version=]`: the bytes, always as a

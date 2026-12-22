@@ -409,7 +409,7 @@ pub async fn post(
     let Some(_in_flight) = services.mcp.enter(&token.id) else {
         return json_error(StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many requests at once for this token; wait for the others to finish");
     };
-    crate::routes::badge::touch(&services.server_db, &token.id).await;
+    crate::auth::app_tokens::touch(&services.server_db, &token.id).await;
     if body.len() > MAX_BODY {
         return rpc_error(StatusCode::PAYLOAD_TOO_LARGE, &Value::Null, -32600, "Request too large");
     }

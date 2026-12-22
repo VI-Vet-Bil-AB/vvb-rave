@@ -140,7 +140,7 @@ fn etag_of(key: &str) -> Option<HeaderValue> {
 /// 304 when the browser already has the thumbnail `key`.
 fn not_modified(headers: &HeaderMap, key: &str, cache: &'static str) -> Option<Response> {
     let inm = headers.get(header::IF_NONE_MATCH)?.to_str().ok()?;
-    if !crate::routes::files::etag_listed(inm, &format!("t-{key}"), true) {
+    if !crate::files::etag_listed(inm, &format!("t-{key}"), true) {
         return None;
     }
     let mut res = StatusCode::NOT_MODIFIED.into_response();

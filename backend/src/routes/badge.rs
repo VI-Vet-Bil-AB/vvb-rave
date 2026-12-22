@@ -30,7 +30,7 @@ use axum::response::{IntoResponse, Response};
 use futures::Stream;
 use tokio::sync::broadcast::{self, error::RecvError, error::TryRecvError};
 
-use crate::auth::app_tokens::{self, AppTokenState};
+use crate::auth::app_tokens::{self, AppTokenState, touch};
 use crate::db;
 use crate::db::pool::DbPoolManager;
 use crate::db::server::{ServerDb, with_server_db};
@@ -38,9 +38,6 @@ use crate::realtime::events::{EventBus, MailEvent};
 use crate::routes::ClientIp;
 use crate::routes::auth::json_error;
 use crate::unread_badge::Unread;
-
-/// `last_used_at` is written at most this often (seconds).
-const TOUCH_EVERY: i64 = 300;
 
 /// After a chat event the stream counts again this much later, once for all
 /// the events in between (a burst of messages is one count).
@@ -90,13 +87,6 @@ async fn authenticate(
     let user = TokenUser { id: token.id, user_hash: token.user_hash, login: token.login };
     touch(server_db, &user.id).await;
     Ok(user)
-}
-
-pub(crate) async fn touch(server_db: &Arc<ServerDb>, id: &str) {
-    let (id, now) = (id.to_string(), chrono::Utc::now().timestamp());
-    if let Err(e) = with_server_db(server_db, move |c| db::app_tokens::touch(c, &id, now, TOUCH_EVERY)).await {
-        tracing::debug!(error = %e, "Could not note the app token's use");
-    }
 }
 
 /// Tell the background watch a badge client is there, so the user's mail

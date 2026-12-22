@@ -336,6 +336,23 @@ pub fn export_manifest(db_path: &std::path::Path) -> Option<serde_json::Value> {
     }))
 }
 
+/// Whether an `If-None-Match` (`weak`: `W/` tags count, `*` matches) or an
+/// `If-Range` (strong only) header names `etag`: for the web's file
+/// downloads (`routes::files`) and WebDAV.
+pub(crate) fn etag_listed(header: &str, etag: &str, weak: bool) -> bool {
+    header.split(',').map(str::trim).any(|t| {
+        if weak && t == "*" {
+            return true;
+        }
+        let t = match t.strip_prefix("W/") {
+            Some(rest) if weak => rest,
+            Some(_) => return false,
+            None => t,
+        };
+        t.strip_prefix('"').and_then(|t| t.strip_suffix('"')) == Some(etag)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
