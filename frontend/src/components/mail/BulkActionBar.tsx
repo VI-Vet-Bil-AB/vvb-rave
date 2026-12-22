@@ -33,6 +33,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { formatFolderName } from "./FolderTree";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
 import { useBulkActions } from "./useBulkActions";
+import { takeImplicitSelection } from "@/lib/shortcuts/handlers";
 import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
 
 const actionClass = cn(
@@ -88,6 +89,7 @@ export function BulkActionBar() {
     allMuted,
     handleMute,
     handleExportMbox,
+    releaseImplicitSelection,
   } = useBulkActions({
     openMove: useCallback(() => setMoveMenuOpen(true), []),
     openTags: useCallback(() => setTagMenuOpen(true), []),
@@ -104,24 +106,39 @@ export function BulkActionBar() {
   }, [effectiveAnimationMode]);
   const menuVariants = useMemo(() => createFadeSlideVariants(effectiveAnimationMode, "y"), [effectiveAnimationMode]);
 
-  const closeMoveMenu = useCallback(() => setMoveMenuOpen(false), []);
-  const closeTagMenu = useCallback(() => setTagMenuOpen(false), []);
+  // Closed without a pick: a row selected only for the key (v, l, b on the
+  // list's cursor) is no longer selected.
+  const closeMoveMenu = useCallback(() => {
+    setMoveMenuOpen(false);
+    releaseImplicitSelection();
+  }, [releaseImplicitSelection]);
+  const closeTagMenu = useCallback(() => {
+    setTagMenuOpen(false);
+    releaseImplicitSelection();
+  }, [releaseImplicitSelection]);
   useClickOutside(moveMenuRef, closeMoveMenu, moveMenuOpen);
   useClickOutside(tagMenuRef, closeTagMenu, tagMenuOpen);
-  const closeSnoozeMenu = useCallback(() => setSnoozeMenuOpen(false), []);
+  const closeSnoozeMenu = useCallback(() => {
+    setSnoozeMenuOpen(false);
+    releaseImplicitSelection();
+  }, [releaseImplicitSelection]);
   useClickOutside(snoozeMenuRef, closeSnoozeMenu, snoozeMenuOpen);
   useMenuKeyboard(moveMenuRef, moveMenuOpen, closeMoveMenu);
   useMenuKeyboard(tagMenuRef, tagMenuOpen, closeTagMenu);
+  useMenuKeyboard(snoozeMenuRef, snoozeMenuOpen, closeSnoozeMenu);
 
   const handleMoveTo = (folder: string) => {
+    takeImplicitSelection();
     setMoveMenuOpen(false);
     moveTo(folder);
   };
   const handleBulkTag = (tagId: string) => {
+    takeImplicitSelection();
     setTagMenuOpen(false);
     addTag(tagId);
   };
   const handleBulkUntag = (tagId: string) => {
+    takeImplicitSelection();
     setTagMenuOpen(false);
     removeTag(tagId);
   };
@@ -290,6 +307,7 @@ export function BulkActionBar() {
             <div className="absolute left-0 top-full z-50 mt-2 min-w-[220px] rounded-md border border-border bg-popover shadow-md">
               <SnoozePicker
                 onPick={(at) => {
+                  takeImplicitSelection();
                   setSnoozeMenuOpen(false);
                   handleSnooze(at);
                 }}

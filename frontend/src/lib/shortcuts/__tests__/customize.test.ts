@@ -121,8 +121,10 @@ describe("conflicts", () => {
 
   it("finds a single key that starts sequences, and a sequence behind a single key", () => {
     const g = findConflicts(gmail, "archive", "g", false);
-    expect(g.map((c) => c.action)).toEqual(["goInbox", "goStarred", "goSnoozed", "goSent", "goDrafts", "goArchive", "goContacts", "goCalendar"]);
+    expect(g.map((c) => c.action)).toEqual(["goInbox", "goStarred", "goSnoozed", "goSent", "goDrafts", "goArchive", "goAllMail", "goLabel", "goTasks", "goContacts"]);
     expect(findConflicts(gmail, "archive", "e x", false)).toEqual([]);
+    // g Shift+A (Archive) is not g a (All mail).
+    expect(findConflicts(gmail, "archive", "g a", false)).toEqual([{ action: "goAllMail", binding: "g a" }]);
     expect(findConflicts(gmail, "goInbox", "r i", false)).toEqual([{ action: "reply", binding: "r" }]);
     // Two sequences that share their first key are fine.
     expect(findConflicts(gmail, "archive", "g y", false)).toEqual([]);

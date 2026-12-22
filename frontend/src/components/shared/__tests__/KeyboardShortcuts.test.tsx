@@ -54,9 +54,14 @@ describe("KeyboardShortcuts dialog", () => {
     expect(keysOf("goInbox")).toEqual(["G", "I"]);
     expect(within(row("goInbox")!).getByText("then")).toBeTruthy();
     expect(keysOf("send")).toEqual(["Ctrl", "Enter"]);
-    // Ctrl+K and / open the global search; Gmail's set has no key for the view's own search field.
-    expect(keysOf("globalSearch")).toEqual(["Ctrl", "K", "/"]);
-    expect(row("search")).toBeNull();
+    // Ctrl+K opens the global search; / is the view's own search field, as Gmail's search box.
+    expect(keysOf("globalSearch")).toEqual(["Ctrl", "K"]);
+    expect(keysOf("search")).toEqual(["/"]);
+    // Gmail's jumps: g a All mail, g Shift+A Archive, g k Tasks; the Calendar has no key.
+    expect(keysOf("goAllMail")).toEqual(["G", "A"]);
+    expect(keysOf("goArchive")).toEqual(["G", "Shift", "A"]);
+    expect(keysOf("goTasks")).toEqual(["G", "K"]);
+    expect(row("goCalendar")).toBeNull();
     // Thunderbird's toggle-read key is not in Gmail's set.
     expect(row("toggleRead")).toBeNull();
   });

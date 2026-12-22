@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUiStore } from "@/stores/useUiStore";
 import { answerConfirm } from "@/test/confirm";
 import { BulkActionBar } from "../BulkActionBar";
 import { toast } from "sonner";
-import { runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
+import { noteImplicitSelection, runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
 
 const FOLDERS = ["INBOX", "Archive", "Trash", "Spam", "Homelab", "Snoozed"].map((name) => ({ name, id: `id-${name}`, attributes: [], unread_count: 0, total_count: 0 }));
 
@@ -252,5 +252,20 @@ describe("Acting on conversation rows", () => {
     await waitFor(() => expect(bodies("/messages/move/bulk").length).toBeGreaterThan(0));
     await waitFor(() => expect(useUiStore.getState().selectedMessageUids).toEqual([]));
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("a row selected only for a key's menu is let go when the menu closes without a pick", async () => {
+    useUiStore.setState({ selectedMessageUids: [21] });
+    noteImplicitSelection(21);
+    render(<BulkActionBar />, { wrapper: wrapper() });
+    fireEvent.click(screen.getByRole("button", { name: "Move to folder" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(useUiStore.getState().selectedMessageUids).toEqual([]);
+
+    // A selection made by hand stays.
+    act(() => useUiStore.setState({ selectedMessageUids: [21] }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to folder" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(useUiStore.getState().selectedMessageUids).toEqual([21]);
   });
 });

@@ -9,11 +9,18 @@ const { mockUiState } = vi.hoisted(() => ({
     setSearchQuery: vi.fn(),
     setSearchActive: vi.fn(),
     clearSearch: vi.fn(),
+    searchSeed: null as { view: "contacts" | "tasks" | "mail"; query: string } | null,
+    setSearchSeed: vi.fn(),
   },
 }));
 
-vi.mock("@/stores/useUiStore", () => ({
-  useUiStore: (selector: (state: typeof mockUiState) => unknown) => selector(mockUiState),
+vi.mock("@/stores/useUiStore", () => {
+  const useUiStore = (selector: (state: typeof mockUiState) => unknown) => selector(mockUiState);
+  useUiStore.getState = () => mockUiState;
+  return { useUiStore };
+});
+vi.mock("@/hooks/useTags", () => ({
+  useTags: () => ({ data: { tags: [{ id: "t1", name: "Work" }, { id: "t2", name: "Later" }] } }),
 }));
 
 const { mockRecent } = vi.hoisted(() => ({
@@ -246,18 +253,79 @@ describe("SearchBar", () => {
     expect(mockUiState.clearSearch).toHaveBeenCalled();
   });
 
-  it("cancels debounce on Escape", () => {
+  it("Escape leaves the field and keeps the search (Gmail); what was still being typed is not searched", () => {
+    mockUiState.searchQuery = "invoice";
+    mockUiState.searchActive = true;
     render(<SearchBar />);
     const input = screen.getByPlaceholderText("Search mail...") as HTMLInputElement;
+    input.focus();
+    expect(input.value).toBe("invoice");
 
-    fireEvent.change(input, { target: { value: "valid" } });
-    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.change(input, { target: { value: "invoice march" } });
+    const notTaken = fireEvent.keyDown(input, { key: "Escape" });
 
     act(() => {
       vi.advanceTimersByTime(400);
     });
 
+    // Taken here, so the app's Escape (back to the list) does not also run.
+    expect(notTaken).toBe(false);
+    expect(document.activeElement).not.toBe(input);
+    expect(mockUiState.clearSearch).not.toHaveBeenCalled();
     expect(mockUiState.setSearchQuery).not.toHaveBeenCalled();
+    expect(input.value).toBe("invoice march");
+  });
+
+  it("Enter searches and leaves the field, and is not passed on to the app (no first result opened)", () => {
+    render(<SearchBar />);
+    const input = screen.getByPlaceholderText("Search mail...") as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: "invoice" } });
+    const notTaken = fireEvent.keyDown(input, { key: "Enter" });
+    expect(notTaken).toBe(false);
+    expect(mockUiState.setSearchQuery).toHaveBeenCalledWith("invoice");
+    expect(mockUiState.setSearchActive).toHaveBeenCalledWith(true);
+    expect(document.activeElement).not.toBe(input);
+    // The debounce does not search a second time.
+    mockUiState.setSearchQuery.mockClear();
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(mockUiState.setSearchQuery).not.toHaveBeenCalled();
+  });
+
+  it("a search started elsewhere (g s) does not take the focus in a wide layout", () => {
+    const { rerender } = render(<SearchBar />);
+    const input = screen.getByPlaceholderText("Search mail...") as HTMLInputElement;
+    mockUiState.searchQuery = "is:starred";
+    mockUiState.searchActive = true;
+    rerender(<SearchBar />);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(input.value).toBe("is:starred");
+    expect(document.activeElement).not.toBe(input);
+  });
+
+  it("starts with the text Gmail's g l gives (label:), focused, and suggests tags for it", () => {
+    mockUiState.searchSeed = { view: "mail", query: "label:" };
+    try {
+      render(<SearchBar />);
+      const input = screen.getByPlaceholderText("Search mail...") as HTMLInputElement;
+      expect(input.value).toBe("label:");
+      expect(document.activeElement).toBe(input);
+      expect(mockUiState.setSearchSeed).toHaveBeenCalledWith(null);
+      expect(mockUiState.setSearchQuery).not.toHaveBeenCalled();
+      fireEvent.focus(input);
+      expect(screen.getByRole("listbox", { name: "Tags" })).toBeTruthy();
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Work", "Later"]);
+      fireEvent.change(input, { target: { value: "tag:wo" } });
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(input.value).toBe("tag:Work ");
+    } finally {
+      mockUiState.searchSeed = null;
+    }
   });
 
   it("cancels debounce on blur", () => {

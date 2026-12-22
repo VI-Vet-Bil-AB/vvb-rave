@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { messageSelectionKey, selectedMessageRef, selectsAcrossFolders, selectsAllMatching } from "@/lib/messageSelection";
 import { toast } from "sonner";
 import { useUiStore } from "@/stores/useUiStore";
@@ -20,7 +20,7 @@ import { useSnoozedFolder } from "@/hooks/useSnooze";
 import { useSnoozeWithUndo, useUnsnoozeNow } from "./SnoozeMenu";
 import { mutedKey, useMutedMessages, useMuteWithUndo, useUnmuteNow } from "@/hooks/useMute";
 import { translate, useTranslations } from "@/lib/i18n";
-import { rememberUndo, useShortcutHandlers } from "@/lib/shortcuts/handlers";
+import { rememberUndo, takeImplicitSelection, useShortcutHandlers } from "@/lib/shortcuts/handlers";
 import { findSpecialFolder } from "@/lib/swipe";
 import type { BulkMessageOpResponse } from "@/types/generated/BulkMessageOpResponse";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
@@ -424,6 +424,16 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     void exportMbox({ kind: rowsAreConversations ? "threads" : "messages", messages });
   };
 
+  /**
+   * A menu closed without a pick: the row selected only for its key (v, l or
+   * b on the list's cursor, see useKeyboardShortcuts) is no longer selected.
+   */
+  const releaseImplicitSelection = useCallback(() => {
+    const key = takeImplicitSelection();
+    const selected = useUiStore.getState().selectedMessageUids;
+    if (key !== null && selected.length === 1 && selected[0] === key) clearBulkSelection();
+  }, [clearBulkSelection]);
+
   // The keyboard shortcuts act on the selection while there is one.
   const { openMove, openTags, openSnooze } = openers;
   useShortcutHandlers("bulk", {
@@ -469,5 +479,6 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     allMuted,
     handleMute,
     handleExportMbox,
+    releaseImplicitSelection,
   };
 }
