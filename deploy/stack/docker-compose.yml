@@ -239,6 +239,8 @@ services:
       # The bridges to set up (whatsapp,signal,telegram,...); each also
       # needs its profile: COMPOSE_PROFILES=chat,${CHAT_BRIDGES}.
       CHAT_BRIDGES: ${CHAT_BRIDGES:-whatsapp,signal}
+      # The homeserver's upload limit follows Rave's (chat/init.sh).
+      CHAT_MAX_UPLOAD_MB: ${CHAT_MAX_UPLOAD_MB:-50}
       # Only to see whether they are set (Telegram is left out otherwise).
       TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
       TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}

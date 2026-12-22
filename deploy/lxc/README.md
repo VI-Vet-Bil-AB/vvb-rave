@@ -202,7 +202,10 @@ command adds a block at the end of `rave.env` (`MATRIX_MODE=internal`, the homes
 Run it again with another list to add or take out a bridge (one taken out stops and keeps its
 data and sign-ins), or without one to apply changed settings: `CHAT_BACKFILL_MESSAGES`,
 `CHAT_BACKFILL_<BRIDGE>`, `CHAT_BRIDGE_ADMINS`, `CHAT_CONTACT_NAMES` and `TELEGRAM_API_*` go with
-your settings in `rave.env`, and the bridges get only those lines. `rave-admin chat disable` stops
+your settings in `rave.env`, and the bridges get only those lines. `CHAT_MAX_UPLOAD_MB` in
+`rave.env` (the largest chat file, default 50) sets the homeserver's upload limit too, from its
+next start (`systemctl restart rave-chat-matrix rave`); every file sent stays in
+`/var/lib/continuwuity` ([Large files](../../docs/chat.md#large-files)). `rave-admin chat disable` stops
 and disables the services and removes the block (users can still connect their own Matrix account
 with `MATRIX_EXTERNAL=on`); the data stays, so `chat enable` brings everything back. `chat disable
 --purge` removes it too: the homeserver's database, the bridges' data (every network sign-in), the
