@@ -486,7 +486,7 @@ mod tests {
         use docs::store::{self as ds, DocChange, DocFieldChange, List};
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("db.sqlite");
-        {
+        let (t, amount) = {
             let mut conn = Connection::open(&path).unwrap();
             crate::auth::user_data::run_user_migrations(&mut conn).unwrap();
             let c = NewContent { sha256: "ab".repeat(32), size: 3, mime: "application/pdf".into(), created_by: "web".into(), note: None, source: "upload".into() };
@@ -503,14 +503,36 @@ mod tests {
             };
             ds::apply(&conn, f.id, &change, 2).unwrap();
             ds::add_note(&conn, f.id, "Paid by card", "alice@example.com", 3).unwrap();
-        }
+            (t, amount)
+        };
         let m = export_manifest(&path).unwrap();
         let d = &m["entries"][0]["document"];
         assert_eq!((d["date"].as_str(), d["correspondent"].as_str(), d["documentType"].as_str(), d["asn"].as_i64()), (Some("2026-11-28"), Some("Example Energy"), Some("Invoice"), Some(7)));
         assert_eq!(d["fields"][0]["value"], "1250.50");
         assert_eq!(d["fields"][0]["currency"], "SEK");
         assert_eq!(d["notes"][0]["body"], "Paid by card");
-        assert_eq!(m["documentFields"]["types"][0], "Invoice");
+        assert_eq!(m["documentFields"]["types"][0]["name"], "Invoice");
         assert_eq!(m["documentFields"]["fields"][0]["kind"], "monetary");
+        // A rule names its type and field by id: the lists carry them.
+        let rule = docs::rules::DocRuleBody {
+            name: "Invoices".into(),
+            enabled: true,
+            match_all: true,
+            stop: false,
+            conditions: vec![docs::rules::DocRuleCondition { kind: "text".into(), value: "faktura".into(), folder_id: None }],
+            actions: vec![
+                docs::rules::DocRuleAction { kind: "type".into(), id: Some(t), tag_id: None, value: None },
+                docs::rules::DocRuleAction { kind: "field".into(), id: Some(amount), tag_id: None, value: Some("10".into()) },
+            ],
+        };
+        {
+            let conn = Connection::open(&path).unwrap();
+            docs::rules::create(&conn, &rule, 4).unwrap();
+        }
+        let m = export_manifest(&path).unwrap();
+        let d = &m["documentFields"];
+        assert_eq!(d["rules"][0]["actions"][0]["id"], d["types"][0]["id"]);
+        assert_eq!(d["rules"][0]["actions"][1]["id"], d["fields"][0]["id"]);
+        assert_eq!(d["correspondents"][0]["name"], "Example Energy");
     }
 }

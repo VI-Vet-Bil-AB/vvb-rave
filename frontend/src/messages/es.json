@@ -7621,6 +7621,7 @@
       "none": "Ninguno",
       "asn": "ASN",
       "asnHint": "Número de serie de archivo: el número de la copia en papel",
+      "asnInvalid": "El ASN es un número entero a partir de 1.",
       "nextAsn": "Siguiente número libre",
       "addField": "Añadir campo",
       "removeField": "Quitar {name}",

@@ -7621,6 +7621,7 @@
       "none": "None",
       "asn": "ASN",
       "asnHint": "Archive serial number: the number on the paper copy",
+      "asnInvalid": "The ASN is a whole number from 1.",
       "nextAsn": "Next free number",
       "addField": "Add field",
       "removeField": "Remove {name}",

@@ -7621,6 +7621,7 @@
       "none": "Geen",
       "asn": "ASN",
       "asnHint": "Archiefnummer: het nummer op de papieren kopie",
+      "asnInvalid": "Het ASN is een geheel getal vanaf 1.",
       "nextAsn": "Volgende vrije nummer",
       "addField": "Veld toevoegen",
       "removeField": "{name} verwijderen",

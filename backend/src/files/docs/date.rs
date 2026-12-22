@@ -201,15 +201,23 @@ fn candidates(text: &str, today: NaiveDate) -> Vec<Found> {
     out
 }
 
+/// Whether `word`, found at `i` in `hay`, is a word there: it starts one
+/// (not "date" in "uppdatera"), and a short one ends there too ("tom" is
+/// not "Tomas" nor "tomt", "den" not "Dennis"); longer ones may go on
+/// ("senast" in "senaste").
+fn word_at(hay: &str, i: usize, word: &str) -> bool {
+    let starts = hay[..i].chars().next_back().is_none_or(|c| !c.is_alphabetic());
+    let ends = word.chars().count() > 4 || hay[i + word.len()..].chars().next().is_none_or(|c| !c.is_alphabetic());
+    starts && ends
+}
+
 /// The keyword nearest the end of `before` (lower case), as (score, is
 /// another kind of date); `None`: none.
 fn nearest_word(before: &str) -> Option<(i32, bool)> {
     let mut best: Option<(usize, usize, i32, bool)> = None; // (end, len, score, other)
     let mut consider = |word: &str, score: i32, other: bool| {
         for (i, _) in before.match_indices(word) {
-            // A word of its own at its start (not "uppdatera" for "date").
-            let starts = before[..i].chars().next_back().is_none_or(|c| !c.is_alphabetic());
-            if !starts {
+            if !word_at(before, i, word) {
                 continue;
             }
             let end = i + word.len();
@@ -256,7 +264,7 @@ fn context_score(text: &str, at: usize) -> i32 {
         let mut best: Option<(usize, i32)> = None;
         let mut look = |word: &str, score: i32| {
             for (i, _) in above.match_indices(word) {
-                if !above[..i].chars().next_back().is_none_or(|c| !c.is_alphabetic()) {
+                if !word_at(&above, i, word) {
                     continue;
                 }
                 let col = above[..i].chars().count();
@@ -403,6 +411,9 @@ mod tests {
             ("Date: 22nd December 2026\nPlease pay by 5th January 2027", "2026-12-22"),
             ("Kallelse\nDatum\n2026-12-15\nTid 10:00", "2026-12-15"),
             ("OCR-nummer 4455667788\nFörfallodag 2027-01-31\n2026-12-30", "2026-12-30"),
+            // A name or word that starts like a short keyword is not it
+            // ("tom" is "till och med", not Tomas).
+            ("Mottagare: Kundnummer 555 Tomas Exempel 2026-03-14\nRef 2026-03-20", "2026-03-14"),
             ("Exempel Energi AB    Faktura 2026-12-05\nMätperiod 2026-11-01 - 2026-11-30\nSista betalningsdag 2026-12-31", "2026-12-05"),
         ];
         let mut right = 0;

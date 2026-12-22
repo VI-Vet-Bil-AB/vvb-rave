@@ -7621,6 +7621,7 @@
       "none": "Ingen",
       "asn": "ASN",
       "asnHint": "Arkivnummer: numret på papperskopian",
+      "asnInvalid": "ASN är ett heltal från 1.",
       "nextAsn": "Nästa lediga nummer",
       "addField": "Lägg till fält",
       "removeField": "Ta bort {name}",

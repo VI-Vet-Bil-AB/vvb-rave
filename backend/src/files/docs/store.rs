@@ -413,12 +413,19 @@ pub fn update_field(conn: &Connection, id: i64, name: Option<&str>, options: Opt
     {
         let options = clean_options("select", options)?;
         conn.execute("UPDATE doc_field_defs SET options = ?2 WHERE id = ?1", params![id, serde_json::to_string(&options).unwrap_or_default()])?;
-        let keep: Vec<String> = options.iter().map(|o| o.to_lowercase()).collect();
         let mut st = conn.prepare("SELECT file_id, value FROM file_field_values WHERE field_id = ?1")?;
         let values: Vec<(i64, String)> = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         for (file, v) in values {
-            if !keep.contains(&v.to_lowercase()) {
-                conn.execute("DELETE FROM file_field_values WHERE file_id = ?1 AND field_id = ?2", params![file, id])?;
+            match options.iter().find(|o| o.to_lowercase() == v.to_lowercase()) {
+                None => {
+                    conn.execute("DELETE FROM file_field_values WHERE file_id = ?1 AND field_id = ?2", params![file, id])?;
+                }
+                // An option written otherwise now (open → Open): the files follow,
+                // or they would show none of the options.
+                Some(o) if *o != v => {
+                    conn.execute("UPDATE file_field_values SET value = ?3 WHERE file_id = ?1 AND field_id = ?2", params![file, id, o])?;
+                }
+                Some(_) => {}
             }
         }
     }
@@ -844,17 +851,26 @@ pub fn delete_note(conn: &Connection, file_id: i64, note_id: i64) -> R<()> {
 }
 
 /// Files waiting for their date and rules: added since the document fields
-/// came (`doc_fields_since`), live, not processed yet; oldest first.
-pub fn unprocessed(conn: &Connection, limit: usize) -> R<Vec<i64>> {
+/// came (`doc_fields_since`), live, not processed yet; oldest first, those
+/// after file `after` (0: from the first).
+pub fn unprocessed(conn: &Connection, after: i64, limit: usize) -> R<Vec<i64>> {
     let since: Option<String> = conn.query_row("SELECT value FROM user_meta WHERE key = 'doc_fields_since'", [], |r| r.get(0)).optional()?;
     let Some(since) = since.and_then(|s| s.parse::<i64>().ok()) else { return Ok(Vec::new()) };
     let mut st = conn.prepare(
         "SELECT f.id FROM files f LEFT JOIN file_documents d ON d.file_id = f.id
-         WHERE f.kind = 'file' AND f.trashed_at IS NULL AND f.created_at >= ?1 AND d.processed_at IS NULL
+         WHERE f.kind = 'file' AND f.trashed_at IS NULL AND f.created_at >= ?1 AND d.processed_at IS NULL AND f.id > ?3
          ORDER BY f.id LIMIT ?2",
     )?;
-    let rows = st.query_map(params![since, limit as i64], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+    let rows = st.query_map(params![since, limit as i64, after], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
     Ok(rows)
+}
+
+/// Whether the file's date was read and the rules ran on it.
+pub fn is_processed(conn: &Connection, file_id: i64) -> R<bool> {
+    Ok(conn
+        .query_row("SELECT processed_at IS NOT NULL FROM file_documents WHERE file_id = ?1", [file_id], |r| r.get(0))
+        .optional()?
+        .unwrap_or(false))
 }
 
 pub fn mark_processed(conn: &Connection, file_id: i64, now: i64) -> R<()> {

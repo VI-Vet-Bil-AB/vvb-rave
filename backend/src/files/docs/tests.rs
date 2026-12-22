@@ -98,6 +98,9 @@ fn values_are_checked_by_their_kind() {
     ds::apply(&c, f, &DocChange { fields: Some(vec![set(m.id, Some("1250,50")), set(sel.id, Some("open")), set(s.id, Some("x"))]), ..Default::default() }, 2).unwrap();
     let vals = ds::values(&c, f).unwrap();
     assert_eq!(vals.len(), 3);
+    // An option written otherwise: the files have it as it is written now.
+    ds::update_field(&c, sel.id, None, Some(&["OPEN".to_string(), "Paid".to_string()]), None).unwrap();
+    assert_eq!(ds::values(&c, f).unwrap().iter().find(|v| v.field_id == sel.id).map(|v| v.value.as_str()), Some("OPEN"));
     ds::update_field(&c, sel.id, Some("Status"), Some(&["Paid".to_string()]), None).unwrap();
     let vals = ds::values(&c, f).unwrap();
     assert!(!vals.iter().any(|v| v.field_id == sel.id), "{vals:?}");
@@ -293,6 +296,42 @@ fn new_files_get_their_date_and_rules_once_after_their_text_is_read() {
     let p = auto::process_ready(&c, &texts, false, today, 13).unwrap();
     assert_eq!(p.files, [b]);
     assert_eq!(ds::document(&c, b).unwrap().summary.date, None);
+}
+
+#[test]
+fn files_read_out_of_order_are_not_held_back_by_older_waiting_ones() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let invoice = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(invoice))]), 1).unwrap();
+    // More files still waiting for their text than one batch, all older
+    // than the one the reader (going by priority) has read already.
+    for i in 0..60 {
+        file(&c, None, &format!("waiting-{i}.pdf"));
+    }
+    let read = file(&c, None, "read.pdf");
+    let texts = |id: i64| Some(if id == read { doc(id, DONE, "Faktura") } else { doc(id, PENDING, "") });
+    let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
+    assert_eq!(p.files, [read]);
+    assert_eq!(ds::document(&c, read).unwrap().summary.doc_type.as_deref(), Some("Invoice"));
+}
+
+#[test]
+fn a_file_processed_by_another_pass_meanwhile_is_not_processed_again() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let invoice = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(invoice))]), 1).unwrap();
+    let a = file(&c, None, "a.pdf");
+    // The reader and a reconcile process at once: the other one finishes
+    // the file (and the user changes it) between this pass's look and its write.
+    let texts = |id: i64| {
+        ds::mark_processed(&c, id, 9).unwrap();
+        Some(doc(id, DONE, "Faktura"))
+    };
+    let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
+    assert!(p.files.is_empty());
+    assert_eq!(ds::document(&c, a).unwrap().summary.doc_type, None, "the rules ran once");
 }
 
 #[test]

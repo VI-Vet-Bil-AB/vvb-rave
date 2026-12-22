@@ -7621,6 +7621,7 @@
       "none": "Ingen",
       "asn": "ASN",
       "asnHint": "Arkivnummer: nummeret på papirkopien",
+      "asnInvalid": "ASN er et heltal fra 1.",
       "nextAsn": "Næste ledige nummer",
       "addField": "Tilføj felt",
       "removeField": "Fjern {name}",

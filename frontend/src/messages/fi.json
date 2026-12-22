@@ -7621,6 +7621,7 @@
       "none": "Ei mitään",
       "asn": "ASN",
       "asnHint": "Arkistonumero: paperikopion numero",
+      "asnInvalid": "ASN on kokonaisluku 1:stä alkaen.",
       "nextAsn": "Seuraava vapaa numero",
       "addField": "Lisää kenttä",
       "removeField": "Poista {name}",

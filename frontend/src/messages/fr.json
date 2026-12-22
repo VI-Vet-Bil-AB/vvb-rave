@@ -7621,6 +7621,7 @@
       "none": "Aucun",
       "asn": "ASN",
       "asnHint": "Numéro d’archive : le numéro sur la copie papier",
+      "asnInvalid": "L’ASN est un nombre entier à partir de 1.",
       "nextAsn": "Prochain numéro libre",
       "addField": "Ajouter un champ",
       "removeField": "Retirer {name}",

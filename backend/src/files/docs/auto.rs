@@ -25,7 +25,7 @@ pub fn init(events: Arc<EventBus>) {
     let _ = EVENTS.set(events);
 }
 
-/// Files looked at per call.
+/// Waiting files read from the database at a time.
 const BATCH: usize = 50;
 
 /// What processing a batch changed.
@@ -66,32 +66,52 @@ pub fn process_one(conn: &Connection, id: i64, text: &str, today: chrono::NaiveD
 /// Process what is waiting in the user's files: those whose text is read
 /// (or will not be). `has_reader`: a text reader is set up (without one,
 /// nothing will ever be read, so files are processed without text).
+///
+/// Every waiting file is looked at, in batches: files read out of order
+/// (the reader goes by priority, not by age) are not held back behind
+/// older ones still waiting. Each file is done in a write transaction of
+/// its own that first checks it is still waiting: the reader and a
+/// reconcile may both process at once, and the rules run once.
 pub fn process_ready(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, has_reader: bool, today: chrono::NaiveDate, now: i64) -> store::R<Processed> {
     let mut out = Processed::default();
-    for id in store::unprocessed(conn, BATCH)? {
-        let text = match docs(id) {
-            // Not in the index yet (added since its last reconcile): later.
-            None => continue,
-            Some(d) if (d.state == PENDING || d.state == RETRY) && has_reader => continue,
-            Some(d) => d.text,
-        };
-        let before = crate::files::db::get(conn, id)?.parent_id.unwrap_or(0);
-        let tx = conn.unchecked_transaction()?;
-        match process_one(&tx, id, &text, today, now) {
-            Ok(moved) => {
-                tx.commit()?;
-                out.files.push(id);
-                out.folders.push(before);
-                if moved.is_some() {
-                    out.folders.push(crate::files::db::get(conn, id)?.parent_id.unwrap_or(0));
+    let mut after = 0;
+    loop {
+        let ids = store::unprocessed(conn, after, BATCH)?;
+        let Some(&last) = ids.last() else { break };
+        after = last;
+        for &id in &ids {
+            let text = match docs(id) {
+                // Not in the index yet (added since its last reconcile): later.
+                None => continue,
+                Some(d) if (d.state == PENDING || d.state == RETRY) && has_reader => continue,
+                Some(d) => d.text,
+            };
+            let tx = crate::db::write_tx(conn)?;
+            if store::is_processed(&tx, id)? {
+                continue;
+            }
+            // Gone meanwhile (the trash emptied): nothing to do.
+            let Ok(f) = crate::files::db::get(&tx, id) else { continue };
+            let before = f.parent_id.unwrap_or(0);
+            match process_one(&tx, id, &text, today, now) {
+                Ok(moved) => {
+                    tx.commit()?;
+                    out.files.push(id);
+                    out.folders.push(before);
+                    if moved.is_some() {
+                        out.folders.push(crate::files::db::get(conn, id)?.parent_id.unwrap_or(0));
+                    }
+                }
+                Err(e) => {
+                    drop(tx);
+                    tracing::debug!(error = ?e, "Files: document fields of a new file could not be set");
+                    // Not again and again.
+                    store::mark_processed(conn, id, now)?;
                 }
             }
-            Err(e) => {
-                drop(tx);
-                tracing::debug!(error = ?e, "Files: document fields of a new file could not be set");
-                // Not again and again.
-                store::mark_processed(conn, id, now)?;
-            }
+        }
+        if ids.len() < BATCH {
+            break;
         }
     }
     out.folders.sort_unstable();
