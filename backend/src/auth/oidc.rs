@@ -185,7 +185,16 @@ pub fn init(config: &crate::config::AppConfig) -> Result<(), String> {
     let mailbox_key = crate::link_proxy::load_or_create_key_file(&config.data_dir, "oidc_mailbox.key")?;
     let mut mailbox_key_bytes = [0u8; 32];
     mailbox_key_bytes.copy_from_slice(&mailbox_key);
+    #[cfg(not(test))]
     let policy = Arc::new(private_hosts(config)?);
+    // The client is set once per test process, by whichever test comes first;
+    // every test's mock provider runs on 127.0.0.1, so keep it allowed whatever
+    // that first test's configuration says (production: only what is listed).
+    #[cfg(test)]
+    let policy = Arc::new(PrivateHosts::parse_for(
+        &format!("{},127.0.0.1/32", config.oidc_allowed_private_hosts),
+        "OIDC_ALLOWED_PRIVATE_HOSTS",
+    )?);
     if !policy.is_empty() {
         tracing::info!("SSO providers may be on the private hosts in OIDC_ALLOWED_PRIVATE_HOSTS");
     }
