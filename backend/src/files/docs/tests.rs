@@ -314,6 +314,24 @@ fn files_read_out_of_order_are_not_held_back_by_older_waiting_ones() {
 }
 
 #[test]
+fn a_file_processed_by_another_pass_meanwhile_is_not_processed_again() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let invoice = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(invoice))]), 1).unwrap();
+    let a = file(&c, None, "a.pdf");
+    // The reader and a reconcile process at once: the other one finishes
+    // the file (and the user changes it) between this pass's look and its write.
+    let texts = |id: i64| {
+        ds::mark_processed(&c, id, 9).unwrap();
+        Some(doc(id, DONE, "Faktura"))
+    };
+    let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
+    assert!(p.files.is_empty());
+    assert_eq!(ds::document(&c, a).unwrap().summary.doc_type, None, "the rules ran once");
+}
+
+#[test]
 fn rules_see_the_sender_of_the_mail_a_file_came_from() {
     let c = conn();
     c.execute("INSERT INTO folders (name) VALUES ('INBOX')", []).unwrap();

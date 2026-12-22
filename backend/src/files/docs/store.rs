@@ -858,6 +858,14 @@ pub fn unprocessed(conn: &Connection, after: i64, limit: usize) -> R<Vec<i64>> {
     Ok(rows)
 }
 
+/// Whether the file's date was read and the rules ran on it.
+pub fn is_processed(conn: &Connection, file_id: i64) -> R<bool> {
+    Ok(conn
+        .query_row("SELECT processed_at IS NOT NULL FROM file_documents WHERE file_id = ?1", [file_id], |r| r.get(0))
+        .optional()?
+        .unwrap_or(false))
+}
+
 pub fn mark_processed(conn: &Connection, file_id: i64, now: i64) -> R<()> {
     ensure_row(conn, file_id, now)?;
     conn.execute("UPDATE file_documents SET processed_at = ?2 WHERE file_id = ?1", params![file_id, now])?;

@@ -69,7 +69,9 @@ pub fn process_one(conn: &Connection, id: i64, text: &str, today: chrono::NaiveD
 ///
 /// Every waiting file is looked at, in batches: files read out of order
 /// (the reader goes by priority, not by age) are not held back behind
-/// older ones still waiting.
+/// older ones still waiting. Each file is done in a write transaction of
+/// its own that first checks it is still waiting: the reader and a
+/// reconcile may both process at once, and the rules run once.
 pub fn process_ready(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, has_reader: bool, today: chrono::NaiveDate, now: i64) -> store::R<Processed> {
     let mut out = Processed::default();
     let mut after = 0;
@@ -84,7 +86,10 @@ pub fn process_ready(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, h
                 Some(d) if (d.state == PENDING || d.state == RETRY) && has_reader => continue,
                 Some(d) => d.text,
             };
-            let tx = conn.unchecked_transaction()?;
+            let tx = crate::db::write_tx(conn)?;
+            if store::is_processed(&tx, id)? {
+                continue;
+            }
             // Gone meanwhile (the trash emptied): nothing to do.
             let Ok(f) = crate::files::db::get(&tx, id) else { continue };
             let before = f.parent_id.unwrap_or(0);
