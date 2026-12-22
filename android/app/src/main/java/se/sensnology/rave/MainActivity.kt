@@ -83,6 +83,7 @@ import se.sensnology.rave.core.PdfPreview
 import se.sensnology.rave.core.Reconnect
 import se.sensnology.rave.core.RecentOpens
 import se.sensnology.rave.core.ResumeSignal
+import se.sensnology.rave.core.Scan
 import se.sensnology.rave.core.ServerAddress
 import se.sensnology.rave.core.UnreadBadge
 import se.sensnology.rave.pdf.PdfFiles
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
     private val outbound = OutboundQueue()
     private val resumeSignal = ResumeSignal()
     private val printer = EmailPrinter(this)
+    private val scan = DocumentScan(this, io, main) { outbound.send(it) }
 
     @Volatile private var origin: Origin? = null
     @Volatile private var webUserAgent: String? = null
@@ -969,7 +971,7 @@ class MainActivity : ComponentActivity() {
         when (msg) {
             PageMessage.Ready -> {
                 outbound.onReady(reply)
-                outbound.send(BridgeProtocol.capabilities(bridgeLogin = BridgeLoginActivity.isSupported()))
+                outbound.send(BridgeProtocol.capabilities(bridgeLogin = BridgeLoginActivity.isSupported(), scan = scan.isSupported()))
                 onReadyPush()
                 updateBack()
             }
@@ -1004,6 +1006,7 @@ class MainActivity : ComponentActivity() {
                 maybeOfferPush()
             }
             is PageMessage.BridgeLoginStart -> startBridgeLogin(msg.request)
+            is PageMessage.ScanStart -> scan.start(msg.id)
             is PageMessage.Print -> {
                 val o = origin ?: return
                 printer.print(o, msg.title, msg.html) { e -> toast(getString(R.string.print_failed, e.message ?: "?")) }
@@ -1244,6 +1247,11 @@ class MainActivity : ComponentActivity() {
                     !loaded -> ensureLoaded(hash)
                     hash != null -> outbound.send(BridgeProtocol.open(hash))
                 }
+            }
+            // The launcher's Scan shortcut: Files opens, the scan goes to it when done.
+            action == ACTION_SCAN -> {
+                if (!loaded) ensureLoaded(FILES_HASH)
+                if (scan.isSupported()) scan.start(Scan.APP_STARTED)
             }
             action == Intent.ACTION_VIEW && scheme == OAuthBounce.SCHEME -> onOAuthBounce(data.toString(), o)
             (action == Intent.ACTION_VIEW || action == Intent.ACTION_SENDTO) && scheme == "mailto" ->
@@ -1619,6 +1627,8 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "Rave"
         const val ACTION_OPEN = "se.sensnology.rave.action.OPEN"
         const val ACTION_CHANGE_SERVER = "se.sensnology.rave.action.CHANGE_SERVER"
+        const val ACTION_SCAN = "se.sensnology.rave.action.SCAN"
+        private const val FILES_HASH = "#/files"
         const val EXTRA_HASH = "hash"
         private const val START_PATH = "/mail"
         private const val MIN_WEBVIEW_MAJOR = 120

@@ -2,7 +2,8 @@
 
 A small native shell around the user's own Rave server: one Activity with an Android System
 WebView (androidx.webkit), plus what only an app can do — `mailto:` and share intents, native push
-notifications, downloads with the session's cookies, and the OAuth callback bounce.
+notifications, downloads with the session's cookies, the OAuth callback bounce, and scanning
+documents into Files.
 
 - Package `se.sensnology.rave`, app name "Rave" (was "Rave Mail" up to 0.17), minSdk 26, target/compile SDK 36.
 - Kotlin, plain Views (no Compose, no AppCompat): the only native screens are the setup screen,
@@ -167,6 +168,8 @@ strings and accepted only from the main frame of the configured origin.
 | `{"type":"can-go-back","value":bool}` | the page has something to close on Back |
 | `{"type":"back-result","handled":bool}` | answer to `back` |
 | `{"type":"unread","count":n}` | the unread count changed while the page is open (icon badge, below) |
+| `{"type":"bridge-login","id","network","name","url","user_agent","fields","extract_js"}` | sign in to a chat network for a bridge's cookies step (below) |
+| `{"type":"scan","id"}` | scan a document for Files (below) |
 
 | App → page (reply proxy, queued until `ready`) | |
 |---|---|
@@ -176,12 +179,11 @@ strings and accepted only from the main frame of the configured origin.
 | `{"type":"back"}` | Back pressed; the page answers `back-result` |
 | `{"type":"resume"}` | the activity resumed after at least 30 s paused (not queued): the page replaces its WebSocket and refetches mail |
 
-| `{"type":"bridge-login","id","network","name","url","user_agent","fields","extract_js"}` | sign in to a chat network for a bridge's cookies step (below) |
-
-| App → page, chat sign-in | |
+| App → page, chat sign-in and scan | |
 |---|---|
-| `{"type":"capabilities","bridge_login":bool}` | after each `ready`; older apps send nothing, so the page offers the in-app sign-in only after this |
+| `{"type":"capabilities","bridge_login":bool,"scan":bool}` | after each `ready`; older apps send nothing (or no `scan`), so the page offers the in-app sign-in and *Scan* only after this |
 | `{"type":"bridge-login-result","id","status","fields"?}` | `ok` (with `fields`, id → value as stored), `cancelled`, `busy`, `unsupported`, `error` |
+| `{"type":"scan-result","id","status","method"?,"files"?:[{"name","type","data"}]}` | `ok` (with `files`, base64), `cancelled`, `busy`, `unsupported`, `too-large`, `error`; `method` is `scanner` or `camera`; `id` `""` is a scan the app started itself (the *Scan* shortcut) |
 
 App-internal (not part of the page contract): `{"type":"download-chunk",…}` is sent by a reader
 script the app injects for `blob:` downloads.
@@ -221,6 +223,29 @@ tools; in the app, the web app's *Sign in in the app* sends `bridge-login` and
 Covered: Slack's `token` step (`d` cookie on slack.com plus the token from `extract_js`) and its
 email sign-in's captcha step; Meta (Messenger/Facebook, Instagram), X and Google Messages cookies
 by domain; LinkedIn's Cookie and X-LI-* headers. Google may refuse to sign in inside a WebView.
+
+### Scan (Files)
+
+*Scan* in the web app's Files (shown only after `capabilities.scan`) sends `scan`;
+`DocumentScan` answers `scan-result` with the files, and the page asks for the folder and the name
+and uploads them through the normal Files upload (OCR as for any upload). The launcher shortcut
+*Scan* (`se.sensnology.rave.action.SCAN`) opens Files and starts a scan itself (`id` `""`), the
+page then takes it as if *Scan* had been tapped. One scan at a time (`busy`).
+
+- **Document scanner** when Google Play services are ready (`GoogleApiAvailability`): ML Kit's
+  `play-services-mlkit-document-scanner` (edge detection, perspective, cleanup, gallery import, up
+  to 50 pages → one PDF). Its UI runs in Play services, so the app needs no `CAMERA` permission.
+  The scanner is a Play services module: `ModuleInstallClient` checks for it and, the first time,
+  asks for it (toast "Getting the document scanner…", up to 90 s). ML Kit's common library would
+  bring AppCompat along; it is excluded in `build.gradle.kts` (the client only hands over to Play
+  services). The PDF the scanner leaves in the app's cache is deleted after it is read.
+- **Camera fallback** without Play services, or when the module cannot be had or the scanner
+  fails to start (phones without Google, microG): `ACTION_IMAGE_CAPTURE` into `cache/capture/`
+  (FileProvider, no permission), one picture per page; after each, a dialog offers *Next page* or
+  *Done* (Back in the camera also finishes). Pictures go as JPEGs, unchanged (no edge detection).
+- Limits (`core/Scan.kt`): 40 MB a file, 50 MB a scan, 20 camera pages; larger scans answer
+  `too-large`. No camera app: `unsupported`. `capabilities.scan` is false on devices without a
+  camera.
 
 ### Intents
 
@@ -345,6 +370,9 @@ editor stays above the keyboard. Predictive back (`enableOnBackInvokedCallback`)
   configures; the developer receives nothing. Push payloads are end-to-end encrypted (RFC 8291)
   between the user's server and the device; Google and the relay see only that a wake-up happened.
 - No analytics, no ads, no crash reporting SDKs. Data in transit is encrypted (https only).
+- Scan (Files): Google's document scanner runs in Google Play services, on the device; the scan
+  itself goes only to the user's server. ML Kit may send Google anonymous usage and diagnostics
+  for the scanner (as for any ML Kit API); declare it if Play asks (see ML Kit's data disclosure).
 - Users can delete data: "Change server" wipes everything locally; server data is managed in Rave.
 - Privacy policy URL: Rave's `privacy.html` (must mention the relay and FCM).
 
@@ -354,6 +382,8 @@ editor stays above the keyboard. Predictive back (`enableOnBackInvokedCallback`)
 - A token rotation while the app is closed is passed to the server only at the next app start.
 - Several servers per install: not in v1 (switching = full reset).
 - Rave under a sub-path (`BASE_PATH`) is not supported.
+- Scan: the document scanner, its first-time module download and the camera fallback have not
+  been run on a phone yet (built and unit-tested only).
 
 ## Publishing to Google Play
 

@@ -103,4 +103,11 @@
     <string name="push_offer_message">Rave peut vous prévenir sur ce téléphone à l\'arrivée de nouveaux e-mails ou messages de chat. Vous pourrez changer cela plus tard dans Paramètres → Notifications.</string>
     <string name="push_offer_yes">Activer</string>
     <string name="push_offer_later">Pas maintenant</string>
+    <string name="scan_shortcut">Scanner</string>
+    <string name="scan_shortcut_long">Scanner un document</string>
+    <string name="scan_downloading">Récupération du scanner de documents…</string>
+    <string name="scan_page_taken">Pages jusqu\'ici : %1$d</string>
+    <string name="scan_page_message">Photographiez la page suivante, ou terminez et enregistrez.</string>
+    <string name="scan_next_page">Page suivante</string>
+    <string name="scan_finish">Terminé</string>
 </resources>

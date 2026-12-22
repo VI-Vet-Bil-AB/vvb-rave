@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press on the launcher icon: a way out when the server's page does not load. -->
+<!-- Long-press on the launcher icon: Scan, and a way out when the server's page does not load. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Scan a document into Files (DocumentScan). -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutId="scan"
+        android:shortcutLongLabel="@string/scan_shortcut_long"
+        android:shortcutShortLabel="@string/scan_shortcut">
+        <intent
+            android:action="se.sensnology.rave.action.SCAN"
+            android:targetClass="se.sensnology.rave.MainActivity"
+            android:targetPackage="se.sensnology.rave" />
+    </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_server"

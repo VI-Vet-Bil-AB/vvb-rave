@@ -104,4 +104,11 @@
     <string name="push_offer_message">Rave can tell you on this phone when new mail or chat messages arrive. You can change this later in Settings → Notifications.</string>
     <string name="push_offer_yes">Turn on</string>
     <string name="push_offer_later">Not now</string>
+    <string name="scan_shortcut">Scan</string>
+    <string name="scan_shortcut_long">Scan a document</string>
+    <string name="scan_downloading">Getting the document scanner…</string>
+    <string name="scan_page_taken">Pages so far: %1$d</string>
+    <string name="scan_page_message">Take a picture of the next page, or finish and save.</string>
+    <string name="scan_next_page">Next page</string>
+    <string name="scan_finish">Done</string>
 </resources>

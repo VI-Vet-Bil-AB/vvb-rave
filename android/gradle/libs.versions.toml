@@ -9,6 +9,8 @@ androidxWebkit = "1.14.0"
 androidxBrowser = "1.9.0"
 # Firebase pulls an old fragment through play-services-base; Play flags it as outdated.
 androidxFragment = "1.8.9"
+# Scan in Files: Google's document scanner (Play services module; camera fallback without it).
+mlkitDocumentScanner = "16.0.0"
 junit = "4.13.2"
 orgJson = "20260814"
 
@@ -20,6 +22,7 @@ androidx-browser = { module = "androidx.browser:browser", version.ref = "android
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "androidxFragment" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+mlkit-document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkitDocumentScanner" }
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 
