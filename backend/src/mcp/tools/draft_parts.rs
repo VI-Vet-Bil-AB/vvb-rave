@@ -7,7 +7,7 @@
 //! no `cid:` or Rave URL (`/api/inline/...`) brings other mail's images in.
 //!
 //! Files go on the draft as the compose window puts them there
-//! (`routes::attachments::stage_files`), so the user sees them when opening
+//! (`crate::drafts::attachments::stage_files`), so the user sees them when opening
 //! the draft and Send (or `send_draft`, through the Outbox) sends them: files
 //! from the user's mail (a message's attachment, by folder, uid and the id or
 //! file name `get_message` lists; needs mail.read) and small files given
@@ -23,7 +23,7 @@ use super::mailbox::{message_detail, require_folder};
 use super::{ToolCtx, ToolError};
 use crate::auth::app_tokens::{SCOPE_MAIL_READ, has_scope};
 use crate::routes;
-use crate::routes::attachments::{MAX_ATTACHMENT_SIZE, NewDraftFile};
+use crate::drafts::attachments::{MAX_ATTACHMENT_SIZE, NewDraftFile};
 use crate::routes::messages::types::MessageDetailResponse;
 
 /// Most files on one agent's draft.

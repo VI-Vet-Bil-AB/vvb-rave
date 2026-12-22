@@ -112,9 +112,13 @@ one line in the registry:
 3. **Call the feature module, not a route.** The handler calls the same function the web's route
    does (`crate::tasks`, `crate::filters`, `crate::tags`, `crate::outbox`, `crate::notebook`, ...)
    and turns its error into the agent's with `outcome(...)`. If that logic still sits in a route
-   handler, move it into the feature module first (its own commit) and call it from both. Mail
-   folders, messages and the identities an agent may write as are resolved in
-   `tools/mailbox.rs` only (shared mailboxes are left out there).
+   handler, move it into the feature module first (its own commit) and call it from both; see
+   `tasks/ops.rs`, `messages.rs`, `drafts.rs`, `search/mail.rs` or `contacts/lookup.rs`. A
+   helper the feature needs (an error mapper such as `calendar::errors`, a path check) moves
+   with it, so the routes import from the feature and not the other way round (shared state
+   such as `routes::AppServices` and the mail helpers in `routes::messages` still live in
+   `routes/`). Mail folders, messages and the identities an agent may write as are resolved
+   in `tools/mailbox.rs` only (shared mailboxes are left out there).
 4. **Untrusted data.** Anything written by other people (mail, events, tasks from other apps,
    contacts, files, notes, chat) goes back inside `untrusted(summary, &data)`, the user's own
    configuration inside `user_configured`. The summary line is Rave's own text and never quotes

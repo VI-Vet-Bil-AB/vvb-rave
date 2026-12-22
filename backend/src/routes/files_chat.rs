@@ -233,10 +233,10 @@ fn plan(q: &ChatFilesQuery) -> (query::FileQuery, FileScan, Option<String>) {
     if let Some(t) = q.file_type.as_deref().filter(|t| !t.is_empty() && *t != "all") {
         parsed.kinds.push(kinds::parse_kind(t).unwrap_or("none"));
     }
-    if let Some(a) = q.after.as_deref().and_then(crate::routes::search::parse_date_start) {
+    if let Some(a) = q.after.as_deref().and_then(crate::search::mail::parse_date_start) {
         parsed.after = Some(parsed.after.map_or(a, |p| p.max(a)));
     }
-    if let Some(b) = q.before.as_deref().and_then(crate::routes::search::parse_date_start) {
+    if let Some(b) = q.before.as_deref().and_then(crate::search::mail::parse_date_start) {
         parsed.before = Some(parsed.before.map_or(b, |p| p.min(b)));
     }
     let nonempty = |v: &Option<String>| v.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);

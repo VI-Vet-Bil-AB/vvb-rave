@@ -301,7 +301,7 @@ pub(crate) fn contact_refusal(e: crate::calendar::caldav_accounts::edit::EditErr
             code: crate::error::codes::CONTACT_CONFLICT,
             message: "The contact was changed elsewhere and has been reloaded".to_string(),
         },
-        other => crate::routes::calendar::caldav_refusal(other),
+        other => crate::calendar::errors::caldav_refusal(other),
     }
 }
 

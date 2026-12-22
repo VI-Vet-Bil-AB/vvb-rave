@@ -35,7 +35,6 @@
 //!   /saved {room, event_id}` saves, `DELETE /saved?room=&event_id=`
 //!   forgets. Only the IDs are stored (in `user_meta`), never the text.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query};
@@ -53,10 +52,11 @@ use serde_json::{json, Value};
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
-use crate::matrix::rooms::{avatar_path, event_shown, valid_mxc};
+use crate::matrix::rooms::event_shown;
 use crate::matrix::UserClient;
 
 use crate::matrix::chat::joined;
+use crate::matrix::chat::render::redactable;
 
 /// The room's network does not do this (or not any more for this message).
 const CHAT_NOT_SUPPORTED: &str = "CHAT_NOT_SUPPORTED";
@@ -68,8 +68,6 @@ const CHAT_FORWARD_OTHER_ACCOUNT: &str = "CHAT_FORWARD_OTHER_ACCOUNT";
 
 /// Longest reaction key, in bytes (an emoji sequence, a shortcode or an mxc URI).
 const MAX_KEY: usize = 512;
-/// People named per reaction in the timeline (the count covers all).
-const MAX_REACTORS: usize = 30;
 /// Saved messages kept, and resolved for the list.
 const MAX_SAVED: usize = 500;
 const SAVED_SHOWN: usize = 200;
@@ -155,53 +153,6 @@ pub fn delete_refusal(features: Option<&Value>, sent_ms: u64, now_ms: u64) -> Op
 // ---------------------------------------------------------------------------
 // In the timeline
 // ---------------------------------------------------------------------------
-
-/// The message's reactions, grouped by key in the order they came:
-/// `[{key, count, own, senders: [{user_id, name, own}], image, shortcode}]`
-/// (`image`: a custom emoji's picture, a path under `/api`; `shortcode` its
-/// `:name:` when known; else null).
-pub async fn reactions_json(c: &UserClient, room: &Room, ev: &EventTimelineItem, names: &mut HashMap<String, String>) -> Value {
-    let me = c.client.user_id().map(|u| u.to_string());
-    let mut out = Vec::new();
-    for (key, by) in ev.reactions().iter() {
-        if by.is_empty() {
-            continue;
-        }
-        let mut senders = Vec::new();
-        for sender in by.keys().take(MAX_REACTORS) {
-            let id = sender.as_str();
-            let name = match names.get(id) {
-                Some(n) => n.clone(),
-                None => {
-                    let n = c.meta.sender_name(room, id).await;
-                    names.insert(id.to_string(), n.clone());
-                    n
-                }
-            };
-            senders.push(json!({ "user_id": id, "name": name, "own": me.as_deref() == Some(id) }));
-        }
-        let custom = key.starts_with("mxc://") && valid_mxc(key);
-        out.push(json!({
-            "key": key,
-            "count": by.len(),
-            "own": me.as_deref().is_some_and(|m| by.keys().any(|s| s.as_str() == m)),
-            "senders": senders,
-            "image": if custom { avatar_path(c.meta.account(), key) } else { None },
-            "shortcode": if custom { c.meta.shortcode(key) } else { None },
-        }));
-    }
-    Value::Array(out)
-}
-
-/// Whether the message's text was corrected (`m.replace`).
-pub fn edited(ev: &EventTimelineItem) -> bool {
-    matches!(ev.content(), TimelineItemContent::MsgLike(m) if matches!(&m.kind, MsgLikeKind::Message(msg) if msg.is_edited()))
-}
-
-/// Whether the user can delete the message: their own, not deleted yet.
-pub fn redactable(ev: &EventTimelineItem) -> bool {
-    ev.is_own() && !matches!(ev.content(), TimelineItemContent::MsgLike(m) if matches!(m.kind, MsgLikeKind::Redacted))
-}
 
 /// The loaded message `event` of the room's timeline.
 async fn item(c: &UserClient, room: &Room, event: &str) -> Result<(Arc<Timeline>, EventTimelineItem), AppError> {

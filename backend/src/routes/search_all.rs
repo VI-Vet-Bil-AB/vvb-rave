@@ -124,19 +124,6 @@ pub async fn gather(sources: Vec<(Kind, Source)>, budget: Duration) -> Vec<Group
     futures::future::join_all(runs).await
 }
 
-/// A handler's JSON answer, or its error.
-async fn answer(r: Result<Response, AppError>) -> Result<Value, AppError> {
-    let resp = r?;
-    let status = resp.status();
-    let bytes = axum::body::to_bytes(resp.into_body(), 16 * 1024 * 1024)
-        .await
-        .map_err(|e| AppError::InternalError(format!("Global search: unreadable answer: {e}")))?;
-    if !status.is_success() {
-        return Err(AppError::InternalError(format!("Global search: a product's search answered {status}")));
-    }
-    serde_json::from_slice(&bytes).map_err(|e| AppError::InternalError(format!("Global search: {e}")))
-}
-
 fn array(v: &mut Value, key: &str) -> Vec<Value> {
     match v.get_mut(key).map(Value::take) {
         Some(Value::Array(a)) => a,
@@ -245,11 +232,12 @@ async fn notes(session: SessionState, s: AppServices, q: String, limit: usize) -
 async fn contacts(session: SessionState, s: AppServices, q: String, limit: usize) -> Result<Found, AppError> {
     test_delay(&session.user_hash, Kind::Contacts).await;
     // A few more than asked: a person's other contacts are left out.
-    let params = crate::routes::contacts::ListContactsParams { q: Some(q), limit: (limit * 3) as u32, offset: 0 };
-    let mut v = answer(crate::routes::contacts::list_contacts_handler(Extension(session), Extension(s.db_pool_manager), Query(params)).await).await?;
-    let total = v["total_count"].as_u64();
-    let items: Vec<Value> = array(&mut v, "contacts")
+    let page = crate::contacts::lookup::list(&s.db_pool_manager, &session.user_hash, Some(q), (limit * 3) as u32, 0).await?;
+    let total = Some(page.total_count as u64);
+    let items: Vec<Value> = page
+        .contacts
         .into_iter()
+        .map(|c| serde_json::to_value(c).unwrap_or(Value::Null))
         .filter(|c| c["person"]["primary"].as_bool() != Some(false))
         .take(limit)
         .collect();

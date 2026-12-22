@@ -165,7 +165,7 @@ pub enum MailEvent {
         kind: String,
     },
     /// A room's fresh page after a window was shown its cached one
-    /// (feature `matrix`, `routes::chat_timeline`): for the timeline asked
+    /// (feature `matrix`, `matrix::chat::timeline`): for the timeline asked
     /// with `back`, answered from the page rendered at `base` (its
     /// `as_of`). `messages` as the timeline route lists them, except that a
     /// message unchanged since `base` is only its event ID.

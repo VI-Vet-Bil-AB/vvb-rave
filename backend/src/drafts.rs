@@ -3,6 +3,9 @@
 //! (`routes::drafts::DraftLocks`). Here for every caller: the web's compose
 //! window (`routes::drafts`) and AI agents (`crate::mcp`).
 
+pub mod attachments;
+pub mod paths;
+
 use std::sync::Arc;
 
 use crate::auth::session::SessionState;
@@ -12,8 +15,8 @@ use crate::error::AppError;
 use crate::imap::client::ImapClient;
 use crate::realtime::events::{EventBus, MailEvent};
 use crate::routes::AppServices;
-use crate::routes::draft_paths;
 use crate::routes::drafts::SaveDraftRequest;
+use paths as draft_paths;
 
 /// Header of a draft in Drafts with its OpenPGP choice (see
 /// `SaveDraftRequest::pgp`). Only in the draft's own copy: a send builds the

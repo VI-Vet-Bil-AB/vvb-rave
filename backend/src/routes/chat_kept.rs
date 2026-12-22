@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn a_kept_text_shows_as_it_was_marked_and_without_actions() {
         let mut m = json!({"event_id": "$1", "kind": "redacted", "body": null, "editable": true, "redactable": true});
-        crate::routes::chat::apply_kept(&mut m, &kept());
+        crate::matrix::chat::render::apply_kept(&mut m, &kept());
         assert_eq!(m["kind"], "message");
         assert_eq!(m["body"], "see you at eight");
         assert_eq!(m["deleted"], json!({"kind": "deleted", "at": 5000}));
@@ -127,7 +127,7 @@ mod tests {
             kind: KIND_DISAPPEARED.into(),
             ..kept()
         };
-        crate::routes::chat::apply_kept(&mut m, &k);
+        crate::matrix::chat::render::apply_kept(&mut m, &k);
         assert_eq!(m["kind"], "media");
         assert_eq!(m["msgtype"], "m.image");
         assert!(m["media"].is_object(), "{m}");

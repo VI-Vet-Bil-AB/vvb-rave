@@ -15,6 +15,7 @@
 //! - [`google`]: Google Contacts of a connected Google account (People API),
 //!   one address book per account, kept as vCards made by Rave.
 //! - [`write`]: saving and deleting a contact, for the web and AI agents.
+//! - [`lookup`]: the Contacts list and address autocomplete, for the web and AI agents.
 //!
 //! Contacts themselves are stored by `db::contacts`.
 
@@ -26,6 +27,7 @@ pub mod chat_suggest;
 pub mod csv;
 pub mod duplicates;
 pub mod google;
+pub mod lookup;
 pub mod merge;
 pub mod people;
 pub mod vcard;

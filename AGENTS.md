@@ -62,14 +62,6 @@ Some code is being moved to a new shape a piece at a time. When a change touches
 these places, move what you touch (in its own commit, before the change itself) and leave
 the rest:
 
-- **Handler bodies with a second caller** (MCP, WebDAV, workers): move them out of
-  `routes/` into the feature module and call that from both. Template: `tasks/mod.rs`,
-  `filters.rs`, `tags.rs`, `outbox.rs`, `messages.rs`, `drafts.rs`, `search/mail.rs`. MCP no
-  longer calls route handlers except `lookup_contact` (contacts autocomplete). Left: feature
-  modules that still call helpers in `routes/` (`routes::calendar` error mappers and
-  `caldav_service`/`notify` from `calendar::events` and `contacts::write`; `routes::chat_timeline`,
-  `chat_history` and `chat::login_error` from `matrix::chat`; `routes::attachments::stage_files`
-  and `routes::draft_paths` from the MCP draft tools; `routes::search::parse_date_start`).
 - **`Result<_, String>` in database code:** when you change a function, return a typed
   error instead (`DbError`, `From` impls) rather than adding more strings.
 - **Frontend:** a component you change that's over ~800 lines (ComposeDialog, NoteEditor,

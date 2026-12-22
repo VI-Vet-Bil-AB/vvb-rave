@@ -13,7 +13,7 @@ use crate::mail_transport::MailTransport;
 use crate::smtp::client::{AttachmentData, SendableMessage, SmtpClient};
 use crate::smtp::types::{PgpInlineFile, PgpMode, PgpSendParams};
 
-use super::draft_paths;
+use crate::drafts::paths as draft_paths;
 
 /// IMAP/SMTP credentials for a single send, resolved once at enqueue time
 /// (from the live session) and passed down to `perform_send`. The outbox

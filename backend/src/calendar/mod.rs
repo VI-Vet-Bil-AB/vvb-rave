@@ -1,5 +1,6 @@
 pub mod caldav;
 pub mod caldav_accounts;
+pub mod errors;
 pub mod events;
 pub mod feed;
 pub mod freebusy;
@@ -35,6 +36,21 @@ pub fn safe_link(url: &str, allow_tel: bool) -> Option<String> {
         _ => false,
     };
     ok.then(|| url.to_string())
+}
+
+/// Tells the user's open Rave (every device) that own calendars changed,
+/// and every member of those of them shared with others: the calendar view
+/// loads again at once.
+pub async fn notify(services: &crate::routes::AppServices, user_hash: &str, changed: Option<i64>, also: Option<i64>) {
+    let calendars: Vec<i64> = changed.into_iter().chain(also).collect();
+    crate::calendar::sharing::changed(&crate::calendar::sharing::Env::of(services), &services.event_bus, user_hash, &calendars, &[]).await;
+}
+
+/// Old entries of the calendars' change log go (best effort).
+pub fn prune_changes(conn: &rusqlite::Connection) {
+    if let Err(e) = crate::db::calendars::prune_changes(conn, chrono::Utc::now().timestamp()) {
+        tracing::debug!(error = %e, "Pruning the calendar change log failed");
+    }
 }
 
 #[cfg(test)]

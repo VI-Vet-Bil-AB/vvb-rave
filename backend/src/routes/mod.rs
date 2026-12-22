@@ -28,7 +28,6 @@ pub mod chat_notify;
 #[cfg(feature = "matrix")]
 pub mod chat_profile;
 #[cfg(feature = "matrix")]
-pub mod chat_timeline;
 #[cfg(feature = "matrix")]
 pub mod chat_typing;
 #[cfg(feature = "matrix")]
@@ -53,7 +52,6 @@ pub mod display_preferences;
 pub mod recent_searches;
 pub mod saved_searches;
 pub mod templates;
-pub(crate) mod draft_paths;
 pub mod drafts;
 pub mod export_notice;
 pub mod fetch_accounts;

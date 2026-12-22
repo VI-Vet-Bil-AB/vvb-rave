@@ -1894,10 +1894,10 @@ fn mail_attachments(conn: &Connection, cipher: &FolderCipher, q: &MailAttachment
     if let Some(f) = q.from.as_deref().filter(|f| !f.is_empty()) {
         parsed.from = Some(f.to_lowercase());
     }
-    if let Some(a) = q.after.as_deref().and_then(crate::routes::search::parse_date_start) {
+    if let Some(a) = q.after.as_deref().and_then(crate::search::mail::parse_date_start) {
         parsed.after = Some(a);
     }
-    if let Some(b) = q.before.as_deref().and_then(crate::routes::search::parse_date_start) {
+    if let Some(b) = q.before.as_deref().and_then(crate::search::mail::parse_date_start) {
         parsed.before = Some(b);
     }
     let (offset, limit) = (q.offset.unwrap_or(0) as usize, q.limit.unwrap_or(100).clamp(1, MAX_LIMIT) as usize);

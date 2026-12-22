@@ -206,7 +206,7 @@ fn is(m: &Value, event: &str) -> bool {
 /// A message (or its quote) kept as deleted: only its place, as the
 /// timeline shows a redacted event (`kind: redacted`, no content). A
 /// deletion the user kept ("Keep messages others delete") is shown again
-/// when the page is ([`crate::routes::chat::show_kept`]).
+/// when the page is ([`crate::matrix::chat::render::show_kept`]).
 fn redact(page: &mut Page, event: &str) -> Patched {
     let mut changed = false;
     for m in page.messages.iter_mut() {
