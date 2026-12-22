@@ -131,6 +131,10 @@ const META_ACCOUNT_DOTS: &str = "display.account_dots";
 /// Gmail's advanced keyboard shortcuts (`.`, `;`, `[`, `{`, …) on (default)
 /// or off, the switch in the web app's ? list. In `user_meta`.
 const META_KEYBOARD_ADVANCED: &str = "display.keyboard_advanced";
+/// Clicking Mail, Chat or Tasks again (already in that view) opens the next
+/// unread message, chat or changed board: off unless switched on (issue #164).
+/// In `user_meta`.
+const META_NAV_NEXT_UNREAD: &str = "display.nav_next_unread";
 /// Task lists whose due tasks the calendar leaves out (issue #157): a comma
 /// list of task list ids. Hidden ones are kept, so a new list shows by
 /// default. In `user_meta`.
@@ -439,6 +443,7 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
         .unwrap_or_else(|| crate::db::fetch_accounts::colour::AUTO.to_string());
     prefs.account_dots = meta_get(conn, META_ACCOUNT_DOTS)?.is_none_or(|v| v != "0");
     prefs.keyboard_advanced = meta_get(conn, META_KEYBOARD_ADVANCED)?.is_none_or(|v| v != "0");
+    prefs.nav_next_unread = meta_get(conn, META_NAV_NEXT_UNREAD)?.is_some_and(|v| v == "1");
     prefs.calendar_hidden_task_lists = calendar_hidden_task_lists(conn)?;
     prefs.calendar_quick_hidden = calendar_quick_hidden(conn)?;
     prefs.keyboard_shortcut_overrides = shortcut_overrides(conn)?;
@@ -568,6 +573,8 @@ pub struct DisplayPreferences {
     pub account_dots: bool,
     /// Gmail's advanced keyboard shortcuts (default on).
     pub keyboard_advanced: bool,
+    /// Clicking Mail, Chat or Tasks again opens the next unread (default off).
+    pub nav_next_unread: bool,
     /// Task lists whose tasks the calendar leaves out (none by default).
     pub calendar_hidden_task_lists: Vec<i64>,
     /// Calendars and task lists hidden from the calendar view with its quick
@@ -687,6 +694,8 @@ pub struct UpdateDisplayPreferences {
     pub account_dots: Option<bool>,
     #[serde(default)]
     pub keyboard_advanced: Option<bool>,
+    #[serde(default)]
+    pub nav_next_unread: Option<bool>,
     /// Shows or hides one task list's tasks in the calendar; other lists are left as they are.
     #[serde(default)]
     pub calendar_task_list: Option<CalendarTaskList>,
@@ -794,6 +803,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 mailbox_colour: String::new(),
                 account_dots: true,
                 keyboard_advanced: true,
+                nav_next_unread: false,
                 calendar_hidden_task_lists: Vec::new(),
                 calendar_quick_hidden: Vec::new(),
                 keyboard_shortcut_overrides: BTreeMap::new(),
@@ -848,6 +858,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             mailbox_colour: String::new(),
             account_dots: true,
             keyboard_advanced: true,
+            nav_next_unread: false,
             calendar_hidden_task_lists: Vec::new(),
             calendar_quick_hidden: Vec::new(),
             keyboard_shortcut_overrides: BTreeMap::new(),
@@ -1109,6 +1120,7 @@ pub fn update_preferences(
         (META_CHAT_STATUS_UPDATES, data.chat_status_updates),
         (META_ACCOUNT_DOTS, data.account_dots),
         (META_KEYBOARD_ADVANCED, data.keyboard_advanced),
+        (META_NAV_NEXT_UNREAD, data.nav_next_unread),
     ] {
         if let Some(on) = value {
             meta_set(conn, key, if on { "1" } else { "0" })?;
@@ -2114,6 +2126,17 @@ mod tests {
         assert!(!set(UpdateDisplayPreferences { keyboard_advanced: Some(false), ..Default::default() }).unwrap().keyboard_advanced);
         assert!(!set(UpdateDisplayPreferences { account_dots: Some(true), ..Default::default() }).unwrap().keyboard_advanced, "other changes leave it");
         assert!(set(UpdateDisplayPreferences { keyboard_advanced: Some(true), ..Default::default() }).unwrap().keyboard_advanced);
+    }
+
+    #[test]
+    fn next_unread_on_nav_click_is_off_until_switched_on() {
+        let conn = open_test_db();
+        assert!(!get_preferences(&conn).unwrap().nav_next_unread, "off by default (#164)");
+        let set = |u: UpdateDisplayPreferences| update_preferences(&conn, &u);
+        assert!(set(UpdateDisplayPreferences { nav_next_unread: Some(true), ..Default::default() }).unwrap().nav_next_unread);
+        assert!(set(UpdateDisplayPreferences { account_dots: Some(false), ..Default::default() }).unwrap().nav_next_unread, "other changes leave it");
+        assert!(!set(UpdateDisplayPreferences { nav_next_unread: Some(false), ..Default::default() }).unwrap().nav_next_unread);
+        assert!(!get_preferences(&conn).unwrap().nav_next_unread);
     }
 
     #[test]
