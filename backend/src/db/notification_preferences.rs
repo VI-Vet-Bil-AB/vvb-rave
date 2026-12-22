@@ -1,5 +1,45 @@
+use std::fmt;
+
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
+
+/// Why reading or changing the notification settings failed.
+#[derive(Debug)]
+pub enum NotifyPrefsError {
+    /// A value that is not allowed: the field (for the translated message) and what was wrong.
+    Invalid { field: &'static str, message: String },
+    /// Reading or writing the database failed.
+    Db(String),
+}
+
+impl NotifyPrefsError {
+    fn invalid(field: &'static str, value: impl fmt::Display) -> Self {
+        NotifyPrefsError::Invalid { field, message: format!("Invalid {field}: {value}") }
+    }
+}
+
+impl fmt::Display for NotifyPrefsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NotifyPrefsError::Invalid { message, .. } | NotifyPrefsError::Db(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for NotifyPrefsError {}
+
+impl From<rusqlite::Error> for NotifyPrefsError {
+    fn from(e: rusqlite::Error) -> Self {
+        NotifyPrefsError::Db(format!("Notification settings: {e}"))
+    }
+}
+
+/// For callers whose own errors are text.
+impl From<NotifyPrefsError> for String {
+    fn from(e: NotifyPrefsError) -> Self {
+        e.to_string()
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct NotificationPreferences {
@@ -46,22 +86,21 @@ const META_PICTURES: &str = "notify.pictures";
 const MAX_MUTED_LOGINS: usize = 64;
 const MAX_LOGIN_LEN: usize = 200;
 
-fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>, String> {
+fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>, NotifyPrefsError> {
     match conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [key], |r| r.get::<_, String>(0)) {
         Ok(v) => Ok(Some(v)),
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-        Err(e) => Err(format!("Failed to get notification preferences: {e}")),
+        Err(e) => Err(e.into()),
     }
 }
 
-fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<(), String> {
-    conn.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)", [key, value])
-        .map(|_| ())
-        .map_err(|e| format!("Failed to update notification preferences: {e}"))
+fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<(), NotifyPrefsError> {
+    conn.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)", [key, value])?;
+    Ok(())
 }
 
 /// The chat settings kept in `user_meta`: on unless turned off, no network muted.
-fn chat_prefs(conn: &Connection, prefs: &mut NotificationPreferences) -> Result<(), String> {
+fn chat_prefs(conn: &Connection, prefs: &mut NotificationPreferences) -> Result<(), NotifyPrefsError> {
     prefs.chat_enabled = meta_get(conn, META_CHAT_ENABLED)?.is_none_or(|v| v != "0");
     prefs.chat_muted_networks = meta_get(conn, META_CHAT_MUTED_NETWORKS)?
         .and_then(|v| serde_json::from_str(&v).ok())
@@ -75,7 +114,7 @@ fn chat_prefs(conn: &Connection, prefs: &mut NotificationPreferences) -> Result<
 
 /// Login keys (`whatsapp:46700000000`): a network id, `:`, the bridge's
 /// login id; lower case, de-duplicated, sorted.
-fn clean_logins(logins: &[String]) -> Result<Vec<String>, String> {
+fn clean_logins(logins: &[String]) -> Result<Vec<String>, NotifyPrefsError> {
     let mut out: Vec<String> = Vec::new();
     for l in logins {
         let l = l.trim().to_lowercase();
@@ -85,33 +124,33 @@ fn clean_logins(logins: &[String]) -> Result<Vec<String>, String> {
             })
             && l.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '+' | '@' | '='));
         if !ok {
-            return Err(format!("Invalid account: {l}"));
+            return Err(NotifyPrefsError::invalid("chat_muted_logins", l));
         }
         if !out.contains(&l) {
             out.push(l);
         }
     }
     if out.len() > MAX_MUTED_LOGINS {
-        return Err("Too many accounts".to_string());
+        return Err(NotifyPrefsError::invalid("chat_muted_logins", "too many"));
     }
     out.sort();
     Ok(out)
 }
 
 /// Network ids as the bridges give them: lower case, de-duplicated, sorted.
-fn clean_networks(networks: &[String]) -> Result<Vec<String>, String> {
+fn clean_networks(networks: &[String]) -> Result<Vec<String>, NotifyPrefsError> {
     let mut out: Vec<String> = Vec::new();
     for n in networks {
         let n = n.trim().to_lowercase();
         if n.is_empty() || n.len() > MAX_NETWORK_LEN || !n.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
-            return Err(format!("Invalid network: {n}"));
+            return Err(NotifyPrefsError::invalid("chat_muted_networks", n));
         }
         if !out.contains(&n) {
             out.push(n);
         }
     }
     if out.len() > MAX_MUTED_NETWORKS {
-        return Err("Too many networks".to_string());
+        return Err(NotifyPrefsError::invalid("chat_muted_networks", "too many"));
     }
     out.sort();
     Ok(out)
@@ -129,7 +168,7 @@ impl NotificationPreferences {
 
 /// Retrieve the singleton notification preferences row.
 /// Returns sensible defaults if the row does not yet exist.
-pub fn get_preferences(conn: &Connection) -> Result<NotificationPreferences, String> {
+pub fn get_preferences(conn: &Connection) -> Result<NotificationPreferences, NotifyPrefsError> {
     let result = conn.query_row(
         "SELECT enabled, sound, folders, updated_at FROM notification_preferences WHERE id = 1",
         [],
@@ -145,7 +184,7 @@ pub fn get_preferences(conn: &Connection) -> Result<NotificationPreferences, Str
     let mut prefs = match result {
         Ok((enabled_int, sound_int, folders_json, updated_at)) => {
             let folders: Vec<String> = serde_json::from_str(&folders_json)
-                .map_err(|e| format!("Failed to parse folders JSON: {e}"))?;
+                .map_err(|e| NotifyPrefsError::Db(format!("Failed to parse folders JSON: {e}")))?;
             NotificationPreferences {
                 enabled: enabled_int != 0,
                 sound: sound_int != 0,
@@ -167,7 +206,7 @@ pub fn get_preferences(conn: &Connection) -> Result<NotificationPreferences, Str
             chat_muted_logins: Vec::new(),
             pictures: true,
         },
-        Err(e) => return Err(format!("Failed to get notification preferences: {e}")),
+        Err(e) => return Err(e.into()),
     };
     chat_prefs(conn, &mut prefs)?;
     Ok(prefs)
@@ -178,7 +217,7 @@ pub fn get_preferences(conn: &Connection) -> Result<NotificationPreferences, Str
 pub fn update_preferences(
     conn: &Connection,
     data: &UpdateNotificationPreferences,
-) -> Result<NotificationPreferences, String> {
+) -> Result<NotificationPreferences, NotifyPrefsError> {
     // Chat settings live in user_meta; checked before anything is written.
     let muted = data.chat_muted_networks.as_deref().map(clean_networks).transpose()?;
     let muted_logins = data.chat_muted_logins.as_deref().map(clean_logins).transpose()?;
@@ -189,11 +228,11 @@ pub fn update_preferences(
         meta_set(conn, META_PICTURES, if on { "1" } else { "0" })?;
     }
     if let Some(muted) = muted {
-        let json = serde_json::to_string(&muted).map_err(|e| e.to_string())?;
+        let json = serde_json::to_string(&muted).map_err(|e| NotifyPrefsError::Db(e.to_string()))?;
         meta_set(conn, META_CHAT_MUTED_NETWORKS, &json)?;
     }
     if let Some(logins) = muted_logins {
-        let json = serde_json::to_string(&logins).map_err(|e| e.to_string())?;
+        let json = serde_json::to_string(&logins).map_err(|e| NotifyPrefsError::Db(e.to_string()))?;
         meta_set(conn, META_CHAT_MUTED_LOGINS, &json)?;
     }
 
@@ -201,8 +240,7 @@ pub fn update_preferences(
     conn.execute(
         "INSERT OR IGNORE INTO notification_preferences (id, sound) VALUES (1, 1)",
         [],
-    )
-    .map_err(|e| format!("Failed to ensure preferences row: {e}"))?;
+    )?;
 
     let mut sets = Vec::new();
     let mut values: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
@@ -220,7 +258,7 @@ pub fn update_preferences(
     }
     if let Some(ref folders) = data.folders {
         let folders_json =
-            serde_json::to_string(folders).map_err(|e| format!("Failed to serialize folders: {e}"))?;
+            serde_json::to_string(folders).map_err(|e| NotifyPrefsError::Db(format!("Failed to serialize folders: {e}")))?;
         sets.push(format!("folders = ?{idx}"));
         values.push(Box::new(folders_json));
         idx += 1;
@@ -238,8 +276,7 @@ pub fn update_preferences(
     let params_refs: Vec<&dyn rusqlite::types::ToSql> =
         values.iter().map(|v| v.as_ref()).collect();
 
-    conn.execute(&sql, params_refs.as_slice())
-        .map_err(|e| format!("Failed to update notification preferences: {e}"))?;
+    conn.execute(&sql, params_refs.as_slice())?;
 
     get_preferences(conn)
 }

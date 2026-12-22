@@ -802,7 +802,7 @@ async fn notify_inbox(ctx: &Ctx, user_hash: &str, mailbox: &SharedMailbox) {
             folders.push(inbox);
         }
         let change = db::notification_preferences::UpdateNotificationPreferences { folders: Some(folders), ..Default::default() };
-        db::notification_preferences::update_preferences(c, &change).map(|_| ())
+        db::notification_preferences::update_preferences(c, &change).map(|_| ()).map_err(String::from)
     })
     .await;
 }

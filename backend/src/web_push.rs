@@ -624,7 +624,7 @@ impl WebPush {
             return Ok(());
         }
         let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn)
+            db::notification_preferences::get_preferences(conn).map_err(String::from)
         })
         .await
         .map_err(|e| format!("DB error: {e}"))?;
@@ -707,7 +707,7 @@ impl WebPush {
             return Ok(());
         }
         let enabled = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map(|p| p.enabled)
+            db::notification_preferences::get_preferences(conn).map(|p| p.enabled).map_err(String::from)
         })
         .await
         .unwrap_or(true);
@@ -748,7 +748,7 @@ impl WebPush {
     /// silence anything).
     async fn enabled_and_sound(&self, user_hash: &str) -> (bool, bool) {
         db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map(|p| (p.enabled, p.sound))
+            db::notification_preferences::get_preferences(conn).map(|p| (p.enabled, p.sound)).map_err(String::from)
         })
         .await
         .unwrap_or((true, true))
@@ -831,7 +831,7 @@ impl WebPush {
             tracing::debug!("Chat push: no devices");
             return Ok(());
         }
-        let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, db::notification_preferences::get_preferences)
+        let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, |c| db::notification_preferences::get_preferences(c).map_err(String::from))
             .await
             .map_err(|e| format!("DB error: {e}"))?;
         if !prefs.chat_notifies(source.network, source.logins) {
@@ -2057,6 +2057,7 @@ mod tests {
                     &db::notification_preferences::UpdateNotificationPreferences { enabled: Some(true), sound: Some(sound), folders: None, ..Default::default() },
                 )
                 .map(|_| ())
+                .map_err(String::from)
             })
         };
         let last_browser = || -> serde_json::Value {

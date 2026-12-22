@@ -141,7 +141,7 @@ async fn chat_rooms(pool: &crate::db::pool::DbPoolManager, user_hash: &str) -> (
         return (n, None);
     }
     let Some(manager) = crate::matrix::global() else { return (0, None) };
-    let (networks, logins) = crate::db::pool::with_user_db(pool, user_hash, crate::db::notification_preferences::get_preferences)
+    let (networks, logins) = crate::db::pool::with_user_db(pool, user_hash, |c| crate::db::notification_preferences::get_preferences(c).map_err(String::from))
         .await
         .map(|p| (p.chat_muted_networks, p.chat_muted_logins))
         .unwrap_or_default();
