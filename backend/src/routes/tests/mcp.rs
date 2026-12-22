@@ -20,7 +20,7 @@ struct Env {
     pool: Arc<crate::db::pool::DbPoolManager>,
     engine: Arc<crate::search::engine::SearchEngine>,
     user_hash: String,
-    draft_locks: Arc<crate::routes::drafts::DraftLocks>,
+    draft_locks: Arc<crate::drafts::DraftLocks>,
     /// The directories, the session and the services the router was built from.
     t: TestEnv,
 }

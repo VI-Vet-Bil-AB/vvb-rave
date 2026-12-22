@@ -644,7 +644,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         mfa_crypto,
         passkey_service,
         link_proxy_secret,
-        draft_locks: Arc::new(routes::drafts::DraftLocks::new()),
+        draft_locks: Arc::new(drafts::DraftLocks::new()),
         db_pool_manager: Arc::clone(&db_pool_manager),
         server_db: Arc::clone(&server_db),
         fetch: fetch_service,

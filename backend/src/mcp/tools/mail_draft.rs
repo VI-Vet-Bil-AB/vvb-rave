@@ -13,7 +13,6 @@ use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, user_db, AUDI
 use crate::auth::app_tokens::SCOPE_MAIL_DRAFT;
 use crate::db;
 use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
-use crate::routes;
 use crate::messages::types::AddressEntry;
 
 pub(super) const CREATE_DRAFT: ToolDef = ToolDef {
@@ -213,7 +212,7 @@ async fn save_draft(ctx: &ToolCtx, d: NewDraft, target: Target) -> Result<(Strin
             return Err("Rave could not store the attachments".into());
         }
     }
-    let req = routes::drafts::SaveDraftRequest {
+    let req = crate::drafts::SaveDraftRequest {
         to: d.to.join(", "),
         cc: d.cc.join(", "),
         bcc: d.bcc.join(", "),

@@ -503,7 +503,7 @@ pub struct AppServices {
     pub mfa_crypto: Arc<MfaCrypto>,
     pub passkey_service: Arc<PasskeyService>,
     pub link_proxy_secret: Option<Arc<LinkProxySecret>>,
-    pub draft_locks: Arc<drafts::DraftLocks>,
+    pub draft_locks: Arc<crate::drafts::DraftLocks>,
     pub db_pool_manager: Arc<crate::db::pool::DbPoolManager>,
     /// DATA_DIR/server.sqlite: users and the administrators' log.
     pub server_db: Arc<crate::db::server::ServerDb>,
@@ -559,7 +559,7 @@ where
                 .await
                 .ok()
                 .map(|Extension(v)| v),
-            draft_locks: ext!(Arc<drafts::DraftLocks>),
+            draft_locks: ext!(Arc<crate::drafts::DraftLocks>),
             db_pool_manager: ext!(Arc<crate::db::pool::DbPoolManager>),
             server_db: ext!(Arc<crate::db::server::ServerDb>),
             fetch: ext!(Option<Arc<crate::fetch::FetchService>>),

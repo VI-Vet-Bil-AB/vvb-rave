@@ -352,7 +352,7 @@ mod tests {
             ),
             passkey_service,
             link_proxy_secret: None,
-            draft_locks: Arc::new(crate::routes::drafts::DraftLocks::new()),
+            draft_locks: Arc::new(crate::drafts::DraftLocks::new()),
             server_db: Arc::new(crate::db::server::ServerDb::open_in_memory()),
             fetch: None,
             admin: Default::default(),
