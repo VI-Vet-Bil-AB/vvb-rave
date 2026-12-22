@@ -564,6 +564,16 @@ deleting at the source is not something to find out about afterwards.
   whose every copy here is in the Trash goes too, if it was moved there after you turned this
   choice on; what was in the Trash before stays. Moved back out of the Trash before the next run,
   it stays at the source.
+- **Which copies count**: a copy is looked for by its Message-ID, but a copy that is another
+  connected account's does not keep a message at the source. That is a copy in Sent whose sender
+  is one of another connected account's addresses (its login or an address of its own under
+  Addresses), as when you send from one connected account to another through Rave, and the copy
+  another account fetched into its own inbox when the mail went to both. Every other copy
+  keeps it: one you moved to another folder, mail the account sent to itself (at Gmail the sent
+  and the received message are one), a copy in Sent from an address Rave cannot tie to another
+  account, or one in the inbox whose account is not known yet. Each message kept this way is
+  logged at debug level with the folder of the copy that keeps it
+  (`RUST_LOG=info,rav_email_server::db::fetch_accounts=debug,rav_email_server::fetch::mirror=debug`).
 - **When**: on the account's next fetch run, which is at most about 5 minutes away
   (`FETCH_POLL_MINUTES`; with `0`, at the next new mail at the source), also *Fetch now*, whatever
   the message's age. At most 200 messages per run; the rest follow in the next runs. When the other

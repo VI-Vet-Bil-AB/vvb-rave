@@ -169,6 +169,85 @@ pub async fn local_copies(
     Ok(found)
 }
 
+/// The copies of these Message-IDs that Rave's cache does not hold and that
+/// `counts` keeps: looked up on the server here in the folders whose cache
+/// is incomplete, leaving out the messages the cache has (the caller has
+/// judged those already). Stops at the first folder with such a copy, and
+/// after `MAX_LOCAL_SEARCHES` searches per run, as `local_copies` does.
+pub async fn uncached_copies(
+    svc: &FetchService,
+    user_hash: &str,
+    creds: Option<&ImapCredentials>,
+    message_ids: &[String],
+    searches: &mut usize,
+    counts: impl Fn(&LocalCopy) -> bool,
+) -> Result<HashMap<String, Vec<LocalCopy>>, FetchError> {
+    let mut found = HashMap::new();
+    let Some(creds) = creds.filter(|_| !message_ids.is_empty()) else { return Ok(found) };
+    let (incomplete, cached) = {
+        let ids = message_ids.to_vec();
+        db::pool::with_user_db(&svc.db, user_hash, move |c| {
+            let folders: HashMap<String, String> = db::folders::get_all_folders(c)?.into_iter().map(|f| (f.name, f.flags)).collect();
+            let incomplete = db::fetch_accounts::incompletely_cached_folders(c)?
+                .into_iter()
+                .map(|f| {
+                    let sent = db::fetch_accounts::is_sent_folder(&f, folders.get(&f).map(String::as_str).unwrap_or(""));
+                    (f, sent)
+                })
+                .collect::<Vec<_>>();
+            let mut stmt = c.prepare_cached("SELECT folder, uid FROM messages WHERE message_id = ?1").map_err(|e| format!("Failed to look up cached copies: {e}"))?;
+            let mut cached: HashSet<(String, String, u32)> = HashSet::new();
+            for id in &ids {
+                let rows = stmt.query_map([id], |r| Ok((id.clone(), r.get(0)?, r.get(1)?))).map_err(|e| format!("Failed to look up cached copies: {e}"))?;
+                for row in rows {
+                    cached.insert(row.map_err(|e| format!("Failed to look up cached copies: {e}"))?);
+                }
+            }
+            Ok((incomplete, cached))
+        })
+        .await
+        .map_err(|e| FetchError::new(codes::PROTOCOL, &e))?
+    };
+    for id in message_ids {
+        for (folder, sent) in &incomplete {
+            if *searches >= MAX_LOCAL_SEARCHES {
+                return Ok(found);
+            }
+            *searches += 1;
+            let uids: Vec<u32> = svc
+                .local_imap
+                .find_uids_by_message_id(creds, folder, id)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|uid| !cached.contains(&(id.clone(), folder.clone(), *uid)))
+                .collect();
+            if uids.is_empty() {
+                continue;
+            }
+            let set = super::remote::uid_set(&uids);
+            let headers = svc.local_imap.fetch_headers_basic(creds, folder, &set).await.unwrap_or_default();
+            let copies: Vec<LocalCopy> = headers
+                .into_iter()
+                .filter(|h| h.message_id.as_deref() == Some(id.as_str()))
+                .map(|h| LocalCopy {
+                    folder: folder.clone(),
+                    from: h.from.first().map(|a| a.address.to_lowercase()).unwrap_or_default(),
+                    date_epoch: h.date_epoch,
+                    size: h.size,
+                    sent: *sent,
+                })
+                .filter(|c| counts(c))
+                .collect();
+            if !copies.is_empty() {
+                found.insert(id.clone(), copies);
+                break;
+            }
+        }
+    }
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

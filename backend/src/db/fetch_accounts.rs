@@ -423,7 +423,8 @@ pub fn settle_stale(conn: &Connection, account_id: i64, now: i64) -> Result<(), 
 /// the Trash level nor its later removal from the Trash (an emptied Trash, a
 /// deletion record dated after `mirror_since`) mirrors it. Read from Rave's
 /// cache; when a Trash folder is not fully cached, every row without a copy
-/// cached outside the Trash is settled too (the Trash may hold it).
+/// cached outside the Trash is settled too (the Trash may hold it), copies
+/// that are another account's (`MirrorOwners`) not counting.
 pub fn settle_trashed_before(conn: &Connection, account_id: i64, now: i64) -> Result<usize, String> {
     let folders = crate::db::folders::get_all_folders(conn)?;
     let trash: Vec<String> = folders.iter().filter(|f| crate::folder_kind::is_trash(&f.name, &f.flags)).map(|f| f.name.clone()).collect();
@@ -444,7 +445,46 @@ pub fn settle_trashed_before(conn: &Connection, account_id: i64, now: i64) -> Re
     );
     let mut args: Vec<&dyn rusqlite::ToSql> = vec![&account_id, &now, &settled::TRASHED_BEFORE];
     args.extend(trash.iter().map(|t| t as &dyn rusqlite::ToSql));
-    conn.execute(&sql, args.as_slice()).map_err(err("settle trashed before"))
+    let mut n = conn.execute(&sql, args.as_slice()).map_err(err("settle trashed before"))?;
+    if !partial {
+        return Ok(n);
+    }
+    // Copies left outside the Trash that may all be other accounts' (in Sent,
+    // or in a folder another account delivers into): asked one by one.
+    let owners = MirrorOwners::load(conn, account_id)?;
+    let theirs: Vec<String> = folders
+        .iter()
+        .filter(|f| is_sent_folder(&f.name, &f.flags) || owners.other_accounts.values().any(|a| a.delivers_into(&f.name)))
+        .map(|f| f.name.clone())
+        .collect();
+    let list = |from: usize, n: usize| (from..from + n).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+    let (trash_marks, their_marks) = (list(2, trash.len()), list(2 + trash.len(), theirs.len().max(1)));
+    let outside = format!("SELECT 1 FROM messages m WHERE m.message_id = l.message_key AND m.folder NOT IN ({trash_marks})");
+    let sql = format!(
+        "SELECT l.id, l.message_key FROM fetch_ledger l
+         WHERE l.account_id = ?1 AND l.mirrored_at IS NULL AND l.gm_msgid IS NULL AND l.message_key NOT LIKE 'gmuid:%' AND l.message_key NOT LIKE 'imp:%'
+           AND EXISTS ({outside}) AND NOT EXISTS ({outside} AND m.folder NOT IN ({their_marks}))"
+    );
+    let none = String::new();
+    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&account_id];
+    args.extend(trash.iter().map(|t| t as &dyn rusqlite::ToSql));
+    if theirs.is_empty() {
+        args.push(&none);
+    } else {
+        args.extend(theirs.iter().map(|t| t as &dyn rusqlite::ToSql));
+    }
+    let rows: Vec<(i64, String)> = conn
+        .prepare(&sql)
+        .and_then(|mut stmt| stmt.query_map(args.as_slice(), |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .map_err(err("settle trashed before"))?;
+    for (id, key) in rows {
+        if owners.blocking_copy(conn, &key, &trash)?.is_none() {
+            n += conn
+                .execute("UPDATE fetch_ledger SET mirrored_at = ?2, mirror_result = ?3 WHERE id = ?1", params![id, now, settled::TRASHED_BEFORE])
+                .map_err(err("settle trashed before"))?;
+        }
+    }
+    Ok(n)
 }
 
 /// Note why mirroring cannot go on (`mirror::blocked`), or `None`.
@@ -1103,42 +1143,187 @@ fn candidate_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CandidateRow> {
     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
 }
 
+/// Whose the copies of a fetched message here are, for mirroring one
+/// account's deletions (#157). The Message-ID alone does not say: a message
+/// sent from one connected account to another has the sender's copy in Sent
+/// here with the same ID as the copy the other account fetched, and mail to
+/// two connected accounts is fetched by both. A copy here keeps the account's
+/// message at the source (`blocking_copy`) unless it is shown to be another
+/// account's:
+///
+/// - in a Sent folder (`is_sent_folder`) with a sender that is one of another
+///   connected account's addresses (its login or an identity of its own) and
+///   not one of this account's: what the user sent from that account, never
+///   this account's received message. Mail this account sent (to itself, to
+///   a list it is on) keeps blocking, since at Gmail the copy it sent and
+///   the one it received are one message in All Mail;
+/// - in a folder another account delivers into (its inbox), classified as
+///   that account's mail (`messages.fetched_from`, see `crate::fetch::source`),
+///   when that account fetched a copy of its own (a delivered ledger row, not
+///   one that only found the message here); at most one copy per account.
+///
+/// Anything else blocks: a copy in any other folder (moved to an archive, a
+/// second copy), one whose source is not known (yet), a Sent copy from an
+/// address Rave cannot tie to another account.
+pub struct MirrorOwners {
+    account_id: i64,
+    /// This account's addresses (`fetch::source::normalize_address`).
+    own: HashSet<String>,
+    /// The other accounts' addresses (none of this account's).
+    others: HashSet<String>,
+    /// The other accounts, by the name `messages.fetched_from` stores (none
+    /// with this account's name, should two share it).
+    other_accounts: HashMap<String, FetchAccount>,
+}
+
+impl MirrorOwners {
+    pub fn load(conn: &Connection, account_id: i64) -> Result<Self, String> {
+        let accounts = list_accounts(conn)?;
+        let mut addresses: HashMap<i64, Vec<String>> = HashMap::new();
+        for a in &accounts {
+            addresses.entry(a.id).or_default().push(a.username.clone());
+        }
+        let mut stmt = conn
+            .prepare_cached("SELECT account_id, email FROM identities WHERE account_id IS NOT NULL")
+            .map_err(err("account addresses"))?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+            .map_err(err("account addresses"))?;
+        for row in rows {
+            let (id, email) = row.map_err(err("account addresses"))?;
+            addresses.entry(id).or_default().push(email);
+        }
+        let name = accounts.iter().find(|a| a.id == account_id).map(|a| crate::fetch::deliver::fetched_from_value(&a.name));
+        let mut owners = MirrorOwners { account_id, own: HashSet::new(), others: HashSet::new(), other_accounts: HashMap::new() };
+        for a in accounts {
+            let list = addresses
+                .remove(&a.id)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|address| address.contains('@'))
+                .map(|address| crate::fetch::source::normalize_address(&address));
+            if a.id == account_id {
+                owners.own.extend(list);
+                continue;
+            }
+            owners.others.extend(list);
+            let other = crate::fetch::deliver::fetched_from_value(&a.name);
+            if !other.is_empty() && Some(&other) != name.as_ref() {
+                owners.other_accounts.entry(other).or_insert(a);
+            }
+        }
+        let own = &owners.own;
+        owners.others.retain(|a| !own.contains(a));
+        Ok(owners)
+    }
+
+    /// A copy in Sent of mail another account sent (see the type's docs).
+    pub fn sent_by_other(&self, copy: &LocalCopy) -> bool {
+        copy.sent && self.others.contains(&crate::fetch::source::normalize_address(&copy.from))
+    }
+
+    /// The folder of the first copy here of `message_key` that keeps this
+    /// account's message at the source (see the type's docs), leaving out
+    /// the copies in `skip` (the Trash, for the Trash level).
+    pub fn blocking_copy(&self, conn: &Connection, message_key: &str, skip: &[String]) -> Result<Option<String>, String> {
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT m.folder, COALESCE(f.flags, ''), m.from_address, COALESCE(m.fetched_from, '') FROM messages m
+                 LEFT JOIN folders f ON f.name = m.folder
+                 WHERE m.message_id = ?1 ORDER BY m.folder, m.uid",
+            )
+            .map_err(err("copies here"))?;
+        let copies: Vec<(String, String, String, String)> = stmt
+            .query_map([message_key], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .map_err(err("copies here"))?
+            .filter(|c| !c.as_ref().is_ok_and(|c| skip.contains(&c.0)))
+            .collect::<Result<_, _>>()
+            .map_err(err("copies here"))?;
+        if copies.is_empty() {
+            return Ok(None);
+        }
+        // The other accounts that delivered a copy of their own.
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT DISTINCT a.name FROM fetch_ledger l JOIN fetch_accounts a ON a.id = l.account_id
+                 WHERE l.account_id != ?1 AND (l.message_key = ?2 OR l.message_id = ?2) AND l.result IN ('lmtp', 'append', 'import')",
+            )
+            .map_err(err("copies here"))?;
+        let fetched_by: HashSet<String> = stmt
+            .query_map(params![self.account_id, message_key], |r| r.get::<_, String>(0))
+            .map_err(err("copies here"))?
+            .map(|n| n.map(|n| crate::fetch::deliver::fetched_from_value(&n)))
+            .collect::<Result<_, _>>()
+            .map_err(err("copies here"))?;
+        let mut claimed: HashSet<&str> = HashSet::new();
+        for (folder, flags, from, source) in &copies {
+            let copy = LocalCopy { folder: folder.clone(), from: from.to_lowercase(), date_epoch: 0, size: 0, sent: is_sent_folder(folder, flags) };
+            if self.sent_by_other(&copy) {
+                continue;
+            }
+            let theirs = fetched_by.contains(source) && self.other_accounts.get(source).is_some_and(|a| a.delivers_into(folder));
+            if theirs && claimed.insert(source.as_str()) {
+                continue;
+            }
+            return Ok(Some(folder.clone()));
+        }
+        Ok(None)
+    }
+}
+
 /// The account's fetched messages whose deletion here is still to be mirrored
 /// (at most `limit`, oldest fetched first): deleted for good here since
 /// `since` with no copy left in Rave's cache, and with `trash`, those whose
-/// every copy here is in the Trash.
+/// every copy here is in the Trash. Copies and deletions that are another
+/// account's (`MirrorOwners`) do not count either way.
 pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: bool, limit: usize) -> Result<Vec<MirrorCandidate>, String> {
+    let owners = MirrorOwners::load(conn, account_id)?;
     let mut out: Vec<MirrorCandidate> = Vec::new();
     let mut stmt = conn
         .prepare(&format!(
             "SELECT DISTINCT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity FROM fetch_tombstones t
              JOIN fetch_ledger l ON l.message_key = t.message_key
              WHERE {MIRRORABLE} AND t.origin IN ('{}', '{}') AND t.deleted_at >= ?2
-               AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.message_id = l.message_key)
-             ORDER BY l.id LIMIT ?3",
+             ORDER BY l.id",
             origin::USER,
             origin::TRASH
         ))
         .map_err(err("mirror candidates"))?;
     let rows: Vec<CandidateRow> = stmt
-        .query_map(params![account_id, since, limit as i64], candidate_row)
+        .query_map(params![account_id, since], candidate_row)
         .map_err(err("mirror candidates"))?
         .collect::<Result<_, _>>()
         .map_err(err("mirror candidates"))?;
     let mut proof = conn
         .prepare_cached(
-            "SELECT folder, from_address, date_epoch, size FROM fetch_tombstones
-             WHERE message_key = ?1 AND origin IN ('user', 'trash') AND deleted_at >= ?2",
+            "SELECT t.folder, t.from_address, t.date_epoch, t.size, COALESCE(f.flags, '') FROM fetch_tombstones t
+             LEFT JOIN folders f ON f.name = t.folder
+             WHERE t.message_key = ?1 AND t.origin IN ('user', 'trash') AND t.deleted_at >= ?2",
         )
         .map_err(err("mirror candidates"))?;
     for (ledger_id, message_key, remote_folder, size, remote_uid, uid_validity) in rows {
-        let copies = proof
+        if out.len() >= limit {
+            break;
+        }
+        let mut copies = proof
             .query_map(params![message_key, since], |r| {
-                Ok(LocalCopy { folder: r.get(0)?, from: r.get(1)?, date_epoch: r.get(2)?, size: r.get(3)?, sent: false })
+                let folder: String = r.get(0)?;
+                let flags: String = r.get(4)?;
+                Ok(LocalCopy { sent: is_sent_folder(&folder, &flags), folder, from: r.get(1)?, date_epoch: r.get(2)?, size: r.get(3)? })
             })
             .map_err(err("mirror candidates"))?
             .collect::<Result<Vec<_>, _>>()
             .map_err(err("mirror candidates"))?;
+        // Deleting what another account sent is not deleting this one's mail.
+        copies.retain(|c| !owners.sent_by_other(c));
+        if copies.is_empty() {
+            tracing::debug!(account = account_id, ledger = ledger_id, "Delete at the source: only another account's sent copy was deleted here, kept");
+            continue;
+        }
+        if let Some(folder) = owners.blocking_copy(conn, &message_key, &[])? {
+            tracing::debug!(account = account_id, ledger = ledger_id, folder = %folder, "Delete at the source: a copy is still here, kept");
+            continue;
+        }
         out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Deleted, proof: copies });
     }
     if !trash || out.len() >= limit {
@@ -1158,28 +1343,29 @@ pub fn mirror_candidates(conn: &Connection, account_id: i64, since: i64, trash: 
             "SELECT DISTINCT l.id, l.message_key, l.remote_folder, l.size, l.remote_uid, l.uid_validity FROM messages t
              JOIN fetch_ledger l ON l.message_key = t.message_id
              WHERE {MIRRORABLE} AND t.folder IN ({marks})
-               AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.message_id = l.message_key AND m.folder NOT IN ({marks}))
              ORDER BY l.id"
         ))
         .map_err(err("mirror candidates"))?;
     let mut args: Vec<&dyn rusqlite::ToSql> = vec![&account_id];
-    args.extend(trash_folders.iter().map(|f| f as &dyn rusqlite::ToSql));
     args.extend(trash_folders.iter().map(|f| f as &dyn rusqlite::ToSql));
     let rows: Vec<CandidateRow> = stmt
         .query_map(args.as_slice(), candidate_row)
         .map_err(err("mirror candidates"))?
         .collect::<Result<_, _>>()
         .map_err(err("mirror candidates"))?;
+    let rows: Vec<CandidateRow> = rows.into_iter().filter(|r| !out.iter().any(|c| c.ledger_id == r.0)).collect();
     let keys: Vec<String> = rows.iter().map(|r| r.1.clone()).collect();
     let copies = local_copies(conn, &keys)?;
     for (ledger_id, message_key, remote_folder, size, remote_uid, uid_validity) in rows {
         if out.len() >= limit {
             break;
         }
-        if out.iter().any(|c| c.ledger_id == ledger_id) {
+        if let Some(folder) = owners.blocking_copy(conn, &message_key, &trash_folders)? {
+            tracing::debug!(account = account_id, ledger = ledger_id, folder = %folder, "Delete at the source: a copy outside the Trash is still here, kept");
             continue;
         }
-        let proof = copies.get(&message_key).cloned().unwrap_or_default();
+        // What is in the Trash here is what the message at the source must be.
+        let proof = copies.get(&message_key).into_iter().flatten().filter(|c| trash_folders.contains(&c.folder)).cloned().collect();
         out.push(MirrorCandidate { ledger_id, message_key, remote_folder, remote_uid, uid_validity, size, reason: MirrorReason::Trash, proof });
     }
     Ok(out)
@@ -1457,5 +1643,194 @@ mod tests {
         local.result = "local".into();
         ledger_insert(&conn, &local).unwrap();
         assert_eq!(fetched_since(&conn, a, 0), 1, "mail that was already here is not counted");
+    }
+
+    // -- Delete at the source: whose copies are whose (#157) ----------------
+
+    /// Two connected accounts, Work (alice@example.com) and Home
+    /// (bob@example.com), both delivering into the inbox, with mirroring on
+    /// from time 100.
+    fn two_accounts(conn: &Connection) -> (i64, i64) {
+        let level = |name: &str, user: &str| AccountFields {
+            name: name.into(),
+            username: user.into(),
+            mirror_deletes: Some(mirror::TRASH.into()),
+            ..fields()
+        };
+        let work = insert_account(conn, &level("Work", "alice@example.com"), b"x", 100).unwrap();
+        let home = insert_account(conn, &level("Home", "bob@example.com"), b"x", 100).unwrap();
+        for (name, flags) in [("INBOX", ""), ("Sent", "\\Sent"), ("Trash", "\\Trash"), ("Archive", "")] {
+            crate::db::folders::upsert_folder(
+                conn,
+                crate::db::folders::UpsertFolderParams { name, delimiter: Some("/"), parent: None, flags_csv: flags, is_subscribed: true, total_count: 0, unread_count: 0, uid_validity: 1, highest_modseq: 0 },
+            )
+            .unwrap();
+        }
+        (work, home)
+    }
+
+    /// A cached copy of `<m@x>` from `from`, of the account named `source`.
+    fn copy_here(conn: &Connection, folder: &str, uid: u32, key: &str, from: &str, source: Option<&str>) {
+        crate::db::messages::upsert_message(
+            conn,
+            folder,
+            uid,
+            crate::db::messages::UpsertMessageParams {
+                message_id: Some(key), in_reply_to: None, references_header: None, subject: "s", from_address: from, from_name: "",
+                to_json: "[]", cc_json: "[]", date: "", date_epoch: 50, flags_csv: "", size: 100, has_attachments: false, snippet: "", reaction: None,
+            },
+        )
+        .unwrap();
+        conn.execute("UPDATE messages SET fetched_from = ?3 WHERE folder = ?1 AND uid = ?2", params![folder, uid, source]).unwrap();
+    }
+
+    fn fetched(conn: &Connection, account: i64, key: &str, result: &str) -> i64 {
+        ledger_insert(conn, &LedgerEntry { result: result.into(), ..entry(account, key) }).unwrap();
+        conn.query_row("SELECT id FROM fetch_ledger WHERE account_id = ?1 AND message_key = ?2", params![account, key], |r| r.get(0)).unwrap()
+    }
+
+    fn delete_here(conn: &Connection, folder: &str, uid: u32, at: i64) {
+        record_deleted(conn, folder, Some(&[uid]), origin::USER, at).unwrap();
+        conn.execute("DELETE FROM messages WHERE folder = ?1 AND uid = ?2", params![folder, uid]).unwrap();
+    }
+
+    fn to_trash(conn: &Connection, folder: &str, uid: u32, trash_uid: u32) {
+        conn.execute("UPDATE messages SET folder = 'Trash', uid = ?3 WHERE folder = ?1 AND uid = ?2", params![folder, uid, trash_uid]).unwrap();
+    }
+
+    /// (ledger id, reason) of the account's candidates.
+    fn candidates(conn: &Connection, account: i64, trash: bool) -> Vec<(i64, MirrorReason)> {
+        mirror_candidates(conn, account, 100, trash, 200).unwrap().into_iter().map(|c| (c.ledger_id, c.reason)).collect()
+    }
+
+    /// #157: Work sends to Home through Rave. The copy in Sent is what Work
+    /// sent, not Home's mail: Home's received copy deleted (or put in the
+    /// Trash) here goes at Home's source.
+    #[test]
+    fn another_accounts_sent_copy_does_not_keep_a_deleted_message() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        let row = fetched(&conn, home, "<m@x>", "lmtp");
+        copy_here(&conn, "Sent", 1, "<m@x>", "alice@example.com", None);
+        copy_here(&conn, "INBOX", 1, "<m@x>", "alice@example.com", Some("Home"));
+        assert!(candidates(&conn, home, true).is_empty());
+
+        to_trash(&conn, "INBOX", 1, 1);
+        let c = mirror_candidates(&conn, home, 100, true, 200).unwrap();
+        assert_eq!(c.iter().map(|c| (c.ledger_id, c.reason)).collect::<Vec<_>>(), vec![(row, MirrorReason::Trash)]);
+        assert_eq!(c[0].proof.iter().map(|p| p.folder.as_str()).collect::<Vec<_>>(), vec!["Trash"], "the copy in the Trash is the proof, not the one in Sent");
+        assert!(candidates(&conn, home, false).is_empty(), "the Trash alone needs the Trash level");
+
+        delete_here(&conn, "Trash", 1, 200);
+        assert_eq!(candidates(&conn, home, false), vec![(row, MirrorReason::Deleted)]);
+        // The sent copy stays where it is.
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM messages WHERE folder = 'Sent'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    /// The safeguard stands for every copy that may be the account's own: one
+    /// moved to another folder, mail the account sent itself, a Sent copy
+    /// from an address no account has.
+    #[test]
+    fn a_copy_that_may_be_the_accounts_own_still_keeps_it() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        // Also in Archive here.
+        let archived = fetched(&conn, home, "<a@x>", "lmtp");
+        copy_here(&conn, "INBOX", 1, "<a@x>", "carol@example.com", Some("Home"));
+        copy_here(&conn, "Archive", 1, "<a@x>", "carol@example.com", Some(""));
+        // Sent to itself: at Gmail the sent and the received copy are one message.
+        let to_self = fetched(&conn, home, "<s@x>", "lmtp");
+        copy_here(&conn, "Sent", 2, "<s@x>", "bob@example.com", None);
+        copy_here(&conn, "INBOX", 2, "<s@x>", "bob@example.com", Some("Home"));
+        // Sent from an address Rave cannot tie to an account.
+        let unknown = fetched(&conn, home, "<u@x>", "lmtp");
+        copy_here(&conn, "Sent", 3, "<u@x>", "dave@example.com", None);
+        copy_here(&conn, "INBOX", 3, "<u@x>", "dave@example.com", Some("Home"));
+        // The other account's sent copy, and the account's own copy archived.
+        let both = fetched(&conn, home, "<b@x>", "lmtp");
+        copy_here(&conn, "Sent", 4, "<b@x>", "alice@example.com", None);
+        copy_here(&conn, "INBOX", 4, "<b@x>", "alice@example.com", Some("Home"));
+        copy_here(&conn, "Archive", 4, "<b@x>", "alice@example.com", None);
+        for uid in 1..=4 {
+            delete_here(&conn, "INBOX", uid, 200);
+        }
+        assert!(candidates(&conn, home, true).is_empty());
+        conn.execute("DELETE FROM messages WHERE folder != 'INBOX'", []).unwrap();
+        let mut all = candidates(&conn, home, true);
+        all.sort_by_key(|c| c.0);
+        assert_eq!(all, vec![(archived, MirrorReason::Deleted), (to_self, MirrorReason::Deleted), (unknown, MirrorReason::Deleted), (both, MirrorReason::Deleted)]);
+    }
+
+    /// Mail to both accounts, fetched by both: each account's copy is its own,
+    /// and deleting one does not wait for the other. A copy only counts as
+    /// the other account's when that account fetched one.
+    #[test]
+    fn mail_fetched_by_two_accounts_is_mirrored_per_account() {
+        let conn = open_test_db();
+        let (work, home) = two_accounts(&conn);
+        fetched(&conn, work, "<c@x>", "lmtp");
+        let home_row = fetched(&conn, home, "<c@x>", "append");
+        copy_here(&conn, "INBOX", 1, "<c@x>", "carol@example.com", Some("Work"));
+        copy_here(&conn, "INBOX", 2, "<c@x>", "carol@example.com", Some("Home"));
+        to_trash(&conn, "INBOX", 2, 1);
+        assert_eq!(candidates(&conn, home, true), vec![(home_row, MirrorReason::Trash)]);
+        assert!(candidates(&conn, work, true).is_empty(), "Work's copy is still in the inbox");
+        delete_here(&conn, "Trash", 1, 200);
+        assert_eq!(candidates(&conn, home, false), vec![(home_row, MirrorReason::Deleted)]);
+        assert!(candidates(&conn, work, false).is_empty());
+
+        // Work only found it here (Home's copy): the copy may be Home's own.
+        fetched(&conn, work, "<d@x>", "local");
+        let home_d = fetched(&conn, home, "<d@x>", "lmtp");
+        copy_here(&conn, "INBOX", 3, "<d@x>", "carol@example.com", Some("Work"));
+        copy_here(&conn, "INBOX", 4, "<d@x>", "carol@example.com", Some("Home"));
+        delete_here(&conn, "INBOX", 4, 200);
+        assert!(!candidates(&conn, home, false).iter().any(|c| c.0 == home_d));
+        // Two copies classified as Work's, Work having fetched one: the
+        // other one still keeps Home's.
+        let work_e = fetched(&conn, work, "<e@x>", "lmtp");
+        let home_e = fetched(&conn, home, "<e@x>", "lmtp");
+        copy_here(&conn, "INBOX", 5, "<e@x>", "carol@example.com", Some("Work"));
+        copy_here(&conn, "INBOX", 6, "<e@x>", "carol@example.com", Some("Work"));
+        copy_here(&conn, "INBOX", 7, "<e@x>", "carol@example.com", Some("Home"));
+        delete_here(&conn, "INBOX", 7, 200);
+        assert!(!candidates(&conn, home, false).iter().any(|c| c.0 == home_e));
+        assert!(!candidates(&conn, work, false).iter().any(|c| c.0 == work_e));
+    }
+
+    /// Deleting what another account sent is not deleting this account's
+    /// mail: with this account's copy gone before mirroring was on, its
+    /// message stays at the source.
+    #[test]
+    fn deleting_another_accounts_sent_copy_mirrors_nothing() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        fetched(&conn, home, "<m@x>", "lmtp");
+        copy_here(&conn, "INBOX", 1, "<m@x>", "alice@example.com", Some("Home"));
+        copy_here(&conn, "Sent", 1, "<m@x>", "alice@example.com", None);
+        delete_here(&conn, "INBOX", 1, 50);
+        delete_here(&conn, "Sent", 1, 200);
+        assert!(candidates(&conn, home, true).is_empty());
+    }
+
+    /// Turned on with the Trash not fully loaded: a message whose only copies
+    /// left outside the Trash are another account's may be in the Trash, and
+    /// is settled as put there before, like one with no copy left.
+    #[test]
+    fn turning_on_with_a_partial_trash_ignores_other_accounts_copies() {
+        let conn = open_test_db();
+        let (_, home) = two_accounts(&conn);
+        conn.execute("UPDATE folders SET total_count = 5 WHERE name = 'Trash'", []).unwrap();
+        let sent_only = fetched(&conn, home, "<m@x>", "lmtp");
+        copy_here(&conn, "Sent", 1, "<m@x>", "alice@example.com", None);
+        let in_inbox = fetched(&conn, home, "<i@x>", "lmtp");
+        copy_here(&conn, "Sent", 2, "<i@x>", "alice@example.com", None);
+        copy_here(&conn, "INBOX", 1, "<i@x>", "alice@example.com", Some("Home"));
+        let gone = fetched(&conn, home, "<g@x>", "lmtp");
+        assert_eq!(settle_trashed_before(&conn, home, 150).unwrap(), 2);
+        let result = |id: i64| conn.query_row("SELECT mirror_result FROM fetch_ledger WHERE id = ?1", [id], |r| r.get::<_, Option<String>>(0)).unwrap();
+        assert_eq!(result(sent_only).as_deref(), Some(settled::TRASHED_BEFORE));
+        assert_eq!(result(gone).as_deref(), Some(settled::TRASHED_BEFORE));
+        assert_eq!(result(in_inbox), None);
     }
 }
