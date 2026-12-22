@@ -164,12 +164,23 @@ async fn here(svc: &FetchService, creds: &ImapCredentials) -> Result<Here, Fetch
     }
 }
 
+/// Where the source's Inbox goes: where the account's new mail is delivered.
+/// That is its "deliver to folder", unless LMTP with *Apply my filters* hands
+/// new mail to the Sieve script (which files it from the inbox); then the inbox.
+pub(crate) fn inbox_folder<'a>(svc: &FetchService, account: &'a FetchAccount) -> Option<&'a str> {
+    if account.apply_filters && svc.lmtp_for(&account.local_login).is_some() {
+        return None;
+    }
+    account.deliver_folder.as_deref()
+}
+
 /// Look at the account's folders and estimate the import (kept on the job).
 pub async fn estimate(svc: &FetchService, user: &str, id: i64, account: &FetchAccount) -> Result<Estimate, FetchError> {
     let here = match svc.local_login(user) {
         Some(creds) => here(svc, &creds).await?,
         None => Here::from_list(&[]),
-    };
+    }
+    .delivering_to(inbox_folder(svc, account));
     let job = dbq(svc, user, move |c| Ok((fi::get_job(c, id)?, fi::choices(c, id)?))).await?;
     let (job, choices) = job;
     let prefix = job.filter(|j| j.kind.as_deref() == Some(fi::kind::FOLDERS)).and_then(|j| j.prefix);
@@ -446,7 +457,7 @@ impl<'a> Run<'a> {
         let id = self.id;
         let (job, choices) = self.db(move |c| Ok((fi::get_job(c, id)?, fi::choices(c, id)?))).await?;
         let prefix = job.and_then(|j| j.prefix);
-        let here = here(self.svc, &self.creds).await?;
+        let here = here(self.svc, &self.creds).await?.delivering_to(inbox_folder(self.svc, &self.account));
         let listed = self.s()?.list_folders().await?;
         // Chosen folders, and Drafts (counted, not imported).
         let mut plan: Vec<PlanFolder> = import_plan::plan(&listed, &here, prefix.as_deref(), &choices)

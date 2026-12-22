@@ -673,7 +673,7 @@ impl<'a> Run<'a> {
             }
             if self.gmail.is_none() {
                 self.gmail = Some(match &self.creds {
-                    Some(c) if !self.plan.dry_run => store::gmail_targets(&self.env.svc, c, 0).await,
+                    Some(c) if !self.plan.dry_run => store::gmail_targets(&self.env.svc, c, 0, None).await,
                     _ => (Targets { inbox: "INBOX".into(), sent: "Sent".into(), archive: "Archive".into() }, true),
                 });
             }

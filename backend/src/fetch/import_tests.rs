@@ -63,6 +63,10 @@ fn fields(auth: &str) -> AccountFields {
 }
 
 async fn env_with(remote: FakeRemote, local: MockImapClient, auth: &str) -> Env {
+    env_fields(remote, local, fields(auth)).await
+}
+
+async fn env_fields(remote: FakeRemote, local: MockImapClient, f: AccountFields) -> Env {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_str().unwrap().to_string();
     crate::auth::user_data::provision_user_data(&dir, USER).unwrap();
@@ -74,7 +78,6 @@ async fn env_with(remote: FakeRemote, local: MockImapClient, auth: &str) -> Env 
         ImapCredentials { host: "mail.here".into(), port: 993, tls: true, email: "anna@here.example".into(), password: "pw".into() },
     );
     let seal = svc.sealer(USER);
-    let f = fields(auth);
     let id = db::pool::with_user_db(&db, USER, move |c| fa::insert_account_sealed(c, &f, |id| seal(id, b"secret"), 1)).await.unwrap();
     Env { _tmp: tmp, svc, remote, local, id, clock: FakeClock::at(1_800_000_000), stop: AtomicBool::new(false) }
 }
@@ -188,6 +191,24 @@ async fn gmail_is_imported_once_with_places_flags_tags_and_headers() {
     assert_eq!(e.appended().len(), 6);
     assert_eq!(e.remote.state.lock().unwrap().downloads.len(), downloads);
     assert_eq!(e.counts().await.imported, 6);
+}
+
+/// An account that delivers into a folder of its own gets its Inbox
+/// imported there, where its new mail arrives; Sent and Archive stay.
+#[tokio::test]
+async fn the_inbox_is_imported_into_the_accounts_deliver_folder() {
+    let mut f = fields("password");
+    f.deliver_folder = Some("Lists/Gmail".into());
+    let e = env_fields(mailbox(), MockImapClient::new(), f).await;
+    e.start().await;
+    let mut rs = RunState::default();
+    assert_eq!(e.run(&mut rs).await, Outcome::Done);
+    let where_ = |s: &str| e.appended_subject(s).map(|(f, _, _)| f);
+    assert_eq!(where_("Inbox mail").as_deref(), Some("Lists/Gmail"));
+    assert_eq!(where_("Sent to myself").as_deref(), Some("Lists/Gmail"));
+    assert_eq!(where_("Sent mail").as_deref(), Some("Sent"));
+    assert_eq!(where_("Archived").as_deref(), Some("Archive"));
+    assert!(e.local.created_folders.lock().unwrap().contains(&"Lists/Gmail".to_string()), "made when missing");
 }
 
 #[tokio::test]
