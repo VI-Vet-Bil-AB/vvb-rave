@@ -26,6 +26,7 @@ import {
 } from "@/lib/shortcuts/handlers";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
 import { focusMailSearch } from "@/lib/crossView";
+import { isPhoneLayout } from "@/lib/layout";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
 
 /** Focus the settings search on screen; on a phone's tab page, go to the list first. */
@@ -496,7 +497,10 @@ export function useKeyboardShortcuts() {
           // search results): back to them first. Closing a message leaves the
           // list's cursor on its row (Gmail's u), and clearing the search keeps
           // the open message open, so the folder list comes back at it.
-          if (uid !== null && ui.readingPane === "off") ui.closeMessage();
+          // A selection ends next (issue #166), before the search and the
+          // message beside the list.
+          if (uid !== null && (ui.readingPane === "off" || isPhoneLayout())) ui.closeMessage();
+          else if (ui.selectedMessageUids.length > 0 || ui.bulkSelectMode) ui.clearBulkSelection();
           else if (ui.searchActive) ui.clearSearch();
           else if (uid !== null) ui.closeMessage();
           else return false;

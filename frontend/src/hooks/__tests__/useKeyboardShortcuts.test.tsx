@@ -375,6 +375,41 @@ describe("useKeyboardShortcuts", () => {
     mockUiState.searchQuery = "";
   });
 
+  it("Escape ends a selection before it clears the search or closes the message beside the list (#166)", () => {
+    mockUiState.readingPane = "right";
+    mockUiState.selectedMessageUid = 7;
+    mockUiState.selectedMessageUids = [3, 4];
+    mockUiState.searchActive = true;
+    mockUiState.searchQuery = "world";
+    mockUiState.closeMessage.mockClear();
+    mockUiState.clearSearch.mockClear();
+    mockUiState.clearBulkSelection.mockClear();
+
+    renderHook(() => useKeyboardShortcuts());
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+
+    expect(mockUiState.clearBulkSelection).toHaveBeenCalled();
+    expect(mockUiState.clearSearch).not.toHaveBeenCalled();
+    expect(mockUiState.closeMessage).not.toHaveBeenCalled();
+
+    // Without a reading pane the open message covers the list: it closes first.
+    mockUiState.readingPane = "off";
+    mockUiState.clearBulkSelection.mockClear();
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(mockUiState.closeMessage).toHaveBeenCalled();
+    expect(mockUiState.clearBulkSelection).not.toHaveBeenCalled();
+
+    mockUiState.readingPane = "right";
+    mockUiState.selectedMessageUid = null;
+    mockUiState.selectedMessageUids = [];
+    mockUiState.searchActive = false;
+    mockUiState.searchQuery = "";
+  });
+
   describe("Gmail set", () => {
     beforeEach(() => {
       mockUiState.shortcutPreset = "gmail";
