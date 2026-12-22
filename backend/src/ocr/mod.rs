@@ -23,6 +23,7 @@ pub mod pdf;
 pub mod pdf_thumb;
 pub mod psd;
 pub mod render;
+pub mod searchable;
 #[cfg(feature = "ocr")]
 mod tess;
 pub mod video;
@@ -107,6 +108,11 @@ pub struct Ocr {
 }
 
 static GLOBAL: OnceLock<Option<Arc<Ocr>>> = OnceLock::new();
+
+/// The built-in OCR, when `init` set it up.
+pub fn global() -> Option<Arc<Ocr>> {
+    GLOBAL.get().cloned().flatten()
+}
 
 /// Set up from the config: on in a build with the `ocr` feature unless
 /// `OCR_ENABLED=false`, and only with language data for every language in
@@ -348,6 +354,51 @@ impl Ocr {
             None => text,
         };
         Ok(crate::search::mime::truncate_text(&text, limit))
+    }
+
+    /// The image, or the PDF of scanned pages, `data` as a searchable PDF
+    /// (`searchable`; the worker's `--kind searchable`), its languages in the
+    /// order `context` (the text read from it before) says. `Ok(Err(why))`:
+    /// nothing to make (a PDF with text, signed or encrypted, more pages than
+    /// `OCR_MAX_PAGES`, no text found). Waits for a worker slot only until
+    /// `slot_deadline`. The PDF is at most `max_bytes`.
+    pub async fn make_searchable(
+        &self,
+        data: &[u8],
+        content_type: &str,
+        max_bytes: usize,
+        slot_deadline: Option<std::time::Instant>,
+        context: Option<&str>,
+    ) -> Result<Result<Vec<u8>, String>, OcrError> {
+        let Some(kind) = kind_of(content_type) else { return Ok(Err(format!("type {content_type}"))) };
+        let acquire = self.slots.acquire();
+        let _slot = match slot_deadline {
+            None => acquire.await,
+            Some(at) => tokio::time::timeout_at(at.into(), acquire).await.map_err(|_| OcrError::Busy)?,
+        }
+        .map_err(|e| OcrError::Failed(e.to_string()))?;
+        let langs = order::for_context(&self.langs(), context);
+        let budget = (self.timeout.as_secs() * 3 / 4).max(1);
+        let mut args: Vec<std::ffi::OsString> = self.program_args.iter().map(Into::into).collect();
+        args.push("ocr-worker".into());
+        args.extend(["--kind", "searchable", "--input", if kind == Kind::Pdf { "pdf" } else { "image" }].map(Into::into));
+        args.push("--tessdata".into());
+        args.push(self.tessdata.clone().into());
+        args.extend(["--langs".into(), langs.into()]);
+        args.extend(["--max-pages".into(), self.max_pages.to_string().into()]);
+        args.extend(["--budget-secs".into(), budget.to_string().into()]);
+        let limits = WorkerLimits { memory_bytes: self.memory_bytes, timeout: self.timeout };
+        let run = run_limited(&self.program, &args, data, &limits, max_bytes).await?;
+        if run.out.len() > max_bytes {
+            return Ok(Err(format!("the PDF is over {max_bytes} bytes")));
+        }
+        match run.code() {
+            Some(0) if run.out.starts_with(b"%PDF-") => Ok(Ok(run.out)),
+            Some(0) => Err(OcrError::Failed("the worker wrote no PDF".into())),
+            Some(worker::EXIT_SKIP) => Ok(Err(run.diag.clone())),
+            Some(worker::EXIT_TIMEOUT) => Err(OcrError::Timeout),
+            _ => run.outcome(usize::MAX).map(|_| Err(String::new())),
+        }
     }
 
     async fn run_worker(&self, data: &[u8], kind: Kind, limit: usize, langs: &str, timeout: Duration) -> Result<String, OcrError> {

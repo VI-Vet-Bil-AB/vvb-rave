@@ -44,3 +44,33 @@ fn the_worker_reads_a_page_from_stdin() {
     child.stdin.take().unwrap().write_all(b"GIF89a not for OCR").unwrap();
     assert_eq!(child.wait_with_output().unwrap().status.code(), Some(65));
 }
+
+#[test]
+fn the_worker_makes_a_searchable_pdf() {
+    let tessdata = std::env::var("OCR_TESSDATA").unwrap_or_else(|_| "/usr/share/rave/tessdata".into());
+    if !std::path::Path::new(&tessdata).join("swe.traineddata").is_file() {
+        assert!(std::env::var_os("OCR_TESSDATA").is_none(), "no language data in OCR_TESSDATA={tessdata}");
+        eprintln!("skipped: no language data in {tessdata} (set OCR_TESSDATA)");
+        return;
+    }
+    let run = |input: &str, data: &[u8]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rav-email-server"))
+            .args(["ocr-worker", "--kind", "searchable", "--input", input, "--tessdata", &tessdata, "--langs", "swe+eng"])
+            .env_clear()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(data).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let photo = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/ocr/receipt.jpg")).unwrap();
+    let out = run("image", &photo);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(out.stdout.starts_with(b"%PDF-"));
+    // What it made has text: nothing more to make (exit 67, the reason).
+    let again = run("pdf", &out.stdout);
+    assert_eq!(again.status.code(), Some(67), "{}", String::from_utf8_lossy(&again.stderr));
+    assert!(String::from_utf8_lossy(&again.stderr).contains("HasText"));
+}

@@ -29,12 +29,17 @@ const MAX_FORM_DEPTH: usize = 4;
 /// Decoded size of one content or image stream, at most.
 const MAX_STREAM_BYTES: usize = 256 << 20;
 
-/// A page to OCR: its number (from 1), its /Rotate and its images.
+/// A page to OCR: its number (from 1), its object, its /Rotate and its
+/// images, each with where it is drawn (`placements`, the same order: the
+/// matrix that maps the image's unit square onto the page's default user
+/// space, as the content's `cm` operators and forms' /Matrix left it).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScannedPage {
     pub number: u32,
+    pub id: ObjectId,
     pub rotate: i64,
     pub images: Vec<ImageRef>,
+    pub placements: Vec<[f64; 6]>,
 }
 
 /// An image on a page: an image XObject, or an inline image (`BI ... EI`).
@@ -61,18 +66,125 @@ pub fn scanned_pages(doc: &Document, max_pages: usize) -> Vec<ScannedPage> {
         if out.len() >= max_pages {
             break;
         }
-        let Ok(content) = doc.get_page_content_with_limit(page_id, MAX_STREAM_BYTES) else { continue };
-        let Ok(content) = lopdf::content::Content::decode(&content) else { continue };
-        let mut walk = Walk { doc, text_bytes: 0, images: Vec::new(), seen_forms: HashSet::new() };
-        let resources = page_resources(doc, page_id);
-        walk.operations(&content.operations, &resources, 0);
+        let Some(walk) = walk_page(doc, page_id) else { continue };
         if walk.text_bytes >= MIN_TEXT_BYTES || walk.images.is_empty() {
             continue;
         }
-        let rotate = inherited(doc, page_id, b"Rotate").and_then(|o| o.as_i64().ok()).unwrap_or(0);
-        out.push(ScannedPage { number, rotate, images: walk.images });
+        out.push(walk.into_page(number, page_id));
     }
     out
+}
+
+/// Why a PDF is not made searchable (`image_only_pages`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotImageOnly {
+    /// A page has a text layer (a PDF from a program, or one read by OCR before).
+    HasText,
+    /// No page has an image worth reading.
+    NoScans,
+    /// More pages than are read.
+    TooManyPages,
+}
+
+/// The scanned pages of a PDF that has no text layer at all: every page
+/// either a scan (an image worth reading, text under [`MIN_TEXT_BYTES`]) or
+/// blank. A page whose content cannot be read counts as text (left alone).
+pub fn image_only_pages(doc: &Document, max_pages: usize) -> Result<Vec<ScannedPage>, NotImageOnly> {
+    let pages = doc.get_pages();
+    if pages.len() > max_pages.min(MAX_PAGES_SCANNED) {
+        return Err(NotImageOnly::TooManyPages);
+    }
+    let mut out = Vec::new();
+    for (number, page_id) in pages {
+        let walk = walk_page(doc, page_id).ok_or(NotImageOnly::HasText)?;
+        // Any invisible text is an OCR layer, however short.
+        if walk.text_bytes >= MIN_TEXT_BYTES || walk.invisible_text {
+            return Err(NotImageOnly::HasText);
+        }
+        if !walk.images.is_empty() {
+            out.push(walk.into_page(number, page_id));
+        }
+    }
+    if out.is_empty() { Err(NotImageOnly::NoScans) } else { Ok(out) }
+}
+
+/// Whether a PDF carries a digital signature or rights a change would
+/// break: a signature field with a value, `/SigFlags` saying there are
+/// signatures, or `/Perms` (certification, usage rights).
+pub fn is_signed(doc: &Document) -> bool {
+    let Ok(catalog) = doc.catalog() else { return false };
+    if catalog.get(b"Perms").is_ok() {
+        return true;
+    }
+    let Some(form) = catalog.get(b"AcroForm").ok().and_then(|f| deref(doc, f)).and_then(|f| f.as_dict().ok()) else { return false };
+    if form.get(b"SigFlags").ok().and_then(|f| deref(doc, f)).and_then(|f| f.as_i64().ok()).is_some_and(|f| f & 1 != 0) {
+        return true;
+    }
+    let mut todo: Vec<&Object> = form.get(b"Fields").ok().and_then(|f| deref(doc, f)).and_then(|f| f.as_array().ok()).map(|a| a.iter().collect()).unwrap_or_default();
+    let mut seen = 0usize;
+    while let Some(field) = todo.pop() {
+        seen += 1;
+        if seen > 10_000 {
+            // A huge or looping form: not worth the risk.
+            return true;
+        }
+        let Some(field) = deref(doc, field).and_then(|f| f.as_dict().ok()) else { continue };
+        let is_sig = field.get(b"FT").ok().and_then(|t| deref(doc, t)).and_then(|t| t.as_name().ok()) == Some(b"Sig".as_slice());
+        if is_sig && field.get(b"V").is_ok() {
+            return true;
+        }
+        if let Some(kids) = field.get(b"Kids").ok().and_then(|k| deref(doc, k)).and_then(|k| k.as_array().ok()) {
+            todo.extend(kids.iter());
+        }
+    }
+    false
+}
+
+/// A page's content walked: its text and its images.
+fn walk_page(doc: &Document, page_id: ObjectId) -> Option<Walk<'_>> {
+    let content = doc.get_page_content_with_limit(page_id, MAX_STREAM_BYTES).ok()?;
+    let content = lopdf::content::Content::decode(&content).ok()?;
+    let mut walk = Walk {
+        doc,
+        text_bytes: 0,
+        invisible_text: false,
+        images: Vec::new(),
+        placements: Vec::new(),
+        seen_forms: HashSet::new(),
+        ctm: IDENTITY,
+        stack: Vec::new(),
+    };
+    let resources = page_resources(doc, page_id);
+    walk.operations(&content.operations, &resources, 0);
+    Some(walk)
+}
+
+const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+/// `m` then `n` (PDF's `m n` matrix product: `m` applied first).
+pub fn concat(m: &[f64; 6], n: &[f64; 6]) -> [f64; 6] {
+    [
+        m[0] * n[0] + m[1] * n[2],
+        m[0] * n[1] + m[1] * n[3],
+        m[2] * n[0] + m[3] * n[2],
+        m[2] * n[1] + m[3] * n[3],
+        m[4] * n[0] + m[5] * n[2] + n[4],
+        m[4] * n[1] + m[5] * n[3] + n[5],
+    ]
+}
+
+fn number(o: &Object) -> Option<f64> {
+    match o {
+        Object::Integer(i) => Some(*i as f64),
+        Object::Real(r) => Some(*r),
+        _ => None,
+    }
+}
+
+/// Six numbers (a `cm` operator's operands, a form's /Matrix).
+fn matrix(items: &[Object]) -> Option<[f64; 6]> {
+    let v: Vec<f64> = items.iter().filter_map(number).collect();
+    (items.len() == 6 && v.len() == 6 && v.iter().all(|x| x.is_finite())).then(|| [v[0], v[1], v[2], v[3], v[4], v[5]])
 }
 
 /// A page's resources, nearest first (inherited from the page tree).
@@ -82,7 +194,7 @@ fn page_resources(doc: &Document, page_id: ObjectId) -> Vec<Dictionary> {
 }
 
 /// A page attribute, from the page or the nearest ancestor that has it.
-fn inherited<'a>(doc: &'a Document, page_id: ObjectId, key: &[u8]) -> Option<&'a Object> {
+pub(crate) fn inherited<'a>(doc: &'a Document, page_id: ObjectId, key: &[u8]) -> Option<&'a Object> {
     let mut node = doc.get_dictionary(page_id).ok()?;
     for _ in 0..32 {
         if let Ok(v) = node.get(key) {
@@ -96,14 +208,49 @@ fn inherited<'a>(doc: &'a Document, page_id: ObjectId, key: &[u8]) -> Option<&'a
 struct Walk<'a> {
     doc: &'a Document,
     text_bytes: usize,
+    /// Text rendering mode 3 was set (an OCR layer).
+    invisible_text: bool,
     images: Vec<ImageRef>,
+    placements: Vec<[f64; 6]>,
     seen_forms: HashSet<ObjectId>,
+    /// The current transformation matrix, and those `q` saved.
+    ctm: [f64; 6],
+    stack: Vec<[f64; 6]>,
 }
 
+/// Graphics states saved (`q`) at most; deeper ones are not followed.
+const MAX_SAVED_STATES: usize = 64;
+
 impl Walk<'_> {
+    fn into_page(self, number: u32, id: ObjectId) -> ScannedPage {
+        let rotate = inherited(self.doc, id, b"Rotate").and_then(|o| o.as_i64().ok()).unwrap_or(0);
+        ScannedPage { number, id, rotate, images: self.images, placements: self.placements }
+    }
+
+    fn add_image(&mut self, image: ImageRef) {
+        self.images.push(image);
+        self.placements.push(self.ctm);
+    }
+
     fn operations(&mut self, ops: &[lopdf::content::Operation], resources: &[Dictionary], depth: usize) {
         for op in ops {
             match (op.operator.as_str(), op.operands.as_slice()) {
+                ("q", _) => {
+                    if self.stack.len() < MAX_SAVED_STATES {
+                        self.stack.push(self.ctm);
+                    }
+                }
+                ("Q", _) => {
+                    if let Some(m) = self.stack.pop() {
+                        self.ctm = m;
+                    }
+                }
+                ("Tr", [mode]) if number(mode) == Some(3.0) => self.invisible_text = true,
+                ("cm", operands) => {
+                    if let Some(m) = matrix(operands) {
+                        self.ctm = concat(&m, &self.ctm);
+                    }
+                }
                 ("Tj" | "'", [.., Object::String(s, _)]) => self.text_bytes += s.len(),
                 ("\"", [.., Object::String(s, _)]) => self.text_bytes += s.len(),
                 ("TJ", [Object::Array(parts)]) => {
@@ -111,7 +258,7 @@ impl Walk<'_> {
                 }
                 ("BI", [Object::Stream(s)]) => {
                     if self.images.len() < MAX_IMAGES_PER_PAGE && big_enough(&s.dict, self.doc) {
-                        self.images.push(ImageRef::Inline(Box::new(s.clone())));
+                        self.add_image(ImageRef::Inline(Box::new(s.clone())));
                     }
                 }
                 ("Do", [Object::Name(name)]) => self.xobject(name, resources, depth),
@@ -132,7 +279,7 @@ impl Walk<'_> {
             Ok(b"Image") => {
                 let seen = self.images.iter().any(|i| *i == ImageRef::Object(id));
                 if !seen && self.images.len() < MAX_IMAGES_PER_PAGE && big_enough(&stream.dict, self.doc) {
-                    self.images.push(ImageRef::Object(id));
+                    self.add_image(ImageRef::Object(id));
                 }
             }
             Ok(b"Form") if depth < MAX_FORM_DEPTH && self.seen_forms.insert(id) => {
@@ -142,7 +289,13 @@ impl Walk<'_> {
                 let mut inner: Vec<Dictionary> =
                     stream.dict.get(b"Resources").ok().and_then(|r| deref(self.doc, r)).and_then(|r| r.as_dict().ok()).cloned().into_iter().collect();
                 inner.extend(resources.iter().cloned());
+                // The form's own matrix, and its own saved states.
+                let (ctm, stack) = (self.ctm, std::mem::take(&mut self.stack));
+                if let Some(m) = stream.dict.get(b"Matrix").ok().and_then(|m| deref(self.doc, m)).and_then(|m| m.as_array().ok()).and_then(|m| matrix(m)) {
+                    self.ctm = concat(&m, &self.ctm);
+                }
                 self.operations(&content.operations, &inner, depth + 1);
+                (self.ctm, self.stack) = (ctm, stack);
             }
             _ => {}
         }
