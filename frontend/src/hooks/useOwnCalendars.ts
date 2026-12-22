@@ -46,6 +46,7 @@ export function invalidateCalendars(qc: QueryClient): void {
   qc.invalidateQueries({ queryKey: ["calendar-share-log"] });
   qc.invalidateQueries({ queryKey: ["calendar-events"] });
   qc.invalidateQueries({ queryKey: ["calendar-event"] });
+  qc.invalidateQueries({ queryKey: ["sharing"] });
 }
 
 /** The realtime event (`{"type":"CalendarChanged","data":{calendars,removed}}`). */
@@ -139,6 +140,15 @@ export function useUpdateSharedCalendar() {
   return useMutation({
     mutationFn: ({ share, ...body }: { share: string; color?: string | null; reminder?: number | null }) =>
       apiPut(`/calendar/shared/${encodeURIComponent(share)}`, body),
+    onSuccess: () => invalidateCalendars(qc),
+  });
+}
+
+/** Stop sharing a calendar with everyone at once (each removal is logged). */
+export function useStopSharingCalendar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiDelete<{ removed: number }>(`/calendar/calendars/${id}/members`),
     onSuccess: () => invalidateCalendars(qc),
   });
 }

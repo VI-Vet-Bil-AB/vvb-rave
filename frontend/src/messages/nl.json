@@ -1195,7 +1195,8 @@
       "about": "Over Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notities"
+      "notes": "Notities",
+      "sharing": "Delen"
     },
     "panel": {
       "title": "Instellingen",
@@ -1777,6 +1778,51 @@
         "label": "Activiteit bewaren",
         "description": "Hoeveel dagen het activiteitenlogboek bewaard blijft",
         "keywords": "bewaartermijn, dagen, geschiedenis"
+      },
+      "sharingOverview": {
+        "label": "Delen",
+        "description": "Alles wat met je gedeeld is en alles wat je deelt",
+        "keywords": "delen, gedeeld, rechten, toegang, wie kan zien, overzicht"
+      },
+      "sharedWithMe": {
+        "label": "Gedeeld met mij",
+        "description": "Agenda's, borden, bestanden en mailboxen die anderen met je delen",
+        "keywords": "gedeeld met mij, verlaten, uitnodigingen, deelnemen"
+      },
+      "whatIShare": {
+        "label": "Wat ik deel",
+        "description": "Wie toegang heeft tot je agenda's, borden en bestanden",
+        "keywords": "wat ik deel, gedeeld door mij, stoppen met delen, intrekken, leden, personen, rechten"
+      },
+      "publicLinks": {
+        "label": "Openbare links",
+        "description": "Links naar je bestanden die iedereen met de link kan openen",
+        "keywords": "openbare link, link, downloadlink, wachtwoord, verloopt, intrekken"
+      },
+      "calendarSharing": {
+        "label": "Agenda's delen",
+        "description": "Deel een agenda via het ⋯-menu in de agendalijst",
+        "keywords": "agenda delen, agendaleden, vrij/bezet, bezet, gezinsagenda"
+      },
+      "boardSharing": {
+        "label": "Borden delen",
+        "description": "Deel een takenlijst als bord met Delen… in Taken; vereist chat",
+        "keywords": "bord delen, bordleden, kanban, takenlijst, gedeelde taken"
+      },
+      "fileSharing": {
+        "label": "Bestanden delen",
+        "description": "Deel een bestand of map met mensen op deze server met Delen… in Bestanden",
+        "keywords": "bestand delen, map delen, bestanden, gedeelde map"
+      },
+      "sharedMailboxes": {
+        "label": "Gedeelde mailboxen",
+        "description": "Mailboxen die meerdere gebruikers lezen, zoals info@, en wie als die mailbox mag verzenden",
+        "keywords": "gedeelde mailbox, teammailbox, info, leden, verzenden als, groepsmailbox"
+      },
+      "chatBoardSharing": {
+        "label": "Gedeelde borden",
+        "description": "Borden worden via de chat gedeeld; alles wat je deelt staat onder Delen",
+        "keywords": "bord delen, bord, kanban, taken, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} van {max}",
         "noMembers": "Nog geen leden.",
         "pendingRemoval": "Wordt verwijderd",
-        "roleFor": "Rol van {login}",
-        "role": "Rol",
-        "roleRead": "Lezen",
-        "roleSend": "Lezen en verzenden",
-        "roleHint": "Lezen: lezen en als gelezen markeren (de leesstatus is gedeeld). Lezen en verzenden: ook markeren, verplaatsen, verwijderen, in mappen opbergen en als de mailbox verzenden.",
+        "roleHint": "Kan bekijken: lezen en als gelezen markeren (de leesstatus is gedeeld). Kan bewerken: ook markeren, verplaatsen, verwijderen, in mappen opbergen en verzenden als de mailbox.",
         "removeMember": "{login} verwijderen",
         "remove": "Verwijderen",
         "confirmRemove": "{login} uit {name} verwijderen? Hun kopie van de mailbox verdwijnt meteen.",
         "removedToast": "{login} verwijderd",
-        "memberLogin": "Toe te voegen gebruiker",
-        "chooseUser": "Kies een gebruiker",
         "addMember": "Lid toevoegen",
         "addedToast": "{login} toegevoegd",
         "accounts": "Gekoppelde accounts",
@@ -3131,6 +3171,70 @@
         "description": "Oudere items en hun berichtgegevens worden verwijderd. Dat verandert nooit wat er wordt opgehaald, opgeruimd of gespiegeld.",
         "days": "{count, plural, one {# dag} other {# dagen}}"
       }
+    },
+    "sharing": {
+      "title": "Delen",
+      "description": "Wat anderen met je delen en wat jij deelt: agenda’s, borden, bestanden en gedeelde mailboxen.",
+      "loading": "Delen laden…",
+      "loadFailed": "Kan delen niet laden: {error}",
+      "withMe": "Gedeeld met mij",
+      "withMeHint": "Waar anderen je toegang toe geven.",
+      "withMeEmpty": "Er is nog niets met je gedeeld.",
+      "byMe": "Wat ik deel",
+      "byMeHint": "Wie toegang heeft tot je spullen, en op welk niveau.",
+      "byMeEmpty": "Je deelt nog niets.",
+      "links": "Openbare links",
+      "linksHint": "Iedereen met een van deze links kan het openen tot de link verloopt of je hem intrekt.",
+      "linksEmpty": "Geen openbare links.",
+      "linkGone": "(item verwijderd)",
+      "kinds": {
+        "mailbox": "Gedeelde mailboxen",
+        "calendar": "Agenda’s",
+        "board": "Borden",
+        "files": "Bestanden"
+      },
+      "open": "Openen",
+      "askAdmin": "Vraag een beheerder je te verwijderen",
+      "leave": "Verlaten",
+      "leaveOf": "{name} verlaten",
+      "peopleButton": "Personen…",
+      "peopleOf": "Personen op {name}",
+      "people": "{count, plural, one {# persoon} other {# personen}}",
+      "sharedOn": "Gedeeld op {date}",
+      "removeFromList": "Uit mijn lijst verwijderen",
+      "removeFromListOf": "{name} uit mijn lijst verwijderen",
+      "unnamedBoard": "Naamloos bord",
+      "invited": "Uitnodiging",
+      "invitedBy": "Uitnodiging van {who}",
+      "join": "Deelnemen",
+      "joinOf": "Deelnemen aan {name}",
+      "decline": "Weigeren",
+      "declineOf": "{name} weigeren",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} en nog {count}",
+      "manage": "Beheren…",
+      "manageOf": "Delen van {name} beheren",
+      "stop": "Stoppen met delen",
+      "stopOf": "Stoppen met delen van {name}",
+      "stopTitle": "Stoppen met delen van {name}?",
+      "stopCalendarMessage": "{count, plural, one {De persoon met wie hij gedeeld is, verliest hem meteen.} other {De # personen met wie hij gedeeld is, verliezen hem meteen.}} Elke verwijdering staat in het logboek van de agenda.",
+      "openInFiles": "Openen in Bestanden",
+      "where": "Waar je deelt",
+      "whereHint": "Elk soort ding deel je vanuit de eigen app.",
+      "howCalendar": "Via het ⋯-menu van de agenda in de lijst Agenda’s → Delen.",
+      "howBoard": "Met de knop Delen van een takenlijst: de lijst wordt een bord in de chat.",
+      "boardNeedsChatOn": "Borden delen vereist chat: zet chat aan via Instellingen → Chat.",
+      "boardNeedsChat": "Borden delen vereist chat: vraag je beheerder chat aan te zetten.",
+      "howFiles": "Via het ⋯-menu van een bestand of map in Bestanden → Delen.",
+      "howMailbox": "Een beheerder geeft toegang tot gedeelde mailboxen.",
+      "howMailboxAdmin": "Gedeelde mailboxen beheer je onder Beheer → Gebruikers.",
+      "openCalendar": "Agenda openen",
+      "openTasks": "Taken openen",
+      "openUsers": "Gebruikers openen",
+      "pointerTitle": "Delen",
+      "pointerCalendar": "Een agenda delen",
+      "pointerBoard": "Een bord delen",
+      "allSharing": "Al je gedeelde items"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Leden",
       "logTab": "Logboek",
       "notice": "Leden zien alle afspraken in deze agenda, met notities en gasten. Leden die mogen bewerken, kunnen ook afspraken toevoegen, wijzigen en verwijderen.",
-      "login": "Inlognaam",
-      "loginPlaceholder": "naam@example.com",
-      "role": "Rol",
-      "roleOf": "Rol van {login}",
-      "roleRead": "Lezen",
-      "roleWrite": "Lezen en bewerken",
-      "roleFreebusy": "Alleen beschikbaarheid",
       "noticeFreebusy": "Alleen beschikbaarheid: het lid ziet wanneer je bezet of voorlopig bezet bent in deze agenda, nooit titels, locaties, notities of gasten. Het lid kan niets wijzigen.",
       "busy": "Bezet",
       "tentative": "Voorlopig",
       "freebusyEvent": "Alleen beschikbaarheid wordt met je gedeeld.",
       "availability": "Beschikbaarheid",
-      "add": "Toevoegen",
       "members": "Leden",
       "noMembers": "Nog met niemand gedeeld.",
-      "removeOf": "{login} verwijderen",
       "addFailed": "Agenda kon niet worden gedeeld: {error}",
       "saveFailed": "Opslaan mislukt: {error}",
       "logEmpty": "Er is nog niets gebeurd.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Hier zie je de mailboxen die in deze browser bij Rave zijn ingelogd, log je in bij een andere en log je uit.",
     "tabSecurity": "Hier wijzig je je wachtwoord en beheer je inloggen in twee stappen, passkeys en ingelogde apparaten.",
     "tabAccess": "Hier geef je apps, AI-agents en apparaten toegang tot je Rave zonder je wachtwoord, en zie en trek je in wat toegang heeft.",
-    "tabNotifications": "Hier kies je welke mappen nieuwe mail melden, stel je stille uren in en zet je pushmeldingen aan."
+    "tabNotifications": "Hier kies je welke mappen nieuwe mail melden, stel je stille uren in en zet je pushmeldingen aan.",
+    "tabSharing": "Hier zie je wat anderen met je delen en wat jij deelt, en stop je met delen."
   },
   "archiveTags": {
     "title": "“{folder}” archiveren als labels",
@@ -5675,8 +5771,6 @@
       "youAre": "Je bent {role} als {account}.",
       "me": "(jij)",
       "invitedState": "Uitgenodigd: {id}",
-      "roleOf": "Rol van {person}",
-      "remove": "{person} verwijderen",
       "invite": "Iemand uitnodigen",
       "notices": "Wijzigingsmeldingen in de chat",
       "noticesHint": "Plaatst een korte samenvatting in de ruimte van het bord wanneer kaarten worden toegevoegd, verplaatst of afgerond.",
@@ -5692,12 +5786,7 @@
       "conflict": "Iemand anders wijzigde tegelijk dezelfde kaart: hun wijziging is behouden.",
       "moveLost": "{name} verplaatste ‘{title}’ tegelijk; de kaart blijft in {column}.",
       "gone": "Je zit niet meer op een gedeeld bord: de kaarten zijn bewaard als je eigen lijst.",
-      "roles": {
-        "owner": "Eigenaar",
-        "manager": "Beheerder",
-        "member": "Lid",
-        "viewer": "Kijker"
-      }
+      "needsChatServer": "Borden delen vereist chat: vraag je beheerder chat aan te zetten."
     },
     "marks": {
       "edit": "Labels en mijlpalen",
@@ -6677,10 +6766,7 @@
       "title": "“{name}” delen",
       "people": "Mensen op deze server",
       "peopleHint": "Ze zien het onder Gedeeld met mij en kunnen het openen en downloaden, niet wijzigen.",
-      "login": "Hun adres",
-      "loginPlaceholder": "naam@example.com",
       "share": "Delen",
-      "readOnly": "Kan bekijken",
       "stopSharing": "Stoppen met delen met {login}",
       "sharedWith": "Gedeeld met {login}",
       "publicLinks": "Openbare links",
@@ -7046,5 +7132,58 @@
     "fix": "Oplossen",
     "details": "Details",
     "dismiss": "Verbergen"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Alleen bezette tijden",
+      "view": "Kan bekijken",
+      "edit": "Kan bewerken",
+      "manage": "Kan beheren",
+      "owner": "Eigenaar"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ziet wanneer je bezet bent, nooit titels, plaatsen, notities of gasten",
+        "view": "Ziet elke afspraak, met notities en gasten",
+        "edit": "Voegt ook afspraken toe, wijzigt en verwijdert ze"
+      },
+      "board": {
+        "view": "Ziet de kaarten",
+        "edit": "Voegt kaarten toe, wijzigt en verplaatst ze",
+        "manage": "Ook kolommen, en wie er op het bord staat",
+        "owner": "Alles, ook wie het nog meer bezit"
+      },
+      "files": {
+        "view": "Opent en downloadt het, kan het niet wijzigen"
+      },
+      "mailbox": {
+        "view": "Leest de mail en markeert die als gelezen of ongelezen",
+        "edit": "Wijzigt, verplaatst en verwijdert ook mail en verstuurt als de mailbox"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "een agenda",
+        "files": "bestanden",
+        "mailbox": "een gedeelde mailbox"
+      },
+      "youShare": "Jullie delen {where}",
+      "contact": "Contact",
+      "typed": "Delen met {who}"
+    },
+    "dialog": {
+      "person": "Delen met",
+      "personPlaceholder": "Naam of adres (naam@example.com)",
+      "personMatrixPlaceholder": "Naam, Matrix-ID of adres",
+      "level": "Toegang",
+      "levelOf": "Toegang voor {who}",
+      "add": "Toevoegen",
+      "remove": "{who} verwijderen",
+      "you": "(jij)",
+      "invitedState": "Uitgenodigd: {who}",
+      "removing": "Wordt verwijderd…",
+      "unknownLevel": "Anders",
+      "allSharing": "Alles wat je deelt"
+    }
   }
 }

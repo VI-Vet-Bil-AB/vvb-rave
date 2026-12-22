@@ -66,6 +66,7 @@ mod log_filter;
 #[cfg(feature = "matrix")]
 mod matrix;
 mod shared_mailbox;
+mod sharing;
 mod shutdown;
 mod signature;
 mod snooze;

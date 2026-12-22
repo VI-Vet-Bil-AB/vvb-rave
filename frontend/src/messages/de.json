@@ -1195,7 +1195,8 @@
       "about": "Über Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "sharing": "Teilen"
     },
     "panel": {
       "title": "Einstellungen",
@@ -1777,6 +1778,51 @@
         "label": "Aktivität aufbewahren",
         "description": "Wie viele Tage das Aktivitätsprotokoll aufbewahrt wird",
         "keywords": "Aufbewahrung, Tage, Verlauf"
+      },
+      "sharingOverview": {
+        "label": "Teilen",
+        "description": "Alles, was mit dir geteilt wird, und alles, was du teilst",
+        "keywords": "teilen, geteilt, freigabe, berechtigungen, zugriff, wer kann sehen, übersicht"
+      },
+      "sharedWithMe": {
+        "label": "Mit mir geteilt",
+        "description": "Kalender, Boards, Dateien und Postfächer, die andere mit dir teilen",
+        "keywords": "mit mir geteilt, verlassen, einladungen, beitreten"
+      },
+      "whatIShare": {
+        "label": "Was ich teile",
+        "description": "Wer Zugriff auf deine Kalender, Boards und Dateien hat",
+        "keywords": "was ich teile, von mir geteilt, nicht mehr teilen, widerrufen, mitglieder, personen, berechtigungen"
+      },
+      "publicLinks": {
+        "label": "Öffentliche Links",
+        "description": "Links zu deinen Dateien, die jeder mit dem Link öffnen kann",
+        "keywords": "öffentlicher link, link, downloadlink, passwort, ablauf, widerrufen"
+      },
+      "calendarSharing": {
+        "label": "Kalender teilen",
+        "description": "Teile einen Kalender über sein ⋯-Menü in der Kalenderliste",
+        "keywords": "kalender teilen, kalendermitglieder, frei/belegt, belegt, familienkalender"
+      },
+      "boardSharing": {
+        "label": "Boards teilen",
+        "description": "Teile eine Aufgabenliste als Board mit Teilen… in Aufgaben; braucht Chat",
+        "keywords": "board teilen, board-mitglieder, kanban, aufgabenliste, geteilte aufgaben"
+      },
+      "fileSharing": {
+        "label": "Dateien teilen",
+        "description": "Teile eine Datei oder einen Ordner mit Personen auf diesem Server mit Teilen… in Dateien",
+        "keywords": "datei teilen, ordner teilen, dateien, geteilter ordner"
+      },
+      "sharedMailboxes": {
+        "label": "Geteilte Postfächer",
+        "description": "Postfächer, die mehrere Benutzer lesen, wie info@, und wer als sie senden darf",
+        "keywords": "geteiltes postfach, teampostfach, info, mitglieder, senden als, gruppenpostfach"
+      },
+      "chatBoardSharing": {
+        "label": "Geteilte Boards",
+        "description": "Boards werden über den Chat geteilt; alles, was du teilst, steht unter Teilen",
+        "keywords": "board teilen, board, kanban, aufgaben, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} von {max}",
         "noMembers": "Noch keine Mitglieder.",
         "pendingRemoval": "Wird entfernt",
-        "roleFor": "Rolle von {login}",
-        "role": "Rolle",
-        "roleRead": "Lesen",
-        "roleSend": "Lesen und senden",
-        "roleHint": "Lesen: lesen und als gelesen markieren (der Lesestatus ist gemeinsam). Lesen und senden: auch markieren, verschieben, löschen, in Ordner ablegen und als das Postfach senden.",
+        "roleHint": "Kann ansehen: lesen und als gelesen markieren (der Lesestatus ist gemeinsam). Kann bearbeiten: auch markieren, verschieben, löschen, in Ordner ablegen und als das Postfach senden.",
         "removeMember": "{login} entfernen",
         "remove": "Entfernen",
         "confirmRemove": "{login} aus {name} entfernen? Die Kopie des Postfachs verschwindet sofort.",
         "removedToast": "{login} entfernt",
-        "memberLogin": "Hinzuzufügender Benutzer",
-        "chooseUser": "Benutzer wählen",
         "addMember": "Mitglied hinzufügen",
         "addedToast": "{login} hinzugefügt",
         "accounts": "Verbundene Konten",
@@ -3131,6 +3171,70 @@
         "description": "Ältere Einträge und ihre Nachrichtendetails werden entfernt. Das ändert nie, was abgerufen, aufgeräumt oder gespiegelt wird.",
         "days": "{count, plural, one {# Tag} other {# Tage}}"
       }
+    },
+    "sharing": {
+      "title": "Teilen",
+      "description": "Was andere mit dir teilen und was du teilst: Kalender, Boards, Dateien und geteilte Postfächer.",
+      "loading": "Freigaben werden geladen…",
+      "loadFailed": "Freigaben konnten nicht geladen werden: {error}",
+      "withMe": "Mit mir geteilt",
+      "withMeHint": "Worauf andere dir Zugriff geben.",
+      "withMeEmpty": "Noch nichts mit dir geteilt.",
+      "byMe": "Was ich teile",
+      "byMeHint": "Wer Zugriff auf deine Sachen hat und mit welcher Stufe.",
+      "byMeEmpty": "Du teilst noch nichts.",
+      "links": "Öffentliche Links",
+      "linksHint": "Wer einen dieser Links hat, kann das Ziel öffnen, bis er abläuft oder du ihn widerrufst.",
+      "linksEmpty": "Keine öffentlichen Links.",
+      "linkGone": "(Element gelöscht)",
+      "kinds": {
+        "mailbox": "Geteilte Postfächer",
+        "calendar": "Kalender",
+        "board": "Boards",
+        "files": "Dateien"
+      },
+      "open": "Öffnen",
+      "askAdmin": "Bitte einen Administrator, dich zu entfernen",
+      "leave": "Verlassen",
+      "leaveOf": "{name} verlassen",
+      "peopleButton": "Personen…",
+      "peopleOf": "Personen auf {name}",
+      "people": "{count, plural, one {# Person} other {# Personen}}",
+      "sharedOn": "Geteilt am {date}",
+      "removeFromList": "Aus meiner Liste entfernen",
+      "removeFromListOf": "{name} aus meiner Liste entfernen",
+      "unnamedBoard": "Unbenanntes Board",
+      "invited": "Einladung",
+      "invitedBy": "Einladung von {who}",
+      "join": "Beitreten",
+      "joinOf": "{name} beitreten",
+      "decline": "Ablehnen",
+      "declineOf": "{name} ablehnen",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} und {count} weitere",
+      "manage": "Verwalten…",
+      "manageOf": "Freigabe von {name} verwalten",
+      "stop": "Nicht mehr teilen",
+      "stopOf": "{name} nicht mehr teilen",
+      "stopTitle": "{name} nicht mehr teilen?",
+      "stopCalendarMessage": "{count, plural, one {Die Person, mit der er geteilt ist, verliert ihn sofort.} other {Die # Personen, mit denen er geteilt ist, verlieren ihn sofort.}} Jede Entfernung steht im Protokoll des Kalenders.",
+      "openInFiles": "In Dateien öffnen",
+      "where": "Wo du teilst",
+      "whereHint": "Jede Art wird in ihrer eigenen App geteilt.",
+      "howCalendar": "Im ⋯-Menü des Kalenders in der Kalenderliste → Teilen.",
+      "howBoard": "Über die Teilen-Schaltfläche einer Aufgabenliste: Die Liste wird ein Board im Chat.",
+      "boardNeedsChatOn": "Boards teilen braucht Chat: Schalte Chat unter Einstellungen → Chat ein.",
+      "boardNeedsChat": "Boards teilen braucht Chat: Bitte deinen Administrator, Chat einzuschalten.",
+      "howFiles": "Im ⋯-Menü einer Datei oder eines Ordners in Dateien → Teilen.",
+      "howMailbox": "Zugriff auf geteilte Postfächer gibt ein Administrator.",
+      "howMailboxAdmin": "Geteilte Postfächer werden unter Verwaltung → Benutzer verwaltet.",
+      "openCalendar": "Kalender öffnen",
+      "openTasks": "Aufgaben öffnen",
+      "openUsers": "Benutzer öffnen",
+      "pointerTitle": "Teilen",
+      "pointerCalendar": "Einen Kalender teilen",
+      "pointerBoard": "Ein Board teilen",
+      "allSharing": "Alle deine Freigaben"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Mitglieder",
       "logTab": "Protokoll",
       "notice": "Mitglieder sehen alle Termine dieses Kalenders mit Notizen und Gästen. Mitglieder mit Bearbeitungsrecht können auch Termine hinzufügen, ändern und löschen.",
-      "login": "Anmeldename",
-      "loginPlaceholder": "name@example.com",
-      "role": "Rolle",
-      "roleOf": "Rolle von {login}",
-      "roleRead": "Lesen",
-      "roleWrite": "Lesen und bearbeiten",
-      "roleFreebusy": "Nur frei/gebucht",
       "noticeFreebusy": "Nur frei/gebucht: Das Mitglied sieht, wann Sie in diesem Kalender beschäftigt oder vorläufig beschäftigt sind, aber nie Titel, Orte, Notizen oder Gäste. Es kann nichts ändern.",
       "busy": "Beschäftigt",
       "tentative": "Vorläufig",
       "freebusyEvent": "Mit Ihnen werden nur Frei/Gebucht-Zeiten geteilt.",
       "availability": "Verfügbarkeit",
-      "add": "Hinzufügen",
       "members": "Mitglieder",
       "noMembers": "Noch mit niemandem geteilt.",
-      "removeOf": "{login} entfernen",
       "addFailed": "Kalender konnte nicht geteilt werden: {error}",
       "saveFailed": "Speichern fehlgeschlagen: {error}",
       "logEmpty": "Noch nichts passiert.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Hier siehst du die Postfächer, die in diesem Browser bei Rave angemeldet sind, meldest dich bei einem weiteren an und ab.",
     "tabSecurity": "Hier änderst du dein Passwort und verwaltest Zwei-Faktor-Anmeldung, Passkeys und angemeldete Geräte.",
     "tabAccess": "Hier gibst du Apps, KI-Agenten und Geräten Zugriff auf dein Rave ohne dein Passwort, und siehst und widerrufst, was Zugriff hat.",
-    "tabNotifications": "Hier wählst du, welche Ordner neue E-Mails melden, legst Ruhezeiten fest und schaltest Push-Benachrichtigungen ein."
+    "tabNotifications": "Hier wählst du, welche Ordner neue E-Mails melden, legst Ruhezeiten fest und schaltest Push-Benachrichtigungen ein.",
+    "tabSharing": "Hier siehst du, was andere mit dir teilen und was du teilst, und beendest Freigaben."
   },
   "archiveTags": {
     "title": "„{folder}“ als Tags archivieren",
@@ -5675,8 +5771,6 @@
       "youAre": "Du bist {role} als {account}.",
       "me": "(du)",
       "invitedState": "Eingeladen: {id}",
-      "roleOf": "Rolle von {person}",
-      "remove": "{person} entfernen",
       "invite": "Jemanden einladen",
       "notices": "Änderungshinweise im Chat",
       "noticesHint": "Schreibt eine kurze Zusammenfassung in den Raum des Boards, wenn Karten hinzukommen, verschoben oder erledigt werden.",
@@ -5692,12 +5786,7 @@
       "conflict": "Jemand anderes hat dieselbe Karte gleichzeitig geändert: Diese Änderung wurde behalten.",
       "moveLost": "{name} hat „{title}“ gleichzeitig verschoben; die Karte bleibt in {column}.",
       "gone": "Du bist nicht mehr auf einem geteilten Board: Die Karten wurden als deine eigene Liste behalten.",
-      "roles": {
-        "owner": "Eigentümer",
-        "manager": "Verwalter",
-        "member": "Mitglied",
-        "viewer": "Betrachter"
-      }
+      "needsChatServer": "Boards teilen braucht Chat: Bitte deinen Administrator, Chat einzuschalten."
     },
     "marks": {
       "edit": "Labels & Meilensteine",
@@ -6677,10 +6766,7 @@
       "title": "„{name}“ teilen",
       "people": "Personen auf diesem Server",
       "peopleHint": "Sie sehen es unter Mit mir geteilt und können es öffnen und herunterladen, aber nicht ändern.",
-      "login": "Ihre Adresse",
-      "loginPlaceholder": "name@example.com",
       "share": "Teilen",
-      "readOnly": "Kann ansehen",
       "stopSharing": "Nicht mehr mit {login} teilen",
       "sharedWith": "Mit {login} geteilt",
       "publicLinks": "Öffentliche Links",
@@ -7046,5 +7132,58 @@
     "fix": "Beheben",
     "details": "Details",
     "dismiss": "Ausblenden"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Nur belegte Zeiten",
+      "view": "Kann ansehen",
+      "edit": "Kann bearbeiten",
+      "manage": "Kann verwalten",
+      "owner": "Eigentümer"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Sieht, wann du belegt bist, nie Titel, Orte, Notizen oder Gäste",
+        "view": "Sieht jeden Termin mit Notizen und Gästen",
+        "edit": "Legt außerdem Termine an, ändert und löscht sie"
+      },
+      "board": {
+        "view": "Sieht die Karten",
+        "edit": "Legt Karten an, ändert und verschiebt sie",
+        "manage": "Auch Spalten und wer auf dem Board ist",
+        "owner": "Alles, auch wer es noch besitzt"
+      },
+      "files": {
+        "view": "Öffnet und lädt herunter, kann nichts ändern"
+      },
+      "mailbox": {
+        "view": "Liest die Mails und markiert sie gelesen oder ungelesen",
+        "edit": "Ändert, verschiebt und löscht auch Mails und sendet als das Postfach"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "einen Kalender",
+        "files": "Dateien",
+        "mailbox": "ein geteiltes Postfach"
+      },
+      "youShare": "Ihr teilt {where}",
+      "contact": "Kontakt",
+      "typed": "Mit {who} teilen"
+    },
+    "dialog": {
+      "person": "Teilen mit",
+      "personPlaceholder": "Name oder Adresse (name@example.com)",
+      "personMatrixPlaceholder": "Name, Matrix-ID oder Adresse",
+      "level": "Zugriff",
+      "levelOf": "Zugriff für {who}",
+      "add": "Hinzufügen",
+      "remove": "{who} entfernen",
+      "you": "(du)",
+      "invitedState": "Eingeladen: {who}",
+      "removing": "Wird entfernt…",
+      "unknownLevel": "Andere",
+      "allSharing": "Alles, was du teilst"
+    }
   }
 }

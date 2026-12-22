@@ -67,9 +67,12 @@ describe("Administration: shared mailboxes", () => {
     renderSection();
     const card = (await screen.findByText("team@example.com")).closest("[data-testid=shared-mailbox]")!.parentElement!;
     expect(within(card).getByText("1 of 20")).toBeDefined();
-    expect((within(card).getByLabelText("Role of bob@example.com") as HTMLSelectElement).value).toBe("read");
-    const options = within(within(card).getByLabelText("User to add")).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Choose a user", "anna@example.com", "carol@example.com"]);
+    expect((within(card).getByLabelText("Access for bob@example.com") as HTMLSelectElement).value).toBe("view");
+    const box = within(card).getByRole("combobox", { name: "Share with" });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "example" } });
+    const options = within(await within(card).findByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["anna@example.com", "carol@example.com"]);
   });
 
   it("adds a member with a role, changes a role and removes a member after asking", async () => {
@@ -77,14 +80,14 @@ describe("Administration: shared mailboxes", () => {
     renderSection();
     await screen.findByText("team@example.com");
 
-    fireEvent.change(screen.getByLabelText("User to add"), { target: { value: "carol@example.com" } });
-    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "send" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Share with" }), { target: { value: "carol@example.com" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Access" }), { target: { value: "edit" } });
     fireEvent.click(screen.getByRole("button", { name: "Add member" }));
     await waitFor(() => expect(callsTo(fetchMock, "PUT", "/admin/shared-mailboxes/3/members/carol%40example.com")).toHaveLength(1));
     const add = callsTo(fetchMock, "PUT", "/admin/shared-mailboxes/3/members/carol%40example.com")[0];
     expect(JSON.parse(String(add[1]?.body))).toEqual({ role: "send" });
 
-    fireEvent.change(screen.getByLabelText("Role of bob@example.com"), { target: { value: "send" } });
+    fireEvent.change(screen.getByLabelText("Access for bob@example.com"), { target: { value: "edit" } });
     await waitFor(() => expect(callsTo(fetchMock, "PUT", "/admin/shared-mailboxes/3/members/bob%40example.com")).toHaveLength(1));
 
     fireEvent.click(screen.getByRole("button", { name: "Remove bob@example.com" }));

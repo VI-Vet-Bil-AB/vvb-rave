@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Copy, Link2, Loader2, Lock, Trash2, UserPlus, X } from "lucide-react";
-import { Dialog } from "@/components/ui/Dialog";
+import { Copy, Link2, Loader2, Lock, Trash2, UserPlus } from "lucide-react";
+import { AddPerson, MemberList, ShareDialog as SharingDialog, type ShareMember } from "@/components/sharing/ShareDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCreateLink, useItemSharing, useRemoveShare, useRevokeLink, useShareWith, linkUrl } from "@/hooks/useFileSharing";
@@ -37,7 +37,8 @@ function LinkFacts({ link }: { link: LinkEntry }) {
   );
 }
 
-function LinkRow({ link }: { link: LinkEntry }) {
+/** One public link: its address, facts, Copy and Revoke (also in Settings → Sharing). */
+export function LinkRow({ link, label }: { link: LinkEntry; /** What it links to (lists of every link). */ label?: string }) {
   const t = useTranslations("files.share");
   const revoke = useRevokeLink();
   const url = linkUrl(link.token);
@@ -45,6 +46,7 @@ function LinkRow({ link }: { link: LinkEntry }) {
     <li className="flex items-center gap-2 py-2" data-testid="share-link-row">
       <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
+        {label && <span className="block truncate text-sm">{label}</span>}
         <span className="block truncate font-mono text-xs">{url}</span>
         <LinkFacts link={link} />
       </span>
@@ -128,37 +130,20 @@ function NewLinkForm({ id, settings }: { id: number; settings: SharingSettings }
 }
 
 /**
- * *Share…* of a file or folder of My files: its public links (made,
- * copied, revoked here) and the users of this server it is shared with
- * (read-only).
+ * *Share…* of a file or folder of My files (the shared ShareDialog): the
+ * users of this server it is shared with (Can view: read-only, the only
+ * level Files has), and its public links (made, copied, revoked here).
  */
 export function ShareDialog({ item, onClose }: { item: { id: number; name: string }; onClose: () => void }) {
   const t = useTranslations("files.share");
-  const tc = useTranslations("common");
   const q = useItemSharing(item.id);
   const shareWith = useShareWith();
   const remove = useRemoveShare();
-  const [login, setLogin] = useState("");
   const settings = q.data?.settings;
-
-  const addUser = (e: FormEvent) => {
-    e.preventDefault();
-    const l = login.trim();
-    if (!l) return;
-    shareWith.mutate(
-      { id: item.id, login: l },
-      {
-        onSuccess: () => {
-          setLogin("");
-          toast.success(t("sharedWith", { login: l }));
-        },
-        onError: (err) => toast.error(errorMessage(err)),
-      },
-    );
-  };
+  const members: ShareMember[] = (q.data?.shares ?? []).map((s) => ({ key: s.id, who: s.login, level: "view" }));
 
   return (
-    <Dialog title={t("title", { name: item.name })} onClose={onClose} size="lg" testId="share-dialog" footer={<Button variant="outline" onClick={onClose}>{tc("close")}</Button>}>
+    <SharingDialog title={t("title", { name: item.name })} onClose={onClose} size="lg" testId="share-dialog">
       {q.isLoading || !settings ? (
         <div className="flex justify-center p-6">
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -169,33 +154,34 @@ export function ShareDialog({ item, onClose }: { item: { id: number; name: strin
             <section aria-labelledby="share-users">
               <h3 id="share-users" className="text-sm font-semibold">{t("people")}</h3>
               <p className="mb-2 text-xs text-muted-foreground">{t("peopleHint")}</p>
-              <form onSubmit={addUser} className="flex gap-2">
-                <Input
-                  type="email"
-                  value={login}
-                  onChange={(e) => setLogin(e.target.value)}
-                  placeholder={t("loginPlaceholder")}
-                  aria-label={t("login")}
-                  data-testid="share-login"
+              <AddPerson
+                kind="files"
+                source={{ type: "server" }}
+                levels={[]}
+                exclude={members.map((m) => m.who)}
+                submitLabel={t("share")}
+                submitIcon={<UserPlus className="size-4" />}
+                inputTestId="share-login"
+                submitTestId="share-add-user"
+                onAdd={(login) =>
+                  shareWith.mutateAsync({ id: item.id, login }).then(
+                    () => toast.success(t("sharedWith", { login })),
+                    (err: unknown) => {
+                      toast.error(errorMessage(err));
+                      throw err;
+                    },
+                  )
+                }
+              />
+              <div className="mt-2">
+                <MemberList
+                  kind="files"
+                  members={members}
+                  rowTestId="share-user-row"
+                  removeLabel={(m) => t("stopSharing", { login: m.who })}
+                  onRemove={(m) => remove.mutate(m.key)}
                 />
-                <Button type="submit" disabled={!login.trim() || shareWith.isPending} data-testid="share-add-user">
-                  <UserPlus className="size-4" />
-                  {t("share")}
-                </Button>
-              </form>
-              {(q.data?.shares.length ?? 0) > 0 && (
-                <ul className="mt-2 divide-y divide-border">
-                  {q.data!.shares.map((s) => (
-                    <li key={s.id} className="flex items-center gap-2 py-2 text-sm" data-testid="share-user-row">
-                      <span className="min-w-0 flex-1 truncate">{s.login}</span>
-                      <span className="text-xs text-muted-foreground">{t("readOnly")}</span>
-                      <Button variant="ghost" size="icon-sm" aria-label={t("stopSharing", { login: s.login })} title={t("stopSharing", { login: s.login })} onClick={() => remove.mutate(s.id)}>
-                        <X className="size-4" />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              </div>
             </section>
           )}
           {settings.public_links && (
@@ -219,6 +205,6 @@ export function ShareDialog({ item, onClose }: { item: { id: number; name: strin
           )}
         </div>
       )}
-    </Dialog>
+    </SharingDialog>
   );
 }

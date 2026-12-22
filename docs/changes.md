@@ -338,6 +338,20 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   changes are audited with the MCP activity (`webhook_changed`). A password change pauses the
   user's hooks, `shutdown_user` too; a hook can be tied to an agent token and is turned off when it
   is revoked. `WEBHOOKS_ENABLED=false` and `DEMO_MODE` turn it off.
+- **Sharing** (Settings → Sharing): one vocabulary over each kind's stored roles
+  (`crate::sharing::Level`, `lib/sharing.ts`: calendar `freebusy`/`read`/`write` → busy/view/edit,
+  board `viewer`/`member`/`manager`/`owner` → view/edit/manage/owner, Files `read` → view,
+  shared mailbox `read`/`send` → view/edit; nothing stored changes, no migration). One share
+  dialog (`components/sharing/ShareDialog.tsx`: `MemberList`, `AddPerson`, `PersonPicker`) for
+  calendars, Files, boards and the admin's shared-mailbox members. `GET /api/sharing/people?q=`
+  suggests people by login prefix only from the user's own `calendar_shares` (both directions),
+  `file_shares` (both directions) and co-members of their shared mailboxes, never the `users`
+  table, so it cannot enumerate the server; `GET /api/sharing` is the overview (`with_me`,
+  `by_me`, `links`, built from the existing tables, board lists and Files share views in
+  `crate::files::share_views`). Both refuse agent sessions (`SHARING_NOT_FOR_AGENTS`) and are
+  hidden in `DEMO_MODE`. `DELETE /api/calendar/calendars/{id}/members` removes every member at
+  once, one log entry each. `#/calendar?calendar=share:<id>|rave:<id>` opens the calendar with
+  that calendar marked in the quick list.
 - **Apps & access** (Settings → Apps & access): every row of `app_tokens` (agent tokens, OAuth
   connections, CalDAV and WebDAV app passwords, badge tokens) in one list with its `kind`, made
   from one *Give access* chooser. Any of them may have an absolute end date (`expires_at`, V023,

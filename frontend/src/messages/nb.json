@@ -1195,7 +1195,8 @@
       "about": "Om Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notater"
+      "notes": "Notater",
+      "sharing": "Deling"
     },
     "panel": {
       "title": "Innstillinger",
@@ -1777,6 +1778,51 @@
         "label": "Ta vare på aktivitet i",
         "description": "Hvor mange dager aktivitetsloggen tas vare på",
         "keywords": "lagring, dager, historikk"
+      },
+      "sharingOverview": {
+        "label": "Deling",
+        "description": "Alt som er delt med deg, og alt du deler",
+        "keywords": "del, deling, delt, tillatelser, tilgang, hvem kan se, oversikt"
+      },
+      "sharedWithMe": {
+        "label": "Delt med meg",
+        "description": "Kalendere, tavler, filer og postkasser andre deler med deg",
+        "keywords": "delt med meg, forlat, invitasjoner, bli med"
+      },
+      "whatIShare": {
+        "label": "Det jeg deler",
+        "description": "Hvem som har tilgang til kalenderne, tavlene og filene dine",
+        "keywords": "det jeg deler, delt av meg, slutt å dele, tilbakekall, medlemmer, personer, tillatelser"
+      },
+      "publicLinks": {
+        "label": "Offentlige lenker",
+        "description": "Lenker til filene dine som alle med lenken kan åpne",
+        "keywords": "offentlig lenke, lenke, nedlastingslenke, passord, utløp, tilbakekall"
+      },
+      "calendarSharing": {
+        "label": "Del kalendere",
+        "description": "Del en kalender fra ⋯-menyen i kalenderlisten",
+        "keywords": "del kalender, kalendermedlemmer, ledig/opptatt, opptatt, familiekalender"
+      },
+      "boardSharing": {
+        "label": "Del tavler",
+        "description": "Del en oppgaveliste som tavle med Del… i Oppgaver; krever chat",
+        "keywords": "del tavle, tavlemedlemmer, kanban, oppgaveliste, delte oppgaver"
+      },
+      "fileSharing": {
+        "label": "Del filer",
+        "description": "Del en fil eller mappe med personer på denne serveren med Del… i Filer",
+        "keywords": "del fil, del mappe, filer, delt mappe"
+      },
+      "sharedMailboxes": {
+        "label": "Delte postkasser",
+        "description": "Postkasser flere brukere leser, som info@, og hvem som kan sende som dem",
+        "keywords": "delt postkasse, teampostkasse, info, medlemmer, send som, gruppepostkasse"
+      },
+      "chatBoardSharing": {
+        "label": "Delte tavler",
+        "description": "Tavler deles via chatten; alt du deler er under Deling",
+        "keywords": "del tavle, tavle, kanban, oppgaver, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} av {max}",
         "noMembers": "Ingen medlemmer ennå.",
         "pendingRemoval": "Fjernes",
-        "roleFor": "Rolle for {login}",
-        "role": "Rolle",
-        "roleRead": "Lese",
-        "roleSend": "Lese og sende",
-        "roleHint": "Lese: lese og merke som lest (lesestatus er felles). Lese og sende: også flagge, flytte, slette, sortere i mapper og sende som postkassen.",
+        "roleHint": "Kan se: lese og merke som lest (lesestatus er felles). Kan redigere: også flagge, flytte, slette, arkivere i mapper og sende som postkassen.",
         "removeMember": "Fjern {login}",
         "remove": "Fjern",
         "confirmRemove": "Fjerne {login} fra {name}? Deres kopi av postkassen forsvinner med en gang.",
         "removedToast": "{login} fjernet",
-        "memberLogin": "Bruker som skal legges til",
-        "chooseUser": "Velg en bruker",
         "addMember": "Legg til medlem",
         "addedToast": "{login} lagt til",
         "accounts": "Tilkoblede kontoer",
@@ -3131,6 +3171,70 @@
         "description": "Eldre oppføringer og meldingsdetaljene deres fjernes. Det endrer aldri hva som hentes, ryddes eller speiles.",
         "days": "{count, plural, one {# dag} other {# dager}}"
       }
+    },
+    "sharing": {
+      "title": "Deling",
+      "description": "Det andre deler med deg, og det du deler: kalendere, tavler, filer og delte postbokser.",
+      "loading": "Laster inn deling…",
+      "loadFailed": "Kunne ikke laste inn deling: {error}",
+      "withMe": "Delt med meg",
+      "withMeHint": "Det andre gir deg tilgang til.",
+      "withMeEmpty": "Ingenting er delt med deg ennå.",
+      "byMe": "Det jeg deler",
+      "byMeHint": "Hvem som har tilgang til tingene dine, og på hvilket nivå.",
+      "byMeEmpty": "Du deler ingenting ennå.",
+      "links": "Offentlige lenker",
+      "linksHint": "Alle med en av disse lenkene kan åpne det til den utløper eller du trekker den tilbake.",
+      "linksEmpty": "Ingen offentlige lenker.",
+      "linkGone": "(elementet slettet)",
+      "kinds": {
+        "mailbox": "Delte postbokser",
+        "calendar": "Kalendere",
+        "board": "Tavler",
+        "files": "Filer"
+      },
+      "open": "Åpne",
+      "askAdmin": "Be en administrator fjerne deg",
+      "leave": "Forlat",
+      "leaveOf": "Forlat {name}",
+      "peopleButton": "Personer…",
+      "peopleOf": "Personer på {name}",
+      "people": "{count, plural, one {# person} other {# personer}}",
+      "sharedOn": "Delt {date}",
+      "removeFromList": "Fjern fra listen min",
+      "removeFromListOf": "Fjern {name} fra listen min",
+      "unnamedBoard": "Tavle uten navn",
+      "invited": "Invitasjon",
+      "invitedBy": "Invitasjon fra {who}",
+      "join": "Bli med",
+      "joinOf": "Bli med i {name}",
+      "decline": "Avslå",
+      "declineOf": "Avslå {name}",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} og {count} til",
+      "manage": "Administrer…",
+      "manageOf": "Administrer deling av {name}",
+      "stop": "Slutt å dele",
+      "stopOf": "Slutt å dele {name}",
+      "stopTitle": "Slutte å dele {name}?",
+      "stopCalendarMessage": "{count, plural, one {Personen den er delt med, mister den med en gang.} other {De # personene den er delt med, mister den med en gang.}} Hver fjerning står i kalenderens logg.",
+      "openInFiles": "Åpne i Filer",
+      "where": "Hvor du deler",
+      "whereHint": "Hver slags ting deles fra sin egen app.",
+      "howCalendar": "Fra kalenderens ⋯-meny i listen Kalendere → Del.",
+      "howBoard": "Fra en oppgavelistes Del-knapp: listen blir en tavle i chatten.",
+      "boardNeedsChatOn": "Deling av tavler krever chat: slå på chat i Innstillinger → Chat.",
+      "boardNeedsChat": "Deling av tavler krever chat: be administratoren din slå på chat.",
+      "howFiles": "Fra en fils eller mappes ⋯-meny i Filer → Del.",
+      "howMailbox": "En administrator gir tilgang til delte postbokser.",
+      "howMailboxAdmin": "Delte postbokser administreres under Administrasjon → Brukere.",
+      "openCalendar": "Åpne Kalender",
+      "openTasks": "Åpne Oppgaver",
+      "openUsers": "Åpne Brukere",
+      "pointerTitle": "Deling",
+      "pointerCalendar": "Dele en kalender",
+      "pointerBoard": "Dele en tavle",
+      "allSharing": "All delingen din"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Medlemmer",
       "logTab": "Logg",
       "notice": "Medlemmer ser alle hendelser i kalenderen, med notater og gjester. Medlemmer som kan redigere, kan også legge til, endre og slette hendelser.",
-      "login": "Pålogging",
-      "loginPlaceholder": "navn@example.com",
-      "role": "Rolle",
-      "roleOf": "Rolle for {login}",
-      "roleRead": "Lese",
-      "roleWrite": "Lese og redigere",
-      "roleFreebusy": "Bare ledig/opptatt",
       "noticeFreebusy": "Bare ledig/opptatt: medlemmet ser når du er opptatt eller foreløpig opptatt i kalenderen, aldri titler, steder, notater eller gjester. Medlemmet kan ikke endre noe.",
       "busy": "Opptatt",
       "tentative": "Foreløpig",
       "freebusyEvent": "Bare ledig/opptatt-tider deles med deg.",
       "availability": "Tilgjengelighet",
-      "add": "Legg til",
       "members": "Medlemmer",
       "noMembers": "Ikke delt med noen ennå.",
-      "removeOf": "Fjern {login}",
       "addFailed": "Kunne ikke dele kalenderen: {error}",
       "saveFailed": "Kunne ikke lagre: {error}",
       "logEmpty": "Ingenting har skjedd ennå.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Her ser du postboksene som er logget inn i Rave i denne nettleseren, logger inn i en annen og logger ut.",
     "tabSecurity": "Her bytter du passord og administrerer totrinnsinnlogging, passnøkler og innloggede enheter.",
     "tabAccess": "Her gir du apper, AI-agenter og enheter tilgang til din Rave uten passordet ditt, og ser og tilbakekaller det som har tilgang.",
-    "tabNotifications": "Her velger du hvilke mapper som varsler om ny e-post, stiller inn stille timer og slår på push-varsler."
+    "tabNotifications": "Her velger du hvilke mapper som varsler om ny e-post, stiller inn stille timer og slår på push-varsler.",
+    "tabSharing": "Her ser du hva andre deler med deg og hva du deler, og slutter å dele."
   },
   "archiveTags": {
     "title": "Arkiver «{folder}» som etiketter",
@@ -5675,8 +5771,6 @@
       "youAre": "Du er {role} som {account}.",
       "me": "(deg)",
       "invitedState": "Invitert: {id}",
-      "roleOf": "Rolle for {person}",
-      "remove": "Fjern {person}",
       "invite": "Inviter noen",
       "notices": "Endringsvarsler i chatten",
       "noticesHint": "Skriver et kort sammendrag i tavlens rom når kort legges til, flyttes eller blir ferdige.",
@@ -5692,12 +5786,7 @@
       "conflict": "Noen andre endret det samme kortet samtidig: endringen deres ble beholdt.",
       "moveLost": "{name} flyttet «{title}» samtidig; det blir i {column}.",
       "gone": "Du er ikke lenger med på en delt tavle: kortene ble beholdt som din egen liste.",
-      "roles": {
-        "owner": "Eier",
-        "manager": "Ansvarlig",
-        "member": "Medlem",
-        "viewer": "Leser"
-      }
+      "needsChatServer": "Deling av tavler krever chat: be administratoren din slå på chat."
     },
     "marks": {
       "edit": "Etiketter og milepæler",
@@ -6677,10 +6766,7 @@
       "title": "Del «{name}»",
       "people": "Personer på denne serveren",
       "peopleHint": "De ser den under Delt med meg og kan åpne og laste den ned, ikke endre den.",
-      "login": "Adressen deres",
-      "loginPlaceholder": "navn@example.com",
       "share": "Del",
-      "readOnly": "Kan se",
       "stopSharing": "Slutt å dele med {login}",
       "sharedWith": "Delt med {login}",
       "publicLinks": "Offentlige lenker",
@@ -7046,5 +7132,58 @@
     "fix": "Fiks",
     "details": "Detaljer",
     "dismiss": "Skjul"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Bare opptatte tider",
+      "view": "Kan se",
+      "edit": "Kan redigere",
+      "manage": "Kan administrere",
+      "owner": "Eier"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ser når du er opptatt, aldri titler, steder, notater eller gjester",
+        "view": "Ser hver hendelse, med notater og gjester",
+        "edit": "Legger også til, endrer og sletter hendelser"
+      },
+      "board": {
+        "view": "Ser kortene",
+        "edit": "Legger til, endrer og flytter kort",
+        "manage": "Også kolonner og hvem som er med på tavlen",
+        "owner": "Alt, også hvem andre som eier den"
+      },
+      "files": {
+        "view": "Åpner og laster ned, kan ikke endre"
+      },
+      "mailbox": {
+        "view": "Leser posten og merker den lest eller ulest",
+        "edit": "Endrer, arkiverer og sletter også post, og sender som postkassen"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "en kalender",
+        "files": "filer",
+        "mailbox": "en delt postkasse"
+      },
+      "youShare": "Dere deler {where}",
+      "contact": "Kontakt",
+      "typed": "Del med {who}"
+    },
+    "dialog": {
+      "person": "Del med",
+      "personPlaceholder": "Navn eller adresse (navn@example.com)",
+      "personMatrixPlaceholder": "Navn, Matrix-ID eller adresse",
+      "level": "Tilgang",
+      "levelOf": "Tilgang for {who}",
+      "add": "Legg til",
+      "remove": "Fjern {who}",
+      "you": "(deg)",
+      "invitedState": "Invitert: {who}",
+      "removing": "Fjernes…",
+      "unknownLevel": "Annen",
+      "allSharing": "Alt du deler"
+    }
   }
 }

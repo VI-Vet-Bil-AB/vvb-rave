@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DropdownMenu, Popover } from "radix-ui";
 import { Layers, MoreHorizontal, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { useDeleteOwnCalendar, useOwnCalendarEditor } from "./OwnCalendarDialog";
 import { useCalendarShareEditor } from "./CalendarShareDialog";
+import { useUiStore } from "@/stores/useUiStore";
 
 const ITEM_CLASS = "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent";
 
@@ -138,9 +139,12 @@ function QuickRow({
   onToggle,
   onOnly,
   onEdit,
+  focused = false,
 }: {
   calendar: QuickCalendar & { label: string };
   shown: boolean;
+  /** Pointed at from elsewhere (#/calendar?calendar=): marked and scrolled to. */
+  focused?: boolean;
   onToggle: (shown: boolean) => void;
   onOnly: () => void;
   /** One of Rave's own calendars: rename and recolour it. */
@@ -156,7 +160,12 @@ function QuickRow({
   const setDefault = useUpdateCalendar();
   const deleteOwn = useDeleteOwnCalendar();
   return (
-    <li className="flex items-center gap-1 rounded-md hover:bg-accent/60" data-testid="quick-calendar-row">
+    <li
+      ref={focused ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
+      className={cn("flex items-center gap-1 rounded-md hover:bg-accent/60", focused && "bg-accent ring-2 ring-primary/60")}
+      data-testid="quick-calendar-row"
+      data-focused={focused || undefined}
+    >
       <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-sm">
         <input type="checkbox" checked={shown} onChange={(e) => onToggle(e.target.checked)} className="size-4 shrink-0" />
         <span
@@ -253,6 +262,16 @@ export function CalendarQuickList({ className }: { className?: string }) {
   const title = useGroupTitle();
   const allKeys = useMemo(() => groups.flatMap((g) => g.calendars.map((c) => c.key)), [groups]);
   const anyHidden = allKeys.some((k) => hidden.has(k));
+  const focus = useUiStore((s) => s.calendarFocus);
+  const focusShown = focus !== null && allKeys.includes(focus);
+  // A calendar pointed at (from Settings → Sharing) is shown, marked for a
+  // few seconds, then let go.
+  useEffect(() => {
+    if (!focus || !focusShown) return;
+    if (hidden.has(focus)) setShown(focus, true);
+    const t = setTimeout(() => useUiStore.getState().setCalendarFocus(null), 4000);
+    return () => clearTimeout(t);
+  }, [focus, focusShown, hidden, setShown]);
 
   return (
     <div className={cn("flex flex-col gap-2", className)} data-testid="calendar-quick-list">
@@ -272,6 +291,7 @@ export function CalendarQuickList({ className }: { className?: string }) {
                   onToggle={(on) => setShown(c.key, on)}
                   onOnly={() => setHidden(allKeys.filter((k) => k !== c.key))}
                   onEdit={c.own ? () => edit(c.own!) : undefined}
+                  focused={c.key === focus}
                 />
               ))}
             </ul>
@@ -304,8 +324,16 @@ export function CalendarQuickListButton({ className }: { className?: string }) {
   const hidden = useQuickHiddenCalendars();
   const count = groups.reduce((n, g) => n + g.calendars.filter((c) => hidden.has(c.key)).length, 0);
   const label = count > 0 ? t("buttonHidden", { count }) : t("button");
+  const focus = useUiStore((s) => s.calendarFocus);
+  const [open, setOpen] = useState(false);
+  const [lastFocus, setLastFocus] = useState(focus);
+  // Pointed at a calendar: the popover opens on it.
+  if (focus !== lastFocus) {
+    setLastFocus(focus);
+    if (focus) setOpen(true);
+  }
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <Button variant="outline" size="sm" className={cn("relative gap-1.5", className)} aria-label={label} title={label}>
           <Layers className="size-4" />

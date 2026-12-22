@@ -96,6 +96,7 @@ pub mod video_preview;
 pub mod task_marks;
 pub mod send;
 pub mod shared_mailboxes;
+pub mod sharing;
 pub mod share_target;
 pub mod sessions;
 pub mod setup;
@@ -651,6 +652,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(files_immich::routes())
         .merge(files_import::routes())
         .merge(files_share::routes())
+        .merge(sharing::routes())
         .merge(notebook::routes())
         .merge(notebook_capture::routes());
 

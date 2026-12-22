@@ -111,7 +111,7 @@ describe("urlState", () => {
     expect(hashToView("#/tasks/x/y")).toEqual({ ...DEFAULT_VIEW, viewMode: "tasks" });
   });
   it("round-trips the Files view and its places", () => {
-    for (const place of [null, "12", "recent", "trash", "mail", "chat", "search:type:pdf tag:\"to do\" budget"]) {
+    for (const place of [null, "12", "recent", "trash", "mail", "chat", "immich", "shared", "sharing", "search:type:pdf tag:\"to do\" budget"]) {
       const v = { ...DEFAULT_VIEW, viewMode: "files" as const, filesPlace: place };
       expect(hashToView(viewToHash(v))).toEqual(v);
     }
@@ -119,5 +119,12 @@ describe("urlState", () => {
     expect(viewToHash({ ...DEFAULT_VIEW, viewMode: "files", filesPlace: "search:a b" })).toBe("#/files/search?q=a%20b");
     // Anything else: the top of My files.
     expect(hashToView("#/files/x")).toEqual({ ...DEFAULT_VIEW, viewMode: "files" });
+  });
+  it("reads a calendar to point at once, and never keeps it in the URL", () => {
+    const share = "0123456789abcdef0123456789abcdef";
+    expect(hashToView(`#/calendar?calendar=share:${share}`)).toEqual({ ...DEFAULT_VIEW, viewMode: "calendar", calendarFocus: `share:${share}` });
+    expect(hashToView("#/calendar?calendar=rave:7")?.calendarFocus).toBe("rave:7");
+    expect(hashToView("#/calendar?calendar=share:x")).toEqual({ ...DEFAULT_VIEW, viewMode: "calendar" });
+    expect(viewToHash({ ...DEFAULT_VIEW, viewMode: "calendar", calendarFocus: "rave:7" })).toBe("#/calendar");
   });
 });

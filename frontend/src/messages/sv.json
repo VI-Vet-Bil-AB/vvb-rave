@@ -1195,7 +1195,8 @@
       "about": "Om Rave",
       "chat": "Chatt",
       "webhooks": "Webhooks",
-      "notes": "Anteckningar"
+      "notes": "Anteckningar",
+      "sharing": "Delning"
     },
     "panel": {
       "title": "Inställningar",
@@ -1777,6 +1778,51 @@
         "label": "Spara aktivitet i",
         "description": "Hur många dagar aktivitetsloggen sparas",
         "keywords": "lagring, dagar, historik"
+      },
+      "sharingOverview": {
+        "label": "Delning",
+        "description": "Allt som delas med dig och allt du delar",
+        "keywords": "dela, delning, delad, delat, behörighet, åtkomst, vem kan se, översikt"
+      },
+      "sharedWithMe": {
+        "label": "Delat med mig",
+        "description": "Kalendrar, tavlor, filer och brevlådor som andra delar med dig",
+        "keywords": "delat med mig, lämna, inbjudningar, gå med"
+      },
+      "whatIShare": {
+        "label": "Det jag delar",
+        "description": "Vem som har åtkomst till dina kalendrar, tavlor och filer",
+        "keywords": "det jag delar, delat av mig, sluta dela, återkalla, medlemmar, personer, behörighet"
+      },
+      "publicLinks": {
+        "label": "Publika länkar",
+        "description": "Länkar till dina filer som vem som helst med länken kan öppna",
+        "keywords": "publik länk, länk, nedladdningslänk, lösenord, utgång, återkalla"
+      },
+      "calendarSharing": {
+        "label": "Dela kalendrar",
+        "description": "Dela en kalender från dess ⋯-meny i kalenderlistan",
+        "keywords": "dela kalender, kalendermedlemmar, ledig/upptagen, upptagen, familjekalender"
+      },
+      "boardSharing": {
+        "label": "Dela tavlor",
+        "description": "Dela en uppgiftslista som tavla med Dela… i Uppgifter; kräver chatt",
+        "keywords": "dela tavla, tavelmedlemmar, kanban, uppgiftslista, delade uppgifter"
+      },
+      "fileSharing": {
+        "label": "Dela filer",
+        "description": "Dela en fil eller mapp med personer på den här servern med Dela… i Filer",
+        "keywords": "dela fil, dela mapp, filer, delad mapp"
+      },
+      "sharedMailboxes": {
+        "label": "Delade brevlådor",
+        "description": "Brevlådor som flera användare läser, som info@, och vem som får skicka som dem",
+        "keywords": "delad brevlåda, teambrevlåda, info, medlemmar, skicka som, gruppbrevlåda"
+      },
+      "chatBoardSharing": {
+        "label": "Delade tavlor",
+        "description": "Tavlor delas via chatten; allt du delar finns under Delning",
+        "keywords": "dela tavla, tavla, kanban, uppgifter, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} av {max}",
         "noMembers": "Inga medlemmar ännu.",
         "pendingRemoval": "Tas bort",
-        "roleFor": "Roll för {login}",
-        "role": "Roll",
-        "roleRead": "Läsa",
-        "roleSend": "Läsa och skicka",
-        "roleHint": "Läsa: läsa och markera som läst (lässtatus är gemensam). Läsa och skicka: även flagga, flytta, ta bort, sortera i mappar och skicka som brevlådan.",
+        "roleHint": "Kan visa: läsa och markera som läst (lässtatus är gemensam). Kan ändra: även flagga, flytta, ta bort, sortera i mappar och skicka som brevlådan.",
         "removeMember": "Ta bort {login}",
         "remove": "Ta bort",
         "confirmRemove": "Ta bort {login} från {name}? Deras kopia av brevlådan försvinner direkt.",
         "removedToast": "{login} borttagen",
-        "memberLogin": "Användare att lägga till",
-        "chooseUser": "Välj en användare",
         "addMember": "Lägg till medlem",
         "addedToast": "{login} tillagd",
         "accounts": "Anslutna konton",
@@ -3131,6 +3171,70 @@
         "description": "Äldre poster och deras meddelandeuppgifter tas bort. Det ändrar aldrig vad som hämtas, rensas eller speglas.",
         "days": "{count, plural, one {# dag} other {# dagar}}"
       }
+    },
+    "sharing": {
+      "title": "Delning",
+      "description": "Det andra delar med dig och det du delar: kalendrar, tavlor, filer och delade brevlådor.",
+      "loading": "Läser in delning…",
+      "loadFailed": "Kunde inte läsa in delningen: {error}",
+      "withMe": "Delat med mig",
+      "withMeHint": "Det andra ger dig tillgång till.",
+      "withMeEmpty": "Inget delas med dig än.",
+      "byMe": "Det jag delar",
+      "byMeHint": "Vem som har tillgång till dina saker, och med vilken nivå.",
+      "byMeEmpty": "Du delar inget än.",
+      "links": "Publika länkar",
+      "linksHint": "Den som har en av länkarna kan öppna det den pekar på, tills den går ut eller du återkallar den.",
+      "linksEmpty": "Inga publika länkar.",
+      "linkGone": "(objektet raderat)",
+      "kinds": {
+        "mailbox": "Delade brevlådor",
+        "calendar": "Kalendrar",
+        "board": "Tavlor",
+        "files": "Filer"
+      },
+      "open": "Öppna",
+      "askAdmin": "Be en administratör ta bort dig",
+      "leave": "Lämna",
+      "leaveOf": "Lämna {name}",
+      "peopleButton": "Personer…",
+      "peopleOf": "Personer på {name}",
+      "people": "{count, plural, one {# person} other {# personer}}",
+      "sharedOn": "Delad {date}",
+      "removeFromList": "Ta bort från min lista",
+      "removeFromListOf": "Ta bort {name} från min lista",
+      "unnamedBoard": "Namnlös tavla",
+      "invited": "Inbjudan",
+      "invitedBy": "Inbjudan från {who}",
+      "join": "Gå med",
+      "joinOf": "Gå med i {name}",
+      "decline": "Avböj",
+      "declineOf": "Avböj {name}",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} och {count} till",
+      "manage": "Hantera…",
+      "manageOf": "Hantera delning av {name}",
+      "stop": "Sluta dela",
+      "stopOf": "Sluta dela {name}",
+      "stopTitle": "Sluta dela {name}?",
+      "stopCalendarMessage": "{count, plural, one {Personen den delas med förlorar den direkt.} other {De # personerna den delas med förlorar den direkt.}} Varje borttagning syns i kalenderns logg.",
+      "openInFiles": "Öppna i Filer",
+      "where": "Var du delar",
+      "whereHint": "Varje slags sak delas från sin egen app.",
+      "howCalendar": "Från kalenderns ⋯-meny i listan Kalendrar → Dela.",
+      "howBoard": "Från en uppgiftslistas Dela-knapp: listan blir en tavla i chatten.",
+      "boardNeedsChatOn": "Att dela tavlor kräver chatt: slå på chatten i Inställningar → Chatt.",
+      "boardNeedsChat": "Att dela tavlor kräver chatt: be din administratör slå på chatten.",
+      "howFiles": "Från en fils eller mapps ⋯-meny i Filer → Dela.",
+      "howMailbox": "En administratör ger tillgång till delade brevlådor.",
+      "howMailboxAdmin": "Delade brevlådor hanteras under Administration → Användare.",
+      "openCalendar": "Öppna Kalender",
+      "openTasks": "Öppna Uppgifter",
+      "openUsers": "Öppna Användare",
+      "pointerTitle": "Delning",
+      "pointerCalendar": "Dela en kalender",
+      "pointerBoard": "Dela en tavla",
+      "allSharing": "All din delning"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Medlemmar",
       "logTab": "Logg",
       "notice": "Medlemmar ser alla händelser i kalendern, med anteckningar och gäster. Medlemmar som får redigera kan också lägga till, ändra och ta bort händelser.",
-      "login": "Inloggning",
-      "loginPlaceholder": "namn@example.com",
-      "role": "Roll",
-      "roleOf": "Roll för {login}",
-      "roleRead": "Läsa",
-      "roleWrite": "Läsa och redigera",
-      "roleFreebusy": "Bara ledig/upptagen",
       "noticeFreebusy": "Bara ledig/upptagen: medlemmen ser när du är upptagen eller preliminärt upptagen i kalendern, aldrig rubriker, platser, anteckningar eller gäster. Hen kan inte ändra något.",
       "busy": "Upptagen",
       "tentative": "Preliminär",
       "freebusyEvent": "Bara ledig/upptagen-tider delas med dig.",
       "availability": "Tillgänglighet",
-      "add": "Lägg till",
       "members": "Medlemmar",
       "noMembers": "Inte delad med någon än.",
-      "removeOf": "Ta bort {login}",
       "addFailed": "Kunde inte dela kalendern: {error}",
       "saveFailed": "Kunde inte spara: {error}",
       "logEmpty": "Inget har hänt än.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Här ser du brevlådorna som är inloggade i Rave i den här webbläsaren, loggar in i en till och loggar ut.",
     "tabSecurity": "Här byter du lösenord och hanterar tvåstegsinloggning, nycklar och inloggade enheter.",
     "tabAccess": "Här ger du appar, AI-agenter och enheter åtkomst till din Rave utan ditt lösenord, och ser och återkallar det som har det.",
-    "tabNotifications": "Här väljer du vilka mappar som aviserar om ny e-post, ställer in tysta timmar och slår på pushnotiser."
+    "tabNotifications": "Här väljer du vilka mappar som aviserar om ny e-post, ställer in tysta timmar och slår på pushnotiser.",
+    "tabSharing": "Här ser du det andra delar med dig och det du delar, och slutar dela."
   },
   "archiveTags": {
     "title": "Arkivera ”{folder}” som taggar",
@@ -5675,8 +5771,6 @@
       "youAre": "Du är {role} som {account}.",
       "me": "(du)",
       "invitedState": "Inbjuden: {id}",
-      "roleOf": "Roll för {person}",
-      "remove": "Ta bort {person}",
       "invite": "Bjud in någon",
       "notices": "Ändringsnotiser i chatten",
       "noticesHint": "Skriver en kort sammanfattning i tavlans rum när kort läggs till, flyttas eller blir klara.",
@@ -5692,12 +5786,7 @@
       "conflict": "Någon annan ändrade samma kort samtidigt: deras ändring behölls.",
       "moveLost": "{name} flyttade ”{title}” samtidigt; det stannar i {column}.",
       "gone": "Du är inte längre med på en delad tavla: korten behölls som en egen lista.",
-      "roles": {
-        "owner": "Ägare",
-        "manager": "Ansvarig",
-        "member": "Medlem",
-        "viewer": "Läsare"
-      }
+      "needsChatServer": "Att dela tavlor kräver chatt: be din administratör slå på chatten."
     },
     "marks": {
       "edit": "Etiketter och milstolpar",
@@ -6677,10 +6766,7 @@
       "title": "Dela ”{name}”",
       "people": "Personer på den här servern",
       "peopleHint": "De ser den under Delat med mig och kan öppna och ladda ner den, inte ändra den.",
-      "login": "Deras adress",
-      "loginPlaceholder": "namn@example.com",
       "share": "Dela",
-      "readOnly": "Kan visa",
       "stopSharing": "Sluta dela med {login}",
       "sharedWith": "Delad med {login}",
       "publicLinks": "Publika länkar",
@@ -7046,5 +7132,58 @@
     "fix": "Åtgärda",
     "details": "Detaljer",
     "dismiss": "Dölj"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Bara upptagen-tider",
+      "view": "Kan visa",
+      "edit": "Kan ändra",
+      "manage": "Kan hantera",
+      "owner": "Ägare"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Ser när du är upptagen, aldrig rubriker, platser, anteckningar eller gäster",
+        "view": "Ser varje händelse, med anteckningar och gäster",
+        "edit": "Lägger också till, ändrar och tar bort händelser"
+      },
+      "board": {
+        "view": "Ser korten",
+        "edit": "Lägger till, ändrar och flyttar kort",
+        "manage": "Även kolumner och vilka som är med på tavlan",
+        "owner": "Allt, även vilka fler som äger den"
+      },
+      "files": {
+        "view": "Öppnar och laddar ner, kan inte ändra"
+      },
+      "mailbox": {
+        "view": "Läser posten och markerar den läst eller oläst",
+        "edit": "Ändrar, sorterar och tar också bort post, och skickar som brevlådan"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "en kalender",
+        "files": "filer",
+        "mailbox": "en delad brevlåda"
+      },
+      "youShare": "Ni delar {where}",
+      "contact": "Kontakt",
+      "typed": "Dela med {who}"
+    },
+    "dialog": {
+      "person": "Dela med",
+      "personPlaceholder": "Namn eller adress (namn@example.com)",
+      "personMatrixPlaceholder": "Namn, Matrix-id eller adress",
+      "level": "Åtkomst",
+      "levelOf": "Åtkomst för {who}",
+      "add": "Lägg till",
+      "remove": "Ta bort {who}",
+      "you": "(du)",
+      "invitedState": "Inbjuden: {who}",
+      "removing": "Tas bort…",
+      "unknownLevel": "Annan",
+      "allSharing": "Allt du delar"
+    }
   }
 }

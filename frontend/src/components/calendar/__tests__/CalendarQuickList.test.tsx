@@ -8,6 +8,7 @@ import { CalendarQuickList } from "../CalendarQuickList";
 import { OwnCalendarEditorHost } from "../OwnCalendarDialog";
 import { eventCalendarKeys, shownEvents, shownTasks } from "@/hooks/useCalendarQuickList";
 import { withCalendarQuick } from "@/hooks/useDisplayPreferences";
+import { useUiStore } from "@/stores/useUiStore";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), del: vi.fn() }));
 vi.mock("@/lib/api", () => ({ apiGet: api.get, apiPut: api.put, apiPost: api.post, apiPatch: vi.fn(), apiDelete: api.del }));
@@ -133,6 +134,15 @@ describe("the calendar's quick list", () => {
     await waitFor(() => expect(box("Family").checked).toBe(true));
     expect(box("Rave").checked).toBe(true);
     expect(api.put).toHaveBeenCalledWith("/settings/display", { calendar_quick_hidden: [] });
+  });
+
+  it("marks and shows a calendar pointed at from Settings → Sharing (#194)", async () => {
+    useUiStore.setState({ calendarFocus: "cal:21" });
+    setup(["cal:21"]);
+    const row = (await screen.findByText("Family")).closest("li")!;
+    expect(row.dataset.focused).toBe("true");
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/settings/display", { calendar_quick: { key: "cal:21", shown: true } }));
+    useUiStore.setState({ calendarFocus: null });
   });
 
   it("has Show all off while nothing is hidden", async () => {

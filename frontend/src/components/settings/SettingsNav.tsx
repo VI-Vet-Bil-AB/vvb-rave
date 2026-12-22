@@ -28,6 +28,7 @@ import {
   X,
   MessageCircle,
   NotebookPen,
+  Share2,
   Webhook,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,7 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   signin: CircleUser,
   security: Shield,
   access: Plug,
+  sharing: Share2,
   webhooks: Webhook,
   pgp: KeyRound,
   status: Activity,

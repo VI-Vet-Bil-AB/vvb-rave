@@ -1195,7 +1195,8 @@
       "about": "About Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notes"
+      "notes": "Notes",
+      "sharing": "Sharing"
     },
     "panel": {
       "title": "Settings",
@@ -1777,6 +1778,51 @@
         "label": "Keep activity for",
         "description": "How many days the Activity log keeps",
         "keywords": "retention, days, history"
+      },
+      "sharingOverview": {
+        "label": "Sharing",
+        "description": "Everything shared with you and everything you share",
+        "keywords": "share, sharing, shared, permissions, access, who can see, overview"
+      },
+      "sharedWithMe": {
+        "label": "Shared with me",
+        "description": "Calendars, boards, files and mailboxes others share with you",
+        "keywords": "shared with me, leave, invitations, invites, join"
+      },
+      "whatIShare": {
+        "label": "What I share",
+        "description": "Who has access to your calendars, boards and files",
+        "keywords": "what I share, shared by me, stop sharing, revoke, members, people, permissions"
+      },
+      "publicLinks": {
+        "label": "Public links",
+        "description": "Links to your files that anyone with the link can open",
+        "keywords": "public link, link, download link, password, expiry, revoke"
+      },
+      "calendarSharing": {
+        "label": "Calendar sharing",
+        "description": "Share a calendar from its ⋯ menu in the calendar list",
+        "keywords": "share calendar, calendar members, free/busy, busy times, family calendar"
+      },
+      "boardSharing": {
+        "label": "Board sharing",
+        "description": "Share a task list as a board with Share… in Tasks; needs chat",
+        "keywords": "share board, board members, kanban, task list, shared tasks"
+      },
+      "fileSharing": {
+        "label": "File sharing",
+        "description": "Share a file or folder with people on this server with Share… in Files",
+        "keywords": "share file, share folder, files, shared folder"
+      },
+      "sharedMailboxes": {
+        "label": "Shared mailboxes",
+        "description": "Mailboxes several users read, like info@, and who may send as them",
+        "keywords": "shared mailbox, team mailbox, info, members, send as, group mailbox"
+      },
+      "chatBoardSharing": {
+        "label": "Where boards are shared",
+        "description": "Boards are shared through chat; all your sharing is under Sharing",
+        "keywords": "board, tasks, matrix, sharing"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} of {max}",
         "noMembers": "No members yet.",
         "pendingRemoval": "Being removed",
-        "roleFor": "Role of {login}",
-        "role": "Role",
-        "roleRead": "Read",
-        "roleSend": "Read and send",
-        "roleHint": "Read: read and mark as read (read state is shared). Read and send: also flag, move, delete, file into folders and send as the mailbox.",
+        "roleHint": "Can view: read and mark as read (read state is shared). Can edit: also flag, move, delete, file into folders and send as the mailbox.",
         "removeMember": "Remove {login}",
         "remove": "Remove",
         "confirmRemove": "Remove {login} from {name}? Their copy of the mailbox goes at once.",
         "removedToast": "{login} removed",
-        "memberLogin": "User to add",
-        "chooseUser": "Choose a user",
         "addMember": "Add member",
         "addedToast": "{login} added",
         "accounts": "Connected accounts",
@@ -3131,6 +3171,70 @@
         "description": "Older entries and their message details are removed. This never changes what is fetched, cleaned up or mirrored.",
         "days": "{count, plural, one {# day} other {# days}}"
       }
+    },
+    "sharing": {
+      "title": "Sharing",
+      "description": "What others share with you and what you share: calendars, boards, files and shared mailboxes.",
+      "loading": "Loading sharing…",
+      "loadFailed": "Could not load your sharing: {error}",
+      "withMe": "Shared with me",
+      "withMeHint": "What others give you access to.",
+      "withMeEmpty": "Nothing is shared with you yet.",
+      "byMe": "What I share",
+      "byMeHint": "Who has access to your things, and at what level.",
+      "byMeEmpty": "You don’t share anything yet.",
+      "links": "Public links",
+      "linksHint": "Anyone with one of these links can open what it points to, until it expires or you revoke it.",
+      "linksEmpty": "No public links.",
+      "linkGone": "(item deleted)",
+      "kinds": {
+        "mailbox": "Shared mailboxes",
+        "calendar": "Calendars",
+        "board": "Boards",
+        "files": "Files"
+      },
+      "open": "Open",
+      "askAdmin": "Ask an administrator to remove you",
+      "leave": "Leave",
+      "leaveOf": "Leave {name}",
+      "peopleButton": "People…",
+      "peopleOf": "People on {name}",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "sharedOn": "Shared {date}",
+      "removeFromList": "Remove from my list",
+      "removeFromListOf": "Remove {name} from my list",
+      "unnamedBoard": "Unnamed board",
+      "invited": "Invitation",
+      "invitedBy": "Invitation from {who}",
+      "join": "Join",
+      "joinOf": "Join {name}",
+      "decline": "Decline",
+      "declineOf": "Decline {name}",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} and {count} more",
+      "manage": "Manage…",
+      "manageOf": "Manage sharing of {name}",
+      "stop": "Stop sharing",
+      "stopOf": "Stop sharing {name}",
+      "stopTitle": "Stop sharing {name}?",
+      "stopCalendarMessage": "{count, plural, one {The person it is shared with loses it at once.} other {The # people it is shared with lose it at once.}} Each removal is in the calendar’s log.",
+      "openInFiles": "Open in Files",
+      "where": "Where to share",
+      "whereHint": "Each kind of thing is shared from its own app.",
+      "howCalendar": "From the calendar’s ⋯ menu in the Calendars list → Share.",
+      "howBoard": "From a task list’s Share button: the list becomes a board on chat.",
+      "boardNeedsChatOn": "Sharing boards needs chat: switch chat on in Settings → Chat.",
+      "boardNeedsChat": "Sharing boards needs chat: ask your administrator to turn chat on.",
+      "howFiles": "From a file’s or folder’s ⋯ menu in Files → Share.",
+      "howMailbox": "An administrator gives access to shared mailboxes.",
+      "howMailboxAdmin": "Shared mailboxes are managed under Administration → Users.",
+      "openCalendar": "Open Calendar",
+      "openTasks": "Open Tasks",
+      "openUsers": "Open Users",
+      "pointerTitle": "Sharing",
+      "pointerCalendar": "Sharing a calendar",
+      "pointerBoard": "Sharing a board",
+      "allSharing": "All your sharing"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Members",
       "logTab": "Log",
       "notice": "Members see every event in this calendar, with its notes and guests. Members who can edit can also add, change and delete events.",
-      "login": "Login",
-      "loginPlaceholder": "name@example.com",
-      "role": "Role",
-      "roleOf": "Role of {login}",
-      "roleRead": "Read",
-      "roleWrite": "Read and edit",
-      "roleFreebusy": "Free/busy only",
       "noticeFreebusy": "Free/busy only: the member sees when you are busy or tentative in this calendar, never titles, places, notes or guests. They cannot change anything.",
       "busy": "Busy",
       "tentative": "Tentative",
       "freebusyEvent": "Only free/busy times are shared with you.",
       "availability": "Availability",
-      "add": "Add",
       "members": "Members",
       "noMembers": "Not shared with anyone yet.",
-      "removeOf": "Remove {login}",
       "addFailed": "Could not share the calendar: {error}",
       "saveFailed": "Could not save: {error}",
       "logEmpty": "Nothing has happened yet.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Here you see the mailboxes signed in to Rave in this browser, sign in to another one and sign out.",
     "tabSecurity": "Here you change your password and manage two-step sign-in, passkeys and signed-in devices.",
     "tabAccess": "Here you give apps, AI agents and devices access to your Rave without your password, and see and revoke what has it.",
-    "tabNotifications": "Here you choose which folders notify you of new mail, set quiet hours and turn on push notifications."
+    "tabNotifications": "Here you choose which folders notify you of new mail, set quiet hours and turn on push notifications.",
+    "tabSharing": "Here you see what others share with you and what you share, and stop sharing."
   },
   "archiveTags": {
     "title": "Archive “{folder}” as tags",
@@ -5675,8 +5771,6 @@
       "youAre": "You are {role} as {account}.",
       "me": "(you)",
       "invitedState": "Invited: {id}",
-      "roleOf": "Role of {person}",
-      "remove": "Remove {person}",
       "invite": "Invite someone",
       "notices": "Change notices in the chat",
       "noticesHint": "Posts a short summary to the board's room when cards are added, moved or done.",
@@ -5692,12 +5786,7 @@
       "conflict": "Someone else changed the same card at the same time: their change was kept.",
       "moveLost": "{name} moved “{title}” at the same time; it stays in {column}.",
       "gone": "You are no longer on a shared board: its cards were kept as a list of your own.",
-      "roles": {
-        "owner": "Owner",
-        "manager": "Manager",
-        "member": "Member",
-        "viewer": "Viewer"
-      }
+      "needsChatServer": "Sharing boards needs chat: ask your administrator to turn chat on."
     },
     "marks": {
       "edit": "Labels & milestones",
@@ -6677,10 +6766,7 @@
       "title": "Share “{name}”",
       "people": "People on this server",
       "peopleHint": "They see it under Shared with me and can open and download it, not change it.",
-      "login": "Their address",
-      "loginPlaceholder": "name@example.com",
       "share": "Share",
-      "readOnly": "Can view",
       "stopSharing": "Stop sharing with {login}",
       "sharedWith": "Shared with {login}",
       "publicLinks": "Public links",
@@ -7046,5 +7132,58 @@
     "fix": "Fix",
     "details": "Details",
     "dismiss": "Dismiss"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Busy times only",
+      "view": "Can view",
+      "edit": "Can edit",
+      "manage": "Can manage",
+      "owner": "Owner"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Sees when you are busy, never titles, places, notes or guests",
+        "view": "Sees every event, with its notes and guests",
+        "edit": "Also adds, changes and deletes events"
+      },
+      "board": {
+        "view": "Sees the cards",
+        "edit": "Adds, changes and moves cards",
+        "manage": "Also columns, and who is on the board",
+        "owner": "Everything, including who else owns it"
+      },
+      "files": {
+        "view": "Opens and downloads it, cannot change it"
+      },
+      "mailbox": {
+        "view": "Reads the mail and marks it read or unread",
+        "edit": "Also changes, files and deletes mail, and sends as the mailbox"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "a calendar",
+        "files": "files",
+        "mailbox": "a shared mailbox"
+      },
+      "youShare": "You share {where}",
+      "contact": "Contact",
+      "typed": "Share with {who}"
+    },
+    "dialog": {
+      "person": "Share with",
+      "personPlaceholder": "Name or address (name@example.com)",
+      "personMatrixPlaceholder": "Name, Matrix ID or address",
+      "level": "Access",
+      "levelOf": "Access for {who}",
+      "add": "Add",
+      "remove": "Remove {who}",
+      "you": "(you)",
+      "invitedState": "Invited: {who}",
+      "removing": "Being removed…",
+      "unknownLevel": "Other",
+      "allSharing": "All your sharing"
+    }
   }
 }

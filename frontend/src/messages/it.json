@@ -1195,7 +1195,8 @@
       "about": "Informazioni su Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Note"
+      "notes": "Note",
+      "sharing": "Condivisione"
     },
     "panel": {
       "title": "Impostazioni",
@@ -1777,6 +1778,51 @@
         "label": "Conserva l'attività per",
         "description": "Per quanti giorni viene conservato il registro attività",
         "keywords": "conservazione, giorni, cronologia"
+      },
+      "sharingOverview": {
+        "label": "Condivisione",
+        "description": "Tutto ciò che è condiviso con te e tutto ciò che condividi",
+        "keywords": "condividere, condivisione, condiviso, permessi, accesso, chi può vedere, panoramica"
+      },
+      "sharedWithMe": {
+        "label": "Condivisi con me",
+        "description": "Calendari, bacheche, file e caselle che altri condividono con te",
+        "keywords": "condivisi con me, lascia, inviti, unisciti"
+      },
+      "whatIShare": {
+        "label": "Cosa condivido",
+        "description": "Chi ha accesso ai tuoi calendari, bacheche e file",
+        "keywords": "cosa condivido, condivisi da me, smetti di condividere, revoca, membri, persone, permessi"
+      },
+      "publicLinks": {
+        "label": "Link pubblici",
+        "description": "Link ai tuoi file che chiunque abbia il link può aprire",
+        "keywords": "link pubblico, link, link di download, password, scadenza, revoca"
+      },
+      "calendarSharing": {
+        "label": "Condividere calendari",
+        "description": "Condividi un calendario dal suo menu ⋯ nell'elenco dei calendari",
+        "keywords": "condividi calendario, membri del calendario, libero/occupato, occupato, calendario di famiglia"
+      },
+      "boardSharing": {
+        "label": "Condividere bacheche",
+        "description": "Condividi un elenco di attività come bacheca con Condividi… in Attività; serve la chat",
+        "keywords": "condividi bacheca, membri della bacheca, kanban, elenco attività, attività condivise"
+      },
+      "fileSharing": {
+        "label": "Condividere file",
+        "description": "Condividi un file o una cartella con persone di questo server con Condividi… in File",
+        "keywords": "condividi file, condividi cartella, file, cartella condivisa"
+      },
+      "sharedMailboxes": {
+        "label": "Caselle condivise",
+        "description": "Caselle lette da più utenti, come info@, e chi può inviare a loro nome",
+        "keywords": "casella condivisa, casella del team, info, membri, invia come, casella di gruppo"
+      },
+      "chatBoardSharing": {
+        "label": "Bacheche condivise",
+        "description": "Le bacheche si condividono tramite la chat; tutte le condivisioni sono in Condivisione",
+        "keywords": "condividi bacheca, bacheca, kanban, attività, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} di {max}",
         "noMembers": "Ancora nessun membro.",
         "pendingRemoval": "In rimozione",
-        "roleFor": "Ruolo di {login}",
-        "role": "Ruolo",
-        "roleRead": "Lettura",
-        "roleSend": "Lettura e invio",
-        "roleHint": "Lettura: leggere e segnare come letto (lo stato di lettura è comune). Lettura e invio: anche contrassegnare, spostare, eliminare, archiviare in cartelle e inviare a nome della casella.",
+        "roleHint": "Può vedere: leggere e segnare come letto (lo stato di lettura è condiviso). Può modificare: anche contrassegnare, spostare, eliminare, archiviare in cartelle e inviare come la casella.",
         "removeMember": "Rimuovi {login}",
         "remove": "Rimuovi",
         "confirmRemove": "Rimuovere {login} da {name}? La sua copia della casella sparisce subito.",
         "removedToast": "{login} rimosso",
-        "memberLogin": "Utente da aggiungere",
-        "chooseUser": "Scegli un utente",
         "addMember": "Aggiungi membro",
         "addedToast": "{login} aggiunto",
         "accounts": "Account collegati",
@@ -3131,6 +3171,70 @@
         "description": "Le voci più vecchie e i dettagli dei loro messaggi vengono rimossi. Questo non cambia mai cosa viene scaricato, pulito o replicato.",
         "days": "{count, plural, one {# giorno} other {# giorni}}"
       }
+    },
+    "sharing": {
+      "title": "Condivisione",
+      "description": "Ciò che altri condividono con te e ciò che condividi: calendari, bacheche, file e caselle condivise.",
+      "loading": "Caricamento delle condivisioni…",
+      "loadFailed": "Impossibile caricare le condivisioni: {error}",
+      "withMe": "Condiviso con me",
+      "withMeHint": "Ciò a cui altri ti danno accesso.",
+      "withMeEmpty": "Ancora nulla è condiviso con te.",
+      "byMe": "Ciò che condivido",
+      "byMeHint": "Chi ha accesso alle tue cose e con quale livello.",
+      "byMeEmpty": "Non condividi ancora nulla.",
+      "links": "Link pubblici",
+      "linksHint": "Chiunque abbia uno di questi link può aprirlo finché non scade o lo revochi.",
+      "linksEmpty": "Nessun link pubblico.",
+      "linkGone": "(elemento eliminato)",
+      "kinds": {
+        "mailbox": "Caselle condivise",
+        "calendar": "Calendari",
+        "board": "Bacheche",
+        "files": "File"
+      },
+      "open": "Apri",
+      "askAdmin": "Chiedi a un amministratore di rimuoverti",
+      "leave": "Lascia",
+      "leaveOf": "Lascia {name}",
+      "peopleButton": "Persone…",
+      "peopleOf": "Persone in {name}",
+      "people": "{count, plural, one {# persona} other {# persone}}",
+      "sharedOn": "Condiviso il {date}",
+      "removeFromList": "Rimuovi dal mio elenco",
+      "removeFromListOf": "Rimuovi {name} dal mio elenco",
+      "unnamedBoard": "Bacheca senza nome",
+      "invited": "Invito",
+      "invitedBy": "Invito da {who}",
+      "join": "Unisciti",
+      "joinOf": "Unisciti a {name}",
+      "decline": "Rifiuta",
+      "declineOf": "Rifiuta {name}",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} e altri {count}",
+      "manage": "Gestisci…",
+      "manageOf": "Gestisci la condivisione di {name}",
+      "stop": "Smetti di condividere",
+      "stopOf": "Smetti di condividere {name}",
+      "stopTitle": "Smettere di condividere {name}?",
+      "stopCalendarMessage": "{count, plural, one {La persona con cui è condiviso lo perde subito.} other {Le # persone con cui è condiviso lo perdono subito.}} Ogni rimozione è nel registro del calendario.",
+      "openInFiles": "Apri in File",
+      "where": "Dove condividere",
+      "whereHint": "Ogni tipo si condivide dalla sua app.",
+      "howCalendar": "Dal menu ⋯ del calendario nell’elenco Calendari → Condividi.",
+      "howBoard": "Dal pulsante Condividi di un elenco di attività: l’elenco diventa una bacheca nella chat.",
+      "boardNeedsChatOn": "Condividere bacheche richiede la chat: attivala in Impostazioni → Chat.",
+      "boardNeedsChat": "Condividere bacheche richiede la chat: chiedi all’amministratore di attivarla.",
+      "howFiles": "Dal menu ⋯ di un file o cartella in File → Condividi.",
+      "howMailbox": "Un amministratore dà accesso alle caselle condivise.",
+      "howMailboxAdmin": "Le caselle condivise si gestiscono in Amministrazione → Utenti.",
+      "openCalendar": "Apri Calendario",
+      "openTasks": "Apri Attività",
+      "openUsers": "Apri Utenti",
+      "pointerTitle": "Condivisione",
+      "pointerCalendar": "Condividere un calendario",
+      "pointerBoard": "Condividere una bacheca",
+      "allSharing": "Tutte le tue condivisioni"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Membri",
       "logTab": "Registro",
       "notice": "I membri vedono tutti gli eventi di questo calendario, con note e invitati. I membri che possono modificare possono anche aggiungere, cambiare ed eliminare eventi.",
-      "login": "Nome utente",
-      "loginPlaceholder": "nome@example.com",
-      "role": "Ruolo",
-      "roleOf": "Ruolo di {login}",
-      "roleRead": "Lettura",
-      "roleWrite": "Lettura e modifica",
-      "roleFreebusy": "Solo disponibilità",
       "noticeFreebusy": "Solo disponibilità: il membro vede quando sei occupato o provvisoriamente occupato in questo calendario, mai titoli, luoghi, note o invitati. Non può modificare nulla.",
       "busy": "Occupato",
       "tentative": "Provvisorio",
       "freebusyEvent": "Con te viene condivisa solo la disponibilità.",
       "availability": "Disponibilità",
-      "add": "Aggiungi",
       "members": "Membri",
       "noMembers": "Non ancora condiviso con nessuno.",
-      "removeOf": "Rimuovi {login}",
       "addFailed": "Impossibile condividere il calendario: {error}",
       "saveFailed": "Impossibile salvare: {error}",
       "logEmpty": "Non è ancora successo nulla.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Qui vedi le caselle con accesso a Rave in questo browser, accedi a un'altra ed esci.",
     "tabSecurity": "Qui cambi la password e gestisci l'accesso in due passaggi, le passkey e i dispositivi connessi.",
     "tabAccess": "Qui dai ad app, agenti IA e dispositivi l'accesso al tuo Rave senza la tua password, e vedi e revochi ciò che vi accede.",
-    "tabNotifications": "Qui scegli quali cartelle avvisano della nuova posta, imposti le ore di silenzio e attivi le notifiche push."
+    "tabNotifications": "Qui scegli quali cartelle avvisano della nuova posta, imposti le ore di silenzio e attivi le notifiche push.",
+    "tabSharing": "Qui vedi ciò che altri condividono con te e ciò che condividi, e smetti di condividere."
   },
   "archiveTags": {
     "title": "Archivia “{folder}” come etichette",
@@ -5675,8 +5771,6 @@
       "youAre": "Sei {role} come {account}.",
       "me": "(tu)",
       "invitedState": "Invitato: {id}",
-      "roleOf": "Ruolo di {person}",
-      "remove": "Rimuovi {person}",
       "invite": "Invita qualcuno",
       "notices": "Avvisi di modifica nella chat",
       "noticesHint": "Pubblica un breve riepilogo nella stanza della bacheca quando le schede vengono aggiunte, spostate o completate.",
@@ -5692,12 +5786,7 @@
       "conflict": "Qualcun altro ha modificato la stessa scheda nello stesso momento: è stata mantenuta la sua modifica.",
       "moveLost": "{name} ha spostato «{title}» nello stesso momento; resta in {column}.",
       "gone": "Non sei più su una bacheca condivisa: le schede sono state mantenute come una tua lista.",
-      "roles": {
-        "owner": "Proprietario",
-        "manager": "Gestore",
-        "member": "Membro",
-        "viewer": "Lettore"
-      }
+      "needsChatServer": "Condividere bacheche richiede la chat: chiedi all’amministratore di attivarla."
     },
     "marks": {
       "edit": "Etichette e traguardi",
@@ -6677,10 +6766,7 @@
       "title": "Condividi «{name}»",
       "people": "Persone su questo server",
       "peopleHint": "Lo vedono in Condivisi con me e possono aprirlo e scaricarlo, non modificarlo.",
-      "login": "Il loro indirizzo",
-      "loginPlaceholder": "nome@example.com",
       "share": "Condividi",
-      "readOnly": "Può vedere",
       "stopSharing": "Smetti di condividere con {login}",
       "sharedWith": "Condiviso con {login}",
       "publicLinks": "Link pubblici",
@@ -7046,5 +7132,58 @@
     "fix": "Risolvi",
     "details": "Dettagli",
     "dismiss": "Nascondi"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Solo orari occupati",
+      "view": "Può vedere",
+      "edit": "Può modificare",
+      "manage": "Può gestire",
+      "owner": "Proprietario"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Vede quando sei occupato, mai titoli, luoghi, note o invitati",
+        "view": "Vede ogni evento, con note e invitati",
+        "edit": "Aggiunge, modifica ed elimina anche eventi"
+      },
+      "board": {
+        "view": "Vede le schede",
+        "edit": "Aggiunge, modifica e sposta schede",
+        "manage": "Anche colonne e chi è nella bacheca",
+        "owner": "Tutto, anche chi altro ne è proprietario"
+      },
+      "files": {
+        "view": "Lo apre e lo scarica, non può modificarlo"
+      },
+      "mailbox": {
+        "view": "Legge la posta e la segna come letta o non letta",
+        "edit": "Modifica, archivia ed elimina anche la posta e invia come la casella"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "un calendario",
+        "files": "file",
+        "mailbox": "una casella condivisa"
+      },
+      "youShare": "Condividete {where}",
+      "contact": "Contatto",
+      "typed": "Condividi con {who}"
+    },
+    "dialog": {
+      "person": "Condividi con",
+      "personPlaceholder": "Nome o indirizzo (nome@example.com)",
+      "personMatrixPlaceholder": "Nome, ID Matrix o indirizzo",
+      "level": "Accesso",
+      "levelOf": "Accesso di {who}",
+      "add": "Aggiungi",
+      "remove": "Rimuovi {who}",
+      "you": "(tu)",
+      "invitedState": "Invitato: {who}",
+      "removing": "In rimozione…",
+      "unknownLevel": "Altro",
+      "allSharing": "Tutte le tue condivisioni"
+    }
   }
 }

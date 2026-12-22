@@ -540,6 +540,13 @@ pub async fn remove_calendar_member(
     Ok(Json(serde_json::json!({ "status": "removed" })).into_response())
 }
 
+/// `DELETE /api/calendar/calendars/{id}/members`: the owner stops sharing
+/// the calendar with everyone (each logged as removed) → `{removed: n}`.
+pub async fn remove_all_calendar_members(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<i64>) -> Result<Response, AppError> {
+    let n = sharing::remove_all_members(&sharing::Env::of(&services), &services.event_bus, &session.user_hash, &session.email, id).await.map_err(share_error)?;
+    Ok(Json(serde_json::json!({ "removed": n })).into_response())
+}
+
 /// `GET /api/calendar/calendars/{id}/log`: the calendar's membership log (the owner's).
 pub async fn calendar_share_log(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<i64>) -> Result<Response, AppError> {
     let log = sharing::calendar_log(&sharing::Env::of(&services), &session.user_hash, id).await.map_err(share_error)?;
@@ -814,7 +821,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/calendar/scheduling/held", post(release_held_invitations))
         // Sharing with other users: never in the demo (one visitor's calendar
         // in another's list).
-        .route("/calendar/calendars/{id}/members", get(calendar_members).post(add_calendar_member))
+        .route("/calendar/calendars/{id}/members", get(calendar_members).post(add_calendar_member).delete(remove_all_calendar_members))
         .demo_hidden()
         .route("/calendar/calendars/{id}/members/{share}", put(update_calendar_member).delete(remove_calendar_member))
         .route("/calendar/calendars/{id}/log", get(calendar_share_log))

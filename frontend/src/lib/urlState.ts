@@ -6,10 +6,10 @@
  *   #/tag/<tagId>[/<uid>][?q=<search>]
  *   #/settings/<tab>[?<the tab's own state, e.g. the Activity log's filters>]
  *   #/contacts[/<contactId>]
- *   #/calendar
+ *   #/calendar[?calendar=<quick-list key, e.g. share:<id>>]   (shown once, not kept in the URL)
  *   #/tasks[/<listId>[/<taskId>]]
  *   #/chat[/<roomId>[/<eventId>]]   (the event is shown once, not kept in the URL)
- *   #/files[/<folderId>|/recent|/trash|/mail|/search?q=<query>]
+ *   #/files[/<folderId>|/recent|/trash|/mail|/chat|/immich|/shared|/sharing|/search?q=<query>]
  *   #/notes[/<noteId>|/trash|/search?q=<query>]
  *
  * Folder names are the raw IMAP names, URI-encoded (a "/" in a path becomes %2F).
@@ -49,6 +49,8 @@ export interface UrlView {
   contactId: string | null;
   /** Chat view: a message of the room a link points to (read from the URL only). */
   chatEventId?: string | null;
+  /** Calendar view: a calendar of the quick list to show and point at (read from the URL only). */
+  calendarFocus?: string | null;
   /** Files view: the place open (see useUiStore's filesPlace). */
   filesPlace: string | null;
   /** Notes view: the note open, "trash" or "search:<query>" (see useUiStore's notesPlace). */
@@ -146,13 +148,15 @@ export function hashToView(hash: string): UrlView | null {
       };
     case "contacts":
       return { ...DEFAULT_VIEW, viewMode: "contacts", contactId: decoded[1] || null };
-    case "calendar":
-      return { ...DEFAULT_VIEW, viewMode: "calendar" };
+    case "calendar": {
+      const focus = searchParams.get("calendar");
+      return { ...DEFAULT_VIEW, viewMode: "calendar", ...(focus && /^(share:[0-9a-f]{32}|rave:[1-9]\d{0,15})$/.test(focus) ? { calendarFocus: focus } : {}) };
+    }
     case "files": {
       const p = decoded[1];
       let place: string | null = null;
       if (p === "search") place = query ? `search:${query}` : null;
-      else if (p === "recent" || p === "trash" || p === "mail" || p === "chat") place = p;
+      else if (p === "recent" || p === "trash" || p === "mail" || p === "chat" || p === "immich" || p === "shared" || p === "sharing") place = p;
       else if (p !== undefined && /^[1-9]\d{0,15}$/.test(p)) place = p;
       return { ...DEFAULT_VIEW, viewMode: "files", filesPlace: place };
     }

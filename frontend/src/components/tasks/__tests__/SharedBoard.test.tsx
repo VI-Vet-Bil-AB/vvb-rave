@@ -384,8 +384,8 @@ describe("shared boards", () => {
     await expectNoAxeViolations(dialog);
     expect(within(dialog).getByTestId("board-privacy").textContent).toBe("Shared with people on this Rave server.");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Board name" }), { target: { value: "Holiday" } });
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Find people or type a Matrix ID" }), { target: { value: "bo" } });
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Bo/ }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Find people or type a Matrix ID" }), { target: { value: "bo" } });
+    fireEvent.mouseDown(await within(dialog).findByRole("option", { name: /Bo/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/tasks/boards", { name: "Holiday", account: "main", people: ["@bo:chat.example.com"] }));
     await waitFor(() => expect(useUiStore.getState().taskListId).toBe(10));
@@ -419,11 +419,11 @@ describe("shared boards", () => {
     api.put.mockResolvedValue({ status: "ok" });
     fireEvent.click(await screen.findByTestId("board-people"));
     const dialog = await screen.findByTestId("board-sharing-dialog");
-    await within(dialog).findByRole("combobox", { name: "Role of Bo" });
+    await within(dialog).findByRole("combobox", { name: "Access for Bo" });
     expectModalDialog(dialog, { name: /Garden/ });
     expectFocusTrapped(dialog);
     await expectNoAxeViolations(dialog);
-    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Role of Bo" }), { target: { value: "viewer" } });
+    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Access for Bo" }), { target: { value: "view" } });
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/tasks/lists/9/members/%40bo%3Achat.example.com", { role: "viewer" }));
     fireEvent.click(within(dialog).getByRole("switch", { name: "Change notices in the chat" }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/tasks/lists/9/sharing", { notices: false }));
@@ -501,7 +501,7 @@ describe("sharing a list", () => {
     await waitFor(() => expect(screen.queryByTestId("share-list-dialog")).toBeNull());
   });
 
-  it("has no Share… on a shared board, a read-only list, or without chat", async () => {
+  it("has no Share… on a shared board or a read-only list", async () => {
     setup(shared());
     expect(await screen.findByTestId("share-list")).toBeDefined();
     act(() => useUiStore.setState({ taskListId: 9 }));
@@ -512,11 +512,14 @@ describe("sharing a list", () => {
     expect(screen.queryByTestId("share-list")).toBeNull();
   });
 
-  it("has no Share… when chat is off", async () => {
+  it("says sharing a board needs chat when the server has no chat (#194)", async () => {
     setup(shared(), true, [], false);
     await screen.findByRole("heading", { name: "Tasks" });
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/chat/state"));
-    expect(screen.queryByTestId("share-list")).toBeNull();
+    fireEvent.click(await screen.findByTestId("share-list"));
+    const dialog = await screen.findByTestId("board-needs-chat");
+    expect(dialog.textContent).toContain("Sharing boards needs chat: ask your administrator to turn chat on.");
+    expect(screen.queryByTestId("share-list-dialog")).toBeNull();
   });
 
   it("shows how far a list being shared has come", async () => {

@@ -326,6 +326,23 @@ pub fn remove_member(conn: &Connection, owner_hash: &str, calendar_uid: &str, id
     Ok(Some(old))
 }
 
+/// The owner stops sharing a calendar: every member goes, each logged as
+/// removed (as [`remove_member`]), in one transaction. The shares that went.
+pub fn remove_members(conn: &Connection, owner_hash: &str, calendar_uid: &str, actor: &str, now: i64) -> rusqlite::Result<Vec<Share>> {
+    let tx = db::write_tx(conn)?;
+    let gone: Vec<Share> = {
+        let mut st = tx.prepare(&format!("SELECT {COLS} FROM calendar_shares WHERE owner_hash = ?1 AND calendar_uid = ?2 ORDER BY created_at, id"))?;
+        let rows = st.query_map(params![owner_hash, calendar_uid], share_row)?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for s in &gone {
+        log(&tx, owner_hash, calendar_uid, actor, "removed", Some(&format!("member={}", s.member_login)), now);
+    }
+    tx.execute("DELETE FROM calendar_shares WHERE owner_hash = ?1 AND calendar_uid = ?2", params![owner_hash, calendar_uid])?;
+    tx.commit()?;
+    Ok(gone)
+}
+
 /// The member takes a calendar off their list; logged for its owner.
 pub fn leave(conn: &Connection, id: &str, member_hash: &str, now: i64) -> Result<Option<Share>, String> {
     let tx = db::write_tx(conn).map_err(sql)?;
@@ -1442,6 +1459,22 @@ pub async fn remove_member_of(env: &Env, bus: &EventBus, owner_hash: &str, owner
     bus.publish(&gone.member_hash, MailEvent::CalendarChanged { calendars: Vec::new(), removed: vec![quick_key(&gone.id)] }).await;
     bus.publish(owner_hash, MailEvent::CalendarChanged { calendars: vec![format!("rave:{calendar_id}")], removed: Vec::new() }).await;
     Ok(member(&gone))
+}
+
+/// The owner stops sharing a calendar with everyone (Settings → Sharing):
+/// each member's access ends at once, as [`remove_member_of`] does for one.
+/// How many there were.
+pub async fn remove_all_members(env: &Env, bus: &EventBus, owner_hash: &str, owner_login: &str, calendar_id: i64) -> Result<usize, ShareError> {
+    let uid = own_uid(env, owner_hash, calendar_id).await?;
+    let (owner, actor, now) = (owner_hash.to_string(), owner_login.to_string(), chrono::Utc::now().timestamp());
+    let gone = server(env, move |c| remove_members(c, &owner, &uid, &actor, now).map_err(sql)).await?;
+    for s in &gone {
+        bus.publish(&s.member_hash, MailEvent::CalendarChanged { calendars: Vec::new(), removed: vec![quick_key(&s.id)] }).await;
+    }
+    if !gone.is_empty() {
+        bus.publish(owner_hash, MailEvent::CalendarChanged { calendars: vec![format!("rave:{calendar_id}")], removed: Vec::new() }).await;
+    }
+    Ok(gone.len())
 }
 
 /// A calendar the owner is deleting: its members go first (as

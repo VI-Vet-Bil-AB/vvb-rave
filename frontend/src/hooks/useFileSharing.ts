@@ -98,7 +98,10 @@ function useSharingMutation<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["files", "sharing"] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["files", "sharing"] });
+      void qc.invalidateQueries({ queryKey: ["sharing"] });
+    },
   });
 }
 
@@ -115,6 +118,7 @@ export function useRemoveShare() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["files", "sharing"] });
       void qc.invalidateQueries({ queryKey: ["files", "shared-with-me"] });
+      void qc.invalidateQueries({ queryKey: ["sharing"] });
     },
   });
 }

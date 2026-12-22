@@ -283,9 +283,13 @@ users of this server, makes public links to it, or both, as the administrator al
 people on the server is on with Files; public links are off until an administrator turns them
 on (`FILES_PUBLIC_LINKS=true`), and the Share dialog says so.
 *Shared by me* in the sidebar lists every link and share in one place, with what each did
-(downloads, last opened), to copy or remove.
+(downloads, last opened), to copy or remove. Settings → **Sharing** lists them too, next to
+what you share in calendars and boards: each item with the people who have it (**Manage…**
+opens its Share dialog) and your public links to copy or revoke; files shared with you are there
+with **Open** and **Remove from my list**.
 
-- **With people on this server** (read-only): type their address. They find it under
+- **With people on this server** (**Can view**: read-only): start typing their address; people
+  you already share with and your contacts are suggested. They find it under
   *Shared with me*, can open folders inside it and download its files, but not change, rename
   or delete anything. Only users who have signed in to this Rave can be chosen (not someone
   on another mail server, nor a disabled user); such an address gets the same answer as one

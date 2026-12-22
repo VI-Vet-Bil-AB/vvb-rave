@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Inbox, Loader2, MoreHorizontal, Pencil, Plus, Trash2, UserMinus } from "lucide-react";
+import { Inbox, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
@@ -20,7 +20,9 @@ import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import type { AdminUser } from "@/types/admin";
 import { formatDate, formatDateTime } from "../format";
-import { selectClass, SettingsCard, SettingsSection, StatusBadge } from "../SettingsUi";
+import { SettingsCard, SettingsSection, StatusBadge } from "../SettingsUi";
+import { AddPerson, MemberList } from "@/components/sharing/ShareDialog";
+import { commonLevel, levelsFor, rawLevel } from "@/lib/sharing";
 import { DeleteUserDialog } from "./AdminDialogs";
 import { NewSharedMailboxDialog, RenameSharedMailboxDialog } from "./SharedMailboxDialogs";
 import { SharedMailboxAccounts } from "./SharedMailboxAccounts";
@@ -92,8 +94,6 @@ function MailboxCard({ mailbox, users, maxMembers, graceDays }: { mailbox: Share
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [adding, setAdding] = useState("");
-  const [addRole, setAddRole] = useState<SharedRole>("read");
   const [busy, setBusy] = useState<string | null>(null);
   const [showActivity, setShowActivity] = useState(false);
   const activity = useSharedMailboxActivity(mailbox.id, showActivity);
@@ -101,6 +101,7 @@ function MailboxCard({ mailbox, users, maxMembers, graceDays }: { mailbox: Share
   const memberLogins = new Set(mailbox.members.map((m) => m.login));
   const candidates = users.filter((u) => u.deletionPendingAt == null && !u.disabled && !memberLogins.has(u.login));
 
+  /** Run a change, saying how it went; rejects when it failed (an added login stays to correct). */
   async function run(key: string, fn: () => Promise<unknown>, done?: string) {
     setBusy(key);
     try {
@@ -108,6 +109,7 @@ function MailboxCard({ mailbox, users, maxMembers, graceDays }: { mailbox: Share
       if (done) toast.success(done);
     } catch (e) {
       toast.error(errorMessage(e));
+      if (key === "add") throw e;
     } finally {
       setBusy(null);
     }
@@ -154,73 +156,35 @@ function MailboxCard({ mailbox, users, maxMembers, graceDays }: { mailbox: Share
               <h4 className="text-sm font-medium">{t("members")}</h4>
               <span className="text-xs text-muted-foreground">{t("membersCount", { count: mailbox.members.length, max: maxMembers })}</span>
             </div>
-            {mailbox.members.length === 0 && <p className="text-xs text-muted-foreground">{t("noMembers")}</p>}
-            {mailbox.members.map((m) => (
-              <div key={m.login} className="flex flex-wrap items-center gap-2" data-testid="shared-member">
-                <span className="min-w-0 flex-1 basis-40 break-all text-sm">{m.login}</span>
-                {m.pendingRemoval ? (
-                  <StatusBadge tone="warn">{t("pendingRemoval")}</StatusBadge>
-                ) : (
-                  <>
-                    <select
-                      className={selectClass}
-                      aria-label={t("roleFor", { login: m.login })}
-                      value={m.role}
-                      disabled={busy !== null}
-                      onChange={(e) =>
-                        void run(m.login, () => setMember.mutateAsync({ id: mailbox.id, login: m.login, role: e.target.value as SharedRole }))
-                      }
-                    >
-                      <option value="read">{t("roleRead")}</option>
-                      <option value="send">{t("roleSend")}</option>
-                    </select>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("removeMember", { login: m.login })}
-                      disabled={busy !== null}
-                      onClick={async () => {
-                        const ok = await confirmDialog({
-                          message: t("confirmRemove", { login: m.login, name: mailbox.name }),
-                          confirmLabel: t("remove"),
-                          destructive: true,
-                        });
-                        if (ok) await run(m.login, () => removeMember.mutateAsync({ id: mailbox.id, login: m.login }), t("removedToast", { login: m.login }));
-                      }}
-                    >
-                      {busy === m.login ? <Loader2 className="size-4 animate-spin" /> : <UserMinus className="size-4" />}
-                    </Button>
-                  </>
-                )}
-              </div>
-            ))}
+            <MemberList
+              kind="mailbox"
+              members={mailbox.members.map((m) => ({ key: m.login, who: m.login, level: commonLevel("mailbox", m.role), state: m.pendingRemoval ? "revoking" : "active" }))}
+              empty={<p className="text-xs">{t("noMembers")}</p>}
+              busy={busy !== null}
+              levelsOf={() => levelsFor("mailbox")}
+              onChange={(m, level) => void run(m.who, () => setMember.mutateAsync({ id: mailbox.id, login: m.who, role: rawLevel("mailbox", level) as SharedRole }))}
+              removeLabel={(m) => t("removeMember", { login: m.who })}
+              onRemove={async (m) => {
+                const ok = await confirmDialog({
+                  message: t("confirmRemove", { login: m.who, name: mailbox.name }),
+                  confirmLabel: t("remove"),
+                  destructive: true,
+                });
+                if (ok) await run(m.who, () => removeMember.mutateAsync({ id: mailbox.id, login: m.who }), t("removedToast", { login: m.who }));
+              }}
+            />
             {mailbox.members.length < maxMembers && candidates.length > 0 && (
-              <form
-                className="flex flex-wrap items-center gap-2 pt-1"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!adding) return;
-                  const login = adding;
-                  void run("add", () => setMember.mutateAsync({ id: mailbox.id, login, role: addRole }), t("addedToast", { login })).then(() => setAdding(""));
-                }}
-              >
-                <select className={selectClass} aria-label={t("memberLogin")} value={adding} onChange={(e) => setAdding(e.target.value)}>
-                  <option value="">{t("chooseUser")}</option>
-                  {candidates.map((u) => (
-                    <option key={u.login} value={u.login}>
-                      {u.login}
-                    </option>
-                  ))}
-                </select>
-                <select className={selectClass} aria-label={t("role")} value={addRole} onChange={(e) => setAddRole(e.target.value as SharedRole)}>
-                  <option value="read">{t("roleRead")}</option>
-                  <option value="send">{t("roleSend")}</option>
-                </select>
-                <Button type="submit" size="sm" variant="outline" disabled={!adding || busy !== null}>
-                  {busy === "add" && <Loader2 className="size-3.5 animate-spin" />}
-                  {t("addMember")}
-                </Button>
-              </form>
+              <div className="pt-1">
+                <AddPerson
+                  kind="mailbox"
+                  source={{ type: "list", people: candidates.map((u) => u.login) }}
+                  levels={levelsFor("mailbox")}
+                  defaultLevel="view"
+                  exclude={[...memberLogins]}
+                  submitLabel={t("addMember")}
+                  onAdd={(login, level) => run("add", () => setMember.mutateAsync({ id: mailbox.id, login, role: (rawLevel("mailbox", level ?? "view") ?? "read") as SharedRole }), t("addedToast", { login }))}
+                />
+              </div>
             )}
             <p className="text-xs text-muted-foreground">{t("roleHint")}</p>
           </div>

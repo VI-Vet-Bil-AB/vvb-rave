@@ -35,6 +35,16 @@
 - Several users: an administrator page to add users, reset passwords, disable, export a
   mailbox (Maildir) and delete with a 30-day grace period (in the stack).
 
+## Who you can share with
+
+Rave never lists its users to you. When you share a calendar, a file or a folder, the people
+suggested are only those you already share something with (calendars and files in either
+direction, and the other members of shared mailboxes you are in) and your own contacts; anyone
+else has to be typed in full. A login that cannot be shared with is refused without saying why,
+and many failed tries in a row are slowed down. Boards invite through chat,
+where the chat server's own rules apply. AI agents (MCP) cannot read the sharing overview or the
+suggestions.
+
 ## Public links to files
 
 Public links ([sharing](files.md#sharing)) are pages on Rave's own address that anyone with the

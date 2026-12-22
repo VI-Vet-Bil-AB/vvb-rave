@@ -18,6 +18,8 @@ export function useSettingsRequirements(): (r: SettingsRequirement) => boolean {
   const filesWebdav = useServerCapability("files_webdav", false);
   const calendarDav = useServerCapability("calendar_dav", false);
   const notebook = useServerCapability("notebook", false);
+  const filesSharing = useServerCapability("files_sharing", false);
+  const publicLinks = useServerCapability("files_public_links", false);
   const chat = useChatSettingsShown();
   const isAdmin = useAuthStore((s) => s.accounts.find((a) => a.id === s.activeAccountId)?.isAdmin ?? false);
   return (r: SettingsRequirement) =>
@@ -42,6 +44,10 @@ export function useSettingsRequirements(): (r: SettingsRequirement) => boolean {
                       : r === "calendar_dav"
                         ? calendarDav
                         : r === "notebook"
-                        ? notebook
-                        : passwordChange;
+                          ? notebook
+                          : r === "files_sharing"
+                            ? filesSharing
+                            : r === "public_links"
+                              ? publicLinks
+                              : passwordChange;
 }

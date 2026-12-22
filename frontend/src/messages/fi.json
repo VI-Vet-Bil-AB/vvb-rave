@@ -1195,7 +1195,8 @@
       "about": "Tietoja Ravesta",
       "chat": "Chat",
       "webhooks": "Webhookit",
-      "notes": "Muistiinpanot"
+      "notes": "Muistiinpanot",
+      "sharing": "Jakaminen"
     },
     "panel": {
       "title": "Asetukset",
@@ -1777,6 +1778,51 @@
         "label": "Säilytä toiminta",
         "description": "Kuinka monta päivää toimintaloki säilytetään",
         "keywords": "säilytys, päivät, historia"
+      },
+      "sharingOverview": {
+        "label": "Jakaminen",
+        "description": "Kaikki sinulle jaettu ja kaikki mitä jaat",
+        "keywords": "jaa, jakaminen, jaettu, oikeudet, käyttöoikeus, kuka näkee, yleiskatsaus"
+      },
+      "sharedWithMe": {
+        "label": "Jaettu minulle",
+        "description": "Kalenterit, taulut, tiedostot ja postilaatikot, joita muut jakavat sinulle",
+        "keywords": "jaettu minulle, poistu, kutsut, liity"
+      },
+      "whatIShare": {
+        "label": "Mitä jaan",
+        "description": "Kenellä on pääsy kalentereihisi, tauluihisi ja tiedostoihisi",
+        "keywords": "mitä jaan, minun jakamani, lopeta jakaminen, peru, jäsenet, henkilöt, oikeudet"
+      },
+      "publicLinks": {
+        "label": "Julkiset linkit",
+        "description": "Linkit tiedostoihisi, jotka kuka tahansa linkin saanut voi avata",
+        "keywords": "julkinen linkki, linkki, latauslinkki, salasana, vanhenee, peru"
+      },
+      "calendarSharing": {
+        "label": "Kalenterien jakaminen",
+        "description": "Jaa kalenteri sen ⋯-valikosta kalenteriluettelossa",
+        "keywords": "jaa kalenteri, kalenterin jäsenet, vapaa/varattu, varattu, perhekalenteri"
+      },
+      "boardSharing": {
+        "label": "Taulujen jakaminen",
+        "description": "Jaa tehtävälista tauluna Jaa…-toiminnolla Tehtävissä; vaatii chatin",
+        "keywords": "jaa taulu, taulun jäsenet, kanban, tehtävälista, jaetut tehtävät"
+      },
+      "fileSharing": {
+        "label": "Tiedostojen jakaminen",
+        "description": "Jaa tiedosto tai kansio tämän palvelimen käyttäjille Jaa…-toiminnolla Tiedostoissa",
+        "keywords": "jaa tiedosto, jaa kansio, tiedostot, jaettu kansio"
+      },
+      "sharedMailboxes": {
+        "label": "Jaetut postilaatikot",
+        "description": "Usean käyttäjän lukemat postilaatikot, kuten info@, ja kuka saa lähettää niiden nimissä",
+        "keywords": "jaettu postilaatikko, tiimin postilaatikko, info, jäsenet, lähetä nimissä, ryhmäpostilaatikko"
+      },
+      "chatBoardSharing": {
+        "label": "Jaetut taulut",
+        "description": "Taulut jaetaan chatin kautta; kaikki jakamisesi ovat kohdassa Jakaminen",
+        "keywords": "jaa taulu, taulu, kanban, tehtävät, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count}/{max}",
         "noMembers": "Ei vielä jäseniä.",
         "pendingRemoval": "Poistetaan",
-        "roleFor": "Käyttäjän {login} rooli",
-        "role": "Rooli",
-        "roleRead": "Luku",
-        "roleSend": "Luku ja lähetys",
-        "roleHint": "Luku: lukeminen ja luetuksi merkitseminen (lukutila on yhteinen). Luku ja lähetys: myös liputus, siirto, poisto, kansioihin järjestäminen ja lähettäminen postilaatikon nimissä.",
+        "roleHint": "Voi katsoa: lukea ja merkitä luetuksi (lukutila on yhteinen). Voi muokata: myös liputtaa, siirtää, poistaa, arkistoida kansioihin ja lähettää postilaatikon nimissä.",
         "removeMember": "Poista {login}",
         "remove": "Poista",
         "confirmRemove": "Poistetaanko {login} postilaatikosta {name}? Hänen kopionsa postilaatikosta katoaa heti.",
         "removedToast": "{login} poistettu",
-        "memberLogin": "Lisättävä käyttäjä",
-        "chooseUser": "Valitse käyttäjä",
         "addMember": "Lisää jäsen",
         "addedToast": "{login} lisätty",
         "accounts": "Yhdistetyt tilit",
@@ -3131,6 +3171,70 @@
         "description": "Vanhemmat merkinnät ja niiden viestitiedot poistetaan. Tämä ei koskaan muuta sitä, mitä noudetaan, siivotaan tai peilataan.",
         "days": "{count, plural, one {# päivä} other {# päivää}}"
       }
+    },
+    "sharing": {
+      "title": "Jakaminen",
+      "description": "Mitä muut jakavat kanssasi ja mitä sinä jaat: kalenterit, taulut, tiedostot ja jaetut postilaatikot.",
+      "loading": "Ladataan jakoja…",
+      "loadFailed": "Jakojen lataus epäonnistui: {error}",
+      "withMe": "Jaettu kanssani",
+      "withMeHint": "Mihin muut antavat sinulle pääsyn.",
+      "withMeEmpty": "Kanssasi ei ole vielä jaettu mitään.",
+      "byMe": "Mitä jaan",
+      "byMeHint": "Kenellä on pääsy asioihisi ja millä tasolla.",
+      "byMeEmpty": "Et jaa vielä mitään.",
+      "links": "Julkiset linkit",
+      "linksHint": "Kuka tahansa linkin saanut voi avata kohteen, kunnes linkki vanhenee tai perut sen.",
+      "linksEmpty": "Ei julkisia linkkejä.",
+      "linkGone": "(kohde poistettu)",
+      "kinds": {
+        "mailbox": "Jaetut postilaatikot",
+        "calendar": "Kalenterit",
+        "board": "Taulut",
+        "files": "Tiedostot"
+      },
+      "open": "Avaa",
+      "askAdmin": "Pyydä ylläpitäjää poistamaan sinut",
+      "leave": "Poistu",
+      "leaveOf": "Poistu: {name}",
+      "peopleButton": "Henkilöt…",
+      "peopleOf": "Henkilöt: {name}",
+      "people": "{count, plural, one {# henkilö} other {# henkilöä}}",
+      "sharedOn": "Jaettu {date}",
+      "removeFromList": "Poista listaltani",
+      "removeFromListOf": "Poista {name} listaltani",
+      "unnamedBoard": "Nimetön taulu",
+      "invited": "Kutsu",
+      "invitedBy": "Kutsu käyttäjältä {who}",
+      "join": "Liity",
+      "joinOf": "Liity: {name}",
+      "decline": "Hylkää",
+      "declineOf": "Hylkää: {name}",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} ja {count} muuta",
+      "manage": "Hallitse…",
+      "manageOf": "Hallitse kohteen {name} jakoa",
+      "stop": "Lopeta jakaminen",
+      "stopOf": "Lopeta kohteen {name} jakaminen",
+      "stopTitle": "Lopetetaanko kohteen {name} jakaminen?",
+      "stopCalendarMessage": "{count, plural, one {Henkilö, jonka kanssa se on jaettu, menettää sen heti.} other {# henkilöä, joiden kanssa se on jaettu, menettävät sen heti.}} Jokainen poisto näkyy kalenterin lokissa.",
+      "openInFiles": "Avaa Tiedostoissa",
+      "where": "Mistä jaetaan",
+      "whereHint": "Kukin asia jaetaan omasta sovelluksestaan.",
+      "howCalendar": "Kalenterin ⋯-valikosta Kalenterit-listassa → Jaa.",
+      "howBoard": "Tehtävälistan Jaa-painikkeesta: listasta tulee taulu chatissa.",
+      "boardNeedsChatOn": "Taulujen jakaminen vaatii chatin: ota chat käyttöön kohdassa Asetukset → Chat.",
+      "boardNeedsChat": "Taulujen jakaminen vaatii chatin: pyydä ylläpitäjää ottamaan chat käyttöön.",
+      "howFiles": "Tiedoston tai kansion ⋯-valikosta Tiedostoissa → Jaa.",
+      "howMailbox": "Ylläpitäjä antaa pääsyn jaettuihin postilaatikoihin.",
+      "howMailboxAdmin": "Jaettuja postilaatikoita hallitaan kohdassa Ylläpito → Käyttäjät.",
+      "openCalendar": "Avaa kalenteri",
+      "openTasks": "Avaa tehtävät",
+      "openUsers": "Avaa Käyttäjät",
+      "pointerTitle": "Jakaminen",
+      "pointerCalendar": "Kalenterin jakaminen",
+      "pointerBoard": "Taulun jakaminen",
+      "allSharing": "Kaikki jakosi"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Jäsenet",
       "logTab": "Loki",
       "notice": "Jäsenet näkevät kaikki kalenterin tapahtumat muistiinpanoineen ja vieraineen. Muokkausoikeuden saaneet jäsenet voivat myös lisätä, muuttaa ja poistaa tapahtumia.",
-      "login": "Käyttäjätunnus",
-      "loginPlaceholder": "nimi@example.com",
-      "role": "Rooli",
-      "roleOf": "Käyttäjän {login} rooli",
-      "roleRead": "Luku",
-      "roleWrite": "Luku ja muokkaus",
-      "roleFreebusy": "Vain vapaa/varattu",
       "noticeFreebusy": "Vain vapaa/varattu: jäsen näkee, milloin olet varattu tai alustavasti varattu tässä kalenterissa, mutta ei koskaan otsikoita, paikkoja, muistiinpanoja tai vieraita. Jäsen ei voi muuttaa mitään.",
       "busy": "Varattu",
       "tentative": "Alustava",
       "freebusyEvent": "Kanssasi jaetaan vain vapaa/varattu-ajat.",
       "availability": "Saatavuus",
-      "add": "Lisää",
       "members": "Jäsenet",
       "noMembers": "Ei vielä jaettu kenellekään.",
-      "removeOf": "Poista {login}",
       "addFailed": "Kalenterin jakaminen epäonnistui: {error}",
       "saveFailed": "Tallennus epäonnistui: {error}",
       "logEmpty": "Mitään ei ole vielä tapahtunut.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Täällä näet postilaatikot, jotka ovat kirjautuneina Raveen tässä selaimessa, kirjaudut toiseen ja kirjaudut ulos.",
     "tabSecurity": "Täällä vaihdat salasanasi ja hallitset kaksivaiheista kirjautumista, pääsyavaimia ja kirjautuneita laitteita.",
     "tabAccess": "Täällä annat sovelluksille, tekoälyagenteille ja laitteille pääsyn Raveesi ilman salasanaasi sekä näet ja peruutat pääsyt.",
-    "tabNotifications": "Täällä valitset, mistä kansioista tulee ilmoitus uudesta postista, asetat hiljaiset tunnit ja otat push-ilmoitukset käyttöön."
+    "tabNotifications": "Täällä valitset, mistä kansioista tulee ilmoitus uudesta postista, asetat hiljaiset tunnit ja otat push-ilmoitukset käyttöön.",
+    "tabSharing": "Täällä näet, mitä muut jakavat kanssasi ja mitä sinä jaat, ja lopetat jakamisen."
   },
   "archiveTags": {
     "title": "Arkistoi ”{folder}” tunnisteina",
@@ -5675,8 +5771,6 @@
       "youAre": "Olet {role} tilillä {account}.",
       "me": "(sinä)",
       "invitedState": "Kutsuttu: {id}",
-      "roleOf": "Henkilön {person} rooli",
-      "remove": "Poista {person}",
       "invite": "Kutsu joku",
       "notices": "Muutosilmoitukset chatissa",
       "noticesHint": "Kirjoittaa lyhyen yhteenvedon taulun huoneeseen, kun kortteja lisätään, siirretään tai merkitään valmiiksi.",
@@ -5692,12 +5786,7 @@
       "conflict": "Joku muu muutti samaa korttia samaan aikaan: hänen muutoksensa säilytettiin.",
       "moveLost": "{name} siirsi kortin ”{title}” samaan aikaan; se jää sarakkeeseen {column}.",
       "gone": "Et ole enää jaetussa taulussa: kortit säilytettiin omana listanasi.",
-      "roles": {
-        "owner": "Omistaja",
-        "manager": "Ylläpitäjä",
-        "member": "Jäsen",
-        "viewer": "Katselija"
-      }
+      "needsChatServer": "Taulujen jakaminen vaatii chatin: pyydä ylläpitäjää ottamaan chat käyttöön."
     },
     "marks": {
       "edit": "Tunnisteet ja virstanpylväät",
@@ -6677,10 +6766,7 @@
       "title": "Jaa ”{name}”",
       "people": "Tämän palvelimen käyttäjät",
       "peopleHint": "He näkevät sen kohdassa Jaettu minulle ja voivat avata ja ladata sen, mutta eivät muuttaa.",
-      "login": "Heidän osoitteensa",
-      "loginPlaceholder": "nimi@example.com",
       "share": "Jaa",
-      "readOnly": "Voi katsoa",
       "stopSharing": "Lopeta jakaminen käyttäjälle {login}",
       "sharedWith": "Jaettu käyttäjälle {login}",
       "publicLinks": "Julkiset linkit",
@@ -7046,5 +7132,58 @@
     "fix": "Korjaa",
     "details": "Tiedot",
     "dismiss": "Piilota"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Vain varatut ajat",
+      "view": "Voi katsoa",
+      "edit": "Voi muokata",
+      "manage": "Voi hallita",
+      "owner": "Omistaja"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Näkee, milloin olet varattu, ei koskaan otsikoita, paikkoja, muistiinpanoja tai vieraita",
+        "view": "Näkee jokaisen tapahtuman muistiinpanoineen ja vieraineen",
+        "edit": "Myös lisää, muuttaa ja poistaa tapahtumia"
+      },
+      "board": {
+        "view": "Näkee kortit",
+        "edit": "Lisää, muuttaa ja siirtää kortteja",
+        "manage": "Myös sarakkeet ja ketkä ovat taululla",
+        "owner": "Kaiken, myös ketkä muut omistavat sen"
+      },
+      "files": {
+        "view": "Avaa ja lataa, ei voi muuttaa"
+      },
+      "mailbox": {
+        "view": "Lukee postin ja merkitsee sen luetuksi tai lukemattomaksi",
+        "edit": "Myös muuttaa, siirtää ja poistaa postia ja lähettää postilaatikon nimissä"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "kalenterin",
+        "files": "tiedostoja",
+        "mailbox": "jaetun postilaatikon"
+      },
+      "youShare": "Jaatte {where}",
+      "contact": "Yhteystieto",
+      "typed": "Jaa käyttäjälle {who}"
+    },
+    "dialog": {
+      "person": "Jaa kenelle",
+      "personPlaceholder": "Nimi tai osoite (nimi@example.com)",
+      "personMatrixPlaceholder": "Nimi, Matrix-tunnus tai osoite",
+      "level": "Käyttöoikeus",
+      "levelOf": "Käyttöoikeus: {who}",
+      "add": "Lisää",
+      "remove": "Poista {who}",
+      "you": "(sinä)",
+      "invitedState": "Kutsuttu: {who}",
+      "removing": "Poistetaan…",
+      "unknownLevel": "Muu",
+      "allSharing": "Kaikki jakamisesi"
+    }
   }
 }

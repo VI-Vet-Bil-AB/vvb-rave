@@ -21,14 +21,14 @@ use serde::{Deserialize, Serialize};
 
 use super::AppServices;
 use super::files::parse_id;
-use crate::files::ops::{files_error, run, status};
+use crate::files::ops::{run, status};
 use crate::auth::session::SessionState;
-use crate::db::server::with_server_db;
 use crate::error::AppError;
 use crate::files::db::{self as fdb, FileRow, FilesError};
 use crate::files::sharing::{self as sh, Created, Link, Share};
 use crate::files::store::Store;
-use crate::files::{kinds, now};
+use crate::files::now;
+use crate::files::share_views::{self as views, link_entry, on_owner, server, share_entry, share_root, shared_entry, LinkEntry, ShareEntry, SharedEntry, SharedWithMeEntry};
 
 pub mod codes {
     /// Unknown, expired, revoked, at its download limit, or its item gone.
@@ -56,25 +56,6 @@ fn db_err(e: String) -> AppError {
     AppError::InternalError(e)
 }
 
-async fn server<T: Send + 'static>(
-    services: &AppServices,
-    f: impl FnOnce(&rusqlite::Connection) -> Result<T, String> + Send + 'static,
-) -> Result<T, AppError> {
-    with_server_db(&services.server_db, f).await.map_err(db_err)
-}
-
-/// Run `f` on another user's (the owner's) database.
-async fn on_owner<T: Send + 'static>(
-    services: &AppServices,
-    owner: &str,
-    f: impl FnOnce(&rusqlite::Connection) -> fdb::R<T> + Send + 'static,
-) -> Result<T, AppError> {
-    crate::db::pool::with_user_db(&services.db_pool_manager, owner, move |c| Ok(f(c)))
-        .await
-        .map_err(AppError::InternalError)?
-        .map_err(files_error)
-}
-
 /// The owner's store, when their data is there and where `FILES_DIR` says.
 async fn owner_store(services: &AppServices, owner: &str) -> Option<Store> {
     if services.db_pool_manager.gate().is_deleted(owner) {
@@ -83,33 +64,6 @@ async fn owner_store(services: &AppServices, owner: &str) -> Option<Store> {
     let store = Store::of(&services.config, owner)?;
     crate::files::check_placement(&services.config, &services.db_pool_manager, owner).await.ok()?;
     Some(store)
-}
-
-/// An item as the people it is shared with see it: no tags, no source, no
-/// place in the owner's tree.
-#[derive(Debug, Clone, Serialize)]
-pub struct SharedEntry {
-    pub id: i64,
-    pub name: String,
-    /// `file` or `folder`.
-    pub kind: String,
-    /// As `FileEntry.file_type`.
-    pub file_type: String,
-    pub size: i64,
-    pub mime: String,
-    pub modified_at: i64,
-}
-
-fn shared_entry(f: &FileRow) -> SharedEntry {
-    SharedEntry {
-        id: f.id,
-        name: f.name.clone(),
-        kind: f.kind.clone(),
-        file_type: if f.is_folder() { "folder".into() } else { kinds::kind_of(&f.name, &f.mime).into() },
-        size: f.size,
-        mime: f.mime.clone(),
-        modified_at: f.modified_at,
-    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -121,59 +75,6 @@ pub struct SharedCrumb {
 // ---------------------------------------------------------------------------
 // The owner's side
 // ---------------------------------------------------------------------------
-
-/// A public link as its owner sees it.
-#[derive(Debug, Clone, Serialize)]
-pub struct LinkEntry {
-    pub id: String,
-    pub file_id: i64,
-    /// The link's secret part; the page is `<base>/s/<token>`.
-    pub token: String,
-    pub created_at: i64,
-    pub expires_at: Option<i64>,
-    pub has_password: bool,
-    pub max_downloads: Option<i64>,
-    pub downloads: i64,
-    pub last_access_at: Option<i64>,
-    /// Expired or at its download limit (kept until revoked or pruned).
-    pub expired: bool,
-    /// In *Shared by me*: the item (absent when it is gone or in the trash).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub item: Option<SharedEntry>,
-}
-
-fn link_entry(l: &Link, item: Option<SharedEntry>, now: i64) -> LinkEntry {
-    LinkEntry {
-        id: l.id.clone(),
-        file_id: l.file_id,
-        token: l.token.clone(),
-        created_at: l.created_at,
-        expires_at: l.expires_at,
-        has_password: l.password_hash.is_some(),
-        max_downloads: l.max_downloads,
-        downloads: l.downloads,
-        last_access_at: l.last_access_at,
-        expired: !l.usable(now),
-        item,
-    }
-}
-
-/// A share with a user as its owner sees it.
-#[derive(Debug, Clone, Serialize)]
-pub struct ShareEntry {
-    pub id: String,
-    pub file_id: i64,
-    pub login: String,
-    pub created_at: i64,
-    /// When the recipient last opened it.
-    pub last_access_at: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub item: Option<SharedEntry>,
-}
-
-fn share_entry(s: &Share, item: Option<SharedEntry>) -> ShareEntry {
-    ShareEntry { id: s.id.clone(), file_id: s.file_id, login: s.recipient_login.clone(), created_at: s.created_at, last_access_at: s.last_access_at, item }
-}
 
 /// What the Share dialog needs about the server's settings.
 #[derive(Debug, Clone, Serialize)]
@@ -459,58 +360,17 @@ pub struct SharedByMeResponse {
 /// `GET /api/files/sharing`: every live link and share the user made, with
 /// their items (none for an item gone or in the trash).
 pub async fn shared_by_me(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
-    let owner = session.user_hash.clone();
-    let (links, shares) = server(&services, move |c| Ok((sh::links_of(c, &owner, None)?, sh::shares_of_owner(c, &owner, None)?))).await?;
-    let mut ids: Vec<i64> = links.iter().map(|l| l.file_id).chain(shares.iter().map(|s| s.file_id)).collect();
-    ids.sort_unstable();
-    ids.dedup();
-    let items = run(&services, &session, move |c| {
-        let mut m = std::collections::HashMap::new();
-        for id in ids {
-            if let Ok(f) = fdb::get_live(c, id) {
-                m.insert(id, shared_entry(&f));
-            }
-        }
-        Ok(m)
-    })
-    .await?;
-    let now = now();
-    Ok(Json(SharedByMeResponse {
-        settings: settings(&services),
-        links: links.iter().map(|l| link_entry(l, items.get(&l.file_id).cloned(), now)).collect(),
-        shares: shares.iter().map(|s| share_entry(s, items.get(&s.file_id).cloned())).collect(),
-    })
-    .into_response())
+    let (links, shares) = views::shared_by_me(&services, &session).await?;
+    Ok(Json(SharedByMeResponse { settings: settings(&services), links, shares }).into_response())
 }
 
 // ---------------------------------------------------------------------------
 // Shared with me
 // ---------------------------------------------------------------------------
 
-/// A share as its recipient sees it.
-#[derive(Debug, Clone, Serialize)]
-pub struct SharedWithMeEntry {
-    pub id: String,
-    /// Who shared it.
-    pub owner: String,
-    pub created_at: i64,
-    pub item: SharedEntry,
-}
-
 #[derive(Debug, Serialize)]
 pub struct SharedWithMeResponse {
     pub items: Vec<SharedWithMeEntry>,
-}
-
-/// The share's item in its owner's Files, live; `None` when it is gone, in
-/// the trash, or its owner cannot share (disabled, being deleted).
-async fn share_root(services: &AppServices, share: &Share) -> Option<FileRow> {
-    let owner = share.owner_hash.clone();
-    if !server(services, move |c| sh::owner_active(c, &owner)).await.ok()? || services.db_pool_manager.gate().is_deleted(&share.owner_hash) {
-        return None;
-    }
-    let id = share.file_id;
-    on_owner(services, &share.owner_hash, move |c| fdb::get_live(c, id)).await.ok()
 }
 
 /// `GET /api/files/shared-with-me`: what others shared with the user (live
@@ -519,14 +379,7 @@ pub async fn shared_with_me(Extension(session): Extension<SessionState>, service
     if !services.config.files_sharing_on() {
         return Ok(Json(SharedWithMeResponse { items: vec![] }).into_response());
     }
-    let me = session.user_hash.clone();
-    let shares = server(&services, move |c| sh::shares_for(c, &me)).await?;
-    let mut items = Vec::new();
-    for s in shares {
-        if let Some(f) = share_root(&services, &s).await {
-            items.push(SharedWithMeEntry { id: s.id, owner: s.owner_login, created_at: s.created_at, item: shared_entry(&f) });
-        }
-    }
+    let items = views::shared_with_me(&services, &session.user_hash).await?;
     Ok(Json(SharedWithMeResponse { items }).into_response())
 }
 

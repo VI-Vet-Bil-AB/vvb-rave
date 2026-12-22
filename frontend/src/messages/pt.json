@@ -1195,7 +1195,8 @@
       "about": "Sobre o Rave",
       "chat": "Chat",
       "webhooks": "Webhooks",
-      "notes": "Notas"
+      "notes": "Notas",
+      "sharing": "Partilha"
     },
     "panel": {
       "title": "Configurações",
@@ -1777,6 +1778,51 @@
         "label": "Guardar a atividade durante",
         "description": "Quantos dias o registo de atividade é guardado",
         "keywords": "retenção, dias, histórico"
+      },
+      "sharingOverview": {
+        "label": "Partilha",
+        "description": "Tudo o que partilham consigo e tudo o que partilha",
+        "keywords": "partilhar, partilha, partilhado, permissões, acesso, quem pode ver, resumo"
+      },
+      "sharedWithMe": {
+        "label": "Partilhado comigo",
+        "description": "Calendários, quadros, ficheiros e caixas que outros partilham consigo",
+        "keywords": "partilhado comigo, sair, convites, aderir"
+      },
+      "whatIShare": {
+        "label": "O que partilho",
+        "description": "Quem tem acesso aos seus calendários, quadros e ficheiros",
+        "keywords": "o que partilho, partilhado por mim, deixar de partilhar, revogar, membros, pessoas, permissões"
+      },
+      "publicLinks": {
+        "label": "Ligações públicas",
+        "description": "Ligações para os seus ficheiros que qualquer pessoa com a ligação pode abrir",
+        "keywords": "ligação pública, ligação, ligação de transferência, palavra-passe, validade, revogar"
+      },
+      "calendarSharing": {
+        "label": "Partilhar calendários",
+        "description": "Partilhe um calendário a partir do menu ⋯ na lista de calendários",
+        "keywords": "partilhar calendário, membros do calendário, livre/ocupado, ocupado, calendário familiar"
+      },
+      "boardSharing": {
+        "label": "Partilhar quadros",
+        "description": "Partilhe uma lista de tarefas como quadro com Partilhar… em Tarefas; requer chat",
+        "keywords": "partilhar quadro, membros do quadro, kanban, lista de tarefas, tarefas partilhadas"
+      },
+      "fileSharing": {
+        "label": "Partilhar ficheiros",
+        "description": "Partilhe um ficheiro ou pasta com pessoas deste servidor com Partilhar… em Ficheiros",
+        "keywords": "partilhar ficheiro, partilhar pasta, ficheiros, pasta partilhada"
+      },
+      "sharedMailboxes": {
+        "label": "Caixas partilhadas",
+        "description": "Caixas lidas por vários utilizadores, como info@, e quem pode enviar como elas",
+        "keywords": "caixa partilhada, caixa de equipa, info, membros, enviar como, caixa de grupo"
+      },
+      "chatBoardSharing": {
+        "label": "Quadros partilhados",
+        "description": "Os quadros são partilhados pelo chat; tudo o que partilha está em Partilha",
+        "keywords": "partilhar quadro, quadro, kanban, tarefas, matrix"
       }
     },
     "mailbox": {
@@ -2241,17 +2287,11 @@
         "membersCount": "{count} de {max}",
         "noMembers": "Ainda sem membros.",
         "pendingRemoval": "A ser removido",
-        "roleFor": "Função de {login}",
-        "role": "Função",
-        "roleRead": "Ler",
-        "roleSend": "Ler e enviar",
-        "roleHint": "Ler: ler e marcar como lida (o estado de leitura é comum). Ler e enviar: também sinalizar, mover, eliminar, arquivar em pastas e enviar como a caixa.",
+        "roleHint": "Pode ver: ler e marcar como lido (o estado de leitura é partilhado). Pode editar: também sinalizar, mover, eliminar, arquivar em pastas e enviar como a caixa.",
         "removeMember": "Remover {login}",
         "remove": "Remover",
         "confirmRemove": "Remover {login} de {name}? A sua cópia da caixa desaparece de imediato.",
         "removedToast": "{login} removido",
-        "memberLogin": "Utilizador a adicionar",
-        "chooseUser": "Escolha um utilizador",
         "addMember": "Adicionar membro",
         "addedToast": "{login} adicionado",
         "accounts": "Contas ligadas",
@@ -3131,6 +3171,70 @@
         "description": "As entradas mais antigas e os detalhes das suas mensagens são removidos. Isto nunca altera o que é obtido, limpo ou espelhado.",
         "days": "{count, plural, one {# dia} other {# dias}}"
       }
+    },
+    "sharing": {
+      "title": "Partilha",
+      "description": "O que outros partilham consigo e o que partilha: calendários, quadros, ficheiros e caixas partilhadas.",
+      "loading": "A carregar partilhas…",
+      "loadFailed": "Não foi possível carregar as partilhas: {error}",
+      "withMe": "Partilhado comigo",
+      "withMeHint": "Aquilo a que outros lhe dão acesso.",
+      "withMeEmpty": "Ainda nada foi partilhado consigo.",
+      "byMe": "O que partilho",
+      "byMeHint": "Quem tem acesso às suas coisas e com que nível.",
+      "byMeEmpty": "Ainda não partilha nada.",
+      "links": "Links públicos",
+      "linksHint": "Quem tiver um destes links pode abri-lo até expirar ou o revogar.",
+      "linksEmpty": "Sem links públicos.",
+      "linkGone": "(item eliminado)",
+      "kinds": {
+        "mailbox": "Caixas partilhadas",
+        "calendar": "Calendários",
+        "board": "Quadros",
+        "files": "Arquivos"
+      },
+      "open": "Abrir",
+      "askAdmin": "Peça a um administrador para o remover",
+      "leave": "Sair",
+      "leaveOf": "Sair de {name}",
+      "peopleButton": "Pessoas…",
+      "peopleOf": "Pessoas em {name}",
+      "people": "{count, plural, one {# pessoa} other {# pessoas}}",
+      "sharedOn": "Partilhado a {date}",
+      "removeFromList": "Remover da minha lista",
+      "removeFromListOf": "Remover {name} da minha lista",
+      "unnamedBoard": "Quadro sem nome",
+      "invited": "Convite",
+      "invitedBy": "Convite de {who}",
+      "join": "Aderir",
+      "joinOf": "Aderir a {name}",
+      "decline": "Recusar",
+      "declineOf": "Recusar {name}",
+      "personLevel": "{who} ({level})",
+      "andMore": "{people} e mais {count}",
+      "manage": "Gerir…",
+      "manageOf": "Gerir a partilha de {name}",
+      "stop": "Deixar de partilhar",
+      "stopOf": "Deixar de partilhar {name}",
+      "stopTitle": "Deixar de partilhar {name}?",
+      "stopCalendarMessage": "{count, plural, one {A pessoa com quem é partilhado perde-o de imediato.} other {As # pessoas com quem é partilhado perdem-no de imediato.}} Cada remoção fica no registo do calendário.",
+      "openInFiles": "Abrir em Arquivos",
+      "where": "Onde partilhar",
+      "whereHint": "Cada tipo partilha-se a partir da sua app.",
+      "howCalendar": "No menu ⋯ do calendário na lista Calendários → Partilhar.",
+      "howBoard": "No botão Partilhar de uma lista de tarefas: a lista torna-se um quadro no chat.",
+      "boardNeedsChatOn": "Partilhar quadros requer o chat: ative-o em Configurações → Chat.",
+      "boardNeedsChat": "Partilhar quadros requer o chat: peça ao administrador para o ativar.",
+      "howFiles": "No menu ⋯ de um ficheiro ou pasta em Arquivos → Partilhar.",
+      "howMailbox": "Um administrador dá acesso às caixas partilhadas.",
+      "howMailboxAdmin": "As caixas partilhadas gerem-se em Administração → Usuários.",
+      "openCalendar": "Abrir Calendário",
+      "openTasks": "Abrir Tarefas",
+      "openUsers": "Abrir Usuários",
+      "pointerTitle": "Partilha",
+      "pointerCalendar": "Partilhar um calendário",
+      "pointerBoard": "Partilhar um quadro",
+      "allSharing": "Todas as suas partilhas"
     }
   },
   "mailList": {
@@ -5221,22 +5325,13 @@
       "membersTab": "Membros",
       "logTab": "Registo",
       "notice": "Os membros veem todos os eventos deste calendário, com notas e convidados. Os membros que podem editar também podem adicionar, alterar e eliminar eventos.",
-      "login": "Utilizador",
-      "loginPlaceholder": "nome@example.com",
-      "role": "Função",
-      "roleOf": "Função de {login}",
-      "roleRead": "Leitura",
-      "roleWrite": "Leitura e edição",
-      "roleFreebusy": "Apenas disponibilidade",
       "noticeFreebusy": "Apenas disponibilidade: o membro vê quando está ocupado ou provisoriamente ocupado neste calendário, nunca títulos, locais, notas ou convidados. Não pode alterar nada.",
       "busy": "Ocupado",
       "tentative": "Provisório",
       "freebusyEvent": "Apenas a disponibilidade é partilhada consigo.",
       "availability": "Disponibilidade",
-      "add": "Adicionar",
       "members": "Membros",
       "noMembers": "Ainda não partilhado com ninguém.",
-      "removeOf": "Remover {login}",
       "addFailed": "Não foi possível partilhar o calendário: {error}",
       "saveFailed": "Não foi possível guardar: {error}",
       "logEmpty": "Ainda não aconteceu nada.",
@@ -5319,7 +5414,8 @@
     "tabSignin": "Aqui você vê as caixas de correio conectadas ao Rave neste navegador, entra em outra e sai.",
     "tabSecurity": "Aqui você altera sua senha e gerencia o login em duas etapas, as passkeys e os dispositivos conectados.",
     "tabAccess": "Aqui você dá a apps, agentes de IA e dispositivos acesso ao seu Rave sem a sua senha, e vê e revoga o que tem acesso.",
-    "tabNotifications": "Aqui você escolhe quais pastas avisam sobre novos e-mails, define horários de silêncio e ativa as notificações push."
+    "tabNotifications": "Aqui você escolhe quais pastas avisam sobre novos e-mails, define horários de silêncio e ativa as notificações push.",
+    "tabSharing": "Aqui vê o que outros partilham consigo e o que partilha, e deixa de partilhar."
   },
   "archiveTags": {
     "title": "Arquivar “{folder}” como marcadores",
@@ -5675,8 +5771,6 @@
       "youAre": "É {role} como {account}.",
       "me": "(você)",
       "invitedState": "Convidado: {id}",
-      "roleOf": "Função de {person}",
-      "remove": "Remover {person}",
       "invite": "Convidar alguém",
       "notices": "Avisos de alterações no chat",
       "noticesHint": "Publica um breve resumo na sala do quadro quando cartões são adicionados, movidos ou concluídos.",
@@ -5692,12 +5786,7 @@
       "conflict": "Outra pessoa alterou o mesmo cartão ao mesmo tempo: a alteração dela foi mantida.",
       "moveLost": "{name} moveu “{title}” ao mesmo tempo; fica em {column}.",
       "gone": "Já não está num quadro partilhado: os cartões foram mantidos como uma lista sua.",
-      "roles": {
-        "owner": "Proprietário",
-        "manager": "Gestor",
-        "member": "Membro",
-        "viewer": "Leitor"
-      }
+      "needsChatServer": "Partilhar quadros requer o chat: peça ao administrador para o ativar."
     },
     "marks": {
       "edit": "Etiquetas e marcos",
@@ -6677,10 +6766,7 @@
       "title": "Partilhar «{name}»",
       "people": "Pessoas neste servidor",
       "peopleHint": "Veem-no em Partilhado comigo e podem abri-lo e transferi-lo, não alterá-lo.",
-      "login": "O endereço delas",
-      "loginPlaceholder": "nome@example.com",
       "share": "Partilhar",
-      "readOnly": "Pode ver",
       "stopSharing": "Deixar de partilhar com {login}",
       "sharedWith": "Partilhado com {login}",
       "publicLinks": "Ligações públicas",
@@ -7046,5 +7132,58 @@
     "fix": "Corrigir",
     "details": "Detalhes",
     "dismiss": "Ocultar"
+  },
+  "sharing": {
+    "levels": {
+      "busy": "Apenas horários ocupados",
+      "view": "Pode ver",
+      "edit": "Pode editar",
+      "manage": "Pode gerir",
+      "owner": "Proprietário"
+    },
+    "hints": {
+      "calendar": {
+        "busy": "Vê quando está ocupado, nunca títulos, locais, notas ou convidados",
+        "view": "Vê todos os eventos, com notas e convidados",
+        "edit": "Também adiciona, altera e elimina eventos"
+      },
+      "board": {
+        "view": "Vê os cartões",
+        "edit": "Adiciona, altera e move cartões",
+        "manage": "Também colunas e quem está no quadro",
+        "owner": "Tudo, incluindo quem mais é proprietário"
+      },
+      "files": {
+        "view": "Abre e transfere, não pode alterar"
+      },
+      "mailbox": {
+        "view": "Lê o correio e marca-o como lido ou não lido",
+        "edit": "Também altera, arquiva e elimina correio, e envia como a caixa"
+      }
+    },
+    "picker": {
+      "seenIn": {
+        "calendar": "um calendário",
+        "files": "ficheiros",
+        "mailbox": "uma caixa partilhada"
+      },
+      "youShare": "Partilham {where}",
+      "contact": "Contacto",
+      "typed": "Partilhar com {who}"
+    },
+    "dialog": {
+      "person": "Partilhar com",
+      "personPlaceholder": "Nome ou endereço (nome@example.com)",
+      "personMatrixPlaceholder": "Nome, ID Matrix ou endereço",
+      "level": "Acesso",
+      "levelOf": "Acesso de {who}",
+      "add": "Adicionar",
+      "remove": "Remover {who}",
+      "you": "(você)",
+      "invitedState": "Convidado: {who}",
+      "removing": "A ser removido…",
+      "unknownLevel": "Outro",
+      "allSharing": "Tudo o que partilha"
+    }
   }
 }
