@@ -3935,7 +3935,11 @@
     "noteWaiting": "Saat muistutuksen {time}, jos kukaan ei vastaa."
   },
   "tags": {
+    "createNamed": "Luo tunniste ”{name}”",
+    "filterLabel": "Etsi tai luo tunniste",
+    "filterPlaceholder": "Etsi tai luo tunniste…",
     "localOnly": "Tämä postipalvelin ei salli tunnisteita (IMAP-avainsanoja) tässä kansiossa. Tunniste säilytetään vain Ravessa; muut sähköpostiohjelmat eivät näe sitä.",
+    "noMatches": "Ei sopivia tunnisteita",
     "noTagsYet": "Ei vielä tunnisteita",
     "tags": "Tunnisteet"
   },

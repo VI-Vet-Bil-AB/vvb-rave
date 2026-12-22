@@ -128,10 +128,19 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | `_` | Mark unread from the open message on: it and the later messages of its conversation, then back to the list |
 | `;` / `:` | Show / hide the open conversation's list of messages |
 | `v` | Move to folder (opens the menu; arrow keys and Enter pick) |
-| `l` | Tags (opens the tag menu) |
+| `l` | Tags (opens the tag menu: type to narrow it, arrow keys and Enter pick, a new name offers *Create tag*; see below) |
 | `b` | Snooze |
 | `m` | Mute the conversation (again: unmute) |
 | Shift+T | Make a task from the message ([tasks](tasks.md)) |
+
+**The tag menu.** `l` (or the Tags button) opens the tag menu with a field at the top: type part
+of a tag's name, in any case, and the list keeps only the tags that have it. The arrow keys move
+through what is left and Enter picks the highlighted tag: on an open message it puts the tag on or
+takes it off (the check marks show which it has) and the menu stays open for more; on the
+selection or the cursor's row it adds the tag and closes. When no tag has the name typed, the
+last item is *Create tag "…"*, which makes the tag and puts it on the same messages. Esc closes
+the menu and leaves the focus where it was. On a phone the field does not take the focus by
+itself, so the keyboard only comes up when you tap it.
 
 Rave shows one message of a conversation at a time with the conversation's messages listed above
 it, so `;` and `:` fold that list out and in (Gmail opens and closes every message).

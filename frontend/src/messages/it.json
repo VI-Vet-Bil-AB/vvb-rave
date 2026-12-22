@@ -3935,7 +3935,11 @@
     "noteWaiting": "Riceverai un promemoria {time} se nessuno risponde."
   },
   "tags": {
+    "createNamed": "Crea l’etichetta «{name}»",
+    "filterLabel": "Cerca o crea un’etichetta",
+    "filterPlaceholder": "Cerca o crea un’etichetta…",
     "localOnly": "Questo server di posta non consente etichette (parole chiave IMAP) in questa cartella. L'etichetta viene salvata solo in Rave; gli altri programmi di posta non la vedranno.",
+    "noMatches": "Nessuna etichetta corrisponde",
     "noTagsYet": "Ancora nessuna etichetta",
     "tags": "Etichette"
   },

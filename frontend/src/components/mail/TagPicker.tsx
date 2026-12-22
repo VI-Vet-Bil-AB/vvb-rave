@@ -2,13 +2,13 @@
 
 import { useState, useRef, useCallback, useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Tag, Check } from "lucide-react";
+import { Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "./ActionTooltip";
+import { TagFilterMenu } from "./TagFilterMenu";
 import { useTranslations } from "@/lib/i18n";
 import { useClickOutside } from "@/hooks/useClickOutside";
-import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
 import { useUiStore } from "@/stores/useUiStore";
 import { AnimatedDiv } from "@/lib/motion/AnimatedDiv";
 import { createFadeSlideVariants } from "@/lib/motion/variants";
@@ -60,7 +60,6 @@ export function TagPicker({ folder, uid, open, onOpenChange, showLabel = true, t
 
   const closeMenu = useCallback(() => setIsOpen(false), [setIsOpen]);
   useClickOutside(menuRef, closeMenu, isOpen);
-  useMenuKeyboard(menuRef, isOpen, closeMenu);
 
   const handleToggle = (tagId: string) => {
     if (appliedTagIds.has(tagId)) {
@@ -97,36 +96,17 @@ export function TagPicker({ folder, uid, open, onOpenChange, showLabel = true, t
           animate="animate"
           exit="exit"
           className={cn(
-            "absolute top-full z-50 mt-1 min-w-[180px] rounded-md border border-border bg-popover py-1 shadow-md",
+            "absolute top-full z-50 mt-1 w-56 rounded-md border border-border bg-popover py-1 shadow-md",
             hideButton ? "right-0" : "left-0",
           )}
         >
-          {allTags.length === 0 && (
-            <span className="block px-3 py-1.5 text-sm text-muted-foreground">
-              {tr("noTagsYet")}
-            </span>
-          )}
-          {allTags.map((tag) => {
-            const isApplied = appliedTagIds.has(tag.id);
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                data-menu-item
-                onClick={() => handleToggle(tag.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent active:bg-accent/70"
-              >
-                <span
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: tag.color }}
-                />
-                <span className="flex-1 truncate">{tag.name}</span>
-                {isApplied && (
-                  <Check className="size-3.5 shrink-0 text-primary" />
-                )}
-              </button>
-            );
-          })}
+          <TagFilterMenu
+            tags={allTags}
+            applied={appliedTagIds}
+            onPick={handleToggle}
+            onClose={closeMenu}
+            emptyLabel={tr("noTagsYet")}
+          />
         </AnimatedDiv>
         )}
       </AnimatePresence>

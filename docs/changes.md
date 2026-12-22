@@ -362,6 +362,13 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   (`lib/shortcuts/engine.ts`), and drives both the key handler and the `?` list. Keys for what an
   action bar does run that bar's own code (`lib/shortcuts/handlers.ts`), so a key and its button
   behave the same, Undo included.
+- **Tag menu with a filter field** ([keyboard-shortcuts.md](keyboard-shortcuts.md#actions), issue
+  #156): the tag menus that `l` opens (reading pane, selection bar, phone selection bar) share
+  `components/mail/TagFilterMenu.tsx`: a combobox that narrows the tags by substring (any case),
+  moves an `aria-activedescendant` highlight with the arrow keys, picks with Enter and closes with
+  Esc, giving the focus back to the element that had it. A name no tag has (any case) offers
+  *Create tag "…"*, which uses the existing `POST /api/tags` (`useCreateTag`) and then applies the
+  new tag to the same target. The field is not focused on phones or touch screens.
 - **Click again for the next unread** ([mail.md](mail.md#reading-and-writing), issue #164): a
   second click on the Mail, Chat or Tasks icon (rail and bottom bar) opening the oldest unread
   message, the next unread chat or the next changed board is now a setting, off by default and
