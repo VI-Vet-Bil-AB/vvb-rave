@@ -41,7 +41,15 @@ use sha2_10::Sha256;
 use tokio::sync::Mutex;
 
 use crate::db;
+use crate::db::notification_preferences::{Kind, NotificationPreferences};
 use crate::realtime::events::MailEvent;
+
+/// Whether a push of `kind` may go at `now` ([`WebPush::gate`]): its switch is
+/// on, and Do not disturb (read in the calendar's zone `tz`) does not hold it
+/// back. Reminders come through Do not disturb: they are set for that time.
+fn allowed(prefs: &NotificationPreferences, kind: Kind, tz: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    prefs.kind_on(kind) && (kind == Kind::Reminder || !prefs.dnd.quiet_at(tz, now))
+}
 
 /// More new messages than this in one sync of a folder is a first load or a
 /// bulk move, not mail to be told about.
@@ -623,12 +631,8 @@ impl WebPush {
         if subs.is_empty() {
             return Ok(());
         }
-        let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map_err(String::from)
-        })
-        .await
-        .map_err(|e| format!("DB error: {e}"))?;
-        if !prefs.enabled || !prefs.folders.contains(&folder) {
+        let Some(prefs) = self.gate(user_hash, Kind::Mail).await else { return Ok(()) };
+        if !prefs.folders.contains(&folder) {
             return Ok(());
         }
 
@@ -706,15 +710,20 @@ impl WebPush {
         if devices.native.is_empty() {
             return Ok(());
         }
-        let enabled = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map(|p| p.enabled).map_err(String::from)
+        // The badge follows mail or chat notifications: either on (chat only
+        // where the user has chat) keeps it up to date.
+        let (mail, chat) = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
+            db::notification_preferences::get_preferences(conn).map(|p| (p.enabled, p.chat_enabled)).map_err(String::from)
         })
         .await
-        .unwrap_or(true);
-        if !enabled {
+        .unwrap_or((true, true));
+        if !mail && !chat {
             return Ok(());
         }
-        let Some((n, rooms)) = self.unread_and_rooms(user_hash).await else { return Ok(()) };
+        let Some((n, rooms, has_chat)) = self.unread_and_rooms(user_hash).await else { return Ok(()) };
+        if !mail && !has_chat {
+            return Ok(());
+        }
         {
             let mut badges = self.badges.lock().unwrap();
             let state = badges.entry(user_hash.to_string()).or_default();
@@ -732,40 +741,47 @@ impl WebPush {
         self.deliver(user_hash, &devices, &badge_payload(n, rooms)).await
     }
 
-    /// [`Self::unread`], and the keys of the chat rooms that count in it
-    /// (None without chat, or when there are too many to list).
-    async fn unread_and_rooms(&self, user_hash: &str) -> Option<(u32, Option<Vec<String>>)> {
+    /// [`Self::unread`], the keys of the chat rooms that count in it (None
+    /// without chat, or when there are too many to list), and whether the
+    /// user has chat.
+    async fn unread_and_rooms(&self, user_hash: &str) -> Option<(u32, Option<Vec<String>>, bool)> {
         let (unread, rooms) = crate::unread_badge::unread_with_rooms(&self.db_pool_manager, user_hash)
             .await
             .inspect_err(|e| tracing::debug!(error = %e, "Push: could not count unread mail"))
             .ok()?;
+        let has_chat = rooms.is_some();
         let keys = rooms.filter(|r| r.len() <= MAX_BADGE_ROOMS).map(|r| r.iter().map(|id| short_key(id)).collect());
-        Some((unread.total(), keys))
+        Some((unread.total(), keys, has_chat))
     }
 
-    /// Whether the user's notifications are on and make a sound. Unreadable
-    /// preferences count as on, with sound (a database hiccup should not
-    /// silence anything).
-    async fn enabled_and_sound(&self, user_hash: &str) -> (bool, bool) {
-        db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
-            db::notification_preferences::get_preferences(conn).map(|p| (p.enabled, p.sound)).map_err(String::from)
+    /// Whether a push of `kind` may go now, with the user's settings when
+    /// it may: its switch is on and, but for reminders (set for that exact
+    /// time), it is not Do not disturb. Mail's folders and chat's networks are
+    /// the caller's to check. Unreadable settings count as all on, with sound
+    /// (a database hiccup should not silence anything).
+    async fn gate(&self, user_hash: &str, kind: Kind) -> Option<NotificationPreferences> {
+        let read = db::pool::with_user_db(&self.db_pool_manager, user_hash, |conn| {
+            let prefs = db::notification_preferences::get_preferences(conn).map_err(String::from)?;
+            Ok((prefs, db::calendar::saved_time_zone(conn)))
         })
-        .await
-        .unwrap_or((true, true))
+        .await;
+        let (prefs, tz) = read.inspect_err(|e| tracing::debug!(error = %e, "Push: could not read the notification settings")).unwrap_or_default();
+        let ok = allowed(&prefs, kind, tz.as_deref(), chrono::Utc::now());
+        if !ok {
+            tracing::debug!(kind = ?kind, "Push: not sent (its switch is off, or Do not disturb)");
+        }
+        ok.then_some(prefs)
     }
 
     /// Push a calendar reminder to all of a user's subscriptions (when
-    /// notifications are on).
+    /// reminders notify; also during Do not disturb).
     pub async fn push_reminder(&self, user_hash: &str, r: &crate::calendar::reminders::DueReminder) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
-        self.deliver(user_hash, &subs, &reminder_payload(r, sound)).await
+        let Some(prefs) = self.gate(user_hash, Kind::Reminder).await else { return Ok(()) };
+        self.deliver(user_hash, &subs, &reminder_payload(r, prefs.sound)).await
     }
 
     /// The reminders over the per-minute cap
@@ -776,44 +792,35 @@ impl WebPush {
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
-        self.deliver(user_hash, &subs, &more_reminders_payload(more, now, sound)).await
+        let Some(prefs) = self.gate(user_hash, Kind::Reminder).await else { return Ok(()) };
+        self.deliver(user_hash, &subs, &more_reminders_payload(more, now, prefs.sound)).await
     }
 
-    /// A snoozed conversation is back (when notifications are on): "Snoozed:
+    /// A snoozed conversation is back (when mail notifies): "Snoozed:
     /// <subject>", opening the message where it now is.
     pub async fn push_snoozed(&self, user_hash: &str, group_id: &str, folder: &str, uid: Option<u32>, subject: &str) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Mail).await else { return Ok(()) };
         let mut payload = snoozed_payload(group_id, folder, uid, subject);
         payload.unread = self.unread(user_hash).await;
-        payload.silent = !sound;
+        payload.silent = !prefs.sound;
         self.deliver(user_hash, &subs, &payload).await
     }
 
     /// A sent message without a reply is back (follow-up reminder, when
-    /// notifications are on): "No reply: <subject>", opening it in the inbox.
+    /// mail notifies): "No reply: <subject>", opening it in the inbox.
     pub async fn push_follow_up(&self, user_hash: &str, id: &str, uid: Option<u32>, subject: &str, days: i64) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Mail).await else { return Ok(()) };
         let mut payload = follow_up_payload(id, uid, subject, days);
         payload.unread = self.unread(user_hash).await;
-        payload.silent = !sound;
+        payload.silent = !prefs.sound;
         self.deliver(user_hash, &subs, &payload).await
     }
 
@@ -821,9 +828,9 @@ impl WebPush {
     /// `matrix`): "<sender> in <room>", a short preview of the text when it
     /// was decrypted, one notification per room, kind `chat`; with pictures
     /// on, the sender's avatar and a picture's thumbnail ([`chat_payload`]).
-    /// Not when notifications, chat notifications or those of the room's
-    /// network (`None`: a Matrix room not bridged) or of all its network
-    /// `logins` are off. (A room that is off or snoozed never gets here.)
+    /// Not when chat notifications or those of the room's network (`None`: a
+    /// Matrix room not bridged) or of all its network `logins` are off, nor
+    /// during Do not disturb. (A room that is muted never gets here.)
     #[cfg(feature = "matrix")]
     pub async fn push_chat(&self, user_hash: &str, msg: &ChatPush<'_>, source: ChatSource<'_>) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
@@ -831,9 +838,7 @@ impl WebPush {
             tracing::debug!("Chat push: no devices");
             return Ok(());
         }
-        let prefs = db::pool::with_user_db(&self.db_pool_manager, user_hash, |c| db::notification_preferences::get_preferences(c).map_err(String::from))
-            .await
-            .map_err(|e| format!("DB error: {e}"))?;
+        let Some(prefs) = self.gate(user_hash, Kind::Chat).await else { return Ok(()) };
         if !prefs.chat_notifies(source.network, source.logins) {
             tracing::debug!(network = source.network.unwrap_or("matrix"), "Chat push: off in the settings");
             return Ok(());
@@ -853,30 +858,21 @@ impl WebPush {
 
     /// Something on a shared board that concerns the user (an assignment, a
     /// comment on their card, a mention): kind `task`, one notification per
-    /// card, opening it. Not when notifications are off.
+    /// card, opening it. Not when boards do not notify.
     #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
     pub async fn push_task(&self, user_hash: &str, list_id: i64, task_id: &str, title: &str, body: &str) -> Result<(), String> {
         let subs = self.store.list(user_hash).await;
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Board).await else { return Ok(()) };
         let payload = Payload {
             title: clip_chars(title, 120),
             body: clip_chars(body, 200),
             tag: format!("rav-task-{task_id}"),
             hash: format!("#/tasks/{list_id}/{}", urlencoding_component(task_id)),
-            icon: None,
-            badge: None,
             kind: Some("task".to_string()),
-            start: None,
-            location: None,
-            unread: None,
-            count: None,
-            silent: !sound,
+            silent: !prefs.sound,
             ..Default::default()
         };
         self.deliver(user_hash, &subs, &payload).await
@@ -890,29 +886,20 @@ impl WebPush {
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Board).await else { return Ok(()) };
         let payload = Payload {
             title: clip_chars(title, 120),
             body: clip_chars(body, 200),
             tag: format!("rav-board-{list_id}"),
             hash: format!("#/tasks/{list_id}"),
-            icon: None,
-            badge: None,
             kind: Some("task".to_string()),
-            start: None,
-            location: None,
-            unread: None,
-            count: None,
-            silent: !sound,
+            silent: !prefs.sound,
             ..Default::default()
         };
         self.deliver(user_hash, &subs, &payload).await
     }
 
-    /// A notice about the user's own settings (when notifications are on),
+    /// A notice about the user's own account (when account notices are on),
     /// e.g. a webhook turned off after repeated failures; `hash` is the page
     /// it opens.
     pub async fn push_notice(&self, user_hash: &str, tag: &str, title: &str, body: &str, hash: &str) -> Result<(), String> {
@@ -920,23 +907,14 @@ impl WebPush {
         if subs.is_empty() {
             return Ok(());
         }
-        let (enabled, sound) = self.enabled_and_sound(user_hash).await;
-        if !enabled {
-            return Ok(());
-        }
+        let Some(prefs) = self.gate(user_hash, Kind::Notice).await else { return Ok(()) };
         let payload = Payload {
             title: clip_chars(title, 120),
             body: clip_chars(body, 200),
             tag: tag.to_string(),
             hash: hash.to_string(),
-            icon: None,
-            badge: None,
             kind: Some("notice".to_string()),
-            start: None,
-            location: None,
-            unread: None,
-            count: None,
-            silent: !sound,
+            silent: !prefs.sound,
             ..Default::default()
         };
         self.deliver(user_hash, &subs, &payload).await
@@ -946,7 +924,10 @@ impl WebPush {
     /// stamped with the send time so delivery delay can be measured.
     pub async fn push_test(&self, user_hash: &str) -> Result<usize, String> {
         let subs = self.store.list(user_hash).await;
-        let (_, sound) = self.enabled_and_sound(user_hash).await;
+        // Always sent (it is asked for), also during Do not disturb.
+        let sound = db::pool::with_user_db(&self.db_pool_manager, user_hash, |c| db::notification_preferences::get_preferences(c).map(|p| p.sound).map_err(String::from))
+            .await
+            .unwrap_or(true);
         let sent = chrono::Utc::now();
         let payload = Payload {
             title: "Rave test notification".to_string(),
@@ -2011,6 +1992,18 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&decrypt(&secret, &auth, &data)).unwrap();
         assert_eq!((v["kind"].as_str(), v["unread"].as_u64()), (None, Some(5)));
         assert!(!push.badges.lock().unwrap()[USER].wanted(5));
+
+        // Mail notifications off and no chat: the badge is left alone.
+        db::pool::with_user_db(&pool, USER, |c| {
+            db::notification_preferences::update_preferences(c, &db::notification_preferences::UpdateNotificationPreferences { enabled: Some(false), ..Default::default() })
+                .map(|_| ())
+                .map_err(String::from)
+        })
+        .await
+        .unwrap();
+        push.badges.lock().unwrap().clear();
+        push.push_badge(USER).await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 2, "no badge push");
     }
 
     #[test]
@@ -2082,6 +2075,113 @@ mod tests {
         assert!(last_browser().get("silent").is_none());
         assert!(last_app().get("silent").is_none());
         assert_eq!(browser_bodies.lock().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn each_kind_follows_its_switch_and_do_not_disturb_holds_all_but_reminders() {
+        use db::notification_preferences::Dnd;
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-22T23:00:00Z").unwrap().with_timezone(&chrono::Utc);
+        let all = [Kind::Mail, Kind::Chat, Kind::Reminder, Kind::Board, Kind::Notice];
+        let on = NotificationPreferences::default();
+        assert!(all.iter().all(|k| allowed(&on, *k, None, now)), "a user who changed nothing gets everything");
+        // Mail off before the other switches came: reminders, boards and notices off too, chat not.
+        let mail_off = NotificationPreferences { enabled: false, reminders_enabled: false, boards_enabled: false, notices_enabled: false, ..Default::default() };
+        assert_eq!(all.map(|k| allowed(&mail_off, k, None, now)), [false, true, false, false, false]);
+        for (k, p) in [
+            (Kind::Reminder, NotificationPreferences { reminders_enabled: false, ..Default::default() }),
+            (Kind::Board, NotificationPreferences { boards_enabled: false, ..Default::default() }),
+            (Kind::Notice, NotificationPreferences { notices_enabled: false, ..Default::default() }),
+            (Kind::Chat, NotificationPreferences { chat_enabled: false, ..Default::default() }),
+        ] {
+            assert_eq!(all.map(|x| allowed(&p, x, None, now)), all.map(|x| x != k), "{k:?} alone off");
+        }
+        // 23:00 UTC is in a 22–07 window; reminders still come.
+        let quiet = NotificationPreferences { dnd: Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None }, ..Default::default() };
+        assert_eq!(all.map(|k| allowed(&quiet, k, None, now)), [false, false, true, false, false]);
+        // In New York it is 18:00: not quiet there.
+        assert!(all.iter().all(|k| allowed(&quiet, *k, Some("America/New_York"), now)));
+        // A reminder that is off stays off during the window too.
+        let quiet_no_reminders = NotificationPreferences { reminders_enabled: false, ..quiet.clone() };
+        assert!(!allowed(&quiet_no_reminders, Kind::Reminder, None, now));
+    }
+
+    #[tokio::test]
+    async fn pushes_respect_the_kind_switches_and_do_not_disturb_but_the_test_push_goes() {
+        let (_tmp, dir, pool) = setup();
+        let hits = Arc::new(std::sync::Mutex::new(Vec::<Vec<u8>>::new()));
+        let got = Arc::clone(&hits);
+        let app = axum::Router::new().fallback(move |body: axum::body::Bytes| {
+            got.lock().unwrap().push(body.to_vec());
+            async { axum::http::StatusCode::CREATED }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let browser = format!("http://{}/push/abc", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let store = PushStore::new(&dir, Arc::clone(&pool));
+        let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let mut push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), None, Arc::clone(&pool));
+        push.allow_test_endpoints = true;
+        let (_, bpublic, _, bauth_b64) = test_keys();
+        push.store.add(USER, Subscription { endpoint: browser, keys: SubscriptionKeys { p256dh: bpublic, auth: bauth_b64 } }).await.unwrap();
+        let set = |d: db::notification_preferences::UpdateNotificationPreferences| {
+            db::pool::with_user_db(&pool, USER, move |c| db::notification_preferences::update_preferences(c, &d).map(|_| ()).map_err(String::from))
+        };
+        let reminder = crate::calendar::reminders::DueReminder {
+            id: "ev-1".into(),
+            ical_uid: None,
+            title: "Dentist".into(),
+            start: "2026-12-03T09:00:00Z".into(),
+            location: String::new(),
+            meeting_url: None,
+            minutes_before: 10,
+        };
+        let count = || hits.lock().unwrap().len();
+        let send_all = || async {
+            push.push_reminder(USER, &reminder).await.unwrap();
+            push.push_task(USER, 1, "t1", "Alex assigned you a card", "#4").await.unwrap();
+            push.push_board(USER, 1, "Changes on Board", "Alex moved a card").await.unwrap();
+            push.push_notice(USER, "rav-webhook-1", "Webhook off", "Gone", "#/settings/webhooks").await.unwrap();
+            push.push_snoozed(USER, "g1", "INBOX", Some(3), "Hi").await.unwrap();
+        };
+
+        send_all().await;
+        assert_eq!(count(), 5, "all on by default");
+
+        // Mail off: snoozed mail stops; the others are their own now.
+        set(db::notification_preferences::UpdateNotificationPreferences { enabled: Some(false), ..Default::default() }).await.unwrap();
+        send_all().await;
+        assert_eq!(count(), 9);
+        // Each off by its own switch.
+        set(db::notification_preferences::UpdateNotificationPreferences {
+            reminders_enabled: Some(false),
+            boards_enabled: Some(false),
+            notices_enabled: Some(false),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        send_all().await;
+        assert_eq!(count(), 9, "nothing");
+
+        // All on, and Do not disturb around the clock (00:00–23:59): only the reminder comes, and the test push.
+        set(db::notification_preferences::UpdateNotificationPreferences {
+            enabled: Some(true),
+            reminders_enabled: Some(true),
+            boards_enabled: Some(true),
+            notices_enabled: Some(true),
+            dnd: Some(db::notification_preferences::DndChange { on: Some(true), start: Some("00:00".into()), end: Some("23:59".into()), tz: None }),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        // Unless the clock is at 23:59 exactly, this window covers now.
+        let at_edge = chrono::Utc::now().format("%H:%M").to_string() == "23:59";
+        send_all().await;
+        if !at_edge {
+            assert_eq!(count(), 10, "the reminder only");
+        }
+        push.push_test(USER).await.unwrap();
+        assert_eq!(count(), if at_edge { 15 } else { 11 }, "the test push always goes");
     }
 
     #[test]
