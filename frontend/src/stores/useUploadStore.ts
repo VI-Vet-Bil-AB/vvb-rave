@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { translate } from "@/lib/i18n";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { createFolderPaths, MAX_UPLOAD_ITEMS, uploadOne, UploadAborted, type CollectedUpload, type UploadItem } from "@/lib/filesUpload";
-import type { UploadConflict } from "@/types/files";
+import { apiPut } from "@/lib/api";
+import type { FileUploadResponse, UploadConflict } from "@/types/files";
 
 /*
  * Files (issue #79): the upload tray's queue. Files go up one request each,
@@ -37,6 +38,14 @@ interface Batch {
   conflict: UploadConflict | null;
   /** Skip taken names without asking. */
   skipTaken: boolean;
+  /** A tag put on each file once it is up (a scan saved with a scan folder). */
+  tagId?: string;
+}
+
+/** What else an upload does. */
+export interface UploadOptions {
+  /** Put this tag on each file uploaded. */
+  tagId?: string;
 }
 
 interface UploadState {
@@ -45,7 +54,7 @@ interface UploadState {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   /** Queue what was dropped or picked, into `parent` (null: the top of My files). */
-  enqueue: (upload: CollectedUpload, parent: number | null) => void;
+  enqueue: (upload: CollectedUpload, parent: number | null, options?: UploadOptions) => void;
   cancel: (id: number) => void;
   retry: (id: number) => void;
   /** Take away what has finished (done, cancelled, skipped). */
@@ -63,6 +72,15 @@ let ask: ConflictAsk = async () => "rename";
 
 let locked = false;
 
+/** The tag on the files just uploaded; a failure says so (the files are up). */
+async function tagUploaded(sent: FileUploadResponse, tagId: string): Promise<void> {
+  try {
+    await Promise.all(sent.files.map((f) => apiPut(`/files/${f.id}/tags/${encodeURIComponent(tagId)}`, {})));
+  } catch (e) {
+    toast.error(translate("files")("tagFailed", { error: errorMessage(e) }));
+  }
+}
+
 /** The public demo refuses uploads: a drop or paste only says so (FilesPanel sets it). */
 export function setUploadsLocked(on: boolean): void {
   locked = on;
@@ -78,14 +96,15 @@ export const useUploadStore = create<UploadState>((set, get) => {
     set((s) => ({ entries: s.entries.map((e) => (e.id === id ? { ...e, ...p } : e)) }));
 
   async function sendOne(entry: UploadEntry): Promise<void> {
-    const batch = batches.get(entry.batch) ?? { conflict: null, skipTaken: false };
+    const batch: Batch = batches.get(entry.batch) ?? { conflict: null, skipTaken: false };
     const controller = new AbortController();
     controllers.set(entry.id, controller);
     patch(entry.id, { status: "uploading", loaded: 0, error: undefined, code: undefined });
     const onProgress = (loaded: number, total: number) => patch(entry.id, { loaded, total });
+    let sent: FileUploadResponse;
     try {
       try {
-        await uploadOne(entry.item, entry.parent, batch.conflict ?? "fail", onProgress, controller.signal);
+        sent = await uploadOne(entry.item, entry.parent, batch.conflict ?? "fail", onProgress, controller.signal);
       } catch (e) {
         if (!(e instanceof ApiRequestError && e.code === "FILES_NAME_TAKEN") || batch.conflict) throw e;
         // The name is taken: ask once for the batch.
@@ -104,9 +123,10 @@ export const useUploadStore = create<UploadState>((set, get) => {
         batches.set(entry.batch, batch);
         // Cancelled while the question was open.
         if (controller.signal.aborted) throw new UploadAborted();
-        await uploadOne(entry.item, entry.parent, choice, onProgress, controller.signal);
+        sent = await uploadOne(entry.item, entry.parent, choice, onProgress, controller.signal);
       }
       patch(entry.id, { status: "done", loaded: entry.item.file.size, total: entry.item.file.size });
+      if (batch.tagId) await tagUploaded(sent, batch.tagId);
     } catch (e) {
       if (e instanceof UploadAborted) patch(entry.id, { status: "cancelled" });
       else {
@@ -142,7 +162,7 @@ export const useUploadStore = create<UploadState>((set, get) => {
     entries: [],
     collapsed: false,
     setCollapsed: (collapsed) => set({ collapsed }),
-    enqueue: (upload, parent) => {
+    enqueue: (upload, parent, options) => {
       if (locked) {
         toast.info(translate("demo")("lockedUploads"));
         return;
@@ -152,7 +172,7 @@ export const useUploadStore = create<UploadState>((set, get) => {
         return;
       }
       const batch = nextBatch++;
-      batches.set(batch, { conflict: null, skipTaken: false });
+      batches.set(batch, { conflict: null, skipTaken: false, ...(options?.tagId ? { tagId: options.tagId } : {}) });
       const added: UploadEntry[] = upload.items.map((item) => ({
         id: nextId++,
         batch,

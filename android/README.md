@@ -170,6 +170,7 @@ strings and accepted only from the main frame of the configured origin.
 | `{"type":"unread","count":n}` | the unread count changed while the page is open (icon badge, below) |
 | `{"type":"bridge-login","id","network","name","url","user_agent","fields","extract_js"}` | sign in to a chat network for a bridge's cookies step (below) |
 | `{"type":"scan","id"}` | scan a document for Files (below) |
+| `{"type":"scan-presets","presets":[{"id","name"}]}` | the user's scan folders, after `capabilities.scan` and on each change: launcher shortcuts (below) |
 
 | App → page (reply proxy, queued until `ready`) | |
 |---|---|
@@ -183,7 +184,7 @@ strings and accepted only from the main frame of the configured origin.
 |---|---|
 | `{"type":"capabilities","bridge_login":bool,"scan":bool}` | after each `ready`; older apps send nothing (or no `scan`), so the page offers the in-app sign-in and *Scan* only after this |
 | `{"type":"bridge-login-result","id","status","fields"?}` | `ok` (with `fields`, id → value as stored), `cancelled`, `busy`, `unsupported`, `error` |
-| `{"type":"scan-result","id","status","method"?,"files"?:[{"name","type","data"}]}` | `ok` (with `files`, base64), `cancelled`, `busy`, `unsupported`, `too-large`, `error`; `method` is `scanner` or `camera`; `id` `""` is a scan the app started itself (the *Scan* shortcut) |
+| `{"type":"scan-result","id","status","method"?,"files"?:[{"name","type","data"}],"preset"?}` | `ok` (with `files`, base64), `cancelled`, `busy`, `unsupported`, `too-large`, `error`; `method` is `scanner` or `camera`; `id` `""` is a scan the app started itself (the *Scan* shortcut), with `preset` when a scan folder's shortcut started it |
 
 App-internal (not part of the page contract): `{"type":"download-chunk",…}` is sent by a reader
 script the app injects for `blob:` downloads.
@@ -246,6 +247,16 @@ page then takes it as if *Scan* had been tapped. One scan at a time (`busy`).
 - Limits (`core/Scan.kt`): 40 MB a file, 50 MB a scan, 20 camera pages; larger scans answer
   `too-large`. No camera app: `unsupported`. `capabilities.scan` is false on devices without a
   camera.
+- **Scan folder shortcuts** (`ScanShortcuts`, `core/ScanPresets.kt`): the page's `scan-presets`
+  (at most 12, ids `[A-Za-z0-9_-]{1,32}`, names up to 40 characters) are kept in `Prefs` and
+  published with `ShortcutManagerCompat.setDynamicShortcuts` as `scan-preset-<id>` (short label the
+  name, long label *Scan to …*, the *Scan* icon), in the user's order and as many as
+  `getMaxShortcutCountPerActivity` leaves beside the two static shortcuts; pinned copies of the
+  rest are updated too. A preset that is gone has its pinned copy disabled (*This scan folder is
+  gone*), and re-enabled if it comes back. Only a changed list touches the launcher (rate limits).
+  The shortcut is `ACTION_SCAN` with the extra `scan_preset`; its `scan-result` has `preset`.
+  Signing out (the page's sign-out request) and *Change server* remove the dynamic shortcuts,
+  disable pinned ones (*Sign in to Rave to scan*) and forget the list.
 
 ### Intents
 
@@ -383,7 +394,8 @@ editor stays above the keyboard. Predictive back (`enableOnBackInvokedCallback`)
 - Several servers per install: not in v1 (switching = full reset).
 - Rave under a sub-path (`BASE_PATH`) is not supported.
 - Scan: the document scanner, its first-time module download and the camera fallback have not
-  been run on a phone yet (built and unit-tested only).
+  been run on a phone yet (built and unit-tested only). Nor have the scan folder shortcuts
+  (publishing, pinning, disabling).
 
 ## Publishing to Google Play
 

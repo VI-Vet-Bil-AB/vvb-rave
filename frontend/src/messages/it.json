@@ -1876,6 +1876,11 @@
         "description": "Salva scansioni e foto di documenti come PDF ricercabili",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf ricercabile, scansione, archivio, livello di testo"
       },
+      "scanFolders": {
+        "label": "Cartelle di scansione",
+        "description": "Cartelle ed etichette per le scansioni e scorciatoie sull’icona dell’app",
+        "keywords": "cartelle di scansione, scansiona, scansione, preimpostazioni, scorciatoia, scorciatoie, privato, azienda, etichetta, schermata home"
+      },
       "activityLog": {
         "label": "Registro attività",
         "description": "Cosa ha fatto Rave per te: scaricamenti, pulizia e spostamenti negli altri account",
@@ -3501,7 +3506,33 @@
       "scans": "Scansioni e foto di documenti",
       "searchablePdf": "Rendi ricercabili le scansioni",
       "searchablePdfHint": "Quando Rave legge il testo di una scansione o della foto di un documento, lo salva come PDF in cui puoi cercare e copiare testo, come nuova versione: le pagine restano uguali, con il testo sopra. Una foto diventa un PDF (ricevuta.jpg diventa ricevuta.pdf). L’originale resta come versione precedente, conservata per sempre; ripristinala per riaverlo. Vale per i file aggiunti o modificati dopo l’attivazione.",
-      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva."
+      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva.",
+      "scanFolders": {
+        "title": "Cartelle di scansione",
+        "description": "Dove va una scansione con un tocco, per esempio Privato e Azienda: una cartella in I miei file e, se vuoi, un’etichetta per ogni file della scansione.",
+        "add": "Aggiungi cartella di scansione",
+        "empty": "Ancora nessuna cartella di scansione. Aggiungine una per salvare le scansioni in una cartella con un tocco.",
+        "full": "Al massimo {max} cartelle di scansione",
+        "moveUp": "Sposta su {name}",
+        "moveDown": "Sposta giù {name}",
+        "edit": "Modifica {name}",
+        "remove": "Rimuovi {name}",
+        "folderGone": "Cartella eliminata: scegline un’altra",
+        "appHint": "Nell’app Android ogni cartella di scansione è anche una scorciatoia sull’icona dell’app (pressione prolungata): scansiona direttamente in quella cartella e puoi trascinarla nella schermata Home.",
+        "addTitle": "Aggiungi cartella di scansione",
+        "editTitle": "Modifica cartella di scansione",
+        "name": "Nome",
+        "namePlaceholder": "Privato",
+        "folder": "Cartella",
+        "tag": "Etichetta",
+        "noTag": "Nessuna etichetta",
+        "newTag": "Nuova etichetta…",
+        "newTagName": "Nome della nuova etichetta",
+        "createTag": "Crea",
+        "tagHint": "Aggiunta a ogni file di una scansione salvata qui.",
+        "chooseFolder": "Cartella per le scansioni",
+        "useFolder": "Usa questa cartella"
+      }
     },
     "activity": {
       "title": "Attività",
@@ -6903,7 +6934,11 @@
       "busy": "Una scansione è già aperta.",
       "unsupported": "Questo telefono non può scansionare (nessuna app fotocamera).",
       "tooLarge": "La scansione è troppo grande (al massimo 50 MB).",
-      "failed": "Impossibile leggere la scansione. Riprova."
+      "failed": "Impossibile leggere la scansione. Riprova.",
+      "presets": "Cartelle di scansione",
+      "anotherFolder": "Altra cartella",
+      "saveTo": "Salva in {name}",
+      "taggedWith": "Etichetta {tag}"
     },
     "cannotMoveIntoItself": "Una cartella non può essere spostata in se stessa né in una cartella al suo interno.",
     "saveToFilesTitle": "Salva in File",
@@ -7338,7 +7373,8 @@
     "linkToFile": "{count, plural, =0 {Collega al file} one {Collega al file} other {Collega ai file}}",
     "linkToFileHint": "Un collegamento al file in File lo apre com’è in quel momento, anche dopo modifiche successive; Allega conserva il file nella nota com’è ora",
     "pickFile": "Scegli un file in File",
-    "pickConfirm": "Scegli"
+    "pickConfirm": "Scegli",
+    "tagFailed": "Caricato, ma non è stato possibile aggiungere l’etichetta: {error}"
   },
   "imageMenu": {
     "label": "Immagine",

@@ -159,7 +159,7 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
     tabs: [{ id: "notes", requires: "notebook" }],
   },
   {
-    // Files: searchable PDFs of scans (only where Files are on).
+    // Files: searchable PDFs of scans, scan folders (only where Files are on).
     id: "files",
     tabs: [{ id: "files", requires: "files" }],
   },
@@ -409,6 +409,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "notes", id: "setting-notes-export", key: "notesExport", requires: "notebook" },
   // Files
   { tab: "files", id: "setting-searchable-pdf", key: "searchablePdf", requires: "files" },
+  { tab: "files", id: "setting-scan-folders", key: "scanFolders", requires: "files" },
   { tab: "chat", id: "setting-chat", key: "chat", requires: "chat" },
   { tab: "chat", id: "setting-chat-networks", key: "chatAccounts", requires: "chat" },
   { tab: "chat", id: "setting-chat-layout", key: "chatLayout", requires: "chat" },

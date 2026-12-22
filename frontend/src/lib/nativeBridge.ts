@@ -27,6 +27,12 @@
  * - `scan` `{id}`: scan a document for Files (Google's document scanner, or
  *   the camera without it); the app answers `scan-result`. One at a time;
  *   only if `capabilities` said so.
+ * - `scan-presets` `{presets: [{id, name}]}`: the user's scan folders
+ *   (Settings → Files), in order, without the broken ones; sent when
+ *   `capabilities` says `scan` and whenever the list changes (an empty list
+ *   when there are none). The app makes a launcher shortcut of each, as
+ *   many as the launcher takes; it forgets them on sign-out and *Change
+ *   server*.
  *
  * App → page
  * - `push-registration` `{device_id, push_ref, p256dh, auth, name}`: the page
@@ -48,7 +54,8 @@
  *   a page from the camera), cancelled, busy, unsupported, too-large or
  *   error; `method` scanner or camera. `id` "" is a scan the app started
  *   itself (its *Scan* shortcut): it waits as the pending scan (below) for
- *   Files to take it.
+ *   Files to take it. `preset`: the scan folder whose shortcut started it
+ *   (only with `id` ""); Files saves into that folder with its tag.
  */
 
 import { hashToView } from "@/lib/urlState";
@@ -96,7 +103,13 @@ export type ScanStatus = "ok" | "cancelled" | "busy" | "unsupported" | "too-larg
 const SCAN_STATUSES: ScanStatus[] = ["ok", "cancelled", "busy", "unsupported", "too-large", "error"];
 /** The document scanner (one PDF), or the camera (a JPEG a page). */
 export type ScanMethod = "scanner" | "camera";
-export type ScanResult = { status: ScanStatus; method: ScanMethod | null; files: ComposeAttachment[] };
+export type ScanResult = {
+  status: ScanStatus;
+  method: ScanMethod | null;
+  files: ComposeAttachment[];
+  /** The scan folder whose launcher shortcut started the scan (the app's own scans only). */
+  preset?: string | null;
+};
 /** A scan's files as the app sends them (base64): its limit is 50 MB in all. */
 const SCAN_MAX_CHARS = 70_000_000;
 
@@ -200,6 +213,7 @@ export function parseAppMessage(raw: unknown): AppMessage | null {
       const status = SCAN_STATUSES.find((x) => x === m.status);
       if (typeof m.id !== "string" || m.id.length > 100 || !status) return null;
       const method = m.method === "scanner" || m.method === "camera" ? m.method : null;
+      const preset = m.id === "" && typeof m.preset === "string" && /^[\w-]{1,32}$/.test(m.preset) ? m.preset : null;
       const list = status === "ok" && Array.isArray(m.files) ? m.files : [];
       let total = 0;
       const files: ComposeAttachment[] = [];
@@ -208,12 +222,12 @@ export function parseAppMessage(raw: unknown): AppMessage | null {
         const a = f as Record<string, unknown>;
         if (typeof a.data !== "string" || a.data === "") continue;
         total += a.data.length;
-        if (total > SCAN_MAX_CHARS) return { type: "scan-result", id: m.id, status: "too-large", method, files: [] };
+        if (total > SCAN_MAX_CHARS) return { type: "scan-result", id: m.id, status: "too-large", method, files: [], preset };
         files.push({ name: str(a.name, 255) || "scan", type: str(a.type, 200) || "application/octet-stream", data: a.data });
       }
       // "ok" without a file is nothing scanned.
-      if (status === "ok" && files.length === 0) return { type: "scan-result", id: m.id, status: "error", method, files };
-      return { type: "scan-result", id: m.id, status, method, files };
+      if (status === "ok" && files.length === 0) return { type: "scan-result", id: m.id, status: "error", method, files, preset };
+      return { type: "scan-result", id: m.id, status, method, files, preset };
     }
     default:
       return null;
@@ -240,7 +254,11 @@ export function onAppMessage(handler: Handler): () => void {
   b.onmessage = (event) => {
     const message = parseAppMessage(event?.data);
     if (!message) return;
-    if (message.type === "capabilities") setCapabilities({ bridgeLogin: message.bridge_login, scan: message.scan });
+    if (message.type === "capabilities") {
+      // A new page in the app (or the app again): it hears the scan folders anew.
+      lastScanPresets = null;
+      setCapabilities({ bridgeLogin: message.bridge_login, scan: message.scan });
+    }
     // A scan nobody here asked for (the app's shortcut, or a page reloaded meanwhile): kept for Files.
     if (message.type === "scan-result" && !scanWaiting.has(message.id) && message.status === "ok") setPendingScan(message);
     for (const h of [...handlers]) h(message);
@@ -337,6 +355,8 @@ export function attachmentToFile(a: ComposeAttachment): File | null {
 export type AppCapabilities = { bridgeLogin: boolean; scan: boolean };
 const NO_CAPABILITIES: AppCapabilities = { bridgeLogin: false, scan: false };
 let capabilities = NO_CAPABILITIES;
+/** The scan folders the app was last told (sendScanPresets), as JSON. */
+let lastScanPresets: string | null = null;
 const capabilityListeners = new Set<() => void>();
 
 function setCapabilities(c: AppCapabilities): void {
@@ -451,7 +471,7 @@ let pendingScan: PendingScan | null = null;
 const pendingScanListeners = new Set<() => void>();
 
 function setPendingScan(r: ScanResult): void {
-  pendingScan = { status: r.status, method: r.method, files: r.files, at: Date.now() };
+  pendingScan = { status: r.status, method: r.method, files: r.files, preset: r.preset ?? null, at: Date.now() };
   for (const l of [...pendingScanListeners]) l();
 }
 
@@ -460,7 +480,7 @@ export function takePendingScan(): ScanResult | null {
   const p = pendingScan;
   pendingScan = null;
   if (!p || Date.now() - p.at > PENDING_SCAN_MAX_AGE_MS) return null;
-  return { status: p.status, method: p.method, files: p.files };
+  return { status: p.status, method: p.method, files: p.files, preset: p.preset ?? null };
 }
 
 /** Whether a scan waits for Files. */
@@ -474,4 +494,27 @@ export function subscribePendingScan(listener: () => void): () => void {
   return () => {
     pendingScanListeners.delete(listener);
   };
+}
+
+// --- scan folders as the app's launcher shortcuts ---------------------------
+
+export type ScanPreset = { id: string; name: string };
+
+/**
+ * Tell the app the user's scan folders (it makes launcher shortcuts of
+ * them): only when it can scan, and only when the list changed since it was
+ * last told.
+ */
+export function sendScanPresets(presets: ScanPreset[]): void {
+  if (!isNativeApp() || !capabilities.scan) return;
+  const list = presets.map((p) => ({ id: p.id, name: p.name }));
+  const key = JSON.stringify(list);
+  if (key === lastScanPresets) return;
+  lastScanPresets = key;
+  postToApp({ type: "scan-presets", presets: list });
+}
+
+/** For tests: forget the list the app was told. */
+export function resetScanPresetsSent(): void {
+  lastScanPresets = null;
 }

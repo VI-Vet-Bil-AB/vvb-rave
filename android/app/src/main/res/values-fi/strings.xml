@@ -103,6 +103,9 @@
     <string name="push_offer_later">Ei nyt</string>
     <string name="scan_shortcut">Skannaa</string>
     <string name="scan_shortcut_long">Skannaa asiakirja</string>
+    <string name="scan_preset_shortcut_long">Skannaa kohteeseen %1$s</string>
+    <string name="scan_preset_shortcut_gone">Tätä skannauskansiota ei enää ole</string>
+    <string name="scan_preset_shortcut_signed_out">Kirjaudu Raveen skannataksesi</string>
     <string name="scan_downloading">Haetaan asiakirjaskanneria…</string>
     <string name="scan_page_taken">Sivuja tähän mennessä: %1$d</string>
     <string name="scan_page_message">Ota kuva seuraavasta sivusta tai lopeta ja tallenna.</string>

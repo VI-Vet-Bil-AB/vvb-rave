@@ -37,6 +37,7 @@ pub mod ops;
 pub mod query;
 pub mod relocate;
 pub mod retention;
+pub mod scan_folders;
 pub mod searchable;
 pub mod share_views;
 pub mod sharing;

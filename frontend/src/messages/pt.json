@@ -1876,6 +1876,11 @@
         "description": "Guardar digitalizações e fotos de documentos como PDF pesquisáveis",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf pesquisável, digitalização, arquivo, camada de texto"
       },
+      "scanFolders": {
+        "label": "Pastas de digitalização",
+        "description": "Pastas e marcadores para digitalizações e atalhos no ícone do app",
+        "keywords": "pastas de digitalização, digitalizar, digitalização, predefinições, atalho, atalhos, pessoal, empresa, marcador, tela inicial"
+      },
       "activityLog": {
         "label": "Registo de atividade",
         "description": "O que o Rave fez por si: obtenções, limpeza e movimentos nas suas outras contas",
@@ -3501,7 +3506,33 @@
       "scans": "Digitalizações e fotos de documentos",
       "searchablePdf": "Tornar as digitalizações pesquisáveis",
       "searchablePdfHint": "Quando o Rave lê o texto de uma digitalização ou de uma foto de um documento, guarda-o como um PDF em que pode pesquisar e copiar texto, como uma nova versão: as páginas ficam iguais, com o texto por cima. Uma foto passa a PDF (recibo.jpg passa a recibo.pdf). O original fica como a versão anterior, guardada para sempre; restaure-a para o recuperar. Para ficheiros adicionados ou alterados depois de isto estar ligado.",
-      "searchablePdfNoOcr": "Precisa de reconhecimento de texto (OCR), que está desligado neste servidor: nada é criado até um administrador o ligar."
+      "searchablePdfNoOcr": "Precisa de reconhecimento de texto (OCR), que está desligado neste servidor: nada é criado até um administrador o ligar.",
+      "scanFolders": {
+        "title": "Pastas de digitalização",
+        "description": "Para onde vai uma digitalização com um toque, como Pessoal e Empresa: uma pasta em Meus arquivos e, se quiser, um marcador em cada arquivo da digitalização.",
+        "add": "Adicionar pasta de digitalização",
+        "empty": "Ainda não há pastas de digitalização. Adicione uma para salvar digitalizações numa pasta com um toque.",
+        "full": "No máximo {max} pastas de digitalização",
+        "moveUp": "Subir {name}",
+        "moveDown": "Descer {name}",
+        "edit": "Editar {name}",
+        "remove": "Remover {name}",
+        "folderGone": "Pasta excluída: escolha outra",
+        "appHint": "No app Android, cada pasta de digitalização também é um atalho no ícone do app (toque longo): ela digitaliza direto para essa pasta, e você pode arrastá-la para a tela inicial.",
+        "addTitle": "Adicionar pasta de digitalização",
+        "editTitle": "Editar pasta de digitalização",
+        "name": "Nome",
+        "namePlaceholder": "Pessoal",
+        "folder": "Pasta",
+        "tag": "Marcador",
+        "noTag": "Sem marcador",
+        "newTag": "Novo marcador…",
+        "newTagName": "Nome do novo marcador",
+        "createTag": "Criar",
+        "tagHint": "Colocado em cada arquivo de uma digitalização salva aqui.",
+        "chooseFolder": "Pasta para digitalizações",
+        "useFolder": "Usar esta pasta"
+      }
     },
     "activity": {
       "title": "Atividade",
@@ -6903,7 +6934,11 @@
       "busy": "Já está aberta uma digitalização.",
       "unsupported": "Este telefone não consegue digitalizar (sem app de câmara).",
       "tooLarge": "A digitalização é demasiado grande (máximo 50 MB).",
-      "failed": "Não foi possível ler a digitalização. Tente novamente."
+      "failed": "Não foi possível ler a digitalização. Tente novamente.",
+      "presets": "Pastas de digitalização",
+      "anotherFolder": "Outra pasta",
+      "saveTo": "Salvar em {name}",
+      "taggedWith": "Marcador {tag}"
     },
     "cannotMoveIntoItself": "Uma pasta não pode ser movida para dentro de si mesma nem de uma pasta dentro dela.",
     "saveToFilesTitle": "Salvar em Arquivos",
@@ -7338,7 +7373,8 @@
     "linkToFile": "{count, plural, =0 {Ligar ao ficheiro} one {Ligar ao ficheiro} other {Ligar aos ficheiros}}",
     "linkToFileHint": "Uma ligação ao ficheiro em Ficheiros abre-o como estiver nessa altura, também após alterações posteriores; Anexar guarda o ficheiro na nota como está agora",
     "pickFile": "Escolha um arquivo em Arquivos",
-    "pickConfirm": "Escolher"
+    "pickConfirm": "Escolher",
+    "tagFailed": "Enviado, mas não foi possível adicionar o marcador: {error}"
   },
   "imageMenu": {
     "label": "Imagem",

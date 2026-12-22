@@ -99,6 +99,10 @@ vi.mock("@/hooks/useWebcalLaunch", () => ({
   useWebcalLaunch: () => {},
 }));
 
+vi.mock("@/hooks/useScanPresetSync", () => ({
+  useScanPresetSync: () => {},
+}));
+
 vi.mock("@/components/calendar/SubscriptionDialog", () => ({
   SubscriptionDialog: () => null,
 }));

@@ -29,7 +29,7 @@ describe("FilesSettings", () => {
   });
 
   it("is off by default and turns on and off", () => {
-    state.data = { searchable_pdf: false, ocr: true };
+    state.data = { searchable_pdf: false, ocr: true, scan_folders: [] };
     const { rerender } = render(<FilesSettings />);
     const toggle = screen.getByRole("switch", { name: "Make scans searchable" });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
@@ -37,20 +37,20 @@ describe("FilesSettings", () => {
     fireEvent.click(toggle);
     expect(mutate).toHaveBeenCalledWith({ searchable_pdf: true }, expect.anything());
 
-    state.data = { searchable_pdf: true, ocr: true };
+    state.data = { searchable_pdf: true, ocr: true, scan_folders: [] };
     rerender(<FilesSettings />);
     fireEvent.click(screen.getByRole("switch", { name: "Make scans searchable" }));
     expect(mutate).toHaveBeenLastCalledWith({ searchable_pdf: false }, expect.anything());
   });
 
   it("says when the server has no OCR", () => {
-    state.data = { searchable_pdf: false, ocr: false };
+    state.data = { searchable_pdf: false, ocr: false, scan_folders: [] };
     render(<FilesSettings />);
     expect(screen.getByText(/OCR\), which is off on this server/)).toBeTruthy();
   });
 
   it("puts the row where the settings search scrolls to", () => {
-    state.data = { searchable_pdf: false, ocr: true };
+    state.data = { searchable_pdf: false, ocr: true, scan_folders: [] };
     const { container } = render(<FilesSettings />);
     expect(container.querySelector("#setting-searchable-pdf")).toBeTruthy();
   });
