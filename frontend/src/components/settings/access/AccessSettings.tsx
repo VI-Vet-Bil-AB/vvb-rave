@@ -30,7 +30,7 @@ import { ApiRequestError } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { isNativeApp } from "@/lib/nativeBridge";
 import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/useUiStore";
+import { focusSettingsTarget } from "@/lib/settingsTarget";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { formatAgo, formatDate, formatDateTime } from "../format";
 import { ReauthPrompt } from "../ReauthDialog";
@@ -39,6 +39,7 @@ import { AgentAuditSection, AgentSetupSection, CopyButton, ScopeChips, ScopeFiel
 import { AgentForm, BadgeForm, CaldavForm, WebdavForm, type GiveKind } from "./AccessForms";
 import { CaldavHowTo, CopyField, WebdavHowTo, caldavUrl, raveUrl, webdavUrl } from "./dav";
 import { ExpiryField, expiryAt, expiryOf, type Expiry } from "./ExpiryField";
+import { WebhooksSection } from "../WebhooksSettings";
 
 /** More rows than this: a filter by kind above the list. */
 const FILTER_FROM = 8;
@@ -72,7 +73,8 @@ function AccessReauthDialog() {
  * in, app passwords for calendars and Files, unread-count tokens), each with
  * when it was made, last used and stops working. "Give access" asks what for
  * and shows only that kind's form; a token is shown once, the server keeps a
- * hash. Webhooks send out rather than let in, so they keep their own tab.
+ * hash. Webhooks (once a tab of their own) are a section below the list: they
+ * send out rather than let in, as the section says.
  */
 export function AccessSettings() {
   const t = useTranslations("settings.access");
@@ -81,7 +83,6 @@ export function AccessSettings() {
   const mcp = useServerCapability("mcp", false);
   const webdav = useServerCapability("files_webdav", false);
   const caldav = useServerCapability("calendar_dav", false);
-  const setSettingsTab = useUiStore((s) => s.setSettingsTab);
   const tokens = useAppTokens();
   const revoke = useRevokeAppToken();
   const [giving, setGiving] = useState<GiveKind | "choose" | null>(null);
@@ -124,7 +125,7 @@ export function AccessSettings() {
           {has("webhooks") && (
             <>
               {" "}
-              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setSettingsTab("webhooks")}>
+              <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => focusSettingsTarget("setting-webhooks")}>
                 {t("webhooksLink")}
               </button>
             </>
@@ -203,6 +204,8 @@ export function AccessSettings() {
           />
         ))}
       </SettingsSection>
+
+      {has("webhooks") && <WebhooksSection />}
 
       <SettingsSection id="setting-access-addresses" title={t("addressesTitle")} description={t("addressesDescription")}>
         {caldav && <AddressRow id="setting-calendar-dav" label={t("kinds.caldav")} value={caldavUrl()} testId="caldav-url" />}

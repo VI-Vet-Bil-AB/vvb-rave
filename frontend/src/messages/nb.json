@@ -1229,7 +1229,6 @@
       "tags": "Etiketter",
       "about": "Om Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Notater",
       "import": "Import og eksport",
       "sharing": "Deling"
@@ -1828,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Fortell en annen tjeneste om ny e-post og nye chattemeldinger",
-        "keywords": "webhook, webhooks, automatisering, home assistant, n8n, zapier, integrasjon, callback, varsle, varsel"
+        "keywords": "webhook, webhooks, automatisering, home assistant, n8n, zapier, integrasjon, callback, varsle, varsel, webhook"
       },
       "filterSuggestions": {
         "label": "Foreslå filtre",
@@ -2860,7 +2859,7 @@
     "access": {
       "title": "Apper og tilgang",
       "description": "Alt som kommer inn i din Rave uten passordet ditt: AI-agenter, apper som har koblet til ved å logge inn, og app-passord for kalendere, filer og antall uleste. Tilbakekall det du ikke bruker lenger.",
-      "webhooksLink": "Webhooks, som i stedet sender nyheter ut, har sin egen fane.",
+      "webhooksLink": "Webhooks, lenger ned, sender i stedet nyheter ut.",
       "give": "Gi tilgang",
       "cancel": "Avbryt",
       "chooseTitle": "Hva skal den brukes til?",
@@ -2924,9 +2923,6 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave sier fra til en tjeneste hos deg (Home Assistant, n8n, ditt eget skript) når det kommer ny e-post eller en chattemelding, eller når en oppgave endres. For e-post og chat sender Rave hvem, hvor og når, aldri innholdet; tjenesten leser så det den trenger, via MCP med sitt eget token.",
-      "listTitle": "Webhookene dine",
-      "listDescription": "Hver webhook signeres med sin egen hemmelighet. Opptil fem.",
       "create": "Ny webhook",
       "loading": "Laster webhooks…",
       "loadFailed": "Webhookene kunne ikke lastes",
@@ -3028,11 +3024,12 @@
       "turnOff": "Slå av",
       "rotate": "Ny hemmelighet",
       "deleteNamed": "Slett {name}",
-      "howTitle": "Slik fungerer det",
+      "howTitle": "Slik fungerer webhooks",
       "howBody": "Rave sender en POST med en liten JSON-kropp og en HMAC-SHA256-signatur. En mislykket leveranse prøves på nytt med økende pauser i opptil et døgn; etter mange feil på rad slås webhooken av, og du får et varsel.",
       "howMcp": "For å handle på e-posten gir du mottakeren et agenttoken (Innstillinger → Apper og tilgang) med bare de tillatelsene den trenger, for eksempel mail.read, og lar den hente meldingen via mappe og UID.",
       "linkedToken": "For agent-tokenet {name}",
-      "linkedTokenGone": "et token som ikke finnes lenger"
+      "linkedTokenGone": "et token som ikke finnes lenger",
+      "sectionDescription": "I motsetning til listen over slipper en webhook ingenting inn: Rave sender et varsel ut til en tjeneste du har (Home Assistant, n8n, ditt eget skript) når ny e-post eller en chatmelding kommer, eller en oppgave endres. For e-post og chat sier det hvem, hvor og når, aldri innholdet. Hver webhook signeres med sin egen hemmelighet. Opptil fem."
     },
     "tags": {
       "title": "Etiketter",

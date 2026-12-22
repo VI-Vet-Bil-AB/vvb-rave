@@ -127,6 +127,15 @@ describe("settings registry", () => {
     expect(SETTINGS_INDEX.filter((e) => e.id === "setting-accounts" || e.id === "setting-sign-out").every((e) => e.tab === "security")).toBe(true);
   });
 
+  it("finds Webhooks on Apps & access by its words, only where the server has them", () => {
+    expect(top("webhooks")).toBe("Apps & access › Webhooks");
+    expect(top("home assistant")).toBe("Apps & access › Webhooks");
+    expect(top("outgoing webhook")).toBe("Apps & access › Webhooks");
+    expect(searchSettings("webhooks", (r) => r !== "webhooks").map((e) => e.id)).not.toContain("setting-webhooks");
+    expect(normalizeSettingsTab("webhooks")).toBe("access");
+    expect(settingsTab("webhooks")).toBeUndefined();
+  });
+
   it("has an entry for every kind of account + Add offers, so a search never stops at a generic Add account", () => {
     const ids = new Set(SETTINGS_INDEX.map((e) => e.id));
     for (const source of [...ADD_SOURCES, ...CHAT_ADD_SOURCES]) expect(ids.has(addTargetId(source)), source).toBe(true);
@@ -232,7 +241,7 @@ describe("settings registry", () => {
   });
 
   it("finds every place to share and the overview", () => {
-    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "import", "security", "access", "sharing", "webhooks", "pgp"]);
+    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "import", "security", "access", "sharing", "pgp"]);
     expect(top("sharing")).toBe("Sharing › Sharing");
     expect(top("share")).toBe("Sharing › Shared with me");
     expect(top("shared with me")).toBe("Sharing › Shared with me");

@@ -1229,7 +1229,6 @@
       "tags": "Tags",
       "about": "Über Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Notizen",
       "import": "Import & Export",
       "sharing": "Teilen"
@@ -1828,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Einen anderen Dienst über neue E-Mails und Chatnachrichten informieren",
-        "keywords": "webhook, webhooks, automatisierung, home assistant, n8n, zapier, integration, callback, benachrichtigen, benachrichtigung"
+        "keywords": "webhook, webhooks, automatisierung, home assistant, n8n, zapier, integration, callback, benachrichtigen, benachrichtigung, webhook"
       },
       "filterSuggestions": {
         "label": "Filter vorschlagen",
@@ -2860,7 +2859,7 @@
     "access": {
       "title": "Apps & Zugriff",
       "description": "Alles, was ohne dein Passwort in dein Rave kommt: KI-Agenten, Apps, die sich per Anmeldung verbunden haben, und App-Passwörter für Kalender, Dateien und die Zahl der Ungelesenen. Widerrufe, was du nicht mehr brauchst.",
-      "webhooksLink": "Webhooks, die stattdessen Neuigkeiten nach außen senden, haben einen eigenen Tab.",
+      "webhooksLink": "Webhooks, weiter unten, senden stattdessen Neuigkeiten nach außen.",
       "give": "Zugriff geben",
       "cancel": "Abbrechen",
       "chooseTitle": "Wofür ist es?",
@@ -2924,9 +2923,6 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave meldet einem Dienst von dir (Home Assistant, n8n, dein eigenes Skript), wenn neue E-Mails oder eine Chatnachricht eintreffen oder sich eine Aufgabe ändert. Bei E-Mail und Chat wird gesendet, wer, wo und wann, nie der Inhalt; der Dienst liest dann über MCP mit seinem eigenen Token, was er braucht.",
-      "listTitle": "Deine Webhooks",
-      "listDescription": "Jeder wird mit seinem eigenen geheimen Schlüssel signiert. Bis zu fünf.",
       "create": "Neuer Webhook",
       "loading": "Webhooks werden geladen…",
       "loadFailed": "Die Webhooks konnten nicht geladen werden",
@@ -3028,11 +3024,12 @@
       "turnOff": "Ausschalten",
       "rotate": "Neuer Schlüssel",
       "deleteNamed": "{name} löschen",
-      "howTitle": "So funktioniert es",
+      "howTitle": "So funktionieren Webhooks",
       "howBody": "Rave sendet einen POST mit einem kleinen JSON-Body und einer HMAC-SHA256-Signatur. Eine fehlgeschlagene Zustellung wird mit wachsenden Pausen bis zu einen Tag lang wiederholt; nach vielen Fehlern in Folge wird der Webhook ausgeschaltet und du wirst benachrichtigt.",
       "howMcp": "Um auf die E-Mail zu reagieren, gib dem Empfänger ein Agenten-Token (Einstellungen → Apps & Zugriff) mit nur den nötigen Berechtigungen, etwa mail.read, und lass ihn die Nachricht über Ordner und UID abrufen.",
       "linkedToken": "Für das Agenten-Token {name}",
-      "linkedTokenGone": "ein Token, das es nicht mehr gibt"
+      "linkedTokenGone": "ein Token, das es nicht mehr gibt",
+      "sectionDescription": "Anders als die Liste oben lässt ein Webhook nichts herein: Rave schickt eine Nachricht an einen deiner Dienste (Home Assistant, n8n, ein eigenes Skript), wenn neue E-Mails oder Chatnachrichten ankommen oder sich eine Aufgabe ändert. Bei E-Mail und Chat sagt sie wer, wo und wann, nie den Inhalt. Jeder wird mit seinem eigenen geheimen Schlüssel signiert. Bis zu fünf."
     },
     "tags": {
       "title": "Tags",

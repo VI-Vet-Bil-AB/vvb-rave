@@ -43,7 +43,6 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { DemoTabNotice } from "@/components/shared/DemoLocked";
 import { AccessSettings } from "./access/AccessSettings";
 import { SharingSettings } from "./sharing/SharingSettings";
-import { WebhooksSettings } from "./WebhooksSettings";
 import { ChatSettings } from "./ChatSettings";
 import { NotesSettings } from "./NotesSettings";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -69,7 +68,6 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   security: () => <SecuritySettings />,
   access: () => <AccessSettings />,
   sharing: () => <SharingSettings />,
-  webhooks: () => <WebhooksSettings />,
   pgp: () => <PgpSettings />,
   status: () => <StatusSettings />,
   activity: () => <ActivitySettings />,

@@ -1229,7 +1229,6 @@
       "tags": "Labels",
       "about": "Over Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Notities",
       "import": "Importeren & exporteren",
       "sharing": "Delen"
@@ -1828,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Laat een andere dienst weten dat er nieuwe mail en chatberichten zijn",
-        "keywords": "webhook, webhooks, automatisering, home assistant, n8n, zapier, integratie, callback, melding, notificatie"
+        "keywords": "webhook, webhooks, automatisering, home assistant, n8n, zapier, integratie, callback, melding, notificatie, webhook"
       },
       "filterSuggestions": {
         "label": "Filters voorstellen",
@@ -2860,7 +2859,7 @@
     "access": {
       "title": "Apps & toegang",
       "description": "Alles wat zonder je wachtwoord in je Rave komt: AI-agents, apps die verbonden zijn door in te loggen, en app-wachtwoorden voor agenda's, bestanden en het aantal ongelezen. Trek in wat je niet meer gebruikt.",
-      "webhooksLink": "Webhooks, die juist nieuws naar buiten sturen, hebben een eigen tabblad.",
+      "webhooksLink": "Webhooks, verderop, sturen juist nieuws naar buiten.",
       "give": "Toegang geven",
       "cancel": "Annuleren",
       "chooseTitle": "Waarvoor is het?",
@@ -2924,9 +2923,6 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave laat een dienst van jou (Home Assistant, n8n, je eigen script) weten wanneer er nieuwe mail of een chatbericht binnenkomt, of wanneer een taak verandert. Voor mail en chat verstuurt het wie, waar en wanneer, nooit de inhoud; de dienst leest vervolgens via MCP met zijn eigen token wat hij nodig heeft.",
-      "listTitle": "Je webhooks",
-      "listDescription": "Elke webhook wordt ondertekend met een eigen geheime sleutel. Maximaal vijf.",
       "create": "Nieuwe webhook",
       "loading": "Webhooks laden…",
       "loadFailed": "De webhooks konden niet worden geladen",
@@ -3028,11 +3024,12 @@
       "turnOff": "Uitschakelen",
       "rotate": "Nieuwe sleutel",
       "deleteNamed": "{name} verwijderen",
-      "howTitle": "Zo werkt het",
+      "howTitle": "Zo werken webhooks",
       "howBody": "Rave stuurt een POST met een kleine JSON-body en een HMAC-SHA256-handtekening. Een mislukte levering wordt met steeds langere pauzes tot een dag lang opnieuw geprobeerd; na veel mislukkingen achter elkaar wordt de webhook uitgeschakeld en krijg je een melding.",
       "howMcp": "Om op de mail te reageren geef je de ontvanger een agenttoken (Instellingen → Apps & toegang) met alleen de bevoegdheden die nodig zijn, zoals mail.read, en laat je hem het bericht ophalen via map en UID.",
       "linkedToken": "Voor de agenttoken {name}",
-      "linkedTokenGone": "een token die er niet meer is"
+      "linkedTokenGone": "een token die er niet meer is",
+      "sectionDescription": "Anders dan de lijst hierboven laat een webhook niets binnen: Rave stuurt een bericht naar een dienst van jou (Home Assistant, n8n, je eigen script) als er nieuwe mail of een chatbericht binnenkomt of een taak verandert. Voor mail en chat zegt het wie, waar en wanneer, nooit de inhoud. Elke webhook wordt ondertekend met een eigen geheime sleutel. Maximaal vijf."
     },
     "tags": {
       "title": "Labels",

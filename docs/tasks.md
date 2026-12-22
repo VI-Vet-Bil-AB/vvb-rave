@@ -580,7 +580,7 @@ blocked card to *Done* is not asked: it sees `blocked` first.
 
 ## Webhooks
 
-Settings → Webhooks can tell another service (Home Assistant, n8n, a script) when a task is
+Settings → Apps & access → Webhooks can tell another service (Home Assistant, n8n, a script) when a task is
 added, changed, done or deleted, in your lists and on shared boards, also by other members of a
 board. See [webhooks](webhooks.md#task-events).
 

@@ -40,7 +40,7 @@ import { cn } from "@/lib/utils";
 import { CodeBlock, CopyButton } from "./access/agents";
 import { formatAgo } from "./format";
 import { ReauthPrompt } from "./ReauthDialog";
-import { CheckRow, SettingsBlock, SettingsLoading, SettingsPage, SettingsSection, StatusBadge, fieldLabelClass } from "./SettingsUi";
+import { CheckRow, SettingsBlock, SettingsLoading, SettingsSection, StatusBadge, fieldLabelClass } from "./SettingsUi";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 
 type EventKey = "mail" | "chat" | "taskCreated" | "taskUpdated" | "taskCompleted" | "taskDeleted";
@@ -376,12 +376,15 @@ function ReauthDialog() {
 }
 
 /**
- * Settings → Webhooks: addresses Rave tells about new mail (the inbox or chosen folders) and
- * new chat messages (who, where, when; never the content), signed with a
- * secret shown once. For Home Assistant, n8n and agent runners that then read
- * the message through MCP (docs/webhooks.md).
+ * Settings → Apps & access → Webhooks (once a tab of its own): addresses Rave
+ * tells about new mail (the inbox or chosen folders) and new chat messages
+ * (who, where, when; never the content), signed with a secret shown once.
+ * They send out rather than let anything in, which the section says. For
+ * Home Assistant, n8n and agent runners that then read the message through
+ * MCP (docs/webhooks.md). `addRequest`: a new number opens the form for a new
+ * webhook (Give access… → Webhook).
  */
-export function WebhooksSettings() {
+export function WebhooksSection({ addRequest = 0 }: { addRequest?: number }) {
   const t = useTranslations("settings.webhooks");
   const tc = useTranslations("common");
   const list = useWebhooks();
@@ -398,6 +401,12 @@ export function WebhooksSettings() {
   const data = list.data;
   const hooks = data?.webhooks ?? [];
   const full = data ? hooks.length >= data.max : false;
+  // Asked from the page's chooser: the form opens (unless there are as many as allowed; the button says so).
+  const [seenRequest, setSeenRequest] = useState(addRequest);
+  if (addRequest !== seenRequest) {
+    setSeenRequest(addRequest);
+    if (!full) setAdding(true);
+  }
 
   /** The folders a hook's new-mail events cover, when not only the inbox. */
   const mailScope = (hook: Webhook): string | null => {
@@ -469,13 +478,15 @@ export function WebhooksSettings() {
   );
 
   return (
-    <SettingsPage title={t("title")} description={t("description")}>
-      {data && !data.login_kept && hooks.some((h) => h.enabled && h.events.includes("message.received")) && (
-        <p role="note" className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400" data-testid="webhook-login-note">
-          {t("loginNotKept")}
-        </p>
-      )}
-      <SettingsSection id="setting-webhooks" title={t("listTitle")} description={t("listDescription")} actions={createButton}>
+    <>
+      <SettingsSection id="setting-webhooks" title={t("title")} description={t("sectionDescription")} actions={createButton}>
+        {data && !data.login_kept && hooks.some((h) => h.enabled && h.events.includes("message.received")) && (
+          <div className="p-4">
+            <p role="note" className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400" data-testid="webhook-login-note">
+              {t("loginNotKept")}
+            </p>
+          </div>
+        )}
         {shown && <SecretBox shown={shown} windowSecs={data?.replay_window_secs ?? 300} onDone={() => setShown(null)} />}
         {adding && (
           <HookForm
@@ -578,6 +589,6 @@ export function WebhooksSettings() {
         </SettingsBlock>
       </SettingsSection>
       <ReauthDialog />
-    </SettingsPage>
+    </>
   );
 }

@@ -43,6 +43,12 @@ vi.mock("@/stores/useAuthStore", () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ activeAccountId: "a1", accounts: [{ id: "a1", email: "alice@example.com" }] }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The webhooks section is tested on its own; here it says how often a new webhook was asked for.
+vi.mock("../WebhooksSettings", () => ({
+  WebhooksSection: ({ addRequest = 0 }: { addRequest?: number }) => (
+    <section id="setting-webhooks" data-testid="webhooks-section" data-add={addRequest} />
+  ),
+}));
 
 const now = Math.floor(Date.now() / 1000);
 const DAY = 86_400;
@@ -107,10 +113,19 @@ describe("AccessSettings", () => {
     expect(screen.getAllByTestId("access-row")).toHaveLength(4);
   });
 
-  it("links to webhooks, which have their own tab", () => {
+  it("has the webhooks below the list, saying they send out, and only where the server has them", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const { unmount } = render(<AccessSettings />);
+    const section = screen.getByTestId("webhooks-section");
+    // After the list of what has access.
+    expect(document.getElementById("setting-access")!.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Webhooks, further down, send news out/ }));
+    expect(useUiStore.getState().settingsTab).not.toBe("webhooks");
+    unmount();
+    h.caps = new Set(["mcp"]);
     render(<AccessSettings />);
-    fireEvent.click(screen.getByRole("button", { name: /Webhooks, which send news out/ }));
-    expect(useUiStore.getState().settingsTab).toBe("webhooks");
+    expect(screen.queryByTestId("webhooks-section")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Webhooks, further down/ })).toBeNull();
   });
 
   it("asks what the access is for, offering only what the server has", () => {

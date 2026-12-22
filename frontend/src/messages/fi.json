@@ -1229,7 +1229,6 @@
       "tags": "Tunnisteet",
       "about": "Tietoja Ravesta",
       "chat": "Chat",
-      "webhooks": "Webhookit",
       "notes": "Muistiinpanot",
       "import": "Tuonti ja vienti",
       "sharing": "Jakaminen"
@@ -1828,7 +1827,7 @@
       "webhooks": {
         "label": "Webhookit",
         "description": "Kerro toiselle palvelulle uudesta postista ja chat-viesteistä",
-        "keywords": "webhook, webhookit, automaatio, home assistant, n8n, zapier, integraatio, takaisinkutsu, ilmoitus, ilmoita"
+        "keywords": "webhook, webhookit, automaatio, home assistant, n8n, zapier, integraatio, takaisinkutsu, ilmoitus, ilmoita, webhook"
       },
       "filterSuggestions": {
         "label": "Ehdota suodattimia",
@@ -2860,7 +2859,7 @@
     "access": {
       "title": "Sovellukset ja pääsy",
       "description": "Kaikki, mikä pääsee Raveesi ilman salasanaasi: tekoälyagentit, kirjautumalla yhdistetyt sovellukset sekä sovellussalasanat kalentereille, tiedostoille ja lukemattomien määrälle. Peruuta se, mitä et enää käytä.",
-      "webhooksLink": "Webhookeilla, jotka päinvastoin lähettävät uutisia ulos, on oma välilehtensä.",
+      "webhooksLink": "Alempana olevat webhookit päinvastoin lähettävät uutisia ulos.",
       "give": "Anna pääsy",
       "cancel": "Peruuta",
       "chooseTitle": "Mihin se on?",
@@ -2924,9 +2923,6 @@
     },
     "webhooks": {
       "title": "Webhookit",
-      "description": "Rave kertoo sinun palvelullesi (Home Assistant, n8n, oma skriptisi), kun uutta postia tai chat-viesti saapuu tai kun tehtävä muuttuu. Postista ja chatista se lähettää kuka, missä ja milloin, ei koskaan sisältöä; palvelu lukee sitten tarvitsemansa MCP:n kautta omalla tunnuksellaan.",
-      "listTitle": "Webhookisi",
-      "listDescription": "Jokainen allekirjoitetaan omalla salaisella avaimellaan. Enintään viisi.",
       "create": "Uusi webhook",
       "loading": "Ladataan webhookeja…",
       "loadFailed": "Webhookeja ei voitu ladata",
@@ -3028,11 +3024,12 @@
       "turnOff": "Poista käytöstä",
       "rotate": "Uusi avain",
       "deleteNamed": "Poista {name}",
-      "howTitle": "Näin se toimii",
+      "howTitle": "Näin webhookit toimivat",
       "howBody": "Rave lähettää POST-pyynnön, jossa on pieni JSON-sisältö ja HMAC-SHA256-allekirjoitus. Epäonnistunutta toimitusta yritetään uudelleen kasvavin tauoin enintään vuorokauden ajan; monen peräkkäisen virheen jälkeen webhook poistetaan käytöstä ja saat ilmoituksen.",
       "howMcp": "Jos haluat toimia postin pohjalta, anna vastaanottajalle agentin tunnus (Asetukset → Sovellukset ja pääsy), jolla on vain tarvittavat oikeudet, kuten mail.read, ja anna sen hakea viesti kansion ja UID:n perusteella.",
       "linkedToken": "Agenttitunnukselle {name}",
-      "linkedTokenGone": "tunnus, jota ei enää ole"
+      "linkedTokenGone": "tunnus, jota ei enää ole",
+      "sectionDescription": "Toisin kuin yllä olevat, webhook ei päästä mitään sisään: Rave lähettää ilmoituksen omaan palveluusi (Home Assistant, n8n, oma skripti), kun uutta postia tai chat-viesti saapuu tai tehtävä muuttuu. Postista ja chatista se kertoo kuka, missä ja milloin, ei koskaan sisältöä. Jokainen allekirjoitetaan omalla salaisella avaimellaan. Enintään viisi."
     },
     "tags": {
       "title": "Tunnisteet",

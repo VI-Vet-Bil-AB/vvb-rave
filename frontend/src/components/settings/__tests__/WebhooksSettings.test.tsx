@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { DEFAULT_OPTIONS, appUrl, coversFolder, verifySnippets, widensWebhook, type Webhook } from "@/hooks/useWebhooks";
 import { ApiRequestError } from "@/lib/apiErrors";
-import { WebhooksSettings } from "../WebhooksSettings";
+import { WebhooksSection } from "../WebhooksSettings";
 import { answerConfirm } from "@/test/confirm";
 
 const h = vi.hoisted(() => ({
@@ -71,7 +71,7 @@ function list(hooks: Webhook[], over: Record<string, unknown> = {}) {
   return { webhooks: hooks, max: 5, private_hosts: false, chat_available: false, login_kept: true, replay_window_secs: 300, ...over };
 }
 
-describe("WebhooksSettings", () => {
+describe("WebhooksSection (Apps & access)", () => {
   beforeEach(() => {
     for (const f of [h.create, h.update, h.rotate, h.remove, h.test, h.redeliver, h.toastError, h.toastSuccess]) f.mockReset();
     h.list = list([hook()]);
@@ -80,7 +80,7 @@ describe("WebhooksSettings", () => {
 
   it("names the agent token a hook belongs to", () => {
     h.list = list([hook({ id: "h1", token_id: "t1" }), hook({ id: "h2", name: "Other", token_id: "gone" }), hook({ id: "h3", name: "Plain" })]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     const rows = screen.getAllByTestId("webhook-row");
     expect(within(rows[0]).getByTestId("webhook-token").textContent).toBe("For the agent token Mail agent");
     expect(within(rows[1]).getByTestId("webhook-token").textContent).toMatch(/no longer there/);
@@ -93,7 +93,7 @@ describe("WebhooksSettings", () => {
       hook({ id: "h2", name: "Gone hook", enabled: false, disabled_reason: "gone" }),
       hook({ id: "h3", name: "Flaky", fail_streak: 3, last_error: "timeout", queued: 2 }),
     ]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     const rows = screen.getAllByTestId("webhook-row");
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText("Active")).toBeDefined();
@@ -107,7 +107,7 @@ describe("WebhooksSettings", () => {
 
   it("creates a hook for mail by default and shows the secret once with verify snippets", () => {
     h.list = list([]);
-    const { rerender } = render(<WebhooksSettings />);
+    const { rerender } = render(<WebhooksSection />);
     expect(screen.getByText("No webhooks yet.")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /New webhook/ }));
     const form = screen.getByTestId("webhook-form");
@@ -121,7 +121,7 @@ describe("WebhooksSettings", () => {
     const [input, cbs] = h.create.mock.calls[0];
     expect(input).toEqual({ name: "Automation", url: "https://hooks.example.com/in", events: ["message.received"], options: { ...DEFAULT_OPTIONS, app_url: appUrl() } });
     cbs.onSuccess({ webhook: hook({ name: "Automation" }), secret: SECRET });
-    rerender(<WebhooksSettings />);
+    rerender(<WebhooksSection />);
     const box = screen.getByTestId("webhook-secret");
     expect(within(box).getByText(SECRET)).toBeDefined();
     expect(within(box).getByText(/shown only this once/)).toBeDefined();
@@ -131,9 +131,25 @@ describe("WebhooksSettings", () => {
     expect(screen.queryByText(SECRET)).toBeNull();
   });
 
+  it("is a section that says it sends out, and opens its form when the page's chooser asks", () => {
+    h.list = list([]);
+    const { rerender } = render(<WebhooksSection />);
+    const section = document.getElementById("setting-webhooks")!;
+    expect(within(section).getByRole("heading", { name: "Webhooks" })).toBeDefined();
+    expect(section.textContent).toContain("a webhook lets nothing in");
+    expect(screen.queryByTestId("webhook-form")).toBeNull();
+    rerender(<WebhooksSection addRequest={1} />);
+    expect(screen.getByTestId("webhook-form")).toBeDefined();
+    fireEvent.click(within(screen.getByTestId("webhook-form")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("webhook-form")).toBeNull();
+    // Asked again: open again. Not past the limit.
+    rerender(<WebhooksSection addRequest={2} />);
+    expect(screen.getByTestId("webhook-form")).toBeDefined();
+  });
+
   it("offers chat with a filter and a warning when chat is on", () => {
     h.list = list([], { chat_available: true });
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: /New webhook/ }));
     const form = screen.getByTestId("webhook-form");
     expect(screen.queryByTestId("webhook-chat-options")).toBeNull();
@@ -151,7 +167,7 @@ describe("WebhooksSettings", () => {
 
   it("offers task events with notes off by default and links to this page", () => {
     h.list = list([]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: /New webhook/ }));
     const form = screen.getByTestId("webhook-form");
     expect(screen.queryByTestId("webhook-task-options")).toBeNull();
@@ -175,7 +191,7 @@ describe("WebhooksSettings", () => {
 
   it("lets new-mail events cover all folders or picked ones", () => {
     h.list = list([]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: /New webhook/ }));
     const form = screen.getByTestId("webhook-form");
     const opts = screen.getByTestId("webhook-mail-options");
@@ -205,7 +221,7 @@ describe("WebhooksSettings", () => {
       hook({ options: { ...DEFAULT_OPTIONS, mail_folders: "picked", mail_folder_list: ["Receipts", "Old"] } }),
       hook({ id: "h2", name: "Everything", options: { ...DEFAULT_OPTIONS, mail_folders: "all" } }),
     ]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     const rows = screen.getAllByTestId("webhook-row");
     expect(within(rows[0]).getByText(/New mail · Receipts, Old/)).toBeDefined();
     expect(within(rows[1]).getByText(/New mail · All folders/)).toBeDefined();
@@ -225,7 +241,7 @@ describe("WebhooksSettings", () => {
 
   it("puts the folder choice back to the inbox without new-mail events", () => {
     h.list = list([hook({ events: ["message.received", "task.created"], options: { ...DEFAULT_OPTIONS, mail_folders: "all" } })]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Home automation" }));
     const form = screen.getByTestId("webhook-form");
     fireEvent.click(within(form).getByRole("checkbox", { name: /New mail/ }));
@@ -239,7 +255,7 @@ describe("WebhooksSettings", () => {
 
   it("explains a refused address", () => {
     h.list = list([]);
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: /New webhook/ }));
     const form = screen.getByTestId("webhook-form");
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Local" } });
@@ -251,7 +267,7 @@ describe("WebhooksSettings", () => {
 
   it("keeps the URL when editing and notes when a change asks for the password", () => {
     h.list = list([hook()], { chat_available: true });
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Home automation" }));
     const form = screen.getByTestId("webhook-form");
     expect(within(form).getByLabelText("Address (URL)")).toHaveProperty("value", "");
@@ -265,7 +281,7 @@ describe("WebhooksSettings", () => {
   });
 
   it("sends a test and reports the answer", () => {
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: "Send a test to Home automation" }));
     expect(h.test.mock.calls[0][0]).toBe("h1");
     h.test.mock.calls[0][1].onSuccess({ ok: false, status: 500, error: null, duration_ms: 12 });
@@ -280,7 +296,7 @@ describe("WebhooksSettings", () => {
       ],
       events: [{ event_id: "e1", event_type: "message.received", state: "failed", attempts: 8, created_at: now - 3600, next_attempt_at: null }],
     };
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: "Deliveries" }));
     const log = screen.getByTestId("webhook-log");
     expect(within(log).getByText("HTTP 503")).toBeDefined();
@@ -291,7 +307,7 @@ describe("WebhooksSettings", () => {
   });
 
   it("confirms before deleting and rotating", async () => {
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     fireEvent.click(screen.getByRole("button", { name: "Delete Home automation" }));
     await answerConfirm("Cancel");
     fireEvent.click(screen.getByRole("button", { name: "New secret" }));
@@ -308,18 +324,18 @@ describe("WebhooksSettings", () => {
 
   it("warns when mail is not watched in the background", () => {
     h.list = list([hook()], { login_kept: false });
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     expect(screen.getByTestId("webhook-login-note")).toBeDefined();
   });
 
   it("disables New webhook at the limit", () => {
     h.list = list([1, 2, 3, 4, 5].map((i) => hook({ id: `h${i}`, name: `Hook ${i}` })));
-    render(<WebhooksSettings />);
+    render(<WebhooksSection />);
     expect(screen.getByRole("button", { name: /New webhook/ })).toHaveProperty("disabled", true);
   });
 
   it("is translated", () => {
-    renderWithIntl(<WebhooksSettings />, { locale: "sv" });
+    renderWithIntl(<WebhooksSection />, { locale: "sv" });
     expect(screen.getAllByTestId("webhook-row")).toHaveLength(1);
     expect(screen.queryByText("New webhook")).toBeNull();
   });

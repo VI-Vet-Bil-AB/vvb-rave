@@ -1229,7 +1229,6 @@
       "tags": "Etichette",
       "about": "Informazioni su Rave",
       "chat": "Chat",
-      "webhooks": "Webhooks",
       "notes": "Note",
       "import": "Importa ed esporta",
       "sharing": "Condivisione"
@@ -1828,7 +1827,7 @@
       "webhooks": {
         "label": "Webhooks",
         "description": "Avvisa un altro servizio dei nuovi messaggi di posta e di chat",
-        "keywords": "webhook, webhooks, automazione, home assistant, n8n, zapier, integrazione, callback, notifica, avviso"
+        "keywords": "webhook, webhooks, automazione, home assistant, n8n, zapier, integrazione, callback, notifica, avviso, webhook"
       },
       "filterSuggestions": {
         "label": "Suggerisci filtri",
@@ -2860,7 +2859,7 @@
     "access": {
       "title": "App e accesso",
       "description": "Tutto ciò che entra nel tuo Rave senza la tua password: agenti IA, app collegate con un accesso, e password per app per calendari, file e il numero di non letti. Revoca ciò che non usi più.",
-      "webhooksLink": "I webhook, che invece inviano notizie all'esterno, hanno una scheda tutta loro.",
+      "webhooksLink": "I webhook, più in basso, invece inviano notizie all'esterno.",
       "give": "Dai accesso",
       "cancel": "Annulla",
       "chooseTitle": "A cosa serve?",
@@ -2924,9 +2923,6 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "description": "Rave avvisa un tuo servizio (Home Assistant, n8n, il tuo script) quando arriva nuova posta o un messaggio in chat, o quando cambia un’attività. Per posta e chat invia chi, dove e quando, mai il contenuto; il servizio legge poi ciò che gli serve tramite MCP con il proprio token.",
-      "listTitle": "I tuoi webhook",
-      "listDescription": "Ognuno è firmato con un proprio codice segreto. Fino a cinque.",
       "create": "Nuovo webhook",
       "loading": "Caricamento dei webhook…",
       "loadFailed": "Impossibile caricare i webhook",
@@ -3028,11 +3024,12 @@
       "turnOff": "Disattiva",
       "rotate": "Nuovo codice segreto",
       "deleteNamed": "Elimina {name}",
-      "howTitle": "Come funziona",
+      "howTitle": "Come funzionano i webhook",
       "howBody": "Rave invia una POST con un piccolo corpo JSON e una firma HMAC-SHA256. Un invio non riuscito viene ritentato con pause crescenti per fino a un giorno; dopo molti errori di fila il webhook viene disattivato e ricevi una notifica.",
       "howMcp": "Per agire sulla posta, dai al destinatario un token agente (Impostazioni → App e accesso) con solo i permessi che servono, come mail.read, e lascia che recuperi il messaggio tramite cartella e UID.",
       "linkedToken": "Per il token dell'agente {name}",
-      "linkedTokenGone": "un token che non esiste più"
+      "linkedTokenGone": "un token che non esiste più",
+      "sectionDescription": "A differenza dell'elenco sopra, un webhook non fa entrare nulla: Rave invia un avviso a un tuo servizio (Home Assistant, n8n, un tuo script) quando arriva nuova posta o un messaggio di chat, o cambia un'attività. Per posta e chat dice chi, dove e quando, mai il contenuto. Ognuno è firmato con un proprio codice segreto. Fino a cinque."
     },
     "tags": {
       "title": "Etichette",

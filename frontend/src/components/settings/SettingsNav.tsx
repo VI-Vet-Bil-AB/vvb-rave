@@ -28,7 +28,6 @@ import {
   MessageCircle,
   NotebookPen,
   Share2,
-  Webhook,
   ArrowLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -62,7 +61,6 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   security: Shield,
   access: Plug,
   sharing: Share2,
-  webhooks: Webhook,
   pgp: KeyRound,
   status: Activity,
   activity: History,
