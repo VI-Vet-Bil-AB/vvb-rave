@@ -70,7 +70,7 @@ async fn lookup(config: &AppConfig, login: &str) -> Result<Option<ListedAccount>
         Cached::NotListed => return Ok(None),
         Cached::Stale => {}
     }
-    let out = crate::routes::admin::directory(config, serde_json::json!({ "op": "list" }))
+    let out = crate::users::accounts::directory(config, serde_json::json!({ "op": "list" }))
         .await
         .map_err(|e| format!("The user directory could not be listed: {e:?}"))?;
     let value: serde_json::Value =

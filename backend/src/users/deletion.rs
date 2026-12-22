@@ -63,7 +63,7 @@ pub enum BeginError {
 /// removed now. Returns when it started (the grace period's start).
 pub async fn begin(services: &crate::routes::AppServices, login: &str) -> Result<i64, BeginError> {
     let input = serde_json::json!({ "op": "disable", "username": login });
-    crate::routes::admin::directory(&services.config, input).await.map_err(BeginError::Directory)?;
+    crate::users::accounts::directory(&services.config, input).await.map_err(BeginError::Directory)?;
     let (l, hash, now) = (login.to_string(), services.config.user_hash(login), chrono::Utc::now().timestamp());
     // Sign-in is off in the directory; without the mark there is no purge.
     server::with_server_db(&services.server_db, move |c| server::mark_deletion(c, &l, &hash, now))
@@ -82,7 +82,7 @@ pub async fn begin(services: &crate::routes::AppServices, login: &str) -> Result
     // login (someone else may get it later).
     crate::routes::setup::forget_admin(&services.config, login);
     let ctx = crate::users::shutdown::UserServices::from_app(services);
-    for hash in crate::routes::admin::user_hashes(services, login).await {
+    for hash in crate::users::accounts::user_hashes(services, login).await {
         if let Err(e) = crate::users::shutdown::delete_user_data(&ctx, &hash).await {
             tracing::error!(error = %e, "Could not remove a deleted user's Rave data");
         }
@@ -103,7 +103,7 @@ pub async fn purge_user(ctx: &PurgeCtx, login: &str) -> Result<(), String> {
         Err(e) => return Err(format!("removing the mail: {e}")),
     }
     let input = serde_json::json!({ "op": "delete", "username": login });
-    match crate::routes::admin::directory(&ctx.config, input).await {
+    match crate::users::accounts::directory(&ctx.config, input).await {
         Ok(_) | Err(ChangeError::UnknownUser) => {}
         Err(e) => return Err(format!("removing the login: {e:?}")),
     }
@@ -296,7 +296,7 @@ grep -v "^$u:" '{p}' > '{p}.new'; mv '{p}.new' '{p}'
         // The mail and the login went, then the process stopped before the
         // rows did: the deadline is still in the database.
         f.ctx.doveadm.purge_mail("carol@example.com").await.unwrap();
-        crate::routes::admin::directory(&f.ctx.config, serde_json::json!({ "op": "delete", "username": "carol@example.com" }))
+        crate::users::accounts::directory(&f.ctx.config, serde_json::json!({ "op": "delete", "username": "carol@example.com" }))
             .await
             .unwrap();
         f.api.lock().unwrap().users.remove("carol@example.com");
