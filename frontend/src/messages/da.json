@@ -1122,7 +1122,21 @@
         "markStarred": "Stjernemarkér",
         "delete": "Slet",
         "tag": "Sæt etiket",
-        "forward": "Videresend til"
+        "forward": "Videresend til",
+        "saveFiles": "Gem vedhæftede filer i Filer"
+      },
+      "saveFiles": {
+        "folder": "Mappe i Filer",
+        "chooseFolder": "Gem vedhæftede filer i",
+        "useFolder": "Brug denne mappe",
+        "folderGone": "Mappen findes ikke: Saved from mail bruges",
+        "kinds": "Hvilke vedhæftede filer",
+        "kindPdf": "Kun PDF",
+        "kindPdfImages": "PDF og billeder",
+        "kindAll": "Alle vedhæftede filer",
+        "tag": "Sæt etiket på filerne",
+        "noTag": "Ingen etiket",
+        "hint": "Billeder i beskedens tekst og små billeder som logoer (under 20 kB) gemmes ikke. Rave gemmer hver vedhæftet fil én gang, også når mailserverens filtre sorterer mailen."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Kun beskeder i indbakken og i {folder} medtages, og ingen fra dine egne adresser.",
       "applyNowForwardOnly": "Videresendelse gælder kun ny post: der ville ikke ske noget med de beskeder, der allerede er der.",
       "applyNowNoForward": "Beskeder, der allerede er der, videresendes ikke; de andre handlinger anvendes på dem.",
+      "applyNowNewMailOnly": "Videresendelse og at gemme i Filer gælder kun ny mail: intet ville ske med de beskeder, der allerede er der.",
+      "applyNowNoSave": "Vedhæftede filer i beskeder, der allerede er der, gemmes ikke i Filer; de andre handlinger bruges på dem.",
       "applyNowFailed": "Filteret blev gemt, men kunne ikke anvendes på de beskeder, der allerede er der: {reason}",
       "fromSearch": {
         "title": "Opret filter",
@@ -1190,7 +1206,8 @@
         "markRead": "marker som læst",
         "star": "stjernemarker",
         "delete": "slet",
-        "forward": "videresend til {address}"
+        "forward": "videresend til {address}",
+        "saveFiles": "gem i Filer"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Filterregler",
         "description": "Håndter indgående beskeder automatisk",
-        "keywords": "regler, sieve, sortér, flyt, automatisk"
+        "keywords": "regler, sieve, sortér, flyt, automatisk, vedhæftede filer, filer, gem, fakturaer, kvitteringer, paperless"
       },
       "vacation": {
         "label": "Autosvar",

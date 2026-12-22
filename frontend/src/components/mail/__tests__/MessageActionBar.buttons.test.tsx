@@ -44,6 +44,12 @@ vi.mock("@/hooks/useSwipeActions", () => ({
 vi.mock("@/hooks/useCompose", () => ({ useReplyDraft: () => ({ data: null }) }));
 vi.mock("@/hooks/useMyAddresses", () => ({ useMyAddresses: () => myAddresses }));
 vi.mock("@/hooks/useReplyIdentity", () => ({ useReplyIdentity: () => () => null }));
+// Files on ("Save attachments to Files" in the editor); no server here.
+vi.mock("@/hooks/useFiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useFiles")>()),
+  useFilesEnabled: () => true,
+  useFileDetail: () => ({ data: undefined, isError: false }),
+}));
 vi.mock("@/hooks/useSpamReport", () => ({ useReportSpam: () => ({ mutate: vi.fn() }), useReportHam: () => ({ mutate: vi.fn() }) }));
 vi.mock("@/hooks/useFilters", () => ({
   useJunkSender: () => ({ mutate: vi.fn() }),

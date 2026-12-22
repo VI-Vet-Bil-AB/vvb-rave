@@ -19,6 +19,12 @@ vi.mock("@/hooks/useBulkJobs", () => ({
 }));
 vi.mock("@/hooks/useDebouncedValue", () => ({ useDebouncedValue: <T,>(v: T) => v }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+// Files on ("Save attachments to Files"); no server here.
+vi.mock("@/hooks/useFiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useFiles")>()),
+  useFilesEnabled: () => true,
+  useFileDetail: () => ({ data: undefined, isError: false }),
+}));
 
 /** The mail view's "Filter messages like this": a button that opens the editor. */
 function MailView({ source, onPageKey }: { source: FilterSource; onPageKey: (key: string) => void }) {

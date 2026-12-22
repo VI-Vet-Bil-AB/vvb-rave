@@ -26,6 +26,12 @@ vi.mock("@/hooks/useBulkJobs", () => ({
 // Count at once (the dialog waits for typing to stop).
 vi.mock("@/hooks/useDebouncedValue", () => ({ useDebouncedValue: <T,>(v: T) => v }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+// Files on ("Save attachments to Files"); no server here.
+vi.mock("@/hooks/useFiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useFiles")>()),
+  useFilesEnabled: () => true,
+  useFileDetail: () => ({ data: undefined, isError: false }),
+}));
 
 const FOLDERS = ["INBOX", "Receipts"];
 const TAGS = [{ id: "tag-1", name: "Bills" }];

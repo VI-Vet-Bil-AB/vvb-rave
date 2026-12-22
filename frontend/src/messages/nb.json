@@ -1122,7 +1122,21 @@
         "markStarred": "Stjernemerk",
         "delete": "Slett",
         "tag": "Sett etikett",
-        "forward": "Videresend til"
+        "forward": "Videresend til",
+        "saveFiles": "Lagre vedlegg i Filer"
+      },
+      "saveFiles": {
+        "folder": "Mappe i Filer",
+        "chooseFolder": "Lagre vedlegg i",
+        "useFolder": "Bruk denne mappen",
+        "folderGone": "Fant ikke mappen: Saved from mail brukes",
+        "kinds": "Hvilke vedlegg",
+        "kindPdf": "Bare PDF",
+        "kindPdfImages": "PDF og bilder",
+        "kindAll": "Alle vedlegg",
+        "tag": "Sett etikett på filene",
+        "noTag": "Ingen etikett",
+        "hint": "Bilder i meldingsteksten og små bilder som logoer (under 20 kB) lagres ikke. Rave lagrer hvert vedlegg én gang, også når e-postserverens filtre sorterer e-posten."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Bare meldinger i innboksen og i {folder} tas med, og ingen fra dine egne adresser.",
       "applyNowForwardOnly": "Videresending gjelder bare ny e-post: ingenting ville skje med meldingene som allerede er der.",
       "applyNowNoForward": "Meldinger som allerede er der, videresendes ikke; de andre handlingene brukes på dem.",
+      "applyNowNewMailOnly": "Videresending og lagring i Filer gjelder bare ny e-post: ingenting ville skje med meldingene som allerede er der.",
+      "applyNowNoSave": "Vedlegg i meldinger som allerede er der, lagres ikke i Filer; de andre handlingene brukes på dem.",
       "applyNowFailed": "Filteret ble lagret, men kunne ikke brukes på meldingene som allerede er der: {reason}",
       "fromSearch": {
         "title": "Opprett filter",
@@ -1190,7 +1206,8 @@
         "markRead": "merk som lest",
         "star": "stjernemerk",
         "delete": "slett",
-        "forward": "videresend til {address}"
+        "forward": "videresend til {address}",
+        "saveFiles": "lagre i Filer"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Filterregler",
         "description": "Håndter innkommende meldinger automatisk",
-        "keywords": "regler, sieve, sorter, flytt, automatisk"
+        "keywords": "regler, sieve, sorter, flytt, automatisk, vedlegg, filer, lagre, fakturaer, kvitteringer, paperless"
       },
       "vacation": {
         "label": "Automatisk fraværssvar",

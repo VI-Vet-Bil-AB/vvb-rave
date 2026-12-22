@@ -1122,7 +1122,21 @@
         "markStarred": "Marquer comme suivi",
         "delete": "Supprimer",
         "tag": "Ajouter l’étiquette",
-        "forward": "Transférer à"
+        "forward": "Transférer à",
+        "saveFiles": "Enregistrer les pièces jointes dans Fichiers"
+      },
+      "saveFiles": {
+        "folder": "Dossier de Fichiers",
+        "chooseFolder": "Enregistrer les pièces jointes dans",
+        "useFolder": "Utiliser ce dossier",
+        "folderGone": "Dossier introuvable : Saved from mail est utilisé",
+        "kinds": "Quelles pièces jointes",
+        "kindPdf": "PDF uniquement",
+        "kindPdfImages": "PDF et images",
+        "kindAll": "Toutes les pièces jointes",
+        "tag": "Étiqueter les fichiers",
+        "noTag": "Aucune étiquette",
+        "hint": "Les images du texte du message et les petites images comme les logos (moins de 20 ko) ne sont pas enregistrées. Rave enregistre chaque pièce jointe une seule fois, même quand les filtres du serveur de messagerie trient le courrier."
       },
       "describe": {
         "sieve": "Sieve : {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Seuls les messages de la boîte de réception et de {folder} sont pris, et aucun de vos propres adresses.",
       "applyNowForwardOnly": "Le transfert ne concerne que le nouveau courrier : rien ne serait fait aux messages déjà présents.",
       "applyNowNoForward": "Les messages déjà présents ne sont pas transférés ; les autres actions leur sont appliquées.",
+      "applyNowNewMailOnly": "Le transfert et l’enregistrement dans Fichiers ne concernent que le nouveau courrier : rien ne serait fait aux messages déjà présents.",
+      "applyNowNoSave": "Les pièces jointes des messages déjà présents ne sont pas enregistrées dans Fichiers ; les autres actions s’appliquent à eux.",
       "applyNowFailed": "Le filtre a été enregistré, mais n'a pas pu être appliqué aux messages déjà présents : {reason}",
       "fromSearch": {
         "title": "Créer un filtre",
@@ -1190,7 +1206,8 @@
         "markRead": "marquer comme lu",
         "star": "étoile",
         "delete": "supprimer",
-        "forward": "transférer à {address}"
+        "forward": "transférer à {address}",
+        "saveFiles": "enregistrer dans Fichiers"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Règles de filtrage",
         "description": "Traiter automatiquement les messages entrants",
-        "keywords": "règles, sieve, trier, déplacer, automatique"
+        "keywords": "règles, sieve, trier, déplacer, automatique, pièces jointes, fichiers, enregistrer, factures, reçus, paperless"
       },
       "vacation": {
         "label": "Réponse automatique",

@@ -21,14 +21,32 @@ export type FilterCondition = {
 /** A single action to take when a rule matches. */
 export type FilterAction = {
   /** Action type. */
-  action_type: "move" | "mark_read" | "mark_starred" | "delete" | "tag" | "forward";
+  action_type: "move" | "mark_read" | "mark_starred" | "delete" | "tag" | "forward" | "save_files";
   /**
    * - move: target folder name
    * - tag: tag id
    * - forward: destination email address
+   * - save_files: its options as JSON ({@link SaveFilesOptions})
    * - mark_read / mark_starred / delete: null
    */
   action_value: string | null;
+};
+
+/** Which attachments "Save attachments to Files" saves. */
+export type SaveFilesKinds = "pdf" | "pdf_images" | "all";
+
+/**
+ * The options of a "Save attachments to Files" action (backend
+ * `files::filter_save::SaveFilesOptions`). Rave runs it on new mail, also
+ * when the rule's other actions run in the mail server's Sieve; not offered
+ * for a server-side Sieve script.
+ */
+export type SaveFilesOptions = {
+  /** Absent: *Saved from mail* at the top of My files; 0: the top of My files. */
+  folder_id?: number;
+  /** A tag the files get, besides the message's own tags. */
+  tag_id?: string;
+  kinds: SaveFilesKinds;
 };
 
 /** A complete filter rule as returned by the API. */

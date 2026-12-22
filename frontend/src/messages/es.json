@@ -1122,7 +1122,21 @@
         "markStarred": "Marcar como destacado",
         "delete": "Eliminar",
         "tag": "Etiquetar con",
-        "forward": "Reenviar a"
+        "forward": "Reenviar a",
+        "saveFiles": "Guardar adjuntos en Archivos"
+      },
+      "saveFiles": {
+        "folder": "Carpeta de Archivos",
+        "chooseFolder": "Guardar adjuntos en",
+        "useFolder": "Usar esta carpeta",
+        "folderGone": "Carpeta no encontrada: se usa Saved from mail",
+        "kinds": "Qué adjuntos",
+        "kindPdf": "Solo PDF",
+        "kindPdfImages": "PDF e imágenes",
+        "kindAll": "Todos los adjuntos",
+        "tag": "Etiquetar los archivos",
+        "noTag": "Sin etiqueta",
+        "hint": "Las imágenes del texto del mensaje y las imágenes pequeñas como logotipos (menos de 20 kB) no se guardan. Rave guarda cada adjunto una sola vez, también cuando los filtros del servidor de correo clasifican el correo."
       },
       "describe": {
         "sieve": "Sieve: {text}",
@@ -1144,6 +1158,8 @@
       "applyNowScopeFolder": "Solo se toman los mensajes de la bandeja de entrada y de {folder}, y ninguno de tus propias direcciones.",
       "applyNowForwardOnly": "El reenvío es solo para correo nuevo: no se haría nada con los mensajes que ya están.",
       "applyNowNoForward": "Los mensajes que ya están no se reenvían; las demás acciones se les aplican.",
+      "applyNowNewMailOnly": "Reenviar y guardar en Archivos solo se aplican al correo nuevo: no se haría nada con los mensajes que ya están.",
+      "applyNowNoSave": "Los adjuntos de los mensajes que ya están no se guardan en Archivos; las demás acciones sí se aplican.",
       "applyNowFailed": "El filtro se guardó, pero no se pudo aplicar a los mensajes que ya están: {reason}",
       "fromSearch": {
         "title": "Crear filtro",
@@ -1190,7 +1206,8 @@
         "markRead": "marcar como leído",
         "star": "destacar",
         "delete": "eliminar",
-        "forward": "reenviar a {address}"
+        "forward": "reenviar a {address}",
+        "saveFiles": "guardar en Archivos"
       }
     },
     "groups": {
@@ -1493,7 +1510,7 @@
       "filters": {
         "label": "Reglas de filtro",
         "description": "Actúa automáticamente sobre los mensajes entrantes",
-        "keywords": "reglas, sieve, ordenar, mover, automático"
+        "keywords": "reglas, sieve, ordenar, mover, automático, adjuntos, archivos, guardar, facturas, recibos, paperless"
       },
       "vacation": {
         "label": "Respuesta automática",
