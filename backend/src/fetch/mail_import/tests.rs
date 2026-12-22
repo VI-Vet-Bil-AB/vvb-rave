@@ -926,6 +926,17 @@ async fn a_restart_between_folders_looks_for_what_the_cut_run_stored() {
 }
 
 #[tokio::test]
+async fn reading_ahead_is_bounded_by_bytes_and_large_messages_still_go_through() {
+    // In tests the reader may hold 4 KB ahead: these messages need many turns, one alone more than all of it.
+    let t = setup().await;
+    let file: String = (0..12).map(|i| plain_mail("0001", &format!("Big {i}"), &format!("b{i}")).replace("Body of", &"x".repeat(if i == 5 { 6000 } else { 1500 }))).collect();
+    let id = t.start("Inbox.mbox", file.as_bytes(), false, &[]).await;
+    assert_eq!(t.run(&id).await, Outcome::Done);
+    assert_eq!(t.appended().len(), 12);
+    assert_eq!(t.job(&id).await.counts.imported, 12);
+}
+
+#[tokio::test]
 async fn without_a_login_the_job_waits() {
     let t = setup_with(MockImapClient::new(), false, 1 << 20).await;
     let id = t.start("Inbox.mbox", plain_mail("0001", "One", "w1").as_bytes(), false, &[]).await;

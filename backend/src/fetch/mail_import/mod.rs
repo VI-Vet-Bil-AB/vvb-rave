@@ -75,6 +75,9 @@ pub const KIND: &str = "mail_import";
 pub const IMPORT_ID_HEADER: &str = super::import_imap::IMPORT_ID_HEADER;
 /// Messages looked up and counted together.
 const BATCH: usize = 50;
+/// Bytes of messages read ahead of storing at most (one larger message
+/// alone takes all of it): the file is read far faster than mail is stored.
+const IN_FLIGHT_BYTES: usize = if cfg!(test) { 4096 } else { 64 << 20 };
 /// Message-IDs this run stored, kept to skip a second copy in the file.
 const MAX_SEEN: usize = 500_000;
 /// Folders of a source at most.
@@ -581,29 +584,45 @@ impl<'a> Run<'a> {
             let _ = dbq(self.env, self.user, move |c| db::fetch_import::prune_quiet(c, now - super::import::QUIET_KEEP)).await;
         }
         let wanted: Vec<bool> = self.plan.folders.iter().map(|f| f.chosen).collect();
-        let (tx, mut rx) = tokio::sync::mpsc::channel::<Item>(BATCH);
+        // The reader takes its messages' bytes from `budget` before handing
+        // them on; they go back once the batch holding them is settled.
+        let budget = Arc::new(tokio::sync::Semaphore::new(IN_FLIGHT_BYTES));
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<(Item, tokio::sync::OwnedSemaphorePermit)>(BATCH);
         let (from, dry) = (self.plan.pos, self.plan.dry_run);
+        let (rt, b) = (tokio::runtime::Handle::current(), Arc::clone(&budget));
         let reader = tokio::task::spawn_blocking(move || {
-            let mut emit = |item: Item| tx.blocking_send(item).is_ok();
+            let mut emit = |item: Item| {
+                let n = item.raw.len().clamp(1, IN_FLIGHT_BYTES) as u32;
+                let Ok(permit) = rt.block_on(Arc::clone(&b).acquire_many_owned(n)) else { return false };
+                tx.blocking_send((item, permit)).is_ok()
+            };
             src.read(from, dry, &wanted, &mut emit)
         });
-        let mut batch: Vec<Item> = Vec::with_capacity(BATCH);
         let mut ended = false;
         loop {
-            batch.clear();
+            let mut batch: Vec<Item> = Vec::with_capacity(BATCH);
+            let mut held = Vec::with_capacity(BATCH);
             match rx.recv().await {
-                Some(i) => batch.push(i),
+                Some((i, p)) => {
+                    batch.push(i);
+                    held.push(p);
+                }
                 None => ended = true,
             }
             while batch.len() < BATCH {
                 match rx.try_recv() {
-                    Ok(i) => batch.push(i),
+                    Ok((i, p)) => {
+                        batch.push(i);
+                        held.push(p);
+                    }
                     Err(_) => break,
                 }
             }
             if !batch.is_empty() {
-                let items = std::mem::take(&mut batch);
-                if let Some(o) = self.batch(items).await? {
+                let settled = self.batch(batch).await;
+                drop(held);
+                if let Some(o) = settled.inspect_err(|_| budget.close())? {
+                    budget.close();
                     drop(rx);
                     let _ = reader.await;
                     self.save().await.map_err(Self::fail)?;
