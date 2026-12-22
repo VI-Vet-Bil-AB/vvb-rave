@@ -8,6 +8,8 @@ import { isMacPlatform } from "@/lib/shortcuts/engine";
 import { DEFAULT_SHORTCUT_PRESET, SHORTCUT_GROUPS } from "@/lib/shortcuts/presets";
 import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 import { ShortcutKeys } from "./ShortcutKeys";
+import { Switch } from "@/components/ui/switch";
+import { useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
 
 /** The open task's own keys (TaskDetail), the same in every set: shown in the Tasks view. */
 const TASK_PANEL_KEYS = [
@@ -50,6 +52,14 @@ export function KeyboardShortcuts() {
   const bindings = useShortcutBindings();
   const ownKeys = useUiStore((s) => Object.keys(s.shortcutOverrides[s.shortcutPreset] ?? {}).length > 0);
   const mac = useMemo(() => isMacPlatform(), []);
+  // Gmail's switch for its advanced keys (. ; : _ [ ] { } and the * r/u/s/t
+  // selections): at once here, saved with the account for other devices.
+  const advanced = useUiStore((s) => s.shortcutAdvanced) !== false;
+  const updatePrefs = useUpdateDisplayPreferences();
+  const setAdvanced = (on: boolean) => {
+    useUiStore.getState().setShortcutAdvanced(on);
+    updatePrefs.mutate({ keyboard_advanced: on });
+  };
   // The note tabs' keys only in Notes, where they work.
   const groups = SHORTCUT_GROUPS.filter((g) => g.id !== "notes" || viewMode === "notes")
     .map((g) => ({ ...g, actions: g.actions.filter((a) => bindings[a]?.length) }))
@@ -84,6 +94,12 @@ export function KeyboardShortcuts() {
         <button type="button" onClick={changeSet} className="text-primary underline-offset-2 hover:underline">
           {t("changeSet")}
         </button>
+        {preset === "gmail" && (
+          <span className="ml-auto flex items-center gap-2" title={t("advancedHint")}>
+            <span aria-hidden>{t("advanced")}</span>
+            <Switch checked={advanced} onChange={setAdvanced} aria-label={t("advanced")} />
+          </span>
+        )}
       </div>
       {preset === "off" ? (
         <div className="space-y-2 py-4 text-sm">

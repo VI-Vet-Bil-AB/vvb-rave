@@ -28,6 +28,9 @@ vi.mock("@/stores/useUiStore", () => ({
   useUiStore: (selector: (state: typeof mockUiState) => unknown) => selector(mockUiState),
 }));
 
+const { updatePrefs } = vi.hoisted(() => ({ updatePrefs: vi.fn() }));
+vi.mock("@/hooks/useDisplayPreferences", () => ({ useUpdateDisplayPreferences: () => ({ mutate: updatePrefs }) }));
+
 import { KeyboardShortcuts } from "../KeyboardShortcuts";
 
 describe("KeyboardShortcuts motion transitions", () => {

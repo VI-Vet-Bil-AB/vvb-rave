@@ -1,9 +1,10 @@
 import { renderHook, act } from "@testing-library/react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
-const { mockUiState, mockSearchData, mockMessages, updateFlags } = vi.hoisted(() => ({
+const { mockUiState, mockSearchData, mockMessages, updateFlags, removeTag } = vi.hoisted(() => ({
   mockUiState: {
     activeFolder: "INBOX",
+    activeTagId: null as string | null,
     selectedMessageUid: null as number | null,
     listCursorUid: null as number | null,
     searchActive: false,
@@ -22,6 +23,7 @@ const { mockUiState, mockSearchData, mockMessages, updateFlags } = vi.hoisted(()
     setSettingsTab: vi.fn(),
     shortcutPreset: "gmail" as "gmail" | "outlook" | "thunderbird" | "off",
     shortcutOverrides: {} as Record<string, Record<string, string[]>>,
+    shortcutAdvanced: true,
     selectedMessageUids: [] as number[],
     shortcutsOpen: false,
     commandPaletteOpen: false,
@@ -43,12 +45,16 @@ const { mockUiState, mockSearchData, mockMessages, updateFlags } = vi.hoisted(()
   },
   mockMessages: [] as { uid: number; folder_name: string; flags: string }[],
   updateFlags: vi.fn(),
+  removeTag: vi.fn(),
   mockSearchData: {
     results: [],
   } as { results: never[]; data?: { pages: { results: { uid: number; folder_name: string; flags: string }[] }[] } },
 }));
 
-vi.mock("@/hooks/useTags", () => ({ useTagMessages: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useTags", () => ({
+  useTagMessages: (tagId: string | null) => ({ data: tagId ? { messages: mockMessages } : undefined }),
+  useRemoveTagFromMessage: () => ({ mutate: removeTag }),
+}));
 
 vi.mock("@/stores/useUiStore", () => {
   const useUiStore = (selector: (state: typeof mockUiState) => unknown) => selector(mockUiState);
@@ -608,6 +614,91 @@ describe("useKeyboardShortcuts", () => {
       expect(mockUiState.selectMessage).not.toHaveBeenCalled();
       expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
       input.remove();
+    });
+
+    it("{ and } archive and open the older and newer message", () => {
+      const archive = vi.fn();
+      renderHook(() => useShortcutHandlers("reader", { archive }));
+      mockUiState.selectedMessageUid = 8;
+      renderHook(() => useKeyboardShortcuts());
+      press("{", { shiftKey: true });
+      expect(archive).toHaveBeenCalledTimes(1);
+      expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(9, undefined, "step");
+      press("}", { shiftKey: true });
+      expect(archive).toHaveBeenCalledTimes(2);
+      expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(7, undefined, "step");
+    });
+
+    it("[ and ] archive outside a tag's list, like { and }", () => {
+      const archive = vi.fn();
+      renderHook(() => useShortcutHandlers("reader", { archive }));
+      renderHook(() => useKeyboardShortcuts());
+      press("[");
+      expect(archive).toHaveBeenCalledTimes(1);
+      expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(8, undefined, "step");
+      expect(removeTag).not.toHaveBeenCalled();
+    });
+
+    it("[ and ] take the tag off in a tag's list and leave the message where it is", () => {
+      const archive = vi.fn();
+      renderHook(() => useShortcutHandlers("reader", { archive }));
+      mockUiState.activeTagId = "t1";
+      mockUiState.selectedMessageUid = 8;
+      removeTag.mockClear();
+      try {
+        renderHook(() => useKeyboardShortcuts());
+        press("]");
+        expect(removeTag).toHaveBeenLastCalledWith({ tagId: "t1", messageUid: 8, messageFolder: "INBOX" });
+        expect(archive).not.toHaveBeenCalled();
+        expect(mockUiState.selectMessage).toHaveBeenLastCalledWith(7, "INBOX", "step");
+      } finally {
+        mockUiState.activeTagId = null;
+      }
+    });
+
+    it(". opens the more actions menu of the open message, or of the selection", () => {
+      const more = vi.fn();
+      const bulkMore = vi.fn();
+      renderHook(() => useShortcutHandlers("more", { moreActions: more }));
+      renderHook(() => useShortcutHandlers("bulk", { moreActions: bulkMore }));
+      renderHook(() => useKeyboardShortcuts());
+      press(".");
+      expect(more).toHaveBeenCalledTimes(1);
+      mockUiState.selectedMessageUids = [8, 9];
+      press(".");
+      expect(bulkMore).toHaveBeenCalledTimes(1);
+      expect(more).toHaveBeenCalledTimes(1);
+    });
+
+    it("; and : expand and collapse the conversation, _ marks unread from here", () => {
+      const thread = { expandAll: vi.fn(), collapseAll: vi.fn(), markUnreadFrom: vi.fn() };
+      const { unmount } = renderHook(() => useShortcutHandlers("thread", thread));
+      renderHook(() => useKeyboardShortcuts());
+      press(";");
+      expect(thread.expandAll).toHaveBeenCalledTimes(1);
+      press(":", { shiftKey: true });
+      expect(thread.collapseAll).toHaveBeenCalledTimes(1);
+      press("_", { shiftKey: true });
+      expect(thread.markUnreadFrom).toHaveBeenCalledTimes(1);
+      expect(updateFlags).not.toHaveBeenCalled();
+      // A message on its own: just it, and back to the list.
+      unmount();
+      press("_", { shiftKey: true });
+      expect(updateFlags).toHaveBeenLastCalledWith({ folder: "INBOX", uid: 7, flags: ["\\Seen"], add: false });
+      expect(mockUiState.closeMessage).toHaveBeenCalled();
+    });
+
+    it("with advanced shortcuts off, Gmail's advanced keys do nothing", () => {
+      const thread = { expandAll: vi.fn() };
+      renderHook(() => useShortcutHandlers("thread", thread));
+      mockUiState.shortcutAdvanced = false;
+      try {
+        renderHook(() => useKeyboardShortcuts());
+        press(";");
+        expect(thread.expandAll).not.toHaveBeenCalled();
+      } finally {
+        mockUiState.shortcutAdvanced = true;
+      }
     });
   });
 

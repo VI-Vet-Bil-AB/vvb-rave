@@ -57,7 +57,7 @@ keys:
   moves it only if you say so. A single key that starts another action's sequence (`g` in the
   Gmail set) counts as taken too, as does a sequence that starts with another action's key.
 - **↺** next to a changed action gives it the set's keys again; **Reset all** does that for the
-  whole set.
+  whole set (it shows when you have changed something).
 
 Your keys are saved with your account and belong to the set they were made in: switching to
 another set uses that set's keys (with your changes to it), and switching back brings yours back.
@@ -105,18 +105,30 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | Key | Action |
 |---|---|
 | `e` | Archive |
-| `[` / `]` | Archive and open the newer / older message |
+| `}` / `{` | Archive and open the newer / older message |
+| `]` / `[` | Remove from the view and open the newer / older message: in a tag's list the tag comes off (the message stays where it is), elsewhere the message is archived |
+| `.` | More actions: a menu of all actions for the open message, the selection or the cursor's row |
 | `#`, Delete or Backspace | Delete (move to Trash; in Trash, delete for good) |
 | `!` | Report spam |
 | `z` | Undo the last action (that offered Undo, while its notice shows) |
 | `s` | Star / unstar |
 | Shift+I | Mark as read |
 | Shift+U | Mark as unread |
+| `_` | Mark unread from the open message on: it and the later messages of its conversation, then back to the list |
+| `;` / `:` | Show / hide the open conversation's list of messages |
 | `v` | Move to folder (opens the menu; arrow keys and Enter pick) |
 | `l` | Tags (opens the tag menu) |
 | `b` | Snooze |
 | `m` | Mute the conversation (again: unmute) |
 | Shift+T | Make a task from the message ([tasks](tasks.md)) |
+
+Rave shows one message of a conversation at a time with the conversation's messages listed above
+it, so `;` and `:` fold that list out and in (Gmail opens and closes every message).
+
+**Advanced shortcuts.** The `?` list has a switch for Gmail's advanced keys: `.`, `;`, `:`, `_`,
+`[`, `]`, `{`, `}` and `*` then `r`, `u`, `s` or `t`. Turned off they do nothing and are not
+listed (your own keys for those actions are kept for when you turn them on again). The switch is
+saved with your account and is on to begin with.
 
 ### Selection
 

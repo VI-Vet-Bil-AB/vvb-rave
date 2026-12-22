@@ -65,6 +65,8 @@ export interface DisplayPreferences {
   keyboard_shortcuts?: ShortcutPresetId;
   /** The user's own keys per set: set → action → keys ([] = no key). Sets without changes are left out. */
   keyboard_shortcut_overrides?: Record<string, Record<string, string[]>>;
+  /** Gmail's advanced keys (the ? list's switch); on unless switched off. */
+  keyboard_advanced?: boolean;
   /** Quick filter chips shown above the list (lib/quickFilters.ts): null = all, "" = none, else a comma list. */
   quick_filters?: string | null;
   /** Where sender images come from (lib/senderImages.ts): a comma list, "" = none. */
@@ -161,6 +163,8 @@ interface UpdateDisplayPreferences {
   keyboard_shortcuts?: ShortcutPresetId;
   /** Changes one set's keys; other sets and actions are left as they are. */
   shortcut_overrides?: ShortcutChange;
+  /** Gmail's advanced keys on or off (the ? list's switch). */
+  keyboard_advanced?: boolean;
   /** null goes back to the default (all chips). */
   quick_filters?: string | null;
   sender_images?: string;

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUiStore } from "@/stores/useUiStore";
 import { answerConfirm } from "@/test/confirm";
@@ -252,6 +252,19 @@ describe("Acting on conversation rows", () => {
     await waitFor(() => expect(bodies("/messages/move/bulk").length).toBeGreaterThan(0));
     await waitFor(() => expect(useUiStore.getState().selectedMessageUids).toEqual([]));
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("the more actions menu (Gmail's .) lists the bar's actions and runs the one picked (#156)", async () => {
+    useUiStore.setState({ selectedMessageUids: [14] });
+    render(<BulkActionBar />, { wrapper: wrapper() });
+    act(() => {
+      runShortcutHandler("bulk", "moreActions");
+    });
+    const menu = screen.getByTestId("bulk-more-menu");
+    expect(within(menu).getByRole("menuitem", { name: "Delete" })).toBeTruthy();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Mark as read" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("bulk-more-menu")).toBeNull();
   });
 
   it("a row selected only for a key's menu is let go when the menu closes without a pick", async () => {

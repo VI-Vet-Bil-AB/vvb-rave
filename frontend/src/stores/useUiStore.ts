@@ -277,6 +277,8 @@ export interface UiState {
   tagMenuOpen: boolean;
   /** The keyboard shortcut set (Settings → Reading, saved with the account). */
   shortcutPreset: ShortcutPresetId;
+  /** Gmail's advanced keys (ADVANCED_ACTIONS) are on (the ? list's switch, saved with the account). */
+  shortcutAdvanced: boolean;
   /** The user's own keys per set (Settings → Reading → Customize keys, saved with the account). */
   shortcutOverrides: ShortcutOverridesBySet;
   /** The sidebar's Outbox panel is open (also opened by clicking a scheduled draft). */
@@ -376,6 +378,7 @@ export interface UiState {
   setTagMenuOpen: (open: boolean) => void;
   setShortcutPreset: (preset: ShortcutPresetId) => void;
   setShortcutOverrides: (overrides: ShortcutOverridesBySet) => void;
+  setShortcutAdvanced: (on: boolean) => void;
   setOutboxOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setKeyboardNav: (active: boolean) => void;
@@ -462,6 +465,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   tagMenuOpen: false,
   shortcutPreset: DEFAULT_SHORTCUT_PRESET,
   shortcutOverrides: {},
+  shortcutAdvanced: true,
   outboxOpen: false,
   commandPaletteOpen: false,
   keyboardNav: false,
@@ -669,6 +673,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setTagMenuOpen: (open) => set({ tagMenuOpen: open }),
   setShortcutPreset: (preset) => set({ shortcutPreset: preset }),
   setShortcutOverrides: (overrides) => set({ shortcutOverrides: overrides }),
+  setShortcutAdvanced: (on) => set({ shortcutAdvanced: on }),
   setOutboxOpen: (open) => set({ outboxOpen: open }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setKeyboardNav: (active) => set({ keyboardNav: active }),

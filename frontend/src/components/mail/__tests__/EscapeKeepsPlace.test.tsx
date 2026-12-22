@@ -40,6 +40,7 @@ vi.mock("@/hooks/useFolderSources", () => ({
 vi.mock("@/hooks/useTags", () => ({
   useTags: () => ({ data: { tags: [] } }),
   useTagMessages: () => ({ data: { messages: [], total_count: 0 }, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() }),
+  useRemoveTagFromMessage: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/useCompose", () => ({
   useGetDraftAttachments: () => ({ data: null, isPending: false }),

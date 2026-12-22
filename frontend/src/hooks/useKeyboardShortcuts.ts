@@ -4,7 +4,7 @@ import { useEffect, useCallback, useMemo, useRef } from "react";
 import { useUiStore, type OpenedBy } from "@/stores/useUiStore";
 import { useUpdateFlags, useMessages } from "@/hooks/useMessages";
 import { messageSelectionKey, selectsAcrossFolders } from "@/lib/messageSelection";
-import { useTagMessages } from "@/hooks/useTags";
+import { useRemoveTagFromMessage, useTagMessages } from "@/hooks/useTags";
 import { useSearch } from "@/hooks/useSearch";
 import { useListScope } from "@/hooks/useFolderSources";
 import { useReplyToOpenMessage } from "@/hooks/useReplyToOpenMessage";
@@ -44,22 +44,23 @@ function isPressable(el: Element | null): boolean {
 /** Actions on the open message or the list only make sense in the mail view. */
 const MAIL_ONLY = new Set<ShortcutAction>([
   "reply", "replyAll", "forward", "next", "prev", "nextInThread", "prevInThread", "open", "archive",
-  "archivePrev", "archiveNext", "delete", "spam", "star", "markRead", "markUnread", "toggleRead",
+  "archivePrev", "archiveNext", "removePrev", "removeNext", "delete", "spam", "star", "markRead", "markUnread", "toggleRead",
+  "markUnreadFrom", "moreActions", "expandAll", "collapseAll",
   "moveTo", "label", "snooze", "mute", "makeTask", "select", "selectAll", "selectNone", "selectRead", "selectUnread",
   "selectStarred", "selectUnstarred",
 ]);
 
 /** While messages are selected, these act on the selection instead of the open message. */
-const BULK_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "star", "markRead", "markUnread", "moveTo", "label", "snooze", "mute"]);
+const BULK_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "star", "markRead", "markUnread", "moveTo", "label", "snooze", "mute", "moreActions"]);
 
 /**
  * With no message open and nothing selected, these act on the list's cursor
  * row (Gmail): through the selection bar, as if the row were selected, so a
  * conversation's row takes its whole conversation and a move offers Undo.
  */
-const CURSOR_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "markRead", "markUnread", "moveTo", "label", "snooze", "mute"]);
+const CURSOR_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "markRead", "markUnread", "moveTo", "label", "snooze", "mute", "moreActions"]);
 /** Of those, the ones that open a menu: closed without a pick, the row is no longer selected. */
-const CURSOR_MENUS = new Set<ShortcutAction>(["moveTo", "label", "snooze"]);
+const CURSOR_MENUS = new Set<ShortcutAction>(["moveTo", "label", "snooze", "moreActions"]);
 /** Of those, the ones that take the row out of the list: the cursor moves on first. */
 const CURSOR_MOVES = new Set<ShortcutAction>(["archive", "delete", "spam"]);
 
@@ -85,6 +86,7 @@ export function useKeyboardShortcuts() {
   const searchSortOrder = useUiStore((s) => s.searchSortOrder);
 
   const updateFlags = useUpdateFlags();
+  const removeTag = useRemoveTagFromMessage();
   const { data, isPlaceholderData } = useMessages(activeFolder, scope);
   const reply = useReplyToOpenMessage();
 
@@ -206,7 +208,7 @@ export function useKeyboardShortcuts() {
   );
 
   // What the handler reads, current when the key is pressed.
-  const current = { activeFolder, selectedMessageUid, folderMessages, searchResults, hasActiveSearch, neighbour, goTo, moveCursor, reply, updateFlags };
+  const current = { activeFolder, activeTagId, selectedMessageUid, folderMessages, searchResults, hasActiveSearch, neighbour, goTo, moveCursor, reply, updateFlags, removeTag };
   const state = useRef(current);
   useEffect(() => {
     state.current = current;
@@ -473,12 +475,38 @@ export function useKeyboardShortcuts() {
           return runShortcutHandler("reader", action);
         case "archivePrev":
         case "archiveNext": {
-          // Gmail: archive, then on to the newer ([) or older (]) conversation.
+          // Gmail: archive, then on to the newer (}) or older ({) conversation.
           const target = neighbour(action === "archiveNext" ? "next" : "prev");
           if (!runShortcutHandler("reader", "archive")) return false;
           if (target) goTo(target, "step");
           return true;
         }
+        case "removePrev":
+        case "removeNext": {
+          // Gmail's ] and [: out of the view shown, then on to the newer (])
+          // or older ([) one. In a tag's list the tag comes off (Gmail's
+          // labels); anywhere else that is archiving.
+          const target = neighbour(action === "removeNext" ? "next" : "prev");
+          const { activeTagId, removeTag } = state.current;
+          if (activeTagId) removeTag.mutate({ tagId: activeTagId, messageUid: uid, messageFolder: activeFolder });
+          else if (!runShortcutHandler("reader", "archive")) return false;
+          if (target) goTo(target, "step");
+          else if (activeTagId) ui.closeMessage();
+          return true;
+        }
+        case "moreActions":
+          return runShortcutHandler("more", "moreActions");
+        case "expandAll":
+        case "collapseAll":
+          return runShortcutHandler("thread", action);
+        case "markUnreadFrom":
+          // The conversation's list does it for this and the later messages;
+          // a message on its own is just marked unread. Back to the list, so
+          // it is not marked read again.
+          if (runShortcutHandler("thread", "markUnreadFrom")) return true;
+          setFlag(uid, "\\Seen", false);
+          ui.closeMessage();
+          return true;
         case "nextInThread":
         case "prevInThread":
           return runShortcutHandler("thread", action);

@@ -31,6 +31,8 @@ export const SHORTCUT_ACTIONS = [
   "archive",
   "archivePrev",
   "archiveNext",
+  "removePrev",
+  "removeNext",
   "delete",
   "spam",
   "undo",
@@ -38,11 +40,15 @@ export const SHORTCUT_ACTIONS = [
   "markRead",
   "markUnread",
   "toggleRead",
+  "markUnreadFrom",
   "moveTo",
   "label",
   "snooze",
   "mute",
   "makeTask",
+  "moreActions",
+  "expandAll",
+  "collapseAll",
   // Selection
   "select",
   "selectAll",
@@ -125,21 +131,29 @@ const GMAIL: ShortcutBindings = {
   commandPalette: ["Mod+p"],
   help: ["?"],
   archive: ["e"],
-  // Gmail: [ archives and goes to the newer conversation, ] to the older.
-  archivePrev: ["["],
-  archiveNext: ["]"],
+  // Gmail: } and { archive and go to the newer (previous) and the older
+  // (next) conversation; ] and [ take it out of the view shown (in a tag's
+  // list the tag comes off, elsewhere it is archived) and go on the same way.
+  archivePrev: ["}"],
+  archiveNext: ["{"],
+  removePrev: ["]"],
+  removeNext: ["["],
   delete: ["#", "Delete", "Backspace"],
   spam: ["!"],
   undo: ["z"],
   star: ["s"],
   markRead: ["Shift+I"],
   markUnread: ["Shift+U"],
+  markUnreadFrom: ["_"],
   moveTo: ["v"],
   label: ["l"],
   snooze: ["b"],
   mute: ["m"],
   // Gmail: Shift+T adds the conversation to Tasks.
   makeTask: ["Shift+T"],
+  moreActions: ["."],
+  expandAll: [";"],
+  collapseAll: [":"],
   select: ["x"],
   selectAll: ["* a"],
   selectNone: ["* n"],
@@ -275,6 +289,33 @@ export function parseShortcutOverrides(raw: unknown): ShortcutOverridesBySet {
   return out;
 }
 
+/**
+ * Gmail's "advanced" keys, which the ? list can turn off (as Gmail's own can):
+ * the ones easy to press by mistake and seldom wanted. Off, they do nothing
+ * and are shown as off; the user's own keys for them are kept.
+ */
+export const ADVANCED_ACTIONS: ReadonlySet<ShortcutAction> = new Set<ShortcutAction>([
+  "archivePrev",
+  "archiveNext",
+  "removePrev",
+  "removeNext",
+  "markUnreadFrom",
+  "moreActions",
+  "expandAll",
+  "collapseAll",
+  "selectRead",
+  "selectUnread",
+  "selectStarred",
+  "selectUnstarred",
+]);
+
+/** The keys in use with the advanced ones turned off (ADVANCED_ACTIONS). */
+export function withoutAdvanced(bindings: ShortcutBindings): ShortcutBindings {
+  const out: ShortcutBindings = { ...bindings };
+  for (const action of ADVANCED_ACTIONS) delete out[action];
+  return out;
+}
+
 /** The keys of a set, with the user's own changes on top. */
 export function resolveBindings(preset: ShortcutPresetId, overrides?: ShortcutOverrides): ShortcutBindings {
   if (preset === "off") return {};
@@ -316,6 +357,8 @@ export const SHORTCUT_GROUPS: { id: ShortcutGroupId; actions: ShortcutAction[] }
       "archive",
       "archivePrev",
       "archiveNext",
+      "removePrev",
+      "removeNext",
       "delete",
       "spam",
       "undo",
@@ -323,11 +366,15 @@ export const SHORTCUT_GROUPS: { id: ShortcutGroupId; actions: ShortcutAction[] }
       "markRead",
       "markUnread",
       "toggleRead",
+      "markUnreadFrom",
       "moveTo",
       "label",
       "snooze",
       "mute",
       "makeTask",
+      "moreActions",
+      "expandAll",
+      "collapseAll",
     ],
   },
   {

@@ -32,6 +32,8 @@ export type BulkMenuOpeners = {
   openMove: () => void;
   openTags: () => void;
   openSnooze: () => void;
+  /** The ⋯ menu of all the actions (Gmail's .), where the bar has one. */
+  openMore?: () => void;
 };
 
 /**
@@ -435,7 +437,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   }, [clearBulkSelection]);
 
   // The keyboard shortcuts act on the selection while there is one.
-  const { openMove, openTags, openSnooze } = openers;
+  const { openMove, openTags, openSnooze, openMore } = openers;
   useShortcutHandlers("bulk", {
     markRead: handleMarkRead,
     markUnread: handleMarkUnread,
@@ -449,6 +451,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
       if (canSnooze) openSnooze();
     },
     mute: handleMute,
+    moreActions: () => (openMore ? openMore() : false),
   });
 
   return {
