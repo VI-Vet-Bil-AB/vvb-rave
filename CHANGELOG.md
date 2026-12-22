@@ -27,6 +27,8 @@ version may change configuration or behaviour. Details of each change are in
 
 - **Larger files in chat.** The administrator sets the largest file users may send to a chat with `CHAT_MAX_UPLOAD_MB` (default 50 MB as before), and the internal homeserver's own limit follows it in the Docker stack, the all-in-one image and the LXC install. Files are streamed through the server to disk and on to the homeserver (encrypted on the way in encrypted chats) instead of being held in memory, so a 1 GB file to WhatsApp or Telegram does not need gigabytes of memory in Rave. The composer, sharing and *From Files* refuse a file over the limit before anything is uploaded and name the limit: the smallest of this server's, the homeserver's and the network's. A reverse proxy in front needs a body limit that large on the chat's upload path (see [Reverse proxy](docs/reverse-proxy.md)). See [Chat](docs/chat.md#large-files).
 
+- **Undo for moves of several messages** ([#156](https://github.com/henrikekblad/rave/issues/156)). Archiving, moving, deleting or reporting spam for selected messages now says how many went where, with *Undo* (and `z`) for a few seconds, as for a single message. `!` reports the selection as spam.
+
 ### Changed
 
 - **Signed in here is on Security.** The Rave accounts this browser is signed in to, *Sign in to another Rave account* (once *Sign in to another mailbox*, renamed so it is not mistaken for + Add on Accounts) and *Sign out* moved from the *Sign-in* tab to the top of Settings → Security, as *Signed in here*. Old links to the Sign-in tab open Security there, and the settings search finds it by its old and new words (sign out, switch account, sign-in).

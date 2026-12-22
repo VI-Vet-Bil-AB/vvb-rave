@@ -19,11 +19,12 @@ import type { ConversationUidsResponse } from "@/types/generated/ConversationUid
 import { useSnoozedFolder } from "@/hooks/useSnooze";
 import { useSnoozeWithUndo, useUnsnoozeNow } from "./SnoozeMenu";
 import { mutedKey, useMutedMessages, useMuteWithUndo, useUnmuteNow } from "@/hooks/useMute";
-import { useTranslations } from "@/lib/i18n";
-import { useShortcutHandlers } from "@/lib/shortcuts/handlers";
+import { translate, useTranslations } from "@/lib/i18n";
+import { rememberUndo, useShortcutHandlers } from "@/lib/shortcuts/handlers";
 import { findSpecialFolder } from "@/lib/swipe";
 import type { BulkMessageOpResponse } from "@/types/generated/BulkMessageOpResponse";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
+import { formatFolderName } from "./FolderTree";
 import { useExportMbox } from "@/hooks/useExportMbox";
 
 /** What the keyboard shortcuts open in whichever selection bar is showing. */
@@ -39,6 +40,9 @@ export type BulkMenuOpeners = {
  * the server counts them as not found and the list is loaded again.
  */
 type Selection = { groups: Map<string, number[]>; missing: Set<string> };
+
+/** A move's Undo: where a folder's messages went, and what the toast says. */
+type MoveUndo = { to: (from: string) => string | null | undefined; label: (count: number) => string };
 
 const refKey = (folder: string, uid: number) => `${folder}\n${uid}`;
 const noneMissing = new Set<string>();
@@ -71,6 +75,7 @@ function present({ groups, missing }: Selection): [string, number[]][] {
  */
 export function useBulkActions(openers: BulkMenuOpeners) {
   const t = useTranslations("bulk");
+  const tc = useTranslations("common");
   // Tag lists and search results span folders: their selection keys carry the folder.
   const acrossFolders = useUiStore(selectsAcrossFolders);
   const selectedUids = useUiStore((s) => s.selectedMessageUids);
@@ -140,13 +145,19 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     return { groups, missing };
   };
 
-  /** Run `action` per folder on a resolved selection, then end the selection. */
+  /**
+   * Run `action` per folder on a resolved selection, then end the selection.
+   * A move (`undo`) then says so with Undo, as a single message's move does:
+   * back from where each message went, by the UIDs the server gave them there.
+   */
   const runOn = async (
     { groups }: Selection,
     action: (folder: string, uids: number[]) => Promise<BulkMessageOpResponse>,
+    undo?: MoveUndo,
   ) => {
     setIsBusy(true);
     try {
+      const sources = Array.from(groups.keys());
       const results = await Promise.allSettled(
         Array.from(groups, ([folder, uids]) => action(folder, uids)),
       );
@@ -156,10 +167,37 @@ export function useBulkActions(openers: BulkMenuOpeners) {
         if (result.status === "rejected") toast.error(String(result.reason));
       }
       if (skipped > 0) toast.warning(t("skipped", { count: skipped }));
+      if (undo) offerMoveUndo(undo, sources, results);
     } finally {
       setIsBusy(false);
       clearBulkSelection();
     }
+  };
+
+  /** The toast after a move of the selection, with Undo when the server said where the messages went. */
+  const offerMoveUndo = (undo: MoveUndo, sources: string[], results: PromiseSettledResult<BulkMessageOpResponse>[]) => {
+    const back: { from: string; to: string; uids: number[] }[] = [];
+    let count = 0;
+    results.forEach((result, i) => {
+      if (result.status !== "fulfilled") return;
+      const from = sources[i];
+      const to = undo.to(from);
+      if (!to || to === from) return;
+      const moved = result.value.moved ?? [];
+      count += moved.length;
+      if (moved.length > 0) back.push({ from, to, uids: moved.map((m) => m.new_uid) });
+    });
+    if (count === 0) return;
+    const run = () => {
+      for (const { from, to, uids } of back) {
+        bulkMoveMessages.mutate(
+          { fromFolder: to, toFolder: from, uids },
+          { onError: (e) => toast.error(translate("mailList")("undoFailed", { error: errorMessage(e) })) },
+        );
+      }
+    };
+    rememberUndo(run);
+    toast(undo.label(count), { duration: 5000, action: { label: tc("undo"), onClick: run } });
   };
 
   /** The selection resolved (see `resolveSelection`), or null after saying why not. */
@@ -185,11 +223,12 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     action: (folder: string, uids: number[]) => Promise<BulkMessageOpResponse>,
     whole = true,
     before?: (selection: Selection) => void,
+    undo?: MoveUndo,
   ) => {
     const selection = whole ? await resolved() : { groups: byFolder, missing: noneMissing };
     if (!selection) return;
     before?.(selection);
-    await runOn(selection, action);
+    await runOn(selection, action, undo);
   };
 
   /**
@@ -264,16 +303,20 @@ export function useBulkActions(openers: BulkMenuOpeners) {
         if (!ok) return;
       }
       closeOpenIfSelected(trash ?? undefined, selection);
-      await runOn(selection, (folder, uids) => {
-        const to = trashOf(folder);
-        return to && folder !== to
-          ? bulkMoveMessages.mutateAsync({ fromFolder: folder, toFolder: to, uids })
-          : bulkDeleteMessages.mutateAsync({ folder, uids });
-      });
+      await runOn(
+        selection,
+        (folder, uids) => {
+          const to = trashOf(folder);
+          return to && folder !== to
+            ? bulkMoveMessages.mutateAsync({ fromFolder: folder, toFolder: to, uids })
+            : bulkDeleteMessages.mutateAsync({ folder, uids });
+        },
+        { to: trashOf, label: (count) => t("trashedCount", { count }) },
+      );
     })();
   };
 
-  const moveTo = (targetFolder: string, before?: (selection: Selection) => void) =>
+  const moveTo = (targetFolder: string, label: (count: number) => string, before?: (selection: Selection) => void) =>
     runBulkAction(
       (folder, uids) =>
         folder === targetFolder
@@ -284,11 +327,12 @@ export function useBulkActions(openers: BulkMenuOpeners) {
         closeOpenIfSelected(targetFolder, selection);
         before?.(selection);
       },
+      { to: () => targetFolder, label },
     );
 
-  const handleMoveTo = (targetFolder: string) => {
+  const handleMoveTo = (targetFolder: string, label?: (count: number) => string) => {
     if (allMatching) return runOnAllMatching({ action: "move", to: targetFolder });
-    void moveTo(targetFolder);
+    void moveTo(targetFolder, label ?? ((count) => t("movedCount", { count, folder: formatFolderName(targetFolder) })));
   };
 
   const archiveFolder = findSpecialFolder(folders, "archive", activeFolder);
@@ -296,7 +340,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   const handleArchive = () => {
     if (!archiveFolder || !canArchive) return;
     if (allMatching) return runOnAllMatching({ action: "archive", to: archiveFolder });
-    handleMoveTo(archiveFolder);
+    handleMoveTo(archiveFolder, (count) => t("archivedCount", { count }));
   };
 
   // Spam: into the spam folder, telling the spam filter (as a single
@@ -306,7 +350,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   const handleSpam = () => {
     if (!spamFolder || !canSpam) return;
     if (allMatching) return runOnAllMatching({ action: "spam", to: spamFolder });
-    void moveTo(spamFolder, (selection) => {
+    void moveTo(spamFolder, (count) => t("spamCount", { count }), (selection) => {
       for (const [folder, uids] of present(selection)) {
         if (folder !== spamFolder) for (const uid of uids) reportSpam.mutate({ folder, uid });
       }
@@ -388,6 +432,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     star: handleStar,
     delete: handleDelete,
     archive: handleArchive,
+    spam: handleSpam,
     moveTo: openMove,
     label: openTags,
     snooze: () => {

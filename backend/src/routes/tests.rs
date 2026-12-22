@@ -2761,6 +2761,8 @@
         let (status, json) = post_json(app, "/api/messages/move/bulk", body, (&browser_id, &account_id, &token)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(json["failed_uids"], serde_json::json!([2]));
+        // Where it went, for Undo in the web app.
+        assert_eq!(json["moved"], serde_json::json!([{ "uid": 1, "new_uid": 7 }]));
         let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
         let remaining: i64 = conn
             .query_row("SELECT COUNT(*) FROM messages WHERE folder='INBOX'", [], |r| r.get(0))

@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUiStore } from "@/stores/useUiStore";
 import { answerConfirm } from "@/test/confirm";
 import { BulkActionBar } from "../BulkActionBar";
+import { toast } from "sonner";
+import { runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
 
 const FOLDERS = ["INBOX", "Archive", "Trash", "Spam", "Homelab", "Snoozed"].map((name) => ({ name, id: `id-${name}`, attributes: [], unread_count: 0, total_count: 0 }));
 
@@ -23,6 +25,8 @@ const CONVERSATIONS: Record<number, number[]> = {
 
 const api = vi.hoisted(() => ({
   gone: new Set<number>(),
+  /** The server says where moved messages went (UIDPLUS), as 100, 101, … */
+  copyuid: false,
   post: vi.fn(async (path: string, body?: unknown): Promise<unknown> => {
     const { uids } = body as { uids: number[] };
     if (path.endsWith("/conversations")) {
@@ -34,7 +38,9 @@ const api = vi.hoisted(() => ({
     }
     if (path === "/export/mbox") return { token: "tok", fileName: "x.mbox", count: 1 };
     if (path === "/messages/move/bulk" || path.endsWith("/delete/bulk")) {
-      return { failed_uids: uids.filter((u) => api.gone.has(u)) };
+      const failed_uids = uids.filter((u) => api.gone.has(u));
+      if (!api.copyuid || !path.includes("move")) return { failed_uids };
+      return { failed_uids, moved: uids.filter((u) => !api.gone.has(u)).map((uid, i) => ({ uid, new_uid: 100 + i })) };
     }
     return {};
   }),
@@ -85,6 +91,8 @@ beforeEach(() => {
   api.post.mockClear();
   api.patch.mockClear();
   api.gone.clear();
+  api.copyuid = false;
+  vi.mocked(toast).mockClear();
   toasts.warning.mockClear();
   unsnoozeNow.mockClear();
   useUiStore.setState({
@@ -203,5 +211,46 @@ describe("Acting on conversation rows", () => {
     await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(1));
     expect(bodies("/messages/id-Homelab/conversations")).toEqual([]);
     expect(bodies("/messages/move/bulk")[0].uids).toEqual([14, 11]);
+  });
+
+  it("a move of the selection says how many went where, with Undo (also z) that moves them back (#156)", async () => {
+    api.copyuid = true;
+    useUiStore.setState({ conversationView: false });
+    render(<BulkActionBar />, { wrapper: wrapper() });
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("2 messages archived", expect.anything()));
+    const options = vi.mocked(toast).mock.calls.at(-1)![1] as { action: { label: string; onClick: () => void } };
+    expect(options.action.label).toBe("Undo");
+    options.action.onClick();
+    await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(2));
+    expect(bodies("/messages/move/bulk")[1]).toEqual({ from_folder: "id-Archive", to_folder: "id-Homelab", uids: [100, 101] });
+    // z runs the same Undo.
+    expect(runLastUndo()).toBe(true);
+    await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(3));
+  });
+
+  it("delete and spam of the selection offer Undo too; without the server's word on where they went, none", async () => {
+    api.copyuid = true;
+    useUiStore.setState({ conversationView: false });
+    const { unmount } = render(<BulkActionBar />, { wrapper: wrapper() });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("2 messages moved to the trash", expect.anything()));
+    unmount();
+
+    // ! with a selection: the bar's spam, as its button.
+    useUiStore.setState({ selectedMessageUids: [20] });
+    const second = render(<BulkActionBar />, { wrapper: wrapper() });
+    expect(runShortcutHandler("bulk", "spam")).toBe(true);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("1 message marked as junk", expect.anything()));
+    second.unmount();
+
+    api.copyuid = false;
+    vi.mocked(toast).mockClear();
+    useUiStore.setState({ selectedMessageUids: [21] });
+    render(<BulkActionBar />, { wrapper: wrapper() });
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(bodies("/messages/move/bulk").length).toBeGreaterThan(0));
+    await waitFor(() => expect(useUiStore.getState().selectedMessageUids).toEqual([]));
+    expect(toast).not.toHaveBeenCalled();
   });
 });
