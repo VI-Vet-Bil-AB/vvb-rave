@@ -174,6 +174,8 @@ or moving the end date later (or to *Never*), asks for your password again (and 
 step, if you have one), as changes to how you sign in do; you are not asked again for ten
 minutes. Each change is logged under Activity as `scopes_changed` or `expiry_changed` with the
 old and new values. Badge tokens have no permissions to edit and never become agent tokens.
+Making a new token that may send (`mail.send`, `chat.send`) or change files (`files.write`) asks
+for your password again too, as allowing those for a connected app does.
 
 `files.read` and `files.write` are offered only when the server has Files (`FILES_ENABLED`),
 and neither is ticked for a new token: your files are often private documents. Creating a token

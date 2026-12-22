@@ -106,9 +106,10 @@ fn check_expiry(expires_at: Option<i64>, now: i64) -> Result<(), AppError> {
 
 /// Whether a new token with `scope` needs the user to have signed in again
 /// lately: it can change or delete their files or calendars (an app
-/// password, an agent with `files.write`).
+/// password), or an agent may send in their name or change their files, as
+/// an app's OAuth consent asks (`app_tokens::RECENT_SIGN_IN_SCOPES`).
 fn create_needs_reauth(scope: &str) -> bool {
-    app_tokens::is_app_password(scope) || app_tokens::has_scope(scope, app_tokens::SCOPE_FILES_WRITE)
+    app_tokens::is_app_password(scope) || app_tokens::needs_recent_sign_in(scope.split_whitespace())
 }
 
 pub async fn create_token(

@@ -195,6 +195,23 @@ describe("AccessSettings", () => {
     expect(screen.queryByText(TOKEN)).toBeNull();
   });
 
+  it("keeps the agent form open without an error when the password prompt for a new token is cancelled, as when editing", async () => {
+    const { toast } = await import("sonner");
+    const { ApiRequestError } = await import("@/lib/apiErrors");
+    vi.mocked(toast.error).mockClear();
+    render(<AccessSettings />);
+    fireEvent.click(screen.getByTestId("give-access"));
+    fireEvent.click(give("agent")!);
+    const form = screen.getByTestId("mcp-token-form");
+    fireEvent.change(within(form).getByLabelText("Token name"), { target: { value: "Sender" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create" }));
+    act(() => h.createMcp.mock.calls[0][1].onError(new ApiRequestError({ code: "REAUTH_REQUIRED", message: "Enter your password again to continue" }, 401)));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mcp-token-form")).toBeDefined();
+    act(() => h.createMcp.mock.calls[0][1].onError(new ApiRequestError({ code: "TOKEN_LIMIT", message: "At most 25 app tokens; revoke one first" }, 400)));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
   it("needs a name, a permission and a day not yet over", () => {
     render(<AccessSettings />);
     fireEvent.click(screen.getByTestId("give-access"));
