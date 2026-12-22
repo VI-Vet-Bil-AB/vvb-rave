@@ -821,7 +821,7 @@ pub async fn send_attachment(
         room.send(content).await.map_err(sdk_failed)?.response.event_id
     };
     if not_kept {
-        let p = unkept::Pending { room: room.room_id().to_string(), event: event_id.to_string(), mxc, at: chrono::Utc::now().timestamp() };
+        let p = unkept::Pending { room: room.room_id().to_string(), event: event_id.to_string(), mxc, at: chrono::Utc::now().timestamp(), tries: 0, retry_at: 0 };
         unkept::add(&m.unkept_file(&session.user_hash), &session.user_hash, p).await;
     }
     Ok(Json(json!({ "status": "sent", "kept": !not_kept })).into_response())
