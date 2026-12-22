@@ -174,6 +174,8 @@ or moving the end date later (or to *Never*), asks for your password again (and 
 step, if you have one), as changes to how you sign in do; you are not asked again for ten
 minutes. Each change is logged under Activity as `scopes_changed` or `expiry_changed` with the
 old and new values. Badge tokens have no permissions to edit and never become agent tokens.
+Making a new token that may send (`mail.send`, `chat.send`) or change files (`files.write`) asks
+for your password again too, as allowing those for a connected app does.
 
 `files.read` and `files.write` are offered only when the server has Files (`FILES_ENABLED`),
 and neither is ticked for a new token: your files are often private documents. Creating a token
@@ -764,7 +766,9 @@ to a chat room. [`contrib/webhook-mcp-mail`](../contrib/webhook-mcp-mail/) is a 
   (`This agent token expired on 2026-03-01 23:59 UTC`); a connection's access and refresh
   tokens never outlast it, and refreshing after it says the connection ended. Three days
   before, Rave sends a push notification; 30 days after, the token is deleted. Moving the date
-  later asks for your password again, as adding a permission does.
+  later asks for your password again, as adding a permission does. A connection given a later
+  date, even after its old one passed, can refresh again; only one whose app has not refreshed
+  for 90 days cannot, and has to be connected again.
 - **Idle expiry**: an agent token unused for 90 days stops working, and Settings → Apps & access
   shows it as expired; create a new one. (Badge tokens do not expire for lack of use.)
 - **New access is announced**: creating any token, app password or connection sends a push

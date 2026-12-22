@@ -73,7 +73,7 @@ const CLIENT_PREFIX: &str = "rvc_";
 /// How long an access token works (seconds).
 pub const ACCESS_TTL: i64 = 3600;
 /// How long a refresh token works if unused: as long as an agent token does.
-const REFRESH_TTL: i64 = app_tokens::MCP_IDLE_EXPIRY_SECS;
+pub(crate) const REFRESH_TTL: i64 = app_tokens::MCP_IDLE_EXPIRY_SECS;
 /// How long a code may wait for its exchange.
 const CODE_TTL: i64 = 120;
 /// Registered clients at most (after pruning the unused ones).
@@ -691,8 +691,7 @@ pub async fn consent(
     // Sending in the user's name or changing their files: only right after
     // they signed in again (as when a token is made with or gets more
     // permissions), so a stolen session cannot.
-    if body.scopes.iter().any(|s| SEND_SCOPES.contains(&s.as_str()) || s == app_tokens::SCOPE_FILES_WRITE)
-        && !admin.session_recently_authenticated(&session)
+    if app_tokens::needs_recent_sign_in(body.scopes.iter().map(String::as_str)) && !admin.session_recently_authenticated(&session)
     {
         return Ok(crate::error::json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }

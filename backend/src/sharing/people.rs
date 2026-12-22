@@ -5,9 +5,10 @@
 //! answers as one that does not exist (rate limited, `lookup_misses`). The
 //! suggestions keep that: only people the user already shares something
 //! with, in either direction (calendar members and owners, Files recipients
-//! and owners, co-members of a shared mailbox). Each of them the user
-//! already sees in a share dialog or list, so nothing new is learnt. The
-//! `users` table is never read here.
+//! and owners). Each of them the user already sees in a share dialog or
+//! list, so nothing new is learnt. Co-members of a shared mailbox are left
+//! out: only administrators see who is in one. The `users` table is never
+//! read here.
 
 use std::collections::BTreeMap;
 
@@ -29,7 +30,7 @@ pub struct Person {
 
 /// The people `me` shares with (in any direction) whose login starts with
 /// `q` (any case; empty: everyone), by login, at most `limit`. `me_login`
-/// finds the user's shared mailboxes (their members are kept by login).
+/// keeps the user out of the answer.
 pub fn people(conn: &Connection, me_hash: &str, me_login: &str, q: &str, limit: usize) -> Result<Vec<Person>, SharingDbError> {
     let q = q.trim().to_lowercase();
     let me_login = me_login.trim().to_lowercase();
@@ -39,10 +40,6 @@ pub fn people(conn: &Connection, me_hash: &str, me_login: &str, q: &str, limit: 
              UNION ALL SELECT owner_login, 'calendar' FROM calendar_shares WHERE member_hash = ?1
              UNION ALL SELECT recipient_login, 'files' FROM file_shares WHERE owner_hash = ?1
              UNION ALL SELECT owner_login, 'files' FROM file_shares WHERE recipient_hash = ?1
-             UNION ALL SELECT o.login, 'mailbox' FROM shared_members m
-                 JOIN shared_mailboxes b ON b.id = m.mailbox_id AND b.disabled_at IS NULL
-                 JOIN shared_members o ON o.mailbox_id = m.mailbox_id AND o.state = 'active'
-                 WHERE m.login = ?2 AND m.state = 'active'
          )
          WHERE rave_lower(login) != ?2 AND (?3 = '' OR substr(rave_lower(login), 1, length(?3)) = ?3)",
     )?;
@@ -51,11 +48,7 @@ pub fn people(conn: &Connection, me_hash: &str, me_login: &str, q: &str, limit: 
     let mut by_login: BTreeMap<String, Person> = BTreeMap::new();
     for row in rows {
         let (login, kind) = row?;
-        let kind = match kind.as_str() {
-            "calendar" => Kind::Calendar,
-            "files" => Kind::Files,
-            _ => Kind::Mailbox,
-        };
+        let kind = if kind == "calendar" { Kind::Calendar } else { Kind::Files };
         let p = by_login.entry(login.to_lowercase()).or_insert_with(|| Person { login, seen_in: Vec::new() });
         if !p.seen_in.contains(&kind) {
             p.seen_in.push(kind);
@@ -101,12 +94,11 @@ mod tests {
     fn only_people_the_user_already_shares_with() {
         let c = db();
         let p = people(&c, "ha", "Alice@Example.com", "", 20).unwrap();
-        // Bob (calendar member and Files recipient, once), Erin (shared a file with her),
-        // Frank (same mailbox). Never Carol or Dave (other users' shares, or only in users),
-        // a member being removed, a deleted mailbox's members, or herself.
-        assert_eq!(logins(&p), ["Bob@example.com", "erin@example.com", "frank@example.com"]);
+        // Bob (calendar member and Files recipient, once), Erin (shared a file with her).
+        // Never Carol or Dave (other users' shares, or only in users), the co-members of
+        // her shared mailboxes (only administrators see those), or herself.
+        assert_eq!(logins(&p), ["Bob@example.com", "erin@example.com"]);
         assert_eq!(p[0].seen_in, [Kind::Calendar, Kind::Files]);
-        assert_eq!(p[2].seen_in, [Kind::Mailbox]);
     }
 
     #[test]

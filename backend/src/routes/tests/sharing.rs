@@ -113,8 +113,10 @@ async fn people_are_only_those_the_user_already_shares_with() {
     assert_eq!(v["people"], json!([{ "login": BOB, "seen_in": ["calendar", "files"] }]));
 }
 
+/// Only administrators see who is in a shared mailbox: its members are not
+/// suggested to each other.
 #[tokio::test]
-async fn people_with_a_shared_mailbox_are_its_other_members() {
+async fn shared_mailbox_members_are_not_suggested_to_each_other() {
     let e = env().await;
     crate::db::server::with_server_db(&e.services.server_db, |c| {
         c.execute_batch(
@@ -128,8 +130,8 @@ async fn people_with_a_shared_mailbox_are_its_other_members() {
     })
     .await
     .unwrap();
-    assert_eq!(e.people(&e.alice, "").await, [CAROL]);
-    assert_eq!(e.people(&e.carol, "").await, [ALICE]);
+    assert!(e.people(&e.alice, "").await.is_empty());
+    assert!(e.people(&e.carol, "c").await.is_empty());
     assert!(e.people(&e.bob, "").await.is_empty());
 }
 

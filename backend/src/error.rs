@@ -341,6 +341,9 @@ pub mod codes {
     pub const TOKEN_LIMIT: &str = "TOKEN_LIMIT";
     /// A token's end date has passed or is too far ahead.
     pub const TOKEN_EXPIRY: &str = "TOKEN_EXPIRY";
+    /// An app's OAuth connection has ended and a later date cannot bring it
+    /// back (its refresh token is gone): it has to connect again.
+    pub const CONNECTION_ENDED: &str = "CONNECTION_ENDED";
 
     // Tag administration (routes/tag_admin.rs)
     /// Another tag has this name; `detail` has it.

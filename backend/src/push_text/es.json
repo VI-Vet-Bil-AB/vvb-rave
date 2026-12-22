@@ -63,6 +63,7 @@
   "webhook.offTitle": "Se desactivó el webhook {name}",
   "webhook.gone": "El receptor dijo que ya no existe (410).",
   "webhook.tokenRevoked": "Se revocó el token de agente al que pertenece.",
+  "webhook.tokenExpired": "El token de agente al que pertenece llegó a su fecha de fin o lleva demasiado tiempo sin usarse.",
   "webhook.failing": "Las entregas fallaron durante un día.",
   "test.title": "Notificación de prueba de Rave",
   "test.body": "Enviada a las {time}"

@@ -159,13 +159,18 @@ async fn check_events(user: &str, events: &[String]) -> Result<(String, String),
     Ok((events, scopes))
 }
 
-/// An agent token the hook belongs to: the user's own, covering the hook's scopes.
+/// An agent token the hook belongs to: the user's own, still working (not
+/// past its end date nor idle-expired) and covering the hook's scopes.
 async fn check_token(server_db: &Arc<ServerDb>, user: &str, token_id: &str, scopes: &str) -> Result<(), AppError> {
     let id = token_id.to_string();
     let stored = with_server_db(server_db, move |c| db::app_tokens::find(c, &id)).await.map_err(db_error)?;
     let Some(t) = stored.filter(|t| t.user_hash == user && crate::auth::app_tokens::is_mcp(&t.scope)) else {
         return Err(AppError::BadRequest("No such agent token".into()));
     };
+    let at = now();
+    if crate::auth::app_tokens::past_expiry(t.expires_at, at) || crate::auth::app_tokens::idle_expired(&t.scope, t.created_at, t.last_used_at, at) {
+        return Err(AppError::BadRequest("The agent token has expired".into()));
+    }
     if let Some(missing) = scopes.split_whitespace().find(|s| !t.scope.split_whitespace().any(|x| x == *s)) {
         return Err(AppError::BadRequest(format!("The agent token lacks the {missing} permission")));
     }
@@ -365,9 +370,6 @@ pub async fn update(
         h.token_id = Some(t.clone()).filter(|t| !t.is_empty());
         changes.insert("token_id".into(), json!(h.token_id));
     }
-    if let Some(t) = &h.token_id {
-        check_token(&server_db, &user, t, &h.scopes).await?;
-    }
     if let Some(enabled) = req.enabled {
         if enabled && !old.enabled {
             widens = true;
@@ -380,6 +382,11 @@ pub async fn update(
         }
         h.enabled = enabled;
         changes.insert("enabled".into(), json!(enabled));
+    }
+    // The token must still work for a hook that stays on or is linked anew; a
+    // hook that is off can still be renamed or narrowed after its token ended.
+    if let Some(t) = h.token_id.as_deref().filter(|_| h.enabled || req.token_id.is_some()) {
+        check_token(&server_db, &user, t, &h.scopes).await?;
     }
     if widens && !admin.session_recently_authenticated(&session) {
         return Ok(reauth());

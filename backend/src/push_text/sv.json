@@ -63,6 +63,7 @@
   "webhook.offTitle": "Webhooken {name} har stängts av",
   "webhook.gone": "Mottagaren svarade att den inte finns längre (410).",
   "webhook.tokenRevoked": "Agent-token som den hör till har återkallats.",
+  "webhook.tokenExpired": "Agent-token som den hör till har nått sitt slutdatum eller inte använts på för länge.",
   "webhook.failing": "Leveranserna misslyckades i ett dygn.",
   "test.title": "Testavisering från Rave",
   "test.body": "Skickad {time}"

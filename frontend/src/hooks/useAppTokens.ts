@@ -170,7 +170,7 @@ export function useCreateCaldavPassword() {
   });
 }
 
-/** An agent token. One with `files.write` needs a recent re-authentication (the reauth dialog asks, then it is sent again). */
+/** An agent token. One that may send (`mail.send`, `chat.send`) or change files (`files.write`) needs a recent re-authentication, as on the OAuth consent (the reauth dialog asks, then it is sent again). */
 export function useCreateMcpToken() {
   const qc = useQueryClient();
   return useMutation({

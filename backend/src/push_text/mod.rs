@@ -250,6 +250,7 @@ impl Notice<'_> {
                 let key = match *reason {
                     crate::webhooks::reasons::GONE => "webhook.gone",
                     crate::webhooks::reasons::TOKEN_REVOKED => "webhook.tokenRevoked",
+                    crate::webhooks::reasons::TOKEN_EXPIRED => "webhook.tokenExpired",
                     _ => "webhook.failing",
                 };
                 (tx.get("webhook.offTitle", &[("name", name)]), tx.get(key, &[]))

@@ -1840,6 +1840,25 @@ async fn a_token_that_changes_files_is_made_only_after_reauth() {
     assert_eq!(v["scope"], "files.read files.write");
 }
 
+/// Sending in the user's name needs a recent sign-in when a token is made
+/// with it, as when an app asks for it on the OAuth consent; reading does not.
+#[tokio::test]
+async fn a_token_that_sends_is_made_only_after_reauth() {
+    let (t, app, headers) = token_app(|_| {});
+    let (admin, account_id) = (t.services.admin.clone(), t.auth.1.clone());
+    let (status, v) = create_token(&app, &headers, json!({ "name": "Reader", "scopes": ["mail.read", "mail.draft"] })).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    let body = json!({ "name": "Sender", "scopes": ["mail.read", "mail.send"] });
+    let (status, v) = create_token(&app, &headers, body.clone()).await;
+    assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("REAUTH_REQUIRED")), "{v}");
+    admin.stamp_ago(&account_id, crate::routes::admin::REAUTH_TTL + std::time::Duration::from_secs(5));
+    assert_eq!(create_token(&app, &headers, body.clone()).await.0, StatusCode::UNAUTHORIZED, "a stale one is not enough");
+    admin.stamp_ago(&account_id, std::time::Duration::from_secs(1));
+    let (status, v) = create_token(&app, &headers, body).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!(v["scope"], "mail.read mail.send");
+}
+
 #[tokio::test]
 async fn token_scopes_are_changed_by_their_owner_and_widened_only_after_reauth() {
     let (t, app, headers) = token_app(|_| {});

@@ -63,6 +63,7 @@
   "webhook.offTitle": "Webhooken {name} er slått av",
   "webhook.gone": "Mottakeren svarte at den ikke finnes lenger (410).",
   "webhook.tokenRevoked": "Agent-tokenet den hører til, er tilbakekalt.",
+  "webhook.tokenExpired": "Agent-tokenet den hører til, har nådd sluttdatoen eller har ikke vært brukt på lenge.",
   "webhook.failing": "Leveringene mislyktes i et døgn.",
   "test.title": "Testvarsel fra Rave",
   "test.body": "Sendt {time}"

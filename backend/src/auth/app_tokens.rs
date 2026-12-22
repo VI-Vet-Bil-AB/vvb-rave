@@ -93,6 +93,17 @@ pub const MCP_SCOPES: &[&str] = &[
     SCOPE_CHAT_SEND,
 ];
 
+/// Scopes an agent gets only right after the user signed in again, whether
+/// as a new token or through an app's OAuth consent: sending in the user's
+/// name, changing their files (adding any scope to an existing token asks
+/// too). `chat.send` by name, so builds without chat refuse it all the same.
+pub const RECENT_SIGN_IN_SCOPES: &[&str] = &[SCOPE_MAIL_SEND, "chat.send", SCOPE_FILES_WRITE];
+
+/// Whether a scope list has any of [`RECENT_SIGN_IN_SCOPES`].
+pub fn needs_recent_sign_in<'a>(mut scopes: impl Iterator<Item = &'a str>) -> bool {
+    scopes.any(|s| RECENT_SIGN_IN_SCOPES.contains(&s))
+}
+
 /// Whether a token's scope list makes it an MCP token.
 pub fn is_mcp(scope: &str) -> bool {
     scope.split_whitespace().any(|s| MCP_SCOPES.contains(&s))
@@ -531,6 +542,9 @@ mod tests {
         assert!(mcp_scope_list(&["mail.read".into(), "mail.everything".into()]).is_err());
         assert!(widens("mail.read", "mail.read mail.send"));
         assert!(widens("mail.read calendar.read", "mail.send"), "a swap adds one");
+        assert!(needs_recent_sign_in("mail.read mail.send".split_whitespace()));
+        assert!(needs_recent_sign_in(["chat.send"].into_iter()) && needs_recent_sign_in([SCOPE_FILES_WRITE].into_iter()));
+        assert!(!needs_recent_sign_in("mail.read mail.draft mail.organize calendar.write files.read".split_whitespace()));
         assert!(!widens("mail.read calendar.read", "mail.read"));
         assert!(!widens("mail.read", "mail.read"));
     }

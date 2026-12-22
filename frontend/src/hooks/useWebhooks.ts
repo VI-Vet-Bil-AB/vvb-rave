@@ -115,7 +115,7 @@ export interface Webhook {
   options: WebhookOptions;
   token_id: string | null;
   enabled: boolean;
-  /** gone | failing | password_changed | token_revoked | account_reset | user */
+  /** gone | failing | password_changed | token_revoked | token_expired | account_reset | user */
   disabled_reason: string | null;
   fail_streak: number;
   /** Unix seconds. */

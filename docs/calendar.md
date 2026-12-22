@@ -123,7 +123,7 @@ Each of your own calendars can be shared with other users of the same Rave serve
 in your calendar, nothing is copied.
 
 - ⋯ at the calendar in **Calendars** → **Share…** opens its members. Start typing in *Share with*:
-  people you already share calendars, files or a shared mailbox with and your own contacts are
+  people you already share calendars or files with and your own contacts are
   suggested, or type the whole login (Rave does not list its users to you; a login that is not on
   this server is refused, and many failed tries in a row are slowed down). Choose the access,
   **Busy times only**, **Can view** or **Can edit**, and **Add**. A calendar can have up to 20 members, and a user can be in up to 50 calendars

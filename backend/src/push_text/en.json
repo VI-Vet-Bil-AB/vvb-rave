@@ -63,6 +63,7 @@
   "webhook.offTitle": "Webhook {name} was turned off",
   "webhook.gone": "The receiver said it is gone (410).",
   "webhook.tokenRevoked": "The agent token it belongs to was revoked.",
+  "webhook.tokenExpired": "The agent token it belongs to reached its end date or went unused too long.",
   "webhook.failing": "Deliveries kept failing for a day.",
   "test.title": "Rave test notification",
   "test.body": "Sent {time}"

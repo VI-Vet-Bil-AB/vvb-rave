@@ -96,6 +96,8 @@ pub mod reasons {
     pub const PASSWORD_CHANGED: &str = "password_changed";
     /// The agent token it belongs to was revoked or narrowed.
     pub const TOKEN_REVOKED: &str = "token_revoked";
+    /// The agent token it belongs to reached its end date or went unused too long.
+    pub const TOKEN_EXPIRED: &str = "token_expired";
     /// An administrator disabled or reset the account.
     pub const ACCOUNT_RESET: &str = "account_reset";
     /// Turned off by the user.
@@ -1080,15 +1082,24 @@ impl Webhooks {
         }
     }
 
-    /// Whether the agent token a hook belongs to still exists and covers its scopes.
-    async fn token_ok(&self, user: &str, hook: &db::webhooks::Hook) -> bool {
-        let Some(token_id) = hook.token_id.clone() else { return true };
+    /// Whether the agent token a hook belongs to still works for it: `None`
+    /// when it does, else the reason to turn the hook off. Gone, someone
+    /// else's or narrowed below the hook's scopes is `token_revoked`; past
+    /// its end date or idle too long (as `verify_token` refuses it) is
+    /// `token_expired`.
+    async fn token_refusal(&self, user: &str, hook: &db::webhooks::Hook) -> Option<&'static str> {
+        let token_id = hook.token_id.clone()?;
         let stored = db::server::with_server_db(&self.server_db, move |c| db::app_tokens::find(c, &token_id)).await;
         match stored {
-            Ok(Some(t)) => t.user_hash == user && hook.scopes.split_whitespace().all(|s| t.scope.split_whitespace().any(|x| x == s)),
-            Ok(None) => false,
+            Ok(Some(t)) if t.user_hash == user && hook.scopes.split_whitespace().all(|s| t.scope.split_whitespace().any(|x| x == s)) => {
+                let at = now();
+                let expired = crate::auth::app_tokens::past_expiry(t.expires_at, at)
+                    || crate::auth::app_tokens::idle_expired(&t.scope, t.created_at, t.last_used_at, at);
+                expired.then_some(reasons::TOKEN_EXPIRED)
+            }
+            Ok(_) => Some(reasons::TOKEN_REVOKED),
             // A database hiccup is not a revocation.
-            Err(_) => true,
+            Err(_) => None,
         }
     }
 
@@ -1100,8 +1111,8 @@ impl Webhooks {
         if !hook.enabled {
             return;
         }
-        if !self.token_ok(user, &hook).await {
-            self.disable(user, &hook.id, reasons::TOKEN_REVOKED, &hook.name).await;
+        if let Some(reason) = self.token_refusal(user, &hook).await {
+            self.disable(user, &hook.id, reason, &hook.name).await;
             return;
         }
         let Some((url, secret, previous)) = self.unseal(user, &hook) else {
