@@ -7592,6 +7592,7 @@
       "none": "Keiner",
       "asn": "ASN",
       "asnHint": "Archivseriennummer: die Nummer auf der Papierkopie",
+      "asnInvalid": "Die ASN ist eine ganze Zahl ab 1.",
       "nextAsn": "Nächste freie Nummer",
       "addField": "Feld hinzufügen",
       "removeField": "{name} entfernen",

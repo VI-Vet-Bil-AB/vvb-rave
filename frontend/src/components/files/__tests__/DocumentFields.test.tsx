@@ -135,6 +135,16 @@ describe("the Document section of a file's details", () => {
     m.doc.current = doc({ asn: 17, date: null, date_auto: false });
     render(<DocumentSection fileId={7} />);
     expect((screen.getByLabelText("ASN") as HTMLInputElement).value).toBe("17");
+    // Not a whole number: refused here, not sent as null (which clears it).
+    for (const bad of ["12a", "1.5", "0"]) {
+      fireEvent.change(screen.getByLabelText("ASN"), { target: { value: bad } });
+      fireEvent.blur(screen.getByLabelText("ASN"));
+    }
+    expect(m.patch).not.toHaveBeenCalled();
+    expect(m.toastError).toHaveBeenLastCalledWith("The ASN is a whole number from 1.");
+    fireEvent.change(screen.getByLabelText("ASN"), { target: { value: "" } });
+    fireEvent.blur(screen.getByLabelText("ASN"));
+    expect(m.patch).toHaveBeenLastCalledWith({ id: 7, change: { asn: null } });
     expect(screen.queryByRole("button", { name: "Next free number" })).toBeNull();
     expect(screen.getByTestId("doc-date-hint").textContent).toBe("Not set: lists show when it was added.");
   });

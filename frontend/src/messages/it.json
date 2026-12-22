@@ -7592,6 +7592,7 @@
       "none": "Nessuno",
       "asn": "ASN",
       "asnHint": "Numero di archivio: il numero sulla copia cartacea",
+      "asnInvalid": "L’ASN è un numero intero a partire da 1.",
       "nextAsn": "Prossimo numero libero",
       "addField": "Aggiungi campo",
       "removeField": "Rimuovi {name}",

@@ -245,7 +245,12 @@ export function DocumentSection({ fileId }: { fileId: number }) {
             id={`doc-asn-${fileId}`}
             inputMode="numeric"
             value={doc.asn === null ? "" : String(doc.asn)}
-            onCommit={(v) => set({ asn: v ? Number(v) : null })}
+            onCommit={(v) => {
+              // Not a whole number would go as null (NaN in JSON) and clear the ASN.
+              const asn = v ? Number(v) : null;
+              if (asn !== null && !(Number.isSafeInteger(asn) && asn >= 1)) toast.error(t("asnInvalid"));
+              else set({ asn });
+            }}
           />
           {doc.asn === null && (
             <Button

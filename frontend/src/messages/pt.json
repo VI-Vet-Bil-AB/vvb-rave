@@ -7592,6 +7592,7 @@
       "none": "Nenhum",
       "asn": "ASN",
       "asnHint": "Número de arquivo: o número na cópia em papel",
+      "asnInvalid": "O ASN é um número inteiro a partir de 1.",
       "nextAsn": "Próximo número livre",
       "addField": "Adicionar campo",
       "removeField": "Remover {name}",
