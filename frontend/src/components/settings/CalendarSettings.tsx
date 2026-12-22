@@ -12,6 +12,7 @@ import { CalendarAccounts } from "./accounts/FeatureAccounts";
 import { FeatureImportExport } from "./import/FeatureImportExport";
 import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 import { SharingPointer } from "./sharing/SharingPointer";
+import { NotificationPointer } from "./notifications/NotificationPointer";
 
 /**
  * Which task lists' due tasks the calendar shows (all by default, so a new
@@ -92,6 +93,7 @@ export function CalendarSettings() {
       </SettingsSection>
 
       <SharingPointer id="setting-calendar-sharing" what="calendar" />
+      <NotificationPointer id="setting-calendar-notify-pointer" what="reminders" target="setting-reminder-notifications" />
 
       <CalendarAccounts />
       <FeatureImportExport feature="calendar" />

@@ -564,49 +564,11 @@ describe("ChatSettings networks", () => {
     expect(JSON.parse(String(callsTo(fetchMock, "PUT", "/settings/display")[0][1]?.body))).toEqual({ chat_layout: "compact" });
   });
 
-  it("turns chat notifications off per network and overall", async () => {
-    const { fetchMock } = setup();
-    const section = await screen.findByRole("switch", { name: "Notifications from Signal" });
-    expect(screen.getByRole("switch", { name: "Notifications from WhatsApp" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("switch", { name: "Notifications from Other Matrix chats" })).toBeTruthy();
-    fireEvent.click(section);
-    await waitFor(() => expect(callsTo(fetchMock, "PUT", "/settings/notifications")).toHaveLength(1));
-    expect(JSON.parse(String(callsTo(fetchMock, "PUT", "/settings/notifications")[0][1]?.body))).toEqual({ chat_muted_networks: ["signal"] });
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Notifications from Signal" }).getAttribute("aria-checked")).toBe("false"));
-
-    fireEvent.click(screen.getByRole("switch", { name: "New chat message notifications" }));
-    await waitFor(() => expect(callsTo(fetchMock, "PUT", "/settings/notifications")).toHaveLength(2));
-    expect(JSON.parse(String(callsTo(fetchMock, "PUT", "/settings/notifications")[1][1]?.body))).toEqual({ chat_enabled: false });
-    await waitFor(() => expect((screen.getByRole("switch", { name: "Notifications from WhatsApp" }) as HTMLButtonElement).disabled).toBe(true));
-  });
-
-  it("turns notifications off for one of a network's logins", async () => {
-    const second = { id: "4670000001", name: "+46 70 000 00 01", state: "CONNECTED", mute_key: "whatsapp:4670000001" };
-    const { fetchMock } = setup([{ ...WHATSAPP, logins: [...WHATSAPP.logins!, second] }, SIGNAL]);
-    const toggle = await screen.findByRole("switch", { name: "Notifications from +46 70 000 00 01 (WhatsApp)" });
-    expect(screen.getByRole("switch", { name: "Notifications from +46 70 000 00 00 (WhatsApp)" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(toggle);
-    await waitFor(() => expect(callsTo(fetchMock, "PUT", "/settings/notifications")).toHaveLength(1));
-    expect(JSON.parse(String(callsTo(fetchMock, "PUT", "/settings/notifications")[0][1]?.body))).toEqual({ chat_muted_logins: ["whatsapp:4670000001"] });
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Notifications from +46 70 000 00 01 (WhatsApp)" }).getAttribute("aria-checked")).toBe("false"));
-  });
-
-  it("lists the muted chats, snoozed first, and unmutes them", async () => {
-    const { fetchMock } = setup();
-    const list = await screen.findByTestId("chat-muted-list");
-    const rows = within(list).getAllByTestId("chat-muted-room");
-    // Not the chat set to every message, nor one that is mentions only by default.
-    expect(rows.map((r) => r.querySelector(".truncate")?.textContent)).toEqual(["Book club", "Neighbours", "Football club"]);
-    expect(within(rows[0]).getByText(/^Muted until /)).toBeTruthy();
-    expect(within(rows[1]).getByText("Muted")).toBeTruthy();
-    expect(within(rows[2]).getByText("Mentions and replies only")).toBeTruthy();
-
-    fireEvent.click(within(rows[0]).getByRole("button", { name: "Unmute Book club" }));
-    await waitFor(() => expect(callsTo(fetchMock, "PUT", "/chat/rooms/!nap/notify")).toHaveLength(1));
-    expect(JSON.parse(String(callsTo(fetchMock, "PUT", "/chat/rooms/!nap/notify")[0][1]?.body))).toEqual({ unsnooze: true });
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "Unmute Neighbours" }));
-    await waitFor(() => expect(callsTo(fetchMock, "PUT", "/chat/rooms/!quiet/notify")).toHaveLength(1));
-    expect(JSON.parse(String(callsTo(fetchMock, "PUT", "/chat/rooms/!quiet/notify")[0][1]?.body))).toEqual({ level: "all" });
-    await waitFor(() => expect(within(screen.getByTestId("chat-muted-list")).getAllByTestId("chat-muted-room")).toHaveLength(1));
+  it("points to Notifications for chat's notifications", async () => {
+    setup();
+    fireEvent.click(await screen.findByTestId("setting-chat-notify-pointer-link"));
+    expect(useUiStore.getState().settingsTab).toBe("notifications");
+    expect(useSettingsTarget.getState().id).toBe("setting-chat-notifications");
+    expect(screen.queryByTestId("chat-muted-list")).toBeNull();
   });
 });

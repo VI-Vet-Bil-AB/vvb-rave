@@ -139,7 +139,7 @@ describe("SettingsPanel", () => {
     expect(notice.textContent).toContain("turned off in the demo");
     expect(screen.queryByText("Security tab")).toBeNull();
     act(() => useUiStore.getState().setSettingsTab("notifications"));
-    await waitFor(() => expect(screen.getByTestId("demo-tab-notice").textContent).toContain("quiet hours"));
+    await waitFor(() => expect(screen.getByTestId("demo-tab-notice").textContent).toContain("Do not disturb"));
   });
 
   it("draws the security tab as usual outside the demo", () => {

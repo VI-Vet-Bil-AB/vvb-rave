@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeBridge, type FakeBridge } from "@/test/fakeNativeBridge";
@@ -15,10 +15,9 @@ vi.mock("@/hooks/useNotificationPreferences", () => ({
 }));
 vi.mock("@/hooks/useFolders", () => ({ useFolders: () => ({ data: { folders: [{ name: "INBOX" }] } }) }));
 vi.mock("@/hooks/useNotifications", () => ({ useNotifications: () => ({ permission: "default", requestPermission: vi.fn() }) }));
-vi.mock("@/hooks/useQuietHours", () => ({ useQuietHours: () => ({ prefs: { enabled: false, start: "22:00", end: "08:00" }, update: vi.fn() }) }));
-vi.mock("@/hooks/useSessions", () => ({ usePushDevices: () => ({ data: h.devices, isLoading: false }) }));
+vi.mock("@/hooks/useSessions", () => ({ usePushDevices: () => ({ data: h.devices, isLoading: false }), useRemovePushDevice: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/usePgp", () => ({ useServerCapability: () => h.nativePush }));
-vi.mock("@/lib/api", () => ({ apiPost: vi.fn(), apiDelete: (path: string) => h.apiDelete(path) }));
+vi.mock("@/lib/api", () => ({ apiPost: vi.fn(), apiGet: vi.fn(async () => ({})), apiDelete: (path: string) => h.apiDelete(path) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { NotificationSettings } from "../NotificationSettings";
@@ -65,8 +64,9 @@ describe("notifications in the Android app", () => {
       { id: "n1", service: "app", created_at: 2, current: true, name: "Pixel 8", platform: "android" },
     ];
     renderIt(<NotificationSettings />);
-    expect(screen.getByText("Pixel 8 (Rave app)")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    // Listed in the app block and among all devices that get notifications.
+    expect(screen.getAllByText("Pixel 8 (Rave app)")).toHaveLength(2);
+    fireEvent.click(within(document.getElementById("setting-app-notifications")!).getByRole("button", { name: "Turn off" }));
     expect(bridge.sent).toEqual([{ type: "push-disable" }]);
     await waitFor(() => expect(h.apiDelete).toHaveBeenCalledWith("/push/native/3f2b8c1e-0000-4000-8000-000000000001"));
     await waitFor(() => expect(nativeDeviceId()).toBeNull());
@@ -77,6 +77,13 @@ describe("notifications in the Android app", () => {
     h.nativePush = false;
     renderIt(<NotificationSettings />);
     expect(screen.getByText("This server does not send notifications to the app.")).toBeDefined();
+  });
+
+  it("in the app: sound and vibration are the phone's, per kind, with no switch", () => {
+    bridge = installFakeBridge();
+    renderIt(<NotificationSettings />);
+    expect(screen.getByText("Sound and vibration")).toBeDefined();
+    expect(screen.queryByRole("switch", { name: "Notification sound" })).toBeNull();
   });
 
   it("names app devices in the device list", () => {

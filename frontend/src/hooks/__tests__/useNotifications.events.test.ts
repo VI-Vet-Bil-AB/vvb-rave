@@ -6,7 +6,6 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/useNotificationPreferences", () => ({
   useNotificationPreferences: () => ({ data: { enabled: true, folders: ["INBOX", "Work"], sound: false } }),
 }));
-vi.mock("@/hooks/useQuietHours", () => ({ useQuietHours: () => ({ prefs: { enabled: false, start: "22:00", end: "08:00" } }), isQuietTime: () => false }));
 vi.mock("@/lib/pushThisDevice", () => ({ subscribeToPush: vi.fn(() => Promise.resolve()), usePushThisDevice: () => true }));
 vi.mock("@/lib/nativeBridge", () => ({ isNativeApp: () => false }));
 

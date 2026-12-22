@@ -8,7 +8,7 @@ import { subscribeToPush, usePushThisDevice } from "@/lib/pushThisDevice";
 import { isNativeApp } from "@/lib/nativeBridge";
 import { translate } from "@/lib/i18n";
 import { useNotificationPreferences } from "./useNotificationPreferences";
-import { useQuietHours, isQuietTime } from "./useQuietHours";
+import { isQuietNow } from "@/lib/doNotDisturb";
 import type { MailEvent } from "./useWebSocket";
 
 export function useNotifications() {
@@ -24,24 +24,25 @@ export function useNotifications() {
   });
 
   const { data: prefs } = useNotificationPreferences();
-  const { prefs: quietHours } = useQuietHours();
   // Turned off for this device only (Settings → Notifications → On this device).
   const thisDevice = usePushThisDevice();
 
   // In the Android app, the app shows notifications (Settings → Notifications).
   const showBanner = permission === "default" && !bannerDismissed && !isNativeApp();
 
-  // With permission, subscribe this browser to Web Push so new mail is announced
-  // while Rav is closed. The server then sends the OS notifications.
+  // With permission, subscribe this browser to Web Push so mail, chats and
+  // reminders are announced while Rav is closed (when any of them notifies).
+  // The server then sends the OS notifications.
   const [pushActive, setPushActive] = useState(false);
+  const anyKind = !!prefs && (prefs.enabled || prefs.chat_enabled !== false || !!prefs.reminders_enabled || !!prefs.boards_enabled || !!prefs.notices_enabled);
   useEffect(() => {
-    if (permission !== "granted" || !prefs?.enabled || !thisDevice || isNativeApp()) return;
+    if (permission !== "granted" || !anyKind || !thisDevice || isNativeApp()) return;
     let cancelled = false;
     subscribeToPush()
       .then((ok) => { if (!cancelled) setPushActive(ok); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [permission, prefs?.enabled, thisDevice]);
+  }, [permission, anyKind, thisDevice]);
 
   const requestPermission = useCallback(async () => {
     if (!("Notification" in window)) return;
@@ -98,9 +99,9 @@ export function useNotifications() {
       };
 
       if (document.hidden || !document.hasFocus()) {
-        // Tab is hidden or window is unfocused — show OS notification unless in quiet hours.
+        // Tab is hidden or window is unfocused — show OS notification unless Do not disturb holds.
         // With Web Push the service worker shows it (also when the app is closed).
-        if (permission === "granted" && thisDevice && !pushActive && !isQuietTime(quietHours)) {
+        if (permission === "granted" && thisDevice && !pushActive && !isQuietNow(prefs.dnd)) {
           void showSystemNotification(title, {
             body,
             tag: `rav-${folder}`,
@@ -119,7 +120,7 @@ export function useNotifications() {
         });
       }
     },
-    [permission, prefs, quietHours, pushActive, thisDevice],
+    [permission, prefs, pushActive, thisDevice],
   );
 
   return {

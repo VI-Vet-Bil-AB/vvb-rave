@@ -13,11 +13,10 @@ vi.mock("@/hooks/useNotificationPreferences", () => ({
 }));
 vi.mock("@/hooks/useFolders", () => ({ useFolders: () => ({ data: { folders: [{ name: "INBOX" }] } }) }));
 vi.mock("@/hooks/useNotifications", () => ({ useNotifications: () => ({ permission: "granted", requestPermission: vi.fn() }) }));
-vi.mock("@/hooks/useQuietHours", () => ({ useQuietHours: () => ({ prefs: { enabled: false, start: "22:00", end: "08:00" }, update: vi.fn() }) }));
-vi.mock("@/hooks/useSessions", () => ({ usePushDevices: () => ({ data: [], isLoading: false }) }));
+vi.mock("@/hooks/useSessions", () => ({ usePushDevices: () => ({ data: [], isLoading: false }), useRemovePushDevice: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/usePgp", () => ({ useServerCapability: () => true }));
-vi.mock("@/lib/api", () => ({ apiPost: vi.fn(), apiDelete: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api", () => ({ apiPost: vi.fn(), apiGet: vi.fn(async () => ({})), apiDelete: vi.fn() }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import { NotificationSettings } from "../NotificationSettings";
 

@@ -28,7 +28,7 @@ import {
 } from "@/hooks/useBoards";
 import type { ChatAccount } from "@/types/chat";
 import type { BoardMemberRole, TaskList } from "@/types/task";
-import { BoardNotifyLevelPicker } from "./CardComments";
+import { BoardNotifyLevelPicker } from "./BoardNotifyLevel";
 
 const fieldClass =
   "h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 dark:bg-input/30";

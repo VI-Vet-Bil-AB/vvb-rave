@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeBridge, type FakeBridge } from "@/test/fakeNativeBridge";
 
 const h = vi.hoisted(() => ({
-  prefs: { enabled: true, sound: false, folders: ["INBOX"] },
+  prefs: { enabled: true, sound: false, folders: ["INBOX"] } as Record<string, unknown>,
   apiPost: vi.fn(),
   apiGet: vi.fn(),
   unsubscribe: vi.fn(),
@@ -17,11 +17,7 @@ vi.mock("@/hooks/useNotificationPreferences", () => ({
   useUpdateNotificationPreferences: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/useFolders", () => ({ useFolders: () => ({ data: { folders: [{ name: "INBOX" }] } }) }));
-vi.mock("@/hooks/useQuietHours", () => ({
-  useQuietHours: () => ({ prefs: { enabled: false, start: "22:00", end: "08:00" }, update: vi.fn() }),
-  isQuietTime: () => false,
-}));
-vi.mock("@/hooks/useSessions", () => ({ usePushDevices: () => ({ data: [], isLoading: false }) }));
+vi.mock("@/hooks/useSessions", () => ({ usePushDevices: () => ({ data: [], isLoading: false }), useRemovePushDevice: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/usePgp", () => ({ useServerCapability: () => true }));
 vi.mock("@/lib/api", () => ({
   apiPost: (...a: unknown[]) => h.apiPost(...a),
@@ -69,7 +65,7 @@ function installPush() {
 let bridge: FakeBridge | null = null;
 const renderIt = () => render(<QueryClientProvider client={new QueryClient()}><NotificationSettings /></QueryClientProvider>);
 const deviceSwitch = () => screen.getByRole("switch", { name: "On this device" });
-const masterSwitch = () => screen.getByRole("switch", { name: "New mail notifications" });
+const masterSwitch = () => screen.getByRole("switch", { name: "Mail" });
 const folderBox = () => screen.getByRole("checkbox", { name: /inbox/i });
 
 beforeEach(() => {
@@ -96,7 +92,7 @@ describe("notifications: all devices vs this device", () => {
   it("shows the master as all devices and a switch for this device, both on by default", () => {
     renderIt();
     expect(masterSwitch().getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("On all your devices")).toBeDefined();
+    expect(screen.getByText("New mail in the folders picked below, on all your devices.")).toBeDefined();
     expect(deviceSwitch().getAttribute("aria-checked")).toBe("true");
   });
 
@@ -121,21 +117,22 @@ describe("notifications: all devices vs this device", () => {
     expect(localStorage.getItem(PUSH_THIS_DEVICE_KEY)).toBeNull();
   });
 
-  it("the master off dims folders, sound and quiet hours", () => {
-    h.prefs = { ...h.prefs, enabled: false };
+  it("mail off dims its folders only: sound and Do not disturb are for every kind", () => {
+    h.prefs = { ...h.prefs, enabled: false, dnd: { on: false, start: "22:00", end: "08:00" } };
     renderIt();
     expect((folderBox() as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("switch", { name: "Notification sound" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("switch", { name: "Quiet hours" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("switch", { name: "Notification sound" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("switch", { name: "Do not disturb" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("this device off does not dim folders, sound or quiet hours", () => {
+  it("this device off does not dim folders, sound or Do not disturb", () => {
     localStorage.setItem(PUSH_THIS_DEVICE_KEY, "off");
+    h.prefs = { ...h.prefs, dnd: { on: false, start: "22:00", end: "08:00" } };
     renderIt();
     expect(deviceSwitch().getAttribute("aria-checked")).toBe("false");
     expect((folderBox() as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("switch", { name: "Notification sound" }) as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole("switch", { name: "Quiet hours" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("switch", { name: "Do not disturb" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("in the app: no switch for this device, the app block handles it", () => {
@@ -187,6 +184,28 @@ describe("useNotifications and this device", () => {
     });
     await waitFor(() => expect(window.Notification as unknown as ReturnType<typeof vi.fn>).toHaveBeenCalled());
     spy.mockRestore();
+  });
+
+  it("shows no in-page notification during Do not disturb", async () => {
+    h.prefs = { enabled: true, sound: true, folders: ["INBOX"], dnd: { on: true, start: "00:00", end: "23:59" } };
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    const spy = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const atEdge = new Date().getHours() === 23 && new Date().getMinutes() === 59;
+    const { result } = renderHook(() => useNotifications());
+    act(() => {
+      result.current.handleEvent({ type: "NewMail", data: { folder: "INBOX", count: 1, latest_subject: "Hi" } } as never);
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    if (!atEdge) expect(window.Notification as unknown as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("subscribes this browser when mail is off but reminders notify", async () => {
+    h.prefs = { enabled: false, sound: true, folders: ["INBOX"], chat_enabled: false, reminders_enabled: true };
+    renderHook(() => useNotifications(), { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> });
+    await waitFor(() => expect(h.apiPost).toHaveBeenCalledWith("/push/subscribe", expect.anything()));
   });
 
   it.each([
