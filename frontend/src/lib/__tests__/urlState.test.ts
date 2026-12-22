@@ -85,6 +85,8 @@ describe("urlState", () => {
     expect(hashToView("#/settings/security")?.settingsAnchor).toBeUndefined();
     // Webhooks became a section of Apps & access (webhook notices link #/settings/webhooks).
     expect(hashToView("#/settings/webhooks")).toMatchObject({ settingsTab: "access", settingsAnchor: "setting-webhooks" });
+    // PGP keys became a section of Security.
+    expect(hashToView("#/settings/pgp")).toMatchObject({ settingsTab: "security", settingsAnchor: "setting-pgp-keys" });
     // AI agents and the app-password lists under Security became Apps & access.
     expect(hashToView("#/settings/agents")?.settingsTab).toBe("access");
     expect(hashToView("#/settings/webdav")?.settingsTab).toBe("access");

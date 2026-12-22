@@ -988,7 +988,6 @@
       "title": "PGP-avaimet",
       "loading": "Ladataan PGP-avaimia...",
       "description": "OpenPGP-avaimet salattuun ja allekirjoitettuun postiin. Yksityiset avaimet tallennetaan tunnuslauseellasi salattuina.",
-      "keys": "Avaimet",
       "yourKeys": "Omat avaimet",
       "keyCount": "{count, plural, one {# avain} other {# avainta}}",
       "noKeys": "PGP-avaimia ei ole määritetty. Lisää avain, niin voit käyttää salattua ja allekirjoitettua sähköpostia.",
@@ -1221,7 +1220,6 @@
       "contacts": "Yhteystiedot",
       "security": "Suojaus",
       "access": "Sovellukset ja pääsy",
-      "pgp": "PGP-avaimet",
       "status": "Tila",
       "activity": "Toiminta",
       "users": "Käyttäjät",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "Takeoutin Contacts-kansiossa on .vcf-tiedosto kutakin tunnistetta kohden: tuo All Contacts.vcf.",
       "takeoutCalendars": "Takeoutin Calendar-kansiossa on .ics-tiedosto kutakin kalenteria kohden: tuo jokainen.",
       "trilium": "Vie Triliumissa ylin muistiinpano kaikkine alamuistiinpanoineen HTML:nä tai Markdownina.",
-      "pgp": "PGP-avaimet tuodaan, luodaan ja viedään omalla välilehdellään."
+      "pgp": "PGP-avaimet tuodaan, luodaan ja viedään kohdassa Suojaus."
     },
     "seeAlso": {
       "takeout": "Tai tuo sen sijaan Takeout-arkisto",

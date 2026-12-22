@@ -270,14 +270,14 @@ owner chose to publish, like a website's icon: a look-alike domain can publish a
 ## PGP key lookups
 
 Encrypting to someone, or checking a message they signed, needs their public key. For one of
-your own addresses your own key is used (Settings → My account → PGP keys) and no one is asked.
+your own addresses your own key is used (Settings → Security → PGP keys) and no one is asked.
 Otherwise the browser asks the Rave server, which looks it up; the browser contacts no one else.
 
 1. **WKD** (Web Key Directory): the address's own domain (`openpgpkey.<domain>`, then
    `<domain>`), over https, with the SHA-1 hash of the local part and the local part itself in
    the query. Only the recipient's own mail domain learns of the lookup.
 2. **Public key servers** (`PGP_KEYSERVERS`, default `PGP_KEYSERVERS=keys.openpgp.org`), only
-   when WKD has no key, and only for a user who has PGP keys of their own (Settings → My account
+   when WKD has no key, and only for a user who has PGP keys of their own (Settings → Security
    → PGP keys): a user without keys never signs or encrypts, so opening signed mail does not send
    its sender's address to a key server (WKD is still asked). The Mailvelope key server
    (keys.mailvelope.com) is asked too when the administrator adds it. Both only publish keys

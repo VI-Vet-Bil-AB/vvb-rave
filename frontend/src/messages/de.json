@@ -988,7 +988,6 @@
       "title": "PGP-Schlüssel",
       "loading": "PGP-Schlüssel werden geladen...",
       "description": "OpenPGP-Schlüssel für verschlüsselte und signierte E-Mails. Private Schlüssel werden mit deiner Passphrase verschlüsselt gespeichert.",
-      "keys": "Schlüssel",
       "yourKeys": "Deine Schlüssel",
       "keyCount": "{count, plural, one {# Schlüssel} other {# Schlüssel}}",
       "noKeys": "Keine PGP-Schlüssel eingerichtet. Füge einen Schlüssel hinzu, um verschlüsselte und signierte E-Mails zu nutzen.",
@@ -1221,7 +1220,6 @@
       "contacts": "Kontakte",
       "security": "Sicherheit",
       "access": "Apps & Zugriff",
-      "pgp": "PGP-Schlüssel",
       "status": "Status",
       "activity": "Aktivität",
       "users": "Benutzer",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "Der Ordner Kontakte in Takeout hat eine .vcf-Datei pro Label: Importiere All Contacts.vcf.",
       "takeoutCalendars": "Der Ordner Kalender in Takeout hat eine .ics-Datei pro Kalender: Importiere jede davon.",
       "trilium": "Exportiere in Trilium die oberste Notiz mit allen Unternotizen als HTML oder Markdown.",
-      "pgp": "PGP-Schlüssel werden in einem eigenen Tab importiert, erzeugt und exportiert."
+      "pgp": "PGP-Schlüssel werden unter Sicherheit importiert, erzeugt und exportiert."
     },
     "seeAlso": {
       "takeout": "Oder importiere stattdessen ein Takeout-Archiv",

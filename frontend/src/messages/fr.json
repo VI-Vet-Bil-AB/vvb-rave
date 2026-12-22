@@ -988,7 +988,6 @@
       "title": "Clés PGP",
       "loading": "Chargement des clés PGP…",
       "description": "Clés OpenPGP pour les e-mails chiffrés et signés. Les clés privées sont stockées chiffrées avec votre phrase secrète.",
-      "keys": "Clés",
       "yourKeys": "Vos clés",
       "keyCount": "{count, plural, one {# clé} other {# clés}}",
       "noKeys": "Aucune clé PGP configurée. Ajoutez une clé pour activer les e-mails chiffrés et signés.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contacts",
       "security": "Sécurité",
       "access": "Apps et accès",
-      "pgp": "Clés PGP",
       "status": "État",
       "activity": "Activité",
       "users": "Utilisateurs",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "Le dossier Contacts de Takeout contient un fichier .vcf par libellé : importez All Contacts.vcf.",
       "takeoutCalendars": "Le dossier Agenda de Takeout contient un fichier .ics par agenda : importez-les un par un.",
       "trilium": "Dans Trilium, exportez la note du haut avec toutes ses descendantes en HTML ou en Markdown.",
-      "pgp": "Les clés PGP sont importées, générées et exportées dans leur propre onglet."
+      "pgp": "Les clés PGP sont importées, générées et exportées dans Sécurité."
     },
     "seeAlso": {
       "takeout": "Ou importez plutôt une archive Takeout",

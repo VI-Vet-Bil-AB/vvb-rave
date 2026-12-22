@@ -988,7 +988,6 @@
       "title": "PGP-sleutels",
       "loading": "PGP-sleutels laden...",
       "description": "OpenPGP-sleutels voor versleutelde en ondertekende e-mail. Privésleutels worden versleuteld opgeslagen met je wachtwoordzin.",
-      "keys": "Sleutels",
       "yourKeys": "Je sleutels",
       "keyCount": "{count, plural, one {# sleutel} other {# sleutels}}",
       "noKeys": "Geen PGP-sleutels ingesteld. Voeg een sleutel toe om versleutelde en ondertekende e-mail te gebruiken.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contacten",
       "security": "Beveiliging",
       "access": "Apps & toegang",
-      "pgp": "PGP-sleutels",
       "status": "Status",
       "activity": "Activiteit",
       "users": "Gebruikers",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "De map Contacten in Takeout heeft een .vcf-bestand per label: importeer All Contacts.vcf.",
       "takeoutCalendars": "De map Agenda in Takeout heeft een .ics-bestand per agenda: importeer ze een voor een.",
       "trilium": "Exporteer in Trilium de bovenste notitie met alle onderliggende notities als HTML of Markdown.",
-      "pgp": "PGP-sleutels worden op een eigen tabblad geïmporteerd, aangemaakt en geëxporteerd."
+      "pgp": "PGP-sleutels worden geïmporteerd, aangemaakt en geëxporteerd onder Beveiliging."
     },
     "seeAlso": {
       "takeout": "Of importeer in plaats daarvan een Takeout-archief",

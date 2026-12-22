@@ -988,7 +988,6 @@
       "title": "PGP-nøgler",
       "loading": "Indlæser PGP-nøgler…",
       "description": "OpenPGP-nøgler til krypteret og signeret mail. Private nøgler gemmes krypteret med din adgangssætning.",
-      "keys": "Nøgler",
       "yourKeys": "Dine nøgler",
       "keyCount": "{count, plural, one {# nøgle} other {# nøgler}}",
       "noKeys": "Ingen PGP-nøgler konfigureret. Tilføj en nøgle for at aktivere krypteret og signeret mail.",
@@ -1221,7 +1220,6 @@
       "contacts": "Kontakter",
       "security": "Sikkerhed",
       "access": "Apps og adgang",
-      "pgp": "PGP-nøgler",
       "status": "Status",
       "activity": "Aktivitet",
       "users": "Brugere",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "Takeouts Kontakter-mappe har én .vcf-fil pr. etiket: importér All Contacts.vcf.",
       "takeoutCalendars": "Takeouts Kalender-mappe har én .ics-fil pr. kalender: importér hver af dem.",
       "trilium": "Eksportér i Trilium den øverste note med alle dens undernoter som HTML eller Markdown.",
-      "pgp": "PGP-nøgler importeres, oprettes og eksporteres på deres egen fane."
+      "pgp": "PGP-nøgler importeres, oprettes og eksporteres under Sikkerhed."
     },
     "seeAlso": {
       "takeout": "Eller importér et Takeout-arkiv i stedet",

@@ -988,7 +988,6 @@
       "title": "Chiavi PGP",
       "loading": "Caricamento chiavi PGP...",
       "description": "Chiavi OpenPGP per posta crittografata e firmata. Le chiavi private vengono salvate crittografate con la tua passphrase.",
-      "keys": "Chiavi",
       "yourKeys": "Le tue chiavi",
       "keyCount": "{count, plural, one {# chiave} other {# chiavi}}",
       "noKeys": "Nessuna chiave PGP configurata. Aggiungi una chiave per attivare le email crittografate e firmate.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contatti",
       "security": "Sicurezza",
       "access": "App e accesso",
-      "pgp": "Chiavi PGP",
       "status": "Stato",
       "activity": "Attività",
       "users": "Utenti",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "La cartella Contatti di Takeout ha un file .vcf per etichetta: importa All Contacts.vcf.",
       "takeoutCalendars": "La cartella Calendar di Takeout ha un file .ics per calendario: importali uno per uno.",
       "trilium": "In Trilium, esporta la nota principale con tutti i suoi discendenti come HTML o Markdown.",
-      "pgp": "Le chiavi PGP si importano, generano ed esportano nella loro scheda."
+      "pgp": "Le chiavi PGP si importano, generano ed esportano in Sicurezza."
     },
     "seeAlso": {
       "takeout": "Oppure importa un archivio Takeout",

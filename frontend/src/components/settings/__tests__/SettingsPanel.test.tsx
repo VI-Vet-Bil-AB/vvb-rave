@@ -11,7 +11,11 @@ vi.mock("@/hooks/usePgp", () => ({ useServerCapability: (cap: string) => caps.on
 // The tabs themselves are tested on their own; here they are placeholders
 // with the row a search result points to.
 vi.mock("../AppearanceSettings", () => ({ AppearanceSettings: () => <div id="setting-theme">Appearance tab</div> }));
-vi.mock("../SecuritySettings", () => ({ SecuritySettings: () => <div id="setting-authenticator">Security tab</div> }));
+vi.mock("../SecuritySettings", () => ({ SecuritySettings: () => (
+    <div id="setting-authenticator">
+      Security tab<div id="setting-pgp-keys" />
+    </div>
+  ) }));
 vi.mock("../VacationSettings", () => ({ VacationSettings: () => <div id="setting-vacation">Vacation tab</div> }));
 vi.mock("../admin/UsersSettings", () => ({ UsersSettings: () => <div id="setting-admin-users">Users tab</div> }));
 const signOut = vi.hoisted(() => ({ push: vi.fn(), logout: vi.fn(), unsubscribe: vi.fn() }));
@@ -77,7 +81,8 @@ describe("SettingsPanel", () => {
     for (const group of ["My account", "General", "Mail", "Calendar", "Server"]) {
       expect(screen.getAllByText(group).length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByRole("button", { name: "PGP keys" }).length).toBeGreaterThan(0);
+    // PGP keys are a section of Security, not a tab of their own.
+    expect(screen.queryAllByRole("button", { name: "PGP keys" })).toHaveLength(0);
     expect(screen.getByText("Appearance tab")).toBeDefined();
   });
 
@@ -92,6 +97,15 @@ describe("SettingsPanel", () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     // The search is cleared again.
     expect((sidebarSearch() as HTMLInputElement).value).toBe("");
+  });
+
+  it("opens PGP keys on Security from a search for pgp", async () => {
+    renderPanel();
+    fireEvent.change(sidebarSearch(), { target: { value: "pgp" } });
+    expect(screen.getAllByRole("option")[0].textContent).toContain("Security › PGP keys");
+    fireEvent.keyDown(sidebarSearch(), { key: "Enter" });
+    expect(useUiStore.getState().settingsTab).toBe("security");
+    await waitFor(() => expect(document.getElementById("setting-pgp-keys")?.classList.contains("settings-flash")).toBe(true));
   });
 
   it("finds AI agents only when the server has MCP, by searching for claude", () => {

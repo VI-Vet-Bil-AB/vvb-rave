@@ -988,7 +988,6 @@
       "title": "PGP keys",
       "loading": "Loading PGP keys...",
       "description": "OpenPGP keys for encrypted and signed mail. Private keys are stored encrypted with your passphrase.",
-      "keys": "Keys",
       "yourKeys": "Your keys",
       "keyCount": "{count, plural, one {# key} other {# keys}}",
       "noKeys": "No PGP keys configured. Add a key to enable encrypted and signed email.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contacts",
       "security": "Security",
       "access": "Apps & access",
-      "pgp": "PGP keys",
       "status": "Status",
       "activity": "Activity",
       "users": "Users",
@@ -1580,7 +1578,7 @@
       "pgpKeys": {
         "label": "PGP keys",
         "description": "Encrypt and sign mail",
-        "keywords": "openpgp, gpg, encryption, sign"
+        "keywords": "openpgp, gpg, encryption, encrypt, sign, signature, public key, private key"
       },
       "syncStatus": {
         "label": "Sync",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "Takeout's Contacts folder has a .vcf file per label: import All Contacts.vcf.",
       "takeoutCalendars": "Takeout's Calendar folder has an .ics file per calendar: import each one.",
       "trilium": "In Trilium, export the top note with all its descendants as HTML or Markdown.",
-      "pgp": "PGP keys are imported, generated and exported on their own tab."
+      "pgp": "PGP keys are imported, generated and exported under Security."
     },
     "seeAlso": {
       "takeout": "Or import a Takeout archive instead",

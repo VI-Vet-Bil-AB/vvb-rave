@@ -988,7 +988,6 @@
       "title": "Claves PGP",
       "loading": "Cargando claves PGP...",
       "description": "Claves OpenPGP para correo cifrado y firmado. Las claves privadas se guardan cifradas con tu frase de contraseña.",
-      "keys": "Claves",
       "yourKeys": "Tus claves",
       "keyCount": "{count, plural, one {# clave} other {# claves}}",
       "noKeys": "No hay claves PGP configuradas. Añade una clave para usar correo cifrado y firmado.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contactos",
       "security": "Seguridad",
       "access": "Apps y acceso",
-      "pgp": "Claves PGP",
       "status": "Estado",
       "activity": "Actividad",
       "users": "Usuarios",
@@ -7669,7 +7667,7 @@
       "takeoutContacts": "La carpeta Contactos de Takeout tiene un archivo .vcf por etiqueta: importa All Contacts.vcf.",
       "takeoutCalendars": "La carpeta Calendario de Takeout tiene un archivo .ics por calendario: importa cada uno.",
       "trilium": "En Trilium, exporta la nota superior con todas sus descendientes como HTML o Markdown.",
-      "pgp": "Las claves PGP se importan, generan y exportan en su propia pestaña."
+      "pgp": "Las claves PGP se importan, generan y exportan en Seguridad."
     },
     "seeAlso": {
       "takeout": "O importa un archivo de Takeout",

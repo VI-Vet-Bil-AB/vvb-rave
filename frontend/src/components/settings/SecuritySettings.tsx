@@ -28,6 +28,7 @@ import { apiPost } from "@/lib/api";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
 import { SsoAccountLinkingCard } from "./SsoSettingsCard";
 import { SessionsSettings } from "./SessionsSettings";
+import { PgpKeysSection } from "./PgpSettings";
 import { SignedInHere } from "./SignedInHere";
 import { SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "./SettingsUi";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ export function SecuritySettings() {
 
   const { data: status, isLoading } = useMfaStatus();
   const canChangePassword = useServerCapability("password_change");
+  const pgp = useServerCapability("pgp", false);
   const ssoProvider = useAuthStore((s) => s.accounts.find((a) => a.id === s.activeAccountId)?.ssoProvider ?? null);
   const setup = useTotpSetup();
   const confirm = useTotpConfirm();
@@ -558,6 +560,9 @@ export function SecuritySettings() {
 
 
       <SessionsSettings />
+
+      {/* PGP keys (once a tab of their own under My account), where the server has PGP_ENABLED. */}
+      {pgp && <PgpKeysSection />}
 
       <SecurityReauthDialog />
 

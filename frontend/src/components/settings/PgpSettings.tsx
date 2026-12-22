@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsLoading, SettingsPage, SettingsSection } from "./SettingsUi";
+import { SettingsSection } from "./SettingsUi";
 import { useTranslations } from "@/lib/i18n";
 import { formatDate } from "@/lib/i18n/format";
 import { useState } from "react";
@@ -14,7 +14,12 @@ import { randomUUID } from "@/lib/uuid";
 
 type AddMode = "idle" | "generate" | "import";
 
-export function PgpSettings() {
+/**
+ * Your PGP keys: made, imported, exported and removed here (Settings →
+ * Security, `setting-pgp-keys`; once a tab of their own under My account).
+ * Which key an address uses is chosen on its row in Accounts.
+ */
+export function PgpKeysSection() {
   const t = useTranslations("settings.pgp");
   const tc = useTranslations("common");
   const { data: keys, isLoading } = usePgpKeys();
@@ -146,16 +151,11 @@ export function PgpSettings() {
     URL.revokeObjectURL(url);
   }
 
-  if (isLoading) return <SettingsLoading label={t("loading")} />;
-
   const keyList = keys ?? [];
 
   return (
-    <SettingsPage
-      title={t("title")}
-      description={t("description")}
-    >
-      <SettingsSection id="setting-pgp-keys" title={t("keys")}>
+      <SettingsSection id="setting-pgp-keys" title={t("title")} description={t("description")}>
+      {isLoading && <p className="p-4 text-sm text-muted-foreground">{t("loading")}</p>}
       {/* Key list */}
       <div className="flex flex-col gap-3 p-4">
         <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export function PgpSettings() {
           )}
         </div>
 
-        {keyList.length === 0 && (
+        {!isLoading && keyList.length === 0 && (
           <p className="text-sm text-muted-foreground py-2">
             {t("noKeys")}
           </p>
@@ -419,6 +419,5 @@ export function PgpSettings() {
         )}
       </div>
       </SettingsSection>
-    </SettingsPage>
   );
 }
