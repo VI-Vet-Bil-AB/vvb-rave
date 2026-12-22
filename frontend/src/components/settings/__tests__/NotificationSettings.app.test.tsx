@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useNotificationPreferences", () => ({
+  useImportLocalQuietHours: () => {},
   useNotificationPreferences: () => ({ data: { enabled: true, sound: false, folders: ["INBOX"] }, isLoading: false }),
   useUpdateNotificationPreferences: () => ({ mutate: vi.fn() }),
 }));

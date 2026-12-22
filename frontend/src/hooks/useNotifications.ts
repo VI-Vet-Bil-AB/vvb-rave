@@ -7,7 +7,7 @@ import { DEFAULT_VIEW, viewToHash } from "@/lib/urlState";
 import { subscribeToPush, usePushThisDevice } from "@/lib/pushThisDevice";
 import { isNativeApp } from "@/lib/nativeBridge";
 import { translate } from "@/lib/i18n";
-import { useNotificationPreferences } from "./useNotificationPreferences";
+import { useImportLocalQuietHours, useNotificationPreferences } from "./useNotificationPreferences";
 import { isQuietNow } from "@/lib/doNotDisturb";
 import type { MailEvent } from "./useWebSocket";
 
@@ -24,6 +24,8 @@ export function useNotifications() {
   });
 
   const { data: prefs } = useNotificationPreferences();
+  // Quiet hours this browser kept before they moved to the server hold from app start on.
+  useImportLocalQuietHours(prefs);
   // Turned off for this device only (Settings → Notifications → On this device).
   const thisDevice = usePushThisDevice();
 
