@@ -64,3 +64,40 @@ pub fn all_docs(conn: &Connection) -> store::R<HashMap<i64, Doc>> {
     Ok(out)
 }
 
+/// The document fields part of a user export (`crate::files::export_manifest`):
+/// the lists, and each file's fields and notes by file id. `None` without
+/// the tables (an older database) or without anything set.
+pub fn export(conn: &Connection) -> Option<serde_json::Value> {
+    let lists = store::lists(conn).ok()?;
+    let rules = rules::list(conn).ok()?;
+    let summaries = store::all_summaries(conn).ok()?;
+    let values = store::all_values(conn).ok()?;
+    let mut st = conn.prepare("SELECT DISTINCT file_id FROM file_notes").ok()?;
+    let noted: Vec<i64> = st.query_map([], |r| r.get(0)).ok()?.filter_map(Result::ok).collect();
+    let mut ids: Vec<i64> = summaries.keys().chain(values.keys()).copied().chain(noted).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    if ids.is_empty() && lists.types.is_empty() && lists.correspondents.is_empty() && lists.fields.is_empty() && rules.is_empty() {
+        return None;
+    }
+    let files: serde_json::Map<String, serde_json::Value> = ids
+        .iter()
+        .map(|id| {
+            let s = summaries.get(id).cloned().unwrap_or_default();
+            let notes = store::notes(conn, *id).unwrap_or_default();
+            let v = serde_json::json!({
+                "date": s.date, "dateAuto": s.date_auto, "correspondent": s.correspondent, "documentType": s.doc_type, "asn": s.asn,
+                "fields": values.get(id).map(|vs| vs.iter().map(|v| serde_json::json!({ "name": v.name, "kind": v.kind, "value": v.value, "currency": v.currency })).collect::<Vec<_>>()).unwrap_or_default(),
+                "notes": notes.iter().map(|n| serde_json::json!({ "body": n.body, "author": n.author, "createdAt": n.created_at })).collect::<Vec<_>>(),
+            });
+            (id.to_string(), v)
+        })
+        .collect();
+    Some(serde_json::json!({
+        "types": lists.types.iter().map(|t| &t.name).collect::<Vec<_>>(),
+        "correspondents": lists.correspondents.iter().map(|c| &c.name).collect::<Vec<_>>(),
+        "fields": lists.fields.iter().map(|f| serde_json::json!({ "name": f.name, "kind": f.kind, "options": f.options, "currency": f.currency })).collect::<Vec<_>>(),
+        "rules": rules,
+        "files": files,
+    }))
+}

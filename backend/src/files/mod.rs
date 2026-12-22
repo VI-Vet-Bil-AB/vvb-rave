@@ -313,6 +313,9 @@ pub fn export_manifest(db_path: &std::path::Path) -> Option<serde_json::Value> {
         parts.join("/")
     };
     let tags = db::tags_of(&conn, &rows.iter().map(|f| f.id).collect::<Vec<_>>()).ok()?;
+    // Document fields (V158; none in an older database).
+    let mut document_fields = docs::export(&conn);
+    let mut documents = document_fields.as_mut().and_then(|d| d.as_object_mut()).and_then(|d| d.remove("files"));
     let entries: Vec<serde_json::Value> = rows
         .iter()
         .map(|f| {
@@ -327,19 +330,27 @@ pub fn export_manifest(db_path: &std::path::Path) -> Option<serde_json::Value> {
                     })
                 })
                 .collect();
-            serde_json::json!({
+            let mut entry = serde_json::json!({
                 "id": f.id, "path": path(f), "kind": f.kind, "mime": f.mime, "size": f.size,
                 "createdAt": f.created_at, "modifiedAt": f.modified_at, "trashedAt": f.trashed_at,
                 "source": f.source, "currentVersion": f.current_version_id,
                 "tags": tags.get(&f.id).map(|t| t.iter().map(|t| t.name.clone()).collect::<Vec<_>>()).unwrap_or_default(),
                 "versions": versions,
-            })
+            });
+            if let Some(d) = documents.as_mut().and_then(|d| d.as_object_mut()).and_then(|d| d.remove(&f.id.to_string())) {
+                entry["document"] = d;
+            }
+            entry
         })
         .collect();
-    Some(serde_json::json!({
-        "format": "Rave Files: every file and folder with its path below My files; each version's bytes are the blob it names, below this data directory",
+    let mut manifest = serde_json::json!({
+        "format": "Rave Files: every file and folder with its path below My files; each version's bytes are the blob it names, below this data directory. A file's document fields (date, correspondent, type, ASN, custom fields, notes) are in its `document`; the lists they come from and the document rules in `documentFields`",
         "entries": entries,
-    }))
+    });
+    if let Some(d) = document_fields {
+        manifest["documentFields"] = d;
+    }
+    Some(manifest)
 }
 
 /// Whether an `If-None-Match` (`weak`: `W/` tags count, `*` matches) or an
@@ -455,5 +466,39 @@ mod tests {
         let entries = m["entries"].as_array().unwrap();
         assert_eq!(entries[1]["path"], "Projects/a.txt");
         assert_eq!(entries[1]["versions"][0]["blob"], format!("files/blobs/ab/{}", "ab".repeat(32)));
+        assert!(entries[1].get("document").is_none() && m.get("documentFields").is_none());
+    }
+
+    #[test]
+    fn export_manifest_has_the_document_fields() {
+        use docs::store::{self as ds, DocChange, DocFieldChange, List};
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("db.sqlite");
+        {
+            let mut conn = Connection::open(&path).unwrap();
+            crate::auth::user_data::run_user_migrations(&mut conn).unwrap();
+            let c = NewContent { sha256: "ab".repeat(32), size: 3, mime: "application/pdf".into(), created_by: "web".into(), note: None, source: "upload".into() };
+            let (f, _) = db::add_file(&conn, None, "invoice.pdf", &c, OnExisting::Rename, None, 1).unwrap();
+            let t = ds::add_named(&conn, List::Types, "Invoice", 1).unwrap();
+            let amount = ds::add_field(&conn, "Amount", "monetary", &[], "SEK", 1).unwrap();
+            let change = DocChange {
+                date: Some(Some("2026-11-28".into())),
+                correspondent: Some(Some("Example Energy".into())),
+                type_id: Some(Some(t)),
+                asn: Some(Some(7)),
+                fields: Some(vec![DocFieldChange { field_id: amount, value: Some("1 250,50".into()), currency: None }]),
+                ..Default::default()
+            };
+            ds::apply(&conn, f.id, &change, 2).unwrap();
+            ds::add_note(&conn, f.id, "Paid by card", "alice@example.com", 3).unwrap();
+        }
+        let m = export_manifest(&path).unwrap();
+        let d = &m["entries"][0]["document"];
+        assert_eq!((d["date"].as_str(), d["correspondent"].as_str(), d["documentType"].as_str(), d["asn"].as_i64()), (Some("2026-11-28"), Some("Example Energy"), Some("Invoice"), Some(7)));
+        assert_eq!(d["fields"][0]["value"], "1250.50");
+        assert_eq!(d["fields"][0]["currency"], "SEK");
+        assert_eq!(d["notes"][0]["body"], "Paid by card");
+        assert_eq!(m["documentFields"]["types"][0], "Invoice");
+        assert_eq!(m["documentFields"]["fields"][0]["kind"], "monetary");
     }
 }

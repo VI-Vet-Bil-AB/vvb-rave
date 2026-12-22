@@ -4297,7 +4297,7 @@ async fn chat_scopes_are_refused_where_chat_is_not_set_up() {
 // Files (files.read, issue #117)
 // ---------------------------------------------------------------------------
 
-const FILE_TOOLS: &[&str] = &["list_files", "search_files", "get_file", "read_file_text", "get_file_content"];
+const FILE_TOOLS: &[&str] = &["list_files", "search_files", "get_file", "read_file_text", "get_file_content", "get_document_fields"];
 
 impl Env {
     /// A file in My files with these bytes (its blob in the store).
@@ -4495,7 +4495,7 @@ async fn files_mail_source_needs_mail_read_and_large_files_are_a_pointer() {
 // Files: changing without removing (files.write)
 // ---------------------------------------------------------------------------
 
-const FILE_WRITE_TOOLS: &[&str] = &["create_folder", "create_text_file", "move_file", "add_file_tags", "remove_file_tags"];
+const FILE_WRITE_TOOLS: &[&str] = &["create_folder", "create_text_file", "move_file", "add_file_tags", "remove_file_tags", "set_document_fields"];
 
 #[tokio::test]
 async fn files_write_tools_need_their_scope_and_files_on() {
@@ -4579,6 +4579,60 @@ async fn agents_make_folders_and_text_files_move_and_tag_but_never_replace() {
 
     let rows = audit_rows(&e);
     assert!(rows.iter().any(|r| r.0 == "create_text_file" && r.1 == "ok"), "{rows:?}");
+}
+
+#[tokio::test]
+async fn agents_read_document_fields_and_set_them_only_with_files_write() {
+    use crate::files::docs::store::{self as ds, DocChange, List};
+    let e = env(Setup { scopes: "files.read", ..Setup::default() }).await;
+    let bill = e.add_file(None, "bill.pdf", b"%PDF bill", "upload");
+    let invoice = ds::add_named(&e.db(), List::Types, "Invoice", 1).unwrap();
+    ds::add_field(&e.db(), "Amount", "monetary", &[], "SEK", 1).unwrap();
+    ds::apply(&e.db(), bill, &DocChange { type_id: Some(Some(invoice)), date: Some(Some("2026-11-28".into())), ..Default::default() }, 1).unwrap();
+    let (err, text) = tool(&e, "get_document_fields", json!({})).await;
+    assert!(!err, "{text}");
+    let d = data_of(&text);
+    assert_eq!((d["document_types"].clone(), d["fields"][0]["kind"].as_str()), (json!(["Invoice"]), Some("monetary")));
+    let (err, text) = tool(&e, "get_document_fields", json!({ "file_id": bill })).await;
+    assert!(!err, "{text}");
+    assert_eq!((data_of(&text)["document_type"].as_str(), data_of(&text)["date"].as_str()), (Some("Invoice"), Some("2026-11-28")));
+    // The search shows them and finds by them.
+    let (_, text) = tool(&e, "search_files", json!({ "query": "type:invoice" })).await;
+    assert_eq!(data_of(&text)["items"][0]["document"]["document_type"], "Invoice");
+    // Setting needs files.write.
+    let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "asn": 3 })).await;
+    assert!(err && text.contains("files.write"), "{text}");
+    assert_eq!(ds::document(&e.db(), bill).unwrap().summary.asn, None);
+
+    let e = env(Setup { scopes: "files.read files.write", ..Setup::default() }).await;
+    let bill = e.add_file(None, "bill.pdf", b"%PDF bill", "upload");
+    ds::add_named(&e.db(), List::Types, "Invoice", 1).unwrap();
+    ds::add_field(&e.db(), "Amount", "monetary", &[], "SEK", 1).unwrap();
+    let (err, text) = tool(
+        &e,
+        "set_document_fields",
+        json!({ "file_id": bill, "date": "2026-11-28", "correspondent": "Example Energy", "document_type": "invoice", "asn": 3, "fields": { "amount": "1 250,50" }, "note": "Read by an agent" }),
+    )
+    .await;
+    assert!(!err, "{text}");
+    let d = ds::document(&e.db(), bill).unwrap();
+    assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent.as_deref(), d.summary.asn), (Some("Invoice"), Some("Example Energy"), Some(3)));
+    assert_eq!((d.fields[0].value.as_str(), d.notes[0].author.starts_with("mcp:")), ("1250.50", true));
+    // Unknown types and fields are refused with the names there are; nothing changes.
+    let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "document_type": "Receipt", "asn": 4 })).await;
+    assert!(err && text.contains("Invoice"), "{text}");
+    let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "fields": { "Total": "5" } })).await;
+    assert!(err && text.contains("Amount"), "{text}");
+    assert_eq!(ds::document(&e.db(), bill).unwrap().summary.asn, Some(3));
+    let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "date": "28/11/2026" })).await;
+    assert!(err && text.contains("YYYY-MM-DD"), "{text}");
+    let (err, _) = tool(&e, "set_document_fields", json!({ "file_id": bill })).await;
+    assert!(err, "nothing to set");
+    // null clears.
+    let (err, _) = tool(&e, "set_document_fields", json!({ "file_id": bill, "asn": null, "fields": { "Amount": null } })).await;
+    assert!(!err);
+    let d = ds::document(&e.db(), bill).unwrap();
+    assert!(d.summary.asn.is_none() && d.fields.is_empty());
 }
 
 // ---------------------------------------------------------------------------

@@ -50,6 +50,7 @@ mod contacts;
 mod draft_parts;
 mod events;
 mod files;
+mod files_docs;
 mod files_write;
 mod filters;
 mod mail_draft;
@@ -192,11 +193,13 @@ pub static TOOLS: &[ToolDef] = &[
     files::GET,
     files::READ_TEXT,
     files::CONTENT,
+    files_docs::GET,
     files_write::CREATE_FOLDER,
     files_write::CREATE_TEXT_FILE,
     files_write::MOVE_FILE,
     files_write::ADD_TAGS,
     files_write::REMOVE_TAGS,
+    files_docs::SET,
     notebook::LIST,
     notebook::SEARCH,
     notebook::GET,
