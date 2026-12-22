@@ -199,6 +199,8 @@
       "afterDeleteDescription": "O que o leitor mostra quando você exclui a mensagem aberta ou a marca como spam, também com um atalho de teclado.",
       "afterDeleteNext": "Abrir a próxima mensagem",
       "afterDeleteList": "Voltar à lista de mensagens",
+      "navNextUnread": "Clicar de novo para o próximo não lido",
+      "navNextUnreadDescription": "Quando E-mail, Chat ou Tarefas já está aberto, um novo clique no ícone abre a mensagem não lida mais antiga, o chat que espera há mais tempo ou o próximo quadro com alterações, e os cliques seguintes percorrem-nos. Um clique duplo conta como um clique. Desativado, o ícone apenas mostra a sua vista.",
       "snooze": "Adiar e-mail",
       "snoozeDescription": "Adiar esconde o e-mail até mais tarde; volta por ler com uma notificação.",
       "snoozeOpen": "Abrir Adiados",
@@ -1411,6 +1413,11 @@
         "description": "Abrir a próxima mensagem ou voltar à lista",
         "keywords": "excluir, apagar, spam, lixo eletrônico, próxima, lista, fechar"
       },
+      "navNextUnread": {
+        "label": "Clicar de novo para o próximo não lido",
+        "description": "Um novo clique em E-mail, Chat ou Tarefas abre o próximo não lido",
+        "keywords": "próximo não lido, ícone de e-mail, abrir o não lido mais antigo, tocar de novo, clicar de novo, ícone de chat, ícone de tarefas, clique duplo"
+      },
       "quickFilters": {
         "label": "Filtros rápidos",
         "description": "Botões acima da lista de mensagens: não lidas, com estrela, anexos",
@@ -1876,6 +1883,11 @@
         "description": "Guardar digitalizações e fotos de documentos como PDF pesquisáveis",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf pesquisável, digitalização, arquivo, camada de texto"
       },
+      "scanFolders": {
+        "label": "Pastas de digitalização",
+        "description": "Pastas e marcadores para digitalizações e atalhos no ícone do app",
+        "keywords": "pastas de digitalização, digitalizar, digitalização, predefinições, atalho, atalhos, pessoal, empresa, marcador, tela inicial"
+      },
       "activityLog": {
         "label": "Registo de atividade",
         "description": "O que o Rave fez por si: obtenções, limpeza e movimentos nas suas outras contas",
@@ -2145,6 +2157,21 @@
         "label": "Adicionar um servidor de saída (SMTP)",
         "description": "Um endereço que envia pelo Mailgun, pelo seu provedor ou por outro servidor SMTP",
         "keywords": "smtp, servidor de saída, enviar por, enviar como, smtp externo, adicionar servidor"
+      },
+      "filesRetention": {
+        "label": "Bloqueios de retenção",
+        "description": "Pastas que mantêm seus arquivos por anos",
+        "keywords": "retenção, manter por anos, contabilidade, arquivo, recibos, bloqueio, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplicados",
+        "description": "O mesmo arquivo adicionado duas vezes",
+        "keywords": "duplicado, mesmo arquivo, cópia, já existe, duplicate"
+      },
+      "filesViews": {
+        "label": "Visualizações salvas",
+        "description": "Buscas de Arquivos salvas com um nome",
+        "keywords": "visualização salva, busca salva, pasta inteligente, pasta virtual, filtro, saved view"
       },
       "documentFields": {
         "label": "Campos de documento",
@@ -2773,7 +2800,14 @@
       "revokeAndRemoveUser": "Revogar e remover utilizador",
       "invitationRevokedUserRemoved": "Convite para {login} revogado e conta de utilizador removida.",
       "invitationRevokedUserKept": "Convite para {login} revogado. A conta de utilizador foi mantida porque já foi utilizada (sessão iniciada ou com dados).",
-      "invitationRevokedUserKeptUnchecked": "Convite para {login} revogado. A conta de utilizador foi mantida porque o Rave não conseguiu verificar se já foi utilizada."
+      "invitationRevokedUserKeptUnchecked": "Convite para {login} revogado. A conta de utilizador foi mantida porque o Rave não conseguiu verificar se já foi utilizada.",
+      "retentionLocks": "Bloqueios de retenção",
+      "retentionLocksTitle": "Bloqueios de retenção de {login}",
+      "retentionLocksDescription": "Pastas que mantêm seus arquivos por alguns anos. Ao remover um bloqueio, o usuário pode excluir esses arquivos de novo; ele vê isso no registro de atividade.",
+      "retentionLocksEmpty": "Nenhuma pasta tem bloqueio de retenção.",
+      "liftRetention": "Remover",
+      "confirmLiftRetention": "Remover o bloqueio de retenção de {path} para {login}? Os arquivos poderão ser excluídos.",
+      "retentionLiftedToast": "Bloqueio de retenção de {path} removido"
     },
     "appTokens": {
       "title": "Tokens de app",
@@ -3512,6 +3546,43 @@
       "searchablePdf": "Tornar as digitalizações pesquisáveis",
       "searchablePdfHint": "Quando o Rave lê o texto de uma digitalização ou de uma foto de um documento, guarda-o como um PDF em que pode pesquisar e copiar texto, como uma nova versão: as páginas ficam iguais, com o texto por cima. Uma foto passa a PDF (recibo.jpg passa a recibo.pdf). O original fica como a versão anterior, guardada para sempre; restaure-a para o recuperar. Para ficheiros adicionados ou alterados depois de isto estar ligado.",
       "searchablePdfNoOcr": "Precisa de reconhecimento de texto (OCR), que está desligado neste servidor: nada é criado até um administrador o ligar.",
+      "scanFolders": {
+        "title": "Pastas de digitalização",
+        "description": "Para onde vai uma digitalização com um toque, como Pessoal e Empresa: uma pasta em Meus arquivos e, se quiser, um marcador em cada arquivo da digitalização.",
+        "add": "Adicionar pasta de digitalização",
+        "empty": "Ainda não há pastas de digitalização. Adicione uma para salvar digitalizações numa pasta com um toque.",
+        "full": "No máximo {max} pastas de digitalização",
+        "moveUp": "Subir {name}",
+        "moveDown": "Descer {name}",
+        "edit": "Editar {name}",
+        "remove": "Remover {name}",
+        "folderGone": "Pasta excluída: escolha outra",
+        "appHint": "No app Android, cada pasta de digitalização também é um atalho no ícone do app (toque longo): ela digitaliza direto para essa pasta, e você pode arrastá-la para a tela inicial.",
+        "addTitle": "Adicionar pasta de digitalização",
+        "editTitle": "Editar pasta de digitalização",
+        "name": "Nome",
+        "namePlaceholder": "Pessoal",
+        "folder": "Pasta",
+        "tag": "Marcador",
+        "noTag": "Sem marcador",
+        "newTag": "Novo marcador…",
+        "newTagName": "Nome do novo marcador",
+        "createTag": "Criar",
+        "tagHint": "Colocado em cada arquivo de uma digitalização salva aqui.",
+        "chooseFolder": "Pasta para digitalizações",
+        "useFolder": "Usar esta pasta"
+      },
+      "archive": "Contabilidade e arquivos",
+      "retention": "Bloqueios de retenção",
+      "retentionHint": "Pastas que mantêm seus arquivos por alguns anos. Defina nos detalhes de uma pasta (Manter arquivos…).",
+      "retentionNone": "Nenhuma pasta tem bloqueio de retenção.",
+      "retentionSince": "desde {date}",
+      "retentionInTrash": "na lixeira",
+      "duplicates": "Duplicados",
+      "duplicatesHint": "Quando você envia ou salva um arquivo que Arquivos já tem (o mesmo conteúdo), o Rave diz onde ele está e pergunta antes de adicionar uma segunda cópia. Regras de filtro e importações ignoram esses arquivos e os contam. Pelo WebDAV a cópia é salva como pedido, como em qualquer disco.",
+      "views": "Visualizações salvas",
+      "viewsHint": "Buscas de Arquivos salvas com um nome, na barra lateral de Arquivos. Salve uma com o marcador ao lado da busca.",
+      "viewsNone": "Nenhuma visualização salva ainda.",
       "docFields": {
         "title": "Campos de documento",
         "description": "Tipos de documento, correspondentes e campos próprios para descrever seus documentos, como no Paperless. Defina-os nos detalhes de um arquivo ou em vários arquivos a partir da seleção. Pesquise com type:, correspondent:, field:, asn:, amount> e date:.",
@@ -3631,7 +3702,8 @@
         "quiet": "Verificações tranquilas",
         "invitations": "Convites",
         "calendarMail": "Respostas do calendário",
-        "newAccess": "Novo acesso"
+        "newAccess": "Novo acesso",
+        "fileRetention": "Bloqueio de retenção"
       },
       "triggers": {
         "auto": "automático",
@@ -3640,7 +3712,8 @@
         "retry": "nova tentativa",
         "resume": "retomado",
         "localMove": "moveu-a aqui",
-        "settings": "definições da conta"
+        "settings": "definições da conta",
+        "admin": "um administrador"
       },
       "outcomes": {
         "ok": "Concluído",
@@ -3692,7 +3765,11 @@
         "calendarRefused": "{method} não vem do remetente certo, ignorado",
         "calendarStale": "{method} mais antigo que o calendário, ignorado",
         "calendarIgnored": "{method} ignorado",
-        "newAccess": "Tipo: {kind}"
+        "newAccess": "Tipo: {kind}",
+        "retentionSet": "Manter arquivos por {years, plural, one {# ano} other {# anos}}",
+        "retentionChanged": "De {from} para {to} anos",
+        "retentionOff": "Desativado (eram {from} anos)",
+        "retentionLifted": "Removido por um administrador (eram {from} anos)"
       },
       "retention": {
         "title": "Histórico",
@@ -3964,6 +4041,7 @@
       "cc": "Cc:",
       "via": "via <name>{account}</name>",
       "undisclosed": "destinatários ocultos",
+      "received": "Recebido {date}",
       "date": "Data:",
       "subject": "Assunto:"
     },
@@ -4884,6 +4962,9 @@
       "mailImportNoRoom": "Não há espaço suficiente: no disco do servidor para o arquivo, ou na sua caixa de correio para o e-mail dele.",
       "mailImportBusy": "Outra importação de e-mail está em andamento. Só uma roda por vez; pare-a ou espere até que termine.",
       "mailImportUpload": "O envio não foi concluído. Escolha o arquivo novamente para continuar de onde parou.",
+      "filesDuplicate": "Já está em Arquivos: {detail}",
+      "filesRetained": "Um bloqueio de retenção mantém isto até {detail}: não pode ser excluído nem movido para fora da pasta antes disso.",
+      "filesRetentionFolderOnly": "Só uma pasta pode manter seus arquivos por alguns anos.",
       "docNameTaken": "“{detail}” já está na lista.",
       "docAsnTaken": "Esse ASN já está em “{detail}”."
     }
@@ -6992,7 +7073,11 @@
       "busy": "Já está aberta uma digitalização.",
       "unsupported": "Este telefone não consegue digitalizar (sem app de câmara).",
       "tooLarge": "A digitalização é demasiado grande (máximo 50 MB).",
-      "failed": "Não foi possível ler a digitalização. Tente novamente."
+      "failed": "Não foi possível ler a digitalização. Tente novamente.",
+      "presets": "Pastas de digitalização",
+      "anotherFolder": "Outra pasta",
+      "saveTo": "Salvar em {name}",
+      "taggedWith": "Marcador {tag}"
     },
     "cannotMoveIntoItself": "Uma pasta não pode ser movida para dentro de si mesma nem de uma pasta dentro dela.",
     "saveToFilesTitle": "Salvar em Arquivos",
@@ -7171,7 +7256,11 @@
       "conflictMessage": "«{name}» já existe. O que deve acontecer com ele e com outros nomes já em uso neste envio?",
       "conflictSkip": "Ignorá-los",
       "conflictVersion": "Nova versão",
-      "conflictRename": "Manter ambos"
+      "conflictRename": "Manter ambos",
+      "alreadyIn": "Já está em Arquivos: {path}",
+      "openExisting": "Abrir",
+      "uploadAnyway": "Enviar mesmo assim",
+      "someDuplicates": "{count, plural, one {# arquivo já está em Arquivos} other {# arquivos já estão em Arquivos}}"
     },
     "search": {
       "placeholder": "Pesquisar arquivos",
@@ -7184,7 +7273,8 @@
         "content": "Uma palavra no texto do arquivo",
         "in": "Em uma pasta (o caminho dela) ou na lixeira",
         "size": "Maior ou menor que um tamanho (k, M, G)",
-        "date": "Alterado depois ou antes de uma data"
+        "date": "Alterado depois ou antes de uma data",
+        "sort": "A ordem dos resultados (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} de {total}",
@@ -7298,7 +7388,8 @@
         "unsafePath": "um caminho fora do arquivo (recusado)",
         "encrypted": "criptografado",
         "link": "um link",
-        "failed": "falhou"
+        "failed": "falhou",
+        "duplicate": "já está em Arquivos (o mesmo conteúdo)"
       },
       "connectedDrive": "O Google Drive está ligado para {email}. Já pode importá-lo.",
       "noDriveGranted": "O Google não concedeu acesso ao Drive. Ligue novamente e marque a caixa dos seus ficheiros do Google Drive.",
@@ -7431,6 +7522,51 @@
     "linkToFileHint": "Uma ligação ao ficheiro em Ficheiros abre-o como estiver nessa altura, também após alterações posteriores; Anexar guarda o ficheiro na nota como está agora",
     "pickFile": "Escolha um arquivo em Arquivos",
     "pickConfirm": "Escolher",
+    "tagFailed": "Enviado, mas não foi possível adicionar o marcador: {error}",
+    "saveAnyway": "Salvar mesmo assim",
+    "keptByRetention": "{count, plural, one {# item fica na lixeira: um bloqueio de retenção o mantém} other {# itens ficam na lixeira: um bloqueio de retenção os mantém}}",
+    "retention": {
+      "title": "Bloqueio de retenção",
+      "none": "Sem bloqueio de retenção",
+      "keptYears": "{years, plural, one {Mantém os arquivos por # ano} other {Mantém os arquivos por # anos}}",
+      "set": "Manter arquivos…",
+      "change": "Alterar",
+      "lockedHint": "Os arquivos aqui não podem ser excluídos nem movidos para fora da pasta até o fim do ano em que foram adicionados, mais estes anos. Renomear e novas versões são permitidos.",
+      "heldUntil": "Mantido por um bloqueio de retenção até {date}",
+      "dialogTitle": "Bloqueio de retenção de {name}",
+      "dialogDescription": "Mantenha o conteúdo desta pasta, subpastas incluídas, por alguns anos, como pedem as regras contábeis.",
+      "off": "Sem bloqueio de retenção",
+      "keepFor": "Manter os arquivos por alguns anos",
+      "years": "Anos (1 a 30)",
+      "rules": "Cada arquivo é mantido até o fim do ano em que foi adicionado, mais estes anos: um recibo adicionado em março de 2026 com 7 anos fica até o fim de 2033. Até lá, não pode ser excluído, movido para fora da pasta nem ter versões antigas removidas. Renomear e novas versões são permitidos.",
+      "shorterNeedsPassword": "Um prazo menor ou nenhum bloqueio pede sua senha novamente, e a mudança aparece no seu registro de atividade.",
+      "setToast": "{name} mantém seus arquivos por {years, plural, one {# ano} other {# anos}}",
+      "offToast": "Bloqueio de retenção de {name} desativado",
+      "reauthTitle": "Confirme que é você",
+      "reauthDescription": "Digite sua senha novamente, e sua segunda etapa se tiver uma, para manter arquivos por menos tempo. Isso não será pedido de novo por dez minutos."
+    },
+    "views": {
+      "title": "Visualizações salvas",
+      "save": "Salvar como visualização",
+      "saveTitle": "Salvar esta busca como visualização",
+      "saveDescription": "A visualização aparece na barra lateral de Arquivos em todos os seus dispositivos e mostra o que corresponde à busca ao abri-la.",
+      "name": "Nome",
+      "namePlaceholder": "Recibos 2026",
+      "sort": "Ordem",
+      "sorts": {
+        "relevance": "Melhor correspondência primeiro",
+        "name": "Nome (A a Z)",
+        "newest": "Mais recentes primeiro",
+        "oldest": "Mais antigos primeiro",
+        "largest": "Maiores primeiro",
+        "smallest": "Menores primeiro",
+        "type": "Por tipo"
+      },
+      "search": "Busca:",
+      "folderHint": "Para limitar a visualização a uma pasta, coloque in:Pasta/Subpasta na busca.",
+      "saved": "Visualização “{name}” salva",
+      "remove": "Remover {name}"
+    },
     "document": {
       "title": "Documento",
       "date": "Data",

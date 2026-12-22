@@ -10,6 +10,9 @@ import {
   pendingCompose,
   postToApp,
   reportUnreadToApp,
+  resetAppCapabilities,
+  resetScanPresetsSent,
+  sendScanPresets,
   resetUnreadReport,
   savePendingCompose,
   setNativeDeviceId,
@@ -143,6 +146,7 @@ describe("scan messages", () => {
       status: "ok",
       method: "scanner",
       files: [PDF],
+      preset: null,
     });
     expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "cancelled", method: "camera", files: [PDF] }))).toEqual({
       type: "scan-result",
@@ -150,6 +154,7 @@ describe("scan messages", () => {
       status: "cancelled",
       method: "camera",
       files: [],
+      preset: null,
     });
     expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "ok", files: [] }))).toMatchObject({ status: "error", method: null });
     expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "ok", method: "magic", files: [PDF] }))).toMatchObject({ method: null });
@@ -182,8 +187,51 @@ describe("scan messages", () => {
     expect(hasPendingScan()).toBe(false);
     bridge.send({ type: "scan-result", id: "", status: "ok", method: "camera", files: [PDF] });
     expect(hasPendingScan()).toBe(true);
-    expect(takePendingScan()).toEqual({ status: "ok", method: "camera", files: [PDF] });
+    expect(takePendingScan()).toEqual({ status: "ok", method: "camera", files: [PDF], preset: null });
     expect(takePendingScan()).toBeNull();
+    off();
+  });
+
+  it("keeps the scan folder of the shortcut that started a scan, only for the app's own scans", () => {
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "", status: "ok", files: [PDF], preset: "a1b2c3" }))).toMatchObject({ preset: "a1b2c3" });
+    // A page's own request has none; nor does an id that is not one.
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "s1", status: "ok", files: [PDF], preset: "a1b2c3" }))).toMatchObject({ preset: null });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "", status: "ok", files: [PDF], preset: "../x" }))).toMatchObject({ preset: null });
+    expect(parseAppMessage(JSON.stringify({ type: "scan-result", id: "", status: "ok", files: [PDF], preset: 7 }))).toMatchObject({ preset: null });
+
+    bridge = installFakeBridge();
+    const off = onAppMessage(() => {});
+    bridge.send({ type: "scan-result", id: "", status: "ok", method: "scanner", files: [PDF], preset: "a1b2c3" });
+    expect(takePendingScan()).toEqual({ status: "ok", method: "scanner", files: [PDF], preset: "a1b2c3" });
+    off();
+  });
+});
+
+describe("scan folders for the app's shortcuts", () => {
+  afterEach(() => {
+    resetAppCapabilities();
+    resetScanPresetsSent();
+  });
+
+  it("tells an app that can scan, once per change, and again to a new page", () => {
+    const private_ = { id: "a1b2c3", name: "Private" };
+    // Outside the app, or an app that cannot scan: nothing.
+    sendScanPresets([private_]);
+    bridge = installFakeBridge();
+    const off = onAppMessage(() => {});
+    sendScanPresets([private_]);
+    expect(bridge.sent).toEqual([]);
+
+    bridge.send({ type: "capabilities", bridge_login: false, scan: true });
+    sendScanPresets([{ ...private_, broken: false } as typeof private_]);
+    sendScanPresets([private_]);
+    expect(bridge.sent).toEqual([{ type: "scan-presets", presets: [private_] }]);
+    sendScanPresets([]);
+    expect(bridge.sent.at(-1)).toEqual({ type: "scan-presets", presets: [] });
+    // The app says capabilities again after a new `ready`: it hears the list again.
+    bridge.send({ type: "capabilities", bridge_login: false, scan: true });
+    sendScanPresets([]);
+    expect(bridge.sent).toHaveLength(3);
     off();
   });
 });

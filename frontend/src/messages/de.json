@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Was die Leseansicht zeigt, nachdem du die geöffnete Nachricht löschst oder als Spam markierst, auch per Tastenkürzel.",
       "afterDeleteNext": "Nächste Nachricht öffnen",
       "afterDeleteList": "Zurück zur Nachrichtenliste",
+      "navNextUnread": "Erneut klicken für die nächste ungelesene",
+      "navNextUnreadDescription": "Wenn E-Mail, Chat oder Aufgaben bereits angezeigt wird, öffnet ein weiterer Klick auf das Symbol die älteste ungelesene Nachricht, den am längsten wartenden Chat oder das nächste Board mit Änderungen; weitere Klicks gehen sie der Reihe nach durch. Ein Doppelklick zählt als ein Klick. Ausgeschaltet zeigt das Symbol nur seine Ansicht.",
       "snooze": "E-Mails zurückstellen",
       "snoozeDescription": "Zurückstellen blendet E-Mails bis später aus; sie kommen ungelesen mit einer Benachrichtigung zurück.",
       "snoozeOpen": "Zurückgestellt öffnen",
@@ -1411,6 +1413,11 @@
         "description": "Nächste Nachricht öffnen oder zur Liste zurückkehren",
         "keywords": "löschen, spam, junk, nächste, liste, schließen"
       },
+      "navNextUnread": {
+        "label": "Erneut klicken für die nächste ungelesene",
+        "description": "Ein weiterer Klick auf E-Mail, Chat oder Aufgaben öffnet die nächste ungelesene",
+        "keywords": "nächste ungelesene, E-Mail-Symbol, älteste ungelesene öffnen, erneut tippen, erneut klicken, Chat-Symbol, Aufgaben-Symbol, Doppelklick"
+      },
       "quickFilters": {
         "label": "Schnellfilter",
         "description": "Schaltflächen über der Nachrichtenliste: ungelesen, markiert, Anhänge",
@@ -1876,6 +1883,11 @@
         "description": "Scans und Fotos von Dokumenten als durchsuchbare PDFs speichern",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, durchsuchbares pdf, scannen, archiv, textebene"
       },
+      "scanFolders": {
+        "label": "Scan-Ordner",
+        "description": "Ordner und Tags für Scans und Verknüpfungen am App-Symbol",
+        "keywords": "scan-ordner, scannen, scan, vorlagen, verknüpfung, verknüpfungen, privat, firma, tag, startbildschirm"
+      },
       "activityLog": {
         "label": "Aktivitätsprotokoll",
         "description": "Was Rave für Sie getan hat: Abrufe, Aufräumen und Verschieben in Ihren anderen Konten",
@@ -2145,6 +2157,21 @@
         "label": "Postausgangsserver hinzufügen (SMTP)",
         "description": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet",
         "keywords": "SMTP, Postausgangsserver, senden über, senden als, externer SMTP, Server hinzufügen"
+      },
+      "filesRetention": {
+        "label": "Aufbewahrungssperren",
+        "description": "Ordner, die ihre Dateien jahrelang aufbewahren",
+        "keywords": "aufbewahrung, jahre aufbewahren, buchhaltung, buchführung, archiv, belege, sperre, aufbewahrungsfrist, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplikate",
+        "description": "Dieselbe Datei zweimal hinzugefügt",
+        "keywords": "duplikat, doppelt, gleiche datei, kopie, schon vorhanden, duplicate"
+      },
+      "filesViews": {
+        "label": "Gespeicherte Ansichten",
+        "description": "Suchen in Dateien unter einem Namen",
+        "keywords": "gespeicherte ansicht, gespeicherte suche, intelligenter ordner, virtueller ordner, filter, saved view"
       },
       "documentFields": {
         "label": "Dokumentfelder",
@@ -2773,7 +2800,14 @@
       "revokeAndRemoveUser": "Widerrufen und Benutzer entfernen",
       "invitationRevokedUserRemoved": "Einladung für {login} widerrufen und Benutzerkonto entfernt.",
       "invitationRevokedUserKept": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil es bereits verwendet wurde (angemeldet oder mit Daten).",
-      "invitationRevokedUserKeptUnchecked": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil Rave nicht prüfen konnte, ob es bereits verwendet wurde."
+      "invitationRevokedUserKeptUnchecked": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil Rave nicht prüfen konnte, ob es bereits verwendet wurde.",
+      "retentionLocks": "Aufbewahrungssperren",
+      "retentionLocksTitle": "Aufbewahrungssperren von {login}",
+      "retentionLocksDescription": "Ordner, die ihre Dateien eine Anzahl Jahre aufbewahren. Wird eine Sperre aufgehoben, kann der Benutzer diese Dateien wieder löschen; er sieht es in seinem Aktivitätsprotokoll.",
+      "retentionLocksEmpty": "Kein Ordner hat eine Aufbewahrungssperre.",
+      "liftRetention": "Aufheben",
+      "confirmLiftRetention": "Aufbewahrungssperre für {path} von {login} aufheben? Die Dateien können dann gelöscht werden.",
+      "retentionLiftedToast": "Aufbewahrungssperre für {path} aufgehoben"
     },
     "appTokens": {
       "title": "App-Tokens",
@@ -3512,6 +3546,43 @@
       "searchablePdf": "Scans durchsuchbar machen",
       "searchablePdfHint": "Wenn Rave den Text eines Scans oder eines Fotos eines Dokuments liest, speichert es ihn als PDF, in dem du suchen und Text kopieren kannst, als neue Version: Die Seiten sehen gleich aus, mit dem Text darauf. Ein Foto wird zum PDF (beleg.jpg wird beleg.pdf). Das Original bleibt als vorherige Version dauerhaft erhalten; stelle es wieder her, um es zurückzubekommen. Für Dateien, die hinzugefügt oder geändert werden, nachdem dies eingeschaltet ist.",
       "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet.",
+      "scanFolders": {
+        "title": "Scan-Ordner",
+        "description": "Wohin ein Scan mit einem Tippen geht, etwa Privat und Firma: ein Ordner in Meine Dateien und auf Wunsch ein Tag für jede Datei des Scans.",
+        "add": "Scan-Ordner hinzufügen",
+        "empty": "Noch keine Scan-Ordner. Füge einen hinzu, um Scans mit einem Tippen in einem Ordner zu speichern.",
+        "full": "Höchstens {max} Scan-Ordner",
+        "moveUp": "{name} nach oben",
+        "moveDown": "{name} nach unten",
+        "edit": "{name} bearbeiten",
+        "remove": "{name} entfernen",
+        "folderGone": "Ordner gelöscht: wähle einen anderen",
+        "appHint": "In der Android-App ist jeder Scan-Ordner auch eine Verknüpfung am App-Symbol (lange drücken): Sie scannt direkt in diesen Ordner, und du kannst sie auf den Startbildschirm ziehen.",
+        "addTitle": "Scan-Ordner hinzufügen",
+        "editTitle": "Scan-Ordner bearbeiten",
+        "name": "Name",
+        "namePlaceholder": "Privat",
+        "folder": "Ordner",
+        "tag": "Tag",
+        "noTag": "Kein Tag",
+        "newTag": "Neuer Tag…",
+        "newTagName": "Name des neuen Tags",
+        "createTag": "Erstellen",
+        "tagHint": "Wird auf jede Datei eines hier gespeicherten Scans gesetzt.",
+        "chooseFolder": "Ordner für Scans",
+        "useFolder": "Diesen Ordner verwenden"
+      },
+      "archive": "Buchhaltung und Archive",
+      "retention": "Aufbewahrungssperren",
+      "retentionHint": "Ordner, die ihre Dateien eine Anzahl Jahre aufbewahren. Einzustellen in den Details eines Ordners (Dateien aufbewahren…).",
+      "retentionNone": "Kein Ordner hat eine Aufbewahrungssperre.",
+      "retentionSince": "seit {date}",
+      "retentionInTrash": "im Papierkorb",
+      "duplicates": "Duplikate",
+      "duplicatesHint": "Wenn du eine Datei hochlädst oder speicherst, die Dateien schon hat (gleicher Inhalt), sagt Rave, wo sie liegt, und fragt, bevor eine zweite Kopie dazukommt. Filterregeln und Importe überspringen solche Dateien und zählen sie. Über WebDAV wird eine Kopie wie gewünscht gespeichert, wie auf jedem Laufwerk.",
+      "views": "Gespeicherte Ansichten",
+      "viewsHint": "Suchen in Dateien, unter einem Namen gespeichert, in der Seitenleiste von Dateien. Speichere eine mit dem Lesezeichen neben der Suche.",
+      "viewsNone": "Noch keine gespeicherten Ansichten.",
       "docFields": {
         "title": "Dokumentfelder",
         "description": "Dokumenttypen, Korrespondenten und eigene Felder, um deine Dokumente zu beschreiben, wie in Paperless. Setze sie in den Details einer Datei oder für mehrere Dateien aus der Auswahl. Suche mit type:, correspondent:, field:, asn:, amount> und date:.",
@@ -3631,7 +3702,8 @@
         "quiet": "Ruhige Prüfungen",
         "invitations": "Einladungen",
         "calendarMail": "Kalenderantworten",
-        "newAccess": "Neuer Zugriff"
+        "newAccess": "Neuer Zugriff",
+        "fileRetention": "Aufbewahrungssperre"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3640,7 +3712,8 @@
         "retry": "neuer Versuch",
         "resume": "fortgesetzt",
         "localMove": "Sie haben sie hier verschoben",
-        "settings": "Kontoeinstellungen"
+        "settings": "Kontoeinstellungen",
+        "admin": "ein Administrator"
       },
       "outcomes": {
         "ok": "Erledigt",
@@ -3692,7 +3765,11 @@
         "calendarRefused": "{method} nicht vom richtigen Absender, ignoriert",
         "calendarStale": "{method} älter als der Kalender, ignoriert",
         "calendarIgnored": "{method} ignoriert",
-        "newAccess": "Art: {kind}"
+        "newAccess": "Art: {kind}",
+        "retentionSet": "Dateien {years, plural, one {# Jahr} other {# Jahre}} aufbewahren",
+        "retentionChanged": "Von {from} auf {to} Jahre",
+        "retentionOff": "Ausgeschaltet (war {from} Jahre)",
+        "retentionLifted": "Von einem Administrator aufgehoben (war {from} Jahre)"
       },
       "retention": {
         "title": "Verlauf",
@@ -3964,6 +4041,7 @@
       "cc": "Cc:",
       "via": "über <name>{account}</name>",
       "undisclosed": "nicht genannte Empfänger",
+      "received": "Empfangen {date}",
       "date": "Datum:",
       "subject": "Betreff:"
     },
@@ -4884,6 +4962,9 @@
       "mailImportNoRoom": "Dafür ist nicht genug Platz: auf der Festplatte des Servers für die Datei oder in deinem Postfach für ihre E-Mails.",
       "mailImportBusy": "Ein anderer E-Mail-Import läuft. Es läuft immer nur einer; halte ihn an oder warte, bis er fertig ist.",
       "mailImportUpload": "Der Upload ist nicht durchgegangen. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist.",
+      "filesDuplicate": "Schon in Dateien: {detail}",
+      "filesRetained": "Eine Aufbewahrungssperre hält dies bis {detail}: Bis dahin kann es nicht gelöscht oder aus dem Ordner verschoben werden.",
+      "filesRetentionFolderOnly": "Nur ein Ordner kann seine Dateien eine Anzahl Jahre aufbewahren.",
       "docNameTaken": "„{detail}“ ist bereits in der Liste.",
       "docAsnTaken": "Diese ASN hat bereits „{detail}“."
     }
@@ -6992,7 +7073,11 @@
       "busy": "Es ist bereits ein Scan geöffnet.",
       "unsupported": "Dieses Telefon kann nicht scannen (keine Kamera-App).",
       "tooLarge": "Der Scan ist zu groß (höchstens 50 MB).",
-      "failed": "Der Scan konnte nicht gelesen werden. Versuche es erneut."
+      "failed": "Der Scan konnte nicht gelesen werden. Versuche es erneut.",
+      "presets": "Scan-Ordner",
+      "anotherFolder": "Anderer Ordner",
+      "saveTo": "In {name} speichern",
+      "taggedWith": "Wird mit {tag} getaggt"
     },
     "cannotMoveIntoItself": "Ein Ordner kann nicht in sich selbst oder in einen Ordner darin verschoben werden.",
     "saveToFilesTitle": "In Dateien speichern",
@@ -7171,7 +7256,11 @@
       "conflictMessage": "„{name}“ ist schon vorhanden. Was soll damit geschehen und mit anderen Namen, die in diesem Upload schon vergeben sind?",
       "conflictSkip": "Überspringen",
       "conflictVersion": "Neue Version",
-      "conflictRename": "Beide behalten"
+      "conflictRename": "Beide behalten",
+      "alreadyIn": "Schon in Dateien: {path}",
+      "openExisting": "Öffnen",
+      "uploadAnyway": "Trotzdem hochladen",
+      "someDuplicates": "{count, plural, one {# Datei schon in Dateien} other {# Dateien schon in Dateien}}"
     },
     "search": {
       "placeholder": "Dateien durchsuchen",
@@ -7184,7 +7273,8 @@
         "content": "Ein Wort im Text der Datei",
         "in": "In einem Ordner (sein Pfad) oder im Papierkorb",
         "size": "Größer oder kleiner als eine Größe (k, M, G)",
-        "date": "Nach oder vor einem Datum geändert"
+        "date": "Nach oder vor einem Datum geändert",
+        "sort": "Die Reihenfolge der Ergebnisse (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} von {total}",
@@ -7298,7 +7388,8 @@
         "unsafePath": "ein Pfad außerhalb des Archivs (abgelehnt)",
         "encrypted": "verschlüsselt",
         "link": "ein Link",
-        "failed": "fehlgeschlagen"
+        "failed": "fehlgeschlagen",
+        "duplicate": "schon in Dateien (gleicher Inhalt)"
       },
       "connectedDrive": "Google Drive ist für {email} verbunden. Du kannst jetzt importieren.",
       "noDriveGranted": "Google hat keinen Zugriff auf Drive gewährt. Verbinde erneut und setze das Häkchen bei deinen Google Drive-Dateien.",
@@ -7431,6 +7522,51 @@
     "linkToFileHint": "Ein Link auf die Datei in Dateien öffnet sie so, wie sie dann ist, auch nach späteren Änderungen; Anhängen behält die Datei in der Notiz, wie sie jetzt ist",
     "pickFile": "Datei in Dateien auswählen",
     "pickConfirm": "Auswählen",
+    "tagFailed": "Hochgeladen, aber der Tag konnte nicht gesetzt werden: {error}",
+    "saveAnyway": "Trotzdem speichern",
+    "keptByRetention": "{count, plural, one {# Element bleibt im Papierkorb: eine Aufbewahrungssperre hält es} other {# Elemente bleiben im Papierkorb: eine Aufbewahrungssperre hält sie}}",
+    "retention": {
+      "title": "Aufbewahrungssperre",
+      "none": "Keine Aufbewahrungssperre",
+      "keptYears": "{years, plural, one {Bewahrt Dateien # Jahr auf} other {Bewahrt Dateien # Jahre auf}}",
+      "set": "Dateien aufbewahren…",
+      "change": "Ändern",
+      "lockedHint": "Dateien hier können bis zum Ende des Jahres, in dem sie hinzugefügt wurden, plus diese Jahre nicht gelöscht oder aus dem Ordner verschoben werden. Umbenennen und neue Versionen gehen.",
+      "heldUntil": "Durch eine Aufbewahrungssperre aufbewahrt bis {date}",
+      "dialogTitle": "Aufbewahrungssperre für {name}",
+      "dialogDescription": "Bewahrt den Inhalt dieses Ordners samt Unterordnern eine Anzahl Jahre auf, wie es Buchführungsregeln verlangen.",
+      "off": "Keine Aufbewahrungssperre",
+      "keepFor": "Dateien eine Anzahl Jahre aufbewahren",
+      "years": "Jahre (1 bis 30)",
+      "rules": "Jede Datei wird bis zum Ende des Jahres, in dem sie hinzugefügt wurde, plus diese Jahre aufbewahrt: Ein im März 2026 hinzugefügter Beleg mit 7 Jahren bleibt bis Ende 2033. Bis dahin kann sie nicht gelöscht, aus dem Ordner verschoben oder um ältere Versionen gekürzt werden. Umbenennen und neue Versionen gehen.",
+      "shorterNeedsPassword": "Eine kürzere Zeit oder keine Sperre fragt erneut nach deinem Passwort, und die Änderung steht in deinem Aktivitätsprotokoll.",
+      "setToast": "{name} bewahrt seine Dateien {years, plural, one {# Jahr} other {# Jahre}} auf",
+      "offToast": "Aufbewahrungssperre für {name} ausgeschaltet",
+      "reauthTitle": "Bestätige, dass du es bist",
+      "reauthDescription": "Gib dein Passwort erneut ein, und deinen zweiten Schritt, falls du einen hast, um Dateien kürzer aufzubewahren. Zehn Minuten lang wirst du nicht erneut gefragt."
+    },
+    "views": {
+      "title": "Gespeicherte Ansichten",
+      "save": "Als Ansicht speichern",
+      "saveTitle": "Diese Suche als Ansicht speichern",
+      "saveDescription": "Die Ansicht steht in der Seitenleiste von Dateien auf all deinen Geräten und zeigt beim Öffnen, was zur Suche passt.",
+      "name": "Name",
+      "namePlaceholder": "Belege 2026",
+      "sort": "Reihenfolge",
+      "sorts": {
+        "relevance": "Beste Treffer zuerst",
+        "name": "Name (A bis Z)",
+        "newest": "Neueste zuerst",
+        "oldest": "Älteste zuerst",
+        "largest": "Größte zuerst",
+        "smallest": "Kleinste zuerst",
+        "type": "Nach Typ"
+      },
+      "search": "Suche:",
+      "folderHint": "Für nur einen Ordner schreibe in:Ordner/Unterordner in die Suche.",
+      "saved": "Ansicht „{name}“ gespeichert",
+      "remove": "{name} entfernen"
+    },
     "document": {
       "title": "Dokument",
       "date": "Datum",

@@ -65,6 +65,11 @@ describe("settings registry", () => {
     }
     expect(top("Reindex")).toBe("Status › Rebuild search index");
     expect(top("searchable pdf")).toBe("Files › Make scans searchable");
+    expect(top("scan folders")).toBe("Files › Scan folders");
+    for (const q of ["scan", "presets", "shortcut", "home screen"]) {
+      expect(searchSettings(q, () => true).some((e) => e.id === "setting-scan-folders"), q).toBe(true);
+    }
+    expect(searchSettings("scan folders", (r) => r !== "files").map((e) => e.id)).not.toContain("setting-scan-folders");
     // Filter rules (saving attachments to Files) shares the word.
     expect(searchSettings("paperless", () => true).map((e) => e.id)).toContain("setting-searchable-pdf");
     expect(searchSettings("paperless", (r) => r !== "files").map((e) => e.id)).not.toContain("setting-searchable-pdf");

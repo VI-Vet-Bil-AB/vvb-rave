@@ -57,6 +57,18 @@ interface MessageListItemProps {
   accountDots?: boolean;
   /** Opens the row's action menu (long press, right-click, Shift+F10); none without it. */
   onOpenMenu?: (message: MessageHeader, at: MenuPoint, row: HTMLElement) => void;
+  /** A list across folders (Starred, All mail): the folder the message is in, before its tags. */
+  folderLabel?: string;
+}
+
+/** The folder of a row in a list across folders, as a small label before the tags. */
+function FolderLabel({ name }: { name?: string }) {
+  if (!name) return null;
+  return (
+    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground" data-testid="row-folder">
+      {name}
+    </span>
+  );
 }
 
 export function messageRowHeight(density: MessageListItemProps["density"], mobile = false) {
@@ -218,6 +230,7 @@ export const MessageListItem = memo(function MessageListItem({
   onToggleExpand,
   accountDots = false,
   onOpenMenu,
+  folderLabel,
 }: MessageListItemProps) {
   // Also re-renders this memoized row when the language changes.
   const t = useTranslations("mailList");
@@ -441,6 +454,7 @@ export const MessageListItem = memo(function MessageListItem({
             >
               {subject}
             </span>
+            <FolderLabel name={folderLabel} />
             <TagChips tags={message.tags} compact className="max-w-[40%] shrink-0 @min-[16rem]/compact-tags:max-w-none" />
             {message.snippet && (
               <span className="hidden min-w-0 flex-1 truncate font-normal text-muted-foreground @min-[24rem]/compact-tags:block">
@@ -586,6 +600,7 @@ export const MessageListItem = memo(function MessageListItem({
           {/* Preview, the labels (truncated, as in Gmail), then the star */}
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{message.snippet || "\u00a0"}</p>
+            <FolderLabel name={folderLabel} />
             <TagChips tags={message.tags} className="max-w-[45%] shrink-0" />
             <button
               type="button"
@@ -720,6 +735,7 @@ export const MessageListItem = memo(function MessageListItem({
             >
               {subject}
             </span>
+            <FolderLabel name={folderLabel} />
             <TagChips tags={message.tags} className="max-w-[40%] shrink-0" />
             {message.snippet && (
               <span className="hidden min-w-0 flex-1 truncate font-normal text-muted-foreground @min-[24rem]/comfortable-subject:block">

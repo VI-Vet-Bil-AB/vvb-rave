@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronDown, ChevronUp, RotateCw, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, ChevronUp, Copy, RotateCw, X } from "lucide-react";
 import { useUploadStore, type UploadEntry } from "@/stores/useUploadStore";
+import { openInFiles } from "@/lib/filesUpload";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { fileSize } from "./parts";
@@ -16,6 +17,7 @@ function Row({ entry }: { entry: UploadEntry }) {
   const t = useTranslations("files.upload");
   const cancel = useUploadStore((s) => s.cancel);
   const retry = useUploadStore((s) => s.retry);
+  const uploadAnyway = useUploadStore((s) => s.uploadAnyway);
   const p = percent(entry);
   const name = entry.item.path;
   const status =
@@ -29,7 +31,9 @@ function Row({ entry }: { entry: UploadEntry }) {
             ? t("cancelled")
             : entry.status === "skipped"
               ? t("skipped")
-              : (entry.error ?? t("failed"));
+              : entry.status === "duplicate"
+                ? t("alreadyIn", { path: entry.existing?.path ?? entry.existing?.name ?? "" })
+                : (entry.error ?? t("failed"));
   return (
     <li className="px-3 py-2" data-testid="upload-row" data-status={entry.status}>
       <div className="flex items-center gap-2">
@@ -37,6 +41,8 @@ function Row({ entry }: { entry: UploadEntry }) {
           <Check className="size-4 shrink-0 text-emerald-600" aria-hidden />
         ) : entry.status === "error" ? (
           <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden />
+        ) : entry.status === "duplicate" ? (
+          <Copy className="size-4 shrink-0 text-amber-600" aria-hidden />
         ) : (
           <span className="size-4 shrink-0" aria-hidden />
         )}
@@ -79,6 +85,18 @@ function Row({ entry }: { entry: UploadEntry }) {
         </div>
       )}
       <p className={cn("ml-6 mt-0.5 text-xs", entry.status === "error" ? "text-destructive" : "text-muted-foreground")}>{status}</p>
+      {entry.status === "duplicate" && (
+        <div className="ml-6 mt-1 flex gap-3 text-xs">
+          {entry.existing && (
+            <button type="button" className="font-medium text-primary hover:underline" onClick={() => openInFiles(entry.existing!)}>
+              {t("openExisting")}
+            </button>
+          )}
+          <button type="button" className="font-medium text-primary hover:underline" onClick={() => uploadAnyway(entry.id)}>
+            {t("uploadAnyway")}
+          </button>
+        </div>
+      )}
     </li>
   );
 }
@@ -101,9 +119,11 @@ export function UploadTray() {
   const [hovered, setHovered] = useState(false);
   const active = entries.filter((e) => e.status === "queued" || e.status === "uploading").length;
   const failed = entries.filter((e) => e.status === "error").length;
+  const duplicates = entries.filter((e) => e.status === "duplicate").length;
   // All up and nothing failed: the tray goes by itself after a while, not
-  // while the pointer or focus is in it. Failures stay until closed.
-  const settled = entries.length > 0 && active === 0 && failed === 0;
+  // while the pointer or focus is in it. Failures and duplicates (a choice
+  // to make) stay until closed.
+  const settled = entries.length > 0 && active === 0 && failed === 0 && duplicates === 0;
   useEffect(() => {
     if (!settled || hovered) return;
     const timer = setTimeout(dismiss, TRAY_CLOSE_MS);
@@ -111,7 +131,14 @@ export function UploadTray() {
   }, [settled, hovered, entries, dismiss]);
   if (entries.length === 0) return null;
   const done = entries.filter((e) => e.status === "done").length;
-  const heading = active > 0 ? t("uploading", { count: active }) : failed > 0 ? t("someFailed", { count: failed }) : t("allDone", { count: done });
+  const heading =
+    active > 0
+      ? t("uploading", { count: active })
+      : failed > 0
+        ? t("someFailed", { count: failed })
+        : duplicates > 0
+          ? t("someDuplicates", { count: duplicates })
+          : t("allDone", { count: done });
   return (
     <section
       aria-label={t("tray")}

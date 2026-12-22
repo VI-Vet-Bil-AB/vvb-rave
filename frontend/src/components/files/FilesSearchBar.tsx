@@ -7,14 +7,16 @@ import { Chip } from "@/components/ui/Chip";
 import { getFilterLabel, removeFilterFromQuery } from "@/lib/search-parser";
 import { FILES_SEARCH_TIPS, parseFilesQuery } from "@/lib/filesPlace";
 import { useTranslations } from "@/lib/i18n";
+import { SaveViewButton } from "./SavedViews";
 
 /**
  * The Files search: words in the name or the file's text, and the operators
  * of mail search that fit files (`tag:`, `type:`, `name:`, `content:`, `in:`,
- * `larger:`/`smaller:`, `before:`/`after:`), shown as chips that take an operator out. Typing
- * searches after a short pause; Enter at once; Escape clears.
+ * `larger:`/`smaller:`, `before:`/`after:`, `sort:`), shown as chips that take an operator out. Typing
+ * searches after a short pause; Enter at once; Escape clears. `canSaveView`:
+ * a search of My files can be kept as a view (the sidebar lists them).
  */
-export function FilesSearchBar({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
+export function FilesSearchBar({ value, onSearch, canSaveView = false }: { value: string; onSearch: (q: string) => void; canSaveView?: boolean }) {
   const t = useTranslations("files.search");
   const ts = useTranslations("search");
   const [text, setText] = useState(value);
@@ -73,6 +75,7 @@ export function FilesSearchBar({ value, onSearch }: { value: string; onSearch: (
             <X className="size-3.5" />
           </button>
         )}
+        {canSaveView && value.trim() && <SaveViewButton query={value.trim()} />}
         <Popover.Root>
           <Popover.Trigger asChild>
             <button type="button" className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label={ts("operators")}>

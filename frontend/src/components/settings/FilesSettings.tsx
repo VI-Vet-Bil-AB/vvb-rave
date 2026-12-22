@@ -5,6 +5,9 @@ import { Switch } from "@/components/ui/switch";
 import { useFilesSettings, useUpdateFilesSettings } from "@/hooks/useFiles";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
+import { ScanFoldersSettings } from "./ScanFoldersSettings";
+import { FilesArchiveSettings } from "./FilesArchiveSettings";
+import { FilesViewsSettings } from "./FilesViewsSettings";
 import { DocumentFieldsSettings } from "./DocumentFieldsSettings";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
@@ -14,7 +17,8 @@ import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
  * PDF with the pages as they were and the text on top, invisible. The
  * original stays as the version before (pinned); restoring it brings the
  * picture back. Off by default: it changes the user's files (a photo becomes
- * a PDF), so only when asked for.
+ * a PDF), so only when asked for. Below it the *Scan folders*
+ * (ScanFoldersSettings).
  */
 export function FilesSettings() {
   const t = useTranslations("settings.files");
@@ -43,6 +47,9 @@ export function FilesSettings() {
           />
         </SettingsRow>
       </SettingsSection>
+      <ScanFoldersSettings list={data?.scan_folders} />
+      <FilesArchiveSettings />
+      <FilesViewsSettings />
       <DocumentFieldsSettings />
     </SettingsPage>
   );

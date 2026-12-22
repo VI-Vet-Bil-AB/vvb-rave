@@ -193,25 +193,37 @@ pub fn max_uid(conn: &Connection, folder: &str) -> Result<u32, String> {
 /// after now) and still be believed: 24 hours.
 pub(crate) const DATE_TOLERANCE_SECS: i64 = 24 * 60 * 60;
 
-/// The time a message is listed, sorted and shown at (`date_epoch`), from
-/// its Date header (`header`, Unix seconds, 0 when missing or unparseable)
-/// and its arrival time on the server (`arrival`, IMAP INTERNALDATE).
+/// How long after its Date header mail can take to arrive and still be
+/// listed at its arrival: a sending server keeps retrying a message for up to
+/// five days (Postfix's `maximal_queue_lifetime`). A later arrival is a copy
+/// made without the original arrival time (an import or upload that had none),
+/// and the Date header is the better guess at when it came.
+pub(crate) const ARRIVAL_DELAY_MAX_SECS: i64 = 5 * 24 * 60 * 60;
+
+/// The time a message is listed, sorted and shown at in the list
+/// (`date_epoch`), from its Date header (`header`, Unix seconds, 0 when
+/// missing or unparseable) and its arrival time on the server (`arrival`,
+/// IMAP INTERNALDATE).
 ///
-/// The Date header is what the sender claims, so spam can date itself weeks
-/// ahead and stay at the top of the list. The rule, for every path that
-/// stores `date_epoch`:
-/// - A header more than [`DATE_TOLERANCE_SECS`] after the arrival gives way
-///   to the arrival time.
-/// - Otherwise the header is kept: small clock skew, and older mail whose
-///   arrival is later than its header (imported, copied or moved mail, where
-///   INTERNALDATE is when the copy was made).
+/// Mail is listed by when it arrived, as Gmail and other clients do (#163):
+/// the Date header is what the sender claims, and mail held up on the way
+/// (a queue, greylisting) would otherwise land far down the list, while spam
+/// could date itself weeks ahead and stay at the top. Imports, fetched mail
+/// and IMAP COPY/MOVE keep the original arrival time, so moved mail keeps its
+/// place. The rule, for every path that stores `date_epoch`:
+/// - The arrival time, unless it is more than [`ARRIVAL_DELAY_MAX_SECS`]
+///   after the header (then the header: a copy that lost its arrival time).
+///   A header after the arrival (clock skew, spam dated ahead) gives way too.
 /// - No header: the arrival time.
-/// - No arrival time known: the header, unless it is more than the tolerance
-///   after `now` (then `now`, the time it is first seen); 0 when there is
-///   neither.
+/// - No arrival time known: the header, unless it is more than
+///   [`DATE_TOLERANCE_SECS`] after `now` (then `now`, the time it is first
+///   seen); 0 when there is neither.
+///
+/// The reading pane shows the Date header as the sent date (and the arrival
+/// as "Received" when they differ, `messages::read`).
 pub(crate) fn effective_date_epoch(header: i64, arrival: Option<i64>, now: i64) -> i64 {
     match arrival.filter(|a| *a > 0) {
-        Some(arrival) if header <= 0 || header > arrival + DATE_TOLERANCE_SECS => arrival,
+        Some(arrival) if header <= 0 || arrival - header <= ARRIVAL_DELAY_MAX_SECS => arrival,
         Some(_) => header,
         None if header > now + DATE_TOLERANCE_SECS => now,
         None => header.max(0),
@@ -887,6 +899,70 @@ pub fn record_uncached_body(
     )
     .map(|_| ())
     .map_err(|e| format!("Failed to record the message preview: {e}"))
+}
+
+/// `user_meta` key: how far (`messages.rowid`) cached rows have been listed
+/// again by their arrival time ([`relist_by_arrival`]); `done` once all have.
+const META_RELIST_CURSOR: &str = "relist_by_arrival_rowid";
+
+/// List cached mail again by its arrival time (#163), at most `limit` rows a
+/// call: rows cached with an arrival time (`arrived_epoch`, since V133) get
+/// the `date` and `date_epoch` a sync stores now (`effective_date_epoch`), in
+/// place. Rows cached without one keep theirs: a delay of hours hardly moves
+/// mail that old. The search index keeps the time it has until the message
+/// is indexed again. Returns the folders that changed; none once done.
+pub fn relist_by_arrival(conn: &Connection, limit: u32, now: i64) -> Result<Vec<String>, String> {
+    let err = |e: rusqlite::Error| format!("Failed to list mail by arrival: {e}");
+    let cursor: Option<String> = conn
+        .query_row("SELECT value FROM user_meta WHERE key = ?1", [META_RELIST_CURSOR], |r| r.get(0))
+        .optional()
+        .map_err(err)?;
+    if cursor.as_deref() == Some("done") {
+        return Ok(Vec::new());
+    }
+    let from: i64 = cursor.and_then(|c| c.parse().ok()).unwrap_or(0);
+    let tx = crate::db::write_tx(conn).map_err(err)?;
+    let mut changed: Vec<String> = Vec::new();
+    let last = {
+        let mut stmt = tx
+            .prepare_cached(
+                "SELECT rowid, folder, uid, date, date_epoch, arrived_epoch FROM messages
+                 WHERE rowid > ?1 ORDER BY rowid LIMIT ?2",
+            )
+            .map_err(err)?;
+        let rows: Vec<(i64, String, u32, String, i64, Option<i64>)> = stmt
+            .query_map(params![from, limit], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?.unwrap_or_default(), r.get(4)?, r.get(5)?)))
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+        let mut update = tx
+            .prepare_cached("UPDATE messages SET date = ?3, date_epoch = ?4 WHERE folder = ?1 AND uid = ?2")
+            .map_err(err)?;
+        for (_, folder, uid, date, epoch, arrived) in &rows {
+            let Some(arrived) = arrived.filter(|a| *a > 0) else {
+                continue;
+            };
+            let header = parse_date_epoch(date);
+            let listed = effective_date_epoch(header, Some(arrived), now);
+            if listed == *epoch {
+                continue;
+            }
+            let shown = match chrono::DateTime::from_timestamp(listed, 0) {
+                Some(at) if listed != header => at.to_rfc2822(),
+                _ => date.clone(),
+            };
+            update.execute(params![folder, uid, shown, listed]).map_err(err)?;
+            if !changed.contains(folder) {
+                changed.push(folder.clone());
+            }
+        }
+        (rows.len() as u32 == limit).then(|| rows.last().map(|r| r.0)).flatten()
+    };
+    let value = last.map_or_else(|| "done".to_string(), |r| r.to_string());
+    tx.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)", params![META_RELIST_CURSOR, value])
+        .map_err(err)?;
+    tx.commit().map_err(err)?;
+    Ok(changed)
 }
 
 /// Cached messages whose date is to be read again from the server (V109),
@@ -2297,27 +2373,61 @@ mod tests {
     }
 
     #[test]
-    fn effective_date_prefers_arrival_over_a_far_future_header() {
+    fn effective_date_is_the_arrival_time() {
         const H: i64 = 3600;
+        const DAY: i64 = 24 * H;
         let arrival = parse_date_epoch("2026-12-09T10:00:00Z");
         let now = arrival + 10 * 60;
-        // Dated 16 days after it arrived: listed at the arrival.
+        // Held up 11.5 hours on the way (#163): listed when it arrived.
+        assert_eq!(effective_date_epoch(arrival - 11 * H - 30 * 60, Some(arrival), now), arrival);
+        // Up to the longest a sending server keeps retrying.
+        assert_eq!(effective_date_epoch(arrival - 5 * DAY, Some(arrival), now), arrival);
+        // Dated 16 days after it arrived, or a clock 2 hours ahead: the arrival.
         assert_eq!(effective_date_epoch(parse_date_epoch("2026-12-25T10:00:00Z"), Some(arrival), now), arrival);
-        // Just over / at the tolerance.
-        assert_eq!(effective_date_epoch(arrival + 24 * H + 1, Some(arrival), now), arrival);
-        assert_eq!(effective_date_epoch(arrival + 24 * H, Some(arrival), now), arrival + 24 * H);
-        // Clock skew of 2 hours: the header.
-        assert_eq!(effective_date_epoch(arrival + 2 * H, Some(arrival), now), arrival + 2 * H);
-        // Older than the arrival (imported or moved mail): the header.
+        assert_eq!(effective_date_epoch(arrival + 2 * H, Some(arrival), now), arrival);
+        // A copy made long after without its arrival time: the header.
+        assert_eq!(effective_date_epoch(arrival - 5 * DAY - 1, Some(arrival), now), arrival - 5 * DAY - 1);
         let old = parse_date_epoch("2019-05-01T08:00:00Z");
         assert_eq!(effective_date_epoch(old, Some(arrival), now), old);
         // No header: the arrival.
         assert_eq!(effective_date_epoch(0, Some(arrival), now), arrival);
         // No arrival: a far-future header is clamped to now, a believable one kept.
-        assert_eq!(effective_date_epoch(arrival + 30 * 24 * H, None, now), now);
+        assert_eq!(effective_date_epoch(arrival + 30 * DAY, None, now), now);
         assert_eq!(effective_date_epoch(now + 2 * H, None, now), now + 2 * H);
         assert_eq!(effective_date_epoch(old, None, now), old);
         assert_eq!(effective_date_epoch(0, None, now), 0);
+    }
+
+    /// Mail cached by its Date before the list went by arrival (#163) is
+    /// listed again at its arrival, a batch at a time, from the cache alone.
+    #[test]
+    fn cached_mail_is_listed_again_by_arrival() {
+        let conn = open_test_db();
+        ensure_folder(&conn, "INBOX");
+        let sent = "Tue, 8 Dec 2026 14:02:00 +0000";
+        let sent_epoch = parse_date_epoch(sent);
+        let arrived = sent_epoch + 11 * 3600 + 29 * 60;
+        let old = "Wed, 1 May 2019 08:00:00 +0000";
+        // 1: held up 11.5 hours; 2: no arrival time cached (before V133);
+        // 3: copied in years after its Date; 4: already by arrival.
+        for (uid, date, arrival) in [(1, sent, Some(arrived)), (2, sent, None), (3, old, Some(arrived)), (4, sent, Some(sent_epoch))] {
+            upsert_message(&conn, "INBOX", uid, UpsertMessageParams { message_id: None, in_reply_to: None, references_header: None, subject: "S", from_address: "carol@example.com", from_name: "", to_json: "[]", cc_json: "[]", date, date_epoch: parse_date_epoch(date), flags_csv: "", size: 1, has_attachments: false, snippet: "", reaction: None }).unwrap();
+            set_arrived(&conn, "INBOX", uid, arrival).unwrap();
+        }
+        let now = arrived + 3600;
+        assert_eq!(relist_by_arrival(&conn, 3, now).unwrap(), vec!["INBOX".to_string()]);
+        let row = |uid: u32| get_single_message(&conn, "INBOX", uid).unwrap().map(|m| (m.date, m.date_epoch)).unwrap();
+        assert_eq!(row(1), (chrono::DateTime::from_timestamp(arrived, 0).unwrap().to_rfc2822(), arrived));
+        assert_eq!(row(2), (sent.to_string(), sent_epoch));
+        assert_eq!(row(3), (old.to_string(), parse_date_epoch(old)));
+        // The last batch finds nothing to change, then it is done.
+        assert!(relist_by_arrival(&conn, 3, now).unwrap().is_empty());
+        assert_eq!(row(4), (sent.to_string(), sent_epoch));
+        let cursor: String = conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [META_RELIST_CURSOR], |r| r.get(0)).unwrap();
+        assert_eq!(cursor, "done");
+        assert!(relist_by_arrival(&conn, 3, now).unwrap().is_empty());
+        let order: Vec<u32> = get_messages(&conn, "INBOX", 0, 10).unwrap().into_iter().map(|m| m.uid).collect();
+        assert_eq!(order, vec![1, 4, 2, 3], "the delayed message first");
     }
 
     #[test]

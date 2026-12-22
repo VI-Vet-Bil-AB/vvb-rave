@@ -260,7 +260,7 @@ async fn saves_from_immich_take_turns() {
     let base = serve(mock.clone()).await;
     let e = env_for("carol@example.com", |_| {});
     assert_eq!(e.connect(&base, KEY).await.0, StatusCode::OK);
-    let saves = (0..5).map(|i| e.json("POST", "/api/files/sources/immich/save", Some(json!({ "asset_id": BEACH, "name": format!("p{i}.jpg") }))));
+    let saves = (0..5).map(|i| e.json("POST", "/api/files/sources/immich/save", Some(json!({ "asset_id": BEACH, "name": format!("p{i}.jpg"), "allow_duplicate": true }))));
     let done = futures::future::join_all(saves).await;
     assert!(done.iter().all(|(s, _)| *s == StatusCode::CREATED), "{done:?}");
     assert_eq!(mock.downloads.load(Ordering::SeqCst), 5);

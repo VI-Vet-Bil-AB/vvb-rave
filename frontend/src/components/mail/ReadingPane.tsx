@@ -602,7 +602,10 @@ export function ReadingPane() {
                 address={data.from_address}
                 name={data.from_name || null}
               />
-              <span className="text-muted-foreground"> · {humanizeDate(data.date)}</span>
+              <span
+                className="text-muted-foreground"
+                title={data.received ? t("headers.received", { date: humanizeDate(data.received) }) : undefined}
+              > · {humanizeDate(data.date)}</span>
             </div>
             <div className="flex min-w-0 max-w-[50%] items-center gap-1">
               <SenderTrustMark message={data} />
@@ -651,6 +654,8 @@ export function ReadingPane() {
 
             <div className="text-sm text-muted-foreground">
               {humanizeDate(data.date)}
+              {/* Held up on the way (#163): the list has it at its arrival. */}
+              {data.received && <span> · {t("headers.received", { date: humanizeDate(data.received) })}</span>}
             </div>
           </>
         )}

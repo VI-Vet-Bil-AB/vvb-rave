@@ -173,7 +173,8 @@ push services see only ciphertext and timing. Details for the app: [privacy of a
     server reachable only on your own network cannot pass that check: add passkeys in a browser
     and sign in to the app with your password (and TOTP).
 
-[^scan]: *Scan a document* in Files and the app icon's *Scan* shortcut. With Google Play services
+[^scan]: *Scan a document* in Files and the app icon's *Scan* shortcut, plus one shortcut per scan
+    folder (Settings → Files). With Google Play services
     the document scanner gives one cleaned-up PDF of several pages, without a camera permission;
     without them, the camera takes one picture per page. In a browser, *Upload* on a phone offers
     the camera through the file picker instead (no edge detection).
@@ -228,7 +229,9 @@ include a mail service: it connects to your Rave server.
 paper into Files: Google's document scanner on phones with Play services (edges, perspective,
 cleanup, several pages in one PDF, no camera permission), the camera one picture per page on phones
 without. Rave asks for the folder and name and reads the text afterwards, so the scan can be
-searched for. See [Files](files.md#working-with-files).
+searched for. Your scan folders (Settings → Files, such as *Private* and *Company*) are chips in
+that dialog and shortcuts on the app icon too (*Scan to Private*): pin one to the home screen to
+scan straight into that folder with its tag. See [Files](files.md#working-with-files).
 
 *Change server* (on the error screen, and on a long press of the app icon) signs you out and
 removes everything the app has stored. The app and the installed PWA can be used side by side;

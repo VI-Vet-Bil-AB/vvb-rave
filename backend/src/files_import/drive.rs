@@ -633,6 +633,12 @@ async fn one(api: &Api<'_>, sink: &mut Sink<'_>, job: &db::Job, roots: &Roots, i
             let now = super::now();
             let imported = Some((it2.modified.clone(), it2.md5.clone()));
             let (f, version) = match here(c, &it2)? {
+                // The same bytes a live file already (a copy elsewhere in
+                // Drive, or saved before): skipped, not stored twice.
+                Here::New if fdb::live_with_content(c, &content.sha256)?.is_some() => {
+                    db::settle(c, job_id, &it2.item_id, &skipped(super::DUPLICATE), now).map_err(FilesError::Db)?;
+                    return Ok(None);
+                }
                 Here::New => {
                     let parent = parent_here(c, job_id, &it2, roots)?;
                     let name = crate::files::names::sanitize(&name, "file");

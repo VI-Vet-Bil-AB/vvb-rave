@@ -84,6 +84,7 @@ import se.sensnology.rave.core.Reconnect
 import se.sensnology.rave.core.RecentOpens
 import se.sensnology.rave.core.ResumeSignal
 import se.sensnology.rave.core.Scan
+import se.sensnology.rave.core.ScanPresets
 import se.sensnology.rave.core.ServerAddress
 import se.sensnology.rave.core.UnreadBadge
 import se.sensnology.rave.pdf.PdfFiles
@@ -1007,6 +1008,7 @@ class MainActivity : ComponentActivity() {
             }
             is PageMessage.BridgeLoginStart -> startBridgeLogin(msg.request)
             is PageMessage.ScanStart -> scan.start(msg.id)
+            is PageMessage.ScanPresetList -> ScanShortcuts.publish(this, prefs, msg.presets)
             is PageMessage.Print -> {
                 val o = origin ?: return
                 printer.print(o, msg.title, msg.html) { e -> toast(getString(R.string.print_failed, e.message ?: "?")) }
@@ -1221,6 +1223,7 @@ class MainActivity : ComponentActivity() {
     /** The page signed out (Rave drops this device's registration): the FCM token goes too. */
     private fun onSignedOut() {
         prefs.pendingSignIn = null
+        ScanShortcuts.clear(this, prefs)
         if (prefs.pushEnabled || prefs.pushTokenHash != null) pushOff()
     }
 
@@ -1248,10 +1251,12 @@ class MainActivity : ComponentActivity() {
                     hash != null -> outbound.send(BridgeProtocol.open(hash))
                 }
             }
-            // The launcher's Scan shortcut: Files opens, the scan goes to it when done.
+            // The launcher's Scan shortcut (or a scan folder's): Files opens, the scan goes to it when done.
             action == ACTION_SCAN -> {
                 if (!loaded) ensureLoaded(FILES_HASH)
-                if (scan.isSupported()) scan.start(Scan.APP_STARTED)
+                val preset = intent.getStringExtra(EXTRA_SCAN_PRESET)?.takeIf { ScanPresets.isSafeId(it) }
+                preset?.let { ScanShortcuts.reportUsed(this, it) }
+                if (scan.isSupported()) scan.start(Scan.APP_STARTED, preset)
             }
             action == Intent.ACTION_VIEW && scheme == OAuthBounce.SCHEME -> onOAuthBounce(data.toString(), o)
             (action == Intent.ACTION_VIEW || action == Intent.ACTION_SENDTO) && scheme == "mailto" ->
@@ -1580,6 +1585,7 @@ class MainActivity : ComponentActivity() {
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
+        ScanShortcuts.clear(this, prefs)
         prefs.resetServer()
         prefs.wipeWebViewPending = true
         origin = null
@@ -1630,6 +1636,9 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SCAN = "se.sensnology.rave.action.SCAN"
         private const val FILES_HASH = "#/files"
         const val EXTRA_HASH = "hash"
+
+        /** On [ACTION_SCAN] from a scan folder's shortcut: the folder's id (ScanShortcuts). */
+        const val EXTRA_SCAN_PRESET = "scan_preset"
         private const val START_PATH = "/mail"
         private const val MIN_WEBVIEW_MAJOR = 120
         private const val BACK_TIMEOUT_MS = 600L

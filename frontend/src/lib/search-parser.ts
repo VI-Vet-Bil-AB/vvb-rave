@@ -130,6 +130,20 @@ export function parseSearchQuery(input: string, operators: ReadonlySet<string> =
   };
 }
 
+/** Operators that only choose which mail is shown: a folder, a tag, a flag. */
+const VIEW_OPERATORS: ReadonlySet<string> = new Set(["is", "in", "folder", "label", "tag"]);
+
+/**
+ * Whether a query only picks mail out by folder, tag or flag, with no words to
+ * find (Gmail's views: `is:starred` for g s, `in:all` for g a, `label:work`):
+ * its results are listed with the message list's own rows, as a folder is, not
+ * as search hits with matches to show.
+ */
+export function isViewQuery(query: string): boolean {
+  const { text, filters } = parseSearchQuery(normalizeSearchQuery(query));
+  return text === "" && filters.length > 0 && filters.every((f) => VIEW_OPERATORS.has(f.operator.toLowerCase()));
+}
+
 /**
  * Remove a specific filter from a query string by its raw token.
  */

@@ -6,12 +6,14 @@
 export type FilterAction = { 
 /**
  * "move" | "tag" | "mark_read" | "mark_starred" | "delete" | "forward"
+ * | "save_files"
  */
 action_type: string, 
 /**
  * - move: target folder name
  * - tag: tag id
  * - forward: destination email address
+ * - save_files: its options as JSON (`crate::files::filter_save::SaveFilesOptions`)
  * - mark_read / mark_starred / delete: null
  */
 action_value: string | null, };

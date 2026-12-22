@@ -152,6 +152,11 @@ fn files_error(e: FilesError) -> ToolError {
         FilesError::NotInTrash => "Not in the trash".into(),
         FilesError::OverQuota => "The user's files are at their quota".into(),
         FilesError::TooLarge => "The file is too large".into(),
+        FilesError::Retained(until) => format!(
+            "Kept by the folder's retention lock until {}: it cannot be deleted, moved out of the locked folder or have versions removed before then (renaming and new versions are fine)",
+            crate::files::retention_lock::day(until)
+        )
+        .into(),
         FilesError::Db(e) => {
             tracing::warn!(error = %e, "MCP files tool: database error");
             "Rave could not read its database".into()

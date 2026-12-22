@@ -11,6 +11,7 @@ type ApiError = ApiErrorBody;
 
 interface ErrorResponse {
   error?: ApiError;
+  [more: string]: unknown;
 }
 
 interface AccountsResponse {
@@ -77,7 +78,8 @@ function handleUnauthorized(status: number, wasLoggedIn: boolean): void {
 async function parseErrorResponse(res: Response): Promise<ApiRequestError> {
   // A proxy in front of the server may answer with HTML (502, 504).
   const data: ErrorResponse = await res.json().catch(() => ({}));
-  const error = data.error ?? {};
+  const { error: body, ...extra } = data;
+  const error = body ?? {};
   const wasLoggedIn = useAuthStore.getState().accounts.length > 0;
   handleAccountSessionExpired(error);
   handleUnauthorized(res.status, wasLoggedIn);
@@ -87,7 +89,7 @@ async function parseErrorResponse(res: Response): Promise<ApiRequestError> {
     const { activeAccountId, setMustChangePassword } = useAuthStore.getState();
     if (activeAccountId) setMustChangePassword(activeAccountId, true);
   }
-  return new ApiRequestError(error, res.status);
+  return new ApiRequestError(error, res.status, Object.keys(extra).length ? extra : undefined);
 }
 
 function getActiveAccountHeader(): Record<string, string> {
@@ -129,7 +131,7 @@ export async function apiPost<T>(
     },
     credentials: "same-origin",
     body: JSON.stringify(body),
-    signal,
+    ...(signal ? { signal } : {}),
   });
 
   if (!res.ok) {
@@ -207,6 +209,7 @@ export async function apiPostFormData<T>(
 export async function apiPut<T>(
   path: string,
   body: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "PUT",
@@ -217,6 +220,7 @@ export async function apiPut<T>(
     },
     credentials: "same-origin",
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!res.ok) {

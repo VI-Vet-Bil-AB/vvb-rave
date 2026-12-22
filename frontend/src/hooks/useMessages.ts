@@ -17,7 +17,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { applyFolderUnread, resolveFolderId } from "@/lib/folders";
 import { useFolders } from "@/hooks/useFolders";
 import { noteOwnFlagChange } from "@/lib/ownFlagChanges";
-import { refreshSearchResults } from "@/lib/searchCache";
+import { patchSearchFlags, refreshSearchResults, staleSearchesAfterFlags } from "@/lib/searchCache";
 import type { FoldersResponse } from "@/types/folder";
 import type { MessagesResponse, MessageDetail, MessageHeader } from "@/types/message";
 import type { BulkMessageOpResponse } from "@/types/generated/BulkMessageOpResponse";
@@ -234,6 +234,8 @@ export function useUpdateFlags() {
         found.wasSeen = old.flags.includes("\\Seen");
         return { ...old, flags: apply(old.flags) };
       });
+      // The search results (Starred, All mail, a search) show it too.
+      patchSearchFlags(queryClient, folder, uid, apply);
 
       // Every loaded list of the folder: the whole one and the year shown.
       patchMessageLists(queryClient, folder, (old) => {
@@ -277,6 +279,7 @@ export function useUpdateFlags() {
     },
     onSuccess: (_data, { folder, flags }, context) => {
       void queryClient.invalidateQueries({ queryKey: ["tag-messages"] });
+      staleSearchesAfterFlags(queryClient, flags);
       if (flags.includes("\\Seen")) {
         // The unread counts of the archive's years (if shown) and of the tags.
         void queryClient.invalidateQueries({ queryKey: folderYearsKey(folder) });
@@ -292,6 +295,7 @@ export function useUpdateFlags() {
       void queryClient.invalidateQueries({ queryKey: ["message", folder, uid] });
       void queryClient.invalidateQueries({ queryKey: ["folders"] });
       void queryClient.invalidateQueries({ queryKey: ["tags"] });
+      refreshSearchResults(queryClient);
     },
   });
 }

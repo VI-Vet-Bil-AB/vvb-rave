@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Ce qu'affiche le lecteur quand vous supprimez le message ouvert ou le marquez comme spam, aussi avec un raccourci clavier.",
       "afterDeleteNext": "Ouvrir le message suivant",
       "afterDeleteList": "Revenir à la liste des messages",
+      "navNextUnread": "Cliquer à nouveau pour le prochain non lu",
+      "navNextUnreadDescription": "Quand Messagerie, Chat ou Tâches est déjà affiché, un nouveau clic sur son icône ouvre le plus ancien message non lu, la discussion qui attend depuis le plus longtemps ou le tableau suivant avec des modifications, et les clics suivants les parcourent. Un double-clic compte pour un seul clic. Désactivé, l’icône affiche seulement sa vue.",
       "snooze": "Mettre des e-mails en attente",
       "snoozeDescription": "La mise en attente masque un e-mail jusqu’à plus tard ; il revient non lu avec une notification.",
       "snoozeOpen": "Ouvrir En attente",
@@ -1411,6 +1413,11 @@
         "description": "Ouvrir le message suivant ou revenir à la liste",
         "keywords": "supprimer, indésirable, spam, suivant, liste, fermer"
       },
+      "navNextUnread": {
+        "label": "Cliquer à nouveau pour le prochain non lu",
+        "description": "Un nouveau clic sur Messagerie, Chat ou Tâches ouvre le prochain non lu",
+        "keywords": "prochain non lu, icône messagerie, ouvrir le plus ancien non lu, toucher à nouveau, cliquer à nouveau, icône chat, icône tâches, double-clic"
+      },
       "quickFilters": {
         "label": "Filtres rapides",
         "description": "Boutons au-dessus de la liste des messages : non lus, suivis, pièces jointes",
@@ -1876,6 +1883,11 @@
         "description": "Enregistrer les numérisations et photos de documents en PDF consultables",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf consultable, numérisation, archive, couche de texte"
       },
+      "scanFolders": {
+        "label": "Dossiers de scan",
+        "description": "Dossiers et étiquettes pour les scans, et raccourcis sur l’icône de l’app",
+        "keywords": "dossiers de scan, scanner, scan, préréglages, raccourci, raccourcis, perso, entreprise, étiquette, écran d’accueil"
+      },
       "activityLog": {
         "label": "Journal d'activité",
         "description": "Ce que Rave a fait pour vous : relèves, nettoyage et déplacements dans vos autres comptes",
@@ -2145,6 +2157,21 @@
         "label": "Ajouter un serveur sortant (SMTP)",
         "description": "Une adresse qui envoie via Mailgun, votre fournisseur ou un autre serveur SMTP",
         "keywords": "smtp, serveur sortant, envoyer via, envoyer en tant que, smtp externe, ajouter un serveur"
+      },
+      "filesRetention": {
+        "label": "Verrous de conservation",
+        "description": "Dossiers qui conservent leurs fichiers pendant des années",
+        "keywords": "conservation, conserver des années, comptabilité, archive, reçus, verrou, rétention, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Doublons",
+        "description": "Le même fichier ajouté deux fois",
+        "keywords": "doublon, même fichier, copie, déjà présent, duplicate"
+      },
+      "filesViews": {
+        "label": "Vues enregistrées",
+        "description": "Recherches de Fichiers enregistrées sous un nom",
+        "keywords": "vue enregistrée, recherche enregistrée, dossier intelligent, dossier virtuel, filtre, saved view"
       },
       "documentFields": {
         "label": "Champs de document",
@@ -2773,7 +2800,14 @@
       "revokeAndRemoveUser": "Révoquer et supprimer l'utilisateur",
       "invitationRevokedUserRemoved": "Invitation pour {login} révoquée et compte utilisateur supprimé.",
       "invitationRevokedUserKept": "Invitation de {login} révoquée. Le compte utilisateur a été conservé, car il a déjà été utilisé (connexion ou données).",
-      "invitationRevokedUserKeptUnchecked": "Invitation de {login} révoquée. Le compte utilisateur a été conservé, car Rave n'a pas pu vérifier s'il a déjà été utilisé."
+      "invitationRevokedUserKeptUnchecked": "Invitation de {login} révoquée. Le compte utilisateur a été conservé, car Rave n'a pas pu vérifier s'il a déjà été utilisé.",
+      "retentionLocks": "Verrous de conservation",
+      "retentionLocksTitle": "Verrous de conservation de {login}",
+      "retentionLocksDescription": "Dossiers qui conservent leurs fichiers pendant un nombre d’années. Lever un verrou permet à l’utilisateur de supprimer à nouveau ces fichiers ; il le voit dans son journal d’activité.",
+      "retentionLocksEmpty": "Aucun dossier n’a de verrou de conservation.",
+      "liftRetention": "Lever",
+      "confirmLiftRetention": "Lever le verrou de conservation sur {path} pour {login} ? Ses fichiers pourront alors être supprimés.",
+      "retentionLiftedToast": "Verrou de conservation sur {path} levé"
     },
     "appTokens": {
       "title": "Jetons d’application",
@@ -3512,6 +3546,43 @@
       "searchablePdf": "Rendre les numérisations consultables",
       "searchablePdfHint": "Quand Rave lit le texte d’une numérisation ou d’une photo d’un document, il l’enregistre comme un PDF dans lequel vous pouvez chercher et copier du texte, en tant que nouvelle version : les pages restent identiques, avec le texte dessus. Une photo devient un PDF (recu.jpg devient recu.pdf). L’original reste la version précédente, conservée définitivement ; restaurez-la pour le récupérer. Pour les fichiers ajoutés ou modifiés après l’activation.",
       "searchablePdfNoOcr": "Nécessite la reconnaissance de texte (OCR), désactivée sur ce serveur : rien n’est créé tant qu’un administrateur ne l’active pas.",
+      "scanFolders": {
+        "title": "Dossiers de scan",
+        "description": "Où va un scan en un geste, par exemple Perso et Entreprise : un dossier de Mes fichiers et, si vous voulez, une étiquette pour chaque fichier du scan.",
+        "add": "Ajouter un dossier de scan",
+        "empty": "Aucun dossier de scan pour l’instant. Ajoutez-en un pour enregistrer vos scans dans un dossier en un geste.",
+        "full": "Au plus {max} dossiers de scan",
+        "moveUp": "Monter {name}",
+        "moveDown": "Descendre {name}",
+        "edit": "Modifier {name}",
+        "remove": "Retirer {name}",
+        "folderGone": "Dossier supprimé : choisissez-en un autre",
+        "appHint": "Dans l’app Android, chaque dossier de scan est aussi un raccourci sur l’icône de l’app (appui long) : il scanne directement dans ce dossier, et vous pouvez le faire glisser sur l’écran d’accueil.",
+        "addTitle": "Ajouter un dossier de scan",
+        "editTitle": "Modifier le dossier de scan",
+        "name": "Nom",
+        "namePlaceholder": "Perso",
+        "folder": "Dossier",
+        "tag": "Étiquette",
+        "noTag": "Aucune étiquette",
+        "newTag": "Nouvelle étiquette…",
+        "newTagName": "Nom de la nouvelle étiquette",
+        "createTag": "Créer",
+        "tagHint": "Ajoutée à chaque fichier d’un scan enregistré ici.",
+        "chooseFolder": "Dossier pour les scans",
+        "useFolder": "Utiliser ce dossier"
+      },
+      "archive": "Comptabilité et archives",
+      "retention": "Verrous de conservation",
+      "retentionHint": "Dossiers qui conservent leurs fichiers pendant un nombre d’années. À régler dans les détails d’un dossier (Conserver les fichiers…).",
+      "retentionNone": "Aucun dossier n’a de verrou de conservation.",
+      "retentionSince": "depuis le {date}",
+      "retentionInTrash": "dans la corbeille",
+      "duplicates": "Doublons",
+      "duplicatesHint": "Quand vous envoyez ou enregistrez un fichier que Fichiers a déjà (le même contenu), Rave indique où il se trouve et demande avant d’ajouter une seconde copie. Les règles de filtre et les imports ignorent ces fichiers et les comptent. Par WebDAV, la copie demandée est enregistrée, comme sur n’importe quel disque.",
+      "views": "Vues enregistrées",
+      "viewsHint": "Recherches de Fichiers enregistrées sous un nom, dans la barre latérale de Fichiers. Enregistrez-en une avec le signet à côté de la recherche.",
+      "viewsNone": "Aucune vue enregistrée pour l’instant.",
       "docFields": {
         "title": "Champs de document",
         "description": "Types de document, correspondants et champs personnalisés pour décrire vos documents, comme dans Paperless. Définissez-les dans les détails d’un fichier ou sur plusieurs fichiers depuis la sélection. Recherchez avec type:, correspondent:, field:, asn:, amount> et date:.",
@@ -3631,7 +3702,8 @@
         "quiet": "Vérifications calmes",
         "invitations": "Invitations",
         "calendarMail": "Réponses d'agenda",
-        "newAccess": "Nouvel accès"
+        "newAccess": "Nouvel accès",
+        "fileRetention": "Verrou de conservation"
       },
       "triggers": {
         "auto": "automatique",
@@ -3640,7 +3712,8 @@
         "retry": "nouvel essai",
         "resume": "repris",
         "localMove": "vous l'avez déplacé ici",
-        "settings": "réglages du compte"
+        "settings": "réglages du compte",
+        "admin": "un administrateur"
       },
       "outcomes": {
         "ok": "Terminé",
@@ -3692,7 +3765,11 @@
         "calendarRefused": "{method} pas du bon expéditeur, ignoré",
         "calendarStale": "{method} plus ancien que l'agenda, ignoré",
         "calendarIgnored": "{method} ignoré",
-        "newAccess": "Type : {kind}"
+        "newAccess": "Type : {kind}",
+        "retentionSet": "Conserver les fichiers {years, plural, one {# an} other {# ans}}",
+        "retentionChanged": "De {from} à {to} ans",
+        "retentionOff": "Désactivé (était de {from} ans)",
+        "retentionLifted": "Levé par un administrateur (était de {from} ans)"
       },
       "retention": {
         "title": "Historique",
@@ -3964,6 +4041,7 @@
       "cc": "Cc :",
       "via": "via <name>{account}</name>",
       "undisclosed": "destinataires non divulgués",
+      "received": "Reçu {date}",
       "date": "Date :",
       "subject": "Objet :"
     },
@@ -4884,6 +4962,9 @@
       "mailImportNoRoom": "Il n’y a pas assez de place : sur le disque du serveur pour le fichier, ou dans votre boîte pour ses e-mails.",
       "mailImportBusy": "Un autre import d’e-mails est en cours. Un seul à la fois ; arrêtez-le ou attendez qu’il soit terminé.",
       "mailImportUpload": "L’envoi n’a pas abouti. Choisissez à nouveau le fichier pour reprendre là où il s’est arrêté.",
+      "filesDuplicate": "Déjà dans Fichiers : {detail}",
+      "filesRetained": "Un verrou de conservation le garde jusqu’au {detail} : il ne peut pas être supprimé ni sorti de son dossier avant.",
+      "filesRetentionFolderOnly": "Seul un dossier peut conserver ses fichiers pendant un nombre d’années.",
       "docNameTaken": "« {detail} » est déjà dans la liste.",
       "docAsnTaken": "Cet ASN est déjà sur « {detail} »."
     }
@@ -6992,7 +7073,11 @@
       "busy": "Un scan est déjà ouvert.",
       "unsupported": "Ce téléphone ne peut pas scanner (pas d’app appareil photo).",
       "tooLarge": "Le scan est trop volumineux (50 Mo au maximum).",
-      "failed": "Le scan n’a pas pu être lu. Réessayez."
+      "failed": "Le scan n’a pas pu être lu. Réessayez.",
+      "presets": "Dossiers de scan",
+      "anotherFolder": "Autre dossier",
+      "saveTo": "Enregistrer dans {name}",
+      "taggedWith": "Étiqueté {tag}"
     },
     "cannotMoveIntoItself": "Un dossier ne peut pas être déplacé dans lui-même ni dans un dossier qu’il contient.",
     "saveToFilesTitle": "Enregistrer dans Fichiers",
@@ -7171,7 +7256,11 @@
       "conflictMessage": "« {name} » existe déjà. Que faire de celui-ci, et des autres noms déjà pris dans cette importation ?",
       "conflictSkip": "Les ignorer",
       "conflictVersion": "Nouvelle version",
-      "conflictRename": "Garder les deux"
+      "conflictRename": "Garder les deux",
+      "alreadyIn": "Déjà dans Fichiers : {path}",
+      "openExisting": "Ouvrir",
+      "uploadAnyway": "Envoyer quand même",
+      "someDuplicates": "{count, plural, one {# fichier déjà dans Fichiers} other {# fichiers déjà dans Fichiers}}"
     },
     "search": {
       "placeholder": "Rechercher des fichiers",
@@ -7184,7 +7273,8 @@
         "content": "Un mot dans le texte du fichier",
         "in": "Dans un dossier (son chemin), ou dans la corbeille",
         "size": "Plus grand ou plus petit qu’une taille (k, M, G)",
-        "date": "Modifié après ou avant une date"
+        "date": "Modifié après ou avant une date",
+        "sort": "L’ordre des résultats (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} sur {total}",
@@ -7298,7 +7388,8 @@
         "unsafePath": "un chemin hors de l’archive (refusé)",
         "encrypted": "chiffré",
         "link": "un lien",
-        "failed": "en échec"
+        "failed": "en échec",
+        "duplicate": "déjà dans Fichiers (même contenu)"
       },
       "connectedDrive": "Google Drive est connecté pour {email}. Vous pouvez l'importer maintenant.",
       "noDriveGranted": "Google n'a pas accordé l'accès à Drive. Connectez-vous de nouveau et cochez la case de vos fichiers Google Drive.",
@@ -7431,6 +7522,51 @@
     "linkToFileHint": "Un lien vers le fichier dans Fichiers l’ouvre tel qu’il est alors, même après des modifications ; Joindre garde le fichier dans la note tel qu’il est maintenant",
     "pickFile": "Choisir un fichier dans Fichiers",
     "pickConfirm": "Choisir",
+    "tagFailed": "Envoyé, mais l’étiquette n’a pas pu être ajoutée : {error}",
+    "saveAnyway": "Enregistrer quand même",
+    "keptByRetention": "{count, plural, one {# élément reste dans la corbeille : un verrou de conservation le garde} other {# éléments restent dans la corbeille : un verrou de conservation les garde}}",
+    "retention": {
+      "title": "Verrou de conservation",
+      "none": "Aucun verrou de conservation",
+      "keptYears": "{years, plural, one {Conserve les fichiers # an} other {Conserve les fichiers # ans}}",
+      "set": "Conserver les fichiers…",
+      "change": "Modifier",
+      "lockedHint": "Les fichiers ici ne peuvent pas être supprimés ni sortis du dossier avant la fin de l’année de leur ajout, plus ces années. Renommer et ajouter des versions reste possible.",
+      "heldUntil": "Conservé par un verrou de conservation jusqu’au {date}",
+      "dialogTitle": "Verrou de conservation de {name}",
+      "dialogDescription": "Conserver le contenu de ce dossier, sous-dossiers compris, pendant un nombre d’années, comme l’exigent les règles comptables.",
+      "off": "Aucun verrou de conservation",
+      "keepFor": "Conserver les fichiers pendant un nombre d’années",
+      "years": "Années (1 à 30)",
+      "rules": "Chaque fichier est conservé jusqu’à la fin de l’année de son ajout, plus ces années : un reçu ajouté en mars 2026 avec 7 ans est conservé jusqu’à fin 2033. D’ici là, il ne peut être ni supprimé, ni sorti du dossier, ni privé de ses anciennes versions. Renommer et ajouter des versions reste possible.",
+      "shorterNeedsPassword": "Une durée plus courte ou aucun verrou redemande votre mot de passe, et la modification apparaît dans votre journal d’activité.",
+      "setToast": "{name} conserve ses fichiers {years, plural, one {# an} other {# ans}}",
+      "offToast": "Verrou de conservation de {name} désactivé",
+      "reauthTitle": "Confirmez que c’est vous",
+      "reauthDescription": "Saisissez à nouveau votre mot de passe, et votre deuxième étape si vous en avez une, pour conserver des fichiers moins longtemps. Cela ne vous sera pas redemandé pendant dix minutes."
+    },
+    "views": {
+      "title": "Vues enregistrées",
+      "save": "Enregistrer comme vue",
+      "saveTitle": "Enregistrer cette recherche comme vue",
+      "saveDescription": "La vue apparaît dans la barre latérale de Fichiers sur tous vos appareils et montre ce qui correspond à la recherche quand vous l’ouvrez.",
+      "name": "Nom",
+      "namePlaceholder": "Reçus 2026",
+      "sort": "Ordre",
+      "sorts": {
+        "relevance": "Meilleure correspondance d’abord",
+        "name": "Nom (A à Z)",
+        "newest": "Les plus récents d’abord",
+        "oldest": "Les plus anciens d’abord",
+        "largest": "Les plus grands d’abord",
+        "smallest": "Les plus petits d’abord",
+        "type": "Par type"
+      },
+      "search": "Recherche :",
+      "folderHint": "Pour limiter la vue à un dossier, mettez in:Dossier/Sous-dossier dans la recherche.",
+      "saved": "Vue « {name} » enregistrée",
+      "remove": "Retirer {name}"
+    },
     "document": {
       "title": "Document",
       "date": "Date",

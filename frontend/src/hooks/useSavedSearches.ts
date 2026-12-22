@@ -11,8 +11,8 @@ export interface SavedSearch {
   query: string;
 }
 
-/** Mail's saved searches (the folder list) or the chat list's saved filters (chips). */
-export type SavedSearchKind = "mail" | "chat";
+/** Mail's saved searches (the folder list), the chat list's saved filters (chips) or Files' saved views (its sidebar). */
+export type SavedSearchKind = "mail" | "chat" | "files";
 
 const keyOf = (kind: SavedSearchKind) => (kind === "mail" ? ["saved-searches"] : ["saved-searches", kind]);
 const suffix = (kind: SavedSearchKind) => (kind === "mail" ? "" : `?kind=${kind}`);

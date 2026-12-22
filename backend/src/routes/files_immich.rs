@@ -183,6 +183,11 @@ pub struct ImmichSaveBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub image_ops: Option<Vec<ImageOp>>,
+    /// Save even when the same bytes are a file in My files already
+    /// (else 409 `FILES_DUPLICATE` with that file as `existing`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub allow_duplicate: Option<bool>,
 }
 
 fn coded(status: StatusCode, code: &'static str, message: &str) -> AppError {
@@ -465,6 +470,7 @@ pub async fn save(Extension(session): Extension<SessionState>, services: AppServ
         image_ops: body.image_ops,
         source: format!("immich:{}", asset.id),
         default_folder: super::files::SAVED_FROM_IMMICH,
+        dedupe: body.allow_duplicate != Some(true),
     };
     if what.image_ops.is_some() {
         let max = crate::files::max_upload_bytes(&services.config).min(MAX_EDIT_BYTES);

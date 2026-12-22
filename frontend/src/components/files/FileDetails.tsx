@@ -20,6 +20,7 @@ import { formatDateTime } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { FileEntry, FileVersionEntry } from "@/types/files";
+import { RetentionSection } from "./FolderRetention";
 import { DocumentSection } from "./DocumentSection";
 import { FileTags, FileTypeIcon, TagMenu, fileSize, useFileTypeLabel } from "./parts";
 
@@ -201,6 +202,7 @@ export function FileDetails({ id, onClose, className }: { id: number; onClose?: 
             </>
           )}
         </dl>
+        <RetentionSection file={file} />
         {file.source === "attachment" && (
           <section>
             <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("source")}</h3>

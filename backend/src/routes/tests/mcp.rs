@@ -4635,6 +4635,22 @@ async fn agents_read_document_fields_and_set_them_only_with_files_write() {
     assert!(d.summary.asn.is_none() && d.fields.is_empty());
 }
 
+#[tokio::test]
+async fn agents_cannot_move_a_file_out_of_a_retention_lock() {
+    let e = env(Setup { scopes: "files.read files.write", ..Setup::default() }).await;
+    let (_, text) = tool(&e, "create_folder", json!({ "name": "Bookkeeping" })).await;
+    let books = data_of(&text)["id"].as_i64().unwrap();
+    let (_, text) = tool(&e, "create_text_file", json!({ "name": "ledger.csv", "text": "a,b", "folder_id": books })).await;
+    let ledger = data_of(&text)["id"].as_i64().unwrap();
+    crate::files::retention_lock::set(&e.db(), books, Some(7), crate::files::now()).unwrap();
+    let (err, text) = tool(&e, "move_file", json!({ "file_id": ledger, "folder_id": null })).await;
+    assert!(err && text.contains("retention lock"), "{text}");
+    assert_eq!(crate::files::db::get(&e.db(), ledger).unwrap().parent_id, Some(books));
+    // Renaming in place is fine.
+    let (err, text) = tool(&e, "move_file", json!({ "file_id": ledger, "name": "ledger-2026.csv" })).await;
+    assert!(!err, "{text}");
+}
+
 // ---------------------------------------------------------------------------
 // Notes (notes.read, notes.write)
 // ---------------------------------------------------------------------------

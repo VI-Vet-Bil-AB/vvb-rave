@@ -9,6 +9,8 @@
 //! - [`db`]: the rows (migration V148), one transaction per change.
 //! - [`retention`]: which old versions go; [`maintain`] runs it with the
 //!   trash's 30 days and the stray-file sweeps.
+//! - [`retention_lock`]: a folder's *Keep files for N years* (bookkeeping),
+//!   enforced in [`db`].
 //! - [`marker`]: which `FILES_DIR` belongs to which `DATA_DIR` (Files is
 //!   refused while they do not match).
 //! - [`relocate`]: `rav-email-server files-move`, the stores to `FILES_DIR`.
@@ -40,6 +42,8 @@ pub mod ops;
 pub mod query;
 pub mod relocate;
 pub mod retention;
+pub mod retention_lock;
+pub mod scan_folders;
 pub mod searchable;
 pub mod share_views;
 pub mod sharing;
@@ -83,19 +87,27 @@ pub struct Maintained {
 
 /// Prune old versions, delete what has been in the trash for
 /// [`retention::TRASH_DAYS`], and remove blobs no row uses. Call under the
-/// user's [`store::lock`].
+/// user's [`store::lock`]. What a retention lock holds keeps every version
+/// and stays in the trash ([`retention_lock`]).
 pub fn maintain(conn: &Connection, store: &store::Store, now: i64) -> db::R<Maintained> {
     let mut stmt = conn.prepare(
         "SELECT f.id, f.current_version_id FROM files f WHERE f.kind = 'file'
          AND (SELECT COUNT(*) FROM file_versions v WHERE v.file_id = f.id) > 1",
     )?;
     let files: Vec<(i64, Option<i64>)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+    let mut holds = retention_lock::Holds::load(conn)?;
     let mut drop = Vec::new();
     for (id, current) in files {
+        if !holds.is_empty() && holds.held_until(conn, &db::get(conn, id)?, now)?.is_some() {
+            continue;
+        }
         drop.extend(retention::prune_plan(&db::versions(conn, id)?, current, now));
     }
     let mut gone = db::delete_versions(conn, &drop)?;
-    let old = db::trash_older_than(conn, now - retention::TRASH_DAYS * retention::DAY)?;
+    let mut old = db::trash_older_than(conn, now - retention::TRASH_DAYS * retention::DAY)?;
+    if !holds.is_empty() {
+        old.retain(|id| retention_lock::check_removable(conn, *id, retention_lock::Part::Group, now).is_ok());
+    }
     gone.extend(db::purge(conn, &old)?);
     store::remove_blobs(store, &gone);
     let known = db::blob_shas(conn)?;

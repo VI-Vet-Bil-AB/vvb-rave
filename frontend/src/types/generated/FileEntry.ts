@@ -61,4 +61,15 @@ snippet_highlights?: Array<[number, number]>,
 /**
  * Its document fields (date, correspondent, type, ASN), when any is set.
  */
-document?: DocSummary, };
+document?: DocSummary, 
+/**
+ * A folder's own retention lock: keep what is in it this many years
+ * after the end of the year each file was added.
+ */
+retention_years?: number, 
+/**
+ * A file a retention lock holds: until then (seconds since the epoch)
+ * it cannot be deleted, moved out of its locked folder or have versions
+ * removed.
+ */
+held_until?: number, };

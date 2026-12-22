@@ -345,6 +345,9 @@ impl From<FilesError> for Fail {
             FilesError::NotInTrash => StatusCode::CONFLICT,
             FilesError::OverQuota => StatusCode::INSUFFICIENT_STORAGE,
             FilesError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            // A retention lock: as a read-only file would be (clients show
+            // "permission denied"; nothing is lost).
+            FilesError::Retained(_) => StatusCode::FORBIDDEN,
             FilesError::Db(e) => {
                 tracing::warn!(error = %e, "WebDAV: database error");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -925,8 +928,9 @@ impl Ctx {
         let gone = self
             .db(move |c| {
                 fdb::tx(c, |c| {
+                    // Not held by a retention lock either (`fdb::purge_scratch`).
                     if throwaway(c, id, kind, created_at, now)? {
-                        return fdb::purge(c, &[id]).map(Some);
+                        return fdb::purge_scratch(c, id).map(Some);
                     }
                     fdb::trash(c, id, now).map(|_| None)
                 })
@@ -1009,7 +1013,7 @@ impl Ctx {
                     .db(move |c| {
                         fdb::tx(c, |c| {
                             fdb::version_from(c, dest_id, src_id, CREATED_BY, now)?;
-                            if moving { fdb::retire_moved(c, src_id, now) } else { Ok(Vec::new()) }
+                            if moving { fdb::retire_moved(c, src_id, dest_id, now) } else { Ok(Vec::new()) }
                         })
                     })
                     .await?;

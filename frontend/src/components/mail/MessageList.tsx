@@ -48,6 +48,8 @@ import { mixesAccounts, useMailSourcesState } from "@/hooks/useMailSources";
 import { emptiableKind } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { LIST_CURSOR } from "@/lib/selectionTint";
+import { useFirstRowCursor } from "@/hooks/useFirstRowCursor";
 import { useTranslations } from "@/lib/i18n";
 
 /** Faster than this (about 50 rows a second) the list looks up no sender images. */
@@ -254,6 +256,17 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
     autoOpenMessage(newestUid);
   }, [activeFolder, activeYear, activeSource, listFilters, newestUid, isTagView, isMobile, autoOpenMessage]);
 
+  // Otherwise the list's cursor starts on its first row (after the effect
+  // above, which may have opened the newest message instead).
+  const firstRowReady = isTagView
+    ? !tagQuery.isLoading && !tagQuery.isError && !tagQuery.isPlaceholderData
+    : !folderQuery.isPending && !folderQuery.isError && !showingPrevious;
+  const isOnScreen = useCallback(
+    (uid: number) => messages.some((m) => m.uid === uid && m.folder_name === activeFolder),
+    [messages, activeFolder],
+  );
+  useFirstRowCursor(messages[0], firstRowReady, isOnScreen);
+
   // A row's action menu (long press, right-click, Shift+F10, or a swipe set to Menu).
   const [rowMenu, setRowMenu] = useState<RowMenuTarget | null>(null);
   const closeRowMenu = useCallback(() => setRowMenu(null), []);
@@ -438,8 +451,10 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
   );
   // The open message's own row can still turn up in a later page: the list is
   // newest first, so not once the loaded rows are older than the message.
+  // The list goes by arrival; the reader's `date` is when it was sent, and
+  // `received` is there only when the two are over half an hour apart (#163).
   const lastLoadedDate = messages[messages.length - 1]?.date;
-  const targetDate = Date.parse(openDetail?.date ?? "");
+  const targetDate = openDetail?.received ? Date.parse(openDetail.received) : Date.parse(openDetail?.date ?? "") - 30 * 60 * 1000;
   const lastDate = Date.parse(lastLoadedDate ?? "");
   const pastTarget = !Number.isNaN(targetDate) && !Number.isNaN(lastDate) && lastDate < targetDate;
   const ownRowMayFollow = showingPrevious || (hasNextPage && !pastTarget);
@@ -1094,7 +1109,7 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
                     data-testid="message-list-row-transition"
                     data-row-uid={String(message.uid)}
                     data-row-cursor={isCursor ? "true" : undefined}
-                    className={isCursor ? "ring-2 ring-inset ring-primary/50" : undefined}
+                    className={isCursor ? LIST_CURSOR : undefined}
                     data-row-changed={changedVisibleDelays.has(key) ? "true" : "false"}
                     data-row-stagger-delay={String(staggerDelay)}
                     variants={rowMotionVariants}

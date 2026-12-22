@@ -159,7 +159,7 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
     tabs: [{ id: "notes", requires: "notebook" }],
   },
   {
-    // Files: searchable PDFs of scans (only where Files are on).
+    // Files: searchable PDFs of scans, scan folders (only where Files are on).
     id: "files",
     tabs: [{ id: "files", requires: "files" }],
   },
@@ -287,6 +287,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "reading", id: "setting-darken-light-emails", key: "darkenLightEmails" },
   { tab: "reading", id: "setting-mark-read", key: "markRead" },
   { tab: "reading", id: "setting-after-delete", key: "afterDelete" },
+  { tab: "reading", id: "setting-nav-next-unread", key: "navNextUnread" },
   { tab: "reading", id: "setting-quick-filters", key: "quickFilters" },
   { tab: "reading", id: "setting-sender-images", key: "senderImages" },
   { tab: "reading", id: "setting-list-avatars", key: "listAvatars" },
@@ -409,6 +410,10 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "notes", id: "setting-notes-export", key: "notesExport", requires: "notebook" },
   // Files
   { tab: "files", id: "setting-searchable-pdf", key: "searchablePdf", requires: "files" },
+  { tab: "files", id: "setting-scan-folders", key: "scanFolders", requires: "files" },
+  { tab: "files", id: "setting-files-retention", key: "filesRetention", requires: "files" },
+  { tab: "files", id: "setting-files-duplicates", key: "filesDuplicates", requires: "files" },
+  { tab: "files", id: "setting-files-views", key: "filesViews", requires: "files" },
   { tab: "files", id: "setting-document-fields", key: "documentFields", requires: "files" },
   { tab: "files", id: "setting-doc-rules", key: "documentRules", requires: "files" },
   { tab: "chat", id: "setting-chat", key: "chat", requires: "chat" },

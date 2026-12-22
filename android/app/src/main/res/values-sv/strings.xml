@@ -103,6 +103,9 @@
     <string name="push_offer_later">Inte nu</string>
     <string name="scan_shortcut">Skanna</string>
     <string name="scan_shortcut_long">Skanna ett dokument</string>
+    <string name="scan_preset_shortcut_long">Skanna till %1$s</string>
+    <string name="scan_preset_shortcut_gone">Skanningsmappen finns inte längre</string>
+    <string name="scan_preset_shortcut_signed_out">Logga in i Rave för att skanna</string>
     <string name="scan_downloading">Hämtar dokumentskannern…</string>
     <string name="scan_page_taken">Sidor hittills: %1$d</string>
     <string name="scan_page_message">Fotografera nästa sida, eller avsluta och spara.</string>

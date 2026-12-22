@@ -14,7 +14,8 @@ import { FileTypeIcon } from "./parts";
  * A folder of My files to move into or save to: its folders are walked
  * down by a click, back up by the path; a new folder can be made where one
  * is. `exclude`: folders that cannot be chosen (one being moved, and so
- * what is in it).
+ * what is in it). With `folder` and `onFolderChange` the caller holds the
+ * folder shown (Save the scan moves it to a scan folder's).
  */
 export function FolderPickerDialog({
   title,
@@ -26,6 +27,8 @@ export function FolderPickerDialog({
   pending = false,
   children,
   testId = "folder-picker",
+  folder,
+  onFolderChange,
 }: {
   title: string;
   /** The button's text, or a text for the folder chosen. */
@@ -38,10 +41,19 @@ export function FolderPickerDialog({
   /** More fields above the folders (Save to Files: the name). */
   children?: ReactNode;
   testId?: string;
+  /** The folder shown, when the caller holds it. */
+  folder?: number | null;
+  /** The user went to another folder. */
+  onFolderChange?: (folder: number | null) => void;
 }) {
   const t = useTranslations("files");
   const tc = useTranslations("common");
-  const [at, setAt] = useState<number | null>(initial);
+  const [own, setOwn] = useState<number | null>(initial);
+  const at = folder === undefined ? own : folder;
+  const setAt = (next: number | null) => {
+    if (folder === undefined) setOwn(next);
+    onFolderChange?.(next);
+  };
   const { data, isLoading } = useFileList(at);
   const folders = (data?.items ?? []).filter((f) => f.kind === "folder");
   const path = data?.path ?? [];
