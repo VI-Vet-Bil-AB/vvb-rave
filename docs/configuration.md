@@ -57,7 +57,7 @@ The essentials:
 | `DOVEADM_API_KEY`            | none          | The doveadm API key itself, instead of a file |
 | `SSO_INTROSPECT_BIND`        | none          | Bind address for Rave's internal SSO mailbox-token introspection listener (for the bundled Dovecot). The stack sets `0.0.0.0:3002` (internal network only, not published); the all-in-one image and the LXC install set `127.0.0.1:3002`. Unset: SSO sign-in and mailbox XOAUTH2 are off (provider setup and linking still work). See [docs/sso.md](sso.md) |
 | `SSO_INTROSPECT_SECRET_FILE` | none          | File with the shared secret Dovecot sends as HTTP Basic auth to the internal SSO listener (the stack, all-in-one image and LXC install generate `/etc/dovecot/auth/sso-introspect.key` or `/data/auth/sso-introspect.key` and set this). Read on every request |
-| `DISABLE_SSO_ONLY`           | `false`       | Emergency override for the stored *Only allow SSO for authentication* setting (Settings → Security → SSO administration): `true` makes the normal login page and password/passkey sign-in work again without changing the stored setting. Remove it and restart to restore the stored policy. Logs a warning at start when set. See [docs/sso.md](sso.md#sso-only-mode) |
+| `DISABLE_SSO_ONLY`           | `false`       | Emergency override for the stored *Only allow SSO for authentication* setting (Settings → Administration → Single sign-on): `true` makes the normal login page and password/passkey sign-in work again without changing the stored setting. Remove it and restart to restore the stored policy. Logs a warning at start when set. See [docs/sso.md](sso.md#sso-only-mode) |
 | `USER_DELETE_GRACE_DAYS`     | `30`          | Days a user deleted under Administration → Users keeps their mail (and can be restored) before the daily job removes it with their login. `0`: at the next run |
 | `RUST_LOG`                   | `info`        | Log level filter                                                               |
 | `SIEVE_SCRIPT` | none | Edit this server-side script as the filter rules (a name, or `active`). Needs `SIEVE_HOST`. Without it, rules stay in SQLite as upstream. |
@@ -264,7 +264,7 @@ as [CasaOS and ZimaOS](casaos.md), [umbrelOS](umbrel.md), [Unraid](unraid.md),
 ## SSO-only sign-in
 
 An administrator can enable *Only allow SSO for authentication* under
-Settings → Security → SSO administration. It needs a user directory,
+Settings → Administration → Single sign-on. It needs a user directory,
 `WEBAUTHN_RP_ORIGIN` (a public URL), the bundled-Dovecot SSO mailbox path, at
 least one enabled SSO provider, and a session that signed in through SSO as
 an administrator whose link has completed a successful SSO sign-in (linking

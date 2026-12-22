@@ -251,8 +251,8 @@ federated) and [mautrix](https://docs.mau.fi/bridges/) bridges, set up by the st
 3. Rave starts with `MATRIX_MODE=internal`, the homeserver at `http://127.0.0.1:8008` and the
    secrets in `/data/chat/secrets`, as the stack sets them.
 
-Then each user turns chat on under Settings → Chat and adds their networks there
-([docs/chat.md](../../docs/chat.md)). The homeserver and the bridges are reached only from inside
+Then each user turns chat on under Settings → Chat and adds their networks with *+ Add* on
+Settings → Accounts ([docs/chat.md](../../docs/chat.md#signing-in-to-a-network)). The homeserver and the bridges are reached only from inside
 the container; the bridges go out to their networks over the container's own network.
 
 The bridges are the ones the stack and the LXC install run, at the same versions: release

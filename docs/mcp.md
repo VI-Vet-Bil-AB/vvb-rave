@@ -196,8 +196,8 @@ that is only the start of the note's text (what `get_note` shows of a long note,
 unless the agent says it means to cut the end, and every agent write keeps what the note was as a
 revision you can restore. See [Notes](notes.md#ai-agents).
 
-The chat scopes exist only on servers with chat, and Settings → AI
-agents offers them only when chat is set up. Neither is ticked for a new token: chats are
+The chat scopes exist only on servers with chat, and Settings → Apps &
+access offers them only when chat is set up. Neither is ticked for a new token: chats are
 personal (family, friends, work), and *Send chat messages* writes as you on WhatsApp, Slack and
 the other networks, so the form warns when it is ticked.
 
