@@ -202,11 +202,11 @@ where
             Err(PostError::Unauthorized { token }) if !refreshed => {
                 refreshed = true;
                 // Refreshed by another request since: use that token.
-                if client.access_token().is_some_and(|t| t == token) {
-                    if let Err(e) = client.refresh_access_token().await {
-                        tracing::debug!(error = %e, "Chat: no new access token for the upload");
-                        return Err(PostError::Unauthorized { token }.into());
-                    }
+                if client.access_token().is_some_and(|t| t == token)
+                    && let Err(e) = client.refresh_access_token().await
+                {
+                    tracing::debug!(error = %e, "Chat: no new access token for the upload");
+                    return Err(PostError::Unauthorized { token }.into());
                 }
             }
             Err(PostError::RateLimited(after)) if !waited => {
