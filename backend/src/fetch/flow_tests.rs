@@ -2139,3 +2139,113 @@ async fn nothing_is_logged_for_a_removed_account() {
     alog::record_quiet(&svc.db, USER, &account, "INBOX").await;
     assert!(activity(&svc).await.is_empty());
 }
+
+// --- Spam scanning (RSPAMD_SCAN, `spam_scan`) -------------------------------
+
+/// A service that scans with the mock Rspamd at `url`.
+fn scanning(svc: FetchService, url: &str) -> FetchService {
+    FetchService { spam_scan: Some(Arc::new(spam_scan::Scanner::new(url, Duration::from_millis(500)))), ..svc }
+}
+
+#[tokio::test]
+async fn scanned_inbox_mail_gets_rspamds_verdict_and_never_the_senders() {
+    let e = env();
+    let (url, seen) = spam_scan::mock::serve(spam_scan::mock::Answer::Verdict(12.0, "add header")).await;
+    let remote = FakeRemote::gmail();
+    let local = Arc::new(MockImapClient::new());
+    let svc = scanning(service_with(Arc::clone(&e.db), remote.clone(), None, local.clone()), &url);
+    svc.note_session(USER, local_creds());
+    cache(&svc, "Junk", 1, "<unrelated@x>").await;
+    let account = add_account(&svc, fields(true, None)).await;
+    assert!(account.spam_scan, "on for every account");
+    run_account(&svc, USER, &account).await.unwrap();
+
+    // A sender's own copies of the headers ("not spam") go.
+    remote.add("INBOX", Some("<one@x>"), "Cheap pills\r\nX-Rave-Spam: No\r\nX-Rave-Spam-Score: -100", 0, &[]);
+    remote.add("[Gmail]/Spam", Some("<spam@x>"), "Spam\r\nX-Rave-Spam: No", 0, &[]);
+    assert_eq!(run_account(&svc, USER, &account).await.unwrap().fetched, 2);
+
+    let appended = local.appended_dated.lock().unwrap().clone();
+    let inbox = String::from_utf8_lossy(&appended.iter().find(|a| a.0 == "INBOX").unwrap().1).to_string();
+    assert!(
+        inbox.starts_with("X-Rave-Spam: Yes\r\nX-Rave-Spam-Score: 12.00 (rspamd: add header)\r\nX-Rave-Fetched-From: Gmail\r\nX-Rave-Fetch-Token: "),
+        "{inbox}"
+    );
+    assert_eq!(inbox.matches("X-Rave-Spam").count(), 2, "only Rave's: {inbox}");
+    assert!(inbox.contains("Subject: Cheap pills\r\n") && inbox.ends_with("\r\nHello\r\n"), "subject and body as they were: {inbox}");
+    // Only the inbox message was scanned, as it came from the source.
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "the source's spam folder is not scanned");
+    let (from, rcpt, body) = &seen[0];
+    assert_eq!((from.as_deref(), rcpt.as_deref()), (None, Some("anna@here")));
+    let body = String::from_utf8_lossy(body);
+    assert!(body.starts_with("From: Sender") && !body.contains("X-Rave"), "{body}");
+    // Remote spam: no verdict, and the sender's header is gone there too.
+    let junk = String::from_utf8_lossy(&appended.iter().find(|a| a.0 == "Junk").unwrap().1).to_string();
+    assert!(junk.starts_with("X-Rave-Fetched-From: Gmail\r\n") && !junk.contains("X-Rave-Spam"), "{junk}");
+    // The verdict alone moves nothing and reports nothing: delivered to INBOX.
+    assert_eq!(ledger(&svc).await.iter().filter(|l| l.2 == "append").count(), 2);
+}
+
+#[tokio::test]
+async fn ham_over_lmtp_says_no_below_the_flags() {
+    let e = env();
+    let (url, _) = spam_scan::mock::serve(spam_scan::mock::Answer::Verdict(-1.25, "no action")).await;
+    let (port, mut rx) = lmtp::tests::fake_server("250 2.0.0 Saved\r\n").await;
+    let remote = FakeRemote::gmail();
+    let lmtp = LmtpTarget { host: "127.0.0.1".into(), port, recipient: "{login}".into() };
+    let svc = scanning(service(Arc::clone(&e.db), remote.clone(), Some(lmtp)), &url);
+    let account = add_account(&svc, fields(false, None)).await;
+    run_account(&svc, USER, &account).await.unwrap();
+    remote.add("INBOX", Some("<ham@x>"), "Lunch?", 0, &["\\Seen"]);
+    assert_eq!(run_account(&svc, USER, &account).await.unwrap().fetched, 1);
+    let (_, data) = rx.recv().await.unwrap();
+    let text = String::from_utf8_lossy(&data);
+    assert!(
+        text.starts_with("X-Rave-Flags: seen\r\nX-Rave-Spam: No\r\nX-Rave-Spam-Score: -1.25 (rspamd: no action)\r\nX-Rave-Fetched-From: Gmail\r\n"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn rspamd_down_or_slow_delivers_unscanned() {
+    for url in [
+        spam_scan::mock::closed().await,
+        spam_scan::mock::serve(spam_scan::mock::Answer::Slow(Duration::from_secs(5))).await.0,
+        spam_scan::mock::serve(spam_scan::mock::Answer::Status(503)).await.0,
+    ] {
+        let e = env();
+        let remote = FakeRemote::new();
+        let local = Arc::new(MockImapClient::new());
+        let svc = scanning(service_with(Arc::clone(&e.db), remote.clone(), None, local.clone()), &url);
+        svc.note_session(USER, local_creds());
+        let account = add_account(&svc, fields(false, None)).await;
+        run_account(&svc, USER, &account).await.unwrap();
+        remote.add("INBOX", Some("<one@x>"), "One\r\nX-Rave-Spam: Yes", 0, &[]);
+        assert_eq!(run_account(&svc, USER, &account).await.unwrap().fetched, 1, "{url}");
+        let appended = local.appended_dated.lock().unwrap().clone();
+        let text = String::from_utf8_lossy(&appended[0].1).to_string();
+        assert!(text.starts_with("X-Rave-Fetched-From: Gmail\r\n") && !text.contains("X-Rave-Spam"), "{text}");
+        assert_eq!(svc.spam_scan.as_ref().unwrap().stats.failed.load(std::sync::atomic::Ordering::Relaxed), 1);
+    }
+}
+
+#[tokio::test]
+async fn an_account_turned_off_is_not_scanned() {
+    let e = env();
+    let (url, seen) = spam_scan::mock::serve(spam_scan::mock::Answer::Verdict(20.0, "reject")).await;
+    let remote = FakeRemote::new();
+    let local = Arc::new(MockImapClient::new());
+    let svc = scanning(service_with(Arc::clone(&e.db), remote.clone(), None, local.clone()), &url);
+    svc.note_session(USER, local_creds());
+    let id = add_account(&svc, fields(false, None)).await.id;
+    db::pool::with_user_db(&svc.db, USER, move |c| fa::spam_scan::set(c, id, false).map_err(|e| e.to_string())).await.unwrap();
+    let account = svc.load(USER, id).await.unwrap();
+    assert!(!account.spam_scan);
+    run_account(&svc, USER, &account).await.unwrap();
+    remote.add("INBOX", Some("<one@x>"), "One\r\nX-Rave-Spam: Yes", 0, &[]);
+    assert_eq!(run_account(&svc, USER, &account).await.unwrap().fetched, 1);
+    assert!(seen.lock().unwrap().is_empty(), "never sent to Rspamd");
+    let text = String::from_utf8_lossy(&local.appended_dated.lock().unwrap()[0].1).to_string();
+    assert!(!text.contains("X-Rave-Spam"), "and no sender's copy either: {text}");
+}

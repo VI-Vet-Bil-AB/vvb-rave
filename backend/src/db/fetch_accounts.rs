@@ -49,6 +49,55 @@ pub struct FetchAccount {
     /// The colour of the account's dot in the inbox (kept in user_meta, see
     /// `colour`): one of `colour::NAMED` or `colour::NONE`; `None`: automatic.
     pub colour: Option<String>,
+    /// Scan its fetched inbox mail for spam when the server scans (kept in
+    /// user_meta, see `spam_scan`); on unless the user turned it off.
+    pub spam_scan: bool,
+}
+
+/// Which accounts' fetched mail is left unscanned when the server scans for
+/// spam (RSPAMD_SCAN, see `crate::fetch::spam_scan`). Kept in `user_meta`, no
+/// column: one key, `fetch.spam_scan_off`, holds a JSON list of the ids of
+/// the accounts the user turned it off for, so every account, a new one
+/// too, is scanned until then.
+pub mod spam_scan {
+    use std::collections::HashSet;
+
+    use rusqlite::{Connection, OptionalExtension};
+
+    const META_KEY: &str = "fetch.spam_scan_off";
+
+    /// The accounts not scanned. A broken value reads as none (all scanned).
+    pub fn off(conn: &Connection) -> Result<HashSet<i64>, rusqlite::Error> {
+        let raw: Option<String> = conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [META_KEY], |r| r.get(0)).optional()?;
+        Ok(raw.and_then(|r| serde_json::from_str::<Vec<i64>>(&r).ok()).unwrap_or_default().into_iter().collect())
+    }
+
+    fn save(conn: &Connection, ids: &HashSet<i64>) -> Result<(), rusqlite::Error> {
+        if ids.is_empty() {
+            conn.execute("DELETE FROM user_meta WHERE key = ?1", [META_KEY])?;
+            return Ok(());
+        }
+        let mut sorted: Vec<i64> = ids.iter().copied().collect();
+        sorted.sort_unstable();
+        let json = serde_json::to_string(&sorted).unwrap_or_else(|_| "[]".into());
+        conn.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)", [META_KEY, json.as_str()])?;
+        Ok(())
+    }
+
+    /// Turn scanning of an account's mail on or off.
+    pub fn set(conn: &Connection, id: i64, scan: bool) -> Result<(), rusqlite::Error> {
+        let mut ids = off(conn)?;
+        let changed = if scan { ids.remove(&id) } else { ids.insert(id) };
+        if changed {
+            save(conn, &ids)?;
+        }
+        Ok(())
+    }
+
+    /// Forgets a removed account, so an account that gets its id later is scanned.
+    pub fn forget(conn: &Connection, id: i64) -> Result<(), rusqlite::Error> {
+        set(conn, id, true)
+    }
 }
 
 /// The colour of an account's dot on message rows. Kept in `user_meta`, no
@@ -222,6 +271,7 @@ fn row_to_account(row: &rusqlite::Row<'_>) -> rusqlite::Result<FetchAccount> {
         trash_folder: row.get(26)?,
         // Filled in from user_meta by the callers (`with_colours`).
         colour: None,
+        spam_scan: true,
     })
 }
 
@@ -229,14 +279,17 @@ fn err(what: &str) -> impl Fn(rusqlite::Error) -> String + '_ {
     move |e| format!("{what}: {e}")
 }
 
-/// The accounts with their dot colours from user_meta (see `colour`).
+/// The accounts with their dot colours and spam scanning from user_meta
+/// (see `colour` and `spam_scan`).
 fn with_colours(conn: &Connection, mut accounts: Vec<FetchAccount>) -> Result<Vec<FetchAccount>, String> {
     if accounts.is_empty() {
         return Ok(accounts);
     }
     let mut colours = colour::all(conn)?;
+    let unscanned = spam_scan::off(conn).map_err(err("read spam scanning"))?;
     for a in &mut accounts {
         a.colour = colours.remove(&a.id);
+        a.spam_scan = !unscanned.contains(&a.id);
     }
     Ok(accounts)
 }
@@ -449,6 +502,7 @@ pub fn delete_account(conn: &Connection, id: i64) -> Result<bool, String> {
     // The ledger and folder state go with it (ON DELETE CASCADE).
     let n = conn.execute("DELETE FROM fetch_accounts WHERE id = ?1", [id]).map_err(err("delete fetch account"))?;
     colour::forget(conn, id)?;
+    spam_scan::forget(conn, id).map_err(err("delete fetch account"))?;
     // Its Activity log goes too.
     crate::db::activity_log::clear_source(conn, crate::activity_log::source::ACCOUNT, &id.to_string())?;
     Ok(n > 0)
@@ -1189,6 +1243,32 @@ mod tests {
         assert!(r.unwrap());
         assert_eq!(get_account(&b, id).unwrap().unwrap().username, "other@gmail.com");
         assert!(get_folder_state(&b, id, "inbox").unwrap().is_none());
+    }
+
+    #[test]
+    fn every_account_is_scanned_until_turned_off() {
+        let conn = open_test_db();
+        let a = insert_account(&conn, &fields(), b"x", 1).unwrap();
+        let b = insert_account(&conn, &AccountFields { name: "Work".into(), username: "me@example.com".into(), ..fields() }, b"x", 1).unwrap();
+        assert!(get_account(&conn, a).unwrap().unwrap().spam_scan, "on by default");
+        spam_scan::set(&conn, a, false).unwrap();
+        assert!(!get_account(&conn, a).unwrap().unwrap().spam_scan);
+        assert!(get_account(&conn, b).unwrap().unwrap().spam_scan, "only that account");
+        let listed: Vec<(i64, bool)> = list_accounts(&conn).unwrap().into_iter().map(|x| (x.id, x.spam_scan)).collect();
+        assert_eq!(listed, vec![(a, false), (b, true)]);
+        // Saving the other settings leaves it alone.
+        update_account(&conn, a, &AccountFields { name: "Gmail 2".into(), ..fields() }, None, 2).unwrap();
+        assert!(!get_account(&conn, a).unwrap().unwrap().spam_scan);
+        spam_scan::set(&conn, a, true).unwrap();
+        assert!(get_account(&conn, a).unwrap().unwrap().spam_scan);
+        assert!(spam_scan::off(&conn).unwrap().is_empty());
+        // A removed account is forgotten, so one that gets its id later is scanned.
+        spam_scan::set(&conn, b, false).unwrap();
+        delete_account(&conn, b).unwrap();
+        assert!(spam_scan::off(&conn).unwrap().is_empty());
+        // A broken value reads as every account scanned.
+        conn.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES ('fetch.spam_scan_off', 'nonsense')", []).unwrap();
+        assert!(get_account(&conn, a).unwrap().unwrap().spam_scan);
     }
 
     #[test]

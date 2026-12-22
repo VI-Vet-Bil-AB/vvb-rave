@@ -232,6 +232,7 @@ pub async fn fetch_folder(
         local_login: &account.local_login,
         local_creds: local_creds.as_ref(),
         deliver_folder: account.deliver_folder.as_deref().filter(|f| !f.is_empty()),
+        spam_scan: account.spam_scan,
     };
     let mut report = Report::default();
     let mut local_searches = 0usize;

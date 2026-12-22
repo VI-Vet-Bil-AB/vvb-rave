@@ -6693,6 +6693,31 @@
             assert_eq!(list["accounts"], serde_json::json!([]));
         }
 
+        /// Spam scanning: on for every account, turned off per account, kept
+        /// by a save that leaves it out; the list says whether the server scans.
+        #[tokio::test]
+        async fn spam_scanning_is_on_until_an_account_turns_it_off() {
+            let s = setup(true);
+            let (_, list) = call_json(s.app.clone(), "GET", "/api/fetch-accounts", auth(&s), "").await;
+            assert_eq!(list["spam_scan"], false, "this server does not scan");
+            let (_, created) = call_json(s.app.clone(), "POST", "/api/fetch-accounts", auth(&s), NEW).await;
+            let id = created["id"].as_i64().unwrap();
+            assert_eq!(created["spam_scan"], true);
+            let edit = r#"{"name":"Gmail","host":"imap.gmail.com","port":993,"security":"tls","username":"anna@gmail.com"}"#;
+            let (status, updated) = call_json(s.app.clone(), "PUT", &format!("/api/fetch-accounts/{id}"), auth(&s), &edit.replace('{', r#"{"spam_scan":false,"#)).await;
+            assert_eq!((status, &updated["spam_scan"]), (StatusCode::OK, &serde_json::json!(false)), "{updated}");
+            let (_, updated) = call_json(s.app.clone(), "PUT", &format!("/api/fetch-accounts/{id}"), auth(&s), edit).await;
+            assert_eq!(updated["spam_scan"], false, "kept");
+            let (_, list) = call_json(s.app.clone(), "GET", "/api/fetch-accounts", auth(&s), "").await;
+            assert_eq!(list["accounts"][0]["spam_scan"], false);
+            let (_, updated) = call_json(s.app.clone(), "PUT", &format!("/api/fetch-accounts/{id}"), auth(&s), &edit.replace('{', r#"{"spam_scan":true,"#)).await;
+            assert_eq!(updated["spam_scan"], true);
+            // Off from the start.
+            let other = NEW.replace("anna@gmail.com", "anna2@gmail.com").replace('{', r#"{"spam_scan":false,"#);
+            let (status, created) = call_json(s.app.clone(), "POST", "/api/fetch-accounts", auth(&s), &other).await;
+            assert_eq!((status, &created["spam_scan"]), (StatusCode::CREATED, &serde_json::json!(false)), "{created}");
+        }
+
         #[tokio::test]
         async fn the_trash_folder_is_picked_only_when_the_server_marks_none() {
             let s = setup(true);

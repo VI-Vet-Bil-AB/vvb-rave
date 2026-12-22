@@ -674,3 +674,17 @@ async fn the_view_shows_progress_and_the_budget() {
     // Imports are not "not delivered" on the account card.
     assert_eq!(e.q(move |c| Ok(fa::not_delivered(c, id))).await.0, 0);
 }
+
+/// A whole-account import is history: never scanned for spam, even with
+/// scanning on (RSPAMD_SCAN), and it brings no verdict headers.
+#[tokio::test]
+async fn an_import_is_not_scanned_for_spam() {
+    let (url, seen) = super::spam_scan::mock::serve(super::spam_scan::mock::Answer::Verdict(20.0, "reject")).await;
+    let mut e = env(mailbox()).await;
+    e.svc.spam_scan = Some(Arc::new(super::spam_scan::Scanner::new(&url, Duration::from_millis(500))));
+    e.start().await;
+    assert_eq!(e.run(&mut RunState::default()).await, Outcome::Done);
+    assert_eq!(e.appended().len(), 6);
+    assert!(seen.lock().unwrap().is_empty());
+    assert!(e.appended().iter().all(|(_, m, _)| !m.contains("X-Rave-Spam")));
+}
