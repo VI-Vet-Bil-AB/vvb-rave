@@ -9,6 +9,7 @@ import { useMobileNav } from "@/hooks/useMobileNav";
 import { useOpenOldestUnread } from "@/hooks/useNavBadges";
 import { useDisplayPreferences, orderedMobileTabs, useMaxBarTabs } from "@/hooks/useDisplayPreferences";
 import { useComposeStore } from "@/stores/useComposeStore";
+import { useNavDoubleClick } from "@/hooks/useNavDoubleClick";
 import { useIsCompactDesktop } from "@/hooks/useMediaQuery";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
@@ -233,14 +234,18 @@ export function BottomTabBar() {
   const chat = useChatNavBadge();
   const tasks = useTasksNavBadge();
   const openNextChangedBoard = useOpenNextChangedBoard();
+  // Settings → Reading: tapping Mail, Chat or Tasks again opens the next unread (off by default, #164).
+  const nextUnread = useDisplayPreferences().data?.nav_next_unread === true;
+  const doubleClick = useNavDoubleClick();
   const badges: Record<string, TabExtras | undefined> = { mail, chat, calendar: { ...calendar, dot: calendar.state }, tasks };
 
   const handleTab = (tab: string) => {
     switch (tab) {
       case "mail":
-        // From elsewhere: the mail list. In Mail, unread mail: the oldest unread opens
-        // (repeated taps work through it).
-        void ((mail.unread ?? 0) > 0 ? openOldestUnread() : Promise.resolve(false)).then((opened) => {
+        // From elsewhere: the mail list. In Mail, with "open the next unread" on and unread
+        // mail: the oldest unread opens (repeated taps work through it); else back to the list.
+        if (doubleClick("mail")) break;
+        void (nextUnread && (mail.unread ?? 0) > 0 ? openOldestUnread() : Promise.resolve(false)).then((opened) => {
           if (opened) return;
           setViewMode("mail");
           navigateTo("list");
@@ -259,15 +264,18 @@ export function BottomTabBar() {
         setViewMode("notes");
         break;
       case "tasks":
-        // Changed cards on shared boards: in Tasks, the next board with changes opens (repeated taps go through them).
-        if (tasks.unread > 0 && openNextChangedBoard()) break;
+        // Changed cards on shared boards, with "open the next unread" on: in Tasks, the next
+        // board with changes opens (repeated taps go through them).
+        if (doubleClick("tasks")) break;
+        if (nextUnread && tasks.unread > 0 && openNextChangedBoard()) break;
         setViewMode("tasks");
         break;
       case "chat":
         // From elsewhere: the chat list, no chat open (nothing read until one is picked).
-        // In chat, unread chats: the one waiting longest opens (repeated taps work through them);
-        // with none left, a phone goes back to the list.
-        if ((chat.unread ?? 0) > 0 && openNextUnreadChat()) break;
+        // In chat, with "open the next unread" on and unread chats: the one waiting longest opens
+        // (repeated taps work through them). Otherwise a phone goes back to the list.
+        if (doubleClick("chat")) break;
+        if (nextUnread && (chat.unread ?? 0) > 0 && openNextUnreadChat()) break;
         if (viewMode !== "chat" || isMobile) showChatList();
         break;
       case "search":
