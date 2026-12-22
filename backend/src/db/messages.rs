@@ -901,6 +901,70 @@ pub fn record_uncached_body(
     .map_err(|e| format!("Failed to record the message preview: {e}"))
 }
 
+/// `user_meta` key: how far (`messages.rowid`) cached rows have been listed
+/// again by their arrival time ([`relist_by_arrival`]); `done` once all have.
+const META_RELIST_CURSOR: &str = "relist_by_arrival_rowid";
+
+/// List cached mail again by its arrival time (#163), at most `limit` rows a
+/// call: rows cached with an arrival time (`arrived_epoch`, since V133) get
+/// the `date` and `date_epoch` a sync stores now (`effective_date_epoch`), in
+/// place. Rows cached without one keep theirs: a delay of hours hardly moves
+/// mail that old. The search index keeps the time it has until the message
+/// is indexed again. Returns the folders that changed; none once done.
+pub fn relist_by_arrival(conn: &Connection, limit: u32, now: i64) -> Result<Vec<String>, String> {
+    let err = |e: rusqlite::Error| format!("Failed to list mail by arrival: {e}");
+    let cursor: Option<String> = conn
+        .query_row("SELECT value FROM user_meta WHERE key = ?1", [META_RELIST_CURSOR], |r| r.get(0))
+        .optional()
+        .map_err(err)?;
+    if cursor.as_deref() == Some("done") {
+        return Ok(Vec::new());
+    }
+    let from: i64 = cursor.and_then(|c| c.parse().ok()).unwrap_or(0);
+    let tx = crate::db::write_tx(conn).map_err(err)?;
+    let mut changed: Vec<String> = Vec::new();
+    let last = {
+        let mut stmt = tx
+            .prepare_cached(
+                "SELECT rowid, folder, uid, date, date_epoch, arrived_epoch FROM messages
+                 WHERE rowid > ?1 ORDER BY rowid LIMIT ?2",
+            )
+            .map_err(err)?;
+        let rows: Vec<(i64, String, u32, String, i64, Option<i64>)> = stmt
+            .query_map(params![from, limit], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?.unwrap_or_default(), r.get(4)?, r.get(5)?)))
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+        let mut update = tx
+            .prepare_cached("UPDATE messages SET date = ?3, date_epoch = ?4 WHERE folder = ?1 AND uid = ?2")
+            .map_err(err)?;
+        for (_, folder, uid, date, epoch, arrived) in &rows {
+            let Some(arrived) = arrived.filter(|a| *a > 0) else {
+                continue;
+            };
+            let header = parse_date_epoch(date);
+            let listed = effective_date_epoch(header, Some(arrived), now);
+            if listed == *epoch {
+                continue;
+            }
+            let shown = match chrono::DateTime::from_timestamp(listed, 0) {
+                Some(at) if listed != header => at.to_rfc2822(),
+                _ => date.clone(),
+            };
+            update.execute(params![folder, uid, shown, listed]).map_err(err)?;
+            if !changed.contains(folder) {
+                changed.push(folder.clone());
+            }
+        }
+        (rows.len() as u32 == limit).then(|| rows.last().map(|r| r.0)).flatten()
+    };
+    let value = last.map_or_else(|| "done".to_string(), |r| r.to_string());
+    tx.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)", params![META_RELIST_CURSOR, value])
+        .map_err(err)?;
+    tx.commit().map_err(err)?;
+    Ok(changed)
+}
+
 /// Cached messages whose date is to be read again from the server (V109),
 /// per folder, at most `limit`. Rows whose message is gone are dropped first.
 pub fn date_rechecks(conn: &Connection, limit: u32) -> Result<Vec<(String, Vec<u32>)>, String> {
@@ -2332,6 +2396,38 @@ mod tests {
         assert_eq!(effective_date_epoch(now + 2 * H, None, now), now + 2 * H);
         assert_eq!(effective_date_epoch(old, None, now), old);
         assert_eq!(effective_date_epoch(0, None, now), 0);
+    }
+
+    /// Mail cached by its Date before the list went by arrival (#163) is
+    /// listed again at its arrival, a batch at a time, from the cache alone.
+    #[test]
+    fn cached_mail_is_listed_again_by_arrival() {
+        let conn = open_test_db();
+        ensure_folder(&conn, "INBOX");
+        let sent = "Tue, 8 Dec 2026 14:02:00 +0000";
+        let sent_epoch = parse_date_epoch(sent);
+        let arrived = sent_epoch + 11 * 3600 + 29 * 60;
+        let old = "Wed, 1 May 2019 08:00:00 +0000";
+        // 1: held up 11.5 hours; 2: no arrival time cached (before V133);
+        // 3: copied in years after its Date; 4: already by arrival.
+        for (uid, date, arrival) in [(1, sent, Some(arrived)), (2, sent, None), (3, old, Some(arrived)), (4, sent, Some(sent_epoch))] {
+            upsert_message(&conn, "INBOX", uid, UpsertMessageParams { message_id: None, in_reply_to: None, references_header: None, subject: "S", from_address: "carol@example.com", from_name: "", to_json: "[]", cc_json: "[]", date, date_epoch: parse_date_epoch(date), flags_csv: "", size: 1, has_attachments: false, snippet: "", reaction: None }).unwrap();
+            set_arrived(&conn, "INBOX", uid, arrival).unwrap();
+        }
+        let now = arrived + 3600;
+        assert_eq!(relist_by_arrival(&conn, 3, now).unwrap(), vec!["INBOX".to_string()]);
+        let row = |uid: u32| get_single_message(&conn, "INBOX", uid).unwrap().map(|m| (m.date, m.date_epoch)).unwrap();
+        assert_eq!(row(1), (chrono::DateTime::from_timestamp(arrived, 0).unwrap().to_rfc2822(), arrived));
+        assert_eq!(row(2), (sent.to_string(), sent_epoch));
+        assert_eq!(row(3), (old.to_string(), parse_date_epoch(old)));
+        // The last batch finds nothing to change, then it is done.
+        assert!(relist_by_arrival(&conn, 3, now).unwrap().is_empty());
+        assert_eq!(row(4), (sent.to_string(), sent_epoch));
+        let cursor: String = conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [META_RELIST_CURSOR], |r| r.get(0)).unwrap();
+        assert_eq!(cursor, "done");
+        assert!(relist_by_arrival(&conn, 3, now).unwrap().is_empty());
+        let order: Vec<u32> = get_messages(&conn, "INBOX", 0, 10).unwrap().into_iter().map(|m| m.uid).collect();
+        assert_eq!(order, vec![1, 4, 2, 3], "the delayed message first");
     }
 
     #[test]
