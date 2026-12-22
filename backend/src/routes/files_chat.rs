@@ -257,6 +257,7 @@ pub(crate) fn page(docs: impl IntoIterator<Item = ChatDoc>, q: &ChatFilesQuery) 
             path: &room,
             tags: &[],
             from: Some(&from),
+            doc: None,
         });
         if !hit {
             continue;

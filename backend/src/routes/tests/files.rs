@@ -2192,3 +2192,6 @@ async fn save_to_files_from_a_shared_mailbox_needs_membership() {
     let (status, _) = e.json("POST", &image, picture).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[path = "files_docs.rs"]
+mod docs;

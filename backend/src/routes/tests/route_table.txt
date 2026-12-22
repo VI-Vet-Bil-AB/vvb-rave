@@ -294,6 +294,20 @@ PUT /api/fetch-accounts/{id}/trash-folder | restore_sessions csrf auth | rate - 
 GET /api/fetch-accounts/{id}/trash-folders | restore_sessions csrf auth | rate - | demo refused
 GET /api/files | restore_sessions csrf auth files | rate - | demo read
 POST /api/files | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/document-fields | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/document-fields/fields | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/document-fields/fields/{id} | restore_sessions csrf auth files | rate - | demo refused
+PATCH /api/files/document-fields/fields/{id} | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/document-fields/next-asn | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/document-fields/{kind} | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/document-fields/{kind}/{id} | restore_sessions csrf auth files | rate - | demo refused
+PATCH /api/files/document-fields/{kind}/{id} | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/document-rules | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/document-rules | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/document-rules/order | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/document-rules/{id} | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/document-rules/{id} | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/documents/bulk | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/folders | restore_sessions csrf auth files | rate - | demo write cap files 300
 GET /api/files/import | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/import/drive | restore_sessions csrf auth files | rate - | demo refused
@@ -335,8 +349,13 @@ GET /api/files/{id} | restore_sessions csrf auth files | rate - | demo read
 PATCH /api/files/{id} | restore_sessions csrf auth files | rate - | demo write
 GET /api/files/{id}/content | restore_sessions csrf auth files | rate - | demo read
 PUT /api/files/{id}/content | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo read
+PATCH /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/{id}/document/read-date | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/image-edit | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/links | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/{id}/notes | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/{id}/notes/{note} | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/{id}/preview.jpg | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/{id}/preview.pdf | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/{id}/restore | restore_sessions csrf auth files | rate - | demo write

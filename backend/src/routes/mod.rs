@@ -57,6 +57,7 @@ pub mod export_notice;
 pub mod fetch_accounts;
 pub mod files;
 pub mod files_chat;
+pub mod files_docs;
 pub mod files_immich;
 pub mod files_import;
 pub mod files_share;
@@ -221,6 +222,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(calendar_graph::routes())
         .merge(files::routes())
         .merge(files_chat::routes())
+        .merge(files_docs::routes())
         .merge(files_immich::routes())
         .merge(files_import::routes())
         .merge(files_share::routes())

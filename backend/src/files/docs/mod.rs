@@ -14,6 +14,8 @@ pub mod auto;
 pub mod date;
 pub mod rules;
 pub mod store;
+#[cfg(test)]
+mod tests;
 
 use std::collections::HashMap;
 
