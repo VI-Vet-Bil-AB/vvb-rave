@@ -589,7 +589,6 @@
       "tasksInCalendar": "Taken in de agenda",
       "tasksInCalendarDescription": "Taken met een vervaldatum staan op hun dag in de agenda. Zet een lijst uit waarvan de datums alleen herinneringen zijn.",
       "showListInCalendar": "{name} in de agenda tonen",
-      "confirmDisconnect": "{email} ontkoppelen? De agenda's ervan verdwijnen uit Rave.",
       "fetching": "Agenda's ophalen…",
       "primary": "primair",
       "readOnly": "alleen-lezen",
@@ -599,8 +598,6 @@
       "outcomeExpired": "Het inloggen duurde te lang; probeer het opnieuw",
       "outcomeFailed": "Google heeft het inloggen niet geaccepteerd; probeer het opnieuw",
       "outcomeUnavailable": "Google-agenda's zijn niet ingesteld op deze server",
-      "accountsMoved": "Google-agenda's en abonnementen",
-      "accountsMovedHint": "Google-accounts en hun agenda's staan onder <link>Mijn account › Accounts</link>, bij de rest van elk account. Agenda-abonnementen (.ics- en webcal://-adressen) staan op dezelfde pagina, onder de accounts.",
       "ownCalendars": "Je eigen agenda's",
       "ownCalendarsHint": "Maak meer agenda's, bijvoorbeeld een voor het gezin, in Agenda: ‘Nieuwe agenda’ staat onder je agenda's. Deel er een via het ⋯-menu daar en kies ‘Delen…’. Iedereen met wie je deelt heeft een eigen Rave-login nodig en krijgt ‘Lezen’, ‘Lezen en bewerken’ of ‘Alleen beschikbaarheid’.",
       "outcomeConnectedWhat": "{account} gekoppeld: {what}",
@@ -1591,7 +1588,7 @@
       },
       "addAccount": {
         "label": "Account toevoegen",
-        "description": "Een ander account koppelen met het e-mailadres",
+        "description": "Elk soort account: mail, agenda's en contacten, chat, foto's of een andere Rave-mailbox",
         "keywords": "nieuw account, koppelen, inloggen met google, inloggen met microsoft"
       },
       "accountSmtp": {
@@ -1784,6 +1781,111 @@
         "description": "Hoeveel dagen het activiteitenlogboek bewaard blijft",
         "keywords": "bewaartermijn, dagen, geschiedenis"
       },
+      "addGmail": {
+        "label": "Gmail toevoegen",
+        "description": "Mail van een Gmail- of Google Workspace-account, en als je wilt de agenda's, contacten en taken",
+        "keywords": "account toevoegen, koppelen, mail"
+      },
+      "addMicrosoft": {
+        "label": "Outlook of Microsoft 365 toevoegen",
+        "description": "Mail van Outlook.com, Hotmail of Microsoft 365, en als je wilt de agenda",
+        "keywords": "account toevoegen, koppelen, mail"
+      },
+      "addImap": {
+        "label": "Ander mailaccount toevoegen (IMAP)",
+        "description": "Mail ophalen van elke andere mailserver en erdoor versturen",
+        "keywords": "andere mail, werkaccount, eigen domein, account toevoegen"
+      },
+      "addGoogle": {
+        "label": "Google-agenda's en -contacten toevoegen",
+        "description": "De agenda's, contacten, taken of Drive van een Google-account, zonder de mail",
+        "keywords": "google agenda, google contacten, synchroniseren"
+      },
+      "addCaldav": {
+        "label": "Agenda- en contactenaccount toevoegen (CalDAV/CardDAV)",
+        "description": "Agenda's en adresboeken van Nextcloud, iCloud, Fastmail en andere servers",
+        "keywords": "agenda-account, adresboek, contacten"
+      },
+      "addSubscription": {
+        "label": "Abonneren op een agenda (ICS)",
+        "description": "Een agendalink (ICS of webcal), zoals feestdagen of het schema van een team",
+        "keywords": "abonnement, agendalink, feestdagen"
+      },
+      "addImmich": {
+        "label": "Immich koppelen",
+        "description": "Je foto's en albums van een Immich-server",
+        "keywords": "foto's, afbeeldingen, galerij, albums"
+      },
+      "addRave": {
+        "label": "Inloggen op een andere Rave-mailbox",
+        "description": "Een tweede mailbox op deze of een andere Rave-server, te kiezen in het accountmenu",
+        "keywords": "andere mailbox, account wisselen, meerdere accounts"
+      },
+      "addChatWhatsapp": {
+        "label": "WhatsApp toevoegen",
+        "description": "Je chats op WhatsApp in Rave",
+        "keywords": "chat, brug, koppelen, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Signal toevoegen",
+        "description": "Je chats op Signal in Rave",
+        "keywords": "chat, brug, koppelen, signal"
+      },
+      "addChatTelegram": {
+        "label": "Telegram toevoegen",
+        "description": "Je chats op Telegram in Rave",
+        "keywords": "chat, brug, koppelen, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Google Messages toevoegen",
+        "description": "Je chats op Google Messages in Rave",
+        "keywords": "chat, brug, koppelen, google messages"
+      },
+      "addChatSlack": {
+        "label": "Slack toevoegen",
+        "description": "Je chats op Slack in Rave",
+        "keywords": "chat, brug, koppelen, slack"
+      },
+      "addChatFacebook": {
+        "label": "Messenger toevoegen",
+        "description": "Je chats op Messenger in Rave",
+        "keywords": "chat, brug, koppelen, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Instagram toevoegen",
+        "description": "Je chats op Instagram in Rave",
+        "keywords": "chat, brug, koppelen, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "LinkedIn toevoegen",
+        "description": "Je chats op LinkedIn in Rave",
+        "keywords": "chat, brug, koppelen, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Bluesky toevoegen",
+        "description": "Je chats op Bluesky in Rave",
+        "keywords": "chat, brug, koppelen, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "X toevoegen",
+        "description": "Je chats op X in Rave",
+        "keywords": "chat, brug, koppelen, x"
+      },
+      "calendarAccounts": {
+        "label": "Agenda-accounts",
+        "description": "Waar de agenda's vandaan komen: Google, Microsoft, CalDAV en abonnementen, met + Toevoegen",
+        "keywords": "google agenda, abonnement, agenda toevoegen, agenda importeren"
+      },
+      "contactsAccounts": {
+        "label": "Contactenaccounts",
+        "description": "Waar de adresboeken vandaan komen: Google en CardDAV, met + Toevoegen",
+        "keywords": "google contacten, adresboek, contacten toevoegen, contacten importeren"
+      },
+      "chatAccounts": {
+        "label": "Chataccounts",
+        "description": "Je accounts op WhatsApp, Signal, Slack en andere, met + Toevoegen",
+        "keywords": "chat toevoegen, opnieuw inloggen, brug"
+      },
       "sharingOverview": {
         "label": "Delen",
         "description": "Alles wat met je gedeeld is en alles wat je deelt",
@@ -1867,11 +1969,11 @@
     },
     "accounts": {
       "title": "Accounts",
-      "description": "Je mailbox, je andere accounts en de servers waarlangs je e-mail vertrekt, met elk adres en hoe het verzendt.",
+      "description": "Alle accounts die Rave gebruikt, voor e-mail, agenda's, contacten, chat en foto's, in één lijst; daaronder de adressen waarmee je verstuurt en de servers waarlangs ze vertrekken.",
       "loading": "Accounts laden…",
       "loadFailed": "Kan je gekoppelde accounts niet laden.",
-      "connected": "Gekoppelde accounts",
-      "none": "Nog geen gekoppelde accounts. Voeg er een toe met het e-mailadres.",
+      "connected": "Je accounts",
+      "none": "Nog geen andere accounts. Voeg er een toe met + Toevoegen.",
       "addAccount": "Account toevoegen",
       "continue": "Doorgaan",
       "addHint": "Rave zoekt de servers voor het adres op; daarna kies je waarvoor je het account gebruikt en log je één keer in.",
@@ -1895,7 +1997,7 @@
       "identityMade": "Er wordt een afzenderidentiteit voor {email} voor je gemaakt; wijzig de naam, handtekening en Antwoord aan op de kaart.",
       "signIn": "Inloggen",
       "usePassword": "In plaats daarvan een app-wachtwoord gebruiken",
-      "oneSignIn": "Met één keer inloggen krijgt Rave toegang tot zowel de e-mail als de agenda van dit account.",
+      "oneSignIn": "Eén aanmelding geeft Rave toegang tot alles wat hierboven is aangevinkt voor dit account.",
       "addedNoFetch": "Account toegevoegd.",
       "sendNotOn": "Account toegevoegd, maar verzenden via het account kon niet worden ingeschakeld: {reason}",
       "mail": "E-mail",
@@ -2137,6 +2239,16 @@
         "detachRemove": "Uit Rave verwijderen (ze blijven bij Google)",
         "detachRemoveHint": "Je eigen contacten die gekoppeld waren, krijgen hun eigen gegevens terug. Bij Google wordt in geen geval iets verwijderd."
       },
+      "googleCalendar": {
+        "offQuestion": "Stoppen met het synchroniseren van de agenda's van {name}?",
+        "detachLegend": "Wat er met de afspraken in Rave gebeurt",
+        "detachKeep": "De afspraken bewaren in een eigen agenda",
+        "detachKeepHint": "Ze gaan naar een nieuwe agenda met de naam van het account, met tijden, herhalingen en gasten (als tekst). Je kunt hem bewerken; hij wordt niet meer met Google gesynchroniseerd.",
+        "detachRemove": "Uit Rave verwijderen (ze blijven bij Google)",
+        "detachRemoveHint": "Het account blijft gekoppeld voor de andere onderdelen. Bij Google wordt in geen geval iets verwijderd.",
+        "kept": "{count, plural, one {# afspraak} other {# afspraken}} bewaard in de agenda {name}.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "De taken",
       "removeTasksKeep": "De taken in Rave houden",
       "removeTasksRemove": "Uit Rave verwijderen (ze blijven bij Google)",
@@ -2147,7 +2259,66 @@
         "title": "Google Drive",
         "description": "De Drive van dit account importeren in Bestanden, alleen lezen: bij Google verandert niets."
       },
-      "addImmich": "Immich koppelen"
+      "addImmich": "Immich koppelen",
+      "signInError": {
+        "partLogin": "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
+        "partServer": "Rave kon de server niet bereiken. Controleer de servernaam en de poort.",
+        "partTls": "De beveiligde verbinding is mislukt: de versleuteling past niet bij de poort, of het certificaat van de server wordt niet vertrouwd.",
+        "tried": "Geprobeerde gebruikersnaam: {usernames}.",
+        "forms": "Controleer het wachtwoord. Servers verwachten verschillende gebruikersnamen: het volledige adres, alleen het deel vóór de @ of een aliasadres.",
+        "signedInAs": "De server nam het volledige adres niet aan als gebruikersnaam, maar wel ‘{username}’: dat wordt opgeslagen."
+      },
+      "connectedDescription": "Eerst je mailbox op deze server, dan je andere accounts. De labels tonen wat elk account meebrengt; klik op een label om naar de instelling te gaan.",
+      "add": "Toevoegen",
+      "mailboxExplained": "Je mailbox op deze Rave-server: hier staat de e-mail van al je accounts, en hiermee verbinden andere mailapps (IMAPS).",
+      "partMailBoth": "Ontvangt en verzendt",
+      "parts": {
+        "mail": "E-mail",
+        "calendar": "Agenda",
+        "contacts": "Contacten",
+        "tasks": "Taken",
+        "chat": "Chat",
+        "photos": "Foto's"
+      },
+      "chatCardHint": "De chats staan in Chat. Hoe chat zich gedraagt (statusupdates, geschiedenis, zoeken) stel je in onder Instellingen → Chat.",
+      "serviceContactsGoogle": "Google Contacten, in beide richtingen",
+      "serviceTasks": "Taken",
+      "serviceTasksGoogle": "Google Tasks, in beide richtingen",
+      "serviceDrive": "Drive-import",
+      "serviceDriveGoogle": "alleen lezen; pas naar Bestanden gekopieerd als je een import start",
+      "googlePartsNote": "Rave vraagt Google alleen om wat is aangevinkt. Meer kun je later op de kaart van het account toevoegen, en Agenda, Contacten en Taken kun je daar uitzetten zonder het los te koppelen. Drive wordt pas naar Bestanden gekopieerd als je een import start. Google Foto's wordt niet gebruikt.",
+      "chooser": {
+        "title": "Account toevoegen",
+        "description": "Kies op basis van waarvoor je het wilt gebruiken.",
+        "group": {
+          "mail": "E-mail",
+          "calendar": "Agenda en contacten",
+          "chat": "Chat",
+          "photos": "Foto's",
+          "rave": "Een andere Rave-mailbox"
+        },
+        "gmail": "Gmail / Google Workspace",
+        "gmailHint": "E-mail, en agenda's, contacten en taken met dezelfde aanmelding",
+        "microsoft": "Outlook / Microsoft 365",
+        "microsoftHint": "E-mail en agenda",
+        "imap": "Ander e-mailaccount (IMAP)",
+        "imapHint": "Elke provider, met het adres en het wachtwoord",
+        "google": "Google, zonder e-mail",
+        "googleHint": "Agenda's, contacten en taken",
+        "caldav": "CalDAV / CardDAV",
+        "caldavHint": "Nextcloud, iCloud, Fastmail, Radicale en andere agenda- en contactservers",
+        "subscription": "Agenda-abonnement (ICS)",
+        "subscriptionHint": "Het webadres van een agenda, alleen lezen",
+        "chatHint": "Aanmelden met een QR-code of een code uit de app",
+        "immich": "Immich",
+        "immichHint": "Je fotobibliotheek, in Bestanden",
+        "immichConnected": "Gekoppeld",
+        "rave": "Aanmelden bij een andere mailbox",
+        "raveHint": "Een andere mailbox op deze of een andere Rave-server, om tussen te wisselen",
+        "notOnServer": "Niet ingesteld op deze server",
+        "chatOff": "Chat staat uit. Zet het aan onder Instellingen → Chat om WhatsApp, Signal en andere netwerken toe te voegen.",
+        "chatNoBridges": "Op deze server zijn geen chatnetwerken ingesteld. Zie Instellingen → Chat."
+      }
     },
     "admin": {
       "title": "Gebruikers",
@@ -3176,6 +3347,21 @@
         "description": "Oudere items en hun berichtgegevens worden verwijderd. Dat verandert nooit wat er wordt opgehaald, opgeruimd of gespiegeld.",
         "days": "{count, plural, one {# dag} other {# dagen}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Accounts",
+      "none": "Nog geen.",
+      "open": "Beheren in Accounts",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Agenda- en contactenaccount",
+      "kindSubscription": "Abonnement",
+      "calendarDescription": "De agenda's van je Google- en Microsoft-accounts, agenda- en contactenaccounts en abonnementen. Ze worden toegevoegd en beheerd onder Instellingen → Accounts.",
+      "contactsDescription": "De adresboeken van je Google-accounts en agenda- en contactenaccounts. Ze worden toegevoegd en beheerd onder Instellingen → Accounts.",
+      "chatDescription": "Je accounts op WhatsApp, Signal, Slack en andere netwerken. Ze worden toegevoegd en beheerd onder Instellingen → Accounts.",
+      "addCalendar": "Agenda toevoegen",
+      "addContacts": "Contacten toevoegen",
+      "addChat": "Chataccount toevoegen"
     },
     "sharing": {
       "title": "Delen",

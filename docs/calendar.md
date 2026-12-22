@@ -70,7 +70,10 @@ There are two levels:
   (turning it on fetches them again); a CalDAV or Microsoft calendar is no longer synced, its last
   copy kept hidden and brought up to date as soon as it is on again; a subscription keeps being
   refreshed on its schedule, but a failing refresh no longer shows in the calendar's warning bar.
-  Rave's own calendars cannot be turned off.
+  Rave's own calendars cannot be turned off. A Google account's *Calendar* switch on its card in
+  Settings → Accounts turns all its calendars off at once without disconnecting the account, with
+  the choice to keep their events in a calendar of your own (see
+  [Google: tasks, contacts and Drive](other-accounts.md#google-tasks-contacts-and-drive)).
 - **Hidden for now** with **Calendars** in the calendar's toolbar (on phones and narrow windows: in
   the ☰ drawer). It lists the calendars that are on, grouped as *My calendars* (Rave's own), each
   Google, CalDAV and Microsoft account, *Subscriptions* and *Tasks* (the task lists shown in the

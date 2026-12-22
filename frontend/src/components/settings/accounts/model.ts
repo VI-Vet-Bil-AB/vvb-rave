@@ -43,6 +43,36 @@ export function googlePasswordRefused(err: unknown, host: string): boolean {
   return err instanceof ApiRequestError && err.code === "FETCH_AUTH_FAILED" && isGoogleHost(host);
 }
 
+/** Which part of signing in to a mail server failed. */
+export type SignInPart = "login" | "server" | "tls";
+
+const SERVER_CODES = new Set([
+  "SERVER_UNREACHABLE",
+  "SERVER_CONNECTION_REFUSED",
+  "SERVER_TIMEOUT",
+  "SERVER_BAD_RESPONSE",
+  "FETCH_PORT_NOT_ALLOWED",
+  "FETCH_HOST_NOT_ALLOWED",
+]);
+const TLS_CODES = new Set(["SERVER_TLS_FAILED", "FETCH_STARTTLS_FAILED"]);
+
+/**
+ * A failed sign-in in parts: whether the server refused the login, could not
+ * be reached (name or port), or the secure connection failed (TLS, its
+ * certificate); for a refused login, the usernames tried (the server's
+ * `detail`: the one typed, and the part before @ when that was tried too).
+ */
+export function signInFailure(err: unknown): { part: SignInPart | null; tried: string[] } {
+  if (!(err instanceof ApiRequestError) || !err.code) return { part: null, tried: [] };
+  if (err.code === "FETCH_AUTH_FAILED") {
+    const tried = (err.detail ?? "").split(",").map((u) => u.trim()).filter(Boolean);
+    return { part: "login", tried };
+  }
+  if (TLS_CODES.has(err.code)) return { part: "tls", tried: [] };
+  if (SERVER_CODES.has(err.code)) return { part: "server", tried: [] };
+  return { part: null, tried: [] };
+}
+
 /** The cards: one per mail account, then calendar-only Google accounts. */
 export function connectedAccounts(
   mail: FetchAccount[],

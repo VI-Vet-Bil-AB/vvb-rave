@@ -589,7 +589,6 @@
       "tasksInCalendar": "Aufgaben im Kalender",
       "tasksInCalendarDescription": "Aufgaben mit Fälligkeitsdatum erscheinen an ihrem Tag im Kalender. Schalte eine Liste aus, deren Daten nur Erinnerungen sind.",
       "showListInCalendar": "{name} im Kalender anzeigen",
-      "confirmDisconnect": "{email} trennen? Seine Kalender verschwinden aus Rave.",
       "fetching": "Kalender werden abgerufen…",
       "primary": "primär",
       "readOnly": "schreibgeschützt",
@@ -599,8 +598,6 @@
       "outcomeExpired": "Die Anmeldung hat zu lange gedauert; versuch es erneut",
       "outcomeFailed": "Google hat die Anmeldung nicht akzeptiert; versuch es erneut",
       "outcomeUnavailable": "Google-Kalender sind auf diesem Server nicht eingerichtet",
-      "accountsMoved": "Google-Kalender und Abonnements",
-      "accountsMovedHint": "Google-Konten und ihre Kalender findest du unter <link>Mein Konto › Konten</link>, zusammen mit dem Rest jedes Kontos. Kalenderabonnements (.ics- und webcal://-Adressen) sind auf derselben Seite, unter den Konten.",
       "ownCalendars": "Eigene Kalender",
       "ownCalendarsHint": "Weitere Kalender, zum Beispiel einen für die Familie, legst du im Kalender an: „Neuer Kalender“ steht unter deinen Kalendern. Zum Teilen öffnest du dort das ⋯-Menü des Kalenders und wählst „Teilen…“. Alle, mit denen du teilst, brauchen eine eigene Rave-Anmeldung und bekommen „Lesen“, „Lesen und bearbeiten“ oder „Nur frei/gebucht“.",
       "outcomeConnectedWhat": "{account} verbunden: {what}",
@@ -1591,8 +1588,8 @@
       },
       "addAccount": {
         "label": "Konto hinzufügen",
-        "description": "Ein weiteres Konto mit seiner E-Mail-Adresse verbinden",
-        "keywords": "neues Konto, verbinden, mit Google anmelden, mit Microsoft anmelden"
+        "description": "Jede Art von Konto: E-Mail, Kalender und Kontakte, Chat, Fotos oder ein weiteres Rave-Postfach",
+        "keywords": "neues konto, verbinden, mit google anmelden, mit microsoft anmelden"
       },
       "accountSmtp": {
         "label": "Über ein Konto senden",
@@ -1784,6 +1781,111 @@
         "description": "Wie viele Tage das Aktivitätsprotokoll aufbewahrt wird",
         "keywords": "Aufbewahrung, Tage, Verlauf"
       },
+      "addGmail": {
+        "label": "Gmail hinzufügen",
+        "description": "E-Mail eines Gmail- oder Google-Workspace-Kontos, auf Wunsch mit Kalendern, Kontakten und Aufgaben",
+        "keywords": "konto hinzufügen, verbinden, e-mail"
+      },
+      "addMicrosoft": {
+        "label": "Outlook oder Microsoft 365 hinzufügen",
+        "description": "E-Mail von Outlook.com, Hotmail oder Microsoft 365, auf Wunsch mit Kalender",
+        "keywords": "konto hinzufügen, verbinden, e-mail"
+      },
+      "addImap": {
+        "label": "Anderes E-Mail-Konto hinzufügen (IMAP)",
+        "description": "E-Mail von jedem anderen Mailserver abrufen und darüber senden",
+        "keywords": "andere e-mail, arbeitskonto, eigene domain, web.de, konto hinzufügen"
+      },
+      "addGoogle": {
+        "label": "Google-Kalender und -Kontakte hinzufügen",
+        "description": "Kalender, Kontakte, Aufgaben oder Drive eines Google-Kontos, ohne seine E-Mail",
+        "keywords": "google kalender, google kontakte, synchronisieren"
+      },
+      "addCaldav": {
+        "label": "Kalender- und Kontaktkonto hinzufügen (CalDAV/CardDAV)",
+        "description": "Kalender und Adressbücher von Nextcloud, iCloud, Fastmail und anderen Servern",
+        "keywords": "kalenderkonto, adressbuch, kontakte"
+      },
+      "addSubscription": {
+        "label": "Kalender abonnieren (ICS)",
+        "description": "Ein Kalenderlink (ICS oder webcal), etwa Feiertage oder der Spielplan eines Teams",
+        "keywords": "abonnement, kalenderlink, feiertage"
+      },
+      "addImmich": {
+        "label": "Immich verbinden",
+        "description": "Deine Fotos und Alben von einem Immich-Server",
+        "keywords": "fotos, bilder, galerie, alben"
+      },
+      "addRave": {
+        "label": "Bei einem weiteren Rave-Postfach anmelden",
+        "description": "Ein zweites Postfach auf diesem oder einem anderen Rave-Server, gewechselt über das Kontomenü",
+        "keywords": "weiteres postfach, konto wechseln, mehrere konten"
+      },
+      "addChatWhatsapp": {
+        "label": "WhatsApp hinzufügen",
+        "description": "Deine Chats auf WhatsApp in Rave",
+        "keywords": "chat, brücke, verbinden, whatsapp"
+      },
+      "addChatSignal": {
+        "label": "Signal hinzufügen",
+        "description": "Deine Chats auf Signal in Rave",
+        "keywords": "chat, brücke, verbinden, signal"
+      },
+      "addChatTelegram": {
+        "label": "Telegram hinzufügen",
+        "description": "Deine Chats auf Telegram in Rave",
+        "keywords": "chat, brücke, verbinden, telegram"
+      },
+      "addChatGmessages": {
+        "label": "Google Messages hinzufügen",
+        "description": "Deine Chats auf Google Messages in Rave",
+        "keywords": "chat, brücke, verbinden, google messages"
+      },
+      "addChatSlack": {
+        "label": "Slack hinzufügen",
+        "description": "Deine Chats auf Slack in Rave",
+        "keywords": "chat, brücke, verbinden, slack"
+      },
+      "addChatFacebook": {
+        "label": "Messenger hinzufügen",
+        "description": "Deine Chats auf Messenger in Rave",
+        "keywords": "chat, brücke, verbinden, messenger"
+      },
+      "addChatInstagram": {
+        "label": "Instagram hinzufügen",
+        "description": "Deine Chats auf Instagram in Rave",
+        "keywords": "chat, brücke, verbinden, instagram"
+      },
+      "addChatLinkedin": {
+        "label": "LinkedIn hinzufügen",
+        "description": "Deine Chats auf LinkedIn in Rave",
+        "keywords": "chat, brücke, verbinden, linkedin"
+      },
+      "addChatBluesky": {
+        "label": "Bluesky hinzufügen",
+        "description": "Deine Chats auf Bluesky in Rave",
+        "keywords": "chat, brücke, verbinden, bluesky"
+      },
+      "addChatTwitter": {
+        "label": "X hinzufügen",
+        "description": "Deine Chats auf X in Rave",
+        "keywords": "chat, brücke, verbinden, x"
+      },
+      "calendarAccounts": {
+        "label": "Kalenderkonten",
+        "description": "Woher die Kalender kommen: Google, Microsoft, CalDAV und Abonnements, mit + Hinzufügen",
+        "keywords": "google kalender, abonnement, kalender hinzufügen, kalender importieren"
+      },
+      "contactsAccounts": {
+        "label": "Kontaktkonten",
+        "description": "Woher die Adressbücher kommen: Google und CardDAV, mit + Hinzufügen",
+        "keywords": "google kontakte, adressbuch, kontakte hinzufügen, kontakte importieren"
+      },
+      "chatAccounts": {
+        "label": "Chat-Konten",
+        "description": "Deine Konten bei WhatsApp, Signal, Slack und anderen, mit + Hinzufügen",
+        "keywords": "chat hinzufügen, erneut anmelden, brücke"
+      },
       "sharingOverview": {
         "label": "Teilen",
         "description": "Alles, was mit dir geteilt wird, und alles, was du teilst",
@@ -1867,11 +1969,11 @@
     },
     "accounts": {
       "title": "Konten",
-      "description": "Dein Postfach, deine anderen Konten und die Server, über die deine E-Mails rausgehen, mit jeder Adresse und wie sie sendet.",
+      "description": "Alle Konten, die Rave nutzt, für E-Mail, Kalender, Kontakte, Chat und Fotos, in einer Liste; darunter die Adressen, mit denen du sendest, und die Server, über die sie verschickt werden.",
       "loading": "Konten werden geladen…",
       "loadFailed": "Deine verbundenen Konten konnten nicht geladen werden.",
-      "connected": "Verbundene Konten",
-      "none": "Noch keine verbundenen Konten. Füge eines mit seiner E-Mail-Adresse hinzu.",
+      "connected": "Deine Konten",
+      "none": "Noch keine anderen Konten. Füge eines mit + Hinzufügen hinzu.",
       "addAccount": "Konto hinzufügen",
       "continue": "Weiter",
       "addHint": "Rave sucht die Server für die Adresse; dann wählst du, wofür das Konto genutzt wird, und meldest dich einmal an.",
@@ -1895,7 +1997,7 @@
       "identityMade": "Eine Absenderidentität für {email} wird für dich angelegt; Name, Signatur und Antwort-an änderst du auf der Karte.",
       "signIn": "Anmelden",
       "usePassword": "Stattdessen ein App-Passwort verwenden",
-      "oneSignIn": "Eine Anmeldung gibt Rave Zugriff auf E-Mails und Kalender dieses Kontos.",
+      "oneSignIn": "Eine Anmeldung gibt Rave Zugriff auf alles, was oben für dieses Konto angehakt ist.",
       "addedNoFetch": "Konto hinzugefügt.",
       "sendNotOn": "Konto hinzugefügt, aber das Senden darüber konnte nicht eingeschaltet werden: {reason}",
       "mail": "E-Mail",
@@ -2137,6 +2239,16 @@
         "detachRemove": "Aus Rave entfernen (sie bleiben bei Google)",
         "detachRemoveHint": "Deine eigenen Kontakte, die verknüpft waren, bekommen ihre eigenen Angaben zurück. Bei Google wird in keinem Fall etwas gelöscht."
       },
+      "googleCalendar": {
+        "offQuestion": "Synchronisieren der Kalender von {name} beenden?",
+        "detachLegend": "Was mit den Terminen in Rave passiert",
+        "detachKeep": "Termine in einem eigenen Kalender behalten",
+        "detachKeepHint": "Sie kommen in einen neuen Kalender mit dem Namen des Kontos, mit Zeiten, Wiederholungen und Gästen (als Text). Du kannst ihn bearbeiten; er wird nicht mehr mit Google synchronisiert.",
+        "detachRemove": "Aus Rave entfernen (sie bleiben bei Google)",
+        "detachRemoveHint": "Das Konto bleibt für seine anderen Teile verbunden. Bei Google wird in keinem Fall etwas gelöscht.",
+        "kept": "{count, plural, one {# Termin} other {# Termine}} im Kalender {name} behalten.",
+        "keptName": "Google – {email}"
+      },
       "removeTasks": "Seine Aufgaben",
       "removeTasksKeep": "Aufgaben in Rave behalten",
       "removeTasksRemove": "Aus Rave entfernen (sie bleiben bei Google)",
@@ -2147,7 +2259,66 @@
         "title": "Google Drive",
         "description": "Das Drive dieses Kontos in Dateien importieren, nur lesend: Bei Google ändert sich nichts."
       },
-      "addImmich": "Immich verbinden"
+      "addImmich": "Immich verbinden",
+      "signInError": {
+        "partLogin": "Der Server hat den Benutzernamen oder das Passwort abgelehnt.",
+        "partServer": "Rave hat den Server nicht erreicht. Prüfe den Servernamen und den Port.",
+        "partTls": "Die sichere Verbindung ist fehlgeschlagen: Die Verschlüsselung passt nicht zum Port, oder dem Zertifikat des Servers wird nicht vertraut.",
+        "tried": "Versuchter Benutzername: {usernames}.",
+        "forms": "Prüfe das Passwort. Server erwarten unterschiedliche Benutzernamen: die ganze Adresse, nur den Teil vor dem @ oder eine Alias-Adresse.",
+        "signedInAs": "Der Server hat die ganze Adresse als Benutzernamen nicht angenommen, aber „{username}“: Das wird gespeichert."
+      },
+      "connectedDescription": "Zuerst dein Postfach auf diesem Server, dann deine anderen Konten. Die Chips zeigen, was jedes Konto mitbringt; ein Klick führt zur Einstellung.",
+      "add": "Hinzufügen",
+      "mailboxExplained": "Dein Postfach auf diesem Rave-Server: Hier liegt die E-Mail all deiner Konten, und hiermit verbinden sich andere Mail-Apps (IMAPS).",
+      "partMailBoth": "Empfängt und sendet",
+      "parts": {
+        "mail": "E-Mail",
+        "calendar": "Kalender",
+        "contacts": "Kontakte",
+        "tasks": "Aufgaben",
+        "chat": "Chat",
+        "photos": "Fotos"
+      },
+      "chatCardHint": "Seine Chats sind unter Chat. Wie sich der Chat verhält (Statusmeldungen, Verlauf, Suche), stellst du unter Einstellungen → Chat ein.",
+      "serviceContactsGoogle": "Google Kontakte, in beide Richtungen",
+      "serviceTasks": "Aufgaben",
+      "serviceTasksGoogle": "Google Tasks, in beide Richtungen",
+      "serviceDrive": "Drive-Import",
+      "serviceDriveGoogle": "nur lesend; wird erst nach Dateien kopiert, wenn du einen Import startest",
+      "googlePartsNote": "Rave fragt Google nur nach dem, was angehakt ist. Weiteres lässt sich später auf der Karte des Kontos hinzufügen, und Kalender, Kontakte und Aufgaben lassen sich dort ausschalten, ohne das Konto zu trennen. Drive wird erst nach Dateien kopiert, wenn du einen Import startest. Google Fotos wird nicht verwendet.",
+      "chooser": {
+        "title": "Konto hinzufügen",
+        "description": "Wähle danach, wofür du es nutzen willst.",
+        "group": {
+          "mail": "E-Mail",
+          "calendar": "Kalender und Kontakte",
+          "chat": "Chat",
+          "photos": "Fotos",
+          "rave": "Ein weiteres Rave-Postfach"
+        },
+        "gmail": "Gmail / Google Workspace",
+        "gmailHint": "E-Mail, dazu Kalender, Kontakte und Aufgaben mit derselben Anmeldung",
+        "microsoft": "Outlook / Microsoft 365",
+        "microsoftHint": "E-Mail und Kalender",
+        "imap": "Anderes E-Mail-Konto (IMAP)",
+        "imapHint": "Jeder Anbieter, mit Adresse und Passwort",
+        "google": "Google, ohne E-Mail",
+        "googleHint": "Kalender, Kontakte und Aufgaben",
+        "caldav": "CalDAV / CardDAV",
+        "caldavHint": "Nextcloud, iCloud, Fastmail, Radicale und andere Kalender- und Kontaktserver",
+        "subscription": "Kalenderabo (ICS)",
+        "subscriptionHint": "Die Webadresse eines Kalenders, nur lesend",
+        "chatHint": "Mit QR-Code oder einem Code aus der App anmelden",
+        "immich": "Immich",
+        "immichHint": "Deine Fotobibliothek, in Dateien",
+        "immichConnected": "Verbunden",
+        "rave": "Bei einem anderen Postfach anmelden",
+        "raveHint": "Ein weiteres Postfach auf diesem oder einem anderen Rave-Server, zum Wechseln",
+        "notOnServer": "Auf diesem Server nicht eingerichtet",
+        "chatOff": "Der Chat ist aus. Schalte ihn unter Einstellungen → Chat ein, um WhatsApp, Signal und andere Netzwerke hinzuzufügen.",
+        "chatNoBridges": "Auf diesem Server sind keine Chat-Netzwerke eingerichtet. Siehe Einstellungen → Chat."
+      }
     },
     "admin": {
       "title": "Benutzer",
@@ -3176,6 +3347,21 @@
         "description": "Ältere Einträge und ihre Nachrichtendetails werden entfernt. Das ändert nie, was abgerufen, aufgeräumt oder gespiegelt wird.",
         "days": "{count, plural, one {# Tag} other {# Tage}}"
       }
+    },
+    "featureAccounts": {
+      "title": "Konten",
+      "none": "Noch keine.",
+      "open": "In Konten verwalten",
+      "kindGoogle": "Google",
+      "kindMicrosoft": "Microsoft",
+      "kindCaldav": "Kalender- und Kontaktkonto",
+      "kindSubscription": "Abonnement",
+      "calendarDescription": "Die Kalender deiner Google- und Microsoft-Konten, Kalender- und Kontaktkonten und Abonnements. Sie werden unter Einstellungen → Konten hinzugefügt und verwaltet.",
+      "contactsDescription": "Die Adressbücher deiner Google-Konten und Kalender- und Kontaktkonten. Sie werden unter Einstellungen → Konten hinzugefügt und verwaltet.",
+      "chatDescription": "Deine Konten bei WhatsApp, Signal, Slack und anderen Netzwerken. Sie werden unter Einstellungen → Konten hinzugefügt und verwaltet.",
+      "addCalendar": "Kalender hinzufügen",
+      "addContacts": "Kontakte hinzufügen",
+      "addChat": "Chat-Konto hinzufügen"
     },
     "sharing": {
       "title": "Teilen",

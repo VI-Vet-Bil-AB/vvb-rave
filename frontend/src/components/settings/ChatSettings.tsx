@@ -1,31 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
 import { Switch } from "@/components/ui/switch";
-import {
-  chatIsOn,
-  CHAT_ROOMS_KEY,
-  CHAT_STATE_KEY,
-  fetchRooms,
-  findChatRoom,
-  loginSignedOut,
-  loginState,
-  useChatBridges,
-  useChatRooms,
-  useChatState,
-  useConnectChat,
-  useDisconnectChat,
-} from "@/hooks/useChat";
+import { chatIsOn, CHAT_ROOMS_KEY, CHAT_STATE_KEY, useChatBridges, useChatRooms, useChatState, useConnectChat, useDisconnectChat } from "@/hooks/useChat";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
 import { useNotificationPreferences, useUpdateNotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { networkName, roomTitle, type ChatLayoutPref, type ChatMediaRetention } from "@/lib/chat";
 import { useTranslations } from "@/lib/i18n";
-import type { ChatBridge } from "@/types/chat";
 import { NetworkIcon } from "@/components/chat/NetworkIcon";
 import { STACK_NETWORKS } from "@/components/settings/bridgeNetworks";
 import { RoomAvatar } from "@/components/chat/RoomList";
@@ -33,178 +18,17 @@ import { useSnoozedUntilLabel } from "@/components/chat/RoomNotifyMenu";
 import { useSetRoomNotify } from "@/hooks/useChatNotify";
 import { roomNotify } from "@/lib/chatBadge";
 import { isSnoozed, mutedRooms } from "@/lib/chatNotify";
-import { BridgeLoginDialog, NetworkBetaBadge, NetworkWarning } from "./BridgeLoginDialog";
+import { NetworkBetaBadge } from "./BridgeLoginDialog";
+import { BridgeLoginHost } from "./accounts/ChatAccounts";
+import { ChatAccountsSection } from "./accounts/FeatureAccounts";
 import { ChatKeepDeletedSetting } from "./ChatKeepDeleted";
-import { DisconnectDialog, type DisconnectTarget } from "./DisconnectDialog";
 import { ChatHistory } from "./ChatHistory";
 import { ChatSearchIndexSetting } from "./ChatSearchIndex";
 import { announceChatConnect, MatrixAccountSection } from "./MatrixAccount";
-import { SegmentedControl, SettingsLoading, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
+import { SegmentedControl, SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 import { SharingPointer } from "./sharing/SharingPointer";
 import { useSavePrefs } from "./useSavePrefs";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
-import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/useUiStore";
-
-/** How a login's bridge state reads, and how it is coloured: fine, passing, or the user must act. */
-function useLoginStateLabel() {
-  const t = useTranslations("settings.chat");
-  return (state: unknown): { label: string; tone: "ok" | "wait" | "error" } => {
-    switch (loginState(state)) {
-      case "CONNECTED":
-        return { label: t("stateConnected"), tone: "ok" };
-      case "CONNECTING":
-      case "BACKFILLING":
-        return { label: t("stateConnecting"), tone: "wait" };
-      case "TRANSIENT_DISCONNECT":
-        return { label: t("stateReconnecting"), tone: "wait" };
-      case "BAD_CREDENTIALS":
-      case "LOGGED_OUT":
-        return { label: t("stateSignedOut"), tone: "error" };
-      case "UNKNOWN":
-      case "":
-        return { label: t("stateUnknown"), tone: "wait" };
-      default:
-        return { label: t("stateProblem"), tone: "error" };
-    }
-  };
-}
-
-function BridgeCard({ bridge, onAdd, onRemove }: { bridge: ChatBridge; onAdd: () => void; onRemove: (target: DisconnectTarget) => void }) {
-  const t = useTranslations("settings.chat");
-  const stateLabel = useLoginStateLabel();
-  const networkId = String(typeof bridge.network === "string" ? bridge.network : bridge.id).toLowerCase();
-  const name = networkName(networkId);
-  const logins = bridge.logins ?? [];
-  const bridgeRoom = bridge.management_room;
-  const qc = useQueryClient();
-
-  // The bridge bot's room (its notices and commands), for those who want it.
-  const openBridgeChat = async (room: string) => {
-    const get = (staleTime: number) => qc.fetchQuery({ queryKey: CHAT_ROOMS_KEY, queryFn: fetchRooms, staleTime }).catch(() => undefined);
-    if (!findChatRoom(await get(30_000), room) && !findChatRoom(await get(0), room)) {
-      toast(t("bridgeChatMissing"));
-      return;
-    }
-    const ui = useUiStore.getState();
-    ui.setChatRoom(room);
-    ui.setViewMode("chat");
-  };
-
-  return (
-    <div className="space-y-3 p-4" data-testid="chat-bridge" data-bridge={bridge.id}>
-      <div className="flex flex-wrap items-center gap-3">
-        <NetworkIcon network={networkId} className="size-7" />
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
-          {name}
-          <NetworkBetaBadge network={networkId} />
-        </div>
-        {!bridge.error && (
-          <Button variant="outline" size="sm" onClick={onAdd} aria-label={t("addAccountNamed", { network: name })}>
-            <Plus className="size-4" />
-            {bridge.active_login ? t("continueLogin") : t("addAccount")}
-          </Button>
-        )}
-      </div>
-      {bridge.error && <p className="text-xs text-destructive">{t("bridgeError", { network: name })}</p>}
-      <NetworkWarning network={networkId} />
-      {logins.length > 0 ? (
-        <ul className="divide-y divide-border rounded-md border border-border">
-          {logins.map((login) => {
-            const state = stateLabel(login.state);
-            const signedOut = loginSignedOut(login.state);
-            return (
-              <li key={login.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2" data-testid="chat-bridge-login" data-state={loginState(login.state)}>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm">{login.name}</div>
-                  <div
-                    className={cn("text-xs", state.tone === "error" ? "font-medium text-destructive" : "text-muted-foreground")}
-                    data-testid="chat-bridge-login-state"
-                  >
-                    {state.label}
-                  </div>
-                  {state.tone !== "ok" && login.state_message && (
-                    <div className="line-clamp-2 text-xs text-muted-foreground" title={login.state_message}>
-                      {login.state_message}
-                    </div>
-                  )}
-                </div>
-                {signedOut && !bridge.error && (
-                  <Button size="sm" onClick={onAdd} aria-label={t("signInAgainNamed", { name: login.name, network: name })}>
-                    {t("signInAgain")}
-                  </Button>
-                )}
-                {bridgeRoom && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-muted-foreground"
-                    onClick={() => void openBridgeChat(bridgeRoom)}
-                    title={t("openBridgeChat")}
-                    aria-label={t("openBridgeChatNamed", { network: name })}
-                    data-testid="chat-bridge-open-room"
-                  >
-                    <MessageSquare className="size-4" />
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onRemove({ bridge: bridge.id, network: name, login, only: logins.length === 1 })}
-                  aria-label={t("removeNamed", { name: login.name })}
-                >
-                  {t("remove")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        !bridge.error && <p className="text-xs text-muted-foreground">{t("noAccounts")}</p>
-      )}
-    </div>
-  );
-}
-
-function Networks() {
-  const t = useTranslations("settings.chat");
-  const bridges = useChatBridges();
-  const [adding, setAdding] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<DisconnectTarget | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  const addingBridge = bridges.data?.bridges.find((b) => b.id === adding) ?? null;
-  // Focus goes back to Remove (the dialog does that); once the account is
-  // gone, its Remove button is too, and focus goes to the network's card.
-  const closeRemoving = (bridge: string) => {
-    setRemoving(null);
-    setTimeout(() => {
-      if (opener.current?.isConnected) return;
-      document.querySelector<HTMLElement>(`[data-testid="chat-bridge"][data-bridge="${bridge}"] button:not([disabled])`)?.focus();
-    }, 0);
-  };
-
-  return (
-    <SettingsSection id="setting-chat-networks" title={t("networksTitle")} description={t("networksDescription")}>
-      {bridges.isLoading && (
-        <div className="p-4">
-          <SettingsLoading label={t("loadingNetworks")} />
-        </div>
-      )}
-      {bridges.isError && <p className="p-4 text-sm text-destructive">{t("loadFailed")}</p>}
-      {bridges.data?.bridges.map((b) => <BridgeCard key={b.id} bridge={b} onRemove={(target) => {
-        opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setRemoving(target);
-      }} onAdd={() => setAdding(b.id)} />)}
-      {bridges.data && (
-        <MoreNetworks
-          have={bridges.data.bridges.flatMap((b) => [b.id.toLowerCase(), String(typeof b.network === "string" ? b.network : b.id).toLowerCase()])}
-        />
-      )}
-      {removing && <DisconnectDialog target={removing} onClose={() => closeRemoving(removing.bridge)} />}
-      {addingBridge && <BridgeLoginDialog bridge={addingBridge} onClose={() => setAdding(null)} />}
-    </SettingsSection>
-  );
-}
 
 /**
  * The networks Rave supports, shown where the connect list is not (chat off,
@@ -225,39 +49,6 @@ function SupportedNetworks({ reason }: { reason: "off" | "none" | "demo" }) {
         ))}
       </ul>
     </SettingsSection>
-  );
-}
-
-/**
- * The networks Rave can bridge that this server has not set up, so users see
- * they exist: each with what the server's admin does to add it.
- */
-function MoreNetworks({ have }: { have: string[] }) {
-  const t = useTranslations("settings.chat");
-  const missing = STACK_NETWORKS.filter((n) => !have.includes(n));
-  if (missing.length === 0) return null;
-  return (
-    <details className="group p-4" data-testid="chat-more-networks">
-      <summary className="cursor-pointer text-sm font-medium">{t("moreNetworks", { count: missing.length })}</summary>
-      <p className="mt-2 text-xs text-muted-foreground">{t("moreNetworksDescription")}</p>
-      <ul className="mt-2 space-y-2">
-        {missing.map((n) => (
-          <li key={n} className="flex items-start gap-3" data-testid="chat-more-network" data-network={n}>
-            <NetworkIcon network={n} className="size-6 shrink-0" />
-            <div className="min-w-0 text-sm">
-              <div className="flex items-center gap-2 font-medium">
-                {networkName(n)}
-                <NetworkBetaBadge network={n} />
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {t("moreNetworksHow", { id: n })}
-                {n === "telegram" && <> {t("moreNetworksTelegram")}</>}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }
 
@@ -503,7 +294,7 @@ export function ChatSettings() {
         </SettingsSection>
       )}
       {state.connected && state.bridges_available && !demo ? (
-        <Networks />
+        <ChatAccountsSection />
       ) : (
         !serverOff && <SupportedNetworks reason={demo ? "demo" : state.mode === "internal" && !state.connected ? "off" : "none"} />
       )}
@@ -514,6 +305,7 @@ export function ChatSettings() {
       {chatIsOn(state) && <ChatSearchIndexSetting />}
       {chatIsOn(state) && <ChatKeepDeletedSetting />}
       {chatIsOn(state) && <MutedChats />}
+      <BridgeLoginHost />
       <SharingPointer id="setting-chat-board-sharing" what="board" target="setting-board-sharing" />
     </SettingsPage>
   );

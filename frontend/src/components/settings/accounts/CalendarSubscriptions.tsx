@@ -160,11 +160,12 @@ function Row({ s }: { s: CalendarSubscription }) {
  * switch, refresh now, edit and remove. Hidden where the server does not
  * fetch them; in the demo shown with a disabled Add.
  */
-export function CalendarSubscriptions() {
+export function CalendarSubscriptions({ add = true }: { /** False: no Add of its own (Settings → Accounts adds from its chooser), and nothing shown while there are none. */ add?: boolean }) {
   const t = useTranslations("calendar.subscriptions");
   const { data, isLoading } = useCalendarSubscriptions();
   const openNew = useSubscriptionDialog((d) => d.openNew);
   const demo = useDemo();
+  if (!add && (demo || isLoading || !data?.available || data.subscriptions.length === 0)) return null;
   // The demo does not fetch subscriptions: the heading and a disabled Add
   // with why, so visitors see that Rave has them.
   if (demo) {
@@ -197,10 +198,12 @@ export function CalendarSubscriptions() {
       description={t("description")}
       card={false}
       actions={
-        <Button variant="outline" size="sm" onClick={() => openNew()}>
-          <Plus className="size-4" />
-          {t("add")}
-        </Button>
+        add && (
+          <Button variant="outline" size="sm" onClick={() => openNew()}>
+            <Plus className="size-4" />
+            {t("add")}
+          </Button>
+        )
       }
     >
       {data.subscriptions.length === 0 ? (

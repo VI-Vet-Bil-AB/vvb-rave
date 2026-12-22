@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAutoconfig, useFetchAccounts, useOAuthStart, useSaveFetchAccount, type AutoconfigResult } from "@/hooks/useFetchAccounts";
 import { useConnectGoogle } from "@/hooks/useGoogleCalendars";
+import { useFilesEnabled } from "@/hooks/useFiles";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { CheckRow, fieldLabelClass, inputClass } from "../SettingsUi";
 import { DeliverFolderPicker } from "./DeliverFolder";
 import { ExistingMailChoice, type ExistingMail } from "./ExistingMailChoice";
 import { ProviderIcon } from "./ProviderIcon";
+import { SignInError } from "./SignInError";
 import { DEFAULT_PORT, PROVIDER_NAME, ServerFields, type ServerState } from "./SignInForm";
 import { googlePasswordRefused, nameTaken, type AccountsContext, type Provider } from "./model";
 
@@ -47,7 +49,7 @@ export function suggestedName(email: string, provider: string | null, others: re
  * services and one sign-in (a password, or Sign in with Google / Microsoft).
  * The account's sender identity is made from the address.
  */
-export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: () => void }) {
+export function AddAccountForm({ ctx, onDone, mail = true }: { ctx: AccountsContext; onDone: () => void; /** False: added for its calendar & contacts, mail unticked to start. */ mail?: boolean }) {
   const t = useTranslations("settings.accounts");
   const to = useTranslations("settings.otherAccounts");
   const tc = useTranslations("common");
@@ -57,9 +59,14 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
   const [found, setFound] = useState<AutoconfigResult | null>(null);
   const [name, setName] = useState("");
   const [senderName, setSenderName] = useState("");
-  const [receive, setReceive] = useState(ctx.fetchEnabled);
-  const [send, setSend] = useState(ctx.identitySmtp && ctx.fetchEnabled);
+  const [receive, setReceive] = useState(ctx.fetchEnabled && mail);
+  const [send, setSend] = useState(ctx.identitySmtp && ctx.fetchEnabled && mail);
+  // Google: what else the account is used for, asked of Google with the one sign-in.
   const [calendar, setCalendar] = useState(true);
+  const [contacts, setContacts] = useState(false);
+  const [tasks, setTasks] = useState(false);
+  const [drive, setDrive] = useState(false);
+  const filesOn = useFilesEnabled();
   const [deliverFolder, setDeliverFolder] = useState<string | null>(null);
   const [fetchSpam, setFetchSpam] = useState(false);
   const [applyFilters, setApplyFilters] = useState(true);
@@ -67,7 +74,7 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
   const [backfillDays, setBackfillDays] = useState("7");
   const [usePassword, setUsePassword] = useState(false);
   const [server, setServer] = useState<ServerState>({ host: "", port: "993", security: "tls", username: "", password: "" });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [googleRefused, setGoogleRefused] = useState(false);
   const autoconfig = useAutoconfig();
   const save = useSaveFetchAccount();
@@ -79,7 +86,8 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
   const oauthProvider = provider && ctx.oauth.includes(provider) ? provider : null;
   const iconProvider: Provider = provider === "google" || provider === "microsoft" ? provider : "generic";
   const calendarOffered = provider === "google" && ctx.googleConfigured;
-  const wantsCalendar = calendarOffered && calendar;
+  const google = calendarOffered ? { calendar, contacts, tasks, drive: drive && filesOn } : { calendar: false, contacts: false, tasks: false, drive: false };
+  const googleWanted = google.calendar || google.contacts || google.tasks || google.drive;
   // Why Calendar or Contacts cannot be ticked here: switched on on the card
   // afterwards (Google contacts, Outlook's calendar), from a calendar &
   // contacts account (CalDAV/CardDAV), or not at all.
@@ -168,13 +176,16 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
       {
         onSuccess: (created) => {
           toast.success(!receive ? t("addedNoFetch") : existing === "all" ? ti("addedOffered") : to("added"));
+          // The server took only the part before @ as the username.
+          const typed = server.username.trim();
+          if (typed.includes("@") && created.username === typed.split("@")[0]) toast.success(t("signInError.signedInAs", { username: created.username }));
           if (created.send_error) toast.error(t("sendNotOn", { reason: created.send_error.message }));
           // The calendar needs Google's own sign-in: that comes next.
-          if (wantsCalendar) connectGoogle.mutate(email.trim(), { onError: (e) => toast.error(errorMessage(e)) });
+          if (googleWanted) connectGoogle.mutate({ hint: email.trim(), ...google }, { onError: (e) => toast.error(errorMessage(e)) });
           onDone();
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
           setGoogleRefused(googlePasswordRefused(e, server.host));
         },
       },
@@ -184,20 +195,20 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
   const signIn = () => {
     setError(null);
     setGoogleRefused(false);
-    if (!mailWanted && wantsCalendar) {
-      // Only the calendar: Google's calendar connection on its own.
-      connectGoogle.mutate(email.trim(), { onError: (e) => setError(errorMessage(e)) });
+    if (!mailWanted && googleWanted) {
+      // No mail: Google's connection on its own, for the parts picked.
+      connectGoogle.mutate({ hint: email.trim(), ...google }, { onError: (e) => setError(e) });
       return;
     }
     if (!nameFree()) return;
     oauthStart.mutate(
-      { provider: oauthProvider!, options: { ...options(), calendar: wantsCalendar, login_hint: email.trim() } },
-      { onError: (e) => setError(errorMessage(e)) },
+      { provider: oauthProvider!, options: { ...options(), ...google, login_hint: email.trim() } },
+      { onError: (e) => setError(e) },
     );
   };
 
   const busy = save.isPending || oauthStart.isPending || connectGoogle.isPending;
-  const nothing = !mailWanted && !wantsCalendar;
+  const nothing = !mailWanted && !googleWanted;
   const passwordReady = server.host.trim() && server.username.trim() && server.password;
 
   if (step === "email") {
@@ -283,18 +294,34 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
             {t("serviceSend", { email: email.trim() })}
           </CheckRow>
           {calendarOffered ? (
-            <CheckRow checked={calendar} onChange={() => setCalendar(!calendar)}>
-              {t("serviceCalendar")}
-            </CheckRow>
+            <>
+              <CheckRow checked={calendar} onChange={() => setCalendar(!calendar)}>
+                {t("serviceCalendar")}
+              </CheckRow>
+              <CheckRow checked={contacts} onChange={() => setContacts(!contacts)} hint={t("serviceContactsGoogle")}>
+                {t("serviceContacts")}
+              </CheckRow>
+              <CheckRow checked={tasks} onChange={() => setTasks(!tasks)} hint={t("serviceTasksGoogle")}>
+                {t("serviceTasks")}
+              </CheckRow>
+              {filesOn && (
+                <CheckRow checked={drive} onChange={() => setDrive(!drive)} hint={t("serviceDriveGoogle")}>
+                  {t("serviceDrive")}
+                </CheckRow>
+              )}
+            </>
           ) : (
-            <CheckRow checked={false} disabled onChange={() => undefined} hint={calendarHint}>
-              {t("serviceCalendar")}
-            </CheckRow>
+            <>
+              <CheckRow checked={false} disabled onChange={() => undefined} hint={calendarHint}>
+                {t("serviceCalendar")}
+              </CheckRow>
+              <CheckRow checked={false} disabled onChange={() => undefined} hint={contactsHint}>
+                {t("serviceContacts")}
+              </CheckRow>
+            </>
           )}
-          <CheckRow checked={false} disabled onChange={() => undefined} hint={contactsHint}>
-            {t("serviceContacts")}
-          </CheckRow>
         </div>
+        {calendarOffered && <p className="text-xs text-muted-foreground" data-testid="google-parts-note">{t("googlePartsNote")}</p>}
         <p className="text-xs text-muted-foreground">{t("identityMade", { email: email.trim() })}</p>
       </fieldset>
 
@@ -312,7 +339,7 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
                 {t("usePassword")}
               </button>
             )}
-            <p className="w-full text-xs text-muted-foreground">{wantsCalendar && mailWanted ? t("oneSignIn") : to("signInHint")}</p>
+            <p className="w-full text-xs text-muted-foreground">{googleWanted && mailWanted ? t("oneSignIn") : to("signInHint")}</p>
           </div>
         ) : (
           <>
@@ -326,12 +353,8 @@ export function AddAccountForm({ ctx, onDone }: { ctx: AccountsContext; onDone: 
         )}
       </div>
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      {error && googleRefused && <p className="text-xs text-amber-700 dark:text-amber-400">{to("hintAppPasswordGoogle")}</p>}
+      <SignInError error={error} />
+      {!!error && googleRefused && <p className="text-xs text-amber-700 dark:text-amber-400">{to("hintAppPasswordGoogle")}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         {!viaOauth && (

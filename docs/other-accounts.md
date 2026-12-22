@@ -52,9 +52,66 @@ Thunderbird do: one account, several services.
 
 ## The Accounts page
 
-Settings → My account → **Accounts** is one page:
+Settings → My account → **Accounts** is one page, with one **+ Add** button on top for every kind
+of account. It opens a chooser grouped by what an account brings:
 
-- **Addresses** (on top): the one place addresses are managed. Every address you send from, with
+- **Mail**: Gmail, Microsoft (Outlook.com, Hotmail, Microsoft 365) and other mail (IMAP).
+- **Calendar & contacts**: a Google account for its calendars, contacts, tasks or Drive without its
+  mail, a calendar & contacts account (CalDAV/CardDAV: Nextcloud, iCloud, Fastmail, Radicale) and
+  a calendar subscription (an ICS/webcal link).
+- **Chat**: each network this server has a bridge for (WhatsApp, Signal, Slack…), opening that
+  network's sign-in (QR code, pairing code…); networks the server has not set up are listed with
+  what the administrator does to add them.
+- **Photos**: Immich.
+- **Another Rave mailbox**: signing in to a second mailbox on this or another Rave server.
+
+What this server cannot add (CalDAV not set up, no Google sign-in) is shown greyed, with why; in
+the public demo only *Another Rave mailbox* can be picked. The search in Settings finds each kind
+by name ("gmail", "outlook", "whatsapp", "immich", "caldav", "ics"…) and opens the chooser at that
+choice. Settings → Calendar, Contacts and Chat each have an **Accounts** section too: the accounts
+that feature gets its data from, and a *+ Add* that opens the chooser at that feature's group. The
+page below it:
+
+- **Your accounts**: one list of cards. Each card has chips for what the account brings — *Mail*,
+  *Calendar*, *Contacts*, *Tasks*, *Chat*, *Photos* — green when on, red for a problem, grey when
+  the account could have it but it is off (a Google account's Contacts or Tasks before they are
+  turned on). A chip's title says more (*Receiving and sending*, *Receiving failed*), and a click
+  opens the card at that part's switch.
+  - **Mailbox** (the first card): the mailbox on this Rave server you sign in with. Mail from all
+    your accounts is kept in it, and it is what other mail apps (Thunderbird, a phone's mail app)
+    connect to over IMAPS. Links to Sign-in, Security, Filters, Vacation and Server → Status
+    (storage); its summary counts its addresses and aliases (those that belong to no connected
+    account) and how many leave by another route (`3 addresses · 3 via Mailgun`); the count is a
+    link to the address table.
+  - **Mail accounts** (Gmail, a Google Workspace account, Outlook.com, a work account, ...) with
+    their parts:
+    - **Mail, receive**: Rave fetches new mail from the account into this mailbox, also while no
+      Rave window is open, optionally into a folder of its own (*Deliver to folder*). It can clean
+      up old mail at the source and teaches the source's spam filter what you mark as spam here.
+    - **Mail, send**: the account's login may be used for sending; its own addresses go out
+      through the account's SMTP server with the same sign-in.
+    - **Addresses**: counted in the card's summary (a link to the address table, where they are
+      edited); the account's own address is made from it when the account is added. Another one
+      (an alias at the provider) is added in the table with *Receives in* set to the account, or
+      an existing address is moved there; while *Send* is on it goes out through the account like
+      the account's own address (unless it has a route of its own), otherwise it gets no route
+      until one is chosen.
+    - **Calendar**, **Tasks** and **Contacts**: for Google accounts, the account's calendars,
+      Google Tasks (*Sync tasks*) and My Contacts (*Sync contacts*), with the same Google sign-in
+      (see [Google calendars](calendar.md#google-calendars), [Google Contacts](contacts.md#google-contacts) and [tasks.md](tasks.md)), and, with Files on,
+      *Google Drive* to import the account's Drive into Files (see
+      [Files](files.md#working-with-files)); for Microsoft
+      accounts the calendars. Calendars, task lists and address books of other providers come
+      through a calendar & contacts account (CalDAV/CardDAV), a card of its own (see
+      [calendar.md](calendar.md#calendar--contacts-accounts-caldavcarddav-nextcloud-icloud-fastmail-radicale)).
+  - **Chat accounts**: one card per account on a bridged network (a WhatsApp number, a Signal
+    account), with its state as the bridge reports it, *Sign in again* when it lost its login, the
+    bridge's own chat and *Remove* (see [chat.md](chat.md#signing-in-to-a-network)). How chat
+    behaves (status updates, history, search) stays in Settings → Chat, which also lists an account
+    that needs signing in again, with the same sign-in.
+  - **Immich**: the photo server's card, when connected.
+- **Calendar subscriptions**, when there are any.
+- **Addresses**: the one place addresses are managed. Every address you send from, with
   ★ for the default and its sender name, where its mail arrives (*Receives in*: the mailbox, a
   connected account, or — when that account's receiving is off), how it goes out (*Sends via*:
   `via Gmail`, `via smtp.mailgun.org (user)`, `via this server`, or a red `cannot send yet`), the
@@ -67,31 +124,6 @@ Settings → My account → **Accounts** is one page:
   it has no *Delete*, cannot be changed to another address, and goes when the account is removed.
   The API refuses both too (`DELETE /api/identities/{id}` answers 400 `IDENTITY_DEFAULT` or
   `IDENTITY_ACCOUNT_ADDRESS`).
-- **Mailbox** (the first card): the mailbox you sign in to Rave with, with links to Sign-in,
-  Security, Filters, Vacation and Server → Status (storage). Its summary counts its addresses and
-  aliases (those that belong to no connected account) and how many leave by another route
-  (`3 addresses · 3 via Mailgun`); the count is a link to the table on top.
-- **Connected accounts**: a card per other account (Gmail, a Google Workspace account,
-  Outlook.com, a work account, ...) with its services:
-  - **Mail, receive**: Rave fetches new mail from the account into this mailbox, also while no Rave
-    window is open, optionally into a folder of its own (*Deliver to folder*). It can clean up old
-    mail at the source and teaches the source's spam filter what you mark as spam here.
-  - **Mail, send**: the account's login may be used for sending; its own addresses go out
-    through the account's SMTP server with the same sign-in.
-  - **Addresses**: counted in the card's summary (a link to the table on top, where they are
-    edited); the account's own address is made from it when the account is added. Another one
-    (an alias at the provider) is added in the table with *Receives in* set to the account, or an
-    existing address is moved there; while *Send* is on it goes out through the account like the
-    account's own address (unless it has a route of its own), otherwise it gets no route until
-    one is chosen.
-  - **Calendar**, **Tasks** and **Contacts**: for Google accounts, the account's calendars,
-    Google Tasks (*Sync tasks*) and My Contacts (*Sync contacts*), with the same Google sign-in
-    (see [Google calendars](calendar.md#google-calendars), [Google Contacts](contacts.md#google-contacts) and [tasks.md](tasks.md)), and, with Files on,
-    *Google Drive* to import the account's Drive into Files (see
-    [Files](files.md#working-with-files)); for Microsoft
-    accounts the calendars. Calendars, task lists and address books of other providers come
-    through a calendar & contacts account (CalDAV/CardDAV), a card of its own (see
-    [calendar.md](calendar.md#calendar--contacts-accounts-caldavcarddav-nextcloud-icloud-fastmail-radicale)).
 - **Outgoing servers**: the SMTP servers addresses send through (Mailgun, SendGrid, Amazon SES or
   any other host), one card per host and login, made from the addresses' *Send through* settings
   (nothing is stored for them: each address keeps its own login). A card lists the addresses that
@@ -101,9 +133,8 @@ An address always lives under the account where its mail arrives (`identities.ac
 mailbox when none), whatever it sends through: a Gmail alias that goes out through Mailgun stays on
 the Gmail card, with a `via Mailgun` chip, and the card's summary says "1 via Mailgun".
 
-Each card can be folded: its summary line (provider, name and address, *Receiving* / *Sending* /
-*Calendar* with their state, a failing fetch in red words, the last fetch, the addresses with ★ and
-those leaving by another route) stays. With two cards or fewer all are open; with more they start
+Each card can be folded: its summary line (provider, name and address, its part chips, a failing
+fetch in red words, the last fetch, the addresses with ★ and those leaving by another route) stays. With two cards or fewer all are open; with more they start
 closed and each device remembers which were opened. A card opens by itself once for a new problem
 (not again for the same one), for a just-added account, when a provider's sign-in comes back, and
 for a search result that points into it.
@@ -132,8 +163,8 @@ colours* switch.
 
 ### Adding an account
 
-*Add account*, type the address and press *Continue*. Rave looks the server up in this order, each
-with a 5-second limit:
+**+ Add** → *Gmail*, *Microsoft* or *Other mail (IMAP)*, type the address and press *Continue*.
+Rave looks the server up in this order, each with a 5-second limit:
 
 1. Thunderbird's database of providers (`https://autoconfig.thunderbird.net/v1.1/<domain>`). It
    covers the big providers and many smaller ones (One.com, Binero, ...).
@@ -144,8 +175,9 @@ with a 5-second limit:
 If nothing turns up (e.g. Loopia), enter the IMAP server by hand. The domain lookups run on the
 server, so they are guarded: https only, no redirects, only public addresses, at most 256 KB.
 
-Then pick the services (receive, send, and for Google the calendar), the account's name and your
-sender name, and sign in once: *Sign in with Google / Microsoft* where the server offers it, else
+Then pick the services (receive, send, and for Google the calendars, contacts, tasks and Drive
+import: see [Google: tasks, contacts and Drive](#google-tasks-contacts-and-drive)), the account's
+name and your sender name, and sign in once: *Sign in with Google / Microsoft* where the server offers it, else
 the **password or app password** (tried before the account is saved; a sending login that fails
 leaves the account added with *Send* off, and says why). The identity for the address is made (or
 an existing one with that address is taken over). Most big providers no longer accept the normal
@@ -158,6 +190,17 @@ password for IMAP:
 | iCloud | An app-specific password (appleid.apple.com → Sign-In and Security) |
 | Yahoo | An app password (Account security → Generate app password) |
 | Most hosting companies (One.com, Loopia, Binero, ...) | The mailbox password |
+
+When signing in fails, the form says which part failed: the **username or password** (with the
+username that was tried), the **server** (it could not be reached: the server name or the port is
+wrong, or the server is down), or the **secure connection** (the encryption does not match the
+port, or the server's certificate is not trusted). Servers differ in the username they want: the
+full address, only the part before @, or an alias address. When a server refuses the full address
+(`alice@example.com`), Rave tries once more with only the part before @ (`alice`) and keeps that
+username when it works; the account's address stays `alice@example.com`. Never more than that one
+extra attempt, as some servers lock an account after a few failed logins, and never at providers
+that always take the full address (Gmail, Outlook, iCloud, Yahoo, AOL). *Test* on an account's card
+does the same for a new password.
 
 Options:
 
@@ -898,14 +941,29 @@ does not revoke the token at Google while the mail still uses it (a revoke ends 
 
 #### Google: tasks, contacts and Drive
 
-**Tasks and contacts are asked for only when used.** Connecting an account asks Google for the
-calendar only. When a user turns on *Sync tasks* or *Sync contacts* on a Google account's card,
-Rave asks Google once more for that scope alone (*Approve access at Google*, an incremental
-grant): the calendar access stays as it is, and accounts connected before keep working without
-it. An installation set up for calendars alone therefore needs, before its users turn either
-switch on: the Tasks API and/or the People API enabled in the same Cloud project, and the
-`.../auth/tasks` and/or `.../auth/contacts` scopes added to the consent screen. Until an API is
-enabled, the account's card says so in words and links to the console page that enables it.
+**Rave asks Google only for the parts picked.** Adding a Google account (*+ Add* → *Gmail*, or
+*Google* under Calendar & contacts for an account without its mail) has a box for each part:
+*Calendar* (ticked to start), *Contacts*, *Tasks* and, with Files on, *Drive import*. The one
+sign-in asks Google for those scopes alone, and the parts ticked are on when the browser comes
+back. Drive is read only and copied into Files only when you run an import; Google Photos is not
+used. A part left out can be turned on later on the account's card: Rave then asks Google once
+more for that scope alone (*Approve access at Google*, an incremental grant), and what was granted
+before stays as it is. *Sync tasks* and *Sync contacts* turn off without disconnecting the
+account, asking whether to keep what was synced; *Receive* turns the mail off the same way.
+The *Calendar* switch turns the account's calendars off the same way: the account stays connected
+for its mail, contacts, tasks and Drive, and Rave asks what happens to the events it synced.
+*Keep* moves them into a new calendar of your own named after the account (*Google –
+alice@example.com*, in the colour of its main calendar), with their times, repeats, reminders and
+location; guests and the organizer are kept as text in the description, so Rave never mails them
+about a meeting someone else organizes. From then on it is an ordinary Rave calendar you can edit,
+share or delete, and it is no longer synced with Google. *Remove* takes the events out of Rave.
+Nothing changes at Google either way. Turning the switch on again syncs the account's calendars
+afresh (asking Google for the calendar scope if it was never granted) and leaves a kept calendar
+alone, so delete that one yourself if you do not want the events twice. An installation set
+up for calendars alone therefore needs, before its users pick tasks or contacts: the Tasks API
+and/or the People API enabled in the same Cloud project, and the `.../auth/tasks` and/or
+`.../auth/contacts` scopes added to the consent screen. Until an API is enabled, the account's
+card says so in words and links to the console page that enables it.
 
 **Importing a Google Drive** (Files → Import, or *Google Drive* on the account's card, only with
 `FILES_ENABLED`) asks the same way for `https://www.googleapis.com/auth/drive.readonly`, read

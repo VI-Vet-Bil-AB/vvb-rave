@@ -68,14 +68,14 @@ describe("SignInForm", () => {
     renderIt(account);
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/rejected the username or password/);
+    expect(alert.textContent).toMatch(/refused the username or password/);
     expect(alert.nextElementSibling?.textContent).toMatch(/Turn on 2-Step Verification first, then create an app password/);
   });
 
   it("keeps the plain error for other servers", async () => {
     renderIt({ ...account, host: "imap.example.com" });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/rejected the username or password/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/refused the username or password/);
     expect(screen.queryByText(/2-Step Verification/)).toBeNull();
   });
 

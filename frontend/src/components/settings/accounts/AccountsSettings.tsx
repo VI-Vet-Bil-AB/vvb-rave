@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CalendarPlus, Download, Images, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useExportNotice } from "@/hooks/useAdmin";
@@ -12,14 +12,22 @@ import { useGoogleCalendars } from "@/hooks/useGoogleCalendars";
 import { useIdentities } from "@/hooks/useIdentities";
 import { useImmichAccount } from "@/hooks/useImmich";
 import { useServerCapability } from "@/hooks/usePgp";
-import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
+import { useDemo } from "@/components/shared/DemoLocked";
+import { NetworkIcon } from "@/components/chat/NetworkIcon";
+import { AddAccountModal } from "@/components/accounts/AddAccountModal";
+import { useCalendarSubscriptions, useSubscriptionDialog } from "@/hooks/useCalendarSubscriptions";
+import { useChatState } from "@/hooks/useChat";
+import { networkName } from "@/lib/chat";
 import { getLocale, translate, useTranslations } from "@/lib/i18n";
+import { addTargetId } from "@/lib/addSources";
 import { useSettingsTarget } from "@/lib/settingsTarget";
 import { formatDate } from "../format";
 import { SettingsLoading, SettingsPage, SettingsSection } from "../SettingsUi";
 import { AccountCard, accountProblem } from "./AccountCard";
 import { AccountsOverview, type OverviewRow } from "./AccountsOverview";
 import { AddAccountForm } from "./AddAccountForm";
+import { AddChooser, CHOICE_ICONS, type AddChoice, type ChoiceGroup } from "./AddChooser";
+import { BridgeLoginHost, bridgeNetwork, ChatAccountCard, MoreNetworks, useBridgeLoginDialog, useChatAccountRemoval, useChatAccounts } from "./ChatAccounts";
 import { OVERVIEW_ID } from "./AddressSummary";
 import { CalDavAccountCard } from "./CalDavAccountCard";
 import { CalDavDialog } from "./CalDavDialog";
@@ -28,6 +36,7 @@ import { ImmichCard, ImmichDialog, useImmichDialog } from "./ImmichCard";
 import { MailboxCard } from "./MailboxCard";
 import { connectedAccounts, withAddress, MAILBOX_KEY, outgoingServers, ownerKey, type AccountsContext } from "./model";
 import { OutgoingServerCard } from "./OutgoingServerCard";
+import { ProviderIcon } from "./ProviderIcon";
 import { useCardsOpen } from "./useCardsOpen";
 
 /** Back from a provider's sign-in: `?fetch_oauth=<outcome>` (mail) or `?google=<outcome>` (calendar). */
@@ -100,20 +109,24 @@ function announceOutcome(): "mail" | "calendar" | null {
 }
 
 /**
- * Settings → My account → Accounts: every address on top (the one place they
- * are added, edited and deleted), then one collapsible card per account: the
- * mailbox you sign in with, your connected accounts (Gmail, a work account...)
- * and the outgoing servers your addresses send through (Mailgun...). A card
- * counts the addresses whose mail arrives in it, as a link to the table.
+ * Settings → My account → Accounts. One way to add (*+ Add*, a chooser
+ * grouped by what an account brings) and one list of accounts: the mailbox
+ * on this server first, then every other account (mail, Google, Microsoft,
+ * calendar & contacts, chat networks, Immich), each card with chips for what
+ * it brings. Below the list what you send as: the addresses (the one place
+ * they are added, edited and deleted) and the outgoing servers they send
+ * through.
  */
 export function AccountsSettings() {
   const t = useTranslations("settings.accounts");
+  const tch = useTranslations("settings.accounts.chooser");
   const tm = useTranslations("settings.mailbox");
+  const tchat = useTranslations("settings.chat");
   const fetchEnabled = useServerCapability("fetch_accounts", false);
   const identitySmtp = useServerCapability("identity_smtp", false);
   const smtpDefault = useServerCapability("smtp_default", true);
-  // The public demo cannot connect to other servers: the add buttons are
-  // shown disabled with why, and a line on top says what this page is for.
+  // The public demo cannot connect to other servers: the chooser shows what
+  // could be added, nothing pickable, and a line on top says what this page is for.
   const demo = useDemo();
   const td = useTranslations("demo");
   // The demo lists its example accounts (never fetched; the feature is off there).
@@ -124,13 +137,25 @@ export function AccountsSettings() {
   const caldav = useCalDavAccounts();
   const caldavAccounts = caldav.data?.available ? caldav.data.accounts : [];
   const openCalDav = useCalDavDialog((d) => d.openNew);
+  const subscriptions = useCalendarSubscriptions();
+  const openSubscription = useSubscriptionDialog((d) => d.openNew);
   // Immich (#99): with Files on the server; one server per user.
   const immich = useImmichAccount(true);
   const immichAccount = immich.data?.account ?? null;
   const openImmich = useImmichDialog((d) => d.openNew);
+  // Chat accounts (bridged networks), on the same list.
+  const chat = useChatAccounts();
+  const chatState = useChatState().data;
+  const openBridgeLogin = useBridgeLoginDialog((s) => s.open);
+  const chatRemoval = useChatAccountRemoval();
   // An administrator exported this mailbox: told here until dismissed.
   const exportNotice = useExportNotice();
-  const [adding, setAdding] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  // The choice a settings search pointed at ("gmail", "chat-whatsapp").
+  const [pickAt, setPickAt] = useState<string | null>(null);
+  // Adding a mail or Google account (the form under the heading); `mail`: ticked to start.
+  const [adding, setAdding] = useState<{ mail: boolean } | null>(null);
+  const [addingMailbox, setAddingMailbox] = useState(false);
   const [addingAddress, setAddingAddress] = useState(false);
   // Back from a provider's sign-in: which one, until its card is opened.
   const oauthReturn = useRef<"mail" | "calendar" | null>(null);
@@ -164,9 +189,10 @@ export function AccountsSettings() {
   const cards = [
     { key: MAILBOX_KEY, error: null },
     ...accounts.map((a) => ({ key: a.key, error: accountProblem(a) })),
-    ...servers.map((s) => ({ key: s.key, error: null })),
     ...caldavAccounts.map((a) => ({ key: `caldav-${a.id}`, error: a.status === "error" || a.status === "needs_auth" ? (a.error ?? a.status) : null })),
+    ...chat.cards.map((c) => ({ key: c.key, error: c.error })),
     ...(immichAccount ? [{ key: "immich", error: immich.data?.problem && immich.data.problem !== "unreachable" ? immich.data.problem : null }] : []),
+    ...servers.map((s) => ({ key: s.key, error: null })),
   ];
   const cardsOpen = useCardsOpen(cards, !loading);
   const { openCard } = cardsOpen;
@@ -190,8 +216,20 @@ export function AccountsSettings() {
     ...Object.fromEntries(accounts.map((a) => [a.key, [`account-card-${a.key}`]])),
     ...Object.fromEntries(servers.map((s) => [s.key, ["setting-outgoing-servers", `account-card-${s.key}`]])),
     ...Object.fromEntries(caldavAccounts.map((a) => [`caldav-${a.id}`, [`account-card-caldav-${a.id}`]])),
+    ...Object.fromEntries(chat.cards.map((c) => [c.key, [`account-card-${c.key}`]])),
   };
   const claimed = target ? Object.keys(claims).filter((k) => claims[k].includes(target)) : [];
+  // A search result for a kind of account ("gmail", "whatsapp"): the chooser, at that choice.
+  const addTarget = target && (target === addTargetId() || target.startsWith(`${addTargetId()}-`)) ? target : null;
+  useEffect(() => {
+    if (loading || !addTarget) return;
+    const source = addTarget === addTargetId() ? null : addTarget.slice(addTargetId().length + 1);
+    // Once per request (cleared below), like the cards a search opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPickAt(source);
+    setChoosing(true);
+    useSettingsTarget.getState().clear();
+  }, [loading, addTarget, targetSeq]);
   const claimedKey = claimed.join(",");
   useEffect(() => {
     if (loading || !claimedKey) return;
@@ -213,7 +251,6 @@ export function AccountsSettings() {
     smtpDefault,
     identities: allIdentities,
   };
-  const canAdd = ctx.fetchEnabled || ctx.googleConfigured;
 
   const rows: OverviewRow[] = allIdentities.map((identity) => {
     const owner = accounts.find((a) => a.key === ownerKey(identity, accounts));
@@ -241,55 +278,113 @@ export function AccountsSettings() {
   // The default address first, then as listed.
   rows.sort((a, b) => Number(b.identity.is_default) - Number(a.identity.is_default));
 
+  // The chooser: every kind of account, grouped by what it brings; what this
+  // server cannot add is shown greyed with why (all of it in the demo).
+  const addMail = (mail: boolean) => () => setAdding({ mail });
+  const off = (why: string) => ({ disabled: true, hint: why });
+  const notHere = tch("notOnServer");
+  const offered: AddChoice[] = [
+    {
+      id: "gmail",
+      group: "mail",
+      icon: <ProviderIcon provider="google" className="size-5 border-0 bg-transparent" />,
+      label: tch("gmail"),
+      hint: tch("gmailHint"),
+      onPick: addMail(true),
+      ...(!ctx.fetchEnabled && !ctx.googleConfigured ? off(notHere) : {}),
+    },
+    {
+      id: "microsoft",
+      group: "mail",
+      icon: <ProviderIcon provider="microsoft" className="size-5 border-0 bg-transparent" />,
+      label: tch("microsoft"),
+      hint: tch("microsoftHint"),
+      onPick: addMail(true),
+      ...(!ctx.fetchEnabled ? off(notHere) : {}),
+    },
+    { id: "imap", group: "mail", icon: CHOICE_ICONS.imap, label: tch("imap"), hint: tch("imapHint"), onPick: addMail(true), ...(!ctx.fetchEnabled ? off(notHere) : {}) },
+    {
+      id: "google",
+      group: "calendar",
+      icon: <ProviderIcon provider="google" className="size-5 border-0 bg-transparent" />,
+      label: tch("google"),
+      hint: tch("googleHint"),
+      onPick: addMail(false),
+      ...(!ctx.googleConfigured ? off(notHere) : {}),
+    },
+    {
+      id: "caldav",
+      group: "calendar",
+      icon: CHOICE_ICONS.caldav,
+      label: tch("caldav"),
+      hint: tch("caldavHint"),
+      onPick: openCalDav,
+      ...(!caldav.data?.available ? off(notHere) : {}),
+    },
+    {
+      id: "subscription",
+      group: "calendar",
+      icon: CHOICE_ICONS.subscription,
+      label: tch("subscription"),
+      hint: tch("subscriptionHint"),
+      onPick: () => openSubscription(),
+      ...(!subscriptions.data?.available && !demo ? off(notHere) : {}),
+    },
+    ...chat.bridges.map((b) => {
+      const network = bridgeNetwork(b);
+      return {
+        id: `chat-${network}`,
+        group: "chat" as const,
+        icon: <NetworkIcon network={network} className="size-6" />,
+        label: networkName(network),
+        hint: b.error ? tchat("bridgeError", { network: networkName(network) }) : b.active_login ? tchat("continueLogin") : tch("chatHint"),
+        onPick: () => openBridgeLogin(b.id),
+        disabled: !!b.error,
+      };
+    }),
+    {
+      id: "immich",
+      group: "photos",
+      icon: CHOICE_ICONS.immich,
+      label: tch("immich"),
+      hint: immichAccount ? tch("immichConnected") : tch("immichHint"),
+      onPick: openImmich,
+      disabled: !!immichAccount,
+      ...(!immich.available && !demo ? off(notHere) : {}),
+    },
+    { id: "rave", group: "rave", icon: CHOICE_ICONS.rave, label: tch("rave"), hint: tch("raveHint"), onPick: () => setAddingMailbox(true) },
+  ];
+  const choices = demo ? offered.map((c) => (c.id === "rave" ? c : { ...c, disabled: true })) : offered;
+  const chooserNotes: Partial<Record<ChoiceGroup, ReactNode>> = {};
+  if (chat.available && chat.bridges.length > 0) {
+    chooserNotes.chat = <MoreNetworks have={chat.bridges.flatMap((b) => [b.id.toLowerCase(), bridgeNetwork(b)])} highlight={pickAt} />;
+  } else if (!chat.available && chatState?.mode && !demo) {
+    // Chat is set up on the server but off for this user (or without bridges).
+    chooserNotes.chat = (
+      <button
+        type="button"
+        className="underline underline-offset-2 hover:text-foreground"
+        onClick={() => {
+          setChoosing(false);
+          useUiStore.getState().setSettingsTab("chat");
+        }}
+      >
+        {chatState.connected ? tch("chatNoBridges") : tch("chatOff")}
+      </button>
+    );
+  }
+
+  const nothingYet = accounts.length === 0 && caldavAccounts.length === 0 && !immichAccount && chat.cards.length === 0;
+
   return (
     <SettingsPage
       title={t("title")}
       description={t("description")}
       actions={
-        <div className="flex flex-wrap justify-end gap-2">
-          {canAdd
-            ? !adding && (
-                <Button type="button" onClick={() => setAdding(true)}>
-                  <Plus className="size-4" />
-                  {t("addAccount")}
-                </Button>
-              )
-            : demo && (
-                <DemoLocked reason="lockedServers">
-                  {(locked) => (
-                    <Button type="button" className={LOCKED_CLASS} {...locked}>
-                      <Plus className="size-4" />
-                      {t("addAccount")}
-                    </Button>
-                  )}
-                </DemoLocked>
-              )}
-          {caldav.data?.available ? (
-            <>
-              <Button type="button" variant="outline" onClick={openCalDav}>
-                <CalendarPlus className="size-4" />
-                {t("addCalDav")}
-              </Button>
-              {immich.available && immich.data && !immichAccount && (
-                <Button type="button" variant="outline" onClick={openImmich}>
-                  <Images className="size-4" />
-                  {t("addImmich")}
-                </Button>
-              )}
-            </>
-          ) : (
-            demo && (
-              <DemoLocked reason="lockedServers">
-                {(locked) => (
-                  <Button type="button" variant="outline" className={LOCKED_CLASS} {...locked}>
-                    <CalendarPlus className="size-4" />
-                    {t("addCalDav")}
-                  </Button>
-                )}
-              </DemoLocked>
-            )
-          )}
-        </div>
+        <Button type="button" onClick={() => setChoosing(true)} data-testid="accounts-add">
+          <Plus className="size-4" />
+          {t("add")}
+        </Button>
       }
     >
       {demo && (
@@ -307,7 +402,39 @@ export function AccountsSettings() {
         </div>
       )}
       {fetch.isError && fetchEnabled && <p className="text-sm text-destructive">{t("loadFailed")}</p>}
-      {adding && <AddAccountForm ctx={ctx} onDone={() => setAdding(false)} />}
+      {adding && <AddAccountForm ctx={ctx} mail={adding.mail} onDone={() => setAdding(null)} />}
+
+      <SettingsSection id="setting-connected-accounts" title={t("connected")} description={t("connectedDescription")} card={false}>
+        <div className="space-y-4">
+          <MailboxCard
+            identities={mailboxIdentities}
+            open={cardsOpen.isOpen(MAILBOX_KEY)}
+            onToggle={() => cardsOpen.toggle(MAILBOX_KEY)}
+            smtpDefault={smtpDefault}
+          />
+          {accounts.map((a) => (
+            <AccountCard key={a.key} account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />
+          ))}
+          {caldavAccounts.map((a) => (
+            <CalDavAccountCard key={a.id} account={a} open={cardsOpen.isOpen(`caldav-${a.id}`)} onToggle={() => cardsOpen.toggle(`caldav-${a.id}`)} />
+          ))}
+          {chat.cards.map((c) => (
+            <ChatAccountCard
+              key={c.key}
+              bridge={c.bridge}
+              login={c.login}
+              open={cardsOpen.isOpen(c.key)}
+              onToggle={() => cardsOpen.toggle(c.key)}
+              onRemove={chatRemoval.start}
+            />
+          ))}
+          {immichAccount && <ImmichCard account={immichAccount} problem={immich.data?.problem ?? null} open={cardsOpen.isOpen("immich")} onToggle={() => cardsOpen.toggle("immich")} />}
+          {nothingYet && <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("none")}</div>}
+          {chat.failed && <p className="text-sm text-destructive">{tchat("loadFailed")}</p>}
+        </div>
+      </SettingsSection>
+
+      <CalendarSubscriptions add={false} />
 
       <SettingsSection
         id={OVERVIEW_ID}
@@ -326,44 +453,6 @@ export function AccountsSettings() {
         <AccountsOverview rows={rows} receiveOptions={receiveOptions} adding={addingAddress} onAddDone={() => setAddingAddress(false)} />
       </SettingsSection>
 
-      <div className="space-y-4">
-        <MailboxCard
-          identities={mailboxIdentities}
-          open={cardsOpen.isOpen(MAILBOX_KEY)}
-          onToggle={() => cardsOpen.toggle(MAILBOX_KEY)}
-          smtpDefault={smtpDefault}
-        />
-      </div>
-
-      <SettingsSection
-        id="setting-connected-accounts"
-        title={t("connected")}
-        card={false}
-      >
-        {accounts.length === 0 && caldavAccounts.length === 0 && !immichAccount ? (
-          <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("none")}</div>
-        ) : (
-          <div className="space-y-4">
-            {accounts.map((a) => (
-              <AccountCard key={a.key} account={a} ctx={ctx} open={cardsOpen.isOpen(a.key)} onToggle={() => cardsOpen.toggle(a.key)} />
-            ))}
-            {caldavAccounts.map((a) => (
-              <CalDavAccountCard
-                key={a.id}
-                account={a}
-                open={cardsOpen.isOpen(`caldav-${a.id}`)}
-                onToggle={() => cardsOpen.toggle(`caldav-${a.id}`)}
-              />
-            ))}
-            {immichAccount && <ImmichCard account={immichAccount} problem={immich.data?.problem ?? null} open={cardsOpen.isOpen("immich")} onToggle={() => cardsOpen.toggle("immich")} />}
-          </div>
-        )}
-      </SettingsSection>
-
-      <CalDavDialog />
-      <ImmichDialog allowsPrivate={immich.data?.allows_private ?? false} />
-      <CalendarSubscriptions />
-
       {identitySmtp && (
         <SettingsSection id="setting-outgoing-servers" title={t("outgoing")} description={t("outgoingDescription")} card={false}>
           {servers.length === 0 ? (
@@ -377,6 +466,24 @@ export function AccountsSettings() {
           )}
         </SettingsSection>
       )}
+
+      {choosing && (
+        <AddChooser
+          choices={choices}
+          notes={chooserNotes}
+          focus={pickAt}
+          intro={demo ? <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{td("lockedServers")}</p> : undefined}
+          onClose={() => {
+            setChoosing(false);
+            setPickAt(null);
+          }}
+        />
+      )}
+      <CalDavDialog />
+      <ImmichDialog allowsPrivate={immich.data?.allows_private ?? false} />
+      <BridgeLoginHost />
+      {chatRemoval.dialog}
+      <AddAccountModal open={addingMailbox} onClose={() => setAddingMailbox(false)} />
     </SettingsPage>
   );
 }

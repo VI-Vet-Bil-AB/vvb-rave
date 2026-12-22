@@ -12,6 +12,7 @@ import { ExistingMailChoice, type ExistingMail } from "./ExistingMailChoice";
 import type { AccountsContext, ConnectedAccount } from "./model";
 import { DEFAULT_PORT, ServerFields, type ServerState } from "./SignInForm";
 import { ProviderIcon } from "./ProviderIcon";
+import { SignInError } from "./SignInError";
 
 /**
  * Mail for a Google account that so far only has its calendar here: the same
@@ -31,7 +32,7 @@ export function AddMailPanel({ account, ctx, onCancel }: { account: ConnectedAcc
   const [backfillDays, setBackfillDays] = useState("2");
   const [usePassword, setUsePassword] = useState(!canOauth);
   const [server, setServer] = useState<ServerState>({ host: "imap.gmail.com", port: "993", security: "tls", username: account.email, password: "" });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const days = Math.max(1, Math.min(365, parseInt(backfillDays, 10) || 2));
   const busy = oauthStart.isPending || save.isPending;
 
@@ -75,7 +76,7 @@ export function AddMailPanel({ account, ctx, onCancel }: { account: ConnectedAcc
           if (created.send_error) toast.error(t("sendNotOn", { reason: created.send_error.message }));
           onCancel();
         },
-        onError: (e) => setError(errorMessage(e)),
+        onError: (e) => setError(e),
       },
     );
   };
@@ -123,11 +124,7 @@ export function AddMailPanel({ account, ctx, onCancel }: { account: ConnectedAcc
         </div>
       )}
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      <SignInError error={error} />
       <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
         {tc("cancel")}
       </Button>

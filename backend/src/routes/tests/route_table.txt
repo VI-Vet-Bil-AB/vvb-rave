@@ -124,6 +124,7 @@ GET /api/calendar/events/{id}/details | restore_sessions csrf auth | rate - | de
 POST /api/calendar/events/{id}/respond | restore_sessions csrf auth | rate - | demo send
 GET /api/calendar/google | restore_sessions csrf auth | rate - | demo refused
 DELETE /api/calendar/google/accounts/{id} | restore_sessions csrf auth | rate - | demo refused
+PUT /api/calendar/google/accounts/{id}/calendar | restore_sessions csrf auth | rate - | demo refused
 PUT /api/calendar/google/calendars | restore_sessions csrf auth | rate - | demo refused
 GET /api/calendar/google/callback | restore_sessions | rate - | demo refused
 GET /api/calendar/google/connect | restore_sessions csrf auth | rate - | demo refused
