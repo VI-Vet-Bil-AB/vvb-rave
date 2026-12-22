@@ -189,7 +189,7 @@ async fn save_locked(
                 let _ = db::messages::delete_message(conn, &drafts_folder, old_uid);
             }
             let cached_new = !new_headers.is_empty()
-                && crate::routes::messages::upsert_and_index_headers(conn, &drafts_folder, &new_headers, &search_engine, &user_hash).is_ok();
+                && crate::messages::upsert_and_index_headers(conn, &drafts_folder, &new_headers, &search_engine, &user_hash).is_ok();
 
             // Store the mapping so the next save can expunge the right UID.
             // reply_message_id is passed only on first save (COALESCE in the upsert preserves it).

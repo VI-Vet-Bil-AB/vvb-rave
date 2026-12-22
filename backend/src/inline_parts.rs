@@ -19,7 +19,7 @@ use regex::Regex;
 use sha2::{Digest, Sha256};
 
 use crate::db::inline_parts::InlinePart;
-use crate::routes::messages::types::AttachmentMeta;
+use crate::messages::types::AttachmentMeta;
 
 /// The cid: references in an HTML body, as `(start, end, cid)` byte ranges of
 /// the whole `cid:...` token. One linear pass; the value ends at a quote,
@@ -139,7 +139,7 @@ pub fn display_name(filename: Option<&str>, content_type: &str, part: u32) -> St
         .map(|f| f.chars().filter(|c| !c.is_control() && *c != '/' && *c != '\\').collect::<String>())
         .filter(|f| !f.trim().is_empty())
         .unwrap_or_else(|| {
-            format!("image-{}.{}", part + 1, crate::routes::messages::inline_image::extension_for(&base_type(content_type)))
+            format!("image-{}.{}", part + 1, crate::inline_parts::extension_for(&base_type(content_type)))
         })
 }
 
@@ -254,6 +254,45 @@ fn sniff_image_type(data: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// The file extension of an inline image's media type (`png` when unknown).
+pub(crate) fn extension_for(content_type: &str) -> &'static str {
+    match content_type {
+        "image/jpeg" | "image/jpg" | "image/pjpeg" => "jpg",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/svg+xml" => "svg",
+        "image/bmp" => "bmp",
+        "image/avif" => "avif",
+        "image/x-icon" | "image/vnd.microsoft.icon" => "ico",
+        "image/tiff" => "tif",
+        _ => "png",
+    }
+}
+
+/// `inline; filename="ascii fallback"; filename*=UTF-8''percent-encoded` so
+/// names with å/ä/ö survive.
+pub(crate) fn content_disposition(name: &str) -> String {
+    disposition("inline", name)
+}
+
+/// `<kind>; filename="ascii fallback"; filename*=UTF-8''percent-encoded`
+/// (`kind` is `inline` or `attachment`).
+pub(crate) fn disposition(kind: &str, name: &str) -> String {
+    let ascii: String = name
+        .chars()
+        .map(|c| if c.is_ascii() && c != '"' && c != '\\' && !c.is_ascii_control() { c } else { '_' })
+        .collect();
+    let mut encoded = String::new();
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&b) {
+            encoded.push(b as char);
+        } else {
+            encoded.push_str(&format!("%{b:02X}"));
+        }
+    }
+    format!("{kind}; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,5 +389,13 @@ mod tests {
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].content_id, format!("1.{key}@rav"));
         assert_eq!(resolve_for_send("<p>x</p>", |_, _| None).0, "<p>x</p>");
+    }
+
+    #[test]
+    fn disposition_has_utf8_name() {
+        assert_eq!(
+            content_disposition("bild å.png"),
+            "inline; filename=\"bild _.png\"; filename*=UTF-8''bild%20%C3%A5.png"
+        );
     }
 }

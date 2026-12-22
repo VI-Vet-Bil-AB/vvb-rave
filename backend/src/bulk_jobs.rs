@@ -373,7 +373,7 @@ async fn apply(
                 Err(e) => return Ok(all_failed(folder, batch, &e)),
             }
             if let Some(search) = &ctx.search {
-                crate::routes::messages::remove_from_search_index(search, &ctx.user_hash, folder, batch.to_vec()).await;
+                crate::messages::remove_from_search_index(search, &ctx.user_hash, folder, batch.to_vec()).await;
             }
             let (f, uids) = (folder.to_string(), batch.to_vec());
             db_call(ctx, move |conn| {

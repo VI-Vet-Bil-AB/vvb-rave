@@ -740,7 +740,7 @@ impl Ctx {
         if let Ok(v) = HeaderValue::from_str(&http_date(f.modified_at)) {
             h.insert(header::LAST_MODIFIED, v);
         }
-        if let Ok(v) = HeaderValue::from_str(&crate::routes::messages::inline_image::disposition("attachment", &f.name)) {
+        if let Ok(v) = HeaderValue::from_str(&crate::inline_parts::disposition("attachment", &f.name)) {
             h.insert(header::CONTENT_DISPOSITION, v);
         }
         set_etag(h, &f.etag);

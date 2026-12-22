@@ -12,7 +12,7 @@ use crate::auth::app_tokens::SCOPE_MAIL_SEND;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
 use crate::routes;
-use crate::routes::messages::types::MessageDetailResponse;
+use crate::messages::types::MessageDetailResponse;
 
 pub(super) const SEND_DRAFT: ToolDef = ToolDef {
     name: "send_draft",
@@ -62,7 +62,7 @@ pub(super) async fn stored_draft(ctx: &ToolCtx, drafts: &str, uid: u32, refusal:
     if ctx.session.imap_host.is_empty() {
         return Err(ToolError::from("The mail server is not configured"));
     }
-    let creds = routes::messages::build_creds(&ctx.session);
+    let creds = crate::messages::build_creds(&ctx.session);
     let stored = ctx
         .services
         .imap_client

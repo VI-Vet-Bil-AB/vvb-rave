@@ -33,6 +33,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+use crate::auth::session::SessionState;
+use crate::config::AppConfig;
+use crate::db;
 use crate::db::filters::{FilterRule, MessageContext};
 
 const DAY: i64 = 24 * 60 * 60;
@@ -421,6 +424,122 @@ pub fn dismissed(conn: &Connection) -> Result<Vec<DismissedSender>, String> {
         .query_map([], |r| Ok(DismissedSender { key: r.get(0)?, at: r.get(1)? }))
         .map_err(|e| format!("Failed to read dismissed senders: {e}"))?;
     rows.collect::<Result<_, _>>().map_err(|e| format!("Failed to read dismissed senders: {e}"))
+}
+
+// ---------------------------------------------------------------------------
+// As the user acts: for the web's moves and tags (`messages`, `tags`)
+// ---------------------------------------------------------------------------
+
+/// Seconds since the epoch, as the counts are kept.
+pub(crate) fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// The senders of the cached messages `(uid, folder)`, before they are moved
+/// (the move drops their rows). With `without_tag`, only those that do not
+/// have that tag yet: tagging a tagged message again is no habit. The user's
+/// own mail is no sender's habit: messages from the user's own addresses and
+/// those in Sent or Drafts are left out (a filter never sees them).
+pub(crate) async fn senders_of(
+    session: &SessionState,
+    db_pool_manager: &db::pool::DbPoolManager,
+    mut messages: Vec<(u32, String)>,
+    without_tag: Option<String>,
+) -> Vec<String> {
+    // A shared mailbox's mail never meets the member's own filters.
+    messages.retain(|(_, folder)| !crate::shared_mailbox::is_shared(folder));
+    if session.is_agent() || messages.is_empty() {
+        return Vec::new();
+    }
+    let login = session.email.clone();
+    db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
+        if !enabled(conn)? {
+            return Ok(Vec::new());
+        }
+        let own = db::follow_up::own_addresses(conn, &login);
+        let folders = db::folders::get_all_folders(conn)?;
+        let mut out = Vec::new();
+        for (uid, folder) in &messages {
+            let flags = folders.iter().find(|f| &f.name == folder).map_or("", |f| f.flags.as_str());
+            if is_own_folder(folder, flags) {
+                continue;
+            }
+            let Some(m) = db::messages::get_single_message(conn, folder, *uid)? else { continue };
+            if own.contains(&m.from_address.trim().to_lowercase()) {
+                continue;
+            }
+            if let Some(tag) = &without_tag
+                && db::tags::get_message_tags(conn, *uid, folder)?.iter().any(|t| &t.id == tag)
+            {
+                continue;
+            }
+            out.push(m.from_address);
+        }
+        Ok(out)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!("filter suggestions: could not read the senders: {e}");
+        Vec::new()
+    })
+}
+
+/// The user put mail from `senders` into `target` (a folder's name, or a
+/// tag's id): counts it, and returns the filter to suggest now, if any.
+/// Never for an AI agent's session; never fails the action it follows.
+pub(crate) async fn after_user_action(
+    session: &SessionState,
+    config: &AppConfig,
+    db_pool_manager: &db::pool::DbPoolManager,
+    senders: Vec<String>,
+    kind: Kind,
+    target: String,
+) -> Option<FilterSuggestion> {
+    if session.is_agent() || senders.is_empty() {
+        return None;
+    }
+    let server = crate::sieve::server_mode(config);
+    let at = now();
+    let login = session.email.clone();
+    let candidates = db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
+        if !enabled(conn)? || (kind == Kind::Folder && !is_filing_folder(conn, &target)?) {
+            return Ok(Vec::new());
+        }
+        record(conn, &senders, kind, &target, at)?;
+        // Not anyone at the user's own domain: that takes their own mail too.
+        let own_domains: Vec<String> = db::follow_up::own_addresses(conn, &login)
+            .iter()
+            .filter_map(|a| a.rsplit_once('@').map(|(_, d)| d.to_string()))
+            .collect();
+        let mut found = candidates(conn, &senders, kind, &target, at)?;
+        found.retain(|c| !(c.suggestion.by_domain && own_domains.contains(&c.suggestion.key)));
+        Ok(found)
+    })
+    .await
+    .map_err(|e| tracing::warn!("filter suggestions: could not count the filing: {e}"))
+    .ok()?;
+    if candidates.is_empty() {
+        return None;
+    }
+    // Rarely gets here (a clear pattern, not shown lately): the rules then
+    // say whether a filter does it already. Without them, no suggestion.
+    let rules = match crate::filters::current_rules(config, session, db_pool_manager).await {
+        Ok(rules) => rules,
+        Err(e) => {
+            tracing::warn!(server, "filter suggestions: could not read the filters: {e:?}");
+            return None;
+        }
+    };
+    let suggestion = pick(candidates, &rules)?;
+    let key = suggestion.key.clone();
+    db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| mark_shown(conn, &key, at))
+        .await
+        .map_err(|e| tracing::warn!("filter suggestions: could not note the suggestion: {e}"))
+        .ok()?;
+    Some(suggestion)
 }
 
 #[cfg(test)]

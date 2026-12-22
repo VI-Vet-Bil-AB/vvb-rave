@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::{ToolCtx, ToolError, outcome, user_db, MAX_UIDS};
 use crate::db;
 use crate::folder_cipher::{FolderCipher, FolderId};
-use crate::routes::messages::types::MessageDetailResponse;
+use crate::messages::types::MessageDetailResponse;
 
 pub(super) fn folder_uid_props() -> Value {
     json!({
@@ -87,7 +87,7 @@ pub(super) async fn require_folder(ctx: &ToolCtx, name: &str) -> Result<(), Tool
 /// without the link proxy), from a folder the session may read.
 pub(super) async fn message_detail(ctx: &ToolCtx, folder: &str, uid: u32) -> Result<MessageDetailResponse, ToolError> {
     let read = async {
-        crate::routes::messages::may_read(&ctx.session, folder)?;
+        crate::messages::may_read(&ctx.session, folder)?;
         crate::messages::read(&ctx.session, &ctx.services, None, folder, uid).await
     };
     outcome(read.await).await

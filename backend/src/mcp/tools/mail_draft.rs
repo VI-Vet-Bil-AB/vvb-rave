@@ -14,7 +14,7 @@ use crate::auth::app_tokens::SCOPE_MAIL_DRAFT;
 use crate::db;
 use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
 use crate::routes;
-use crate::routes::messages::types::AddressEntry;
+use crate::messages::types::AddressEntry;
 
 pub(super) const CREATE_DRAFT: ToolDef = ToolDef {
     name: "create_draft",
@@ -683,7 +683,7 @@ async fn trash_user_draft(ctx: &ToolCtx, id: &str, uid: Option<u32>, subject: St
     if ctx.session.imap_host.is_empty() {
         return Err("The mail server is not configured".into());
     }
-    let creds = routes::messages::build_creds(&ctx.session);
+    let creds = crate::messages::build_creds(&ctx.session);
     let message_id = format!("<{id}@draft>");
     // Under the draft's lock: a save from the compose window finishes first.
     s.draft_locks
