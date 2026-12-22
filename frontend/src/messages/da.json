@@ -2145,6 +2145,16 @@
         "label": "Tilføj en udgående server (SMTP)",
         "description": "En adresse, der sender via Mailgun, din udbyder eller en anden SMTP-server",
         "keywords": "smtp, udgående server, send via, send som, ekstern smtp, tilføj server"
+      },
+      "externalPeople": {
+        "label": "Personer uden for Rave",
+        "description": "Personer, du har delt filer med via e-mailadresse: adgang, seneste login, slå fra eller fjern",
+        "keywords": "ekstern, udenfor, bogholder, revisor, gæst, del med en uden for, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Personer uden for Rave (alle)",
+        "description": "Alle konti kun til Filer, som brugere har oprettet; spær eller slet",
+        "keywords": "ekstern, udenfor, gæst, bogholder, del med en uden for, external, outside, guest"
       }
     },
     "mailbox": {
@@ -4796,7 +4806,14 @@
       "mailImportGone": "Filen findes ikke længere. Vælg den igen.",
       "mailImportNoRoom": "Der er ikke plads nok til dette: på serverens disk til filen, eller i din postkasse til dens mail.",
       "mailImportBusy": "En anden mailimport kører. Der kører kun én ad gangen; stop den, eller vent til den er færdig.",
-      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede."
+      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede.",
+      "externalIsUser": "Adressen har en postkasse her. Del med den som bruger i stedet.",
+      "externalLimit": "Du har delt med så mange personer uden for Rave, som du kan.",
+      "externalAccountDisabled": "Kontoen er slået fra. Spørg den, der delte med dig.",
+      "externalInviteInvalid": "Linket virker ikke længere. Bed om et nyt.",
+      "externalBadPassword": "Adgangskoden skal være 10 til 256 tegn.",
+      "externalMixedBrowser": "Browseren er logget ind med en anden slags konto. Log ud af den først, eller brug en anden browser.",
+      "externalMailFailed": "E-mailen kunne ikke sendes."
     }
   },
   "compose": {
@@ -5420,7 +5437,8 @@
     "ssoRedirecting": "Omdirigerer til din identitetsudbyder…",
     "ssoSignedOutDescription": "Log ind igen med din identitetsudbyder for at fortsætte.",
     "ssoOnlyDescription": "Kun single sign-on er tilladt på denne server. Fortsæt med din identitetsudbyder for at logge ind.",
-    "ssoNoProvider": "Ingen SSO-udbyder er tilgængelig på denne server."
+    "ssoNoProvider": "Ingen SSO-udbyder er tilgængelig på denne server.",
+    "guestLink": "Inviteret til at se delte filer? Log ind her"
   },
   "calendar": {
     "title": "Kalender",
@@ -7338,7 +7356,72 @@
     "linkToFile": "{count, plural, =0 {Link til filen} one {Link til filen} other {Link til filerne}}",
     "linkToFileHint": "Et link til filen i Filer åbner den, som den er til den tid, også efter senere ændringer; Vedhæft gemmer filen i noten, som den er nu",
     "pickFile": "Vælg en fil i Filer",
-    "pickConfirm": "Vælg"
+    "pickConfirm": "Vælg",
+    "external": {
+      "title": "Del med en person uden for Rave",
+      "hint": "De får en e-mail med et link til at vælge en adgangskode og ser derefter det, du deler her, skrivebeskyttet. Intet andet i Rave.",
+      "name": "Navn",
+      "email": "E-mailadresse",
+      "invite": "Del",
+      "invited": "Delt med {email}. En e-mail er på vej.",
+      "notSent": "Delt med {email}, men e-mailen kunne ikke sendes. Prøv Send link igen under Indstillinger → Deling.",
+      "stopSharing": "Stop deling",
+      "tagsMaySet": "Tags de må sætte:",
+      "status": {
+        "invited": "Inviteret",
+        "active": "Aktiv",
+        "off": "Slået fra",
+        "disabled": "Spærret af en administrator"
+      },
+      "peopleTitle": "Personer uden for Rave",
+      "peopleHint": "Personer, du har delt filer med via e-mailadresse. De logger ind med deres egen adgangskode og ser kun det, du deler med dem.",
+      "nobody": "Du har ikke delt filer med nogen uden for Rave. Brug Del… i Filer.",
+      "lastSignIn": "Sidst logget ind {date}",
+      "neverSignedIn": "Aldrig logget ind",
+      "noShares": "Ser intet af dit lige nu",
+      "sees": "Ser: {items}",
+      "gone": "(slettet)",
+      "activity": "Aktivitet",
+      "events": {
+        "invited": "Inviteret",
+        "onboarded": "Valgte adgangskode",
+        "signIn": "Loggede ind",
+        "download": "Hentede",
+        "tagAdded": "Tilføjede et tag",
+        "tagRemoved": "Fjernede et tag",
+        "disabled": "Slået fra",
+        "enabled": "Slået til",
+        "resent": "Link sendt igen",
+        "passwordChanged": "Skiftede adgangskode",
+        "adminDisabled": "Spærret af en administrator",
+        "adminEnabled": "Spærring ophævet af en administrator"
+      },
+      "turnOn": "Slå til",
+      "turnOff": "Slå fra",
+      "resend": "Send link igen",
+      "resendHint": "Et nyt link til at vælge adgangskode, også ved glemt adgangskode. Tidligere links holder op med at virke.",
+      "remove": "Fjern",
+      "removeConfirm": "Fjern {name}? Alt, du deler med personen, stopper, og kontoen forsvinder, når ingen andre deler med vedkommende.",
+      "done": {
+        "disable": "{email} er slået fra",
+        "enable": "{email} er slået til",
+        "resend": "Et nyt link er på vej til {email}",
+        "remove": "{email} fjernet"
+      },
+      "admin": {
+        "hint": "Konti kun til Filer, som brugere har oprettet ved at dele med en e-mailadresse. Spærrer du en, kan personen ikke logge ind hos nogen bruger.",
+        "invitedBy": "Delt af {who} · {count, plural, one {# deling} other {# delinger}}",
+        "enable": "Ophæv spærring",
+        "disable": "Spær",
+        "delete": "Slet",
+        "deleteConfirm": "Slet {email}? Delinger og konto forsvinder for alle brugere.",
+        "done": {
+          "disable": "Spærret",
+          "enable": "Spærring ophævet",
+          "delete": "Slettet"
+        }
+      }
+    }
   },
   "imageMenu": {
     "label": "Billede",
@@ -8015,5 +8098,59 @@
     "noSubject": "(intet emne)",
     "movedTo": "Flyttet til {folder}",
     "confirmDeleteForever": "Slet permanent? Det kan ikke fortrydes."
+  },
+  "guest": {
+    "filesTitle": "Delte filer",
+    "settings": "Indstillinger",
+    "signOut": "Log ud",
+    "signedOut": "Du er logget ud.",
+    "sharedWithYou": "Delt med dig",
+    "lastVisit": "Dit seneste besøg: {when}",
+    "firstVisit": "Velkommen! Alt her er nyt for dig.",
+    "nothingShared": "Intet er delt med dig lige nu.",
+    "sharedBy": "fra {who}",
+    "back": "Tilbage",
+    "path": "Placering",
+    "newSinceLastVisit": "Nyt siden sidste besøg",
+    "markAllSeen": "Markér alle som set",
+    "nothingNew": "Intet nyt siden dit sidste besøg.",
+    "emptyFolder": "Mappen er tom.",
+    "new": "Ny",
+    "addTag": "Tilføj tagget {tag}",
+    "removeTag": "Fjern tagget {tag}",
+    "markSeen": "Markér som set",
+    "markUnseen": "Markér som ikke set",
+    "download": "Hent",
+    "language": "Sprog",
+    "theme": "Tema",
+    "themeAuto": "Samme som enheden",
+    "themeLight": "Lyst",
+    "themeDark": "Mørkt",
+    "changePassword": "Skift adgangskode",
+    "changePasswordHint": "Andre browsere, hvor du er logget ind, bliver logget ud.",
+    "currentPassword": "Nuværende adgangskode",
+    "newPassword": "Ny adgangskode",
+    "repeatPassword": "Gentag adgangskoden",
+    "passwordTooShort": "Mindst {min} tegn.",
+    "passwordsDiffer": "Adgangskoderne er ikke ens.",
+    "passwordChanged": "Din adgangskode er skiftet.",
+    "signInTitle": "Delte filer",
+    "signInHint": "Log ind med den e-mailadresse, filerne blev delt med, og den adgangskode, du valgte.",
+    "email": "E-mailadresse",
+    "password": "Adgangskode",
+    "signIn": "Log ind",
+    "forgot": "Glemt adgangskoden? Bed den, der delte med dig, om at sende linket igen.",
+    "linkInvalidTitle": "Linket virker ikke",
+    "linkInvalid": "Det er allerede brugt, er udløbet eller er erstattet af et nyere. Bed den, der delte med dig, om at sende det igen.",
+    "goSignIn": "Til login",
+    "welcome": "Velkommen, {name}",
+    "invitedBy": "{who} har delt filer med dig ({email}). Vælg en adgangskode for at se dem.",
+    "newPasswordAgain": "Vælg en ny adgangskode",
+    "choosePassword": "Vælg en adgangskode",
+    "setPassword": "Gem og log ind",
+    "passwordSetSignIn": "Din adgangskode er gemt. Log ind for at se dine filer.",
+    "mailboxTitle": "Du er logget ind i mail",
+    "mailboxHint": "Denne browser er logget ind i en postkasse. Log ud af den først, eller brug en anden browser, for at se filer, der er delt med dig.",
+    "openMail": "Åbn mail"
   }
 }

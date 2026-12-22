@@ -2145,6 +2145,16 @@
         "label": "Uitgaande server toevoegen (SMTP)",
         "description": "Een adres dat verstuurt via Mailgun, je provider of een andere SMTP-server",
         "keywords": "smtp, uitgaande server, verzenden via, verzenden als, externe smtp, server toevoegen"
+      },
+      "externalPeople": {
+        "label": "Mensen buiten Rave",
+        "description": "Mensen met wie je bestanden hebt gedeeld via e-mailadres: toegang, laatste aanmelding, uitschakelen of verwijderen",
+        "keywords": "extern, buiten, boekhouder, gast, delen met iemand buiten, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Mensen buiten Rave (alle)",
+        "description": "Alle accounts alleen voor Bestanden die gebruikers hebben gemaakt; blokkeren of verwijderen",
+        "keywords": "extern, buiten, gast, boekhouder, delen met iemand buiten, external, outside, guest"
       }
     },
     "mailbox": {
@@ -4796,7 +4806,14 @@
       "mailImportGone": "Het bestand is er niet meer. Kies het opnieuw.",
       "mailImportNoRoom": "Hier is niet genoeg ruimte voor: op de schijf van de server voor het bestand, of in je mailbox voor de e-mail erin.",
       "mailImportBusy": "Er loopt al een andere e-mailimport. Er loopt er één tegelijk; stop die of wacht tot hij klaar is.",
-      "mailImportUpload": "De upload is niet gelukt. Kies het bestand opnieuw om verder te gaan waar hij stopte."
+      "mailImportUpload": "De upload is niet gelukt. Kies het bestand opnieuw om verder te gaan waar hij stopte.",
+      "externalIsUser": "Dat adres heeft hier een mailbox. Deel er als gebruiker mee.",
+      "externalLimit": "Je hebt met zoveel mensen buiten Rave gedeeld als mogelijk is.",
+      "externalAccountDisabled": "Dit account is uitgeschakeld. Vraag het de persoon die met je deelde.",
+      "externalInviteInvalid": "Deze link werkt niet meer. Vraag om een nieuwe.",
+      "externalBadPassword": "Het wachtwoord moet 10 tot 256 tekens lang zijn.",
+      "externalMixedBrowser": "Deze browser is aangemeld met een ander soort account. Meld je daar eerst af, of gebruik een andere browser.",
+      "externalMailFailed": "De e-mail kon niet worden verstuurd."
     }
   },
   "compose": {
@@ -5420,7 +5437,8 @@
     "ssoRedirecting": "Doorverwijzen naar je identiteitsprovider…",
     "ssoSignedOutDescription": "Meld je opnieuw aan met je identiteitsprovider om door te gaan.",
     "ssoOnlyDescription": "Alleen single sign-on is toegestaan op deze server. Ga verder met je identiteitsprovider om je aan te melden.",
-    "ssoNoProvider": "Er is geen SSO-provider beschikbaar op deze server."
+    "ssoNoProvider": "Er is geen SSO-provider beschikbaar op deze server.",
+    "guestLink": "Uitgenodigd om gedeelde bestanden te zien? Meld je hier aan"
   },
   "calendar": {
     "title": "Agenda",
@@ -7338,7 +7356,72 @@
     "linkToFile": "{count, plural, =0 {Naar het bestand linken} one {Naar het bestand linken} other {Naar de bestanden linken}}",
     "linkToFileHint": "Een link naar het bestand in Bestanden opent het zoals het dan is, ook na latere wijzigingen; Bijvoegen bewaart het bestand in de notitie zoals het nu is",
     "pickFile": "Kies een bestand in Bestanden",
-    "pickConfirm": "Kiezen"
+    "pickConfirm": "Kiezen",
+    "external": {
+      "title": "Delen met iemand buiten Rave",
+      "hint": "Ze krijgen een e-mail met een link om een wachtwoord te kiezen en zien daarna wat je hier deelt, alleen lezen. Niets anders van Rave.",
+      "name": "Naam",
+      "email": "E-mailadres",
+      "invite": "Delen",
+      "invited": "Gedeeld met {email}. Er is een e-mail onderweg.",
+      "notSent": "Gedeeld met {email}, maar de e-mail kon niet worden verstuurd. Probeer Link opnieuw sturen in Instellingen → Delen.",
+      "stopSharing": "Stoppen met delen",
+      "tagsMaySet": "Labels die ze mogen zetten:",
+      "status": {
+        "invited": "Uitgenodigd",
+        "active": "Actief",
+        "off": "Uitgeschakeld",
+        "disabled": "Geblokkeerd door een beheerder"
+      },
+      "peopleTitle": "Mensen buiten Rave",
+      "peopleHint": "Mensen met wie je bestanden hebt gedeeld via e-mailadres. Ze melden zich aan met hun eigen wachtwoord en zien alleen wat je met hen deelt.",
+      "nobody": "Je hebt nog geen bestanden gedeeld met iemand buiten Rave. Gebruik Delen… in Bestanden.",
+      "lastSignIn": "Laatst aangemeld {date}",
+      "neverSignedIn": "Nooit aangemeld",
+      "noShares": "Ziet nu niets van jou",
+      "sees": "Ziet: {items}",
+      "gone": "(verwijderd)",
+      "activity": "Activiteit",
+      "events": {
+        "invited": "Uitgenodigd",
+        "onboarded": "Wachtwoord gekozen",
+        "signIn": "Aangemeld",
+        "download": "Gedownload",
+        "tagAdded": "Label toegevoegd",
+        "tagRemoved": "Label verwijderd",
+        "disabled": "Uitgeschakeld",
+        "enabled": "Ingeschakeld",
+        "resent": "Link opnieuw gestuurd",
+        "passwordChanged": "Wachtwoord gewijzigd",
+        "adminDisabled": "Geblokkeerd door een beheerder",
+        "adminEnabled": "Gedeblokkeerd door een beheerder"
+      },
+      "turnOn": "Inschakelen",
+      "turnOff": "Uitschakelen",
+      "resend": "Link opnieuw sturen",
+      "resendHint": "Een nieuwe link om een wachtwoord te kiezen, ook bij een vergeten wachtwoord. Eerdere links werken dan niet meer.",
+      "remove": "Verwijderen",
+      "removeConfirm": "{name} verwijderen? Alles wat je met deze persoon deelt stopt, en het account verdwijnt als niemand anders ermee deelt.",
+      "done": {
+        "disable": "{email} is uitgeschakeld",
+        "enable": "{email} is ingeschakeld",
+        "resend": "Er is een nieuwe link onderweg naar {email}",
+        "remove": "{email} verwijderd"
+      },
+      "admin": {
+        "hint": "Accounts alleen voor Bestanden die gebruikers hebben gemaakt door te delen met een e-mailadres. Blokkeren stopt het aanmelden bij elke gebruiker.",
+        "invitedBy": "Gedeeld door {who} · {count, plural, one {# deling} other {# delingen}}",
+        "enable": "Deblokkeren",
+        "disable": "Blokkeren",
+        "delete": "Verwijderen",
+        "deleteConfirm": "{email} verwijderen? Delingen en account verdwijnen voor alle gebruikers.",
+        "done": {
+          "disable": "Geblokkeerd",
+          "enable": "Gedeblokkeerd",
+          "delete": "Verwijderd"
+        }
+      }
+    }
   },
   "imageMenu": {
     "label": "Afbeelding",
@@ -8015,5 +8098,59 @@
     "noSubject": "(geen onderwerp)",
     "movedTo": "Verplaatst naar {folder}",
     "confirmDeleteForever": "Definitief verwijderen? Dit kan niet ongedaan worden gemaakt."
+  },
+  "guest": {
+    "filesTitle": "Gedeelde bestanden",
+    "settings": "Instellingen",
+    "signOut": "Afmelden",
+    "signedOut": "Je bent afgemeld.",
+    "sharedWithYou": "Met jou gedeeld",
+    "lastVisit": "Je vorige bezoek: {when}",
+    "firstVisit": "Welkom! Alles hier is nieuw voor je.",
+    "nothingShared": "Er is nu niets met je gedeeld.",
+    "sharedBy": "van {who}",
+    "back": "Terug",
+    "path": "Locatie",
+    "newSinceLastVisit": "Nieuw sinds vorig bezoek",
+    "markAllSeen": "Alles als gezien markeren",
+    "nothingNew": "Niets nieuws sinds je vorige bezoek.",
+    "emptyFolder": "Deze map is leeg.",
+    "new": "Nieuw",
+    "addTag": "Label {tag} toevoegen",
+    "removeTag": "Label {tag} verwijderen",
+    "markSeen": "Als gezien markeren",
+    "markUnseen": "Als niet gezien markeren",
+    "download": "Downloaden",
+    "language": "Taal",
+    "theme": "Thema",
+    "themeAuto": "Zelfde als het apparaat",
+    "themeLight": "Licht",
+    "themeDark": "Donker",
+    "changePassword": "Wachtwoord wijzigen",
+    "changePasswordHint": "Andere browsers waarin je bent aangemeld, worden afgemeld.",
+    "currentPassword": "Huidig wachtwoord",
+    "newPassword": "Nieuw wachtwoord",
+    "repeatPassword": "Herhaal het wachtwoord",
+    "passwordTooShort": "Minstens {min} tekens.",
+    "passwordsDiffer": "De wachtwoorden zijn niet gelijk.",
+    "passwordChanged": "Je wachtwoord is gewijzigd.",
+    "signInTitle": "Gedeelde bestanden",
+    "signInHint": "Meld je aan met het e-mailadres waarmee bestanden zijn gedeeld en het wachtwoord dat je koos.",
+    "email": "E-mailadres",
+    "password": "Wachtwoord",
+    "signIn": "Aanmelden",
+    "forgot": "Wachtwoord vergeten? Vraag de persoon die met je deelde om de link opnieuw te sturen.",
+    "linkInvalidTitle": "Deze link werkt niet",
+    "linkInvalid": "Hij is al gebruikt, verlopen of vervangen door een nieuwere. Vraag de persoon die met je deelde om hem opnieuw te sturen.",
+    "goSignIn": "Naar aanmelden",
+    "welcome": "Welkom, {name}",
+    "invitedBy": "{who} heeft bestanden met je gedeeld ({email}). Kies een wachtwoord om ze te zien.",
+    "newPasswordAgain": "Kies een nieuw wachtwoord",
+    "choosePassword": "Kies een wachtwoord",
+    "setPassword": "Opslaan en aanmelden",
+    "passwordSetSignIn": "Je wachtwoord is opgeslagen. Meld je aan om je bestanden te zien.",
+    "mailboxTitle": "Je bent aangemeld bij e-mail",
+    "mailboxHint": "Deze browser is aangemeld bij een mailbox. Meld je daar eerst af, of gebruik een andere browser, om bestanden te zien die met je zijn gedeeld.",
+    "openMail": "E-mail openen"
   }
 }

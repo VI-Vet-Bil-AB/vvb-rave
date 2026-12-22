@@ -13,6 +13,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { SettingsLoading, SettingsPage, SettingsRow, SettingsSection } from "../SettingsUi";
 import { SharedWithMe } from "./SharedWithMe";
 import { WhatIShare } from "./WhatIShare";
+import { ExternalPeople } from "./ExternalPeople";
 
 /**
  * Settings → My account → Sharing: everything others share with the
@@ -37,6 +38,7 @@ export function SharingSettings() {
             <WhatIShare overview={q.data} />
           </>
         )}
+        {(q.data?.files_sharing ?? false) && <ExternalPeople />}
         <WhereToShare overview={q.data} />
       </div>
     </SettingsPage>

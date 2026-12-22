@@ -242,6 +242,13 @@ export const SERVER_ERROR_KEYS = {
   MAIL_IMPORT_NO_ROOM: "mailImportNoRoom",
   MAIL_IMPORT_BUSY: "mailImportBusy",
   MAIL_IMPORT_UPLOAD: "mailImportUpload",
+  FILES_EXTERNAL_IS_USER: "externalIsUser",
+  FILES_EXTERNAL_LIMIT: "externalLimit",
+  FILES_EXTERNAL_ACCOUNT_DISABLED: "externalAccountDisabled",
+  FILES_EXTERNAL_INVITE_INVALID: "externalInviteInvalid",
+  FILES_EXTERNAL_BAD_PASSWORD: "externalBadPassword",
+  FILES_EXTERNAL_MIXED_BROWSER: "externalMixedBrowser",
+  FILES_EXTERNAL_MAIL_FAILED: "externalMailFailed",
 } as const;
 
 type ServerErrorCode = keyof typeof SERVER_ERROR_KEYS;

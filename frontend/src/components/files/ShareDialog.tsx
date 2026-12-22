@@ -6,6 +6,8 @@ import { Copy, Link2, Loader2, Lock, Trash2, UserPlus } from "lucide-react";
 import { AddPerson, MemberList, ShareDialog as SharingDialog, type ShareMember } from "@/components/sharing/ShareDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ExternalShareSection } from "@/components/files/ExternalShareSection";
+import { useExternalSharingEnabled } from "@/hooks/useExternalPeople";
 import { useCreateLink, useItemSharing, useRemoveShare, useRevokeLink, useShareWith, linkUrl } from "@/hooks/useFileSharing";
 import { errorMessage } from "@/lib/apiErrors";
 import { copyText } from "@/lib/clipboard";
@@ -140,7 +142,9 @@ export function ShareDialog({ item, onClose }: { item: { id: number; name: strin
   const shareWith = useShareWith();
   const remove = useRemoveShare();
   const settings = q.data?.settings;
-  const members: ShareMember[] = (q.data?.shares ?? []).map((s) => ({ key: s.id, who: s.login, level: "view" }));
+  const externalOn = useExternalSharingEnabled();
+  const members: ShareMember[] = (q.data?.shares ?? []).filter((s) => !s.external).map((s) => ({ key: s.id, who: s.login, level: "view" }));
+  const externalShares = (q.data?.shares ?? []).filter((s) => s.external);
 
   return (
     <SharingDialog title={t("title", { name: item.name })} onClose={onClose} size="lg" testId="share-dialog">
@@ -184,6 +188,7 @@ export function ShareDialog({ item, onClose }: { item: { id: number; name: strin
               </div>
             </section>
           )}
+          {settings.sharing && (externalOn || externalShares.length > 0) && <ExternalShareSection item={item} shares={externalShares} />}
           {settings.public_links && (
             <section aria-labelledby="share-links">
               <h3 id="share-links" className="text-sm font-semibold">{t("publicLinks")}</h3>

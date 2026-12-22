@@ -100,6 +100,8 @@ export interface ShareEntry {
   created_at: number;
   last_access_at: number | null;
   item?: SharedEntry;
+  /** Shared with a person outside Rave (FILES_EXTERNAL_USERS). */
+  external?: boolean;
 }
 
 export interface ItemSharingResponse {

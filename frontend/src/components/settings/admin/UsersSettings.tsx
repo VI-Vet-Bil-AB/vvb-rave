@@ -31,6 +31,7 @@ import { formatAgo, formatDate, formatDateTime, formatSize } from "../format";
 import { SettingsCard, SettingsLoading, SettingsPage, SettingsSection, StatusBadge } from "../SettingsUi";
 import { AddUserDialog, DeleteUserDialog, FilesQuotaDialog, InvitationSentDialog, OneTimePasswordDialog, ReauthDialog, SsoLinksDialog } from "./AdminDialogs";
 import { SharedMailboxes } from "./SharedMailboxes";
+import { ExternalUsersAdmin } from "./ExternalUsersAdmin";
 import { choose, confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PointMenu, type PointMenuItem } from "@/components/shared/PointMenu";
 
@@ -484,6 +485,7 @@ export function UsersSettings() {
         </SettingsSection>
       )}
       <SharedMailboxes users={active} graceDays={graceDays} />
+      <ExternalUsersAdmin />
 
       {pending.length > 0 && (
         <SettingsSection id="setting-admin-pending" title={t("pending")} description={t("pendingDescription")}>

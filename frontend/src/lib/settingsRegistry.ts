@@ -441,6 +441,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "sharing", id: "setting-what-i-share", key: "whatIShare" },
   { tab: "sharing", id: "setting-public-links", key: "publicLinks", requires: "public_links" },
   { tab: "sharing", id: "setting-file-sharing", key: "fileSharing", requires: "files_sharing" },
+  { tab: "sharing", id: "setting-external-people", key: "externalPeople", requires: "files_sharing" },
   // Also without chat: the row says boards need it.
   { tab: "sharing", id: "setting-board-sharing", key: "boardSharing" },
   // Webhooks (once a tab of their own): a section of Apps & access.
@@ -457,6 +458,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "users", id: "setting-admin-users", key: "adminAddUser", requires: "admin" },
   { tab: "users", id: "setting-admin-log", key: "adminLog", requires: "admin" },
   { tab: "users", id: "setting-admin-shared", key: "sharedMailboxes", requires: "admin" },
+  { tab: "users", id: "setting-admin-external-users", key: "adminExternalUsers", requires: "admin" },
   { tab: "sso", id: "setting-sso-admin", key: "ssoProviders", requires: "admin" },
   // About
   { tab: "about", id: "setting-about", key: "about" },

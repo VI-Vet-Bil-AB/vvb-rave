@@ -96,6 +96,8 @@ function HomeContent() {
   const setActiveAccount = useAuthStore((s) => s.setActiveAccount);
 
   const [checking, setChecking] = useState(true);
+  // People outside Rave sign in on their own page (FILES_EXTERNAL_USERS).
+  const [guestLink, setGuestLink] = useState(false);
   // The public demo (DEMO_MODE): signing in to the shared account by itself.
   const [demo, setDemo] = useState<"no" | "signing-in" | "failed">("no");
   const [step, setStep] = useState<LoginStep>("email");
@@ -143,12 +145,15 @@ function HomeContent() {
     fetchAccounts()
       .then(async (data) => {
         if (!cancelled) {
-          if (data.accounts.length > 0) {
+          if (data.accounts.some((a) => a.external)) {
+            window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/guest`);
+          } else if (data.accounts.length > 0) {
             applyViewFromHash();
             router.replace(mailUrlKeepingView());
           } else {
             const health = await apiGet<HealthResponse>("/health").catch(() => null);
             if (cancelled) return;
+            setGuestLink(health?.capabilities.includes("files_external_signin") ?? false);
             if (health?.capabilities.includes("demo")) {
               setDemo("signing-in");
               void demoSignIn();
@@ -636,6 +641,14 @@ function HomeContent() {
                 </Button>
 
               </form>
+            )}
+
+            {step === "email" && guestLink && (
+              <p className="mt-4 text-center text-sm text-muted-foreground">
+                <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/guest`} className="underline-offset-4 hover:underline">
+                  {t("guestLink")}
+                </a>
+              </p>
             )}
 
             {step === "email" && ssoProviders.length > 0 && (
