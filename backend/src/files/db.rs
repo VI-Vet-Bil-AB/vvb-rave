@@ -348,6 +348,29 @@ pub fn live_contents(conn: &Connection) -> R<Vec<crate::search::files::LiveFile>
     Ok(rows)
 }
 
+/// A live file (not in the trash) whose current version has these exact
+/// bytes, the newest such: the duplicate check on intake. Looked up through
+/// `file_versions_sha` (V148), so it costs one index probe per version with
+/// the bytes, whatever the number of files.
+pub fn live_with_content(conn: &Connection, sha256: &str) -> R<Option<FileRow>> {
+    let cols = COLS.split(", ").map(|c| format!("f.{c}")).collect::<Vec<_>>().join(", ");
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {cols} FROM file_versions v JOIN files f ON f.id = v.file_id AND f.current_version_id = v.id
+                 WHERE v.sha256 = ?1 AND f.kind = 'file' AND f.trashed_at IS NULL ORDER BY f.id DESC LIMIT 1"
+            ),
+            [sha256],
+            row,
+        )
+        .optional()?)
+}
+
+/// The path of an item below My files, its name included (`Receipts/2026/a.pdf`).
+pub fn display_path(conn: &Connection, id: i64) -> R<String> {
+    Ok(path_of(conn, id)?.into_iter().map(|f| f.name).collect::<Vec<_>>().join("/"))
+}
+
 // ---------------------------------------------------------------------------
 // Folders
 // ---------------------------------------------------------------------------
@@ -1068,6 +1091,34 @@ mod tests {
         let gone = purge(&conn, &[f2.id]).unwrap();
         assert_eq!(gone, ["ab".repeat(32)]);
         assert_eq!(usage(&conn).unwrap(), Usage::default());
+    }
+
+    /// The duplicate check: a live file whose current version has the bytes,
+    /// not an older version, a folder or the trash; through the sha index.
+    #[test]
+    fn a_live_file_with_the_same_bytes_is_found_by_the_sha_index() {
+        let conn = open_test_db();
+        let d = create_folder(&conn, None, "Receipts", 1).unwrap();
+        let (f, _) = add_file(&conn, Some(d.id), "a.pdf", &content("ab", 10), OnExisting::Rename, None, 1).unwrap();
+        let sha = |s: &str| s.repeat(32);
+        assert_eq!(live_with_content(&conn, &sha("ab")).unwrap().map(|r| r.id), Some(f.id));
+        assert_eq!(display_path(&conn, f.id).unwrap(), "Receipts/a.pdf");
+        assert_eq!(live_with_content(&conn, &sha("cd")).unwrap(), None);
+        // An older version is not what Files has now.
+        add_version(&conn, f.id, &content("cd", 5), f.current_version_id, false, None, 2).unwrap();
+        assert_eq!(live_with_content(&conn, &sha("ab")).unwrap(), None);
+        assert!(live_with_content(&conn, &sha("cd")).unwrap().is_some());
+        trash(&conn, d.id, 3).unwrap();
+        assert_eq!(live_with_content(&conn, &sha("cd")).unwrap(), None, "in the trash");
+        let plan: Vec<String> = conn
+            .prepare("EXPLAIN QUERY PLAN SELECT f.id FROM file_versions v JOIN files f ON f.id = v.file_id AND f.current_version_id = v.id WHERE v.sha256 = ?1 AND f.kind = 'file' AND f.trashed_at IS NULL")
+            .unwrap()
+            .query_map(["x"], |r| r.get::<_, String>(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(plan.iter().any(|p| p.contains("file_versions_sha")), "{plan:?}");
+        assert!(!plan.iter().any(|p| p.starts_with("SCAN")), "{plan:?}");
     }
 
     /// An editor's autosaves of one session take each other's place; an

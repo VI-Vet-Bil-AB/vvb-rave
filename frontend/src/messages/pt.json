@@ -4796,7 +4796,8 @@
       "mailImportGone": "O arquivo não está mais lá. Escolha-o novamente.",
       "mailImportNoRoom": "Não há espaço suficiente: no disco do servidor para o arquivo, ou na sua caixa de correio para o e-mail dele.",
       "mailImportBusy": "Outra importação de e-mail está em andamento. Só uma roda por vez; pare-a ou espere até que termine.",
-      "mailImportUpload": "O envio não foi concluído. Escolha o arquivo novamente para continuar de onde parou."
+      "mailImportUpload": "O envio não foi concluído. Escolha o arquivo novamente para continuar de onde parou.",
+      "filesDuplicate": "Já está em Arquivos: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "«{name}» já existe. O que deve acontecer com ele e com outros nomes já em uso neste envio?",
       "conflictSkip": "Ignorá-los",
       "conflictVersion": "Nova versão",
-      "conflictRename": "Manter ambos"
+      "conflictRename": "Manter ambos",
+      "alreadyIn": "Já está em Arquivos: {path}",
+      "openExisting": "Abrir",
+      "uploadAnyway": "Enviar mesmo assim",
+      "someDuplicates": "{count, plural, one {# arquivo já está em Arquivos} other {# arquivos já estão em Arquivos}}"
     },
     "search": {
       "placeholder": "Pesquisar arquivos",
@@ -7206,7 +7211,8 @@
         "unsafePath": "um caminho fora do arquivo (recusado)",
         "encrypted": "criptografado",
         "link": "um link",
-        "failed": "falhou"
+        "failed": "falhou",
+        "duplicate": "já está em Arquivos (o mesmo conteúdo)"
       },
       "connectedDrive": "O Google Drive está ligado para {email}. Já pode importá-lo.",
       "noDriveGranted": "O Google não concedeu acesso ao Drive. Ligue novamente e marque a caixa dos seus ficheiros do Google Drive.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Ligar ao ficheiro} one {Ligar ao ficheiro} other {Ligar aos ficheiros}}",
     "linkToFileHint": "Uma ligação ao ficheiro em Ficheiros abre-o como estiver nessa altura, também após alterações posteriores; Anexar guarda o ficheiro na nota como está agora",
     "pickFile": "Escolha um arquivo em Arquivos",
-    "pickConfirm": "Escolher"
+    "pickConfirm": "Escolher",
+    "saveAnyway": "Salvar mesmo assim"
   },
   "imageMenu": {
     "label": "Imagem",

@@ -4796,7 +4796,8 @@
       "mailImportGone": "Filen finns inte kvar. Välj den igen.",
       "mailImportNoRoom": "Det finns inte plats för det här: på serverns disk för filen, eller i din brevlåda för e-posten i den.",
       "mailImportBusy": "En annan e-postimport pågår. Bara en körs åt gången; stoppa den eller vänta tills den är klar.",
-      "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade."
+      "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade.",
+      "filesDuplicate": "Finns redan i Filer: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "”{name}” finns redan. Vad ska hända med den, och med andra namn som redan är upptagna i den här uppladdningen?",
       "conflictSkip": "Hoppa över dem",
       "conflictVersion": "Ny version",
-      "conflictRename": "Behåll båda"
+      "conflictRename": "Behåll båda",
+      "alreadyIn": "Finns redan i Filer: {path}",
+      "openExisting": "Öppna",
+      "uploadAnyway": "Ladda upp ändå",
+      "someDuplicates": "{count, plural, one {# fil finns redan i Filer} other {# filer finns redan i Filer}}"
     },
     "search": {
       "placeholder": "Sök filer",
@@ -7206,7 +7211,8 @@
         "unsafePath": "en sökväg utanför arkivet (avvisad)",
         "encrypted": "krypterad",
         "link": "en länk",
-        "failed": "misslyckades"
+        "failed": "misslyckades",
+        "duplicate": "finns redan i Filer (samma innehåll)"
       },
       "connectedDrive": "Google Drive är anslutet för {email}. Du kan importera nu.",
       "noDriveGranted": "Google gav inte åtkomst till Drive. Anslut igen och kryssa i rutan för dina Google Drive-filer.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Länka till filen} one {Länka till filen} other {Länka till filerna}}",
     "linkToFileHint": "En länk till filen i Filer öppnar den som den är då, även efter senare ändringar; Bifoga sparar filen i anteckningen som den är nu",
     "pickFile": "Välj en fil i Filer",
-    "pickConfirm": "Välj"
+    "pickConfirm": "Välj",
+    "saveAnyway": "Spara ändå"
   },
   "imageMenu": {
     "label": "Bild",

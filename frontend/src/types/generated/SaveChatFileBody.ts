@@ -11,4 +11,9 @@ parent_id?: number,
 /**
  * Another name; absent: the file's (made storable).
  */
-name?: string, };
+name?: string, 
+/**
+ * Save even when the same bytes are a file in My files already
+ * (else 409 `FILES_DUPLICATE` with that file as `existing`).
+ */
+allow_duplicate?: boolean, };

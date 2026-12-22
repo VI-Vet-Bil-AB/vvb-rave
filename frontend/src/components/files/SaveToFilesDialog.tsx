@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useFileList, useSaveAttachmentToFiles, useSaveBodyImageToFiles, useSaveChatFileToFiles } from "@/hooks/useFiles";
 import { useSaveImmichToFiles } from "@/hooks/useImmich";
 import { errorMessage } from "@/lib/apiErrors";
+import { duplicateOf, openInFiles } from "@/lib/filesUpload";
 import { useTranslations } from "@/lib/i18n";
 import type { ImageOp } from "@/lib/imageEdit";
 import { useUiStore } from "@/stores/useUiStore";
@@ -109,15 +110,15 @@ export function SaveToFilesDialog({
 
   const ops = attachment?.imageOps ?? immich?.imageOps;
 
-  const pick = (folder: number | null) => {
+  const pick = (folder: number | null, allowDuplicate = false) => {
     const newName = name.trim() && (name.trim() !== filename || attachment?.sendName) ? name.trim() : undefined;
     // At the top without the default folder: the server makes it.
     const saving = immich
-      ? saveImmich.mutateAsync({ assetId: immich.assetId, parent: folder, name: newName, imageOps: immich.imageOps })
+      ? saveImmich.mutateAsync({ assetId: immich.assetId, parent: folder, name: newName, imageOps: immich.imageOps, allowDuplicate })
       : chatFile
-      ? saveChat.mutateAsync({ roomId: chatFile.roomId, eventId: chatFile.eventId, parent: folder, name: newName })
+      ? saveChat.mutateAsync({ roomId: chatFile.roomId, eventId: chatFile.eventId, parent: folder, name: newName, allowDuplicate })
       : bodyImage
-      ? saveImage.mutateAsync({ folder: bodyImage.folder, uid: bodyImage.uid, src: bodyImage.src, parent: folder, name: newName })
+      ? saveImage.mutateAsync({ folder: bodyImage.folder, uid: bodyImage.uid, src: bodyImage.src, parent: folder, name: newName, allowDuplicate })
       : saveAttachment.mutateAsync({
           folder: attachment!.folder,
           uid: attachment!.uid,
@@ -125,6 +126,7 @@ export function SaveToFilesDialog({
           parent: folder,
           name: newName,
           imageOps: attachment!.imageOps,
+          allowDuplicate,
         });
     saving.then(
       (f) => {
@@ -135,7 +137,21 @@ export function SaveToFilesDialog({
           action: { label: t("show"), onClick: () => useUiStore.getState().setFilesPlace(f.parent_id === null ? null : String(f.parent_id), true) },
         });
       },
-      (e) => toast.error(errorMessage(e)),
+      (e) => {
+        // The same bytes are in Files already: say where, open it, or save anyway.
+        const existing = duplicateOf(e);
+        if (!existing) return toast.error(errorMessage(e));
+        toast.info(t("upload.alreadyIn", { path: existing.path ?? existing.name }), {
+          action: {
+            label: t("upload.openExisting"),
+            onClick: () => {
+              onClose();
+              openInFiles(existing);
+            },
+          },
+          cancel: { label: t("saveAnyway"), onClick: () => pick(folder, true) },
+        });
+      },
     );
   };
 

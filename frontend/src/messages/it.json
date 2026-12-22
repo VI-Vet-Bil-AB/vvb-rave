@@ -4796,7 +4796,8 @@
       "mailImportGone": "Il file non c’è più. Sceglilo di nuovo.",
       "mailImportNoRoom": "Non c’è abbastanza spazio: sul disco del server per il file, o nella tua casella per la sua posta.",
       "mailImportBusy": "È in corso un’altra importazione di posta. Se ne esegue una alla volta; fermala o attendi che finisca.",
-      "mailImportUpload": "Il caricamento non è andato a buon fine. Scegli di nuovo il file per riprendere da dove si era fermato."
+      "mailImportUpload": "Il caricamento non è andato a buon fine. Scegli di nuovo il file per riprendere da dove si era fermato.",
+      "filesDuplicate": "Già in File: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "«{name}» esiste già. Cosa fare con questo e con gli altri nomi già in uso in questo caricamento?",
       "conflictSkip": "Saltali",
       "conflictVersion": "Nuova versione",
-      "conflictRename": "Mantieni entrambi"
+      "conflictRename": "Mantieni entrambi",
+      "alreadyIn": "Già in File: {path}",
+      "openExisting": "Apri",
+      "uploadAnyway": "Carica comunque",
+      "someDuplicates": "{count, plural, one {# file già in File} other {# file già in File}}"
     },
     "search": {
       "placeholder": "Cerca nei file",
@@ -7206,7 +7211,8 @@
         "unsafePath": "un percorso fuori dall’archivio (rifiutato)",
         "encrypted": "cifrato",
         "link": "un link",
-        "failed": "non riuscito"
+        "failed": "non riuscito",
+        "duplicate": "già in File (stesso contenuto)"
       },
       "connectedDrive": "Google Drive è collegato per {email}. Ora puoi importarlo.",
       "noDriveGranted": "Google non ha concesso l'accesso a Drive. Collegati di nuovo e seleziona la casella dei tuoi file di Google Drive.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Collega al file} one {Collega al file} other {Collega ai file}}",
     "linkToFileHint": "Un collegamento al file in File lo apre com’è in quel momento, anche dopo modifiche successive; Allega conserva il file nella nota com’è ora",
     "pickFile": "Scegli un file in File",
-    "pickConfirm": "Scegli"
+    "pickConfirm": "Scegli",
+    "saveAnyway": "Salva comunque"
   },
   "imageMenu": {
     "label": "Immagine",

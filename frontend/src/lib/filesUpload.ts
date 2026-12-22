@@ -8,8 +8,9 @@
  */
 
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useUiStore } from "@/stores/useUiStore";
 import { ApiRequestError, type ApiErrorBody } from "@/lib/apiErrors";
-import type { FileUploadResponse, UploadConflict } from "@/types/files";
+import type { FileEntry, FileUploadResponse, UploadConflict } from "@/types/files";
 import { FILES_DRAG_TYPE } from "@/lib/filesDrag";
 
 /** A file and where it goes: its relative path (the name alone at the top). */
@@ -175,22 +176,41 @@ function headers(xhr: XMLHttpRequest): void {
   if (account) xhr.setRequestHeader("X-Active-Account", account);
 }
 
-function uploadUrl(parent: number | null, conflict: UploadConflict): string {
+function uploadUrl(parent: number | null, conflict: UploadConflict, allowDuplicate = false): string {
   const p = new URLSearchParams({ conflict });
   if (parent !== null) p.set("parent", String(parent));
+  if (allowDuplicate) p.set("duplicates", "allow");
   return `${API_BASE}/files?${p}`;
+}
+
+/**
+ * FILES_DUPLICATE (an upload or a Save to Files): the same bytes are a file
+ * in My files already and nothing was stored; that file, with its `path`.
+ */
+export function duplicateOf(e: unknown): FileEntry | null {
+  if (!(e instanceof ApiRequestError) || e.code !== "FILES_DUPLICATE") return null;
+  const existing = e.extra?.existing as FileEntry | undefined;
+  return existing && typeof existing.id === "number" ? existing : null;
+}
+
+/** A file in My files shown in its folder (selected, its preview open). */
+export function openInFiles(f: FileEntry): void {
+  const ui = useUiStore.getState();
+  ui.setFilesFocus(f.id);
+  ui.setFilesPlace(f.parent_id === null ? null : String(f.parent_id), true);
 }
 
 /** A failed upload's error, as the other requests throw it (translated by code). */
 function failure(xhr: XMLHttpRequest): ApiRequestError {
-  let body: { error?: ApiErrorBody } = {};
+  let body: { error?: ApiErrorBody; [more: string]: unknown } = {};
   try {
     body = JSON.parse(xhr.responseText);
   } catch {
     // A proxy's HTML page (413 from nginx): the status says enough.
   }
-  const error = body.error ?? (xhr.status === 413 ? { code: "FILES_TOO_LARGE" } : {});
-  return new ApiRequestError(error, xhr.status);
+  const { error: sent, ...extra } = body;
+  const error = sent ?? (xhr.status === 413 ? { code: "FILES_TOO_LARGE" } : {});
+  return new ApiRequestError(error, xhr.status, Object.keys(extra).length ? extra : undefined);
 }
 
 export class UploadAborted extends Error {
@@ -202,7 +222,8 @@ export class UploadAborted extends Error {
 
 /**
  * One file up, with its progress; the path's folders are made on the
- * server. `signal` cancels it.
+ * server. `signal` cancels it. The same bytes in My files already fail
+ * with FILES_DUPLICATE (see duplicateOf) unless `allowDuplicate`.
  */
 export function uploadOne(
   item: UploadItem,
@@ -210,11 +231,12 @@ export function uploadOne(
   conflict: UploadConflict,
   onProgress: (loaded: number, total: number) => void,
   signal?: AbortSignal,
+  allowDuplicate = false,
 ): Promise<FileUploadResponse> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new UploadAborted());
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", uploadUrl(parent, conflict));
+    xhr.open("POST", uploadUrl(parent, conflict, allowDuplicate));
     xhr.withCredentials = true;
     headers(xhr);
     xhr.upload.onprogress = (e) => onProgress(e.loaded, e.lengthComputable ? e.total : item.file.size);

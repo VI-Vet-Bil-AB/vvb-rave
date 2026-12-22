@@ -52,6 +52,9 @@ pub mod codes {
     /// `DATA_DIR`, or the share missing): Files is refused until an
     /// administrator fixes it (the log says how).
     pub const STORAGE_UNAVAILABLE: &str = "FILES_STORAGE_UNAVAILABLE";
+    /// The same bytes are a live file already (`detail`: its path); see
+    /// [`super::duplicate_response`].
+    pub const DUPLICATE: &str = "FILES_DUPLICATE";
 }
 
 /// An error with its code, so a `detail` (a name, a path) can be added.
@@ -425,6 +428,54 @@ pub(crate) struct Saved {
     pub(crate) default_folder: Option<&'static str>,
     /// The message (UID, folder) whose tags the file gets.
     pub(crate) tags_of: Option<(u32, String)>,
+    /// Check for a live file with the same bytes first ([`SaveOutcome::AlreadyThere`]):
+    /// copies the user keeps from mail, chat and elsewhere; not a new blank
+    /// document or an agent's file.
+    pub(crate) dedupe: bool,
+}
+
+/// What a save came to.
+pub(crate) enum SaveOutcome {
+    /// The new file.
+    Saved(FileEntry),
+    /// With [`Saved::dedupe`]: a live file already has these bytes, nothing
+    /// was stored; that file, with its `path`.
+    AlreadyThere(FileEntry),
+}
+
+impl SaveOutcome {
+    /// The file, new or there before.
+    pub(crate) fn entry(self) -> FileEntry {
+        match self {
+            SaveOutcome::Saved(f) | SaveOutcome::AlreadyThere(f) => f,
+        }
+    }
+}
+
+/// The live file with these bytes (`fdb::live_with_content`) as an entry
+/// with its folder path, for a duplicate answer.
+pub(crate) fn existing_entry(c: &Connection, sha256: &str, cipher: &FolderCipher) -> fdb::R<Option<FileEntry>> {
+    let Some(f) = fdb::live_with_content(c, sha256)? else { return Ok(None) };
+    let path = fdb::display_path(c, f.id)?;
+    Ok(Some(FileEntry { path: Some(path), ..one(c, f, cipher)? }))
+}
+
+/// 409 `FILES_DUPLICATE`: the same bytes are in Files already. The usual
+/// error body (`detail`: the file's path, name included) and `existing`:
+/// that file, so the client can open it or send again with the check off.
+pub(crate) fn duplicate_response(existing: &FileEntry) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let path = existing.path.clone().unwrap_or_else(|| existing.name.clone());
+    let body = serde_json::json!({
+        "error": {
+            "code": codes::DUPLICATE,
+            "message": format!("Already in Files: {path}"),
+            "status": StatusCode::CONFLICT.as_u16(),
+            "detail": path,
+        },
+        "existing": existing,
+    });
+    (StatusCode::CONFLICT, axum::Json(body)).into_response()
 }
 
 /// The user's quota and the room it leaves now (`u64::MAX`: no quota).
@@ -436,7 +487,7 @@ pub(crate) async fn quota_and_room(services: &AppServices, session: &SessionStat
 
 /// Store `data` as a new file (a numbered name when the name is taken)
 /// within the quota, its version by `created_by`.
-pub(crate) async fn save_copy_as(services: &AppServices, session: &SessionState, saved: Saved, data: Vec<u8>, created_by: String) -> Result<FileEntry, AppError> {
+pub(crate) async fn save_copy_as(services: &AppServices, session: &SessionState, saved: Saved, data: Vec<u8>, created_by: String) -> Result<SaveOutcome, AppError> {
     let mut ingest = ingest(services, session).await?;
     let staged = ingest.stage_bytes(data).await.map_err(ingest_error)?;
     save_staged(services, session, &mut ingest, saved, staged, created_by).await
@@ -451,16 +502,21 @@ pub(crate) async fn save_staged(
     saved: Saved,
     staged: store::Staged,
     created_by: String,
-) -> Result<FileEntry, AppError> {
-    let Saved { parent, name, mime, source, default_folder, tags_of } = saved;
+) -> Result<SaveOutcome, AppError> {
+    let Saved { parent, name, mime, source, default_folder, tags_of, dedupe } = saved;
     let has_default = default_folder.is_some();
     let content = NewContent { sha256: staged.sha256.clone(), size: staged.size, mime, created_by, note: None, source };
 
     let quota = ingest.quota();
     let cipher = cipher(session);
     let now = crate::files::now();
-    let f = ingest
+    let sha = staged.sha256.clone();
+    let written = ingest
         .commit(staged, move |c| {
+            // Under the user's lock: a save of the same bytes a moment ago counts.
+            if dedupe && let Some(existing) = existing_entry(c, &sha, &cipher)? {
+                return Ok(SaveOutcome::AlreadyThere(existing));
+            }
             let parent = match (parent, default_folder) {
                 (Some(p), _) => Some(p),
                 (None, Some(d)) => fdb::ensure_folders(c, None, &[d.to_string()], now)?.0,
@@ -474,17 +530,21 @@ pub(crate) async fn save_staged(
                     fdb::set_tag(c, f.id, &t.id, true)?;
                 }
             }
-            one(c, fdb::get(c, f.id)?, &cipher)
+            Ok(SaveOutcome::Saved(one(c, fdb::get(c, f.id)?, &cipher)?))
         })
         .await
         .map_err(ingest_error)?;
+    let f = match written {
+        SaveOutcome::Saved(f) => f,
+        there @ SaveOutcome::AlreadyThere(_) => return Ok(there),
+    };
     // The default folder may be new at the top.
     let mut folders = vec![f.parent_id.unwrap_or(0)];
     if parent.is_none() && has_default {
         folders.push(0);
     }
     publish(services, session, folders, vec![f.id]).await;
-    Ok(f)
+    Ok(SaveOutcome::Saved(f))
 }
 
 /// A new file an AI agent writes (MCP `create_text_file`) in `parent`: a
@@ -503,8 +563,8 @@ pub(crate) async fn save_agent_file(
     let name = names::clean_name(name).map_err(|e| files_error(FilesError::BadName(e)))?;
     // A missing or trashed folder before anything is stored.
     run(services, session, move |c| fdb::live_folder(c, parent)).await?;
-    let saved = Saved { parent, name, mime, source: "upload".into(), default_folder: None, tags_of: None };
-    save_copy_as(services, session, saved, data, created_by).await
+    let saved = Saved { parent, name, mime, source: "upload".into(), default_folder: None, tags_of: None, dedupe: false };
+    save_copy_as(services, session, saved, data, created_by).await.map(SaveOutcome::entry)
 }
 
 /// My files (or the trash with `in:trash`) matching `q` (see

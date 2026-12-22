@@ -4796,7 +4796,8 @@
       "mailImportGone": "Filen finnes ikke lenger. Velg den på nytt.",
       "mailImportNoRoom": "Det er ikke nok plass til dette: på serverens disk for filen, eller i postkassen din for e-posten i den.",
       "mailImportBusy": "En annen e-postimport pågår. Bare én kjører om gangen; stopp den eller vent til den er ferdig.",
-      "mailImportUpload": "Opplastingen gikk ikke gjennom. Velg filen på nytt for å fortsette der den stoppet."
+      "mailImportUpload": "Opplastingen gikk ikke gjennom. Velg filen på nytt for å fortsette der den stoppet.",
+      "filesDuplicate": "Finnes allerede i Filer: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "«{name}» finnes allerede. Hva skal skje med den, og med andre navn som allerede er opptatt i denne opplastingen?",
       "conflictSkip": "Hopp over dem",
       "conflictVersion": "Ny versjon",
-      "conflictRename": "Behold begge"
+      "conflictRename": "Behold begge",
+      "alreadyIn": "Finnes allerede i Filer: {path}",
+      "openExisting": "Åpne",
+      "uploadAnyway": "Last opp likevel",
+      "someDuplicates": "{count, plural, one {# fil finnes allerede i Filer} other {# filer finnes allerede i Filer}}"
     },
     "search": {
       "placeholder": "Søk i filer",
@@ -7206,7 +7211,8 @@
         "unsafePath": "en bane utenfor arkivet (avvist)",
         "encrypted": "kryptert",
         "link": "en lenke",
-        "failed": "mislyktes"
+        "failed": "mislyktes",
+        "duplicate": "finnes allerede i Filer (samme innhold)"
       },
       "connectedDrive": "Google Disk er koblet til for {email}. Du kan importere nå.",
       "noDriveGranted": "Google ga ikke tilgang til Disk. Koble til igjen og huk av for Google Disk-filene dine.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Lenke til filen} one {Lenke til filen} other {Lenke til filene}}",
     "linkToFileHint": "En lenke til filen i Filer åpner den slik den er da, også etter senere endringer; Legg ved lagrer filen i notatet slik den er nå",
     "pickFile": "Velg en fil i Filer",
-    "pickConfirm": "Velg"
+    "pickConfirm": "Velg",
+    "saveAnyway": "Lagre likevel"
   },
   "imageMenu": {
     "label": "Bilde",

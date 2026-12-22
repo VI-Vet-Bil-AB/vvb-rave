@@ -4796,7 +4796,8 @@
       "mailImportGone": "El archivo ya no está. Vuelve a elegirlo.",
       "mailImportNoRoom": "No hay espacio suficiente: en el disco del servidor para el archivo, o en tu buzón para su correo.",
       "mailImportBusy": "Ya hay otra importación de correo en curso. Solo se ejecuta una a la vez; detenla o espera a que termine.",
-      "mailImportUpload": "La subida no se completó. Vuelve a elegir el archivo para seguir donde se quedó."
+      "mailImportUpload": "La subida no se completó. Vuelve a elegir el archivo para seguir donde se quedó.",
+      "filesDuplicate": "Ya está en Archivos: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "«{name}» ya existe. ¿Qué hacemos con él y con otros nombres ya ocupados en esta subida?",
       "conflictSkip": "Omitirlos",
       "conflictVersion": "Nueva versión",
-      "conflictRename": "Conservar ambos"
+      "conflictRename": "Conservar ambos",
+      "alreadyIn": "Ya está en Archivos: {path}",
+      "openExisting": "Abrir",
+      "uploadAnyway": "Subir de todos modos",
+      "someDuplicates": "{count, plural, one {# archivo ya está en Archivos} other {# archivos ya están en Archivos}}"
     },
     "search": {
       "placeholder": "Buscar archivos",
@@ -7206,7 +7211,8 @@
         "unsafePath": "una ruta fuera del archivo (rechazada)",
         "encrypted": "cifrado",
         "link": "un enlace",
-        "failed": "falló"
+        "failed": "falló",
+        "duplicate": "ya está en Archivos (el mismo contenido)"
       },
       "connectedDrive": "Google Drive está conectado para {email}. Ya puedes importarlo.",
       "noDriveGranted": "Google no concedió acceso a Drive. Vuelve a conectar y marca la casilla de tus archivos de Google Drive.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Enlazar al archivo} one {Enlazar al archivo} other {Enlazar a los archivos}}",
     "linkToFileHint": "Un enlace al archivo en Archivos lo abre tal como esté entonces, también tras cambios posteriores; Adjuntar guarda el archivo en la nota tal como está ahora",
     "pickFile": "Elige un archivo en Archivos",
-    "pickConfirm": "Elegir"
+    "pickConfirm": "Elegir",
+    "saveAnyway": "Guardar de todos modos"
   },
   "imageMenu": {
     "label": "Imagen",

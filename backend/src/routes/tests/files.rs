@@ -283,6 +283,46 @@ async fn a_dropped_folder_tree_is_uploaded_with_its_folders() {
     assert_eq!((status, code(&body)), (StatusCode::NOT_FOUND, "FILES_NOT_FOUND"));
 }
 
+/// The same bytes uploaded again: 409 with where they are (nothing stored,
+/// whatever the name), unless sent anyway; one in the trash does not count,
+/// nor an editor's save.
+#[tokio::test]
+async fn an_upload_already_in_files_says_where_it_is() {
+    let e = env(|_| {});
+    let (_, body) = e.upload("", &[("path", None, b"Receipts/2026/a.pdf"), ("file", Some("a.pdf"), b"%PDF-1.4 receipt")]).await;
+    let first = body["files"][0].clone();
+    let (status, dup) = e.upload("", &[("file", Some("scan.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!((status, code(&dup)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "{dup}");
+    assert_eq!(dup["error"]["detail"], "Receipts/2026/a.pdf");
+    assert_eq!(dup["existing"]["id"], first["id"]);
+    assert_eq!(dup["existing"]["path"], "Receipts/2026/a.pdf");
+    let (_, top) = e.json("GET", "/api/files", None).await;
+    assert_eq!(names(&top), ["Receipts"], "nothing stored");
+    assert_eq!(e.tmp_count(), 0);
+
+    // The same name too: still the duplicate first (not the name question).
+    let (status, dup) = e.upload(&format!("?parent={}&conflict=fail", first["parent_id"]), &[("file", Some("a.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!((status, code(&dup)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "{dup}");
+
+    // Anyway: a second file with the same blob.
+    let (status, body) = e.upload("?duplicates=allow", &[("file", Some("scan.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(e.blob_count(), 1);
+    let (status, _) = e.upload("?duplicates=maybe", &[("file", Some("z"), b"z")]).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Both in the trash: no longer in Files.
+    for id in [first["id"].as_i64().unwrap(), body["files"][0]["id"].as_i64().unwrap()] {
+        let (status, _) = e.json("DELETE", &format!("/api/files/{id}"), None).await;
+        assert!(status.is_success());
+    }
+    let (status, body) = e.upload("", &[("file", Some("again.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    // An editor saving another format next to the original is not asked.
+    let (status, body) = e.upload("?client=editor", &[("file", Some("again copy.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+}
+
 #[tokio::test]
 async fn uploads_stream_within_the_size_limit_and_the_quota() {
     let e = env(|c| {
@@ -297,8 +337,8 @@ async fn uploads_stream_within_the_size_limit_and_the_quota() {
 
     let (status, _) = e.upload("", &[("file", Some("one.bin"), &mb)]).await;
     assert_eq!(status, StatusCode::CREATED);
-    // The same bytes again cost nothing.
-    let (status, _) = e.upload("", &[("file", Some("copy.bin"), &mb)]).await;
+    // The same bytes again (uploaded anyway) cost nothing.
+    let (status, _) = e.upload("?duplicates=allow", &[("file", Some("copy.bin"), &mb)]).await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(e.blob_count(), 1);
     let other: Vec<u8> = vec![8u8; 1024 * 1024];
@@ -891,9 +931,14 @@ async fn save_to_files_links_back_shares_the_blob_and_copies_the_tags() {
         other => panic!("{other:?}"),
     }
 
-    // Again, into a folder of the user's choice, under another name: one blob.
+    // Again: already in Files, said with where it is; nothing stored.
     let (_, dir) = e.json("POST", "/api/files/folders", Some(json!({ "name": "Kvitton" }))).await;
-    let (status, g) = e.json("POST", &uri, Some(json!({ "parent_id": dir["id"], "name": "q4.pdf" }))).await;
+    let (status, dup) = e.json("POST", &uri, Some(json!({ "parent_id": dir["id"], "name": "q4.pdf" }))).await;
+    assert_eq!((status, code(&dup)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "{dup}");
+    assert_eq!(dup["error"]["detail"], "Saved from mail/Report_ Q4.pdf");
+    assert_eq!((dup["existing"]["id"].clone(), dup["existing"]["path"].clone()), (f["id"].clone(), json!("Saved from mail/Report_ Q4.pdf")));
+    // Saved anyway, into a folder of the user's choice, under another name: one blob.
+    let (status, g) = e.json("POST", &uri, Some(json!({ "parent_id": dir["id"], "name": "q4.pdf", "allow_duplicate": true }))).await;
     assert_eq!(status, StatusCode::CREATED, "{g}");
     assert_eq!(e.blob_count(), 1);
     let (_, _, bytes) = e.raw("GET", &format!("/api/files/{}/content", g["id"]), &[], Body::empty()).await;
@@ -1788,6 +1833,8 @@ async fn a_picture_embedded_in_a_mail_is_saved_like_an_attachment() {
     assert_eq!(status, StatusCode::CREATED, "{g}");
     assert_eq!((g["name"].as_str(), g["parent_id"].as_i64()), (Some("logo.jpg"), dir["id"].as_i64()));
     let (status, g) = e.json("POST", &uri, Some(json!({ "src": data_uri("image/png", &jpeg) }))).await;
+    assert_eq!((status, code(&g)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "the same picture again");
+    let (status, g) = e.json("POST", &uri, Some(json!({ "src": data_uri("image/png", &jpeg), "allow_duplicate": true }))).await;
     assert_eq!((status, g["name"].as_str()), (StatusCode::CREATED, Some("image.jpg")));
 
     // Not pictures: SVG (it can carry script), other types, broken base64.
@@ -2022,7 +2069,7 @@ async fn the_index_follows_versions_renames_moves_tags_trash_and_deletion() {
 async fn the_backfill_resumes_and_reads_each_content_once() {
     let e = env(|_| {});
     for (name, text) in [("one.txt", "alpha words"), ("two.txt", "bravo words"), ("three.txt", "charlie words"), ("copy.txt", "alpha words")] {
-        e.upload("", &[("file", Some(name), text.as_bytes())]).await;
+        e.upload("?duplicates=allow", &[("file", Some(name), text.as_bytes())]).await;
     }
     // Files from before: queued, with the copy sharing its original's read.
     let r = e.indexer().sync(&e.hash, crate::search::files::PRIO_BACKFILL).await.unwrap();

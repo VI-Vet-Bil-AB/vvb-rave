@@ -15,4 +15,9 @@ parent_id?: number,
 /**
  * Another name; absent: the picture's (from its address, else `image.<ext>`).
  */
-name?: string, };
+name?: string, 
+/**
+ * Save even when the same bytes are a file in My files already
+ * (else 409 `FILES_DUPLICATE` with that file as `existing`).
+ */
+allow_duplicate?: boolean, };

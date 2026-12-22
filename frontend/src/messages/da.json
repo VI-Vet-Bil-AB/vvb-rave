@@ -4796,7 +4796,8 @@
       "mailImportGone": "Filen findes ikke længere. Vælg den igen.",
       "mailImportNoRoom": "Der er ikke plads nok til dette: på serverens disk til filen, eller i din postkasse til dens mail.",
       "mailImportBusy": "En anden mailimport kører. Der kører kun én ad gangen; stop den, eller vent til den er færdig.",
-      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede."
+      "mailImportUpload": "Uploaden gik ikke igennem. Vælg filen igen for at fortsætte, hvor den stoppede.",
+      "filesDuplicate": "Findes allerede i Filer: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "“{name}” findes allerede. Hvad skal der ske med den og med andre navne, der allerede er optaget i denne upload?",
       "conflictSkip": "Spring dem over",
       "conflictVersion": "Ny version",
-      "conflictRename": "Behold begge"
+      "conflictRename": "Behold begge",
+      "alreadyIn": "Findes allerede i Filer: {path}",
+      "openExisting": "Åbn",
+      "uploadAnyway": "Upload alligevel",
+      "someDuplicates": "{count, plural, one {# fil findes allerede i Filer} other {# filer findes allerede i Filer}}"
     },
     "search": {
       "placeholder": "Søg i filer",
@@ -7206,7 +7211,8 @@
         "unsafePath": "en sti uden for arkivet (afvist)",
         "encrypted": "krypteret",
         "link": "et link",
-        "failed": "mislykkedes"
+        "failed": "mislykkedes",
+        "duplicate": "findes allerede i Filer (samme indhold)"
       },
       "connectedDrive": "Google Drev er forbundet for {email}. Du kan importere nu.",
       "noDriveGranted": "Google gav ikke adgang til Drev. Forbind igen, og sæt flueben ved dine Google Drev-filer.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Link til filen} one {Link til filen} other {Link til filerne}}",
     "linkToFileHint": "Et link til filen i Filer åbner den, som den er til den tid, også efter senere ændringer; Vedhæft gemmer filen i noten, som den er nu",
     "pickFile": "Vælg en fil i Filer",
-    "pickConfirm": "Vælg"
+    "pickConfirm": "Vælg",
+    "saveAnyway": "Gem alligevel"
   },
   "imageMenu": {
     "label": "Billede",

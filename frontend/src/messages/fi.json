@@ -4796,7 +4796,8 @@
       "mailImportGone": "Tiedostoa ei ole enää. Valitse se uudelleen.",
       "mailImportNoRoom": "Tilaa ei ole tarpeeksi: palvelimen levyllä tiedostolle tai postilaatikossasi sen viesteille.",
       "mailImportBusy": "Toinen sähköpostin tuonti on käynnissä. Vain yksi kerrallaan; pysäytä se tai odota, kunnes se on valmis.",
-      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi."
+      "mailImportUpload": "Lataus palvelimelle ei onnistunut. Valitse tiedosto uudelleen jatkaaksesi siitä, mihin se jäi.",
+      "filesDuplicate": "On jo Tiedostoissa: {detail}"
     }
   },
   "compose": {
@@ -7079,7 +7080,11 @@
       "conflictMessage": "”{name}” on jo olemassa. Mitä sille tehdään, ja muille tässä lähetyksessä jo varatuille nimille?",
       "conflictSkip": "Ohita ne",
       "conflictVersion": "Uusi versio",
-      "conflictRename": "Säilytä molemmat"
+      "conflictRename": "Säilytä molemmat",
+      "alreadyIn": "On jo Tiedostoissa: {path}",
+      "openExisting": "Avaa",
+      "uploadAnyway": "Lähetä silti",
+      "someDuplicates": "{count, plural, one {# tiedosto on jo Tiedostoissa} other {# tiedostoa on jo Tiedostoissa}}"
     },
     "search": {
       "placeholder": "Hae tiedostoista",
@@ -7206,7 +7211,8 @@
         "unsafePath": "arkiston ulkopuolinen polku (hylätty)",
         "encrypted": "salattu",
         "link": "linkki",
-        "failed": "epäonnistui"
+        "failed": "epäonnistui",
+        "duplicate": "on jo Tiedostoissa (sama sisältö)"
       },
       "connectedDrive": "Google Drive on yhdistetty tilille {email}. Voit tuoda sen nyt.",
       "noDriveGranted": "Google ei antanut pääsyä Driveen. Yhdistä uudelleen ja valitse Google Drive -tiedostojesi kohta.",
@@ -7338,7 +7344,8 @@
     "linkToFile": "{count, plural, =0 {Linkitä tiedostoon} one {Linkitä tiedostoon} other {Linkitä tiedostoihin}}",
     "linkToFileHint": "Linkki Tiedostojen tiedostoon avaa sen sellaisena kuin se silloin on, myös myöhempien muutosten jälkeen; Liitä säilyttää tiedoston muistiinpanossa sellaisena kuin se nyt on",
     "pickFile": "Valitse tiedosto Tiedostoista",
-    "pickConfirm": "Valitse"
+    "pickConfirm": "Valitse",
+    "saveAnyway": "Tallenna silti"
   },
   "imageMenu": {
     "label": "Kuva",
