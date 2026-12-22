@@ -10,9 +10,10 @@ use axum::extract::{Multipart, Path, Query};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use matrix_sdk::attachment::{AttachmentConfig, AttachmentInfo, BaseAudioInfo, BaseFileInfo, BaseImageInfo, BaseVideoInfo, Thumbnail};
+use matrix_sdk::attachment::{AttachmentInfo, BaseAudioInfo, BaseFileInfo, BaseImageInfo, BaseVideoInfo, Thumbnail};
 use matrix_sdk::media::MediaError;
-use matrix_sdk::ruma::events::room::message::TextMessageEventContent;
+use matrix_sdk::ruma::events::room::message::{RoomMessageEventContent, TextMessageEventContent};
+use matrix_sdk::ruma::events::room::MediaSource;
 use matrix_sdk::ruma::{OwnedEventId, UInt};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -21,6 +22,7 @@ use crate::matrix::chat::joined;
 use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::matrix::media::{self, FetchError, FileRefusal};
+use crate::matrix::{unkept, upload};
 use crate::matrix::rooms::{cap, MAX_BODY, MEDIA_TYPES};
 
 /// The room's network or the homeserver does not take a file this large.
@@ -614,10 +616,10 @@ fn refusal(r: FileRefusal) -> AppError {
     }
 }
 
-/// What the web app sent with a file.
+/// What the web app sent with a file: the file itself staged on disk.
 #[derive(Default)]
 struct Upload {
-    file: Option<(String, String, Vec<u8>)>,
+    file: Option<(String, String, upload::Staged)>,
     thumbnail: Option<Vec<u8>>,
     caption: Option<String>,
     width: Option<u64>,
@@ -630,9 +632,28 @@ struct Upload {
     waveform: Option<Vec<f32>>,
     reply_to: Option<String>,
     thread: Option<String>,
+    /// `keep=0`: the user chose not to keep a large file here ([`unkept`]).
+    not_kept: bool,
 }
 
-async fn read_upload(mut multipart: Multipart) -> Result<Upload, AppError> {
+fn upload_error(e: upload::UploadError) -> AppError {
+    match e {
+        upload::UploadError::TooLarge { max } => refusal(FileRefusal::TooLarge { max }),
+        upload::UploadError::Body(e) => AppError::BadRequest(format!("The file did not arrive: {e}")),
+        upload::UploadError::Io(e) => {
+            tracing::warn!(error = %e, "Matrix: staging a file failed");
+            AppError::InternalError("The file could not be stored for sending".to_string())
+        }
+        upload::UploadError::Failed(e) => {
+            tracing::warn!(error = %e, "Matrix: uploading a file failed");
+            AppError::Status { status: StatusCode::BAD_GATEWAY, code: "CHAT_SEND_FAILED", message: "The file could not be sent".to_string() }
+        }
+    }
+}
+
+/// Read the form; the file is streamed to `dir` (at most `max` bytes),
+/// whatever order the fields come in.
+async fn read_upload(mut multipart: Multipart, dir: &std::path::Path, max: u64) -> Result<Upload, AppError> {
     let bad = |e: axum::extract::multipart::MultipartError| AppError::BadRequest(format!("Invalid multipart data: {e}"));
     let mut u = Upload::default();
     while let Some(field) = multipart.next_field().await.map_err(bad)? {
@@ -641,11 +662,8 @@ async fn read_upload(mut multipart: Multipart) -> Result<Upload, AppError> {
             "file" => {
                 let filename = clean_filename(field.file_name().unwrap_or("file"));
                 let ct = field.content_type().unwrap_or("application/octet-stream").to_string();
-                let data = field.bytes().await.map_err(bad)?;
-                if data.len() > media::MAX_UPLOAD {
-                    return Err(refusal(FileRefusal::TooLarge { max: media::MAX_UPLOAD as u64 }));
-                }
-                u.file = Some((filename, ct, data.to_vec()));
+                let staged = upload::stage(dir, field, max).await.map_err(upload_error)?;
+                u.file = Some((filename, ct, staged));
             }
             "thumbnail" => {
                 let data = field.bytes().await.map_err(bad)?;
@@ -656,6 +674,7 @@ async fn read_upload(mut multipart: Multipart) -> Result<Upload, AppError> {
             }
             "caption" => u.caption = Some(cap(&field.text().await.map_err(bad)?, MAX_BODY)),
             "voice" => u.voice = field.text().await.map_err(bad)?.trim() == "1",
+            "keep" => u.not_kept = field.text().await.map_err(bad)?.trim() == "0",
             "waveform" => u.waveform = Some(waveform(&field.text().await.map_err(bad)?)),
             "reply_to" | "thread" => {
                 let v = field.text().await.map_err(bad)?.trim().to_string();
@@ -678,24 +697,50 @@ async fn read_upload(mut multipart: Multipart) -> Result<Upload, AppError> {
     Ok(u)
 }
 
+/// The largest file a client may send: this server's limit
+/// (`CHAT_MAX_UPLOAD_MB`) and its homeserver's (`m.upload.size`), the
+/// smaller. The room's network may take less (its room features).
+pub async fn max_upload(client: &matrix_sdk::Client) -> u64 {
+    let own = upload::max_upload_bytes();
+    match client.load_or_fetch_max_upload_size().await {
+        Ok(hs) => own.min(u64::from(hs)),
+        Err(_) => own,
+    }
+}
+
+/// Whether a file sent to this room may go "not kept": a bridged room of
+/// the main account on this server's homeserver, deleting set up, and a
+/// file at least [`upload::ASK_KEEP_BYTES`].
+async fn may_not_keep(c: &crate::matrix::UserClient, room: &matrix_sdk::Room, size: u64) -> bool {
+    size >= upload::ASK_KEEP_BYTES
+        && c.account == crate::matrix::Account::Main
+        && unkept::available()
+        && crate::matrix::global().is_some_and(|m| m.internal().is_some())
+        && c.meta.is_bridged(room).await
+}
+
 /// `POST /api/chat/rooms/{id}/attachments` (multipart): upload a file and
 /// send it as an image, video, audio or file message (encrypted in an
 /// encrypted room), with the image size, a thumbnail and a caption the web
 /// app made; `voice=1` (with `waveform`) makes a recorded clip a voice
 /// message, `reply_to` / `thread` relate it as text does
-/// ([`super::chat_compose`]). Checked against the network's
-/// `com.beeper.room_features` and the homeserver's upload limit first.
+/// ([`super::chat_compose`]); `keep=0` sends a large file to a bridged chat
+/// without keeping it here ([`unkept`]). The file is streamed to disk and
+/// from there to the homeserver ([`upload`]), never held in memory whole.
+/// Checked against `CHAT_MAX_UPLOAD_MB` as it comes, then the network's
+/// `com.beeper.room_features` and the homeserver's upload limit.
 pub async fn send_attachment(
     Extension(session): Extension<SessionState>,
     Path(id): Path<String>,
     multipart: Multipart,
 ) -> Result<Response, AppError> {
     let (c, room) = joined(&session.user_hash, &id).await?;
-    let u = read_upload(multipart).await?;
-    let (filename, ct, data) = u.file.ok_or_else(|| AppError::BadRequest("No file".to_string()))?;
+    let m = crate::matrix::global().ok_or_else(|| AppError::InternalError("Chat is not set up".to_string()))?;
+    let u = read_upload(multipart, &m.upload_dir(&session.user_hash), upload::max_upload_bytes()).await?;
+    let (filename, ct, staged) = u.file.ok_or_else(|| AppError::BadRequest("No file".to_string()))?;
     let mime: mime::Mime = ct.parse().unwrap_or(mime::APPLICATION_OCTET_STREAM);
     let msgtype = media::msgtype_for(mime.essence_str());
-    let size = data.len() as u64;
+    let size = staged.size;
     let features = c.meta.features(&room).await;
     // A voice message goes by the network's voice entry when it has one.
     let kind = match features.as_ref() {
@@ -708,6 +753,7 @@ pub async fn send_attachment(
     {
         return Err(refusal(FileRefusal::TooLarge { max: max.into() }));
     }
+    let not_kept = u.not_kept && may_not_keep(&c, &room, size).await;
 
     let n = |v: Option<u64>| v.and_then(UInt::new);
     let duration = u.duration_ms.map(Duration::from_millis);
@@ -730,18 +776,70 @@ pub async fn send_attachment(
         })
     });
     let reply = crate::matrix::chat::send::reply_for(u.reply_to.as_deref(), u.thread.as_deref())?;
-    let mut config = AttachmentConfig::new().info(info).thumbnail(thumbnail).reply(reply);
-    if let Some(caption) = u.caption.filter(|c| !c.trim().is_empty()) {
-        config = config.caption(Some(TextMessageEventContent::markdown(caption)));
-    }
-    room.send_attachment(filename, &mime, data, config).store_in_cache().await.map_err(|e| match e {
+    let caption = u.caption.filter(|c| !c.trim().is_empty()).map(TextMessageEventContent::markdown);
+
+    let sdk_failed = |e: matrix_sdk::Error| match e {
         matrix_sdk::Error::Media(MediaError::MediaTooLargeToUpload { max, .. }) => refusal(FileRefusal::TooLarge { max: max.into() }),
         e => {
             tracing::warn!(error = %e, "Matrix: sending a file failed");
             AppError::Status { status: StatusCode::BAD_GATEWAY, code: "CHAT_SEND_FAILED", message: "The file could not be sent".to_string() }
         }
-    })?;
-    Ok(Json(json!({ "status": "sent" })).into_response())
+    };
+    let encrypted = room.latest_encryption_state().await.map_err(sdk_failed)?.is_encrypted();
+    let (source, thumbnail) = if encrypted {
+        let file = upload::upload_encrypted(&c.client, &staged).await.map_err(upload_error)?;
+        let thumb = match thumbnail {
+            Some(t) => {
+                let (data, _, info) = t.into_parts();
+                let f = c.client.upload_encrypted_file(&mut std::io::Cursor::new(data)).await.map_err(sdk_failed)?;
+                Some((MediaSource::Encrypted(Box::new(f)), info))
+            }
+            None => None,
+        };
+        (MediaSource::Encrypted(Box::new(file)), thumb)
+    } else {
+        let uri = upload::upload_plain(&c.client, &staged, mime.essence_str()).await.map_err(upload_error)?;
+        let thumb = match thumbnail {
+            Some(t) => {
+                let (data, ty, info) = t.into_parts();
+                let r = c.client.media().upload(&ty, data, None).await.map_err(sdk_failed)?;
+                Some((MediaSource::Plain(r.content_uri), info))
+            }
+            None => None,
+        };
+        (MediaSource::Plain(uri), thumb)
+    };
+    // The bytes are on the homeserver: the temporary file goes now.
+    drop(staged);
+    let mxc = match &source {
+        MediaSource::Plain(u) => u.to_string(),
+        MediaSource::Encrypted(f) => f.url.to_string(),
+    };
+    let mut content = RoomMessageEventContent::new(upload::message_type(&mime, filename, source, caption, info, thumbnail));
+    if let Some(reply) = reply {
+        content = room.make_reply_event(content.into(), reply).await.map_err(|e| {
+            tracing::debug!(error = %e, "Matrix: reply target of a file");
+            AppError::NotFound("The message to answer was not found".to_string())
+        })?;
+    }
+    let event_id = if not_kept {
+        let mut raw = serde_json::to_value(&content).map_err(|e| AppError::InternalError(e.to_string()))?;
+        raw[unkept::NOT_KEPT_FIELD] = Value::Bool(true);
+        room.send_raw("m.room.message", raw).await.map_err(sdk_failed)?.response.event_id
+    } else {
+        room.send(content).await.map_err(sdk_failed)?.response.event_id
+    };
+    if not_kept {
+        let p = unkept::Pending { room: room.room_id().to_string(), event: event_id.to_string(), mxc, at: chrono::Utc::now().timestamp() };
+        unkept::add(&m.unkept_file(&session.user_hash), &session.user_hash, p).await;
+    }
+    Ok(Json(json!({ "status": "sent", "kept": !not_kept })).into_response())
+}
+
+/// The body a file request may bring: the largest file, its thumbnail and
+/// the other fields.
+fn attachment_body_limit() -> usize {
+    usize::try_from(upload::max_upload_bytes()).unwrap_or(usize::MAX).saturating_add(media::MAX_THUMBNAIL + 256 * 1024)
 }
 
 
@@ -759,7 +857,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route(
             "/chat/rooms/{id}/attachments",
             post(send_attachment)
-                .layer(axum::extract::DefaultBodyLimit::max(crate::matrix::media::MAX_UPLOAD + crate::matrix::media::MAX_THUMBNAIL + 256 * 1024)),
+                .layer(axum::extract::DefaultBodyLimit::max(attachment_body_limit())),
         )
         // Slow requests opening a room, with where the time went (#101).
         .layer(axum::middleware::from_fn(crate::matrix::timing::slow_requests))

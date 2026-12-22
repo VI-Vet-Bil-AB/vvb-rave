@@ -200,6 +200,7 @@ Rave reads every variable in [docs/configuration.md](../../docs/configuration.md
 | `CHAT_BRIDGES` | `whatsapp,signal` | With the chat on: the bridges to run, comma-separated: `whatsapp`, `signal`, `telegram`, `gmessages`, and in the `full` image also `facebook`, `instagram`, `slack`, `linkedin`, `bluesky`, `twitter`. `none`: the homeserver alone (chat between Rave's users). One the image does not have is left out with a line in the log |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | none | Telegram's app id and hash ([my.telegram.org/apps](https://my.telegram.org/apps)); without them the Telegram bridge is left out |
 | `CHAT_BACKFILL_MESSAGES`, `CHAT_BACKFILL_<BRIDGE>`, `CHAT_BRIDGE_ADMINS`, `CHAT_CONTACT_NAMES` | as in the stack | History per new room, bridge administrators, contact names ([stack guide](../stack/README.md#chat)) |
+| `CHAT_MAX_UPLOAD_MB` | `50` | The largest file a user may send to a chat; the homeserver's upload limit follows it. Every file sent stays in `/data/chat/matrix`; a proxy in front needs a body limit this large ([Large files](../../docs/chat.md#large-files)) |
 | `FILES_ENABLED` | `true` | [Files](#files) (Rave's own default is `false`). `false` hides it |
 | `FILES_QUOTA_MB` | `5120` | What each user's files may take, versions and the trash included; 0: no limit |
 | `FILES_DIR` | `/data/files` when that is a mount of its own, else unset (in `/data/rave`) | Where the files' contents are kept ([Files](#files)) |

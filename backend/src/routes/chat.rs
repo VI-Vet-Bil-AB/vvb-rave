@@ -454,9 +454,20 @@ pub async fn state(Extension(session): Extension<SessionState>) -> Result<Respon
     let Some(mode) = chat_mode(m.internal().is_some(), m.ext.enabled, ext.is_some()) else {
         return Ok(Json(json!({ "mode": null, "connected": false, "server_chat_off": server_chat_off })).into_response());
     };
+    // The largest file each account may send (this server's limit and its
+    // homeserver's; a network may take less).
+    let ext_max_upload = match ext.as_ref() {
+        Some(c) => Some(super::chat_media::max_upload(&c.client).await),
+        None => None,
+    };
+    let max_upload = match c.as_ref() {
+        Some(c) => super::chat_media::max_upload(&c.client).await,
+        None => matrix::upload::max_upload_bytes(),
+    };
     let external = ext.as_ref().map(|c| {
         let s = c.client.session();
         json!({
+            "max_upload": ext_max_upload,
             "user_id": c.client.user_id().map(|u| u.to_string()),
             "device_id": c.client.device_id().map(|d| d.to_string()),
             "homeserver": c.client.homeserver().to_string(),
@@ -474,6 +485,9 @@ pub async fn state(Extension(session): Extension<SessionState>) -> Result<Respon
         "external_available": m.ext.enabled,
         "external": external,
         "server_chat_off": server_chat_off,
+        "max_upload": max_upload,
+        // Large files to bridged chats may be sent without keeping a copy.
+        "unkept_from": matrix::unkept::available().then_some(matrix::upload::ASK_KEEP_BYTES),
     }))
     .into_response())
 }

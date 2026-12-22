@@ -370,6 +370,8 @@ export interface ChatFileOptions {
   replyTo?: string | null;
   thread?: string | null;
   voice?: { waveform: number[]; duration?: number } | null;
+  /** false: a large file to a bridged chat, not kept on this server once the network has it. */
+  keep?: boolean;
 }
 
 /**

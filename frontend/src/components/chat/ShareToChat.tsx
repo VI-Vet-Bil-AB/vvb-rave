@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Mail, MessageCircle, NotebookPen, Search } from "lucide-react";
 import { toast } from "sonner";
-import { useChatRooms } from "@/hooks/useChat";
+import { useChatRooms, useChatState } from "@/hooks/useChat";
 import { errorMessage } from "@/lib/apiErrors";
 import { saveShareAsNote, showNote } from "@/lib/notesCapture";
 import { filterRooms, roomTitle } from "@/lib/chat";
-import { checkChatFile } from "@/lib/chatMedia";
+import { chatUploadLimit, checkChatFile } from "@/lib/chatMedia";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,7 @@ export function ShareToChat() {
   const [step, setStep] = useState<"choose" | "rooms">("choose");
   const [query, setQuery] = useState("");
   const rooms = useChatRooms(!!choice && step === "rooms");
+  const { data: chatState } = useChatState();
 
   if (!choice) return null;
 
@@ -60,7 +61,7 @@ export function ShareToChat() {
   const pick = (room: ChatRoom) => {
     // Files the chat's network does not take are named now, not after it opens.
     const files = choice.files.filter((f) => {
-      const refusal = checkChatFile(room.features, f);
+      const refusal = checkChatFile(room.features, f, chatUploadLimit(chatState, room));
       if (refusal) {
         toast.error(
           refusal.reason === "tooLarge" ? t("fileTooLarge", { name: f.name, max: formatFileSize(refusal.max) }) : t("fileNotAllowed", { name: f.name }),

@@ -24,6 +24,11 @@
 #   CHAT_BRIDGE_LISTEN 0.0.0.0 (the bridges' address)
 #   CHAT_HS_NOOP_DATABASE /noop/db (continuwuity-admin.toml's database when
 #                      there is no admin account to make: see below)
+#
+# and from Rave's settings (.env, rave.env):
+#
+#   CHAT_MAX_UPLOAD_MB the largest chat file (default 50): the homeserver's
+#                      upload limit (max_request_size) follows it
 set -eu
 umask 077
 
@@ -37,6 +42,15 @@ HS_URL=${CHAT_HS_URL:-http://matrix:8008}
 BRIDGE_HOST=${CHAT_BRIDGE_HOST:-}
 BRIDGE_LISTEN=${CHAT_BRIDGE_LISTEN:-0.0.0.0}
 SERVER_NAME=${MATRIX_SERVER_NAME:-chat.internal}
+# The homeserver takes uploads as large as Rave does (Continuwuity's own
+# default is 20 MiB). Digits only, at least 1, else the default.
+MAX_UPLOAD_MB=$(printf '%s' "${CHAT_MAX_UPLOAD_MB:-}" | tr -d ' ')
+case "$MAX_UPLOAD_MB" in
+  '' | *[!0-9]* | 0*) MAX_UPLOAD_MB=50 ;;
+esac
+[ "${#MAX_UPLOAD_MB}" -le 7 ] || MAX_UPLOAD_MB=1048576
+[ "$MAX_UPLOAD_MB" -le 1048576 ] || MAX_UPLOAD_MB=1048576
+MAX_REQUEST_SIZE=$((MAX_UPLOAD_MB * 1048576))
 # It goes into shell, TOML, YAML and JSON below: a host name (letters,
 # digits, dots, hyphens) with an optional port, nothing else.
 case "$SERVER_NAME" in
@@ -238,6 +252,9 @@ trusted_servers = []
 allow_announcements_check = false
 allow_registration = true
 registration_token = "$registration_token"
+# The largest upload (CHAT_MAX_UPLOAD_MB), in bytes. Continuwuity holds an
+# upload in memory while it takes it (about four times its size at the peak).
+max_request_size = $MAX_REQUEST_SIZE
 new_user_displayname_suffix = ""
 admin_execute = [
 $2]

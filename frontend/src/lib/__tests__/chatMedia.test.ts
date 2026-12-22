@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { chatDownloadName, chatFileForm, chatMediaUrl, checkChatFile, fitBox, isInlineImage, MAX_CHAT_UPLOAD, msgtypeFor, previewSiteLabel, withoutUnfurlFallback } from "@/lib/chatMedia";
-import type { RoomFeatures } from "@/types/chat";
+import { chatDownloadName, chatFileForm, chatMediaUrl, chatPickLimit, chatUploadLimit, checkChatFile, DEFAULT_CHAT_UPLOAD, fitBox, isInlineImage, mayNotKeep, msgtypeFor, previewSiteLabel, withoutUnfurlFallback } from "@/lib/chatMedia";
+import type { ChatState, RoomFeatures } from "@/types/chat";
+
+const MAX = 50 * 1024 * 1024;
 
 const FEATURES: RoomFeatures = {
   file: {
@@ -27,18 +29,43 @@ describe("chat media helpers", () => {
   });
 
   it("checks files against the room's features like the server", () => {
-    expect(checkChatFile(FEATURES, { type: "image/jpeg", size: 500 })).toBeNull();
-    expect(checkChatFile(FEATURES, { type: "image/jpeg", size: 1001 })).toEqual({ reason: "tooLarge", max: 1000 });
-    expect(checkChatFile(FEATURES, { type: "image/webp", size: 1 })).toEqual({ reason: "notAllowed" });
-    expect(checkChatFile(FEATURES, { type: "image/bmp", size: 1 })).toEqual({ reason: "notAllowed" });
-    expect(checkChatFile(FEATURES, { type: "application/zip", size: 10 })).toBeNull();
-    expect(checkChatFile(FEATURES, { type: "", size: 10 })).toBeNull();
-    expect(checkChatFile(FEATURES, { type: "audio/mpeg", size: 10 })).toBeNull();
-    expect(checkChatFile(FEATURES, { type: "video/mp4", size: 10 })).toEqual({ reason: "notAllowed" });
+    expect(checkChatFile(FEATURES, { type: "image/jpeg", size: 500 }, MAX)).toBeNull();
+    expect(checkChatFile(FEATURES, { type: "image/jpeg", size: 1001 }, MAX)).toEqual({ reason: "tooLarge", max: 1000 });
+    expect(checkChatFile(FEATURES, { type: "image/webp", size: 1 }, MAX)).toEqual({ reason: "notAllowed" });
+    expect(checkChatFile(FEATURES, { type: "image/bmp", size: 1 }, MAX)).toEqual({ reason: "notAllowed" });
+    expect(checkChatFile(FEATURES, { type: "application/zip", size: 10 }, MAX)).toBeNull();
+    expect(checkChatFile(FEATURES, { type: "", size: 10 }, MAX)).toBeNull();
+    expect(checkChatFile(FEATURES, { type: "audio/mpeg", size: 10 }, MAX)).toBeNull();
+    expect(checkChatFile(FEATURES, { type: "video/mp4", size: 10 }, MAX)).toEqual({ reason: "notAllowed" });
     // No features: only this server's limit.
-    expect(checkChatFile(null, { type: "video/mp4", size: 10 })).toBeNull();
-    expect(checkChatFile({ reply: 2 }, { type: "video/mp4", size: 10 })).toBeNull();
-    expect(checkChatFile(null, { type: "video/mp4", size: MAX_CHAT_UPLOAD + 1 })).toEqual({ reason: "tooLarge", max: MAX_CHAT_UPLOAD });
+    expect(checkChatFile(null, { type: "video/mp4", size: 10 }, MAX)).toBeNull();
+    expect(checkChatFile({ reply: 2 }, { type: "video/mp4", size: 10 }, MAX)).toBeNull();
+    expect(checkChatFile(null, { type: "video/mp4", size: MAX + 1 }, MAX)).toEqual({ reason: "tooLarge", max: MAX });
+    // The account's limit counts before the network's larger one.
+    expect(checkChatFile(FEATURES, { type: "application/zip", size: 4000 }, 3000)).toEqual({ reason: "tooLarge", max: 3000 });
+  });
+
+  it("takes the account's limit from the chat state", () => {
+    const state = { mode: "internal", server_name: null, connected: true, user_id: null, bridges_available: true, max_upload: 2000, unkept_from: 100, external: { max_upload: 5000, user_id: null, device_id: null, homeserver: "https://matrix.example.com", server_name: null, auth: null } } as unknown as ChatState;
+    expect(chatUploadLimit(state, { account: "main" })).toBe(2000);
+    expect(chatUploadLimit(state, {})).toBe(2000);
+    expect(chatUploadLimit(state, { account: "external" })).toBe(5000);
+    expect(chatPickLimit(state)).toBe(5000);
+    // Older servers say nothing: 50 MB as before.
+    expect(chatUploadLimit(null, { account: "main" })).toBe(DEFAULT_CHAT_UPLOAD);
+    expect(chatUploadLimit({ ...state, max_upload: undefined }, {})).toBe(DEFAULT_CHAT_UPLOAD);
+  });
+
+  it("offers not keeping large files only in bridged chats of this server's account", () => {
+    const state = { unkept_from: 100 } as unknown as ChatState;
+    expect(mayNotKeep(state, { network: "whatsapp", account: "main" }, 100)).toBe(true);
+    expect(mayNotKeep(state, { network: "whatsapp" }, 100)).toBe(true);
+    expect(mayNotKeep(state, { network: "whatsapp", account: "main" }, 99)).toBe(false);
+    expect(mayNotKeep(state, { network: null, account: "main" }, 1000)).toBe(false);
+    expect(mayNotKeep(state, { network: "matrix", account: "external" }, 1000)).toBe(false);
+    expect(mayNotKeep(state, { network: "whatsapp", account: "external" }, 1000)).toBe(false);
+    expect(mayNotKeep({ unkept_from: null } as unknown as ChatState, { network: "whatsapp", account: "main" }, 1000)).toBe(false);
+    expect(mayNotKeep(null, { network: "whatsapp", account: "main" }, 1000)).toBe(false);
   });
 
   it("builds media URLs and the upload form", () => {
@@ -52,6 +79,9 @@ describe("chat media helpers", () => {
     expect(form.get("width")).toBe("640");
     expect(form.get("thumbnail_width")).toBe("320");
     expect(form.get("duration")).toBeNull();
+    expect(form.get("keep")).toBeNull();
+    expect(chatFileForm(file, {}, { keep: false }).get("keep")).toBe("0");
+    expect(chatFileForm(file, {}, { keep: true }).get("keep")).toBeNull();
   });
 
   it("fits pictures in a box, keeping their shape", () => {

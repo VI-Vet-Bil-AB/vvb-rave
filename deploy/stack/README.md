@@ -1043,8 +1043,15 @@ own login, decrypts those of encrypted rooms and keeps what was opened in a per-
 `DATA_DIR/<user>/matrix/` (encrypted like the rest of the chat store). The cache is capped at
 `MATRIX_MEDIA_CACHE_MB` (default 512) per user, and files not opened for as long as the user's
 Settings → Chat → Keep media says (90 days by default) are removed daily. Rave serves files up to
-`MATRIX_MEDIA_MAX_MB` (default 200) and takes uploads of up to 50 MB each; the homeserver's own
-limit and, in bridged chats, what the network takes apply too.
+`MATRIX_MEDIA_MAX_MB` (default 200) and takes uploads of up to `CHAT_MAX_UPLOAD_MB` (default 50)
+each; in bridged chats what the network takes applies too (WhatsApp and Telegram about 2 GB,
+Slack 1 GB, Signal and Google Messages 100 MB, Messenger 25 MB; see
+[Large files](../../docs/chat.md#large-files)). `chat-init` sets the homeserver's upload limit
+(`max_request_size`) to the same value, so `docker compose up -d` after changing it in `.env`
+applies it to both. An upload is streamed through Rave (a temporary file in
+`DATA_DIR/<user>/matrix/uploads/`), but Continuwuity holds it in memory while it takes it (4.1 GB
+at its peak for a 1 GB file in a test), and every file sent stays in its media store in the
+`matrix-data` volume.
 
 More bridges, all [mautrix](https://docs.mau.fi/bridges/) bridges on the same "bridgev2" base
 (one provisioning API, so Rave's Add account works the same for all): `telegram`, `gmessages`

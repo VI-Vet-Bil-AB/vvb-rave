@@ -2,9 +2,10 @@
 
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { toast } from "sonner";
-import { useSendChatFile, type ChatFileOptions } from "@/hooks/useChat";
+import { choose } from "@/components/shared/confirmStore";
+import { useChatState, useSendChatFile, type ChatFileOptions } from "@/hooks/useChat";
 import { ApiRequestError } from "@/lib/apiErrors";
-import { checkChatFile, type FileRefusal } from "@/lib/chatMedia";
+import { chatUploadLimit, checkChatFile, mayNotKeep, type FileRefusal } from "@/lib/chatMedia";
 import { formatFileSize } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import type { ChatRoom } from "@/types/chat";
@@ -25,15 +26,19 @@ const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).inclu
  * camera, recorded, pasted, dropped or shared). Each is checked against what
  * the room's network takes (its room features) and this server's limit
  * before it is staged, then sent one after another; a refusal or failure
- * names the file.
+ * names the file. A large file to a bridged chat asks first whether to keep
+ * a copy on this server (default: no).
  */
 export function useChatFiles(room: ChatRoom, onQueued?: () => void) {
   const t = useTranslations("chat");
   const send = useSendChatFile(room.id);
+  const { data: state } = useChatState();
+  const maxUpload = chatUploadLimit(state, room);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const nextKey = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const asking = useRef<Promise<unknown>>(Promise.resolve());
   const sendAsync = send.mutateAsync;
 
   const refusalText = (name: string, r: FileRefusal) =>
@@ -42,19 +47,40 @@ export function useChatFiles(room: ChatRoom, onQueued?: () => void) {
   /** The files this room takes; a toast names each one it does not. */
   const accept = (files: File[], voice = false): File[] =>
     files.filter((file) => {
-      const refusal = checkChatFile(room.features, file, voice);
+      const refusal = checkChatFile(room.features, file, maxUpload, voice);
       if (refusal) toast.error(refusalText(file.name, refusal));
       return !refusal;
     });
 
+  /** Whether to keep a copy of a large file here: true, false, or null (not sent). */
+  const askKeep = async (file: File): Promise<boolean | null> => {
+    if (!mayNotKeep(state, room, file.size)) return true;
+    return choose<boolean>({
+      title: t("keepLargeTitle"),
+      message: t("keepLargeMessage", { name: file.name, size: formatFileSize(file.size) }),
+      choices: [
+        { value: true, label: t("keepLargeKeep") },
+        { value: false, label: t("keepLargeDrop") },
+      ],
+    });
+  };
+
   const addFiles = (files: File[], options?: ChatFileOptions) => {
     for (const file of accept(files, !!options?.voice)) {
+      // Questions one after another, each file sent in turn once answered.
+      const decided = asking.current.then(() => askKeep(file));
+      asking.current = decided;
       const key = nextKey.current++;
       setPending((p) => [...p, { key, name: file.name, failed: false, thread: options?.thread ?? null }]);
       onQueued?.();
       queue.current = queue.current.then(async () => {
+        const keep = await decided;
+        if (keep === null) {
+          setPending((p) => p.filter((x) => x.key !== key));
+          return;
+        }
         try {
-          await sendAsync({ file, options });
+          await sendAsync({ file, options: keep ? options : { ...options, keep: false } });
           setPending((p) => p.filter((x) => x.key !== key));
         } catch (err) {
           setPending((p) => p.map((x) => (x.key === key ? { ...x, failed: true } : x)));

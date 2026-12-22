@@ -3242,7 +3242,7 @@ chat_source() {
 # SHA-256 of the stack's chat scripts at this rave-admin's release (the
 # ones fetched from GitHub for it): deploy/lxc/test.sh fails when they no
 # longer match deploy/stack/chat, so a change there updates them here.
-CHAT_SCRIPT_PINS='init.sh|1a1feddb8ca626fa948d4caad0ff4f41fc69dcd4035d0ef35c3b954cfaa8f29a
+CHAT_SCRIPT_PINS='init.sh|6ab0b2b05d461df0b17edc9ca174e9dc4e25233b1efc69f152f5f70c2e5c9408
 bridge-start.sh|d21ed7596c2c270a7024e334a98b00186c5200e62775ce33165974159bed55cd'
 
 chat_script_pin() { # chat_script_pin <file>: its pinned SHA-256
@@ -3466,7 +3466,7 @@ cmd_chat_prepare() {
   install -d -m 0755 "$CHAT_STATE"
   install -d -m 0711 "$CHAT_CONFIG"
   env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin \
-    CHAT_BRIDGES="$(chat_bridges | paste -sd, -)" \
+    CHAT_BRIDGES="$(chat_bridges | paste -sd, -)" CHAT_MAX_UPLOAD_MB="$(env_value CHAT_MAX_UPLOAD_MB)" \
     TELEGRAM_API_ID="$(env_value TELEGRAM_API_ID)" TELEGRAM_API_HASH="$(env_value TELEGRAM_API_HASH)" \
     MATRIX_SERVER_NAME=$CHAT_SERVER_NAME \
     CHAT_CONFIG_DIR="$CHAT_CONFIG" CHAT_SECRETS_OUT="$CHAT_SECRETS" \

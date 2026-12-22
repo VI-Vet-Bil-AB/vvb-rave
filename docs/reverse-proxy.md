@@ -20,7 +20,8 @@ What the proxy must do:
 - keep that connection open for a long time (an hour or more, Rave sends pings);
 - accept request bodies of at least **25 MB** (attachments are uploaded through the API); with
   [Files](files.md) on, at least `FILES_MAX_UPLOAD_MB` (2 GB by default), the largest
-  file a user may upload;
+  file a user may upload; with chat, at least `CHAT_MAX_UPLOAD_MB` (50 MB by default) on
+  `/api/chat/rooms/<room>/attachments`, the largest file a user may send to a chat;
 - pass `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.
 
 Set `TRUSTED_PROXIES` to the proxy's address or subnet, so the login rate limit sees the real
@@ -64,13 +65,14 @@ Caddy gets a certificate by itself and handles WebSockets without extra configur
 ```caddyfile
 mail.example.com {
     # Files uploads (and Google Takeout archives) and WebDAV saves (/dav/) up to
-    # FILES_MAX_UPLOAD_MB, 2 GB by default; everything else up to 50 MB as before. Caddy
-    # streams request bodies to Rave and passes WebDAV's methods and headers as they are.
-    @files path /api/files /api/files/* /dav/*
+    # FILES_MAX_UPLOAD_MB, 2 GB by default, and chat files up to CHAT_MAX_UPLOAD_MB (Rave
+    # refuses larger ones itself); everything else up to 50 MB as before. Caddy streams
+    # request bodies to Rave and passes WebDAV's methods and headers as they are.
+    @files path /api/files /api/files/* /dav/* /api/chat/rooms/*/attachments
     request_body @files {
         max_size 2GB
     }
-    @other not path /api/files /api/files/* /dav/*
+    @other not path /api/files /api/files/* /dav/* /api/chat/rooms/*/attachments
     request_body @other {
         max_size 50MB
     }
@@ -142,6 +144,19 @@ server {
     # Files: uploads up to FILES_MAX_UPLOAD_MB (2 GB by default), streamed to Rave rather than
     # buffered on the proxy's disk; Rave may take a while to store a large file before it answers.
     location /api/files {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 2g;
+        proxy_request_buffering off;
+        proxy_read_timeout 10m;
+    }
+
+    # Chat files up to CHAT_MAX_UPLOAD_MB (Rave refuses larger ones itself), unbuffered.
+    location ~ ^/api/chat/rooms/[^/]+/attachments$ {
         proxy_pass http://127.0.0.1:3001;
         proxy_http_version 1.1;
         proxy_set_header Host              $host;

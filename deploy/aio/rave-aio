@@ -525,7 +525,7 @@ chat_prepare() {
   install -d -m 0700 "$CHAT_SECRETS"
   install -d -m 0700 -o continuwuity -g continuwuity "$CHAT_HS_DIR"
   env -i "${BASE_ENV[@]}" \
-    CHAT_BRIDGES="${bridges:-none}" \
+    CHAT_BRIDGES="${bridges:-none}" CHAT_MAX_UPLOAD_MB="${CHAT_MAX_UPLOAD_MB:-}" \
     TELEGRAM_API_ID="${TELEGRAM_API_ID:-}" TELEGRAM_API_HASH="${TELEGRAM_API_HASH:-}" \
     MATRIX_SERVER_NAME=$CHAT_SERVER_NAME \
     CHAT_CONFIG_DIR="$CHAT_CONFIG" CHAT_SECRETS_OUT="$CHAT_SECRETS" \

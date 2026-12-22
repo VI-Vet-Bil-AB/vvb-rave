@@ -20,9 +20,15 @@ export interface ChatState {
    * again. Older servers leave it out.
    */
   server_chat_off?: boolean;
+  /** The largest file the main account may send, bytes: this server's and its homeserver's limit (older servers leave it out). */
+  max_upload?: number;
+  /** From this size (bytes) a file to a bridged chat may be sent without a copy kept here; null: not on this server. */
+  unkept_from?: number | null;
 }
 
 export interface ChatExternalAccount {
+  /** The largest file this account may send, bytes (this server's and its homeserver's limit). */
+  max_upload?: number;
   user_id: string | null;
   device_id: string | null;
   homeserver: string;
@@ -240,6 +246,8 @@ export interface ChatMedia {
   encrypted: boolean;
   /** A thumbnail can be had (`?thumbnail=1`), with its size if known; null: none. */
   thumbnail: { mimetype: string | null; width: number | null; height: number | null } | null;
+  /** Sent from Rave without a copy kept on this server: gone once the network has it (older servers leave it out). */
+  not_kept?: boolean;
 }
 
 export interface ChatRoomsResponse {

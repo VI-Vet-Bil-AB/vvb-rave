@@ -95,6 +95,10 @@ md-5 = "0.10"
 # already bundles SQLite and both link the same libsqlite3-sys.
 matrix-sdk = { version = "0.20", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "sqlite", "rustls-aws-lc-rs", "markdown"], optional = true }
 matrix-sdk-ui = { version = "0.20", default-features = false, optional = true }
+# The SDK's attachment encryptor (AES-CTR + SHA-256 as a reader), which the SDK
+# does not re-export: large chat files are encrypted in a stream
+# (matrix/upload.rs). Already in the tree as matrix-sdk's own dependency.
+matrix-sdk-crypto = { version = "0.20", default-features = false, optional = true }
 # The file types the SDK takes for chat attachments (already in the tree via axum).
 mime = { version = "0.3", optional = true }
 # The language of a mail's text or of what the OCR read, to read a scan in
@@ -180,7 +184,7 @@ stickers = []
 ts-export = ["dep:ts-rs"]
 # Matrix chat. Off in a plain cargo build; the Dockerfile, and so the
 # published image and release tarballs, build with it.
-matrix = ["dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:mime"]
+matrix = ["dep:matrix-sdk", "dep:matrix-sdk-ui", "dep:matrix-sdk-crypto", "dep:mime"]
 # Built-in OCR (Tesseract) for the search index. Off in a plain cargo build (it
 # needs Leptonica and Tesseract from scripts/build-tesseract.sh and libclang);
 # the Dockerfile, and so the published image and release tarballs, build with it.
