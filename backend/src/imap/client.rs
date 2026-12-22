@@ -5,7 +5,7 @@ use futures::StreamExt;
 
 use super::connection::map_imap_error;
 use super::parse::{
-    decode_rfc2047, flag_to_string, has_attachments, imap_address_to_email, name_attribute_to_string,
+    envelope_text, flag_to_string, has_attachments, imap_address_to_email, name_attribute_to_string,
 };
 use super::session_cache::{ImapSession, SessionCache};
 use crate::mail_transport::MailTransport;
@@ -665,11 +665,7 @@ fn headers_from_fetches(fetches: &[async_imap::types::Fetch], folder: &str) -> V
         });
 
         let (subject, from, to, cc, date) = if let Some(env) = fetch.envelope() {
-            let subject = env
-                .subject
-                .as_ref()
-                .and_then(|b| std::str::from_utf8(b).ok())
-                .map(decode_rfc2047);
+            let subject = env.subject.as_deref().map(envelope_text);
 
             let from: Vec<EmailAddress> = env
                 .from
@@ -2558,6 +2554,28 @@ mod uid_transfer_tests {
                 (4, arrival, None),
             ]
         );
+    }
+
+    /// Raw UTF-8 in ENVELOPE quoted strings, as Proton Mail Bridge sends
+    /// display names (#159): the FETCH parses and the names come through as
+    /// text; RFC 2047 encoded words are still decoded.
+    #[tokio::test]
+    async fn raw_utf8_envelope_names_are_read() {
+        use futures::StreamExt;
+        let (mut s, _) = session(
+            "* 1 FETCH (UID 1 ENVELOPE (\"Wed, 16 Jun 2021 14:35:14 +0200\" \"Grüße\" ((\"Müller Zürich\" NIL \"info\" \"example.com\")) ((\"Müller Zürich\" NIL \"info\" \"example.com\")) ((\"Müller Zürich\" NIL \"info\" \"example.com\")) ((NIL NIL \"me\" \"example.org\")) NIL NIL NIL \"<id@example.com>\"))\r\n\
+             * 2 FETCH (UID 2 ENVELOPE (\"Wed, 16 Jun 2021 14:35:14 +0200\" \"Post\" ((\"📬 Shop\" NIL \"shop\" \"example.com\")) NIL NIL ((\"=?UTF-8?Q?J=C3=B6rg?=\" NIL \"jorg\" \"example.org\")) NIL NIL NIL NIL))\r\n\
+             {tag} OK done\r\n",
+        )
+        .await;
+        let fetches: Vec<_> = s.uid_fetch("1:2", super::HEADER_FETCH_ITEMS_BASIC).await.unwrap().map(Result::unwrap).collect().await;
+        let headers = super::headers_from_fetches(&fetches, "INBOX");
+        assert_eq!(headers.len(), 2);
+        assert_eq!(headers[0].subject.as_deref(), Some("Grüße"));
+        assert_eq!(headers[0].from[0].name.as_deref(), Some("Müller Zürich"));
+        assert_eq!(headers[0].from[0].address, "info@example.com");
+        assert_eq!(headers[1].from[0].name.as_deref(), Some("📬 Shop"));
+        assert_eq!(headers[1].to[0].name.as_deref(), Some("Jörg"));
     }
 
     #[tokio::test]
