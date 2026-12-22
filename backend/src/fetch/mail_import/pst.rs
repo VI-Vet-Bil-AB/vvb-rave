@@ -158,6 +158,16 @@ impl MailSource for PstSource {
                 Ok(l) => l,
                 Err(e) => {
                     tracing::warn!(error = %e, "Mail import: a folder of the Outlook file could not be listed");
+                    // In the job's failures (under the folder's name), not only in the log.
+                    let item = Item {
+                        at: Position { unit: i, offset: 0 },
+                        next: Position { unit: i + 1, offset: 0 },
+                        unreadable: Some("this folder of the Outlook file could not be read; its messages are left out".into()),
+                        ..Item::default()
+                    };
+                    if !emit(item) {
+                        return Ok(());
+                    }
                     continue;
                 }
             };
@@ -345,7 +355,8 @@ fn build(pst: &mut Reader, m: &Message, max: usize, depth: usize) -> Result<Vec<
             headers.push(("Date".into(), date.to_rfc2822()));
         }
         for (id, name) in [(prop::MESSAGE_ID, "Message-ID"), (prop::IN_REPLY_TO, "In-Reply-To"), (prop::REFERENCES, "References")] {
-            if let Some(v) = text(p, id).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+            // Ids only: no control characters (a CR or LF would start another field).
+            if let Some(v) = text(p, id).map(|v| v.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string()).filter(|v| !v.is_empty()) {
                 headers.push((name.into(), v));
             }
         }

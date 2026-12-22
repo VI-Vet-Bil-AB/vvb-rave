@@ -544,6 +544,29 @@ fn an_outlook_file_gives_its_mail_folders_and_messages() {
 }
 
 #[test]
+fn an_outlook_message_id_cannot_add_header_fields() {
+    use craft_pst::test_writer::unicode;
+    let tmp = tempfile::tempdir().unwrap();
+    let odd = note("Odd ids", true, vec![(0x1035, unicode("<odd@example.com>\r\nBcc: eve@example.com")), (0x1039, unicode("<a@example.com>\n\tX-Injected: yes"))]);
+    let spec = FileSpec {
+        layout: Layout::new(craft_pst::Format::Unicode, craft_pst::Encryption::Permute),
+        password: None,
+        password_ansi: false,
+        name: "Personal Folders".into(),
+        folders: vec![folder("Inbox", "IPF.Note", vec![odd], Vec::new())],
+        named: Vec::new(),
+        named_strings: Vec::new(),
+    };
+    let path = write(tmp.path(), "odd.pst", &build(&spec));
+    let mut src = PstSource::open(&path, 1 << 20).unwrap();
+    let n = src.units().len();
+    let all = items_of(&mut src, Position::default(), &vec![true; n]);
+    let h = head(&all[0].raw);
+    assert!(h.lines().any(|l| l == "Message-ID: <odd@example.com>Bcc: eve@example.com"), "{h}");
+    assert!(!h.lines().any(|l| l.starts_with("Bcc:") || l.starts_with("X-Injected:")), "{h}");
+}
+
+#[test]
 fn a_damaged_outlook_file_is_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let mut bytes = outlook_file();
