@@ -281,6 +281,10 @@
       "swipeActionsDescription": "Al deslizar un mensaje en la lista. Archivar elimina en su lugar si la cuenta no tiene carpeta de archivo.",
       "swipeRight": "Deslizar a la derecha",
       "swipeLeft": "Deslizar a la izquierda",
+      "pressAndHold": "Mantener pulsado",
+      "pressAndHoldDescription": "Mantener pulsado un mensaje de la lista. Con Seleccionar, un deslizamiento configurado como Menú sigue abriendo el menú.",
+      "pressAndHoldMenu": "Menú (más acciones)",
+      "pressAndHoldSelect": "Seleccionar",
       "swipeReader": "Deslizar en un mensaje abierto",
       "swipeReaderDescription": "Anterior y siguiente siguen el orden de la lista desde la que se abrió el mensaje.",
       "swipeRightReader": "Deslizar a la derecha en un mensaje abierto",
@@ -1442,6 +1446,11 @@
         "label": "Acciones al deslizar",
         "description": "Al deslizar un mensaje en la lista",
         "keywords": "deslizar, gesto, archivar, teléfono, menú, pulsación larga, más acciones, clic derecho"
+      },
+      "pressAndHold": {
+        "label": "Mantener pulsado",
+        "description": "Mantener pulsado un mensaje de la lista",
+        "keywords": "pulsación larga, mantener pulsado, seleccionar, modo de selección, varios, teléfono, móvil, menú, long press, select"
       },
       "swipeReader": {
         "label": "Deslizar en un mensaje abierto",

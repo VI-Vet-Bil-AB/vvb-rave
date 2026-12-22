@@ -6,6 +6,7 @@ import type { MessageSelectionKey } from "@/lib/messageSelection";
 import type { AnimationMode } from "@/lib/motion/config";
 import { isPhoneLayout } from "@/lib/layout";
 import { QUICK_FILTERS, type QuickFilter } from "@/lib/quickFilters";
+import { DEFAULT_LONG_PRESS, type LongPressAction } from "@/lib/rowMenu";
 import { DEFAULT_SHORTCUT_PRESET, type ShortcutOverridesBySet, type ShortcutPresetId } from "@/lib/shortcuts/presets";
 import type { SharedContacts } from "@/lib/vcardShare";
 
@@ -207,6 +208,8 @@ export interface UiState {
   markReadDelay: number;
   /** After Delete or Junk in the reader (account setting): open the next message or go back to the list. */
   afterDelete: AfterDelete;
+  /** Press and hold on a message row (account setting, issue #166): its menu or select it. */
+  longPress: LongPressAction;
   /** Sender circles in the message list (account setting): phones, wider layouts. */
   listAvatarsPhone: boolean;
   listAvatarsWide: boolean;
@@ -340,6 +343,7 @@ export interface UiState {
   setConversationView: (on: boolean) => void;
   setMarkReadDelay: (seconds: number) => void;
   setAfterDelete: (choice: AfterDelete) => void;
+  setLongPress: (action: LongPressAction) => void;
   setListAvatars: (phone: boolean, wide: boolean) => void;
   setDensity: (density: "compact" | "comfortable") => void;
   setTheme: (theme: ThemeMode) => void;
@@ -452,6 +456,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   conversationView: initial.conversationView,
   markReadDelay: 0,
   afterDelete: "next",
+  longPress: DEFAULT_LONG_PRESS,
   listAvatarsPhone: true,
   listAvatarsWide: false,
   density: "comfortable",
@@ -592,6 +597,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   },
   setMarkReadDelay: (seconds) => set({ markReadDelay: seconds }),
   setAfterDelete: (choice) => set({ afterDelete: choice }),
+  setLongPress: (action) => set({ longPress: action }),
   setListAvatars: (phone, wide) => set({ listAvatarsPhone: phone, listAvatarsWide: wide }),
   setDensity: (density) => set({ density }),
   setTheme: (theme) => set({ theme }),

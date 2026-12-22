@@ -220,12 +220,9 @@ beforeEach(() => {
   setMessages([1, 2, 3]);
 });
 
-describe("opening a message while messages are selected", () => {
-  it.each([
-    ["a phone", true],
-    ["a wide screen", false],
-  ])("on %s a tap opens it and keeps the selection", (_, phone) => {
-    mobile.value = phone;
+describe("a tap on a row while messages are selected", () => {
+  it("on a wide screen a click opens it and keeps the selection", () => {
+    mobile.value = false;
     mockUiState.selectedMessageUids = [1];
     mockUiState.bulkSelectMode = true;
     render(<MessageList />);
@@ -233,6 +230,25 @@ describe("opening a message while messages are selected", () => {
     fireEvent.click(screen.getByText("Subject 2"));
     expect(mockUiState.selectMessage).toHaveBeenCalledWith(2);
     expect(mockUiState.clearBulkSelection).not.toHaveBeenCalled();
+    expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
+  });
+
+  it("on a phone a tap adds the row to the selection instead of opening it (#166)", () => {
+    mobile.value = true;
+    mockUiState.selectedMessageUids = [1];
+    mockUiState.bulkSelectMode = true;
+    render(<MessageList />);
+
+    fireEvent.click(screen.getByText("Subject 2"));
+    expect(mockUiState.toggleBulkSelect).toHaveBeenCalledWith(2);
+    expect(mockUiState.selectMessage).not.toHaveBeenCalled();
+  });
+
+  it("on a phone with nothing selected a tap opens the message", () => {
+    mobile.value = true;
+    render(<MessageList />);
+    fireEvent.click(screen.getByText("Subject 2"));
+    expect(mockUiState.selectMessage).toHaveBeenCalledWith(2);
     expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
   });
 

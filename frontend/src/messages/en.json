@@ -281,6 +281,10 @@
       "swipeActionsDescription": "Swiping a message in the list. Archive deletes instead when the account has no archive folder.",
       "swipeRight": "Swipe right",
       "swipeLeft": "Swipe left",
+      "pressAndHold": "Press and hold",
+      "pressAndHoldDescription": "Pressing and holding a message in the list. With Select, a swipe set to Menu still opens the menu.",
+      "pressAndHoldMenu": "Menu (more actions)",
+      "pressAndHoldSelect": "Select",
       "swipeReader": "Swipe in an open message",
       "swipeReaderDescription": "Previous and next follow the order of the list the message was opened from.",
       "swipeRightReader": "Swipe right in an open message",
@@ -1442,6 +1446,11 @@
         "label": "Swipe actions",
         "description": "Swiping a message in the list",
         "keywords": "swipe, gesture, archive, phone, menu, long press, more actions, right-click"
+      },
+      "pressAndHold": {
+        "label": "Press and hold",
+        "description": "Pressing and holding a message in the list",
+        "keywords": "long press, press and hold, tap and hold, select, selection mode, multiple, phone, menu"
       },
       "swipeReader": {
         "label": "Swipe in an open message",

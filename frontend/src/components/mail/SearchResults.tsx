@@ -538,12 +538,15 @@ export function SearchResults() {
    */
   const openResult = useCallback(
     (result: { folder_name: string; uid: number }) => {
+      // While selecting on a phone a tap selects; a conversation's lines are not
+      // selectable on their own, so the tap does nothing (issue #166).
+      if (isMobile && selectedMessageUids.length > 0) return;
       rememberSearch(searchQuery);
       setActiveFolder(result.folder_name);
       if (selectedMessageUids.length > 0) selectAllMessages(selectedMessageUids);
       selectMessage(result.uid);
     },
-    [rememberSearch, searchQuery, setActiveFolder, selectMessage, selectAllMessages, selectedMessageUids],
+    [rememberSearch, searchQuery, setActiveFolder, selectMessage, selectAllMessages, selectedMessageUids, isMobile],
   );
   const subRowHeight = isMobile ? 52 : listRows && density === "compact" ? 28 : 36;
   const notAHit = t("notAHit");
@@ -553,6 +556,12 @@ export function SearchResults() {
   const handleResultClick = useCallback(
     (result: SearchResultItem, e: React.MouseEvent | React.KeyboardEvent) => {
       const key = resultKey(result);
+      // While hits are selected on a phone a tap toggles one instead of opening it (issue #166).
+      if (isMobile && selectedMessageUids.length > 0) {
+        toggleBulkSelect(key);
+        anchorKeyRef.current = key;
+        return;
+      }
       if (e.metaKey || e.ctrlKey) {
         // Starting a selection while reading a hit takes that one in too.
         const open = results.find((r) => r.folder_name === activeFolder && r.uid === selectedMessageUid);
@@ -577,7 +586,7 @@ export function SearchResults() {
       anchorKeyRef.current = key;
       openResult(result);
     },
-    [results, activeFolder, selectedMessageUid, selectedMessageUids, selectAllMessages, toggleBulkSelect, openResult],
+    [results, activeFolder, selectedMessageUid, selectedMessageUids, selectAllMessages, toggleBulkSelect, openResult, isMobile],
   );
 
   // The circle or box: toggles the hit, or with Shift adds the range from the

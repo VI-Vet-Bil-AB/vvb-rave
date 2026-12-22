@@ -281,6 +281,10 @@
       "swipeActionsDescription": "Balayer un message dans la liste. Archiver supprime à la place si le compte n’a pas de dossier d’archives.",
       "swipeRight": "Balayer vers la droite",
       "swipeLeft": "Balayer vers la gauche",
+      "pressAndHold": "Appui prolongé",
+      "pressAndHoldDescription": "Un appui prolongé sur un message de la liste. Avec Sélectionner, un balayage réglé sur Menu ouvre toujours le menu.",
+      "pressAndHoldMenu": "Menu (plus d’actions)",
+      "pressAndHoldSelect": "Sélectionner",
       "swipeReader": "Balayer dans un message ouvert",
       "swipeReaderDescription": "Précédent et suivant suivent l’ordre de la liste depuis laquelle le message a été ouvert.",
       "swipeRightReader": "Balayer vers la droite dans un message ouvert",
@@ -1442,6 +1446,11 @@
         "label": "Actions de balayage",
         "description": "Balayer un message dans la liste",
         "keywords": "balayer, glisser, geste, archiver, téléphone, menu, appui long, plus d’actions, clic droit"
+      },
+      "pressAndHold": {
+        "label": "Appui prolongé",
+        "description": "Un appui prolongé sur un message de la liste",
+        "keywords": "appui long, appui prolongé, maintenir, sélectionner, mode sélection, plusieurs, téléphone, mobile, menu, long press, select"
       },
       "swipeReader": {
         "label": "Balayer dans un message ouvert",

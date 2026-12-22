@@ -281,6 +281,10 @@
       "swipeActionsDescription": "Når du stryger en besked på listen. Arkivér sletter i stedet, når kontoen ikke har nogen arkivmappe.",
       "swipeRight": "Stryg til højre",
       "swipeLeft": "Stryg til venstre",
+      "pressAndHold": "Tryk og hold",
+      "pressAndHoldDescription": "Når du trykker og holder på en besked i listen. Med Vælg åbner et swipe sat til Menu stadig menuen.",
+      "pressAndHoldMenu": "Menu (flere handlinger)",
+      "pressAndHoldSelect": "Vælg",
       "swipeReader": "Stryg i en åben besked",
       "swipeReaderDescription": "Forrige og næste følger rækkefølgen på den liste, beskeden blev åbnet fra.",
       "swipeRightReader": "Stryg til højre i en åben besked",
@@ -1442,6 +1446,11 @@
         "label": "Strygehandlinger",
         "description": "Når du stryger en besked på listen",
         "keywords": "stryg, swipe, bevægelse, arkivér, telefon, menu, langt tryk, flere handlinger, højreklik"
+      },
+      "pressAndHold": {
+        "label": "Tryk og hold",
+        "description": "Når du trykker og holder på en besked i listen",
+        "keywords": "langt tryk, tryk og hold, vælg, markér, markeringstilstand, flere, telefon, menu, long press, select"
       },
       "swipeReader": {
         "label": "Stryg i en åben besked",

@@ -105,7 +105,7 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | `k` or ↑ | The same, up (newer) |
 | `n` / `p` | Next / previous message in the conversation (conversation view) |
 | `o` or Enter | Open the message under the cursor |
-| `u` or Esc | Back to the list, the cursor on the message (Esc also clears a search) |
+| `u` or Esc | Back to the list, the cursor on the message. A selection ends first, then a search is cleared (a message covering the list, on a phone or without a reading pane, closes before both) |
 | `/` | Search in the view: the mail search in Mail, the settings search in Settings, elsewhere the global search |
 | Ctrl+K | Search everything (global search) |
 | Ctrl+P | Command palette |

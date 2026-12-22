@@ -281,6 +281,10 @@
       "swipeActionsDescription": "Wischen über eine Nachricht in der Liste. Archivieren löscht stattdessen, wenn das Konto keinen Archivordner hat.",
       "swipeRight": "Nach rechts wischen",
       "swipeLeft": "Nach links wischen",
+      "pressAndHold": "Gedrückt halten",
+      "pressAndHoldDescription": "Eine Nachricht in der Liste gedrückt halten. Mit Auswählen öffnet ein auf Menü gestelltes Wischen weiterhin das Menü.",
+      "pressAndHoldMenu": "Menü (weitere Aktionen)",
+      "pressAndHoldSelect": "Auswählen",
       "swipeReader": "Wischen in einer geöffneten Nachricht",
       "swipeReaderDescription": "Vorherige und nächste folgen der Reihenfolge der Liste, aus der die Nachricht geöffnet wurde.",
       "swipeRightReader": "In einer geöffneten Nachricht nach rechts wischen",
@@ -1442,6 +1446,11 @@
         "label": "Wischaktionen",
         "description": "Wischen über eine Nachricht in der Liste",
         "keywords": "wischen, Geste, archivieren, Telefon, Handy, Menü, lange drücken, weitere Aktionen, Rechtsklick"
+      },
+      "pressAndHold": {
+        "label": "Gedrückt halten",
+        "description": "Eine Nachricht in der Liste gedrückt halten",
+        "keywords": "lange drücken, gedrückt halten, auswählen, markieren, Auswahlmodus, mehrere, Telefon, Handy, Menü, long press, select"
       },
       "swipeReader": {
         "label": "Wischen in einer geöffneten Nachricht",

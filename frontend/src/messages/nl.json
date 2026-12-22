@@ -281,6 +281,10 @@
       "swipeActionsDescription": "Een bericht in de lijst vegen. Archiveren verwijdert in plaats daarvan als het account geen archiefmap heeft.",
       "swipeRight": "Naar rechts vegen",
       "swipeLeft": "Naar links vegen",
+      "pressAndHold": "Ingedrukt houden",
+      "pressAndHoldDescription": "Een bericht in de lijst ingedrukt houden. Met Selecteren opent een veegbeweging die op Menu staat nog steeds het menu.",
+      "pressAndHoldMenu": "Menu (meer acties)",
+      "pressAndHoldSelect": "Selecteren",
       "swipeReader": "Vegen in een geopend bericht",
       "swipeReaderDescription": "Vorige en volgende volgen de volgorde van de lijst waaruit het bericht is geopend.",
       "swipeRightReader": "Naar rechts vegen in een geopend bericht",
@@ -1442,6 +1446,11 @@
         "label": "Veegacties",
         "description": "Een bericht in de lijst vegen",
         "keywords": "vegen, gebaar, archiveren, telefoon, menu, lang indrukken, meer acties, rechtsklik"
+      },
+      "pressAndHold": {
+        "label": "Ingedrukt houden",
+        "description": "Een bericht in de lijst ingedrukt houden",
+        "keywords": "lang drukken, ingedrukt houden, selecteren, selectiemodus, meerdere, telefoon, mobiel, menu, long press, select"
       },
       "swipeReader": {
         "label": "Vegen in een geopend bericht",

@@ -46,6 +46,10 @@ describe("settings registry", () => {
     expect(top("iso")).toBe("Appearance › Date format");
     expect(top("date")).toBe("Appearance › Date format");
     expect(top("swipe")).toBe("Mobile › Swipe actions");
+    expect(top("press and hold")).toBe("Mobile › Press and hold");
+    for (const q of ["long press", "select", "selection mode"]) {
+      expect(searchSettings(q).some((e) => e.id === "setting-press-and-hold"), q).toBe(true);
+    }
     expect(top("password")).toBe("Security › Password");
     expect(top("2fa")).toBe("Security › Authenticator app");
     expect(top("totp")).toBe("Security › Authenticator app");
