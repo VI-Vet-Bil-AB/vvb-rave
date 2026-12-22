@@ -75,6 +75,34 @@ describe("the service worker's push handler", () => {
     expect(showNotification).toHaveBeenLastCalledWith("4 new emails", expect.objectContaining({ body: "Cy – Re" }));
   });
 
+  it("adds up new mails in the user's language, with its plural forms", async () => {
+    const sv = { lang: "sv", count_titles: { one: "{count} nytt mejl", other: "{count} nya mejl" } };
+    await push({ title: "Ann – Hej", body: "Inkorg", tag: "rav-INBOX", count: 1, ...sv });
+    await push({ title: "2 nya mejl i Inkorg", body: "Bo – Lunch", tag: "rav-INBOX", count: 2, ...sv });
+    expect(showNotification).toHaveBeenLastCalledWith("3 nya mejl", expect.objectContaining({ body: "Bo – Lunch" }));
+    shown = {};
+    const ru = { lang: "ru", count_titles: { one: "{count} новое письмо", few: "{count} новых письма", many: "{count} новых писем", other: "Новых писем: {count}" } };
+    await push({ title: "А – Б", body: "Входящие", tag: "rav-INBOX", count: 1, ...ru });
+    await push({ title: "В – Г", body: "Входящие", tag: "rav-INBOX", count: 1, ...ru });
+    expect(showNotification).toHaveBeenLastCalledWith("2 новых письма", expect.anything());
+    await push({ title: "x", body: "y", tag: "rav-INBOX", count: 3, ...ru });
+    expect(showNotification).toHaveBeenLastCalledWith("5 новых писем", expect.anything());
+    // An older server: English.
+    shown = {};
+    await push({ title: "Ann – Hi", body: "Inbox", tag: "rav-INBOX", count: 1 });
+    await push({ title: "Bo – Re", body: "Inbox", tag: "rav-INBOX", count: 1 });
+    expect(showNotification).toHaveBeenLastCalledWith("2 new emails", expect.anything());
+  });
+
+  it("words a reminder's time in the user's language", async () => {
+    const start = new Date(Date.now() + 10 * 60000).toISOString();
+    await push({ title: "Tandläkare", kind: "reminder", start, tag: "rav-cal-1", lang: "sv" });
+    const body = showNotification.mock.calls.at(-1)![1].body as string;
+    expect(body.startsWith("Om 10 minuter · ")).toBe(true);
+    await push({ title: "Dentist", kind: "reminder", start: new Date(Date.now() - 1000).toISOString(), tag: "rav-cal-2", lang: "en" });
+    expect((showNotification.mock.calls.at(-1)![1].body as string).startsWith("Now · ")).toBe(true);
+  });
+
   it("counts afresh once the notification is gone, and per folder", async () => {
     await push({ title: "Ann – Hi", body: "Inbox", tag: "rav-INBOX", count: 1 });
     shown = {};
