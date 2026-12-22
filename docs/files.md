@@ -134,7 +134,9 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   (the folder button beside each attachment of a message, in its preview, and in *Mail
   attachments*) copies the message's tags and keeps a link back to the message; the default
   folder is *Saved from mail* (*Saved from chat* for a file from *Chat files*). *Attach from Files* (the folder button in the composer) attaches
-  files from My files to the message.
+  files from My files to the message. A mail filter can do the saving for you: the action *Save
+  attachments to Files* puts the PDFs (or pictures, or all attachments) of matching new mail in
+  a folder you pick, once each ([Filters](mail.md#filters-and-vacation)).
 - **Pictures in a message and in chat**: right-click a picture in a mail's text (a long press
   on a phone, or Shift+F10 / the menu key on a picture that has the focus) for *Save to Files…*,
   *Save as…*, *Copy image* and *Open in preview*. An inline picture is saved as the attachment it

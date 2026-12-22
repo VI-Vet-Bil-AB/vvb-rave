@@ -6,6 +6,10 @@ version may change configuration or behaviour. Details of each change are in
 
 ## [Unreleased]
 
+### Added
+
+- **Filters can save attachments to Files**. A new filter action, *Save attachments to Files*, puts the attachments of matching new mail into a folder of My files you pick (*Saved from mail* by default), so invoices and receipts mailed in land where their text is searchable (OCR included) without saving each by hand. Choose PDFs only, PDFs and pictures, or all attachments, and optionally a tag; the files keep a link back to the message and its tags, as *Save to Files* does. Pictures in the message text and small pictures such as signature logos (under 20 kB) are left out. Rave runs the action itself, also when your filters run on the mail server through ManageSieve (the rule's other actions still go there, and mail the server filed in another folder is saved from there), and saves each attachment once per rule, also after a restart or when the same invoice comes again. A full Files quota skips the saving without holding up the mail. *Apply to inbox* saves too; *Also apply to the messages that match now* does not, as with forwarding. Not offered for a server-side Sieve script or to AI agents. See [Mail](docs/mail.md#filters-and-vacation).
+
 ### Fixed
 
 - **Importing a whole account into a delivery folder.** The Gmail and IMAP whole-account imports put the other account's inbox into your Inbox even when the account has a *Deliver to folder*; they now use that folder (made when missing), as fetched mail does. Sent, Archive, Junk, Trash and other folders go where they did. With LMTP and *Apply my filters* on, the inbox still goes to the Inbox. ([#158](https://github.com/henrikekblad/rave/issues/158))

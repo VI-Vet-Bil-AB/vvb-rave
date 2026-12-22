@@ -598,8 +598,8 @@ out, answer it or destroy it through a filter:
   `is_reply`), `match` (`all`, the default, or `any`), `actions`, `stop` (no later filter runs
   on mail it matched) and `enabled`. The actions are an object with `move_to` (a folder as
   `list_folders` names it), `tags` (names of existing tags), `mark_read` and `star`; at least
-  one. Anything else (forward, redirect, reply or vacation, delete, discard, reject, Sieve
-  text) is refused, and so is filing into the trash (that would delete the mail). Folders and
+  one. Anything else (forward, redirect, reply or vacation, delete, discard, reject, saving
+  attachments to Files, Sieve text) is refused, and so is filing into the trash (that would delete the mail). Folders and
   tags must exist; an agent does not make them. Example arguments:
   `{"name": "Shop receipts", "conditions": [{"field": "from", "op": "contains", "value": "shop@example.com"}], "actions": {"move_to": "Receipts", "tags": ["Bills"]}}`.
 - **`update_filter`** (`filter_id` from `list_filters`; only the fields given change, a list of
