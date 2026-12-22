@@ -29,7 +29,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   for the shortcut the one the last scan went to) and the name (*Scan 2026-12-22 14.05*, a number
   added per picture) and uploads it as any other upload; the text is read (OCR) as for any PDF or
   picture, so the scan can be searched for. At most 50 MB a scan. Not in a browser.
-- **The list**: folders first, sorted by name, change date, size or type; a click on a name
+- **The list**: folders first, sorted by name, change date, size, type or [document
+  date](#document-fields); a click on a name
   opens a folder or previews a file (images, PDFs, text; office files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or
   Shift to download, move (a folder picker), tag or delete several at once; the ⋯ of a row has
@@ -174,7 +175,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   image*; an opened picture has *Save to Files* beside *Download*. *Copy image* needs https.
 - **Search** (the field above the list; operators show as chips) in the mail syntax: `tag:`, `-tag:`, `type:docs|sheets|slides|pdf|images|other`,
   `name:`, `content:`, `in:Projects/Specs` (or `in:trash`), `larger:10M`, `smaller:500k`, `before:` and
-  `after:` dates as in mail search, and words in the name or inside the file: the text of PDFs,
+  `after:` dates as in mail search (the document date when a file has one), the [document
+  fields](#document-fields)' `correspondent:`, `type:`, `asn:`, `field:` and `amount>`, and words in the name or inside the file: the text of PDFs,
   Word, Excel, PowerPoint, OpenDocument, RTF and text files, and of scans and photos with the
   built-in OCR, read as for [attachments](search.md#files). Name matches come first,
   then text matches with the words around the match marked; `content:` searches the text only,
@@ -207,7 +209,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   goes back to earlier content, takes no more room). A quota per user (5 GB by default) counts
   versions and the trash. Uploads stream to disk, so large files need no memory. Downloads are
   always served as files to save, never shown as a page from Rave's address.
-- Files are part of a user's export (with a manifest of paths, tags and versions) and are
+- Files are part of a user's export (with a manifest of paths, tags, versions and document
+  fields) and are
   removed when the user is deleted. Where the server keeps them: [below](#where-the-files-are-kept).
 - **Import from Google Drive** (*Import* in the sidebar, or *Google Drive* on a Google account's
   card in Settings → Accounts). Everything lands in one new folder, *Google Drive (imported
@@ -237,6 +240,53 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
     missing comes).
   - When it is done, a summary stays: files imported, how much, and what was not imported and
     why. One import runs at a time.
+
+## Document fields
+
+Files can be described as in Paperless-ngx, so a folder of scanned letters, invoices and
+receipts can be found by who sent them, what they are and when they were written, not only by
+their name and text. All of it is per user and optional.
+
+- **Where**: *Details* (the ⓘ) of a file has a *Document* section; each change saves on its
+  own. Settings → Files → *Document fields* manages the lists and the rules.
+- **Document date**: the date the document was written, not when it was uploaded. For files
+  added after the upgrade it is read from the file's text (OCR included) once the text is
+  there; *Read the date from the text*, the button beside it, reads it again for any file. Rave looks for dates in Swedish
+  and English (`2026-03-14`, `14/3/2026`, `14.03.26`, `14 mars 2026`, `March 14, 2026`,
+  `den 14 mars 2026`…) and picks the one beside a word such as *Fakturadatum*, *Datum*,
+  *Invoice date* or *Date*, or under such a heading in a table, before the first one on the
+  page; due dates, periods, birth dates and dates far in the future are passed over. A date
+  read from the text says so; one you set is never replaced. Without one, lists and search use
+  the upload date. The list's *Date* column sorts by it.
+- **Correspondent**: who it is from (or to), typed freely with the names used before
+  suggested; a new name joins the list.
+- **Document type**: one of your own list (*Invoice*, *Receipt*, *Contract*…).
+- **ASN** (archive serial number): the number written on the paper copy, unique among your
+  files; *Next free number* gives the highest plus one.
+- **Custom fields**: fields you define in Settings, each of a kind: text, number, amount (with
+  a currency, `1 234,50 kr` and `EUR 12.50` are understood), date, yes/no, web address or a
+  choice from a list. Add one to a file with *Add field*.
+- **Notes**: short notes on a file, with who wrote them and when.
+- **Several files at once**: select them and press *Document* in the selection bar to set the
+  type, correspondent or date (or clear them) on all of them.
+- **Columns**: when a folder has files with document fields, the list shows *Date*,
+  *Correspondent* and *Document type* as far as its width allows (not on phones).
+- **Search**: `correspondent:Example` (part of the name), `type:invoice` (a document type when
+  it is not one of the file kinds; `doctype:` always means the document type), `asn:42`,
+  `field:"Invoice number":2026-17`, `field:Paid:yes`, `field:Status` (has the field),
+  `amount>100`, `amount:<=50`, and `date:2026-03`, `after:`, `before:` on the document date.
+  `-correspondent:` and `-type:` leave out.
+- **Rules**: Settings → Files → *Document fields* → *Document rules* run on files added after
+  the upgrade, once each, when their text has been read (or at once for files without text).
+  Conditions: the text contains, the name contains, the text matches a regular expression, the
+  mail sender contains (for files saved from mail) or the file was added to a folder; all or
+  any of them. Actions: set the document type, correspondent or a field, add a tag, move to a
+  folder. Rules run in their order; *Stop here* keeps later rules off a file the rule matched.
+  An action that cannot be done (a folder that is gone) is skipped and the rest goes on.
+- **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
+  `files.write`), see [AI agents](mcp.md#files).
+- **Export**: the user export's files manifest has each file's document fields and notes, and
+  the lists, field definitions and rules. WebDAV shows the files only.
 
 ## Immich
 
