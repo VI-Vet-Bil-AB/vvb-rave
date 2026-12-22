@@ -211,7 +211,7 @@ Some things are tied to the exact address (scheme, host and port) they were set 
 |---|---|---|
 | Passkeys | `WEBAUTHN_RP_ID` | every passkey stops working; users with passkey-only sign-in cannot sign in until an administrator uses *Reset two-step* |
 | The installed app (PWA) | its origin | install it again from the new address, remove the old one |
-| Push subscriptions | the browser's origin | turn notifications on again; remove the old entries under Settings → My account → Security → Push devices |
+| Push subscriptions | the browser's origin | turn notifications on again; remove the old entries under Settings → Notifications → *Devices that get notifications* |
 | The Android app | the address typed at first start | *Change server* in the app |
 | Google and Microsoft sign-ins | `GOOGLE_REDIRECT_URI`, `MICROSOFT_REDIRECT_URI` | register the new redirect URI with the provider and change the settings |
 | Sign-in | cookies per address | sign in again |

@@ -432,9 +432,10 @@ The open task has **Comments** at the bottom of its panel, the newest last.
   Rave counts the comments it has seen arrive in the room (deleted ones taken out) and recounts a
   card whenever its comments are read, so it never asks the chat server per card.
 - **Notifications.** *Notifications* in the board's people dialog sets how much of each shared
-  board you are told about, as a notice in the open Rave and a push to your devices (Settings →
-  Notifications):
-  - **Only me** (the default): when someone else assigns a card to you, comments on a card assigned
+  board you are told about, as a notice in the open Rave and a push to your devices. Settings →
+  Notifications → *Boards* lists every shared board with the same choice, under a switch for all
+  boards at once (*Notification settings…* in the dialog leads there):
+  - **Only what concerns me** (the default): when someone else assigns a card to you, comments on a card assigned
     to you or made by you, or @mentions you in a comment; once per change, never for your own
     changes or your agents', and at most one a minute per member and board (the rest of a burst is
     not told).
@@ -447,7 +448,7 @@ The open task has **Comments** at the bottom of its panel, the newest last.
     own (assigned to you, a comment on your card, a mention) is left out; what the once-a-minute
     limit held back is in the bundle. The notice opens the card when the bundle is about one card,
     else the board. Bundles waiting when Rave restarts are not sent.
-  - **Off**: nothing from that board.
+  - **Muted**: nothing from that board.
 - **Agents** read comments with `list_task_comments` and add them with `add_task_comment` (see
   [For agents](#for-agents-mcp)).
 
@@ -606,6 +607,7 @@ board. See [webhooks](webhooks.md#task-events).
 | `POST /api/tasks/{id}/comments/thread` | a card's thread root `{room, account, thread}`, started if it has none (files go through `POST /api/chat/rooms/{room}/attachments` with `thread`) |
 | `GET /api/tasks/{id}/history` | a card's changes from the room `{history: [{sender, sender_name, ts, action, …}]}` |
 | `GET /api/tasks/lists/{id}/activity` | a shared board's activity log, newest first: `?from=` (the `next` of the page before), `limit` (default 50, at most 100), `kinds` (comma-separated: `created, moved, comment, assigned, deleted, edited, archived`), `sender` (a Matrix ID) → `{entries: [{event_id, sender, sender_name, own, ts, action, kind, card, task_id, title, via, …}], next}`; `task_id` null for a card no longer on the board, `next` null at the board's start |
+| `GET /api/tasks/boards/notify` | `{boards: [{list_id, name, level}]}`: every shared board's level, by name |
 | `GET`/`PUT /api/tasks/lists/{id}/notify` | `{level}`: a shared board's notifications for you, `off`, `me` (the default) or `all` (`GET` also gives `enabled`; `PUT {enabled}` still works, on is `me`) |
 | `POST /api/tasks/{id}/seen`, `POST /api/tasks/lists/{id}/seen` | a card's changes by others seen (`{seen}`: it had some), or the whole board's (*Mark all as seen*); tasks have `change` (`{new, assigned, moved_from, comments, edited, by, agent, at}`, or none) and shared lists `shared.changed` (cards changed by others since you last looked) |
 | `POST /api/tasks/lists/{id}/visit` | you have the shared board open: the visit is noted → `{previous}`, the visit before (ms, from any of your devices; null: the first), where the activity log's *since your last visit* line goes |

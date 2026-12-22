@@ -111,6 +111,13 @@ An app to install on the desktop and on Android, push notifications with no wind
 layout with swipe actions and a bottom tab bar, and [keyboard shortcuts](keyboard-shortcuts.md)
 in the Gmail, Outlook or Thunderbird set. More in [Browser, PWA and Android app](apps.md).
 
+Settings → Notifications holds every kind in one place: mail (with its folders and muted
+conversations), chat (per network and sign-in, and the chats with their own notifications),
+calendar and task reminders, boards (each shared board's level) and notices about your account,
+each with its own switch; the devices that get notifications; sound and pictures; and *Do not
+disturb* between two times or *for a while*, on every device (reminders still come). Notifications
+are worded in your language: the one you picked under Appearance, else your browser's.
+
 ### Privacy and security
 
 Remote images through Rave's proxy, a sender check on every message, passkeys and two-step
