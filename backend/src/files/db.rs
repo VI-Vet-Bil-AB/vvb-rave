@@ -812,17 +812,26 @@ pub fn restore_version(conn: &Connection, file_id: i64, version_id: i64, created
     tx(conn, |c| {
         let f = get_live(c, file_id)?;
         let old = version(c, file_id, version_id)?;
+        // A file made searchable: the picture's own name and type come back
+        // with its bytes (and `.pdf` with the PDF's).
+        let rename = super::searchable::name_for_version(c, &f, &old)?;
         let content = NewContent {
             sha256: old.sha256.clone(),
             size: old.size as u64,
-            mime: f.mime.clone(),
+            mime: rename.as_deref().map_or_else(|| f.mime.clone(), |n| super::kinds::mime_for(n, None)),
             created_by: created_by.to_string(),
             note: Some(format!("restored from version {version_id}")),
             source: String::new(),
         };
         // Same bytes: never over the quota.
         let (f, _) = add_version(c, file_id, &content, f.current_version_id, false, None, now)?;
-        Ok(f)
+        match rename {
+            Some(name) => {
+                let name = free_name(c, f.parent_id, &name)?;
+                rename_move(c, file_id, Some(&name), None, now)
+            }
+            None => Ok(f),
+        }
     })
 }
 

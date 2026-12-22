@@ -1224,7 +1224,8 @@
       "admin": "Administración",
       "help": "Ayuda",
       "chat": "Chat",
-      "notes": "Notas"
+      "notes": "Notas",
+      "files": "Archivos"
     },
     "tabs": {
       "appearance": "Apariencia",
@@ -1249,6 +1250,7 @@
       "about": "Acerca de Rave",
       "chat": "Chat",
       "notes": "Notas",
+      "files": "Archivos",
       "import": "Importar y exportar",
       "sharing": "Compartir"
     },
@@ -1867,6 +1869,11 @@
         "label": "Exportar",
         "description": "Todas las notas como archivos Markdown en un zip",
         "keywords": "exportar, markdown, copia de seguridad, notas, zip"
+      },
+      "searchablePdf": {
+        "label": "Hacer buscables los escaneos",
+        "description": "Guardar escaneos y fotos de documentos como PDF buscables",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf buscable, escanear, archivo, capa de texto"
       },
       "activityLog": {
         "label": "Registro de actividad",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Exportar",
       "exportDescription": "Cada nota como un archivo Markdown en un zip: las notas que tiene debajo en una carpeta con el mismo nombre y los adjuntos al lado.",
       "exportAll": "Exportar todas las notas"
+    },
+    "files": {
+      "title": "Archivos",
+      "description": "Cómo trata Rave los archivos que guardas en Archivos.",
+      "scans": "Escaneos y fotos de documentos",
+      "searchablePdf": "Hacer buscables los escaneos",
+      "searchablePdfHint": "Cuando Rave lee el texto de un escaneo o de una foto de un documento, lo guarda como un PDF en el que puedes buscar y copiar texto, como una nueva versión: las páginas se ven igual, con el texto encima. Una foto pasa a ser un PDF (recibo.jpg pasa a ser recibo.pdf). El original queda como la versión anterior, guardada para siempre; restáurala para recuperarlo. Para los archivos añadidos o cambiados después de activarlo.",
+      "searchablePdfNoOcr": "Necesita reconocimiento de texto (OCR), que está desactivado en este servidor: no se crea nada hasta que un administrador lo active."
     },
     "activity": {
       "title": "Actividad",
@@ -7030,6 +7045,9 @@
       "conflict": "Conflicto",
       "conflictHint": "Guardado desde una versión anterior mientras otro dispositivo guardaba: se conserva junto a la actual, no encima.",
       "pinned": "Fijada",
+      "madeSearchable": "Hecho buscable",
+      "madeSearchableFrom": "de {name}",
+      "madeSearchableHint": "Un PDF buscable hecho a partir de la versión anterior",
       "downloadVersion": "Descargar la versión del {date}",
       "pin": "Conservar esta versión",
       "unpin": "Dejar de conservar esta versión",

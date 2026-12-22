@@ -1224,7 +1224,8 @@
       "admin": "Beheer",
       "help": "Help",
       "chat": "Chat",
-      "notes": "Notities"
+      "notes": "Notities",
+      "files": "Bestanden"
     },
     "tabs": {
       "appearance": "Weergave",
@@ -1249,6 +1250,7 @@
       "about": "Over Rave",
       "chat": "Chat",
       "notes": "Notities",
+      "files": "Bestanden",
       "import": "Importeren & exporteren",
       "sharing": "Delen"
     },
@@ -1867,6 +1869,11 @@
         "label": "Exporteren",
         "description": "Alle notities als Markdown-bestanden in een zip",
         "keywords": "exporteren, markdown, back-up, notities, zip"
+      },
+      "searchablePdf": {
+        "label": "Scans doorzoekbaar maken",
+        "description": "Scans en foto's van documenten als doorzoekbare pdf's bewaren",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, doorzoekbare pdf, scannen, archief, tekstlaag"
       },
       "activityLog": {
         "label": "Activiteitenlogboek",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Exporteren",
       "exportDescription": "Elke notitie als Markdown-bestand in een zip: de notities eronder in een map met dezelfde naam, bijlagen ernaast.",
       "exportAll": "Alle notities exporteren"
+    },
+    "files": {
+      "title": "Bestanden",
+      "description": "Hoe Rave omgaat met de bestanden die je in Bestanden bewaart.",
+      "scans": "Scans en foto's van documenten",
+      "searchablePdf": "Scans doorzoekbaar maken",
+      "searchablePdfHint": "Als Rave de tekst van een scan of een foto van een document leest, bewaart het die als een pdf waarin je kunt zoeken en tekst kunt kopiëren, als nieuwe versie: de pagina's zien er hetzelfde uit, met de tekst erop. Een foto wordt een pdf (bon.jpg wordt bon.pdf). Het origineel blijft als de vorige versie, voorgoed bewaard; zet die terug om het terug te krijgen. Voor bestanden die worden toegevoegd of gewijzigd nadat dit is ingeschakeld.",
+      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt."
     },
     "activity": {
       "title": "Activiteit",
@@ -7030,6 +7045,9 @@
       "conflict": "Conflict",
       "conflictHint": "Opgeslagen vanuit een oudere versie terwijl een ander apparaat opsloeg: bewaard naast de huidige, niet eroverheen.",
       "pinned": "Vastgezet",
+      "madeSearchable": "Doorzoekbaar gemaakt",
+      "madeSearchableFrom": "van {name}",
+      "madeSearchableHint": "Een doorzoekbare pdf gemaakt van de vorige versie",
       "downloadVersion": "Versie van {date} downloaden",
       "pin": "Deze versie bewaren",
       "unpin": "Deze versie niet meer bewaren",

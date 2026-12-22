@@ -1224,7 +1224,8 @@
       "admin": "Ylläpito",
       "help": "Ohje",
       "chat": "Chat",
-      "notes": "Muistiinpanot"
+      "notes": "Muistiinpanot",
+      "files": "Tiedostot"
     },
     "tabs": {
       "appearance": "Ulkoasu",
@@ -1249,6 +1250,7 @@
       "about": "Tietoja Ravesta",
       "chat": "Chat",
       "notes": "Muistiinpanot",
+      "files": "Tiedostot",
       "import": "Tuonti ja vienti",
       "sharing": "Jakaminen"
     },
@@ -1867,6 +1869,11 @@
         "label": "Vie",
         "description": "Kaikki muistiinpanot Markdown-tiedostoina zipissä",
         "keywords": "vienti, markdown, varmuuskopio, muistiinpanot, zip"
+      },
+      "searchablePdf": {
+        "label": "Tee skannauksista haettavia",
+        "description": "Tallenna skannaukset ja asiakirjojen valokuvat haettavina PDF-tiedostoina",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, haettava pdf, skannaus, arkisto, tekstikerros"
       },
       "activityLog": {
         "label": "Toimintaloki",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Vie",
       "exportDescription": "Jokainen muistiinpano Markdown-tiedostona zipissä: sen alla olevat muistiinpanot samannimisessä kansiossa ja liitteet vieressä.",
       "exportAll": "Vie kaikki muistiinpanot"
+    },
+    "files": {
+      "title": "Tiedostot",
+      "description": "Miten Rave käsittelee Tiedostoihin tallentamiasi tiedostoja.",
+      "scans": "Skannaukset ja asiakirjojen valokuvat",
+      "searchablePdf": "Tee skannauksista haettavia",
+      "searchablePdfHint": "Kun Rave lukee skannauksen tai asiakirjan valokuvan tekstin, se tallentaa sen uutena versiona PDF:nä, josta voit hakea ja kopioida tekstiä: sivut näyttävät samalta, teksti niiden päällä. Valokuvasta tulee PDF (kuitti.jpg muuttuu kuitti.pdf:ksi). Alkuperäinen jää edelliseksi versioksi ja säilyy pysyvästi; palauta se saadaksesi sen takaisin. Koskee tiedostoja, jotka lisätään tai joita muutetaan, kun tämä on päällä.",
+      "searchablePdfNoOcr": "Vaatii tekstintunnistuksen (OCR), joka on pois päältä tällä palvelimella: mitään ei tehdä ennen kuin ylläpitäjä ottaa sen käyttöön."
     },
     "activity": {
       "title": "Toiminta",
@@ -7030,6 +7045,9 @@
       "conflict": "Ristiriita",
       "conflictHint": "Tallennettu vanhemmasta versiosta, kun toinen laite tallensi samaan aikaan: säilytetään nykyisen rinnalla, ei sen päälle.",
       "pinned": "Kiinnitetty",
+      "madeSearchable": "Tehty haettavaksi",
+      "madeSearchableFrom": "tiedostosta {name}",
+      "madeSearchableHint": "Haettava PDF, tehty edellisestä versiosta",
       "downloadVersion": "Lataa versio ajalta {date}",
       "pin": "Säilytä tämä versio",
       "unpin": "Lopeta tämän version säilyttäminen",

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Download, Mail, MessageCircle, Pin, PinOff, Plus, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Download, Mail, MessageCircle, Pin, PinOff, Plus, RotateCcw, ScanText, X } from "lucide-react";
 import { openChatHit } from "@/components/chat/ChatSearchHit";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
@@ -72,10 +72,16 @@ function ChatSourceLink({ file }: { file: FileEntry }) {
   );
 }
 
+/** `created_by` of a version made by *Make scans searchable* (backend files/searchable.rs). */
+export const SEARCHABLE_PDF_BY = "searchable-pdf";
+
 function VersionRow({ file, v }: { file: FileEntry; v: FileVersionEntry }) {
   const t = useTranslations("files.details");
   const restore = useRestoreVersion();
   const pin = usePinVersion();
+  // Its note is the name the file had before (receipt.jpg).
+  const searchable = v.created_by === SEARCHABLE_PDF_BY;
+  const note = searchable && v.note ? t("madeSearchableFrom", { name: v.note }) : v.note;
   return (
     <li className={cn("flex items-start gap-2 px-1 py-2", v.conflict && "rounded bg-amber-500/10 px-2")} data-testid="file-version">
       <div className="min-w-0 flex-1">
@@ -87,11 +93,18 @@ function VersionRow({ file, v }: { file: FileEntry; v: FileVersionEntry }) {
               {t("conflict")}
             </Chip>
           )}
+          {searchable && (
+            <span data-testid="file-version-searchable" title={t("madeSearchableHint")}>
+              <Chip variant="muted" icon={<ScanText className="size-3" aria-hidden />}>
+                {t("madeSearchable")}
+              </Chip>
+            </span>
+          )}
           {v.pinned && <Pin className="size-3.5 text-muted-foreground" aria-label={t("pinned")} />}
         </div>
         <div className="text-xs text-muted-foreground">
           {fileSize(v.size)}
-          {v.note ? ` · ${v.note}` : ""}
+          {note ? ` · ${note}` : ""}
         </div>
         {v.conflict && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">{t("conflictHint")}</p>}
       </div>

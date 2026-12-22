@@ -88,6 +88,38 @@ impl Engine {
         merge::merge(&psm3, &psm6)
     }
 
+    /// Where the words of one page are, as hOCR (for a searchable PDF,
+    /// `super::searchable`), and the deskew applied before reading
+    /// (radians, clockwise; 0 when none was): the clean-up of [`Self::read`]
+    /// (deskew, even background), then automatic layout, or a single block
+    /// when that finds more words on a page it read little of.
+    pub fn layout(&mut self, page: &Gray) -> (String, f64) {
+        let Some(pix) = Pix::from_gray(page) else { return (String::new(), 0.0) };
+        let (mut angle, mut conf) = (0f32, 0f32);
+        let before = pix.0;
+        // SAFETY: Leptonica returns a new image, a clone of this one (not
+        // deskewed), or null (`then` keeps the old one); the angle and
+        // confidence are written to the two floats.
+        let pix = pix.then(|p| unsafe { lept::pixDeskewGeneral(p, 0, 0.0, 0.0, 0, 0, &mut angle, &mut conf) });
+        // A clone is the same image (Leptonica counts references).
+        let deskew = if pix.0 != before { f64::from(angle).to_radians() } else { 0.0 };
+        let pix = pix.then(|p| unsafe { lept::pixBackgroundNormSimple(p, std::ptr::null_mut(), std::ptr::null_mut()) });
+        let (text3, hocr3) = self.recognize_hocr(&pix, tess::TessPageSegMode_PSM_AUTO);
+        if !merge::needs_second_pass(&text3, glyph_shapes(&pix)) {
+            return (hocr3, deskew);
+        }
+        let (text6, hocr6) = self.recognize_hocr(&pix, tess::TessPageSegMode_PSM_SINGLE_BLOCK);
+        let words = |t: &str| t.split_whitespace().count();
+        (if words(&text6) > words(&text3) { hocr6 } else { hocr3 }, deskew)
+    }
+
+    /// The text and the hOCR of one reading.
+    fn recognize_hocr(&mut self, pix: &Pix, mode: tess::TessPageSegMode) -> (String, String) {
+        let text = self.recognize(pix, mode);
+        let hocr = self.api.get_hocr_text(0).map(|t| t.as_ref().to_string_lossy().into_owned()).unwrap_or_default();
+        (text, hocr)
+    }
+
     fn recognize(&mut self, pix: &Pix, mode: tess::TessPageSegMode) -> String {
         self.api.set_page_seg_mode(mode);
         // SAFETY: the plumbing Pix only borrows the pointer (it has no Drop);
@@ -99,6 +131,28 @@ impl Engine {
             return String::new();
         }
         self.api.get_utf8_text().map(|t| t.as_ref().to_string_lossy().into_owned()).unwrap_or_default()
+    }
+}
+
+/// Leptonica's rotation as the deskew uses it (tests: which way it turns).
+#[cfg(test)]
+pub(crate) fn rotate_like_deskew(page: &Gray, radians: f32) -> Gray {
+    let pix = Pix::from_gray(page).expect("image");
+    // SAFETY: as in `layout`; the result is read back within its bounds.
+    unsafe {
+        let r = Pix(lept::pixRotate(pix.0, radians, lept::L_ROTATE_AREA_MAP as i32, lept::L_BRING_IN_WHITE as i32, 0, 0));
+        assert!(!r.0.is_null());
+        let r8 = Pix(lept::pixConvertTo8(r.0, 0));
+        let (w, h) = (lept::pixGetWidth(r8.0) as u32, lept::pixGetHeight(r8.0) as u32);
+        let mut out = Gray::white(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                let mut v = 0u32;
+                lept::pixGetPixel(r8.0, x as i32, y as i32, &mut v);
+                out.data[(y * w + x) as usize] = v as u8;
+            }
+        }
+        out
     }
 }
 

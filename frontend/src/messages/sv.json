@@ -1224,7 +1224,8 @@
       "admin": "Administration",
       "help": "Hjälp",
       "chat": "Chatt",
-      "notes": "Anteckningar"
+      "notes": "Anteckningar",
+      "files": "Filer"
     },
     "tabs": {
       "appearance": "Utseende",
@@ -1249,6 +1250,7 @@
       "about": "Om Rave",
       "chat": "Chatt",
       "notes": "Anteckningar",
+      "files": "Filer",
       "import": "Import och export",
       "sharing": "Delning"
     },
@@ -1867,6 +1869,11 @@
         "label": "Exportera",
         "description": "Alla anteckningar som Markdown-filer i en zip",
         "keywords": "exportera, markdown, säkerhetskopia, anteckningar, zip"
+      },
+      "searchablePdf": {
+        "label": "Gör skanningar sökbara",
+        "description": "Spara skanningar och foton av dokument som sökbara PDF:er",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, sökbar pdf, skanning, skanna, arkiv, textlager"
       },
       "activityLog": {
         "label": "Aktivitetslogg",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Exportera",
       "exportDescription": "Varje anteckning som en Markdown-fil i en zip: anteckningarna under en anteckning i en mapp med samma namn, bilagorna bredvid.",
       "exportAll": "Exportera alla anteckningar"
+    },
+    "files": {
+      "title": "Filer",
+      "description": "Hur Rave hanterar filerna du har i Filer.",
+      "scans": "Skanningar och foton av dokument",
+      "searchablePdf": "Gör skanningar sökbara",
+      "searchablePdfHint": "När Rave läser texten i en skanning eller ett foto av ett dokument sparas den som en PDF som du kan söka i och kopiera text från, som en ny version: sidorna ser likadana ut, med texten på dem. Ett foto blir en PDF (kvitto.jpg blir kvitto.pdf). Originalet finns kvar som versionen före och sparas för gott; återställ den för att få tillbaka det. Gäller filer som läggs till eller ändras efter att detta slagits på.",
+      "searchablePdfNoOcr": "Kräver textigenkänning (OCR), som är avstängd på den här servern: inget görs förrän en administratör slår på den."
     },
     "activity": {
       "title": "Aktivitet",
@@ -7030,6 +7045,9 @@
       "conflict": "Konflikt",
       "conflictHint": "Sparad från en äldre version medan en annan enhet sparade: behålls bredvid den aktuella, inte över den.",
       "pinned": "Fäst",
+      "madeSearchable": "Gjord sökbar",
+      "madeSearchableFrom": "från {name}",
+      "madeSearchableHint": "En sökbar PDF gjord av versionen före",
       "downloadVersion": "Ladda ned versionen från {date}",
       "pin": "Behåll den här versionen",
       "unpin": "Sluta behålla den här versionen",

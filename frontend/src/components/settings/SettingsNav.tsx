@@ -2,6 +2,7 @@
 
 import { useState, type ComponentType } from "react";
 import {
+  FolderClosed,
   History,
   Activity,
   Bell,
@@ -57,6 +58,7 @@ export const TAB_ICONS: Record<SettingsTabId, ComponentType<{ className?: string
   contacts: BookUser,
   chat: MessageCircle,
   notes: NotebookPen,
+  files: FolderClosed,
   security: Shield,
   access: Plug,
   sharing: Share2,

@@ -280,6 +280,37 @@ pub async fn usage(Extension(session): Extension<SessionState>, services: AppSer
     Ok(Json(usage_of(&services.config, u, quota)).into_response())
 }
 
+/// The user's Files settings (Settings → Files).
+#[derive(Debug, Serialize, PartialEq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct FilesSettings {
+    /// Make scans and photos of documents searchable PDFs (a new version,
+    /// the original kept before it); off by default.
+    pub searchable_pdf: bool,
+    /// Whether this server reads text with OCR (without it nothing is made).
+    pub ocr: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct FilesSettingsBody {
+    pub searchable_pdf: bool,
+}
+
+/// `GET /api/files/settings`.
+pub async fn settings(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
+    let searchable_pdf = run(&services, &session, |c| Ok(crate::files::searchable::enabled(c)?)).await?;
+    Ok(Json(FilesSettings { searchable_pdf, ocr: crate::ocr::global().is_some() }).into_response())
+}
+
+/// `PUT /api/files/settings`.
+pub async fn put_settings(Extension(session): Extension<SessionState>, services: AppServices, Json(body): Json<FilesSettingsBody>) -> Result<Response, AppError> {
+    run(&services, &session, move |c| Ok(crate::files::searchable::set_enabled(c, body.searchable_pdf)?)).await?;
+    settings(Extension(session), services).await
+}
+
 fn usage_of(config: &AppConfig, u: fdb::Usage, quota: Option<u64>) -> FilesUsage {
     FilesUsage {
         used_bytes: u.used,
@@ -536,7 +567,10 @@ pub async fn content(
     let (f, v) = run(&services, &session, move |c| {
         let f = fdb::get(c, id)?;
         let vid = q.version.or(f.current_version_id).ok_or(FilesError::NotFound)?;
-        Ok((f.clone(), fdb::version(c, id, vid)?))
+        let v = fdb::version(c, id, vid)?;
+        // An older version of a file made searchable: its own name and type.
+        let f = if Some(vid) == f.current_version_id { f } else { crate::files::searchable::as_version(c, f, &v)? };
+        Ok((f, v))
     })
     .await?;
     let store = store_for(&services, &session).await?;
@@ -743,7 +777,9 @@ pub async fn thumb(
     let (f, v) = run(&services, &session, move |c| {
         let f = fdb::get(c, id)?;
         let vid = version.or(f.current_version_id).ok_or(FilesError::NotFound)?;
-        Ok((f.clone(), fdb::version(c, id, vid)?))
+        let v = fdb::version(c, id, vid)?;
+        let f = if Some(vid) == f.current_version_id { f } else { crate::files::searchable::as_version(c, f, &v)? };
+        Ok((f, v))
     })
     .await?;
     let no_thumb = || status(StatusCode::UNSUPPORTED_MEDIA_TYPE, codes::NO_THUMBNAIL, "This file has no thumbnail");
@@ -2041,6 +2077,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/new", post(create_new))
         .route("/files/search", get(search))
         .route("/files/usage", get(usage))
+        .route("/files/settings", get(settings).put(put_settings))
         .route("/files/trash", get(trash_list))
         .route("/files/trash/empty", post(empty_trash))
         .route("/files/sources/mail-attachments", get(list_mail_attachments))

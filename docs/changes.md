@@ -330,6 +330,14 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   matches first, then by score), `content:` in the text only, `name:` in the name only, and adds
   `snippet`/`snippet_highlights` to text matches; `GET /api/status` has `search.files_text`
   (`files`, `pending`).
+- **Searchable PDFs in Files** ([files.md](files.md)): `ocr::searchable` builds the PDF in
+  Rust (lopdf) from Tesseract's hOCR, with Tesseract's glyphless font (Type0/Identity-H, render
+  mode 3), JPEG passthrough and the image placement tracked by `ocr::pdf`'s page walk;
+  `ocr-worker --kind searchable` (exit 67: skip). `files::searchable` runs after `files::text`
+  read a file with OCR when the user's `files_searchable_pdf` (user_meta, no migration) is on: a
+  version with `created_by = "searchable-pdf"` and the original name in its note, the original
+  version pinned, a picture renamed to `.pdf`; `restore_version` and old-version downloads take
+  the name and type back from the note. `GET/PUT /api/files/settings`.
 - **OCR language order per file** ([search.md](search.md#languages), issue #161): the OCR's
   languages stay `OCR_LANGS` or the derived list, but which comes first is chosen per file from
   its content (`ocr::order`, whatlang limited to those languages): a mail's subject and text for

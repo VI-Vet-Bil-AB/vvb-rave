@@ -218,6 +218,17 @@ pub fn jbig2(data: &[u8], globals: Option<&[u8]>) -> Result<Gray, DecodeError> {
 /// The pages of a TIFF file. Fax-coded pages (compression 2, 3 and 4) go
 /// through `ccitt` (the tiff crate only reads Group 4, and not every
 /// variant), the rest through the tiff crate.
+/// The pages of a TIFF file, counted up to `max_pages` (none decoded).
+pub fn tiff_page_count(data: &[u8], max_pages: usize) -> Result<usize, DecodeError> {
+    let mut dec = tiff::decoder::Decoder::new(Cursor::new(data)).map_err(invalid)?;
+    let mut n = 1;
+    while n < max_pages && dec.more_images() {
+        dec.next_image().map_err(invalid)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 fn tiff_pages(data: &[u8], max_pages: usize, page: &mut dyn FnMut(Gray) -> bool) -> Result<usize, DecodeError> {
     use tiff::decoder::{Decoder, Limits};
     let mut limits = Limits::default();

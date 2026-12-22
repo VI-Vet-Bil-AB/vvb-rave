@@ -1224,7 +1224,8 @@
       "admin": "Verwaltung",
       "help": "Hilfe",
       "chat": "Chat",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "files": "Dateien"
     },
     "tabs": {
       "appearance": "Darstellung",
@@ -1249,6 +1250,7 @@
       "about": "Über Rave",
       "chat": "Chat",
       "notes": "Notizen",
+      "files": "Dateien",
       "import": "Import & Export",
       "sharing": "Teilen"
     },
@@ -1867,6 +1869,11 @@
         "label": "Exportieren",
         "description": "Alle Notizen als Markdown-Dateien in einer ZIP-Datei",
         "keywords": "exportieren, markdown, sicherung, notizen, zip"
+      },
+      "searchablePdf": {
+        "label": "Scans durchsuchbar machen",
+        "description": "Scans und Fotos von Dokumenten als durchsuchbare PDFs speichern",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, durchsuchbares pdf, scannen, archiv, textebene"
       },
       "activityLog": {
         "label": "Aktivitätsprotokoll",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Exportieren",
       "exportDescription": "Jede Notiz als Markdown-Datei in einer ZIP-Datei: die Notizen darunter in einem gleichnamigen Ordner, Anhänge daneben.",
       "exportAll": "Alle Notizen exportieren"
+    },
+    "files": {
+      "title": "Dateien",
+      "description": "Wie Rave mit den Dateien umgeht, die du in Dateien aufbewahrst.",
+      "scans": "Scans und Fotos von Dokumenten",
+      "searchablePdf": "Scans durchsuchbar machen",
+      "searchablePdfHint": "Wenn Rave den Text eines Scans oder eines Fotos eines Dokuments liest, speichert es ihn als PDF, in dem du suchen und Text kopieren kannst, als neue Version: Die Seiten sehen gleich aus, mit dem Text darauf. Ein Foto wird zum PDF (beleg.jpg wird beleg.pdf). Das Original bleibt als vorherige Version dauerhaft erhalten; stelle es wieder her, um es zurückzubekommen. Für Dateien, die hinzugefügt oder geändert werden, nachdem dies eingeschaltet ist.",
+      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet."
     },
     "activity": {
       "title": "Aktivität",
@@ -7030,6 +7045,9 @@
       "conflict": "Konflikt",
       "conflictHint": "Von einer älteren Version aus gespeichert, während ein anderes Gerät speicherte: neben der aktuellen behalten, nicht darüber.",
       "pinned": "Angeheftet",
+      "madeSearchable": "Durchsuchbar gemacht",
+      "madeSearchableFrom": "aus {name}",
+      "madeSearchableHint": "Ein durchsuchbares PDF aus der Version davor",
       "downloadVersion": "Version vom {date} herunterladen",
       "pin": "Diese Version behalten",
       "unpin": "Diese Version nicht mehr behalten",

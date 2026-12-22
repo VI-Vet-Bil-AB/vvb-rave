@@ -1224,7 +1224,8 @@
       "admin": "Administration",
       "help": "Help",
       "chat": "Chat",
-      "notes": "Notes"
+      "notes": "Notes",
+      "files": "Files"
     },
     "tabs": {
       "appearance": "Appearance",
@@ -1249,6 +1250,7 @@
       "about": "About Rave",
       "chat": "Chat",
       "notes": "Notes",
+      "files": "Files",
       "import": "Import & export",
       "sharing": "Sharing"
     },
@@ -1867,6 +1869,11 @@
         "label": "Export",
         "description": "All notes as Markdown files in a zip",
         "keywords": "export, markdown, backup, notes, notebook, zip"
+      },
+      "searchablePdf": {
+        "label": "Make scans searchable",
+        "description": "Save scans and photos of documents as searchable PDFs",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, text layer"
       },
       "activityLog": {
         "label": "Activity log",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Export",
       "exportDescription": "Every note as a Markdown file in a zip: the notes below a note in a folder of the same name, attachments beside it.",
       "exportAll": "Export all notes"
+    },
+    "files": {
+      "title": "Files",
+      "description": "How Rave handles the files you keep in Files.",
+      "scans": "Scans and photos of documents",
+      "searchablePdf": "Make scans searchable",
+      "searchablePdfHint": "When Rave reads the text of a scan or a photo of a document, it saves it as a PDF you can search and copy text from, as a new version: the pages look the same, with the text on them. A photo becomes a PDF (receipt.jpg becomes receipt.pdf). The original stays as the version before, kept for good; restore it to get it back. For files added or changed after this is turned on.",
+      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on."
     },
     "activity": {
       "title": "Activity",
@@ -7030,6 +7045,9 @@
       "conflict": "Conflict",
       "conflictHint": "Saved from an older version while another device saved: kept beside the current one, not over it.",
       "pinned": "Pinned",
+      "madeSearchable": "Made searchable",
+      "madeSearchableFrom": "from {name}",
+      "madeSearchableHint": "A searchable PDF made from the version before it",
       "downloadVersion": "Download the version of {date}",
       "pin": "Keep this version",
       "unpin": "Stop keeping this version",

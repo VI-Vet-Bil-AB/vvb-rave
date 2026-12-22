@@ -1224,7 +1224,8 @@
       "admin": "Administração",
       "help": "Ajuda",
       "chat": "Chat",
-      "notes": "Notas"
+      "notes": "Notas",
+      "files": "Ficheiros"
     },
     "tabs": {
       "appearance": "Aparência",
@@ -1249,6 +1250,7 @@
       "about": "Sobre o Rave",
       "chat": "Chat",
       "notes": "Notas",
+      "files": "Ficheiros",
       "import": "Importar e exportar",
       "sharing": "Partilha"
     },
@@ -1867,6 +1869,11 @@
         "label": "Exportar",
         "description": "Todas as notas como ficheiros Markdown num zip",
         "keywords": "exportar, markdown, cópia de segurança, notas, zip"
+      },
+      "searchablePdf": {
+        "label": "Tornar as digitalizações pesquisáveis",
+        "description": "Guardar digitalizações e fotos de documentos como PDF pesquisáveis",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf pesquisável, digitalização, arquivo, camada de texto"
       },
       "activityLog": {
         "label": "Registo de atividade",
@@ -3486,6 +3493,14 @@
       "exportTitle": "Exportar",
       "exportDescription": "Cada nota como ficheiro Markdown num zip: as notas abaixo dela numa pasta com o mesmo nome, os anexos ao lado.",
       "exportAll": "Exportar todas as notas"
+    },
+    "files": {
+      "title": "Ficheiros",
+      "description": "Como o Rave trata os ficheiros que guarda em Ficheiros.",
+      "scans": "Digitalizações e fotos de documentos",
+      "searchablePdf": "Tornar as digitalizações pesquisáveis",
+      "searchablePdfHint": "Quando o Rave lê o texto de uma digitalização ou de uma foto de um documento, guarda-o como um PDF em que pode pesquisar e copiar texto, como uma nova versão: as páginas ficam iguais, com o texto por cima. Uma foto passa a PDF (recibo.jpg passa a recibo.pdf). O original fica como a versão anterior, guardada para sempre; restaure-a para o recuperar. Para ficheiros adicionados ou alterados depois de isto estar ligado.",
+      "searchablePdfNoOcr": "Precisa de reconhecimento de texto (OCR), que está desligado neste servidor: nada é criado até um administrador o ligar."
     },
     "activity": {
       "title": "Atividade",
@@ -7030,6 +7045,9 @@
       "conflict": "Conflito",
       "conflictHint": "Salva a partir de uma versão mais antiga enquanto outro dispositivo salvava: mantida ao lado da atual, não por cima dela.",
       "pinned": "Fixada",
+      "madeSearchable": "Tornado pesquisável",
+      "madeSearchableFrom": "de {name}",
+      "madeSearchableHint": "Um PDF pesquisável feito a partir da versão anterior",
       "downloadVersion": "Baixar a versão de {date}",
       "pin": "Manter esta versão",
       "unpin": "Deixar de manter esta versão",
