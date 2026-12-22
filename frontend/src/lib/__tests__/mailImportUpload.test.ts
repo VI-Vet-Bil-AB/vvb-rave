@@ -64,6 +64,33 @@ describe("mail import upload", () => {
     expect(api.patch.mock.calls.map((c) => c[2]["Upload-Offset"])).toEqual(["0", "4", "4", "8"]);
   });
 
+  it("waits while an earlier request still writes to the upload (409 where the chunk starts), then goes on", async () => {
+    api.post.mockResolvedValue(upload());
+    let calls = 0;
+    api.patch.mockImplementation(async (_p: string, body: Blob, headers: Record<string, string>) => {
+      calls++;
+      // Busy twice: the server has the 4 bytes of a stalled request, then lets go of them.
+      if (calls === 2 || calls === 3) return { status: 409, data: upload({ received: 4 }) };
+      const received = Number(headers["Upload-Offset"]) + body.size;
+      return { status: 200, data: upload({ received, complete: received === 10 }) };
+    });
+    api.get.mockResolvedValueOnce(upload({ received: 4 })).mockResolvedValueOnce(upload({ received: 4 }));
+    const waits: number[] = [];
+    const done = await uploadMailFile(file(), { maxChunk: 4, pause: async (ms) => void waits.push(ms) });
+    expect(done.received).toBe(10);
+    expect(waits).toEqual([1000, 2000]);
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(api.patch.mock.calls.map((c) => c[2]["Upload-Offset"])).toEqual(["0", "4", "4", "4", "8"]);
+  });
+
+  it("gives up when the upload stays busy", async () => {
+    api.post.mockResolvedValue(upload());
+    api.patch.mockResolvedValue({ status: 409, data: upload({ received: 0 }) });
+    api.get.mockResolvedValue(upload({ received: 0 }));
+    await expect(uploadMailFile(file(), { pause: noWait })).rejects.toMatchObject({ status: 409 });
+    expect(api.patch).toHaveBeenCalledTimes(40);
+  });
+
   it("gives up on a refusal, and stops when aborted", async () => {
     api.post.mockResolvedValue(upload());
     api.patch.mockRejectedValue(new ApiRequestError({ code: "MAIL_IMPORT_NO_ROOM" }, 507));

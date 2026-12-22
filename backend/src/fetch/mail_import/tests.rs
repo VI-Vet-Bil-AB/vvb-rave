@@ -592,6 +592,43 @@ async fn uploads_resume_where_they_stand() {
     assert_eq!(uploads::create(&dir, "x", uploads::MAX_UPLOAD + 1, 1).await, Err(uploads::UploadError::TooLarge));
 }
 
+type Fed = std::pin::Pin<Box<dyn futures::Stream<Item = Result<axum::body::Bytes, std::io::Error>> + Send>>;
+
+/// A request body fed piece by piece (a stalled chunk: nothing sent until told).
+fn fed() -> (tokio::sync::mpsc::UnboundedSender<Result<axum::body::Bytes, std::io::Error>>, Fed) {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    (tx, Box::pin(futures::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|i| (i, rx)) })))
+}
+
+#[tokio::test]
+async fn one_chunk_of_an_upload_at_a_time_and_a_broken_one_leaves_no_trace() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("u");
+    let u = uploads::create(&dir, "mail.mbox", 10, 100).await.unwrap();
+    // A chunk stalls after 3 bytes (its request not given up yet).
+    let (tx, body) = fed();
+    let (d, id) = (dir.clone(), u.id.clone());
+    let stalled = tokio::spawn(async move { uploads::append(&d, &id, 0, body).await });
+    tx.send(Ok(axum::body::Bytes::from_static(b"abc"))).unwrap();
+    while uploads::get(&dir, &u.id).await.unwrap().received < 3 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // The browser gave up on it and goes on from what the server shows: refused while the first still writes.
+    assert_eq!(uploads::append(&dir, &u.id, 3, chunk(b"defghij")).await, Err(uploads::UploadError::Busy(3)));
+    assert_eq!(uploads::append(&dir, &u.id, 0, chunk(b"abcdefghij")).await, Err(uploads::UploadError::Busy(3)));
+    // The first breaks off: its bytes go, and the upload stands where it began.
+    tx.send(Err(std::io::Error::other("connection reset"))).unwrap();
+    assert!(matches!(stalled.await.unwrap(), Err(uploads::UploadError::Body(_))));
+    assert_eq!(uploads::get(&dir, &u.id).await.unwrap().received, 0);
+    assert_eq!(uploads::append(&dir, &u.id, 3, chunk(b"defghij")).await, Err(uploads::UploadError::Offset(0)));
+    let done = uploads::append(&dir, &u.id, 0, chunk(b"abcdefghij")).await.unwrap();
+    assert!(done.complete);
+    assert_eq!(std::fs::read(dir.join("uploads").join(&u.id)).unwrap(), b"abcdefghij");
+    // A finished file of another length than announced is not complete.
+    std::fs::write(dir.join("uploads").join(&u.id), b"abc").unwrap();
+    assert!(!uploads::get(&dir, &u.id).await.unwrap().complete);
+}
+
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------

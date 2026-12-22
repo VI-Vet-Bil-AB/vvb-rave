@@ -3,7 +3,10 @@
  * `/api/mail-import/uploads` in chunks (backend routes/mail_import.rs): each
  * chunk says where it starts (`Upload-Offset`), the server answers 409 with
  * where it stands when that is not so, and a broken connection goes on from
- * there. A file chosen again (same name and size) continues its unfinished
+ * there. Only one chunk of an upload is written at a time: while an earlier
+ * request still holds it (stalled, not yet given up by the server), the
+ * server answers 409 where it stands and the browser waits and asks again.
+ * A file chosen again (same name and size) continues its unfinished
  * upload instead of starting over.
  */
 
@@ -15,6 +18,9 @@ import type { MailImportUpload } from "@/types/generated/MailImportUpload";
 export const CHUNK_BYTES = 8 * 1024 * 1024;
 /** Tries of one chunk before giving up (the connection or a proxy down). */
 const TRIES = 6;
+/** Waits for a chunk still being written by an earlier request: longer than the server gives a stalled one (120 s). */
+const BUSY_TRIES = 40;
+const BUSY_WAIT_MS = 5000;
 
 export class UploadAborted extends Error {
   constructor() {
@@ -74,15 +80,24 @@ export async function uploadMailFile(
   const path = `/mail-import/uploads/${encodeURIComponent(upload.id)}`;
   onProgress?.(upload.received, upload.size);
   let failures = 0;
+  let busy = 0;
   while (upload.received < upload.size) {
     if (signal?.aborted) throw new UploadAborted();
     const at = upload.received;
     try {
       const { status, data } = await apiPatchBytes<MailImportUpload>(path, file.slice(at, Math.min(at + chunk, upload.size)), { "Upload-Offset": String(at) }, [409], signal);
-      // 409: the server has another amount (a chunk that arrived though its answer was lost): go on from there.
-      if (status === 409 && data.received === at) throw new ApiRequestError({ code: "MAIL_IMPORT_UPLOAD" }, 409);
+      if (status === 409 && data.received === at) {
+        // 409 where this chunk starts: an earlier request still writes to the upload; wait for it, then ask where it stands.
+        if (++busy >= BUSY_TRIES) throw new ApiRequestError({ code: "MAIL_IMPORT_UPLOAD" }, 409);
+        await pause(Math.min(BUSY_WAIT_MS, 1000 * 2 ** (busy - 1)), signal);
+        upload = await apiGet<MailImportUpload>(path, signal).catch(() => upload);
+        onProgress?.(upload.received, upload.size);
+        continue;
+      }
+      // 409 elsewhere: the server has another amount (a chunk that arrived though its answer was lost): go on from there.
       upload = data;
       failures = 0;
+      if (status !== 409) busy = 0;
     } catch (e) {
       if (signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) throw new UploadAborted();
       if (!transient(e) || ++failures >= TRIES) throw e;

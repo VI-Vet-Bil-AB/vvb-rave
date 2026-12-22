@@ -122,6 +122,27 @@ pub enum UploadError {
     Offset(u64),
     Body(String),
     Io(String),
+    /// Another chunk of this upload is being written (bytes received so far).
+    Busy(u64),
+}
+
+/// Uploads a chunk is being written to (by their `.part` path): one writer at a time.
+static WRITING: std::sync::LazyLock<dashmap::DashSet<PathBuf>> = std::sync::LazyLock::new(dashmap::DashSet::new);
+
+/// Holds an upload for one writer; let go when dropped.
+struct Writing(PathBuf);
+
+impl Writing {
+    fn take(part: PathBuf) -> Option<Writing> {
+        // Made only when claimed: a guard made for nothing would let go of the holder's claim when dropped.
+        if WRITING.insert(part.clone()) { Some(Writing(part)) } else { None }
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        WRITING.remove(&self.0);
+    }
 }
 
 fn io(e: std::io::Error) -> UploadError {
@@ -151,7 +172,7 @@ pub async fn get(dir: &Path, id: &str) -> Option<Upload> {
     }
     let mut u: Upload = serde_json::from_slice(&tokio::fs::read(meta_path(dir, id)).await.ok()?).ok()?;
     if let Ok(m) = tokio::fs::metadata(dir.join("uploads").join(id)).await {
-        (u.received, u.complete) = (m.len(), true);
+        (u.received, u.complete) = (m.len(), m.len() == u.size);
     } else {
         u.received = tokio::fs::metadata(part_path(dir, id)).await.map(|m| m.len()).unwrap_or(0);
         u.complete = false;
@@ -179,17 +200,26 @@ pub async fn create(dir: &Path, name: &str, size: u64, now: i64) -> Result<Uploa
 }
 
 /// Write the next chunk, which must start at `offset` (what arrived so far).
-/// The upload is complete once `size` bytes are there.
+/// The upload is complete once `size` bytes are there. One chunk of an
+/// upload at a time: a second one meanwhile is refused with
+/// [`UploadError::Busy`] (a stalled request still holds it).
 pub async fn append<S, E>(dir: &Path, id: &str, offset: u64, mut body: S) -> Result<Upload, UploadError>
 where
     S: Stream<Item = Result<Bytes, E>> + Unpin,
     E: std::fmt::Display,
 {
+    if !valid_id(id) {
+        return Err(UploadError::NotFound);
+    }
+    let part = part_path(dir, id);
+    let Some(_writing) = Writing::take(part.clone()) else {
+        let at = get(dir, id).await.ok_or(UploadError::NotFound)?.received;
+        return Err(UploadError::Busy(at));
+    };
     let u = get(dir, id).await.ok_or(UploadError::NotFound)?;
     if u.complete || offset != u.received {
         return Err(UploadError::Offset(u.received));
     }
-    let part = part_path(dir, id);
     let mut file = tokio::fs::OpenOptions::new().append(true).open(&part).await.map_err(io)?;
     let mut got = 0u64;
     let result = async {
@@ -205,11 +235,18 @@ where
             }
             file.write_all(&chunk).await.map_err(io)?;
         }
-        file.sync_data().await.map_err(io)
+        file.sync_data().await.map_err(io)?;
+        // What is on the disk, not what was counted, says where it stands.
+        let len = file.metadata().await.map_err(io)?.len();
+        if len != offset + got {
+            return Err(UploadError::Io(format!("the upload has {len} bytes, {} expected", offset + got)));
+        }
+        Ok(())
     }
     .await;
     if let Err(e) = result {
-        // What arrived of a broken chunk is not kept: the next one starts where the last whole one ended.
+        // What arrived of a broken chunk is not kept: the next one starts where
+        // the last whole one ended (only this writer has the file).
         drop(file);
         if let Ok(f) = std::fs::OpenOptions::new().write(true).open(&part) {
             let _ = f.set_len(offset);
