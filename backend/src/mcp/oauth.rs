@@ -63,7 +63,7 @@ use crate::db::server::with_server_db;
 use crate::error::{AppError, codes};
 use crate::routes::admin::AdminState;
 use crate::app::AppServices;
-use crate::routes::ClientIp;
+use crate::client_ip::ClientIp;
 
 /// Access tokens: `rvat_` and 32 random bytes.
 pub const ACCESS_PREFIX: &str = "rvat_";
@@ -386,7 +386,7 @@ pub async fn register(ClientIp(ip): ClientIp, services: AppServices, body: Bytes
         created_at: now,
     };
     let row = client.clone();
-    let from = crate::routes::rate_limit_key(ip).to_string();
+    let from = crate::client_ip::rate_limit_key(ip).to_string();
     let stored = with_server_db(&services.server_db, move |c| store::register_client(c, &row, &from, MAX_CLIENTS, MAX_UNUSED_PER_ADDRESS)).await;
     match stored {
         Ok(store::Registered::Stored) => {}

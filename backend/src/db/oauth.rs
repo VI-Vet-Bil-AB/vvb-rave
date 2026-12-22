@@ -66,7 +66,7 @@ pub enum Registered {
 }
 
 /// Store a client registered from `from` (an address, see
-/// `crate::routes::rate_limit_key`), after pruning: unless `from` has
+/// `crate::client_ip::rate_limit_key`), after pruning: unless `from` has
 /// `max_from` never-used registrations already; at `max` registrations the
 /// oldest never-used one makes room. One write transaction.
 pub fn register_client(conn: &Connection, c: &Client, from: &str, max: u32, max_from: u32) -> Result<Registered, String> {

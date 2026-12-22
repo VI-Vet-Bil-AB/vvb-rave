@@ -4,6 +4,7 @@ mod activity_log;
 mod app;
 mod calendar;
 mod caldav_server;
+mod client_ip;
 mod config;
 mod contacts;
 mod dav;

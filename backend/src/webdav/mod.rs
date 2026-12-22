@@ -52,7 +52,7 @@ use crate::files::db::{self as fdb, FileRow, FilesError, NewContent, OnExisting}
 use crate::files::ingest::{Ingest, IngestError};
 use crate::files::{kinds, names, store};
 use crate::app::AppServices;
-use crate::routes::ClientIp;
+use crate::client_ip::ClientIp;
 use locks::{List, Lock};
 use xml::{Name, Propfind};
 

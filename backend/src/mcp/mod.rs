@@ -49,7 +49,7 @@ use crate::auth::session::SessionState;
 use crate::imap::client::ImapCredentials;
 use crate::error::json_error;
 use crate::app::AppServices;
-use crate::routes::{ClientIp, FromTrustedProxy};
+use crate::client_ip::{ClientIp, FromTrustedProxy};
 
 /// The protocol version answered unless the client asks for another one we know.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
