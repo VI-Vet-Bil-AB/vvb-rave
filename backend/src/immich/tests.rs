@@ -609,6 +609,27 @@ async fn searches_albums_thumbnails_and_originals() {
     assert_eq!(svc.people(&view).await.unwrap_err(), Fail::Missing("person.read".into()));
 }
 
+#[tokio::test]
+async fn a_server_that_keeps_saying_there_are_more_people_does_not_keep_the_listing_going() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let a = Arc::clone(&asked);
+    let app = Router::new().route(
+        "/api/people",
+        get(move || {
+            a.fetch_add(1, Ordering::SeqCst);
+            // The same page, every time.
+            async { Json(json!({"total": 1, "hasNextPage": true, "people": [{"id": PERSON, "name": "Alex", "isHidden": false}]})) }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let svc = svc();
+    let people = svc.people(&conn(&svc, &format!("http://{addr}"), KEY)).await.unwrap();
+    assert_eq!(people.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [PERSON]);
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "stops at the page that brought nobody new");
+}
+
 #[test]
 fn the_account_is_stored_sealed_and_bound_to_its_user() {
     let c = crate::db::pool::open_test_db();
