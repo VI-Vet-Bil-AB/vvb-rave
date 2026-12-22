@@ -58,7 +58,10 @@ pub async fn guard(req: Request, next: Next) -> Response {
     let Some(config) = req.extensions().get::<Arc<AppConfig>>().filter(|c| c.files_enabled).cloned() else {
         return status(StatusCode::NOT_FOUND, codes::DISABLED, "Files are not enabled on this server").into_response();
     };
+    // A person outside Rave has no Files of their own (only shares, checked
+    // against the owner's placement where they are read).
     if let (Some(session), Some(pools)) = (req.extensions().get::<SessionState>(), req.extensions().get::<Arc<crate::db::pool::DbPoolManager>>())
+        && !session.is_external()
         && crate::files::check_placement(&config, pools, &session.user_hash).await.is_err()
     {
         return storage_unavailable().into_response();
