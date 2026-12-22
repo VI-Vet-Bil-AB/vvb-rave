@@ -3837,7 +3837,10 @@
     "noReplyIn": "Ikke svar på {days, plural, one {# dag} other {# dager}}",
     "muted": "Dempet",
     "mutedHint": "Dempet: nye svar hopper over innboksen",
-    "followUpWaiting": "Påminnelse {time} hvis ikke svar"
+    "followUpWaiting": "Påminnelse {time} hvis ikke svar",
+    "circleHint": "Trykk på sirkelen for å velge",
+    "circleHintHold": "Trykk på sirkelen eller hold inne for å velge",
+    "circleHintHide": "Skjul tipset"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Slette denne meldingen permanent? Det kan ikke angres.} other {Slette disse # meldingene permanent? Det kan ikke angres.}}",

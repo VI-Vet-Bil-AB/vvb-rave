@@ -3837,7 +3837,10 @@
     "noReplyIn": "Nessuna risposta da {days, plural, one {# giorno} other {# giorni}}",
     "muted": "Silenziata",
     "mutedHint": "Silenziata: le nuove risposte saltano la posta in arrivo",
-    "followUpWaiting": "Promemoria {time} se nessuna risposta"
+    "followUpWaiting": "Promemoria {time} se nessuna risposta",
+    "circleHint": "Tocca il cerchio per selezionare",
+    "circleHintHold": "Tocca il cerchio o tieni premuto per selezionare",
+    "circleHintHide": "Nascondi il suggerimento"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Eliminare definitivamente questo messaggio? Non si può annullare.} other {Eliminare definitivamente questi # messaggi? Non si può annullare.}}",
