@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { entry, requests, stubFilesServer, TAGS } from "@/test/filesServer";
 import type { ScanFolder } from "@/types/files";
+import { FILES_SETTINGS_TIMEOUT_MS } from "@/hooks/useFiles";
 import { FilesSettings } from "../FilesSettings";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -175,6 +176,34 @@ describe("Settings → Files → Scan folders", () => {
     expect(toasts.error.mock.calls[0][0]).toContain("Could not save");
     await waitFor(() => expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByRole("dialog", { name: "Add scan folder" })).toBeTruthy();
+  });
+
+  it("gives up on a save with no answer, so Save is not greyed out for good", async () => {
+    const { fetchMock } = stubFilesServer({ items: ITEMS });
+    // A save that never gets an answer (only the cancel ends it).
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PUT"
+        ? new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))))
+        : fetchMock(input, init),
+    );
+    renderSettings();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Add scan folder" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Add scan folder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add scan folder" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Work" } });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FILES_SETTINGS_TIMEOUT_MS);
+      });
+      await waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1));
+      expect(toasts.error.mock.calls[0][0]).toContain("Could not reach the server");
+      await waitFor(() => expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a save that ends after its dialog was closed does not close the one opened since", async () => {
