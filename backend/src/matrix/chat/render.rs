@@ -88,6 +88,7 @@ pub async fn render_page(user: &str, c: &UserClient, room: &Room, want: usize) -
     let mut avatars: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
     // A room bridged to a network: its notices may say what they are only in their text.
     let bridged = c.meta.network(room).await.is_some_and(|n| n != "matrix");
+    let bot = if bridged { c.meta.bridge_bot(room).await } else { None };
     let render = std::time::Instant::now();
     for item in t.items().await {
         let Some(ev) = item.as_event() else { continue };
@@ -129,9 +130,9 @@ pub async fn render_page(user: &str, c: &UserClient, room: &Room, want: usize) -
             TimelineItemContent::CallInvite | TimelineItemContent::RtcNotification { .. } => other("call"),
             _ => continue,
         };
-        let shown = if bridged { special::bridged_notice(shown) } else { shown };
-        let kind = utd_kind.unwrap_or_else(|| shown.kind.to_string());
         let sender = ev.sender().as_str();
+        let shown = if bridged { special::bridged_notice(shown, c.meta.bridge_voice(bot.as_deref(), sender)) } else { shown };
+        let kind = utd_kind.unwrap_or_else(|| shown.kind.to_string());
         c.meta.learn_own(sender).await;
         let sender_name = match (names.get(sender), ev.sender_profile()) {
             (Some(n), _) => n.clone(),

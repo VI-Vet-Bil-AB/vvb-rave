@@ -1917,7 +1917,7 @@ async fn push_event(
             }
             meta.vet_content(o.sender.as_str(), &mut content);
             let shown = match rooms::message_shown(&content) {
-                Some(shown) => Some(meta.shown_in(&room, shown).await),
+                Some(shown) => Some(meta.shown_in(&room, o.sender.as_str(), shown).await),
                 None => None,
             };
             // A call answered or declined on the phone: no push, the bridges

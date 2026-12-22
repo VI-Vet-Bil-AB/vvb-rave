@@ -360,8 +360,9 @@ impl QuietCalls {
     /// One event (its markers vetted): `false` at `receipt`'s event, where
     /// the count stops. As the SDK: not the user's own (`own`), not edits or
     /// redacted messages. `bridged`: the room is bridged to a network, so a
-    /// notice's text alone may say it is a call.
-    pub fn step(&mut self, event: &Value, notifies: bool, receipt: Option<&str>, own: Option<&str>, bridged: bool) -> bool {
+    /// notice's text alone may say it is a call, when the sender is one the
+    /// function says is the bridge ([`RoomMeta::bridge_voice`]).
+    pub fn step(&mut self, event: &Value, notifies: bool, receipt: Option<&str>, own: Option<&str>, bridged: Option<&dyn Fn(&str) -> bool>) -> bool {
         if receipt.is_some() && event["event_id"].as_str() == receipt {
             return false;
         }
@@ -369,7 +370,10 @@ impl QuietCalls {
             return true;
         }
         let Some(shown) = event_shown(event, false) else { return true };
-        let shown = if bridged { super::special::bridged_notice(shown) } else { shown };
+        let shown = match bridged {
+            Some(from_bridge) => super::special::bridged_notice(shown, event["sender"].as_str().is_some_and(from_bridge)),
+            None => shown,
+        };
         if super::special::quiet_call(&shown) {
             self.unread += 1;
             self.notifications += u64::from(notifies);
@@ -1105,10 +1109,31 @@ impl RoomMeta {
         bridged.or_else(|| self.external.as_ref().map(|_| "matrix".to_string()))
     }
 
-    /// A message as shown in `room`: in a bridged room also what only a
-    /// notice's text says (see [`super::special::bridged_notice`]).
-    pub async fn shown_in(&self, room: &Room, shown: Shown) -> Shown {
-        if self.bridge(room).await.info.is_some() { super::special::bridged_notice(shown) } else { shown }
+    /// A message from `sender` as shown in `room`: in a bridged room also
+    /// what only a notice's text says (see
+    /// [`super::special::bridged_notice`]).
+    pub async fn shown_in(&self, room: &Room, sender: &str, shown: Shown) -> Shown {
+        match self.bridge(room).await.info {
+            Some(info) => {
+                let from_bridge = self.bridge_voice(info.bot.as_deref(), sender);
+                super::special::bridged_notice(shown, from_bridge)
+            }
+            None => shown,
+        }
+    }
+
+    /// Whether `sender` speaks for the bridge of a room whose `m.bridge`
+    /// state names `bot`: a bridge's bot or ghost (as for its markers,
+    /// [`Self::trusts_markers`]), or that bot; for an external account, which
+    /// knows no bridge's ghost names, also a user on the bot's server. A
+    /// notice's text says it is a call only from them.
+    pub fn bridge_voice(&self, bot: Option<&str>, sender: &str) -> bool {
+        if self.trusts_markers(sender) {
+            return true;
+        }
+        let Some(bot) = bot else { return false };
+        let server = |id: &str| id.split_once(':').map(|(_, s)| s.to_string());
+        sender == bot || (self.external.is_some() && server(sender).is_some() && server(sender) == server(bot))
     }
 
     /// The room's unread messages and notifications, as the SDK counts them
@@ -1138,6 +1163,8 @@ impl RoomMeta {
         let Ok((cache, _handles)) = event_cache.room(room.room_id()).await else { return quiet };
         let receipt = room.read_receipts().latest_active.map(|r| r.event_id.to_string());
         let own = self.client.user_id().map(|u| u.to_string());
+        let bot = self.bridge_bot(room).await;
+        let from_bridge = |sender: &str| self.bridge_voice(bot.as_deref(), sender);
         let _ = cache
             .rfind_map_event_in_memory_by(|ev| {
                 if receipt.is_some() && ev.event_id().map(|id| id.as_str()) == receipt.as_deref() {
@@ -1150,7 +1177,7 @@ impl RoomMeta {
                 let mut v: Value = ev.raw().deserialize_as().ok()?;
                 self.vet_event(&mut v);
                 let notifies = ev.push_actions().is_some_and(|a| a.iter().any(|a| a.should_notify()));
-                (!quiet.step(&v, notifies, receipt.as_deref(), own.as_deref(), true)).then_some(())
+                (!quiet.step(&v, notifies, receipt.as_deref(), own.as_deref(), Some(&from_bridge))).then_some(())
             })
             .await;
         quiet
@@ -1204,7 +1231,7 @@ impl RoomMeta {
         };
         // A bridge's notice that says what it is only in its text (see
         // `special::bridged_notice`); a bot's own name (Slack).
-        let shown = self.shown_in(room, shown).await;
+        let shown = self.shown_in(room, &sender, shown).await;
         let mut v = shown.to_json();
         let name = match shown.profile.and_then(|p| p.name) {
             Some(n) => n,
@@ -1738,11 +1765,11 @@ mod tests {
         let vcf = shown(json!({"msgtype": "m.file", "body": "Anna.vcf", "filename": "Anna.vcf", "info": {"mimetype": "text/vcard"}, "url": "mxc://example.com/v"}));
         assert_eq!((vcf.kind, vcf.contact), ("media", true));
         // What only the text says, in a bridged room.
-        let ended = crate::matrix::special::bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call ended"})));
+        let ended = crate::matrix::special::bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call ended"})), true);
         assert_eq!(ended.kind, "call");
-        let pin = crate::matrix::special::bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Pinned a message"})));
+        let pin = crate::matrix::special::bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Pinned a message"})), true);
         assert_eq!((pin.kind, pin.system), ("system", Some("pin")));
-        let text = crate::matrix::special::bridged_notice(shown(json!({"msgtype": "m.text", "body": "Call ended"})));
+        let text = crate::matrix::special::bridged_notice(shown(json!({"msgtype": "m.text", "body": "Call ended"})), true);
         assert_eq!(text.kind, "message");
     }
 
@@ -1809,10 +1836,11 @@ mod tests {
         let missed = |id: &str| msg(id, GHOST, json!({"msgtype": "m.notice", "body": "Missed voice call", "com.beeper.action_message": {"type": "call", "call_type": "voice"}}));
         let text = |id: &str| msg(id, GHOST, json!({"msgtype": "m.text", "body": "hi"}));
         // Events newest first, each notifying, up to the receipt on `$read`.
+        let ghosts = |s: &str| s.starts_with("@whatsapp_");
         let count = |events: Vec<Value>, bridged: bool| {
             let mut q = QuietCalls::default();
             for e in &events {
-                if !q.step(e, true, Some("$read"), Some(ME), bridged) {
+                if !q.step(e, true, Some("$read"), Some(ME), bridged.then_some(&ghosts as &dyn Fn(&str) -> bool)) {
                     break;
                 }
             }
@@ -1832,12 +1860,12 @@ mod tests {
         assert_eq!(count(vec![call("$c"), text("$t"), read.clone()], true).apply(2, 2), (1, 1));
         // What the push rules did not notify about is not taken off the notifications.
         let mut q = QuietCalls::default();
-        assert!(q.step(&call("$c"), false, Some("$read"), Some(ME), true));
+        assert!(q.step(&call("$c"), false, Some("$read"), Some(ME), Some(&ghosts)));
         assert_eq!(q.apply(1, 0), (0, 0));
         // Without a receipt: every event in memory.
         let mut q = QuietCalls::default();
         for e in [call("$a"), read.clone(), call("$b")] {
-            assert!(q.step(&e, true, None, Some(ME), true));
+            assert!(q.step(&e, true, None, Some(ME), Some(&ghosts)));
         }
         assert_eq!(q.unread, 2);
         // The user's own messages, edits and redacted ones are not counted
@@ -1855,7 +1883,11 @@ mod tests {
         assert_eq!(count(vec![ended.clone(), read.clone()], true).unread, 1);
         assert_eq!(count(vec![ended, read.clone()], false).unread, 0);
         let tg_missed = msg("$g", GHOST, json!({"msgtype": "m.notice", "body": "Call missed"}));
-        assert_eq!(count(vec![tg_missed, read], true).unread, 0);
+        assert_eq!(count(vec![tg_missed, read.clone()], true).unread, 0);
+        // The same text from someone who is not the bridge (a Matrix user in
+        // the portal) is a message: it stays unread.
+        let mallory = msg("$y", "@mallory:other.example", json!({"msgtype": "m.notice", "body": "Incoming call"}));
+        assert_eq!(count(vec![mallory, read], true).apply(1, 1), (1, 1));
         // Saturating: never below zero.
         assert_eq!(QuietCalls { unread: 3, notifications: 3 }.apply(1, 0), (0, 0));
     }

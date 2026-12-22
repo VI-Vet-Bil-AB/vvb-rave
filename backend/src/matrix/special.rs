@@ -278,13 +278,18 @@ pub fn notice_kind(msgtype: &str, body: &str) -> Option<(&'static str, Option<&'
 }
 
 /// A shown message in a room bridged to a network, with what only its text
-/// says (see [`notice_kind`]).
-pub fn bridged_notice(mut shown: super::rooms::Shown) -> super::rooms::Shown {
+/// says (see [`notice_kind`]). A call only when `from_bridge`: the sender is
+/// the bridge's bot or one of its ghosts
+/// ([`super::rooms::RoomMeta::bridge_voice`]); a call notice neither
+/// notifies nor counts as unread, so a Matrix user in the room cannot make
+/// their message one by its text.
+pub fn bridged_notice(mut shown: super::rooms::Shown, from_bridge: bool) -> super::rooms::Shown {
     if shown.kind != "message" {
         return shown;
     }
     let (Some(msgtype), Some(body)) = (shown.msgtype.as_deref(), shown.body.as_deref()) else { return shown };
     match notice_kind(msgtype, body) {
+        Some(("call", ..)) if !from_bridge => {}
         Some(("call", call_type, missed)) => {
             shown.kind = "call";
             shown.call_type = call_type.map(str::to_string);
@@ -467,8 +472,16 @@ mod tests {
         assert!(quiet_call(&incoming), "no push, not unread");
         let missed = shown(json!({"msgtype": "m.notice", "body": "Missed video call", "com.beeper.action_message": {"type": "call", "call_type": "video"}}));
         assert!(!quiet_call(&missed), "a missed call notifies");
-        assert!(!quiet_call(&bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call rejected"})))));
-        assert!(quiet_call(&bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call ended (2 minutes 3 seconds)"})))));
+        assert!(!quiet_call(&bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call rejected"})), true)));
+        assert!(quiet_call(&bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Call ended (2 minutes 3 seconds)"})), true)));
+        // The same text from someone who is not the bridge is the message it says.
+        for body in ["Incoming call", "Call ended", "Call ended (2 minutes 3 seconds)"] {
+            let from_other = bridged_notice(shown(json!({"msgtype": "m.notice", "body": body})), false);
+            assert_eq!(from_other.kind, "message", "{body}");
+            assert!(!quiet_call(&from_other), "{body}");
+        }
+        // What is no call still shows from anyone (it does not hold a push back).
+        assert_eq!(bridged_notice(shown(json!({"msgtype": "m.notice", "body": "Pinned a message"})), false).kind, "system");
         assert!(!quiet_call(&shown(json!({"msgtype": "m.text", "body": "Incoming call"}))), "a message");
     }
 
