@@ -764,7 +764,9 @@ to a chat room. [`contrib/webhook-mcp-mail`](../contrib/webhook-mcp-mail/) is a 
   (`This agent token expired on 2026-03-01 23:59 UTC`); a connection's access and refresh
   tokens never outlast it, and refreshing after it says the connection ended. Three days
   before, Rave sends a push notification; 30 days after, the token is deleted. Moving the date
-  later asks for your password again, as adding a permission does.
+  later asks for your password again, as adding a permission does. A connection given a later
+  date, even after its old one passed, can refresh again; only one whose app has not refreshed
+  for 90 days cannot, and has to be connected again.
 - **Idle expiry**: an agent token unused for 90 days stops working, and Settings → Apps & access
   shows it as expired; create a new one. (Badge tokens do not expire for lack of use.)
 - **New access is announced**: creating any token, app password or connection sends a push

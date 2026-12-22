@@ -73,7 +73,7 @@ const CLIENT_PREFIX: &str = "rvc_";
 /// How long an access token works (seconds).
 pub const ACCESS_TTL: i64 = 3600;
 /// How long a refresh token works if unused: as long as an agent token does.
-const REFRESH_TTL: i64 = app_tokens::MCP_IDLE_EXPIRY_SECS;
+pub(crate) const REFRESH_TTL: i64 = app_tokens::MCP_IDLE_EXPIRY_SECS;
 /// How long a code may wait for its exchange.
 const CODE_TTL: i64 = 120;
 /// Registered clients at most (after pruning the unused ones).

@@ -449,6 +449,24 @@ pub fn rotate(
     Ok(Rotated::Done)
 }
 
+/// A connection was given a later end (`end`; `None`: none): its unused
+/// refresh token, capped at the old end when it was issued, may now live
+/// until `end` but never past `ttl` after it was issued, so a connection
+/// whose old end has passed works again. Whether it has a refresh token
+/// that works at `now` afterwards.
+pub fn extend_refresh(conn: &Connection, grant_id: &str, end: Option<i64>, ttl: i64, now: i64) -> rusqlite::Result<bool> {
+    conn.execute(
+        "UPDATE oauth_tokens SET expires_at = MAX(expires_at, MIN(created_at + ?2, COALESCE(?3, created_at + ?2)))
+         WHERE grant_id = ?1 AND kind = 'refresh' AND used_at IS NULL",
+        params![grant_id, ttl, end],
+    )?;
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM oauth_tokens WHERE grant_id = ?1 AND kind = 'refresh' AND used_at IS NULL AND expires_at > ?2)",
+        params![grant_id, now],
+        |r| r.get(0),
+    )
+}
+
 /// Revoke a connection (its tokens go with it). False when it was gone.
 pub fn revoke_grant(conn: &Connection, grant_id: &str) -> Result<bool, String> {
     conn.execute("DELETE FROM app_tokens WHERE id = ?1 AND oauth_client_id IS NOT NULL", [grant_id]).map(|n| n == 1).map_err(sql)

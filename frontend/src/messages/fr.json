@@ -4613,6 +4613,7 @@
       "notPending": "Cet utilisateur n’est pas en attente de suppression",
       "tokenLimit": "Vous avez atteint le nombre maximal de jetons d’application. Révoquez-en un d’abord",
       "tokenExpiry": "La date de fin est passée ou trop lointaine. Choisissez-en une autre",
+      "connectionEnded": "La connexion de l’app a pris fin et ne peut pas être renouvelée. Révoquez-la et reconnectez l’app",
       "fetchImportNotGmail": "L’importation de tout le compte ne fonctionne qu’avec Gmail ; pour les autres serveurs, voir imapsync",
       "fetchImportNoAllMail": "Gmail n’affiche pas Tous les messages via IMAP : activez « Afficher dans IMAP » pour Tous les messages dans les paramètres de Gmail (Libellés)",
       "fetchImportBusy": "Un autre compte est en cours d’importation ; un seul à la fois",

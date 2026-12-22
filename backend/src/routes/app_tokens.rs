@@ -315,7 +315,12 @@ pub async fn update_token(
     let (old_scope, old_expires_at) = (stored.scope.clone(), stored.expires_at);
     let (scope_set, name_set) = (scope.clone().filter(|s| *s != stored.scope), name.clone().filter(|n| *n != stored.name));
     let expiry_set = req.expires_at.filter(|e| *e != stored.expires_at);
-    let changed = with_server_db(&server_db, move |c| {
+    // A connection's refresh token was capped at its old end: a later end
+    // carries over to it, or the app could not renew its access once the old
+    // end has passed. One that has ended and cannot be brought back is refused.
+    let revive = stored.oauth_client_id.is_some() && app_tokens::expiry_widens(stored.expires_at, new_expiry);
+    let ended = app_tokens::past_expiry(stored.expires_at, now);
+    let updated = with_server_db(&server_db, move |c| {
         let change = store::Change {
             old_scope: &old_scope,
             old_expires_at,
@@ -323,12 +328,31 @@ pub async fn update_token(
             name: name_set.as_deref(),
             expires_at: expiry_set,
         };
-        store::update(c, &user_hash, &token_id, &change)
+        // Undone as a whole when the connection cannot be brought back.
+        let done = crate::db::write_atomic_typed(c, |c| {
+            if !store::update(c, &user_hash, &token_id, &change)? {
+                return Ok(false);
+            }
+            if revive && !crate::db::oauth::extend_refresh(c, &token_id, new_expiry, crate::mcp::oauth::REFRESH_TTL, now).map_err(|e| NotUpdated::Db(e.to_string()))? && ended {
+                return Err(NotUpdated::ConnectionGone);
+            }
+            Ok(true)
+        });
+        match done {
+            Ok(done) => Ok(Ok(done)),
+            Err(NotUpdated::ConnectionGone) => Ok(Err(())),
+            Err(NotUpdated::Db(e)) => Err(e),
+        }
     })
     .await
     .map_err(db_error)?;
-    if !changed {
-        return Err(AppError::BadRequest("The token changed meanwhile; reload and try again".into()));
+    match updated {
+        Ok(true) => {}
+        Ok(false) => return Err(AppError::BadRequest("The token changed meanwhile; reload and try again".into())),
+        Err(()) => {
+            return Err(AppError::BadRequest("This app's connection has ended for good; revoke it and connect the app again".into())
+                .with_code(codes::CONNECTION_ENDED));
+        }
     }
     tracing::info!(token = %id, "App token changed");
     // Agents' permissions and lifetime go into their audit log.
@@ -343,6 +367,19 @@ pub async fn update_token(
         }
     }
     Ok(answer(new_scope, new_name, new_expiry))
+}
+
+/// Why [`update_token`]'s write was undone.
+enum NotUpdated {
+    Db(String),
+    /// An ended connection has no refresh token a later date could revive.
+    ConnectionGone,
+}
+
+impl From<String> for NotUpdated {
+    fn from(e: String) -> Self {
+        NotUpdated::Db(e)
+    }
 }
 
 /// New Files, notes or chat scopes only where the server (and, for chat,

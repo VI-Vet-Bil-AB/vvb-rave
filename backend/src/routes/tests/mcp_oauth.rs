@@ -784,6 +784,87 @@ async fn a_connection_ends_on_the_date_the_user_chose() {
     assert!(r.text.contains("ended on"), "{}", r.text);
 }
 
+/// PATCH /api/tokens/{id} from the session.
+async fn patch_token(e: &Env, id: &str, body: Value) -> Answer {
+    let mut req = Request::builder()
+        .method("PATCH")
+        .uri(format!("/api/tokens/{id}"))
+        .header("content-type", "application/json")
+        .header("x-requested-with", "XMLHttpRequest");
+    for (k, v) in &e.session {
+        req = req.header(*k, v);
+    }
+    call(&e.app, req.body(Body::from(body.to_string())).unwrap()).await
+}
+
+/// Run `sql` with the connection's id and `at`.
+async fn set(e: &Env, id: &str, sql: &'static str, at: i64) {
+    let id = id.to_string();
+    crate::db::server::with_server_db(&e.server_db, move |c| c.execute(sql, rusqlite::params![id, at]).map_err(|e| e.to_string())).await.unwrap();
+}
+
+/// The unused refresh token's expiry and the connection's end.
+async fn ends(e: &Env, id: &str) -> (i64, Option<i64>) {
+    let id = id.to_string();
+    crate::db::server::with_server_db(&e.server_db, move |c| {
+        c.query_row(
+            "SELECT o.expires_at, a.expires_at FROM oauth_tokens o JOIN app_tokens a ON a.id = o.grant_id
+             WHERE o.grant_id = ?1 AND o.kind = 'refresh' AND o.used_at IS NULL",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap()
+}
+
+/// A later end date reaches the connection's refresh token (capped at the
+/// old end when it was issued), before the old end and after it; one that
+/// cannot come back is refused and nothing changes.
+#[tokio::test]
+async fn a_later_end_date_keeps_a_connection_renewable() {
+    let e = env().await;
+    let client_id = public_client(&e).await;
+    let (_, refresh_token) = connect(&e, &client_id, &["mail.read"]).await;
+    let id = connections(&e).await[0]["id"].as_str().unwrap().to_string();
+    let now = chrono::Utc::now().timestamp();
+    e.admin.stamp_ago(&e.account_id, std::time::Duration::from_secs(1));
+    let ttl = crate::mcp::oauth::REFRESH_TTL;
+
+    // An end soon: the refresh token is cut to it, as if issued under it.
+    let a = patch_token(&e, &id, json!({ "expires_at": now + 600 })).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+    set(&e, &id, "UPDATE oauth_tokens SET expires_at = ?2 WHERE grant_id = ?1 AND kind = 'refresh'", now + 600).await;
+    // Moved later before it comes: the refresh token follows.
+    let a = patch_token(&e, &id, json!({ "expires_at": now + 7 * 86400 })).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+    assert_eq!(ends(&e, &id).await, (now + 7 * 86400, Some(now + 7 * 86400)));
+    // No end at all: as long as a refresh token lives.
+    let a = patch_token(&e, &id, json!({ "expires_at": null })).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+    let (refresh_until, end) = ends(&e, &id).await;
+    assert!(end.is_none() && (now + ttl - 5..=now + ttl + 5).contains(&refresh_until), "{refresh_until}");
+
+    // The end has passed (the refresh token with it): a later date brings it back.
+    set(&e, &id, "UPDATE app_tokens SET expires_at = ?2 WHERE id = ?1", now - 60).await;
+    set(&e, &id, "UPDATE oauth_tokens SET expires_at = ?2 WHERE grant_id = ?1", now - 60).await;
+    assert_eq!(refresh(&e, &client_id, &refresh_token, None).await.json["error"], "invalid_grant");
+    let a = patch_token(&e, &id, json!({ "expires_at": now + 30 * 86400 })).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+    let r = refresh(&e, &client_id, &refresh_token, None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    let next = r.json["refresh_token"].as_str().unwrap().to_string();
+
+    // Ended, and its refresh token older than a refresh token may live: refused, the date unchanged.
+    set(&e, &id, "UPDATE app_tokens SET expires_at = ?2 WHERE id = ?1", now - 60).await;
+    set(&e, &id, "UPDATE oauth_tokens SET expires_at = ?2, created_at = ?2 - 100 WHERE grant_id = ?1", now - ttl).await;
+    let a = patch_token(&e, &id, json!({ "expires_at": now + 30 * 86400 })).await;
+    assert_eq!((a.status, a.json["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("CONNECTION_ENDED")), "{}", a.text);
+    assert_eq!(ends(&e, &id).await.1, Some(now - 60));
+    assert_eq!(refresh(&e, &client_id, &next, None).await.json["error"], "invalid_grant");
+}
+
 #[tokio::test]
 async fn revocation_endpoint() {
     let e = env().await;

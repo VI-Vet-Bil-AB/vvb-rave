@@ -4613,6 +4613,7 @@
       "notPending": "Deze gebruiker wacht niet op verwijdering",
       "tokenLimit": "Je hebt het maximale aantal app-tokens. Trek er eerst een in",
       "tokenExpiry": "De einddatum is voorbij of ligt te ver vooruit. Kies een andere",
+      "connectionEnded": "De verbinding van de app is beëindigd en kan niet worden verlengd. Trek hem in en verbind de app opnieuw",
       "fetchImportNotGmail": "Het hele account importeren werkt alleen met Gmail; zie imapsync voor andere servers",
       "fetchImportNoAllMail": "Gmail toont Alle e-mail niet via IMAP: zet \"Weergeven in IMAP\" aan voor Alle e-mail in de instellingen van Gmail (Labels)",
       "fetchImportBusy": "Er wordt al een ander account geïmporteerd; één tegelijk",

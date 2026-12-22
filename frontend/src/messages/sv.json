@@ -4613,6 +4613,7 @@
       "notPending": "Användaren väntar inte på borttagning",
       "tokenLimit": "Du har så många apptoken som tillåts. Återkalla en först",
       "tokenExpiry": "Slutdatumet har passerat eller ligger för långt fram. Välj ett annat",
+      "connectionEnded": "Appens anslutning har upphört och kan inte förnyas. Återkalla den och anslut appen igen",
       "fetchImportNotGmail": "Att importera hela kontot fungerar bara med Gmail; för andra servrar, se imapsync",
       "fetchImportNoAllMail": "Gmail visar inte Alla mail via IMAP: slå på ”Visa i IMAP” för Alla mail i Gmails inställningar (Etiketter)",
       "fetchImportBusy": "Ett annat konto importeras redan; ett i taget",

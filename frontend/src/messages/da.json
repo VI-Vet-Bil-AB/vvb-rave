@@ -4613,6 +4613,7 @@
       "notPending": "Denne bruger venter ikke på sletning",
       "tokenLimit": "Du har så mange app-tokens, som er tilladt. Tilbagekald et først",
       "tokenExpiry": "Slutdatoen er passeret eller ligger for langt ude. Vælg en anden",
+      "connectionEnded": "Appens forbindelse er ophørt og kan ikke fornyes. Tilbagekald den, og forbind appen igen",
       "fetchImportNotGmail": "Import af hele kontoen virker kun med Gmail; for andre servere, se imapsync",
       "fetchImportNoAllMail": "Gmail viser ikke Alle mails via IMAP: slå \"Vis i IMAP\" til for Alle mails i Gmails indstillinger (Etiketter)",
       "fetchImportBusy": "En anden konto er ved at blive importeret; én ad gangen",

@@ -4613,6 +4613,7 @@
       "notPending": "Questo utente non è in attesa di eliminazione",
       "tokenLimit": "Hai già il numero massimo di token per app. Revocane prima uno",
       "tokenExpiry": "La data di fine è passata o troppo lontana. Scegline un'altra",
+      "connectionEnded": "La connessione dell'app è terminata e non può essere rinnovata. Revocala e collega di nuovo l'app",
       "fetchImportNotGmail": "L'importazione dell'intero account funziona solo con Gmail; per altri server vedi imapsync",
       "fetchImportNoAllMail": "Gmail non mostra Tutti i messaggi via IMAP: attiva \"Mostra in IMAP\" per Tutti i messaggi nelle impostazioni di Gmail (Etichette)",
       "fetchImportBusy": "È in corso l'importazione di un altro account; uno alla volta",

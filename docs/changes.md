@@ -381,7 +381,10 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   a scope or moves the date later (`expiry_changed` in the MCP activity for agent tokens).
   `verify_token` refuses a token past its date before idle expiry (MCP answers with the date).
   An OAuth connection takes its end date from the consent (`oauth_codes.grant_expires_at`), and
-  its access and refresh tokens are capped at it. An hourly sweep sends a Web Push three days
+  its access and refresh tokens are capped at it; a later date carries over to its unused refresh
+  token (at most 90 days after that was issued), so the app can renew even after the old date
+  passed, and one that has ended with no refresh token left to revive is `CONNECTION_ENDED`
+  (revoke it and connect again). An hourly sweep sends a Web Push three days
   before the date (`expiry_warned_at`, reset when the date changes) and deletes tokens 30 days
   after it. Every new token, app password or connection is announced with a Web Push and an
   Activity entry (source `access`, kind `new_access`).
