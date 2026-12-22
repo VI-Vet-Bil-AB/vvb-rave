@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Rave editors probe</title>
+</head>
+<body>
+<!--
+  Rave's check of the editors (Settings → Status, administrators): Rave frames
+  this page from OFFICE_EDITOR_URL and waits for its message. It comes only
+  when the browser reaches the editors' address and the editors let Rave's
+  page frame them (frame-ancestors, RAVE_ORIGIN), the two things Rave's
+  server cannot see. It loads nothing else: no app is downloaded.
+    probe -> Rave  { rave: 'probe', probe: 1 }   (to the origin in ?host=)
+-->
+<script>
+  (function () {
+    var host = new URLSearchParams(location.search).get('host') || '';
+    if (host && window.parent !== window) window.parent.postMessage({ rave: 'probe', probe: 1 }, host);
+  })();
+</script>
+</body>
+</html>
