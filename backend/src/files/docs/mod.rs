@@ -10,6 +10,7 @@
 //! - [`auto`]: the date and the rules, once per new file, after its text is read.
 //! - [`Doc`]: what the Files search (`crate::files::query`) matches.
 
+pub mod date;
 pub mod store;
 
 use std::collections::HashMap;
