@@ -58,6 +58,123 @@ pub struct NotificationPreferences {
     /// Pictures in notifications: the sender's avatar and a chat picture's
     /// thumbnail (`crate::push_images`). On unless turned off. In `user_meta`.
     pub pictures: bool,
+    /// Calendar and task reminders notify (`notify.reminders`). Until the
+    /// user sets it, as mail's `enabled`, which used to gate them.
+    pub reminders_enabled: bool,
+    /// Shared boards notify (`notify.boards`; each board's level apart).
+    /// Until set, as `enabled`.
+    pub boards_enabled: bool,
+    /// Notices about the account (new access, a token ending, a webhook
+    /// turned off) notify (`notify.notices`). Until set, as `enabled`. The
+    /// Activity entry is written either way.
+    pub notices_enabled: bool,
+    /// Do not disturb (`notify.dnd`): off until set.
+    pub dnd: Dnd,
+    /// Do not disturb was ever saved here (a browser brings its old local
+    /// quiet hours over only when not).
+    pub dnd_saved: bool,
+}
+
+impl Default for NotificationPreferences {
+    /// A user who never changed anything: everything on, with sound, the inbox.
+    fn default() -> Self {
+        NotificationPreferences {
+            enabled: true,
+            sound: true,
+            folders: vec!["INBOX".to_string()],
+            updated_at: String::new(),
+            chat_enabled: true,
+            chat_muted_networks: Vec::new(),
+            chat_muted_logins: Vec::new(),
+            pictures: true,
+            reminders_enabled: true,
+            boards_enabled: true,
+            notices_enabled: true,
+            dnd: Dnd::default(),
+            dnd_saved: false,
+        }
+    }
+}
+
+/// What a push is about, for its switch ([`NotificationPreferences::kind_on`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// New mail, snoozed mail back, follow-up reminders.
+    Mail,
+    /// Chat messages (feature `matrix`).
+    #[cfg_attr(not(feature = "matrix"), allow(dead_code))]
+    Chat,
+    /// Calendar and task reminders, also chat's "Remind me about this".
+    Reminder,
+    Board,
+    /// About the account: new access, a token ending, a webhook turned off.
+    Notice,
+}
+
+/// Do not disturb: no notifications on any device between `start` and `end`
+/// (local "HH:MM"; overnight when `start` is later than `end`), in the
+/// calendar's time zone, else `tz` (the browser's when it was saved), else
+/// UTC.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Dnd {
+    pub on: bool,
+    pub start: String,
+    pub end: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tz: Option<String>,
+}
+
+impl Default for Dnd {
+    fn default() -> Self {
+        Dnd { on: false, start: "22:00".to_string(), end: "08:00".to_string(), tz: None }
+    }
+}
+
+/// "HH:MM" (24 h) as minutes after midnight.
+fn minutes(hhmm: &str) -> Option<u32> {
+    let (h, m) = hhmm.split_once(':')?;
+    if h.len() != 2 || m.len() != 2 {
+        return None;
+    }
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+impl Dnd {
+    /// Whether `minute` (after local midnight) is in the window. A window
+    /// that starts where it ends is empty.
+    pub fn covers(&self, minute: u32) -> bool {
+        let (Some(start), Some(end)) = (minutes(&self.start), minutes(&self.end)) else { return false };
+        if !self.on || start == end {
+            return false;
+        }
+        if start > end { minute >= start || minute < end } else { minute >= start && minute < end }
+    }
+
+    /// Whether it is quiet at `now`, read in `calendar_tz` (the calendar's
+    /// saved zone) when known, else in the zone saved with the window, else UTC.
+    pub fn quiet_at(&self, calendar_tz: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+        use chrono::Timelike;
+        if !self.on {
+            return false;
+        }
+        let tz = calendar_tz.or(self.tz.as_deref()).and_then(|z| z.parse::<chrono_tz::Tz>().ok());
+        let local = match tz {
+            Some(tz) => now.with_timezone(&tz).time(),
+            None => now.time(),
+        };
+        self.covers(local.hour() * 60 + local.minute())
+    }
+}
+
+/// A change to Do not disturb: only the parts given change.
+#[derive(Debug, Default, Clone, Deserialize)]
+pub struct DndChange {
+    pub on: Option<bool>,
+    pub start: Option<String>,
+    pub end: Option<String>,
+    /// The browser's time zone (`Intl…timeZone`); one that is not known is left out.
+    pub tz: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -73,6 +190,14 @@ pub struct UpdateNotificationPreferences {
     pub chat_muted_logins: Option<Vec<String>>,
     #[serde(default)]
     pub pictures: Option<bool>,
+    #[serde(default)]
+    pub reminders_enabled: Option<bool>,
+    #[serde(default)]
+    pub boards_enabled: Option<bool>,
+    #[serde(default)]
+    pub notices_enabled: Option<bool>,
+    #[serde(default)]
+    pub dnd: Option<DndChange>,
 }
 
 const META_CHAT_ENABLED: &str = "notify.chat";
@@ -82,6 +207,10 @@ const MAX_MUTED_NETWORKS: usize = 32;
 const MAX_NETWORK_LEN: usize = 64;
 const META_CHAT_MUTED_LOGINS: &str = "notify.chat_muted_logins";
 const META_PICTURES: &str = "notify.pictures";
+const META_REMINDERS: &str = "notify.reminders";
+const META_BOARDS: &str = "notify.boards";
+const META_NOTICES: &str = "notify.notices";
+const META_DND: &str = "notify.dnd";
 /// Most logins in `chat_muted_logins`, and longest key.
 const MAX_MUTED_LOGINS: usize = 64;
 const MAX_LOGIN_LEN: usize = 200;
@@ -99,8 +228,10 @@ fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<(), NotifyPrefs
     Ok(())
 }
 
-/// The chat settings kept in `user_meta`: on unless turned off, no network muted.
-fn chat_prefs(conn: &Connection, prefs: &mut NotificationPreferences) -> Result<(), NotifyPrefsError> {
+/// The settings kept in `user_meta`: chat on unless turned off, no network
+/// muted; reminders, boards and notices as mail's `enabled` until set; Do not
+/// disturb off.
+fn meta_prefs(conn: &Connection, prefs: &mut NotificationPreferences) -> Result<(), NotifyPrefsError> {
     prefs.chat_enabled = meta_get(conn, META_CHAT_ENABLED)?.is_none_or(|v| v != "0");
     prefs.chat_muted_networks = meta_get(conn, META_CHAT_MUTED_NETWORKS)?
         .and_then(|v| serde_json::from_str(&v).ok())
@@ -109,7 +240,35 @@ fn chat_prefs(conn: &Connection, prefs: &mut NotificationPreferences) -> Result<
         .and_then(|v| serde_json::from_str(&v).ok())
         .unwrap_or_default();
     prefs.pictures = meta_get(conn, META_PICTURES)?.is_none_or(|v| v != "0");
+    // Mail's switch used to gate these: until one is set, it follows that.
+    let switch = |key: &str| -> Result<bool, NotifyPrefsError> { Ok(meta_get(conn, key)?.map_or(prefs.enabled, |v| v != "0")) };
+    prefs.reminders_enabled = switch(META_REMINDERS)?;
+    prefs.boards_enabled = switch(META_BOARDS)?;
+    prefs.notices_enabled = switch(META_NOTICES)?;
+    let dnd = meta_get(conn, META_DND)?;
+    prefs.dnd_saved = dnd.is_some();
+    prefs.dnd = dnd.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
     Ok(())
+}
+
+/// Do not disturb with `change` applied: times checked, an unknown zone left out.
+fn changed_dnd(mut dnd: Dnd, change: &DndChange) -> Result<Dnd, NotifyPrefsError> {
+    if let Some(on) = change.on {
+        dnd.on = on;
+    }
+    for (field, value, into) in [("dnd.start", &change.start, &mut dnd.start), ("dnd.end", &change.end, &mut dnd.end)] {
+        if let Some(v) = value {
+            let v = v.trim();
+            if minutes(v).is_none() {
+                return Err(NotifyPrefsError::invalid(field, v));
+            }
+            *into = v.to_string();
+        }
+    }
+    if let Some(tz) = crate::db::calendar::valid_time_zone(change.tz.as_deref()) {
+        dnd.tz = Some(tz);
+    }
+    Ok(dnd)
 }
 
 /// Login keys (`whatsapp:46700000000`): a network id, `:`, the bridge's
@@ -157,6 +316,18 @@ fn clean_networks(networks: &[String]) -> Result<Vec<String>, NotifyPrefsError> 
 }
 
 impl NotificationPreferences {
+    /// Whether pushes of `kind` are on (chat's networks and logins, and
+    /// mail's folders, are checked apart).
+    pub fn kind_on(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::Mail => self.enabled,
+            Kind::Chat => self.chat_enabled,
+            Kind::Reminder => self.reminders_enabled,
+            Kind::Board => self.boards_enabled,
+            Kind::Notice => self.notices_enabled,
+        }
+    }
+
     /// Whether a new chat message on `network` (None: a Matrix room not
     /// bridged), in a room of the network logins `logins` (see
     /// [`crate::unread_badge::chat_source_muted`]), may notify. Apart from mail's `enabled` and `folders`.
@@ -185,30 +356,12 @@ pub fn get_preferences(conn: &Connection) -> Result<NotificationPreferences, Not
         Ok((enabled_int, sound_int, folders_json, updated_at)) => {
             let folders: Vec<String> = serde_json::from_str(&folders_json)
                 .map_err(|e| NotifyPrefsError::Db(format!("Failed to parse folders JSON: {e}")))?;
-            NotificationPreferences {
-                enabled: enabled_int != 0,
-                sound: sound_int != 0,
-                folders,
-                updated_at,
-                chat_enabled: true,
-                chat_muted_networks: Vec::new(),
-                chat_muted_logins: Vec::new(),
-                pictures: true,
-            }
+            NotificationPreferences { enabled: enabled_int != 0, sound: sound_int != 0, folders, updated_at, ..Default::default() }
         }
-        Err(rusqlite::Error::QueryReturnedNoRows) => NotificationPreferences {
-            enabled: true,
-            sound: true,
-            folders: vec!["INBOX".to_string()],
-            updated_at: String::new(),
-            chat_enabled: true,
-            chat_muted_networks: Vec::new(),
-            chat_muted_logins: Vec::new(),
-            pictures: true,
-        },
+        Err(rusqlite::Error::QueryReturnedNoRows) => NotificationPreferences::default(),
         Err(e) => return Err(e.into()),
     };
-    chat_prefs(conn, &mut prefs)?;
+    meta_prefs(conn, &mut prefs)?;
     Ok(prefs)
 }
 
@@ -221,6 +374,32 @@ pub fn update_preferences(
     // Chat settings live in user_meta; checked before anything is written.
     let muted = data.chat_muted_networks.as_deref().map(clean_networks).transpose()?;
     let muted_logins = data.chat_muted_logins.as_deref().map(clean_logins).transpose()?;
+    let dnd = match &data.dnd {
+        Some(change) => {
+            let now = meta_get(conn, META_DND)?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
+            Some(changed_dnd(now, change)?)
+        }
+        None => None,
+    };
+    // Mail's switch is mail's alone from now on: the others not set yet keep
+    // what it gave them (turning mail off does not turn reminders off).
+    let before = if data.enabled.is_some() { Some(get_preferences(conn)?) } else { None };
+    for (key, on, was) in [
+        (META_REMINDERS, data.reminders_enabled, before.as_ref().map(|p| p.reminders_enabled)),
+        (META_BOARDS, data.boards_enabled, before.as_ref().map(|p| p.boards_enabled)),
+        (META_NOTICES, data.notices_enabled, before.as_ref().map(|p| p.notices_enabled)),
+    ] {
+        let on = match (on, was) {
+            (Some(on), _) => on,
+            (None, Some(was)) if meta_get(conn, key)?.is_none() => was,
+            _ => continue,
+        };
+        meta_set(conn, key, if on { "1" } else { "0" })?;
+    }
+    if let Some(dnd) = dnd {
+        let json = serde_json::to_string(&dnd).map_err(|e| NotifyPrefsError::Db(e.to_string()))?;
+        meta_set(conn, META_DND, &json)?;
+    }
     if let Some(on) = data.chat_enabled {
         meta_set(conn, META_CHAT_ENABLED, if on { "1" } else { "0" })?;
     }
@@ -353,6 +532,81 @@ mod tests {
         for bad in ["whatsapp", ":1", "what sapp:1", "whatsapp:", "whatsapp:a b"] {
             assert!(set(UpdateNotificationPreferences { chat_muted_logins: Some(vec![bad.into()]), ..Default::default() }).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn reminders_boards_and_notices_follow_mail_until_set() {
+        let conn = open_test_db();
+        let set = |d: UpdateNotificationPreferences| update_preferences(&conn, &d).unwrap();
+        let p = get_preferences(&conn).unwrap();
+        assert!(p.reminders_enabled && p.boards_enabled && p.notices_enabled, "on, as mail");
+        // Someone who turned mail off before these switches came: all off, as before.
+        conn.execute("INSERT OR REPLACE INTO notification_preferences (id, enabled, sound) VALUES (1, 0, 1)", []).unwrap();
+        let p = get_preferences(&conn).unwrap();
+        assert!(!p.reminders_enabled && !p.boards_enabled && !p.notices_enabled);
+        for k in [Kind::Mail, Kind::Reminder, Kind::Board, Kind::Notice] {
+            assert!(!p.kind_on(k), "{k:?}");
+        }
+        assert!(p.kind_on(Kind::Chat), "chat has had its own switch");
+        // One turned on: the others still follow mail.
+        let p = set(UpdateNotificationPreferences { reminders_enabled: Some(true), ..Default::default() });
+        assert!(p.reminders_enabled && !p.boards_enabled && !p.notices_enabled && !p.enabled);
+        // Mail turned on: the ones not set yet keep what they had (off).
+        let p = set(UpdateNotificationPreferences { enabled: Some(true), ..Default::default() });
+        assert!(p.enabled && p.reminders_enabled && !p.boards_enabled && !p.notices_enabled);
+        // And mail off again leaves them alone.
+        let p = set(UpdateNotificationPreferences { enabled: Some(false), ..Default::default() });
+        assert!(!p.enabled && p.reminders_enabled && !p.boards_enabled && !p.notices_enabled);
+        let p = set(UpdateNotificationPreferences { boards_enabled: Some(true), notices_enabled: Some(true), ..Default::default() });
+        assert!(p.boards_enabled && p.notices_enabled && !p.enabled);
+    }
+
+    #[test]
+    fn turning_mail_off_keeps_reminders_on() {
+        let conn = open_test_db();
+        let p = update_preferences(&conn, &UpdateNotificationPreferences { enabled: Some(false), ..Default::default() }).unwrap();
+        assert!(!p.enabled);
+        assert!(p.reminders_enabled && p.boards_enabled && p.notices_enabled, "mail is mail's alone now");
+    }
+
+    #[test]
+    fn do_not_disturb_is_off_until_set_and_checks_its_times() {
+        let conn = open_test_db();
+        assert_eq!(get_preferences(&conn).unwrap().dnd, Dnd::default());
+        assert!(!Dnd::default().on && !get_preferences(&conn).unwrap().dnd_saved);
+        let change = |c: DndChange| update_preferences(&conn, &UpdateNotificationPreferences { dnd: Some(c), ..Default::default() });
+        let p = change(DndChange { on: Some(true), start: Some("23:30".into()), tz: Some("Europe/Stockholm".into()), ..Default::default() }).unwrap();
+        assert_eq!(p.dnd, Dnd { on: true, start: "23:30".into(), end: "08:00".into(), tz: Some("Europe/Stockholm".into()) });
+        assert!(p.dnd_saved);
+        let p = change(DndChange { end: Some("07:15".into()), tz: Some("Not/AZone".into()), ..Default::default() }).unwrap();
+        assert_eq!((p.dnd.on, p.dnd.end.as_str(), p.dnd.tz.as_deref()), (true, "07:15", Some("Europe/Stockholm")), "an unknown zone is left out");
+        for bad in ["24:00", "7:15", "07:60", "", "07-15"] {
+            let e = change(DndChange { start: Some(bad.into()), on: Some(false), ..Default::default() }).unwrap_err();
+            assert!(matches!(e, NotifyPrefsError::Invalid { field: "dnd.start", .. }), "{bad}");
+        }
+        assert!(get_preferences(&conn).unwrap().dnd.on, "a refused change changes nothing");
+    }
+
+    #[test]
+    fn do_not_disturb_covers_overnight_and_same_day_windows_in_the_users_zone() {
+        let at = |h: u32, m: u32| h * 60 + m;
+        let night = Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None };
+        assert!(night.covers(at(22, 0)) && night.covers(at(23, 59)) && night.covers(at(0, 0)) && night.covers(at(6, 59)));
+        assert!(!night.covers(at(7, 0)) && !night.covers(at(21, 59)) && !night.covers(at(12, 0)));
+        let day = Dnd { on: true, start: "09:00".into(), end: "17:00".into(), tz: None };
+        assert!(day.covers(at(9, 0)) && day.covers(at(16, 59)));
+        assert!(!day.covers(at(17, 0)) && !day.covers(at(8, 59)) && !day.covers(at(23, 0)));
+        assert!(!Dnd { start: "08:00".into(), end: "08:00".into(), ..night.clone() }.covers(at(8, 0)), "empty");
+        assert!(!Dnd { on: false, ..night.clone() }.covers(at(23, 0)), "off");
+
+        // 21:30 UTC in December is 22:30 in Stockholm.
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-22T21:30:00Z").unwrap().with_timezone(&chrono::Utc);
+        assert!(!night.quiet_at(None, now), "UTC: 21:30");
+        assert!(night.quiet_at(Some("Europe/Stockholm"), now), "the calendar's zone");
+        let saved = Dnd { tz: Some("Europe/Stockholm".into()), ..night.clone() };
+        assert!(saved.quiet_at(None, now), "the zone saved with it");
+        assert!(!saved.quiet_at(Some("UTC"), now), "the calendar's zone first");
+        assert!(!saved.quiet_at(Some("America/New_York"), now), "16:30 there");
     }
 
     #[test]
