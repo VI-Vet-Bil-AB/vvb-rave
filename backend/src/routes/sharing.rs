@@ -1,4 +1,4 @@
-//! Sharing across kinds (#194, `crate::sharing`), below `/api/sharing`:
+//! Sharing across kinds (`crate::sharing`), below `/api/sharing`:
 //!
 //! - `GET /` → `{with_me, by_me, links, files_sharing, public_links,
 //!   custom_server}`: Settings → Sharing (`sharing::overview`), each item

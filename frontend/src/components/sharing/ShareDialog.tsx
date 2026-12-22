@@ -12,7 +12,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { PersonPicker, type PersonSource } from "./PersonPicker";
 
 /**
- * The share dialog every kind uses (#194): who has access and at what
+ * The share dialog every kind uses: who has access and at what
  * level, in the same words everywhere (lib/sharing.ts), adding someone with
  * the same person picker, and a link to Settings → Sharing. Each kind
  * wraps it with its own data and calls (CalendarShareDialog, the board's

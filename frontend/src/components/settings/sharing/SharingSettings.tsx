@@ -15,7 +15,7 @@ import { SharedWithMe } from "./SharedWithMe";
 import { WhatIShare } from "./WhatIShare";
 
 /**
- * Settings → My account → Sharing (#194): everything others share with the
+ * Settings → My account → Sharing: everything others share with the
  * user and everything they share, across calendars, boards, Files and shared
  * mailboxes, with where each kind is shared from.
  */

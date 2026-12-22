@@ -1,4 +1,4 @@
-//! Sharing across kinds (#194, `routes::sharing`) through the router with
+//! Sharing across kinds (`routes::sharing`) through the router with
 //! three users: alice shares a calendar and a file with bob; carol is a user
 //! of the server who shares nothing with either.
 //!

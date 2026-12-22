@@ -1,4 +1,4 @@
-//! Sharing across kinds (#194): one vocabulary for what someone may do with
+//! Sharing across kinds: one vocabulary for what someone may do with
 //! a shared calendar, board, Files item or shared mailbox, and the overview
 //! in Settings → Sharing.
 //!

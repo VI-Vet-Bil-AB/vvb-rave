@@ -512,7 +512,7 @@ describe("sharing a list", () => {
     expect(screen.queryByTestId("share-list")).toBeNull();
   });
 
-  it("says sharing a board needs chat when the server has no chat (#194)", async () => {
+  it("says sharing a board needs chat when the server has no chat", async () => {
     setup(shared(), true, [], false);
     await screen.findByRole("heading", { name: "Tasks" });
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/chat/state"));

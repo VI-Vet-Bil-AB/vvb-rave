@@ -61,7 +61,7 @@ function setup(o: SharingOverview = overview, { chat = false, admin = false } = 
   return wrap(<SharingSettings />);
 }
 
-describe("Settings → Sharing (#194)", () => {
+describe("Settings → Sharing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useUiStore.setState({ viewMode: "settings", settingsTab: "sharing", calendarFocus: null, filesPlace: null });

@@ -92,7 +92,7 @@ describe("settings registry", () => {
     expect(top("sso")).toBe("Single sign-on › SSO providers");
   });
 
-  it("finds every place to share and the overview (#194)", () => {
+  it("finds every place to share and the overview", () => {
     expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "signin", "security", "access", "sharing", "webhooks", "pgp"]);
     expect(top("sharing")).toBe("Sharing › Sharing");
     expect(top("share")).toBe("Sharing › Shared with me");

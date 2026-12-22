@@ -9,7 +9,7 @@ import { SettingsRow, SettingsSection } from "../SettingsUi";
 
 /**
  * One row in an app's settings tab saying where its things are shared from,
- * with a way to Settings → Sharing (#194), so the app's tab finds sharing too.
+ * with a way to Settings → Sharing, so the app's tab finds sharing too.
  */
 export function SharingPointer({ id, what, target }: { id: string; what: "calendar" | "board"; target?: string }) {
   const t = useTranslations("settings.sharing");

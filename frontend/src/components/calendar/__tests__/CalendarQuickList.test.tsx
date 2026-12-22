@@ -136,7 +136,7 @@ describe("the calendar's quick list", () => {
     expect(api.put).toHaveBeenCalledWith("/settings/display", { calendar_quick_hidden: [] });
   });
 
-  it("marks and shows a calendar pointed at from Settings → Sharing (#194)", async () => {
+  it("marks and shows a calendar pointed at from Settings → Sharing", async () => {
     useUiStore.setState({ calendarFocus: "cal:21" });
     setup(["cal:21"]);
     const row = (await screen.findByText("Family")).closest("li")!;

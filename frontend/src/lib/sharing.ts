@@ -1,5 +1,5 @@
 /**
- * One vocabulary for sharing (#194): what someone may do with a shared
+ * One vocabulary for sharing: what someone may do with a shared
  * calendar, board, Files item or shared mailbox, named the same everywhere
  * (sharing.levels.* in the messages). Each kind keeps its stored values
  * (calendar `freebusy | read | write`, board `viewer | member | manager |
