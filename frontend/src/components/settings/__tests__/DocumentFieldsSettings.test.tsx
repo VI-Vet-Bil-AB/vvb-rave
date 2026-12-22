@@ -14,7 +14,7 @@ const m = vi.hoisted(() => ({
   saveRule: vi.fn(),
   deleteRule: vi.fn(),
   reorder: vi.fn(),
-  fileDetail: vi.fn((_id: number | null) => ({ data: undefined })),
+  fileDetail: vi.fn<(id: number | null) => { data: undefined }>(() => ({ data: undefined })),
   rules: null as unknown[] | null,
 }));
 
