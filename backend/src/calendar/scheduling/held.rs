@@ -362,7 +362,7 @@ pub struct Settled {
 /// can send: a sign-in, or the kept login) release it into the outbox;
 /// without, only expire what waited too long. Writes the stored objects'
 /// SCHEDULE-STATUS and the activity log.
-pub async fn settle(services: &crate::routes::AppServices, user_hash: &str, session: Option<&SessionState>) -> Settled {
+pub async fn settle(services: &crate::app::AppServices, user_hash: &str, session: Option<&SessionState>) -> Settled {
     if services.config.demo.mode {
         return Settled::default();
     }
@@ -500,7 +500,7 @@ async fn share_access(
 
 /// [`settle`] in the background, after a sign-in (`GET /api/auth/session`):
 /// nothing to do for most users, one indexed query to find that out.
-pub fn settle_soon(services: &crate::routes::AppServices, session: &SessionState) {
+pub fn settle_soon(services: &crate::app::AppServices, session: &SessionState) {
     if services.config.demo.mode {
         return;
     }
@@ -532,12 +532,12 @@ pub enum Logged {
 }
 
 /// The activity log entry of messages held (from [`deliver::send`]).
-pub async fn record(services: &crate::routes::AppServices, user_hash: &str, messages: &[Message], logged: Logged) {
+pub async fn record(services: &crate::app::AppServices, user_hash: &str, messages: &[Message], logged: Logged) {
     let items: Vec<Item> = messages.iter().map(Item::from).collect();
     record_items(services, user_hash, &items, logged).await;
 }
 
-async fn record_items(services: &crate::routes::AppServices, user_hash: &str, items: &[Item], logged: Logged) {
+async fn record_items(services: &crate::app::AppServices, user_hash: &str, items: &[Item], logged: Logged) {
     use crate::activity_log::{kind, outcome, source, trigger};
     let Some(first) = items.first() else { return };
     let guests: usize = items.iter().map(|i| i.guests).sum();

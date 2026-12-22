@@ -12,7 +12,7 @@ use crate::files::db::{self as fdb, FileRow};
 use crate::files::ops::{files_error, run};
 use crate::files::sharing::{self as sh, Link, Share};
 use crate::files::{kinds, now};
-use crate::routes::AppServices;
+use crate::app::AppServices;
 
 /// Run `f` on the server database.
 pub(crate) async fn server<T: Send + 'static>(

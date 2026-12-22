@@ -1,6 +1,7 @@
 #![forbid(clippy::too_many_arguments)]
 
 mod activity_log;
+mod app;
 mod calendar;
 mod caldav_server;
 mod config;
@@ -93,7 +94,7 @@ use crate::imap::client::RealImapClient;
 use crate::mail_transport::MailTransport;
 use crate::mfa::crypto::MfaCrypto;
 use crate::mfa::passkey::PasskeyService;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::smtp::client::RealSmtpClient;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

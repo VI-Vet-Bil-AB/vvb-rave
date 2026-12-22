@@ -27,7 +27,7 @@ use crate::db::snooze::Snooze;
 use crate::error::AppError;
 use crate::imap::client::{ImapClient, ImapCredentials};
 use crate::realtime::events::{EventBus, MailEvent};
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::messages::{build_creds, remove_from_search_index};
 use crate::search::engine::SearchEngine;
 

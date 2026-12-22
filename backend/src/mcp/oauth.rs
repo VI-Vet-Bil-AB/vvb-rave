@@ -62,7 +62,8 @@ use crate::db::oauth as store;
 use crate::db::server::with_server_db;
 use crate::error::{AppError, codes};
 use crate::routes::admin::AdminState;
-use crate::routes::{AppServices, ClientIp};
+use crate::app::AppServices;
+use crate::routes::ClientIp;
 
 /// Access tokens: `rvat_` and 32 random bytes.
 pub const ACCESS_PREFIX: &str = "rvat_";

@@ -15,7 +15,7 @@ use crate::db;
 use crate::error::AppError;
 use crate::folder_cipher::FolderId;
 use crate::send::{perform_send, SendCredentials, SendJob};
-use crate::routes::AppServices;
+use crate::app::AppServices;
 
 /// Which attendee is you: one of your identities (or your login) in the attendee list.
 fn my_attendee<'a>(invite: &'a Invite, mine: &[String]) -> Option<&'a crate::calendar::invite::InviteAttendee> {

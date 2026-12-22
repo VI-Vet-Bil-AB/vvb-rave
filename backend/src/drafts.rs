@@ -18,7 +18,7 @@ use crate::db;
 use crate::error::AppError;
 use crate::imap::client::ImapClient;
 use crate::realtime::events::{EventBus, MailEvent};
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use paths as draft_paths;
 
 /// Serializes concurrent save/delete requests for the same draft UUID.

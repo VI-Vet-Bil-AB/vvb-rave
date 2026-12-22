@@ -61,7 +61,7 @@ pub enum BeginError {
 /// owner): sign-in off in the directory, the deletion recorded (the purge
 /// comes after the grace period), signed out everywhere and Rave's data
 /// removed now. Returns when it started (the grace period's start).
-pub async fn begin(services: &crate::routes::AppServices, login: &str) -> Result<i64, BeginError> {
+pub async fn begin(services: &crate::app::AppServices, login: &str) -> Result<i64, BeginError> {
     let input = serde_json::json!({ "op": "disable", "username": login });
     crate::users::accounts::directory(&services.config, input).await.map_err(BeginError::Directory)?;
     let (l, hash, now) = (login.to_string(), services.config.user_hash(login), chrono::Utc::now().timestamp());

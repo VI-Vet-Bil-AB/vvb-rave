@@ -62,7 +62,7 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn from_app(svc: &crate::routes::AppServices) -> Self {
+    pub fn from_app(svc: &crate::app::AppServices) -> Self {
         Self { config: svc.config.clone(), users: UserServices::from_app(svc), doveadm: Doveadm::from_config(&svc.config) }
     }
 
@@ -349,7 +349,7 @@ pub async fn get_active(ctx: &Ctx, id: i64) -> Result<SharedMailbox, SharedError
 /// [`remove_member`] does), and the owner into the users' deletion flow
 /// (sign-in off, Rave's data gone now, the mail purged after the grace
 /// period; `users::deletion::purge_user` then forgets the mailbox).
-pub async fn delete(svc: &crate::routes::AppServices, ctx: &Ctx, admin: &str, id: i64) -> Result<i64, SharedError> {
+pub async fn delete(svc: &crate::app::AppServices, ctx: &Ctx, admin: &str, id: i64) -> Result<i64, SharedError> {
     let mailbox = get_active(ctx, id).await?;
     let now = chrono::Utc::now().timestamp();
     server_db(ctx, move |c| store::disable(c, id, now)).await?;

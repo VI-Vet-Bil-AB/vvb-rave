@@ -75,7 +75,7 @@ pub struct UserServices {
 }
 
 impl UserServices {
-    pub fn from_app(svc: &crate::routes::AppServices) -> Self {
+    pub fn from_app(svc: &crate::app::AppServices) -> Self {
         Self {
             data_dir: svc.config.data_dir.clone(),
             files_dir: svc.config.files_dir().map(str::to_string),

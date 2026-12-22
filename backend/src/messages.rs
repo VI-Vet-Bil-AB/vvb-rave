@@ -12,7 +12,7 @@ use crate::db::messages::CacheMessageBodyParams;
 use crate::email_theme;
 use crate::error::AppError;
 use crate::link_proxy::LinkProxySecret;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::search::engine::IndexableMessage;
 use types::{AttachmentMeta, BulkMessageOpResponse, EmailTheme, MessageDetailResponse, ThreadMessage, parse_address_list, parse_flags};
 

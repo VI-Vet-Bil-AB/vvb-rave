@@ -14,7 +14,7 @@ use crate::db;
 use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::calendar::errors::{caldav_refusal, caldav_service};
 use crate::messages::invite::MailGate;
 

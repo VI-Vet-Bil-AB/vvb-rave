@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::auth::password_change::{self, ChangeError};
 use crate::config::AppConfig;
 use crate::db::server;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 
 fn helper_timeout(config: &AppConfig) -> Duration {
     Duration::from_secs(config.password_change_timeout_secs)

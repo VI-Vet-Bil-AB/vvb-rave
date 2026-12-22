@@ -776,7 +776,7 @@ pub struct DemoLoginRequest {
 /// `POST /api/auth/demo`: sign in to the shared demo account (DEMO_USER)
 /// without typing. 404 outside DEMO_MODE.
 pub async fn demo_login(
-    services: crate::routes::AppServices,
+    services: crate::app::AppServices,
     client: crate::routes::sessions::Client,
     secure: crate::routes::SecureCookies,
     headers: axum::http::HeaderMap,

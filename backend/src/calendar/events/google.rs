@@ -11,7 +11,7 @@ use crate::calendar::google::{EventInput, GoogleCalendar, NOT_ORGANIZER};
 use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 
 /// Google calendars (when the server has Google sign-in set up).
 fn service() -> Result<&'static Arc<GoogleCalendar>, AppError> {

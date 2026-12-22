@@ -501,7 +501,7 @@ pub struct Env {
 }
 
 impl Env {
-    pub fn of(s: &crate::routes::AppServices) -> Env {
+    pub fn of(s: &crate::app::AppServices) -> Env {
         Env { server_db: s.server_db.clone(), pool: s.db_pool_manager.clone() }
     }
 }

@@ -48,7 +48,8 @@ use crate::auth::app_tokens::{self, AppTokenState, BearerRefusal, VerifiedToken}
 use crate::auth::session::SessionState;
 use crate::imap::client::ImapCredentials;
 use crate::routes::auth::json_error;
-use crate::routes::{AppServices, ClientIp, FromTrustedProxy};
+use crate::app::AppServices;
+use crate::routes::{ClientIp, FromTrustedProxy};
 
 /// The protocol version answered unless the client asks for another one we know.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";

@@ -11,7 +11,7 @@ use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
 use crate::folder_cipher::FolderId;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::search::engine::{SearchEngine, SearchQuery};
 use crate::search::highlight::{Highlighter, Target};
 

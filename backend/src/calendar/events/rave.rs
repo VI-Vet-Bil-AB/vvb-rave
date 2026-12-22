@@ -11,7 +11,7 @@ use crate::db;
 use crate::db::calendar::{CalendarEvent, CreateEvent, UpdateEvent};
 use crate::db::calendars::CalendarsError;
 use crate::error::AppError;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::calendar::errors::{calendars_error, share_error};
 use crate::calendar::{notify, prune_changes};
 
