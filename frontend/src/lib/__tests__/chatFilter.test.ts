@@ -86,7 +86,10 @@ describe("applyChatFilter", () => {
     expect(ids("is:group")).toEqual(["!work", "!both", "!dev", "!ext"]);
     expect(ids("is:dm")).toEqual(["!anna", "!carl"]);
     expect(ids("is:muted")).toEqual(["!carl", "!dev"]);
+    expect(ids("is:mutedfor")).toEqual(["!dev"]);
+    // Muted for a while by its first name, and in full: the same chats.
     expect(ids("is:snoozed")).toEqual(["!dev"]);
+    expect(ids("is:mutedforawhile")).toEqual(["!dev"]);
     expect(ids("is:lowpriority")).toEqual(["!dev"]);
     expect(ids("is:group is:muted")).toEqual(["!dev"]);
     expect(ids("is:group -is:muted")).toEqual(["!work", "!both", "!ext"]);

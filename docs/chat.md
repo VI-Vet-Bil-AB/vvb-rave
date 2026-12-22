@@ -50,7 +50,7 @@ and search covers encrypted chats too. The other side of that is in
   | `account:work` | chats in one of your accounts: part of its name or number as Settings shows it, or `external` for your own Matrix account |
   | `is:unread`, `is:read` | chats with or without unread messages |
   | `is:group`, `is:dm` | group chats, chats with one person |
-  | `is:muted`, `is:snoozed` | chats whose notifications are off (or muted for a while), only those muted for a while |
+  | `is:muted`, `is:mutedfor` | muted chats (for good or for a while), only those muted for a while (`is:snoozed`, its first name, still works) |
   | `is:lowpriority` | low-priority chats |
   | `in:"Family"` | a chat by name; with words, the message search looks only there |
   | `-is:muted`, `-network:slack` | `-` in front leaves out what the filter keeps |
