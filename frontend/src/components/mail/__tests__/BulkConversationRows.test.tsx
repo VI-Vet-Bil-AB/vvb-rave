@@ -276,6 +276,27 @@ describe("Acting on conversation rows", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
+  it("Undo of a spam move tells the spam filter they are not spam, then moves them back", async () => {
+    api.copyuid = true;
+    useUiStore.setState({ conversationView: false, selectedMessageUids: [20, 21] });
+    render(<BulkActionBar />, { wrapper: wrapper() });
+    expect(runShortcutHandler("bulk", "spam")).toBe(true);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("2 messages marked as junk", expect.anything()));
+    expect(api.post.mock.calls.filter(([p]) => p.endsWith("/report-spam")).map(([p]) => p).sort()).toEqual([
+      "/messages/id-Homelab/20/report-spam",
+      "/messages/id-Homelab/21/report-spam",
+    ]);
+    const options = vi.mocked(toast).mock.calls.at(-1)![1] as { action: { label: string; onClick: () => void } };
+    options.action.onClick();
+    await waitFor(() => expect(bodies("/messages/move/bulk")).toHaveLength(2));
+    expect(bodies("/messages/move/bulk")[1]).toEqual({ from_folder: "id-Spam", to_folder: "id-Homelab", uids: [100, 101] });
+    // In the spam folder under the UIDs the move gave them.
+    expect(api.post.mock.calls.filter(([p]) => p.endsWith("/report-ham")).map(([p]) => p)).toEqual([
+      "/messages/id-Spam/100/report-ham",
+      "/messages/id-Spam/101/report-ham",
+    ]);
+  });
+
   it("the more actions menu (Gmail's .) lists the bar's actions and runs the one picked (#156)", async () => {
     useUiStore.setState({ selectedMessageUids: [14] });
     render(<BulkActionBar />, { wrapper: wrapper() });

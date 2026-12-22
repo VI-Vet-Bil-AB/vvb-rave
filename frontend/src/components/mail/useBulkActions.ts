@@ -11,7 +11,7 @@ import {
 } from "@/hooks/useMessages";
 import { useFolders } from "@/hooks/useFolders";
 import { useTags, useBulkAddTag, useBulkRemoveTag } from "@/hooks/useTags";
-import { useReportSpam } from "@/hooks/useSpamReport";
+import { useReportHam, useReportSpam } from "@/hooks/useSpamReport";
 import { useCurrentMatchingSet, useMatchingCount, useStartBulkJob, type StartBulkJob } from "@/hooks/useBulkJobs";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { apiPost } from "@/lib/api";
@@ -43,8 +43,16 @@ export type BulkMenuOpeners = {
  */
 type Selection = { groups: Map<string, number[]>; missing: Set<string> };
 
-/** A move's Undo: where a folder's messages went, and what the toast says. */
-type MoveUndo = { to: (from: string) => string | null | undefined; label: (count: number) => string };
+/**
+ * A move's Undo: where a folder's messages went, what the toast says, and
+ * what else Undo does for each message before it goes back (`each`, with the
+ * folder it went to and its UID there).
+ */
+type MoveUndo = {
+  to: (from: string) => string | null | undefined;
+  label: (count: number) => string;
+  each?: (folder: string, uid: number) => void;
+};
 
 const refKey = (folder: string, uid: number) => `${folder}\n${uid}`;
 const noneMissing = new Set<string>();
@@ -97,6 +105,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   const bulkAddTag = useBulkAddTag();
   const bulkRemoveTag = useBulkRemoveTag();
   const reportSpam = useReportSpam();
+  const reportHam = useReportHam();
   const snoozedFolder = useSnoozedFolder();
   const snoozeWithUndo = useSnoozeWithUndo();
   const unsnoozeNow = useUnsnoozeNow();
@@ -194,6 +203,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     if (count === 0) return;
     const run = () => {
       for (const { from, to, uids } of back) {
+        if (undo.each) for (const uid of uids) undo.each(to, uid);
         bulkMoveMessages.mutate(
           { fromFolder: to, toFolder: from, uids },
           { onError: (e) => toast.error(translate("mailList")("undoFailed", { error: errorMessage(e) })) },
@@ -320,7 +330,12 @@ export function useBulkActions(openers: BulkMenuOpeners) {
     })();
   };
 
-  const moveTo = (targetFolder: string, label: (count: number) => string, before?: (selection: Selection) => void) =>
+  const moveTo = (
+    targetFolder: string,
+    label: (count: number) => string,
+    before?: (selection: Selection) => void,
+    each?: MoveUndo["each"],
+  ) =>
     runBulkAction(
       (folder, uids) =>
         folder === targetFolder
@@ -331,7 +346,7 @@ export function useBulkActions(openers: BulkMenuOpeners) {
         closeOpenIfSelected(targetFolder, selection);
         before?.(selection);
       },
-      { to: () => targetFolder, label },
+      { to: () => targetFolder, label, each },
     );
 
   const handleMoveTo = (targetFolder: string, label?: (count: number) => string) => {
@@ -348,17 +363,23 @@ export function useBulkActions(openers: BulkMenuOpeners) {
   };
 
   // Spam: into the spam folder, telling the spam filter (as a single
-  // message's Spam does; for all matching the move alone).
+  // message's Spam does; for all matching the move alone). Undo tells it
+  // they are not spam after all, as the spam swipe's Undo does.
   const spamFolder = findSpecialFolder(folders, "spam", activeFolder);
   const canSpam = !!spamFolder && selectedMessages.some(({ folder }) => folder !== spamFolder);
   const handleSpam = () => {
     if (!spamFolder || !canSpam) return;
     if (allMatching) return runOnAllMatching({ action: "spam", to: spamFolder });
-    void moveTo(spamFolder, (count) => t("spamCount", { count }), (selection) => {
-      for (const [folder, uids] of present(selection)) {
-        if (folder !== spamFolder) for (const uid of uids) reportSpam.mutate({ folder, uid });
-      }
-    });
+    void moveTo(
+      spamFolder,
+      (count) => t("spamCount", { count }),
+      (selection) => {
+        for (const [folder, uids] of present(selection)) {
+          if (folder !== spamFolder) for (const uid of uids) reportSpam.mutate({ folder, uid });
+        }
+      },
+      (folder, uid) => reportHam.mutate({ folder, uid }),
+    );
   };
 
   const handleBulkTag = (tagId: string) => {
