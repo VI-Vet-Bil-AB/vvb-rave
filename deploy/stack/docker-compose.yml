@@ -154,6 +154,10 @@ services:
     ports:
       # Only this host by default; your reverse proxy forwards to it.
       - "${RAVE_BIND:-127.0.0.1}:${RAVE_PORT:-3001}:3001"
+      # People outside Rave on a port of their own (FILES_EXTERNAL_BIND=0.0.0.0:3012
+      # and FILES_EXTERNAL_URL in .env): only their page and files are there, so
+      # this is the one to expose (docs/files.md#people-outside-rave).
+      # - "${RAVE_EXTERNAL_BIND:-127.0.0.1}:${RAVE_EXTERNAL_PORT:-3012}:3012"
     networks:
       - internal
       - edge

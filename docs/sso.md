@@ -271,6 +271,9 @@ in while SSO-only is on. While it is on:
 - With `ALLOW_CUSTOM_MAIL_SERVERS`, sessions signed in to an external account
   are not SSO sessions: enabling the policy signs them out and they cannot sign
   in again until the policy is disabled.
+- [People outside Rave](files.md#people-outside-rave) (Files-only accounts) sign
+  in with a password even in SSO-only mode: they have no account at the
+  identity provider. Set `FILES_EXTERNAL_USERS=false` to turn them off.
 
 Administrator two-step verification and re-authentication follow the same
 rules as [Sign in](#sign-in): an OIDC session satisfies the two-step

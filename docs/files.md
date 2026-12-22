@@ -342,6 +342,89 @@ with **Open** and **Remove from my list**.
   message, with the date they work until. Files too large to attach can be picked for this.
 - Deleting a user removes their links and shares, and what was shared with them.
 
+### People outside Rave
+
+*Share with someone outside Rave* in the Share dialog shares a file or folder read-only with
+someone who has no mailbox here, such as a bookkeeper: give their name and email address and
+press **Share**. Rave makes a Files-only account for that address (or reuses the one it has, when
+another user shared with them before) and mails them an invitation from your own address with a
+link to choose a password. The link works once, for 7 days; *Send link again* makes a new one
+and the old one stops working, which is also what to do when they forget their password. The
+link is only ever in the mail, never shown to you, so mail must work for this.
+
+- **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
+  password and see only *Shared with you*: the items shared with them, the folders inside, a
+  download of each file, and their settings (language, theme, password, sign out). No mail,
+  calendar, contacts, chat, search or anything else of Rave, and nothing they can change in
+  your files apart from the tags below. Uploading is not there yet.
+- **Tags they may set**: under each such share in the Share dialog, pick which of your tags they
+  may add and remove on the files in it (none by default), say *Booked* or *Paid*. They see
+  only those tags and can toggle them; every change is written to your Files as any tag, and
+  their activity in Settings → Sharing says who set what on which file.
+- **What's new**: files added to a share since their previous visit are marked *New*, and *New
+  since last visit* lists them all, anywhere in the share. A download marks a file seen; they
+  can also mark files seen or not seen, or all at once. This is their own state, kept on the
+  server; your Files are not changed by it.
+- **Managing them**: Settings → **Sharing** → *People outside Rave* lists everyone you shared
+  with this way: invited or active, last sign-in, what they see and what they did (signed in,
+  chose a password, tags). *Turn off* stops their access to what you share (other users who
+  share with them are not affected), *Send link again* sends a new password link, and
+  *Remove* stops all your shares with them; the account itself goes when nobody shares with them
+  any more. Administrators see every such account under Settings → **Users**, and can block one
+  for everyone or delete it.
+- **Which address signs in where**: an address that has a mailbox here always signs in on the
+  normal login page, with its mail password; the external sign-in never accepts it, and you
+  cannot share with it as an outside person (share with it as a user). Rave knows an address
+  has a mailbox when it has signed in to Rave before, is listed by the mail server's user
+  directory, or is a shared mailbox; on a server without a user directory, a mailbox that has
+  never signed in to Rave cannot be told apart, so share with such colleagues as users. A
+  browser holds mailbox accounts or one outside person, not both.
+- **Security**: passwords are at least 10 characters, stored as Argon2id. Five wrong ones from
+  one address lock that address out of the account for 15 minutes, and sign-in requests are
+  rate-limited per address. They sign in with a password only: no passkeys or two-step
+  verification for them yet, and *Only allow SSO* does not apply to them. Changing the password
+  signs out their other browsers; once nobody shares with them any more (turned off or removed
+  by everyone) or an administrator blocks them, their sessions end at the next request. More in [privacy and security](privacy-security.md#people-outside-rave).
+- **What they can never do**, whatever the page shows (the server refuses it, and a test walks
+  every route to keep it so):
+  - **No editing**: no editors (documents, spreadsheets, presentations, PDFs), no PDF actions, no
+    *Make searchable*, no conversions that make files. Downloading the current file is all.
+  - **The current version only**: no version history, no older version to download or restore.
+  - **Nothing of yours beyond the share**: no folders above what you shared, no notes or other
+    details, no tags but those you allow for the share, no activity, no other shares or links.
+  - **No passing it on or changing it**: no public links, no shares, no copying into files of
+    their own (they have none), no upload, new folder, rename, move or delete.
+  - **No other ways in**: no WebDAV, app passwords, AI agents (MCP), push notifications, live
+    updates, mailing a file or sharing to chat.
+  - **Short sessions**: signed out after 30 minutes without use and after 12 hours in all
+    (`FILES_EXTERNAL_IDLE_MINUTES`, `FILES_EXTERNAL_MAX_HOURS`); changing the password signs out
+    their other browsers, and turning them off everywhere signs them out at the next request.
+  - **Downloads are noted**: each download is in your activity for them, with the file and when.
+- **Only their page on the internet**: to let people outside Rave in without exposing the rest of
+  Rave, give them a port of their own: `FILES_EXTERNAL_BIND=0.0.0.0:3012` and
+  `FILES_EXTERNAL_URL=https://files.example.com` (the address they reach it at, for the links in
+  the mails), then expose only that port, through a reverse proxy with its own name or a NetBird
+  (or other) reverse proxy, and keep Rave's own port internal. That port answers only their page,
+  their sign-in and their files; every other route of Rave is absent there (404). They then sign
+  in only there (`FILES_EXTERNAL_ONLY_ON_BIND`, on by default), and their sessions and cookies
+  there are kept apart from the main address's. With Caddy:
+
+  ```caddyfile
+  files.example.com {
+      reverse_proxy 127.0.0.1:3012 {
+          header_up X-Real-IP {remote_host}
+      }
+  }
+  ```
+
+  The proxy's address must be in `TRUSTED_PROXIES` as for the main address, so sign-in limits
+  count per visitor and cookies are `Secure` behind https. In the Docker stack, uncomment the
+  `3012` line under `ports:` in `docker-compose.yml`. More in [remote
+  access](remote-access.md#only-the-page-for-people-outside-rave).
+- On by default with sharing; an administrator turns it off with `FILES_EXTERNAL_USERS=false`
+  (see [configuration](configuration.md)), which stops new invitations and signs everyone outside
+  out until it is turned on again.
+
 ## Mount on your computer (WebDAV)
 
 *My files* can be opened as a drive on a computer or phone, over WebDAV, at

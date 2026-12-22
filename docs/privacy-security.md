@@ -90,6 +90,49 @@ address that does not exist and one that cannot be shared with get the same answ
 who asks for ten such addresses in ten minutes must wait, so sharing is no way to list the
 server's users.
 
+## People outside Rave
+
+People outside Rave ([files](files.md#people-outside-rave)) have accounts with no mailbox, so
+they are kept away from everything but the files shared with them:
+
+- **Default deny**: their sessions are marked as such, and the session check lets them reach
+  only a short list of routes: their session, sign-out, *Shared with you* (list, folders,
+  downloads, marks, new files, seen, the allowed tags) and their own name and password. Every
+  other API route answers 403 before it runs; a test walks the whole route table to keep it so.
+  They have no user database, no IMAP or SMTP connection and no live updates, and Files only
+  ever reads the owner's files inside what was shared.
+- **Each request is checked against the server database**: an account blocked, removed or turned
+  off by everyone who shares with it, one whose password changed after the session began, and every outside session when
+  `FILES_EXTERNAL_USERS` is `false`, end at the next request, also after a restart.
+- **Mailboxes win**: the normal login never looks at outside accounts, and the outside sign-in,
+  invitations and the password link refuse any address Rave knows has a mailbox (signed in
+  before, listed by the user directory, or a shared mailbox). A browser holds mailbox accounts
+  or one outside person, never both.
+- **The invitation link**: 32 random bytes, stored only as SHA-256, used once (taken in one
+  step), 7 days, replaced by *Send link again* and cleared by turning the person off or blocking
+  them. It is sent only by mail and never shown to the user who shares, so one user cannot take
+  over an account another user invited. The page takes it out of the address bar at once and
+  is `no-referrer` and `noindex`.
+- **Passwords**: 10 to 256 characters, Argon2id. Sign-in answers the same for an unknown
+  address, a wrong password and an account without a password, and takes as long; five wrong
+  passwords from one address lock it out of that account for 15 minutes; sign-in, the link and
+  password changes are rate-limited per address. Password only: passkeys and two-step
+  verification are not offered to them yet, and *Only allow SSO* does not cover them (turn the
+  feature off with `FILES_EXTERNAL_USERS=false` if only SSO may sign in).
+- **Their own listener** (`FILES_EXTERNAL_BIND`): the same application behind a gate that answers
+  404 for every route not on their list, before the route's own code or middleware runs, and for
+  every page but theirs; it is built from the same list the session check uses, and a test walks
+  the route table against it. Cookies there have names of their own, sessions signed in there
+  are taken only there (and the main address's only on the main address), and its sign-in
+  limits are its own. Health there names only their sign-in.
+- **Short sessions**: 30 minutes idle and 12 hours in all by default (`FILES_EXTERNAL_IDLE_MINUTES`,
+  `FILES_EXTERNAL_MAX_HOURS`), also across a restart.
+- **Limits**: a user can share with at most 100 people outside Rave.
+- **Audit**: invitations, password links sent again, first passwords, sign-ins, downloads, password
+  changes, tags set or removed, turning off, removing and an administrator blocking or deleting are kept in
+  the sharing log for the users who share with them (shown in their activity), and
+  administrators' actions also in the administration log.
+
 ## Sender check
 
 The shield next to the sender in the reading pane:
