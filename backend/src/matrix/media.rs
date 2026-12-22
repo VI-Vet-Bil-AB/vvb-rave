@@ -402,7 +402,6 @@ pub enum FetchError {
 /// `thumbnail` the sender's thumbnail, else the homeserver's (plain media
 /// only), else for an image the image itself. Through the media cache.
 pub async fn fetch(client: &Client, msgtype: &str, content: &Value, thumbnail: bool) -> Result<(Vec<u8>, String), FetchError> {
-    let declared = content["info"]["mimetype"].as_str().unwrap_or("application/octet-stream").to_string();
     let media = client.media();
     if thumbnail {
         if let Some(src) = thumbnail_source(content) {
@@ -432,11 +431,22 @@ pub async fn fetch(client: &Client, msgtype: &str, content: &Value, thumbnail: b
             return Err(FetchError::NotFound);
         }
     }
-    if content["info"]["size"].as_u64().is_some_and(|s| s > max_serve_bytes()) {
+    fetch_at_most(client, content, max_serve_bytes()).await
+}
+
+/// The file of a media message (not a thumbnail), decrypted, and its
+/// declared type, when it is at most `max` bytes (and within what this
+/// server serves): the homeserver's size is asked before the download, so a
+/// message that declares no size, or a false one, is never read whole past
+/// `max`.
+pub async fn fetch_at_most(client: &Client, content: &Value, max: u64) -> Result<(Vec<u8>, String), FetchError> {
+    let declared = content["info"]["mimetype"].as_str().unwrap_or("application/octet-stream").to_string();
+    let max = max.min(max_serve_bytes());
+    if content["info"]["size"].as_u64().is_some_and(|s| s > max) {
         return Err(FetchError::TooLarge);
     }
     let src = source(content).ok_or(FetchError::NotFound)?;
-    let data = file_capped(client, src, max_serve_bytes()).await?;
+    let data = file_capped(client, src, max).await?;
     Ok((data, declared))
 }
 
@@ -622,6 +632,53 @@ pub(crate) fn content_name(content: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A capped fetch asks the homeserver's size before downloading: a
+    /// file message that declares no size is not read whole past the cap.
+    #[tokio::test]
+    async fn a_capped_fetch_does_not_download_a_larger_file_without_a_declared_size() {
+        use axum::{Json, Router, extract::Path, routing::get};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&hits);
+        let app = Router::new()
+            .route("/_matrix/client/versions", get(|| async { Json(json!({"versions": ["v1.11"]})) }))
+            .route(
+                "/_matrix/client/v1/media/download/{server}/{id}",
+                get(move |Path((_, id)): Path<(String, String)>| {
+                    counted.fetch_add(1, Ordering::SeqCst);
+                    async move { if id == "big" { vec![b'<'; 3 * 1024 * 1024] } else { b"<p>hi</p>".to_vec() } }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = Client::builder().homeserver_url(&url).build().await.unwrap();
+        client
+            .restore_session(matrix_sdk::authentication::matrix::MatrixSession {
+                meta: matrix_sdk::SessionMeta { user_id: matrix_sdk::ruma::UserId::parse("@alice:chat.example.com").unwrap(), device_id: "DEV1".into() },
+                tokens: matrix_sdk::SessionTokens { access_token: "tok".into(), refresh_token: None },
+            })
+            .await
+            .unwrap();
+        let file = |id: &str| json!({"msgtype": "m.file", "body": "mail.html", "info": {"mimetype": "text/html"}, "url": format!("mxc://media-cap.example/{id}")});
+        let cap = 2 * 1024 * 1024;
+
+        assert!(matches!(fetch_at_most(&client, &file("big"), cap).await, Err(FetchError::TooLarge)));
+        assert_eq!(hits.load(Ordering::SeqCst), 1, "only the size was asked, nothing downloaded after it");
+        // A false declared size changes nothing; a true large one is refused without asking.
+        let mut lying = file("big");
+        lying["info"]["size"] = json!(10);
+        assert!(matches!(fetch_at_most(&client, &lying, cap).await, Err(FetchError::TooLarge)));
+        let mut honest = file("big");
+        honest["info"]["size"] = json!(3 * 1024 * 1024);
+        let before = hits.load(Ordering::SeqCst);
+        assert!(matches!(fetch_at_most(&client, &honest, cap).await, Err(FetchError::TooLarge)));
+        assert_eq!(hits.load(Ordering::SeqCst), before);
+        // A small one comes.
+        let (data, mime) = fetch_at_most(&client, &file("small"), cap).await.unwrap();
+        assert_eq!((data.as_slice(), mime.as_str()), (&b"<p>hi</p>"[..], "text/html"));
+    }
 
     #[test]
     fn only_a_known_size_within_the_limit_is_downloaded() {

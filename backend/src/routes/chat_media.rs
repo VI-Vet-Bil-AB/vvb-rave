@@ -421,13 +421,13 @@ pub async fn email(
     if found.msgtype.as_deref() != Some("m.file") {
         return Err(no_file());
     }
-    if found.content["info"]["size"].as_u64().is_some_and(|n| n > MAX_EMAIL_HTML as u64) {
-        return Err(too_large());
-    }
-    let (data, _) = fetch_bytes(&found.client.client, "m.file", &found.content, false).await?;
-    if data.len() > MAX_EMAIL_HTML {
-        return Err(too_large());
-    }
+    // At most MAX_EMAIL_HTML is read, whatever size the message declares
+    // (or none): the homeserver's size is asked first.
+    let (data, _) = match media::fetch_at_most(&found.client.client, &found.content, MAX_EMAIL_HTML as u64).await {
+        Ok(got) => got,
+        Err(FetchError::TooLarge) => return Err(too_large()),
+        Err(e) => return Err(fetch_error(e)),
+    };
     let html = String::from_utf8_lossy(&data).into_owned();
     let base = services.config.base_path.as_deref().unwrap_or("");
     let proxy = crate::image_proxy::global();
