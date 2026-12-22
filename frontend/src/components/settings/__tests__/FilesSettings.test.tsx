@@ -66,7 +66,7 @@ describe("FilesSettings", () => {
   });
 
   it("lists the folders with a retention lock and opens one", () => {
-    state.data = { searchable_pdf: false, ocr: true };
+    state.data = { searchable_pdf: false, ocr: true, scan_folders: [] };
     const { container, rerender } = render(<FilesSettings />);
     expect(screen.getByTestId("retention-none")).toBeTruthy();
     expect(container.querySelector("#setting-files-retention")).toBeTruthy();
@@ -85,7 +85,7 @@ describe("FilesSettings", () => {
   });
 
   it("lists the saved views to open or remove", () => {
-    state.data = { searchable_pdf: false, ocr: true };
+    state.data = { searchable_pdf: false, ocr: true, scan_folders: [] };
     state.views = [{ id: 3, name: "Receipts", query: "in:Receipts sort:newest" }];
     const { container } = render(<FilesSettings />);
     expect(container.querySelector("#setting-files-views")).toBeTruthy();
