@@ -2518,7 +2518,26 @@
       "showDetails": "Tiedot: {name}",
       "filterLabel": "Näytä",
       "filterAll": "Kaikki",
-      "filterAttention": "Vaatii toimia ({count})"
+      "filterAttention": "Vaatii toimia ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Tämän osoitteen allekirjoitettu ja salattu posti käyttää PGP-avainta {fingerprint}",
+        "key": "PGP-avain:",
+        "whyAssigned": "liitetty tähän osoitteeseen",
+        "whyUserId": "sen käyttäjätunnisteessa on tämä osoite",
+        "none": "Ei PGP-avainta",
+        "noneForAddress": "Tälle osoitteelle ei ole PGP-avainta",
+        "fallback": "sen allekirjoitettu posti käyttää uusinta avaintasi, {fingerprint}",
+        "createOrImport": "Luo tai tuo",
+        "changeFor": "Vaihda osoitteen {email} PGP-avain",
+        "selectLabel": "Osoitteen {email} PGP-avain",
+        "automatic": "Automaattinen (avain, jonka käyttäjätunnisteessa on osoite)",
+        "notForAddress": "ei tälle osoitteelle",
+        "assignedElsewhere": "nyt osoitteelle {email}",
+        "warnNotForAddress": "Avaimen käyttäjätunnisteissa ei ole osoitetta {email}: muut sähköpostiohjelmat voivat näyttää sen allekirjoittaman postin muualta tulleena.",
+        "saved": "PGP-avain tallennettu",
+        "saveFailed": "PGP-avaimen tallentaminen epäonnistui"
+      }
     },
     "admin": {
       "title": "Käyttäjät",

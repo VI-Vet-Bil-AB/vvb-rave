@@ -2518,7 +2518,26 @@
       "showDetails": "Detalhes de {name}",
       "filterLabel": "Mostrar",
       "filterAll": "Todas",
-      "filterAttention": "Requer atenção ({count})"
+      "filterAttention": "Requer atenção ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "O correio assinado e cifrado deste endereço usa a chave PGP {fingerprint}",
+        "key": "Chave PGP:",
+        "whyAssigned": "atribuída a este endereço",
+        "whyUserId": "o seu ID de utilizador contém este endereço",
+        "none": "Sem chave PGP",
+        "noneForAddress": "Sem chave PGP para este endereço",
+        "fallback": "o correio assinado dele usa a sua chave mais recente, {fingerprint}",
+        "createOrImport": "Criar ou importar",
+        "changeFor": "Alterar a chave PGP de {email}",
+        "selectLabel": "Chave PGP de {email}",
+        "automatic": "Automática (uma chave cujo ID de utilizador contém o endereço)",
+        "notForAddress": "não é para este endereço",
+        "assignedElsewhere": "agora para {email}",
+        "warnNotForAddress": "Os IDs de utilizador desta chave não incluem {email}: outros programas de correio podem mostrar o correio assinado dele como não sendo deste endereço.",
+        "saved": "Chave PGP guardada",
+        "saveFailed": "Não foi possível guardar a chave PGP"
+      }
     },
     "admin": {
       "title": "Usuários",

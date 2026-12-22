@@ -2518,7 +2518,26 @@
       "showDetails": "Detaljer om {name}",
       "filterLabel": "Visa",
       "filterAll": "Alla",
-      "filterAttention": "Behöver åtgärdas ({count})"
+      "filterAttention": "Behöver åtgärdas ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Signerad och krypterad e-post från adressen använder PGP-nyckeln {fingerprint}",
+        "key": "PGP-nyckel:",
+        "whyAssigned": "kopplad till adressen",
+        "whyUserId": "dess användar-id har adressen",
+        "none": "Ingen PGP-nyckel",
+        "noneForAddress": "Ingen PGP-nyckel för adressen",
+        "fallback": "signerad e-post från den använder din nyaste nyckel, {fingerprint}",
+        "createOrImport": "Skapa eller importera",
+        "changeFor": "Byt PGP-nyckel för {email}",
+        "selectLabel": "PGP-nyckel för {email}",
+        "automatic": "Automatiskt (en nyckel vars användar-id har adressen)",
+        "notForAddress": "inte för adressen",
+        "assignedElsewhere": "nu för {email}",
+        "warnNotForAddress": "Nyckelns användar-id innehåller inte {email}: andra e-postprogram kan visa signerad e-post från den som att den inte kommer från adressen.",
+        "saved": "PGP-nyckeln har sparats",
+        "saveFailed": "Det gick inte att spara PGP-nyckeln"
+      }
     },
     "admin": {
       "title": "Användare",

@@ -2518,7 +2518,26 @@
       "showDetails": "Detaljer om {name}",
       "filterLabel": "Vis",
       "filterAll": "Alle",
-      "filterAttention": "Kræver handling ({count})"
+      "filterAttention": "Kræver handling ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Signeret og krypteret mail fra denne adresse bruger PGP-nøglen {fingerprint}",
+        "key": "PGP-nøgle:",
+        "whyAssigned": "tilknyttet denne adresse",
+        "whyUserId": "dens bruger-id indeholder adressen",
+        "none": "Ingen PGP-nøgle",
+        "noneForAddress": "Ingen PGP-nøgle til denne adresse",
+        "fallback": "signeret mail fra den bruger din nyeste nøgle, {fingerprint}",
+        "createOrImport": "Opret eller importér",
+        "changeFor": "Skift PGP-nøgle for {email}",
+        "selectLabel": "PGP-nøgle for {email}",
+        "automatic": "Automatisk (en nøgle hvis bruger-id indeholder adressen)",
+        "notForAddress": "ikke til denne adresse",
+        "assignedElsewhere": "nu til {email}",
+        "warnNotForAddress": "Nøglens bruger-id'er indeholder ikke {email}: andre mailprogrammer kan vise signeret mail fra den som ikke fra denne adresse.",
+        "saved": "PGP-nøglen er gemt",
+        "saveFailed": "PGP-nøglen kunne ikke gemmes"
+      }
     },
     "admin": {
       "title": "Brugere",

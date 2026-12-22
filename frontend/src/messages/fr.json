@@ -2518,7 +2518,26 @@
       "showDetails": "Détails de {name}",
       "filterLabel": "Afficher",
       "filterAll": "Tous",
-      "filterAttention": "Action requise ({count})"
+      "filterAttention": "Action requise ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Les messages signés et chiffrés de cette adresse utilisent la clé PGP {fingerprint}",
+        "key": "Clé PGP :",
+        "whyAssigned": "associée à cette adresse",
+        "whyUserId": "son identifiant utilisateur contient cette adresse",
+        "none": "Aucune clé PGP",
+        "noneForAddress": "Aucune clé PGP pour cette adresse",
+        "fallback": "ses messages signés utilisent votre clé la plus récente, {fingerprint}",
+        "createOrImport": "Créer ou importer",
+        "changeFor": "Changer la clé PGP de {email}",
+        "selectLabel": "Clé PGP de {email}",
+        "automatic": "Automatique (une clé dont l'identifiant utilisateur contient l'adresse)",
+        "notForAddress": "pas pour cette adresse",
+        "assignedElsewhere": "actuellement pour {email}",
+        "warnNotForAddress": "Les identifiants utilisateur de cette clé ne contiennent pas {email} : d'autres logiciels de messagerie peuvent indiquer que ses messages signés ne viennent pas de cette adresse.",
+        "saved": "Clé PGP enregistrée",
+        "saveFailed": "Impossible d'enregistrer la clé PGP"
+      }
     },
     "admin": {
       "title": "Utilisateurs",

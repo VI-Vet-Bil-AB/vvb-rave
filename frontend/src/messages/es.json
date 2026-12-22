@@ -2518,7 +2518,26 @@
       "showDetails": "Detalles de {name}",
       "filterLabel": "Mostrar",
       "filterAll": "Todas",
-      "filterAttention": "Requiere atención ({count})"
+      "filterAttention": "Requiere atención ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "El correo firmado y cifrado de esta dirección usa la clave PGP {fingerprint}",
+        "key": "Clave PGP:",
+        "whyAssigned": "asignada a esta dirección",
+        "whyUserId": "su ID de usuario contiene esta dirección",
+        "none": "Sin clave PGP",
+        "noneForAddress": "No hay clave PGP para esta dirección",
+        "fallback": "su correo firmado usa tu clave más reciente, {fingerprint}",
+        "createOrImport": "Crear o importar",
+        "changeFor": "Cambiar la clave PGP de {email}",
+        "selectLabel": "Clave PGP de {email}",
+        "automatic": "Automática (una clave cuyo ID de usuario contiene la dirección)",
+        "notForAddress": "no es para esta dirección",
+        "assignedElsewhere": "ahora para {email}",
+        "warnNotForAddress": "Los ID de usuario de esta clave no incluyen {email}: otros programas de correo pueden mostrar su correo firmado como si no viniera de esta dirección.",
+        "saved": "Clave PGP guardada",
+        "saveFailed": "No se pudo guardar la clave PGP"
+      }
     },
     "admin": {
       "title": "Usuarios",

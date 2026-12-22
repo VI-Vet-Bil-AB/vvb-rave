@@ -2518,7 +2518,26 @@
       "showDetails": "Details van {name}",
       "filterLabel": "Toon",
       "filterAll": "Alle",
-      "filterAttention": "Actie nodig ({count})"
+      "filterAttention": "Actie nodig ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Ondertekende en versleutelde mail van dit adres gebruikt PGP-sleutel {fingerprint}",
+        "key": "PGP-sleutel:",
+        "whyAssigned": "gekoppeld aan dit adres",
+        "whyUserId": "de gebruikers-ID bevat dit adres",
+        "none": "Geen PGP-sleutel",
+        "noneForAddress": "Geen PGP-sleutel voor dit adres",
+        "fallback": "ondertekende mail ervan gebruikt je nieuwste sleutel, {fingerprint}",
+        "createOrImport": "Aanmaken of importeren",
+        "changeFor": "PGP-sleutel voor {email} wijzigen",
+        "selectLabel": "PGP-sleutel voor {email}",
+        "automatic": "Automatisch (een sleutel waarvan de gebruikers-ID het adres bevat)",
+        "notForAddress": "niet voor dit adres",
+        "assignedElsewhere": "nu voor {email}",
+        "warnNotForAddress": "De gebruikers-ID's van deze sleutel bevatten {email} niet: andere mailprogramma's kunnen ondertekende mail ervan tonen als niet van dit adres.",
+        "saved": "PGP-sleutel opgeslagen",
+        "saveFailed": "Kan de PGP-sleutel niet opslaan"
+      }
     },
     "admin": {
       "title": "Gebruikers",

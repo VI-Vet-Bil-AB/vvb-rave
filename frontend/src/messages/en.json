@@ -2518,7 +2518,26 @@
       "showDetails": "Details of {name}",
       "filterLabel": "Show",
       "filterAll": "All",
-      "filterAttention": "Needs attention ({count})"
+      "filterAttention": "Needs attention ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Signed and encrypted mail from this address uses PGP key {fingerprint}",
+        "key": "PGP key:",
+        "whyAssigned": "assigned to this address",
+        "whyUserId": "its user ID carries this address",
+        "none": "No PGP key",
+        "noneForAddress": "No PGP key for this address",
+        "fallback": "signed mail from it uses your newest key, {fingerprint}",
+        "createOrImport": "Create or import",
+        "changeFor": "Change the PGP key for {email}",
+        "selectLabel": "PGP key for {email}",
+        "automatic": "Automatic (a key whose user ID carries the address)",
+        "notForAddress": "not for this address",
+        "assignedElsewhere": "now for {email}",
+        "warnNotForAddress": "This key's user IDs do not include {email}: other mail programs may show signed mail from it as not from this address.",
+        "saved": "PGP key saved",
+        "saveFailed": "Could not save the PGP key"
+      }
     },
     "admin": {
       "title": "Users",

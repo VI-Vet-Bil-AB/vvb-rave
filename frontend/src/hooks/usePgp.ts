@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiDelete, apiPut } from "@/lib/api";
 import type { PgpKeySummary, PgpKeyRecord, HealthResponse, ServerCapability } from "@/types/pgp";
+import type { KeyUserIds } from "@/lib/pgp/keyForAddress";
 
 interface PgpKeysResponse {
   keys: PgpKeySummary[];
@@ -39,10 +40,28 @@ export function useServerCapability(cap: ServerCapability, whileLoading = true):
   return data?.capabilities.includes(cap) ?? whileLoading;
 }
 
-export function usePgpKeys() {
+export function usePgpKeys({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["pgp-keys"],
     queryFn: () => apiGet<PgpKeysResponse>("/pgp/keys").then((r) => r.keys),
+    enabled,
+  });
+}
+
+/** The user IDs of the user's own keys (read in the PGP worker), by key id. */
+export function useOwnKeyUserIds(keys: PgpKeySummary[] | undefined) {
+  const list = keys ?? [];
+  return useQuery({
+    queryKey: ["pgp-key-user-ids", list.map((k) => `${k.id}:${k.fingerprint}`)],
+    queryFn: async (): Promise<Record<string, KeyUserIds>> => {
+      const { keyUserIds } = await import("@/lib/pgp/client");
+      const read = await Promise.all(
+        list.map(async (k) => [k.id, await keyUserIds(k.public_key).catch(() => ({ userIds: [], emails: [] }))] as const),
+      );
+      return Object.fromEntries(read);
+    },
+    enabled: list.length > 0,
+    staleTime: Infinity,
   });
 }
 

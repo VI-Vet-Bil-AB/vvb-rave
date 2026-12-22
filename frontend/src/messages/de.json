@@ -2518,7 +2518,26 @@
       "showDetails": "Details zu {name}",
       "filterLabel": "Zeigen",
       "filterAll": "Alle",
-      "filterAttention": "Handlung nötig ({count})"
+      "filterAttention": "Handlung nötig ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Signierte und verschlüsselte Mails von dieser Adresse verwenden den PGP-Schlüssel {fingerprint}",
+        "key": "PGP-Schlüssel:",
+        "whyAssigned": "dieser Adresse zugeordnet",
+        "whyUserId": "seine User-ID enthält diese Adresse",
+        "none": "Kein PGP-Schlüssel",
+        "noneForAddress": "Kein PGP-Schlüssel für diese Adresse",
+        "fallback": "signierte Mails von ihr verwenden deinen neuesten Schlüssel, {fingerprint}",
+        "createOrImport": "Erstellen oder importieren",
+        "changeFor": "PGP-Schlüssel für {email} ändern",
+        "selectLabel": "PGP-Schlüssel für {email}",
+        "automatic": "Automatisch (ein Schlüssel, dessen User-ID die Adresse enthält)",
+        "notForAddress": "nicht für diese Adresse",
+        "assignedElsewhere": "derzeit für {email}",
+        "warnNotForAddress": "Die User-IDs dieses Schlüssels enthalten {email} nicht: andere Mailprogramme zeigen signierte Mails von ihr womöglich als nicht von dieser Adresse an.",
+        "saved": "PGP-Schlüssel gespeichert",
+        "saveFailed": "PGP-Schlüssel konnte nicht gespeichert werden"
+      }
     },
     "admin": {
       "title": "Benutzer",
