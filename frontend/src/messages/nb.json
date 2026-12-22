@@ -654,16 +654,14 @@
       "invalid": "1 til 3 sifre, for eksempel 47"
     },
     "account": {
-      "title": "Pålogging",
-      "description": "Postkassene som er pålogget Rave i denne nettleseren, pålogging til en annen, og avlogging. Andre kontoer som e-posten din kommer fra, finner du under Kontoer.",
       "accounts": "Pålogget her",
       "active": "Aktiv",
-      "addAccount": "Logg på en annen postkasse",
-      "session": "Økt",
+      "addAccount": "Logg inn på en annen Rave-konto",
       "signOut": "Logg av",
-      "signOutAllDescription": "Logger av alle kontoer i denne nettleseren. Andre enheter finner du under Sikkerhet › Økter.",
-      "signOutDescription": "Logger av i denne nettleseren. Andre enheter finner du under Sikkerhet › Økter.",
-      "signOutAll": "Logg av alle kontoer"
+      "signOutAllDescription": "Logger av alle kontoer i denne nettleseren. Andre enheter finner du lenger ned under Økter.",
+      "signOutDescription": "Logger av i denne nettleseren. Andre enheter finner du lenger ned under Økter.",
+      "signOutAll": "Logg av alle kontoer",
+      "sectionDescription": "Rave-kontoene denne nettleseren er logget inn på. Andre kontoer som sender e-post hit, finner du under Kontoer."
     },
     "password": {
       "title": "Passord",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sikkerhet",
       "loading": "Laster inn sikkerhetsinnstillinger …",
-      "descriptionWithPassword": "Passordet ditt, tofaktorautentisering og hvor du er pålogget.",
-      "description": "Tofaktorautentisering for Rave, og hvor du er pålogget.",
+      "descriptionWithPassword": "Hvem som er logget inn her, passordet ditt, tofaktorautentisering og hvor ellers du er logget inn.",
+      "description": "Hvem som er logget inn her, tofaktorautentisering for Rave og hvor ellers du er logget inn.",
       "signIn": "Pålogging",
       "signInDescription": "Tofaktorautentisering beskytter bare påloggingen til Rave. E-postapper (iOS Mail, Thunderbird, …) kobler seg direkte til via IMAP og påvirkes ikke.",
       "authenticatorApp": "Autentiseringsapp",
@@ -1221,7 +1219,6 @@
       "vacation": "Fravær",
       "calendars": "Kalendere",
       "contacts": "Kontakter",
-      "signin": "Pålogging",
       "security": "Sikkerhet",
       "access": "Apper og tilgang",
       "pgp": "PGP-nøkler",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Pålogget her",
         "description": "Postkasser som er pålogget Rave i denne nettleseren",
-        "keywords": "legg til konto, bytt konto, flere, logg på"
+        "keywords": "legg til konto, bytt konto, flere, logg på, sign-in, rave"
       },
       "signOut": {
         "label": "Logg av",
-        "keywords": "logg ut, avlogging, logg av"
+        "keywords": "logg ut, avlogging, logg av, sign-in"
       },
       "shortcutSet": {
         "label": "Hurtigtastsett",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Denne postkassen",
       "server": "Server: {host}",
       "signedIn": "Pålogget",
-      "signInHint": "Pålogging og avlogging finner du under <link>Pålogging</link>.",
+      "signInHint": "Pålogging og avlogging finner du under <link>Sikkerhet</link>.",
       "addAddress": "Legg til adresse",
       "noAddresses": "Ingen adresser ennå.",
       "exportNotice": "Postkassen din ble eksportert av en administrator {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (demokonto)",
     "accountsIntro": "I din egen Rave legger du til Gmail, Outlook og andre kontoer her; demoen kan ikke koble til andre servere.",
     "tabOff": "Dette er slått av i demoen.",
-    "tabSignin": "Her ser du postboksene som er logget inn i Rave i denne nettleseren, logger inn i en annen og logger ut.",
     "tabSecurity": "Her bytter du passord og administrerer totrinnsinnlogging, passnøkler og innloggede enheter.",
     "tabAccess": "Her gir du apper, AI-agenter og enheter tilgang til din Rave uten passordet ditt, og ser og tilbakekaller det som har tilgang.",
     "tabNotifications": "Her velger du hva som varsler deg (e-post, chat, påminnelser, tavler), stiller inn Ikke forstyrr og ser enhetene som får varsler.",

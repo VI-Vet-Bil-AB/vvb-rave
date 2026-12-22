@@ -79,7 +79,7 @@ page below it:
   opens the card at that part's switch.
   - **Mailbox** (the first card): the mailbox on this Rave server you sign in with. Mail from all
     your accounts is kept in it, and it is what other mail apps (Thunderbird, a phone's mail app)
-    connect to over IMAPS. Links to Sign-in, Security, Filters, Vacation and Server → Status
+    connect to over IMAPS. Links to Security (signing in and out), Filters, Vacation and Server → Status
     (storage); its summary counts its addresses and aliases (those that belong to no connected
     account) and how many leave by another route (`3 addresses · 3 via Mailgun`); the count is a
     link to the address table.
@@ -140,7 +140,8 @@ closed and each device remembers which were opened. A card opens by itself once 
 for a search result that points into it.
 
 Old links (`#/settings/mailbox`, `#/settings/connected`, `#/settings/identities`,
-`#/settings/otherAccounts`) lead to Accounts, `#/settings/account` to Sign-in. Each user manages
+`#/settings/otherAccounts`) lead to Accounts, `#/settings/account` and `#/settings/signin` to
+*Signed in here* at the top of Security. Each user manages
 their own accounts. Rave does no account administration on the mail server.
 
 ### How it is stored

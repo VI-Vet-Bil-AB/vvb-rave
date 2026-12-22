@@ -86,7 +86,7 @@ export function MailboxCard({
         <AutoEmpty />
         <MailboxColourRow />
         <div className="space-y-1 px-4 py-3 text-xs text-muted-foreground">
-          <p>{t.rich("signInHint", { link: (chunks) => <TabLink tab="signin">{chunks}</TabLink> })}</p>
+          <p>{t.rich("signInHint", { link: (chunks) => <TabLink tab="security">{chunks}</TabLink> })}</p>
           <p className="flex flex-wrap gap-x-2" data-testid="mailbox-links">
             <span>{ta("mailboxLinks")}</span>
             <TabLink tab="security">{tabs("security")}</TabLink>

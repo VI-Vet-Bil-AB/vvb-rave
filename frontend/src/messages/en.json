@@ -654,16 +654,14 @@
       "invalid": "1 to 3 digits, such as 46"
     },
     "account": {
-      "title": "Sign-in",
-      "description": "The mailboxes signed in to Rave in this browser, signing in to another, and signing out. Other accounts whose mail comes here are under Accounts.",
       "accounts": "Signed in here",
       "active": "Active",
-      "addAccount": "Sign in to another mailbox",
-      "session": "Session",
+      "addAccount": "Sign in to another Rave account",
       "signOut": "Sign out",
-      "signOutAllDescription": "Signs out every account in this browser. Other devices are under Security › Sessions.",
-      "signOutDescription": "Signs out in this browser. Other devices are under Security › Sessions.",
-      "signOutAll": "Sign out all accounts"
+      "signOutAllDescription": "Signs out every account in this browser. Other devices are under Sessions below.",
+      "signOutDescription": "Signs out in this browser. Other devices are under Sessions below.",
+      "signOutAll": "Sign out all accounts",
+      "sectionDescription": "The Rave accounts this browser is signed in to. Other accounts whose mail comes here are under Accounts."
     },
     "password": {
       "title": "Password",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Security",
       "loading": "Loading security settings...",
-      "descriptionWithPassword": "Your password, two-factor authentication, and where you are signed in.",
-      "description": "Two-factor authentication for Rave, and where you are signed in.",
+      "descriptionWithPassword": "Who is signed in here, your password, two-factor authentication, and where else you are signed in.",
+      "description": "Who is signed in here, two-factor authentication for Rave, and where else you are signed in.",
       "signIn": "Sign-in",
       "signInDescription": "Two-factor authentication protects your Rave sign-in only. Mail apps (iOS Mail, Thunderbird, ...) connect directly over IMAP and are not affected.",
       "authenticatorApp": "Authenticator app",
@@ -1221,7 +1219,6 @@
       "vacation": "Vacation",
       "calendars": "Calendars",
       "contacts": "Contacts",
-      "signin": "Sign-in",
       "security": "Security",
       "access": "Apps & access",
       "pgp": "PGP keys",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Signed in here",
         "description": "Mailboxes signed in to Rave in this browser",
-        "keywords": "add account, switch account, multiple, sign in"
+        "keywords": "add account, switch account, multiple, sign in, sign-in, sign in to another rave account, other rave account, accounts in this browser"
       },
       "signOut": {
         "label": "Sign out",
-        "keywords": "log out, logout, sign off"
+        "keywords": "log out, logout, sign off, sign-in, signed in here"
       },
       "shortcutSet": {
         "label": "Shortcut set",
@@ -1896,7 +1893,7 @@
       "addRave": {
         "label": "Sign in to another Rave mailbox",
         "description": "A second mailbox on this or another Rave server, switched to from the account menu",
-        "keywords": "another mailbox, second mailbox, switch account, multiple accounts, add account, sign in"
+        "keywords": "another mailbox, second mailbox, multiple accounts, add account, sign in"
       },
       "addChatWhatsapp": {
         "label": "Add WhatsApp",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "This mailbox",
       "server": "Server: {host}",
       "signedIn": "Signed in",
-      "signInHint": "Signing in and out is under <link>Sign-in</link>.",
+      "signInHint": "Signing in and out is under <link>Security</link>.",
       "addAddress": "Add address",
       "noAddresses": "No addresses yet.",
       "exportNotice": "Your mailbox was exported by an administrator on {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (demo account)",
     "accountsIntro": "In your own Rave you add Gmail, Outlook and other accounts here; the demo can't connect to other servers.",
     "tabOff": "This is turned off in the demo.",
-    "tabSignin": "Here you see the mailboxes signed in to Rave in this browser, sign in to another one and sign out.",
     "tabSecurity": "Here you change your password and manage two-step sign-in, passkeys and signed-in devices.",
     "tabAccess": "Here you give apps, AI agents and devices access to your Rave without your password, and see and revoke what has it.",
     "tabNotifications": "Here you choose what notifies you (mail, chat, reminders, boards), set Do not disturb and see the devices that get notifications.",

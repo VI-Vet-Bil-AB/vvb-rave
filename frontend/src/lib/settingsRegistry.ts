@@ -30,7 +30,6 @@ export type SettingsTabId =
   | "contacts"
   | "chat"
   | "notes"
-  | "signin"
   | "security"
   | "access"
   | "sharing"
@@ -96,14 +95,13 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
   {
     // Everything about you: your accounts (the mailbox you sign in to, your
     // other accounts and the servers mail goes out through, with every
-    // address), how you sign in.
+    // address), how you sign in (Security, with the Rave accounts signed in here).
     id: "myAccount",
     tabs: [
       { id: "accounts" },
       // Import & export: moving into Rave (pick the source, get a checklist
       // of what comes over) and everything that can be taken out.
       { id: "import" },
-      { id: "signin" },
       { id: "security" },
       // Apps & access: everything that gets in without the password (AI
       // agents' tokens, apps connected by signing in, app passwords for
@@ -188,12 +186,13 @@ export const LEGACY_SETTINGS_TABS: Record<string, SettingsTabId> = {
   display: "appearance",
   // Identities, Other accounts, the Google accounts, then Mailbox and
   // Connected accounts all became Accounts (straight there, no chains); the
-  // Account tab (Rave sign-ins) became Sign-in.
+  // Account tab (Rave sign-ins), later Sign-in, is the top of Security.
   identities: "accounts",
   otherAccounts: "accounts",
   mailbox: "accounts",
   connected: "accounts",
-  account: "signin",
+  account: "security",
+  signin: "security",
   // AI agents, and the app tokens and app passwords under Security, became Apps & access.
   agents: "access",
   tokens: "access",
@@ -203,6 +202,15 @@ export const LEGACY_SETTINGS_TABS: Record<string, SettingsTabId> = {
 };
 
 const ALL_TABS: TabDef[] = GROUPS.flatMap((g) => g.tabs);
+
+/**
+ * Tabs that became a section of another tab: old links open that tab and
+ * scroll to the section (the id of its row).
+ */
+export const LEGACY_SETTINGS_ANCHORS: Record<string, string> = {
+  account: "setting-accounts",
+  signin: "setting-accounts",
+};
 
 /** A tab, labelled in the language shown. */
 export function settingsTab(id: string): SettingsTab | undefined {
@@ -387,8 +395,9 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "chat", id: "setting-chat-board-sharing", key: "chatBoardSharing", requires: "chat" },
   { tab: "chat", id: "setting-chat-notify-pointer", key: "chatNotificationsPointer", requires: "chat" },
   // Security and status
-  { tab: "signin", id: "setting-accounts", key: "accounts" },
-  { tab: "signin", id: "setting-sign-out", key: "signOut" },
+  // Signed in here (once the Sign-in tab): the top of Security.
+  { tab: "security", id: "setting-accounts", key: "accounts" },
+  { tab: "security", id: "setting-sign-out", key: "signOut" },
   { tab: "security", id: "setting-password", key: "password", requires: "password_change" },
   { tab: "security", id: "setting-authenticator", key: "authenticator" },
   { tab: "security", id: "setting-passkeys", key: "passkeys" },

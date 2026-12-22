@@ -128,11 +128,13 @@ describe("SettingsPanel", () => {
     expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
-  it("shows the security, sign-in and notification tabs in the demo with a notice instead of their controls", async () => {
+  it("shows the security and notification tabs in the demo with a notice instead of their controls", async () => {
     caps.on = new Set(["demo"]);
     act(() => useUiStore.getState().setSettingsTab("security"));
     renderPanel();
-    expect(screen.getAllByRole("button", { name: "Sign-in" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Security" }).length).toBeGreaterThan(0);
+    // Sign-in is the top of Security now, not a tab of its own.
+    expect(screen.queryAllByRole("button", { name: "Sign-in" })).toHaveLength(0);
     expect(screen.getAllByRole("button", { name: "Notifications" }).length).toBeGreaterThan(0);
     const notice = screen.getByTestId("demo-tab-notice");
     expect(notice.textContent).toContain("change your password");

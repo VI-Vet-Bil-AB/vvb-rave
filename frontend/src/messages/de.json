@@ -654,16 +654,14 @@
       "invalid": "1 bis 3 Ziffern, zum Beispiel 49"
     },
     "account": {
-      "title": "Anmeldung",
-      "description": "Die in diesem Browser bei Rave angemeldeten Postfächer, Anmelden bei einem weiteren und Abmelden. Andere Konten, deren E-Mails hier ankommen, findest du unter Konten.",
       "accounts": "Hier angemeldet",
       "active": "Aktiv",
-      "addAccount": "Bei einem weiteren Postfach anmelden",
-      "session": "Sitzung",
+      "addAccount": "Bei einem weiteren Rave-Konto anmelden",
       "signOut": "Abmelden",
-      "signOutAllDescription": "Meldet alle Konten in diesem Browser ab. Andere Geräte findest du unter Sicherheit › Sitzungen.",
-      "signOutDescription": "Meldet dich in diesem Browser ab. Andere Geräte findest du unter Sicherheit › Sitzungen.",
-      "signOutAll": "Alle Konten abmelden"
+      "signOutAllDescription": "Meldet alle Konten in diesem Browser ab. Andere Geräte findest du weiter unten unter Sitzungen.",
+      "signOutDescription": "Meldet dich in diesem Browser ab. Andere Geräte findest du weiter unten unter Sitzungen.",
+      "signOutAll": "Alle Konten abmelden",
+      "sectionDescription": "Die Rave-Konten, bei denen dieser Browser angemeldet ist. Andere Konten, deren E-Mails hier ankommen, findest du unter Konten."
     },
     "password": {
       "title": "Passwort",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sicherheit",
       "loading": "Sicherheitseinstellungen werden geladen...",
-      "descriptionWithPassword": "Dein Passwort, die Zwei-Faktor-Authentifizierung und wo du angemeldet bist.",
-      "description": "Zwei-Faktor-Authentifizierung für Rave und wo du angemeldet bist.",
+      "descriptionWithPassword": "Wer hier angemeldet ist, dein Passwort, die Zwei-Faktor-Authentifizierung und wo du sonst angemeldet bist.",
+      "description": "Wer hier angemeldet ist, die Zwei-Faktor-Authentifizierung für Rave und wo du sonst angemeldet bist.",
       "signIn": "Anmeldung",
       "signInDescription": "Die Zwei-Faktor-Authentifizierung schützt nur deine Anmeldung bei Rave. Mail-Apps (iOS Mail, Thunderbird, ...) verbinden sich direkt über IMAP und sind nicht betroffen.",
       "authenticatorApp": "Authenticator-App",
@@ -1221,7 +1219,6 @@
       "vacation": "Abwesenheit",
       "calendars": "Kalender",
       "contacts": "Kontakte",
-      "signin": "Anmeldung",
       "security": "Sicherheit",
       "access": "Apps & Zugriff",
       "pgp": "PGP-Schlüssel",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Hier angemeldet",
         "description": "In diesem Browser bei Rave angemeldete Postfächer",
-        "keywords": "Konto hinzufügen, Konto wechseln, mehrere, anmelden"
+        "keywords": "Konto hinzufügen, Konto wechseln, mehrere, anmelden, sign-in, rave"
       },
       "signOut": {
         "label": "Abmelden",
-        "keywords": "abmelden, ausloggen, Logout"
+        "keywords": "abmelden, ausloggen, Logout, sign-in"
       },
       "shortcutSet": {
         "label": "Tastenkombinationen",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Dieses Postfach",
       "server": "Server: {host}",
       "signedIn": "Angemeldet",
-      "signInHint": "An- und Abmelden findest du unter <link>Anmeldung</link>.",
+      "signInHint": "An- und Abmelden findest du unter <link>Sicherheit</link>.",
       "addAddress": "Adresse hinzufügen",
       "noAddresses": "Noch keine Adressen.",
       "exportNotice": "Dein Postfach wurde am {date} von einem Administrator exportiert.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (Demokonto)",
     "accountsIntro": "In deinem eigenen Rave fügst du hier Gmail, Outlook und andere Konten hinzu; die Demo kann keine Verbindung zu anderen Servern herstellen.",
     "tabOff": "In der Demo ist das deaktiviert.",
-    "tabSignin": "Hier siehst du die Postfächer, die in diesem Browser bei Rave angemeldet sind, meldest dich bei einem weiteren an und ab.",
     "tabSecurity": "Hier änderst du dein Passwort und verwaltest Zwei-Faktor-Anmeldung, Passkeys und angemeldete Geräte.",
     "tabAccess": "Hier gibst du Apps, KI-Agenten und Geräten Zugriff auf dein Rave ohne dein Passwort, und siehst und widerrufst, was Zugriff hat.",
     "tabNotifications": "Hier wählst du, worüber du benachrichtigt wirst (E-Mail, Chat, Erinnerungen, Boards), stellst Nicht stören ein und siehst die Geräte, die Benachrichtigungen erhalten.",

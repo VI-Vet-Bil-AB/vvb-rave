@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useUiStore, type UiState } from "@/stores/useUiStore";
 import { hashToView, viewToHash, type UrlView } from "@/lib/urlState";
+import { focusSettingsTarget } from "@/lib/settingsTarget";
 
 function currentView(s: UiState): UrlView {
   return {
@@ -115,6 +116,8 @@ export function useUrlSync() {
       if (v.viewMode === "settings" && now !== window.location.hash) {
         window.history.replaceState(window.history.state, "", now);
       }
+      // A tab that became a section of another (#/settings/webhooks): scroll to the section.
+      if (v.settingsAnchor) focusSettingsTarget(v.settingsAnchor);
     };
 
     // Restore the view in the URL on load (the start page may already have applied it

@@ -654,16 +654,14 @@
       "invalid": "1–3 numeroa, esimerkiksi 358"
     },
     "account": {
-      "title": "Kirjautuminen",
-      "description": "Tässä selaimessa Raveen kirjautuneet postilaatikot, kirjautuminen toiseen ja uloskirjautuminen. Muut tilit, joiden posti tulee tänne, ovat kohdassa Tilit.",
       "accounts": "Kirjautuneena täällä",
       "active": "Aktiivinen",
-      "addAccount": "Kirjaudu toiseen postilaatikkoon",
-      "session": "Istunto",
+      "addAccount": "Kirjaudu toiseen Rave-tiliin",
       "signOut": "Kirjaudu ulos",
-      "signOutAllDescription": "Kirjaa kaikki tilit ulos tässä selaimessa. Muut laitteet ovat kohdassa Suojaus › Istunnot.",
-      "signOutDescription": "Kirjaa ulos tässä selaimessa. Muut laitteet ovat kohdassa Suojaus › Istunnot.",
-      "signOutAll": "Kirjaa kaikki tilit ulos"
+      "signOutAllDescription": "Kirjaa kaikki tilit ulos tässä selaimessa. Muut laitteet ovat alempana kohdassa Istunnot.",
+      "signOutDescription": "Kirjaa ulos tässä selaimessa. Muut laitteet ovat alempana kohdassa Istunnot.",
+      "signOutAll": "Kirjaa kaikki tilit ulos",
+      "sectionDescription": "Rave-tilit, joihin tämä selain on kirjautunut. Muut tilit, joiden posti tulee tänne, ovat kohdassa Tilit."
     },
     "password": {
       "title": "Salasana",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Suojaus",
       "loading": "Ladataan suojausasetuksia...",
-      "descriptionWithPassword": "Salasanasi, kaksivaiheinen todennus ja missä olet kirjautuneena.",
-      "description": "Raven kaksivaiheinen todennus ja missä olet kirjautuneena.",
+      "descriptionWithPassword": "Kuka on kirjautunut tähän, salasanasi, kaksivaiheinen tunnistautuminen ja missä muualla olet kirjautunut.",
+      "description": "Kuka on kirjautunut tähän, Raven kaksivaiheinen tunnistautuminen ja missä muualla olet kirjautunut.",
       "signIn": "Kirjautuminen",
       "signInDescription": "Kaksivaiheinen todennus suojaa vain Raveen kirjautumista. Sähköpostisovellukset (iOS Mail, Thunderbird, ...) yhdistävät suoraan IMAPin kautta, eikä se vaikuta niihin.",
       "authenticatorApp": "Todennussovellus",
@@ -1221,7 +1219,6 @@
       "vacation": "Lomavastaaja",
       "calendars": "Kalenterit",
       "contacts": "Yhteystiedot",
-      "signin": "Kirjautuminen",
       "security": "Suojaus",
       "access": "Sovellukset ja pääsy",
       "pgp": "PGP-avaimet",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Kirjautuneena täällä",
         "description": "Tässä selaimessa Raveen kirjautuneet postilaatikot",
-        "keywords": "lisää tili, vaihda tiliä, useita, kirjaudu sisään"
+        "keywords": "lisää tili, vaihda tiliä, useita, kirjaudu sisään, sign-in, rave"
       },
       "signOut": {
         "label": "Kirjaudu ulos",
-        "keywords": "uloskirjautuminen, kirjaudu ulos, poistu"
+        "keywords": "uloskirjautuminen, kirjaudu ulos, poistu, sign-in"
       },
       "shortcutSet": {
         "label": "Pikanäppäinsarja",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Tämä postilaatikko",
       "server": "Palvelin: {host}",
       "signedIn": "Kirjautuneena",
-      "signInHint": "Sisään- ja uloskirjautuminen on kohdassa <link>Kirjautuminen</link>.",
+      "signInHint": "Sisään- ja uloskirjautuminen on kohdassa <link>Suojaus</link>.",
       "addAddress": "Lisää osoite",
       "noAddresses": "Ei vielä osoitteita.",
       "exportNotice": "Ylläpitäjä vei postilaatikkosi {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (demotili)",
     "accountsIntro": "Omassa Ravessasi lisäät täällä Gmailin, Outlookin ja muita tilejä; demo ei voi yhdistää muihin palvelimiin.",
     "tabOff": "Tämä on poistettu käytöstä demossa.",
-    "tabSignin": "Täällä näet postilaatikot, jotka ovat kirjautuneina Raveen tässä selaimessa, kirjaudut toiseen ja kirjaudut ulos.",
     "tabSecurity": "Täällä vaihdat salasanasi ja hallitset kaksivaiheista kirjautumista, pääsyavaimia ja kirjautuneita laitteita.",
     "tabAccess": "Täällä annat sovelluksille, tekoälyagenteille ja laitteille pääsyn Raveesi ilman salasanaasi sekä näet ja peruutat pääsyt.",
     "tabNotifications": "Täällä valitset, mistä saat ilmoituksia (posti, keskustelut, muistutukset, taulut), asetat Älä häiritse -tilan ja näet ilmoituksia saavat laitteet.",

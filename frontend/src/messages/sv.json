@@ -654,16 +654,14 @@
       "invalid": "1 till 3 siffror, till exempel 46"
     },
     "account": {
-      "title": "Inloggning",
-      "description": "Brevlådorna som är inloggade i Rave i den här webbläsaren, inloggning på en till och utloggning. Andra konton vars e-post kommer hit finns under Konton.",
-      "accounts": "Inloggade här",
+      "accounts": "Inloggad här",
       "active": "Aktivt",
-      "addAccount": "Logga in på en annan brevlåda",
-      "session": "Session",
+      "addAccount": "Logga in på ett annat Rave-konto",
       "signOut": "Logga ut",
-      "signOutAllDescription": "Loggar ut alla konton i den här webbläsaren. Andra enheter finns under Säkerhet › Sessioner.",
-      "signOutDescription": "Loggar ut i den här webbläsaren. Andra enheter finns under Säkerhet › Sessioner.",
-      "signOutAll": "Logga ut alla konton"
+      "signOutAllDescription": "Loggar ut alla konton i den här webbläsaren. Andra enheter finns under Sessioner längre ner.",
+      "signOutDescription": "Loggar ut i den här webbläsaren. Andra enheter finns under Sessioner längre ner.",
+      "signOutAll": "Logga ut alla konton",
+      "sectionDescription": "Rave-kontona som den här webbläsaren är inloggad på. Andra konton vars e-post kommer hit finns under Konton."
     },
     "password": {
       "title": "Lösenord",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Säkerhet",
       "loading": "Läser in säkerhetsinställningar…",
-      "descriptionWithPassword": "Ditt lösenord, tvåstegsverifiering och var du är inloggad.",
-      "description": "Tvåstegsverifiering för Rave och var du är inloggad.",
+      "descriptionWithPassword": "Vem som är inloggad här, ditt lösenord, tvåstegsverifiering och var mer du är inloggad.",
+      "description": "Vem som är inloggad här, tvåstegsverifiering för Rave och var mer du är inloggad.",
       "signIn": "Inloggning",
       "signInDescription": "Tvåstegsverifiering skyddar bara inloggningen i Rave. E-postappar (iOS Mail, Thunderbird …) ansluter direkt via IMAP och påverkas inte.",
       "authenticatorApp": "Autentiseringsapp",
@@ -1221,7 +1219,6 @@
       "vacation": "Frånvaro",
       "calendars": "Kalendrar",
       "contacts": "Kontakter",
-      "signin": "Inloggning",
       "security": "Säkerhet",
       "access": "Appar och åtkomst",
       "pgp": "PGP-nycklar",
@@ -1534,13 +1531,13 @@
         "keywords": "google kalender, anslut, synkronisera"
       },
       "accounts": {
-        "label": "Inloggade här",
+        "label": "Inloggad här",
         "description": "Brevlådor som är inloggade i Rave i den här webbläsaren",
-        "keywords": "lägg till konto, byt konto, flera konton, logga in"
+        "keywords": "lägg till konto, byt konto, flera konton, logga in, inloggning, logga in på ett annat rave-konto, annat rave-konto, konton i den här webbläsaren"
       },
       "signOut": {
         "label": "Logga ut",
-        "keywords": "logga ut, utloggning"
+        "keywords": "logga ut, utloggning, inloggning, inloggad här"
       },
       "shortcutSet": {
         "label": "Kortkommandon",
@@ -1896,7 +1893,7 @@
       "addRave": {
         "label": "Logga in i en annan Rave-brevlåda",
         "description": "En andra brevlåda på den här eller en annan Rave-server, som du byter till från kontomenyn",
-        "keywords": "annan brevlåda, byt konto, flera konton"
+        "keywords": "annan brevlåda, flera konton"
       },
       "addChatWhatsapp": {
         "label": "Lägg till WhatsApp",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Den här brevlådan",
       "server": "Server: {host}",
       "signedIn": "Inloggad",
-      "signInHint": "In- och utloggning finns under <link>Inloggning</link>.",
+      "signInHint": "In- och utloggning finns under <link>Säkerhet</link>.",
       "addAddress": "Lägg till adress",
       "noAddresses": "Inga adresser än.",
       "exportNotice": "Din brevlåda exporterades av en administratör den {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (demokonto)",
     "accountsIntro": "I din egen Rave lägger du till Gmail, Outlook och andra konton här; demon kan inte ansluta till andra servrar.",
     "tabOff": "Det här är avstängt i demon.",
-    "tabSignin": "Här ser du brevlådorna som är inloggade i Rave i den här webbläsaren, loggar in i en till och loggar ut.",
     "tabSecurity": "Här byter du lösenord och hanterar tvåstegsinloggning, nycklar och inloggade enheter.",
     "tabAccess": "Här ger du appar, AI-agenter och enheter åtkomst till din Rave utan ditt lösenord, och ser och återkallar det som har det.",
     "tabNotifications": "Här väljer du vad som aviserar dig (e-post, chatt, påminnelser, tavlor), ställer in Stör ej och ser enheterna som får aviseringar.",

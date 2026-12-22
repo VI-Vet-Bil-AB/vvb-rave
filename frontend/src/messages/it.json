@@ -654,16 +654,14 @@
       "invalid": "Da 1 a 3 cifre, per esempio 39"
     },
     "account": {
-      "title": "Accesso",
-      "description": "Le caselle di posta con accesso a Rave in questo browser, accedere a un'altra ed uscire. Gli altri account la cui posta arriva qui sono in Account.",
       "accounts": "Accesso effettuato qui",
       "active": "Attivo",
-      "addAccount": "Accedi a un'altra casella di posta",
-      "session": "Sessione",
+      "addAccount": "Accedi a un altro account Rave",
       "signOut": "Esci",
-      "signOutAllDescription": "Esce da tutti gli account in questo browser. Gli altri dispositivi sono in Sicurezza › Sessioni.",
-      "signOutDescription": "Esce in questo browser. Gli altri dispositivi sono in Sicurezza › Sessioni.",
-      "signOutAll": "Esci da tutti gli account"
+      "signOutAllDescription": "Esce da tutti gli account in questo browser. Gli altri dispositivi sono più in basso, in Sessioni.",
+      "signOutDescription": "Esce in questo browser. Gli altri dispositivi sono più in basso, in Sessioni.",
+      "signOutAll": "Esci da tutti gli account",
+      "sectionDescription": "Gli account Rave a cui questo browser ha effettuato l'accesso. Gli altri account la cui posta arriva qui sono in Account."
     },
     "password": {
       "title": "Password",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sicurezza",
       "loading": "Caricamento impostazioni di sicurezza...",
-      "descriptionWithPassword": "La tua password, l'autenticazione a due fattori e dove hai effettuato l'accesso.",
-      "description": "Autenticazione a due fattori per Rave e dove hai effettuato l'accesso.",
+      "descriptionWithPassword": "Chi ha effettuato l'accesso qui, la tua password, l'autenticazione a due fattori e dove altro hai effettuato l'accesso.",
+      "description": "Chi ha effettuato l'accesso qui, l'autenticazione a due fattori di Rave e dove altro hai effettuato l'accesso.",
       "signIn": "Accesso",
       "signInDescription": "L'autenticazione a due fattori protegge solo l'accesso a Rave. Le app di posta (Mail di iOS, Thunderbird, ...) si collegano direttamente via IMAP e non sono interessate.",
       "authenticatorApp": "App di autenticazione",
@@ -1221,7 +1219,6 @@
       "vacation": "Risposta automatica",
       "calendars": "Calendari",
       "contacts": "Contatti",
-      "signin": "Accesso",
       "security": "Sicurezza",
       "access": "App e accesso",
       "pgp": "Chiavi PGP",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Accesso effettuato qui",
         "description": "Caselle di posta con accesso a Rave in questo browser",
-        "keywords": "aggiungi account, cambia account, più account, accedi"
+        "keywords": "aggiungi account, cambia account, più account, accedi, sign-in, rave"
       },
       "signOut": {
         "label": "Esci",
-        "keywords": "esci, disconnetti, logout"
+        "keywords": "esci, disconnetti, logout, sign-in"
       },
       "shortcutSet": {
         "label": "Set di scorciatoie",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Questa casella di posta",
       "server": "Server: {host}",
       "signedIn": "Accesso effettuato",
-      "signInHint": "Accesso e uscita si trovano in <link>Accesso</link>.",
+      "signInHint": "Accesso e uscita si trovano in <link>Sicurezza</link>.",
       "addAddress": "Aggiungi indirizzo",
       "noAddresses": "Ancora nessun indirizzo.",
       "exportNotice": "La tua casella di posta è stata esportata da un amministratore il {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (account demo)",
     "accountsIntro": "Nel tuo Rave aggiungi qui Gmail, Outlook e altri account; la demo non può connettersi ad altri server.",
     "tabOff": "Nella demo è disattivato.",
-    "tabSignin": "Qui vedi le caselle con accesso a Rave in questo browser, accedi a un'altra ed esci.",
     "tabSecurity": "Qui cambi la password e gestisci l'accesso in due passaggi, le passkey e i dispositivi connessi.",
     "tabAccess": "Qui dai ad app, agenti IA e dispositivi l'accesso al tuo Rave senza la tua password, e vedi e revochi ciò che vi accede.",
     "tabNotifications": "Qui scegli cosa ti notifica (posta, chat, promemoria, bacheche), imposti Non disturbare e vedi i dispositivi che ricevono le notifiche.",

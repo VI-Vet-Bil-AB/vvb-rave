@@ -19,7 +19,7 @@
  * quick filters on the list.
  */
 
-import { normalizeSettingsTab } from "@/lib/settingsRegistry";
+import { LEGACY_SETTINGS_ANCHORS, normalizeSettingsTab } from "@/lib/settingsRegistry";
 import { parseQuickFilters, type QuickFilter } from "@/lib/quickFilters";
 import { notesPlaceFromPath } from "@/lib/notesPlace";
 
@@ -40,6 +40,8 @@ export interface UrlView {
   settingsTab: string | null;
   /** The settings tab's own state (a query string without "?"), or null. */
   settingsQuery: string | null;
+  /** A tab that became a section of another: the section's row to scroll to (read from the URL only). */
+  settingsAnchor?: string | null;
   /** Tasks view: the open list and task. */
   taskListId: number | null;
   taskId: string | null;
@@ -145,6 +147,7 @@ export function hashToView(hash: string): UrlView | null {
         viewMode: "settings",
         settingsTab: normalizeSettingsTab(decoded[1]),
         settingsQuery: decoded[1] && search ? search : null,
+        ...(decoded[1] && LEGACY_SETTINGS_ANCHORS[decoded[1]] ? { settingsAnchor: LEGACY_SETTINGS_ANCHORS[decoded[1]] } : {}),
       };
     case "contacts":
       return { ...DEFAULT_VIEW, viewMode: "contacts", contactId: decoded[1] || null };

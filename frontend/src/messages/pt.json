@@ -654,16 +654,14 @@
       "invalid": "1 a 3 algarismos, por exemplo 351"
     },
     "account": {
-      "title": "Login",
-      "description": "As caixas de e-mail conectadas ao Rave neste navegador, fazer login em outra e sair. Outras contas cujos e-mails chegam aqui ficam em Contas.",
       "accounts": "Conectadas aqui",
       "active": "Ativa",
-      "addAccount": "Fazer login em outra caixa de e-mail",
-      "session": "Sessão",
+      "addAccount": "Entrar em outra conta do Rave",
       "signOut": "Sair",
-      "signOutAllDescription": "Sai de todas as contas neste navegador. Outros dispositivos ficam em Segurança › Sessões.",
-      "signOutDescription": "Sai neste navegador. Outros dispositivos ficam em Segurança › Sessões.",
-      "signOutAll": "Sair de todas as contas"
+      "signOutAllDescription": "Sai de todas as contas neste navegador. Outros dispositivos ficam mais abaixo, em Sessões.",
+      "signOutDescription": "Sai neste navegador. Outros dispositivos ficam mais abaixo, em Sessões.",
+      "signOutAll": "Sair de todas as contas",
+      "sectionDescription": "As contas do Rave conectadas neste navegador. Outras contas cujo e-mail chega aqui ficam em Contas."
     },
     "password": {
       "title": "Senha",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Segurança",
       "loading": "Carregando configurações de segurança...",
-      "descriptionWithPassword": "Sua senha, a verificação em duas etapas e onde você está conectado.",
-      "description": "Verificação em duas etapas para o Rave e onde você está conectado.",
+      "descriptionWithPassword": "Quem está conectado aqui, sua senha, a autenticação em dois fatores e onde mais você está conectado.",
+      "description": "Quem está conectado aqui, a autenticação em dois fatores do Rave e onde mais você está conectado.",
       "signIn": "Login",
       "signInDescription": "A verificação em duas etapas protege só o seu login no Rave. Apps de e-mail (Mail do iOS, Thunderbird, ...) se conectam diretamente por IMAP e não são afetados.",
       "authenticatorApp": "App autenticador",
@@ -1221,7 +1219,6 @@
       "vacation": "Férias",
       "calendars": "Agendas",
       "contacts": "Contactos",
-      "signin": "Login",
       "security": "Segurança",
       "access": "Apps e acesso",
       "pgp": "Chaves PGP",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Conectadas aqui",
         "description": "Caixas de e-mail conectadas ao Rave neste navegador",
-        "keywords": "adicionar conta, trocar de conta, várias, fazer login"
+        "keywords": "adicionar conta, trocar de conta, várias, fazer login, sign-in, rave"
       },
       "signOut": {
         "label": "Sair",
-        "keywords": "sair, logout, desconectar, encerrar sessão"
+        "keywords": "sair, logout, desconectar, encerrar sessão, sign-in"
       },
       "shortcutSet": {
         "label": "Conjunto de atalhos",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Esta caixa de e-mail",
       "server": "Servidor: {host}",
       "signedIn": "Conectado",
-      "signInHint": "Fazer login e sair fica em <link>Login</link>.",
+      "signInHint": "Fazer login e sair fica em <link>Segurança</link>.",
       "addAddress": "Adicionar endereço",
       "noAddresses": "Nenhum endereço ainda.",
       "exportNotice": "Sua caixa de e-mail foi exportada por um administrador em {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (conta de demonstração)",
     "accountsIntro": "No seu próprio Rave, você adiciona aqui o Gmail, o Outlook e outras contas; a demonstração não pode se conectar a outros servidores.",
     "tabOff": "Isto está desativado na demonstração.",
-    "tabSignin": "Aqui você vê as caixas de correio conectadas ao Rave neste navegador, entra em outra e sai.",
     "tabSecurity": "Aqui você altera sua senha e gerencia o login em duas etapas, as passkeys e os dispositivos conectados.",
     "tabAccess": "Aqui você dá a apps, agentes de IA e dispositivos acesso ao seu Rave sem a sua senha, e vê e revoga o que tem acesso.",
     "tabNotifications": "Aqui escolhes o que te notifica (e-mail, chat, lembretes, quadros), defines Não incomodar e vês os dispositivos que recebem notificações.",

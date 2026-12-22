@@ -654,16 +654,14 @@
       "invalid": "1 à 3 chiffres, par exemple 33"
     },
     "account": {
-      "title": "Connexion",
-      "description": "Les boîtes aux lettres connectées à Rave dans ce navigateur, la connexion à une autre et la déconnexion. Les autres comptes dont les e-mails arrivent ici se trouvent sous Comptes.",
       "accounts": "Connectées ici",
       "active": "Active",
-      "addAccount": "Se connecter à une autre boîte aux lettres",
-      "session": "Session",
+      "addAccount": "Se connecter à un autre compte Rave",
       "signOut": "Se déconnecter",
-      "signOutAllDescription": "Déconnecte tous les comptes dans ce navigateur. Les autres appareils se trouvent sous Sécurité › Sessions.",
-      "signOutDescription": "Déconnecte ce navigateur. Les autres appareils se trouvent sous Sécurité › Sessions.",
-      "signOutAll": "Déconnecter tous les comptes"
+      "signOutAllDescription": "Déconnecte tous les comptes de ce navigateur. Les autres appareils se trouvent plus bas, sous Sessions.",
+      "signOutDescription": "Déconnecte ce navigateur. Les autres appareils se trouvent plus bas, sous Sessions.",
+      "signOutAll": "Déconnecter tous les comptes",
+      "sectionDescription": "Les comptes Rave connectés dans ce navigateur. Les autres comptes dont le courrier arrive ici se trouvent sous Comptes."
     },
     "password": {
       "title": "Mot de passe",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sécurité",
       "loading": "Chargement des paramètres de sécurité…",
-      "descriptionWithPassword": "Votre mot de passe, l’authentification à deux facteurs et les endroits où vous êtes connecté.",
-      "description": "L’authentification à deux facteurs pour Rave et les endroits où vous êtes connecté.",
+      "descriptionWithPassword": "Qui est connecté ici, votre mot de passe, l'authentification à deux facteurs et où vous êtes connecté ailleurs.",
+      "description": "Qui est connecté ici, l'authentification à deux facteurs de Rave et où vous êtes connecté ailleurs.",
       "signIn": "Connexion",
       "signInDescription": "L’authentification à deux facteurs protège uniquement votre connexion à Rave. Les applications de messagerie (Mail sur iOS, Thunderbird…) se connectent directement en IMAP et ne sont pas concernées.",
       "authenticatorApp": "Application d’authentification",
@@ -1221,7 +1219,6 @@
       "vacation": "Absence",
       "calendars": "Agendas",
       "contacts": "Contacts",
-      "signin": "Connexion",
       "security": "Sécurité",
       "access": "Apps et accès",
       "pgp": "Clés PGP",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Connectées ici",
         "description": "Boîtes aux lettres connectées à Rave dans ce navigateur",
-        "keywords": "ajouter un compte, changer de compte, plusieurs, se connecter"
+        "keywords": "ajouter un compte, changer de compte, plusieurs, se connecter, sign-in, rave"
       },
       "signOut": {
         "label": "Se déconnecter",
-        "keywords": "déconnexion, se déconnecter, quitter"
+        "keywords": "déconnexion, se déconnecter, quitter, sign-in"
       },
       "shortcutSet": {
         "label": "Jeu de raccourcis",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Cette boîte aux lettres",
       "server": "Serveur : {host}",
       "signedIn": "Connecté",
-      "signInHint": "La connexion et la déconnexion se trouvent sous <link>Connexion</link>.",
+      "signInHint": "La connexion et la déconnexion se trouvent sous <link>Sécurité</link>.",
       "addAddress": "Ajouter une adresse",
       "noAddresses": "Aucune adresse pour l’instant.",
       "exportNotice": "Votre boîte aux lettres a été exportée par un administrateur le {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (compte de démo)",
     "accountsIntro": "Dans votre propre Rave, vous ajoutez ici Gmail, Outlook et d'autres comptes ; la démo ne peut pas se connecter à d'autres serveurs.",
     "tabOff": "C'est désactivé dans la démo.",
-    "tabSignin": "Ici, vous voyez les boîtes connectées à Rave dans ce navigateur, vous vous connectez à une autre et vous vous déconnectez.",
     "tabSecurity": "Ici, vous changez votre mot de passe et gérez la connexion en deux étapes, les passkeys et les appareils connectés.",
     "tabAccess": "Ici, vous donnez à des apps, des agents IA et des appareils l'accès à votre Rave sans votre mot de passe, et voyez et révoquez ce qui y a accès.",
     "tabNotifications": "Ici, vous choisissez ce qui vous notifie (e-mails, discussions, rappels, tableaux), réglez Ne pas déranger et voyez les appareils qui reçoivent les notifications.",

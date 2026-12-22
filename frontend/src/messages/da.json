@@ -654,16 +654,14 @@
       "invalid": "1 til 3 cifre, fx 45"
     },
     "account": {
-      "title": "Login",
-      "description": "Postkasserne, der er logget ind på Rave i denne browser, login på en anden og log ud. Andre konti, hvis mail kommer hertil, findes under Konti.",
       "accounts": "Logget ind her",
       "active": "Aktiv",
-      "addAccount": "Log ind på en anden postkasse",
-      "session": "Session",
+      "addAccount": "Log ind på en anden Rave-konto",
       "signOut": "Log ud",
-      "signOutAllDescription": "Logger alle konti ud i denne browser. Andre enheder findes under Sikkerhed › Sessioner.",
-      "signOutDescription": "Logger ud i denne browser. Andre enheder findes under Sikkerhed › Sessioner.",
-      "signOutAll": "Log ud af alle konti"
+      "signOutAllDescription": "Logger alle konti ud i denne browser. Andre enheder findes under Sessioner længere nede.",
+      "signOutDescription": "Logger ud i denne browser. Andre enheder findes under Sessioner længere nede.",
+      "signOutAll": "Log ud af alle konti",
+      "sectionDescription": "De Rave-konti, denne browser er logget ind på. Andre konti, hvis mail kommer hertil, findes under Konti."
     },
     "password": {
       "title": "Adgangskode",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Sikkerhed",
       "loading": "Indlæser sikkerhedsindstillinger…",
-      "descriptionWithPassword": "Din adgangskode, totrinsbekræftelse, og hvor du er logget ind.",
-      "description": "Totrinsbekræftelse for Rave, og hvor du er logget ind.",
+      "descriptionWithPassword": "Hvem der er logget ind her, din adgangskode, totrinsbekræftelse, og hvor du ellers er logget ind.",
+      "description": "Hvem der er logget ind her, totrinsbekræftelse til Rave, og hvor du ellers er logget ind.",
       "signIn": "Login",
       "signInDescription": "Totrinsbekræftelse beskytter kun dit login på Rave. Mailapps (iOS Mail, Thunderbird, …) forbinder direkte via IMAP og påvirkes ikke.",
       "authenticatorApp": "Godkendelsesapp",
@@ -1221,7 +1219,6 @@
       "vacation": "Ferie",
       "calendars": "Kalendere",
       "contacts": "Kontakter",
-      "signin": "Login",
       "security": "Sikkerhed",
       "access": "Apps og adgang",
       "pgp": "PGP-nøgler",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Logget ind her",
         "description": "Postkasser, der er logget ind på Rave i denne browser",
-        "keywords": "tilføj konto, skift konto, flere, log ind"
+        "keywords": "tilføj konto, skift konto, flere, log ind, sign-in, rave"
       },
       "signOut": {
         "label": "Log ud",
-        "keywords": "log ud, logout, afmeld"
+        "keywords": "log ud, logout, afmeld, sign-in"
       },
       "shortcutSet": {
         "label": "Genvejssæt",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Denne postkasse",
       "server": "Server: {host}",
       "signedIn": "Logget ind",
-      "signInHint": "Login og log ud findes under <link>Login</link>.",
+      "signInHint": "Login og log ud findes under <link>Sikkerhed</link>.",
       "addAddress": "Tilføj adresse",
       "noAddresses": "Ingen adresser endnu.",
       "exportNotice": "Din postkasse blev eksporteret af en administrator {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (demokonto)",
     "accountsIntro": "I din egen Rave tilføjer du Gmail, Outlook og andre konti her; demoen kan ikke forbinde til andre servere.",
     "tabOff": "Dette er slået fra i demoen.",
-    "tabSignin": "Her ser du de postkasser, der er logget ind i Rave i denne browser, logger ind i en anden og logger ud.",
     "tabSecurity": "Her skifter du adgangskode og administrerer totrinslogin, adgangsnøgler og loggede enheder.",
     "tabAccess": "Her giver du apps, AI-agenter og enheder adgang til din Rave uden din adgangskode, og ser og tilbagekalder det, der har adgang.",
     "tabNotifications": "Her vælger du, hvad der giver dig notifikationer (mail, chat, påmindelser, tavler), indstiller Forstyr ikke og ser de enheder, der får notifikationer.",

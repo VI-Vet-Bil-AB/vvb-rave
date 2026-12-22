@@ -654,16 +654,14 @@
       "invalid": "1 tot 3 cijfers, zoals 31"
     },
     "account": {
-      "title": "Inloggen",
-      "description": "De mailboxen die in deze browser bij Rave zijn ingelogd, inloggen bij een andere en uitloggen. Andere accounts waarvan de e-mail hier binnenkomt, staan onder Accounts.",
       "accounts": "Hier ingelogd",
       "active": "Actief",
-      "addAccount": "Inloggen bij een andere mailbox",
-      "session": "Sessie",
+      "addAccount": "Inloggen op een ander Rave-account",
       "signOut": "Uitloggen",
-      "signOutAllDescription": "Logt elk account in deze browser uit. Andere apparaten staan onder Beveiliging › Sessies.",
-      "signOutDescription": "Logt uit in deze browser. Andere apparaten staan onder Beveiliging › Sessies.",
-      "signOutAll": "Uitloggen bij alle accounts"
+      "signOutAllDescription": "Logt alle accounts in deze browser uit. Andere apparaten staan hieronder bij Sessies.",
+      "signOutDescription": "Logt uit in deze browser. Andere apparaten staan hieronder bij Sessies.",
+      "signOutAll": "Uitloggen bij alle accounts",
+      "sectionDescription": "De Rave-accounts waarop deze browser is ingelogd. Andere accounts waarvan de mail hier binnenkomt, staan onder Accounts."
     },
     "password": {
       "title": "Wachtwoord",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Beveiliging",
       "loading": "Beveiligingsinstellingen laden...",
-      "descriptionWithPassword": "Je wachtwoord, tweestapsverificatie en waar je bent ingelogd.",
-      "description": "Tweestapsverificatie voor Rave, en waar je bent ingelogd.",
+      "descriptionWithPassword": "Wie hier is ingelogd, je wachtwoord, tweestapsverificatie en waar je nog meer bent ingelogd.",
+      "description": "Wie hier is ingelogd, tweestapsverificatie voor Rave en waar je nog meer bent ingelogd.",
       "signIn": "Inloggen",
       "signInDescription": "Tweestapsverificatie beschermt alleen het inloggen bij Rave. E-mailapps (iOS Mail, Thunderbird, ...) maken rechtstreeks verbinding via IMAP en worden niet beïnvloed.",
       "authenticatorApp": "Authenticator-app",
@@ -1221,7 +1219,6 @@
       "vacation": "Afwezigheid",
       "calendars": "Agenda's",
       "contacts": "Contacten",
-      "signin": "Inloggen",
       "security": "Beveiliging",
       "access": "Apps & toegang",
       "pgp": "PGP-sleutels",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Hier ingelogd",
         "description": "Mailboxen die in deze browser bij Rave zijn ingelogd",
-        "keywords": "account toevoegen, account wisselen, meerdere, inloggen"
+        "keywords": "account toevoegen, account wisselen, meerdere, inloggen, sign-in, rave"
       },
       "signOut": {
         "label": "Uitloggen",
-        "keywords": "uitloggen, afmelden, log out"
+        "keywords": "uitloggen, afmelden, log out, sign-in"
       },
       "shortcutSet": {
         "label": "Sneltoetsenset",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Deze mailbox",
       "server": "Server: {host}",
       "signedIn": "Ingelogd",
-      "signInHint": "In- en uitloggen vind je onder <link>Inloggen</link>.",
+      "signInHint": "In- en uitloggen vind je onder <link>Beveiliging</link>.",
       "addAddress": "Adres toevoegen",
       "noAddresses": "Nog geen adressen.",
       "exportNotice": "Je mailbox is op {date} door een beheerder geëxporteerd.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (demo-account)",
     "accountsIntro": "In je eigen Rave voeg je hier Gmail, Outlook en andere accounts toe; de demo kan geen verbinding maken met andere servers.",
     "tabOff": "Dit staat uit in de demo.",
-    "tabSignin": "Hier zie je de mailboxen die in deze browser bij Rave zijn ingelogd, log je in bij een andere en log je uit.",
     "tabSecurity": "Hier wijzig je je wachtwoord en beheer je inloggen in twee stappen, passkeys en ingelogde apparaten.",
     "tabAccess": "Hier geef je apps, AI-agents en apparaten toegang tot je Rave zonder je wachtwoord, en zie en trek je in wat toegang heeft.",
     "tabNotifications": "Hier kies je waarvan je meldingen krijgt (e-mail, chat, herinneringen, borden), stel je Niet storen in en zie je de apparaten die meldingen krijgen.",

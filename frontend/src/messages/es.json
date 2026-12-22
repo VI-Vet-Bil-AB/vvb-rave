@@ -654,16 +654,14 @@
       "invalid": "De 1 a 3 cifras, por ejemplo 34"
     },
     "account": {
-      "title": "Inicio de sesión",
-      "description": "Los buzones con sesión iniciada en Rave en este navegador, iniciar sesión en otro y cerrar sesión. Las otras cuentas cuyo correo llega aquí están en Cuentas.",
       "accounts": "Sesión iniciada aquí",
       "active": "Activa",
-      "addAccount": "Iniciar sesión en otro buzón",
-      "session": "Sesión",
+      "addAccount": "Iniciar sesión en otra cuenta de Rave",
       "signOut": "Cerrar sesión",
-      "signOutAllDescription": "Cierra la sesión de todas las cuentas en este navegador. Los otros dispositivos están en Seguridad › Sesiones.",
-      "signOutDescription": "Cierra la sesión en este navegador. Los otros dispositivos están en Seguridad › Sesiones.",
-      "signOutAll": "Cerrar sesión en todas las cuentas"
+      "signOutAllDescription": "Cierra la sesión de todas las cuentas en este navegador. Los otros dispositivos están más abajo, en Sesiones.",
+      "signOutDescription": "Cierra la sesión en este navegador. Los otros dispositivos están más abajo, en Sesiones.",
+      "signOutAll": "Cerrar sesión en todas las cuentas",
+      "sectionDescription": "Las cuentas de Rave con sesión iniciada en este navegador. Las demás cuentas cuyo correo llega aquí están en Cuentas."
     },
     "password": {
       "title": "Contraseña",
@@ -851,8 +849,8 @@
     "security": {
       "title": "Seguridad",
       "loading": "Cargando configuración de seguridad...",
-      "descriptionWithPassword": "Tu contraseña, la autenticación de dos factores y dónde tienes la sesión iniciada.",
-      "description": "Autenticación de dos factores para Rave y dónde tienes la sesión iniciada.",
+      "descriptionWithPassword": "Quién ha iniciado sesión aquí, tu contraseña, la autenticación en dos pasos y dónde más has iniciado sesión.",
+      "description": "Quién ha iniciado sesión aquí, la autenticación en dos pasos de Rave y dónde más has iniciado sesión.",
       "signIn": "Inicio de sesión",
       "signInDescription": "La autenticación de dos factores solo protege tu inicio de sesión en Rave. Las aplicaciones de correo (Mail de iOS, Thunderbird, ...) se conectan directamente por IMAP y no se ven afectadas.",
       "authenticatorApp": "Aplicación de autenticación",
@@ -1221,7 +1219,6 @@
       "vacation": "Vacaciones",
       "calendars": "Calendarios",
       "contacts": "Contactos",
-      "signin": "Inicio de sesión",
       "security": "Seguridad",
       "access": "Apps y acceso",
       "pgp": "Claves PGP",
@@ -1536,11 +1533,11 @@
       "accounts": {
         "label": "Sesión iniciada aquí",
         "description": "Buzones con sesión iniciada en Rave en este navegador",
-        "keywords": "añadir cuenta, cambiar de cuenta, varias, iniciar sesión"
+        "keywords": "añadir cuenta, cambiar de cuenta, varias, iniciar sesión, sign-in, rave"
       },
       "signOut": {
         "label": "Cerrar sesión",
-        "keywords": "salir, desconectar, cerrar sesión"
+        "keywords": "salir, desconectar, cerrar sesión, sign-in"
       },
       "shortcutSet": {
         "label": "Conjunto de atajos",
@@ -2116,7 +2113,7 @@
       "thisMailbox": "Este buzón",
       "server": "Servidor: {host}",
       "signedIn": "Sesión iniciada",
-      "signInHint": "Iniciar y cerrar sesión está en <link>Inicio de sesión</link>.",
+      "signInHint": "Iniciar y cerrar sesión está en <link>Seguridad</link>.",
       "addAddress": "Añadir dirección",
       "noAddresses": "Aún no hay direcciones.",
       "exportNotice": "Un administrador exportó tu buzón el {date}.",
@@ -5779,7 +5776,6 @@
     "receivesDemo": "{name} (cuenta de demostración)",
     "accountsIntro": "En tu propio Rave añades aquí Gmail, Outlook y otras cuentas; la demo no puede conectarse a otros servidores.",
     "tabOff": "Esto está desactivado en la demo.",
-    "tabSignin": "Aquí ves los buzones con sesión iniciada en Rave en este navegador, inicias sesión en otro y cierras sesión.",
     "tabSecurity": "Aquí cambias tu contraseña y gestionas el inicio de sesión en dos pasos, las llaves de acceso y los dispositivos conectados.",
     "tabAccess": "Aquí das a apps, agentes de IA y dispositivos acceso a tu Rave sin tu contraseña, y ves y revocas lo que tiene acceso.",
     "tabNotifications": "Aquí eliges qué te notifica (correo, chat, recordatorios, tableros), ajustas No molestar y ves los dispositivos que reciben notificaciones.",

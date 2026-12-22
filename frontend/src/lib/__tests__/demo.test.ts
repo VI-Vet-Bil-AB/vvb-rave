@@ -13,10 +13,9 @@ describe("public demo (DEMO_MODE)", () => {
     expect(localizeApiError({ code: "DEMO_LIMIT", message: "x" })).toBe("Demons gräns är nådd. Försök igen senare.");
   });
 
-  it("lists the sign-in, security and notification tabs (they explain themselves there)", () => {
+  it("lists the security and notification tabs (they explain themselves there)", () => {
     const demo = (r: SettingsRequirement) => r !== "pgp" && r !== "admin" && r !== "fetch_accounts";
     const tabs = availableGroups(demo).flatMap((g) => g.tabs.map((t) => t.id));
-    expect(tabs).toContain("signin");
     expect(tabs).toContain("security");
     expect(tabs).toContain("notifications");
     // Archiving a folder as tags is found too: the section shows it disabled.
