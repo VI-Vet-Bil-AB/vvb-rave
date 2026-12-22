@@ -11,6 +11,8 @@ export type { FileVersionsResponse } from "./generated/FileVersionsResponse";
 export type { FilesUsage } from "./generated/FilesUsage";
 export type { FilesSettings } from "./generated/FilesSettings";
 export type { FilesSettingsBody } from "./generated/FilesSettingsBody";
+export type { ScanFolder } from "./generated/ScanFolder";
+export type { ScanFolderInput } from "./generated/ScanFolderInput";
 export type { FileSourceMessage } from "./generated/FileSourceMessage";
 export type { MailAttachmentItem } from "./generated/MailAttachmentItem";
 export type { MailAttachmentGroup } from "./generated/MailAttachmentGroup";
