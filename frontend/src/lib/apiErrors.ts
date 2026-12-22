@@ -199,6 +199,8 @@ export const SERVER_ERROR_KEYS = {
   FILES_MOVE_INTO_ITSELF: "filesMoveIntoItself",
   FILES_IN_TRASH: "filesInTrash",
   FILES_DUPLICATE: "filesDuplicate",
+  FILES_RETAINED: "filesRetained",
+  FILES_RETENTION_FOLDER_ONLY: "filesRetentionFolderOnly",
   FILES_NOT_IN_TRASH: "filesNotInTrash",
   FILES_QUOTA_EXCEEDED: "filesQuotaExceeded",
   FILES_TOO_LARGE: "filesTooLarge",

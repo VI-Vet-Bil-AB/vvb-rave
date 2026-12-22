@@ -2145,6 +2145,16 @@
         "label": "Legg til en utgående server (SMTP)",
         "description": "En adresse som sender via Mailgun, leverandøren din eller en annen SMTP-server",
         "keywords": "smtp, utgående server, send via, send som, ekstern smtp, legg til server"
+      },
+      "filesRetention": {
+        "label": "Oppbevaringslåser",
+        "description": "Mapper som beholder filene sine i årevis",
+        "keywords": "oppbevaring, behold i år, regnskap, bokføring, arkiv, kvitteringer, lås, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplikater",
+        "description": "Den samme filen lagt til to ganger",
+        "keywords": "duplikat, samme fil, kopi, finnes allerede, duplicate"
       }
     },
     "mailbox": {
@@ -2763,7 +2773,14 @@
       "revokeAndRemoveUser": "Tilbakekall og fjern bruker",
       "invitationRevokedUserRemoved": "Invitasjonen til {login} er tilbakekalt og brukerkontoen fjernet.",
       "invitationRevokedUserKept": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi den har vært i bruk (logget inn eller har data).",
-      "invitationRevokedUserKeptUnchecked": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi Rave ikke kunne sjekke om den har vært i bruk."
+      "invitationRevokedUserKeptUnchecked": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi Rave ikke kunne sjekke om den har vært i bruk.",
+      "retentionLocks": "Oppbevaringslåser",
+      "retentionLocksTitle": "Oppbevaringslåser for {login}",
+      "retentionLocksDescription": "Mapper som beholder filene sine i et antall år. Når en lås oppheves, kan brukeren slette filene igjen; det vises i aktivitetsloggen deres.",
+      "retentionLocksEmpty": "Ingen mappe har en oppbevaringslås.",
+      "liftRetention": "Opphev",
+      "confirmLiftRetention": "Oppheve oppbevaringslåsen på {path} for {login}? Filene kan da slettes.",
+      "retentionLiftedToast": "Oppbevaringslåsen på {path} er opphevet"
     },
     "appTokens": {
       "title": "App-tokener",
@@ -3501,7 +3518,15 @@
       "scans": "Skanninger og bilder av dokumenter",
       "searchablePdf": "Gjør skanninger søkbare",
       "searchablePdfHint": "Når Rave leser teksten i en skanning eller et bilde av et dokument, lagres den som en PDF du kan søke i og kopiere tekst fra, som en ny versjon: sidene ser like ut, med teksten på. Et bilde blir en PDF (kvittering.jpg blir kvittering.pdf). Originalen blir værende som versjonen før og beholdes for godt; gjenopprett den for å få den tilbake. Gjelder filer som legges til eller endres etter at dette er slått på.",
-      "searchablePdfNoOcr": "Krever tekstgjenkjenning (OCR), som er slått av på denne serveren: ingenting lages før en administrator slår den på."
+      "searchablePdfNoOcr": "Krever tekstgjenkjenning (OCR), som er slått av på denne serveren: ingenting lages før en administrator slår den på.",
+      "archive": "Regnskap og arkiver",
+      "retention": "Oppbevaringslåser",
+      "retentionHint": "Mapper som beholder filene sine i et antall år. Still det inn i detaljene til en mappe (Behold filer…).",
+      "retentionNone": "Ingen mappe har en oppbevaringslås.",
+      "retentionSince": "siden {date}",
+      "retentionInTrash": "i papirkurven",
+      "duplicates": "Duplikater",
+      "duplicatesHint": "Når du laster opp eller lagrer en fil som Filer allerede har (samme innhold), sier Rave hvor den ligger og spør før en kopi til legges til. Filterregler og importer hopper over slike filer og teller dem. Via WebDAV lagres en kopi som bedt om, som på en hvilken som helst disk."
     },
     "activity": {
       "title": "Aktivitet",
@@ -3544,7 +3569,8 @@
         "quiet": "Stille sjekker",
         "invitations": "Invitasjoner",
         "calendarMail": "Kalendersvar",
-        "newAccess": "Ny tilgang"
+        "newAccess": "Ny tilgang",
+        "fileRetention": "Oppbevaringslås"
       },
       "triggers": {
         "auto": "automatisk",
@@ -3553,7 +3579,8 @@
         "retry": "nytt forsøk",
         "resume": "gjenopptatt",
         "localMove": "du flyttet den her",
-        "settings": "kontoinnstillinger"
+        "settings": "kontoinnstillinger",
+        "admin": "en administrator"
       },
       "outcomes": {
         "ok": "Ferdig",
@@ -3605,7 +3632,11 @@
         "calendarRefused": "{method} ikke fra riktig avsender, ignorert",
         "calendarStale": "{method} eldre enn kalenderen, ignorert",
         "calendarIgnored": "{method} ignorert",
-        "newAccess": "Type: {kind}"
+        "newAccess": "Type: {kind}",
+        "retentionSet": "Behold filer i {years, plural, one {# år} other {# år}}",
+        "retentionChanged": "Fra {from} til {to} år",
+        "retentionOff": "Slått av (var {from} år)",
+        "retentionLifted": "Opphevet av en administrator (var {from} år)"
       },
       "retention": {
         "title": "Historikk",
@@ -4797,7 +4828,9 @@
       "mailImportNoRoom": "Det er ikke nok plass til dette: på serverens disk for filen, eller i postkassen din for e-posten i den.",
       "mailImportBusy": "En annen e-postimport pågår. Bare én kjører om gangen; stopp den eller vent til den er ferdig.",
       "mailImportUpload": "Opplastingen gikk ikke gjennom. Velg filen på nytt for å fortsette der den stoppet.",
-      "filesDuplicate": "Finnes allerede i Filer: {detail}"
+      "filesDuplicate": "Finnes allerede i Filer: {detail}",
+      "filesRetained": "En oppbevaringslås beholder dette til {detail}: det kan ikke slettes eller flyttes ut av mappen før da.",
+      "filesRetentionFolderOnly": "Bare en mappe kan beholde filene sine i et antall år."
     }
   },
   "compose": {
@@ -7345,7 +7378,28 @@
     "linkToFileHint": "En lenke til filen i Filer åpner den slik den er da, også etter senere endringer; Legg ved lagrer filen i notatet slik den er nå",
     "pickFile": "Velg en fil i Filer",
     "pickConfirm": "Velg",
-    "saveAnyway": "Lagre likevel"
+    "saveAnyway": "Lagre likevel",
+    "keptByRetention": "{count, plural, one {# element blir liggende i papirkurven: en oppbevaringslås beholder det} other {# elementer blir liggende i papirkurven: en oppbevaringslås beholder dem}}",
+    "retention": {
+      "title": "Oppbevaringslås",
+      "none": "Ingen oppbevaringslås",
+      "keptYears": "{years, plural, one {Beholder filer i # år} other {Beholder filer i # år}}",
+      "set": "Behold filer…",
+      "change": "Endre",
+      "lockedHint": "Filer her kan ikke slettes eller flyttes ut av mappen før slutten av året de ble lagt til, pluss disse årene. Å gi nytt navn og nye versjoner går fint.",
+      "heldUntil": "Beholdes av en oppbevaringslås til {date}",
+      "dialogTitle": "Oppbevaringslås for {name}",
+      "dialogDescription": "Behold innholdet i mappen, undermapper også, i et antall år, slik regnskapsregler krever.",
+      "off": "Ingen oppbevaringslås",
+      "keepFor": "Behold filer i et antall år",
+      "years": "År (1 til 30)",
+      "rules": "Hver fil beholdes til slutten av året den ble lagt til, pluss disse årene: en kvittering lagt til i mars 2026 med 7 år beholdes til og med 2033. Frem til da kan den ikke slettes, flyttes ut av mappen eller få eldre versjoner fjernet. Å gi nytt navn og nye versjoner går fint.",
+      "shorterNeedsPassword": "Kortere tid eller ingen lås ber om passordet ditt igjen, og endringen vises i aktivitetsloggen din.",
+      "setToast": "{name} beholder filene sine i {years, plural, one {# år} other {# år}}",
+      "offToast": "Oppbevaringslåsen på {name} er slått av",
+      "reauthTitle": "Bekreft at det er deg",
+      "reauthDescription": "Skriv inn passordet ditt igjen, og det andre trinnet hvis du har et, for å beholde filer kortere tid. Du blir ikke spurt igjen på ti minutter."
+    }
   },
   "imageMenu": {
     "label": "Bilde",

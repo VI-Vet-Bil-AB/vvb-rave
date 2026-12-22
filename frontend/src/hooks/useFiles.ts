@@ -332,9 +332,12 @@ export const useTrashFiles = () => useFilesMutation((ids: number[]) => each(ids,
 
 export const useRestoreFiles = () => useFilesMutation((ids: number[]) => each(ids, (id) => apiPost(`/files/${id}/restore`, {})));
 
-/** Delete for good: the given items of the trash, or all of it. */
+/**
+ * Delete for good: the given items of the trash, or all of it. `kept`: what
+ * a retention lock holds stays when everything is emptied.
+ */
 export const useEmptyFileTrash = () =>
-  useFilesMutation((ids?: number[]) => apiPost("/files/trash/empty", ids ? { ids } : {}));
+  useFilesMutation((ids?: number[]) => apiPost<{ removed: number; kept?: number }>("/files/trash/empty", ids ? { ids } : {}));
 
 export const useFileTag = () =>
   useFilesMutation(({ ids, tagId, on }: { ids: number[]; tagId: string; on: boolean }) =>

@@ -2,23 +2,27 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FilesSettings } from "../FilesSettings";
-import type { FilesSettings as Settings } from "@/types/files";
+import type { LockedFolder, FilesSettings as Settings } from "@/types/files";
 
-const { state, mutate } = vi.hoisted(() => ({
-  state: { data: undefined as Settings | undefined },
+const { state, mutate, setFilesPlace } = vi.hoisted(() => ({
+  state: { data: undefined as Settings | undefined, locks: [] as LockedFolder[] },
   mutate: vi.fn(),
+  setFilesPlace: vi.fn(),
 }));
 
 vi.mock("@/hooks/useFiles", () => ({
   useFilesSettings: () => ({ data: state.data }),
   useUpdateFilesSettings: () => ({ mutate, isPending: false }),
 }));
+vi.mock("@/hooks/useFileRetention", () => ({ useRetentionLocks: () => ({ data: state.locks, isLoading: false, error: null }) }));
+vi.mock("@/stores/useUiStore", () => ({ useUiStore: (pick: (s: { setFilesPlace: typeof setFilesPlace }) => unknown) => pick({ setFilesPlace }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("FilesSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.data = undefined;
+    state.locks = [];
   });
 
   it("waits for the settings before the switch can be used", () => {
@@ -54,4 +58,24 @@ describe("FilesSettings", () => {
     const { container } = render(<FilesSettings />);
     expect(container.querySelector("#setting-searchable-pdf")).toBeTruthy();
   });
+
+  it("lists the folders with a retention lock and opens one", () => {
+    state.data = { searchable_pdf: false, ocr: true };
+    const { container, rerender } = render(<FilesSettings />);
+    expect(screen.getByTestId("retention-none")).toBeTruthy();
+    expect(container.querySelector("#setting-files-retention")).toBeTruthy();
+    expect(container.querySelector("#setting-files-duplicates")).toBeTruthy();
+    state.locks = [
+      { folder_id: 7, path: "Bookkeeping/2026", years: 7, set_at: 1_770_000_000, trashed: false },
+      { folder_id: 9, path: "Old", years: 10, set_at: 0, trashed: true },
+    ];
+    rerender(<FilesSettings />);
+    expect(screen.getByText("Bookkeeping/2026")).toBeTruthy();
+    expect(screen.getByText(/Keeps files for 10 years · in the trash/)).toBeTruthy();
+    const open = screen.getAllByRole("button", { name: "Open" });
+    expect(open).toHaveLength(1);
+    fireEvent.click(open[0]);
+    expect(setFilesPlace).toHaveBeenCalledWith("7", true);
+  });
+
 });

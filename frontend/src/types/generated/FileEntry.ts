@@ -56,4 +56,15 @@ snippet?: string,
  * `[start, end)` of the matched words in `snippet`, in UTF-16 code
  * units.
  */
-snippet_highlights?: Array<[number, number]>, };
+snippet_highlights?: Array<[number, number]>, 
+/**
+ * A folder's own retention lock: keep what is in it this many years
+ * after the end of the year each file was added.
+ */
+retention_years?: number, 
+/**
+ * A file a retention lock holds: until then (seconds since the epoch)
+ * it cannot be deleted, moved out of its locked folder or have versions
+ * removed.
+ */
+held_until?: number, };

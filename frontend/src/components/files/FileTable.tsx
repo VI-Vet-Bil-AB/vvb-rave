@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Highlighted } from "@/components/mail/Highlighted";
 import type { FileEntry, FileSort } from "@/types/files";
 import type { MessageTag } from "@/types/generated/MessageTag";
+import { RetentionMark } from "./FolderRetention";
 import { FileTags, FileTypeIcon, fileDate, fileSize, useFileTypeLabel } from "./parts";
 
 /** An action on an item: in its ⋯ menu (a sheet on phones). */
@@ -512,6 +513,7 @@ export function FileTable({
                           >
                             {item.name}
                           </button>
+                          <RetentionMark item={item} />
                           {!isMobile && <FileTags tags={item.tags} className="hidden shrink flex-nowrap overflow-hidden xl:flex" />}
                         </div>
                         {(isMobile || (showPath && item.path)) && (

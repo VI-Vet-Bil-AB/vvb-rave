@@ -55,6 +55,11 @@ pub mod codes {
     /// The same bytes are a live file already (`detail`: its path); see
     /// [`super::duplicate_response`].
     pub const DUPLICATE: &str = "FILES_DUPLICATE";
+    /// A folder's retention lock holds the file (`detail`: until which day,
+    /// `YYYY-MM-DD`): not deleted, moved out or its versions removed.
+    pub const RETAINED: &str = "FILES_RETAINED";
+    /// Only for a folder: a file has no retention lock of its own.
+    pub const RETENTION_FOLDER_ONLY: &str = "FILES_RETENTION_FOLDER_ONLY";
 }
 
 /// An error with its code, so a `detail` (a name, a path) can be added.
@@ -73,6 +78,10 @@ pub(crate) fn files_error(e: FilesError) -> AppError {
         FilesError::NotInTrash => status(StatusCode::BAD_REQUEST, codes::NOT_IN_TRASH, "Not in the trash (restore the folder it is in)"),
         FilesError::OverQuota => status(StatusCode::INSUFFICIENT_STORAGE, codes::QUOTA_EXCEEDED, "Your files are at their quota"),
         FilesError::TooLarge => status(StatusCode::PAYLOAD_TOO_LARGE, codes::TOO_LARGE, "The file is too large"),
+        FilesError::Retained(until) => {
+            let day = crate::files::retention_lock::day(until);
+            status(StatusCode::LOCKED, codes::RETAINED, format!("Kept by a folder's retention lock until {day}")).with_detail(day)
+        }
         FilesError::Db(e) => AppError::InternalError(format!("Files: {e}")),
     }
 }
@@ -235,6 +244,17 @@ pub struct FileEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub snippet_highlights: Option<Vec<[u32; 2]>>,
+    /// A folder's own retention lock: keep what is in it this many years
+    /// after the end of the year each file was added.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub retention_years: Option<u32>,
+    /// A file a retention lock holds: until then (seconds since the epoch)
+    /// it cannot be deleted, moved out of its locked folder or have versions
+    /// removed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub held_until: Option<i64>,
 }
 
 /// `chat:<account>/<room>/<event>` (room IDs hold no `/`; an event ID may).
@@ -287,7 +307,27 @@ pub(crate) fn entry(f: FileRow, tags: Vec<MessageTag>, cipher: &FolderCipher) ->
         path: None,
         snippet: None,
         snippet_highlights: None,
+        retention_years: None,
+        held_until: None,
     }
+}
+
+/// The retention lock of each entry: a folder's own years, until when a
+/// file is held (nothing to do when no folder has a lock).
+pub(crate) fn add_retention(conn: &Connection, items: &mut [FileEntry]) -> fdb::R<()> {
+    let mut holds = crate::files::retention_lock::Holds::load(conn)?;
+    if holds.is_empty() {
+        return Ok(());
+    }
+    let now = crate::files::now();
+    for f in items.iter_mut() {
+        if f.kind == fdb::KIND_FOLDER {
+            f.retention_years = holds.own(f.id).map(|l| l.years);
+        } else {
+            f.held_until = holds.file_held_until(conn, f.parent_id, &f.name, f.created_at, now)?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn cipher(session: &SessionState) -> FolderCipher {
@@ -297,7 +337,9 @@ pub(crate) fn cipher(session: &SessionState) -> FolderCipher {
 /// Rows with their tags, as entries.
 pub(crate) fn entries(conn: &Connection, rows: Vec<FileRow>, cipher: &FolderCipher) -> fdb::R<Vec<FileEntry>> {
     let mut tags = fdb::tags_of(conn, &rows.iter().map(|f| f.id).collect::<Vec<_>>())?;
-    Ok(rows.into_iter().map(|f| { let t = tags.remove(&f.id).unwrap_or_default(); entry(f, t, cipher) }).collect())
+    let mut out: Vec<FileEntry> = rows.into_iter().map(|f| { let t = tags.remove(&f.id).unwrap_or_default(); entry(f, t, cipher) }).collect();
+    add_retention(conn, &mut out)?;
+    Ok(out)
 }
 
 pub(crate) fn one(conn: &Connection, f: FileRow, cipher: &FolderCipher) -> fdb::R<FileEntry> {
@@ -622,7 +664,9 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
                 let t = tags.remove(&f.id).unwrap_or_default();
                 FileEntry { path, ..entry(f, t, &cipher) }
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let mut items = items;
+        add_retention(c, &mut items)?;
         Ok((FileItemsResponse { items, total }, text_matched))
     })
     .await?;

@@ -2145,6 +2145,16 @@
         "label": "Aggiungi un server in uscita (SMTP)",
         "description": "Un indirizzo che invia tramite Mailgun, il tuo provider o un altro server SMTP",
         "keywords": "smtp, server in uscita, invia tramite, invia come, smtp esterno, aggiungi server"
+      },
+      "filesRetention": {
+        "label": "Blocchi di conservazione",
+        "description": "Cartelle che conservano i file per anni",
+        "keywords": "conservazione, conserva per anni, contabilità, archivio, ricevute, blocco, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplicati",
+        "description": "Lo stesso file aggiunto due volte",
+        "keywords": "duplicato, stesso file, copia, già presente, duplicate"
       }
     },
     "mailbox": {
@@ -2763,7 +2773,14 @@
       "revokeAndRemoveUser": "Revoca e rimuovi utente",
       "invitationRevokedUserRemoved": "Invito per {login} revocato e account utente rimosso.",
       "invitationRevokedUserKept": "Invito per {login} revocato. L'account utente è stato mantenuto perché è già stato usato (accesso effettuato o dati presenti).",
-      "invitationRevokedUserKeptUnchecked": "Invito per {login} revocato. L'account utente è stato mantenuto perché Rave non ha potuto verificare se è già stato usato."
+      "invitationRevokedUserKeptUnchecked": "Invito per {login} revocato. L'account utente è stato mantenuto perché Rave non ha potuto verificare se è già stato usato.",
+      "retentionLocks": "Blocchi di conservazione",
+      "retentionLocksTitle": "Blocchi di conservazione di {login}",
+      "retentionLocksDescription": "Cartelle che conservano i file per un numero di anni. Togliendo un blocco l’utente può di nuovo eliminare quei file; lo vede nel suo registro attività.",
+      "retentionLocksEmpty": "Nessuna cartella ha un blocco di conservazione.",
+      "liftRetention": "Togli",
+      "confirmLiftRetention": "Togliere il blocco di conservazione su {path} per {login}? I suoi file potranno essere eliminati.",
+      "retentionLiftedToast": "Blocco di conservazione su {path} tolto"
     },
     "appTokens": {
       "title": "Token per app",
@@ -3501,7 +3518,15 @@
       "scans": "Scansioni e foto di documenti",
       "searchablePdf": "Rendi ricercabili le scansioni",
       "searchablePdfHint": "Quando Rave legge il testo di una scansione o della foto di un documento, lo salva come PDF in cui puoi cercare e copiare testo, come nuova versione: le pagine restano uguali, con il testo sopra. Una foto diventa un PDF (ricevuta.jpg diventa ricevuta.pdf). L’originale resta come versione precedente, conservata per sempre; ripristinala per riaverlo. Vale per i file aggiunti o modificati dopo l’attivazione.",
-      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva."
+      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva.",
+      "archive": "Contabilità e archivi",
+      "retention": "Blocchi di conservazione",
+      "retentionHint": "Cartelle che conservano i loro file per un numero di anni. Si imposta nei dettagli di una cartella (Conserva i file…).",
+      "retentionNone": "Nessuna cartella ha un blocco di conservazione.",
+      "retentionSince": "dal {date}",
+      "retentionInTrash": "nel cestino",
+      "duplicates": "Duplicati",
+      "duplicatesHint": "Quando carichi o salvi un file che File ha già (lo stesso contenuto), Rave dice dov’è e chiede prima di aggiungere una seconda copia. Le regole dei filtri e le importazioni saltano questi file e li contano. Via WebDAV la copia richiesta viene salvata, come su qualsiasi disco."
     },
     "activity": {
       "title": "Attività",
@@ -3544,7 +3569,8 @@
         "quiet": "Controlli tranquilli",
         "invitations": "Inviti",
         "calendarMail": "Risposte del calendario",
-        "newAccess": "Nuovo accesso"
+        "newAccess": "Nuovo accesso",
+        "fileRetention": "Blocco di conservazione"
       },
       "triggers": {
         "auto": "automatico",
@@ -3553,7 +3579,8 @@
         "retry": "nuovo tentativo",
         "resume": "ripreso",
         "localMove": "l'hai spostato qui",
-        "settings": "impostazioni dell'account"
+        "settings": "impostazioni dell'account",
+        "admin": "un amministratore"
       },
       "outcomes": {
         "ok": "Fatto",
@@ -3605,7 +3632,11 @@
         "calendarRefused": "{method} non dal mittente giusto, ignorato",
         "calendarStale": "{method} più vecchio del calendario, ignorato",
         "calendarIgnored": "{method} ignorato",
-        "newAccess": "Tipo: {kind}"
+        "newAccess": "Tipo: {kind}",
+        "retentionSet": "Conserva i file per {years, plural, one {# anno} other {# anni}}",
+        "retentionChanged": "Da {from} a {to} anni",
+        "retentionOff": "Disattivato (era {from} anni)",
+        "retentionLifted": "Tolto da un amministratore (era {from} anni)"
       },
       "retention": {
         "title": "Cronologia",
@@ -4797,7 +4828,9 @@
       "mailImportNoRoom": "Non c’è abbastanza spazio: sul disco del server per il file, o nella tua casella per la sua posta.",
       "mailImportBusy": "È in corso un’altra importazione di posta. Se ne esegue una alla volta; fermala o attendi che finisca.",
       "mailImportUpload": "Il caricamento non è andato a buon fine. Scegli di nuovo il file per riprendere da dove si era fermato.",
-      "filesDuplicate": "Già in File: {detail}"
+      "filesDuplicate": "Già in File: {detail}",
+      "filesRetained": "Un blocco di conservazione lo trattiene fino al {detail}: prima non può essere eliminato né spostato fuori dalla cartella.",
+      "filesRetentionFolderOnly": "Solo una cartella può conservare i suoi file per un numero di anni."
     }
   },
   "compose": {
@@ -7345,7 +7378,28 @@
     "linkToFileHint": "Un collegamento al file in File lo apre com’è in quel momento, anche dopo modifiche successive; Allega conserva il file nella nota com’è ora",
     "pickFile": "Scegli un file in File",
     "pickConfirm": "Scegli",
-    "saveAnyway": "Salva comunque"
+    "saveAnyway": "Salva comunque",
+    "keptByRetention": "{count, plural, one {# elemento resta nel cestino: un blocco di conservazione lo trattiene} other {# elementi restano nel cestino: un blocco di conservazione li trattiene}}",
+    "retention": {
+      "title": "Blocco di conservazione",
+      "none": "Nessun blocco di conservazione",
+      "keptYears": "{years, plural, one {Conserva i file per # anno} other {Conserva i file per # anni}}",
+      "set": "Conserva i file…",
+      "change": "Cambia",
+      "lockedHint": "I file qui non possono essere eliminati né spostati fuori dalla cartella fino alla fine dell’anno in cui sono stati aggiunti, più questi anni. Rinominare e nuove versioni vanno bene.",
+      "heldUntil": "Conservato da un blocco di conservazione fino al {date}",
+      "dialogTitle": "Blocco di conservazione per {name}",
+      "dialogDescription": "Conserva il contenuto di questa cartella, sottocartelle comprese, per un numero di anni, come chiedono le regole contabili.",
+      "off": "Nessun blocco di conservazione",
+      "keepFor": "Conserva i file per un numero di anni",
+      "years": "Anni (da 1 a 30)",
+      "rules": "Ogni file è conservato fino alla fine dell’anno in cui è stato aggiunto, più questi anni: una ricevuta aggiunta a marzo 2026 con 7 anni è conservata fino a tutto il 2033. Fino ad allora non può essere eliminato, spostato fuori dalla cartella o privato delle versioni precedenti. Rinominare e nuove versioni vanno bene.",
+      "shorterNeedsPassword": "Un periodo più breve o nessun blocco richiede di nuovo la password, e la modifica compare nel registro attività.",
+      "setToast": "{name} conserva i suoi file per {years, plural, one {# anno} other {# anni}}",
+      "offToast": "Blocco di conservazione di {name} disattivato",
+      "reauthTitle": "Conferma che sei tu",
+      "reauthDescription": "Inserisci di nuovo la password, e il secondo passaggio se ne hai uno, per conservare i file per meno tempo. Non ti verrà richiesto di nuovo per dieci minuti."
+    }
   },
   "imageMenu": {
     "label": "Immagine",

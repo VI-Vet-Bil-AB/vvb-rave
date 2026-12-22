@@ -453,15 +453,18 @@ async fn removing<T: Send + 'static>(
 /// `POST /api/files/trash/empty` (body optional): delete for good.
 pub async fn empty_trash(Extension(session): Extension<SessionState>, services: AppServices, body: axum::body::Bytes) -> Result<Response, AppError> {
     let only = optional_json::<EmptyTrashBody>(&body)?.ids;
-    let removed = removing(&services, &session, move |c| {
+    let all = only.is_none();
+    let (removed, left) = removing(&services, &session, move |c| {
         let before = fdb::list_trash(c)?.len();
         let gone = fdb::empty_trash(c, only.as_deref())?;
         let after = fdb::list_trash(c)?.len();
-        Ok((before - after, gone))
+        Ok(((before - after, after), gone))
     })
     .await?;
     publish(&services, &session, vec![TRASH], Vec::new()).await;
-    Ok(Json(serde_json::json!({ "removed": removed })).into_response())
+    // `kept`: what a retention lock holds stays when everything is emptied.
+    let kept = if all { left } else { 0 };
+    Ok(Json(serde_json::json!({ "removed": removed, "kept": kept })).into_response())
 }
 
 // ---------------------------------------------------------------------------

@@ -2145,6 +2145,16 @@
         "label": "Postausgangsserver hinzufügen (SMTP)",
         "description": "Eine Adresse, die über Mailgun, deinen Anbieter oder einen anderen SMTP-Server sendet",
         "keywords": "SMTP, Postausgangsserver, senden über, senden als, externer SMTP, Server hinzufügen"
+      },
+      "filesRetention": {
+        "label": "Aufbewahrungssperren",
+        "description": "Ordner, die ihre Dateien jahrelang aufbewahren",
+        "keywords": "aufbewahrung, jahre aufbewahren, buchhaltung, buchführung, archiv, belege, sperre, aufbewahrungsfrist, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplikate",
+        "description": "Dieselbe Datei zweimal hinzugefügt",
+        "keywords": "duplikat, doppelt, gleiche datei, kopie, schon vorhanden, duplicate"
       }
     },
     "mailbox": {
@@ -2763,7 +2773,14 @@
       "revokeAndRemoveUser": "Widerrufen und Benutzer entfernen",
       "invitationRevokedUserRemoved": "Einladung für {login} widerrufen und Benutzerkonto entfernt.",
       "invitationRevokedUserKept": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil es bereits verwendet wurde (angemeldet oder mit Daten).",
-      "invitationRevokedUserKeptUnchecked": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil Rave nicht prüfen konnte, ob es bereits verwendet wurde."
+      "invitationRevokedUserKeptUnchecked": "Einladung für {login} widerrufen. Das Benutzerkonto wurde behalten, weil Rave nicht prüfen konnte, ob es bereits verwendet wurde.",
+      "retentionLocks": "Aufbewahrungssperren",
+      "retentionLocksTitle": "Aufbewahrungssperren von {login}",
+      "retentionLocksDescription": "Ordner, die ihre Dateien eine Anzahl Jahre aufbewahren. Wird eine Sperre aufgehoben, kann der Benutzer diese Dateien wieder löschen; er sieht es in seinem Aktivitätsprotokoll.",
+      "retentionLocksEmpty": "Kein Ordner hat eine Aufbewahrungssperre.",
+      "liftRetention": "Aufheben",
+      "confirmLiftRetention": "Aufbewahrungssperre für {path} von {login} aufheben? Die Dateien können dann gelöscht werden.",
+      "retentionLiftedToast": "Aufbewahrungssperre für {path} aufgehoben"
     },
     "appTokens": {
       "title": "App-Tokens",
@@ -3501,7 +3518,15 @@
       "scans": "Scans und Fotos von Dokumenten",
       "searchablePdf": "Scans durchsuchbar machen",
       "searchablePdfHint": "Wenn Rave den Text eines Scans oder eines Fotos eines Dokuments liest, speichert es ihn als PDF, in dem du suchen und Text kopieren kannst, als neue Version: Die Seiten sehen gleich aus, mit dem Text darauf. Ein Foto wird zum PDF (beleg.jpg wird beleg.pdf). Das Original bleibt als vorherige Version dauerhaft erhalten; stelle es wieder her, um es zurückzubekommen. Für Dateien, die hinzugefügt oder geändert werden, nachdem dies eingeschaltet ist.",
-      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet."
+      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet.",
+      "archive": "Buchhaltung und Archive",
+      "retention": "Aufbewahrungssperren",
+      "retentionHint": "Ordner, die ihre Dateien eine Anzahl Jahre aufbewahren. Einzustellen in den Details eines Ordners (Dateien aufbewahren…).",
+      "retentionNone": "Kein Ordner hat eine Aufbewahrungssperre.",
+      "retentionSince": "seit {date}",
+      "retentionInTrash": "im Papierkorb",
+      "duplicates": "Duplikate",
+      "duplicatesHint": "Wenn du eine Datei hochlädst oder speicherst, die Dateien schon hat (gleicher Inhalt), sagt Rave, wo sie liegt, und fragt, bevor eine zweite Kopie dazukommt. Filterregeln und Importe überspringen solche Dateien und zählen sie. Über WebDAV wird eine Kopie wie gewünscht gespeichert, wie auf jedem Laufwerk."
     },
     "activity": {
       "title": "Aktivität",
@@ -3544,7 +3569,8 @@
         "quiet": "Ruhige Prüfungen",
         "invitations": "Einladungen",
         "calendarMail": "Kalenderantworten",
-        "newAccess": "Neuer Zugriff"
+        "newAccess": "Neuer Zugriff",
+        "fileRetention": "Aufbewahrungssperre"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3553,7 +3579,8 @@
         "retry": "neuer Versuch",
         "resume": "fortgesetzt",
         "localMove": "Sie haben sie hier verschoben",
-        "settings": "Kontoeinstellungen"
+        "settings": "Kontoeinstellungen",
+        "admin": "ein Administrator"
       },
       "outcomes": {
         "ok": "Erledigt",
@@ -3605,7 +3632,11 @@
         "calendarRefused": "{method} nicht vom richtigen Absender, ignoriert",
         "calendarStale": "{method} älter als der Kalender, ignoriert",
         "calendarIgnored": "{method} ignoriert",
-        "newAccess": "Art: {kind}"
+        "newAccess": "Art: {kind}",
+        "retentionSet": "Dateien {years, plural, one {# Jahr} other {# Jahre}} aufbewahren",
+        "retentionChanged": "Von {from} auf {to} Jahre",
+        "retentionOff": "Ausgeschaltet (war {from} Jahre)",
+        "retentionLifted": "Von einem Administrator aufgehoben (war {from} Jahre)"
       },
       "retention": {
         "title": "Verlauf",
@@ -4797,7 +4828,9 @@
       "mailImportNoRoom": "Dafür ist nicht genug Platz: auf der Festplatte des Servers für die Datei oder in deinem Postfach für ihre E-Mails.",
       "mailImportBusy": "Ein anderer E-Mail-Import läuft. Es läuft immer nur einer; halte ihn an oder warte, bis er fertig ist.",
       "mailImportUpload": "Der Upload ist nicht durchgegangen. Wähle die Datei erneut aus, um dort weiterzumachen, wo er stehen geblieben ist.",
-      "filesDuplicate": "Schon in Dateien: {detail}"
+      "filesDuplicate": "Schon in Dateien: {detail}",
+      "filesRetained": "Eine Aufbewahrungssperre hält dies bis {detail}: Bis dahin kann es nicht gelöscht oder aus dem Ordner verschoben werden.",
+      "filesRetentionFolderOnly": "Nur ein Ordner kann seine Dateien eine Anzahl Jahre aufbewahren."
     }
   },
   "compose": {
@@ -7345,7 +7378,28 @@
     "linkToFileHint": "Ein Link auf die Datei in Dateien öffnet sie so, wie sie dann ist, auch nach späteren Änderungen; Anhängen behält die Datei in der Notiz, wie sie jetzt ist",
     "pickFile": "Datei in Dateien auswählen",
     "pickConfirm": "Auswählen",
-    "saveAnyway": "Trotzdem speichern"
+    "saveAnyway": "Trotzdem speichern",
+    "keptByRetention": "{count, plural, one {# Element bleibt im Papierkorb: eine Aufbewahrungssperre hält es} other {# Elemente bleiben im Papierkorb: eine Aufbewahrungssperre hält sie}}",
+    "retention": {
+      "title": "Aufbewahrungssperre",
+      "none": "Keine Aufbewahrungssperre",
+      "keptYears": "{years, plural, one {Bewahrt Dateien # Jahr auf} other {Bewahrt Dateien # Jahre auf}}",
+      "set": "Dateien aufbewahren…",
+      "change": "Ändern",
+      "lockedHint": "Dateien hier können bis zum Ende des Jahres, in dem sie hinzugefügt wurden, plus diese Jahre nicht gelöscht oder aus dem Ordner verschoben werden. Umbenennen und neue Versionen gehen.",
+      "heldUntil": "Durch eine Aufbewahrungssperre aufbewahrt bis {date}",
+      "dialogTitle": "Aufbewahrungssperre für {name}",
+      "dialogDescription": "Bewahrt den Inhalt dieses Ordners samt Unterordnern eine Anzahl Jahre auf, wie es Buchführungsregeln verlangen.",
+      "off": "Keine Aufbewahrungssperre",
+      "keepFor": "Dateien eine Anzahl Jahre aufbewahren",
+      "years": "Jahre (1 bis 30)",
+      "rules": "Jede Datei wird bis zum Ende des Jahres, in dem sie hinzugefügt wurde, plus diese Jahre aufbewahrt: Ein im März 2026 hinzugefügter Beleg mit 7 Jahren bleibt bis Ende 2033. Bis dahin kann sie nicht gelöscht, aus dem Ordner verschoben oder um ältere Versionen gekürzt werden. Umbenennen und neue Versionen gehen.",
+      "shorterNeedsPassword": "Eine kürzere Zeit oder keine Sperre fragt erneut nach deinem Passwort, und die Änderung steht in deinem Aktivitätsprotokoll.",
+      "setToast": "{name} bewahrt seine Dateien {years, plural, one {# Jahr} other {# Jahre}} auf",
+      "offToast": "Aufbewahrungssperre für {name} ausgeschaltet",
+      "reauthTitle": "Bestätige, dass du es bist",
+      "reauthDescription": "Gib dein Passwort erneut ein, und deinen zweiten Schritt, falls du einen hast, um Dateien kürzer aufzubewahren. Zehn Minuten lang wirst du nicht erneut gefragt."
+    }
   },
   "imageMenu": {
     "label": "Bild",

@@ -2145,6 +2145,16 @@
         "label": "Add an outgoing server (SMTP)",
         "description": "An address that sends through Mailgun, your provider or another SMTP server",
         "keywords": "smtp, outgoing server, send through, send as, external smtp, add server"
+      },
+      "filesRetention": {
+        "label": "Retention locks",
+        "description": "Folders that keep their files for years",
+        "keywords": "retention, keep for years, bookkeeping, accounting, archive, receipts, lock, legal hold"
+      },
+      "filesDuplicates": {
+        "label": "Duplicates",
+        "description": "The same file added twice",
+        "keywords": "duplicate, same file, copy, already in files, dedupe"
       }
     },
     "mailbox": {
@@ -2763,7 +2773,14 @@
       "revokeAndRemoveUser": "Revoke and remove user",
       "invitationRevokedUserRemoved": "Invitation for {login} revoked and the user account removed.",
       "invitationRevokedUserKept": "Invitation for {login} revoked. The user account was kept because it has been used (signed in or has data).",
-      "invitationRevokedUserKeptUnchecked": "Invitation for {login} revoked. The user account was kept because Rave could not check whether it has been used."
+      "invitationRevokedUserKeptUnchecked": "Invitation for {login} revoked. The user account was kept because Rave could not check whether it has been used.",
+      "retentionLocks": "Retention locks",
+      "retentionLocksTitle": "Retention locks of {login}",
+      "retentionLocksDescription": "Folders that keep their files for a number of years. Lifting a lock lets the user delete those files again; they see it in their Activity log.",
+      "retentionLocksEmpty": "No folder has a retention lock.",
+      "liftRetention": "Lift",
+      "confirmLiftRetention": "Lift the retention lock on {path} for {login}? Its files can then be deleted.",
+      "retentionLiftedToast": "Retention lock on {path} lifted"
     },
     "appTokens": {
       "title": "App tokens",
@@ -3501,7 +3518,15 @@
       "scans": "Scans and photos of documents",
       "searchablePdf": "Make scans searchable",
       "searchablePdfHint": "When Rave reads the text of a scan or a photo of a document, it saves it as a PDF you can search and copy text from, as a new version: the pages look the same, with the text on them. A photo becomes a PDF (receipt.jpg becomes receipt.pdf). The original stays as the version before, kept for good; restore it to get it back. For files added or changed after this is turned on.",
-      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on."
+      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on.",
+      "archive": "Bookkeeping and archives",
+      "retention": "Retention locks",
+      "retentionHint": "Folders that keep their files for a number of years. Set one in a folder's details (Keep files…).",
+      "retentionNone": "No folder has a retention lock.",
+      "retentionSince": "since {date}",
+      "retentionInTrash": "in the trash",
+      "duplicates": "Duplicates",
+      "duplicatesHint": "When you upload or save a file Files already has (the same bytes), Rave says where it is and asks before adding a second copy. Filter rules and imports skip such files and count them. Over WebDAV a copy is saved as asked, as on any drive."
     },
     "activity": {
       "title": "Activity",
@@ -3544,7 +3569,8 @@
         "quiet": "Quiet checks",
         "invitations": "Invitations",
         "calendarMail": "Calendar replies",
-        "newAccess": "New access"
+        "newAccess": "New access",
+        "fileRetention": "Retention lock"
       },
       "triggers": {
         "auto": "automatic",
@@ -3553,7 +3579,8 @@
         "retry": "retry",
         "resume": "resumed",
         "localMove": "you moved it here",
-        "settings": "account settings"
+        "settings": "account settings",
+        "admin": "an administrator"
       },
       "outcomes": {
         "ok": "Done",
@@ -3605,7 +3632,11 @@
         "calendarRefused": "{method} not from the right sender, ignored",
         "calendarStale": "{method} older than the calendar, ignored",
         "calendarIgnored": "{method} ignored",
-        "newAccess": "Type: {kind}"
+        "newAccess": "Type: {kind}",
+        "retentionSet": "Keep files for {years, plural, one {# year} other {# years}}",
+        "retentionChanged": "From {from} to {to} years",
+        "retentionOff": "Turned off (was {from} years)",
+        "retentionLifted": "Lifted by an administrator (was {from} years)"
       },
       "retention": {
         "title": "History",
@@ -4797,7 +4828,9 @@
       "mailImportNoRoom": "There is not enough room for this: on the server's disk for the file, or in your mailbox for its mail.",
       "mailImportBusy": "Another mail import is running. One runs at a time; stop it or wait until it is done.",
       "mailImportUpload": "The upload did not go through. Choose the file again to go on where it stopped.",
-      "filesDuplicate": "Already in Files: {detail}"
+      "filesDuplicate": "Already in Files: {detail}",
+      "filesRetained": "A retention lock keeps this until {detail}: it can't be deleted or moved out of its folder before then.",
+      "filesRetentionFolderOnly": "Only a folder can keep its files for a number of years."
     }
   },
   "compose": {
@@ -7345,7 +7378,28 @@
     "linkToFileHint": "A link to the file in Files opens it as it is then, also after later changes; Attach keeps the file in the note as it is now",
     "pickFile": "Choose a file in Files",
     "pickConfirm": "Choose",
-    "saveAnyway": "Save anyway"
+    "saveAnyway": "Save anyway",
+    "keptByRetention": "{count, plural, one {# item stays in the trash: a retention lock keeps it} other {# items stay in the trash: a retention lock keeps them}}",
+    "retention": {
+      "title": "Retention lock",
+      "none": "No retention lock",
+      "keptYears": "{years, plural, one {Keeps files for # year} other {Keeps files for # years}}",
+      "set": "Keep files…",
+      "change": "Change",
+      "lockedHint": "Files here can't be deleted or moved out of the folder until the end of the year they were added, plus these years. Renaming and new versions are fine.",
+      "heldUntil": "Kept by a retention lock until {date}",
+      "dialogTitle": "Retention lock for {name}",
+      "dialogDescription": "Keep what is in this folder, its subfolders included, for a number of years, as bookkeeping rules ask.",
+      "off": "No retention lock",
+      "keepFor": "Keep files for a number of years",
+      "years": "Years (1 to 30)",
+      "rules": "Each file is kept until the end of the year it was added, plus these years: a receipt added in March 2026 with 7 years is kept through 2033. Until then it can't be deleted, moved out of the folder or have older versions removed. Renaming and new versions are fine.",
+      "shorterNeedsPassword": "A shorter time or no lock asks for your password again, and the change shows in your Activity log.",
+      "setToast": "{name} keeps its files for {years, plural, one {# year} other {# years}}",
+      "offToast": "Retention lock on {name} turned off",
+      "reauthTitle": "Confirm it is you",
+      "reauthDescription": "Enter your password again, and your second step if you have one, to keep files for a shorter time. You will not be asked again for ten minutes."
+    }
   },
   "imageMenu": {
     "label": "Picture",
