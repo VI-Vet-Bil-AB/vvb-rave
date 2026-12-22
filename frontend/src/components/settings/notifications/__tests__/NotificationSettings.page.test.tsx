@@ -246,6 +246,21 @@ describe("Settings → Notifications", () => {
     expect(typeof puts()[0].dnd.tz).toBe("string");
     expect(await screen.findByText("Overnight")).toBeTruthy();
   });
+
+  it("mutes everything for an hour, says until when, and unmutes now", async () => {
+    const { puts } = setup();
+    const before = Date.now();
+    fireEvent.click(await screen.findByTestId("dnd-mute-hour"));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    const until = puts()[0].dnd.until as number;
+    expect(until - before).toBeGreaterThanOrEqual(3_600_000);
+    expect(until - before).toBeLessThan(3_660_000);
+    const row = document.getElementById("setting-mute-everything")!;
+    await waitFor(() => expect(within(row).getByText(/^Muted until /)).toBeTruthy());
+    fireEvent.click(screen.getByTestId("dnd-unmute-now"));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1].dnd.until).toBe(0);
+  });
 });
 
 describe("quiet hours kept in this browser", () => {

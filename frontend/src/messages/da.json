@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Ingen notifikationer på nogen enhed mellem disse tidspunkter. Kalenderpåmindelser kommer stadig.",
       "doNotDisturbRow": "På alle dine enheder, i kalenderens tidszone",
       "doNotDisturbImported": "Forstyr ikke gælder nu alle dine enheder",
+      "muteEverything": "Gør alt lydløst et stykke tid",
+      "muteEverythingDescription": "Alle enheder, fra nu af, også uden for tidspunkterne ovenfor. Kalenderpåmindelser kommer stadig.",
       "rows": {
         "mailComesBack": "Udsat mail og påmindelser om manglende svar giver en notifikation, når de kommer tilbage.",
         "mutedConversations": "Lydløse samtaler ({count})",

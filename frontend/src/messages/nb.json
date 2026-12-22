@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Ingen varsler på noen enhet mellom disse tidene. Kalenderpåminnelser kommer likevel.",
       "doNotDisturbRow": "På alle enhetene dine, i kalenderens tidssone",
       "doNotDisturbImported": "Ikke forstyrr gjelder nå alle enhetene dine",
+      "muteEverything": "Demp alt en stund",
+      "muteEverythingDescription": "Alle enheter, fra nå av, også utenfor tidene over. Kalenderpåminnelser kommer likevel.",
       "rows": {
         "mailComesBack": "Utsatt e-post og påminnelser om manglende svar varsler når de kommer tilbake.",
         "mutedConversations": "Dempede samtaler ({count})",

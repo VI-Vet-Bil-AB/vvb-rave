@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Inga aviseringar på någon enhet mellan tiderna. Kalenderpåminnelser kommer ändå.",
       "doNotDisturbRow": "På alla dina enheter, i kalenderns tidszon",
       "doNotDisturbImported": "Stör ej gäller nu alla dina enheter",
+      "muteEverything": "Tysta allt en stund",
+      "muteEverythingDescription": "Alla enheter, från och med nu, även utanför tiderna ovan. Kalenderpåminnelser kommer ändå.",
       "rows": {
         "mailComesBack": "Snoozad e-post och påminnelser om uteblivna svar aviserar när de kommer tillbaka.",
         "mutedConversations": "Tystade konversationer ({count})",

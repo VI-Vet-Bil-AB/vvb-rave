@@ -2153,7 +2153,7 @@ mod tests {
             assert_eq!(all.map(|x| allowed(&p, x, None, now)), all.map(|x| x != k), "{k:?} alone off");
         }
         // 23:00 UTC is in a 22–07 window; reminders still come.
-        let quiet = NotificationPreferences { dnd: Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None }, ..Default::default() };
+        let quiet = NotificationPreferences { dnd: Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None, until: None }, ..Default::default() };
         assert_eq!(all.map(|k| allowed(&quiet, k, None, now)), [false, false, true, false, false]);
         // In New York it is 18:00: not quiet there.
         assert!(all.iter().all(|k| allowed(&quiet, *k, Some("America/New_York"), now)));
@@ -2227,7 +2227,7 @@ mod tests {
             reminders_enabled: Some(true),
             boards_enabled: Some(true),
             notices_enabled: Some(true),
-            dnd: Some(db::notification_preferences::DndChange { on: Some(true), start: Some("00:00".into()), end: Some("23:59".into()), tz: None }),
+            dnd: Some(db::notification_preferences::DndChange { on: Some(true), start: Some("00:00".into()), end: Some("23:59".into()), tz: None, until: None }),
             ..Default::default()
         })
         .await

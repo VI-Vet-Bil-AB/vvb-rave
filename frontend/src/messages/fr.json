@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Aucune notification sur aucun appareil entre ces heures. Les rappels d’agenda arrivent quand même.",
       "doNotDisturbRow": "Sur tous vos appareils, dans le fuseau horaire de votre agenda",
       "doNotDisturbImported": "Ne pas déranger s’applique désormais à tous vos appareils",
+      "muteEverything": "Tout mettre en sourdine un moment",
+      "muteEverythingDescription": "Tous les appareils, dès maintenant, même en dehors des heures ci-dessus. Les rappels d’agenda arrivent quand même.",
       "rows": {
         "mailComesBack": "Les e-mails en attente et les rappels de relance notifient quand ils reviennent.",
         "mutedConversations": "Conversations ignorées ({count})",

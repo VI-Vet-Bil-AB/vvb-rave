@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Ninguna notificación en ningún dispositivo entre estas horas. Los recordatorios del calendario siguen llegando.",
       "doNotDisturbRow": "En todos tus dispositivos, en la zona horaria de tu calendario",
       "doNotDisturbImported": "No molestar se aplica ahora a todos tus dispositivos",
+      "muteEverything": "Silenciar todo un rato",
+      "muteEverythingDescription": "Todos los dispositivos, desde ahora, también fuera de las horas de arriba. Los recordatorios del calendario siguen llegando.",
       "rows": {
         "mailComesBack": "El correo pospuesto y los recordatorios de seguimiento notifican cuando vuelven.",
         "mutedConversations": "Conversaciones silenciadas ({count})",

@@ -114,7 +114,8 @@ pub enum Kind {
 /// Do not disturb: no notifications on any device between `start` and `end`
 /// (local "HH:MM"; overnight when `start` is later than `end`), in the
 /// calendar's time zone, else `tz` (the browser's when it was saved), else
-/// UTC.
+/// UTC; and, whether that is on or not, until `until` ("Mute everything for
+/// a while").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Dnd {
     pub on: bool,
@@ -122,13 +123,19 @@ pub struct Dnd {
     pub end: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tz: Option<String>,
+    /// Quiet until then (Unix ms), on top of the window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<i64>,
 }
 
 impl Default for Dnd {
     fn default() -> Self {
-        Dnd { on: false, start: "22:00".to_string(), end: "08:00".to_string(), tz: None }
+        Dnd { on: false, start: "22:00".to_string(), end: "08:00".to_string(), tz: None, until: None }
     }
 }
+
+/// The furthest ahead "Mute everything for a while" may reach.
+const MAX_UNTIL_MS: i64 = 8 * 24 * 3_600_000;
 
 /// "HH:MM" (24 h) as minutes after midnight.
 fn minutes(hhmm: &str) -> Option<u32> {
@@ -155,6 +162,9 @@ impl Dnd {
     /// saved zone) when known, else in the zone saved with the window, else UTC.
     pub fn quiet_at(&self, calendar_tz: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
         use chrono::Timelike;
+        if self.until.is_some_and(|u| now.timestamp_millis() < u) {
+            return true;
+        }
         if !self.on {
             return false;
         }
@@ -175,6 +185,9 @@ pub struct DndChange {
     pub end: Option<String>,
     /// The browser's time zone (`Intl…timeZone`); one that is not known is left out.
     pub tz: Option<String>,
+    /// Mute everything until then (Unix ms, at most 8 days ahead); 0 or a
+    /// time gone by ends it.
+    pub until: Option<i64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -267,6 +280,13 @@ fn changed_dnd(mut dnd: Dnd, change: &DndChange) -> Result<Dnd, NotifyPrefsError
     }
     if let Some(tz) = crate::db::calendar::valid_time_zone(change.tz.as_deref()) {
         dnd.tz = Some(tz);
+    }
+    if let Some(until) = change.until {
+        let now = chrono::Utc::now().timestamp_millis();
+        if until > now + MAX_UNTIL_MS {
+            return Err(NotifyPrefsError::invalid("dnd.until", until));
+        }
+        dnd.until = (until > now).then_some(until);
     }
     Ok(dnd)
 }
@@ -576,7 +596,7 @@ mod tests {
         assert!(!Dnd::default().on && !get_preferences(&conn).unwrap().dnd_saved);
         let change = |c: DndChange| update_preferences(&conn, &UpdateNotificationPreferences { dnd: Some(c), ..Default::default() });
         let p = change(DndChange { on: Some(true), start: Some("23:30".into()), tz: Some("Europe/Stockholm".into()), ..Default::default() }).unwrap();
-        assert_eq!(p.dnd, Dnd { on: true, start: "23:30".into(), end: "08:00".into(), tz: Some("Europe/Stockholm".into()) });
+        assert_eq!(p.dnd, Dnd { on: true, start: "23:30".into(), end: "08:00".into(), tz: Some("Europe/Stockholm".into()), until: None });
         assert!(p.dnd_saved);
         let p = change(DndChange { end: Some("07:15".into()), tz: Some("Not/AZone".into()), ..Default::default() }).unwrap();
         assert_eq!((p.dnd.on, p.dnd.end.as_str(), p.dnd.tz.as_deref()), (true, "07:15", Some("Europe/Stockholm")), "an unknown zone is left out");
@@ -590,10 +610,10 @@ mod tests {
     #[test]
     fn do_not_disturb_covers_overnight_and_same_day_windows_in_the_users_zone() {
         let at = |h: u32, m: u32| h * 60 + m;
-        let night = Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None };
+        let night = Dnd { on: true, start: "22:00".into(), end: "07:00".into(), tz: None, until: None };
         assert!(night.covers(at(22, 0)) && night.covers(at(23, 59)) && night.covers(at(0, 0)) && night.covers(at(6, 59)));
         assert!(!night.covers(at(7, 0)) && !night.covers(at(21, 59)) && !night.covers(at(12, 0)));
-        let day = Dnd { on: true, start: "09:00".into(), end: "17:00".into(), tz: None };
+        let day = Dnd { on: true, start: "09:00".into(), end: "17:00".into(), tz: None, until: None };
         assert!(day.covers(at(9, 0)) && day.covers(at(16, 59)));
         assert!(!day.covers(at(17, 0)) && !day.covers(at(8, 59)) && !day.covers(at(23, 0)));
         assert!(!Dnd { start: "08:00".into(), end: "08:00".into(), ..night.clone() }.covers(at(8, 0)), "empty");
@@ -607,6 +627,27 @@ mod tests {
         assert!(saved.quiet_at(None, now), "the zone saved with it");
         assert!(!saved.quiet_at(Some("UTC"), now), "the calendar's zone first");
         assert!(!saved.quiet_at(Some("America/New_York"), now), "16:30 there");
+
+        // Muted for a while: quiet until then, also with the window off.
+        let ms = now.timestamp_millis();
+        let a_while = Dnd { on: false, until: Some(ms + 60_000), ..night.clone() };
+        assert!(a_while.quiet_at(None, now));
+        assert!(!Dnd { until: Some(ms), ..a_while.clone() }.quiet_at(None, now), "ended");
+    }
+
+    #[test]
+    fn mute_everything_for_a_while_is_saved_ended_and_kept_within_a_week() {
+        let conn = open_test_db();
+        let change = |until: i64| update_preferences(&conn, &UpdateNotificationPreferences { dnd: Some(DndChange { until: Some(until), ..Default::default() }), ..Default::default() });
+        let now = chrono::Utc::now().timestamp_millis();
+        let p = change(now + 3_600_000).unwrap();
+        assert_eq!(p.dnd.until, Some(now + 3_600_000));
+        assert!(!p.dnd.on, "the window stays as it was");
+        assert!(p.dnd.quiet_at(None, chrono::Utc::now()));
+        assert_eq!(change(0).unwrap().dnd.until, None, "Unmute now");
+        let e = change(now + 30 * 24 * 3_600_000).unwrap_err();
+        assert!(matches!(e, NotifyPrefsError::Invalid { field: "dnd.until", .. }));
+        assert_eq!(change(now - 1).unwrap().dnd.until, None, "a time gone by ends it");
     }
 
     #[test]

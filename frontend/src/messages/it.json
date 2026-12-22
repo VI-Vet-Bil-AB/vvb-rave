@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Nessuna notifica su nessun dispositivo tra questi orari. I promemoria del calendario arrivano comunque.",
       "doNotDisturbRow": "Su tutti i tuoi dispositivi, nel fuso orario del tuo calendario",
       "doNotDisturbImported": "Non disturbare ora vale per tutti i tuoi dispositivi",
+      "muteEverything": "Silenzia tutto per un po’",
+      "muteEverythingDescription": "Tutti i dispositivi, da adesso, anche fuori dagli orari qui sopra. I promemoria del calendario arrivano comunque.",
       "rows": {
         "mailComesBack": "La posta posticipata e i promemoria di risposta notificano quando tornano.",
         "mutedConversations": "Conversazioni silenziate ({count})",

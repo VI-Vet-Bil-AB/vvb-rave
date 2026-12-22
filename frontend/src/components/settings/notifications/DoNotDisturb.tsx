@@ -6,7 +6,10 @@ import { Switch } from "@/components/ui/switch";
 import { DateTimeField } from "@/components/shared/DateTimeField";
 import type { DoNotDisturbChange, NotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { useUpdateNotificationPreferences } from "@/hooks/useNotificationPreferences";
-import { browserTimeZone, forgetLocalQuietHours, isOvernight, localQuietHours } from "@/lib/doNotDisturb";
+import { browserTimeZone, forgetLocalQuietHours, isMutedForAWhile, isOvernight, localQuietHours } from "@/lib/doNotDisturb";
+import { snoozeUntil } from "@/lib/chatNotify";
+import { useMutedUntilLabel } from "@/components/chat/RoomNotifyMenu";
+import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import { fieldLabelClass, SettingsRow, SettingsSection } from "../SettingsUi";
 
@@ -14,11 +17,14 @@ const DEFAULT = { on: false, start: "22:00", end: "08:00" };
 
 /**
  * Do not disturb, kept on the server for every device: on or off between two
- * times. Reminders still come. Quiet hours this browser kept before are
- * brought over once (and said so).
+ * times, and "Mute everything for a while" (1 hour, until tomorrow 08:00).
+ * Reminders still come. Quiet hours this browser kept before are brought over
+ * once (and said so).
  */
 export function DoNotDisturb({ prefs }: { prefs: NotificationPreferences }) {
   const t = useTranslations("settings.notifications");
+  const tc = useTranslations("chat");
+  const untilLabel = useMutedUntilLabel();
   const update = useUpdateNotificationPreferences();
   const dnd = prefs.dnd ?? DEFAULT;
   const save = (change: DoNotDisturbChange) =>
@@ -65,6 +71,25 @@ export function DoNotDisturb({ prefs }: { prefs: NotificationPreferences }) {
           <p className="pb-2 text-xs text-muted-foreground">{isOvernight(dnd) ? t("overnight") : t("sameDay")}</p>
         </div>
       )}
+      <SettingsRow
+        id="setting-mute-everything"
+        label={t("muteEverything")}
+        description={isMutedForAWhile(dnd) ? untilLabel(dnd.until!) : t("muteEverythingDescription")}
+      >
+        {isMutedForAWhile(dnd) ? (
+          <Button variant="outline" size="sm" data-testid="dnd-unmute-now" onClick={() => save({ until: 0 })}>
+            {tc("unmuteNow")}
+          </Button>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2">
+            {(["hour", "morning"] as const).map((p) => (
+              <Button key={p} variant="outline" size="sm" data-testid={`dnd-mute-${p}`} disabled={!prefs.dnd} onClick={() => save({ until: snoozeUntil(p) })}>
+                {tc(`muteFor.${p}`)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </SettingsRow>
     </SettingsSection>
   );
 }

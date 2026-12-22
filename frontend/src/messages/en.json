@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "No notifications on any device between these times. Calendar reminders still come.",
       "doNotDisturbRow": "On all your devices, in your calendar's time zone",
       "doNotDisturbImported": "Do not disturb now applies to all your devices",
+      "muteEverything": "Mute everything for a while",
+      "muteEverythingDescription": "Every device, starting now, even outside the times above. Calendar reminders still come.",
       "rows": {
         "mailComesBack": "Snoozed mail and follow-up reminders notify when they come back.",
         "mutedConversations": "Muted conversations ({count})",

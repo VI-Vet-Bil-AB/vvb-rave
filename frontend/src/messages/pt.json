@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Nenhuma notificação em nenhum dispositivo entre estas horas. Os lembretes do calendário continuam a chegar.",
       "doNotDisturbRow": "Em todos os teus dispositivos, no fuso horário do teu calendário",
       "doNotDisturbImported": "Não incomodar aplica-se agora a todos os teus dispositivos",
+      "muteEverything": "Silenciar tudo por um tempo",
+      "muteEverythingDescription": "Todos os dispositivos, a partir de agora, mesmo fora das horas acima. Os lembretes do calendário continuam a chegar.",
       "rows": {
         "mailComesBack": "O correio adiado e os lembretes de seguimento notificam quando voltam.",
         "mutedConversations": "Conversas silenciadas ({count})",

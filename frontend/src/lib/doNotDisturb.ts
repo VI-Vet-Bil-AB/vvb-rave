@@ -18,11 +18,17 @@ function minutes(hhmm: string): number | null {
  * ends is empty.
  */
 export function isQuietNow(dnd: DoNotDisturb | undefined, now: Date = new Date()): boolean {
+  if (isMutedForAWhile(dnd, now)) return true;
   if (!dnd?.on) return false;
   const [start, end] = [minutes(dnd.start), minutes(dnd.end)];
   if (start === null || end === null || start === end) return false;
   const m = now.getHours() * 60 + now.getMinutes();
   return start > end ? m >= start || m < end : m >= start && m < end;
+}
+
+/** Whether everything is muted for a while now ("Mute everything for a while"). */
+export function isMutedForAWhile(dnd: DoNotDisturb | undefined, now: Date = new Date()): boolean {
+  return typeof dnd?.until === "number" && dnd.until > now.getTime();
 }
 
 /** Whether the window runs overnight (starts later than it ends). */

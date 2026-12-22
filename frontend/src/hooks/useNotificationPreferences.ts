@@ -35,6 +35,8 @@ export interface DoNotDisturb {
   end: string;
   /** The zone the times are in when the calendar has none (the browser's when saved). */
   tz?: string;
+  /** "Mute everything for a while": quiet until then (ms), window on or not. */
+  until?: number;
 }
 
 export interface DoNotDisturbChange {
@@ -42,6 +44,8 @@ export interface DoNotDisturbChange {
   start?: string;
   end?: string;
   tz?: string;
+  /** Until then (ms, at most 8 days ahead); 0 ends it. */
+  until?: number;
 }
 
 interface UpdateNotificationPreferences {

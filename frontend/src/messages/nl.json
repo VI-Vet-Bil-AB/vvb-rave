@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Geen meldingen op welk apparaat dan ook tussen deze tijden. Agendaherinneringen komen wel.",
       "doNotDisturbRow": "Op al je apparaten, in de tijdzone van je agenda",
       "doNotDisturbImported": "Niet storen geldt nu voor al je apparaten",
+      "muteEverything": "Alles even dempen",
+      "muteEverythingDescription": "Alle apparaten, vanaf nu, ook buiten de tijden hierboven. Agendaherinneringen komen wel.",
       "rows": {
         "mailComesBack": "Uitgestelde e-mail en herinneringen bij geen antwoord geven een melding als ze terugkomen.",
         "mutedConversations": "Gedempte gesprekken ({count})",

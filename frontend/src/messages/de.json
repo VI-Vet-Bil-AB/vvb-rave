@@ -355,6 +355,8 @@
       "doNotDisturbDescription": "Keine Benachrichtigungen auf irgendeinem Gerät zwischen diesen Zeiten. Kalendererinnerungen kommen trotzdem.",
       "doNotDisturbRow": "Auf allen deinen Geräten, in der Zeitzone deines Kalenders",
       "doNotDisturbImported": "Nicht stören gilt jetzt für alle deine Geräte",
+      "muteEverything": "Alles eine Weile stummschalten",
+      "muteEverythingDescription": "Alle Geräte, ab jetzt, auch außerhalb der Zeiten oben. Kalendererinnerungen kommen trotzdem.",
       "rows": {
         "mailComesBack": "Zurückgestellte E-Mails und Erinnerungen an ausbleibende Antworten benachrichtigen, wenn sie zurückkommen.",
         "mutedConversations": "Stummgeschaltete Unterhaltungen ({count})",
