@@ -11,6 +11,14 @@ use crate::error::AppError;
 use crate::filter_suggest::{self, FilterSuggestion, Kind};
 use crate::imap::client::{ImapClient, ImapCredentials};
 
+/// A new tag's name as given (the web's tag creation, and agents' before
+/// their own checks): trimmed; `None` when nothing is left. Any other text is
+/// a valid name: its IMAP keyword is derived from it (`crate::tag_keywords`).
+pub fn new_tag_name(raw: &str) -> Option<String> {
+    let name = raw.trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 /// What tagging messages needs: the server and the user's cache.
 #[derive(Clone, Copy)]
 pub(crate) struct TagCtx<'a> {

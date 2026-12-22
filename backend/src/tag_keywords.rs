@@ -61,6 +61,25 @@ pub const IGNORED_KEYWORDS: &[&str] = &[
 /// Default color for tags created from keywords set by other clients.
 pub const DEFAULT_TAG_COLOR: &str = "#6b7280";
 
+/// The colours Rave offers for tags, by name (the web's `TAG_COLORS`).
+pub const TAG_PALETTE: &[(&str, &str)] = &[
+    ("red", "#ef4444"),
+    ("orange", "#f97316"),
+    ("yellow", "#eab308"),
+    ("green", "#22c55e"),
+    ("cyan", "#06b6d4"),
+    ("blue", "#3b82f6"),
+    ("violet", "#8b5cf6"),
+    ("pink", "#ec4899"),
+    ("gray", "#6b7280"),
+];
+
+/// A colour of [`TAG_PALETTE`], given by its name or its hex value (any case).
+pub fn palette_color(v: &str) -> Option<&'static str> {
+    let v = v.trim();
+    TAG_PALETTE.iter().find(|(name, hex)| name.eq_ignore_ascii_case(v) || hex.eq_ignore_ascii_case(v)).map(|(_, hex)| *hex)
+}
+
 /// Colors of Thunderbird's built-in tags.
 pub fn builtin_color(keyword: &str) -> Option<&'static str> {
     match keyword.to_ascii_lowercase().as_str() {

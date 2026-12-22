@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::db::messages::CachedMessage;
 use crate::tag_keywords;
@@ -443,6 +443,116 @@ pub fn delete_tag(conn: &Connection, id: &str) -> Result<bool, String> {
         .execute("DELETE FROM tags WHERE id = ?1", params![id])
         .map_err(|e| format!("Failed to delete tag: {e}"))?;
     Ok(deleted > 0)
+}
+
+// ---------------------------------------------------------------------------
+// Tags made by AI agents
+// ---------------------------------------------------------------------------
+
+/// `user_meta` key: the tags AI agents made (MCP `create_tag`), a JSON list
+/// of [`AgentTag`]. It marks them as an agent's and counts them against the
+/// agents' caps ([`AgentTagCaps`]). A tag stays listed while it exists, and
+/// for a day after it was made even when it was deleted, so deleting a tag
+/// does not give an agent its day's tags back.
+pub const AGENT_TAGS_KEY: &str = "agent_tags";
+
+const DAY_SECS: i64 = 24 * 3600;
+
+/// A tag an agent made.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentTag {
+    pub id: String,
+    /// The id of the agent token that made it.
+    pub token: String,
+    /// When (Unix seconds).
+    pub at: i64,
+}
+
+/// How many tags agents may make.
+#[derive(Debug, Clone, Copy)]
+pub struct AgentTagCaps {
+    /// New tags per token in the last 24 hours.
+    pub per_token_day: usize,
+    /// Tags made by agents that exist at a time.
+    pub total: usize,
+}
+
+/// Why [`create_tag_by_agent`] made no tag.
+#[derive(Debug, PartialEq)]
+pub enum AgentTagError {
+    /// The token made [`AgentTagCaps::per_token_day`] tags in the last 24 hours.
+    DayCap,
+    /// [`AgentTagCaps::total`] tags made by agents exist.
+    TotalCap,
+    Db(String),
+}
+
+impl From<String> for AgentTagError {
+    fn from(e: String) -> Self {
+        AgentTagError::Db(e)
+    }
+}
+
+/// A tag name compared as agents' tags are: trimmed, runs of whitespace as
+/// one space, lower case (`" Big  Bills"` is `"big bills"`).
+pub fn folded_name(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+/// The tags agents made, as kept (deleted ones included).
+pub fn agent_tags(conn: &Connection) -> Result<Vec<AgentTag>, String> {
+    let raw: Option<String> = conn
+        .query_row("SELECT value FROM user_meta WHERE key = ?1", [AGENT_TAGS_KEY], |r| r.get(0))
+        .optional()
+        .map_err(|e| format!("Failed to read agent tags: {e}"))?;
+    // A list that does not read is no reason to stop tagging: start afresh.
+    Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+}
+
+/// Ids of the existing tags an agent made.
+pub fn agent_tag_ids(conn: &Connection) -> Result<HashSet<String>, String> {
+    let existing: HashSet<String> = all_tags(conn)?.into_iter().map(|t| t.id).collect();
+    Ok(agent_tags(conn)?.into_iter().map(|t| t.id).filter(|id| existing.contains(id)).collect())
+}
+
+/// For an agent (token `token`, at `now`): the tag whose name folds
+/// ([`folded_name`]) to `name`'s, or else a new one with `color`, within
+/// `caps`. Returns the tag and whether it is new. `name` is checked already.
+pub fn create_tag_by_agent(
+    conn: &Connection,
+    name: &str,
+    color: &str,
+    token: &str,
+    now: i64,
+    caps: AgentTagCaps,
+) -> Result<(MessageTag, bool), AgentTagError> {
+    crate::db::write_atomic_typed(conn, |conn| {
+        let tags = all_tags(conn)?;
+        let wanted = folded_name(name);
+        if let Some(t) = tags.iter().find(|t| folded_name(&t.name) == wanted) {
+            return Ok((t.clone(), false));
+        }
+        let existing: HashSet<&str> = tags.iter().map(|t| t.id.as_str()).collect();
+        // Drop deleted tags that no longer count against the day.
+        let mut made: Vec<AgentTag> =
+            agent_tags(conn)?.into_iter().filter(|t| existing.contains(t.id.as_str()) || t.at > now - DAY_SECS).collect();
+        if made.iter().filter(|t| t.token == token && t.at > now - DAY_SECS).count() >= caps.per_token_day {
+            return Err(AgentTagError::DayCap);
+        }
+        if made.iter().filter(|t| existing.contains(t.id.as_str())).count() >= caps.total {
+            return Err(AgentTagError::TotalCap);
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let keyword = create_tag(conn, &id, name, color)?;
+        made.push(AgentTag { id: id.clone(), token: token.to_string(), at: now });
+        let value = serde_json::to_string(&made).map_err(|e| format!("Failed to write agent tags: {e}"))?;
+        conn.execute(
+            "INSERT INTO user_meta (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![AGENT_TAGS_KEY, value],
+        )
+        .map_err(|e| format!("Failed to write agent tags: {e}"))?;
+        Ok((MessageTag { id, name: name.to_string(), color: color.to_string(), keyword }, true))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1040,5 +1150,43 @@ mod tests {
         assert_eq!(resolve_tag(&conn, "to do").unwrap(), TagRef { id: "t1".into(), keyword: "$label4".into() });
         assert_eq!(resolve_tag(&conn, "$LABEL4").unwrap().id, "t1");
         assert_eq!(resolve_tag(&conn, "nope").unwrap(), TagRef { id: String::new(), keyword: "nope".into() });
+    }
+
+    #[test]
+    fn agents_get_an_existing_tag_by_its_folded_name() {
+        let conn = open_test_db();
+        create_tag(&conn, "t1", "Big Bills", "#000").unwrap();
+        let caps = AgentTagCaps { per_token_day: 5, total: 5 };
+        let (t, new) = create_tag_by_agent(&conn, "  big   BILLS ", "#ef4444", "tok", 1000, caps).unwrap();
+        assert_eq!((t.id.as_str(), new), ("t1", false));
+        assert!(agent_tags(&conn).unwrap().is_empty(), "nothing made");
+        let (t, new) = create_tag_by_agent(&conn, "Travel", "#ef4444", "tok", 1000, caps).unwrap();
+        assert!(new && t.color == "#ef4444" && t.keyword == "travel");
+        assert_eq!(agent_tag_ids(&conn).unwrap(), HashSet::from([t.id]));
+    }
+
+    #[test]
+    fn agents_tags_are_capped_per_token_and_day_and_in_all() {
+        let conn = open_test_db();
+        let caps = AgentTagCaps { per_token_day: 2, total: 3 };
+        let make = |name: &str, token: &str, at: i64| create_tag_by_agent(&conn, name, "#000", token, at, caps).map(|(t, _)| t.id);
+        let a = make("A", "one", 1000).unwrap();
+        make("B", "one", 1000).unwrap();
+        assert_eq!(make("C", "one", 2000), Err(AgentTagError::DayCap));
+        // Another token has its own day; an existing name is no new tag.
+        make("C", "two", 2000).unwrap();
+        assert!(make("c", "two", 2000).is_ok());
+        assert_eq!(make("D", "two", 2000), Err(AgentTagError::TotalCap));
+        // Deleting a tag makes room in all, not in its day.
+        delete_tag(&conn, &a).unwrap();
+        assert_eq!(make("D", "one", 2000), Err(AgentTagError::DayCap));
+        make("D", "two", 2000).unwrap();
+        // A day later the token may make tags again, up to the total.
+        assert_eq!(make("E", "one", 1000 + DAY_SECS + 1), Err(AgentTagError::TotalCap));
+        assert_eq!(agent_tags(&conn).unwrap().len(), 4, "the deleted one is kept for its day");
+        let b = tag_named(&conn, "B", None).unwrap().unwrap().id;
+        delete_tag(&conn, &b).unwrap();
+        make("E", "one", 1000 + DAY_SECS + 1).unwrap();
+        assert_eq!(agent_tags(&conn).unwrap().len(), 3, "deleted tags past their day are dropped");
     }
 }
