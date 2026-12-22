@@ -229,3 +229,58 @@ export function withShortcutChange(all: ShortcutOverridesBySet, change: Shortcut
   else delete out[change.preset];
   return out;
 }
+
+// ----- Export and import (Settings → Reading → Your own keys) -----
+
+/** What an exported file says it is. */
+const EXPORT_KIND = "rave-keyboard-shortcuts";
+
+/** A set's keys as a file to keep or move to another account: every action's keys in use, yours included. */
+export interface ShortcutExport {
+  kind: typeof EXPORT_KIND;
+  version: 1;
+  set: Exclude<ShortcutPresetId, "off">;
+  keys: Partial<Record<ShortcutAction, string[]>>;
+}
+
+/** The keys of a set in use (the set's own with the user's changes), as a file. */
+export function exportShortcuts(preset: Exclude<ShortcutPresetId, "off">, overrides: ShortcutOverrides | undefined): ShortcutExport {
+  const bindings = resolveBindings(preset, overrides);
+  const keys: Partial<Record<ShortcutAction, string[]>> = {};
+  for (const action of SHORTCUT_ACTIONS) keys[action] = [...(bindings[action] ?? [])];
+  return { kind: EXPORT_KIND, version: 1, set: preset, keys };
+}
+
+/**
+ * The change that makes a set's keys those of an exported file: an action
+ * the file gives the set's own keys (or does not name) is left at them, any
+ * other gets the file's keys. Keys the browser keeps and actions this
+ * version does not know are left out. Null when the text is no such file.
+ */
+export function importShortcuts(text: string, mac: boolean): ShortcutChange | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object") return null;
+  const file = data as Partial<ShortcutExport>;
+  if (file.kind !== EXPORT_KIND || !file.set || !file.keys || typeof file.keys !== "object") return null;
+  const preset = file.set;
+  if (!(["gmail", "outlook", "thunderbird"] as const).includes(preset)) return null;
+  const defaults = presetBindings(preset);
+  const actions: Partial<Record<ShortcutAction, readonly string[] | null>> = {};
+  for (const action of SHORTCUT_ACTIONS) {
+    const raw = (file.keys as Record<string, unknown>)[action];
+    if (!Array.isArray(raw)) {
+      actions[action] = null;
+      continue;
+    }
+    const keys = raw
+      .filter((k): k is string => typeof k === "string" && k.trim() !== "" && !isReservedKey(k, mac))
+      .slice(0, MAX_KEYS_PER_ACTION);
+    actions[action] = sameKeys(keys, defaults[action]) ? null : keys;
+  }
+  return { preset, actions, reset: true };
+}

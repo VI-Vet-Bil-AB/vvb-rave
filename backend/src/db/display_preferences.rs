@@ -127,6 +127,9 @@ const META_MAILBOX_COLOUR: &str = "display.mailbox_colour";
 /// The account colour dots on message rows at all (default on); off hides
 /// them and keeps every account's colour. In `user_meta`.
 const META_ACCOUNT_DOTS: &str = "display.account_dots";
+/// Gmail's advanced keyboard shortcuts (`.`, `;`, `[`, `{`, …) on (default)
+/// or off, the switch in the web app's ? list. In `user_meta`.
+const META_KEYBOARD_ADVANCED: &str = "display.keyboard_advanced";
 /// Task lists whose due tasks the calendar leaves out (issue #157): a comma
 /// list of task list ids. Hidden ones are kept, so a new list shows by
 /// default. In `user_meta`.
@@ -434,6 +437,7 @@ fn with_meta(conn: &Connection, mut prefs: DisplayPreferences) -> Result<Display
         .filter(|v| crate::db::fetch_accounts::colour::valid(v))
         .unwrap_or_else(|| crate::db::fetch_accounts::colour::AUTO.to_string());
     prefs.account_dots = meta_get(conn, META_ACCOUNT_DOTS)?.is_none_or(|v| v != "0");
+    prefs.keyboard_advanced = meta_get(conn, META_KEYBOARD_ADVANCED)?.is_none_or(|v| v != "0");
     prefs.calendar_hidden_task_lists = calendar_hidden_task_lists(conn)?;
     prefs.calendar_quick_hidden = calendar_quick_hidden(conn)?;
     prefs.keyboard_shortcut_overrides = shortcut_overrides(conn)?;
@@ -561,6 +565,8 @@ pub struct DisplayPreferences {
     pub mailbox_colour: String,
     /// Account colour dots on message rows (default on).
     pub account_dots: bool,
+    /// Gmail's advanced keyboard shortcuts (default on).
+    pub keyboard_advanced: bool,
     /// Task lists whose tasks the calendar leaves out (none by default).
     pub calendar_hidden_task_lists: Vec<i64>,
     /// Calendars and task lists hidden from the calendar view with its quick
@@ -678,6 +684,8 @@ pub struct UpdateDisplayPreferences {
     pub mailbox_colour: Option<String>,
     #[serde(default)]
     pub account_dots: Option<bool>,
+    #[serde(default)]
+    pub keyboard_advanced: Option<bool>,
     /// Shows or hides one task list's tasks in the calendar; other lists are left as they are.
     #[serde(default)]
     pub calendar_task_list: Option<CalendarTaskList>,
@@ -784,6 +792,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
                 chat_status_updates: false,
                 mailbox_colour: String::new(),
                 account_dots: true,
+                keyboard_advanced: true,
                 calendar_hidden_task_lists: Vec::new(),
                 calendar_quick_hidden: Vec::new(),
                 keyboard_shortcut_overrides: BTreeMap::new(),
@@ -837,6 +846,7 @@ pub fn get_preferences(conn: &Connection) -> Result<DisplayPreferences, String> 
             chat_status_updates: false,
             mailbox_colour: String::new(),
             account_dots: true,
+            keyboard_advanced: true,
             calendar_hidden_task_lists: Vec::new(),
             calendar_quick_hidden: Vec::new(),
             keyboard_shortcut_overrides: BTreeMap::new(),
@@ -1097,6 +1107,7 @@ pub fn update_preferences(
         (META_CHAT_SEND_TYPING, data.chat_send_typing),
         (META_CHAT_STATUS_UPDATES, data.chat_status_updates),
         (META_ACCOUNT_DOTS, data.account_dots),
+        (META_KEYBOARD_ADVANCED, data.keyboard_advanced),
     ] {
         if let Some(on) = value {
             meta_set(conn, key, if on { "1" } else { "0" })?;
@@ -2092,6 +2103,16 @@ mod tests {
         assert_eq!(get_preferences(&conn).unwrap().mailbox_colour, "green", "a rejected value changes nothing");
         let prefs = set(UpdateDisplayPreferences { mailbox_colour: Some("none".into()), account_dots: Some(true), ..Default::default() }).unwrap();
         assert_eq!((prefs.mailbox_colour.as_str(), prefs.account_dots), ("none", true));
+    }
+
+    #[test]
+    fn advanced_keyboard_shortcuts_are_on_until_switched_off() {
+        let conn = open_test_db();
+        assert!(get_preferences(&conn).unwrap().keyboard_advanced);
+        let set = |u: UpdateDisplayPreferences| update_preferences(&conn, &u);
+        assert!(!set(UpdateDisplayPreferences { keyboard_advanced: Some(false), ..Default::default() }).unwrap().keyboard_advanced);
+        assert!(!set(UpdateDisplayPreferences { account_dots: Some(true), ..Default::default() }).unwrap().keyboard_advanced, "other changes leave it");
+        assert!(set(UpdateDisplayPreferences { keyboard_advanced: Some(true), ..Default::default() }).unwrap().keyboard_advanced);
     }
 
     #[test]

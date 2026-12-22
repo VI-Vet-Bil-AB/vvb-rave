@@ -849,7 +849,7 @@ pub async fn bulk_delete_messages(
     let folder = folder_to_change(&session, &folder_id)?;
 
     if body.uids.is_empty() {
-        return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None }).into_response());
+        return Ok(Json(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None, moved: None }).into_response());
     }
 
     let creds = build_creds(&session);
@@ -889,7 +889,7 @@ pub async fn bulk_delete_messages(
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
 
-    Ok(Json(BulkMessageOpResponse { failed_uids, filter_suggestion: None }).into_response())
+    Ok(Json(BulkMessageOpResponse { failed_uids, filter_suggestion: None, moved: None }).into_response())
 }
 
 /// `POST /api/folders/{folder}/empty`

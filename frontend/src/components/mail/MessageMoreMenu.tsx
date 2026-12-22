@@ -10,6 +10,7 @@ import { FOLLOW_UP_DAYS, type FollowUp } from "@/hooks/useFollowUps";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
 import { useTranslations } from "@/lib/i18n";
 import { shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
+import { useShortcutHandlers } from "@/lib/shortcuts/handlers";
 import { openNotificationSettings } from "@/components/settings/notifications/openNotificationSettings";
 
 const ITEM_CLASS =
@@ -113,6 +114,13 @@ export function MessageMoreMenu({
   const [daysOpen, setDaysOpen] = useState(false);
   const makeTaskKey = shortcutHint(bindings, "makeTask");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Gmail's . opens it from the keyboard (its first item takes the focus).
+  useShortcutHandlers("more", {
+    moreActions: () => {
+      if (disabled) return false;
+      setMenuOpen(true);
+    },
+  });
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);

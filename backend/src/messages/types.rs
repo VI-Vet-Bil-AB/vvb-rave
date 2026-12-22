@@ -265,6 +265,20 @@ pub(crate) struct BulkMessageOpResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub(crate) filter_suggestion: Option<crate::filter_suggest::FilterSuggestion>,
+    /// A move: each moved message's UID in the folder it went to, when the
+    /// mail server says (UIDPLUS `COPYUID`), so the web app can offer Undo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub(crate) moved: Option<Vec<MovedUid>>,
+}
+
+/// A message moved by a bulk move: its UID before and in the folder it went to.
+#[derive(Serialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub(crate) struct MovedUid {
+    pub(crate) uid: u32,
+    pub(crate) new_uid: u32,
 }
 
 /// Response envelope for `GET /api/folders/:folder/messages`.

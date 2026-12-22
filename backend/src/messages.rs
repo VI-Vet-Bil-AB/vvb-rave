@@ -517,7 +517,7 @@ pub(crate) async fn set_flags(
     may_set_flags(session, folder, &flags)?;
 
     if uids.is_empty() {
-        return Ok(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None });
+        return Ok(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None, moved: None });
     }
 
     let creds = build_creds(session);
@@ -583,7 +583,7 @@ pub(crate) async fn set_flags(
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
 
-    Ok(BulkMessageOpResponse { failed_uids, filter_suggestion: None })
+    Ok(BulkMessageOpResponse { failed_uids, filter_suggestion: None, moved: None })
 }
 
 /// Move messages (UIDs in `from_folder`) to `to_folder` in one IMAP command
@@ -605,7 +605,7 @@ pub(crate) async fn move_messages(
     let (from_folder, to_folder) = (from_folder.to_string(), to_folder.to_string());
 
     if uids.is_empty() {
-        return Ok(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None });
+        return Ok(BulkMessageOpResponse { failed_uids: vec![], filter_suggestion: None, moved: None });
     }
 
     let creds = build_creds(session);
@@ -632,6 +632,7 @@ pub(crate) async fn move_messages(
     // dropped below and it is reported as not found, not as moved.
     let moved: Option<std::collections::HashSet<u32>> =
         (!pairs.is_empty()).then(|| pairs.iter().map(|(uid, _)| *uid).collect());
+    let new_uids = pairs.clone();
 
     remove_from_search_index(search_engine, &session.user_hash, &from_folder, uids.clone()).await;
 
@@ -696,7 +697,15 @@ pub(crate) async fn move_messages(
         filed_into,
     )
     .await;
-    Ok(BulkMessageOpResponse { failed_uids, filter_suggestion })
+    // Where each message went (for Undo): those the server moved and the cache had.
+    let moved = (!new_uids.is_empty()).then(|| {
+        new_uids
+            .into_iter()
+            .filter(|(uid, _)| failed_uids.binary_search(uid).is_err())
+            .map(|(uid, new_uid)| types::MovedUid { uid, new_uid })
+            .collect()
+    });
+    Ok(BulkMessageOpResponse { failed_uids, filter_suggestion, moved })
 }
 
 #[cfg(test)]

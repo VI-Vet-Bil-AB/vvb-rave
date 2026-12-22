@@ -40,6 +40,7 @@ vi.mock("@/hooks/useFolderSources", () => ({
 vi.mock("@/hooks/useTags", () => ({
   useTags: () => ({ data: { tags: [] } }),
   useTagMessages: () => ({ data: { messages: [], total_count: 0 }, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() }),
+  useRemoveTagFromMessage: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/useCompose", () => ({
   useGetDraftAttachments: () => ({ data: null, isPending: false }),
@@ -189,7 +190,7 @@ describe("Escape keeps the place in the list", () => {
     });
   });
 
-  it("cancelling a search with Escape keeps the open message and scrolls the list to it", () => {
+  it("cancelling a search with Escape (leaving the field, then Escape again) keeps the open message and scrolls the list to it", () => {
     render(<Mail />);
     expect(inView(75, uids)).toBe(true);
     expect(list().scrollTop).toBeGreaterThan(0);
@@ -200,7 +201,11 @@ describe("Escape keeps the place in the list", () => {
     act(() => vi.advanceTimersByTime(400));
     expect(screen.getByTestId("search-results")).toBeTruthy();
 
+    // The first Escape leaves the field and keeps the search (Gmail).
     fireEvent.keyDown(input, { key: "Escape" });
+    expect(useUiStore.getState().searchActive).toBe(true);
+    expect(document.activeElement).not.toBe(input);
+    pressKey("Escape");
 
     const ui = useUiStore.getState();
     expect(ui.searchActive).toBe(false);
@@ -255,10 +260,12 @@ describe("Escape keeps the place in the list", () => {
     expect(inView(75, uids)).toBe(true);
     expect(list().scrollTop).toBeGreaterThan(0);
 
-    // j and k go on from that row, not from the top; Enter opens it again.
+    // j and k move the cursor on from that row, not from the top, without
+    // opening anything (Gmail's list); Enter opens the row under it.
     pressKey("j");
-    expect(useUiStore.getState().selectedMessageUid).toBe(74);
-    pressKey("Escape");
+    expect(useUiStore.getState().selectedMessageUid).toBeNull();
+    expect(useUiStore.getState().listCursorUid).toBe(74);
+    expect(document.querySelector('[data-row-uid="74"]')?.getAttribute("data-row-cursor")).toBe("true");
     pressKey("Enter");
     expect(useUiStore.getState().selectedMessageUid).toBe(74);
   });
@@ -272,6 +279,9 @@ describe("Escape keeps the place in the list", () => {
     expect(useUiStore.getState().selectedMessageUid).toBeNull();
     expect(useUiStore.getState().listCursorUid).toBe(75);
     pressKey("k");
+    expect(useUiStore.getState().selectedMessageUid).toBeNull();
+    expect(useUiStore.getState().listCursorUid).toBe(76);
+    pressKey("o");
     expect(useUiStore.getState().selectedMessageUid).toBe(76);
   });
 

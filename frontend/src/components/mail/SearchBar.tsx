@@ -8,6 +8,8 @@ import { useForgetSearch, useRecentSearches, useRememberSearch } from "@/hooks/u
 import { useDeleteSavedSearch, useSaveSearch, useSavedSearches } from "@/hooks/useSavedSearches";
 import { useAutocomplete } from "@/hooks/useAutocomplete";
 import { useFolders } from "@/hooks/useFolders";
+import { useTags } from "@/hooks/useTags";
+import { isPhoneLayout } from "@/lib/layout";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import { decodeImapUtf7 } from "@/lib/imapUtf7";
@@ -127,11 +129,13 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
     .slice(0, 10);
 
   // Typing a value for from:/to:/cc: suggests people (who you write to first),
-  // and for in:/folder: your folders. The suggestion replaces the word being typed.
-  const opMatch = /(^|\s)(-?)(from|to|cc|in|folder|after|before|date):("?)([^\s"]*)$/i.exec(inputValue);
+  // for in:/folder: your folders and for tag:/label: your tags. The suggestion
+  // replaces the word being typed.
+  const opMatch = /(^|\s)(-?)(from|to|cc|in|folder|tag|label|after|before|date):("?)([^\s"]*)$/i.exec(inputValue);
   const op = opMatch ? opMatch[3].toLowerCase() : null;
   const opValue = opMatch ? opMatch[5] : "";
   const isPersonOp = op === "from" || op === "to" || op === "cc";
+  const isTagOp = op === "tag" || op === "label";
   const { results: people } = useAutocomplete(isPersonOp ? opValue : "", 120, "recent");
   const { data: everyone } = useQuery({
     queryKey: ["contacts-all-for-autocomplete"],
@@ -143,6 +147,7 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
     enabled: isPersonOp && focused,
   });
   const { data: folderData } = useFolders();
+  const { data: tagData } = useTags();
   const opItems: { key: string; label: string; sub?: string; insert: string }[] | null = (() => {
     if (!op || !focused || showTips) return null;
     if (isPersonOp) {
@@ -165,6 +170,12 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
       return dateSuggestions(op).filter((d) => !lower || d.insert.toLowerCase().startsWith(lower) || d.label.toLowerCase().includes(lower));
     }
     const lower = opValue.toLowerCase();
+    if (isTagOp) {
+      return (tagData?.tags ?? [])
+        .filter((tag) => tag.name.toLowerCase().includes(lower))
+        .slice(0, 10)
+        .map((tag) => ({ key: tag.id, label: tag.name, insert: tag.name }));
+    }
     return (folderData?.folders ?? [])
       .filter((f) => f.name.toLowerCase().includes(lower) || decodeImapUtf7(f.name).toLowerCase().includes(lower))
       .slice(0, 10)
@@ -266,6 +277,11 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
         return;
       }
       if (e.key === "Enter") {
+        // The search filters the list; the keys then move through it (j/k).
+        // Taken here, or the app's Enter (open) ran on the same press once
+        // the field had let go of the focus, and opened the first result.
+        e.preventDefault();
+        cancelDebounce();
         const normalizedValue = normalizeSearchQuery(inputValue);
         if (isValidCommittedSearch(normalizedValue)) {
           setSearchQuery(normalizedValue);
@@ -277,18 +293,15 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
         e.preventDefault();
         setHighlight(-1);
       } else if (e.key === "Escape") {
-        // Handled here: the blur below would otherwise let the app's Escape
-        // shortcut (back to list) run on the same key press and close the
-        // open message, and the list came back at its newest message.
+        // Leaves the field and keeps the search, as in Gmail: Escape again
+        // (the app's back-to-list key) or the clear button clears it. Handled
+        // here, so that key does not also run on this press.
         e.preventDefault();
-        setInputValue("");
-        cancelDebounce();
-        clearSearch();
         setShowTips(false);
         inputRef.current?.blur();
       }
     },
-    [applyOp, applyRecent, cancelDebounce, clearSearch, forgetSearch, highlight, inputValue, opItems, recentShown, rememberSearch, setSearchActive, setSearchQuery, showOps, showRecent],
+    [applyOp, applyRecent, cancelDebounce, forgetSearch, highlight, inputValue, opItems, recentShown, rememberSearch, setSearchActive, setSearchQuery, showOps, showRecent],
   );
 
   // Clear button handler
@@ -342,9 +355,12 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
   // Ctrl/⌘+K (and the search key of the shortcut set) focus this field through
   // useKeyboardShortcuts, which finds it by data-search-input.
 
-  // On mobile, focus search input 230ms after becoming active (after panel slide completes)
+  // On a phone, focus search input 230ms after becoming active (after panel
+  // slide completes). Not in wider layouts: a search started elsewhere (Gmail's
+  // g s, a saved search) shows its results with the focus left where it was,
+  // so the keys go on to the list.
   useEffect(() => {
-    if (!searchActive) return;
+    if (!searchActive || !isPhoneLayout()) return;
     const t = setTimeout(() => inputRef.current?.focus(), 230);
     return () => clearTimeout(t);
   }, [searchActive]);
@@ -408,6 +424,20 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
+
+  // Text to start a search with (Gmail's g l: `label:`): in the field, with
+  // the cursor after it, not searched yet.
+  const seed = useUiStore((s) => (s.searchSeed?.view === "mail" ? s.searchSeed.query : null));
+  useEffect(() => {
+    if (seed === null) return;
+    useUiStore.getState().setSearchSeed(null);
+    cancelDebounce();
+    setInputValue(seed); // eslint-disable-line react-hooks/set-state-in-effect -- taking a one-off value from the store
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    requestAnimationFrame(() => input.setSelectionRange(seed.length, seed.length));
+  }, [seed, cancelDebounce]);
 
   return (
     <div className={embedded ? "flex min-w-0 flex-1 flex-col" : "flex shrink-0 flex-col border-b border-border"}>
@@ -497,7 +527,7 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
             <div
               id={recentId}
               role="listbox"
-              aria-label={isPersonOp ? t("people") : op === "in" || op === "folder" ? t("folders") : t("dates")}
+              aria-label={isPersonOp ? t("people") : isTagOp ? t("tags") : op === "in" || op === "folder" ? t("folders") : t("dates")}
               className="absolute left-0 top-full z-50 mt-1 w-full overflow-hidden rounded-md border border-border bg-popover py-1 shadow-md"
             >
               {opItems.map((item, i) => (

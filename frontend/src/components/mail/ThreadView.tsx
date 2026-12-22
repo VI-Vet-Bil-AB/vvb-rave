@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
 import type { ThreadMessage } from "@/types/message";
 import { useMyAddresses } from "@/hooks/useMyAddresses";
+import { useUpdateFlags } from "@/hooks/useMessages";
 import { formatFolderName } from "./FolderTree";
 import { SenderAvatar } from "./SenderAvatar";
 
@@ -128,10 +129,6 @@ export function ThreadView({ thread, currentUid, currentFolder }: ThreadViewProp
     const target = i >= 0 ? tree[i + step]?.msg : undefined;
     if (target) openMessage(target);
   };
-  useShortcutHandlers("thread", {
-    nextInThread: () => stepInThread(1),
-    prevInThread: () => stepInThread(-1),
-  });
 
 
 
@@ -172,6 +169,29 @@ export function ThreadView({ thread, currentUid, currentFolder }: ThreadViewProp
       }
       return next;
     });
+
+  // Gmail's _: this message and the later ones of the conversation unread,
+  // then back to the list, so the open message is not marked read again.
+  const updateFlags = useUpdateFlags();
+  const markUnreadFrom = () => {
+    const current = thread.find(isCurrentMsg);
+    if (!current) return false;
+    const from = Date.parse(current.date);
+    for (const m of thread) {
+      const later = m === current || (!Number.isNaN(from) && Date.parse(m.date) >= from);
+      if (later && m.flags.includes("\\Seen")) updateFlags.mutate({ folder: m.folder_name, uid: m.uid, flags: ["\\Seen"], add: false });
+    }
+    useUiStore.getState().closeMessage();
+  };
+  useShortcutHandlers("thread", {
+    nextInThread: () => stepInThread(1),
+    prevInThread: () => stepInThread(-1),
+    // Gmail's ; and : (Rave shows one message of a conversation at a time:
+    // these open and fold its list of messages).
+    expandAll: () => setThreadExpanded(() => true),
+    collapseAll: () => setThreadExpanded(() => false),
+    markUnreadFrom,
+  });
 
   // Determine the "main" subject so we can hide it on cards that share it.
   const mainSubject = thread[0]?.subject ?? "";

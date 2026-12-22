@@ -53,7 +53,8 @@ struct ParsedQuery {
 
 /// Parse a search query string extracting structured operators like `from:`,
 /// `to:`, `cc:`, `subject:`, `in:`/`folder:`, `date:`, `after:`, `before:`,
-/// `has:attachment`, `filename:`, `is:` and `tag:`. Remaining text becomes the free-text
+/// `has:attachment`, `filename:`, `is:` and `tag:` (or `label:`). `in:all` searches every
+/// folder (as no `in:` does). Remaining text becomes the free-text
 /// query.
 ///
 /// Supports quoted values: `from:"John Doe"`, `tag:"to do"`. A leading `-`
@@ -85,10 +86,13 @@ fn parse_search_query(input: &str) -> ParsedQuery {
             ("subject", false) => { p.subject_only = Some(value); true }
             ("subject", true) => { p.not_subject.push(value); true }
             ("filename", false) => { p.filename = Some(value); true }
+            // `in:all`: every folder (but the trash and spam, as any search), Gmail's All Mail.
+            ("in" | "folder", false) if lower == "all" => true,
             ("in" | "folder", false) => { p.folder = Some(value); true }
             ("in" | "folder", true) => { p.not_folders.push(value); true }
-            ("tag", false) => { p.tags.push(value); true }
-            ("tag", true) => { p.not_tags.push(value); true }
+            // `label:` as in Gmail: Rave's labels are its tags.
+            ("tag" | "label", false) => { p.tags.push(value); true }
+            ("tag" | "label", true) => { p.not_tags.push(value); true }
             ("date", false) => {
                 if let Some((start, end)) = parse_date_range(&value) {
                     p.date_from = Some(start);
@@ -1105,6 +1109,16 @@ mod tests {
         assert_eq!(p.text, "report");
         // Empty value: plain text.
         assert_eq!(super::parse_search_query("tag:").text, "tag:");
+    }
+
+    #[test]
+    fn label_is_tag_and_in_all_is_every_folder() {
+        let p = super::parse_search_query("label:work -label:later in:all report");
+        assert_eq!((p.tags.as_slice(), p.not_tags.as_slice()), (&["work".to_string()][..], &["later".to_string()][..]));
+        assert!(p.folder.is_none());
+        assert_eq!(p.text, "report");
+        assert_eq!(super::parse_search_query("in:All").folder, None);
+        assert_eq!(super::parse_search_query("in:Allmail").folder.as_deref(), Some("Allmail"));
     }
 
     #[test]

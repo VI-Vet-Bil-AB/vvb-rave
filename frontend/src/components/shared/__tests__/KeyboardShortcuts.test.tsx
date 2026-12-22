@@ -8,6 +8,8 @@ const { mockUiState } = vi.hoisted(() => ({
     effectiveAnimationMode: "off" as const,
     shortcutPreset: "gmail" as "gmail" | "outlook" | "thunderbird" | "off",
     shortcutOverrides: {} as Record<string, Record<string, string[]>>,
+    shortcutAdvanced: true,
+    setShortcutAdvanced: vi.fn(),
     viewMode: "mail" as "mail" | "tasks" | "notes",
     setShortcutsOpen: vi.fn(),
     setViewMode: vi.fn(),
@@ -20,6 +22,9 @@ vi.mock("@/stores/useUiStore", () => {
   useUiStore.getState = () => mockUiState;
   return { useUiStore };
 });
+
+const { updatePrefs } = vi.hoisted(() => ({ updatePrefs: vi.fn() }));
+vi.mock("@/hooks/useDisplayPreferences", () => ({ useUpdateDisplayPreferences: () => ({ mutate: updatePrefs }) }));
 
 import { KeyboardShortcuts } from "../KeyboardShortcuts";
 
@@ -54,9 +59,14 @@ describe("KeyboardShortcuts dialog", () => {
     expect(keysOf("goInbox")).toEqual(["G", "I"]);
     expect(within(row("goInbox")!).getByText("then")).toBeTruthy();
     expect(keysOf("send")).toEqual(["Ctrl", "Enter"]);
-    // Ctrl+K and / open the global search; Gmail's set has no key for the view's own search field.
-    expect(keysOf("globalSearch")).toEqual(["Ctrl", "K", "/"]);
-    expect(row("search")).toBeNull();
+    // Ctrl+K opens the global search; / is the view's own search field, as Gmail's search box.
+    expect(keysOf("globalSearch")).toEqual(["Ctrl", "K"]);
+    expect(keysOf("search")).toEqual(["/"]);
+    // Gmail's jumps: g a All mail, g Shift+A Archive, g k Tasks; the Calendar has no key.
+    expect(keysOf("goAllMail")).toEqual(["G", "A"]);
+    expect(keysOf("goArchive")).toEqual(["G", "Shift", "A"]);
+    expect(keysOf("goTasks")).toEqual(["G", "K"]);
+    expect(row("goCalendar")).toBeNull();
     // Thunderbird's toggle-read key is not in Gmail's set.
     expect(row("toggleRead")).toBeNull();
   });
@@ -96,6 +106,29 @@ describe("KeyboardShortcuts dialog", () => {
     expect(keysOf("markRead")).toEqual(["Q", "Ctrl", "Q"]);
     expect(row("select")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Selection" })).toBeTruthy();
+  });
+
+  it("Gmail's advanced keys can be turned off, for this account", () => {
+    render(<KeyboardShortcuts />);
+    expect(keysOf("expandAll")).toEqual([";"]);
+    const toggle = screen.getByRole("switch", { name: "Advanced shortcuts" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    expect(mockUiState.setShortcutAdvanced).toHaveBeenCalledWith(false);
+    expect(updatePrefs).toHaveBeenLastCalledWith({ keyboard_advanced: false });
+  });
+
+  it("with the advanced keys off they are not listed", () => {
+    mockUiState.shortcutAdvanced = false;
+    try {
+      render(<KeyboardShortcuts />);
+      expect(row("expandAll")).toBeNull();
+      expect(row("archivePrev")).toBeNull();
+      expect(keysOf("archive")).toEqual(["E"]);
+      expect(screen.getByRole("switch", { name: "Advanced shortcuts" }).getAttribute("aria-checked")).toBe("false");
+    } finally {
+      mockUiState.shortcutAdvanced = true;
+    }
   });
 
   it("shows the user's own keys in place of the set's", () => {

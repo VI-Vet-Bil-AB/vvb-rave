@@ -165,9 +165,11 @@ export interface UiState {
   /** Quick filters on the list (Unread, Starred, Attachments), in QUICK_FILTERS order. */
   listFilters: QuickFilter[];
   selectedMessageUid: number | null;
-  /** The list's keyboard cursor after a message is closed (Escape / u): the row
-   *  stays highlighted and j/k go on from it, like Gmail. Null while a message is
-   *  open (the open message is the cursor) or after another folder is opened. */
+  /** The list's keyboard cursor while no message is open: j/k move it without
+   *  opening (Gmail's list), o/Enter open its row, x selects it and the actions
+   *  take it when nothing is selected. Closing a message (Escape / u) leaves it on
+   *  that row. Null while a message is open (the open message is the cursor) or
+   *  after another folder is opened. */
   listCursorUid: number | null;
   /** The selected message was opened automatically (newest on folder open), not by the user. */
   selectedAutoOpened: boolean;
@@ -244,9 +246,10 @@ export interface UiState {
   globalSearchOpen: boolean;
   /**
    * "Show all in Contacts / Tasks" from global search: the query their own
-   * search field starts with; the view takes it and clears it.
+   * search field starts with; the view takes it and clears it. For Mail the
+   * text the mail search field is focused with (Gmail's g l: `label:`).
    */
-  searchSeed: { view: "contacts" | "tasks"; query: string } | null;
+  searchSeed: { view: "contacts" | "tasks" | "mail"; query: string } | null;
   /** Files view: a file to show (selected, its preview open) once its folder has loaded; from global search. */
   filesFocus: number | null;
   /** The "Make task" dialog for this message (null: closed). */
@@ -274,6 +277,8 @@ export interface UiState {
   tagMenuOpen: boolean;
   /** The keyboard shortcut set (Settings → Reading, saved with the account). */
   shortcutPreset: ShortcutPresetId;
+  /** Gmail's advanced keys (ADVANCED_ACTIONS) are on (the ? list's switch, saved with the account). */
+  shortcutAdvanced: boolean;
   /** The user's own keys per set (Settings → Reading → Customize keys, saved with the account). */
   shortcutOverrides: ShortcutOverridesBySet;
   /** The sidebar's Outbox panel is open (also opened by clicking a scheduled draft). */
@@ -306,6 +311,8 @@ export interface UiState {
   selectMessage: (uid: number | null, folder?: string, openedBy?: OpenedBy) => void;
   /** Close the open message and leave the list's cursor on its row. */
   closeMessage: () => void;
+  /** Put the list's cursor on a row (a message in `folder`, by default the folder shown) without opening it. */
+  setListCursor: (uid: number | null, folder?: string) => void;
   /** Show a message without the user picking it; it is not marked read until they do. */
   autoOpenMessage: (uid: number) => void;
   setSidebarWidth: (width: number) => void;
@@ -356,7 +363,7 @@ export interface UiState {
   setWindowPlace: (place: WindowPlace | null) => void;
   setChatSearchQuery: (query: string) => void;
   setGlobalSearchOpen: (open: boolean) => void;
-  setSearchSeed: (seed: { view: "contacts" | "tasks"; query: string } | null) => void;
+  setSearchSeed: (seed: { view: "contacts" | "tasks" | "mail"; query: string } | null) => void;
   setFilesFocus: (id: number | null) => void;
   setMakeTaskFor: (target: MakeTaskTarget | null) => void;
   toggleBulkSelect: (uid: MessageSelectionKey) => void;
@@ -371,6 +378,7 @@ export interface UiState {
   setTagMenuOpen: (open: boolean) => void;
   setShortcutPreset: (preset: ShortcutPresetId) => void;
   setShortcutOverrides: (overrides: ShortcutOverridesBySet) => void;
+  setShortcutAdvanced: (on: boolean) => void;
   setOutboxOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setKeyboardNav: (active: boolean) => void;
@@ -457,6 +465,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   tagMenuOpen: false,
   shortcutPreset: DEFAULT_SHORTCUT_PRESET,
   shortcutOverrides: {},
+  shortcutAdvanced: true,
   outboxOpen: false,
   commandPaletteOpen: false,
   keyboardNav: false,
@@ -497,6 +506,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
       moveMenuOpen: false,
       tagMenuOpen: false,
     })),
+  setListCursor: (uid, folder) =>
+    set({ ...(folder === undefined ? {} : { activeFolder: folder }), selectedMessageUid: null, listCursorUid: uid, selectedAutoOpened: false }),
   autoOpenMessage: (uid) => set({ selectedMessageUid: uid, listCursorUid: null, selectedAutoOpened: true, openedBy: "step", readingShowHeaders: false }),
   setSidebarWidth: (width) => {
     saveSettings({ sidebarWidth: width });
@@ -662,6 +673,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setTagMenuOpen: (open) => set({ tagMenuOpen: open }),
   setShortcutPreset: (preset) => set({ shortcutPreset: preset }),
   setShortcutOverrides: (overrides) => set({ shortcutOverrides: overrides }),
+  setShortcutAdvanced: (on) => set({ shortcutAdvanced: on }),
   setOutboxOpen: (open) => set({ outboxOpen: open }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setKeyboardNav: (active) => set({ keyboardNav: active }),

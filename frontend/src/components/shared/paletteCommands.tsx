@@ -171,7 +171,7 @@ export function usePaletteCommands({ toggleTheme, dark }: { toggleTheme: () => v
   }
   add("goToCalendar", "navigate", <CalendarDays className="size-4" />, () => goToView("calendar"), "goCalendar");
   add("goToContacts", "navigate", <Users className="size-4" />, () => goToView("contacts"), "goContacts");
-  add("goToTasks", "navigate", <ListTodo className="size-4" />, () => goToView("tasks"));
+  add("goToTasks", "navigate", <ListTodo className="size-4" />, () => goToView("tasks"), "goTasks");
   add("goToSettings", "navigate", <Settings className="size-4" />, () => goToView("settings"));
 
   // Settings: each section this account has, by name.

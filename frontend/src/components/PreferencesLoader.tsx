@@ -113,6 +113,12 @@ export function PreferencesLoader() {
     if (shortcutPreset === undefined) return;
     useUiStore.getState().setShortcutPreset(isShortcutPreset(shortcutPreset) ? shortcutPreset : DEFAULT_SHORTCUT_PRESET);
   }, [shortcutPreset]);
+  // Gmail's advanced keys on or off (the ? list's switch).
+  const shortcutAdvanced = data?.keyboard_advanced;
+  useEffect(() => {
+    if (shortcutAdvanced === undefined) return;
+    useUiStore.getState().setShortcutAdvanced(shortcutAdvanced !== false);
+  }, [shortcutAdvanced]);
   // And the user's own keys on top of each set.
   const shortcutOverrides = data?.keyboard_shortcut_overrides;
   useEffect(() => {

@@ -433,9 +433,9 @@ export function SearchResults() {
   // Scroll the open line into view: the open hit, or the open message's line
   // in its expanded hit (once more when that turns up, its conversation loaded).
   useEffect(() => {
-    if (selectedMessageUid == null || results.length === 0) return;
+    if (openUid == null || results.length === 0) return;
 
-    const selectionKey = `${activeFolder}:${selectedMessageUid}|${highlightIsSub ? "sub" : "hit"}`;
+    const selectionKey = `${activeFolder}:${openUid}|${highlightIsSub ? "sub" : "hit"}`;
     if (selectionKey === prevSelectionKeyRef.current) return;
 
     const scrollEl = scrollRef.current;
@@ -443,10 +443,10 @@ export function SearchResults() {
 
     const selectedRow = highlightIsSub
       ? Array.from(scrollEl.querySelectorAll<HTMLElement>("[data-search-sub-row]")).find(
-          (el) => el.dataset.searchSubRow === `${activeFolder}:${selectedMessageUid}`,
+          (el) => el.dataset.searchSubRow === `${activeFolder}:${openUid}`,
         )
       : (scrollEl.querySelector(
-          `[data-search-result-folder="${activeFolder}"][data-search-result-uid="${selectedMessageUid}"]`,
+          `[data-search-result-folder="${activeFolder}"][data-search-result-uid="${openUid}"]`,
         ) as HTMLElement | null);
     if (!selectedRow) return;
 
@@ -465,7 +465,7 @@ export function SearchResults() {
     } else if (rowBottom > viewBottom - buffer) {
       scrollEl.scrollTop = rowBottom - scrollEl.clientHeight + buffer;
     }
-  }, [selectedMessageUid, activeFolder, results.length, highlightIsSub]);
+  }, [openUid, activeFolder, results.length, highlightIsSub]);
 
   // rootMargin "30%" is 30% of the scroll container's visible height —
   // constant regardless of total content length, adapts to device size.

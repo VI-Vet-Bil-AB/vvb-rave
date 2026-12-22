@@ -2,20 +2,21 @@
 
 import { useEffect, useRef } from "react";
 import type { ShortcutAction } from "./presets";
+import type { MessageSelectionKey } from "@/lib/messageSelection";
 
 /**
  * Shortcut actions that components on screen carry out with their own code, so
  * a key does exactly what the button does (reply with an existing reply draft,
  * the move menu, Undo toasts): the reading pane's action bar ("reader"), the
- * bar for selected messages ("bulk"), the conversation list ("thread") and
- * the Notes view's tabs ("notes").
+ * bar for selected messages ("bulk"), the conversation list ("thread"), the
+ * open message's ⋯ menu ("more") and the Notes view's tabs ("notes").
  */
-export type ShortcutScope = "reader" | "bulk" | "thread" | "notes";
+export type ShortcutScope = "reader" | "bulk" | "thread" | "notes" | "more";
 
 /** A handler; returning false means it did nothing (the key then keeps its usual meaning). */
 type Handlers = Partial<Record<ShortcutAction, () => unknown>>;
 
-const registry: Record<ShortcutScope, { current: Handlers } | null> = { reader: null, bulk: null, thread: null, notes: null };
+const registry: Record<ShortcutScope, { current: Handlers } | null> = { reader: null, bulk: null, thread: null, notes: null, more: null };
 
 /** Offer these handlers while the component is mounted (the latest render's handlers are used). */
 export function useShortcutHandlers(scope: ShortcutScope, handlers: Handlers): void {
@@ -25,6 +26,12 @@ export function useShortcutHandlers(scope: ShortcutScope, handlers: Handlers): v
   });
   useEffect(() => {
     registry[scope] = ref;
+    // A key pressed just before this component came on screen (runShortcutHandlerSoon).
+    const waiting = queued;
+    if (waiting && waiting.scope === scope) {
+      queued = null;
+      if (Date.now() <= waiting.until) ref.current[waiting.action]?.();
+    }
     return () => {
       if (registry[scope] === ref) registry[scope] = null;
     };
@@ -36,6 +43,41 @@ export function runShortcutHandler(scope: ShortcutScope, action: ShortcutAction)
   const fn = registry[scope]?.current[action];
   if (!fn) return false;
   return fn() !== false;
+}
+
+/** An action waiting for its component (see runShortcutHandlerSoon). */
+let queued: { scope: ShortcutScope; action: ShortcutAction; until: number } | null = null;
+
+/**
+ * Run a component's handler for this action, now or, when the component is
+ * not on screen yet, as soon as it is (within `waitMs`): a key that first
+ * selects the list's cursor row and then acts through the selection bar,
+ * which appears with the selection.
+ */
+export function runShortcutHandlerSoon(scope: ShortcutScope, action: ShortcutAction, waitMs = 1000): void {
+  if (runShortcutHandler(scope, action)) return;
+  queued = { scope, action, until: Date.now() + waitMs };
+}
+
+// ----- The row selected for a key -----
+
+let implicitKey: MessageSelectionKey | null = null;
+
+/**
+ * The list's cursor row was selected only so a key could act on it (Gmail's
+ * actions take the cursor's conversation when nothing is selected). When the
+ * key's menu is closed without picking anything, the selection goes again
+ * (releaseImplicitSelection).
+ */
+export function noteImplicitSelection(key: MessageSelectionKey | null): void {
+  implicitKey = key;
+}
+
+/** The row selected for a key, once: null when there is none (any longer). */
+export function takeImplicitSelection(): MessageSelectionKey | null {
+  const key = implicitKey;
+  implicitKey = null;
+  return key;
 }
 
 // ----- The last Undo offered -----

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Plus, RotateCcw, X } from "lucide-react";
+import { Download, Plus, RotateCcw, Upload, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { ShortcutKeys } from "@/components/shared/ShortcutKeys";
@@ -12,6 +13,8 @@ import {
   MAX_KEYS_PER_ACTION,
   canStartSequence,
   chordFromEvent,
+  exportShortcuts,
+  importShortcuts,
   isReservedKey,
   planKeys,
   withKey,
@@ -164,6 +167,33 @@ export function ShortcutKeysEditor({ preset }: { preset: Exclude<ShortcutPresetI
     void propose(action, withKey(bindings[action], binding, replacing, mac));
   };
 
+  // Export: the set's keys in use as a JSON file; import puts a file's keys
+  // in place of the set's changes (into the set the file was made from).
+  const exportKeys = () => {
+    const blob = new Blob([JSON.stringify(exportShortcuts(preset, overrides), null, 2) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rave-shortcuts-${preset}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importKeys = async (file: File) => {
+    const change = importShortcuts(await file.text(), mac);
+    if (!change) {
+      toast.error(t("importFailed"));
+      return;
+    }
+    const name = ts(`presets.${change.preset}`);
+    const ok = await confirmDialog({ message: t("importConfirm", { name }), confirmLabel: t("import") });
+    if (!ok) return;
+    save(change);
+    toast.success(t("imported", { name }));
+  };
+
   const resetAll = async () => {
     const ok = await confirmDialog({ message: t("resetAllConfirm", { name: setName }), confirmLabel: t("resetAll") });
     if (ok) save({ preset, reset: true });
@@ -182,6 +212,24 @@ export function ShortcutKeysEditor({ preset }: { preset: Exclude<ShortcutPresetI
         }
       >
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={exportKeys}>
+            <Download className="size-4" /> {t("export")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
+            <Upload className="size-4" /> {t("import")}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            data-testid="shortcut-import-file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void importKeys(file);
+            }}
+          />
           {changedCount > 0 && (
             <Button variant="ghost" size="sm" onClick={() => void resetAll()}>
               <RotateCcw className="size-4" /> {t("resetAll")}

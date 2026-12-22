@@ -19,6 +19,7 @@ import {
   ShieldOff,
   Minus,
   FileArchive,
+  MoreHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
@@ -33,6 +34,8 @@ import { formatNumber } from "@/lib/i18n/format";
 import { formatFolderName } from "./FolderTree";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
 import { useBulkActions } from "./useBulkActions";
+import { takeImplicitSelection } from "@/lib/shortcuts/handlers";
+import { PointMenu, type PointMenuItem } from "@/components/shared/PointMenu";
 import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
 
 const actionClass = cn(
@@ -57,6 +60,11 @@ export function BulkActionBar() {
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [snoozeMenuOpen, setSnoozeMenuOpen] = useState(false);
+  // The ⋯ menu (Gmail's .), where it opens: under its button.
+  // Where the ⋯ menu opens, and the button that gets the focus back after.
+  const [moreAt, setMoreAt] = useState<{ x: number; y: number; from: HTMLElement | null } | null>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const morePicked = useRef(false);
   const snoozeMenuRef = useRef<HTMLDivElement>(null);
   const moveMenuRef = useRef<HTMLDivElement>(null);
   const tagMenuRef = useRef<HTMLDivElement>(null);
@@ -88,10 +96,16 @@ export function BulkActionBar() {
     allMuted,
     handleMute,
     handleExportMbox,
+    releaseImplicitSelection,
   } = useBulkActions({
     openMove: useCallback(() => setMoveMenuOpen(true), []),
     openTags: useCallback(() => setTagMenuOpen(true), []),
     openSnooze: useCallback(() => setSnoozeMenuOpen(true), []),
+    openMore: useCallback(() => {
+      const button = moreButtonRef.current;
+      const r = button?.getBoundingClientRect();
+      setMoreAt(r ? { x: r.left, y: r.bottom + 4, from: button } : { x: 8, y: 48, from: null });
+    }, []),
   });
 
   const effectiveAnimationMode = useUiStore((s) => s.effectiveAnimationMode);
@@ -104,27 +118,79 @@ export function BulkActionBar() {
   }, [effectiveAnimationMode]);
   const menuVariants = useMemo(() => createFadeSlideVariants(effectiveAnimationMode, "y"), [effectiveAnimationMode]);
 
-  const closeMoveMenu = useCallback(() => setMoveMenuOpen(false), []);
-  const closeTagMenu = useCallback(() => setTagMenuOpen(false), []);
+  // Closed without a pick: a row selected only for the key (v, l, b on the
+  // list's cursor) is no longer selected.
+  const closeMoveMenu = useCallback(() => {
+    setMoveMenuOpen(false);
+    releaseImplicitSelection();
+  }, [releaseImplicitSelection]);
+  const closeTagMenu = useCallback(() => {
+    setTagMenuOpen(false);
+    releaseImplicitSelection();
+  }, [releaseImplicitSelection]);
   useClickOutside(moveMenuRef, closeMoveMenu, moveMenuOpen);
   useClickOutside(tagMenuRef, closeTagMenu, tagMenuOpen);
-  const closeSnoozeMenu = useCallback(() => setSnoozeMenuOpen(false), []);
+  const closeSnoozeMenu = useCallback(() => {
+    setSnoozeMenuOpen(false);
+    releaseImplicitSelection();
+  }, [releaseImplicitSelection]);
   useClickOutside(snoozeMenuRef, closeSnoozeMenu, snoozeMenuOpen);
   useMenuKeyboard(moveMenuRef, moveMenuOpen, closeMoveMenu);
   useMenuKeyboard(tagMenuRef, tagMenuOpen, closeTagMenu);
+  useMenuKeyboard(snoozeMenuRef, snoozeMenuOpen, closeSnoozeMenu);
 
   const handleMoveTo = (folder: string) => {
+    takeImplicitSelection();
     setMoveMenuOpen(false);
     moveTo(folder);
   };
   const handleBulkTag = (tagId: string) => {
+    takeImplicitSelection();
     setTagMenuOpen(false);
     addTag(tagId);
   };
   const handleBulkUntag = (tagId: string) => {
+    takeImplicitSelection();
     setTagMenuOpen(false);
     removeTag(tagId);
   };
+
+  // Closed without a pick: a row selected only for the key is let go. The
+  // menu closes before its item runs, so the check waits for that.
+  const closeMore = () => {
+    setMoreAt(null);
+    queueMicrotask(() => {
+      if (!morePicked.current) releaseImplicitSelection();
+      morePicked.current = false;
+    });
+  };
+  /** An item of the ⋯ menu: with `keep` the row selected for the key stays (a menu of the bar lets it go itself). */
+  const pick = (run: () => void, keep = false) => () => {
+    morePicked.current = true;
+    if (!keep) takeImplicitSelection();
+    run();
+  };
+  const moreItems: PointMenuItem[] = [
+    ...(canArchive ? [{ key: "archive", label: tl("archive"), icon: <Archive className="size-4" />, onSelect: pick(handleArchive) }] : []),
+    { key: "read", label: t("markAsRead"), icon: <MailOpen className="size-4" />, onSelect: pick(handleMarkRead) },
+    { key: "unread", label: t("markAsUnread"), icon: <Mail className="size-4" />, onSelect: pick(handleMarkUnread) },
+    { key: "star", label: t("star"), icon: <Star className="size-4" />, onSelect: pick(handleStar) },
+    ...(canSnooze ? [{ key: "snooze", label: t("snoozeMore"), icon: <AlarmClock className="size-4" />, onSelect: pick(() => setSnoozeMenuOpen(true), true) }] : []),
+    { key: "tags", label: t("addTagMore"), icon: <Tag className="size-4" />, onSelect: pick(() => setTagMenuOpen(true), true) },
+    { key: "move", label: t("moveToFolderMore"), icon: <FolderInput className="size-4" />, onSelect: pick(() => setMoveMenuOpen(true), true) },
+    ...(!allMatching
+      ? [{ key: "mute", label: allMuted ? tm("unmute") : tm("muteConversation"), icon: allMuted ? <Bell className="size-4" /> : <BellOff className="size-4" />, onSelect: pick(handleMute) }]
+      : []),
+    ...(canSpam ? [{ key: "spam", label: t("markAsJunk"), icon: <ShieldOff className="size-4" />, onSelect: pick(handleSpam) }] : []),
+    ...(!demo
+      ? [{ key: "mbox", label: tx("exportSelected"), icon: <FileArchive className="size-4" />, onSelect: pick(() => {
+          handleExportMbox();
+          // Export keeps the selection; a row selected only for the key is let go.
+          releaseImplicitSelection();
+        }, true) }]
+      : []),
+    { key: "delete", label: t("delete"), icon: <Trash2 className="size-4" />, onSelect: pick(handleDelete), destructive: true },
+  ];
 
   if (selectedUids.length === 0) return null;
 
@@ -290,6 +356,7 @@ export function BulkActionBar() {
             <div className="absolute left-0 top-full z-50 mt-2 min-w-[220px] rounded-md border border-border bg-popover shadow-md">
               <SnoozePicker
                 onPick={(at) => {
+                  takeImplicitSelection();
                   setSnoozeMenuOpen(false);
                   handleSnooze(at);
                 }}
@@ -409,6 +476,36 @@ export function BulkActionBar() {
             <FileArchive className="size-4" />
           </button>
         </ActionTooltip>
+      )}
+
+      {/* More actions (Gmail's .): everything above as a list, from the keyboard too */}
+      <ActionTooltip label={t("moreActions")}>
+        <button
+          ref={moreButtonRef}
+          type="button"
+          aria-label={t("moreActions")}
+          aria-haspopup="menu"
+          aria-expanded={moreAt !== null}
+          disabled={isBusy}
+          onClick={() => {
+            const button = moreButtonRef.current;
+            const r = button?.getBoundingClientRect();
+            setMoreAt((open) => (open ? null : r ? { x: r.left, y: r.bottom + 4, from: button } : { x: 8, y: 48, from: null }));
+          }}
+          className={cn(actionClass, moreAt && "bg-accent text-foreground")}
+        >
+          <MoreHorizontal className="size-4" />
+        </button>
+      </ActionTooltip>
+      {moreAt && (
+        <PointMenu
+          at={moreAt}
+          items={moreItems}
+          label={t("moreActions")}
+          onClose={closeMore}
+          returnFocus={moreAt.from}
+          testId="bulk-more-menu"
+        />
       )}
 
       {/* Spacer */}

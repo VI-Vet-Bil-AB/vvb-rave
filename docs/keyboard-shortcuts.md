@@ -6,10 +6,12 @@ choice is saved with your account, so every browser and device you sign in on fo
 also [change single keys](#your-own-keys) of a set. Press `?` to see the keys in use, your own
 included (the list has a *Change* link to the setting).
 
-Ctrl+K (⌘K on a Mac) and `/` open the [global search](search.md) in every set but *Off*:
-mail, chats, files, contacts, calendar and tasks at once, with *Show all in …* for a product's
-own search. Shortcuts do nothing while you type in a text field, except Ctrl+K for the global
-search, the search keys below and Ctrl+P (⌘P) for the command palette. On a Mac, Ctrl+Enter, Ctrl+K and Ctrl+P also work with ⌘ (the
+Ctrl+K (⌘K on a Mac) opens the [global search](search.md) in every set but *Off*: mail, chats,
+files, contacts, calendar and tasks at once, with *Show all in …* for a product's own search. In
+the Outlook and Thunderbird sets `/` opens it too; in the Gmail set `/` is the search of the view
+(see [Searching](#searching-gmail-set)). Shortcuts do nothing while you type in a text field,
+except Ctrl+K for the global search, the search keys below and Ctrl+P (⌘P) for the command
+palette. On a Mac, Ctrl+Enter, Ctrl+K and Ctrl+P also work with ⌘ (the
 ? list shows ⌘); the other Ctrl keys of the Outlook and Thunderbird sets are the Control key on a
 Mac as well, since several ⌘ keys (⌘Q, ⌘M, ⌘N) belong to the browser there.
 
@@ -17,8 +19,25 @@ The command palette (Ctrl+P, ⌘P) runs commands by name from any view and shows
 the set in use; Ctrl+P again (or Esc) closes it, and in the global search Ctrl+P goes on to it.
 See [Search](search.md).
 
-While messages are selected (with `x`, the `*` keys or the checkboxes), archive, delete, star,
-read/unread, move, tags, snooze and mute act on the selection instead of the open message.
+While messages are selected (with `x`, the `*` keys or the checkboxes), archive, delete, spam,
+star, read/unread, move, tags, snooze and mute act on the selection instead of the open message.
+Archiving, moving, deleting or reporting spam several at once says how many went where, with
+*Undo* (or `z`) for a few seconds, as for one message.
+
+## The list's cursor
+
+With no message open (the list on its own, or after `u` or Esc closed one), the next and previous
+keys (`j`/`k` and the arrows in the Gmail set, the arrows in every set) move a **cursor** over the
+list without opening anything, as in Gmail's list. The row under it has a ring around it and is
+scrolled into view; it stays on the same message when new mail comes in, and walks the messages
+of an expanded conversation and the lines of the search results too. `o` or Enter opens its row.
+While nothing is selected, the keys act on the cursor's row: `x` selects it, `s` stars it, and
+archive, delete, spam, read/unread, mute, move, tags and snooze take it (its whole conversation in
+conversation view) as if it were selected; a row that leaves the list moves the cursor on to the
+next one. A menu (`v`, `l`, `b`) closed with Esc leaves the row unselected again.
+
+With a message open (in the reading pane or on its own), the same keys open the next or previous
+message instead, as Gmail does in a conversation.
 
 <p align="center">
   <img src="screenshots/desktop-shortcuts.webp" alt="The keyboard shortcut reference opened with ? over the inbox: the Gmail set's keys for composing, navigation, actions and selection, with a Change link to the setting" width="100%">
@@ -38,7 +57,10 @@ keys:
   moves it only if you say so. A single key that starts another action's sequence (`g` in the
   Gmail set) counts as taken too, as does a sequence that starts with another action's key.
 - **↺** next to a changed action gives it the set's keys again; **Reset all** does that for the
-  whole set.
+  whole set (it shows when you have changed something).
+- **Export** saves the set's keys in use (yours included) as a JSON file; **Import** reads such a
+  file and, after asking, puts its keys in place of your changes to the set the file was made from
+  (a Gmail file changes the Gmail set). Keys the browser keeps are left out of an import.
 
 Your keys are saved with your account and belong to the set they were made in: switching to
 another set uses that set's keys (with your changes to it), and switching back brings yours back.
@@ -71,12 +93,13 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 
 | Key | Action |
 |---|---|
-| `j` or ↓ | Next message (older); in an expanded conversation, its next message in the folder (in search results, its next line) |
-| `k` or ↑ | Previous message (newer); in an expanded conversation, its previous message in the folder (in search results, its previous line) |
+| `j` or ↓ | With no message open: move the [cursor](#the-lists-cursor) down. With one open: the next message (older). In an expanded conversation, its next message in the folder (in search results, its next line) |
+| `k` or ↑ | The same, up (newer) |
 | `n` / `p` | Next / previous message in the conversation (conversation view) |
-| `o` or Enter | Open message |
-| `u` or Esc | Back to the list (Esc also clears a search) |
-| `/` or Ctrl+K | Search everything (global search); Gmail's own `/` searched mail, which *Show all in Mail* in the global search does |
+| `o` or Enter | Open the message under the cursor |
+| `u` or Esc | Back to the list, the cursor on the message (Esc also clears a search) |
+| `/` | Search in the view: the mail search in Mail, the settings search in Settings, elsewhere the global search |
+| Ctrl+K | Search everything (global search) |
 | Ctrl+P | Command palette |
 | `?` | Show the keyboard shortcuts |
 
@@ -85,24 +108,36 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | Key | Action |
 |---|---|
 | `e` | Archive |
-| `[` / `]` | Archive and open the newer / older message |
+| `}` / `{` | Archive and open the newer / older message |
+| `]` / `[` | Remove from the view and open the newer / older message: in a tag's list the tag comes off (the message stays where it is), elsewhere the message is archived |
+| `.` | More actions: a menu of all actions for the open message, the selection or the cursor's row |
 | `#`, Delete or Backspace | Delete (move to Trash; in Trash, delete for good) |
 | `!` | Report spam |
 | `z` | Undo the last action (that offered Undo, while its notice shows) |
 | `s` | Star / unstar |
 | Shift+I | Mark as read |
 | Shift+U | Mark as unread |
+| `_` | Mark unread from the open message on: it and the later messages of its conversation, then back to the list |
+| `;` / `:` | Show / hide the open conversation's list of messages |
 | `v` | Move to folder (opens the menu; arrow keys and Enter pick) |
 | `l` | Tags (opens the tag menu) |
 | `b` | Snooze |
 | `m` | Mute the conversation (again: unmute) |
 | Shift+T | Make a task from the message ([tasks](tasks.md)) |
 
+Rave shows one message of a conversation at a time with the conversation's messages listed above
+it, so `;` and `:` fold that list out and in (Gmail opens and closes every message).
+
+**Advanced shortcuts.** The `?` list has a switch for Gmail's advanced keys: `.`, `;`, `:`, `_`,
+`[`, `]`, `{`, `}` and `*` then `r`, `u`, `s` or `t`. Turned off they do nothing and are not
+listed (your own keys for those actions are kept for when you turn them on again). The switch is
+saved with your account and is on to begin with.
+
 ### Selection
 
 | Key | Action |
 |---|---|
-| `x` | Select the open message |
+| `x` | Select the open message, or the one under the cursor |
 | `*` then `a` | Select all |
 | `*` then `n` | Select none |
 | `*` then `r` / `u` | Select read / unread |
@@ -113,32 +148,46 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | Key | Action |
 |---|---|
 | `g` then `i` | Inbox |
-| `g` then `s` | Starred (a search for starred mail in every folder) |
+| `g` then `s` | Starred (a search for `is:starred`, in every folder) |
 | `g` then `b` | Snoozed |
 | `g` then `t` | Sent |
 | `g` then `d` | Drafts |
-| `g` then `a` | Archive (Rave has no All Mail) |
+| `g` then `a` | All mail: a search for `in:all`, every folder but the trash and spam (Rave has no All Mail folder) |
+| `g` then Shift+A | Archive (Gmail has no Archive folder; Rave's moved here from `g a`) |
+| `g` then `l` | A tag: the mail search with `label:` typed in, your tags suggested |
 | `g` then `c` | Contacts |
-| `g` then `k` | Calendar (Gmail's `g k` opens Tasks) |
+| `g` then `k` | Tasks |
 
-Press the second key of a pair within 1.5 seconds.
+Press the second key of a pair within 1.5 seconds. Inbox, Sent, Drafts, Snoozed and Archive open
+the folder itself (with conversations, quick filters and the reading pane), not a search; Starred
+and All mail are searches, as Rave has no such folders. None of them puts the cursor in the search
+field, so `j`/`k` go on to the list at once. The Calendar has no key in the Gmail set (Gmail has
+none); give it one under [Your own keys](#your-own-keys) or use the command palette.
+
+### Searching (Gmail set)
+
+`/` puts the cursor in the mail search, as in Gmail. Enter searches and leaves the field: the
+results are the list, the first one is not opened, and `j`/`k` move through them. Esc leaves the
+field and keeps the search; Esc again (or the × in the field) clears it. `label:` works as
+`tag:` (Rave's tags are Gmail's labels), and `in:all` searches every folder but the trash and
+spam.
 
 With Settings → Reading → *Mark as read* set to *On open*, a message opened with Enter (or a
 click) is marked read at once; one reached with `j`/`k` or the arrow keys, or the next one shown
 after a delete or archive, is marked read after 1.5 seconds, so the messages you step past stay
 unread.
 
-Not in Rave, so not in the set: importance (`+`, `-`), chat, going to Tasks
-(`g k` is the Calendar; Tasks is in the rail and the command palette), the toolbar and
-"more actions" keys (`,`, `.`), compose in a new tab (`d`), reply or forward in a new window
-(Shift+R, Shift+A, Shift+F), next/previous page (`g n`, `g p`) and labels by name (`g l`).
+Not in Rave, so not in the set: importance (`+`, `-`, `=`), chat (`q`), the toolbar key (`,`),
+compose in a new tab (`d`), reply or forward in a new window (Shift+R, Shift+A, Shift+F),
+next/previous page (`g n`, `g p`: the list loads more as you scroll), inbox sections (`` ` ``,
+`~`), the search chips (`g f`) and the sidebar's height (⌘⌥V).
 
 ## Outlook
 
 The keys of Outlook on the web and the new Outlook (Microsoft's "Keyboard shortcuts for
 Outlook", Outlook set), for what Rave has: `n` new message, `r` or Ctrl+R reply, Shift+R or
 Ctrl+Shift+R reply all, Shift+F or Ctrl+Shift+F forward, Ctrl+Enter send, ↓ or Ctrl+. next, ↑ or
-Ctrl+, previous, Enter open, Esc back to the list, Alt+Q search mail (in Settings: the settings), Ctrl+K or `/` search everything, `e` archive, Delete delete,
+Ctrl+, previous, Enter open, Esc back to the list, Alt+Q search mail (in Settings: the settings; in other views everything), Ctrl+K or `/` search everything, `e` archive, Delete delete,
 Ctrl+Z undo, Insert flag (star), `q` or Ctrl+Q read, `u` or Ctrl+U unread, Ctrl+Shift+V move to
 folder, Ctrl+A select all, Ctrl+Alt+1 / 2 / 4 Mail / Calendar / People, and Shift+T make a task
 from the message (Outlook's own Ctrl+Shift+K opens the browser console in Firefox).
@@ -150,7 +199,7 @@ message is `n` only.
 
 Thunderbird's keys, for what Rave has: Ctrl+M write, Ctrl+R reply, Ctrl+Shift+R reply all, Ctrl+L
 forward, Ctrl+Enter send, `f` or ↓ next message, `b` or ↑ previous, Enter open, Esc back to the
-list, Ctrl+Shift+K search mail (in Settings: the settings), Ctrl+K or `/` search everything, `a` archive, Delete delete, `j` junk, Ctrl+Z undo, `s` star,
+list, Ctrl+Shift+K search mail (in Settings: the settings; in other views everything), Ctrl+K or `/` search everything, `a` archive, Delete delete, `j` junk, Ctrl+Z undo, `s` star,
 `m` read/unread, `k` mute the conversation (Thunderbird's *Ignore thread*), Ctrl+A select all, Ctrl+Shift+B address book (Contacts), and Shift+T make a task
 from the message (Thunderbird has no key for that; its Ctrl+D for a new task bookmarks the page
 in a browser).

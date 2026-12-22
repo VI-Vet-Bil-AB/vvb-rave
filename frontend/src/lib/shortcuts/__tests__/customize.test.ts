@@ -4,7 +4,9 @@ import {
   bindingId,
   canStartSequence,
   chordFromEvent,
+  exportShortcuts,
   findConflicts,
+  importShortcuts,
   isReservedKey,
   planKeys,
   withKey,
@@ -121,8 +123,10 @@ describe("conflicts", () => {
 
   it("finds a single key that starts sequences, and a sequence behind a single key", () => {
     const g = findConflicts(gmail, "archive", "g", false);
-    expect(g.map((c) => c.action)).toEqual(["goInbox", "goStarred", "goSnoozed", "goSent", "goDrafts", "goArchive", "goContacts", "goCalendar"]);
+    expect(g.map((c) => c.action)).toEqual(["goInbox", "goStarred", "goSnoozed", "goSent", "goDrafts", "goArchive", "goAllMail", "goLabel", "goTasks", "goContacts"]);
     expect(findConflicts(gmail, "archive", "e x", false)).toEqual([]);
+    // g Shift+A (Archive) is not g a (All mail).
+    expect(findConflicts(gmail, "archive", "g a", false)).toEqual([{ action: "goAllMail", binding: "g a" }]);
     expect(findConflicts(gmail, "goInbox", "r i", false)).toEqual([{ action: "reply", binding: "r" }]);
     // Two sequences that share their first key are fine.
     expect(findConflicts(gmail, "archive", "g y", false)).toEqual([]);
@@ -183,5 +187,40 @@ describe("own keys per set", () => {
       }),
     ).toEqual({ gmail: { archive: ["y"], spam: [] } });
     expect(parseShortcutOverrides(null)).toEqual({});
+  });
+});
+
+describe("export and import", () => {
+  it("an export holds every action's keys in use, your own included", () => {
+    const file = exportShortcuts("gmail", { archive: ["y"] });
+    expect(file.kind).toBe("rave-keyboard-shortcuts");
+    expect(file.set).toBe("gmail");
+    expect(file.keys.archive).toEqual(["y"]);
+    expect(file.keys.reply).toEqual(presetBindings("gmail").reply);
+  });
+
+  it("importing an export gives back the same keys", () => {
+    const text = JSON.stringify(exportShortcuts("gmail", { archive: ["y"], star: [] }));
+    const change = importShortcuts(text, false);
+    expect(change).not.toBeNull();
+    expect(change!.preset).toBe("gmail");
+    expect(change!.reset).toBe(true);
+    expect(change!.actions?.archive).toEqual(["y"]);
+    expect(change!.actions?.star).toEqual([]);
+    // Keys the set has anyway are not stored as changes.
+    expect(change!.actions?.reply).toBeNull();
+    const after = withShortcutChange({ gmail: { delete: ["d"] } }, change!);
+    expect(after.gmail).toEqual({ archive: ["y"], star: [] });
+  });
+
+  it("an import leaves out keys the browser keeps", () => {
+    const text = JSON.stringify({ kind: "rave-keyboard-shortcuts", version: 1, set: "outlook", keys: { archive: ["Mod+w", "Shift+E"] } });
+    expect(importShortcuts(text, false)!.actions?.archive).toEqual(["Shift+E"]);
+  });
+
+  it("other files are refused", () => {
+    expect(importShortcuts("not json", false)).toBeNull();
+    expect(importShortcuts("{}", false)).toBeNull();
+    expect(importShortcuts(JSON.stringify({ kind: "rave-keyboard-shortcuts", version: 1, set: "off", keys: {} }), false)).toBeNull();
   });
 });

@@ -31,6 +31,8 @@ export const SHORTCUT_ACTIONS = [
   "archive",
   "archivePrev",
   "archiveNext",
+  "removePrev",
+  "removeNext",
   "delete",
   "spam",
   "undo",
@@ -38,11 +40,15 @@ export const SHORTCUT_ACTIONS = [
   "markRead",
   "markUnread",
   "toggleRead",
+  "markUnreadFrom",
   "moveTo",
   "label",
   "snooze",
   "mute",
   "makeTask",
+  "moreActions",
+  "expandAll",
+  "collapseAll",
   // Selection
   "select",
   "selectAll",
@@ -58,6 +64,9 @@ export const SHORTCUT_ACTIONS = [
   "goSent",
   "goDrafts",
   "goArchive",
+  "goAllMail",
+  "goLabel",
+  "goTasks",
   "goContacts",
   "goCalendar",
   "goMail",
@@ -100,10 +109,10 @@ const NOTE_TAB_KEYS: ShortcutBindings = {
 
 /**
  * Gmail (support.google.com/mail/answer/6594), as far as Rave has the
- * feature. Ctrl/⌘+K and / (global search), Ctrl/⌘+P (command palette) and
- * the arrow keys are Rave's own and in every set. Gmail's / (its search box)
- * opens the global search, which searches mail too ("Show all in Mail" goes
- * on to the mail search); the mail search field itself has no key here.
+ * feature. / searches the view (the mail search in Mail, as Gmail's own
+ * search box; the settings in Settings; elsewhere it opens the global
+ * search), Ctrl/⌘+K searches everything and Ctrl/⌘+P is the command palette
+ * (Rave's own, as are the arrow keys).
  */
 const GMAIL: ShortcutBindings = {
   compose: ["c"],
@@ -117,25 +126,34 @@ const GMAIL: ShortcutBindings = {
   prevInThread: ["p"],
   open: ["o", "Enter"],
   backToList: ["u", "Escape"],
-  globalSearch: ["Mod+k", "/"],
+  globalSearch: ["Mod+k"],
+  search: ["/"],
   commandPalette: ["Mod+p"],
   help: ["?"],
   archive: ["e"],
-  // Gmail: [ archives and goes to the newer conversation, ] to the older.
-  archivePrev: ["["],
-  archiveNext: ["]"],
+  // Gmail: } and { archive and go to the newer (previous) and the older
+  // (next) conversation; ] and [ take it out of the view shown (in a tag's
+  // list the tag comes off, elsewhere it is archived) and go on the same way.
+  archivePrev: ["}"],
+  archiveNext: ["{"],
+  removePrev: ["]"],
+  removeNext: ["["],
   delete: ["#", "Delete", "Backspace"],
   spam: ["!"],
   undo: ["z"],
   star: ["s"],
   markRead: ["Shift+I"],
   markUnread: ["Shift+U"],
+  markUnreadFrom: ["_"],
   moveTo: ["v"],
   label: ["l"],
   snooze: ["b"],
   mute: ["m"],
   // Gmail: Shift+T adds the conversation to Tasks.
   makeTask: ["Shift+T"],
+  moreActions: ["."],
+  expandAll: [";"],
+  collapseAll: [":"],
   select: ["x"],
   selectAll: ["* a"],
   selectNone: ["* n"],
@@ -148,9 +166,13 @@ const GMAIL: ShortcutBindings = {
   goSnoozed: ["g b"],
   goSent: ["g t"],
   goDrafts: ["g d"],
-  goArchive: ["g a"],
+  // Gmail's g a is All Mail; Rave's Archive folder moves to g Shift+A.
+  goAllMail: ["g a"],
+  goArchive: ["g Shift+A"],
+  goLabel: ["g l"],
+  // Gmail's g k opens its tasks; the Calendar has no key of its own in Gmail.
+  goTasks: ["g k"],
   goContacts: ["g c"],
-  goCalendar: ["g k"],
   ...NOTE_TAB_KEYS,
 };
 
@@ -267,6 +289,33 @@ export function parseShortcutOverrides(raw: unknown): ShortcutOverridesBySet {
   return out;
 }
 
+/**
+ * Gmail's "advanced" keys, which the ? list can turn off (as Gmail's own can):
+ * the ones easy to press by mistake and seldom wanted. Off, they do nothing
+ * and are shown as off; the user's own keys for them are kept.
+ */
+export const ADVANCED_ACTIONS: ReadonlySet<ShortcutAction> = new Set<ShortcutAction>([
+  "archivePrev",
+  "archiveNext",
+  "removePrev",
+  "removeNext",
+  "markUnreadFrom",
+  "moreActions",
+  "expandAll",
+  "collapseAll",
+  "selectRead",
+  "selectUnread",
+  "selectStarred",
+  "selectUnstarred",
+]);
+
+/** The keys in use with the advanced ones turned off (ADVANCED_ACTIONS). */
+export function withoutAdvanced(bindings: ShortcutBindings): ShortcutBindings {
+  const out: ShortcutBindings = { ...bindings };
+  for (const action of ADVANCED_ACTIONS) delete out[action];
+  return out;
+}
+
 /** The keys of a set, with the user's own changes on top. */
 export function resolveBindings(preset: ShortcutPresetId, overrides?: ShortcutOverrides): ShortcutBindings {
   if (preset === "off") return {};
@@ -308,6 +357,8 @@ export const SHORTCUT_GROUPS: { id: ShortcutGroupId; actions: ShortcutAction[] }
       "archive",
       "archivePrev",
       "archiveNext",
+      "removePrev",
+      "removeNext",
       "delete",
       "spam",
       "undo",
@@ -315,11 +366,15 @@ export const SHORTCUT_GROUPS: { id: ShortcutGroupId; actions: ShortcutAction[] }
       "markRead",
       "markUnread",
       "toggleRead",
+      "markUnreadFrom",
       "moveTo",
       "label",
       "snooze",
       "mute",
       "makeTask",
+      "moreActions",
+      "expandAll",
+      "collapseAll",
     ],
   },
   {
@@ -328,7 +383,20 @@ export const SHORTCUT_GROUPS: { id: ShortcutGroupId; actions: ShortcutAction[] }
   },
   {
     id: "jumping",
-    actions: ["goInbox", "goStarred", "goSnoozed", "goSent", "goDrafts", "goArchive", "goMail", "goContacts", "goCalendar"],
+    actions: [
+      "goInbox",
+      "goStarred",
+      "goSnoozed",
+      "goSent",
+      "goDrafts",
+      "goAllMail",
+      "goArchive",
+      "goLabel",
+      "goMail",
+      "goContacts",
+      "goCalendar",
+      "goTasks",
+    ],
   },
   { id: "notes", actions: ["noteJump", "noteTabClose", "noteTabNext", "noteTabPrev", "noteTabReopen"] },
 ];

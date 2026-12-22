@@ -4,7 +4,7 @@ import { useEffect, useCallback, useMemo, useRef } from "react";
 import { useUiStore, type OpenedBy } from "@/stores/useUiStore";
 import { useUpdateFlags, useMessages } from "@/hooks/useMessages";
 import { messageSelectionKey, selectsAcrossFolders } from "@/lib/messageSelection";
-import { useTagMessages } from "@/hooks/useTags";
+import { useRemoveTagFromMessage, useTagMessages } from "@/hooks/useTags";
 import { useSearch } from "@/hooks/useSearch";
 import { useListScope } from "@/hooks/useFolderSources";
 import { useReplyToOpenMessage } from "@/hooks/useReplyToOpenMessage";
@@ -14,7 +14,7 @@ import { useComposeStore } from "@/stores/useComposeStore";
 import { createMatcher, eventMatchesAny, isMacPlatform, isTypingTarget } from "@/lib/shortcuts/engine";
 import { ALLOWED_WHILE_TYPING, NOTES_ONLY, type ShortcutAction } from "@/lib/shortcuts/presets";
 import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
-import { runLastUndo, runShortcutHandler } from "@/lib/shortcuts/handlers";
+import { noteImplicitSelection, runLastUndo, runShortcutHandler, runShortcutHandlerSoon } from "@/lib/shortcuts/handlers";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
 import { focusMailSearch } from "@/lib/crossView";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
@@ -44,13 +44,25 @@ function isPressable(el: Element | null): boolean {
 /** Actions on the open message or the list only make sense in the mail view. */
 const MAIL_ONLY = new Set<ShortcutAction>([
   "reply", "replyAll", "forward", "next", "prev", "nextInThread", "prevInThread", "open", "archive",
-  "archivePrev", "archiveNext", "delete", "spam", "star", "markRead", "markUnread", "toggleRead",
+  "archivePrev", "archiveNext", "removePrev", "removeNext", "delete", "spam", "star", "markRead", "markUnread", "toggleRead",
+  "markUnreadFrom", "moreActions", "expandAll", "collapseAll",
   "moveTo", "label", "snooze", "mute", "makeTask", "select", "selectAll", "selectNone", "selectRead", "selectUnread",
   "selectStarred", "selectUnstarred",
 ]);
 
 /** While messages are selected, these act on the selection instead of the open message. */
-const BULK_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "star", "markRead", "markUnread", "moveTo", "label", "snooze", "mute"]);
+const BULK_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "star", "markRead", "markUnread", "moveTo", "label", "snooze", "mute", "moreActions"]);
+
+/**
+ * With no message open and nothing selected, these act on the list's cursor
+ * row (Gmail): through the selection bar, as if the row were selected, so a
+ * conversation's row takes its whole conversation and a move offers Undo.
+ */
+const CURSOR_ACTIONS = new Set<ShortcutAction>(["archive", "delete", "spam", "markRead", "markUnread", "moveTo", "label", "snooze", "mute", "moreActions"]);
+/** Of those, the ones that open a menu: closed without a pick, the row is no longer selected. */
+const CURSOR_MENUS = new Set<ShortcutAction>(["moveTo", "label", "snooze", "moreActions"]);
+/** Of those, the ones that take the row out of the list: the cursor moves on first. */
+const CURSOR_MOVES = new Set<ShortcutAction>(["archive", "delete", "spam"]);
 
 type Target = { folder: string; uid: number };
 
@@ -74,6 +86,7 @@ export function useKeyboardShortcuts() {
   const searchSortOrder = useUiStore((s) => s.searchSortOrder);
 
   const updateFlags = useUpdateFlags();
+  const removeTag = useRemoveTagFromMessage();
   const { data, isPlaceholderData } = useMessages(activeFolder, scope);
   const reply = useReplyToOpenMessage();
 
@@ -151,6 +164,31 @@ export function useKeyboardShortcuts() {
     [hasActiveSearch, searchResults, folderMessages, selectedMessageUid, listCursorUid, activeFolder, activeTagId],
   );
 
+  /** Whether a row is on screen in the search results (a hit, or a message listed under one). */
+  const inSearchResults = useCallback(
+    (target: Target) =>
+      searchResults.some((x) => x.folder_name === target.folder && x.uid === target.uid) ||
+      !!useConversationRowsStore.getState().searchOrder?.some((x) => x.folder === target.folder && x.uid === target.uid),
+    [searchResults],
+  );
+
+  /**
+   * Move the list's cursor to a row without opening it (j/k while no message
+   * is open, as in Gmail's list). False when there is no such row.
+   */
+  const moveCursor = useCallback(
+    (target: Target | null): boolean => {
+      if (!target) return false;
+      if (hasActiveSearch && !inSearchResults(target)) return false;
+      const ui = useUiStore.getState();
+      ui.setListCursor(target.uid, target.folder === ui.activeFolder ? undefined : target.folder);
+      (document.activeElement as HTMLElement)?.blur?.();
+      ui.setKeyboardNav(true);
+      return true;
+    },
+    [hasActiveSearch, inSearchResults],
+  );
+
   const goTo = useCallback(
     // openedBy "step" for j/k and the arrows (and archive-then-next): with "On
     // open" the message waits a moment before it is marked read; Enter opens.
@@ -158,10 +196,7 @@ export function useKeyboardShortcuts() {
       if (!target) return;
       if (hasActiveSearch) {
         // A hit, or a message listed under one (useConversationRowsStore.searchOrder).
-        const onScreen =
-          searchResults.some((x) => x.folder_name === target.folder && x.uid === target.uid) ||
-          !!useConversationRowsStore.getState().searchOrder?.some((x) => x.folder === target.folder && x.uid === target.uid);
-        if (onScreen) selectSearchResult(target, openedBy);
+        if (inSearchResults(target)) selectSearchResult(target, openedBy);
         return;
       }
       if (activeTagId) selectMessage(target.uid, target.folder, openedBy);
@@ -169,11 +204,11 @@ export function useKeyboardShortcuts() {
       (document.activeElement as HTMLElement)?.blur?.();
       useUiStore.getState().setKeyboardNav(true);
     },
-    [hasActiveSearch, searchResults, selectSearchResult, selectMessage, activeTagId],
+    [hasActiveSearch, inSearchResults, selectSearchResult, selectMessage, activeTagId],
   );
 
   // What the handler reads, current when the key is pressed.
-  const current = { activeFolder, selectedMessageUid, folderMessages, searchResults, hasActiveSearch, neighbour, goTo, reply, updateFlags };
+  const current = { activeFolder, activeTagId, selectedMessageUid, folderMessages, searchResults, hasActiveSearch, neighbour, goTo, moveCursor, reply, updateFlags, removeTag };
   const state = useRef(current);
   useEffect(() => {
     state.current = current;
@@ -193,7 +228,66 @@ export function useKeyboardShortcuts() {
     function goFolder(folder: string) {
       const ui = useUiStore.getState();
       ui.setViewMode("mail");
+      // As a click on the folder does: out of a search, into the folder.
+      if (ui.searchActive) ui.clearSearch();
       ui.setActiveFolder(folder);
+    }
+
+    /**
+     * Show the mail a search finds as the list (Gmail's g s, g a): the
+     * results, with the focus left where it was, so j/k go on to them.
+     */
+    function goSearch(query: string) {
+      const ui = useUiStore.getState();
+      ui.setViewMode("mail");
+      ui.setActiveTag(null);
+      ui.setSearchQuery(query);
+      ui.setSearchActive(true);
+      ui.setMobileSearchOpen(true);
+      ui.setMobilePanelView("list");
+      const el = document.activeElement as HTMLElement | null;
+      if (el?.matches?.("[data-search-input]")) el.blur();
+    }
+
+    /** The flags of a row on screen (the search results while searching, else the list). */
+    function rowFlags(folder: string, uid: number): string | null {
+      const { hasActiveSearch, searchResults, folderMessages } = state.current;
+      const rows: Pick<MessageHeader, "uid" | "folder_name" | "flags">[] = hasActiveSearch ? searchResults : folderMessages;
+      return rows.find((m) => m.uid === uid && m.folder_name === folder)?.flags ?? null;
+    }
+
+    /**
+     * An action on the list's cursor row (no message open, nothing selected):
+     * x selects it, s stars it, and the rest act on it through the selection
+     * bar (CURSOR_ACTIONS). False when it does not apply.
+     */
+    function runOnCursor(action: ShortcutAction): boolean | null {
+      const ui = useUiStore.getState();
+      const { activeFolder, neighbour, moveCursor } = state.current;
+      const cursor = ui.listCursorUid;
+      if (cursor === null || ui.selectedMessageUid !== null) return null;
+      const key = messageSelectionKey({ uid: cursor, folder_name: activeFolder }, selectsAcrossFolders(ui));
+      if (action === "select") {
+        ui.toggleBulkSelect(key);
+        return true;
+      }
+      if (action === "star") {
+        const flags = rowFlags(activeFolder, cursor);
+        setFlag(cursor, "\\Flagged", !(flags !== null && hasFlag({ flags }, "\\Flagged")));
+        return true;
+      }
+      if (!CURSOR_ACTIONS.has(action) || ui.selectedMessageUids.length > 0) return null;
+      if (action === "snooze" && activeFolder === "Trash") return false;
+      // The row leaves the list: the cursor goes on to the next one (older,
+      // or newer at the end), as in Gmail.
+      if (CURSOR_MOVES.has(action)) {
+        const next = neighbour("next") ?? neighbour("prev");
+        if (next && !(next.folder === activeFolder && next.uid === cursor)) moveCursor(next);
+      }
+      noteImplicitSelection(CURSOR_MENUS.has(action) ? key : null);
+      ui.selectAllMessages([key]);
+      runShortcutHandlerSoon("bulk", action);
+      return true;
     }
 
     /** Select the rows on screen that match: the search results while searching, else the list. */
@@ -221,6 +315,10 @@ export function useKeyboardShortcuts() {
       if (BULK_ACTIONS.has(action) && ui.selectedMessageUids.length > 0) {
         return runShortcutHandler("bulk", action);
       }
+      if (uid === null && ui.viewMode === "mail") {
+        const done = runOnCursor(action);
+        if (done !== null) return done;
+      }
 
       switch (action) {
         case "help":
@@ -233,12 +331,17 @@ export function useKeyboardShortcuts() {
           ui.setGlobalSearchOpen(true);
           return true;
         case "search":
-          // In Settings the mail search is not on screen; the settings search is.
+          // The search of the view: in Settings the settings search, in Mail
+          // the mail search (Gmail's /); views without a search key of their
+          // own get the global search, which searches them too.
           if (ui.viewMode === "settings") {
             focusSettingsSearch();
             return true;
           }
-          // The mail search, from any other view too (lib/crossView switches to Mail first).
+          if (ui.viewMode !== "mail") {
+            ui.setGlobalSearchOpen(true);
+            return true;
+          }
           void focusMailSearch();
           return true;
         case "compose":
@@ -267,12 +370,20 @@ export function useKeyboardShortcuts() {
           return true;
         case "goStarred":
           // Starred mail of every folder, like Gmail's Starred: a search.
-          ui.setViewMode("mail");
-          ui.setActiveTag(null);
-          ui.setSearchQuery("is:starred");
-          ui.setSearchActive(true);
-          ui.setMobileSearchOpen(true);
-          ui.setMobilePanelView("list");
+          goSearch("is:starred");
+          return true;
+        case "goAllMail":
+          // Gmail's All Mail: every folder but the trash and spam (a search, as
+          // Rave has no such folder).
+          goSearch("in:all");
+          return true;
+        case "goLabel":
+          // Gmail's g l: the mail search, with the tag operator typed in.
+          ui.setSearchSeed({ view: "mail", query: "label:" });
+          void focusMailSearch();
+          return true;
+        case "goTasks":
+          ui.setViewMode("tasks");
           return true;
         case "goContacts":
           ui.setViewMode("contacts");
@@ -284,6 +395,9 @@ export function useKeyboardShortcuts() {
         case "next":
         case "prev": {
           const target = neighbour(action);
+          // No message open: the list's cursor moves (Gmail's list view); with
+          // one open, the next or previous one opens (its conversation view).
+          if (uid === null) return state.current.moveCursor(target);
           goTo(target, "step");
           return target !== null;
         }
@@ -361,12 +475,38 @@ export function useKeyboardShortcuts() {
           return runShortcutHandler("reader", action);
         case "archivePrev":
         case "archiveNext": {
-          // Gmail: archive, then on to the newer ([) or older (]) conversation.
+          // Gmail: archive, then on to the newer (}) or older ({) conversation.
           const target = neighbour(action === "archiveNext" ? "next" : "prev");
           if (!runShortcutHandler("reader", "archive")) return false;
           if (target) goTo(target, "step");
           return true;
         }
+        case "removePrev":
+        case "removeNext": {
+          // Gmail's ] and [: out of the view shown, then on to the newer (])
+          // or older ([) one. In a tag's list the tag comes off (Gmail's
+          // labels); anywhere else that is archiving.
+          const target = neighbour(action === "removeNext" ? "next" : "prev");
+          const { activeTagId, removeTag } = state.current;
+          if (activeTagId) removeTag.mutate({ tagId: activeTagId, messageUid: uid, messageFolder: activeFolder });
+          else if (!runShortcutHandler("reader", "archive")) return false;
+          if (target) goTo(target, "step");
+          else if (activeTagId) ui.closeMessage();
+          return true;
+        }
+        case "moreActions":
+          return runShortcutHandler("more", "moreActions");
+        case "expandAll":
+        case "collapseAll":
+          return runShortcutHandler("thread", action);
+        case "markUnreadFrom":
+          // The conversation's list does it for this and the later messages;
+          // a message on its own is just marked unread. Back to the list, so
+          // it is not marked read again.
+          if (runShortcutHandler("thread", "markUnreadFrom")) return true;
+          setFlag(uid, "\\Seen", false);
+          ui.closeMessage();
+          return true;
         case "nextInThread":
         case "prevInThread":
           return runShortcutHandler("thread", action);
