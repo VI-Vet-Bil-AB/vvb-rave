@@ -209,6 +209,16 @@ impl Here {
         Here { delimiter, inbox, special, names: folders.iter().map(|f| f.name.to_lowercase()).collect() }
     }
 
+    /// The account's "deliver to folder" (if it has one other than the inbox)
+    /// takes the inbox's place: the source's Inbox is imported where its new
+    /// mail is delivered, so the old and the new mail are in one folder.
+    pub fn delivering_to(mut self, deliver_folder: Option<&str>) -> Self {
+        if let Some(f) = deliver_folder.map(str::trim).filter(|f| !f.is_empty() && !f.eq_ignore_ascii_case("INBOX")) {
+            self.inbox = f.to_string();
+        }
+        self
+    }
+
     /// The folder here of a role (its default name when there is none yet).
     fn of(&self, role: Role) -> String {
         match role {
@@ -405,6 +415,28 @@ mod tests {
         // The user's choices win.
         let p = plan(&src, &h, None, &HashMap::from([("Trash".to_string(), true), ("Work".to_string(), false), ("Drafts".to_string(), true)]));
         assert!(by_name(&p, "Trash").chosen && !by_name(&p, "Work").chosen && !by_name(&p, "Drafts").chosen);
+    }
+
+    /// An account that delivers into a folder of its own gets its Inbox
+    /// imported there too; the other folders keep their mapping.
+    #[test]
+    fn the_inbox_goes_to_the_accounts_deliver_folder() {
+        let src = vec![rf("INBOX", &[], "/"), rf("Sent", &["\\Sent"], "/"), rf("Work", &[], "/")];
+        let list: &[(&str, &[&str])] = &[("INBOX", &[]), ("Sent", &["\\Sent"]), ("Lists/Acme", &[])];
+        let p = plan(&src, &here(list).delivering_to(Some("Lists/Acme")), None, &HashMap::new());
+        assert_eq!(by_name(&p, "INBOX").target.as_deref(), Some("Lists/Acme"));
+        assert!(!by_name(&p, "INBOX").new_here, "the deliver folder is there already");
+        assert_eq!(by_name(&p, "Sent").target.as_deref(), Some("Sent"));
+        assert_eq!(by_name(&p, "Work").target.as_deref(), Some("Work"));
+        for none in [None, Some(""), Some("inbox"), Some("  ")] {
+            let p = plan(&src, &here(list).delivering_to(none), None, &HashMap::new());
+            assert_eq!(by_name(&p, "INBOX").target.as_deref(), Some("INBOX"), "{none:?}");
+        }
+        // With a prefix the other folders go under it; the Inbox still goes
+        // where the account delivers.
+        let p = plan(&src, &here(list).delivering_to(Some("Lists/Acme")), Some("Old mail"), &HashMap::new());
+        assert_eq!(by_name(&p, "INBOX").target.as_deref(), Some("Lists/Acme"));
+        assert_eq!(by_name(&p, "Work").target.as_deref(), Some("Old mail/Work"));
     }
 
     /// Outlook / Microsoft 365: SPECIAL-USE without `\All`, English names.
