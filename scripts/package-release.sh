@@ -6,6 +6,8 @@
 #     rave-<version>/bin/rave-office-convert   (Office previews, with --office-convert)
 #     rave-<version>/share/rave/web/...        (Next.js static export, STATIC_DIR)
 #     rave-<version>/share/rave/tessdata/...   (OCR language data, with --tessdata)
+#     rave-<version>/share/rave/office/...     (the document editors' bridge page and
+#                                               nginx configuration, from deploy/office)
 #     rave-<version>/LICENSE
 #     rave-<version>/README-INSTALL.txt
 #     rave-<version>/VERSION                  (version, commit, target)
@@ -80,6 +82,12 @@ install -d "$root/bin" "$root/share/rave/web"
 install -m 0755 "$bin" "$root/bin/rav-email-server"
 [[ -z "$office_convert" ]] || install -m 0755 "$office_convert" "$root/bin/rave-office-convert"
 cp -R "$web/." "$root/share/rave/web/"
+# The document editors' own files (deploy/office), which deploy/lxc's
+# rave-admin editors serves with ArtCraft's web apps (fetched by it, pinned).
+install -d "$root/share/rave/office"
+for f in bridge.html probe.html link-guard.mjs save-plan.mjs font-feed.mjs formats.json fonts.json NOTICE.txt nginx.conf default.conf.template; do
+    install -m 0644 "deploy/office/$f" "$root/share/rave/office/$f"
+done
 if [[ -n "$tessdata" ]]; then
     install -d "$root/share/rave/tessdata"
     install -m 0644 "$tessdata"/*.traineddata "$root/share/rave/tessdata/"
@@ -100,6 +108,9 @@ Contents
                          it all up)
   share/rave/web/        the web app (static files; point STATIC_DIR here)
   share/rave/tessdata/   OCR language data (Rave's 12 interface languages; found by itself)
+  share/rave/office/     the document editors' bridge page and nginx configuration
+                         (ArtCraft's web apps not included; deploy/lxc's
+                         rave-admin editors sets them up)
   VERSION                version, git commit and target of this build
   LICENSE
 
